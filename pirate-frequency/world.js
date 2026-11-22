@@ -1013,6 +1013,199 @@ export async function createPirateWorld({ THREE: InjectedTHREE, scene, onProgres
   // 3. Ground, Parks, Bay Water, Roads, Creeks & Caltrain Tracks
   // ------------------------------------------------------------------
   report(0.48, 'Paving neon-dusk streets & creeks…');
+  const asphaltUniforms = {
+    uTime: { value: 0 },
+    uBeat: { value: 0 },
+    uCombo: { value: 0 },
+    uSunDir: { value: sunsetDir.clone() },
+    uPlayerPos: { value: new THREE.Vector3(SPAWN_POINT.x, 0, SPAWN_POINT.z) },
+    uMastPos: { value: new THREE.Vector3(MAST_HUB.x, MAST_HUB.height, MAST_HUB.z) },
+  };
+
+  function applyWetAsphaltShader(mat, puddleStrength = 1.0) {
+    if (!mat) return mat;
+    mat.customProgramCacheKey = () => 'pirate-wet-asphalt-v1';
+    mat.onBeforeCompile = (shader) => {
+      shader.uniforms.uTime = asphaltUniforms.uTime;
+      shader.uniforms.uBeat = asphaltUniforms.uBeat;
+      shader.uniforms.uCombo = asphaltUniforms.uCombo;
+      shader.uniforms.uSunDir = asphaltUniforms.uSunDir;
+      shader.uniforms.uPlayerPos = asphaltUniforms.uPlayerPos;
+      shader.uniforms.uMastPos = asphaltUniforms.uMastPos;
+      shader.uniforms.uPuddleStrength = { value: puddleStrength };
+
+      shader.vertexShader = shader.vertexShader
+        .replace(
+          '#include <common>',
+          `#include <common>
+          varying vec3 vAsphaltWPos;`
+        )
+        .replace(
+          '#include <worldpos_vertex>',
+          `#include <worldpos_vertex>
+          vAsphaltWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;`
+        );
+
+      shader.fragmentShader = shader.fragmentShader
+        .replace(
+          '#include <common>',
+          `#include <common>
+          uniform float uTime;
+          uniform float uBeat;
+          uniform float uCombo;
+          uniform vec3 uSunDir;
+          uniform vec3 uPlayerPos;
+          uniform vec3 uMastPos;
+          uniform float uPuddleStrength;
+          varying vec3 vAsphaltWPos;
+
+          float pfAsphHash21(vec2 p) {
+            p = fract(p * vec2(123.34, 456.21));
+            p += dot(p, p + 45.32);
+            return fract(p.x * p.y);
+          }
+
+          float pfAsphNoise(vec2 p) {
+            vec2 i = floor(p);
+            vec2 f = fract(p);
+            vec2 u = f * f * (3.0 - 2.0 * f);
+            float a = pfAsphHash21(i);
+            float b = pfAsphHash21(i + vec2(1.0, 0.0));
+            float c = pfAsphHash21(i + vec2(0.0, 1.0));
+            float d = pfAsphHash21(i + vec2(1.0, 1.0));
+            return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
+          }
+
+          float pfAsphFbm(vec2 p) {
+            float v = 0.0;
+            float amp = 0.5;
+            mat2 rot = mat2(0.80, -0.60, 0.60, 0.80);
+            for (int i = 0; i < 3; i++) {
+              v += amp * pfAsphNoise(p);
+              p = rot * p * 2.03 + vec2(17.1, 31.7);
+              amp *= 0.5;
+            }
+            return v;
+          }`
+        )
+        .replace(
+          '#include <color_fragment>',
+          `#include <color_fragment>
+          float asphDist = length(cameraPosition - vAsphaltWPos);
+          float asphDetailFade = 1.0 - smoothstep(160.0, 620.0, asphDist);
+          vec2 pCoord = vAsphaltWPos.xz;
+          float pMacro = pfAsphFbm(pCoord * 0.048);
+          float pMid = pfAsphNoise(pCoord * 0.19 + vec2(3.7, -5.3));
+          float pField = pMacro * 0.76 + pMid * 0.24;
+          float pfPuddle = smoothstep(0.49, 0.59, pField) * uPuddleStrength;
+          float pfDamp = smoothstep(0.37, 0.54, pField) * uPuddleStrength;
+          float pfGrain = pfAsphNoise(pCoord * 1.15);
+          float wetAlbedo = mix(1.0, 0.44, pfPuddle) * mix(1.0, 0.78, pfDamp * (1.0 - pfPuddle));
+          diffuseColor.rgb *= wetAlbedo * (0.94 + 0.12 * pfGrain);`
+        )
+        .replace(
+          '#include <roughnessmap_fragment>',
+          `#include <roughnessmap_fragment>
+          roughnessFactor = mix(roughnessFactor, 0.36, pfDamp * 0.65);
+          roughnessFactor = mix(roughnessFactor, 0.05, pfPuddle);`
+        )
+        .replace(
+          '#include <metalnessmap_fragment>',
+          `#include <metalnessmap_fragment>
+          metalnessFactor = mix(metalnessFactor, 0.22, pfPuddle * 0.55);`
+        )
+        .replace(
+          '#include <emissivemap_fragment>',
+          `#include <emissivemap_fragment>
+          float wetActive = max(pfPuddle, pfDamp * 0.28);
+          if (wetActive > 0.005) {
+            vec3 viewDirW = normalize(cameraPosition - vAsphaltWPos);
+            float ripT = uTime * 1.9;
+            float beatRip = 1.0 + uBeat * 0.55;
+            float rx = sin(vAsphaltWPos.x * 1.85 + vAsphaltWPos.z * 0.65 + ripT) * 0.011
+                     + cos(vAsphaltWPos.x * 3.10 - vAsphaltWPos.z * 2.25 - ripT * 1.25) * 0.006;
+            float rz = cos(vAsphaltWPos.z * 1.75 - vAsphaltWPos.x * 0.85 + ripT * 1.15) * 0.011
+                     + sin(vAsphaltWPos.z * 2.85 + vAsphaltWPos.x * 1.95 + ripT * 0.85) * 0.006;
+            vec3 puddleN = normalize(vec3(rx * beatRip * asphDetailFade, 1.0, rz * beatRip * asphDetailFade));
+            vec3 reflDir = reflect(-viewDirW, puddleN);
+            reflDir.y = max(reflDir.y, 0.015);
+
+            float ndv = clamp(dot(puddleN, viewDirW), 0.0, 1.0);
+            float fresnel = 0.06 + 0.94 * pow(1.0 - ndv, 3.4);
+
+            // Dusk sky & horizon reflection gradient matching twilight dome
+            float rh = clamp(reflDir.y, 0.0, 1.0);
+            vec3 skyRefl = mix(vec3(1.0, 0.42, 0.11), vec3(0.56, 0.12, 0.42), smoothstep(0.0, 0.14, rh));
+            skyRefl = mix(skyRefl, vec3(0.18, 0.08, 0.38), smoothstep(0.10, 0.36, rh));
+            skyRefl = mix(skyRefl, vec3(0.05, 0.03, 0.14), smoothstep(0.32, 0.82, rh));
+
+            // Cyan-bay opposite horizon sheen
+            vec2 reflXZDir = normalize(reflDir.xz + vec2(1e-5, 0.0));
+            float bayFacing = clamp(dot(reflXZDir, normalize(vec2(0.75, 0.55))), 0.0, 1.0);
+            skyRefl += vec3(0.0, 0.68, 0.92) * pow(bayFacing, 2.2) * (1.0 - smoothstep(0.02, 0.32, rh)) * 0.42;
+
+            // Golden sunset specular glitter column
+            vec3 sDir = normalize(uSunDir);
+            float sunTight = pow(max(dot(reflDir, sDir), 0.0), 46.0);
+            float sunWide = pow(max(dot(reflDir, sDir), 0.0), 9.0);
+            skyRefl += vec3(1.0, 0.78, 0.34) * sunTight * 1.25;
+            skyRefl += vec3(1.0, 0.44, 0.18) * sunWide * 0.30;
+
+            // Smooth, liquid beat-reactive skyline building window reflections (anti-aliased for grazing angles)
+            vec2 projXZ = vAsphaltWPos.xz + reflDir.xz * (14.0 / max(reflDir.y, 0.18));
+            vec2 bldgCell = floor(projXZ * 0.036);
+            float bldgSeed = pfAsphHash21(bldgCell);
+            float bldgH = 0.09 + bldgSeed * 0.24;
+            float inSkyline = (1.0 - smoothstep(bldgH - 0.035, bldgH + 0.035, rh)) * smoothstep(0.008, 0.048, rh);
+
+            // Soft vertically-stretched neon reflection columns (no high-freq grazing moire)
+            float colWave = 0.5 + 0.5 * sin(projXZ.x * 0.22 + projXZ.y * 0.19 + rx * 9.0 + bldgSeed * 6.2831);
+            float winStreak = smoothstep(0.42, 0.88, colWave);
+            float tierWave = 0.5 + 0.5 * sin(rh * 26.0 + rz * 8.0 + bldgSeed * 9.42);
+            float winBand = mix(0.55, 1.0, smoothstep(0.28, 0.80, tierWave));
+            float winLit = winStreak * winBand * inSkyline * smoothstep(0.28, 0.62, pfAsphNoise(projXZ * 0.075));
+
+            float cPick = pfAsphHash21(bldgCell * 2.17 + vec2(11.3, 7.9));
+            vec3 winTint = cPick < 0.44
+              ? vec3(1.0, 0.80, 0.32)
+              : (cPick < 0.78 ? vec3(0.0, 0.92, 1.0) : (cPick < 0.92 ? vec3(1.0, 0.44, 0.14) : vec3(1.0, 0.22, 0.58)));
+            float beatEq = 1.0 + uBeat * (0.45 + 0.45 * uCombo) * step(0.40, pfAsphHash21(bldgCell * 1.3));
+            vec3 windowRefl = winTint * winLit * 0.68 * beatEq * (0.35 + 0.65 * asphDetailFade);
+
+            // Soft rooftop neon trim shimmer along reflected skyline crest
+            float crestLine = (1.0 - smoothstep(0.0, 0.028, abs(rh - bldgH))) * step(0.38, pfAsphHash21(bldgCell + 5.1));
+            windowRefl += winTint * crestLine * (0.32 + 0.22 * uBeat) * (0.4 + 0.6 * asphDetailFade);
+
+            // Pirate Radio Mast reflected cyan/orange streak in nearby puddles
+            vec2 toMast = uMastPos.xz - vAsphaltWPos.xz;
+            float mastDist = length(toMast);
+            vec2 mastDirXZ = toMast / max(mastDist, 1.0);
+            float mastAlign = pow(max(dot(reflXZDir, mastDirXZ), 0.0), 18.0);
+            float mastFalloff = exp(-mastDist * 0.0020);
+            vec3 mastRefl = mix(vec3(0.0, 0.92, 1.0), vec3(1.0, 0.46, 0.14), 0.35 + 0.35 * sin(uTime * 1.4))
+                          * mastAlign * mastFalloff * (0.62 + 0.48 * uBeat) * (1.0 - smoothstep(0.05, 0.55, rh));
+
+            // Local hoverboard plasma underglow reflection beneath courier
+            vec2 dPlayer = vAsphaltWPos.xz - uPlayerPos.xz;
+            float playerGlow = exp(-dot(dPlayer, dPlayer) * 0.026) * (0.30 + 0.70 * pfPuddle);
+            vec3 boardRefl = mix(vec3(0.0, 0.92, 1.0), vec3(1.0, 0.85, 0.25), uCombo * 0.55) * playerGlow * (0.30 + 0.18 * uBeat);
+
+            // Subtle sheen modulation across damp asphalt + crisp mirror pools
+            float sheenMod = 0.88 + 0.12 * sin(vAsphaltWPos.x * 0.08 - vAsphaltWPos.z * 0.06 + uTime * 0.65);
+            float puddleWeight = pfPuddle * fresnel * (0.82 + 0.18 * uBeat * uCombo) * sheenMod;
+            float dampSheen = pfDamp * (1.0 - pfPuddle) * fresnel * 0.22 * sheenMod;
+
+            vec3 combinedRefl = (skyRefl * 0.62 + windowRefl * 0.78 + mastRefl) * puddleWeight
+                              + skyRefl * 0.36 * dampSheen
+                              + boardRefl;
+            float reflFarFade = 1.0 - smoothstep(380.0, 1350.0, asphDist);
+            totalEmissiveRadiance += combinedRefl * reflFarFade;
+          }`
+        );
+    };
+    return mat;
+  }
+
   const flatLayerMat = (hex, order, extra = {}) =>
     new THREE.MeshStandardMaterial({
       color: hex,
@@ -1026,7 +1219,7 @@ export async function createPirateWorld({ THREE: InjectedTHREE, scene, onProgres
 
   const groundPlane = new THREE.Mesh(
     new THREE.PlaneGeometry(48000, 48000),
-    flatLayerMat('#130d26', 0)
+    applyWetAsphaltShader(flatLayerMat('#130d26', 0), 0.72)
   );
   groundPlane.rotation.x = -Math.PI / 2;
   groundPlane.position.set((bounds[0] + bounds[2]) * 0.5, -0.35, -(bounds[1] + bounds[3]) * 0.5);
@@ -1044,7 +1237,7 @@ export async function createPirateWorld({ THREE: InjectedTHREE, scene, onProgres
   addPolygonLayer(bundle.wetland, flatLayerMat('#132332', 1), 0.03);
   addPolygonLayer(bundle.parks, flatLayerMat('#142a2d', 2), 0.06);
   if (bundle.aero) {
-    addPolygonLayer(bundle.aero.aprons, flatLayerMat('#1b1933', 3), 0.08);
+    addPolygonLayer(bundle.aero.aprons, applyWetAsphaltShader(flatLayerMat('#1b1933', 3), 0.65), 0.08);
   }
 
   // Shimmering neon-dusk Bay & Shoreline Lake water
@@ -1118,7 +1311,13 @@ export async function createPirateWorld({ THREE: InjectedTHREE, scene, onProgres
     if (c !== 'cy') {
       group.add(new THREE.Mesh(buildRibbonGeometry(THREE, lines, w + 1.8, y), flatLayerMat(caseHex, 4 + idx * 2)));
     }
-    group.add(new THREE.Mesh(buildRibbonGeometry(THREE, lines, w, y + 0.015), flatLayerMat(fillHex, 5 + idx * 2, { roughness: 0.78 })));
+    const puddleAmt = c === 'cy' ? 0.55 : 1.0;
+    group.add(
+      new THREE.Mesh(
+        buildRibbonGeometry(THREE, lines, w, y + 0.015),
+        applyWetAsphaltShader(flatLayerMat(fillHex, 5 + idx * 2, { roughness: 0.78 }), puddleAmt)
+      )
+    );
   });
 
   if (bundle.streams && bundle.streams.length) {
@@ -1129,11 +1328,11 @@ export async function createPirateWorld({ THREE: InjectedTHREE, scene, onProgres
   }
   if (bundle.aero) {
     if (bundle.aero.taxiways && bundle.aero.taxiways.length) {
-      group.add(new THREE.Mesh(buildRibbonGeometry(THREE, bundle.aero.taxiways, 22, 0.10), flatLayerMat('#201d38', 3)));
+      group.add(new THREE.Mesh(buildRibbonGeometry(THREE, bundle.aero.taxiways, 22, 0.10), applyWetAsphaltShader(flatLayerMat('#201d38', 3), 0.65)));
     }
     if (bundle.aero.runways && bundle.aero.runways.length) {
       const rw = bundle.aero.runways.map((r) => ({ ...r, w: (r.w || 6) * 10 }));
-      group.add(new THREE.Mesh(buildRibbonGeometry(THREE, rw, 60, 0.11), flatLayerMat('#262342', 4)));
+      group.add(new THREE.Mesh(buildRibbonGeometry(THREE, rw, 60, 0.11), applyWetAsphaltShader(flatLayerMat('#262342', 4), 0.70)));
     }
   }
 
@@ -1229,6 +1428,114 @@ export async function createPirateWorld({ THREE: InjectedTHREE, scene, onProgres
     uBeat: { value: 0 },
     uCombo: { value: 0 },
   };
+
+  // Shared Volumetric Pirate-Radio Broadcast Light Beam shader factory
+  const beamSharedUniforms = {
+    uTime: { value: 0 },
+    uBeat: { value: 0 },
+    uCombo: { value: 0 },
+  };
+  const volumetricBeams = [];
+
+  function createVolumetricBeam({
+    parent,
+    x = 0,
+    y = 0,
+    z = 0,
+    length = 480,
+    bottomR = 1.8,
+    topR = 30.0,
+    colorHex = 0x00f0ff,
+    intensity = 0.34,
+    phase = 0,
+    yawSpeed = 0.24,
+    yawBase = 0,
+    tiltBase = 0.56,
+    tiltAmp = 0.18,
+    tiltSpeed = 0.38,
+  }) {
+    const pivot = new THREE.Group();
+    pivot.position.set(x, y, z);
+
+    const coneGeo = new THREE.CylinderGeometry(topR, bottomR, length, 24, 1, true);
+    if (typeof coneGeo.translate === 'function') {
+      coneGeo.translate(0, length * 0.5, 0);
+    }
+
+    const coneMat = new THREE.ShaderMaterial({
+      uniforms: {
+        uTime: beamSharedUniforms.uTime,
+        uBeat: beamSharedUniforms.uBeat,
+        uCombo: beamSharedUniforms.uCombo,
+        uColor: { value: new THREE.Color(colorHex) },
+        uIntensity: { value: intensity },
+        uPhase: { value: phase },
+      },
+      transparent: true,
+      depthWrite: false,
+      depthTest: true,
+      side: THREE.DoubleSide,
+      blending: THREE.AdditiveBlending,
+      fog: false,
+      vertexShader: `
+        varying vec2 vUv;
+        varying vec3 vNormalView;
+        varying vec3 vViewDir;
+        void main() {
+          vUv = uv;
+          vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
+          vNormalView = normalize(normalMatrix * normal);
+          vViewDir = normalize(-mvPos.xyz);
+          gl_Position = projectionMatrix * mvPos;
+        }
+      `,
+      fragmentShader: `
+        uniform float uTime;
+        uniform float uBeat;
+        uniform float uCombo;
+        uniform vec3 uColor;
+        uniform float uIntensity;
+        uniform float uPhase;
+        varying vec2 vUv;
+        varying vec3 vNormalView;
+        varying vec3 vViewDir;
+        void main() {
+          // Soft view-angle Fresnel edge fade: dissolves silhouette edges cleanly
+          float ndv = abs(dot(normalize(vNormalView), normalize(vViewDir)));
+          float edgeFade = pow(clamp(ndv, 0.0, 1.0), 1.45);
+
+          // Smooth axial / height attenuation from emitter into twilight sky
+          float emitterFade = smoothstep(0.0, 0.05, vUv.y);
+          float skyFade = pow(clamp(1.0 - vUv.y, 0.0, 1.0), 1.45);
+
+          // Traveling pirate-radio carrier waves & atmospheric dust striations
+          float wave = 0.84 + 0.16 * sin(vUv.y * 16.0 - uTime * 3.4 + uPhase);
+          float striation = 0.90 + 0.10 * sin(vUv.x * 18.84955 + uTime * 0.45 + uPhase);
+
+          // Smooth beat & broadcast-tier pulse
+          float beatSurge = 0.84 + uBeat * (0.52 + 0.34 * uCombo) + uCombo * 0.26;
+          float coreHot = exp(-vUv.y * 4.0);
+          vec3 col = mix(uColor, vec3(1.0, 0.97, 0.90), coreHot * 0.42);
+
+          float alpha = clamp(edgeFade * emitterFade * skyFade * wave * striation * uIntensity * beatSurge, 0.0, 0.92);
+          gl_FragColor = vec4(col, alpha);
+        }
+      `,
+    });
+
+    const coneMesh = new THREE.Mesh(coneGeo, coneMat);
+    coneMesh.frustumCulled = false;
+    pivot.add(coneMesh);
+    if (parent && typeof parent.add === 'function') {
+      parent.add(pivot);
+    }
+
+    const rec = { pivot, mesh: coneMesh, yawSpeed, yawBase, tiltBase, tiltAmp, tiltSpeed, phase };
+    pivot.rotation.y = yawBase;
+    pivot.rotation.z = tiltBase;
+    volumetricBeams.push(rec);
+    return rec;
+  }
 
   {
     const WALL_PALETTE = [
@@ -1347,6 +1654,23 @@ export async function createPirateWorld({ THREE: InjectedTHREE, scene, onProgres
           const spire = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.8, H + 12, 8), mastMat);
           spire.position.set(px * a, (H + 12) * 0.5, 0);
           tent.add(spire);
+          createVolumetricBeam({
+            parent: tent,
+            x: px * a,
+            y: H + 10.5,
+            z: 0,
+            length: 420,
+            bottomR: 1.7,
+            topR: 28.0,
+            colorHex: px < 0 ? 0x00f0ff : 0xff2e88,
+            intensity: 0.28,
+            phase: px < 0 ? 0.4 : 3.5,
+            yawSpeed: px < 0 ? 0.22 : -0.20,
+            yawBase: px < 0 ? 0.3 : 2.6,
+            tiltBase: 0.46,
+            tiltAmp: 0.16,
+            tiltSpeed: 0.34,
+          });
         }
         landmarkGroup.add(tent);
         return;
@@ -1738,6 +2062,105 @@ export async function createPirateWorld({ THREE: InjectedTHREE, scene, onProgres
       mastGroup.add(rMesh);
       mastWaveRings.push({ mesh: rMesh, mat: rMat, phaseOffset: i / 6 });
     }
+
+    // 6 Sweeping Volumetric Pirate-Radio Broadcast Light Beams cutting across the twilight sky
+    // Sky-deck upward searchlights (slice diagonally across the mid-sky right behind the Castro skyline)
+    createVolumetricBeam({
+      parent: mastGroup,
+      x: 3.4,
+      y: MAST_HUB.deckY + 0.8,
+      z: 3.4,
+      length: 540,
+      bottomR: 2.0,
+      topR: 34.0,
+      colorHex: 0x00f0ff,
+      intensity: 0.48,
+      phase: 0.4,
+      yawSpeed: 0.24,
+      yawBase: -0.35,
+      tiltBase: 0.88,
+      tiltAmp: 0.16,
+      tiltSpeed: 0.36,
+    });
+    createVolumetricBeam({
+      parent: mastGroup,
+      x: -3.4,
+      y: MAST_HUB.deckY + 0.8,
+      z: -3.4,
+      length: 520,
+      bottomR: 2.0,
+      topR: 32.0,
+      colorHex: 0xffe042,
+      intensity: 0.44,
+      phase: 2.1,
+      yawSpeed: -0.21,
+      yawBase: 2.65,
+      tiltBase: 0.94,
+      tiltAmp: 0.15,
+      tiltSpeed: 0.31,
+    });
+    // Mid-mast sweeping atomic-orange & electric-magenta broadcast cones
+    createVolumetricBeam({
+      parent: mastGroup,
+      y: H * 0.48,
+      length: 500,
+      bottomR: 1.9,
+      topR: 32.0,
+      colorHex: 0xff6b1a,
+      intensity: 0.42,
+      phase: 3.4,
+      yawSpeed: 0.18,
+      yawBase: 0.65,
+      tiltBase: 1.02,
+      tiltAmp: 0.14,
+      tiltSpeed: 0.29,
+    });
+    createVolumetricBeam({
+      parent: mastGroup,
+      y: H * 0.68,
+      length: 480,
+      bottomR: 1.8,
+      topR: 29.0,
+      colorHex: 0xff2e88,
+      intensity: 0.38,
+      phase: 4.8,
+      yawSpeed: -0.22,
+      yawBase: 3.55,
+      tiltBase: 1.06,
+      tiltAmp: 0.14,
+      tiltSpeed: 0.27,
+    });
+    // Summit wide-fan skyward cyan + yellow pirate carrier beams
+    createVolumetricBeam({
+      parent: mastGroup,
+      y: H - 1.5,
+      length: 560,
+      bottomR: 2.2,
+      topR: 36.0,
+      colorHex: 0x00f0ff,
+      intensity: 0.44,
+      phase: 0.0,
+      yawSpeed: 0.26,
+      yawBase: 0.35,
+      tiltBase: 0.78,
+      tiltAmp: 0.18,
+      tiltSpeed: 0.40,
+    });
+    createVolumetricBeam({
+      parent: mastGroup,
+      y: H - 2.0,
+      length: 460,
+      bottomR: 2.2,
+      topR: 22.0,
+      colorHex: 0x00f0ff,
+      intensity: 0.28,
+      phase: 2.4,
+      yawSpeed: 0.08,
+      yawBase: 0.0,
+      tiltBase: 0.06,
+      tiltAmp: 0.03,
+      tiltSpeed: 0.22,
+    });
   }
 
   // ------------------------------------------------------------------
@@ -2385,13 +2808,27 @@ export async function createPirateWorld({ THREE: InjectedTHREE, scene, onProgres
     // Keep sky dome centered around rider so horizon never shifts
     if (playerPos && Number.isFinite(playerPos.x) && Number.isFinite(playerPos.z)) {
       skyDome.position.set(playerPos.x, 0, playerPos.z);
+      asphaltUniforms.uPlayerPos.value.set(playerPos.x, Number.isFinite(playerPos.y) ? playerPos.y : 0, playerPos.z);
     }
 
     skyUniforms.uTime.value = safeElapsed;
     buildingUniforms.uTime.value = safeElapsed;
     buildingUniforms.uBeat.value = beatPulse;
     buildingUniforms.uCombo.value = tier / 3;
+    asphaltUniforms.uTime.value = safeElapsed;
+    asphaltUniforms.uBeat.value = beatPulse;
+    asphaltUniforms.uCombo.value = tier / 3;
+    beamSharedUniforms.uTime.value = safeElapsed;
+    beamSharedUniforms.uBeat.value = beatPulse;
+    beamSharedUniforms.uCombo.value = tier / 3;
     if (waterUniforms) waterUniforms.uTime.value = safeElapsed;
+
+    // Sweep volumetric pirate-radio broadcast beams smoothly across twilight sky
+    for (let i = 0; i < volumetricBeams.length; i++) {
+      const b = volumetricBeams[i];
+      b.pivot.rotation.y = b.yawBase + safeElapsed * b.yawSpeed;
+      b.pivot.rotation.z = b.tiltBase + Math.sin(safeElapsed * b.tiltSpeed + b.phase) * b.tiltAmp;
+    }
 
     // Pulse neon grind rails with combo tier & beat
     const railBoost = 1.95 + tier * 0.32 + beatPulse * (0.35 + tier * 0.18);

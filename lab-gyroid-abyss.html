@@ -1,0 +1,511 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Gyroid Abyss — Neon 4 Zero-Blender SDF Megacavern &amp; Sonar Lab | bevelez.ai</title>
+  <meta name="description" content="Gyroid Abyss — Interactive zero-Blender WebGL2 hybrid gl_FragDepth SDF raymarched abyssal megacavern with live expanding topographic sonar contour waves, twin volumetric floodlights, Voronoi caustics, and 6,000 marine snow bokeh particles." />
+  <meta name="theme-color" content="#030a10" />
+  <link rel="canonical" href="https://bevelez.ai/lab-gyroid-abyss.html" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23030a10'/%3E%3Ccircle cx='32' cy='32' r='23' fill='none' stroke='%2345ecff' stroke-width='2' opacity='0.45'/%3E%3Ccircle cx='32' cy='32' r='15' fill='none' stroke='%2345ecff' stroke-width='2.4'/%3E%3Ccircle cx='32' cy='32' r='7' fill='none' stroke='%23ffae3c' stroke-width='2.2'/%3E%3Ccircle cx='32' cy='32' r='2.5' fill='%2345ecff'/%3E%3C/svg%3E" />
+
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="bevelez.ai" />
+  <meta property="og:title" content="Gyroid Abyss — Zero-Blender SDF Megacavern &amp; Sonar Lab | bevelez.ai" />
+  <meta property="og:description" content="Zero polygons, zero Blender, zero textures. Drift through an infinite organic-monolith SDF abyss with hybrid gl_FragDepth occlusion, mouse-aimed volumetric floodlights, and live expanding topographic sonar waves at 60fps." />
+  <meta property="og:url" content="https://bevelez.ai/lab-gyroid-abyss.html" />
+  <meta property="og:image" content="https://bevelez.ai/assets/og-cover.jpg" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:site" content="@bevelez" />
+  <meta name="twitter:title" content="Gyroid Abyss — Zero-Blender SDF Megacavern &amp; Sonar Lab" />
+  <meta name="twitter:description" content="Pure-code Three.js + GLSL3 hybrid gl_FragDepth SDF cavern: click anywhere to fire glowing cyan-amber topographic sonar contour pulses through impossible organic arches at 60fps." />
+  <meta name="twitter:image" content="https://bevelez.ai/assets/og-cover.jpg" />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400&family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+
+  <style>
+    :root {
+      --bg: #02080d;
+      --glass: rgba(5, 14, 21, 0.56);
+      --glass-strong: rgba(6, 18, 28, 0.82);
+      --border: rgba(78, 224, 245, 0.19);
+      --border-strong: rgba(78, 224, 245, 0.48);
+      --cyan: #45ecff;
+      --cyan-bright: #a8f8ff;
+      --amber: #ffae3c;
+      --ink: #eef7fa;
+      --muted: rgba(224, 242, 248, 0.62);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: none;
+    }
+
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+      cursor: crosshair;
+    }
+
+    #canvas-container:active {
+      cursor: grabbing;
+    }
+
+    #canvas-container canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* Glassmorphic Abyssal Lab HUD */
+    #hud-root {
+      position: fixed;
+      inset: 0;
+      z-index: 10;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 20px 24px 22px;
+      transition: opacity 0.35s ease, transform 0.35s ease;
+    }
+
+    #hud-root.hud-hidden {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+
+    #hud-root.hud-hidden * {
+      pointer-events: none !important;
+    }
+
+    .hud-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .top-left {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      pointer-events: auto;
+    }
+
+    .nav-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .glass-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 14px;
+      border-radius: 999px;
+      background: var(--glass);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      color: var(--ink);
+      text-decoration: none;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.68rem;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      cursor: pointer;
+      transition: border-color 0.2s ease, background 0.2s ease, transform 0.2s ease, color 0.2s ease;
+    }
+
+    .glass-pill:hover {
+      border-color: var(--border-strong);
+      background: var(--glass-strong);
+      color: var(--cyan-bright);
+    }
+
+    .glass-pill.active-pill {
+      border-color: rgba(69, 236, 255, 0.45);
+      color: var(--cyan-bright);
+    }
+
+    .cta-pill {
+      background: linear-gradient(135deg, rgba(69, 236, 255, 0.24), rgba(255, 174, 60, 0.18));
+      border-color: rgba(69, 236, 255, 0.56);
+      color: var(--cyan-bright);
+      font-weight: 600;
+      box-shadow: 0 6px 24px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(168, 248, 255, 0.22);
+    }
+
+    .cta-pill:hover {
+      background: linear-gradient(135deg, rgba(69, 236, 255, 0.36), rgba(255, 174, 60, 0.28));
+      border-color: var(--cyan-bright);
+      transform: translateY(-1px);
+    }
+
+    .title-card {
+      padding: 12px 16px;
+      border-radius: 14px;
+      background: var(--glass);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      max-width: 356px;
+    }
+
+    .eyebrow {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.62rem;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--cyan);
+      margin-bottom: 3px;
+    }
+
+    .work-title {
+      font-family: 'Cormorant Garamond', Georgia, serif;
+      font-size: 1.76rem;
+      font-weight: 500;
+      letter-spacing: 0.03em;
+      line-height: 1.05;
+      color: var(--ink);
+    }
+
+    .work-sub {
+      margin-top: 5px;
+      font-size: 0.72rem;
+      line-height: 1.42;
+      color: var(--muted);
+    }
+
+    .top-right {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      pointer-events: auto;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+
+    .telemetry-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      padding: 7px 12px;
+      border-radius: 999px;
+      background: var(--glass);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.63rem;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+    }
+
+    .telemetry-chip .dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--cyan);
+      box-shadow: 0 0 9px var(--cyan);
+    }
+
+    /* Bottom Controls Dock */
+    .hud-bottom {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .controls-dock {
+      pointer-events: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      padding: 15px 18px;
+      border-radius: 16px;
+      background: var(--glass);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      width: min(430px, 100%);
+      box-shadow: 0 12px 38px rgba(0, 0, 0, 0.44);
+    }
+
+    .mood-bar {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+    }
+
+    .mood-btn {
+      padding: 7px 8px;
+      border-radius: 9px;
+      border: 1px solid rgba(78, 224, 245, 0.16);
+      background: rgba(255, 255, 255, 0.03);
+      color: var(--muted);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.62rem;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .mood-btn:hover {
+      border-color: rgba(78, 224, 245, 0.4);
+      color: var(--ink);
+    }
+
+    .mood-btn.active {
+      background: rgba(69, 236, 255, 0.18);
+      border-color: rgba(69, 236, 255, 0.64);
+      color: var(--cyan-bright);
+    }
+
+    .slider-group {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .slider-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.64rem;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    .slider-val {
+      color: var(--cyan-bright);
+      font-weight: 500;
+    }
+
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 4px;
+      border-radius: 999px;
+      background: rgba(168, 248, 255, 0.16);
+      outline: none;
+      cursor: pointer;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: var(--cyan-bright);
+      border: 2px solid #04131d;
+      box-shadow: 0 0 11px rgba(69, 236, 255, 0.72);
+      transition: transform 0.15s ease;
+    }
+
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.16);
+    }
+
+    .dock-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding-top: 6px;
+      border-top: 1px solid rgba(78, 224, 245, 0.12);
+    }
+
+    .hint-text {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.59rem;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      line-height: 1.48;
+    }
+
+    .sonar-btn {
+      padding: 7px 14px;
+      border-radius: 9px;
+      border: 1px solid rgba(255, 174, 60, 0.55);
+      background: linear-gradient(135deg, rgba(69, 236, 255, 0.2), rgba(255, 174, 60, 0.2));
+      color: #ffe3b0;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.64rem;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.2s ease;
+    }
+
+    .sonar-btn:hover {
+      background: linear-gradient(135deg, rgba(69, 236, 255, 0.34), rgba(255, 174, 60, 0.32));
+      border-color: var(--amber);
+      transform: translateY(-1px);
+    }
+
+    .stack-badges {
+      pointer-events: none;
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+
+    .stack-tag {
+      padding: 5px 10px;
+      border-radius: 999px;
+      background: rgba(4, 12, 18, 0.52);
+      border: 1px solid rgba(78, 224, 245, 0.14);
+      backdrop-filter: blur(10px);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.59rem;
+      letter-spacing: 0.08em;
+      color: rgba(224, 242, 248, 0.58);
+      text-transform: uppercase;
+    }
+
+    #btn-show-hud {
+      position: fixed;
+      right: 20px;
+      bottom: 20px;
+      z-index: 20;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s ease;
+    }
+
+    #btn-show-hud.visible {
+      opacity: 0.88;
+      pointer-events: auto;
+    }
+
+    @media (max-width: 720px) {
+      #hud-root {
+        padding: 14px;
+      }
+      .title-card,
+      .stack-badges {
+        display: none;
+      }
+      .controls-dock {
+        width: 100%;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="canvas-container" aria-label="Gyroid Abyss interactive zero-polygon SDF megacavern"></div>
+
+  <div id="hud-root">
+    <header class="hud-top">
+      <div class="top-left">
+        <div class="nav-row">
+          <a class="glass-pill" href="./vault.html">← Archive</a>
+          <div class="telemetry-chip">
+            <span class="dot"></span>
+            <span id="stat-fps">60 FPS</span>
+            <span>·</span>
+            <span id="stat-waves">52 RAY STEPS</span>
+          </div>
+        </div>
+        <div class="title-card">
+          <div class="eyebrow">Neon 4 Pure-Shader Lab // 03</div>
+          <h1 class="work-title">Gyroid Abyss</h1>
+          <p class="work-sub">
+            Zero-polygon hybrid <code style="color:#a8f8ff;">gl_FragDepth</code> SDF megacavern — organic obsidian arches, sunken monoliths &amp; expanding topographic sonar contour waves.
+          </p>
+        </div>
+      </div>
+
+      <div class="top-right">
+        <button id="btn-drift" class="glass-pill active-pill" type="button">Drift: Auto</button>
+        <button id="btn-mute" class="glass-pill" type="button">Audio: On</button>
+        <a class="glass-pill cta-pill" href="./hadal.html">Dive HADAL →</a>
+        <button id="btn-hide-hud" class="glass-pill" type="button" title="Toggle HUD (H)">HUD [H]</button>
+      </div>
+    </header>
+
+    <footer class="hud-bottom">
+      <section class="controls-dock" aria-label="SDF Cavern and Sonar Controls">
+        <div class="mood-bar" role="group" aria-label="Depth Fog Tint Presets">
+          <button class="mood-btn active" type="button" data-mood="sunlit">Sunlit Trench</button>
+          <button class="mood-btn" type="button" data-mood="midnight">Midnight Abyss</button>
+          <button class="mood-btn" type="button" data-mood="biolum">Bioluminescent</button>
+        </div>
+
+        <div class="slider-group">
+          <div class="slider-head">
+            <label for="warp-slider">Gyroid Warp / Organic Scale</label>
+            <span class="slider-val" id="warp-val">45%</span>
+          </div>
+          <input id="warp-slider" type="range" min="0" max="1" step="0.01" value="0.45" />
+        </div>
+
+        <div class="slider-group">
+          <div class="slider-head">
+            <label for="flood-slider">Floodlight Intensity</label>
+            <span class="slider-val" id="flood-val">115%</span>
+          </div>
+          <input id="flood-slider" type="range" min="0" max="1.8" step="0.02" value="1.15" />
+        </div>
+
+        <div class="dock-footer">
+          <span class="hint-text">CLICK / SPACE SONAR · MOVE AIM LIGHTS · DRAG LOOK · H HIDE</span>
+          <button id="btn-sonar" class="sonar-btn" type="button">Sonar Pulse</button>
+        </div>
+      </section>
+
+      <div class="stack-badges">
+        <span class="stack-tag">Zero Polygons</span>
+        <span class="stack-tag">gl_FragDepth SDF</span>
+        <span class="stack-tag">64³ Detail 3D Tex</span>
+        <span class="stack-tag">6K Bokeh Snow</span>
+      </div>
+    </footer>
+  </div>
+
+  <button id="btn-show-hud" class="glass-pill" type="button">Show HUD [H]</button>
+
+  <script type="module" src="./hadal/lab-main.js"></script>
+</body>
+</html>

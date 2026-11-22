@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>VI. Passacaglia — Suite No. 7 in G Minor, HWV 432/6</title>
   <meta name="description" content="A visual story of a life in 3D Spatio-Temporal Fourier curves set to Handel's Passacaglia in G Minor, HWV 432/6." />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23020716'/%3E%3Ccircle cx='32' cy='32' r='20' fill='none' stroke='%235bc4ff' stroke-width='2.5' opacity='0.85'/%3E%3Ccircle cx='38' cy='26' r='10' fill='none' stroke='%23eab658' stroke-width='2.5'/%3E%3Ccircle cx='45' cy='21' r='3.5' fill='%23e8f4ff'/%3E%3C/svg%3E" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link rel="preload" href="./assets/passacaglia.mp3?v=16" as="audio" type="audio/mpeg" />
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Inter:wght@300;400;500&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
 
   <style>
@@ -51,13 +51,13 @@
       cursor: grabbing;
     }
 
-    /* Subtle radial cosmos vignette matching the inspiration frames */
+    /* Subtle radial cosmos vignette complementing the nebula dome & obsidian mirror */
     .vignette {
       position: fixed;
       inset: 0;
       z-index: 2;
       pointer-events: none;
-      background: radial-gradient(ellipse at 50% 44%, transparent 38%, rgba(1, 4, 14, 0.78) 100%);
+      background: radial-gradient(ellipse at 50% 46%, transparent 48%, rgba(1, 4, 14, 0.48) 100%);
     }
 
     /* Subtle floating invitation before first audio interaction */
@@ -480,6 +480,6 @@
 
   <audio id="passacaglia-audio" src="./assets/passacaglia.mp3?v=16" preload="auto" playsinline webkit-playsinline></audio>
   <script src="./passacaglia-scenes.js?v=16"></script>
-  <script type="module" src="./passacaglia.js?v=16"></script>
+  <script type="module" src="./passacaglia.js?v=17"></script>
 </body>
 </html>

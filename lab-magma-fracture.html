@@ -1,0 +1,474 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>MAGMA FRACTURE · Neon 4 Volcanic &amp; Glacier Shader Lab — bevelez.ai</title>
+  <meta name="description" content="Zero-Blender, zero-texture real-time GLSL living crust showcase: press and drag directly across 3D Voronoi basalt plates to melt 1200°C blackbody magma with parallax crevices, rising embers & heat shimmer — or flip to Refractive Glacier Mode." />
+  <meta name="theme-color" content="#0b0709" />
+  <link rel="canonical" href="https://bevelez.ai/lab-magma-fracture.html" />
+
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="bevelez.ai" />
+  <meta property="og:title" content="MAGMA FRACTURE — Zero-Blender Living Basalt &amp; Glacier Shader Lab · bevelez.ai" />
+  <meta property="og:description" content="Drag across 3D Voronoi basalt plates to fracture and melt 1200°C blackbody magma with 10-step parallax crevices &amp; heat shimmer, quench lava with Cryo-Foam, or switch into deep Refractive Glacier Mode — 100% pure GLSL." />
+  <meta property="og:url" content="https://bevelez.ai/lab-magma-fracture.html" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:site" content="@bevelez" />
+  <meta name="twitter:title" content="MAGMA FRACTURE — Zero-Blender Voronoi Magma &amp; Glacier Shader Lab" />
+  <meta name="twitter:description" content="Press &amp; drag directly on 3D basalt plates to melt 1200°C blackbody magma, quench into obsidian glass, or flip 1 toggle to Refractive Glacier Mode at 60fps in Chrome." />
+
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3CradialGradient id='m' cx='50%25' cy='50%25' r='55%25'%3E%3Cstop offset='0%25' stop-color='%23fff2b2'/%3E%3Cstop offset='42%25' stop-color='%23ff6214'/%3E%3Cstop offset='100%25' stop-color='%2316090c'/%3E%3C/radialGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='13' fill='%2312090d' stroke='%23ff6b26' stroke-width='2.2'/%3E%3Cpolygon points='32,9 53,21 53,43 32,55 11,43 11,21' fill='url(%23m)'/%3E%3Cpath d='M32 9 L32 32 L53 43 M32 32 L11 43 M32 32 L42 15' fill='none' stroke='%23141115' stroke-width='4.5' stroke-linejoin='round'/%3E%3Cpath d='M32 9 L32 32 L53 43 M32 32 L11 43' fill='none' stroke='%23ffd27d' stroke-width='1.5' stroke-linecap='round'/%3E%3C/svg%3E" />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+
+  <style>
+    :root {
+      --glass-bg: rgba(16, 10, 12, 0.64);
+      --glass-bg-strong: rgba(18, 11, 13, 0.82);
+      --glass-border: rgba(255, 178, 132, 0.18);
+      --glass-border-hi: rgba(255, 124, 52, 0.58);
+      --ink: #f6efe9;
+      --ink-muted: rgba(235, 210, 196, 0.68);
+      --accent: #ff742e;
+      --accent-glow: rgba(255, 116, 46, 0.45);
+      --cryo: #4ee2ff;
+      --serif: 'Cormorant Garamond', Georgia, serif;
+      --sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      --mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+    }
+
+    html.glacier-theme {
+      --glass-bg: rgba(7, 16, 28, 0.64);
+      --glass-bg-strong: rgba(8, 20, 34, 0.84);
+      --glass-border: rgba(130, 224, 255, 0.22);
+      --glass-border-hi: rgba(78, 226, 255, 0.62);
+      --ink: #ecf7ff;
+      --ink-muted: rgba(190, 226, 248, 0.70);
+      --accent: #4ee2ff;
+      --accent-glow: rgba(78, 226, 255, 0.45);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #0b0709;
+      color: var(--ink);
+      font-family: var(--sans);
+      -webkit-font-smoothing: antialiased;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: none;
+    }
+
+    #three-stage {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+      cursor: crosshair;
+    }
+
+    #hud-root {
+      position: fixed;
+      inset: 0;
+      z-index: 10;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 18px 22px 22px;
+      transition: opacity 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    #hud-root.hud-hidden { opacity: 0; }
+    #hud-root.hud-hidden * { pointer-events: none !important; }
+
+    .top-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .top-left, .top-right {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      flex-wrap: wrap;
+    }
+
+    .glass-pill {
+      pointer-events: auto;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 8px 14px;
+      border-radius: 999px;
+      background: var(--glass-bg);
+      backdrop-filter: blur(16px) saturate(145%);
+      -webkit-backdrop-filter: blur(16px) saturate(145%);
+      border: 1px solid var(--glass-border);
+      color: var(--ink);
+      text-decoration: none;
+      font-family: var(--mono);
+      font-size: 0.71rem;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      transition: border-color 0.2s ease, background 0.2s ease, transform 0.16s ease, color 0.2s ease;
+      cursor: pointer;
+    }
+    .glass-pill:hover {
+      border-color: var(--glass-border-hi);
+      background: var(--glass-bg-strong);
+      transform: translateY(-1px);
+    }
+    .glass-pill.active {
+      border-color: var(--glass-border-hi);
+      color: var(--accent);
+      background: var(--glass-bg-strong);
+    }
+
+    .title-pill {
+      pointer-events: auto;
+      display: inline-flex;
+      align-items: baseline;
+      gap: 10px;
+      padding: 7px 16px;
+      border-radius: 999px;
+      background: var(--glass-bg);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid var(--glass-border);
+    }
+    .title-pill .lab-tag {
+      font-family: var(--mono);
+      font-size: 0.64rem;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--accent);
+    }
+    .title-pill .lab-name {
+      font-family: var(--serif);
+      font-size: 1.15rem;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      color: var(--ink);
+    }
+
+    .cta-pill {
+      background: linear-gradient(135deg, rgba(236, 82, 24, 0.92), rgba(188, 38, 16, 0.94));
+      border-color: rgba(255, 184, 128, 0.60);
+      color: #fff8f2;
+      font-weight: 600;
+      box-shadow: 0 8px 24px rgba(236, 76, 22, 0.36);
+    }
+    .cta-pill:hover {
+      background: linear-gradient(135deg, rgba(250, 96, 32, 0.98), rgba(208, 46, 18, 0.98));
+      border-color: rgba(255, 212, 174, 0.85);
+      box-shadow: 0 10px 28px rgba(248, 86, 24, 0.52);
+    }
+
+    #fps-badge {
+      cursor: default;
+      color: var(--ink-muted);
+    }
+
+    .bottom-row {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .control-dock {
+      pointer-events: auto;
+      width: min(396px, calc(100vw - 44px));
+      padding: 16px 18px 15px;
+      border-radius: 18px;
+      background: var(--glass-bg);
+      backdrop-filter: blur(20px) saturate(150%);
+      -webkit-backdrop-filter: blur(20px) saturate(150%);
+      border: 1px solid var(--glass-border);
+      box-shadow: 0 18px 48px rgba(0, 0, 0, 0.46), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+      display: flex;
+      flex-direction: column;
+      gap: 13px;
+      transition: background 0.35s ease, border-color 0.35s ease;
+    }
+
+    .dock-subtitle {
+      font-family: var(--mono);
+      font-size: 0.63rem;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--ink-muted);
+    }
+
+    /* Basalt Magma <-> Refractive Glacier Mode Switch */
+    .mode-switch {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      padding: 4px;
+      border-radius: 12px;
+      background: rgba(0, 0, 0, 0.34);
+      border: 1px solid var(--glass-border);
+    }
+    .mode-btn {
+      padding: 8px 10px;
+      border-radius: 9px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--ink-muted);
+      font-family: var(--mono);
+      font-size: 0.67rem;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+    .mode-btn:hover { color: var(--ink); }
+    #btn-mode-magma.active {
+      background: linear-gradient(135deg, rgba(255, 112, 36, 0.92), rgba(204, 42, 16, 0.92));
+      color: #fff8f2;
+      box-shadow: 0 4px 16px rgba(255, 92, 28, 0.42);
+    }
+    #btn-mode-glacier.active {
+      background: linear-gradient(135deg, rgba(58, 214, 255, 0.92), rgba(20, 126, 214, 0.94));
+      color: #041320;
+      box-shadow: 0 4px 16px rgba(58, 214, 255, 0.42);
+    }
+
+    .slider-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .slider-label {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-family: var(--mono);
+      font-size: 0.67rem;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--ink-muted);
+    }
+    .slider-label strong {
+      color: var(--ink);
+      font-weight: 500;
+    }
+
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 5px;
+      border-radius: 999px;
+      background: rgba(255, 224, 205, 0.16);
+      outline: none;
+      cursor: pointer;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 15px;
+      height: 15px;
+      border-radius: 50%;
+      background: var(--ink);
+      border: 2px solid var(--accent);
+      box-shadow: 0 0 12px var(--accent-glow);
+      transition: transform 0.15s ease;
+    }
+    input[type="range"]::-webkit-slider-thumb:hover { transform: scale(1.18); }
+
+    .tool-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+    }
+    .tool-btn {
+      padding: 7px 6px;
+      border-radius: 9px;
+      border: 1px solid var(--glass-border);
+      background: rgba(255, 255, 255, 0.04);
+      color: var(--ink-muted);
+      font-family: var(--mono);
+      font-size: 0.62rem;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      cursor: pointer;
+      transition: all 0.18s ease;
+    }
+    .tool-btn:hover { color: var(--ink); background: rgba(255, 255, 255, 0.09); }
+    .tool-btn.active {
+      color: #0c090a;
+      background: var(--accent);
+      border-color: var(--accent);
+      font-weight: 600;
+    }
+    #btn-tool-cryo.active {
+      background: var(--cryo);
+      border-color: var(--cryo);
+      color: #041520;
+    }
+
+    .pulse-btn {
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--glass-border-hi);
+      background: rgba(255, 116, 46, 0.16);
+      color: var(--ink);
+      font-family: var(--mono);
+      font-size: 0.70rem;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      cursor: pointer;
+      transition: all 0.18s ease;
+    }
+    .pulse-btn:hover {
+      background: rgba(255, 116, 46, 0.28);
+      transform: translateY(-1px);
+    }
+    html.glacier-theme .pulse-btn {
+      background: rgba(78, 226, 255, 0.16);
+    }
+    html.glacier-theme .pulse-btn:hover {
+      background: rgba(78, 226, 255, 0.28);
+    }
+
+    .hint-card {
+      pointer-events: auto;
+      padding: 10px 14px;
+      border-radius: 12px;
+      background: var(--glass-bg);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid var(--glass-border);
+      font-family: var(--mono);
+      font-size: 0.65rem;
+      line-height: 1.58;
+      color: var(--ink-muted);
+      letter-spacing: 0.03em;
+      max-width: 335px;
+    }
+    .hint-card strong { color: var(--ink); font-weight: 500; }
+
+    #hud-toast {
+      position: fixed;
+      top: 74px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-6px);
+      z-index: 20;
+      padding: 8px 16px;
+      border-radius: 999px;
+      background: rgba(14, 9, 11, 0.86);
+      backdrop-filter: blur(14px);
+      border: 1px solid var(--glass-border-hi);
+      font-family: var(--mono);
+      font-size: 0.71rem;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--accent);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.24s ease, transform 0.24s ease;
+    }
+    #hud-toast.visible {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    @media (max-width: 720px) {
+      #hud-root { padding: 12px 12px 16px; }
+      .hint-card { display: none; }
+      .title-pill .lab-tag { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <div id="three-stage"></div>
+  <div id="hud-toast" role="status" aria-live="polite"></div>
+
+  <div id="hud-root">
+    <header class="top-bar">
+      <div class="top-left">
+        <a class="glass-pill" href="./vault.html">← Archive</a>
+        <div class="title-pill">
+          <span class="lab-tag">NEON 4 SHADER LAB</span>
+          <span class="lab-name">MAGMA FRACTURE</span>
+        </div>
+      </div>
+
+      <div class="top-right">
+        <span class="glass-pill" id="fps-badge">60 FPS · 1180°C</span>
+        <button class="glass-pill" id="btn-audio" type="button">SOUND OFF</button>
+        <button class="glass-pill" id="btn-hide-hud" type="button" title="Toggle HUD (H)">HUD [H]</button>
+        <a class="glass-pill cta-pill" href="./caldera-1200.html">DRIVE CALDERA 1200 →</a>
+      </div>
+    </header>
+
+    <footer class="bottom-row">
+      <section class="control-dock" aria-label="Living Crust Shader Controls">
+        <span class="dock-subtitle">Zero-Blender · Voronoi POM + 1200°C Blackbody Radiation</span>
+
+        <div class="mode-switch" role="group" aria-label="Shader Material Mode">
+          <button class="mode-btn active" id="btn-mode-magma" type="button">Basalt Magma</button>
+          <button class="mode-btn" id="btn-mode-glacier" type="button">Refractive Glacier</button>
+        </div>
+
+        <div class="slider-group">
+          <div class="slider-label">
+            <span>Crust Temperature</span>
+            <strong id="temp-val">655°C · CHARRED</strong>
+          </div>
+          <input id="temp-slider" type="range" min="0.05" max="0.95" step="0.01" value="0.36" />
+        </div>
+
+        <div class="slider-group">
+          <div class="slider-label">
+            <span>Fracture Scale</span>
+            <strong id="scale-val">0.30× · TECTONIC</strong>
+          </div>
+          <input id="scale-slider" type="range" min="0.14" max="0.54" step="0.01" value="0.30" />
+        </div>
+
+        <div class="tool-row" role="group" aria-label="Interaction Brush">
+          <button class="tool-btn active" id="btn-tool-melt" type="button">Melt / Fracture</button>
+          <button class="tool-btn" id="btn-tool-cryo" type="button">Cryo-Foam</button>
+          <button class="tool-btn" id="btn-tool-orbit" type="button">360° Orbit</button>
+        </div>
+
+        <button class="pulse-btn" id="btn-erupt" type="button">▲ Eruption Pulse [Space]</button>
+      </section>
+
+      <aside class="hint-card">
+        <strong>Drag</strong> basalt slab to superheat &amp; melt 1200°C Voronoi plates.<br />
+        <strong>Right-Click</strong> or <strong>Shift+Drag</strong> to blast Cryo-Foam obsidian.<br />
+        <strong>Drag sky / Scroll</strong> to orbit · <strong>G</strong> Glacier Mode · <strong>H</strong> Hide HUD.
+      </aside>
+    </footer>
+  </div>
+
+  <script type="module" src="./caldera-1200/lab-main.js"></script>
+</body>
+</html>

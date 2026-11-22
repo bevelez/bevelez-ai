@@ -15,6 +15,8 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { Reflector } from 'three/addons/objects/Reflector.js';
 
 // ============================================================================
 // 1. STORY CHAPTERS TIMELINE (0:00 - 2:23.5, zero leading dead air)
@@ -589,18 +591,19 @@ function sampleSceneIntoBuffer(sceneKey, localProgress, timeSec, outXYZ, outPen)
 
 const container = document.getElementById('canvas-container');
 const isMobileDevice = window.innerWidth < 860 || (navigator.maxTouchPoints > 0 && window.innerWidth < 1024);
+const cappedDpr = Math.min(window.devicePixelRatio || 1, isMobileDevice ? 1.25 : 1.5);
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, isMobileDevice ? 1.35 : 2));
+renderer.setPixelRatio(cappedDpr);
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.02;
+renderer.toneMappingExposure = 1.12;
 container.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x020716);
+scene.background = new THREE.Color(0x020612);
 
 // Subtle, balanced camera elevation centered at X=0
-const camera = new THREE.PerspectiveCamera(36, window.innerWidth / window.innerHeight, 0.1, 100);
+const camera = new THREE.PerspectiveCamera(36, window.innerWidth / window.innerHeight, 0.1, 140);
 camera.position.set(0.0, 1.18, 6.05);
 
 const controls = new OrbitControls(camera, renderer.domElement);
@@ -609,42 +612,197 @@ controls.dampingFactor = 0.05;
 controls.enablePan = false;
 controls.minDistance = 3.8;
 controls.maxDistance = 9.5;
-controls.maxPolarAngle = Math.PI * 0.60;
+controls.maxPolarAngle = Math.PI * 0.525;
 controls.minPolarAngle = Math.PI * 0.24;
 controls.target.set(0, -0.05, 0);
 
-const composer = new EffectComposer(renderer);
+const composerTarget = new THREE.WebGLRenderTarget(
+  Math.max(1, Math.floor(window.innerWidth * cappedDpr)),
+  Math.max(1, Math.floor(window.innerHeight * cappedDpr)),
+  {
+    type: THREE.HalfFloatType,
+    samples: renderer.capabilities.isWebGL2 ? 4 : 0
+  }
+);
+const composer = new EffectComposer(renderer, composerTarget);
+composer.setPixelRatio(cappedDpr);
+composer.setSize(window.innerWidth, window.innerHeight);
 composer.addPass(new RenderPass(scene, camera));
-const bloomScale = isMobileDevice ? 0.5 : 1.0;
+const bloomScale = isMobileDevice ? 0.5 : 0.75;
 const bloomPass = new UnrealBloomPass(
-  new THREE.Vector2(window.innerWidth * bloomScale, window.innerHeight * bloomScale),
-  0.50,
-  0.40,
-  0.24
+  new THREE.Vector2(Math.floor(window.innerWidth * bloomScale), Math.floor(window.innerHeight * bloomScale)),
+  0.46,
+  0.42,
+  0.52
 );
 composer.addPass(bloomPass);
+composer.addPass(new OutputPass());
 
-// Quiet background starfield
-const starsCount = 120;
+// Deep Volumetric Nocturnal Nebula & Celestial Aurora Backdrop Shader Dome
+const nebulaDomeMat = new THREE.ShaderMaterial({
+  side: THREE.BackSide,
+  depthWrite: false,
+  uniforms: {
+    uTime: { value: 0 },
+    uEnergy: { value: 0.22 },
+    uLensBlend: { value: 0.0 }
+  },
+  vertexShader: /* glsl */`
+    varying vec3 vDir;
+    void main() {
+      vDir = normalize(position);
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+    }
+  `,
+  fragmentShader: /* glsl */`
+    uniform float uTime;
+    uniform float uEnergy;
+    uniform float uLensBlend;
+    varying vec3 vDir;
+
+    float hash31(vec3 p) {
+      p = fract(p * 0.1031);
+      p += dot(p, p.yzx + 33.33);
+      return fract((p.x + p.y) * p.z);
+    }
+
+    float noise3(vec3 x) {
+      vec3 i = floor(x);
+      vec3 f = fract(x);
+      f = f * f * (3.0 - 2.0 * f);
+      return mix(
+        mix(mix(hash31(i + vec3(0,0,0)), hash31(i + vec3(1,0,0)), f.x),
+            mix(hash31(i + vec3(0,1,0)), hash31(i + vec3(1,1,0)), f.x), f.y),
+        mix(mix(hash31(i + vec3(0,0,1)), hash31(i + vec3(1,0,1)), f.x),
+            mix(hash31(i + vec3(0,1,1)), hash31(i + vec3(1,1,1)), f.x), f.y),
+        f.z
+      );
+    }
+
+    float fbm3(vec3 p) {
+      float v = 0.0;
+      float a = 0.5;
+      for (int i = 0; i < 4; i++) {
+        v += a * noise3(p);
+        p = p * 2.04 + vec3(11.3, 7.1, 17.7);
+        a *= 0.5;
+      }
+      return v;
+    }
+
+    void main() {
+      vec3 d = normalize(vDir);
+      float elev = clamp(d.y * 0.5 + 0.5, 0.0, 1.0);
+
+      // Deep velvet midnight-indigo cosmos (kept strictly below bloom threshold)
+      vec3 zenithCol = vec3(0.002, 0.006, 0.019);
+      vec3 midCol = vec3(0.006, 0.017, 0.048);
+      vec3 horizonCol = vec3(0.012, 0.032, 0.075);
+      vec3 col = mix(horizonCol, midCol, smoothstep(0.42, 0.68, elev));
+      col = mix(col, zenithCol, smoothstep(0.64, 0.96, elev));
+      col = mix(vec3(0.002, 0.004, 0.012), col, smoothstep(0.32, 0.52, elev));
+
+      float t = uTime * 0.025;
+      vec3 q = d * 2.4 + vec3(t, -t * 0.35, t * 0.5);
+      float warp = fbm3(q);
+      float nebA = fbm3(q * 1.6 + vec3(warp * 1.65, -warp * 0.8, warp * 1.1));
+      float nebB = fbm3(d * 3.5 - vec3(t * 0.8, warp * 1.2, -t * 0.6));
+
+      float skyBand = smoothstep(0.36, 0.56, elev) * smoothstep(0.96, 0.58, elev);
+      vec3 nebulaCyan = vec3(0.035, 0.13, 0.25);
+      vec3 nebulaViolet = vec3(0.08, 0.045, 0.18);
+      vec3 nebulaGold = vec3(0.24, 0.145, 0.055);
+
+      col += nebulaCyan * smoothstep(0.46, 0.84, nebA) * skyBand * (0.24 + uEnergy * 0.20);
+      col += nebulaViolet * smoothstep(0.50, 0.88, nebB) * skyBand * 0.24;
+      col += nebulaGold * smoothstep(0.62, 0.90, nebA * nebB * 1.65) * skyBand * (0.22 + uEnergy * 0.26);
+
+      // Gossamer nocturnal aurora curtains (deep sapphire-teal & antique gold, never blooming out)
+      float az = atan(d.x, -d.z);
+      float curtainWave = sin(az * 2.8 + uTime * 0.14 + warp * 3.2) * 0.5 + 0.5;
+      float curtainFold = pow(clamp(sin(az * 6.0 - uTime * 0.19 + nebA * 4.8) * 0.5 + 0.5, 0.0, 1.0), 3.4);
+      float auroraHeight = smoothstep(0.48, 0.66, elev) * smoothstep(0.92, 0.64, elev);
+      float auroraMask = curtainWave * curtainFold * auroraHeight;
+      vec3 auroraCol = mix(vec3(0.06, 0.28, 0.42), vec3(0.36, 0.25, 0.11), smoothstep(0.56, 0.86, elev) * 0.55 + uLensBlend * 0.25);
+      col += auroraCol * auroraMask * (0.26 + uEnergy * 0.22 + uLensBlend * 0.18);
+
+      float centerGlow = exp(-pow(length(d.xy - vec2(0.0, 0.04)), 2.0) * 3.8) * smoothstep(-0.2, 0.8, -d.z);
+      col += vec3(0.012, 0.036, 0.078) * centerGlow * (0.65 + uEnergy * 0.45);
+
+      gl_FragColor = vec4(col, 1.0);
+    }
+  `
+});
+const nebulaDome = new THREE.Mesh(new THREE.SphereGeometry(52, 48, 32), nebulaDomeMat);
+nebulaDome.renderOrder = -10;
+scene.add(nebulaDome);
+
+// Rich twinkling nocturnal starfield layered in front of the nebula dome
+const starsCount = 320;
 const starPositions = new Float32Array(starsCount * 3);
+const starSizes = new Float32Array(starsCount);
+const starPhases = new Float32Array(starsCount);
+const starTints = new Float32Array(starsCount);
 for (let i = 0; i < starsCount; i++) {
-  const r = 16 + Math.random() * 22;
+  const r = 18 + Math.random() * 24;
   const theta = Math.random() * Math.PI * 2;
-  const phi = Math.acos(2 * Math.random() - 1);
+  const phi = Math.acos(Math.random() * 1.15 - 0.15);
   starPositions[i * 3] = r * Math.sin(phi) * Math.cos(theta);
-  starPositions[i * 3 + 1] = r * Math.sin(phi) * Math.sin(theta);
-  starPositions[i * 3 + 2] = -Math.abs(r * Math.cos(phi)) - 5;
+  starPositions[i * 3 + 1] = r * Math.cos(phi) - 1.2;
+  starPositions[i * 3 + 2] = r * Math.sin(phi) * Math.sin(theta);
+  starSizes[i] = 7.0 + Math.pow(Math.random(), 2.2) * 18.0;
+  starPhases[i] = Math.random() * Math.PI * 2;
+  starTints[i] = Math.random();
 }
 const starGeo = new THREE.BufferGeometry();
 starGeo.setAttribute('position', new THREE.BufferAttribute(starPositions, 3));
-const starMat = new THREE.PointsMaterial({
-  color: 0x8cc8ff,
-  size: 0.038,
+starGeo.setAttribute('aSize', new THREE.BufferAttribute(starSizes, 1));
+starGeo.setAttribute('aPhase', new THREE.BufferAttribute(starPhases, 1));
+starGeo.setAttribute('aTint', new THREE.BufferAttribute(starTints, 1));
+const starMat = new THREE.ShaderMaterial({
   transparent: true,
-  opacity: 0.24,
-  depthWrite: false
+  depthWrite: false,
+  blending: THREE.AdditiveBlending,
+  uniforms: {
+    uTime: { value: 0 },
+    uPixelRatio: { value: cappedDpr }
+  },
+  vertexShader: /* glsl */`
+    attribute float aSize;
+    attribute float aPhase;
+    attribute float aTint;
+    uniform float uTime;
+    uniform float uPixelRatio;
+    varying float vTwinkle;
+    varying float vTint;
+    void main() {
+      vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
+      gl_PointSize = clamp(aSize * uPixelRatio * (18.0 / max(-mvPos.z, 1.0)), 1.2, 8.5);
+      gl_Position = projectionMatrix * mvPos;
+      vTwinkle = 0.45 + 0.55 * sin(uTime * (0.9 + aTint * 1.3) + aPhase);
+      vTint = aTint;
+    }
+  `,
+  fragmentShader: /* glsl */`
+    varying float vTwinkle;
+    varying float vTint;
+    void main() {
+      vec2 d = gl_PointCoord - vec2(0.5);
+      float r = length(d);
+      if (r > 0.5) discard;
+      float glow = smoothstep(0.5, 0.0, r);
+      float core = smoothstep(0.18, 0.0, r);
+      vec3 cyanStar = vec3(0.68, 0.88, 1.0);
+      vec3 goldStar = vec3(1.0, 0.86, 0.62);
+      vec3 col = mix(cyanStar, goldStar, smoothstep(0.62, 0.95, vTint));
+      float alpha = (glow * 0.42 + core * 0.65) * vTwinkle;
+      gl_FragColor = vec4(col, alpha);
+    }
+  `
 });
-scene.add(new THREE.Points(starGeo, starMat));
+const starField = new THREE.Points(starGeo, starMat);
+starField.renderOrder = -8;
+scene.add(starField);
 
 const sculptureGroup = new THREE.Group();
 scene.add(sculptureGroup);
@@ -652,15 +810,145 @@ scene.add(sculptureGroup);
 // Whisper-faint base ring on the floor + 240-bin 3D DFT Spectrum Horizon (visible in Fourier Lens mode)
 const FLOOR_RADIUS = 2.15;
 const FLOOR_Y = -1.62;
+
+// Sleek Obsidian Wet-Mirror Floor Plane (Half-Res Planar Reflector + Fresnel + Dark Slate Micro-Roughness)
+const ObsidianMirrorShader = {
+  name: 'ObsidianWetMirrorShader',
+  uniforms: {
+    color: { value: null },
+    tDiffuse: { value: null },
+    textureMatrix: { value: null },
+    uTime: { value: 0 },
+    uEnergy: { value: 0.22 },
+    uLensBlend: { value: 0.0 },
+    uFloorRadius: { value: FLOOR_RADIUS }
+  },
+  vertexShader: /* glsl */`
+    uniform mat4 textureMatrix;
+    varying vec4 vUv;
+    varying vec3 vWorldPos;
+    void main() {
+      vUv = textureMatrix * vec4(position, 1.0);
+      vec4 wp = modelMatrix * vec4(position, 1.0);
+      vWorldPos = wp.xyz;
+      gl_Position = projectionMatrix * viewMatrix * wp;
+    }
+  `,
+  fragmentShader: /* glsl */`
+    uniform vec3 color;
+    uniform sampler2D tDiffuse;
+    uniform float uTime;
+    uniform float uEnergy;
+    uniform float uLensBlend;
+    uniform float uFloorRadius;
+    varying vec4 vUv;
+    varying vec3 vWorldPos;
+
+    float hash21(vec2 p) {
+      return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
+    }
+    float vnoise(vec2 p) {
+      vec2 i = floor(p);
+      vec2 f = fract(p);
+      vec2 u = f * f * (3.0 - 2.0 * f);
+      return mix(
+        mix(hash21(i), hash21(i + vec2(1.0, 0.0)), u.x),
+        mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), u.x),
+        u.y
+      );
+    }
+    float slateFbm(vec2 p) {
+      float v = 0.0;
+      float a = 0.5;
+      mat2 rot = mat2(0.8, 0.6, -0.6, 0.8);
+      for (int i = 0; i < 4; i++) {
+        v += a * vnoise(p);
+        p = rot * p * 2.05;
+        a *= 0.5;
+      }
+      return v;
+    }
+
+    void main() {
+      vec2 xz = vWorldPos.xz;
+      float r = length(xz);
+      float radialFade = smoothstep(13.5, 1.6, r);
+      if (radialFade <= 0.001) discard;
+
+      float slate = slateFbm(xz * 1.65);
+      float microGrain = vnoise(xz * 14.0);
+      float wetPool = smoothstep(0.26, 0.72, slateFbm(xz * 0.42 + vec2(1.7, -2.3)));
+
+      float rippleWave = sin(r * 7.5 - uTime * 1.45) * exp(-r * 0.48) * (0.0045 + uEnergy * 0.0055);
+      vec2 radialDir = r > 0.001 ? (xz / r) : vec2(0.0);
+
+      float eps = 0.06;
+      float sX = slateFbm((xz + vec2(eps, 0.0)) * 1.65) - slate;
+      float sZ = slateFbm((xz + vec2(0.0, eps)) * 1.65) - slate;
+      float roughAmount = mix(0.012, 0.0035, wetPool);
+      vec2 distort = vec2(sX, sZ) * roughAmount * 12.0 + radialDir * rippleWave;
+
+      vec4 projUv = vUv;
+      projUv.xy += distort * projUv.w;
+
+      // 5-tap micro-roughness reflection blur (razor-crisp glossy wet pools, subtly satin dark slate)
+      vec2 blurRad = vec2(mix(0.0042, 0.0012, wetPool)) * projUv.w;
+      vec3 refl = texture2DProj(tDiffuse, projUv).rgb * 0.44;
+      refl += texture2DProj(tDiffuse, projUv + vec4( blurRad.x,  blurRad.y, 0.0, 0.0)).rgb * 0.14;
+      refl += texture2DProj(tDiffuse, projUv + vec4(-blurRad.x,  blurRad.y, 0.0, 0.0)).rgb * 0.14;
+      refl += texture2DProj(tDiffuse, projUv + vec4( blurRad.x, -blurRad.y, 0.0, 0.0)).rgb * 0.14;
+      refl += texture2DProj(tDiffuse, projUv + vec4(-blurRad.x, -blurRad.y, 0.0, 0.0)).rgb * 0.14;
+
+      // Physical Schlick Fresnel reflection response
+      vec3 V = normalize(cameraPosition - vWorldPos);
+      float ndv = clamp(V.y, 0.0, 1.0);
+      float fresnel = mix(0.32, 0.96, pow(1.0 - ndv, 2.4));
+      float centerBoost = smoothstep(5.5, 0.2, r);
+      float reflStrength = fresnel * mix(0.76, 1.22, wetPool) * (0.82 + 0.36 * centerBoost);
+
+      vec3 obsidianBase = mix(vec3(0.005, 0.009, 0.020), vec3(0.002, 0.004, 0.011), wetPool);
+      obsidianBase *= (0.82 + 0.36 * slate + 0.08 * microGrain);
+
+      // Subtle concentric etched harmonic compass grooves catching cyan/gold shimmer
+      float ringDist = abs(r - uFloorRadius);
+      float etchedRing = exp(-ringDist * ringDist * 1100.0) * (0.24 + uLensBlend * 0.55 + uEnergy * 0.22);
+      float innerRing = exp(-pow(r - uFloorRadius * 0.52, 2.0) * 1400.0) * (0.08 + uLensBlend * 0.22);
+      vec3 compassGlow = mix(vec3(0.28, 0.68, 1.0), vec3(0.92, 0.72, 0.38), uLensBlend * 0.55) * (etchedRing + innerRing);
+
+      float underGlow = exp(-r * r * 0.36) * (0.022 + uEnergy * 0.03);
+      vec3 floorLight = vec3(0.12, 0.32, 0.58) * underGlow;
+
+      vec3 finalCol = obsidianBase + floorLight + compassGlow + refl * color * reflStrength;
+      gl_FragColor = vec4(finalCol, radialFade * 0.96);
+    }
+  `
+};
+
+const mirrorFloorGeo = new THREE.CircleGeometry(14.0, 96);
+const mirrorScale = isMobileDevice ? 0.35 : 0.5;
+const mirrorFloor = new Reflector(mirrorFloorGeo, {
+  clipBias: 0.003,
+  textureWidth: Math.max(128, Math.floor(window.innerWidth * mirrorScale * cappedDpr)),
+  textureHeight: Math.max(128, Math.floor(window.innerHeight * mirrorScale * cappedDpr)),
+  color: 0xdceeff,
+  shader: ObsidianMirrorShader
+});
+mirrorFloor.rotation.x = -Math.PI / 2;
+mirrorFloor.position.set(0, FLOOR_Y - 0.02, 0);
+mirrorFloor.material.transparent = true;
+mirrorFloor.material.depthWrite = false;
+mirrorFloor.renderOrder = -2;
+scene.add(mirrorFloor);
+
 const ringPts = [];
 for (let i = 0; i <= 160; i++) {
   const a = (i / 160) * Math.PI * 2;
   ringPts.push(new THREE.Vector3(Math.cos(a) * FLOOR_RADIUS, FLOOR_Y, Math.sin(a) * FLOOR_RADIUS));
 }
 const baseRingMat = new THREE.LineBasicMaterial({
-  color: 0x3888c8,
+  color: 0x52a8e8,
   transparent: true,
-  opacity: 0.07,
+  opacity: 0.14,
   depthWrite: false
 });
 sculptureGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(ringPts), baseRingMat));
@@ -693,88 +981,194 @@ const trailShaderMat = new THREE.ShaderMaterial({
   depthWrite: false,
   blending: THREE.AdditiveBlending,
   uniforms: {
-    uColorGold: { value: new THREE.Color(0xe0b468) },
-    uColorCyan: { value: new THREE.Color(0x68ccff) }
+    uColorGold: { value: new THREE.Color(0xf2be68) },
+    uColorCyan: { value: new THREE.Color(0x74dcff) },
+    uTime: { value: 0 },
+    uEnergy: { value: 0.22 }
   },
-  vertexShader: `
+  vertexShader: /* glsl */`
     attribute float aAlpha;
     varying float vAlpha;
+    varying vec3 vPos;
     void main() {
       vAlpha = aAlpha;
+      vPos = position;
       gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
     }
   `,
-  fragmentShader: `
+  fragmentShader: /* glsl */`
     uniform vec3 uColorGold;
     uniform vec3 uColorCyan;
+    uniform float uTime;
+    uniform float uEnergy;
     varying float vAlpha;
+    varying vec3 vPos;
     void main() {
       if (vAlpha <= 0.002) discard;
-      vec3 col = mix(uColorGold, uColorCyan, clamp(vAlpha * 3.5, 0.0, 1.0));
-      gl_FragColor = vec4(col, vAlpha);
+      float pulse = 0.88 + 0.26 * sin(vPos.y * 5.0 + vPos.x * 3.5 - uTime * 3.4);
+      vec3 col = mix(uColorGold, uColorCyan, clamp(vAlpha * 3.2, 0.0, 1.0));
+      col *= (1.12 + uEnergy * 0.55) * pulse;
+      gl_FragColor = vec4(col, min(1.0, vAlpha * 1.25));
     }
   `
 });
 const geodesicTrailLines = new THREE.LineSegments(trailGeo, trailShaderMat);
 sculptureGroup.add(geodesicTrailLines);
 
-// Single, crisp 3D line sculpture buffer (4,095 segments, zero duplicate ghost shells)
+// GPU Screen-Space Variable-Width Volumetric Harmonic Ribbon Sculpture (4,095 instanced quads, 1 draw call)
 const NUM_SEGMENTS = FFT_SIZE - 1;
-const segPositions = new Float32Array(NUM_SEGMENTS * 2 * 3);
-const segAlphas = new Float32Array(NUM_SEGMENTS * 2);
-const segDepthHint = new Float32Array(NUM_SEGMENTS * 2);
-const segWake = new Float32Array(NUM_SEGMENTS * 2);
+const segStartBuf = new Float32Array(NUM_SEGMENTS * 3);
+const segEndBuf = new Float32Array(NUM_SEGMENTS * 3);
+const segMetaBuf = new Float32Array(NUM_SEGMENTS * 4);
 
-const curveGeometry = new THREE.BufferGeometry();
-curveGeometry.setAttribute('position', new THREE.BufferAttribute(segPositions, 3));
-curveGeometry.setAttribute('aAlpha', new THREE.BufferAttribute(segAlphas, 1));
-curveGeometry.setAttribute('aDepth', new THREE.BufferAttribute(segDepthHint, 1));
-curveGeometry.setAttribute('aWake', new THREE.BufferAttribute(segWake, 1));
+const ribbonGeo = new THREE.InstancedBufferGeometry();
+ribbonGeo.instanceCount = NUM_SEGMENTS;
+ribbonGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array([
+  0, -1, 0,
+  0,  1, 0,
+  1, -1, 0,
+  1,  1, 0
+]), 3));
+ribbonGeo.setIndex([0, 1, 2, 2, 1, 3]);
+
+const aStartAttr = new THREE.InstancedBufferAttribute(segStartBuf, 3);
+const aEndAttr = new THREE.InstancedBufferAttribute(segEndBuf, 3);
+const aMetaAttr = new THREE.InstancedBufferAttribute(segMetaBuf, 4);
+aStartAttr.setUsage(THREE.DynamicDrawUsage);
+aEndAttr.setUsage(THREE.DynamicDrawUsage);
+aMetaAttr.setUsage(THREE.DynamicDrawUsage);
+ribbonGeo.setAttribute('aStart', aStartAttr);
+ribbonGeo.setAttribute('aEndPos', aEndAttr);
+ribbonGeo.setAttribute('aMeta', aMetaAttr);
 
 const curveShaderMaterial = new THREE.ShaderMaterial({
   transparent: true,
   depthWrite: false,
+  side: THREE.DoubleSide,
   blending: THREE.AdditiveBlending,
   uniforms: {
-    uColorCore: { value: new THREE.Color(0x82dcff) },
-    uColorDeep: { value: new THREE.Color(0x3a8ee0) },
-    uColorWake: { value: new THREE.Color(0xcceeff) },
-    uEnergy: { value: 0.22 }
+    uColorCore: { value: new THREE.Color(0x8be4ff) },
+    uColorDeep: { value: new THREE.Color(0x3a8ee8) },
+    uColorWake: { value: new THREE.Color(0xffdfa0) },
+    uColorGold: { value: new THREE.Color(0xf0b85c) },
+    uEnergy: { value: 0.22 },
+    uTime: { value: 0 },
+    uLensBlend: { value: 0.0 },
+    uResolution: { value: new THREE.Vector2(window.innerWidth * cappedDpr, window.innerHeight * cappedDpr) },
+    uPixelRatio: { value: cappedDpr }
   },
-  vertexShader: `
-    attribute float aAlpha;
-    attribute float aDepth;
-    attribute float aWake;
+  vertexShader: /* glsl */`
+    attribute vec3 aStart;
+    attribute vec3 aEndPos;
+    attribute vec4 aMeta;
+    uniform float uEnergy;
+    uniform float uTime;
+    uniform float uLensBlend;
+    uniform vec2 uResolution;
+    uniform float uPixelRatio;
+
+    varying float vCross;
     varying float vAlpha;
     varying float vDepth;
     varying float vWake;
+    varying float vArc;
+
     void main() {
-      vAlpha = aAlpha;
-      vDepth = aDepth;
-      vWake = aWake;
-      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      float alpha = aMeta.x;
+      if (alpha <= 0.002) {
+        gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+        vAlpha = 0.0;
+        vCross = 0.0;
+        vDepth = 0.0;
+        vWake = 0.0;
+        vArc = 0.0;
+        return;
+      }
+
+      vec4 clipA = projectionMatrix * modelViewMatrix * vec4(aStart, 1.0);
+      vec4 clipB = projectionMatrix * modelViewMatrix * vec4(aEndPos, 1.0);
+      if (clipA.w <= 0.05 || clipB.w <= 0.05) {
+        gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+        vAlpha = 0.0;
+        vCross = 0.0;
+        vDepth = 0.0;
+        vWake = 0.0;
+        vArc = 0.0;
+        return;
+      }
+
+      float aspect = uResolution.x / max(uResolution.y, 1.0);
+      vec2 ndcA = clipA.xy / clipA.w;
+      vec2 ndcB = clipB.xy / clipB.w;
+      vec2 diff = (ndcB - ndcA) * vec2(aspect, 1.0);
+      float len = length(diff);
+      vec2 dir = len > 1e-5 ? (diff / len) : vec2(1.0, 0.0);
+      vec2 perp = vec2(-dir.y, dir.x);
+
+      float endT = position.x;
+      float side = position.y;
+      vec4 clip = mix(clipA, clipB, endT);
+
+      // Pulsing calligraphic harmonic width: swells softly with music energy, phase waves & stylus wake
+      float wake = aMeta.z;
+      float arc = aMeta.w;
+      float harmonicBreath = 0.88 + 0.20 * sin(arc * 32.0 - uTime * 2.5);
+      float depthScale = clamp(5.8 / max(clip.w, 1.4), 0.72, 1.48);
+      float widthPx = (2.15 + uEnergy * 1.45 + wake * 2.55 + uLensBlend * 0.55) * harmonicBreath * depthScale * uPixelRatio;
+
+      // Subtle end-cap extension eliminates hairline joints between curved segments
+      vec2 extNdc = dir * ((endT - 0.5) * 0.55 * widthPx) / max(uResolution.y, 1.0);
+      vec2 offNdc = perp * (side * widthPx) / max(uResolution.y, 1.0);
+      extNdc.x /= aspect;
+      offNdc.x /= aspect;
+
+      clip.xy += (offNdc + extNdc) * clip.w;
+      gl_Position = clip;
+
+      vCross = side;
+      vAlpha = alpha;
+      vDepth = aMeta.y;
+      vWake = wake;
+      vArc = arc;
     }
   `,
-  fragmentShader: `
+  fragmentShader: /* glsl */`
     uniform vec3 uColorCore;
     uniform vec3 uColorDeep;
     uniform vec3 uColorWake;
+    uniform vec3 uColorGold;
     uniform float uEnergy;
+    uniform float uTime;
+    uniform float uLensBlend;
+    varying float vCross;
     varying float vAlpha;
     varying float vDepth;
     varying float vWake;
+    varying float vArc;
+
     void main() {
       if (vAlpha <= 0.002) discard;
+      float d = abs(vCross);
+      float core = exp(-d * d * 9.5);
+      float halo = exp(-d * d * 2.0) * (0.34 + uEnergy * 0.24 + vWake * 0.34);
+      float profile = core + halo;
+
       float depthMix = clamp((vDepth + 0.35) / 0.70, 0.0, 1.0);
+      float harmonicShimmer = 0.5 + 0.5 * sin(vArc * 46.0 - uTime * 2.8);
       vec3 baseCol = mix(uColorDeep, uColorCore, depthMix);
-      vec3 col = mix(baseCol, uColorWake, vWake * 0.35);
-      col *= (0.90 + uEnergy * 0.22 + vWake * 0.16);
-      gl_FragColor = vec4(col, vAlpha);
+      baseCol = mix(baseCol, uColorGold, harmonicShimmer * (0.12 + uEnergy * 0.18 + uLensBlend * 0.14));
+      vec3 col = mix(baseCol, uColorWake, vWake * 0.62);
+
+      float energyPulse = 1.18 + uEnergy * 0.48 + vWake * 0.75 + harmonicShimmer * 0.16;
+      float outAlpha = clamp(vAlpha * profile * 0.94, 0.0, 1.0);
+      if (outAlpha < 0.003) discard;
+      gl_FragColor = vec4(col * energyPulse, outAlpha);
     }
   `
 });
 
-const mainSculptureLines = new THREE.LineSegments(curveGeometry, curveShaderMaterial);
+const mainSculptureLines = new THREE.Mesh(ribbonGeo, curveShaderMaterial);
+mainSculptureLines.frustumCulled = false;
 sculptureGroup.add(mainSculptureLines);
 
 // ============================================================================
@@ -1057,7 +1451,7 @@ function updateTrue3DEpicycles(headFloat, timeSec, sceneObj, lensFactor) {
       pts[pIdx + 2] = cz + uz * cPhi + vz * sPhi;
     }
     ringObj.geo.attributes.position.needsUpdate = true;
-    ringObj.mat.opacity = (ringObj.isGold ? 0.042 : 0.028) + lensFactor * (ringObj.isGold ? 0.16 : 0.11);
+    ringObj.mat.opacity = (ringObj.isGold ? 0.085 : 0.056) + lensFactor * (ringObj.isGold ? 0.22 : 0.16);
 
     // Advance the epicycle chain along the exact integer frequency harmonic k_m * theta
     const ang = mode.k * theta;
@@ -1103,7 +1497,7 @@ function updateTrue3DEpicycles(headFloat, timeSec, sceneObj, lensFactor) {
       pts[pIdx + 2] = cz + rad * 0.3 * sPhi;
     }
     ringObj.geo.attributes.position.needsUpdate = true;
-    ringObj.mat.opacity = 0.044 + lensFactor * 0.16;
+    ringObj.mat.opacity = 0.082 + lensFactor * 0.20;
 
     cx += dx;
     cy += dy;
@@ -1115,11 +1509,11 @@ function updateTrue3DEpicycles(headFloat, timeSec, sceneObj, lensFactor) {
     radiiPositions[rIdx + 2] = cz;
   }
 
-  radiiMat.opacity = 0.040 + lensFactor * 0.18;
+  radiiMat.opacity = 0.072 + lensFactor * 0.22;
   radiiGeo.attributes.position.needsUpdate = true;
   stylusCore.position.set(cx, cy, cz);
-  stylusCore.material.opacity = (isPenDown ? 0.24 : 0.08) + lensFactor * 0.28;
-  stylusHalo.material.opacity = (isPenDown ? 0.06 : 0.02) + lensFactor * 0.12;
+  stylusCore.material.opacity = (isPenDown ? 0.42 : 0.14) + lensFactor * 0.34;
+  stylusHalo.material.opacity = (isPenDown ? 0.14 : 0.04) + lensFactor * 0.18;
 }
 
 /**
@@ -1322,10 +1716,12 @@ function animate(now) {
   const jumpAlpha = unweaveAmount * 0.14;
 
   const WAKE_SPAN = 140;
+  const invSegCount = 1.0 / NUM_SEGMENTS;
   for (let i = 0; i < NUM_SEGMENTS; i++) {
     const src0 = i * 3;
     const src1 = (i + 1) * 3;
-    const dst = i * 6;
+    const dst3 = i * 3;
+    const dst4 = i * 4;
 
     const x0 = reconstructedXYZ[src0];
     const y0 = reconstructedXYZ[src0 + 1];
@@ -1334,12 +1730,12 @@ function animate(now) {
     const y1 = reconstructedXYZ[src1 + 1];
     const z1 = reconstructedXYZ[src1 + 2];
 
-    segPositions[dst] = x0;
-    segPositions[dst + 1] = y0;
-    segPositions[dst + 2] = z0;
-    segPositions[dst + 3] = x1;
-    segPositions[dst + 4] = y1;
-    segPositions[dst + 5] = z1;
+    segStartBuf[dst3] = x0;
+    segStartBuf[dst3 + 1] = y0;
+    segStartBuf[dst3 + 2] = z0;
+    segEndBuf[dst3] = x1;
+    segEndBuf[dst3 + 1] = y1;
+    segEndBuf[dst3 + 2] = z1;
 
     const isConnected = blendedPen[i + 1] > 0.5;
     const segLenSq = (x1 - x0) * (x1 - x0) + (y1 - y0) * (y1 - y0) + (z1 - z0) * (z1 - z0);
@@ -1349,25 +1745,22 @@ function animate(now) {
     let wake = 0.0;
 
     if (validStroke) {
-      alpha = i <= headIdx ? 0.88 : 0.72;
+      alpha = i <= headIdx ? 0.90 : 0.72;
       const distBehind = headIdx - i;
       if (distBehind >= 0 && distBehind < WAKE_SPAN) {
         wake = Math.pow(1.0 - distBehind / WAKE_SPAN, 1.8);
       }
     }
 
-    segAlphas[i * 2] = alpha;
-    segAlphas[i * 2 + 1] = alpha;
-    segDepthHint[i * 2] = z0;
-    segDepthHint[i * 2 + 1] = z1;
-    segWake[i * 2] = wake;
-    segWake[i * 2 + 1] = wake;
+    segMetaBuf[dst4] = alpha;
+    segMetaBuf[dst4 + 1] = (z0 + z1) * 0.5;
+    segMetaBuf[dst4 + 2] = wake;
+    segMetaBuf[dst4 + 3] = i * invSegCount;
   }
 
-  curveGeometry.attributes.position.needsUpdate = true;
-  curveGeometry.attributes.aAlpha.needsUpdate = true;
-  curveGeometry.attributes.aDepth.needsUpdate = true;
-  curveGeometry.attributes.aWake.needsUpdate = true;
+  aStartAttr.needsUpdate = true;
+  aEndAttr.needsUpdate = true;
+  aMetaAttr.needsUpdate = true;
 
   if (showEpicycles && activeSceneObj) {
     updateTrue3DEpicycles(headFloat, timeSec, activeSceneObj, lensBlend);
@@ -1380,17 +1773,44 @@ function animate(now) {
 
   const energy = audioEngine.getEnergy(chapter.energy, timeSec);
   curveShaderMaterial.uniforms.uEnergy.value = energy;
-  bloomPass.strength = 0.48 + energy * 0.18;
+  curveShaderMaterial.uniforms.uTime.value = timeSec;
+  curveShaderMaterial.uniforms.uLensBlend.value = lensBlend;
+  trailShaderMat.uniforms.uTime.value = timeSec;
+  trailShaderMat.uniforms.uEnergy.value = energy;
+  nebulaDomeMat.uniforms.uTime.value = timeSec;
+  nebulaDomeMat.uniforms.uEnergy.value = energy;
+  nebulaDomeMat.uniforms.uLensBlend.value = lensBlend;
+  starMat.uniforms.uTime.value = timeSec;
+  mirrorFloor.material.uniforms.uTime.value = timeSec;
+  mirrorFloor.material.uniforms.uEnergy.value = energy;
+  mirrorFloor.material.uniforms.uLensBlend.value = lensBlend;
+  bloomPass.strength = 0.44 + energy * 0.22 + lensBlend * 0.08;
 
   controls.update();
   composer.render();
 }
 
 window.addEventListener('resize', () => {
-  camera.aspect = window.innerWidth / window.innerHeight;
+  const w = window.innerWidth;
+  const h = window.innerHeight;
+  const dpr = Math.min(window.devicePixelRatio || 1, isMobileDevice ? 1.25 : 1.5);
+  camera.aspect = w / h;
   camera.updateProjectionMatrix();
-  renderer.setSize(window.innerWidth, window.innerHeight);
-  composer.setSize(window.innerWidth, window.innerHeight);
+  renderer.setPixelRatio(dpr);
+  renderer.setSize(w, h);
+  composer.setPixelRatio(dpr);
+  composer.setSize(w, h);
+  bloomPass.setSize(Math.floor(w * bloomScale), Math.floor(h * bloomScale));
+  curveShaderMaterial.uniforms.uResolution.value.set(w * dpr, h * dpr);
+  curveShaderMaterial.uniforms.uPixelRatio.value = dpr;
+  starMat.uniforms.uPixelRatio.value = dpr;
+  const mirrorRt = mirrorFloor.getRenderTarget();
+  if (mirrorRt) {
+    mirrorRt.setSize(
+      Math.max(128, Math.floor(w * mirrorScale * dpr)),
+      Math.max(128, Math.floor(h * mirrorScale * dpr))
+    );
+  }
 });
 
 requestAnimationFrame(animate);

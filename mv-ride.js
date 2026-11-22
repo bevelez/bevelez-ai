@@ -15,6 +15,8 @@ const MARK_LABEL = {
 export function createRide(ctx) {
   const { scene, camera, controls, renderer, group, onExit, isNight, reduceMotion } = ctx;
   const phase = ctx.phase || (() => 0);
+  const rainLevel = ctx.rain || (() => 0);
+  const getSunDir = ctx.sunDir || (() => new THREE.Vector3(0.35, 0.55, 0.72).normalize());
   const phased = []; // materials that darken at night: {mat, day, night}
   const rideGroup = new THREE.Group();
   scene.add(rideGroup);
@@ -98,6 +100,7 @@ export function createRide(ctx) {
     buildTunnelsAndBridges(v);
     buildTowers(v);
     buildThickets(v);
+    buildGoldenHourAtmosphere(v);
     // fence posts along the creek side of the trail, rails joined post to post
     const trailEnd = (v.marks.find(mk => mk.key === 'crit_ramp') || { at: 2900 }).at;
     const postGeo = new THREE.CylinderGeometry(0.06, 0.07, 1.1, 6); postGeo.translate(0, 0.55, 0);
@@ -316,11 +319,142 @@ export function createRide(ctx) {
     g.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
     g.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
     g.setIndex(indices); g.computeVertexNormals();
-    const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, polygonOffset: true, polygonOffsetFactor: -0.3, polygonOffsetUnits: -12 });
+    const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, envMapIntensity: 1.3, polygonOffset: true, polygonOffsetFactor: -0.3, polygonOffsetUnits: -12 });
     phased.push({ mat, day: new THREE.Color(0xffffff), night: new THREE.Color(0x4a5468) });
+    trailSurfaceMat = mat;
     const mesh = new THREE.Mesh(g, mat);
     mesh.receiveShadow = true;
     rideGroup.add(mesh);
+  }
+  let trailSurfaceMat = null;
+
+  // Golden-hour volumetric canopy light-shaft ribbons + drifting sunlit dust motes along Stevens Creek Trail
+  let sunShaftUniforms = null;
+  let dustUniforms = null;
+  let dustPoints = null;
+  let sunShaftMesh = null;
+
+  function buildGoldenHourAtmosphere(v) {
+    // 1. Soft diagonal volumetric crepuscular sun-shaft ribbons placed along open leafy trail stretches
+    const tunnels = (v.segments || []).filter(sg => sg.tag === 'tunnel');
+    const shaftSpots = [];
+    for (let d = 55; d < total - 90; d += 58) {
+      if (tunnels.some(tn => d >= tn.at - 15 && d <= tn.at + tn.len + 15)) continue;
+      const p = posAt(d);
+      const t = tanAt(d);
+      const nx = -t.z, nz = t.x;
+      const side = ((Math.floor(d / 58) % 2) === 0 ? 1 : -1) * (2.6 + (d % 17) * 0.14);
+      shaftSpots.push(new THREE.Vector3(p.x + nx * side, surfaceY(d, side) + 8.5, p.z + nz * side));
+    }
+
+    if (shaftSpots.length > 0) {
+      const planeGeo = new THREE.PlaneGeometry(7.2, 24.0);
+      sunShaftUniforms = {
+        uTime: { value: 0 },
+        uOpacity: { value: 0.0 },
+        uColor: { value: new THREE.Color('#ffd38a') },
+      };
+      const shaftMat = new THREE.ShaderMaterial({
+        uniforms: sunShaftUniforms,
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        side: THREE.DoubleSide,
+        vertexShader: /* glsl */ `
+          varying vec2 vUv;
+          varying float vDist;
+          void main() {
+            vUv = uv;
+            vec4 wp = modelMatrix * instanceMatrix * vec4(position, 1.0);
+            vDist = length(cameraPosition - wp.xyz);
+            gl_Position = projectionMatrix * viewMatrix * wp;
+          }
+        `,
+        fragmentShader: /* glsl */ `
+          precision highp float;
+          uniform float uTime;
+          uniform float uOpacity;
+          uniform vec3 uColor;
+          varying vec2 vUv;
+          varying float vDist;
+          void main() {
+            float across = 1.0 - abs(vUv.x - 0.5) * 2.0;
+            float beam = pow(clamp(across, 0.0, 1.0), 2.2);
+            float vert = smoothstep(0.0, 0.28, vUv.y) * smoothstep(1.0, 0.18, vUv.y);
+            float shimmer = 0.78 + 0.22 * sin(vUv.x * 11.0 + uTime * 0.7);
+            float distFade = smoothstep(6.0, 26.0, vDist) * smoothstep(260.0, 55.0, vDist);
+            float a = beam * vert * shimmer * distFade * uOpacity;
+            if (a < 0.004) discard;
+            gl_FragColor = vec4(uColor * (0.9 + 0.35 * vUv.y), a);
+          }
+        `,
+      });
+      sunShaftMesh = new THREE.InstancedMesh(planeGeo, shaftMat, shaftSpots.length);
+      sunShaftMesh.frustumCulled = false;
+      sunShaftMesh.userData.spots = shaftSpots;
+      sunShaftMesh.renderOrder = 5;
+      rideGroup.add(sunShaftMesh);
+    }
+
+    // 2. Drifting golden-hour pollen / dust motes dancing in the trail sunbeams around the bike
+    const moteCount = 160;
+    const posArr = new Float32Array(moteCount * 3);
+    const phaseArr = new Float32Array(moteCount);
+    for (let i = 0; i < moteCount; i++) {
+      posArr[i * 3] = (Math.random() - 0.5) * 28.0;
+      posArr[i * 3 + 1] = 0.6 + Math.random() * 5.2;
+      posArr[i * 3 + 2] = (Math.random() - 0.5) * 28.0;
+      phaseArr[i] = Math.random() * Math.PI * 2;
+    }
+    const moteGeo = new THREE.BufferGeometry();
+    moteGeo.setAttribute('position', new THREE.BufferAttribute(posArr, 3));
+    moteGeo.setAttribute('aPhase', new THREE.BufferAttribute(phaseArr, 1));
+    dustUniforms = {
+      uTime: { value: 0 },
+      uCenter: { value: new THREE.Vector3() },
+      uOpacity: { value: 0.0 },
+      uColor: { value: new THREE.Color('#ffe2a8') },
+    };
+    const moteMat = new THREE.ShaderMaterial({
+      uniforms: dustUniforms,
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      vertexShader: /* glsl */ `
+        attribute float aPhase;
+        uniform float uTime;
+        uniform vec3 uCenter;
+        varying float vTwinkle;
+        void main() {
+          vec3 rel = position;
+          rel.x = mod(rel.x - uCenter.x + 14.0, 28.0) - 14.0;
+          rel.z = mod(rel.z - uCenter.z + 14.0, 28.0) - 14.0;
+          rel.y += sin(uTime * 0.9 + aPhase) * 0.35;
+          vec3 wp = vec3(uCenter.x + rel.x, max(0.4, uCenter.y - 1.4 + rel.y), uCenter.z + rel.z);
+          vTwinkle = 0.45 + 0.55 * sin(uTime * 2.1 + aPhase * 3.0);
+          vec4 mv = viewMatrix * vec4(wp, 1.0);
+          gl_Position = projectionMatrix * mv;
+          gl_PointSize = clamp(18.0 / max(1.5, -mv.z), 1.5, 5.5);
+        }
+      `,
+      fragmentShader: /* glsl */ `
+        precision highp float;
+        uniform float uOpacity;
+        uniform vec3 uColor;
+        varying float vTwinkle;
+        void main() {
+          float d = length(gl_PointCoord - 0.5);
+          float soft = smoothstep(0.5, 0.08, d);
+          float a = soft * vTwinkle * uOpacity;
+          if (a < 0.01) discard;
+          gl_FragColor = vec4(uColor, a);
+        }
+      `,
+    });
+    dustPoints = new THREE.Points(moteGeo, moteMat);
+    dustPoints.frustumCulled = false;
+    dustPoints.renderOrder = 7;
+    rideGroup.add(dustPoints);
   }
   function ribbon(pts, width, y, color, ys = null) {
     const positions = [], indices = [];
@@ -343,10 +477,10 @@ export function createRide(ctx) {
   // ------------------------------------------------------------ the bike, seen from the saddle
   const bike = new THREE.Group();
   function buildBike() {
-    const frame = new THREE.MeshStandardMaterial({ color: 0x3b7bd6, roughness: 0.45, metalness: 0.35 });
-    const chrome = new THREE.MeshStandardMaterial({ color: 0xcfd3d8, roughness: 0.35, metalness: 0.7 });
-    const rubber = new THREE.MeshStandardMaterial({ color: 0x23252a, roughness: 0.95 });
-    const wicker = new THREE.MeshStandardMaterial({ color: 0xc9a56d, roughness: 1 });
+    const frame = new THREE.MeshStandardMaterial({ color: 0x3b7bd6, roughness: 0.32, metalness: 0.55, envMapIntensity: 1.75 });
+    const chrome = new THREE.MeshStandardMaterial({ color: 0xd8dde4, roughness: 0.16, metalness: 0.9, envMapIntensity: 2.0 });
+    const rubber = new THREE.MeshStandardMaterial({ color: 0x23252a, roughness: 0.92 });
+    const wicker = new THREE.MeshStandardMaterial({ color: 0xc9a56d, roughness: 0.95 });
     const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.022, 0.5, 8), chrome);
     stem.position.set(0, -0.42, -0.62); stem.rotation.x = 0.35; bike.add(stem);
     const bar = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.016, 8, 24, Math.PI), frame);
@@ -481,6 +615,8 @@ export function createRide(ctx) {
     hud.classList.remove('on');
     delete document.documentElement.dataset.ride;
     camera.remove(bike);
+    if (sunShaftMesh) sunShaftMesh.visible = false;
+    if (dustPoints) dustPoints.visible = false;
     camera.fov = mapFov; camera.near = mapNear; camera.updateProjectionMatrix();
     controls.enabled = true;
     onExit && onExit();
@@ -488,6 +624,7 @@ export function createRide(ctx) {
 
   // ------------------------------------------------------------ per-frame
   const _p = new THREE.Vector3(), _t = new THREE.Vector3(), _look = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0);
+  const _sm = new THREE.Matrix4(), _sq = new THREE.Quaternion(), _ss = new THREE.Vector3(1, 1, 1), _sunNorm = new THREE.Vector3();
   let bob = 0;
   function update(dt, time) {
     if (!active || finished) return;
@@ -530,7 +667,39 @@ export function createRide(ctx) {
     bike.userData.wheel.rotation.x = -pedal / 0.34;
     for (const sp of bike.userData.spokes) sp.rotation.x += 0;
     const ph = phase();
+    const rn = rainLevel();
     for (const e of phased) e.mat.color.copy(e.day).lerp(e.night, ph);
+    if (trailSurfaceMat) {
+      const wet = Math.max(rn, ph * 0.25);
+      trailSurfaceMat.roughness = THREE.MathUtils.lerp(0.92, 0.24, wet);
+    }
+
+    // Update volumetric golden-hour trail sunbeams & sunlit pollen motes
+    const sDir = getSunDir();
+    const dayWarmth = (1.0 - ph) * (1.0 - rn * 0.75);
+    if (sunShaftMesh && sunShaftUniforms) {
+      sunShaftMesh.visible = dayWarmth > 0.04;
+      if (sunShaftMesh.visible) {
+        sunShaftUniforms.uTime.value = time;
+        sunShaftUniforms.uOpacity.value = 0.14 * dayWarmth;
+        const spots = sunShaftMesh.userData.spots;
+        _sunNorm.copy(sDir).normalize();
+        _sq.setFromUnitVectors(_up, _sunNorm);
+        for (let i = 0; i < spots.length; i++) {
+          _sm.compose(spots[i], _sq, _ss);
+          sunShaftMesh.setMatrixAt(i, _sm);
+        }
+        sunShaftMesh.instanceMatrix.needsUpdate = true;
+      }
+    }
+    if (dustPoints && dustUniforms) {
+      dustPoints.visible = !reduceMotion && dayWarmth > 0.05;
+      if (dustPoints.visible) {
+        dustUniforms.uTime.value = time;
+        dustUniforms.uCenter.value.copy(camera.position);
+        dustUniforms.uOpacity.value = 0.55 * dayWarmth;
+      }
+    }
     // HUD
     hud.querySelector('#ride-fill').style.width = (100 * s / total) + '%';
     hud.querySelector('#ride-speed').textContent = Math.round(speed * 3.6) + ' km/h';

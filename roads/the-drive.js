@@ -240,13 +240,13 @@ export function createRoadWorld({ THREE, scene, neonColor }) {
     'rgba(255, 110, 70, 0.0)'
   );
 
-  // Subtle sunset reflection shimmer ribbon down the wet dark asphalt highway
+  // Subtle sunset reflection shimmer ribbon complementing the real wet-asphalt planar reflection
   const roadShimmerMesh = new THREE.Mesh(
     new THREE.PlaneGeometry(7.6, 265),
     new THREE.MeshBasicMaterial({
       map: createRoadSunShimmerTexture(),
       transparent: true,
-      opacity: 0.22,
+      opacity: 0.075,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
       fog: false
@@ -255,6 +255,122 @@ export function createRoadWorld({ THREE, scene, neonColor }) {
   roadShimmerMesh.rotation.x = -Math.PI / 2;
   roadShimmerMesh.position.set(0, 0.014, -162);
   group.add(roadShimmerMesh);
+
+  // ==========================================================================
+  // 2B. LAYERED PROCEDURAL VOLUMETRIC SUNSET CLOUD DECK BEHIND DTLA & VIADUCT
+  // ==========================================================================
+  const duskCloudUniforms = {
+    uTime: { value: 0 },
+    uAudioBass: { value: 0 },
+    uBoostBlend: { value: 0 }
+  };
+  const duskCloudMat = new THREE.ShaderMaterial({
+    uniforms: duskCloudUniforms,
+    vertexShader: /* glsl */ `
+      varying vec2 vUv;
+      varying vec3 vWorldPos;
+      void main() {
+        vUv = uv;
+        vec4 wp = modelMatrix * vec4(position, 1.0);
+        vWorldPos = wp.xyz;
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      precision highp float;
+      uniform float uTime;
+      uniform float uAudioBass;
+      uniform float uBoostBlend;
+      varying vec2 vUv;
+      varying vec3 vWorldPos;
+
+      float dcHash(vec2 p) {
+        vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+        p3 += dot(p3, p3.yzx + 33.33);
+        return fract((p3.x + p3.y) * p3.z);
+      }
+
+      float dcNoise(vec2 p) {
+        vec2 i = floor(p);
+        vec2 f = fract(p);
+        vec2 u = f * f * (3.0 - 2.0 * f);
+        return mix(
+          mix(dcHash(i), dcHash(i + vec2(1.0, 0.0)), u.x),
+          mix(dcHash(i + vec2(0.0, 1.0)), dcHash(i + vec2(1.0, 1.0)), u.x),
+          u.y
+        );
+      }
+
+      float dcFbm(vec2 p) {
+        float v = 0.0;
+        float a = 0.52;
+        mat2 rot = mat2(0.8, -0.6, 0.6, 0.8);
+        for (int i = 0; i < 5; i++) {
+          v += a * dcNoise(p);
+          p = rot * p * 2.04 + vec2(11.3, 19.7);
+          a *= 0.49;
+        }
+        return v;
+      }
+
+      void main() {
+        // Perspective-warped layered twilight stratocumulus drifting across the LA basin
+        vec2 centered = vec2((vUv.x - 0.5) * 2.0, vUv.y);
+        float drift = uTime * 0.018;
+
+        // Layer 1: Wide horizontal dusk cloud strata
+        vec2 p1 = vec2(centered.x * 2.6 + drift, centered.y * 3.8);
+        float w1 = dcFbm(p1 * 0.75 + vec2(2.1, -1.4));
+        float d1 = dcFbm(p1 + vec2(w1 * 0.55, -w1 * 0.28));
+        float c1 = smoothstep(0.42, 0.80, d1);
+
+        // Layer 2: Higher backlit plum/rose cirrus ribbons
+        vec2 p2 = vec2(centered.x * 4.1 - drift * 0.65, centered.y * 5.2 + 2.4);
+        float d2 = dcFbm(p2);
+        float c2 = smoothstep(0.48, 0.84, d2);
+
+        // Directional sun-march Beer-Powder lighting toward the LA dusk sun at (0, 38, -320)
+        vec2 sunUv = vec2(0.5, 0.26);
+        vec2 toSun = normalize(sunUv - vUv);
+        float dSun = dcFbm(p1 + toSun * 0.14 + vec2(w1 * 0.55, -w1 * 0.28));
+        float optical = max(0.0, dSun - d1) * 4.2 + c1 * 0.55;
+        float beer = exp(-optical * 1.55);
+        float powder = 1.0 - exp(-c1 * 3.0);
+
+        float sunProx = exp(-length((vUv - sunUv) * vec2(2.6, 1.9)) * 2.2);
+
+        vec3 shadowCol = vec3(0.18, 0.05, 0.22);
+        vec3 midCoral = vec3(0.95, 0.34, 0.46);
+        vec3 rimGold = vec3(1.18, 0.74, 0.40);
+
+        vec3 lit1 = mix(shadowCol, midCoral, clamp(beer * (0.45 + 0.65 * powder) + 0.18, 0.0, 1.0));
+        lit1 += rimGold * beer * (0.38 + 0.88 * sunProx) * (1.0 + uAudioBass * 0.14);
+
+        vec3 lit2 = mix(vec3(0.24, 0.07, 0.28), vec3(1.05, 0.52, 0.56), 0.45 + 0.55 * sunProx);
+
+        // Soft framing masks so edges melt seamlessly into the analytical Nishita sky
+        float edgeX = smoothstep(0.0, 0.14, vUv.x) * smoothstep(1.0, 0.86, vUv.x);
+        float edgeY = smoothstep(0.02, 0.20, vUv.y) * smoothstep(1.0, 0.62, vUv.y);
+        // Subtle window right over center sun disc so retro sun stays crisp while clouds frame it
+        float sunClear = 1.0 - 0.52 * exp(-length((vUv - sunUv) * vec2(6.5, 3.6)) * 2.8);
+
+        float a1 = c1 * 0.70 * edgeX * edgeY * sunClear;
+        float a2 = c2 * 0.42 * edgeX * smoothstep(0.15, 0.45, vUv.y) * smoothstep(1.0, 0.72, vUv.y);
+
+        vec3 finalCol = mix(lit2, lit1, clamp(a1 / max(a1 + a2 * 0.6, 0.001), 0.0, 1.0));
+        float finalAlpha = clamp(a1 + a2 * (1.0 - a1), 0.0, 0.78);
+        gl_FragColor = vec4(finalCol, finalAlpha);
+      }
+    `,
+    transparent: true,
+    depthWrite: false,
+    fog: false
+  });
+  const duskCloudDeck = new THREE.Mesh(new THREE.PlaneGeometry(560, 165), duskCloudMat);
+  duskCloudDeck.name = 'LADuskVolumetricCloudDeck';
+  duskCloudDeck.position.set(0, 74, -304);
+  duskCloudDeck.renderOrder = -2;
+  group.add(duskCloudDeck);
 
   // ==========================================================================
   // 3. HOLLYWOOD / GRIFFITH HILLS & SAN GABRIEL DUSK RIDGE SILHOUETTES
@@ -1261,8 +1377,11 @@ export function createRoadWorld({ THREE, scene, neonColor }) {
       archWaveMats[k].emissiveIntensity = 1.48 + wave * 0.34 + bass * 0.48;
     }
 
-    // 7. Subtle shimmer on the wet highway sunset reflection ribbon
-    roadShimmerMesh.material.opacity = 0.19 + 0.04 * Math.sin(t * 2.1) + bass * 0.06;
+    // 7. Subtle shimmer on wet highway sunset ribbon & volumetric LA dusk sunset cloud deck
+    roadShimmerMesh.material.opacity = 0.065 + 0.018 * Math.sin(t * 2.1) + bass * 0.025;
+    duskCloudUniforms.uTime.value = t;
+    duskCloudUniforms.uAudioBass.value = bass;
+    duskCloudUniforms.uBoostBlend.value = boostBlend || 0;
   }
 
   return {

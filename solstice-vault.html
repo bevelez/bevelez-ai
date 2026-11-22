@@ -1,0 +1,852 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Tape No. 12: Solstice Vault — Flooded-Brutalist FPV Drone Time-Trial | bevelez.ai</title>
+  <meta name="description" content="Tape No. 12: Solstice Vault — Zero-Blender flooded brutalist FPV micro-drone time-trial with half-res planar mirror water, projected Voronoi caustics, volumetric skylight shafts, and dynamic action-cam exposure." />
+  <meta name="theme-color" content="#0d0b09" />
+  <link rel="canonical" href="https://bevelez.ai/solstice-vault.html" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230d0b09'/%3E%3Ccircle cx='32' cy='32' r='20' fill='none' stroke='%23ffd27d' stroke-width='2.4'/%3E%3Cpolygon points='32,16 44,42 32,35 20,42' fill='none' stroke='%2378f5eb' stroke-width='2.4' stroke-linejoin='round'/%3E%3Ccircle cx='32' cy='32' r='3' fill='%23ffd27d'/%3E%3C/svg%3E" />
+
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="bevelez.ai" />
+  <meta property="og:title" content="Tape No. 12: Solstice Vault — Flooded-Brutalist FPV Drone Time-Trial" />
+  <meta property="og:description" content="Zero Blender, zero models, zero textures. Pilot an agile FPV micro-drone through a sunlit flooded brutalist cathedral with planar mirror water, live downwash wake ripples, projected Voronoi caustics & translucent glass ghost racing." />
+  <meta property="og:url" content="https://bevelez.ai/solstice-vault.html" />
+  <meta property="og:image" content="https://bevelez.ai/assets/og-cover.jpg" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:site" content="@bevelez" />
+  <meta name="twitter:title" content="Solstice Vault — Zero-Blender FPV Drone Time-Trial" />
+  <meta name="twitter:description" content="Pure-code Three.js + GLSL flooded brutalist FPV drone time-trial: 10-gate architectural circuit, surface-skim boost wakes, volumetric sunbeams & dynamic exposure at 60fps." />
+  <meta name="twitter:image" content="https://bevelez.ai/assets/og-cover.jpg" />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,400&family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+
+  <style>
+    :root {
+      --bg: #0c0b0a;
+      --glass: rgba(13, 12, 11, 0.56);
+      --glass-strong: rgba(12, 11, 10, 0.84);
+      --border: rgba(255, 224, 174, 0.18);
+      --border-strong: rgba(255, 214, 146, 0.48);
+      --gold: #f6c978;
+      --gold-bright: #ffe6b2;
+      --cyan: #72f0e4;
+      --ink: #f6f2ea;
+      --muted: rgba(246, 242, 234, 0.62);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: 'Space Grotesk', -apple-system, BlinkMacSystemFont, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: none;
+    }
+
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+      cursor: crosshair;
+    }
+
+    #canvas-container canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* Subtle FPV Optical Artificial Horizon */
+    #fpv-horizon {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      width: 210px;
+      height: 54px;
+      z-index: 4;
+      pointer-events: none;
+      transform: translate(-50%, -50%);
+      transition: opacity 0.25s ease;
+    }
+
+    .horizon-wing {
+      position: absolute;
+      top: 50%;
+      width: 56px;
+      height: 1px;
+      background: rgba(255, 230, 178, 0.34);
+    }
+
+    .horizon-wing.left {
+      left: 0;
+    }
+
+    .horizon-wing.left::after {
+      content: '';
+      position: absolute;
+      right: 0;
+      top: 0;
+      width: 1px;
+      height: 7px;
+      background: rgba(255, 230, 178, 0.45);
+    }
+
+    .horizon-wing.right {
+      right: 0;
+    }
+
+    .horizon-wing.right::after {
+      content: '';
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 1px;
+      height: 7px;
+      background: rgba(255, 230, 178, 0.45);
+    }
+
+    .horizon-dot {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 4px;
+      height: 4px;
+      border-radius: 50%;
+      border: 1px solid rgba(255, 230, 178, 0.58);
+      transform: translate(-50%, -50%);
+    }
+
+    /* Dynamic 3D-Projected Active Gate Diamond Marker */
+    #gate-marker {
+      position: fixed;
+      top: 0;
+      left: 0;
+      z-index: 6;
+      pointer-events: none;
+      margin-left: -14px;
+      margin-top: -14px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      opacity: 0;
+      transition: opacity 0.18s ease;
+    }
+
+    .gate-diamond {
+      width: 24px;
+      height: 24px;
+      border: 1.6px solid var(--gold-bright);
+      transform: rotate(45deg);
+      box-shadow: 0 0 12px rgba(246, 201, 120, 0.55);
+      background: rgba(246, 201, 120, 0.08);
+    }
+
+    #gate-marker-dist {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.62rem;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      color: var(--gold-bright);
+      text-shadow: 0 1px 6px rgba(0, 0, 0, 0.85);
+      margin-top: 2px;
+    }
+
+    /* Split / Mode Flash Toast */
+    #split-flash {
+      position: fixed;
+      top: 19%;
+      left: 50%;
+      transform: translate(-50%, -8px);
+      z-index: 14;
+      pointer-events: none;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.78rem;
+      font-weight: 600;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      padding: 6px 16px;
+      border-radius: 999px;
+      background: rgba(12, 11, 10, 0.66);
+      border: 1px solid rgba(255, 224, 174, 0.32);
+      backdrop-filter: blur(10px);
+      opacity: 0;
+      transition: opacity 0.24s ease, transform 0.24s ease;
+    }
+
+    #split-flash.active {
+      opacity: 1;
+      transform: translate(-50%, 0);
+    }
+
+    /* Main HUD Root */
+    #hud-root {
+      position: fixed;
+      inset: 0;
+      z-index: 10;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 18px 22px 20px;
+      transition: opacity 0.3s ease;
+    }
+
+    #hud-root.hud-hidden {
+      opacity: 0;
+    }
+
+    #hud-root.hud-hidden * {
+      pointer-events: none !important;
+    }
+
+    .hud-top {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: flex-start;
+      gap: 14px;
+    }
+
+    .top-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      pointer-events: auto;
+    }
+
+    .top-right {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 8px;
+      flex-wrap: wrap;
+      pointer-events: auto;
+    }
+
+    .hud-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: var(--glass);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      color: var(--ink);
+      text-decoration: none;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.64rem;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      cursor: pointer;
+      transition: border-color 0.2s ease, background 0.2s ease, color 0.2s ease;
+    }
+
+    .hud-pill:hover {
+      border-color: var(--border-strong);
+      background: var(--glass-strong);
+      color: var(--gold-bright);
+    }
+
+    /* Center Race Timer & Gate Module */
+    .timer-pod {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 10px 24px 9px;
+      border-radius: 16px;
+      background: var(--glass);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.34);
+    }
+
+    .timer-row {
+      display: flex;
+      align-items: baseline;
+      gap: 14px;
+    }
+
+    #hud-timer {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 1.72rem;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      color: var(--ink);
+      line-height: 1;
+    }
+
+    #hud-best {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.66rem;
+      letter-spacing: 0.08em;
+      color: var(--cyan);
+      text-transform: uppercase;
+    }
+
+    .gate-row {
+      margin-top: 5px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.64rem;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    #hud-gate-count {
+      color: var(--gold-bright);
+      font-weight: 600;
+    }
+
+    /* Bottom Telemetry Deck */
+    .hud-bottom {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: flex-end;
+      gap: 16px;
+    }
+
+    .flight-readout {
+      display: inline-flex;
+      align-items: flex-end;
+      gap: 16px;
+      padding: 10px 16px;
+      border-radius: 14px;
+      background: var(--glass);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      width: fit-content;
+    }
+
+    .metric {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .metric-label {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.56rem;
+      letter-spacing: 0.12em;
+      color: var(--muted);
+      text-transform: uppercase;
+    }
+
+    .metric-val {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 1.25rem;
+      font-weight: 600;
+      color: var(--ink);
+      line-height: 1.05;
+    }
+
+    .metric-val.alt-val {
+      color: var(--gold-bright);
+    }
+
+    .skim-pod {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      padding: 10px 18px;
+      border-radius: 14px;
+      background: var(--glass);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      min-width: 248px;
+    }
+
+    #skim-badge {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.62rem;
+      font-weight: 600;
+      letter-spacing: 0.12em;
+      color: var(--muted);
+      text-transform: uppercase;
+      transition: color 0.2s ease;
+    }
+
+    #skim-badge.active {
+      color: var(--cyan);
+      text-shadow: 0 0 12px rgba(114, 240, 228, 0.6);
+    }
+
+    .skim-track {
+      width: 100%;
+      height: 5px;
+      border-radius: 999px;
+      background: rgba(255, 240, 212, 0.14);
+      overflow: hidden;
+    }
+
+    #skim-meter-fill {
+      width: 55%;
+      height: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, var(--gold), var(--cyan));
+      box-shadow: 0 0 12px rgba(114, 240, 228, 0.55);
+      transition: width 0.08s linear;
+    }
+
+    .mode-meta {
+      display: flex;
+      gap: 10px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.56rem;
+      letter-spacing: 0.09em;
+      color: var(--muted);
+    }
+
+    .controls-hint {
+      justify-self: end;
+      padding: 9px 14px;
+      border-radius: 12px;
+      background: var(--glass);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(14px);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.59rem;
+      letter-spacing: 0.07em;
+      color: var(--muted);
+      text-align: right;
+      line-height: 1.5;
+    }
+
+    .controls-hint strong {
+      color: var(--gold-bright);
+      font-weight: 500;
+    }
+
+    /* Instant-Boot Live Hover Launch Card (Compact Lower-Third Glass Strip — Mirror Nave Stays Wide Open!) */
+    #launch-banner {
+      position: fixed;
+      left: 50%;
+      bottom: 84px;
+      transform: translateX(-50%);
+      z-index: 15;
+      width: min(620px, calc(100vw - 28px));
+      padding: 14px 20px;
+      border-radius: 16px;
+      background: rgba(12, 11, 10, 0.58);
+      border: 1px solid rgba(255, 224, 174, 0.28);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      box-shadow: 0 14px 40px rgba(0, 0, 0, 0.42);
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      transition: opacity 0.32s ease, transform 0.32s ease;
+    }
+
+    #launch-banner.hidden {
+      opacity: 0;
+      transform: translate(-50%, 14px);
+      pointer-events: none;
+    }
+
+    .launch-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .launch-eyebrow {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.64rem;
+      letter-spacing: 0.14em;
+      color: var(--gold);
+      text-transform: uppercase;
+    }
+
+    .launch-title {
+      font-family: 'Cormorant Garamond', Georgia, serif;
+      font-size: 2.05rem;
+      font-weight: 500;
+      letter-spacing: 0.04em;
+      line-height: 1;
+      color: var(--ink);
+    }
+
+    .launch-desc {
+      font-size: 0.8rem;
+      line-height: 1.48;
+      color: rgba(246, 242, 234, 0.78);
+    }
+
+    .medal-strip {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+    }
+
+    .medal-chip {
+      padding: 6px 8px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.035);
+      border: 1px solid rgba(255, 224, 174, 0.12);
+      text-align: center;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.6rem;
+      letter-spacing: 0.07em;
+    }
+
+    .medal-chip span {
+      display: block;
+      font-size: 0.72rem;
+      font-weight: 600;
+      margin-top: 2px;
+    }
+
+    .launch-actions {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .primary-btn {
+      padding: 11px 22px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 224, 160, 0.75);
+      background: linear-gradient(135deg, rgba(246, 201, 120, 0.34), rgba(114, 240, 228, 0.22));
+      color: var(--gold-bright);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.72rem;
+      font-weight: 600;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      cursor: pointer;
+      transition: transform 0.18s ease, background 0.18s ease, box-shadow 0.18s ease;
+    }
+
+    .primary-btn:hover {
+      transform: translateY(-1px);
+      background: linear-gradient(135deg, rgba(246, 201, 120, 0.48), rgba(114, 240, 228, 0.32));
+      box-shadow: 0 6px 24px rgba(246, 201, 120, 0.25);
+    }
+
+    .launch-tip {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.62rem;
+      letter-spacing: 0.07em;
+      color: var(--muted);
+    }
+
+    /* Lap Complete Overlay */
+    #finish-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 25;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(8, 7, 6, 0.52);
+      backdrop-filter: blur(8px);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.3s ease;
+    }
+
+    #finish-overlay.visible {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .finish-card {
+      width: min(470px, calc(100vw - 30px));
+      padding: 28px;
+      border-radius: 20px;
+      background: rgba(14, 13, 12, 0.86);
+      border: 1px solid rgba(255, 224, 174, 0.34);
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.56);
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    .finish-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .finish-title {
+      font-family: 'Cormorant Garamond', Georgia, serif;
+      font-size: 2rem;
+      font-weight: 500;
+      line-height: 1.05;
+    }
+
+    #fin-medal {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 2.1rem;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      padding: 6px 16px;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 224, 174, 0.25);
+    }
+
+    #fin-medal-tag {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.68rem;
+      letter-spacing: 0.12em;
+      color: var(--gold);
+      text-transform: uppercase;
+      margin-top: 4px;
+    }
+
+    .finish-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+    }
+
+    .fin-stat {
+      padding: 12px 14px;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.035);
+      border: 1px solid rgba(255, 224, 174, 0.12);
+    }
+
+    .fin-stat-label {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.59rem;
+      letter-spacing: 0.1em;
+      color: var(--muted);
+      text-transform: uppercase;
+    }
+
+    .fin-stat-val {
+      margin-top: 4px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 1.18rem;
+      font-weight: 600;
+      color: var(--ink);
+    }
+
+    .finish-actions {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    #btn-show-hud {
+      position: fixed;
+      right: 18px;
+      bottom: 18px;
+      z-index: 20;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.22s ease;
+    }
+
+    #btn-show-hud.visible {
+      opacity: 0.85;
+      pointer-events: auto;
+    }
+
+    @media (max-width: 820px) {
+      .hud-top {
+        grid-template-columns: 1fr;
+        justify-items: center;
+      }
+      .top-left, .top-right {
+        justify-content: center;
+      }
+      .hud-bottom {
+        grid-template-columns: 1fr;
+        justify-items: center;
+      }
+      .controls-hint {
+        display: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="canvas-container" aria-label="Solstice Vault 3D FPV drone time-trial"></div>
+
+  <!-- Subtle FPV Artificial Horizon -->
+  <div id="fpv-horizon" aria-hidden="true">
+    <span class="horizon-wing left"></span>
+    <span class="horizon-dot"></span>
+    <span class="horizon-wing right"></span>
+  </div>
+
+  <!-- 3D-Projected Active Gate Indicator -->
+  <div id="gate-marker" aria-hidden="true">
+    <div class="gate-diamond"></div>
+    <span id="gate-marker-dist">15M</span>
+  </div>
+
+  <!-- Split / Mode Callout Toast -->
+  <div id="split-flash" aria-live="polite"></div>
+
+  <!-- Main HUD -->
+  <div id="hud-root">
+    <header class="hud-top">
+      <div class="top-left">
+        <a class="hud-pill" href="./vault.html">← Archive</a>
+        <a class="hud-pill" href="./lab-caustic-sanctum.html">Caustic Lab</a>
+      </div>
+
+      <div class="timer-pod">
+        <div class="timer-row">
+          <span id="hud-timer">00:00.00</span>
+          <span id="hud-best">PACER 00:39.50</span>
+        </div>
+        <div class="gate-row">
+          <span>GATE <strong id="hud-gate-count">01 / 10</strong></span>
+          <span>·</span>
+          <span id="hud-gate-name">SOUTH NAVE ENTRY</span>
+        </div>
+      </div>
+
+      <div class="top-right">
+        <button id="btn-mode" class="hud-pill" type="button">MODE: ARCADE [M]</button>
+        <button id="btn-cam" class="hud-pill" type="button">CAM: FPV [C]</button>
+        <button id="btn-mute" class="hud-pill" type="button">AUDIO: ON [N]</button>
+        <button id="btn-hide-hud" class="hud-pill" type="button">HUD [H]</button>
+      </div>
+    </header>
+
+    <footer class="hud-bottom">
+      <div class="flight-readout">
+        <div class="metric">
+          <span class="metric-label">SPEED KM/H</span>
+          <span class="metric-val" id="hud-speed">000</span>
+        </div>
+        <div class="metric">
+          <span class="metric-label">WATER ALT</span>
+          <span class="metric-val alt-val" id="hud-alt">0.4M</span>
+        </div>
+      </div>
+
+      <div class="skim-pod">
+        <span id="skim-badge">SKIM &lt; 1.4M TO CHARGE</span>
+        <div class="skim-track">
+          <div id="skim-meter-fill"></div>
+        </div>
+        <div class="mode-meta">
+          <span id="hud-mode-label">ARCADE AUTO-LEVEL</span>
+          <span>·</span>
+          <span id="hud-cam-label">FPV ACTION LENS</span>
+        </div>
+      </div>
+
+      <div class="controls-hint">
+        <strong>WASD + MOUSE</strong> STEER · <strong>SPACE / Q</strong> ALT · <strong>SHIFT</strong> BOOST<br />
+        <strong>M</strong> ACRO · <strong>C</strong> CHASE CAM · <strong>R</strong> RESTART · <strong>1/2/3</strong> MOOD
+      </div>
+    </footer>
+  </div>
+
+  <!-- Live Hover Floating Launch Prompt (Zero Opaque Blocker!) -->
+  <section id="launch-banner" aria-label="Solstice Vault Launch Briefing">
+    <div class="launch-head">
+      <div>
+        <div class="launch-eyebrow">Cassette No. 12 // Neon 4 Zero-Blender FPV</div>
+        <h1 class="launch-title">Solstice Vault</h1>
+      </div>
+      <span class="launch-tip">10-GATE CIRCUIT · LIVE GHOST</span>
+    </div>
+
+    <p class="launch-desc">
+      Thread skylight oculi, flooded crypt tunnels, and colossal fluted colonnades. Skim within <strong>1.4m</strong> of the mirror water to carve live downwash wakes, splash lens spray, and supercharge <strong>Surface-Skim Boost</strong>.
+    </p>
+
+    <div class="medal-strip">
+      <div class="medal-chip" style="color:#e29e68;">BRONZE<span>≤ 58.0s</span></div>
+      <div class="medal-chip" style="color:#d8e3ed;">SILVER<span>≤ 46.0s</span></div>
+      <div class="medal-chip" style="color:#ffd36b;">GOLD<span>≤ 38.0s</span></div>
+      <div class="medal-chip" style="color:#78f5eb;">SOLSTICE S<span>≤ 32.0s</span></div>
+    </div>
+
+    <div class="launch-actions">
+      <button id="btn-launch" class="primary-btn" type="button">Launch Flight [W / Click]</button>
+      <span class="launch-tip">M: Arcade ↔ Pro Acro · C: FPV ↔ Chase · R: Instant Reset</span>
+    </div>
+  </section>
+
+  <!-- Lap Complete Summary Modal -->
+  <div id="finish-overlay" role="dialog" aria-modal="true" aria-label="Lap Summary">
+    <div class="finish-card">
+      <div class="finish-header">
+        <div>
+          <h2 class="finish-title">Sanctum Cleared</h2>
+          <div id="fin-medal-tag">GOLD MEDAL</div>
+        </div>
+        <div id="fin-medal">GOLD</div>
+      </div>
+
+      <div class="finish-grid">
+        <div class="fin-stat">
+          <div class="fin-stat-label">LAP TIME</div>
+          <div class="fin-stat-val" id="fin-time">00:36.42</div>
+        </div>
+        <div class="fin-stat">
+          <div class="fin-stat-label">BEST GHOST</div>
+          <div class="fin-stat-val" id="fin-best">00:36.42</div>
+        </div>
+        <div class="fin-stat">
+          <div class="fin-stat-label">TOP SPEED</div>
+          <div class="fin-stat-val" id="fin-top-speed">138 KM/H</div>
+        </div>
+        <div class="fin-stat">
+          <div class="fin-stat-label">WATER-SKIM TIME</div>
+          <div class="fin-stat-val" id="fin-skim-sec">11.4s</div>
+        </div>
+      </div>
+
+      <div class="finish-actions">
+        <button id="btn-restart-lap" class="primary-btn" type="button">Race Ghost Again [R]</button>
+        <a class="hud-pill" href="./vault.html">← Archive</a>
+      </div>
+    </div>
+  </div>
+
+  <button id="btn-show-hud" class="hud-pill" type="button">Show HUD [H]</button>
+
+  <script type="module" src="./solstice-vault/main.js"></script>
+</body>
+</html>

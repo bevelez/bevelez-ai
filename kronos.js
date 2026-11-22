@@ -1068,6 +1068,8 @@ try {
 } catch (err) {
   postProcessing = null;
 }
+camera.layers.enable(0);
+camera.layers.enable(1);
 
 // Lights
 const hemiLight = new THREE.HemisphereLight(0x243258, 0x2e2438, 1.15);
@@ -1200,7 +1202,10 @@ _bootTiming.afterFloor = performance.now();
 
 setBootProgress('Constructing Transforming Boombox Stage & Courtyard…');
 const boomboxStage = buildBoomboxStage(scene);
-buildArenaEnvironment(scene);
+const arenaEnv = buildArenaEnvironment(scene);
+if (postProcessing && postProcessing.tagSceneLayers) {
+  postProcessing.tagSceneLayers(scene);
+}
 _bootTiming.afterStage = performance.now();
 
 // ============================================================================
@@ -2996,6 +3001,9 @@ function applyKronosConfirmedHit(action, timing, counterMult, styleMult, profile
     if (postProcessing && postProcessing.triggerImpact) {
       postProcessing.triggerImpact('KO', contactPoint);
     }
+    if (boomboxStage && boomboxStage.triggerPyroBurst && !reducedMotionEnabled) {
+      boomboxStage.triggerPyroBurst(1.6, true, 0);
+    }
     updateHudNumbers();
     triggerGameEnd(true);
     return true;
@@ -3270,6 +3278,9 @@ function resolveActivePhaseAttack(hitCtx) {
   triggerCameraJuice(action, isPerfect, punchStep);
   if (isPerfect && postProcessing && postProcessing.triggerImpact) {
     postProcessing.triggerImpact('PERFECT', contactPoint);
+  }
+  if (isPerfect && boomboxStage && boomboxStage.triggerPyroBurst && !reducedMotionEnabled) {
+    boomboxStage.triggerPyroBurst(action === 'kick' ? 1.05 : 0.78, gameState.feverRushTimer > 0, _vfxFrameCount);
   }
   updateHudNumbers();
 }
@@ -3843,6 +3854,9 @@ function runCombatDirector(songTime, dt, chart, waveCfg) {
     if (rig && rig._activeAction && !rig._activeAction.paused) rig._activeAction.timeScale = 1.0;
     if (r.attackerId === 'kronos' && (r.attackType === 'bass_drop' || r.pattern === 'bass_drop')) {
       spawnBassDropShockwaveVisual();
+      if (boomboxStage && boomboxStage.triggerPyroBurst && !reducedMotionEnabled) {
+        boomboxStage.triggerPyroBurst(1.4, gameState.feverRushTimer > 0, 0);
+      }
       if (r.evaded) setStarburstText('BASS REBOUND!', 1.22);
     } else if (r.evaded && !r.countered) {
       floorDial.updateBadge('EVADED! FINISH [S]!', '#ffe042');
@@ -3872,6 +3886,9 @@ function runCombatDirector(songTime, dt, chart, waveCfg) {
     setStarburstText('FEVER RUSH!', 1.34);
     floorDial.updateBadge('FEVER RUSH! ×1.5 DAMAGE', '#ff3fb4');
     audioEngine.triggerCrowdHype('fever-rush', { combo: gameState.combo });
+    if (boomboxStage && boomboxStage.triggerPyroBurst && !reducedMotionEnabled) {
+      boomboxStage.triggerPyroBurst(1.65, true, 0);
+    }
     if (!reducedMotionEnabled) cameraJuice.trauma = Math.min(1.0, cameraJuice.trauma + 0.3);
   }
 }
@@ -6390,6 +6407,10 @@ function updateFighterFSM(entity, dt, rawDt, elapsed, beatPulse, songTime, chart
 }
 
 let _vfxFrameCount = 0;
+let _lastPyroBeatIdx = -1;
+let _lastPyroHalfBeatIdx = -1;
+let _idlePyroAccum = 1.9;
+let _feverVisualBlend = 0.0;
 const _lightTargetA = new THREE.Color(0xff2a85);
 const _lightTargetB = new THREE.Color(0x00e5ff);
 
@@ -6398,6 +6419,12 @@ function updateVFX(dt, elapsed, beatPulse, beatPhase, bass, songTime, chart) {
   const isPhoneViewport = (window.innerWidth || 1280) <= 600 || IS_LOW_TIER;
   const bpm = (chart && chart.bpm) || KRONOS_BPM;
   const beatSec = (chart && chart.beatSec) || KRONOS_BEAT_SEC;
+  const feverActive = (gameState.feverRushTimer || 0) > 0;
+  _feverVisualBlend = THREE.MathUtils.lerp(
+    _feverVisualBlend,
+    feverActive ? 1.0 : 0.0,
+    Math.min(1.0, dt * 6.0)
+  );
 
   // Advance lyrics/bar readout ONLY when audio is actively playing (songTime !== null)
   if (songTime !== null && chart && Array.isArray(chart.bars)) {
@@ -6433,14 +6460,17 @@ function updateVFX(dt, elapsed, beatPulse, beatPhase, bass, songTime, chart) {
     );
   }
 
+  let stageStrobeIntensity = 1.0;
+  const feverLightBoost = 1.0 + 0.24 * _feverVisualBlend;
   if (songTime !== null && !reducedMotionEnabled) {
     const beatSin = Math.sin((Math.PI * songTime) / beatSec);
     const beatMod = beatSin * beatSin;
     const cue = getLightingCueAtTime(chart, songTime);
     const cueMult = cue && Number.isFinite(cue.intensity) ? Math.min(1.25, Math.max(0.85, 0.6 + cue.intensity * 0.55)) : 1.0;
     const strobeMult = (cue && cue.strobe && cue.strobeHz && !reducedMotionEnabled) ? (0.78 + 0.22 * Math.max(0, Math.sin(songTime * cue.strobeHz * Math.PI * 2))) : 1.0;
-    stageMagentaLight.intensity = 1.68 * (1.0 + 0.16 * beatMod) * cueMult * strobeMult;
-    stageCyanLight.intensity = 1.48 * (1.0 + 0.16 * beatMod) * cueMult;
+    stageStrobeIntensity = cueMult * strobeMult * feverLightBoost;
+    stageMagentaLight.intensity = 1.68 * (1.0 + 0.16 * beatMod) * stageStrobeIntensity;
+    stageCyanLight.intensity = 1.48 * (1.0 + 0.16 * beatMod) * cueMult * feverLightBoost;
     const palKey = cue ? (cue.palette || cue.paletteKey || cue.lightingPalette) : null;
     const pal = palKey && LIGHTING_PALETTES[palKey] ? LIGHTING_PALETTES[palKey] : null;
     if (pal) {
@@ -6450,8 +6480,93 @@ function updateVFX(dt, elapsed, beatPulse, beatPhase, bass, songTime, chart) {
       stageCyanLight.color.lerp(_lightTargetB, Math.min(1, dt * 4));
     }
   } else {
-    stageMagentaLight.intensity = 1.68;
-    stageCyanLight.intensity = 1.48;
+    stageStrobeIntensity = feverLightBoost;
+    stageMagentaLight.intensity = 1.68 * feverLightBoost;
+    stageCyanLight.intensity = 1.48 * feverLightBoost;
+  }
+
+  // Tier-2 Zero-Blender Shaders: wet street puddles, sweeping volumetric spotlights, GPU-instanced stage pyro
+  if (arenaEnv && arenaEnv.updatePuddles) {
+    arenaEnv.updatePuddles(
+      elapsed,
+      beatPulse,
+      bass,
+      stageMagentaLight.color,
+      stageCyanLight.color,
+      stageStrobeIntensity,
+      _feverVisualBlend,
+      reducedMotionEnabled
+    );
+  }
+
+  if (boomboxStage && boomboxStage.updateSpotlights) {
+    boomboxStage.updateSpotlights(
+      elapsed,
+      beatPulse,
+      bass,
+      stageMagentaLight.color,
+      stageCyanLight.color,
+      stageStrobeIntensity,
+      _feverVisualBlend,
+      reducedMotionEnabled
+    );
+  }
+
+  if (boomboxStage && boomboxStage.updatePyroSparks) {
+    boomboxStage.updatePyroSparks(
+      dt,
+      elapsed,
+      beatPulse,
+      stageMagentaLight.color,
+      stageCyanLight.color,
+      _feverVisualBlend
+    );
+    if (boomboxStage.triggerPyroBurst) {
+      if (songTime !== null) {
+        const firstOffset = (chart && chart.firstBeatOffset !== undefined) ? chart.firstBeatOffset : KRONOS_FIRST_BEAT_OFFSET;
+        const beatFloat = Math.max(0, (songTime - firstOffset) / beatSec);
+        const beatIdx = Math.floor(beatFloat);
+        const halfBeatIdx = Math.floor(beatFloat * 2.0);
+
+        if (beatIdx < _lastPyroBeatIdx) {
+          _lastPyroBeatIdx = -1;
+          _lastPyroHalfBeatIdx = -1;
+        }
+
+        if (beatIdx !== _lastPyroBeatIdx) {
+          _lastPyroBeatIdx = beatIdx;
+          const isDownbeat = (beatIdx % 4) === 0;
+          const isHeavyHit = isDownbeat || bass >= 0.45 || feverActive || (gameState.hype || 0) >= 65;
+          if (!reducedMotionEnabled) {
+            boomboxStage.triggerPyroBurst(
+              isDownbeat ? 1.2 : (isHeavyHit ? 0.85 : 0.48),
+              feverActive,
+              beatIdx
+            );
+          } else if (isDownbeat) {
+            boomboxStage.triggerPyroBurst(0.35, false, beatIdx);
+          }
+        }
+
+        if (feverActive && !reducedMotionEnabled && halfBeatIdx !== _lastPyroHalfBeatIdx) {
+          _lastPyroHalfBeatIdx = halfBeatIdx;
+          if ((halfBeatIdx & 1) === 1) {
+            boomboxStage.triggerPyroBurst(1.05, true, halfBeatIdx);
+          }
+        }
+      } else {
+        _lastPyroBeatIdx = -1;
+        _lastPyroHalfBeatIdx = -1;
+        if (!reducedMotionEnabled) {
+          _idlePyroAccum += dt;
+          const idleInterval = feverActive ? 0.30 : 2.4;
+          if (_idlePyroAccum >= idleInterval) {
+            _idlePyroAccum = 0.0;
+            boomboxStage.triggerPyroBurst(feverActive ? 1.25 : 0.72, feverActive, _vfxFrameCount);
+          }
+        }
+      }
+    }
   }
 
   boomboxStage.wooferCones.forEach((cone) => {
@@ -6784,6 +6899,7 @@ if (IS_DEBUG_MODE) {
       bruisers,
       crowdSpectators,
       boomboxStage,
+      arenaEnv,
       floorMesh,
       floorDial,
       challengerContactShadow,

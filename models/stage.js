@@ -2569,7 +2569,7 @@ export function buildBoomboxStage(scene) {
     monWedge.add(monTrim);
   });
 
-  // 11. Overhead Concert Lighting Box-Truss & 6 Volumetric Spotlight Cones & Floor Pools
+  // 11. Overhead Concert Lighting Box-Truss & 6 Sweeping Volumetric Spotlight Cones & Floor Pools
   const topTruss = createHiFiMesh(new THREE.BoxGeometry(8.8, 0.28, 0.32), 0x2c3246, 0.035);
   topTruss.position.set(0, 6.82, 0.95);
   soundRigGroup.add(topTruss);
@@ -2581,60 +2581,494 @@ export function buildBoomboxStage(scene) {
   });
 
   const spotColors = [0xffd54f, 0xff2a85, 0x00f0ff, 0x00f0ff, 0x2979ff, 0xff2a85];
-  // Tuned theatrical spotlight geometry: narrow (top 0.16m, bottom 1.35m), length 6.2m
-  // rotateX(-Math.PI / 2) places narrow top at can lens (z=0) and expanding bottom towards floor (z=6.2m)
-  const volConeGeo = new THREE.CylinderGeometry(0.16, 1.35, 6.2, 24, 1, true);
+  const VOL_CONE_LEN = 11.4;
+  // Cylinder apex (r=0.16, uv.y=1) placed at z=0 (can lens), expanding to r=1.62 (uv.y=0) at z=VOL_CONE_LEN
+  const volConeGeo = new THREE.CylinderGeometry(0.16, 1.62, VOL_CONE_LEN, 28, 1, true);
   volConeGeo.rotateX(-Math.PI / 2);
+  volConeGeo.translate(0, 0, VOL_CONE_LEN * 0.5);
 
-  const poolGeo = new THREE.PlaneGeometry(3.1, 2.2);
+  const volSpotVertexShader = /* glsl */ `
+    varying vec2 vUv;
+    varying vec3 vNormalView;
+    varying vec3 vViewDir;
+    varying vec3 vWorldPos;
+
+    void main() {
+      vUv = uv;
+      vec4 worldPosition = modelMatrix * vec4( position, 1.0 );
+      vWorldPos = worldPosition.xyz;
+      vec4 mvPosition = viewMatrix * worldPosition;
+      vNormalView = normalize( normalMatrix * normal );
+      vViewDir = normalize( -mvPosition.xyz );
+      gl_Position = projectionMatrix * mvPosition;
+    }
+  `;
+
+  const volSpotFragmentShader = /* glsl */ `
+    precision highp float;
+
+    uniform vec3 uColor;
+    uniform vec3 uAccentColor;
+    uniform float uIntensity;
+    uniform float uBeatPulse;
+    uniform float uFever;
+    uniform float uTime;
+    uniform float uPhase;
+
+    varying vec2 vUv;
+    varying vec3 vNormalView;
+    varying vec3 vViewDir;
+    varying vec3 vWorldPos;
+
+    void main() {
+      float axial = clamp( vUv.y, 0.0, 1.0 );
+
+      // Smooth axial fade: hot focused beam near lens, silky volumetric dissipation toward floor
+      float lensSoft = smoothstep( 1.0, 0.94, axial );
+      float tipFade = smoothstep( 0.0, 0.34, axial );
+      float beamFalloff = pow( axial, 0.88 ) * tipFade * lensSoft;
+
+      // Soft Fresnel edge falloff: bright volumetric core, zero hard silhouette seams
+      float ndotv = abs( dot( normalize( vNormalView ), normalize( vViewDir ) ) );
+      float edgeSoft = pow( clamp( ndotv, 0.0, 1.0 ), 1.60 );
+      float coreHot = pow( clamp( ndotv, 0.0, 1.0 ), 4.2 ) * 0.65;
+
+      // Seamless fade at floor plane so sweeping beams melt into projected floor pools
+      float groundFade = smoothstep( -0.02, 0.58, vWorldPos.y );
+
+      // Subtle atmospheric concert haze shafts & drifting light shimmer
+      float angleRad = vUv.x * 6.2831853;
+      float rays = 0.84 + 0.16 * sin( angleRad * 5.0 + uTime * 1.45 + uPhase ) * cos( axial * 8.5 - uTime * 2.1 );
+      float hazeWave = 0.90 + 0.10 * sin( vWorldPos.y * 2.6 - uTime * 2.8 + uPhase * 1.7 );
+
+      vec3 beamCol = mix( uColor, uAccentColor, uFever * 0.42 * ( 0.5 + 0.5 * sin( uTime * 6.2 + uPhase ) ) );
+      beamCol = mix( beamCol, vec3( 1.0, 0.97, 0.90 ), clamp( coreHot * ( 0.38 + 0.36 * uBeatPulse + 0.32 * uFever ), 0.0, 0.68 ) );
+
+      float flare = uIntensity * ( 0.85 + 0.85 * uBeatPulse + 0.95 * uFever );
+      float alpha = ( edgeSoft + coreHot ) * beamFalloff * groundFade * rays * hazeWave * flare;
+      alpha = clamp( alpha, 0.0, 0.54 );
+
+      gl_FragColor = vec4( beamCol, alpha );
+    }
+  `;
+
+  const poolGeo = new THREE.PlaneGeometry(3.4, 2.5);
   poolGeo.rotateX(-Math.PI / 2);
   const poolTex = createLightPoolTexture();
 
-  [-3.6, -2.2, -0.9, 0.9, 2.2, 3.6].forEach((sx, sIdx) => {
+  const spotlightRig = [];
+  const spotlightCanGroups = [];
+  const spotlightFloorPools = [];
+  const spotMountXs = [-3.6, -2.2, -0.9, 0.9, 2.2, 3.6];
+
+  spotMountXs.forEach((sx, sIdx) => {
     const canGroup = new THREE.Group();
+    canGroup.name = `stage_spotlight_head_${sIdx}`;
+    canGroup.rotation.order = 'YXZ';
     canGroup.position.set(sx, 6.62, 1.08);
-    canGroup.rotation.x = 0.70; // Steeper downward pitch aiming directly into asphalt floor pools
-    canGroup.rotation.y = sx * 0.08; // Fans outward, keeping center stage, DJ booth, marquee & meters completely clear
+    const basePitch = 0.60 + (sIdx % 2) * 0.09;
+    const baseYaw = -sx * 0.095;
+    canGroup.rotation.x = basePitch;
+    canGroup.rotation.y = baseYaw;
     soundRigGroup.add(canGroup);
+    spotlightCanGroups.push(canGroup);
 
     const canBody = createHiFiMesh(new THREE.CylinderGeometry(0.14, 0.18, 0.38, 12), 0x141622, 0.03);
     canBody.rotation.x = Math.PI / 2;
     canGroup.add(canBody);
 
+    const lensMat = new THREE.MeshBasicMaterial({ color: spotColors[sIdx], toneMapped: false });
     const lens = new THREE.Mesh(
       new THREE.CircleGeometry(0.15, 14),
-      new THREE.MeshBasicMaterial({ color: spotColors[sIdx] })
+      lensMat
     );
     lens.position.z = 0.20;
     canGroup.add(lens);
 
-    // Volumetric Additive-Blended Spotlight Beam Cone (Calibrated zero-washout opacity 0.045, FrontSide)
-    const coneMat = new THREE.MeshBasicMaterial({
-      color: spotColors[sIdx],
+    const baseColor = new THREE.Color(spotColors[sIdx]);
+    const coneMat = new THREE.ShaderMaterial({
+      uniforms: {
+        uColor: { value: baseColor.clone() },
+        uAccentColor: { value: new THREE.Color(0xffe042) },
+        uIntensity: { value: 0.32 },
+        uBeatPulse: { value: 0.0 },
+        uFever: { value: 0.0 },
+        uTime: { value: 0.0 },
+        uPhase: { value: sIdx * 1.15 }
+      },
+      vertexShader: volSpotVertexShader,
+      fragmentShader: volSpotFragmentShader,
       transparent: true,
-      opacity: 0.045,
-      side: THREE.FrontSide,
       depthWrite: false,
-      blending: THREE.AdditiveBlending
+      blending: THREE.AdditiveBlending,
+      side: THREE.FrontSide,
+      toneMapped: false
     });
     const coneMesh = new THREE.Mesh(volConeGeo, coneMat);
-    coneMesh.name = 'spotlight_cone_beam';
-    coneMesh.position.z = 3.1;
+    coneMesh.name = `spotlight_volumetric_cone_${sIdx}`;
+    coneMesh.position.z = 0.18;
+    coneMesh.frustumCulled = false;
+    coneMesh.layers.set(1);
     canGroup.add(coneMesh);
 
-    // Projected Elliptical Light Pool on Asphalt Floor (Calibrated soft opacity 0.20)
     const poolMat = new THREE.MeshBasicMaterial({
       map: poolTex,
       color: spotColors[sIdx],
       transparent: true,
-      opacity: 0.20,
+      opacity: 0.22,
       depthWrite: false,
-      blending: THREE.AdditiveBlending
+      blending: THREE.AdditiveBlending,
+      toneMapped: false
     });
     const poolMesh = new THREE.Mesh(poolGeo, poolMat);
-    poolMesh.position.set(sx * 1.25, 0.025, 4.3);
+    poolMesh.name = `spotlight_floor_pool_${sIdx}`;
+    poolMesh.position.set(sx * 1.25, 0.028, 5.2);
+    poolMesh.layers.set(1);
     soundRigGroup.add(poolMesh);
+    spotlightFloorPools.push(poolMesh);
+
+    spotlightRig.push({
+      index: sIdx,
+      sx,
+      canGroup,
+      lensMat,
+      coneMesh,
+      coneMat,
+      poolMesh,
+      poolMat,
+      baseColor,
+      basePitch,
+      baseYaw,
+      sweepSpeed: 0.72 + (sIdx % 3) * 0.21,
+      sweepAmpYaw: 0.34 + (sIdx % 2) * 0.12,
+      sweepAmpPitch: 0.13 + ((sIdx + 1) % 2) * 0.05,
+      phase: sIdx * 1.15,
+      usePrimaryStrobe: sIdx % 2 === 1
+    });
   });
+
+  // 11B. GPU-Instanced Beat-Reactive Pyrotechnic Spark Bursts (Single InstancedMesh Draw Call)
+  const PYRO_EMITTERS = [
+    { x: -3.72, y: 1.42, z: 1.56, dirX: -0.28, dirY: 1.35, dirZ: 0.30 }, // Front Left Stage Edge
+    { x:  3.72, y: 1.42, z: 1.56, dirX:  0.28, dirY: 1.35, dirZ: 0.30 }, // Front Right Stage Edge
+    { x: -1.96, y: 2.12, z: 1.58, dirX: -0.16, dirY: 1.42, dirZ: 0.32 }, // Left Booth Flank
+    { x:  1.96, y: 2.12, z: 1.58, dirX:  0.16, dirY: 1.42, dirZ: 0.32 }, // Right Booth Flank
+    { x: -3.20, y: 4.92, z: 0.96, dirX: -0.38, dirY: 1.25, dirZ: 0.26 }, // Upper Left Speaker Wing
+    { x:  3.20, y: 4.92, z: 0.96, dirX:  0.38, dirY: 1.25, dirZ: 0.26 }  // Upper Right Speaker Wing
+  ];
+
+  // Physical stage pyro mortar nozzles (merged cleanly as static geometry)
+  PYRO_EMITTERS.forEach((em) => {
+    const nozzle = createHiFiMesh(new THREE.CylinderGeometry(0.085, 0.11, 0.24, 10), 0x262a38, 0.025);
+    nozzle.position.set(em.x, em.y - 0.08, em.z);
+    nozzle.rotation.z = -em.dirX * 0.35;
+    nozzle.rotation.x = em.dirZ * 0.30;
+    soundRigGroup.add(nozzle);
+
+    const muzzleRing = new THREE.Mesh(
+      new THREE.TorusGeometry(0.085, 0.018, 6, 12),
+      new THREE.MeshBasicMaterial({ color: 0xffb830 })
+    );
+    muzzleRing.rotation.x = Math.PI / 2;
+    muzzleRing.position.set(0, 0.12, 0);
+    nozzle.add(muzzleRing);
+  });
+
+  const MAX_PYRO_SPARKS = 512;
+  const pyroOriginArr = new Float32Array(MAX_PYRO_SPARKS * 3);
+  const pyroVelArr = new Float32Array(MAX_PYRO_SPARKS * 3);
+  const pyroLifeArr = new Float32Array(MAX_PYRO_SPARKS * 2);
+  const pyroSeedArr = new Float32Array(MAX_PYRO_SPARKS * 3);
+
+  for (let i = 0; i < MAX_PYRO_SPARKS; i++) {
+    pyroLifeArr[i * 2] = -100.0;
+    pyroLifeArr[i * 2 + 1] = 0.001;
+    pyroSeedArr[i * 3] = 1.0;
+    pyroSeedArr[i * 3 + 1] = 0.0;
+    pyroSeedArr[i * 3 + 2] = 0.9;
+  }
+
+  const pyroBaseGeo = new THREE.OctahedronGeometry(1.0, 0);
+  const pyroOriginAttr = new THREE.InstancedBufferAttribute(pyroOriginArr, 3);
+  const pyroVelAttr = new THREE.InstancedBufferAttribute(pyroVelArr, 3);
+  const pyroLifeAttr = new THREE.InstancedBufferAttribute(pyroLifeArr, 2);
+  const pyroSeedAttr = new THREE.InstancedBufferAttribute(pyroSeedArr, 3);
+  pyroOriginAttr.setUsage(THREE.DynamicDrawUsage);
+  pyroVelAttr.setUsage(THREE.DynamicDrawUsage);
+  pyroLifeAttr.setUsage(THREE.DynamicDrawUsage);
+  pyroSeedAttr.setUsage(THREE.DynamicDrawUsage);
+
+  pyroBaseGeo.setAttribute('aOrigin', pyroOriginAttr);
+  pyroBaseGeo.setAttribute('aVelocity', pyroVelAttr);
+  pyroBaseGeo.setAttribute('aLife', pyroLifeAttr);
+  pyroBaseGeo.setAttribute('aSeed', pyroSeedAttr);
+
+  const pyroSparkMat = new THREE.ShaderMaterial({
+    uniforms: {
+      uTime: { value: 0.0 },
+      uFever: { value: 0.0 },
+      uBeatPulse: { value: 0.0 },
+      uStrobeColorA: { value: new THREE.Color(0xff3898) },
+      uStrobeColorB: { value: new THREE.Color(0x24e5ff) }
+    },
+    vertexShader: /* glsl */ `
+      attribute vec3 aOrigin;
+      attribute vec3 aVelocity;
+      attribute vec2 aLife;
+      attribute vec3 aSeed;
+
+      uniform float uTime;
+      uniform float uFever;
+      uniform float uBeatPulse;
+
+      varying float vLifeNorm;
+      varying float vColorMode;
+      varying float vFlickerSeed;
+      varying float vCoreMask;
+
+      void main() {
+        float age = uTime - aLife.x;
+        float maxAge = aLife.y;
+
+        if ( age < 0.0 || age > maxAge || maxAge <= 0.001 ) {
+          gl_Position = vec4( 2.0, 2.0, 2.0, 1.0 );
+          vLifeNorm = 1.0;
+          vColorMode = 0.0;
+          vFlickerSeed = 0.0;
+          vCoreMask = 0.0;
+          return;
+        }
+
+        float tNorm = clamp( age / maxAge, 0.0, 1.0 );
+        float drag = aSeed.z;
+        float expDrag = exp( -drag * age );
+        float dragInt = ( 1.0 - expDrag ) / max( drag, 0.001 );
+        vec3 gravity = vec3( 0.0, -9.8, 0.0 );
+
+        vec3 sparkPos = aOrigin + aVelocity * dragInt + 0.5 * gravity * age * age;
+        vec3 instVel = aVelocity * expDrag + gravity * age;
+
+        // Skittering floor bounce across stage apron & wet asphalt
+        if ( sparkPos.y < 0.06 ) {
+          float pen = 0.06 - sparkPos.y;
+          sparkPos.y = 0.06 + pen * 0.36;
+          instVel.y = abs( instVel.y ) * 0.42;
+        }
+
+        float speed = length( instVel );
+        vec3 velDir = speed > 0.05 ? ( instVel / speed ) : vec3( 0.0, 1.0, 0.0 );
+        vec3 refAxis = abs( velDir.y ) < 0.94 ? vec3( 0.0, 1.0, 0.0 ) : vec3( 1.0, 0.0, 0.0 );
+        vec3 sideA = normalize( cross( refAxis, velDir ) );
+        vec3 sideB = cross( velDir, sideA );
+
+        float sizeFade = ( 1.0 - smoothstep( 0.42, 1.0, tNorm ) ) * aSeed.x * ( 1.0 + 0.20 * uFever + 0.12 * uBeatPulse );
+        float streakLen = clamp( speed * 0.044, 0.06, 0.42 ) * sizeFade;
+        float radius = 0.019 * sizeFade;
+
+        vec3 localOffset = sideA * ( position.x * radius )
+                         + sideB * ( position.z * radius )
+                         + velDir * ( position.y * streakLen );
+
+        vec4 mvPosition = modelViewMatrix * vec4( sparkPos + localOffset, 1.0 );
+        gl_Position = projectionMatrix * mvPosition;
+
+        vLifeNorm = tNorm;
+        vColorMode = aSeed.y;
+        vFlickerSeed = aLife.x * 19.3 + aSeed.x * 37.1;
+        vCoreMask = clamp( 1.0 - abs( position.y ), 0.0, 1.0 );
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      precision highp float;
+
+      uniform float uTime;
+      uniform float uFever;
+      uniform vec3 uStrobeColorA;
+      uniform vec3 uStrobeColorB;
+
+      varying float vLifeNorm;
+      varying float vColorMode;
+      varying float vFlickerSeed;
+      varying float vCoreMask;
+
+      void main() {
+        if ( vLifeNorm >= 0.995 ) discard;
+
+        vec3 whiteHot = vec3( 1.0, 0.96, 0.78 );
+        vec3 goldCore = vec3( 1.0, 0.76, 0.14 );
+        vec3 orangeTail = vec3( 1.0, 0.34, 0.04 );
+        vec3 emberRed = vec3( 0.85, 0.09, 0.05 );
+
+        vec3 pyroCol = mix( whiteHot, goldCore, smoothstep( 0.0, 0.16, vLifeNorm ) );
+        pyroCol = mix( pyroCol, orangeTail, smoothstep( 0.16, 0.56, vLifeNorm ) );
+        pyroCol = mix( pyroCol, emberRed, smoothstep( 0.54, 1.0, vLifeNorm ) );
+
+        vec3 neonTint = mix( uStrobeColorA, uStrobeColorB, step( 0.5, fract( vColorMode * 3.7 ) ) );
+        float neonWeight = clamp( ( vColorMode > 0.74 ? 0.58 : 0.08 ) + uFever * 0.42, 0.0, 0.80 );
+        vec3 finalCol = mix( pyroCol, mix( goldCore, neonTint, smoothstep( 0.04, 0.38, vLifeNorm ) ), neonWeight );
+
+        finalCol = mix( finalCol, whiteHot, vCoreMask * 0.28 * ( 1.0 - vLifeNorm ) );
+
+        float crackle = 0.72 + 0.28 * sin( uTime * 52.0 + vFlickerSeed );
+        float alpha = ( 1.0 - smoothstep( 0.50, 1.0, vLifeNorm ) ) * crackle;
+
+        gl_FragColor = vec4( finalCol * 1.28, clamp( alpha, 0.0, 1.0 ) );
+      }
+    `,
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    side: THREE.DoubleSide,
+    toneMapped: false
+  });
+
+  const pyroSparkMesh = new THREE.InstancedMesh(pyroBaseGeo, pyroSparkMat, MAX_PYRO_SPARKS);
+  pyroSparkMesh.name = 'stage_pyro_sparks';
+  pyroSparkMesh.frustumCulled = false;
+  pyroSparkMesh.layers.set(1);
+
+  const _identityMat4 = new THREE.Matrix4();
+  for (let i = 0; i < MAX_PYRO_SPARKS; i++) {
+    pyroSparkMesh.setMatrixAt(i, _identityMat4);
+  }
+  pyroSparkMesh.instanceMatrix.needsUpdate = true;
+  soundRigGroup.add(pyroSparkMesh);
+
+  let pyroClock = 0.0;
+  let pyroCursor = 0;
+  let pyroRngState = 133791;
+  const _spotScratchCol = new THREE.Color();
+  const _feverGoldCol = new THREE.Color(0xffe042);
+  const _feverPinkCol = new THREE.Color(0xff3fb4);
+
+  function nextPyroRand() {
+    pyroRngState = (pyroRngState * 1664525 + 1013904223) >>> 0;
+    return pyroRngState / 4294967296;
+  }
+
+  function triggerPyroBurst(intensity = 1.0, feverActive = false, emitterHint = -1) {
+    const clampedIntensity = Math.max(0.25, Math.min(2.0, intensity || 1.0));
+    const useAllSix = feverActive || clampedIntensity >= 1.1;
+    const emitterCount = useAllSix ? PYRO_EMITTERS.length : 4;
+    const sparksPerEmitter = Math.max(6, Math.min(34, Math.round((feverActive ? 20 : 14) * clampedIntensity)));
+    const nowT = pyroClock;
+
+    for (let e = 0; e < emitterCount; e++) {
+      // For lighter regular beats, fire alternating stereo pairs to keep silhouettes dynamic
+      if (!useAllSix && clampedIntensity < 0.72 && emitterHint >= 0 && ((e + emitterHint) & 1) !== 0) {
+        continue;
+      }
+      const em = PYRO_EMITTERS[e];
+      for (let s = 0; s < sparksPerEmitter; s++) {
+        const idx = pyroCursor;
+        pyroCursor = (pyroCursor + 1) % MAX_PYRO_SPARKS;
+
+        const i3 = idx * 3;
+        const i2 = idx * 2;
+        const spreadA = (nextPyroRand() - 0.5) * 2.0;
+        const spreadB = (nextPyroRand() - 0.5) * 2.0;
+        const speed = (6.6 + nextPyroRand() * 5.2) * (0.85 + 0.30 * clampedIntensity) * (feverActive ? 1.16 : 1.0);
+
+        pyroOriginArr[i3] = em.x + spreadA * 0.09;
+        pyroOriginArr[i3 + 1] = em.y;
+        pyroOriginArr[i3 + 2] = em.z + spreadB * 0.09;
+
+        const vx = em.dirX + spreadA * 0.48;
+        const vy = em.dirY + nextPyroRand() * 0.55;
+        const vz = em.dirZ + spreadB * 0.42;
+        const invLen = 1.0 / Math.max(0.001, Math.hypot(vx, vy, vz));
+
+        pyroVelArr[i3] = vx * invLen * speed;
+        pyroVelArr[i3 + 1] = vy * invLen * speed;
+        pyroVelArr[i3 + 2] = vz * invLen * speed;
+
+        pyroLifeArr[i2] = nowT + nextPyroRand() * 0.055;
+        pyroLifeArr[i2 + 1] = (0.90 + nextPyroRand() * 0.68) * (feverActive ? 1.15 : 1.0);
+
+        pyroSeedArr[i3] = (0.75 + nextPyroRand() * 0.62) * (feverActive ? 1.12 : 1.0);
+        pyroSeedArr[i3 + 1] = nextPyroRand();
+        pyroSeedArr[i3 + 2] = 0.55 + nextPyroRand() * 0.85;
+      }
+    }
+
+    pyroOriginAttr.needsUpdate = true;
+    pyroVelAttr.needsUpdate = true;
+    pyroLifeAttr.needsUpdate = true;
+    pyroSeedAttr.needsUpdate = true;
+  }
+
+  function updateSpotlights(elapsed, beatPulse = 0, bass = 0, strobeColorA = null, strobeColorB = null, strobeIntensity = 1.0, feverRatio = 0, reducedMotion = false) {
+    const t = elapsed || 0;
+    const bp = Math.max(0, Math.min(1.5, beatPulse || 0));
+    const fever = Math.max(0, Math.min(1.0, feverRatio || 0));
+    const strobe = Math.max(0.3, Math.min(2.0, strobeIntensity || 1.0));
+    const speedScale = reducedMotion ? 0.0 : (1.0 + fever * 0.85 + Math.min(0.45, (bass || 0) * 0.35));
+    const sweepTime = t * speedScale;
+
+    for (let i = 0; i < spotlightRig.length; i++) {
+      const sp = spotlightRig[i];
+      const yawOsc = reducedMotion
+        ? 0.0
+        : Math.sin(sweepTime * sp.sweepSpeed + sp.phase) * sp.sweepAmpYaw * (1.0 + fever * 0.45);
+      const pitchOsc = reducedMotion
+        ? 0.0
+        : Math.cos(sweepTime * (sp.sweepSpeed * 0.72) + sp.phase * 1.3) * sp.sweepAmpPitch * (1.0 + fever * 0.35);
+
+      const pitch = sp.basePitch + pitchOsc - bp * (reducedMotion ? 0.0 : 0.045);
+      const yaw = sp.baseYaw + yawOsc;
+
+      sp.canGroup.rotation.x = pitch;
+      sp.canGroup.rotation.y = yaw;
+
+      // Analytical ray intersection of sweeping spotlight cone onto floor y = 0.028 (zero allocations)
+      const sinP = Math.max(0.22, Math.sin(pitch));
+      const cosP = Math.cos(pitch);
+      const distToFloor = (6.62 - 0.028) / sinP;
+      const hitX = sp.sx + cosP * Math.sin(yaw) * distToFloor;
+      const hitZ = 1.08 + cosP * Math.cos(yaw) * distToFloor;
+
+      sp.poolMesh.position.set(hitX, 0.028, hitZ);
+      const poolScale = 0.94 + bp * 0.26 + fever * 0.28;
+      sp.poolMesh.scale.set(poolScale, 1.0, poolScale * (1.05 + (1.0 - sinP) * 0.45));
+
+      _spotScratchCol.copy(sp.baseColor);
+      const targetStrobe = sp.usePrimaryStrobe ? strobeColorA : strobeColorB;
+      if (targetStrobe && targetStrobe.isColor) {
+        _spotScratchCol.lerp(targetStrobe, 0.52);
+      }
+      if (fever > 0.01) {
+        _spotScratchCol.lerp((i & 1) === 0 ? _feverGoldCol : _feverPinkCol, fever * 0.38);
+      }
+
+      const u = sp.coneMat.uniforms;
+      u.uColor.value.copy(_spotScratchCol);
+      u.uAccentColor.value.copy((i & 1) === 0 ? _feverGoldCol : _feverPinkCol);
+      u.uIntensity.value = (0.31 + 0.07 * strobe) * (reducedMotion ? 0.85 : 1.0);
+      u.uBeatPulse.value = reducedMotion ? bp * 0.25 : bp;
+      u.uFever.value = fever;
+      u.uTime.value = t;
+
+      sp.lensMat.color.copy(_spotScratchCol);
+      sp.poolMat.color.copy(_spotScratchCol);
+      sp.poolMat.opacity = Math.min(0.45, (0.20 + bp * 0.15 + fever * 0.14) * strobe);
+    }
+  }
+
+  function updatePyroSparks(dt, elapsed, beatPulse = 0, strobeColorA = null, strobeColorB = null, feverRatio = 0) {
+    const safeDt = Math.min(Math.max(dt || 0.016, 0.0), 0.1);
+    pyroClock += safeDt;
+
+    const u = pyroSparkMat.uniforms;
+    u.uTime.value = pyroClock;
+    u.uBeatPulse.value = Math.max(0, Math.min(1.5, beatPulse || 0));
+    u.uFever.value = Math.max(0, Math.min(1.0, feverRatio || 0));
+    if (strobeColorA && strobeColorA.isColor) {
+      u.uStrobeColorA.value.copy(strobeColorA);
+    }
+    if (strobeColorB && strobeColorB.isColor) {
+      u.uStrobeColorB.value.copy(strobeColorB);
+    }
+  }
 
   // Static Ground Contact Shadow Decals beneath Transforming Boombox Stage
   const stageTruckContactShadow = createContactShadowDecal(9.2, 3.8, 0.75);
@@ -2863,6 +3297,9 @@ export function buildBoomboxStage(scene) {
     ...turntablePlatters,
     ...wooferCones,
     ...brassHorns.map((h) => h.hGroup),
+    ...spotlightCanGroups,
+    ...spotlightFloorPools,
+    pyroSparkMesh,
     eqScreen,
     vuPanel,
     marqueePlane
@@ -2875,7 +3312,12 @@ export function buildBoomboxStage(scene) {
     rightWingTower,
     wooferCones,
     platters: turntablePlatters,
-    updateStageDisplays
+    updateStageDisplays,
+    updateSpotlights,
+    updatePyroSparks,
+    triggerPyroBurst,
+    spotlightRig,
+    pyroSparkMesh
   };
 }
 

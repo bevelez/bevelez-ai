@@ -106,6 +106,12 @@ export function createCourierPlayer({ THREE, scene }) {
     toneMapped: false
   });
 
+  const celRimUniforms = {
+    uRimColor: { value: new THREE.Color(0x00f0ff) },
+    uRimIntensity: { value: 0.70 },
+    uRimBeat: { value: 0.0 }
+  };
+
   function makeToonMat(colorHex, emissiveHex = 0x000000, emissiveIntensity = 0.0) {
     const MatCtor = THREE.MeshToonMaterial || THREE.MeshStandardMaterial || THREE.MeshBasicMaterial;
     const cfg = { color: colorHex };
@@ -116,7 +122,49 @@ export function createCourierPlayer({ THREE, scene }) {
       cfg.emissive = new THREE.Color(emissiveHex);
       cfg.emissiveIntensity = emissiveIntensity;
     }
-    return new MatCtor(cfg);
+    const mat = new MatCtor(cfg);
+    if (MatCtor === THREE.MeshToonMaterial) {
+      mat.customProgramCacheKey = () => 'pirate-courier-cel-rim-v1';
+      mat.onBeforeCompile = (shader) => {
+        shader.uniforms.uRimColor = celRimUniforms.uRimColor;
+        shader.uniforms.uRimIntensity = celRimUniforms.uRimIntensity;
+        shader.uniforms.uRimBeat = celRimUniforms.uRimBeat;
+        shader.vertexShader = shader.vertexShader
+          .replace(
+            '#include <common>',
+            `#include <common>
+            varying vec3 vCelRimNormal;
+            varying vec3 vCelRimViewDir;`
+          )
+          .replace(
+            '#include <project_vertex>',
+            `#include <project_vertex>
+            vCelRimNormal = normalize(normalMatrix * objectNormal);
+            vCelRimViewDir = normalize(-mvPosition.xyz);`
+          );
+        shader.fragmentShader = shader.fragmentShader
+          .replace(
+            '#include <common>',
+            `#include <common>
+            uniform vec3 uRimColor;
+            uniform float uRimIntensity;
+            uniform float uRimBeat;
+            varying vec3 vCelRimNormal;
+            varying vec3 vCelRimViewDir;`
+          )
+          .replace(
+            '#include <emissivemap_fragment>',
+            `#include <emissivemap_fragment>
+            vec3 celRimN = normalize(vCelRimNormal);
+            vec3 celRimV = normalize(vCelRimViewDir);
+            float celFresnel = 1.0 - max(dot(celRimN, celRimV), 0.0);
+            float celBand = smoothstep(0.54, 0.72, celFresnel);
+            float celUpBias = 0.45 + 0.55 * smoothstep(-0.35, 0.55, celRimN.y);
+            totalEmissiveRadiance += uRimColor * celBand * celUpBias * uRimIntensity * (0.85 + 0.35 * uRimBeat);`
+          );
+      };
+    }
+    return mat;
   }
 
   function makeGlowMat(colorHex, opacity = 1.0, additive = false) {
@@ -1574,6 +1622,9 @@ export function createCourierPlayer({ THREE, scene }) {
     mats.thrusterPlume.color.setHex(activeHex);
     mats.boardRailGlow.color.setHex(state.isGrinding ? 0xffe042 : 0x00f0ff);
     mats.headphoneEqGlow.color.setHex(beatPulse > 0.45 ? 0xffe042 : 0x00f0ff);
+    celRimUniforms.uRimColor.value.setHex(activeHex);
+    celRimUniforms.uRimBeat.value = beatPulse;
+    celRimUniforms.uRimIntensity.value = state.isBoosting || state.isGrinding || state.trickBoostTimer > 0 ? 1.05 : 0.68;
     if (underglowLight) {
       underglowLight.color.setHex(activeHex);
       underglowLight.intensity = (state.isBoosting || state.isGrinding ? 3.2 : 2.1) + beatPulse * 0.6;
@@ -1808,7 +1859,9 @@ export function createCourierPlayer({ THREE, scene }) {
       activeTrick: state.activeTrick,
       boostMeter: state.boostMeter,
       isDrifting: state.isDrifting,
-      isBoosting: state.isBoosting
+      isBoosting: state.isBoosting,
+      trickBoostActive: state.trickBoostTimer > 0,
+      lastTrickRating: state.lastTrickRating
     };
   }
 

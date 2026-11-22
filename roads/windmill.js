@@ -554,6 +554,111 @@ export function createRoadWorld({ THREE, scene, neonColor }) {
   // 5. SUBTLE GOLDEN CREPUSCULAR SUNBEAM SHAFTS & DRIFTING POLLEN/DUST MOTES
   // ==========================================================================
   const sunbeams = [];
+  // Layered procedural volumetric Mojave sunset cloud deck glowing behind mesas & wind turbines
+  const mojaveCloudUniforms = {
+    uTime: { value: 0 },
+    uAudioBass: { value: 0 },
+    uBoostBlend: { value: 0 }
+  };
+  const mojaveCloudMat = new THREE.ShaderMaterial({
+    uniforms: mojaveCloudUniforms,
+    vertexShader: /* glsl */ `
+      varying vec2 vUv;
+      void main() {
+        vUv = uv;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      precision highp float;
+      uniform float uTime;
+      uniform float uAudioBass;
+      uniform float uBoostBlend;
+      varying vec2 vUv;
+
+      float mcHash(vec2 p) {
+        vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+        p3 += dot(p3, p3.yzx + 33.33);
+        return fract((p3.x + p3.y) * p3.z);
+      }
+
+      float mcNoise(vec2 p) {
+        vec2 i = floor(p);
+        vec2 f = fract(p);
+        vec2 u = f * f * (3.0 - 2.0 * f);
+        return mix(
+          mix(mcHash(i), mcHash(i + vec2(1.0, 0.0)), u.x),
+          mix(mcHash(i + vec2(0.0, 1.0)), mcHash(i + vec2(1.0, 1.0)), u.x),
+          u.y
+        );
+      }
+
+      float mcFbm(vec2 p) {
+        float v = 0.0;
+        float a = 0.52;
+        mat2 rot = mat2(0.8, -0.6, 0.6, 0.8);
+        for (int i = 0; i < 5; i++) {
+          v += a * mcNoise(p);
+          p = rot * p * 2.05 + vec2(13.1, 7.9);
+          a *= 0.5;
+        }
+        return v;
+      }
+
+      void main() {
+        vec2 centered = vec2((vUv.x - 0.5) * 2.0, vUv.y);
+        float windDrift = uTime * 0.026;
+
+        // Sweeping wind-sheared desert sunset clouds racing across the Mojave pass
+        vec2 p1 = vec2(centered.x * 2.4 + windDrift, centered.y * 3.6);
+        float w1 = mcFbm(p1 * 0.8 + vec2(-3.1, 1.7));
+        float d1 = mcFbm(p1 + vec2(w1 * 0.62, -w1 * 0.25));
+        float c1 = smoothstep(0.39, 0.78, d1);
+
+        vec2 p2 = vec2(centered.x * 3.9 + windDrift * 1.45, centered.y * 5.0 + 3.1);
+        float d2 = mcFbm(p2);
+        float c2 = smoothstep(0.46, 0.82, d2);
+
+        // Directional Beer-Powder silver-lining toward the blazing Mojave sun
+        vec2 sunUv = vec2(0.5, 0.24);
+        vec2 toSun = normalize(sunUv - vUv);
+        float dSun = mcFbm(p1 + toSun * 0.15 + vec2(w1 * 0.62, -w1 * 0.25));
+        float optical = max(0.0, dSun - d1) * 4.5 + c1 * 0.55;
+        float beer = exp(-optical * 1.5);
+        float powder = 1.0 - exp(-c1 * 3.2);
+
+        float sunProx = exp(-length((vUv - sunUv) * vec2(2.4, 1.8)) * 2.1);
+
+        vec3 shadowCrimson = vec3(0.24, 0.05, 0.07);
+        vec3 warmOrange = vec3(1.02, 0.36, 0.14);
+        vec3 blazingGold = vec3(1.32, 0.86, 0.38);
+
+        vec3 lit1 = mix(shadowCrimson, warmOrange, clamp(beer * (0.42 + 0.65 * powder) + 0.18, 0.0, 1.0));
+        lit1 += blazingGold * beer * (0.42 + 0.96 * sunProx) * (1.0 + uAudioBass * 0.15);
+
+        vec3 lit2 = mix(vec3(0.32, 0.08, 0.10), vec3(1.12, 0.58, 0.22), 0.42 + 0.58 * sunProx);
+
+        float edgeX = smoothstep(0.0, 0.14, vUv.x) * smoothstep(1.0, 0.86, vUv.x);
+        float edgeY = smoothstep(0.02, 0.18, vUv.y) * smoothstep(1.0, 0.62, vUv.y);
+        float sunClear = 1.0 - 0.55 * exp(-length((vUv - sunUv) * vec2(6.5, 3.6)) * 2.8);
+
+        float a1 = c1 * 0.74 * edgeX * edgeY * sunClear;
+        float a2 = c2 * 0.44 * edgeX * smoothstep(0.14, 0.42, vUv.y) * smoothstep(1.0, 0.72, vUv.y);
+
+        vec3 finalCol = mix(lit2, lit1, clamp(a1 / max(a1 + a2 * 0.6, 0.001), 0.0, 1.0));
+        float finalAlpha = clamp(a1 + a2 * (1.0 - a1), 0.0, 0.80);
+        gl_FragColor = vec4(finalCol, finalAlpha);
+      }
+    `,
+    transparent: true,
+    depthWrite: false,
+    fog: false
+  });
+  const mojaveCloudDeck = new THREE.Mesh(new THREE.PlaneGeometry(580, 170), mojaveCloudMat);
+  mojaveCloudDeck.name = 'MojaveVolumetricCloudDeck';
+  mojaveCloudDeck.position.set(0, 74, -302);
+  mojaveCloudDeck.renderOrder = -2;
+  horizonGroup.add(mojaveCloudDeck);
   if (sunbeamTex) {
     const beamConfigs = [
       { x: -16, y: 34, z: -286, w: 26, h: 92, rotZ: 0.34, baseOp: 0.040, phase: 0.2 },
@@ -701,7 +806,10 @@ export function createRoadWorld({ THREE, scene, neonColor }) {
     heliostatMat.color.copy(neonColor('#ffbe55', helioGlint));
     heliostatMat.opacity = 0.68 + Math.sin(elapsed * 2.3) * 0.10 + bass * 0.12;
 
-    // 4. Subtle Crepuscular Sunbeam Breathing
+    // 4. Subtle Crepuscular Sunbeam Breathing & Volumetric Mojave Sunset Cloud Deck
+    mojaveCloudUniforms.uTime.value = elapsed;
+    mojaveCloudUniforms.uAudioBass.value = bass;
+    mojaveCloudUniforms.uBoostBlend.value = boostBlend || 0;
     for (let i = 0; i < sunbeams.length; i++) {
       const sb = sunbeams[i];
       sb.mesh.rotation.z = sb.rotZ + Math.sin(elapsed * 0.38 + sb.phase) * 0.025;

@@ -6,8 +6,10 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 
 import { createBroadsideWorld } from './aether-broadside/ships.js';
+import { StormOpticsShader } from './aether-broadside/atmosphere.js';
 import { createBroadsideSimulation, computeSailTrimMultiplier } from './aether-broadside/systems.js';
 import { createBroadsideAudio } from './aether-broadside/audio.js';
 
@@ -250,19 +252,27 @@ let composer = null;
 let renderPass = null;
 let bloomPass = null;
 let outputPass = null;
+let stormOpticsPass = null;
+let stormOpticsIntensity = 1.0;
 
 try {
   renderer = new THREE.WebGLRenderer({
     antialias: true,
     powerPreference: 'high-performance'
   });
-  renderer.setPixelRatio?.(Math.min(Number(win.devicePixelRatio) || 1, isCoarsePointer ? 1.75 : 2.0));
+  renderer.setPixelRatio?.(Math.min(Number(win.devicePixelRatio) || 1, 1.5));
   renderer.setSize?.(initVp.w, initVp.h);
+  if (renderer.shadowMap) {
+    renderer.shadowMap.enabled = true;
+    if (THREE.PCFSoftShadowMap !== undefined) {
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    }
+  }
   if ('toneMapping' in renderer && THREE.ACESFilmicToneMapping !== undefined) {
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
   }
   if ('toneMappingExposure' in renderer) {
-    renderer.toneMappingExposure = 1.05;
+    renderer.toneMappingExposure = 1.02;
   }
   if (ui.stage && renderer.domElement && typeof ui.stage.appendChild === 'function') {
     ui.stage.appendChild(renderer.domElement);
@@ -290,12 +300,20 @@ try {
     renderPass = new RenderPass(scene, camera);
     composer.addPass(renderPass);
 
-    // Subtle UnrealBloomPass for cannon muzzle flash & emerald Scotch boiler glow
-    bloomPass = new UnrealBloomPass(new THREE.Vector2(initVp.w, initVp.h), 0.36, 0.42, 0.85);
+    // Selective UnrealBloomPass for HDR lightning bolts, cannon muzzle blasts & emerald Scotch boiler glow
+    bloomPass = new UnrealBloomPass(new THREE.Vector2(initVp.w, initVp.h), 0.34, 0.42, 1.05);
     composer.addPass(bloomPass);
 
     outputPass = new OutputPass();
     composer.addPass(outputPass);
+
+    // Merged Action-Cam Raindrop Lens Refraction & Atmospheric Storm Vignette Pass
+    // (cleanly dissolves to 0.0 / disabled in Isometric X-Ray CAD Damage Control mode!)
+    stormOpticsPass = new ShaderPass(StormOpticsShader);
+    if (stormOpticsPass.uniforms?.uAspect) {
+      stormOpticsPass.uniforms.uAspect.value = initVp.w / initVp.h;
+    }
+    composer.addPass(stormOpticsPass);
   }
 } catch (_) {
   composer = null;
@@ -306,7 +324,7 @@ try {
 // ---------------------------------------------------------------------------
 const sim = createBroadsideSimulation();
 const audio = createBroadsideAudio();
-const ships = createBroadsideWorld({ THREE, scene });
+const ships = createBroadsideWorld({ THREE, scene, renderer });
 ships.setObstacles(sim.getObstacles());
 
 // ---------------------------------------------------------------------------
@@ -722,12 +740,37 @@ function updateCameraRig(simState, dt, snapRatio = null) {
 function syncBloomForMode() {
   if (!bloomPass) return;
   if (viewMode === 'cad') {
-    bloomPass.strength = cadTheme === 'light' ? 0.0 : 0.16;
+    bloomPass.strength = cadTheme === 'light' ? 0.0 : 0.14;
     bloomPass.threshold = 0.92;
   } else {
-    bloomPass.strength = 0.36;
-    bloomPass.threshold = 0.85;
+    bloomPass.strength = 0.34;
+    bloomPass.threshold = 1.05;
   }
+}
+
+function syncStormOpticsPass(simState, dt = 0, immediate = false) {
+  if (!stormOpticsPass || !stormOpticsPass.uniforms) return;
+  const target = viewMode === 'cad' ? 0.0 : 1.0;
+  if (immediate) {
+    stormOpticsIntensity = target;
+  } else {
+    const rate = viewMode === 'cad' ? 9.5 : 5.5;
+    stormOpticsIntensity = lerp(stormOpticsIntensity, target, clamp(dt * rate, 0, 1));
+    if (Math.abs(stormOpticsIntensity - target) < 0.004) {
+      stormOpticsIntensity = target;
+    }
+  }
+
+  stormOpticsPass.enabled = stormOpticsIntensity > 0.001;
+  stormOpticsPass.uniforms.uIntensity.value = stormOpticsIntensity;
+  if (!stormOpticsPass.enabled) return;
+
+  stormOpticsPass.uniforms.uTime.value = totalElapsed;
+  const windAng = finiteOr(simState?.wind?.angle, 0.72);
+  const shipHead = finiteOr(simState?.player?.heading, 0);
+  stormOpticsPass.uniforms.uWindX.value = Math.sin(windAng - shipHead);
+  stormOpticsPass.uniforms.uLightning.value = ships.getLightningIntensity?.() ?? 0;
+  stormOpticsPass.uniforms.uRecoil.value = clamp(camRig.shake, 0, 1);
 }
 
 function syncAudioMix(simState, force = false) {
@@ -786,7 +829,8 @@ function setViewMode(nextMode, nextTheme = cadTheme) {
   const st = sim.getState();
   // Snap 85% into target view immediately so screen anchors & raycasting are valid on frame 0
   updateCameraRig(st, 1 / 60, 0.85);
-  ships.syncState(st, 0, totalElapsed);
+  ships.syncState(st, 0, totalElapsed, camera.position);
+  syncStormOpticsPass(st, 1 / 60, viewMode === 'cad');
   syncAudioMix(st, true);
   syncHudFromState(st);
 
@@ -1358,7 +1402,8 @@ function startCampaign() {
   }
 
   updateCameraRig(st, 1 / 60, 1.0);
-  ships.syncState(st, 1 / 60, totalElapsed);
+  ships.syncState(st, 1 / 60, totalElapsed, camera.position);
+  syncStormOpticsPass(st, 1 / 60, true);
   syncAudioMix(st, true);
   syncHudFromState(st);
   showToast('COMMISSION ACTIVE', 'Wave 1: Corsair Picket sighted! Bring broadsides to bear [Q / E].', 'info', 3.6);
@@ -1393,7 +1438,8 @@ function resetCampaign(options = {}) {
     setViewMode('3d', cadTheme);
   } else {
     updateCameraRig(st, 1 / 60, 1.0);
-    ships.syncState(st, 1 / 60, totalElapsed);
+    ships.syncState(st, 1 / 60, totalElapsed, camera.position);
+    syncStormOpticsPass(st, 1 / 60, true);
     syncAudioMix(st, true);
     syncHudFromState(st);
   }
@@ -1444,8 +1490,9 @@ function step(dt = 1 / 60, externalInput = null, options = null) {
   const events = sim.step(simDt, resolvedInput);
   const st = sim.getState();
 
-  ships.syncState(st, simDt, totalElapsed);
   updateCameraRig(st, rawDt, null);
+  ships.syncState(st, simDt, totalElapsed, camera.position);
+  syncStormOpticsPass(st, rawDt, false);
   syncAudioMix(st, false);
   syncHudFromState(st);
   renderSceneFrame();
@@ -1786,6 +1833,9 @@ function bindUiControls() {
     renderer?.setSize?.(vp.w, vp.h);
     composer?.setSize?.(vp.w, vp.h);
     bloomPass?.setSize?.(vp.w, vp.h);
+    if (stormOpticsPass?.uniforms?.uAspect) {
+      stormOpticsPass.uniforms.uAspect.value = vp.w / vp.h;
+    }
     updateCadPinsAndLeaders(sim.getState());
   });
 }
@@ -1798,8 +1848,9 @@ bindUiControls();
 
 const bootState = sim.getState();
 ships.setViewMode('3d', 'dark');
-ships.syncState(bootState, 1 / 60, 0);
 updateCameraRig(bootState, 1 / 60, 1.0);
+ships.syncState(bootState, 1 / 60, 0, camera.position);
+syncStormOpticsPass(bootState, 1 / 60, true);
 syncHudFromState(bootState);
 renderSceneFrame();
 

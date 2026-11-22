@@ -1,0 +1,997 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Tape No. 13: Black Asphalt: Wreckage — Wet-Asphalt Vehicular Combat Arena | bevelez.ai</title>
+  <meta name="description" content="Tape No. 13: Black Asphalt: Wreckage — Zero-Blender rain-lashed brutalist vehicular combat & drift arena with half-res planar black-mirror puddle reflections physically coupled to tire hydroplaning, shattering concrete pillars, and 60fps rigid-body wreckage." />
+  <meta name="theme-color" content="#070a10" />
+  <link rel="canonical" href="https://bevelez.ai/black-asphalt.html" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23080b11'/%3E%3Crect x='6' y='6' width='52' height='52' rx='10' fill='none' stroke='%23ff9c38' stroke-width='2' stroke-opacity='0.45'/%3E%3Cpolygon points='32,12 49,38 41,46 23,46 15,38' fill='%231d242e' stroke='%23ff9c38' stroke-width='2.4' stroke-linejoin='round'/%3E%3Crect x='18' y='49' width='28' height='4.5' rx='2' fill='%23ff2820'/%3E%3Ccircle cx='24' cy='27' r='2.6' fill='%23e8f4ff'/%3E%3Ccircle cx='40' cy='27' r='2.6' fill='%23e8f4ff'/%3E%3C/svg%3E" />
+
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="bevelez.ai" />
+  <meta property="og:title" content="Tape No. 13: Black Asphalt: Wreckage — Wet-Asphalt Vehicular Combat Arena" />
+  <meta property="og:description" content="Zero Blender, zero models, zero textures. Drift armored muscle-interceptors across rain-flooded brutalist concrete, bait rivals into hydroplaning over black-mirror puddles, and Nitro-Ram them straight through shattering support pillars at 60fps." />
+  <meta property="og:url" content="https://bevelez.ai/black-asphalt.html" />
+  <meta property="og:image" content="https://bevelez.ai/assets/og-cover.jpg" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:site" content="@bevelez" />
+  <meta name="twitter:title" content="Black Asphalt: Wreckage — Zero-Blender Wet-Puddle Vehicular Combat" />
+  <meta name="twitter:description" content="Pure-code Three.js + GLSL vehicular combat & drift arena: coplanar black-mirror puddle reflections coupled 1:1 to tire hydroplaning, destructible brutalist pillars, dual hood flak cannons & Juggernaut Rig boss." />
+  <meta name="twitter:image" content="https://bevelez.ai/assets/og-cover.jpg" />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=JetBrains+Mono:wght@400;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+
+  <style>
+    :root {
+      --bg: #070a10;
+      --panel: rgba(9, 12, 18, 0.64);
+      --panel-strong: rgba(8, 10, 15, 0.86);
+      --border: rgba(255, 174, 82, 0.22);
+      --border-strong: rgba(255, 162, 62, 0.56);
+      --amber: #ff9c38;
+      --amber-bright: #ffd388;
+      --crimson: #ff2b22;
+      --cyan: #6ed8ff;
+      --ink: #eef2f7;
+      --muted: rgba(226, 234, 244, 0.62);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: 'Space Grotesk', -apple-system, BlinkMacSystemFont, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: none;
+    }
+
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+      cursor: crosshair;
+    }
+
+    #canvas-container canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* Subtle Hood-Cam Dual Flak Reticle */
+    #hood-crosshair {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      width: 58px;
+      height: 26px;
+      transform: translate(-50%, -50%);
+      z-index: 4;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.2s ease;
+    }
+
+    #hood-crosshair.visible {
+      opacity: 1;
+    }
+
+    .ret-bracket {
+      position: absolute;
+      top: 0;
+      width: 12px;
+      height: 26px;
+      border: 1.5px solid rgba(255, 178, 86, 0.72);
+    }
+
+    .ret-bracket.left {
+      left: 0;
+      border-right: none;
+    }
+
+    .ret-bracket.right {
+      right: 0;
+      border-left: none;
+    }
+
+    .ret-dot {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 4px;
+      height: 4px;
+      border-radius: 50%;
+      background: var(--amber);
+      transform: translate(-50%, -50%);
+      box-shadow: 0 0 8px var(--amber);
+    }
+
+    /* HUD Root */
+    #hud-root {
+      position: fixed;
+      inset: 0;
+      z-index: 10;
+      pointer-events: none;
+      transition: opacity 0.25s ease;
+    }
+
+    #hud-root.hud-hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .glass-pill, .glass-card {
+      background: var(--panel);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 1px solid var(--border);
+    }
+
+    /* Top Bar */
+    .hud-top {
+      position: absolute;
+      top: 16px;
+      left: 18px;
+      right: 18px;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .top-left {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      pointer-events: auto;
+    }
+
+    .nav-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .archive-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 12px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--ink);
+      text-decoration: none;
+      border-radius: 3px;
+      transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease;
+    }
+
+    .archive-link:hover {
+      border-color: var(--amber);
+      color: var(--amber-bright);
+      background: rgba(255, 156, 56, 0.12);
+    }
+
+    .tape-badge {
+      padding: 6px 10px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--amber);
+      border-radius: 3px;
+    }
+
+    .telemetry-strip {
+      display: flex;
+      align-items: stretch;
+      gap: 2px;
+      pointer-events: none;
+    }
+
+    .stat-box {
+      padding: 8px 12px;
+      min-width: 96px;
+      border-radius: 3px;
+    }
+
+    .stat-label {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 9px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 2px;
+    }
+
+    .stat-value {
+      font-family: 'Chakra Petch', sans-serif;
+      font-size: 21px;
+      font-weight: 700;
+      line-height: 1.05;
+      letter-spacing: 0.03em;
+      color: var(--ink);
+    }
+
+    .stat-value.amber {
+      color: var(--amber-bright);
+    }
+
+    .stat-value.hot {
+      color: var(--crimson);
+      text-shadow: 0 0 14px rgba(255, 43, 34, 0.72);
+    }
+
+    .stat-sub {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 9px;
+      letter-spacing: 0.08em;
+      color: var(--amber);
+      margin-top: 1px;
+    }
+
+    /* Top Center: Boss Health Bar + Wave Banner */
+    .top-center {
+      position: absolute;
+      top: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      width: min(420px, 44vw);
+      pointer-events: none;
+    }
+
+    #boss-bar-wrap {
+      width: 100%;
+      padding: 9px 14px;
+      border-radius: 3px;
+      border-color: rgba(255, 62, 36, 0.55);
+      opacity: 0;
+      transform: translateY(-10px);
+      transition: opacity 0.3s ease, transform 0.3s ease;
+    }
+
+    #boss-bar-wrap.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .boss-header {
+      display: flex;
+      justify-content: space-between;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      color: #ff7e42;
+      margin-bottom: 5px;
+    }
+
+    .boss-track {
+      height: 8px;
+      background: rgba(255, 255, 255, 0.09);
+      border-radius: 2px;
+      overflow: hidden;
+    }
+
+    #boss-fill {
+      height: 100%;
+      width: 100%;
+      background: linear-gradient(90deg, #ff2820, #ff9929);
+      box-shadow: 0 0 12px rgba(255, 90, 28, 0.7);
+      transition: width 0.1s linear;
+    }
+
+    .wave-banner-wrap {
+      text-align: center;
+      padding: 10px 22px;
+      border-radius: 3px;
+      border-color: var(--border-strong);
+      opacity: 0;
+      transform: translateY(-8px) scale(0.97);
+      transition: opacity 0.28s ease, transform 0.28s ease;
+    }
+
+    .wave-banner-wrap.visible {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+
+    #wave-banner {
+      font-family: 'Chakra Petch', sans-serif;
+      font-size: 20px;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      color: var(--amber-bright);
+    }
+
+    #wave-banner-sub {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 10px;
+      letter-spacing: 0.12em;
+      color: var(--muted);
+      margin-top: 3px;
+    }
+
+    /* Top Right Controls + Combat Callout Feed */
+    .top-right {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 8px;
+    }
+
+    .btn-row {
+      display: flex;
+      gap: 6px;
+      pointer-events: auto;
+    }
+
+    .ctrl-btn {
+      padding: 6px 10px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 10px;
+      font-weight: 600;
+      letter-spacing: 0.09em;
+      text-transform: uppercase;
+      color: var(--ink);
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 3px;
+      cursor: pointer;
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease;
+    }
+
+    .ctrl-btn:hover {
+      border-color: var(--amber);
+      color: var(--amber-bright);
+      background: rgba(255, 156, 56, 0.14);
+    }
+
+    #combat-feed {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 5px;
+      min-height: 110px;
+    }
+
+    .feed-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 5px 11px;
+      background: rgba(12, 15, 22, 0.78);
+      border-left: 3px solid var(--amber);
+      border-radius: 2px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      animation: feedIn 0.18s ease-out;
+      transition: opacity 0.3s ease, transform 0.3s ease;
+    }
+
+    .feed-item.fade-out {
+      opacity: 0;
+      transform: translateX(14px);
+    }
+
+    .feed-tag {
+      color: var(--amber-bright);
+    }
+
+    .feed-pts {
+      color: #ff5844;
+    }
+
+    @keyframes feedIn {
+      from { opacity: 0; transform: translateX(18px); }
+      to { opacity: 1; transform: translateX(0); }
+    }
+
+    /* Bottom Telemetry Deck */
+    .hud-bottom {
+      position: absolute;
+      bottom: 18px;
+      left: 18px;
+      right: 18px;
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .bottom-left {
+      display: flex;
+      align-items: flex-end;
+      gap: 12px;
+    }
+
+    .radar-frame {
+      position: relative;
+      width: 112px;
+      height: 112px;
+      border-radius: 50%;
+      padding: 3px;
+      background: rgba(8, 11, 16, 0.55);
+      border: 1px solid rgba(255, 166, 68, 0.34);
+      box-shadow: 0 0 22px rgba(0, 0, 0, 0.55);
+    }
+
+    #hud-radar {
+      display: block;
+      width: 100%;
+      height: 100%;
+      border-radius: 50%;
+    }
+
+    .keys-hint {
+      padding: 8px 12px;
+      border-radius: 3px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 10px;
+      line-height: 1.65;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+    }
+
+    .keys-hint kbd {
+      display: inline-block;
+      padding: 1px 5px;
+      margin-right: 3px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 9.5px;
+      font-weight: 700;
+      color: var(--amber-bright);
+      background: rgba(255, 156, 56, 0.14);
+      border: 1px solid rgba(255, 156, 56, 0.34);
+      border-radius: 2px;
+    }
+
+    /* Bottom Right Speedometer, Hull & Nitro Bars */
+    .bottom-right {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 8px;
+      min-width: 248px;
+    }
+
+    #hydro-badge {
+      padding: 4px 10px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.16em;
+      color: var(--cyan);
+      background: rgba(16, 36, 52, 0.8);
+      border: 1px solid rgba(110, 216, 255, 0.65);
+      border-radius: 2px;
+      box-shadow: 0 0 14px rgba(110, 216, 255, 0.35);
+      opacity: 0;
+      transform: translateY(4px);
+      transition: opacity 0.14s ease, transform 0.14s ease;
+    }
+
+    #hydro-badge.active {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .dash-cluster {
+      width: 256px;
+      padding: 12px 14px;
+      border-radius: 3px;
+    }
+
+    .speed-row {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      margin-bottom: 10px;
+    }
+
+    .speed-readout {
+      display: flex;
+      align-items: baseline;
+      gap: 6px;
+    }
+
+    #hud-speed {
+      font-family: 'Chakra Petch', sans-serif;
+      font-size: 40px;
+      font-weight: 700;
+      line-height: 0.9;
+      letter-spacing: -0.02em;
+      color: var(--ink);
+    }
+
+    .speed-unit {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.14em;
+      color: var(--amber);
+    }
+
+    .hull-pct {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .bar-block {
+      margin-top: 7px;
+    }
+
+    .bar-meta {
+      display: flex;
+      justify-content: space-between;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 9px;
+      letter-spacing: 0.14em;
+      color: var(--muted);
+      margin-bottom: 3px;
+    }
+
+    .bar-track {
+      height: 7px;
+      background: rgba(255, 255, 255, 0.08);
+      border-radius: 2px;
+      overflow: hidden;
+    }
+
+    #hull-fill {
+      height: 100%;
+      width: 100%;
+      background: linear-gradient(90deg, #ff7a28, #ffd070);
+      transition: width 0.12s ease;
+    }
+
+    #hull-fill.danger {
+      background: linear-gradient(90deg, #d81b18, #ff5436);
+      box-shadow: 0 0 12px rgba(255, 45, 34, 0.8);
+    }
+
+    #nitro-fill {
+      height: 100%;
+      width: 100%;
+      background: linear-gradient(90deg, #329eff, #8be4ff);
+      transition: width 0.08s linear;
+    }
+
+    #nitro-fill.active {
+      background: linear-gradient(90deg, #ff881f, #fff1b5);
+      box-shadow: 0 0 14px rgba(255, 168, 60, 0.85);
+    }
+
+    /* Show HUD Button (Visible only in Cinema Hide Mode) */
+    #btn-show-hud {
+      position: fixed;
+      top: 16px;
+      right: 18px;
+      z-index: 25;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease;
+    }
+
+    #btn-show-hud.visible {
+      opacity: 0.72;
+      pointer-events: auto;
+    }
+
+    #btn-show-hud:hover {
+      opacity: 1;
+    }
+
+    /* Live Attract Title Card (Bottom-Center Anchored so Wet Reflections Stay Hero!) */
+    #title-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 20;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-end;
+      padding: 20px 20px 22px;
+      background: linear-gradient(180deg, rgba(5, 8, 14, 0.04) 0%, rgba(5, 8, 14, 0.02) 60%, rgba(5, 7, 12, 0.78) 100%);
+      transition: opacity 0.35s ease, visibility 0.35s ease;
+    }
+
+    #title-overlay.hidden {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    .title-card {
+      max-width: 580px;
+      width: 100%;
+      text-align: center;
+      padding: 16px 24px 18px;
+      border-radius: 4px;
+      background: rgba(8, 11, 17, 0.76);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 162, 62, 0.36);
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+    }
+
+    .title-kicker {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 10.5px;
+      font-weight: 600;
+      letter-spacing: 0.22em;
+      text-transform: uppercase;
+      color: var(--amber);
+      margin-bottom: 6px;
+    }
+
+    .title-main {
+      font-family: 'Chakra Petch', sans-serif;
+      font-size: clamp(32px, 5.2vw, 52px);
+      font-weight: 700;
+      line-height: 0.96;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--ink);
+      text-shadow: 0 0 28px rgba(255, 140, 42, 0.32);
+    }
+
+    .title-main span {
+      color: var(--amber);
+    }
+
+    .title-pitch {
+      margin: 10px auto 18px;
+      max-width: 520px;
+      font-size: 13.5px;
+      line-height: 1.5;
+      color: rgba(232, 238, 246, 0.78);
+    }
+
+    .cta-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+
+    .btn-primary {
+      padding: 12px 30px;
+      font-family: 'Chakra Petch', sans-serif;
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: #0b0d12;
+      background: linear-gradient(135deg, #ff9d3b, #ffd586);
+      border: none;
+      border-radius: 3px;
+      cursor: pointer;
+      box-shadow: 0 0 24px rgba(255, 156, 56, 0.45);
+      transition: transform 0.14s ease, box-shadow 0.14s ease;
+    }
+
+    .btn-primary:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 0 34px rgba(255, 168, 68, 0.72);
+    }
+
+    .cta-sub {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 10.5px;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+    }
+
+    /* Debrief Overlay */
+    #debrief-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 22;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: rgba(5, 7, 12, 0.76);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+      transition: opacity 0.3s ease, visibility 0.3s ease;
+    }
+
+    #debrief-overlay.visible {
+      opacity: 1;
+      visibility: visible;
+      pointer-events: auto;
+    }
+
+    .debrief-card {
+      max-width: 480px;
+      width: 100%;
+      padding: 28px 30px;
+      border-radius: 4px;
+      background: var(--panel-strong);
+      border: 1px solid var(--border-strong);
+      box-shadow: 0 28px 70px rgba(0, 0, 0, 0.78);
+      text-align: center;
+    }
+
+    #debrief-tag {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 10px;
+      letter-spacing: 0.18em;
+      color: var(--amber);
+      margin-bottom: 6px;
+    }
+
+    .debrief-title {
+      font-family: 'Chakra Petch', sans-serif;
+      font-size: 34px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      margin-bottom: 16px;
+    }
+
+    .debrief-title.win {
+      color: var(--amber-bright);
+    }
+
+    .debrief-title.loss {
+      color: var(--crimson);
+    }
+
+    .debrief-grade-row {
+      display: inline-flex;
+      align-items: center;
+      gap: 12px;
+      padding: 8px 18px;
+      margin-bottom: 18px;
+      background: rgba(255, 156, 56, 0.1);
+      border: 1px solid rgba(255, 156, 56, 0.35);
+      border-radius: 3px;
+    }
+
+    .grade-label {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 10px;
+      letter-spacing: 0.16em;
+      color: var(--muted);
+    }
+
+    #debrief-grade {
+      font-family: 'Chakra Petch', sans-serif;
+      font-size: 34px;
+      font-weight: 700;
+      color: var(--amber-bright);
+      line-height: 1;
+    }
+
+    .debrief-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      margin-bottom: 22px;
+      text-align: left;
+    }
+
+    .debrief-stat {
+      padding: 10px 12px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 3px;
+    }
+
+    .debrief-stat .stat-value {
+      font-size: 20px;
+    }
+
+    @media (max-width: 760px) {
+      .keys-hint { display: none; }
+      .radar-frame { width: 88px; height: 88px; }
+      .dash-cluster { width: 200px; padding: 10px 12px; }
+      #hud-speed { font-size: 32px; }
+      .stat-box { min-width: 74px; padding: 6px 8px; }
+      .stat-value { font-size: 17px; }
+    }
+  </style>
+</head>
+<body>
+  <div id="canvas-container"></div>
+
+  <!-- Hood Cam Flak Reticle -->
+  <div id="hood-crosshair" aria-hidden="true">
+    <span class="ret-bracket left"></span>
+    <span class="ret-dot"></span>
+    <span class="ret-bracket right"></span>
+  </div>
+
+  <!-- Show HUD Button when hidden -->
+  <button id="btn-show-hud" class="ctrl-btn" type="button">SHOW HUD [H]</button>
+
+  <!-- Tactical Combat HUD -->
+  <div id="hud-root">
+    <div class="hud-top">
+      <div class="top-left">
+        <div class="nav-row">
+          <a href="./vault.html" class="archive-link glass-pill">&larr; Archive</a>
+          <div class="tape-badge glass-pill">NO. 13 // BLACK ASPHALT</div>
+        </div>
+        <div class="telemetry-strip">
+          <div class="stat-box glass-card">
+            <div class="stat-label">CARNAGE SCORE</div>
+            <div id="hud-score" class="stat-value">0</div>
+          </div>
+          <div class="stat-box glass-card">
+            <div class="stat-label">MULTIPLIER</div>
+            <div id="hud-mult" class="stat-value amber">1.0×</div>
+          </div>
+          <div class="stat-box glass-card">
+            <div class="stat-label">WAVE</div>
+            <div id="hud-wave" class="stat-value">01/03</div>
+            <div id="hud-wave-name" class="stat-sub">WET GRID</div>
+          </div>
+          <div class="stat-box glass-card">
+            <div class="stat-label">HOSTILES</div>
+            <div id="hud-rivals" class="stat-value">3/3</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="top-center">
+        <div id="boss-bar-wrap" class="glass-card">
+          <div class="boss-header">
+            <span>TWIN-PLOW BOSS // JUGGERNAUT RIG</span>
+            <span>ARMOR INTEGRITY</span>
+          </div>
+          <div class="boss-track">
+            <div id="boss-fill"></div>
+          </div>
+        </div>
+        <div class="wave-banner-wrap glass-card">
+          <div id="wave-banner">WAVE 01 // WET GRID</div>
+          <div id="wave-banner-sub">RAM RIVALS THROUGH CONCRETE PILLARS</div>
+        </div>
+      </div>
+
+      <div class="top-right">
+        <div class="btn-row">
+          <button id="btn-cam" class="ctrl-btn" type="button"><span id="hud-cam-label">CHASE CAM</span> [C]</button>
+          <button id="btn-mute" class="ctrl-btn" type="button">AUDIO ON [M]</button>
+          <button id="btn-hide-hud" class="ctrl-btn" type="button">HUD [H]</button>
+        </div>
+        <div id="combat-feed"></div>
+      </div>
+    </div>
+
+    <div class="hud-bottom">
+      <div class="bottom-left">
+        <div class="radar-frame">
+          <canvas id="hud-radar" width="112" height="112"></canvas>
+        </div>
+        <div class="keys-hint glass-card">
+          <div><kbd>WASD</kbd> Drive &amp; Steer &nbsp; <kbd>SPACE</kbd> Handbrake Drift</div>
+          <div><kbd>SHIFT</kbd> Nitro Ram &nbsp; <kbd>LMB</kbd>/<kbd>F</kbd> Dual Flak Autocannons</div>
+          <div><kbd>C</kbd> Chase/Hood Cam &nbsp; <kbd>H</kbd> Hide HUD &nbsp; <kbd>R</kbd> Restart</div>
+        </div>
+      </div>
+
+      <div class="bottom-right">
+        <div id="hydro-badge">HYDROPLANE // -45% GRIP</div>
+        <div class="dash-cluster glass-card">
+          <div class="speed-row">
+            <div class="speed-readout">
+              <span id="hud-speed">70</span>
+              <span class="speed-unit">MPH</span>
+            </div>
+            <div class="hull-pct">HULL <span id="hull-val">100%</span></div>
+          </div>
+          <div class="bar-block">
+            <div class="bar-meta">
+              <span>ARMOR HULL</span>
+              <span>OVERCHARGE CORES REPAIR</span>
+            </div>
+            <div class="bar-track">
+              <div id="hull-fill"></div>
+            </div>
+          </div>
+          <div class="bar-block">
+            <div class="bar-meta">
+              <span>NITRO RAM [SHIFT]</span>
+              <span>DRIFT TO RECHARGE</span>
+            </div>
+            <div class="bar-track">
+              <div id="nitro-fill"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Live 70 MPH Rolling Attract Title Overlay -->
+  <div id="title-overlay">
+    <div class="title-card">
+      <div class="title-kicker">CASSETTE NO. 13 // WET-ASPHALT VEHICULAR COMBAT ARENA</div>
+      <h1 class="title-main">BLACK ASPHALT: <span>WRECKAGE</span></h1>
+      <p class="title-pitch">
+        Black-mirror puddles cut tire grip by 45% in real time. Drift across dry concrete ribs, fire dual hood flak autocannons, bait rivals into hydroplaning, and <strong>Nitro-Ram</strong> them straight through destructible viaduct pillars.
+      </p>
+      <div class="cta-row">
+        <button id="btn-play" class="btn-primary" type="button">IGNITE &amp; FIGHT</button>
+        <span class="cta-sub">OR PRESS WASD / ARROWS TO TAKE THE WHEEL AT 70 MPH</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Victory / Wrecked Debrief Overlay -->
+  <div id="debrief-overlay">
+    <div class="debrief-card">
+      <div id="debrief-tag">VIADUCT CLEARED</div>
+      <h2 id="debrief-title" class="debrief-title win">ARENA CONQUERED</h2>
+      <div class="debrief-grade-row">
+        <span class="grade-label">CARNAGE RATING</span>
+        <span id="debrief-grade">S</span>
+      </div>
+      <div class="debrief-grid">
+        <div class="debrief-stat">
+          <div class="stat-label">TOTAL SCORE</div>
+          <div id="debrief-score" class="stat-value amber">0</div>
+        </div>
+        <div class="debrief-stat">
+          <div class="stat-label">RIVALS WRECKED</div>
+          <div id="debrief-kills" class="stat-value">0</div>
+        </div>
+        <div class="debrief-stat">
+          <div class="stat-label">PILLARS SHATTERED</div>
+          <div id="debrief-pillars" class="stat-value">0</div>
+        </div>
+        <div class="debrief-stat">
+          <div class="stat-label">PEAK MULTIPLIER / TIME</div>
+          <div class="stat-value"><span id="debrief-mult">1.0×</span> &middot; <span id="debrief-time">00:00</span></div>
+        </div>
+      </div>
+      <button id="btn-redeploy" class="btn-primary" type="button">REDEPLOY [R]</button>
+    </div>
+  </div>
+
+  <script type="module" src="./black-asphalt/main.js"></script>
+</body>
+</html>

@@ -4,21 +4,22 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Archive — Brandon Edward Velez</title>
-  <meta name="description" content="Nine interactive works by Brandon Edward Velez: Clair de Lune, Passacaglia, Night Drive, the Mountain View Digital Twin, DJ Kronos, The Flying Dutchman, Pirate Frequency, Aether Broadside and Harmonic Lock." />
+  <meta name="description" content="Fifteen interactive 3D cassettes, four Neon 4 pure-shader labs, and curated frontier AI dispatches by Brandon Edward Velez — from Clair de Lune and Night Drive to Beaufort 12, Thermosphere, Solstice Vault, Black Asphalt, Hadal and Caldera 1200." />
   <link rel="canonical" href="https://bevelez.ai/vault.html" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%23141413'/%3E%3Crect x='10' y='16' width='44' height='30' rx='6' fill='none' stroke='%23f4f3ef' stroke-width='3'/%3E%3Ccircle cx='23' cy='31' r='6' fill='none' stroke='%2362f2e0' stroke-width='3'/%3E%3Ccircle cx='41' cy='31' r='6' fill='none' stroke='%2362f2e0' stroke-width='3'/%3E%3Cpath d='M18 46 L22 40 H42 L46 46' fill='none' stroke='%23f4f3ef' stroke-width='3'/%3E%3C/svg%3E" />
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="bevelez.ai" />
   <meta property="og:title" content="Archive — Brandon Edward Velez" />
-  <meta property="og:description" content="Nine interactive works on cassette: Clair de Lune, Passacaglia, Night Drive, the Mountain View Digital Twin, DJ Kronos, The Flying Dutchman, Pirate Frequency, Aether Broadside and Harmonic Lock." />
+  <meta property="og:description" content="Fifteen interactive works on 3D cassette, four Neon 4 zero-Blender shader labs, and curated external dispatches." />
   <meta property="og:url" content="https://bevelez.ai/vault.html" />
   <meta property="og:image" content="https://bevelez.ai/assets/og-cover.jpg" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
-  <meta property="og:image:alt" content="Night Drive neon highway with the nine bevelez.ai works listed" />
+  <meta property="og:image:alt" content="The Archive at bevelez.ai — fifteen interactive 3D cassettes and four Neon 4 pure-shader labs" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:site" content="@bevelez" />
   <meta name="twitter:title" content="Archive — Brandon Edward Velez" />
-  <meta name="twitter:description" content="Nine interactive works on cassette: Clair de Lune, Passacaglia, Night Drive, the Mountain View Digital Twin, DJ Kronos, The Flying Dutchman, Pirate Frequency, Aether Broadside and Harmonic Lock." />
+  <meta name="twitter:description" content="Fifteen interactive works on 3D cassette, four Neon 4 zero-Blender shader labs, and curated external dispatches." />
   <meta name="twitter:image" content="https://bevelez.ai/assets/og-cover.jpg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -30,7 +31,13 @@
       --bg-gradient: radial-gradient(circle at 50% 38%, #faf9f6 0%, #f1efe9 65%, #e6e3db 100%);
       --ink: #141413;
       --ink-muted: #6e6c66;
-      --ink-faint: rgba(20, 20, 19, 0.10);
+      --ink-faint: rgba(20, 20, 19, 0.11);
+      --neon-accent: #0c5d63;
+      --neon-accent-bg: rgba(12, 93, 99, 0.075);
+      --neon-accent-border: rgba(12, 93, 99, 0.25);
+      --ext-accent: #7a4b1f;
+      --ext-accent-bg: rgba(122, 75, 31, 0.07);
+      --ext-accent-border: rgba(122, 75, 31, 0.24);
     }
 
     html.theme-dark,
@@ -39,7 +46,13 @@
       --bg-gradient: radial-gradient(circle at 50% 38%, #17181d 0%, #0d0d10 68%, #070709 100%);
       --ink: #f2f0ea;
       --ink-muted: #94928c;
-      --ink-faint: rgba(242, 240, 234, 0.12);
+      --ink-faint: rgba(242, 240, 234, 0.13);
+      --neon-accent: #62f2e0;
+      --neon-accent-bg: rgba(98, 242, 224, 0.09);
+      --neon-accent-border: rgba(98, 242, 224, 0.28);
+      --ext-accent: #f0be74;
+      --ext-accent-bg: rgba(240, 190, 116, 0.09);
+      --ext-accent-border: rgba(240, 190, 116, 0.28);
     }
 
     * {
@@ -180,14 +193,116 @@
       color: var(--ink);
     }
 
+    /* Editorial Gallery Filter Strip */
+    .archive-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px 20px;
+      padding: 10px 0 11px;
+      border-top: 1px solid var(--ink-faint);
+      border-bottom: 1px solid var(--ink-faint);
+      margin-top: 2px;
+    }
+
+    .filter-strip {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .filter-tab {
+      appearance: none;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--ink-muted);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.63rem;
+      font-weight: 500;
+      letter-spacing: 0.09em;
+      text-transform: uppercase;
+      padding: 6px 11px;
+      border-radius: 999px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: color 0.2s ease, background-color 0.2s ease, border-color 0.2s ease;
+    }
+
+    .filter-tab:hover {
+      color: var(--ink);
+      border-color: var(--ink-faint);
+    }
+
+    .filter-tab:focus-visible,
+    .tape-card:focus-visible,
+    .open-work-btn:focus-visible,
+    .open-work-sub:focus-visible {
+      outline: 1.5px solid var(--ink);
+      outline-offset: 3px;
+    }
+
+    .filter-tab.active {
+      background: var(--ink);
+      border-color: var(--ink);
+      color: var(--bg);
+    }
+
+    .filter-tab[data-filter="neon4"] .filter-spark {
+      color: var(--neon-accent);
+      font-size: 0.7rem;
+      line-height: 1;
+    }
+
+    .filter-tab[data-filter="neon4"].active {
+      background: var(--ink);
+      border-color: var(--ink);
+      color: var(--bg);
+    }
+
+    .filter-tab[data-filter="neon4"].active .filter-spark {
+      color: var(--bg);
+    }
+
+    .filter-count {
+      font-size: 0.58rem;
+      letter-spacing: 0.04em;
+      opacity: 0.65;
+      padding: 1px 5px;
+      border-radius: 999px;
+      background: var(--ink-faint);
+    }
+
+    .filter-tab.active .filter-count {
+      background: rgba(255, 255, 255, 0.16);
+      opacity: 0.9;
+    }
+
+    html.theme-dark .filter-tab.active .filter-count,
+    body.theme-dark .filter-tab.active .filter-count {
+      background: rgba(12, 12, 14, 0.18);
+    }
+
+    .filter-summary {
+      font-family: 'Cormorant Garamond', Georgia, serif;
+      font-style: italic;
+      font-size: 0.98rem;
+      font-weight: 500;
+      color: var(--ink-muted);
+      letter-spacing: 0.01em;
+    }
+
     /* Open, Frameless 2-Across Gallery Layout (No Boxes, No Bento Borders, No Opaque Overlays) */
     .tape-grid {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
       column-gap: 56px;
-      row-gap: 24px;
+      row-gap: 28px;
       width: 100%;
-      margin-top: 2px;
+      margin-top: 4px;
     }
 
     .tape-card {
@@ -199,6 +314,10 @@
       background: transparent;
       border: none;
       padding: 0;
+    }
+
+    .tape-card.is-filtered-out {
+      display: none;
     }
 
     .tape-card.unlocked {
@@ -231,11 +350,20 @@
 
     /* Minimal unboxed caption below each floating cassette */
     .tape-caption {
-      max-width: 420px;
+      max-width: 440px;
       display: flex;
       flex-direction: column;
       align-items: center;
       margin-top: -8px;
+    }
+
+    .work-meta-row {
+      display: inline-flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      margin-bottom: 4px;
     }
 
     .work-index {
@@ -244,7 +372,29 @@
       letter-spacing: 0.11em;
       text-transform: uppercase;
       color: var(--ink-muted);
-      margin-bottom: 4px;
+    }
+
+    .creator-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.56rem;
+      font-weight: 500;
+      letter-spacing: 0.10em;
+      text-transform: uppercase;
+      padding: 2px 7px;
+      border-radius: 999px;
+      color: var(--neon-accent);
+      background: var(--neon-accent-bg);
+      border: 1px solid var(--neon-accent-border);
+      line-height: 1.3;
+    }
+
+    .creator-pill-ext {
+      color: var(--ext-accent);
+      background: var(--ext-accent-bg);
+      border-color: var(--ext-accent-border);
     }
 
     .work-title {
@@ -258,12 +408,33 @@
       transition: opacity 0.2s ease;
     }
 
+    .stack-badges {
+      display: inline-flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      margin-bottom: 8px;
+    }
+
+    .stack-badge {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.56rem;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--ink-muted);
+      border: 1px solid var(--ink-faint);
+      border-radius: 999px;
+      padding: 2px 7px;
+      line-height: 1.25;
+    }
+
     .work-desc {
       font-size: 0.78rem;
       font-weight: 400;
       line-height: 1.46;
       color: var(--ink-muted);
-      margin-bottom: 10px;
+      margin-bottom: 11px;
     }
 
     .open-work-btn {
@@ -310,13 +481,13 @@
       background: transparent;
       color: var(--ink-muted);
       font-family: 'JetBrains Mono', monospace;
-      font-size: 0.65rem;
+      font-size: 0.63rem;
       letter-spacing: 0.05em;
       text-transform: uppercase;
       padding: 6px 12px;
       border-radius: 999px;
       cursor: pointer;
-      transition: color 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
+      transition: color 0.2s ease, border-color 0.2s ease, transform 0.2s ease, background-color 0.2s ease;
     }
 
     .open-work-sub:hover {
@@ -325,8 +496,19 @@
       transform: translateY(-1px);
     }
 
+    .open-work-sub-lab {
+      color: var(--neon-accent);
+      border-color: var(--neon-accent-border);
+      background: var(--neon-accent-bg);
+    }
+
+    .open-work-sub-lab:hover {
+      color: var(--ink);
+      border-color: var(--neon-accent);
+    }
+
     @media (min-width: 861px) {
-      .tape-card:last-child:nth-child(odd) {
+      .tape-card.is-centerpiece-odd {
         grid-column: 1 / -1;
         width: calc((100% - 56px) / 2);
         max-width: 632px;
@@ -337,6 +519,13 @@
     @media (max-width: 860px) {
       .page-shell {
         padding: 18px 20px 64px;
+      }
+      .archive-toolbar {
+        align-items: flex-start;
+        padding: 10px 0;
+      }
+      .filter-summary {
+        font-size: 0.9rem;
       }
       .tape-grid {
         grid-template-columns: 1fr;
@@ -389,9 +578,36 @@
       </nav>
     </header>
 
+    <div class="archive-toolbar" aria-label="Archive Collection Filter">
+      <div class="filter-strip" id="filter-strip" role="tablist" aria-label="Filter archive entries">
+        <button class="filter-tab active" type="button" role="tab" aria-selected="true" data-filter="all">
+          <span>All</span>
+          <span class="filter-count" data-count-for="all">23</span>
+        </button>
+        <button class="filter-tab" type="button" role="tab" aria-selected="false" data-filter="games">
+          <span>Games</span>
+          <span class="filter-count" data-count-for="games">15</span>
+        </button>
+        <button class="filter-tab" type="button" role="tab" aria-selected="false" data-filter="neon4">
+          <span class="filter-spark" aria-hidden="true">✦</span>
+          <span>Neon 4</span>
+          <span class="filter-count" data-count-for="neon4">10</span>
+        </button>
+        <button class="filter-tab" type="button" role="tab" aria-selected="false" data-filter="labs">
+          <span>Neon 4 Labs</span>
+          <span class="filter-count" data-count-for="labs">4</span>
+        </button>
+        <button class="filter-tab" type="button" role="tab" aria-selected="false" data-filter="external">
+          <span>External Links</span>
+          <span class="filter-count" data-count-for="external">4</span>
+        </button>
+      </div>
+      <div class="filter-summary" id="filter-summary">Fifteen cassettes, four pure-shader labs &amp; curated dispatches</div>
+    </div>
+
     <main class="tape-grid" id="tape-grid" aria-label="Cassette Archive"></main>
   </div>
 
-  <script type="module" src="./vault.js?v=17"></script>
+  <script type="module" src="./vault.js?v=18"></script>
 </body>
 </html>

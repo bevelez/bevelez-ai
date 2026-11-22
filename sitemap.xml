@@ -2,6 +2,16 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url><loc>https://bevelez.ai/</loc><changefreq>weekly</changefreq><priority>1.0</priority></url>
   <url><loc>https://bevelez.ai/vault.html</loc><changefreq>weekly</changefreq><priority>0.9</priority></url>
+  <url><loc>https://bevelez.ai/beaufort-12.html</loc><changefreq>weekly</changefreq><priority>0.9</priority></url>
+  <url><loc>https://bevelez.ai/thermosphere.html</loc><changefreq>weekly</changefreq><priority>0.9</priority></url>
+  <url><loc>https://bevelez.ai/solstice-vault.html</loc><changefreq>weekly</changefreq><priority>0.9</priority></url>
+  <url><loc>https://bevelez.ai/black-asphalt.html</loc><changefreq>weekly</changefreq><priority>0.9</priority></url>
+  <url><loc>https://bevelez.ai/hadal.html</loc><changefreq>weekly</changefreq><priority>0.9</priority></url>
+  <url><loc>https://bevelez.ai/caldera-1200.html</loc><changefreq>weekly</changefreq><priority>0.9</priority></url>
+  <url><loc>https://bevelez.ai/lab-glass-tide.html</loc><changefreq>weekly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://bevelez.ai/lab-caustic-sanctum.html</loc><changefreq>weekly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://bevelez.ai/lab-gyroid-abyss.html</loc><changefreq>weekly</changefreq><priority>0.8</priority></url>
+  <url><loc>https://bevelez.ai/lab-magma-fracture.html</loc><changefreq>weekly</changefreq><priority>0.8</priority></url>
   <url><loc>https://bevelez.ai/mountain-view.html</loc><changefreq>weekly</changefreq><priority>0.8</priority></url>
   <url><loc>https://bevelez.ai/kronos.html</loc><changefreq>weekly</changefreq><priority>0.8</priority></url>
   <url><loc>https://bevelez.ai/pirate-frequency.html</loc><changefreq>weekly</changefreq><priority>0.8</priority></url>

@@ -10,7 +10,16 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import {
+  createNishitaSkySystem,
+  createGerstnerWaterMaterial,
+  applyWetRoadShader,
+  createTrafficRibbonSystem,
+  createRainCurtainSystem,
+  createRideGodRaysShader,
+} from './mv-atmosphere.js';
 
 // ---------------------------------------------------------------- setup
 const ORIGIN = { lat: 37.396, lon: -122.079 };
@@ -26,13 +35,14 @@ const elLabels = document.getElementById('labels');
 const elLoading = document.getElementById('loading');
 const elLoadingMsg = document.getElementById('loading-msg');
 const elPhase = document.getElementById('phase');
+const elRain = document.getElementById('rain');
 const elClock = document.getElementById('clock');
 const elChips = document.getElementById('chips');
 const elHome = document.getElementById('home');
 const elRide = document.getElementById('ride');
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(devicePixelRatio, LOW ? 2 : 1.75));
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -45,6 +55,7 @@ labelRenderer.setSize(innerWidth, innerHeight);
 
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 12, 40000);
+scene.add(camera);
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
 controls.dampingFactor = 0.08;
@@ -74,7 +85,7 @@ const DAY = {
   },
   wall: '#f0ede7', roof: '#f9f8f4', googleRoof: '#f4f3ef', hangar1: '#d9dde3', hangar: '#cdbfa8', tent: '#fbfbfa', canopy: '#9aa3ad', glass: '#b3c4d3',
   skyTop: '#6fa8e6', skyHorizon: '#dde8f2', fog: '#dfe8f3', fogNear: 3200, fogFar: 17000,
-  hemiSky: '#e2eeff', hemiGround: '#ddd3c2', hemi: 1.5, sun: '#fff5e4', sunI: 2.25, exposure: 1.04,
+  hemiSky: '#e8f1ff', hemiGround: '#dfd2bc', hemi: 0.92, sun: '#fff2dc', sunI: 2.35, exposure: 1.02,
   canopyA: '#63a152', canopyB: '#478b41', trunk: '#8a7256', lit: 0.0, bloom: 0.0, stars: 0.0, lamp: 0.0,
 };
 const NIGHT = {
@@ -130,44 +141,18 @@ scene.add(sun, sun.target);
 
 trackNumber(renderer, 'toneMappingExposure', DAY.exposure, NIGHT.exposure);
 
-const skyUniforms = {
-  uTop: { value: new THREE.Color(DAY.skyTop) },
-  uHorizon: { value: new THREE.Color(DAY.skyHorizon) },
-  uSunDir: { value: new THREE.Vector3(0, 1, 0) },
-  uGlow: { value: 1.0 },
+// Analytical NOAA-coupled Nishita Rayleigh+Mie sky + Bay clouds + dynamic procedural PMREM IBL
+const skySystem = createNishitaSkySystem({ THREE, scene, renderer });
+const rainCurtain = createRainCurtainSystem({ THREE, scene, low: LOW });
+const roadWetUniforms = {
+  uRain: { value: 0 },
+  uNight: { value: 0 },
+  uTime: { value: 0 },
+  uSunDir: { value: new THREE.Vector3(0.35, 0.65, 0.67).normalize() },
 };
-trackColor(skyUniforms.uTop.value, DAY.skyTop, NIGHT.skyTop);
-trackColor(skyUniforms.uHorizon.value, DAY.skyHorizon, NIGHT.skyHorizon);
-trackNumber(skyUniforms.uGlow, 'value', 1.0, 0.0);
-const sky = new THREE.Mesh(
-  new THREE.SphereGeometry(30000, 48, 24),
-  new THREE.ShaderMaterial({
-    uniforms: skyUniforms,
-    side: THREE.BackSide,
-    depthWrite: false,
-    vertexShader: `
-      varying vec3 vDir;
-      void main() {
-        vDir = normalize(position);
-        vec4 mv = modelViewMatrix * vec4(position, 1.0);
-        gl_Position = projectionMatrix * mv;
-      }`,
-    fragmentShader: `
-      uniform vec3 uTop, uHorizon, uSunDir; uniform float uGlow;
-      varying vec3 vDir;
-      void main() {
-        float h = clamp(vDir.y, -0.05, 1.0);
-        vec3 col = mix(uHorizon, uTop, pow(max(h, 0.0), 0.55));
-        float s = max(dot(normalize(vDir), normalize(uSunDir)), 0.0);
-        col += vec3(1.0, 0.93, 0.8) * (pow(s, 240.0) * 0.9 + pow(s, 12.0) * 0.14) * uGlow;
-        gl_FragColor = vec4(col, 1.0);
-      }`,
-  })
-);
-sky.frustumCulled = false;
-scene.add(sky);
 
 // stars: fixed points on the dome, faded in at night
+let starMat = null;
 {
   const n = 1400, pos = new Float32Array(n * 3);
   for (let i = 0; i < n; i++) {
@@ -181,6 +166,7 @@ scene.add(sky);
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   const m = new THREE.PointsMaterial({ color: 0xdfe6ff, size: 2.2, sizeAttenuation: false, transparent: true, opacity: 0, depthWrite: false, fog: false });
+  starMat = m;
   trackNumber(m, 'opacity', 0.0, 0.85);
   const stars = new THREE.Points(g, m);
   stars.frustumCulled = false;
@@ -191,7 +177,7 @@ scene.add(sky);
 const layerMats = [];
 function flatMat(dayHex, nightHex, order, extra = {}) {
   // slope factor kept tiny: a large factor pulls flat roads through the trail at eye level; units do the layering
-  const m = new THREE.MeshStandardMaterial({ color: dayHex, roughness: 1.0, metalness: 0.0, polygonOffset: true, polygonOffsetFactor: -order * 0.05, polygonOffsetUnits: -order * 3, ...extra });
+  const m = new THREE.MeshStandardMaterial({ color: dayHex, roughness: 1.0, metalness: 0.0, envMapIntensity: 0.25, polygonOffset: true, polygonOffsetFactor: -order * 0.05, polygonOffsetUnits: -order * 3, ...extra });
   trackColor(m.color, dayHex, nightHex);
   layerMats.push(m);
   return m;
@@ -285,13 +271,15 @@ function placeOnBox(obj, box, yUp = 0) {
 
 // ---------------------------------------------------------------- buildings shader
 const buildingUniforms = {
-  uLit: { value: 0 }, uTime: { value: 0 }, uNightTint: { value: 0 },
+  uLit: { value: 0 }, uTime: { value: 0 }, uNightTint: { value: 0 }, uRain: { value: 0 },
   uNightWall: { value: new THREE.Color(NIGHT.wall) }, uNightRoof: { value: new THREE.Color(NIGHT.roof) },
 };
 trackNumber(buildingUniforms.uLit, 'value', DAY.lit, NIGHT.lit);
 trackNumber(buildingUniforms.uNightTint, 'value', 0, 1);
 
 function buildingSurface(mat, { windows = true } = {}) {
+  mat.envMapIntensity = 0.85;
+  mat.customProgramCacheKey = () => (windows ? 'mv-bldg-win' : 'mv-bldg-plain');
   mat.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, buildingUniforms);
     shader.vertexShader = shader.vertexShader
@@ -302,25 +290,35 @@ function buildingSurface(mat, { windows = true } = {}) {
         vUpness = normalize((modelMatrix * vec4(objectNormal, 0.0)).xyz).y;`);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>
-        uniform float uLit, uTime, uNightTint; uniform vec3 uNightWall, uNightRoof; varying float vSeed; varying float vBh; varying vec3 vWPos; varying float vUpness; varying vec2 vUvB;
+        uniform float uLit, uTime, uNightTint, uRain; uniform vec3 uNightWall, uNightRoof; varying float vSeed; varying float vBh; varying vec3 vWPos; varying float vUpness; varying vec2 vUvB;
         float hash12(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }`)
       .replace('#include <color_fragment>', `#include <color_fragment>
         float wall = 1.0 - smoothstep(0.35, 0.65, abs(vUpness));
+        float bGlassMask = 0.0;
+        ${windows ? `
+        if (wall > 0.5 && vBh > 3.4) {
+          vec2 fd = vec2(fract(vUvB.x / 2.6), fract(vWPos.y / 3.2));
+          bGlassMask = step(0.30, fd.x) * step(fd.x, 0.70) * step(0.34, fd.y) * step(fd.y, 0.74) * step(1.2, vWPos.y) * step(vWPos.y, vBh - 0.6);
+        }` : ''}
         // day tint comes from the vertex colour; at night walls and roofs settle to the night palette
         diffuseColor.rgb = mix(diffuseColor.rgb, mix(uNightRoof, uNightWall, wall), uNightTint);
+        // subtle rain darkening on roofs & upper masonry
+        diffuseColor.rgb *= mix(1.0, mix(0.74, 0.88, wall), uRain);
         // contact shading near the ground, a paper-light rim under the roof edge, faint floor lines for scale
         float base = mix(0.86, 1.0, smoothstep(0.0, 6.0, vWPos.y));
         float rim = smoothstep(vBh - 1.1, vBh - 0.15, vWPos.y);
         float floors = 1.0 - 0.035 * step(0.86, fract(vWPos.y / 3.4)) * step(6.5, vBh);
-        diffuseColor.rgb *= mix(1.0, base * (1.0 + 0.09 * rim) * floors, wall);`)
+        diffuseColor.rgb *= mix(1.0, base * (1.0 + 0.09 * rim) * floors, wall);
+        // glass panes carry subtle sky-reflective tint by day
+        diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.84, 0.91, 1.02), bGlassMask * (1.0 - uNightTint));`)
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+        // glass windows & rain-slicked rooftops catch live Nishita PMREM sky reflections
+        float roofWet = (1.0 - wall) * uRain;
+        roughnessFactor = mix(roughnessFactor, 0.16, clamp(bGlassMask * 0.95 + roofWet * 0.55, 0.0, 1.0));`)
+      .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
+        metalnessFactor = mix(metalnessFactor, 0.58, bGlassMask * 0.85);`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         ${windows ? `
-        if (wall > 0.5 && vBh > 3.4) {
-          vec2 fd = vec2(fract(vUvB.x / 2.6), fract(vWPos.y / 3.2));
-          float glassD = step(0.30, fd.x) * step(fd.x, 0.70) * step(0.34, fd.y) * step(fd.y, 0.74) * step(1.2, vWPos.y) * step(vWPos.y, vBh - 0.6);
-          diffuseColor.rgb *= 1.0 - 0.09 * glassD * (1.0 - uNightTint);
-          diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.93, 0.97, 1.04), glassD * (1.0 - uNightTint));
-        }
         if (wall > 0.5 && uLit > 0.001) {
           vec2 cell = vec2(floor(vUvB.x / 2.6), floor(vWPos.y / 3.2));
           vec2 f = vec2(fract(vUvB.x / 2.6), fract(vWPos.y / 3.2));
@@ -330,7 +328,7 @@ function buildingSurface(mat, { windows = true } = {}) {
           float lit = step(1.0 - uLit, r) * step(0.08, slow) * inWin * step(1.2, vWPos.y);
           vec3 warm = vec3(1.0, 0.82, 0.55), cool = vec3(0.78, 0.86, 1.0);
           vec3 wc = mix(warm, cool, step(0.7, hash12(cell * 3.1 + vSeed)));
-          totalEmissiveRadiance += wc * lit * 1.25 * uNightTint;
+          totalEmissiveRadiance += wc * lit * (1.25 + 0.3 * uRain) * uNightTint;
         }` : ''}`);
   };
   return mat;
@@ -400,10 +398,15 @@ async function build() {
       casing.receiveShadow = true;
       group.add(casing);
     }
-    const fill = new THREE.Mesh(ribbonGeometry(lines, w, y + 0.02), flatMat(fillD, fillN, 5 + i * 2));
+    const fillMat = flatMat(fillD, fillN, 5 + i * 2);
+    if (c !== 'cy' && c !== 'pe') {
+      applyWetRoadShader(fillMat, roadWetUniforms, { tier: c });
+    }
+    const fill = new THREE.Mesh(ribbonGeometry(lines, w, y + 0.02), fillMat);
     fill.receiveShadow = true;
     group.add(fill);
   });
+  trafficSystem = createTrafficRibbonSystem({ THREE, group, roads: bundle.roads, low: LOW });
   // streams, rail, runways, taxiways
   group.add(Object.assign(new THREE.Mesh(ribbonGeometry(bundle.streams, 3.2, 0.09), flatMat(DAY.stream, NIGHT.stream, 3)), { receiveShadow: true }));
   group.add(Object.assign(new THREE.Mesh(ribbonGeometry(bundle.rail, 3.4, 0.8), flatMat(DAY.rail, NIGHT.rail, 32)), { receiveShadow: true }));
@@ -425,63 +428,28 @@ async function build() {
 }
 
 // ---------------------------------------------------------------- water
+let waterMat = null;
+let trafficSystem = null;
 function buildWater() {
   const g = polygonsGeometry(bundle.water);
   if (!g) return;
-  const uniforms = THREE.UniformsUtils.merge([THREE.UniformsLib.fog, {
-    uTime: { value: 0 },
-    uDeep: { value: new THREE.Color(DAY.waterDeep) },
-    uShallow: { value: new THREE.Color(DAY.waterShallow) },
-    uSky: { value: new THREE.Color(DAY.skyHorizon) },
-    uSunDir: { value: new THREE.Vector3(0, 1, 0) },
-    uGlint: { value: 1.0 },
-  }]);
-  trackColor(uniforms.uDeep.value, DAY.waterDeep, NIGHT.waterDeep);
-  trackColor(uniforms.uShallow.value, DAY.waterShallow, NIGHT.waterShallow);
-  trackColor(uniforms.uSky.value, DAY.skyHorizon, NIGHT.skyHorizon);
-  trackNumber(uniforms.uGlint, 'value', 1.0, 0.35);
-  const mat = new THREE.ShaderMaterial({
-    uniforms, fog: true,
-    polygonOffset: true, polygonOffsetFactor: -0.15, polygonOffsetUnits: -9,
-    vertexShader: `
-      #include <fog_pars_vertex>
-      varying vec3 vWPos;
-      void main() {
-        vec4 wp = modelMatrix * vec4(position, 1.0);
-        vWPos = wp.xyz;
-        vec4 mvPosition = viewMatrix * wp;
-        gl_Position = projectionMatrix * mvPosition;
-        #include <fog_vertex>
-      }`,
-    fragmentShader: `
-      #include <fog_pars_fragment>
-      uniform float uTime, uGlint; uniform vec3 uDeep, uShallow, uSky, uSunDir;
-      varying vec3 vWPos;
-      void main() {
-        vec2 p = vWPos.xz;
-        float t = uTime;
-        // two layers of gentle ripples
-        float n = sin(p.x * 0.11 + t * 0.9) * 0.5 + sin(p.y * 0.09 - t * 0.7) * 0.5
-                + sin((p.x + p.y) * 0.05 + t * 0.4) * 0.6;
-        vec3 N = normalize(vec3(n * 0.018, 1.0, cos(p.x * 0.07 - t * 0.6) * 0.014));
-        vec3 V = normalize(cameraPosition - vWPos);
-        float fres = pow(1.0 - max(dot(N, V), 0.0), 3.0);
-        vec3 col = mix(uDeep, uShallow, 0.45 + 0.25 * sin(p.x * 0.004 + p.y * 0.003));
-        col = mix(col, uSky, 0.25 + 0.55 * fres);
-        vec3 Rr = reflect(-normalize(uSunDir), N);
-        float spec = pow(max(dot(Rr, V), 0.0), 160.0) * 0.9 * uGlint;
-        col += vec3(1.0, 0.96, 0.88) * spec;
-        gl_FragColor = vec4(col, 1.0);
-        #include <fog_fragment>
-      }`,
+  const mat = createGerstnerWaterMaterial({
+    THREE,
+    bounds,
+    waterPolys: bundle.water,
+    dayDeep: DAY.waterDeep,
+    dayShallow: DAY.waterShallow,
+    nightDeep: NIGHT.waterDeep,
+    nightShallow: NIGHT.waterShallow,
   });
+  trackColor(mat.uniforms.uDeep.value, DAY.waterDeep, NIGHT.waterDeep);
+  trackColor(mat.uniforms.uShallow.value, DAY.waterShallow, NIGHT.waterShallow);
   const m = new THREE.Mesh(g, mat);
   m.position.y = 0.12;
   m.userData.water = true;
   group.add(m);
   waterMat = mat;
 }
-let waterMat = null;
 
 // ---------------------------------------------------------------- buildings
 const iconGroup = new THREE.Group();
@@ -544,8 +512,8 @@ function buildIcon(b) {
     g.rotateY(Math.PI / 2); // extrude along +x (length)
     g.translate(-L / 2, 0, 0);
     const mat = silver
-      ? new THREE.MeshStandardMaterial({ color: DAY.hangar1, roughness: 0.38, metalness: 0.55 })
-      : new THREE.MeshStandardMaterial({ color: DAY.hangar, roughness: 0.9, metalness: 0.0 });
+      ? new THREE.MeshStandardMaterial({ color: DAY.hangar1, roughness: 0.22, metalness: 0.84, envMapIntensity: 1.9 })
+      : new THREE.MeshStandardMaterial({ color: DAY.hangar, roughness: 0.88, metalness: 0.0, envMapIntensity: 0.85 });
     trackColor(mat.color, silver ? DAY.hangar1 : DAY.hangar, silver ? NIGHT.hangar1 : NIGHT.hangar);
     const m = placeOnBox(new THREE.Mesh(g, mat), box);
     m.castShadow = m.receiveShadow = true;
@@ -602,12 +570,12 @@ function buildIcon(b) {
     // Google Bay View: a glass base with an undulating dragonscale-solar canopy
     const base = new THREE.ExtrudeGeometry(shapeFromFlat(b.p), { depth: 10, bevelEnabled: false, curveSegments: 1 });
     base.rotateX(-Math.PI / 2);
-    const glass = new THREE.MeshStandardMaterial({ color: DAY.glass, roughness: 0.25, metalness: 0.3 });
+    const glass = new THREE.MeshStandardMaterial({ color: DAY.glass, roughness: 0.09, metalness: 0.78, envMapIntensity: 2.2 });
     trackColor(glass.color, DAY.glass, NIGHT.glass);
     const bm = new THREE.Mesh(base, glass);
     bm.castShadow = bm.receiveShadow = true;
     iconGroup.add(bm);
-    const canopyMat = new THREE.MeshStandardMaterial({ color: DAY.canopy, roughness: 0.5, metalness: 0.25 });
+    const canopyMat = new THREE.MeshStandardMaterial({ color: DAY.canopy, roughness: 0.24, metalness: 0.62, envMapIntensity: 1.8 });
     trackColor(canopyMat.color, DAY.canopy, NIGHT.canopy);
     // bells on a grid inside the footprint
     const pts = [];
@@ -851,7 +819,7 @@ async function buildTrees() {
     const crownGeo = crownGeometry(sp);
     const trunkGeo = new THREE.CylinderGeometry(sp.trunkR * 0.75, sp.trunkR, sp.trunkH + 0.4, 6);
     trunkGeo.translate(0, (sp.trunkH + 0.4) / 2, 0);
-    const crownMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95, flatShading: false });
+    const crownMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95, envMapIntensity: 0.35, flatShading: false });
     const crownY = sp.trunkH + sp.h / 2, crownBottom = sp.trunkH, crownTop = sp.trunkH + sp.h;
     crownMat.onBeforeCompile = (shader) => {
       shader.uniforms.uWind = windUniform;
@@ -948,7 +916,7 @@ function paintGround(spots) {
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
-  const mat = new THREE.MeshStandardMaterial({ map: tex, color: 0xffffff, roughness: 1 });
+  const mat = new THREE.MeshStandardMaterial({ map: tex, color: 0xffffff, roughness: 1, envMapIntensity: 0.28 });
   const day = new THREE.Color(DAY.land), night = new THREE.Color(NIGHT.land);
   const mult = new THREE.Color(night.r / day.r, night.g / day.g, night.b / day.b);
   trackColor(mat.color, '#ffffff', '#' + mult.getHexString());
@@ -1166,20 +1134,45 @@ function sunPosition(date, lat, lon) {
   const az = Math.atan2(-Math.sin(H), Math.tan(dec) * Math.cos(lat * rad) - Math.sin(lat * rad) * Math.cos(H));
   return { elevation: el / rad, azimuth: ((az / rad) + 360) % 360 };
 }
-function dirFromSky(azDeg, elDeg) {
-  const az = THREE.MathUtils.degToRad(azDeg), el = THREE.MathUtils.degToRad(Math.max(elDeg, 8));
+function dirFromSky(azDeg, elDeg, clampMin = 8) {
+  const az = THREE.MathUtils.degToRad(azDeg), el = THREE.MathUtils.degToRad(Math.max(elDeg, clampMin));
   return new THREE.Vector3(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el));
 }
-const sunDirDay = new THREE.Vector3(), sunDirNight = dirFromSky(120, 42), sunDir = new THREE.Vector3();
+const sunDirDay = new THREE.Vector3();
+const skySunDirDay = new THREE.Vector3();
+const sunDirNight = dirFromSky(120, 42);
+const sunDir = new THREE.Vector3();
+const skySunDir = new THREE.Vector3();
+const rideGoldenSunDir = dirFromSky(312, 16, -20);
+let noaaSunOverride = null;
+
 function updateSunDirDay() {
-  // a fixed early-afternoon sun: short soft shadows, walls never fall into deep shade
-  sunDirDay.copy(dirFromSky(208, 58));
+  if (noaaSunOverride) {
+    sunDirDay.copy(dirFromSky(noaaSunOverride.az, noaaSunOverride.el, 10));
+    skySunDirDay.copy(dirFromSky(noaaSunOverride.az, noaaSunOverride.el, -12));
+    return;
+  }
+  const s = sunPosition(new Date(), ORIGIN.lat, ORIGIN.lon);
+  if (s.elevation > 4) {
+    // Coupled directly to real-time NOAA sun azimuth & elevation for Mountain View
+    sunDirDay.copy(dirFromSky(s.azimuth, s.elevation, 12));
+    skySunDirDay.copy(dirFromSky(s.azimuth, s.elevation, 4));
+  } else {
+    // When toggling Day mode during California night, use a crisp late-afternoon coastal golden sun
+    sunDirDay.copy(dirFromSky(242, 26, 12));
+    skySunDirDay.copy(dirFromSky(242, 22, 4));
+  }
 }
 updateSunDirDay();
+setInterval(updateSunDirDay, 60000);
 
-// ---------------------------------------------------------------- phase (day / night)
+// ---------------------------------------------------------------- phase (day / night) & rain
 let phaseTarget = 0, phaseNow = -1, phaseFrom = 0, phaseT0 = 0;
+let rainTarget = 0, rainNow = 0, rainFrom = 0, rainT0 = 0;
+let rideMix = 0;
 const PHASE_DUR = 1700;
+const RAIN_DUR = 1200;
+
 function isNightNow() {
   const s = sunPosition(new Date(), ORIGIN.lat, ORIGIN.lon);
   return s.elevation < -2;
@@ -1189,17 +1182,59 @@ function setPhase(night, immediate = false) {
   document.documentElement.dataset.phase = night ? 'night' : 'day';
   elPhase.setAttribute('aria-pressed', String(night));
   document.querySelector('meta[name=theme-color]').content = night ? '#0b0e16' : '#dfe8f3';
-  if (immediate || reduceMotion) { phaseNow = phaseTarget; applyAll(phaseNow); return; }
+  if (immediate || reduceMotion) { phaseNow = phaseTarget; applyAll(phaseNow, rainNow); return; }
   phaseFrom = phaseNow < 0 ? phaseTarget : phaseNow;
   phaseT0 = performance.now();
 }
-function applyAll(t) {
+function setRain(on, immediate = false) {
+  rainTarget = on ? 1 : 0;
+  document.documentElement.dataset.rain = on ? 'on' : 'off';
+  if (elRain) elRain.setAttribute('aria-pressed', String(on));
+  if (immediate || reduceMotion) { rainNow = rainTarget; applyAll(phaseNow < 0 ? phaseTarget : phaseNow, rainNow); return; }
+  rainFrom = rainNow;
+  rainT0 = performance.now();
+}
+
+const _warmSun = new THREE.Color('#ffbd7a');
+const _overcastSun = new THREE.Color('#b6c5d8');
+function applyAll(t, r = rainNow) {
   applyPhase(t);
   for (const l of lerps) if (l.kind === 'fn') l.apply(t);
   sunDir.copy(sunDirDay).lerp(sunDirNight, t).normalize();
-  if (bloomPass) { bloomPass.strength = THREE.MathUtils.lerp(DAY.bloom, NIGHT.bloom, t); bloomPass.enabled = bloomPass.strength > 0.02; }
+
+  // Smooth twilight sunset arc for sky dome during Day <-> Night transition
+  skySunDir.copy(skySunDirDay);
+  if (t > 0.001) {
+    skySunDir.y = THREE.MathUtils.lerp(skySunDirDay.y, -0.18, Math.pow(t, 0.75));
+    skySunDir.normalize();
+  }
+
+  // Warm golden-hour directional sun tint + coastal rain overcast attenuation
+  const goldenFactor = THREE.MathUtils.smoothstep(0.45 - skySunDir.y, 0.0, 0.35) * (1 - t);
+  if (goldenFactor > 0.01) {
+    sun.color.lerp(_warmSun, goldenFactor * 0.48);
+  }
+  if (r > 0.01) {
+    sun.color.lerp(_overcastSun, r * (1 - t) * 0.55);
+    sun.intensity *= THREE.MathUtils.lerp(1.0, 0.48, r * (1 - t));
+    hemi.intensity *= THREE.MathUtils.lerp(1.0, 0.85, r * (1 - t));
+    if (starMat) starMat.opacity *= (1 - r * 0.72);
+  }
+
+  roadWetUniforms.uNight.value = t;
+  roadWetUniforms.uRain.value = r;
+  buildingUniforms.uRain.value = r;
+
+  if (bloomPass) {
+    // Boost subtle HDR bloom at night & in Night-Rain so wet puddles & US-101 traffic ribbons glow
+    const nightBloom = THREE.MathUtils.lerp(NIGHT.bloom, 0.58, r);
+    const dayBloom = THREE.MathUtils.lerp(DAY.bloom, 0.12, r);
+    bloomPass.strength = THREE.MathUtils.lerp(dayBloom, nightBloom, t);
+    bloomPass.enabled = bloomPass.strength > 0.02;
+  }
 }
 elPhase.addEventListener('click', () => setPhase(phaseTarget < 0.5));
+if (elRain) elRain.addEventListener('click', () => setRain(rainTarget < 0.5));
 
 function updateClock() {
   const f = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Los_Angeles', hour: 'numeric', minute: '2-digit' });
@@ -1208,9 +1243,9 @@ function updateClock() {
 updateClock(); setInterval(updateClock, 30000);
 
 // ---------------------------------------------------------------- post-processing
-let composer = null, gtaoPass = null, bloomPass = null;
+let composer = null, gtaoPass = null, bloomPass = null, godRaysPass = null;
 function setupPost() {
-  const rt = new THREE.WebGLRenderTarget(innerWidth, innerHeight, { samples: 4, type: THREE.HalfFloatType });
+  const rt = new THREE.WebGLRenderTarget(innerWidth, innerHeight, { samples: LOW ? 0 : 4, type: THREE.HalfFloatType });
   composer = new EffectComposer(renderer, rt);
   composer.addPass(new RenderPass(scene, camera));
   if (!LOW) {
@@ -1224,6 +1259,11 @@ function setupPost() {
   bloomPass = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.0, 0.5, 0.86);
   bloomPass.enabled = false;
   composer.addPass(bloomPass);
+
+  godRaysPass = new ShaderPass(createRideGodRaysShader(THREE));
+  godRaysPass.enabled = false;
+  composer.addPass(godRaysPass);
+
   composer.addPass(new OutputPass());
 }
 
@@ -1235,8 +1275,20 @@ async function startRide() {
     rideLoading = true;
     elRide.disabled = true;
     try {
-      const mod = await import('./mv-ride.js?v=1');
-      ride = mod.createRide({ scene, camera, controls, renderer, group, reduceMotion, isNight: () => phaseTarget > 0.5, phase: () => Math.max(0, phaseNow), onExit: () => { fly = null; flyTo('googleplex'); } });
+      const mod = await import('./mv-ride.js?v=2');
+      ride = mod.createRide({
+        scene,
+        camera,
+        controls,
+        renderer,
+        group,
+        reduceMotion,
+        isNight: () => phaseTarget > 0.5,
+        phase: () => Math.max(0, phaseNow),
+        rain: () => rainNow,
+        sunDir: () => activeRideSunDir,
+        onExit: () => { fly = null; flyTo('googleplex'); },
+      });
     } finally { rideLoading = false; elRide.disabled = false; }
   }
   fly = null;
@@ -1248,6 +1300,10 @@ elRide.addEventListener('click', startRide);
 const clock = new THREE.Clock();
 let hidden = false;
 document.addEventListener('visibilitychange', () => { hidden = document.hidden; });
+
+const _camFwd = new THREE.Vector3();
+const _sunProj = new THREE.Vector3();
+const activeRideSunDir = new THREE.Vector3(0.35, 0.55, 0.72).normalize();
 
 function animate() {
   requestAnimationFrame(animate);
@@ -1263,26 +1319,103 @@ function animate() {
   }
   if (ride && ride.active) ride.update(dt, t); else controls.update();
 
+  let stateDirty = false;
   if (phaseNow !== phaseTarget) {
     const k = Math.min(1, (performance.now() - phaseT0) / PHASE_DUR);
     const e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
     phaseNow = k >= 1 ? phaseTarget : THREE.MathUtils.lerp(phaseFrom, phaseTarget, e);
-    applyAll(phaseNow);
+    stateDirty = true;
+  }
+  if (rainNow !== rainTarget) {
+    const k = Math.min(1, (performance.now() - rainT0) / RAIN_DUR);
+    const e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+    rainNow = k >= 1 ? rainTarget : THREE.MathUtils.lerp(rainFrom, rainTarget, e);
+    stateDirty = true;
+  }
+  if (stateDirty) {
+    applyAll(phaseNow, rainNow);
+  }
+
+  // Smoothly blend Bike to Work golden-hour angle along Stevens Creek Trail
+  const riding = Boolean(ride && ride.active);
+  const rideGoal = riding ? 1 : 0;
+  rideMix += (rideGoal - rideMix) * Math.min(1, dt * 3.5);
+  if (Math.abs(rideMix - rideGoal) < 0.002) rideMix = rideGoal;
+
+  activeRideSunDir.copy(skySunDir);
+  if (rideMix > 0.001 && phaseNow < 0.95) {
+    // Place golden-hour sun gracefully in the northern-west golden sky ahead of Stevens Creek Trail
+    camera.getWorldDirection(_camFwd);
+    const trailAz = Math.atan2(_camFwd.x, -_camFwd.z) - 0.24;
+    const goldenEl = THREE.MathUtils.degToRad(13.5);
+    rideGoldenSunDir.set(
+      Math.sin(trailAz) * Math.cos(goldenEl),
+      Math.sin(goldenEl),
+      -Math.cos(trailAz) * Math.cos(goldenEl)
+    );
+    activeRideSunDir.lerp(rideGoldenSunDir, rideMix * (1 - phaseNow) * 0.92).normalize();
   }
 
   // sun follows the orbit target so the shadow map stays sharp where you look
-  const riding = ride && ride.active;
   const tgt = riding ? camera.position : controls.target;
   const span = riding ? 420 : THREE.MathUtils.clamp(camera.position.distanceTo(tgt) * 1.6, 700, 6500);
-  sun.position.copy(tgt).addScaledVector(sunDir, 4000);
+  const shadowDir = riding && phaseNow < 0.5 ? activeRideSunDir : sunDir;
+  sun.position.copy(tgt).addScaledVector(shadowDir, 4000);
   sun.target.position.copy(tgt);
   const sc = sun.shadow.camera;
   if (Math.abs(sc.right - span) > 50) { sc.left = -span; sc.right = span; sc.top = span; sc.bottom = -span; sc.updateProjectionMatrix(); }
-  skyUniforms.uSunDir.value.copy(sunDir);
-  sky.position.copy(camera.position);
-  if (waterMat) { waterMat.uniforms.uTime.value = t; waterMat.uniforms.uSunDir.value.copy(sunDir); }
+
+  // Update NOAA-coupled Nishita sky dome, Bay coastal clouds/mist, aerial perspective fog & throttled PMREM IBL
+  const fogCol = skySystem.update({
+    camera,
+    sunDir: activeRideSunDir,
+    moonDir: sunDirNight,
+    nightMix: Math.max(0, phaseNow),
+    rainMix: rainNow,
+    elapsed: t,
+  });
+  scene.fog.color.copy(fogCol);
+  scene.fog.near = THREE.MathUtils.lerp(THREE.MathUtils.lerp(DAY.fogNear, NIGHT.fogNear, Math.max(0, phaseNow)), 1650, rainNow * 0.65);
+  scene.fog.far = THREE.MathUtils.lerp(THREE.MathUtils.lerp(DAY.fogFar, NIGHT.fogFar, Math.max(0, phaseNow)), 11200, rainNow * 0.5);
+
+  if (waterMat) {
+    waterMat.uniforms.uTime.value = t;
+    waterMat.uniforms.uSunDir.value.copy(activeRideSunDir);
+    waterMat.uniforms.uMoonDir.value.copy(sunDirNight);
+    waterMat.uniforms.uNight.value = Math.max(0, phaseNow);
+    waterMat.uniforms.uRain.value = rainNow;
+  }
+  roadWetUniforms.uTime.value = t;
+  roadWetUniforms.uSunDir.value.copy(activeRideSunDir);
   buildingUniforms.uTime.value = t;
   if (trees.wind) trees.wind.value = reduceMotion ? 0 : t;
+
+  if (trafficSystem) {
+    trafficSystem.update(dt, t, Math.max(0, phaseNow), rainNow, reduceMotion);
+  }
+  rainCurtain.update(camera, t, rainNow, Math.max(0, phaseNow), riding);
+
+  // Bike to Work golden-hour screen-space crepuscular god-rays pass
+  if (godRaysPass) {
+    godRaysPass.enabled = rideMix > 0.01;
+    if (godRaysPass.enabled) {
+      camera.getWorldDirection(_camFwd);
+      _sunProj.copy(camera.position).addScaledVector(activeRideSunDir, 10000).project(camera);
+      const sunDot = _camFwd.dot(activeRideSunDir);
+      const sunVis = THREE.MathUtils.smoothstep(sunDot, -0.15, 0.42);
+      const u = godRaysPass.uniforms;
+      u.uSunScreen.value.set(
+        THREE.MathUtils.clamp(_sunProj.x * 0.5 + 0.5, -0.25, 1.25),
+        THREE.MathUtils.clamp(_sunProj.y * 0.5 + 0.5, -0.2, 1.25)
+      );
+      u.uSunVisible.value = sunVis;
+      u.uRideMix.value = rideMix;
+      u.uNight.value = Math.max(0, phaseNow);
+      u.uRain.value = rainNow;
+      u.uGolden.value = THREE.MathUtils.smoothstep(0.42 - activeRideSunDir.y, 0.0, 0.34);
+      u.uTime.value = t;
+    }
+  }
 
   // labels: minor ones fade with distance, all hide when very far
   for (const l of labelObjects) {
@@ -1318,6 +1451,15 @@ elHome.addEventListener('click', () => flyTo('overview'));
     controls.update();
     setPhase(isNightNow(), true);
     phaseNow = phaseTarget;
+    skySystem.update({
+      camera,
+      sunDir: skySunDir,
+      moonDir: sunDirNight,
+      nightMix: Math.max(0, phaseNow),
+      rainMix: rainNow,
+      elapsed: 0,
+      forceBake: true,
+    });
     animate();
     await nextFrame();
     elLoading.classList.add('hidden');
@@ -1332,4 +1474,28 @@ elHome.addEventListener('click', () => flyTo('overview'));
     elLoadingMsg.textContent = 'Could not load the map. ' + (err && err.message ? err.message : '');
   }
 })();
-window.__mv3d = { scene, camera, renderer, controls, setPhase, flyTo, sun, startRide, get ride() { return ride; }, get bundle() { return bundle; }, get composer() { return composer; }, get gtao() { return gtaoPass; }, get bloom() { return bloomPass; } };
+window.__mv3d = {
+  scene,
+  camera,
+  renderer,
+  controls,
+  setPhase,
+  setRain,
+  setSunAngle(azDeg, elDeg) {
+    noaaSunOverride = azDeg == null ? null : { az: azDeg, el: elDeg };
+    updateSunDirDay();
+    applyAll(Math.max(0, phaseNow), rainNow);
+  },
+  flyTo,
+  sun,
+  startRide,
+  skySystem,
+  get rain() { return rainNow; },
+  get traffic() { return trafficSystem; },
+  get godRays() { return godRaysPass; },
+  get ride() { return ride; },
+  get bundle() { return bundle; },
+  get composer() { return composer; },
+  get gtao() { return gtaoPass; },
+  get bloom() { return bloomPass; },
+};

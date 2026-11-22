@@ -7,9 +7,12 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { CyberAudioEngine } from './audio.js?v=11';
-import { createRoadWorld as createDriveWorld } from './roads/the-drive.js?v=1';
-import { createRoadWorld as createWindmillWorld } from './roads/windmill.js?v=1';
-import { createRoadWorld as createTunnelWorld } from './roads/tunnel.js?v=1';
+import { createRoadWorld as createDriveWorld } from './roads/the-drive.js?v=2';
+import { createRoadWorld as createWindmillWorld } from './roads/windmill.js?v=2';
+import { createRoadWorld as createTunnelWorld } from './roads/tunnel.js?v=2';
+import { createSkyAndPMREMSystem } from './roads/sky-pmrem.js?v=1';
+import { createWetAsphaltRoadSystem, attachCarCausticsShader } from './roads/wet-road-shader.js?v=1';
+import { createTrafficArcadeSystem } from './roads/traffic-arcade.js?v=1';
 
 // ============================================================================
 // 1. INITIALIZE SCENE, CAMERA, RENDERER & BLOOM POST-PROCESSING
@@ -150,6 +153,9 @@ const cityRimLight = new THREE.DirectionalLight(0x00f3ff, 1.2);
 cityRimLight.position.set(-40, 25, 30);
 scene.add(cityRimLight);
 
+// Dynamic Analytical Sky Dome (Nishita Rayleigh+Mie + Volumetric Clouds) & Procedural PMREM IBL
+const skyPmrem = createSkyAndPMREMSystem({ THREE, renderer, scene });
+
 // ============================================================================
 // 3. SYNTHWAVE SEGMENTED SUN & STARFIELD AT HORIZON
 // ============================================================================
@@ -238,6 +244,7 @@ const sunMat = new THREE.MeshBasicMaterial({
 });
 const sunMesh = new THREE.Mesh(sunGeo, sunMat);
 sunMesh.position.set(0, 38, -320);
+sunMesh.renderOrder = -6;
 sunGroup.add(sunMesh);
 scene.add(sunGroup);
 
@@ -278,7 +285,7 @@ scene.add(starField);
 const ROAD_LENGTH = 340;
 const ROAD_WIDTH = 18;
 
-// Dark reflective asphalt surface
+// Dark reflective wet-asphalt highway surface (FBM puddles + rain ripples + 0.5x planar reflections)
 const roadGeo = new THREE.PlaneGeometry(ROAD_WIDTH, ROAD_LENGTH);
 const roadMat = new THREE.MeshStandardMaterial({
   color: 0x080612,
@@ -289,6 +296,16 @@ const roadMesh = new THREE.Mesh(roadGeo, roadMat);
 roadMesh.rotation.x = -Math.PI / 2;
 roadMesh.position.set(0, 0, -ROAD_LENGTH / 2 + 25);
 scene.add(roadMesh);
+
+const wetRoad = createWetAsphaltRoadSystem({
+  THREE,
+  renderer,
+  scene,
+  camera,
+  roadMesh,
+  roadMat,
+  getViewportSize: viewportSize
+});
 
 // Glowing continuous neon shoulder rails (synchronized per mode)
 const outerRailMat = new THREE.MeshBasicMaterial({ color: neonColor(0xff9429) });
@@ -1155,11 +1172,20 @@ const fallbackCarBodyGroup = new THREE.Group();
 fallbackCarBodyGroup.visible = false;
 carGroup.add(fallbackCarBodyGroup);
 
+// Shared Subsea Tunnel Voronoi Caustics uniforms projected onto DeLorean hood/roof in Road 6
+const carCausticsUniforms = {
+  uCarCaustics: { value: 0 },
+  uCarCausticTime: { value: 0 },
+  uCarCausticScroll: { value: 0 }
+};
+
 const bodyPaintMat = new THREE.MeshStandardMaterial({
   color: 0x787e96,
-  metalness: 0.55,
-  roughness: 0.36
+  metalness: 0.72,
+  roughness: 0.28,
+  envMapIntensity: 1.45
 });
+attachCarCausticsShader(bodyPaintMat, carCausticsUniforms);
 
 const darkTrimMat = new THREE.MeshStandardMaterial({
   color: 0x14121d,
@@ -1172,8 +1198,10 @@ const glassMat = new THREE.MeshStandardMaterial({
   metalness: 0.95,
   roughness: 0.08,
   emissive: 0x00384d,
-  emissiveIntensity: 0.35
+  emissiveIntensity: 0.35,
+  envMapIntensity: 1.6
 });
+attachCarCausticsShader(glassMat, carCausticsUniforms);
 
 // Lower wide aerodynamic wedge chassis
 const chassisGeo = new THREE.BoxGeometry(2.25, 0.44, 4.65);
@@ -1405,6 +1433,11 @@ gltfCarLoader.load(
         if ('emissiveIntensity' in child.material && child.material.emissiveIntensity > 0) {
           child.material.emissiveIntensity = Math.max(child.material.emissiveIntensity, 1.45);
         }
+        if (child.material.isMeshStandardMaterial) {
+          // Brushed stainless-steel DeLorean body catches rich dynamic PMREM reflections & subsea caustics
+          child.material.envMapIntensity = child.material.metalness > 0.35 ? 1.55 : 1.15;
+          attachCarCausticsShader(child.material, carCausticsUniforms);
+        }
         child.material.needsUpdate = true;
       }
       if (child.name && child.name.startsWith('BTTF_Wheel_')) {
@@ -1464,12 +1497,16 @@ function setRoadMode(newIndex) {
   root.style.setProperty('--neon-magenta', mode.cssMagenta);
   root.style.setProperty('--bg-deep', mode.cssBgDeep);
 
-  // 3. Update Sky Background & Exponential Fog
-  if (skyTextures && skyTextures[currentRoadMode]) {
-    scene.background = skyTextures[currentRoadMode];
-  } else {
-    scene.background = new THREE.Color(mode.skyTopHex);
+  // 3. Update 3D Analytical Sky Dome, Dynamic Procedural PMREM IBL & Exponential Fog
+  scene.background = new THREE.Color(mode.skyTopHex);
+  if (skyPmrem) {
+    skyPmrem.applyRoadMode(currentRoadMode, mode);
   }
+  if (wetRoad) {
+    wetRoad.applyRoadMode(currentRoadMode);
+  }
+  carCausticsUniforms.uCarCaustics.value = (currentRoadMode === 5) ? 1.0 : 0.0;
+
   if (scene.fog) {
     scene.fog.color = new THREE.Color(mode.fogHex);
     scene.fog.density = mode.fogDensity;
@@ -1560,6 +1597,46 @@ const CAMERA_MODES = [
 ];
 let currentCameraIdx = 0; // CHASE by default
 
+// Opt-In "Near-Miss Traffic Combo" Arcade Mode (OFF by default on boot to preserve zen cruise)
+const trafficHudEl = document.getElementById('traffic-hud');
+const trafficComboEl = document.getElementById('traffic-combo');
+const trafficScoreEl = document.getElementById('traffic-score');
+const trafficBestEl = document.getElementById('traffic-best');
+const trafficComboBarEl = document.getElementById('traffic-combo-bar');
+const trafficCalloutEl = document.getElementById('traffic-callout');
+const btnTraffic = document.getElementById('btn-traffic');
+const trafficLabel = document.getElementById('traffic-label');
+
+function renderTrafficHud(state) {
+  if (!trafficHudEl) return;
+  trafficHudEl.classList.toggle('hidden', !state.enabled);
+  if (trafficComboEl) trafficComboEl.textContent = `×${state.combo}`;
+  if (trafficScoreEl) trafficScoreEl.textContent = state.score.toLocaleString();
+  if (trafficBestEl) trafficBestEl.textContent = `×${state.bestStreak}`;
+  if (trafficComboBarEl) {
+    trafficComboBarEl.style.width = `${Math.round(state.comboTimerFrac * 100)}%`;
+  }
+  if (trafficCalloutEl) {
+    if (state.callout) {
+      trafficCalloutEl.textContent = state.callout;
+      trafficCalloutEl.className = `traffic-callout${state.calloutKind ? ` kind-${state.calloutKind}` : ''}`;
+    } else {
+      trafficCalloutEl.className = 'traffic-callout hidden';
+    }
+  }
+  if (btnTraffic) btnTraffic.classList.toggle('active', state.enabled);
+  if (trafficLabel) trafficLabel.textContent = state.enabled ? 'TRAFFIC: ON' : 'TRAFFIC: OFF';
+  if (window.NightDrive) window.NightDrive.trafficEnabled = state.enabled;
+}
+
+const trafficArcade = createTrafficArcadeSystem({
+  THREE,
+  scene,
+  neonColor,
+  audioEngine,
+  onHudUpdate: renderTrafficHud
+});
+
 // Global NightDrive API Contract
 window.NightDrive = {
   THREE: THREE,
@@ -1574,6 +1651,12 @@ window.NightDrive = {
   camera: camera,
   carGroup: carGroup,
   roadMat: roadMat,
+  wetRoad: wetRoad,
+  skyPmrem: skyPmrem,
+  trafficArcade: trafficArcade,
+  trafficEnabled: false,
+  setTrafficMode: (flag) => trafficArcade.setEnabled(flag),
+  getTrafficStats: () => trafficArcade.getStats(),
   CAMERA_MODES: CAMERA_MODES,
   getCameraPreset: () => CAMERA_MODES[currentCameraIdx],
   getEnvironmentMetrics: () => ({
@@ -1643,7 +1726,7 @@ window.addEventListener('keydown', (e) => {
   if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') keysPressed.right = true;
   if (e.key === 'Shift') keysPressed.boost = true;
 
-  // Road mode shortcuts 1-6 and Key R sequential cycling
+  // Road mode shortcuts 1-6, Key R sequential cycling, Key C camera preset, Key T traffic arcade toggle
   if (e.key === '1') setRoadMode(0);
   else if (e.key === '2') setRoadMode(1);
   else if (e.key === '3') setRoadMode(2);
@@ -1651,6 +1734,12 @@ window.addEventListener('keydown', (e) => {
   else if (e.key === '5') setRoadMode(4);
   else if (e.key === '6') setRoadMode(5);
   else if (e.key === 'r' || e.key === 'R') setRoadMode(currentRoadMode + 1);
+  else if (e.key === 'c' || e.key === 'C') {
+    currentCameraIdx = (currentCameraIdx + 1) % CAMERA_MODES.length;
+    if (cameraLabel) cameraLabel.textContent = `CAM: ${CAMERA_MODES[currentCameraIdx].name}`;
+  } else if (e.key === 't' || e.key === 'T') {
+    trafficArcade.toggle();
+  }
 });
 
 window.addEventListener('keyup', (e) => {
@@ -1779,15 +1868,21 @@ btnTurbo.addEventListener('click', () => {
     : '⚡ BOOST';
 });
 
+if (btnTraffic) {
+  btnTraffic.addEventListener('click', () => {
+    trafficArcade.toggle();
+  });
+}
+
 btnCamera.addEventListener('click', () => {
   currentCameraIdx = (currentCameraIdx + 1) % CAMERA_MODES.length;
   cameraLabel.textContent = `CAM: ${CAMERA_MODES[currentCameraIdx].name}`;
 });
 
-// Secret Easter Egg Cyber-Cassette Vault Transition
-const btnSecretVault = document.getElementById('btn-secret-vault');
-if (btnSecretVault) {
-  btnSecretVault.addEventListener('click', (e) => {
+// Cyber-Cassette Vault & Neon 4 Labs Overdrive Warp Transition
+function attachVaultWarpTransition(el, targetHref) {
+  if (!el) return;
+  el.addEventListener('click', (e) => {
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     e.preventDefault();
     overdriveLocked = true;
@@ -1816,10 +1911,13 @@ if (btnSecretVault) {
     }
 
     setTimeout(() => {
-      window.location.href = './vault.html';
+      window.location.href = targetHref;
     }, 340);
   });
 }
+
+attachVaultWarpTransition(document.getElementById('btn-secret-vault'), './vault.html');
+attachVaultWarpTransition(document.getElementById('btn-neon4-labs'), './vault.html#neon4');
 
 // Lyria 3.5 Modal Controls
 btnLyriaModal.addEventListener('click', () => {
@@ -1902,6 +2000,20 @@ function animate() {
 
   const isBoosting = keysPressed.boost || overdriveLocked;
   const baseSpeed = isBoosting ? 92 : 48;
+
+  // Opt-in Near-Miss Traffic Combo Arcade update (zero cost when OFF)
+  const trafficState = trafficArcade.update({
+    dt,
+    elapsed,
+    baseSpeed,
+    isBoosting,
+    carGroup
+  });
+  if (trafficState.nudgeX !== 0) {
+    targetCarX = THREE.MathUtils.clamp(targetCarX + trafficState.nudgeX, -5.8, 5.8);
+  }
+  const simDt = dt * trafficState.timeScale;
+
   const targetMph = isBoosting ? 248 : 142;
   displayedMph = THREE.MathUtils.lerp(displayedMph, targetMph + Math.sin(elapsed * 3) * 1.5, dt * 4);
   speedValueEl.textContent = Math.round(displayedMph);
@@ -1925,7 +2037,7 @@ function animate() {
 
   // Spin wheels
   carWheels.forEach((w) => {
-    w.rotation.x -= baseSpeed * dt * 0.45;
+    w.rotation.x -= baseSpeed * simDt * 0.45;
   });
 
   // Thrusters: completely hidden during cruising, only igniting when BOOST (isBoosting) is active
@@ -1971,16 +2083,17 @@ function animate() {
   rightTailLight.intensity = tailBase;
   rearOverheadLight.intensity = 1.35 + metrics.bass * 0.10;
 
-  // Post grade: aberration widens with bass hits and under boost, grain keeps moving
+  // Post grade: aberration widens with bass hits, boost, and near-miss graze thrills
   boostBlend = THREE.MathUtils.lerp(boostBlend, isBoosting ? 1 : 0, dt * 3);
   gradePass.uniforms.uTime.value = elapsed;
-  gradePass.uniforms.uAberration.value = 0.0012 + metrics.bass * 0.0016 + boostBlend * 0.003;
+  gradePass.uniforms.uAberration.value =
+    0.0012 + metrics.bass * 0.0016 + boostBlend * 0.003 + (trafficState.aberrationKick || 0);
   bloomPass.strength = 0.36 + metrics.bass * 0.09 + boostBlend * 0.08;
 
   // Scroll Highway Lane Dashes
   const totalDashSpan = numDashesPerLane * dashSpacing;
   for (const dash of dashObjects) {
-    dash.position.z += baseSpeed * dt;
+    dash.position.z += baseSpeed * simDt;
     if (dash.position.z > 24) {
       dash.position.z -= totalDashSpan;
     }
@@ -1989,7 +2102,7 @@ function animate() {
   // Scroll Highway Environment Props
   const envWrapZ = Math.max(24, envPropsSegmentSpacing * 1.5);
   for (const prop of activeEnvPropGroups) {
-    prop.position.z += baseSpeed * dt;
+    prop.position.z += baseSpeed * simDt;
     if (prop.position.z > envWrapZ) {
       prop.position.z -= envPropsTotalSpan;
     }
@@ -1997,7 +2110,7 @@ function animate() {
 
   // Continuous real-time rotation of Windmill Rotor child nodes in Mode 2
   if (activeWindmillRotors.length > 0) {
-    const rotorSpeed = (baseSpeed * 0.05 + 1.2) * dt;
+    const rotorSpeed = (baseSpeed * 0.05 + 1.2) * simDt;
     for (const rotor of activeWindmillRotors) {
       rotor.rotation.z -= rotorSpeed;
     }
@@ -2005,7 +2118,7 @@ function animate() {
 
   // Scroll Outrun Wireframe Mountain Terrain Chunks
   for (const chunk of terrainChunks) {
-    chunk.group.position.z += baseSpeed * dt;
+    chunk.group.position.z += baseSpeed * simDt;
     if (chunk.group.position.z > 90) {
       chunk.group.position.z -= chunk.length * 2;
     }
@@ -2015,7 +2128,7 @@ function animate() {
   // Scroll Starfield / Neon Rain Particles
   const posAttr = starGeo.attributes.position;
   for (let i = 0; i < starCount; i++) {
-    let z = posAttr.getZ(i) + baseSpeed * dt * 0.85;
+    let z = posAttr.getZ(i) + baseSpeed * simDt * 0.85;
     if (z > 25) z -= 340;
     posAttr.setZ(i, z);
   }
@@ -2061,8 +2174,17 @@ function animate() {
   camera.position.z = THREE.MathUtils.lerp(camera.position.z, desiredCamZ, dt * 5);
   camera.lookAt(carGroup.position.x * 0.25, 1.8, camPreset.lookZ);
 
+  // Animate Subsea Tunnel underwater Voronoi caustics projected across DeLorean hood/roof
+  if (currentRoadMode === 5) {
+    carCausticsUniforms.uCarCausticTime.value = elapsed;
+    carCausticsUniforms.uCarCausticScroll.value += baseSpeed * 0.35 * simDt;
+  }
+
+  // Update 3D Analytical Sky Dome & throttled dynamic PMREM IBL shimmer
+  skyPmrem.update({ dt: simDt, elapsed, camera, metrics });
+
   roadWorlds[currentRoadMode]?.update?.({
-    dt,
+    dt: simDt,
     elapsed,
     baseSpeed,
     isBoosting,
@@ -2070,6 +2192,16 @@ function animate() {
     metrics,
     carGroup,
     camera
+  });
+
+  // Render half-res planar reflection & update wet-asphalt puddle/ripple shader right before main pass
+  wetRoad.update({
+    dt: simDt,
+    elapsed,
+    baseSpeed,
+    boostBlend,
+    metrics,
+    carGroup
   });
 
   composer.render();
@@ -2086,6 +2218,7 @@ window.addEventListener('resize', () => {
   camera.updateProjectionMatrix();
   renderer.setSize(width, height);
   composer.setSize(width, height);
+  wetRoad.resize();
   gradePass.uniforms.uResolution.value.set(
     width * renderer.getPixelRatio(),
     height * renderer.getPixelRatio()

@@ -6,11 +6,13 @@ import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
 import { createHarmonicWorld } from './harmonic-lock/world.js';
 import { createHarmonicCombat } from './harmonic-lock/combat.js';
 import { createHarmonicAudio } from './harmonic-lock/audio.js';
+import { createOctetShockwaveShader } from './harmonic-lock/sdf-horizon.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
@@ -264,6 +266,7 @@ let renderer = null;
 let composer = null;
 let renderPass = null;
 let bloomPass = null;
+let shockwavePass = null;
 let outputPass = null;
 
 try {
@@ -271,7 +274,7 @@ try {
     antialias: true,
     powerPreference: 'high-performance'
   });
-  renderer.setPixelRatio?.(Math.min(Number(win.devicePixelRatio) || 1, isCoarsePointer ? 1.75 : 2.0));
+  renderer.setPixelRatio?.(Math.min(Number(win.devicePixelRatio) || 1, 1.5));
   renderer.setSize?.(initVp.w, initVp.h);
   if ('toneMapping' in renderer && THREE.ACESFilmicToneMapping !== undefined) {
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -310,6 +313,10 @@ try {
     bloomPass = new UnrealBloomPass(new THREE.Vector2(initVp.w, initVp.h), 0.62, 0.46, 0.72);
     composer.addPass(bloomPass);
 
+    shockwavePass = new ShaderPass(createOctetShockwaveShader(THREE));
+    shockwavePass.uniforms.uResolution.value.set(initVp.w, initVp.h);
+    composer.addPass(shockwavePass);
+
     outputPass = new OutputPass();
     composer.addPass(outputPass);
   }
@@ -320,7 +327,7 @@ try {
 // ---------------------------------------------------------------------------
 // 3. SUBSYSTEM INSTANTIATION (WORLD + COMBAT + 124 BPM WEB AUDIO)
 // ---------------------------------------------------------------------------
-const world = createHarmonicWorld({ THREE, scene });
+const world = createHarmonicWorld({ THREE, scene, renderer });
 const combat = createHarmonicCombat();
 const audio = createHarmonicAudio();
 
@@ -350,6 +357,83 @@ const camRig = {
 const tmpCamPos = new THREE.Vector3();
 const tmpCamUp = new THREE.Vector3();
 const tmpLookAhead = new THREE.Vector3();
+const tmpWaveProj = new THREE.Vector3();
+
+// 3-slot concurrent screen-space Octet Detonation Shockwave ring buffer
+const shockwaveSlots = [
+  { active: false, u: 0.5, v: 0.5, age: 0, dur: 0.6, maxRadius: 1.1, peakStrength: 1.0, colorHex: 0xffd166 },
+  { active: false, u: 0.5, v: 0.5, age: 0, dur: 0.6, maxRadius: 1.1, peakStrength: 1.0, colorHex: 0x00f0ff },
+  { active: false, u: 0.5, v: 0.5, age: 0, dur: 0.6, maxRadius: 1.1, peakStrength: 1.0, colorHex: 0xff2a85 }
+];
+let shockwaveSlotCursor = 0;
+
+function projectWorldToScreenUv(worldPos) {
+  if (worldPos && typeof tmpWaveProj.project === 'function' && camera?.projectionMatrix) {
+    try {
+      tmpWaveProj.copy(worldPos).project(camera);
+      if (Number.isFinite(tmpWaveProj.x) && Number.isFinite(tmpWaveProj.y) && tmpWaveProj.z >= -1 && tmpWaveProj.z <= 1) {
+        return {
+          u: clamp(tmpWaveProj.x * 0.5 + 0.5, 0.08, 0.92),
+          v: clamp(tmpWaveProj.y * 0.5 + 0.5, 0.08, 0.92)
+        };
+      }
+    } catch (_) {
+      // fallback below
+    }
+  }
+  const st = combat.getState();
+  return {
+    u: clamp(finiteOr(st?.reticle?.x, 0) * 0.5 + 0.5, 0.12, 0.88),
+    v: clamp(finiteOr(st?.reticle?.y, 0) * 0.5 + 0.5, 0.12, 0.88)
+  };
+}
+
+function triggerShockwave(u = 0.5, v = 0.5, strength = 1.0, colorHex = 0xffd166, dur = 0.62, maxRadius = 1.2) {
+  const slot = shockwaveSlots[shockwaveSlotCursor % shockwaveSlots.length];
+  shockwaveSlotCursor++;
+  slot.active = true;
+  slot.u = clamp(finiteOr(u, 0.5), 0.05, 0.95);
+  slot.v = clamp(finiteOr(v, 0.5), 0.05, 0.95);
+  slot.age = 0;
+  slot.dur = clamp(finiteOr(dur, 0.62), 0.2, 1.5);
+  slot.maxRadius = clamp(finiteOr(maxRadius, 1.2), 0.4, 2.0);
+  slot.peakStrength = clamp(finiteOr(strength, 1.0), 0.1, 1.6);
+  slot.colorHex = finiteOr(colorHex, 0xffd166);
+}
+
+function updateShockwavePostPass(safeDt, state, beatPhase) {
+  if (!shockwavePass?.uniforms) return;
+  const u = shockwavePass.uniforms;
+  const bp = ((finiteOr(beatPhase, 0) % 1) + 1) % 1;
+  const beatPulse = Math.pow(1.0 - bp, 2.2);
+  const isOverdrive = finiteOr(state?.overdriveTimer, 0) > 0 ? 1.0 : 0.0;
+
+  u.uTime.value = totalElapsed;
+  u.uBeatPulse.value = beatPulse;
+  u.uOverdrive.value = isOverdrive;
+
+  const waveUniforms = [u.uWave0, u.uWave1, u.uWave2];
+  const colUniforms = [u.uWaveCol0, u.uWaveCol1, u.uWaveCol2];
+
+  for (let i = 0; i < shockwaveSlots.length; i++) {
+    const slot = shockwaveSlots[i];
+    if (!slot.active) {
+      waveUniforms[i].value.set(0.5, 0.5, 0.0, 0.0);
+      continue;
+    }
+    slot.age += safeDt;
+    if (slot.age >= slot.dur) {
+      slot.active = false;
+      waveUniforms[i].value.set(0.5, 0.5, 0.0, 0.0);
+      continue;
+    }
+    const p = clamp(slot.age / slot.dur, 0, 1);
+    const radius = 0.03 + slot.maxRadius * (1.0 - Math.pow(1.0 - p, 2.2));
+    const fade = Math.pow(1.0 - p, 1.65) * slot.peakStrength;
+    waveUniforms[i].value.set(slot.u, slot.v, radius, fade);
+    colUniforms[i].value.setHex(slot.colorHex);
+  }
+}
 
 // Input state (Mouse / Touch Paint-Lock + Keyboard Dodge / Lock / Roll / Overdrive)
 const keysHeld = new Set();
@@ -530,14 +614,21 @@ combat.onEvent = (ev) => {
         finiteOr(ev.playerX, 0),
         finiteOr(ev.playerY, 0)
       );
-      world.triggerSalvoVfx(originWorld, ev.targets || [], ev.lockCount || 1);
+      const salvoCount = ev.lockCount || 1;
+      world.triggerSalvoVfx(originWorld, ev.targets || [], salvoCount);
       if (!isMuted) {
-        audio.playSalvoRelease(ev.lockCount || 1);
+        audio.playSalvoRelease(salvoCount);
       }
-      if (ev.isFullLock || ev.lockCount >= 8) {
+      if (ev.isFullLock || salvoCount >= 8) {
+        const uv = projectWorldToScreenUv(null);
+        triggerShockwave(uv.u, uv.v, 1.15, 0xff2a85, 0.72, 1.38);
+        triggerShockwave(uv.u, uv.v, 0.72, 0xffd166, 0.52, 0.96);
         triggerScreenFlash('gold', 0.32, 0.22);
         camRig.shake = Math.max(camRig.shake, 0.22);
         showBanner('QUANTIZED 16TH SALVO', 'MAX HARMONIC OCTET · 4.0x', 'gold', 1.6);
+      } else if (salvoCount >= 3) {
+        const uv = projectWorldToScreenUv(null);
+        triggerShockwave(uv.u, uv.v, 0.36 + salvoCount * 0.075, 0xffd166, 0.5, 0.88);
       }
       break;
     }
@@ -567,6 +658,10 @@ combat.onEvent = (ev) => {
         finiteOr(ev.y, 0)
       );
       world.triggerExplosionVfx(hitWorld, 'enemy', beatPhase);
+      if ((ev.slotIndex ?? 0) >= 6 || ev.isFullLock || (ev.chain ?? 0) >= 6) {
+        const uv = projectWorldToScreenUv(hitWorld);
+        triggerShockwave(uv.u, uv.v, 0.52, 0x00f0ff, 0.44, 0.72);
+      }
       if (!isMuted) {
         audio.playTargetDetonation(ev.slotIndex ?? 0, 'enemy');
       }
@@ -581,6 +676,15 @@ combat.onEvent = (ev) => {
       );
       const vfxKind = ev.kind === 'boss' ? 'boss' : 'node';
       world.triggerExplosionVfx(nodeWorld, vfxKind, beatPhase);
+      const nodeUv = projectWorldToScreenUv(nodeWorld);
+      triggerShockwave(
+        nodeUv.u,
+        nodeUv.v,
+        ev.kind === 'boss' ? 1.3 : 0.76,
+        ev.kind === 'boss' ? 0xff2a6d : 0xffd166,
+        ev.kind === 'boss' ? 0.82 : 0.58,
+        ev.kind === 'boss' ? 1.4 : 1.05
+      );
       if (!isMuted) {
         audio.playTargetDetonation(ev.slotIndex ?? 0, vfxKind);
       }
@@ -596,6 +700,8 @@ combat.onEvent = (ev) => {
         finiteOr(ev.y, 0)
       );
       world.triggerExplosionVfx(bossWorld, 'node', beatPhase);
+      const bossUv = projectWorldToScreenUv(bossWorld);
+      triggerShockwave(bossUv.u, bossUv.v, 0.96, 0xff2a6d, 0.75, 1.3);
       if (!isMuted) {
         audio.playAreaTransitionSfx(3);
       }
@@ -644,6 +750,7 @@ combat.onEvent = (ev) => {
         if (!isMuted) {
           audio.playEvolutionSfx(stage);
         }
+        triggerShockwave(0.5, 0.48, 0.78, 0xffd166, 0.65, 1.15);
         triggerScreenFlash('cyan', 0.38, 0.28);
         showBanner('SYNESTHETIC EVOLUTION', FORM_HUD_LABELS[stage] || 'EVOLUTION UP', 'gold', 2.4);
       } else {
@@ -668,6 +775,8 @@ combat.onEvent = (ev) => {
         finiteOr(ev.y, 0)
       );
       world.triggerExplosionVfx(odWorld, 'overdrive', beatPhase);
+      triggerShockwave(0.5, 0.5, 1.28, 0x00f0ff, 0.85, 1.48);
+      triggerShockwave(0.5, 0.5, 0.85, 0xff2a85, 0.64, 1.12);
       if (!isMuted) {
         audio.playOverdriveSfx();
       }
@@ -692,6 +801,7 @@ combat.onEvent = (ev) => {
         audio.playAreaTransitionSfx(areaIdx);
       }
       if (areaIdx > 0) {
+        triggerShockwave(0.5, 0.5, 0.72, areaIdx === 3 ? 0xff2a6d : 0x00f0ff, 0.68, 1.28);
         triggerScreenFlash('cyan', 0.34, 0.32);
       }
       const meta = AREA_UI_META[areaIdx];
@@ -711,6 +821,7 @@ combat.onEvent = (ev) => {
         finiteOr(ev.y, 0)
       );
       world.triggerExplosionVfx(vicWorld, 'boss', beatPhase);
+      triggerShockwave(0.5, 0.5, 1.32, 0xe8f9ff, 0.92, 1.5);
       if (!isMuted) {
         audio.playVictorySfx();
       }
@@ -1519,6 +1630,9 @@ function resetRun(options = {}) {
   pointerState.activePointerId = null;
   keyboardLockHeld = false;
   camRig.shake = 0;
+  for (let i = 0; i < shockwaveSlots.length; i++) {
+    shockwaveSlots[i].active = false;
+  }
 
   combat.reset();
 
@@ -1627,6 +1741,7 @@ function step(dt = 1 / 60, externalInput = null) {
   syncAudioLayers(st.areaIndex, st.player?.evolutionStage ?? 1, false);
   renderReticleAndLockBrackets(st, lastProjections, vp, beatPhase);
   updateBloomAndSpectrum(st, beatPhase);
+  updateShockwavePostPass(safeDt, st, beatPhase);
   syncHudFromState(st);
   renderSceneFrame();
 
@@ -1794,6 +1909,7 @@ function bindControls() {
     renderer?.setSize?.(vp.w, vp.h);
     composer?.setSize?.(vp.w, vp.h);
     bloomPass?.setSize?.(vp.w, vp.h);
+    shockwavePass?.uniforms?.uResolution?.value?.set?.(vp.w, vp.h);
 
     const st = combat.getState();
     const bp = finiteOr(audio.getBeatPhase(), 0);
@@ -1843,11 +1959,15 @@ const publicApi = {
   jumpToArea,
   step,
   getState,
+  triggerShockwave,
   combat,
   world,
   audio,
   scene,
-  camera
+  camera,
+  get shockwavePass() {
+    return shockwavePass;
+  }
 };
 
 win.HarmonicLock = publicApi;

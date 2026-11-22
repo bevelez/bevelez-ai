@@ -1,0 +1,831 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>THERMOSPHERE — Tape No. 11 · Orbital-to-Deck Supersonic Slalom | bevelez.ai</title>
+  <meta name="description" content="Tape No. 11: THERMOSPHERE — Drop from orbital darkness through incandescent re-entry plasma into golden-hour volumetric cloud rivers and a Mach-1 stratified red-rock canyon slalom. 100% pure-code Three.js + GLSL shaders." />
+  <meta name="theme-color" content="#050812" />
+
+  <!-- Open Graph & Twitter Social Cards -->
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="THERMOSPHERE — Orbital-to-Deck Supersonic Canyon Slalom | bevelez.ai" />
+  <meta property="og:description" content="Zero Blender, zero external 3D models. Drop from orbit through re-entry plasma straight into 64³ volumetric cloud rivers and a Mach-1 stratified sandstone canyon slalom at 60fps." />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="THERMOSPHERE — Orbital-to-Deck Supersonic Canyon Slalom" />
+  <meta name="twitter:description" content="100% pure-code Three.js + GLSL orbital re-entry plasma, analytical Rayleigh/Mie sky, volumetric cloud rivers, and Mach-1 canyon flight." />
+
+  <!-- Inline SVG Favicon: Delta-Wing Interceptor Piercing Atmospheric Plasma Arc -->
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%234cc9ff'/%3E%3Cstop offset='55%25' stop-color='%23ff8c38'/%3E%3Cstop offset='100%25' stop-color='%23ffd166'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='12' fill='%23050812'/%3E%3Cpath d='M8 46 Q32 24 56 46' fill='none' stroke='url(%23g)' stroke-width='3.5' stroke-linecap='round'/%3E%3Cpolygon points='32,12 49,47 32,40 15,47' fill='%23e2ebf6' stroke='%23ff8c38' stroke-width='1.8' stroke-linejoin='round'/%3E%3Ccircle cx='32' cy='22' r='2.5' fill='%23ffd166'/%3E%3C/svg%3E" />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Orbitron:wght@600;700;800;900&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+
+  <style>
+    :root {
+      --bg: #050812;
+      --glass: rgba(7, 11, 22, 0.56);
+      --glass-strong: rgba(7, 11, 22, 0.82);
+      --border: rgba(212, 244, 255, 0.16);
+      --border-warm: rgba(255, 168, 76, 0.36);
+      --text: #eef6ff;
+      --muted: rgba(216, 232, 250, 0.68);
+      --amber: #ff9c42;
+      --gold: #ffd166;
+      --cyan: #8cecff;
+      --red: #ff4f42;
+      --font-display: 'Orbitron', system-ui, sans-serif;
+      --font-sans: 'Space Grotesk', -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-mono: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font-sans);
+      -webkit-font-smoothing: antialiased;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: none;
+    }
+
+    #viewport {
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+      cursor: crosshair;
+    }
+
+    #viewport canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* --- Persistent Top Navigation & Quick Controls --- */
+    .top-bar {
+      position: fixed;
+      top: 16px;
+      left: 18px;
+      right: 18px;
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      pointer-events: none;
+      gap: 12px;
+    }
+
+    .bar-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      pointer-events: auto;
+    }
+
+    .pill-link, .pill-btn {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: var(--glass);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      color: var(--text);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      text-decoration: none;
+      padding: 7px 12px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: border-color 0.16s ease, background 0.16s ease, color 0.16s ease, transform 0.12s ease;
+    }
+
+    .pill-link:hover, .pill-btn:hover {
+      border-color: var(--border-warm);
+      background: rgba(16, 22, 38, 0.78);
+      color: var(--gold);
+    }
+
+    .pill-btn.active {
+      border-color: var(--cyan);
+      color: var(--cyan);
+      background: rgba(16, 38, 56, 0.72);
+    }
+
+    .pill-btn.muted {
+      opacity: 0.6;
+    }
+
+    .sector-badge {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 13px;
+      border-radius: 999px;
+      border: 1px solid var(--border-warm);
+      background: var(--glass);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      letter-spacing: 0.09em;
+    }
+
+    .sector-code {
+      color: var(--amber);
+      font-weight: 700;
+    }
+
+    .sector-name {
+      color: var(--text);
+      font-weight: 500;
+    }
+
+    /* --- Live Flight Avionics HUD --- */
+    #hud-root {
+      position: fixed;
+      inset: 0;
+      z-index: 10;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.35s ease;
+    }
+
+    #hud-root.live {
+      opacity: 1;
+    }
+
+    #hud-root.hud-hidden {
+      opacity: 0 !important;
+    }
+
+    /* Top-Center Telemetry Strip */
+    .telemetry-top {
+      position: absolute;
+      top: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 7px 18px;
+      border-radius: 999px;
+      background: var(--glass);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+    }
+
+    .tel-block {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-width: 68px;
+    }
+
+    .tel-label {
+      font-family: var(--font-mono);
+      font-size: 9px;
+      letter-spacing: 0.14em;
+      color: var(--muted);
+      text-transform: uppercase;
+    }
+
+    .tel-value {
+      font-family: var(--font-display);
+      font-size: 17px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      color: var(--text);
+    }
+
+    #val-timer.urgent {
+      color: var(--red);
+      text-shadow: 0 0 14px rgba(255, 79, 66, 0.7);
+    }
+
+    .tel-sep {
+      width: 1px;
+      height: 24px;
+      background: var(--border);
+    }
+
+    #mult-pill {
+      padding: 4px 12px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 190, 82, 0.35);
+      background: rgba(255, 156, 66, 0.12);
+      display: flex;
+      align-items: baseline;
+      gap: 5px;
+      transition: transform 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    #mult-pill.skimming {
+      background: rgba(255, 156, 66, 0.32);
+      border-color: var(--gold);
+      box-shadow: 0 0 22px rgba(255, 168, 66, 0.45);
+      transform: scale(1.06);
+    }
+
+    #val-mult {
+      font-family: var(--font-display);
+      font-size: 18px;
+      font-weight: 800;
+      color: var(--gold);
+    }
+
+    /* Subtle Center Horizon & Velocity Vector Reticle */
+    #flight-reticle {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 180px;
+      height: 180px;
+      transform: translate(-50%, -50%);
+      opacity: 0.52;
+    }
+
+    #horizon-line {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 128px;
+      height: 2px;
+      transform: translate(-50%, -50%);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      will-change: transform;
+    }
+
+    #horizon-line::before, #horizon-line::after {
+      content: '';
+      width: 38px;
+      height: 1.5px;
+      background: linear-gradient(90deg, transparent, rgba(212, 244, 255, 0.85));
+    }
+
+    #horizon-line::after {
+      background: linear-gradient(270deg, transparent, rgba(212, 244, 255, 0.85));
+    }
+
+    .reticle-dot {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      border: 1.5px solid rgba(255, 209, 102, 0.8);
+      transform: translate(-50%, -50%);
+    }
+
+    /* Left & Right Minimalist Avionics Tapes */
+    .avionics-side {
+      position: absolute;
+      top: 50%;
+      transform: translateY(-50%);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      padding: 12px 14px;
+      border-radius: 12px;
+      background: var(--glass);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      min-width: 122px;
+    }
+
+    .avionics-left {
+      left: 20px;
+      border-left: 2px solid var(--cyan);
+    }
+
+    .avionics-right {
+      right: 20px;
+      text-align: right;
+      border-right: 2px solid var(--amber);
+    }
+
+    .av-big {
+      font-family: var(--font-display);
+      font-size: 20px;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+    }
+
+    #val-mach.supersonic {
+      color: var(--cyan);
+      text-shadow: 0 0 18px rgba(140, 236, 255, 0.78);
+    }
+
+    .av-sub {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--muted);
+      letter-spacing: 0.07em;
+    }
+
+    #agl-box {
+      padding: 4px 8px;
+      border-radius: 6px;
+      border: 1px solid transparent;
+      transition: background 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+    }
+
+    #agl-box.low-skim {
+      background: rgba(255, 156, 66, 0.24);
+      border-color: var(--gold);
+      color: var(--gold);
+      box-shadow: 0 0 16px rgba(255, 156, 66, 0.35);
+    }
+
+    /* Afterburner Gauge */
+    .burner-track {
+      width: 100%;
+      height: 5px;
+      border-radius: 99px;
+      background: rgba(255, 255, 255, 0.12);
+      overflow: hidden;
+      margin-top: 2px;
+    }
+
+    #burner-fill {
+      width: 100%;
+      height: 100%;
+      border-radius: 99px;
+      background: linear-gradient(90deg, var(--amber), var(--gold));
+      transition: width 0.06s linear;
+    }
+
+    #burner-fill.burning {
+      background: linear-gradient(90deg, #4cc9ff, #e6fbff);
+      box-shadow: 0 0 14px rgba(100, 220, 255, 0.9);
+    }
+
+    /* Titanium Hull Pips */
+    .hull-row {
+      display: flex;
+      justify-content: flex-end;
+      gap: 5px;
+      margin-top: 2px;
+    }
+
+    .hull-pip {
+      width: 22px;
+      height: 5px;
+      border-radius: 2px;
+      background: var(--text);
+      box-shadow: 0 0 8px rgba(238, 246, 255, 0.45);
+      transition: background 0.2s ease, opacity 0.2s ease;
+    }
+
+    .hull-pip.lost {
+      background: rgba(255, 79, 66, 0.28);
+      box-shadow: none;
+      opacity: 0.45;
+    }
+
+    /* Transient Aerospace Callout Banner */
+    #hud-callout {
+      position: absolute;
+      top: 22%;
+      left: 50%;
+      transform: translate(-50%, -8px);
+      font-family: var(--font-display);
+      font-size: 16px;
+      font-weight: 800;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      opacity: 0;
+      transition: opacity 0.22s ease, transform 0.22s ease;
+      white-space: nowrap;
+      padding: 6px 16px;
+      border-radius: 6px;
+      background: rgba(5, 8, 18, 0.44);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+    }
+
+    #hud-callout.visible {
+      opacity: 1;
+      transform: translate(-50%, 0);
+    }
+
+    /* Bottom Control Hint Strip */
+    .controls-footer {
+      position: absolute;
+      bottom: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      font-family: var(--font-mono);
+      font-size: 10px;
+      letter-spacing: 0.1em;
+      color: rgba(226, 240, 255, 0.56);
+      background: rgba(5, 8, 18, 0.42);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      padding: 5px 14px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+
+    /* --- Unobstructed Frame-0 Attract Title Overlay --- */
+    #title-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 15;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      align-items: flex-start;
+      padding: 0 38px 38px;
+      background: linear-gradient(
+        to top,
+        rgba(4, 7, 16, 0.72) 0%,
+        rgba(4, 7, 16, 0.22) 28%,
+        transparent 56%
+      );
+      transition: opacity 0.4s ease, visibility 0.4s ease;
+    }
+
+    #title-overlay.hidden {
+      opacity: 0;
+      visibility: hidden;
+    }
+
+    .title-lockup {
+      max-width: 560px;
+      pointer-events: auto;
+    }
+
+    .cassette-kicker {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--amber);
+      margin-bottom: 10px;
+    }
+
+    .kicker-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--amber);
+      box-shadow: 0 0 12px var(--amber);
+    }
+
+    h1.hero-title {
+      font-family: var(--font-display);
+      font-size: clamp(32px, 5vw, 56px);
+      font-weight: 900;
+      letter-spacing: 0.12em;
+      line-height: 1.02;
+      color: #ffffff;
+      text-shadow: 0 4px 32px rgba(255, 140, 56, 0.35);
+      margin-bottom: 10px;
+    }
+
+    .hero-sub {
+      font-size: 14px;
+      line-height: 1.5;
+      color: rgba(232, 242, 255, 0.84);
+      margin-bottom: 18px;
+      max-width: 470px;
+    }
+
+    .launch-row {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 14px;
+    }
+
+    .btn-primary {
+      appearance: none;
+      border: 1px solid rgba(255, 209, 102, 0.75);
+      background: linear-gradient(135deg, #ff7e29 0%, #ffb347 100%);
+      color: #090c14;
+      font-family: var(--font-display);
+      font-size: 13px;
+      font-weight: 800;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      padding: 13px 26px;
+      border-radius: 999px;
+      cursor: pointer;
+      box-shadow: 0 10px 34px rgba(255, 134, 48, 0.44);
+      transition: transform 0.14s ease, box-shadow 0.14s ease, filter 0.14s ease;
+    }
+
+    .btn-primary:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 14px 40px rgba(255, 152, 64, 0.62);
+      filter: brightness(1.06);
+    }
+
+    .launch-hint {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+    }
+
+    /* --- Post-Run Telemetry Debrief Modal --- */
+    #summary-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 25;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(4, 7, 16, 0.62);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      transition: opacity 0.3s ease, visibility 0.3s ease;
+    }
+
+    #summary-overlay.hidden {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    .summary-card {
+      width: min(92vw, 490px);
+      padding: 28px 30px;
+      border-radius: 18px;
+      background: var(--glass-strong);
+      border: 1px solid var(--border-warm);
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65);
+    }
+
+    .sum-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 18px;
+    }
+
+    .sum-kicker {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      letter-spacing: 0.16em;
+      color: var(--amber);
+      margin-bottom: 4px;
+    }
+
+    .sum-title {
+      font-family: var(--font-display);
+      font-size: 22px;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+    }
+
+    .sum-grade {
+      width: 56px;
+      height: 56px;
+      border-radius: 14px;
+      border: 2px solid var(--gold);
+      background: rgba(255, 180, 68, 0.14);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--font-display);
+      font-size: 30px;
+      font-weight: 900;
+      color: var(--gold);
+      box-shadow: 0 0 26px rgba(255, 180, 68, 0.35);
+    }
+
+    .sum-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+      margin-bottom: 22px;
+    }
+
+    .sum-stat {
+      padding: 11px 13px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--border);
+    }
+
+    .sum-stat-label {
+      font-family: var(--font-mono);
+      font-size: 9px;
+      letter-spacing: 0.12em;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+
+    .sum-stat-val {
+      font-family: var(--font-display);
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .sum-actions {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    @media (max-width: 760px) {
+      .sector-badge, .controls-footer {
+        display: none;
+      }
+      .avionics-side {
+        min-width: 96px;
+        padding: 8px 10px;
+      }
+      .av-big {
+        font-size: 16px;
+      }
+      #title-overlay {
+        padding: 0 20px 24px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="viewport" aria-label="Thermosphere 3D Supersonic Flight Canvas"></div>
+
+  <!-- Top Archive Navigation & Camera / Audio Controls -->
+  <header class="top-bar">
+    <div class="bar-group">
+      <a class="pill-link" href="./vault.html">← Archive</a>
+      <div class="sector-badge">
+        <span class="sector-code" id="val-sector-code">SECTOR 01</span>
+        <span class="sector-name" id="val-sector-name">RED MESA GORGE</span>
+      </div>
+    </div>
+
+    <div class="bar-group">
+      <button class="pill-btn" id="btn-cam" type="button" title="Toggle Chase / Scratched GoPro Cockpit Cam (C)">C · CHASE</button>
+      <button class="pill-btn" id="btn-hud" type="button" title="Hide / Show Avionics HUD (H)">H · HUD</button>
+      <button class="pill-btn" id="btn-audio" type="button" title="Mute / Unmute Procedural Audio (M)">M · AUDIO</button>
+      <button class="pill-btn" id="btn-reset" type="button" title="Restart Orbital Drop (R)">R · DROP</button>
+    </div>
+  </header>
+
+  <!-- Live Flight Avionics HUD -->
+  <div id="hud-root">
+    <div class="telemetry-top">
+      <div class="tel-block">
+        <span class="tel-label">WINDOW</span>
+        <span class="tel-value" id="val-timer">60.0s</span>
+      </div>
+      <div class="tel-sep"></div>
+      <div class="tel-block" style="min-width: 102px;">
+        <span class="tel-label">TELEMETRY</span>
+        <span class="tel-value" id="val-score">0</span>
+      </div>
+      <div class="tel-sep"></div>
+      <div id="mult-pill" title="Skim under 18m off canyon rock to build Ground-Effect Multiplier">
+        <span class="tel-label" style="color: #ffd166;">GND FX</span>
+        <span id="val-mult">1×</span>
+      </div>
+    </div>
+
+    <!-- Subtle Center Horizon & Flight Path Reticle -->
+    <div id="flight-reticle">
+      <div id="horizon-line"></div>
+      <div class="reticle-dot"></div>
+    </div>
+
+    <!-- Left Avionics: Mach, Speed & Afterburner Gauge -->
+    <aside class="avionics-side avionics-left">
+      <div>
+        <div class="tel-label">AIRSPEED</div>
+        <div class="av-big" id="val-mach">M 1.48</div>
+        <div class="av-sub" id="val-speed">1728 KM/H</div>
+      </div>
+      <div>
+        <div class="tel-label">AFTERBURNER [SHIFT]</div>
+        <div class="burner-track"><div id="burner-fill"></div></div>
+      </div>
+    </aside>
+
+    <!-- Right Avionics: Orbital Altitude, AGL Skim & Hull Integrity -->
+    <aside class="avionics-side avionics-right">
+      <div>
+        <div class="tel-label">ALTITUDE</div>
+        <div class="av-big" id="val-alt">14.60 KM</div>
+      </div>
+      <div id="agl-box">
+        <div class="av-sub" id="val-agl">AGL 999+ M</div>
+      </div>
+      <div>
+        <div class="tel-label">TITANIUM HULL</div>
+        <div class="hull-row">
+          <span class="hull-pip"></span>
+          <span class="hull-pip"></span>
+          <span class="hull-pip"></span>
+        </div>
+      </div>
+    </aside>
+
+    <div id="hud-callout">ORBITAL PLASMA RE-ENTRY</div>
+
+    <div class="controls-footer">
+      WASD / ARROWS / MOUSE STEER · SHIFT MACH-1 BURNER · SKIM &lt;18M FOR 8× GND EFFECT · COCKPIT [C] · HIDE HUD [H] · RESTART [R]
+    </div>
+  </div>
+
+  <!-- Clean Frame-0 Attract Title Overlay -->
+  <section id="title-overlay">
+    <div class="title-lockup">
+      <div class="cassette-kicker">
+        <span class="kicker-dot"></span>
+        <span>CASSETTE NO. 11 · PURE GLSL FLIGHT</span>
+      </div>
+      <h1 class="hero-title">THERMOSPHERE</h1>
+      <p class="hero-sub">
+        Plunge from orbital darkness through incandescent re-entry plasma, pierce golden-hour volumetric cloud decks, and carve a Mach-1 red-rock canyon slalom at 10 meters AGL.
+      </p>
+      <div class="launch-row">
+        <button id="btn-launch" class="btn-primary" type="button">LAUNCH DROP</button>
+        <span class="launch-hint">PRESS ANY FLIGHT KEY OR CLICK TO DROP</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- Post-Run Telemetry Debrief -->
+  <section id="summary-overlay" class="hidden">
+    <div class="summary-card">
+      <div class="sum-header">
+        <div>
+          <div class="sum-kicker" id="sum-status">60s TELEMETRY WINDOW COMPLETE</div>
+          <div class="sum-title">FLIGHT DEBRIEF</div>
+        </div>
+        <div class="sum-grade" id="sum-grade">A</div>
+      </div>
+
+      <div class="sum-grid">
+        <div class="sum-stat">
+          <div class="sum-stat-label">FINAL SCORE</div>
+          <div class="sum-stat-val" id="sum-score">0</div>
+        </div>
+        <div class="sum-stat">
+          <div class="sum-stat-label">PEAK MACH</div>
+          <div class="sum-stat-val" id="sum-mach">M 1.00</div>
+        </div>
+        <div class="sum-stat">
+          <div class="sum-stat-label">LOWEST SKIM AGL</div>
+          <div class="sum-stat-val" id="sum-agl">—</div>
+        </div>
+        <div class="sum-stat">
+          <div class="sum-stat-label">BEACON GATES</div>
+          <div class="sum-stat-val" id="sum-gates">0</div>
+        </div>
+        <div class="sum-stat">
+          <div class="sum-stat-label">BEST MULTIPLIER</div>
+          <div class="sum-stat-val" id="sum-mult">1×</div>
+        </div>
+        <div class="sum-stat">
+          <div class="sum-stat-label">FURTHEST SECTOR</div>
+          <div class="sum-stat-val" id="sum-sector">RED MESA GORGE</div>
+        </div>
+      </div>
+
+      <div class="sum-actions">
+        <a class="pill-link" href="./vault.html">← Archive</a>
+        <button id="btn-restart" class="btn-primary" type="button">FLY AGAIN [R]</button>
+      </div>
+    </div>
+  </section>
+
+  <script type="module" src="./thermosphere/main.js"></script>
+</body>
+</html>

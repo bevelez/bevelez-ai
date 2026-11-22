@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
@@ -122,15 +123,18 @@ const ui = {
 };
 
 // ---------------------------------------------------------------------------
-// 2. THREE.JS SCENE, RENDERER & EFFECTCOMPOSER (UNREALBLOOM + OUTPUTPASS)
+// 2. THREE.JS SCENE, RENDERER & EFFECTCOMPOSER (BLOOM + INK/SPEED + OUTPUT)
 // ---------------------------------------------------------------------------
 const isCoarsePointer = Boolean(win.matchMedia?.('(pointer: coarse)')?.matches);
+const MAX_DPR = 1.5;
+const getCappedDpr = () => Math.min(Number(win.devicePixelRatio) || 1, MAX_DPR);
 const getViewportSize = () => ({
   w: Math.max(1, Number(win.innerWidth) || 1440),
   h: Math.max(1, Number(win.innerHeight) || 900)
 });
 
 const { w: initW, h: initH } = getViewportSize();
+const initDpr = getCappedDpr();
 
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(64, initW / initH, 0.35, 32000);
@@ -140,7 +144,7 @@ const renderer = new THREE.WebGLRenderer({
   antialias: true,
   powerPreference: 'high-performance'
 });
-renderer.setPixelRatio?.(Math.min(Number(win.devicePixelRatio) || 1, isCoarsePointer ? 1.75 : 2.0));
+renderer.setPixelRatio?.(initDpr);
 renderer.setSize?.(initW, initH);
 if ('toneMapping' in renderer && THREE.ACESFilmicToneMapping !== undefined) {
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -152,14 +156,192 @@ if (ui.stage && renderer.domElement && typeof ui.stage.appendChild === 'function
   ui.stage.appendChild(renderer.domElement);
 }
 
+// Single merged linear-HDR ShaderPass: crisp Jet Set Radio ink-edge/cel-rim accent
+// + beat-synced radial boost/grind/high-combo speed-lines (zero double tone-mapping;
+// OutputPass immediately downstream handles ACESFilmic + Linear-to-sRGB).
+const PirateStyleShader = {
+  name: 'PirateStyleShader',
+  uniforms: {
+    tDiffuse: { value: null },
+    uResolution: { value: new THREE.Vector2(initW * initDpr, initH * initDpr) },
+    uEdgeScale: { value: initDpr },
+    uTime: { value: 0.0 },
+    uBeat: { value: 0.0 },
+    uSpeedIntensity: { value: 0.0 },
+    uCombo: { value: 0.0 },
+    uInkStrength: { value: 0.56 },
+    uRimAccent: { value: 0.16 },
+    uSpeedColorA: { value: new THREE.Color(0x00f0ff) },
+    uSpeedColorB: { value: new THREE.Color(0xffe042) }
+  },
+  vertexShader: /* glsl */ `
+    varying vec2 vUv;
+    void main() {
+      vUv = uv;
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+    }
+  `,
+  fragmentShader: /* glsl */ `
+    precision highp float;
+
+    uniform sampler2D tDiffuse;
+    uniform vec2 uResolution;
+    uniform float uEdgeScale;
+    uniform float uTime;
+    uniform float uBeat;
+    uniform float uSpeedIntensity;
+    uniform float uCombo;
+    uniform float uInkStrength;
+    uniform float uRimAccent;
+    uniform vec3 uSpeedColorA;
+    uniform vec3 uSpeedColorB;
+
+    varying vec2 vUv;
+
+    // Perceptual compression strictly for edge detection (prevents HDR bloom halos)
+    vec3 pfTonemapEst(vec3 c) {
+      vec3 p = max(c, vec3(0.0));
+      return p / (vec3(1.0) + p);
+    }
+
+    float pfHash11(float p) {
+      p = fract(p * 0.1031);
+      p *= p + 33.33;
+      p *= p + p;
+      return fract(p);
+    }
+
+    void main() {
+      vec2 safeRes = max(uResolution, vec2(1.0));
+      vec2 texel = uEdgeScale / safeRes;
+
+      float aspect = safeRes.x / safeRes.y;
+      vec2 centered = (vUv - vec2(0.5, 0.48)) * vec2(aspect, 1.0);
+      float rad = length(centered);
+
+      vec4 baseSample = texture2D(tDiffuse, vUv);
+      vec3 col = baseSample.rgb;
+
+      // Subtle peripheral chromatic kick at high boost/grind speed (center stays razor-sharp)
+      if (uSpeedIntensity > 0.18) {
+        float caMask = smoothstep(0.32, 0.88, rad) * uSpeedIntensity * (0.65 + 0.45 * uBeat);
+        vec2 caDir = centered / max(rad, 1e-4);
+        vec2 caOff = (caDir / vec2(aspect, 1.0)) * (0.0038 * caMask);
+        float rCh = texture2D(tDiffuse, clamp(vUv + caOff, 0.0, 1.0)).r;
+        float bCh = texture2D(tDiffuse, clamp(vUv - caOff, 0.0, 1.0)).b;
+        col.r = mix(col.r, rCh, 0.85);
+        col.b = mix(col.b, bCh, 0.85);
+      }
+
+      // -----------------------------------------------------------------
+      // A. CRISP JET SET RADIO INK-EDGE + CEL-RIM ACCENT (9-tap Sobel)
+      // -----------------------------------------------------------------
+      vec3 c00 = pfTonemapEst(texture2D(tDiffuse, vUv + vec2(-texel.x, -texel.y)).rgb);
+      vec3 c10 = pfTonemapEst(texture2D(tDiffuse, vUv + vec2( 0.0,     -texel.y)).rgb);
+      vec3 c20 = pfTonemapEst(texture2D(tDiffuse, vUv + vec2( texel.x, -texel.y)).rgb);
+      vec3 c01 = pfTonemapEst(texture2D(tDiffuse, vUv + vec2(-texel.x,  0.0    )).rgb);
+      vec3 c11 = pfTonemapEst(baseSample.rgb);
+      vec3 c21 = pfTonemapEst(texture2D(tDiffuse, vUv + vec2( texel.x,  0.0    )).rgb);
+      vec3 c02 = pfTonemapEst(texture2D(tDiffuse, vUv + vec2(-texel.x,  texel.y)).rgb);
+      vec3 c12 = pfTonemapEst(texture2D(tDiffuse, vUv + vec2( 0.0,      texel.y)).rgb);
+      vec3 c22 = pfTonemapEst(texture2D(tDiffuse, vUv + vec2( texel.x,  texel.y)).rgb);
+
+      vec3 gx = (c20 - c00) + 2.0 * (c21 - c01) + (c22 - c02);
+      vec3 gy = (c02 - c00) + 2.0 * (c12 - c10) + (c22 - c20);
+
+      vec3 lumaW = vec3(0.299, 0.587, 0.114);
+      float lumaEdge = length(vec2(dot(gx, lumaW), dot(gy, lumaW)));
+      float chromaEdge = sqrt(dot(gx, gx) + dot(gy, gy)) * 0.62;
+      float edgeMag = max(lumaEdge, chromaEdge);
+
+      // Isolates building silhouettes, ramps & courier while rejecting isolated 1-2px night sky stars
+      float diffCount = 0.0;
+      diffCount += step(0.08, length(c00 - c11));
+      diffCount += step(0.08, length(c10 - c11));
+      diffCount += step(0.08, length(c20 - c11));
+      diffCount += step(0.08, length(c01 - c11));
+      diffCount += step(0.08, length(c21 - c11));
+      diffCount += step(0.08, length(c02 - c11));
+      diffCount += step(0.08, length(c12 - c11));
+      diffCount += step(0.08, length(c22 - c11));
+      float continuityMask = smoothstep(2.0, 3.5, diffCount);
+      float inkMask = smoothstep(0.18, 0.44, edgeMag) * continuityMask;
+
+      // Protect bright HDR emissive neon cores (rails, beacons, thrusters) from dark ink halos
+      float hdrPeak = max(baseSample.r, max(baseSample.g, baseSample.b));
+      float emissiveProtect = 1.0 - smoothstep(0.85, 1.85, hdrPeak);
+      float finalInk = inkMask * emissiveProtect * uInkStrength;
+
+      vec3 inkCol = vec3(0.008, 0.006, 0.022);
+      col = mix(col, inkCol, finalInk);
+
+      // Crisp cel-rim highlight accent on upper-facing high-contrast edges
+      float topDiff = dot(c11 - c10, lumaW);
+      float rimEdge = smoothstep(0.055, 0.16, topDiff) * continuityMask * emissiveProtect;
+      vec3 rimTint = mix(vec3(0.18, 0.85, 1.0), vec3(1.0, 0.65, 0.24), clamp(vUv.y, 0.0, 1.0));
+      col += rimTint * rimEdge * uRimAccent * (0.82 + 0.35 * uBeat);
+
+      // -----------------------------------------------------------------
+      // B. BEAT-SYNCED RADIAL BOOST / GRIND / HIGH-COMBO SPEED-LINES
+      // -----------------------------------------------------------------
+      if (uSpeedIntensity > 0.01) {
+        float ang = atan(centered.y, centered.x);
+        float normAng = (ang + 3.14159265) / 6.28318530;
+
+        float innerStart = mix(0.60, 0.33, uSpeedIntensity);
+        float radialZone = smoothstep(innerStart, innerStart + 0.36, rad);
+
+        // Layer 1: Bold graphic comic speed spikes (54 sectors)
+        float sectors1 = 54.0;
+        float id1 = floor(normAng * sectors1);
+        float f1 = fract(normAng * sectors1) - 0.5;
+        float h1 = pfHash11(id1 * 13.7 + 1.9);
+        float h1b = pfHash11(id1 * 29.3 + 5.1);
+
+        float taper1 = smoothstep(0.0, 0.45, rad - innerStart + (h1 - 0.5) * 0.16);
+        float halfW1 = mix(0.02, 0.24, taper1) * (0.68 + 0.52 * uBeat);
+        float spike1 = 1.0 - smoothstep(halfW1 * 0.35, halfW1, abs(f1));
+        float dash1 = smoothstep(0.28, 0.72, sin(rad * 15.0 - uTime * (16.0 + 10.0 * uSpeedIntensity) + h1b * 6.2831));
+        float ray1 = spike1 * step(0.32, h1) * (0.45 + 0.55 * dash1);
+
+        // Layer 2: Fine high-velocity kinetic wind streaks (108 sectors)
+        float sectors2 = 108.0;
+        float id2 = floor(normAng * sectors2);
+        float f2 = fract(normAng * sectors2) - 0.5;
+        float h2 = pfHash11(id2 * 41.1 + 9.7);
+        float halfW2 = mix(0.015, 0.16, radialZone) * (0.75 + 0.35 * uBeat);
+        float spike2 = 1.0 - smoothstep(halfW2 * 0.3, halfW2, abs(f2));
+        float dash2 = smoothstep(0.42, 0.85, sin(rad * 26.0 - uTime * 28.0 + h2 * 12.566));
+        float ray2 = spike2 * step(0.45, h2) * dash2;
+
+        // Subtle comic ink backing behind bright speed spikes
+        float inkBacking = clamp((ray1 * 0.45 + ray2 * 0.25) * radialZone * uSpeedIntensity, 0.0, 0.45);
+        col = mix(col, inkCol, inkBacking * 0.42);
+
+        vec3 lineCol = mix(uSpeedColorA, uSpeedColorB, h1b * 0.75 + uBeat * 0.25);
+        float lineEnergy = (ray1 * 0.85 + ray2 * 0.55) * radialZone * uSpeedIntensity * (0.72 + 0.58 * uBeat + 0.20 * uCombo);
+        col += lineCol * lineEnergy * 0.72;
+      }
+
+      gl_FragColor = vec4(max(col, vec3(0.0)), baseSample.a);
+    }
+  `
+};
+
 let composer = null;
 let renderPass = null;
 let bloomPass = null;
+let stylePass = null;
 let outputPass = null;
+
+// Pre-allocated scratch state for zero-allocation per-frame post-FX updates
+let smoothSpeedLineIntensity = 0.0;
+const _speedTargetColorA = new THREE.Color(0x00f0ff);
+const _speedTargetColorB = new THREE.Color(0xffe042);
 
 try {
   if (typeof THREE.WebGLRenderTarget === 'function' && THREE.HalfFloatType !== undefined) {
-    const rt = new THREE.WebGLRenderTarget(initW, initH, {
+    const rt = new THREE.WebGLRenderTarget(Math.floor(initW * initDpr), Math.floor(initH * initDpr), {
       samples: isCoarsePointer ? 0 : 4,
       type: THREE.HalfFloatType
     });
@@ -167,17 +349,25 @@ try {
   } else {
     composer = new EffectComposer(renderer);
   }
+  composer.setPixelRatio?.(initDpr);
+  composer.setSize?.(initW, initH);
+
   renderPass = new RenderPass(scene, camera);
   composer.addPass(renderPass);
 
-  // Tuned so HDR neon grind rails, beacons & thrusters pop cleanly without washing out buildings
-  bloomPass = new UnrealBloomPass(new THREE.Vector2(initW, initH), 0.46, 0.42, 0.86);
+  // Subtle HDR bloom tuned so neon grind rails, beacons & thrusters pop without washing out buildings
+  bloomPass = new UnrealBloomPass(new THREE.Vector2(initW, initH), 0.40, 0.42, 0.88);
   composer.addPass(bloomPass);
+
+  // Single merged ink-edge/cel-rim accent & beat-synced radial boost speed-lines ShaderPass
+  stylePass = new ShaderPass(PirateStyleShader);
+  composer.addPass(stylePass);
 
   outputPass = new OutputPass();
   composer.addPass(outputPass);
 } catch (_) {
   composer = null;
+  stylePass = null;
 }
 
 // ---------------------------------------------------------------------------
@@ -643,6 +833,7 @@ function startRun() {
   game.grindStreakTimer = 0;
   game.grindScoreCarry = 0;
   game.lastCountdownTickSec = 11;
+  smoothSpeedLineIntensity = 0.0;
   mission.recentZoneIds.length = 0;
 
   if (!isMuted) {
@@ -671,6 +862,10 @@ function startRun() {
   }
 
   showTrickToast('📡 107.7 FM ON AIR — GRAB THE BOOTLEG TAPE!', 'PERFECT');
+  if (stylePass && stylePass.uniforms) {
+    stylePass.uniforms.uSpeedIntensity.value = 0.0;
+    stylePass.uniforms.uCombo.value = 0.0;
+  }
   updateHudFrame(0, beatPhase);
   return getState();
 }
@@ -679,6 +874,11 @@ function finishBroadcast() {
   if (game.phase === 'gameover') return;
   game.phase = 'gameover';
   game.timeRemaining = 0;
+  smoothSpeedLineIntensity = 0.0;
+  if (stylePass && stylePass.uniforms) {
+    stylePass.uniforms.uSpeedIntensity.value = 0.0;
+    stylePass.uniforms.uCombo.value = 0.0;
+  }
 
   audio.setGrinding(false, 0);
   audio.setComboTier(0);
@@ -792,12 +992,68 @@ function buildMergedInput() {
   };
 }
 
+function updateStylePassFrame(dt, beatPhase, pState) {
+  if (!stylePass || !stylePass.uniforms) return;
+
+  const phase = clamp(Number.isFinite(beatPhase) ? beatPhase : 0, 0, 1);
+  const beatPulse = Math.pow(1 - phase, 2.4);
+  const isPlaying = game.phase === 'playing' && pState != null;
+
+  let targetSpeed = 0.0;
+  if (isPlaying) {
+    const speedOver = clamp((pState.speed - 28.0) / 28.0, 0, 1);
+    const grindBonus = pState.isGrinding ? 0.44 : 0.0;
+    const boostBonus = pState.isBoosting ? 0.52 : 0.0;
+    const comboBonus = game.comboTier >= 3 ? 0.34 : (game.comboTier === 2 ? 0.16 : 0.0);
+    const trickBonus = pState.trickBoostActive
+      ? (pState.lastTrickRating === 'PERFECT' ? 0.36 : 0.20)
+      : 0.0;
+    targetSpeed = clamp(speedOver * 0.26 + grindBonus + boostBonus + comboBonus + trickBonus, 0, 1);
+
+    if (pState.trickBoostActive && pState.lastTrickRating === 'PERFECT') {
+      _speedTargetColorA.setHex(0xff2a85);
+      _speedTargetColorB.setHex(0xffe042);
+    } else if (pState.isBoosting) {
+      _speedTargetColorA.setHex(0xff6b1a);
+      _speedTargetColorB.setHex(0xffe042);
+    } else if (pState.isGrinding) {
+      _speedTargetColorA.setHex(0x00f0ff);
+      _speedTargetColorB.setHex(0xffe042);
+    } else if (game.comboTier >= 3) {
+      _speedTargetColorA.setHex(0xff2a85);
+      _speedTargetColorB.setHex(0x00f0ff);
+    } else {
+      _speedTargetColorA.setHex(0x00f0ff);
+      _speedTargetColorB.setHex(0x1aff9c);
+    }
+  } else {
+    _speedTargetColorA.setHex(0x00f0ff);
+    _speedTargetColorB.setHex(0xffe042);
+  }
+
+  const safeDt = Math.max(dt, 1 / 120);
+  const rampRate = targetSpeed > smoothSpeedLineIntensity ? 11.0 : 5.5;
+  smoothSpeedLineIntensity += (targetSpeed - smoothSpeedLineIntensity) * (1.0 - Math.exp(-rampRate * safeDt));
+  if (smoothSpeedLineIntensity < 0.002 && targetSpeed === 0) {
+    smoothSpeedLineIntensity = 0.0;
+  }
+
+  const colorBlend = 1.0 - Math.exp(-9.0 * safeDt);
+  stylePass.uniforms.uSpeedColorA.value.lerp(_speedTargetColorA, colorBlend);
+  stylePass.uniforms.uSpeedColorB.value.lerp(_speedTargetColorB, colorBlend);
+  stylePass.uniforms.uTime.value = isPlaying ? game.runElapsed : previewElapsed;
+  stylePass.uniforms.uBeat.value = beatPulse;
+  stylePass.uniforms.uSpeedIntensity.value = smoothSpeedLineIntensity;
+  stylePass.uniforms.uCombo.value = isPlaying ? game.comboTier / 3 : 0.0;
+}
+
 function step(dt = 1 / 60, customInput = null) {
   const safeDt = Number.isFinite(dt) ? clamp(dt, 0.0, 0.1) : 1 / 60;
   previewElapsed += safeDt;
   const beatPhase = audio.isPlaying
     ? audio.getBeatPhase()
     : ((previewElapsed * (118 / 60)) % 1);
+  let activePlayerState = null;
 
   if (game.phase === 'playing') {
     game.runElapsed += safeDt;
@@ -814,6 +1070,7 @@ function step(dt = 1 / 60, customInput = null) {
     player.updateCamera(camera, safeDt);
 
     const pState = player.getState();
+    activePlayerState = pState;
 
     // Rail-grind combo lock, entry bonus & sustained grind flow points
     if (pState.isGrinding) {
@@ -916,6 +1173,7 @@ function step(dt = 1 / 60, customInput = null) {
     });
   }
 
+  updateStylePassFrame(safeDt, beatPhase, activePlayerState);
   updateHudFrame(safeDt, beatPhase);
   return getState();
 }
@@ -1025,11 +1283,18 @@ doc?.addEventListener?.('visibilitychange', () => {
 
 win.addEventListener?.('resize', () => {
   const { w, h } = getViewportSize();
+  const dpr = getCappedDpr();
   camera.aspect = w / h;
   camera.updateProjectionMatrix?.();
+  renderer.setPixelRatio?.(dpr);
   renderer.setSize?.(w, h);
+  composer?.setPixelRatio?.(dpr);
   composer?.setSize?.(w, h);
   bloomPass?.setSize?.(w, h);
+  if (stylePass && stylePass.uniforms) {
+    stylePass.uniforms.uResolution?.value?.set?.(w * dpr, h * dpr);
+    if (stylePass.uniforms.uEdgeScale) stylePass.uniforms.uEdgeScale.value = dpr;
+  }
 });
 
 ui.btnStartBroadcast?.addEventListener?.('click', () => startRun());
@@ -1156,6 +1421,7 @@ const pirateFrequencyApi = {
   camera,
   renderer,
   composer,
+  stylePass,
   ready: null
 };
 

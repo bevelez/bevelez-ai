@@ -131,6 +131,17 @@ html[data-phase="night"] .switch .moon { opacity: 0; }
 /* ---- bike to work ---- */
 html[data-ride="on"] .hud, html[data-ride="on"] .attrib { display: none; }
 html[data-ride="on"] #map { cursor: crosshair; }
+.rain-btn .t { margin-left: 1px; }
+.rain-btn[aria-pressed="true"] {
+  background: var(--accent);
+  color: #fff;
+  border-color: transparent;
+}
+html[data-phase="night"] .rain-btn[aria-pressed="true"] {
+  background: linear-gradient(135deg, #2563eb, #06b6d4);
+  color: #fff;
+  box-shadow: 0 6px 24px rgba(6, 182, 212, 0.36);
+}
 .ride-btn .t { margin-left: 2px; }
 .ride-hud { position: fixed; inset: 0; z-index: 3; pointer-events: none; display: none; }
 .ride-hud.on { display: block; }
@@ -151,7 +162,7 @@ html[data-ride="on"] #map { cursor: crosshair; }
 .ride-done .stats { font-size: 12px; color: var(--ui-muted); font-variant-numeric: tabular-nums; }
 .ride-choice .pill, .ride-done .pill { height: 40px; }
 @media (max-width: 760px) {
-  .ride-btn .t { display: none; }
-  .ride-btn { width: 36px; padding: 0; justify-content: center; }
+  .rain-btn .t, .ride-btn .t { display: none; }
+  .rain-btn, .ride-btn { width: 36px; padding: 0; justify-content: center; }
   .ride-hint { display: none; }
 }

@@ -2,6 +2,14 @@
 // 4 Morphing Architectural/Fourier Areas, 3-Stage Evolving Vector Craft,
 // Curving Quadratic Bezier Homing Salvos & 3-Phase Boss (SERAPH-IX).
 
+import {
+  createSharedShaderUniforms,
+  applyThinFilmIridescence,
+  createIridescentWingMaterial,
+  createSynestheticPmrem,
+  createSdfHorizonSystem,
+} from './sdf-horizon.js';
+
 function clamp(v, min, max) {
   return v < min ? min : v > max ? max : v;
 }
@@ -115,13 +123,17 @@ const SHARD_POOL_SIZE = 96;
 const BOLT_POOL_SIZE = 64;
 const WAKE_SEGMENTS = 16;
 
-export function createHarmonicWorld({ THREE, scene }) {
+export function createHarmonicWorld({ THREE, scene, renderer = null }) {
   if (!THREE) {
     throw new Error('createHarmonicWorld requires { THREE, scene }');
   }
 
   const ADDITIVE = THREE.AdditiveBlending ?? 2;
   const DOUBLE_SIDE = THREE.DoubleSide ?? 2;
+
+  const sharedShaderUniforms = createSharedShaderUniforms(THREE);
+  const sdfHorizon = createSdfHorizonSystem({ THREE, scene });
+  let pmremEnv = createSynestheticPmrem({ THREE, scene, renderer });
 
   const group = new THREE.Group();
   group.name = 'HarmonicLockWorld';
@@ -771,13 +783,25 @@ export function createHarmonicWorld({ THREE, scene }) {
     blending: ADDITIVE,
     depthWrite: false,
   });
-  const gateNodePillarMat = new THREE.MeshStandardMaterial({
-    color: 0x0b1328,
-    emissive: AREA_THEMES[0].primaryHex,
-    emissiveIntensity: 1.25,
-    roughness: 0.25,
-    metalness: 0.78,
-  });
+  const gateNodePillarMat = applyThinFilmIridescence(
+    new THREE.MeshStandardMaterial({
+      color: 0x0b1328,
+      emissive: AREA_THEMES[0].primaryHex,
+      emissiveIntensity: 1.1,
+      roughness: 0.16,
+      metalness: 0.9,
+      envMapIntensity: 1.85,
+    }),
+    sharedShaderUniforms,
+    {
+      strength: 0.85,
+      fresnelPower: 2.5,
+      filmThickness: 2.1,
+      phaseOffset: 0.15,
+      scanFreq: 8.0,
+      cacheKey: 'hl-gate-pillar',
+    }
+  );
 
   const pillarBoxGeom = new THREE.BoxGeometry(0.55, 2.4, 0.55);
   const LineSegCls = THREE.LineSegments || THREE.Line;
@@ -998,20 +1022,44 @@ export function createHarmonicWorld({ THREE, scene }) {
   playerGroup.add(craftTiltNode);
   craftTiltNode.add(craftRollNode);
 
-  const hullMat = new THREE.MeshStandardMaterial({
-    color: 0x091326,
-    emissive: 0x00587a,
-    emissiveIntensity: 0.85,
-    roughness: 0.2,
-    metalness: 0.86,
-  });
-  const canopyMat = new THREE.MeshStandardMaterial({
-    color: 0xaef8ff,
-    emissive: 0x00f0ff,
-    emissiveIntensity: 1.75,
-    roughness: 0.1,
-    metalness: 0.3,
-  });
+  const hullMat = applyThinFilmIridescence(
+    new THREE.MeshStandardMaterial({
+      color: 0x0a152b,
+      emissive: 0x004c6d,
+      emissiveIntensity: 0.72,
+      roughness: 0.13,
+      metalness: 0.94,
+      envMapIntensity: 2.0,
+    }),
+    sharedShaderUniforms,
+    {
+      strength: 1.38,
+      fresnelPower: 2.3,
+      filmThickness: 2.6,
+      phaseOffset: 0.08,
+      scanFreq: 14.0,
+      cacheKey: 'hl-player-hull',
+    }
+  );
+  const canopyMat = applyThinFilmIridescence(
+    new THREE.MeshStandardMaterial({
+      color: 0xc2fbff,
+      emissive: 0x00d8ff,
+      emissiveIntensity: 1.35,
+      roughness: 0.05,
+      metalness: 0.38,
+      envMapIntensity: 2.35,
+    }),
+    sharedShaderUniforms,
+    {
+      strength: 1.55,
+      fresnelPower: 1.95,
+      filmThickness: 3.1,
+      phaseOffset: 0.42,
+      scanFreq: 18.0,
+      cacheKey: 'hl-player-canopy',
+    }
+  );
   const craftWireCyanMat = new THREE.LineBasicMaterial({
     color: 0x00f0ff,
     transparent: true,
@@ -1019,20 +1067,31 @@ export function createHarmonicWorld({ THREE, scene }) {
     blending: ADDITIVE,
     depthWrite: false,
   });
-  const craftGoldMat = new THREE.MeshStandardMaterial({
-    color: 0x201508,
-    emissive: 0xffd166,
-    emissiveIntensity: 1.45,
-    roughness: 0.18,
-    metalness: 0.75,
-  });
-  const craftSeraphWingMat = new THREE.MeshBasicMaterial({
-    color: 0x7df9ff,
-    transparent: true,
-    opacity: 0.46,
-    side: DOUBLE_SIDE,
-    blending: ADDITIVE,
-    depthWrite: false,
+  const craftGoldMat = applyThinFilmIridescence(
+    new THREE.MeshStandardMaterial({
+      color: 0x2c1d0a,
+      emissive: 0xffc857,
+      emissiveIntensity: 1.15,
+      roughness: 0.13,
+      metalness: 0.93,
+      envMapIntensity: 2.15,
+    }),
+    sharedShaderUniforms,
+    {
+      strength: 1.48,
+      fresnelPower: 2.15,
+      filmThickness: 2.85,
+      phaseOffset: 0.65,
+      scanFreq: 16.0,
+      cacheKey: 'hl-player-gold',
+    }
+  );
+  const craftSeraphWingMat = createIridescentWingMaterial({
+    THREE,
+    sharedUniforms: sharedShaderUniforms,
+    primaryHex: 0x7df9ff,
+    secondaryHex: 0xffd166,
+    opacity: 0.54,
   });
   const craftHaloMat = new THREE.LineBasicMaterial({
     color: 0xffd166,
@@ -1278,13 +1337,18 @@ export function createHarmonicWorld({ THREE, scene }) {
   };
 
   const sharedEnemyMats = {
-    bitSolid: new THREE.MeshStandardMaterial({
-      color: 0x0d1b38,
-      emissive: 0x00e5ff,
-      emissiveIntensity: 1.4,
-      roughness: 0.22,
-      metalness: 0.8,
-    }),
+    bitSolid: applyThinFilmIridescence(
+      new THREE.MeshStandardMaterial({
+        color: 0x0d1b38,
+        emissive: 0x00e5ff,
+        emissiveIntensity: 1.25,
+        roughness: 0.14,
+        metalness: 0.9,
+        envMapIntensity: 1.8,
+      }),
+      sharedShaderUniforms,
+      { strength: 1.15, fresnelPower: 2.3, filmThickness: 2.4, phaseOffset: 0.1, cacheKey: 'hl-en-bit' }
+    ),
     bitWire: new THREE.LineBasicMaterial({
       color: 0x7df9ff,
       transparent: true,
@@ -1292,13 +1356,18 @@ export function createHarmonicWorld({ THREE, scene }) {
       blending: ADDITIVE,
       depthWrite: false,
     }),
-    weaverSolid: new THREE.MeshStandardMaterial({
-      color: 0x2a1026,
-      emissive: 0xff2a85,
-      emissiveIntensity: 1.45,
-      roughness: 0.25,
-      metalness: 0.75,
-    }),
+    weaverSolid: applyThinFilmIridescence(
+      new THREE.MeshStandardMaterial({
+        color: 0x2a1026,
+        emissive: 0xff2a85,
+        emissiveIntensity: 1.3,
+        roughness: 0.15,
+        metalness: 0.88,
+        envMapIntensity: 1.85,
+      }),
+      sharedShaderUniforms,
+      { strength: 1.25, fresnelPower: 2.2, filmThickness: 2.7, phaseOffset: 0.35, cacheKey: 'hl-en-weaver' }
+    ),
     weaverRingA: new THREE.LineBasicMaterial({
       color: 0xffd166,
       transparent: true,
@@ -1313,20 +1382,30 @@ export function createHarmonicWorld({ THREE, scene }) {
       blending: ADDITIVE,
       depthWrite: false,
     }),
-    prismSolid: new THREE.MeshStandardMaterial({
-      color: 0x160f2e,
-      emissive: 0x9d4edd,
-      emissiveIntensity: 1.35,
-      roughness: 0.18,
-      metalness: 0.88,
-    }),
-    prismAccent: new THREE.MeshStandardMaterial({
-      color: 0x082a22,
-      emissive: 0x1affb2,
-      emissiveIntensity: 1.55,
-      roughness: 0.2,
-      metalness: 0.8,
-    }),
+    prismSolid: applyThinFilmIridescence(
+      new THREE.MeshStandardMaterial({
+        color: 0x160f2e,
+        emissive: 0x9d4edd,
+        emissiveIntensity: 1.2,
+        roughness: 0.12,
+        metalness: 0.92,
+        envMapIntensity: 1.95,
+      }),
+      sharedShaderUniforms,
+      { strength: 1.35, fresnelPower: 2.1, filmThickness: 2.9, phaseOffset: 0.55, cacheKey: 'hl-en-prism' }
+    ),
+    prismAccent: applyThinFilmIridescence(
+      new THREE.MeshStandardMaterial({
+        color: 0x082a22,
+        emissive: 0x1affb2,
+        emissiveIntensity: 1.4,
+        roughness: 0.14,
+        metalness: 0.9,
+        envMapIntensity: 1.9,
+      }),
+      sharedShaderUniforms,
+      { strength: 1.25, fresnelPower: 2.2, filmThickness: 2.5, phaseOffset: 0.72, cacheKey: 'hl-en-prism-acc' }
+    ),
     prismWire: new THREE.LineBasicMaterial({
       color: 0x1affb2,
       transparent: true,
@@ -1334,13 +1413,18 @@ export function createHarmonicWorld({ THREE, scene }) {
       blending: ADDITIVE,
       depthWrite: false,
     }),
-    mineSolid: new THREE.MeshStandardMaterial({
-      color: 0x2b0812,
-      emissive: 0xff2a6d,
-      emissiveIntensity: 1.6,
-      roughness: 0.3,
-      metalness: 0.7,
-    }),
+    mineSolid: applyThinFilmIridescence(
+      new THREE.MeshStandardMaterial({
+        color: 0x2b0812,
+        emissive: 0xff2a6d,
+        emissiveIntensity: 1.45,
+        roughness: 0.18,
+        metalness: 0.85,
+        envMapIntensity: 1.7,
+      }),
+      sharedShaderUniforms,
+      { strength: 1.1, fresnelPower: 2.4, filmThickness: 2.2, phaseOffset: 0.85, cacheKey: 'hl-en-mine' }
+    ),
     mineSpike: new THREE.MeshBasicMaterial({
       color: 0xff9e00,
     }),
@@ -1359,13 +1443,18 @@ export function createHarmonicWorld({ THREE, scene }) {
       blending: ADDITIVE,
       depthWrite: false,
     }),
-    cubeInner: new THREE.MeshStandardMaterial({
-      color: 0x80e5ff,
-      emissive: 0x0096ff,
-      emissiveIntensity: 1.85,
-      roughness: 0.12,
-      metalness: 0.4,
-    }),
+    cubeInner: applyThinFilmIridescence(
+      new THREE.MeshStandardMaterial({
+        color: 0x80e5ff,
+        emissive: 0x0096ff,
+        emissiveIntensity: 1.65,
+        roughness: 0.08,
+        metalness: 0.6,
+        envMapIntensity: 2.2,
+      }),
+      sharedShaderUniforms,
+      { strength: 1.5, fresnelPower: 1.9, filmThickness: 3.2, phaseOffset: 0.25, cacheKey: 'hl-en-cube' }
+    ),
     lockRing: new THREE.LineBasicMaterial({
       color: 0xffd166,
       transparent: true,
@@ -1508,13 +1597,25 @@ export function createHarmonicWorld({ THREE, scene }) {
   bossGroup.visible = false;
   group.add(bossGroup);
 
-  const bossCoreMat = new THREE.MeshStandardMaterial({
-    color: 0xffffff,
-    emissive: 0xff2a6d,
-    emissiveIntensity: 2.2,
-    roughness: 0.1,
-    metalness: 0.5,
-  });
+  const bossCoreMat = applyThinFilmIridescence(
+    new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      emissive: 0xff2a6d,
+      emissiveIntensity: 1.95,
+      roughness: 0.07,
+      metalness: 0.88,
+      envMapIntensity: 2.5,
+    }),
+    sharedShaderUniforms,
+    {
+      strength: 1.85,
+      fresnelPower: 1.9,
+      filmThickness: 3.4,
+      phaseOffset: 0.25,
+      scanFreq: 12.0,
+      cacheKey: 'hl-boss-core',
+    }
+  );
   const bossCageWireMat = new THREE.MeshBasicMaterial({
     color: 0xff2a6d,
     wireframe: true,
@@ -1530,21 +1631,32 @@ export function createHarmonicWorld({ THREE, scene }) {
     blending: ADDITIVE,
     depthWrite: false,
   });
-  const bossWingMembraneMat = new THREE.MeshBasicMaterial({
-    color: 0xff2a6d,
-    transparent: true,
-    opacity: 0.34,
-    side: DOUBLE_SIDE,
-    blending: ADDITIVE,
-    depthWrite: false,
+  const bossWingMembraneMat = createIridescentWingMaterial({
+    THREE,
+    sharedUniforms: sharedShaderUniforms,
+    primaryHex: 0xff2a6d,
+    secondaryHex: 0xffd166,
+    opacity: 0.42,
   });
-  const bossNodeMat = new THREE.MeshStandardMaterial({
-    color: 0x1a0822,
-    emissive: 0x00f0ff,
-    emissiveIntensity: 1.9,
-    roughness: 0.15,
-    metalness: 0.65,
-  });
+  const bossNodeMat = applyThinFilmIridescence(
+    new THREE.MeshStandardMaterial({
+      color: 0x160a26,
+      emissive: 0x00f0ff,
+      emissiveIntensity: 1.65,
+      roughness: 0.1,
+      metalness: 0.92,
+      envMapIntensity: 2.25,
+    }),
+    sharedShaderUniforms,
+    {
+      strength: 1.55,
+      fresnelPower: 2.05,
+      filmThickness: 2.75,
+      phaseOffset: 0.52,
+      scanFreq: 14.0,
+      cacheKey: 'hl-boss-node',
+    }
+  );
   const bossTelegraphMat = new THREE.LineBasicMaterial({
     color: 0xe8f9ff,
     transparent: true,
@@ -2435,7 +2547,6 @@ export function createHarmonicWorld({ THREE, scene }) {
   let activeRollPeak = 0.55;
 
   function syncState(simState, camera, dt = 1 / 60, elapsed = NaN, beatPhase = 0) {
-    void camera;
     const safeDt = clamp(finiteOr(dt, 1 / 60), 0, 0.1);
     lastElapsed = Number.isFinite(elapsed) ? elapsed : lastElapsed + safeDt;
     const t = lastElapsed;
@@ -2444,6 +2555,8 @@ export function createHarmonicWorld({ THREE, scene }) {
 
     // Musical beat envelope: sharp attack at beatPhase=0, smooth decay across the beat
     const beatPulse = Math.pow(1.0 - bp, 2.2);
+    const overdriveFactor = clamp(finiteOr(simState?.overdriveTimer, 0) > 0 ? 1.0 : 0.0, 0, 1);
+    const areaSurgeFactor = clamp(finiteOr(simState?.areaTransitionTimer, 0) / 1.4, 0, 1);
 
     // --- A. Area Sync & Smooth Palette/Geometry Crossfade ---
     if (simState && Number.isFinite(simState.areaIndex)) {
@@ -2534,6 +2647,47 @@ export function createHarmonicWorld({ THREE, scene }) {
 
     playerGroup.position.copy(playerWorldPosLive);
     applyCorridorBasis(playerGroup, playerRightLive, playerUpLive, playerForwardLive);
+
+    // Sync shared thin-film iridescence, SDF fractal horizon dome & dynamic PMREM environment
+    sharedShaderUniforms.uIridescenceTime.value = t;
+    sharedShaderUniforms.uBeatPulse.value = beatPulse;
+    sharedShaderUniforms.uOverdrive.value = overdriveFactor;
+    setColorSafe(sharedShaderUniforms.uAreaPrimary.value, blendedPrimaryHex);
+    setColorSafe(sharedShaderUniforms.uAreaSecondary.value, blendedSecondaryHex);
+    setColorSafe(sharedShaderUniforms.uAreaAccent.value, blendedAccentHex);
+
+    const bossInt = simState?.boss && simState.boss.active !== false && simState.boss.defeated !== true
+      ? clamp((finiteOr(simState.boss.phase, 1) / 3.0), 0.35, 1.0)
+      : 0.0;
+
+    sdfHorizon.update({
+      camera,
+      corridorDist,
+      right: playerRightLive,
+      up: playerUpLive,
+      forward: playerForwardLive,
+      lateralX: pxOff,
+      lateralY: pyOff,
+      areaWeights,
+      primaryHex: blendedPrimaryHex,
+      secondaryHex: blendedSecondaryHex,
+      accentHex: blendedAccentHex,
+      fogHex: blendedFogHex,
+      elapsed: t,
+      beatPulse,
+      overdrive: overdriveFactor,
+      areaSurge: areaSurgeFactor,
+      bossIntensity: bossInt,
+    });
+
+    pmremEnv.update({
+      areaIndex: currentAreaIndex,
+      primaryHex: blendedPrimaryHex,
+      secondaryHex: blendedSecondaryHex,
+      accentHex: blendedAccentHex,
+      overdrive: overdriveFactor,
+      elapsed: t,
+    });
 
     if (playerPointLight) {
       playerPointLight.position.copy(playerWorldPosLive);
@@ -3064,6 +3218,12 @@ export function createHarmonicWorld({ THREE, scene }) {
     }
   }
 
+  function initEnvironment(nextRenderer) {
+    pmremEnv?.dispose?.();
+    pmremEnv = createSynestheticPmrem({ THREE, scene, renderer: nextRenderer });
+    return pmremEnv;
+  }
+
   return {
     group,
     sampleCorridor,
@@ -3074,5 +3234,10 @@ export function createHarmonicWorld({ THREE, scene }) {
     triggerVulcanVfx,
     triggerExplosionVfx,
     syncState,
+    initEnvironment,
+    sdfHorizon,
+    get pmremEnv() {
+      return pmremEnv;
+    },
   };
 }

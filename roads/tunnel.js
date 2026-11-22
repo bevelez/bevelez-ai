@@ -301,9 +301,9 @@ export function createRoadWorld({ THREE, scene, neonColor }) {
   const wetRibbonTex = createWetShimmerTexture();
   const wetRibbonMat = new THREE.MeshBasicMaterial({
     map: wetRibbonTex,
-    color: neonColor(0xffffff, 1.15),
+    color: neonColor(0xffffff, 1.05),
     transparent: true,
-    opacity: 0.34,
+    opacity: 0.11,
     blending: THREE.AdditiveBlending,
     depthWrite: false
   });
@@ -319,9 +319,9 @@ export function createRoadWorld({ THREE, scene, neonColor }) {
   // Secondary subtle outer-lane wet cove-light reflection ribbons
   const innerSheenMat = new THREE.MeshBasicMaterial({
     map: wetRibbonTex,
-    color: neonColor('#00d8ff', 1.05),
+    color: neonColor('#00d8ff', 1.0),
     transparent: true,
-    opacity: 0.14,
+    opacity: 0.05,
     blending: THREE.AdditiveBlending,
     depthWrite: false
   });
@@ -331,6 +331,277 @@ export function createRoadWorld({ THREE, scene, neonColor }) {
     mesh.position.set(xPos, 0.014, -RIBBON_LEN / 2 + 22);
     group.add(mesh);
   });
+
+  // --------------------------------------------------------------------------
+  // 4B. CURVED SUBSEA GLASS-TUBE FRESNEL REFRACTION + DUAL-LAYER VORONOI CAUSTICS
+  // --------------------------------------------------------------------------
+  function buildSubseaGlassTubeGeometry(scaleXY = 0.945, zMin = -246, zMax = 26, arcSegs = 40, zSegs = 32) {
+    const positions = [];
+    const normals = [];
+    const uvs = [];
+    const indices = [];
+
+    // Sample cross-section profile along the upper pressurized glass vault (theta in 0.06..0.94 PI)
+    const profile = [];
+    for (let i = 0; i <= arcSegs; i++) {
+      const uArc = i / arcSegs;
+      const theta = (0.04 + uArc * 0.92) * Math.PI;
+      const c = Math.cos(theta);
+      const sign = c >= 0 ? 1 : -1;
+      const u = Math.abs(c);
+      const x = sign * 9.95 * Math.pow(u, 0.62) * scaleXY;
+      const y = (3.95 + 4.98 * Math.pow(Math.max(0, 1 - u * u), 0.20)) * scaleXY;
+      profile.push({ x, y, uArc });
+    }
+
+    // Compute smooth inward-pointing cross-section normals
+    const profNormals = profile.map((_, i) => {
+      const prev = profile[Math.max(0, i - 1)];
+      const next = profile[Math.min(arcSegs, i + 1)];
+      const tx = next.x - prev.x;
+      const ty = next.y - prev.y;
+      // Tangent goes from right (+X) up and over to left (-X); inward normal points toward bore center (0, 3.8)
+      let nx = ty;
+      let ny = -tx;
+      const len = Math.hypot(nx, ny) || 1;
+      nx /= len;
+      ny /= len;
+      // Ensure normal faces inward toward (0, 3.6)
+      const toCenterX = -profile[i].x;
+      const toCenterY = 3.6 - profile[i].y;
+      if (nx * toCenterX + ny * toCenterY < 0) {
+        nx = -nx;
+        ny = -ny;
+      }
+      return { nx, ny };
+    });
+
+    const cols = arcSegs + 1;
+    for (let iz = 0; iz <= zSegs; iz++) {
+      const vZ = iz / zSegs;
+      const z = zMin + (zMax - zMin) * vZ;
+      for (let ia = 0; ia <= arcSegs; ia++) {
+        const pt = profile[ia];
+        const nm = profNormals[ia];
+        positions.push(pt.x, pt.y, z);
+        normals.push(nm.nx, nm.ny, 0);
+        uvs.push(pt.uArc, vZ);
+      }
+    }
+
+    for (let iz = 0; iz < zSegs; iz++) {
+      for (let ia = 0; ia < arcSegs; ia++) {
+        const a = iz * cols + ia;
+        const b = a + 1;
+        const c = a + cols;
+        const d = c + 1;
+        indices.push(a, c, b, b, c, d);
+      }
+    }
+
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    geo.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+    geo.setIndex(indices);
+    return geo;
+  }
+
+  const subseaGlassUniforms = {
+    uTime: { value: 0 },
+    uScrollZ: { value: 0 },
+    uAudioBass: { value: 0 },
+    uBoostBlend: { value: 0 }
+  };
+
+  const subseaGlassMat = new THREE.ShaderMaterial({
+    uniforms: subseaGlassUniforms,
+    vertexShader: /* glsl */ `
+      varying vec3 vWorldPos;
+      varying vec3 vWorldNormal;
+      varying vec2 vUv;
+      void main() {
+        vUv = uv;
+        vec4 wp = modelMatrix * vec4(position, 1.0);
+        vWorldPos = wp.xyz;
+        vWorldNormal = normalize(mat3(modelMatrix) * normal);
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      precision highp float;
+
+      uniform float uTime;
+      uniform float uScrollZ;
+      uniform float uAudioBass;
+      uniform float uBoostBlend;
+
+      varying vec3 vWorldPos;
+      varying vec3 vWorldNormal;
+      varying vec2 vUv;
+
+      vec2 tgHash22(vec2 p) {
+        vec3 p3 = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973));
+        p3 += dot(p3, p3.yzx + 33.33);
+        return fract((p3.xx + p3.yz) * p3.zy);
+      }
+
+      float tgVoronoiEdge(vec2 p, float t) {
+        vec2 n = floor(p);
+        vec2 f = fract(p);
+        float d1 = 8.0;
+        float d2 = 8.0;
+        for (int j = -1; j <= 1; j++) {
+          for (int i = -1; i <= 1; i++) {
+            vec2 g = vec2(float(i), float(j));
+            vec2 o = tgHash22(n + g);
+            o = 0.5 + 0.43 * sin(t + 6.28318 * o);
+            vec2 r = g + o - f;
+            float d = dot(r, r);
+            if (d < d1) {
+              d2 = d1;
+              d1 = d;
+            } else if (d < d2) {
+              d2 = d;
+            }
+          }
+        }
+        return smoothstep(0.25, 0.0, sqrt(d2) - sqrt(d1));
+      }
+
+      float tgDualCaustics(vec2 p, float t) {
+        float c1 = tgVoronoiEdge(p * 0.36 + vec2(t * 0.19, -t * 0.12), t * 1.4);
+        float c2 = tgVoronoiEdge(p * 0.56 - vec2(t * 0.14, t * 0.18) + vec2(3.1, 7.4), t * 1.82 + 1.9);
+        return pow(clamp(c1 * 0.65 + c2 * 0.65, 0.0, 1.35), 1.4);
+      }
+
+      void main() {
+        vec3 V = normalize(cameraPosition - vWorldPos);
+        vec3 N = normalize(vWorldNormal);
+        float ndotv = abs(dot(N, V));
+
+        // Thick curved pressurized acrylic Fresnel refraction response
+        float fresnel = pow(1.0 - ndotv, 2.75);
+        float rimGlow = pow(1.0 - ndotv, 5.2);
+
+        // Scrolling glass vault coordinates along arch & bore length (matched to 12m structural segments)
+        float zTrav = vWorldPos.z - uScrollZ;
+        vec2 glassCoord = vec2(vUv.x * 26.0, zTrav * 0.42);
+
+        // Chromatic R/G/B dispersion across curved pressurized glass wall
+        float disp = 0.14 * fresnel;
+        float cR = tgDualCaustics(glassCoord + vec2(disp, 0.0), uTime);
+        float cG = tgDualCaustics(glassCoord, uTime);
+        float cB = tgDualCaustics(glassCoord - vec2(disp, disp * 0.5), uTime);
+        vec3 causticRGB = vec3(cR * 0.28, cG * 0.92, cB * 1.15);
+
+        // Refracted descending ocean-surface sunlight shafts shimmering through upper glass crown
+        float crownMask = smoothstep(0.08, 0.48, sin(vUv.x * 3.14159));
+        float shaftWave = 0.5 + 0.5 * sin(zTrav * 0.18 + vUv.x * 10.0 + uTime * 1.1);
+        float shaftWave2 = 0.5 + 0.5 * sin(zTrav * 0.31 - vUv.x * 7.0 - uTime * 0.75);
+        float oceanShafts = pow(shaftWave * shaftWave2, 1.6) * crownMask;
+
+        // Subtle curved acrylic panel mullions & refractive bevel glints every 12m
+        float ribPhase = fract(zTrav / 12.0);
+        float seamHighlight = exp(-pow((ribPhase - 0.5) * 28.0, 2.0)) * (0.28 + 0.72 * fresnel);
+
+        // Deep pelagic abyssal blue-teal tint visible through curved glass
+        vec3 deepWater = mix(vec3(0.01, 0.09, 0.18), vec3(0.04, 0.38, 0.56), crownMask * 0.65 + oceanShafts * 0.35);
+        vec3 fresnelTint = mix(vec3(0.06, 0.76, 1.0), vec3(0.55, 0.96, 1.0), rimGlow);
+
+        vec3 col = deepWater * (0.18 + 0.45 * fresnel);
+        col += causticRGB * (0.34 + 0.34 * crownMask) * (0.85 + uAudioBass * 0.35 + uBoostBlend * 0.25);
+        col += vec3(0.14, 0.84, 1.0) * oceanShafts * 0.30;
+        col += fresnelTint * fresnel * 0.58;
+        col += vec3(0.55, 0.95, 1.0) * seamHighlight * 0.36;
+
+        // Smooth distance & edge fade into the distant cyan portal
+        float camDist = length(cameraPosition - vWorldPos);
+        float distFade = smoothstep(235.0, 28.0, camDist) * smoothstep(2.0, 10.0, camDist);
+        float lowerEdgeFade = smoothstep(0.0, 0.12, vUv.x) * smoothstep(1.0, 0.88, vUv.x);
+
+        float alpha = clamp((0.07 + fresnel * 0.34 + cG * 0.20 + oceanShafts * 0.10 + seamHighlight * 0.14) * distFade * lowerEdgeFade, 0.0, 0.54);
+        gl_FragColor = vec4(col, alpha);
+      }
+    `,
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    side: THREE.DoubleSide,
+    fog: false
+  });
+
+  const subseaGlassTube = new THREE.Mesh(buildSubseaGlassTubeGeometry(), subseaGlassMat);
+  subseaGlassTube.name = 'SubseaGlassFresnelTube';
+  subseaGlassTube.renderOrder = 2;
+  group.add(subseaGlassTube);
+
+  // Subtle wall caustic projection on cloned structural tunnel walls via shared uniforms
+  const wallCausticUniforms = {
+    uWallCausticTime: { value: 0 },
+    uWallCausticScroll: { value: 0 },
+    uWallCausticBass: { value: 0 }
+  };
+
+  function enhanceTunnelWallWithCaustics(mat) {
+    if (!mat || !mat.isMeshStandardMaterial || mat.userData?.hasTunnelCaustics) return;
+    mat.userData = mat.userData || {};
+    mat.userData.hasTunnelCaustics = true;
+    mat.customProgramCacheKey = () => 'night-drive-tunnel-wall-caustics-v1';
+    mat.onBeforeCompile = (shader) => {
+      shader.uniforms.uWallCausticTime = wallCausticUniforms.uWallCausticTime;
+      shader.uniforms.uWallCausticScroll = wallCausticUniforms.uWallCausticScroll;
+      shader.uniforms.uWallCausticBass = wallCausticUniforms.uWallCausticBass;
+
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', `#include <common>\nvarying vec3 vTwPos;`)
+        .replace('#include <worldpos_vertex>', `#include <worldpos_vertex>\nvTwPos = (modelMatrix * vec4(transformed, 1.0)).xyz;`);
+
+      shader.fragmentShader = shader.fragmentShader
+        .replace(
+          '#include <common>',
+          `#include <common>
+          uniform float uWallCausticTime;
+          uniform float uWallCausticScroll;
+          uniform float uWallCausticBass;
+          varying vec3 vTwPos;
+          vec2 twHash22(vec2 p) {
+            vec3 p3 = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973));
+            p3 += dot(p3, p3.yzx + 33.33);
+            return fract((p3.xx + p3.yz) * p3.zy);
+          }
+          float twVor(vec2 p, float t) {
+            vec2 n = floor(p);
+            vec2 f = fract(p);
+            float d1 = 8.0;
+            float d2 = 8.0;
+            for (int j = -1; j <= 1; j++) {
+              for (int i = -1; i <= 1; i++) {
+                vec2 g = vec2(float(i), float(j));
+                vec2 o = twHash22(n + g);
+                o = 0.5 + 0.42 * sin(t + 6.28318 * o);
+                vec2 r = g + o - f;
+                float d = dot(r, r);
+                if (d < d1) { d2 = d1; d1 = d; } else if (d < d2) { d2 = d; }
+              }
+            }
+            return smoothstep(0.24, 0.0, sqrt(d2) - sqrt(d1));
+          }`
+        )
+        .replace(
+          '#include <opaque_fragment>',
+          `
+          vec2 twUv = vec2(atan(vTwPos.y - 2.0, vTwPos.x) * 4.8, (vTwPos.z - uWallCausticScroll) * 0.28);
+          float twC1 = twVor(twUv + vec2(uWallCausticTime * 0.16, -uWallCausticTime * 0.11), uWallCausticTime * 1.35);
+          float twC2 = twVor(twUv * 1.48 - vec2(uWallCausticTime * 0.12, uWallCausticTime * 0.17), uWallCausticTime * 1.7 + 1.4);
+          float twCaust = pow(clamp(twC1 * 0.65 + twC2 * 0.65, 0.0, 1.3), 1.45);
+          float twFade = smoothstep(140.0, 14.0, length(cameraPosition - vTwPos)) * smoothstep(0.2, 1.8, vTwPos.y);
+          outgoingLight += vec3(0.14, 0.86, 1.0) * twCaust * twFade * (0.28 + uWallCausticBass * 0.16);
+          #include <opaque_fragment>`
+        );
+    };
+    mat.needsUpdate = true;
+  }
 
   // --------------------------------------------------------------------------
   // 5. HIGH-VELOCITY SLIPSTREAM DUST / SPARK STREAKS (STRETCH UNDER BOOST)
@@ -414,6 +685,8 @@ export function createRoadWorld({ THREE, scene, neonColor }) {
     fanRotors.length = 0;
   }
 
+  let tunnelScrollZ = 0;
+
   function onCloneSegment(clone, index = 0) {
     if (!clone) return;
     const phaseIdx = ((index % NUM_ARCH_PHASES) + NUM_ARCH_PHASES) % NUM_ARCH_PHASES;
@@ -428,6 +701,8 @@ export function createRoadWorld({ THREE, scene, neonColor }) {
         });
       } else if (child.name.includes('TunnelArchLED')) {
         child.material = sharedWaveMat;
+      } else if (child.material && child.material.isMeshStandardMaterial) {
+        enhanceTunnelWallWithCaustics(child.material);
       }
     });
   }
@@ -485,10 +760,20 @@ export function createRoadWorld({ THREE, scene, neonColor }) {
       mat.emissiveIntensity = 1.05 + wave01 * 0.92 + bass * 0.52 + specEnergy * 0.32 + bBlend * 0.42;
     }
 
-    // 4. Scroll Wet Curbside Specular Reflection Ribbons
+    // 4. Scroll Wet Curbside Specular Reflection Ribbons & Subsea Glass-Tube Fresnel/Caustics
+    tunnelScrollZ += speed * safeDt;
+    subseaGlassUniforms.uTime.value = t;
+    subseaGlassUniforms.uScrollZ.value = tunnelScrollZ;
+    subseaGlassUniforms.uAudioBass.value = bass;
+    subseaGlassUniforms.uBoostBlend.value = bBlend;
+
+    wallCausticUniforms.uWallCausticTime.value = t;
+    wallCausticUniforms.uWallCausticScroll.value = tunnelScrollZ * 0.45;
+    wallCausticUniforms.uWallCausticBass.value = bass;
+
     wetRibbonTex.offset.y -= speed * safeDt * 0.045;
-    wetRibbonMat.opacity = 0.30 + high * 0.12 + bBlend * 0.10;
-    innerSheenMat.opacity = 0.12 + bass * 0.06 + bBlend * 0.06;
+    wetRibbonMat.opacity = 0.09 + high * 0.05 + bBlend * 0.04;
+    innerSheenMat.opacity = 0.04 + bass * 0.03 + bBlend * 0.03;
 
     // 5. Animate Slipstream Dust/Spark Streaks (stretch tail dramatically under BOOST)
     const posAttr = streakGeo.attributes.position;

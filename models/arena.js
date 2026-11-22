@@ -1442,6 +1442,262 @@ export function buildSouthEntranceAndVan(scene) {
   return group;
 }
 
+// ============================================================================
+// 5B. TIER-2 WET STREET-PUDDLE SPECULAR POOL SHADER HOOK (ZERO-BLENDER GLSL)
+// ============================================================================
+let _sharedArenaPuddleUniforms = null;
+
+function getSharedArenaPuddleUniforms() {
+  if (!_sharedArenaPuddleUniforms) {
+    _sharedArenaPuddleUniforms = {
+      uPuddleTime: { value: 0.0 },
+      uPuddleBeatPulse: { value: 0.0 },
+      uPuddleBass: { value: 0.0 },
+      uPuddleFever: { value: 0.0 },
+      uPuddleStrobeColorA: { value: new THREE.Color(0xff3898) },
+      uPuddleStrobeColorB: { value: new THREE.Color(0x24e5ff) },
+      uPuddleStrobeIntensity: { value: 1.0 },
+      uPuddleReducedMotion: { value: 0.0 }
+    };
+  }
+  return _sharedArenaPuddleUniforms;
+}
+
+/**
+ * Injects organic domain-warped FBM wet street-puddle pools, dark wet-asphalt
+ * albedo darkening, bass-reactive micro-ripples, mirror-like Fresnel reflections
+ * catching stage neon strobes & midnight sky glow, and beat/Fever strobe pulse
+ * illumination directly into the opaque MeshToonMaterial asphalt floor (Layer 0,
+ * fully compatible with Sobel depth/normal ink + Ben-Day halftone pipeline).
+ */
+export function applyWetAsphaltPuddleShader(material, sharedUniforms = null) {
+  if (!material) return getSharedArenaPuddleUniforms();
+  const puddleUniforms = sharedUniforms || getSharedArenaPuddleUniforms();
+
+  material.userData = material.userData || {};
+  material.userData.puddleUniforms = puddleUniforms;
+  material.customProgramCacheKey = () => 'kronos_wet_asphalt_puddles_v1';
+
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.uPuddleTime = puddleUniforms.uPuddleTime;
+    shader.uniforms.uPuddleBeatPulse = puddleUniforms.uPuddleBeatPulse;
+    shader.uniforms.uPuddleBass = puddleUniforms.uPuddleBass;
+    shader.uniforms.uPuddleFever = puddleUniforms.uPuddleFever;
+    shader.uniforms.uPuddleStrobeColorA = puddleUniforms.uPuddleStrobeColorA;
+    shader.uniforms.uPuddleStrobeColorB = puddleUniforms.uPuddleStrobeColorB;
+    shader.uniforms.uPuddleStrobeIntensity = puddleUniforms.uPuddleStrobeIntensity;
+    shader.uniforms.uPuddleReducedMotion = puddleUniforms.uPuddleReducedMotion;
+    material.userData.puddleShader = shader;
+
+    shader.vertexShader = shader.vertexShader.replace(
+      '#include <common>',
+      `#include <common>
+      varying vec3 vPuddleWorldPos;`
+    );
+
+    shader.vertexShader = shader.vertexShader.replace(
+      '#include <worldpos_vertex>',
+      `#include <worldpos_vertex>
+      vPuddleWorldPos = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;`
+    );
+
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <common>',
+      `#include <common>
+      varying vec3 vPuddleWorldPos;
+      uniform float uPuddleTime;
+      uniform float uPuddleBeatPulse;
+      uniform float uPuddleBass;
+      uniform float uPuddleFever;
+      uniform vec3 uPuddleStrobeColorA;
+      uniform vec3 uPuddleStrobeColorB;
+      uniform float uPuddleStrobeIntensity;
+      uniform float uPuddleReducedMotion;
+
+      float puddleHash( vec2 p ) {
+        p = fract( p * vec2( 123.34, 456.21 ) );
+        p += dot( p, p + 45.32 );
+        return fract( p.x * p.y );
+      }
+
+      float puddleNoise( vec2 p ) {
+        vec2 i = floor( p );
+        vec2 f = fract( p );
+        vec2 u = f * f * ( 3.0 - 2.0 * f );
+        float a = puddleHash( i );
+        float b = puddleHash( i + vec2( 1.0, 0.0 ) );
+        float c = puddleHash( i + vec2( 0.0, 1.0 ) );
+        float d = puddleHash( i + vec2( 1.0, 1.0 ) );
+        return mix( mix( a, b, u.x ), mix( c, d, u.x ), u.y );
+      }
+
+      float puddleFbm( vec2 p ) {
+        float v = 0.0;
+        float amp = 0.5;
+        mat2 rot = mat2( 0.80, -0.60, 0.60, 0.80 );
+        for ( int i = 0; i < 4; i++ ) {
+          v += amp * puddleNoise( p );
+          p = rot * p * 2.04 + vec2( 17.3, 9.2 );
+          amp *= 0.5;
+        }
+        return v;
+      }
+
+      vec3 puddleLightReflect( vec3 wPos, vec3 R, vec3 lightPos, vec3 lightCol, float intensity, float streakSpread ) {
+        vec3 toLight = lightPos - wPos;
+        float dist = length( toLight );
+        vec3 L = toLight / max( dist, 0.001 );
+        float atten = 1.0 / ( 1.0 + 0.036 * dist * dist );
+
+        float reflDot = max( dot( R, L ), 0.0 );
+        float sharpMirror = pow( reflDot, 64.0 );
+        float broadGloss = pow( reflDot, 14.0 ) * 0.16;
+
+        vec2 hR = normalize( R.xz + vec2( 1e-4 ) );
+        vec2 hL = normalize( L.xz + vec2( 1e-4 ) );
+        float horizAlign = max( dot( hR, hL ), 0.0 );
+        float streak = pow( horizAlign, streakSpread * 1.5 ) * smoothstep( 0.02, 0.65, L.y ) * ( 1.0 - smoothstep( 0.30, 0.88, abs( R.y ) ) );
+
+        float comicGlint = smoothstep( 0.66, 0.80, sharpMirror ) * 0.50;
+        return lightCol * intensity * atten * ( sharpMirror * 1.65 + broadGloss + streak * 0.52 + comicGlint );
+      }`
+    );
+
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <map_fragment>',
+      `#include <map_fragment>
+      vec2 pXZ = vPuddleWorldPos.xz;
+      vec2 pWarp = vec2(
+        puddleFbm( pXZ * 0.23 + vec2( 3.1, 7.4 ) ),
+        puddleFbm( pXZ * 0.23 + vec2( 11.7, 2.8 ) )
+      );
+      float pField = puddleFbm( pXZ * 0.28 + ( pWarp - 0.5 ) * 1.55 );
+
+      float dialDist = length( pXZ - vec2( -0.22, 1.68 ) );
+      float centerDry = smoothstep( 1.45, 2.75, dialDist );
+      float outerFade = 1.0 - smoothstep( 12.0, 20.5, length( pXZ ) );
+      float stagePoolBoost = 0.12 * exp( -pow( ( pXZ.y + 2.0 ) * 0.45, 2.0 ) ) * exp( -pow( ( pXZ.x - 1.0 ) * 0.24, 2.0 ) );
+      float gutterBoost = 0.09 * smoothstep( 4.2, 6.8, abs( pXZ.x ) ) * outerFade;
+      float pHeight = ( pField + stagePoolBoost + gutterBoost ) * ( 0.56 + 0.44 * centerDry ) * outerFade;
+
+      float gDampMask = smoothstep( 0.40, 0.515, pHeight );
+      float gPuddleMask = smoothstep( 0.515, 0.548, pHeight );
+      float gPuddleRim = smoothstep( 0.502, 0.522, pHeight ) * ( 1.0 - smoothstep( 0.528, 0.556, pHeight ) );
+
+      float wetDarken = mix( 1.0, 0.66, gDampMask );
+      wetDarken = mix( wetDarken, 0.34, gPuddleMask );
+      vec3 wetAlbedo = diffuseColor.rgb * wetDarken;
+      float wetLum = dot( wetAlbedo, vec3( 0.299, 0.587, 0.114 ) );
+      diffuseColor.rgb = mix( diffuseColor.rgb, mix( vec3( wetLum ), wetAlbedo, 1.24 ), gDampMask );`
+    );
+
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <normal_fragment_maps>',
+      `vec3 puddleFlatNormal = normal;
+      #include <normal_fragment_maps>
+      normal = normalize( mix( normal, puddleFlatNormal, gPuddleMask * 0.94 ) );`
+    );
+
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <aomap_fragment>',
+      `#include <aomap_fragment>
+      #ifdef USE_AOMAP
+      reflectedLight.directDiffuse *= ( ambientOcclusion * 0.65 + 0.35 );
+      #endif`
+    );
+
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <opaque_fragment>',
+      `if ( gPuddleMask > 0.005 || gDampMask > 0.005 ) {
+        vec3 pV = normalize( cameraPosition - vPuddleWorldPos );
+        float motionScale = 1.0 - uPuddleReducedMotion * 0.85;
+
+        vec2 fromStage = pXZ - vec2( 2.35, -5.6 );
+        float stageDist = length( fromStage );
+        vec2 stageDir = fromStage / max( stageDist, 0.001 );
+        float ripplePhase = stageDist * 7.2 - uPuddleTime * 9.0;
+        float rippleWave = cos( ripplePhase ) * exp( -stageDist * 0.12 );
+        float rippleAmp = ( 0.009 + uPuddleBass * 0.024 + uPuddleBeatPulse * 0.028 + uPuddleFever * 0.024 ) * motionScale;
+
+        float microA = sin( pXZ.x * 10.5 + uPuddleTime * 3.1 ) * cos( pXZ.y * 9.3 - uPuddleTime * 2.6 );
+        float microB = cos( pXZ.x * 7.8 - uPuddleTime * 2.2 ) * sin( pXZ.y * 11.1 + uPuddleTime * 3.4 );
+        vec2 rippleGrad = stageDir * rippleWave * rippleAmp + vec2( microA, microB ) * ( 0.005 * motionScale );
+
+        vec3 pN = normalize( vec3( rippleGrad.x, 1.0, rippleGrad.y ) );
+        float NdotV = max( dot( pN, pV ), 0.0 );
+        float schlick = 0.04 + 0.96 * pow( 1.0 - NdotV, 4.2 );
+        float fresnel = mix( 0.24, 0.96, schlick );
+
+        vec3 pR = reflect( -pV, pN );
+
+        // Linear-space deep midnight sky + moody neon horizon reflection (rich obsidian-indigo, zero milky washout)
+        float skyElev = clamp( pR.y, 0.0, 1.0 );
+        vec3 skyZenith = vec3( 0.004, 0.008, 0.026 );
+        vec3 skyHorizon = mix( vec3( 0.016, 0.014, 0.048 ), mix( uPuddleStrobeColorA, uPuddleStrobeColorB, 0.5 ) * 0.10, 0.34 + 0.32 * uPuddleBeatPulse );
+        vec3 skyRefl = mix( skyHorizon, skyZenith, pow( skyElev, 0.50 ) );
+
+        float starNoise = puddleHash( floor( pR.xz * 38.0 / max( pR.y + 0.25, 0.25 ) ) );
+        skyRefl += vec3( 0.45, 0.65, 1.0 ) * smoothstep( 0.988, 0.999, starNoise ) * 0.28 * skyElev;
+
+        float pulseBoost = ( 0.90 + 0.85 * uPuddleBeatPulse + 0.65 * uPuddleFever ) * uPuddleStrobeIntensity;
+        vec3 feverGold = vec3( 1.0, 0.72, 0.08 );
+        vec3 colA = mix( uPuddleStrobeColorA, feverGold, uPuddleFever * 0.32 );
+        vec3 colB = mix( uPuddleStrobeColorB, vec3( 1.0, 0.08, 0.52 ), uPuddleFever * 0.40 );
+
+        vec3 neonRefl = vec3( 0.0 );
+        neonRefl += puddleLightReflect( vPuddleWorldPos, pR, vec3(  2.4, 5.2, -3.8 ), colA, 2.20 * pulseBoost, 22.0 );
+        neonRefl += puddleLightReflect( vPuddleWorldPos, pR, vec3( -1.5, 4.2, -3.5 ), colB, 2.00 * pulseBoost, 22.0 );
+        neonRefl += puddleLightReflect( vPuddleWorldPos, pR, vec3(  2.2, 5.8, -5.2 ), mix( colA, colB, 0.5 ), 1.40 * pulseBoost, 14.0 );
+
+        float sweepX1 = sin( uPuddleTime * 1.15 * motionScale ) * 4.4;
+        float sweepX2 = cos( uPuddleTime * 0.92 * motionScale + 1.4 ) * 4.6;
+        neonRefl += puddleLightReflect( vPuddleWorldPos, pR, vec3( sweepX1, 3.6, -1.8 ), colA, ( 0.85 + 1.05 * uPuddleBeatPulse ) * pulseBoost, 28.0 );
+        neonRefl += puddleLightReflect( vPuddleWorldPos, pR, vec3( sweepX2, 3.4, -1.2 ), colB, ( 0.85 + 1.05 * uPuddleBeatPulse ) * pulseBoost, 28.0 );
+
+        vec3 amberCol = vec3( 1.0, 0.56, 0.10 );
+        neonRefl += puddleLightReflect( vPuddleWorldPos, pR, vec3( -6.5, 4.7, -4.6 ), amberCol, 1.15, 24.0 );
+        neonRefl += puddleLightReflect( vPuddleWorldPos, pR, vec3(  7.4, 4.7, -3.6 ), amberCol, 1.15, 24.0 );
+        neonRefl += puddleLightReflect( vPuddleWorldPos, pR, vec3( -6.6, 4.7,  5.8 ), amberCol, 1.05, 24.0 );
+        neonRefl += puddleLightReflect( vPuddleWorldPos, pR, vec3(  6.6, 4.7,  5.8 ), amberCol, 1.05, 24.0 );
+        neonRefl += puddleLightReflect( vPuddleWorldPos, pR, vec3(  9.0, 5.8,  2.0 ), vec3( 0.04, 0.78, 1.0 ), 1.35, 20.0 );
+        neonRefl += puddleLightReflect( vPuddleWorldPos, pR, vec3(  9.0, 6.8,  2.0 ), vec3( 1.0, 0.05, 0.36 ), 1.35, 20.0 );
+
+        // Beat-reactive strobe pulse wave gliding across mirror puddles
+        float beatWave = exp( -pow( mod( stageDist * 0.42 - uPuddleTime * 1.85 * motionScale, 5.5 ) - 1.2, 2.0 ) * 2.8 );
+        vec3 beatSheen = mix( colB, colA, 0.5 + 0.5 * sin( pXZ.x * 0.45 + uPuddleTime * 2.0 ) )
+          * ( uPuddleBeatPulse * 0.14 + uPuddleFever * 0.12 ) * ( 0.35 + 0.65 * beatWave ) * uPuddleStrobeIntensity;
+
+        vec3 dampSheen = ( skyRefl * 0.25 + neonRefl * 0.16 ) * ( gDampMask - gPuddleMask ) * ( 0.16 + 0.36 * schlick );
+        vec3 mirrorCol = skyRefl + neonRefl * 0.85 + beatSheen;
+        vec3 rimHighlight = mix( colB, vec3( 0.55, 0.75, 1.0 ), 0.50 ) * gPuddleRim * ( 0.035 + 0.055 * uPuddleBeatPulse );
+
+        outgoingLight = mix( outgoingLight, mirrorCol, gPuddleMask * fresnel * 0.72 );
+        outgoingLight += dampSheen + rimHighlight + ( neonRefl * 0.42 + beatSheen * 0.40 ) * gPuddleMask * ( 0.45 + 0.55 * fresnel );
+      }
+      #include <opaque_fragment>`
+    );
+  };
+
+  material.needsUpdate = true;
+  return puddleUniforms;
+}
+
+export function updateArenaPuddles(elapsed, beatPulse = 0, bass = 0, strobeColorA = null, strobeColorB = null, strobeIntensity = 1.0, feverRatio = 0, reducedMotion = false) {
+  const u = getSharedArenaPuddleUniforms();
+  u.uPuddleTime.value = elapsed || 0;
+  u.uPuddleBeatPulse.value = Math.max(0, Math.min(1.5, beatPulse || 0));
+  u.uPuddleBass.value = Math.max(0, Math.min(1.5, bass || 0));
+  u.uPuddleFever.value = Math.max(0, Math.min(1.0, feverRatio || 0));
+  u.uPuddleStrobeIntensity.value = Math.max(0.2, Math.min(2.2, strobeIntensity || 1.0));
+  u.uPuddleReducedMotion.value = reducedMotion ? 1.0 : 0.0;
+  if (strobeColorA && strobeColorA.isColor) {
+    u.uPuddleStrobeColorA.value.copy(strobeColorA);
+  }
+  if (strobeColorB && strobeColorB.isColor) {
+    u.uPuddleStrobeColorB.value.copy(strobeColorB);
+  }
+}
+
 export function buildArenaEnvironment(scene) {
   // 1. Full 360-Degree Starry Midnight Block-Party Sky Dome (Zero Black Void!)
   const starGeo = new THREE.BufferGeometry();
@@ -1602,11 +1858,13 @@ export function buildArenaEnvironment(scene) {
 
   mergeStaticGroupMeshes(perimeterPropsGroup);
 
-  // 9. Update Arena Floor Mesh with Weathered Asphalt & Graffiti Texture + Bump Map + Baked AO & LightMap
+  // 9. Update Arena Floor Mesh with Weathered Asphalt & Graffiti Texture + Bump Map + Baked AO & LightMap + Wet Street Puddle Shader
   const asphaltTex = createWeatheredAsphaltArenaTexture();
   const courtBump = createCourtAsphaltBumpMap();
   const bakedAOTex = createBakedArenaAOMapTexture();
   const bakedLightMapTex = createBakedArenaLightMapTexture();
+  const puddleUniforms = getSharedArenaPuddleUniforms();
+
   scene.traverse((obj) => {
     if (obj.geometry && obj.geometry.type === 'CircleGeometry' && obj.geometry.parameters && obj.geometry.parameters.radius >= 20) {
       if (obj.material) {
@@ -1618,19 +1876,8 @@ export function buildArenaEnvironment(scene) {
         obj.material.aoMapIntensity = 1.0;
         obj.material.lightMap = bakedLightMapTex;
         obj.material.lightMapIntensity = 1.0;
-        obj.material.onBeforeCompile = (shader) => {
-          shader.fragmentShader = shader.fragmentShader.replace(
-            '#include <aomap_fragment>',
-            `
-            #include <aomap_fragment>
-            #ifdef USE_AOMAP
-            reflectedLight.directDiffuse *= (ambientOcclusion * 0.65 + 0.35);
-            #endif
-            `
-          );
-        };
+        applyWetAsphaltPuddleShader(obj.material, puddleUniforms);
         obj.receiveShadow = true;
-        obj.material.needsUpdate = true;
       }
     }
   });
@@ -1646,12 +1893,17 @@ export function buildArenaEnvironment(scene) {
     if (window.floorMesh.geometry && !window.floorMesh.geometry.attributes.uv2) {
       assignPlanarUV2(window.floorMesh.geometry, null, 'xz');
     }
-    window.floorMesh.material.needsUpdate = true;
+    applyWetAsphaltPuddleShader(window.floorMesh.material, puddleUniforms);
   }
+
+  return {
+    updatePuddles: updateArenaPuddles,
+    puddleUniforms
+  };
 }
 
 /**
- * Procedural Courtyard Cypher Floor with baked asphalt, bump, AO, and lightMap
+ * Procedural Courtyard Cypher Floor with baked asphalt, bump, AO, lightMap, and wet street-puddle reflections
  */
 export function buildCourtyardFloor(scene) {
   const asphaltTex = createWeatheredAsphaltArenaTexture();
@@ -1672,17 +1924,7 @@ export function buildCourtyardFloor(scene) {
     lightMapIntensity: 1.0
   });
 
-  floorMat.onBeforeCompile = (shader) => {
-    shader.fragmentShader = shader.fragmentShader.replace(
-      '#include <aomap_fragment>',
-      `
-      #include <aomap_fragment>
-      #ifdef USE_AOMAP
-      reflectedLight.directDiffuse *= (ambientOcclusion * 0.65 + 0.35);
-      #endif
-      `
-    );
-  };
+  applyWetAsphaltPuddleShader(floorMat, getSharedArenaPuddleUniforms());
 
   const mesh = new THREE.Mesh(floorGeom, floorMat);
   mesh.name = 'floorMesh';

@@ -2,6 +2,13 @@
 // Flying Dutchman Galleon (5 Interactive Subsystems), Live Isometric X-Ray CAD
 // Damage-Control Schematic Mode, Enemy Fleet, Ordnance & Volumetric VFX.
 
+import {
+  createStormAtmosphere,
+  createBroadsidePlumePool,
+  createProceduralPbrUniforms,
+  enhanceShipMaterial,
+} from './atmosphere.js';
+
 function clamp(v, min, max) {
   return v < min ? min : v > max ? max : v;
 }
@@ -463,7 +470,7 @@ function createEdgeOverlay(THREE, geom, lineMat, thresholdAngle = 22) {
 // MAIN WORLD & FLEET FACTORY
 // ============================================================================
 
-export function createBroadsideWorld({ THREE, scene } = {}) {
+export function createBroadsideWorld({ THREE, scene, renderer = null } = {}) {
   if (!THREE) {
     throw new Error('createBroadsideWorld requires { THREE, scene }');
   }
@@ -474,6 +481,7 @@ export function createBroadsideWorld({ THREE, scene } = {}) {
     scene.add(group);
   }
 
+  const pbrUniforms = createProceduralPbrUniforms();
   let viewMode = '3d'; // '3d' | 'cad'
   let cadTheme = 'dark'; // 'dark' | 'light'
   let internalElapsed = 0;
@@ -610,21 +618,35 @@ export function createBroadsideWorld({ THREE, scene } = {}) {
       opacity: 0.75,
     }),
     basalt: new THREE.MeshStandardMaterial({
-      color: 0x222936,
-      roughness: 0.88,
-      metalness: 0.12,
-      flatShading: true,
+      color: 0x343f52,
+      roughness: 0.78,
+      metalness: 0.16,
     }),
     basaltCap: new THREE.MeshStandardMaterial({
-      color: 0x364254,
-      roughness: 0.82,
-      metalness: 0.15,
-      flatShading: true,
+      color: 0x4b5b73,
+      roughness: 0.72,
+      metalness: 0.18,
     }),
   };
 
+  // Procedural PBR onBeforeCompile shaders: triplanar weathered oak, riveted aged brass,
+  // hammered Krupp iron, woven sail canvas & wet columnar volcanic basalt!
+  enhanceShipMaterial(mats3d.mahogany, 'weathered_oak', pbrUniforms);
+  enhanceShipMaterial(mats3d.mahoganyDark, 'weathered_oak', pbrUniforms);
+  enhanceShipMaterial(mats3d.oakDeck, 'weathered_oak', pbrUniforms);
+  enhanceShipMaterial(mats3d.brass, 'riveted_brass', pbrUniforms);
+  enhanceShipMaterial(mats3d.brassBright, 'riveted_brass', pbrUniforms);
+  enhanceShipMaterial(mats3d.bronze, 'riveted_brass', pbrUniforms);
+  enhanceShipMaterial(mats3d.iron, 'armored_iron', pbrUniforms);
+  enhanceShipMaterial(mats3d.ironDark, 'armored_iron', pbrUniforms);
+  enhanceShipMaterial(mats3d.sail, 'canvas_sail', pbrUniforms);
+  enhanceShipMaterial(mats3d.basalt, 'storm_basalt', pbrUniforms);
+  enhanceShipMaterial(mats3d.basaltCap, 'storm_basalt', pbrUniforms);
+
   function addHullMesh(parent, geom, mat3d, edgeThreshold = 22) {
     const mesh = new THREE.Mesh(geom, mat3d);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
     const edges = createEdgeOverlay(THREE, geom, cadHullEdgeMat, edgeThreshold);
     edges.visible = false;
     mesh.add(edges);
@@ -635,6 +657,10 @@ export function createBroadsideWorld({ THREE, scene } = {}) {
 
   function addSubsystemMesh(subsystemId, parent, geom, mat3d, opts = {}) {
     const mesh = new THREE.Mesh(geom, mat3d);
+    if (!opts.keepGlowInCad) {
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+    }
     mesh.userData.subsystemId = subsystemId;
     const cadPair = subsystemCadMats[subsystemId];
     const edges = createEdgeOverlay(THREE, geom, cadPair.edge, opts.edgeThreshold ?? 22);
@@ -651,265 +677,60 @@ export function createBroadsideWorld({ THREE, scene } = {}) {
   }
 
   // ==========================================================================
-  // 1. STORMY CLOUD-SEA ARENA, SKY DOME, LIGHTING, WIND & CAD DRAFTING PLATE
+  // 1. VOLUMETRIC STORMY CLOUD-SEA ARENA, NISHITA SKY, PMREM IBL & CAD PLATE
   // ==========================================================================
   const envGroup = new THREE.Group();
   envGroup.name = 'EnvironmentArena';
   group.add(envGroup);
 
-  // Lighting rig: warm sunset-brass vs deep storm-slate + distant lightning
-  const hemiLight = new THREE.HemisphereLight(0xffdfb3, 0x1a2840, 1.35);
+  // Lighting rig: warm golden sunset-brass key (1024² player-tracking shadow map)
+  // + deep storm-slate rim + dynamic lightning flash + transient broadside muzzle light
+  const hemiLight = new THREE.HemisphereLight(0xffe1b8, 0x16243a, 1.05);
   hemiLight.position.set(0, 120, 0);
   group.add(hemiLight);
 
-  const sunLight = new THREE.DirectionalLight(0xffbe76, 2.35);
-  sunLight.position.set(-190, 95, -240);
+  const sunLight = new THREE.DirectionalLight(0xffb96c, 2.65);
+  sunLight.position.set(-100, 46, -120);
+  sunLight.castShadow = true;
+  if (sunLight.shadow) {
+    sunLight.shadow.mapSize?.set?.(1024, 1024);
+    if (sunLight.shadow.camera) {
+      sunLight.shadow.camera.left = -46;
+      sunLight.shadow.camera.right = 46;
+      sunLight.shadow.camera.top = 46;
+      sunLight.shadow.camera.bottom = -46;
+      sunLight.shadow.camera.near = 18;
+      sunLight.shadow.camera.far = 230;
+    }
+    sunLight.shadow.bias = -0.0005;
+    sunLight.shadow.normalBias = 0.04;
+  }
   group.add(sunLight);
+  if (sunLight.target) {
+    group.add(sunLight.target);
+  }
 
-  const stormRimLight = new THREE.DirectionalLight(0x568cff, 1.05);
+  const stormRimLight = new THREE.DirectionalLight(0x5288ff, 1.1);
   stormRimLight.position.set(210, 75, 190);
   group.add(stormRimLight);
 
-  const lightningLight = new THREE.DirectionalLight(0xb8dcff, 0.0);
+  const lightningLight = new THREE.DirectionalLight(0xbce0ff, 0.0);
   lightningLight.position.set(280, 140, -290);
   group.add(lightningLight);
 
-  // Sky Dome (hidden in CAD schematic mode)
-  const skyDomeGroup = new THREE.Group();
-  envGroup.add(skyDomeGroup);
-  {
-    const skySegW = 28;
-    const skySegH = 16;
-    const skyRadius = 1180;
-    const pos = [];
-    const col = [];
-    const idx = [];
-    const cTop = new THREE.Color(0x0b1220);
-    const cMid = new THREE.Color(0x1b2942);
-    const cHorizonStorm = new THREE.Color(0x2c3c59);
-    const cHorizonBrass = new THREE.Color(0xc97b3d);
-    const cAbyss = new THREE.Color(0x090e18);
-    const tmp = new THREE.Color();
+  // Transient dynamic point light for incandescent broadside cannon flashes illuminating deck & sails
+  const muzzleFlashLight = new THREE.PointLight(0xffa940, 0.0, 48, 1.5);
+  muzzleFlashLight.position.set(0, 4, 110);
+  group.add(muzzleFlashLight);
 
-    for (let iy = 0; iy <= skySegH; iy++) {
-      const v = iy / skySegH;
-      const phi = v * Math.PI;
-      const cosPhi = Math.cos(phi);
-      const sinPhi = Math.sin(phi);
-      for (let ix = 0; ix <= skySegW; ix++) {
-        const u = ix / skySegW;
-        const theta = u * Math.PI * 2;
-        const x = -skyRadius * sinPhi * Math.cos(theta);
-        const y = skyRadius * cosPhi;
-        const z = skyRadius * sinPhi * Math.sin(theta);
-        pos.push(x, y, z);
-
-        // Warm sunset-brass glow in the NW quadrant (-X, -Z), storm slate opposite
-        const sunDot = clamp((-Math.cos(theta) * 0.65 - Math.sin(theta) * 0.75 + 1) * 0.5, 0, 1);
-        if (cosPhi >= 0) {
-          const hBlend = Math.pow(1 - cosPhi, 2.4);
-          tmp.copy(cTop).lerp(cMid, clamp(1 - cosPhi * 1.2, 0, 1));
-          const horiz = cHorizonStorm.clone().lerp(cHorizonBrass, Math.pow(sunDot, 2.1) * 0.82);
-          tmp.lerp(horiz, hBlend);
-        } else {
-          tmp.copy(cHorizonStorm).lerp(cAbyss, clamp(-cosPhi * 2.5, 0, 1));
-        }
-        col.push(tmp.r, tmp.g, tmp.b);
-      }
-    }
-    const row = skySegW + 1;
-    for (let iy = 0; iy < skySegH; iy++) {
-      for (let ix = 0; ix < skySegW; ix++) {
-        const a = iy * row + ix;
-        const b = a + 1;
-        const c = a + row + 1;
-        const d = a + row;
-        // Inward-facing winding
-        idx.push(a, b, c, a, c, d);
-      }
-    }
-    const skyGeom = makeBufferGeom(THREE, pos, idx, col);
-    const skyMat = new THREE.MeshBasicMaterial({
-      vertexColors: true,
-      side: THREE.DoubleSide,
-      fog: false,
-      depthWrite: false,
-    });
-    const skyMesh = new THREE.Mesh(skyGeom, skyMat);
-    skyMesh.renderOrder = -10;
-    skyMesh.raycast = () => {};
-    skyDomeGroup.add(skyMesh);
-  }
-
-  // Distant Storm-Wall Lightning Bolt Ribbon (flashes on storm perimeter)
-  const lightningBoltGroup = new THREE.Group();
-  skyDomeGroup.add(lightningBoltGroup);
-  const lightningBoltMat = new THREE.MeshBasicMaterial({
-    color: 0xd8eeff,
-    transparent: true,
-    opacity: 0,
-    side: THREE.DoubleSide,
-    fog: false,
-    depthWrite: false,
+  // Zero-Blender Hyper-Real Volumetric Cloud-Sea, Analytical Nishita Storm Sky,
+  // Branching HDR Lightning Bolts, Storm Rain Curtain & Dynamic PMREM IBL
+  const atmosphere = createStormAtmosphere({
+    THREE,
+    scene,
+    renderer,
+    parentGroup: envGroup,
   });
-  {
-    const boltPos = [];
-    const boltIdx = [];
-    let bx = 0;
-    let by = 195;
-    const steps = 11;
-    for (let i = 0; i <= steps; i++) {
-      const w = lerp(4.2, 0.9, i / steps);
-      boltPos.push(bx - w, by, 0, bx + w, by, 0);
-      bx += (i % 2 === 0 ? 14 : -11);
-      by -= 22;
-      if (i < steps) {
-        const k = i * 2;
-        boltIdx.push(k, k + 1, k + 3, k, k + 3, k + 2);
-      }
-    }
-    const boltGeom = makeBufferGeom(THREE, boltPos, boltIdx);
-    const boltMesh = new THREE.Mesh(boltGeom, lightningBoltMat);
-    boltMesh.raycast = () => {};
-    lightningBoltGroup.add(boltMesh);
-    lightningBoltGroup.position.set(420, 10, -460);
-  }
-
-  // Multi-Layer Rolling Cloud-Sea Floor (Y ≈ -22m) + Abyssal Under-Layer (Y ≈ -30m)
-  const cloudSeaGroup = new THREE.Group();
-  cloudSeaGroup.name = 'CloudSeaFloor';
-  envGroup.add(cloudSeaGroup);
-
-  const cloudGridSegs = 44;
-  const cloudGridSize = 1480;
-  let cloudPosAttr = null;
-  const cloudBaseXZ = [];
-  {
-    const pos = [];
-    const col = [];
-    const idx = [];
-    const cTrough = new THREE.Color(0x121b2c);
-    const cMid = new THREE.Color(0x2b3c56);
-    const cCrest = new THREE.Color(0x6e6a74);
-    const cWarm = new THREE.Color(0x9a6d56);
-    const tmp = new THREE.Color();
-
-    for (let iz = 0; iz <= cloudGridSegs; iz++) {
-      const z = (iz / cloudGridSegs - 0.5) * cloudGridSize;
-      for (let ix = 0; ix <= cloudGridSegs; ix++) {
-        const x = (ix / cloudGridSegs - 0.5) * cloudGridSize;
-        const h =
-          Math.sin(x * 0.018 + z * 0.011) * 2.8 +
-          Math.cos(x * 0.009 - z * 0.016) * 3.4 +
-          Math.sin((x + z) * 0.031) * 1.2;
-        const y = -22.0 + h;
-        pos.push(x, y, z);
-        cloudBaseXZ.push(x, z);
-
-        const normH = clamp((h + 7.4) / 14.8, 0, 1);
-        tmp.copy(cTrough).lerp(cMid, clamp(normH * 1.5, 0, 1));
-        if (normH > 0.55) {
-          tmp.lerp(cCrest, (normH - 0.55) / 0.45);
-        }
-        const sunWarmth = clamp((-x - z) / 1100, 0, 1) * Math.pow(normH, 2) * 0.48;
-        tmp.lerp(cWarm, sunWarmth);
-        col.push(tmp.r, tmp.g, tmp.b);
-      }
-    }
-    const row = cloudGridSegs + 1;
-    for (let iz = 0; iz < cloudGridSegs; iz++) {
-      for (let ix = 0; ix < cloudGridSegs; ix++) {
-        const a = iz * row + ix;
-        const b = a + 1;
-        const c = a + row + 1;
-        const d = a + row;
-        idx.push(a, d, c, a, c, b);
-      }
-    }
-    const cloudGeom = makeBufferGeom(THREE, pos, idx, col);
-    cloudPosAttr = cloudGeom.attributes.position;
-    const cloudMat = new THREE.MeshStandardMaterial({
-      vertexColors: true,
-      roughness: 0.94,
-      metalness: 0.02,
-      flatShading: true,
-    });
-    const cloudMesh = new THREE.Mesh(cloudGeom, cloudMat);
-    cloudMesh.raycast = () => {};
-    cloudSeaGroup.add(cloudMesh);
-
-    // Lower storm-abyss sub-layer with faint lightning glow
-    const abyssGeom = new THREE.PlaneGeometry(1600, 1600, 1, 1);
-    const abyssMat = new THREE.MeshBasicMaterial({
-      color: 0x0b1220,
-      side: THREE.DoubleSide,
-    });
-    const abyssMesh = new THREE.Mesh(abyssGeom, abyssMat);
-    abyssMesh.rotation.x = -Math.PI * 0.5;
-    abyssMesh.position.y = -31.5;
-    abyssMesh.raycast = () => {};
-    cloudSeaGroup.add(abyssMesh);
-  }
-
-  // Drifting Cloud Banks at Low (Y=-12), Mid (Y=-3), and High (Y=+8) Altitude Strata
-  const cloudBanksGroup = new THREE.Group();
-  cloudBanksGroup.name = 'DriftingCloudStrata';
-  cloudSeaGroup.add(cloudBanksGroup);
-
-  const cloudBanks = [];
-  {
-    const rng = makeRng(188911);
-    const puffGeom = typeof THREE.IcosahedronGeometry === 'function'
-      ? new THREE.IcosahedronGeometry(1, 1)
-      : new THREE.SphereGeometry(1, 8, 6);
-    const strataDefs = [
-      { y: -13.5, count: 16, color: 0x2f405c, opacity: 0.52, scaleMin: 11, scaleMax: 22, speedMul: 0.55 },
-      { y: -3.8, count: 12, color: 0x4b5f7d, opacity: 0.30, scaleMin: 9, scaleMax: 17, speedMul: 0.82 },
-      { y: 7.5, count: 10, color: 0x73849e, opacity: 0.22, scaleMin: 8, scaleMax: 15, speedMul: 1.12 },
-    ];
-    for (const st of strataDefs) {
-      const mat = new THREE.MeshStandardMaterial({
-        color: st.color,
-        roughness: 0.92,
-        metalness: 0.0,
-        transparent: true,
-        opacity: st.opacity,
-        depthWrite: false,
-        flatShading: true,
-      });
-      for (let i = 0; i < st.count; i++) {
-        const bank = new THREE.Group();
-        const angle = rng() * Math.PI * 2;
-        const dist = 75 + rng() * 410;
-        const bx = Math.cos(angle) * dist;
-        const bz = Math.sin(angle) * dist;
-        const baseScale = lerp(st.scaleMin, st.scaleMax, rng());
-
-        const puffs = 3 + Math.floor(rng() * 3);
-        for (let p = 0; p < puffs; p++) {
-          const m = new THREE.Mesh(puffGeom, mat);
-          const s = baseScale * (0.6 + rng() * 0.55);
-          m.scale.set(s * 1.45, s * 0.42, s * 1.15);
-          m.position.set(
-            (p - (puffs - 1) * 0.5) * baseScale * 0.85,
-            (rng() - 0.5) * 2.2,
-            (rng() - 0.5) * baseScale * 0.55
-          );
-          m.raycast = () => {};
-          bank.add(m);
-        }
-        const by = st.y + (rng() - 0.5) * 2.8;
-        bank.position.set(bx, by, bz);
-        cloudBanksGroup.add(bank);
-        cloudBanks.push({
-          group: bank,
-          baseY: by,
-          speedMul: st.speedMul,
-          bobPhase: rng() * Math.PI * 2,
-        });
-      }
-    }
-  }
 
   // Wind-Streamline Ribbons aligned dynamically to wind.angle & wind.knots
   const windFieldGroup = new THREE.Group();
@@ -1051,6 +872,8 @@ export function createBroadsideWorld({ THREE, scene } = {}) {
 
       const spireGeom = buildBasaltSpireGeometry(THREE, radius, -30, height, 4100 + idx * 97);
       const spireMesh = new THREE.Mesh(spireGeom, viewMode === 'cad' ? cadRockFillMat : mats3d.basalt);
+      spireMesh.castShadow = true;
+      spireMesh.receiveShadow = true;
       const spireEdges = createEdgeOverlay(THREE, spireGeom, cadRockEdgeMat, 18);
       spireEdges.visible = viewMode === 'cad';
       spireMesh.add(spireEdges);
@@ -1060,6 +883,8 @@ export function createBroadsideWorld({ THREE, scene } = {}) {
       // Flanking shoulder crag
       const cragGeom = buildBasaltSpireGeometry(THREE, radius * 0.56, -24, height * 0.52, 7200 + idx * 53);
       const cragMesh = new THREE.Mesh(cragGeom, viewMode === 'cad' ? cadRockFillMat : mats3d.basaltCap);
+      cragMesh.castShadow = true;
+      cragMesh.receiveShadow = true;
       const cragAng = idx * 2.15;
       cragMesh.position.set(Math.cos(cragAng) * radius * 0.52, -2, Math.sin(cragAng) * radius * 0.52);
       const cragEdges = createEdgeOverlay(THREE, cragGeom, cadRockEdgeMat, 18);
@@ -1094,6 +919,8 @@ export function createBroadsideWorld({ THREE, scene } = {}) {
 
       obstaclesGroup.add(rockRoot);
     });
+
+    atmosphere.setRockMistCollars?.(list);
   }
 
   // Seed default sky-archipelago rocks immediately
@@ -1772,6 +1599,11 @@ export function createBroadsideWorld({ THREE, scene } = {}) {
     }),
   };
 
+  enhanceShipMaterial(enemyMaterials3d.hullSlate, 'armored_iron', pbrUniforms);
+  enhanceShipMaterial(enemyMaterials3d.hullArmor, 'armored_iron', pbrUniforms);
+  enhanceShipMaterial(enemyMaterials3d.crimson, 'riveted_brass', pbrUniforms);
+  enhanceShipMaterial(enemyMaterials3d.sailDark, 'canvas_sail', pbrUniforms);
+
   const enemyCadFillMat = new THREE.MeshBasicMaterial({
     color: PALETTE.cadDark.enemyFill,
     transparent: true,
@@ -1798,6 +1630,8 @@ export function createBroadsideWorld({ THREE, scene } = {}) {
 
     function addEnemyPart(parent, geom, mat3d, threshold = 22) {
       const m = new THREE.Mesh(geom, viewMode === 'cad' ? enemyCadFillMat : mat3d);
+      m.castShadow = true;
+      m.receiveShadow = true;
       const e = createEdgeOverlay(THREE, geom, enemyCadEdgeMat, threshold);
       e.visible = viewMode === 'cad';
       m.add(e);
@@ -2069,11 +1903,17 @@ export function createBroadsideWorld({ THREE, scene } = {}) {
   }
 
   // ==========================================================================
-  // 6. MUZZLE-FLASH VOLLEY & IMPACT / SINK / VENT VFX POOLS
+  // 6. VOLUMETRIC BROADSIDE SMOKE PLUMES & IMPACT / SINK / VENT VFX POOLS
   // ==========================================================================
   const vfxGroup = new THREE.Group();
   vfxGroup.name = 'BroadsideVFX';
   group.add(vfxGroup);
+
+  const broadsidePlumes = createBroadsidePlumePool({
+    THREE,
+    parentGroup: vfxGroup,
+    sunDir: atmosphere.sunDir,
+  });
 
   const vfxParticles = [];
   const MAX_VFX_PARTICLES = 180;
@@ -2257,28 +2097,89 @@ export function createBroadsideWorld({ THREE, scene } = {}) {
       }
     }
 
+    // Trigger transient incandescent broadside light along the firing beam
+    if (viewMode === '3d') {
+      muzzleFlashLight.position.set(ox + stbdX * sideSign * 6.5, oy + 1.4, oz + stbdZ * sideSign * 6.5);
+      muzzleFlashLight.color.setHex(flashColor);
+      muzzleFlashLight.intensity = 9.5;
+    }
+
+    const smokeColor = viewMode === 'cad'
+      ? (cadTheme === 'light' ? 0x8c8c94 : 0x55555e)
+      : (ammoType === 'aethershell' ? 0x98c9bf : 0xc0c6d2);
+
     for (let i = 0; i < gunCount; i++) {
       const alongZ = (i - (gunCount - 1) * 0.5) * 2.0;
-      const mx = ox + stbdX * (sideSign * 4.5) + aftX * alongZ;
-      const mz = oz + stbdZ * (sideSign * 4.5) + aftZ * alongZ;
+      const mx = ox + stbdX * (sideSign * 4.6) + aftX * alongZ;
+      const mz = oz + stbdZ * (sideSign * 4.6) + aftZ * alongZ;
       const outVx = stbdX * sideSign * (18 + vfxRng() * 10);
       const outVz = stbdZ * sideSign * (18 + vfxRng() * 10);
 
-      // Muzzle flash burst
-      spawnParticle({
-        x: mx, y: oy, z: mz,
-        vx: outVx * 0.65, vy: (vfxRng() - 0.3) * 2.5, vz: outVz * 0.65,
-        color: flashColor, life: 0.24 + vfxRng() * 0.1,
-        startScale: 0.75, endScale: 2.3, startOpacity: 0.95, drag: 5.5,
+      // Volumetric HDR incandescent muzzle flash blast
+      broadsidePlumes.spawnPlume({
+        x: mx + stbdX * sideSign * 0.35,
+        y: oy,
+        z: mz + stbdZ * sideSign * 0.35,
+        vx: outVx * 0.45,
+        vy: (vfxRng() - 0.3) * 1.6,
+        vz: outVz * 0.45,
+        isFlash: true,
+        emberColor: flashColor,
+        life: 0.22 + vfxRng() * 0.08,
+        startScale: 1.05,
+        endScale: 3.15,
+        startOpacity: 0.96,
+        drag: 5.0,
+        windFactor: 0.15,
       });
 
-      // Rolling gunsmoke puff
+      // Primary billowing volumetric cannon-smoke plume drifting with storm wind
+      broadsidePlumes.spawnPlume({
+        x: mx + stbdX * sideSign * 0.9,
+        y: oy + 0.15,
+        z: mz + stbdZ * sideSign * 0.9,
+        vx: outVx * 0.48,
+        vy: 1.8 + vfxRng() * 1.9,
+        vz: outVz * 0.48,
+        isFlash: false,
+        color: smokeColor,
+        emberColor: flashColor,
+        life: 1.85 + vfxRng() * 0.85,
+        startScale: 0.95,
+        endScale: 5.4 + vfxRng() * 1.6,
+        startOpacity: 0.72,
+        drag: 2.1,
+        windFactor: 0.78,
+      });
+
+      // Secondary trailing high-billow black-powder cloud
+      if (i % 2 === 0) {
+        broadsidePlumes.spawnPlume({
+          x: mx + stbdX * sideSign * 2.1,
+          y: oy + 0.55,
+          z: mz + stbdZ * sideSign * 2.1,
+          vx: outVx * 0.72,
+          vy: 2.4 + vfxRng() * 2.2,
+          vz: outVz * 0.72,
+          isFlash: false,
+          color: smokeColor,
+          emberColor: flashColor,
+          life: 2.3 + vfxRng() * 0.9,
+          startScale: 1.15,
+          endScale: 6.4,
+          startOpacity: 0.56,
+          drag: 1.8,
+          windFactor: 0.95,
+        });
+      }
+
+      // Crisp incandescent spark shard from gunport
       spawnParticle({
-        x: mx + stbdX * sideSign * 0.8, y: oy + 0.2, z: mz + stbdZ * sideSign * 0.8,
-        vx: outVx * 0.32, vy: 2.2 + vfxRng() * 2.0, vz: outVz * 0.32,
-        color: viewMode === 'cad' ? (cadTheme === 'light' ? 0x8c8c94 : 0x55555e) : 0xb8bec9,
-        life: 0.95 + vfxRng() * 0.45,
-        startScale: 0.65, endScale: 3.6, startOpacity: 0.52, drag: 2.2,
+        x: mx, y: oy, z: mz,
+        vx: outVx * 0.95, vy: 1.5 + vfxRng() * 3.5, vz: outVz * 0.95,
+        color: flashColor, life: 0.32 + vfxRng() * 0.14,
+        startScale: 0.55, endScale: 0.25, startOpacity: 0.92,
+        gravity: 9.0, drag: 1.6, preferShard: true,
       });
     }
   }
@@ -2331,7 +2232,7 @@ export function createBroadsideWorld({ THREE, scene } = {}) {
     const isCrit = kind === 'crit';
     const isFire = kind === 'fire';
 
-    // Expanding shockwave ring
+    // Expanding shockwave ring + volumetric blast smoke plume
     spawnParticle({
       x: px, y: py, z: pz,
       color: isCrit ? 0x38d9a9 : (isSink ? 0xff5a36 : 0xffb347),
@@ -2341,6 +2242,28 @@ export function createBroadsideWorld({ THREE, scene } = {}) {
       startOpacity: 0.9,
       preferRing: true,
     });
+
+    const plumeCount = isSink ? 5 : (isCrit || isFire ? 2 : 1);
+    for (let k = 0; k < plumeCount; k++) {
+      const ang = vfxRng() * Math.PI * 2;
+      broadsidePlumes.spawnPlume({
+        x: px + Math.cos(ang) * (isSink ? 2.8 : 0.9),
+        y: py + 0.6 + k * 0.5,
+        z: pz + Math.sin(ang) * (isSink ? 2.8 : 0.9),
+        vx: Math.cos(ang) * (isSink ? 7.5 : 3.2),
+        vy: (isSink ? 5.2 : 2.6) + vfxRng() * 2.0,
+        vz: Math.sin(ang) * (isSink ? 7.5 : 3.2),
+        isFlash: false,
+        color: isSink ? 0x3b3f4a : 0x6f7582,
+        emberColor: isCrit ? 0x38d9a9 : 0xff7b28,
+        life: isSink ? 2.6 : 1.5,
+        startScale: isSink ? 2.2 : 1.1,
+        endScale: isSink ? 9.5 : 4.8,
+        startOpacity: 0.78,
+        drag: 1.6,
+        windFactor: 0.7,
+      });
+    }
 
     const burstCount = isSink ? 22 : (isCrit || isFire ? 12 : 8);
     for (let i = 0; i < burstCount; i++) {
@@ -2428,10 +2351,10 @@ export function createBroadsideWorld({ THREE, scene } = {}) {
       }
     }
 
-    skyDomeGroup.visible = !isCad;
-    cloudSeaGroup.visible = !isCad;
+    atmosphere.setMode3d(!isCad);
     cadGridGroup.visible = isCad;
     cadShipCompass.visible = isCad;
+    sunLight.castShadow = !isCad;
 
     if (isCad) {
       cadGhostHullMat.color.setHex(pal.hullFill);
@@ -2450,12 +2373,13 @@ export function createBroadsideWorld({ THREE, scene } = {}) {
       sunLight.intensity = 1.1;
       stormRimLight.intensity = 0.6;
       lightningLight.intensity = 0;
+      muzzleFlashLight.intensity = 0;
     } else {
       windRibbonMat.color.setHex(0xaad4ff);
       windRibbonMat.opacity = 0.24;
-      hemiLight.intensity = 1.35;
-      sunLight.intensity = 2.35;
-      stormRimLight.intensity = 1.05;
+      hemiLight.intensity = 1.05;
+      sunLight.intensity = 2.65;
+      stormRimLight.intensity = 1.1;
     }
 
     for (const rec of hullDualRecords) {
@@ -2696,10 +2620,8 @@ export function createBroadsideWorld({ THREE, scene } = {}) {
   let prevPlayerX = NaN;
   let prevPlayerZ = NaN;
   let prevPlayerYaw = 0;
-  let lightningTimer = 3.8;
-  let lightningFlash = 0;
 
-  function syncState(simState, dt = 1 / 60, elapsed = NaN) {
+  function syncState(simState, dt = 1 / 60, elapsed = NaN, cameraPos = null) {
     const safeDt = clamp(finiteOr(dt, 1 / 60), 0, 0.1);
     internalElapsed = Number.isFinite(elapsed) ? elapsed : (internalElapsed + safeDt);
     const t = internalElapsed;
@@ -2888,57 +2810,70 @@ export function createBroadsideWorld({ THREE, scene } = {}) {
       }
     }
 
-    // --- B. Cloud-Sea Undulation, Drifting Strata, Wind Ribbons & Lightning ---
+    // --- B. Volumetric Cloud-Sea, Nishita Sky, Dynamic PMREM Lightning & Player-Tracking Shadows ---
+    const atmoState = atmosphere.update({
+      dt: safeDt,
+      elapsed: t,
+      playerX: px,
+      playerY: py,
+      playerZ: pz,
+      windFwdX,
+      windFwdZ,
+      windKnots,
+      overcharged,
+      cameraPos,
+    });
+
+    pbrUniforms.uTime.value = t;
+    pbrUniforms.uLightningIntensity.value = atmoState.lightningIntensity;
+
     if (viewMode === '3d') {
-      // Gentle cloud-sea vertex wave undulation (every frame, strictly finite)
-      if (cloudPosAttr?.array) {
-        const arr = cloudPosAttr.array;
-        const count = cloudBaseXZ.length / 2;
-        const phase1 = t * 0.55;
-        const phase2 = t * 0.38;
-        for (let i = 0; i < count; i++) {
-          const bx = cloudBaseXZ[i * 2];
-          const bz = cloudBaseXZ[i * 2 + 1];
-          const h =
-            Math.sin(bx * 0.018 + bz * 0.011 + phase1) * 2.8 +
-            Math.cos(bx * 0.009 - bz * 0.016 - phase2) * 3.4 +
-            Math.sin((bx + bz) * 0.031 + phase1 * 1.4) * 1.1;
-          arr[i * 3 + 1] = -22.0 + h;
+      // Snap player-tracking directional shadow map to shadow-texel grid (prevents shimmer!)
+      const texelSnap = 92.0 / 1024.0;
+      const sx = Math.round(px / texelSnap) * texelSnap;
+      const sy = Math.round(py / texelSnap) * texelSnap;
+      const sz = Math.round(pz / texelSnap) * texelSnap;
+      sunLight.position.set(
+        sx + atmosphere.sunDir.x * 115,
+        sy + atmosphere.sunDir.y * 115,
+        sz + atmosphere.sunDir.z * 115
+      );
+      if (sunLight.target) {
+        sunLight.target.position.set(sx, sy, sz);
+        sunLight.target.updateMatrixWorld?.();
+      }
+
+      if (atmoState.lightningIntensity > 0.005) {
+        lightningLight.intensity = atmoState.lightningIntensity * 2.05;
+        if (atmoState.lightningDir) {
+          lightningLight.position.set(
+            px + atmoState.lightningDir.x * 260,
+            py + atmoState.lightningDir.y * 260,
+            pz + atmoState.lightningDir.z * 260
+          );
         }
-        cloudPosAttr.needsUpdate = true;
-      }
-
-      // Drifting volumetric cloud banks across arena
-      const driftStep = windKnots * 0.42 * safeDt;
-      for (const cb of cloudBanks) {
-        cb.group.position.x += windFwdX * driftStep * cb.speedMul;
-        cb.group.position.z += windFwdZ * driftStep * cb.speedMul;
-        cb.group.position.y = cb.baseY + Math.sin(t * 0.7 + cb.bobPhase) * 0.65;
-        if (cb.group.position.x > 520) cb.group.position.x -= 1040;
-        if (cb.group.position.x < -520) cb.group.position.x += 1040;
-        if (cb.group.position.z > 520) cb.group.position.z -= 1040;
-        if (cb.group.position.z < -520) cb.group.position.z += 1040;
-      }
-
-      // Distant storm-wall lightning flashes
-      lightningTimer -= safeDt;
-      if (lightningTimer <= 0) {
-        lightningFlash = 1.0;
-        lightningTimer = 4.8 + (Math.sin(t * 3.7) * 0.5 + 0.5) * 4.5;
-        const boltAngle = (t * 0.73) % (Math.PI * 2);
-        lightningBoltGroup.position.set(Math.cos(boltAngle) * 560, 12, Math.sin(boltAngle) * 560);
-        lightningBoltGroup.rotation.y = -boltAngle + Math.PI * 0.5;
-      }
-      if (lightningFlash > 0) {
-        lightningFlash = Math.max(0, lightningFlash - safeDt * 3.8);
-        const flicker = lightningFlash > 0.55 && lightningFlash < 0.72 ? 0.25 : lightningFlash;
-        lightningLight.intensity = flicker * 3.4;
-        lightningBoltMat.opacity = flicker * 0.92;
       } else {
         lightningLight.intensity = 0;
-        lightningBoltMat.opacity = 0;
       }
+
+      if (muzzleFlashLight.intensity > 0.01) {
+        muzzleFlashLight.intensity = Math.max(0, muzzleFlashLight.intensity * Math.exp(-safeDt * 16.0));
+      } else {
+        muzzleFlashLight.intensity = 0;
+      }
+    } else {
+      lightningLight.intensity = 0;
+      muzzleFlashLight.intensity = 0;
     }
+
+    broadsidePlumes.update({
+      dt: safeDt,
+      windFwdX,
+      windFwdZ,
+      windKnots,
+      lightningIntensity: atmoState.lightningIntensity,
+      isCad: viewMode === 'cad',
+    });
 
     // Wind-streamline ribbons (active in both 3D and CAD modes, centered around player arena)
     const ribbonStep = windKnots * 1.65 * safeDt;
@@ -3124,6 +3059,8 @@ export function createBroadsideWorld({ THREE, scene } = {}) {
     group,
     playerShipGroup,
     subsystemGroups,
+    atmosphere,
+    getLightningIntensity: () => atmosphere.getLightningIntensity(),
     setObstacles,
     setViewMode,
     getViewMode,

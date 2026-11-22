@@ -17,24 +17,31 @@ export function tagSceneLayers(root) {
 
     const mats = Array.isArray(obj.material) ? obj.material : (obj.material ? [obj.material] : []);
 
+    const lowerName = obj.name ? obj.name.toLowerCase() : '';
+
     const isOutline = Boolean(
-      (obj.name && obj.name.toLowerCase().includes('outline')) ||
+      lowerName.includes('outline') ||
       mats.some((m) => m && (m.side === THREE.BackSide || (m.name && m.name.toLowerCase().includes('outline'))))
     );
 
     const isDecalOrFx = Boolean(
-      (obj.name && (
-        obj.name.toLowerCase().includes('shadow') ||
-        obj.name.toLowerCase().includes('decal') ||
-        obj.name.toLowerCase().includes('smear') ||
-        obj.name.toLowerCase().includes('burst') ||
-        obj.name.toLowerCase().includes('particle')
+      (lowerName && (
+        lowerName.includes('shadow') ||
+        lowerName.includes('decal') ||
+        lowerName.includes('smear') ||
+        lowerName.includes('burst') ||
+        lowerName.includes('particle') ||
+        lowerName.includes('spotlight') ||
+        lowerName.includes('volumetric') ||
+        lowerName.includes('beam') ||
+        lowerName.includes('spark') ||
+        lowerName.includes('pyro')
       )) ||
-      mats.some((m) => m && m.depthWrite === false)
+      mats.some((m) => m && (m.depthWrite === false || m.blending === THREE.AdditiveBlending))
     );
 
     const isTransparentVolume = Boolean(
-      mats.some((m) => m && m.transparent === true && m.opacity < 0.99)
+      mats.some((m) => m && m.transparent === true && (m.opacity < 0.99 || m.isShaderMaterial))
     );
 
     if (isOutline || isDecalOrFx || isTransparentVolume || obj.isInstancedMesh) {

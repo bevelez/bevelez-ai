@@ -1357,6 +1357,18 @@
     }
 
     /* Responsive layout adjustments */
+    @media (max-width: 1380px) {
+      .top-admiralty-bar { gap: 8px; padding: 6px 10px; }
+      .plate-vessel-title { font-size: 14px; }
+      .plate-fig-code { font-size: 9.5px; }
+      .top-telemetry-cluster { gap: 10px; padding: 2px 9px; }
+      .telemetry-stat .val { font-size: 11px; white-space: nowrap; }
+      .top-controls-cluster { flex-wrap: nowrap; gap: 5px; }
+      .top-controls-cluster .adm-btn { padding: 0 8px; font-size: 9.5px; }
+      .tactical-time-pill { padding: 0 7px; font-size: 9px; white-space: nowrap; }
+      body[data-view="cad"] .plate-vessel-title { display: none; }
+    }
+
     @media (max-width: 1120px) {
       #boiler-panel { width: 236px; }
       .right-tactical-stack { width: 226px; }
