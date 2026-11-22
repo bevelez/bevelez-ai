@@ -2174,14 +2174,14 @@ export async function createPirateWorld({ THREE: InjectedTHREE, scene, onProgres
   const railCyanMat = new THREE.MeshStandardMaterial({
     color: 0x80f8ff,
     emissive: 0x00f0ff,
-    emissiveIntensity: 2.35,
+    emissiveIntensity: 1.55,
     roughness: 0.15,
     metalness: 0.2,
   });
   const railYellowMat = new THREE.MeshStandardMaterial({
     color: 0xfff3a8,
     emissive: 0xffe042,
-    emissiveIntensity: 2.25,
+    emissiveIntensity: 1.48,
     roughness: 0.15,
     metalness: 0.2,
   });
@@ -2602,7 +2602,7 @@ export async function createPirateWorld({ THREE: InjectedTHREE, scene, onProgres
   const beaconPrimaryMat = new THREE.MeshBasicMaterial({
     color: 0x00f0ff,
     transparent: true,
-    opacity: 0.24,
+    opacity: 0.14,
     side: THREE.DoubleSide,
     depthWrite: false,
     blending: THREE.AdditiveBlending,
@@ -2610,7 +2610,7 @@ export async function createPirateWorld({ THREE: InjectedTHREE, scene, onProgres
   const beaconCoreMat = new THREE.MeshBasicMaterial({
     color: 0xffe042,
     transparent: true,
-    opacity: 0.45,
+    opacity: 0.24,
     side: THREE.DoubleSide,
     depthWrite: false,
     blending: THREE.AdditiveBlending,
@@ -2831,7 +2831,7 @@ export async function createPirateWorld({ THREE: InjectedTHREE, scene, onProgres
     }
 
     // Pulse neon grind rails with combo tier & beat
-    const railBoost = 1.95 + tier * 0.32 + beatPulse * (0.35 + tier * 0.18);
+    const railBoost = 1.45 + tier * 0.18 + beatPulse * (0.20 + tier * 0.10);
     railCyanMat.emissiveIntensity = railBoost;
     railYellowMat.emissiveIntensity = railBoost * 0.96;
 
@@ -2860,8 +2860,8 @@ export async function createPirateWorld({ THREE: InjectedTHREE, scene, onProgres
 
       const ringScale = 0.35 + phase * 0.72;
       groundPulseRing.scale.set(ringScale, ringScale, 1);
-      beaconPrimaryMat.opacity = 0.20 + beatPulse * 0.14;
-      beaconCoreMat.opacity = 0.38 + beatPulse * 0.22;
+      beaconPrimaryMat.opacity = 0.13 + beatPulse * 0.07;
+      beaconCoreMat.opacity = 0.22 + beatPulse * 0.12;
     }
 
     // Auto-respawn collected mini-tapes after 30s so long runs keep flowing

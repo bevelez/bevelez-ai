@@ -82,9 +82,9 @@ const temple = createSanctumTemple(renderer, scene, {
 const water = createPlanarWater(renderer, scene, temple);
 const circuit = createCircuitGateMeshes(scene);
 const post = createSanctumComposer(renderer, scene, camera, {
-  bloomStrength: 0.40,
-  bloomRadius: 0.56,
-  bloomThreshold: 0.88,
+  bloomStrength: 0.24,
+  bloomRadius: 0.36,
+  bloomThreshold: 1.06,
   barrel: 0.088,
   chroma: 0.0016,
   vignette: 0.34

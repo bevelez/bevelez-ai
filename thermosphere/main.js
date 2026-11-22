@@ -142,16 +142,16 @@ const ScreenFXShader = {
         for (int i = 0; i < 10; i++) {
           rayUv -= deltaUv;
           vec2 clampedRay = clamp(rayUv, 0.002, 0.998);
-          vec3 s = texture2D(tDiffuse, clampedRay).rgb;
+          vec3 s = min(texture2D(tDiffuse, clampedRay).rgb, vec3(2.2));
           float lum = dot(s, vec3(0.299, 0.587, 0.114));
           // Extract only blazing sunlit sky/cloud shafts
-          float bright = smoothstep(0.88, 2.2, lum);
+          float bright = smoothstep(0.95, 2.1, lum);
           rayAccum += s * bright * illumDecay;
-          illumDecay *= 0.87;
+          illumDecay *= 0.85;
         }
         float sunDist = length((safeUv - uSunScreenPos) * vec2(uAspect, 1.0));
-        float radialFade = exp(-sunDist * 1.45);
-        col += rayAccum * (0.042 * uSunVisible * radialFade) * vec3(1.15, 0.88, 0.58);
+        float radialFade = exp(-sunDist * 1.65);
+        col += rayAccum * (0.024 * uSunVisible * radialFade) * vec3(1.12, 0.86, 0.56);
       }
 
       // Scratched-Canopy GoPro Glint (Cockpit Cam only — silky optical radial micro-scratches, zero grid tiling)
@@ -159,14 +159,14 @@ const ScreenFXShader = {
         vec2 pSun = (safeUv - uSunScreenPos) * vec2(uAspect, 1.0);
         float sunDist = length(pSun);
         float sunAngle = atan(pSun.y, pSun.x);
-        float sunProximity = exp(-sunDist * 2.6) * uSunVisible;
+        float sunProximity = exp(-sunDist * 3.0) * uSunVisible;
         // Organic concentric polycarbonate wipe-scratches catching low golden-hour sun flare
         float ring1 = pow(max(0.0, sin(sunDist * 92.0 + sin(sunAngle * 3.0) * 1.4)), 22.0);
         float ring2 = pow(max(0.0, sin(sunDist * 165.0 - cos(sunAngle * 5.0) * 1.8)), 28.0);
-        float fineArc = smoothstep(0.06, 0.35, sunDist) * (ring1 * 0.08 + ring2 * 0.06);
-        float anamorphicStreak = exp(-abs(pSun.y) * 28.0) * exp(-abs(pSun.x) * 3.2) * 0.14;
+        float fineArc = smoothstep(0.06, 0.35, sunDist) * (ring1 * 0.06 + ring2 * 0.045);
+        float anamorphicStreak = exp(-abs(pSun.y) * 30.0) * exp(-abs(pSun.x) * 3.6) * 0.10;
         float glint = (fineArc + anamorphicStreak) * sunProximity * uCockpit;
-        col += vec3(1.35, 0.96, 0.58) * glint;
+        col += vec3(1.20, 0.86, 0.52) * glint;
 
         // Subtle curved dark visor rim framing corners
         float visorMask = smoothstep(0.90, 1.26, rad);
@@ -174,8 +174,8 @@ const ScreenFXShader = {
       }
 
       // Cloud-penetration moisture bloom flash & refractive droplet specular sparkles
-      col += vec3(1.35, 1.18, 0.98) * uCloudFlash * 0.68;
-      col += vec3(1.15, 1.08, 1.0) * dropMask * 0.25;
+      col += vec3(1.18, 1.05, 0.88) * uCloudFlash * 0.42;
+      col += vec3(1.05, 0.98, 0.92) * dropMask * 0.18;
 
       // Subtle edge warmth during high-energy plasma re-entry or <18m Ground-Effect skim
       float edgeMask = smoothstep(0.45, 1.15, rad);
@@ -305,12 +305,12 @@ class ThermosphereGame {
     );
     this.composer.addPass(this.cloudPass);
 
-    // Selective HDR Bloom: threshold 1.28 keeps plasma molten orange-gold & sky limb crisp sapphire
+    // Selective HDR Bloom: calibrated high threshold & tight radius keep canyon detail & orbital limb razor-sharp
     this.bloomPass = new UnrealBloomPass(
       new THREE.Vector2(Math.max(1, Math.floor(w * 0.5)), Math.max(1, Math.floor(h * 0.5))),
-      0.34,
-      0.48,
-      1.28
+      0.24,
+      0.32,
+      1.35
     );
     this.composer.addPass(this.bloomPass);
 

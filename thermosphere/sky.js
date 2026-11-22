@@ -336,11 +336,11 @@ void main() {
     sky = mix(sky, belowCol, 1.0 - smoothstep(-0.045, 0.0, elev));
   }
 
-  // Blazing HDR Solar Disk (triggers selective UnrealBloom + screen-space god-rays)
-  float sunDisk = smoothstep(0.9991, 0.99975, cosTheta) * smoothstep(-0.04, 0.02, elev);
-  float sunCorona = pow(max(cosTheta, 0.0), 210.0) * smoothstep(-0.08, 0.04, elev);
-  vec3 sunTint = mix(vec3(6.8, 4.2, 2.0), vec3(7.5, 6.8, 6.0), orbitBlend);
-  sky += sunTint * (sunDisk * 1.4 + sunCorona * 0.48);
+  // Crisp HDR Solar Disk (triggers tight selective UnrealBloom without washing out canyon walls or orbit)
+  float sunDisk = smoothstep(0.9992, 0.9998, cosTheta) * smoothstep(-0.04, 0.02, elev);
+  float sunCorona = pow(max(cosTheta, 0.0), 340.0) * smoothstep(-0.08, 0.04, elev);
+  vec3 sunTint = mix(vec3(3.2, 1.95, 0.92), vec3(3.6, 3.25, 2.85), orbitBlend);
+  sky += sunTint * (sunDisk * 1.15 + sunCorona * 0.24);
 
   gl_FragColor = vec4(sky, 1.0);
 }

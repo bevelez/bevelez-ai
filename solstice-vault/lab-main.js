@@ -66,9 +66,9 @@ const temple = createSanctumTemple(renderer, scene, {
 });
 const water = createPlanarWater(renderer, scene, temple);
 const post = createSanctumComposer(renderer, scene, camera, {
-  bloomStrength: 0.36,
-  bloomRadius: 0.58,
-  bloomThreshold: 0.90,
+  bloomStrength: 0.22,
+  bloomRadius: 0.36,
+  bloomThreshold: 1.08,
   barrel: 0.024,
   chroma: 0.001,
   vignette: 0.26

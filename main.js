@@ -67,9 +67,9 @@ const composerTarget = new THREE.WebGLRenderTarget(1, 1, {
 const renderScene = new RenderPass(scene, camera);
 const bloomPass = new UnrealBloomPass(
   new THREE.Vector2(viewportSize().width, viewportSize().height),
-  0.36, // strength
-  0.42, // radius
-  0.9   // threshold (HDR: neon, sun, the thrusters and the light pooling under the car)
+  0.30, // strength
+  0.36, // radius
+  0.96  // threshold (HDR: neon, sun, the thrusters and the light pooling under the car)
 );
 const outputPass = new OutputPass(); // AgX tone mapping + sRGB, applied once, after bloom
 
@@ -2088,7 +2088,7 @@ function animate() {
   gradePass.uniforms.uTime.value = elapsed;
   gradePass.uniforms.uAberration.value =
     0.0012 + metrics.bass * 0.0016 + boostBlend * 0.003 + (trafficState.aberrationKick || 0);
-  bloomPass.strength = 0.36 + metrics.bass * 0.09 + boostBlend * 0.08;
+  bloomPass.strength = 0.30 + metrics.bass * 0.07 + boostBlend * 0.06;
 
   // Scroll Highway Lane Dashes
   const totalDashSpan = numDashesPerLane * dashSpacing;

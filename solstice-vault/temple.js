@@ -1748,9 +1748,9 @@ export function createSanctumComposer(renderer, scene, camera, options = {}) {
 
   const bloomPass = new UnrealBloomPass(
     new THREE.Vector2(Math.max(1, Math.floor(window.innerWidth * 0.5)), Math.max(1, Math.floor(window.innerHeight * 0.5))),
-    options.bloomStrength ?? 0.38,
-    options.bloomRadius ?? 0.55,
-    options.bloomThreshold ?? 0.88
+    options.bloomStrength ?? 0.24,
+    options.bloomRadius ?? 0.36,
+    options.bloomThreshold ?? 1.06
   );
   composer.addPass(bloomPass);
 

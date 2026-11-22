@@ -146,7 +146,7 @@ const TAPES = [
     artStyle: 'harmonic'
   },
 
-  // ── FLAGSHIP NEON 4 ZERO-BLENDER GAMES (NO. 10–15) ────────────────────────
+  // ── FLAGSHIP NEON 4 ZERO-BLENDER GAMES (NO. 10–17) ────────────────────────
   {
     id: '10',
     category: 'game',
@@ -266,6 +266,45 @@ const TAPES = [
     hubColor: 0xff7722,
     iridescenceAccent: 0xff842e,
     artStyle: 'caldera'
+  },
+  {
+    id: '16',
+    category: 'game',
+    creatorTag: 'NEON 4',
+    frostedShell: true,
+    indexMeta: 'No. 16 — Alpenglow Alpine Powder Snowmobile',
+    title: 'WHITEPINE: POWDER RUN',
+    desc: 'Carve a turbo mountain sled through an alpenglow alpine pine forest as a live falling-snow blizzard sweeps across frozen creek crossings. Cut persistent deformable track trenches through deep drifts, throw glowing powder roostertails, and thread backcountry timber gates.',
+    unlocked: true,
+    url: './whitepine.html',
+    ctaLabel: 'Drop Into Powder',
+    stackBadges: ['Zero-Blender', 'WebGL2', 'Snow Trails', 'Blizzard'],
+    shellColor: 0x5c90ba,
+    shellAttenuation: 0x1b3f60,
+    ribColor: 0x376285,
+    hubColor: 0xe6f7ff,
+    iridescenceAccent: 0x9ce6ff,
+    sheenColor: 0xffc6b2,
+    artStyle: 'whitepine'
+  },
+  {
+    id: '17',
+    category: 'game',
+    creatorTag: 'NEON 4',
+    indexMeta: 'No. 17 — Wet-Neon Midnight Street Circuit',
+    title: 'REDLINE UNDERGROUND',
+    desc: 'Tear a widebody JDM tuner coupe across a rain-soaked midnight downtown circuit lined with glowing neon chevron turn walls, elevated overpasses, and illuminated tunnels. Chain handbrake hairpins, near-miss traffic passes, and slipstream drafts to fire blue-white N2O bursts and live customizable underglow.',
+    unlocked: true,
+    url: './redline-underground.html',
+    ctaLabel: 'Hit The Streets',
+    stackBadges: ['Zero-Blender', 'WebGL2', 'Street Race', 'Underglow'],
+    shellColor: 0x26164a,
+    shellAttenuation: 0x0c0620,
+    ribColor: 0x190e33,
+    hubColor: 0x3ef5ff,
+    iridescenceAccent: 0x45f2ff,
+    sheenColor: 0xff3ea5,
+    artStyle: 'underground'
   },
 
   // ── NEON 4 LABS — PURE-SHADER INTERACTIVE STUDIES (LAB 01–04) ─────────────
@@ -3136,6 +3175,625 @@ function drawCaldera1200Artwork(ctx) {
   ctx.stroke();
 }
 
+// ── NO. 16 — WHITEPINE: POWDER RUN ──────────────────────────────────────────
+function drawWhitepineArtwork(ctx) {
+  // Rose-gold alpenglow alpine dusk sky transitioning to glacial twilight basin
+  const bg = ctx.createLinearGradient(0, 0, 1024, 480);
+  bg.addColorStop(0, '#0b1628');
+  bg.addColorStop(0.36, '#242947');
+  bg.addColorStop(0.68, '#8a4c5e');
+  bg.addColorStop(0.84, '#d98a7a');
+  bg.addColorStop(1, '#102136');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, 1024, 480);
+
+  // Warm rose-gold alpenglow dusk bloom behind eastern peaks
+  const alpenGlow = ctx.createRadialGradient(892, 146, 12, 892, 146, 210);
+  alpenGlow.addColorStop(0, 'rgba(255, 214, 186, 0.56)');
+  alpenGlow.addColorStop(0.42, 'rgba(236, 134, 132, 0.28)');
+  alpenGlow.addColorStop(0.76, 'rgba(130, 82, 122, 0.10)');
+  alpenGlow.addColorStop(1, 'rgba(11, 22, 40, 0)');
+  ctx.fillStyle = alpenGlow;
+  ctx.fillRect(0, 0, 1024, 480);
+
+  // Cool glacier-ice reflection glow over lower powder basin
+  const iceGlow = ctx.createRadialGradient(900, 326, 8, 900, 326, 155);
+  iceGlow.addColorStop(0, 'rgba(156, 230, 255, 0.30)');
+  iceGlow.addColorStop(0.6, 'rgba(92, 168, 224, 0.12)');
+  iceGlow.addColorStop(1, 'rgba(11, 22, 40, 0)');
+  ctx.fillStyle = iceGlow;
+  ctx.fillRect(0, 0, 1024, 480);
+
+  ctx.save();
+  // Distant serrated alpine mountain ridge catching rose-gold alpenglow (visible above tape window & right stage)
+  ctx.fillStyle = '#1b223b';
+  ctx.beginPath();
+  ctx.moveTo(516, 178);
+  ctx.lineTo(568, 122);
+  ctx.lineTo(614, 148);
+  ctx.lineTo(676, 94);
+  ctx.lineTo(732, 136);
+  ctx.lineTo(796, 86);
+  ctx.lineTo(848, 124);
+  ctx.lineTo(906, 68);
+  ctx.lineTo(958, 118);
+  ctx.lineTo(996, 92);
+  ctx.lineTo(996, 286);
+  ctx.lineTo(516, 286);
+  ctx.closePath();
+  ctx.fill();
+
+  // Rose-gold alpenglow sunlit peak facets on eastern slopes
+  const sunFacets = [
+    [[676, 94], [708, 128], [684, 142], [662, 120]],
+    [[796, 86], [834, 126], [808, 142], [784, 114]],
+    [[906, 68], [950, 122], [918, 146], [892, 112]]
+  ];
+  sunFacets.forEach((poly) => {
+    const fg = ctx.createLinearGradient(poly[0][0], poly[0][1], poly[1][0], poly[2][1]);
+    fg.addColorStop(0, 'rgba(255, 224, 198, 0.78)');
+    fg.addColorStop(0.55, 'rgba(240, 152, 138, 0.48)');
+    fg.addColorStop(1, 'rgba(130, 86, 116, 0.08)');
+    ctx.fillStyle = fg;
+    ctx.beginPath();
+    poly.forEach(([px, py], i) => (i === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py)));
+    ctx.closePath();
+    ctx.fill();
+  });
+
+  // Backlit alpine snowfield & frozen ice-creek basin on right stage (x=812..996, y=246..396)
+  const snowSlope = ctx.createLinearGradient(812, 246, 996, 396);
+  snowSlope.addColorStop(0, '#3a5678');
+  snowSlope.addColorStop(0.45, '#1d3654');
+  snowSlope.addColorStop(1, '#0d1e33');
+  ctx.fillStyle = snowSlope;
+  ctx.beginPath();
+  ctx.moveTo(810, 266);
+  ctx.quadraticCurveTo(902, 238, 998, 256);
+  ctx.lineTo(998, 396);
+  ctx.lineTo(810, 396);
+  ctx.closePath();
+  ctx.fill();
+
+  // Glassy frozen creek crossing ribbon glinting diagonally across lower drift
+  const creekGrad = ctx.createLinearGradient(814, 344, 994, 318);
+  creekGrad.addColorStop(0, 'rgba(116, 214, 248, 0.52)');
+  creekGrad.addColorStop(0.5, 'rgba(218, 248, 255, 0.78)');
+  creekGrad.addColorStop(1, 'rgba(96, 186, 228, 0.36)');
+  ctx.fillStyle = creekGrad;
+  ctx.beginPath();
+  ctx.moveTo(812, 346);
+  ctx.quadraticCurveTo(904, 330, 996, 322);
+  ctx.lineTo(996, 336);
+  ctx.quadraticCurveTo(904, 348, 812, 366);
+  ctx.closePath();
+  ctx.fill();
+
+  // Helper to draw snow-laden alpine pine silhouettes with heavy frosted boughs
+  function drawSnowPine(cx, baseY, h, w) {
+    const tiers = 5;
+    ctx.fillStyle = '#081321';
+    ctx.fillRect(cx - Math.max(1.5, w * 0.08), baseY - h * 0.16, Math.max(3, w * 0.16), h * 0.16);
+    for (let t = 0; t < tiers; t++) {
+      const frac = t / tiers;
+      const topY = baseY - h + frac * h * 0.72;
+      const tierH = h * (0.28 + frac * 0.05);
+      const halfW = w * (0.22 + frac * 0.40);
+      // Deep spruce pine silhouette
+      ctx.fillStyle = '#081524';
+      ctx.beginPath();
+      ctx.moveTo(cx, topY);
+      ctx.lineTo(cx + halfW, topY + tierH);
+      ctx.lineTo(cx - halfW, topY + tierH);
+      ctx.closePath();
+      ctx.fill();
+      // Heavy snow-laden cap with rose-gold alpenglow rim on upper boughs
+      ctx.fillStyle = t < 2 ? 'rgba(255, 228, 218, 0.90)' : 'rgba(214, 242, 255, 0.82)';
+      ctx.beginPath();
+      ctx.moveTo(cx, topY);
+      ctx.lineTo(cx + halfW * 0.84, topY + tierH * 0.62);
+      ctx.quadraticCurveTo(cx + halfW * 0.25, topY + tierH * 0.42, cx, topY + tierH * 0.56);
+      ctx.quadraticCurveTo(cx - halfW * 0.25, topY + tierH * 0.42, cx - halfW * 0.84, topY + tierH * 0.62);
+      ctx.closePath();
+      ctx.fill();
+    }
+  }
+
+  // Upper treeline silhouette tips along top-right ridge
+  drawSnowPine(632, 166, 46, 22);
+  drawSnowPine(712, 166, 52, 25);
+  drawSnowPine(768, 166, 58, 28);
+
+  // Foreground snow-laden alpine pines framing the right-stage powder run
+  drawSnowPine(836, 266, 114, 48);
+  drawSnowPine(864, 252, 86, 36);
+  drawSnowPine(958, 260, 128, 54);
+  drawSnowPine(984, 282, 102, 44);
+
+  // Twin deformable carved snowmobile track trenches sweeping down the powder slope
+  ctx.lineCap = 'round';
+  // Shadowed deep trench cuts
+  ctx.strokeStyle = '#071424';
+  ctx.lineWidth = 8.0;
+  ctx.beginPath();
+  ctx.moveTo(918, 268);
+  ctx.bezierCurveTo(892, 298, 864, 336, 834, 392);
+  ctx.moveTo(936, 272);
+  ctx.bezierCurveTo(912, 304, 886, 342, 862, 392);
+  ctx.stroke();
+
+  // Frosted raised powder berm edges catching headlight & alpenglow rim light
+  ctx.strokeStyle = 'rgba(216, 244, 255, 0.86)';
+  ctx.lineWidth = 2.4;
+  ctx.beginPath();
+  ctx.moveTo(913, 268);
+  ctx.bezierCurveTo(887, 298, 859, 336, 829, 392);
+  ctx.moveTo(941, 272);
+  ctx.bezierCurveTo(917, 304, 891, 342, 867, 392);
+  ctx.stroke();
+
+  // Twin blazing sled headlight beams sweeping down over the carved snow tracks
+  const beamGrad = ctx.createLinearGradient(918, 272, 838, 386);
+  beamGrad.addColorStop(0, 'rgba(255, 248, 226, 0.62)');
+  beamGrad.addColorStop(0.45, 'rgba(168, 236, 255, 0.28)');
+  beamGrad.addColorStop(1, 'rgba(156, 230, 255, 0)');
+  ctx.fillStyle = beamGrad;
+  ctx.beginPath();
+  ctx.moveTo(910, 276);
+  ctx.lineTo(816, 366);
+  ctx.lineTo(874, 390);
+  ctx.lineTo(926, 280);
+  ctx.closePath();
+  ctx.fill();
+
+  // Backlit alpenglow powder roostertail spray kicked up behind the sled
+  const roostGrad = ctx.createRadialGradient(944, 260, 4, 944, 260, 34);
+  roostGrad.addColorStop(0, 'rgba(255, 232, 218, 0.72)');
+  roostGrad.addColorStop(0.55, 'rgba(198, 238, 255, 0.32)');
+  roostGrad.addColorStop(1, 'rgba(156, 230, 255, 0)');
+  ctx.fillStyle = roostGrad;
+  ctx.beginPath();
+  ctx.arc(944, 260, 34, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Stylized turbo mountain snowmobile carving through deep drifts
+  ctx.save();
+  ctx.translate(918, 272);
+  ctx.rotate(-0.34);
+  // Dual front ski runners
+  ctx.strokeStyle = '#9ce6ff';
+  ctx.lineWidth = 2.4;
+  ctx.beginPath();
+  ctx.moveTo(-26, 10);
+  ctx.lineTo(-4, 12);
+  ctx.moveTo(-22, 15);
+  ctx.lineTo(0, 17);
+  ctx.stroke();
+  // Sled cowl & alpine rescue-coral / glacier-white body
+  ctx.fillStyle = '#edf8ff';
+  ctx.strokeStyle = '#091524';
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.moveTo(-18, 6);
+  ctx.lineTo(-8, -8);
+  ctx.lineTo(12, -10);
+  ctx.lineTo(24, -2);
+  ctx.lineTo(22, 8);
+  ctx.lineTo(-14, 10);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  // Alpenglow accent stripe + dark windscreen
+  ctx.fillStyle = '#ff8566';
+  ctx.fillRect(-10, 0, 26, 4);
+  ctx.fillStyle = '#12243b';
+  ctx.beginPath();
+  ctx.moveTo(-6, -8);
+  ctx.lineTo(4, -14);
+  ctx.lineTo(10, -8);
+  ctx.closePath();
+  ctx.fill();
+  // Glowing dual LED headlights
+  ctx.fillStyle = '#fff9e6';
+  ctx.shadowColor = '#9ce6ff';
+  ctx.shadowBlur = 12;
+  ctx.beginPath();
+  ctx.arc(-15, 2, 3.6, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.shadowBlur = 0;
+  ctx.restore();
+
+  // Falling blizzard snow streaks & glittering backcountry bokeh flakes
+  ctx.strokeStyle = 'rgba(236, 248, 255, 0.34)';
+  ctx.lineWidth = 1.2;
+  for (let i = 0; i < 20; i++) {
+    const sx = 548 + i * 23;
+    const sy = 36 + (i * 47) % 190;
+    ctx.beginPath();
+    ctx.moveTo(sx, sy);
+    ctx.lineTo(sx - 10, sy + 24);
+    ctx.stroke();
+  }
+  const snowFlakes = [
+    [536, 62, 1.8], [588, 96, 2.2], [648, 56, 1.6], [718, 84, 2.4], [784, 52, 1.9],
+    [828, 104, 2.5], [872, 82, 2.0], [928, 62, 2.6], [968, 98, 2.1], [848, 162, 2.3],
+    [912, 152, 1.9], [978, 174, 2.4], [834, 298, 2.2], [952, 296, 2.0], [976, 354, 2.5],
+    [892, 362, 1.8], [934, 376, 2.1], [154, 198, 1.6], [186, 344, 1.8]
+  ];
+  snowFlakes.forEach(([fx, fy, fr], idx) => {
+    ctx.fillStyle = idx % 3 === 0 ? 'rgba(255, 232, 220, 0.88)' : 'rgba(232, 248, 255, 0.86)';
+    ctx.beginPath();
+    ctx.arc(fx, fy, fr, 0, Math.PI * 2);
+    ctx.fill();
+  });
+  ctx.restore();
+
+  // Lower Frieze: Alpine Elevation Descent Profile & Powder Telemetry
+  ctx.fillStyle = '#060e18';
+  ctx.fillRect(16, 396, 992, 68);
+  ctx.strokeStyle = '#9ce6ff';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(16, 396);
+  ctx.lineTo(1008, 396);
+  ctx.stroke();
+
+  ctx.save();
+  const elevFill = ctx.createLinearGradient(256, 412, 744, 452);
+  elevFill.addColorStop(0, 'rgba(255, 184, 162, 0.36)');
+  elevFill.addColorStop(0.55, 'rgba(156, 230, 255, 0.24)');
+  elevFill.addColorStop(1, 'rgba(156, 230, 255, 0.06)');
+  ctx.fillStyle = elevFill;
+  ctx.beginPath();
+  ctx.moveTo(256, 452);
+  ctx.lineTo(256, 416);
+  ctx.lineTo(334, 418);
+  ctx.lineTo(408, 428);
+  ctx.lineTo(492, 430);
+  ctx.lineTo(568, 442);
+  ctx.lineTo(662, 439);
+  ctx.lineTo(744, 448);
+  ctx.lineTo(744, 452);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.strokeStyle = '#9ce6ff';
+  ctx.lineWidth = 2.0;
+  ctx.beginPath();
+  ctx.moveTo(256, 416);
+  ctx.lineTo(334, 418);
+  ctx.lineTo(408, 428);
+  ctx.lineTo(492, 430);
+  ctx.lineTo(568, 442);
+  ctx.lineTo(662, 439);
+  ctx.lineTo(744, 448);
+  ctx.stroke();
+
+  ctx.fillStyle = 'rgba(236, 248, 255, 0.82)';
+  ctx.font = '500 10px "JetBrains Mono", monospace';
+  ctx.fillText('2,840M RIDGE', 258, 446);
+  ctx.fillText('FROZEN CREEK', 462, 422);
+  ctx.textAlign = 'right';
+  ctx.fillText('VALLEY RUN', 742, 432);
+  ctx.textAlign = 'left';
+  ctx.restore();
+
+  // Editorial Typography
+  ctx.fillStyle = '#ffb8a2';
+  ctx.font = '500 16px "JetBrains Mono", monospace';
+  ctx.fillText('NEON 4  ·  ALPENGLOW ALPINE SNOWMOBILE RUN', 56, 62);
+
+  ctx.fillStyle = '#f5fbff';
+  ctx.font = 'italic 600 62px "Cormorant Garamond", "Georgia", serif';
+  ctx.fillText('Whitepine', 54, 130);
+
+  ctx.fillStyle = '#9ce6ff';
+  ctx.font = '500 15px "JetBrains Mono", monospace';
+  ctx.fillText('POWDER RUN', 56, 242);
+  ctx.fillStyle = 'rgba(245, 251, 255, 0.80)';
+  ctx.font = '400 14px "JetBrains Mono", monospace';
+  ctx.fillText('SNOW TRAILS', 56, 268);
+  ctx.fillText('CREEK ICE', 56, 292);
+  ctx.fillText('TURBO SLED', 56, 316);
+
+  ctx.fillStyle = '#9ce6ff';
+  ctx.font = '500 15px "JetBrains Mono", monospace';
+  ctx.fillText('NO. 16', 56, 436);
+  ctx.textAlign = 'right';
+  ctx.fillStyle = '#ffb8a2';
+  ctx.fillText('NEON 4 · ALPENGLOW', 968, 436);
+  ctx.textAlign = 'left';
+
+  ctx.strokeStyle = 'rgba(156, 230, 255, 0.66)';
+  ctx.lineWidth = 3;
+  roundedRectPath(ctx, 26, 24, 972, 432, 20);
+  ctx.stroke();
+}
+
+// ── NO. 17 — REDLINE UNDERGROUND ────────────────────────────────────────────
+function drawRedlineUndergroundArtwork(ctx) {
+  // Nocturnal rain-soaked midnight violet & obsidian downtown backdrop
+  const bg = ctx.createLinearGradient(0, 0, 1024, 480);
+  bg.addColorStop(0, '#060412');
+  bg.addColorStop(0.45, '#13092b');
+  bg.addColorStop(0.8, '#210c3a');
+  bg.addColorStop(1, '#080a1c');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, 1024, 480);
+
+  // Dual nocturnal street-race neon glows: hot magenta skyline + electric cyan underglow
+  const magentaGlow = ctx.createRadialGradient(904, 138, 8, 904, 138, 175);
+  magentaGlow.addColorStop(0, 'rgba(255, 56, 156, 0.44)');
+  magentaGlow.addColorStop(0.48, 'rgba(158, 42, 214, 0.18)');
+  magentaGlow.addColorStop(1, 'rgba(6, 4, 18, 0)');
+  ctx.fillStyle = magentaGlow;
+  ctx.fillRect(0, 0, 1024, 480);
+
+  const cyanGlow = ctx.createRadialGradient(904, 294, 8, 904, 294, 160);
+  cyanGlow.addColorStop(0, 'rgba(62, 245, 255, 0.44)');
+  cyanGlow.addColorStop(0.5, 'rgba(62, 245, 255, 0.14)');
+  cyanGlow.addColorStop(1, 'rgba(6, 4, 18, 0)');
+  ctx.fillStyle = cyanGlow;
+  ctx.fillRect(0, 0, 1024, 480);
+
+  ctx.save();
+  // Rain-soaked downtown skyscraper skyline silhouettes (x=548..996)
+  const towers = [
+    [556, 98, 42, 74, '#ff3ea5'],
+    [610, 76, 54, 96, '#3ef5ff'],
+    [682, 108, 44, 64, '#ffaa33'],
+    [742, 82, 52, 90, '#ff3ea5'],
+    [814, 68, 44, 158, '#3ef5ff'],
+    [864, 48, 52, 178, '#ff3ea5'],
+    [922, 74, 40, 152, '#ffaa33'],
+    [966, 56, 30, 170, '#3ef5ff']
+  ];
+  towers.forEach(([tx, ty, tw, th, neon]) => {
+    ctx.fillStyle = '#0c0720';
+    ctx.fillRect(tx, ty, tw, th);
+    ctx.strokeStyle = 'rgba(120, 110, 180, 0.24)';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(tx, ty, tw, th);
+    // Vertical neon cyber-billboard trim
+    ctx.fillStyle = neon;
+    ctx.fillRect(tx + 4, ty + 10, 3, Math.min(th - 22, 56));
+    // Crisp lit skyscraper window dots
+    ctx.fillStyle = 'rgba(226, 238, 255, 0.34)';
+    for (let wy = ty + 14; wy < ty + th - 16; wy += 12) {
+      for (let wx = tx + 13; wx < tx + tw - 8; wx += 9) {
+        if ((wx + wy) % 3 !== 0) {
+          ctx.fillRect(wx, wy, 4, 5);
+        }
+      }
+    }
+  });
+
+  // Falling midnight rain streaks across skyline & streetlights
+  ctx.strokeStyle = 'rgba(176, 232, 255, 0.16)';
+  ctx.lineWidth = 1.1;
+  for (let i = 0; i < 22; i++) {
+    const rx = 556 + i * 21;
+    const ry = 32 + (i * 41) % 190;
+    ctx.beginPath();
+    ctx.moveTo(rx, ry);
+    ctx.lineTo(rx - 9, ry + 54);
+    ctx.stroke();
+  }
+
+  // Iconic NFS Underground glowing holographic neon chevron turn-barrier wall (x=814..996, y=194..242)
+  ctx.fillStyle = 'rgba(10, 6, 26, 0.88)';
+  ctx.fillRect(814, 196, 182, 46);
+  ctx.strokeStyle = 'rgba(62, 245, 255, 0.65)';
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.moveTo(814, 196);
+  ctx.lineTo(996, 196);
+  ctx.moveTo(814, 242);
+  ctx.lineTo(996, 242);
+  ctx.stroke();
+
+  // Animated-style luminous chevron arrows (>>>) along the hairpin wall
+  for (let c = 0; c < 6; c++) {
+    const cx = 826 + c * 29;
+    const isCyan = c % 2 === 0;
+    ctx.strokeStyle = isCyan ? '#3ef5ff' : '#ff3ea5';
+    ctx.shadowColor = isCyan ? '#3ef5ff' : '#ff3ea5';
+    ctx.shadowBlur = 10;
+    ctx.lineWidth = 3.2;
+    ctx.beginPath();
+    ctx.moveTo(cx, 204);
+    ctx.lineTo(cx + 14, 219);
+    ctx.lineTo(cx, 234);
+    ctx.stroke();
+  }
+  ctx.shadowBlur = 0;
+
+  // Glossy wet black-glass midnight asphalt circuit (y=242..396)
+  const wetRoad = ctx.createLinearGradient(814, 242, 814, 396);
+  wetRoad.addColorStop(0, '#090716');
+  wetRoad.addColorStop(0.5, '#0d0921');
+  wetRoad.addColorStop(1, '#06050f');
+  ctx.fillStyle = wetRoad;
+  ctx.fillRect(814, 242, 182, 154);
+
+  // Painted red-white drift apex curb along right corner
+  for (let k = 0; k < 5; k++) {
+    ctx.fillStyle = k % 2 === 0 ? '#ff2a55' : '#eaf6ff';
+    ctx.beginPath();
+    ctx.moveTo(966 + k * 5, 246 + k * 28);
+    ctx.lineTo(984 + k * 3, 246 + k * 28);
+    ctx.lineTo(992 + k * 2, 270 + k * 28);
+    ctx.lineTo(972 + k * 4, 270 + k * 28);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  // Swept lane dashes + mirrored wet neon reflection pools beneath tuner
+  ctx.strokeStyle = 'rgba(232, 244, 255, 0.32)';
+  ctx.lineWidth = 2.0;
+  ctx.setLineDash([12, 10]);
+  ctx.beginPath();
+  ctx.moveTo(870, 244);
+  ctx.quadraticCurveTo(852, 316, 828, 392);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Vivid electric-cyan neon underglow pool mirrored across wet puddles
+  const underglowPool = ctx.createRadialGradient(904, 308, 6, 904, 308, 68);
+  underglowPool.addColorStop(0, 'rgba(62, 245, 255, 0.72)');
+  underglowPool.addColorStop(0.45, 'rgba(62, 245, 255, 0.26)');
+  underglowPool.addColorStop(1, 'rgba(62, 245, 255, 0)');
+  ctx.fillStyle = underglowPool;
+  ctx.beginPath();
+  ctx.ellipse(904, 310, 68, 22, -0.06, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Mirrored vertical rain-puddle streaks of taillights & magenta chevrons
+  const puddles = [
+    [858, 324, 18, 48, 'rgba(255, 34, 72, 0.30)'],
+    [934, 326, 20, 44, 'rgba(255, 34, 72, 0.28)'],
+    [894, 332, 34, 42, 'rgba(62, 245, 255, 0.28)'],
+    [840, 348, 12, 32, 'rgba(255, 62, 165, 0.24)']
+  ];
+  puddles.forEach(([px, py, pw, ph, col]) => {
+    ctx.fillStyle = col;
+    ctx.fillRect(px, py, pw, ph);
+  });
+
+  // Sculpted widebody JDM tuner coupe rear-quarter silhouette mid-drift
+  ctx.save();
+  ctx.translate(904, 286);
+  // Aggressive elevated GT rear carbon wing
+  ctx.fillStyle = '#090616';
+  ctx.strokeStyle = '#3ef5ff';
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.moveTo(-48, -24);
+  ctx.lineTo(48, -24);
+  ctx.lineTo(44, -18);
+  ctx.lineTo(-44, -18);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillRect(-30, -18, 4, 10);
+  ctx.fillRect(26, -18, 4, 10);
+
+  // Widebody flared fenders & fastback metallic violet shell
+  const carGrad = ctx.createLinearGradient(-54, -20, 54, 16);
+  carGrad.addColorStop(0, '#1c103b');
+  carGrad.addColorStop(0.5, '#3b1e74');
+  carGrad.addColorStop(1, '#1a1136');
+  ctx.fillStyle = carGrad;
+  ctx.strokeStyle = '#7bf5ff';
+  ctx.lineWidth = 1.8;
+  ctx.beginPath();
+  ctx.moveTo(-54, 10);
+  ctx.lineTo(-50, -6);
+  ctx.lineTo(-34, -16);
+  ctx.lineTo(34, -16);
+  ctx.lineTo(50, -6);
+  ctx.lineTo(54, 10);
+  ctx.lineTo(48, 16);
+  ctx.lineTo(-48, 16);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Rear diffuser & deep-dish wide rear tires
+  ctx.fillStyle = '#06050d';
+  ctx.fillRect(-52, 10, 16, 12);
+  ctx.fillRect(36, 10, 16, 12);
+  ctx.fillRect(-34, 8, 68, 8);
+
+  // Razor-sharp glowing crimson LED taillight bar signatures
+  ctx.fillStyle = '#ff2248';
+  ctx.shadowColor = '#ff2248';
+  ctx.shadowBlur = 12;
+  ctx.fillRect(-44, -6, 22, 6);
+  ctx.fillRect(22, -6, 22, 6);
+  ctx.fillStyle = '#ffd0da';
+  ctx.fillRect(-42, -5, 18, 2);
+  ctx.fillRect(24, -5, 18, 2);
+
+  // Blazing blue-white N2O exhaust backfire flames from dual titanium tips
+  ctx.shadowColor = '#3ef5ff';
+  ctx.shadowBlur = 14;
+  [-20, 20].forEach((ex) => {
+    ctx.fillStyle = '#3ef5ff';
+    ctx.beginPath();
+    ctx.moveTo(ex - 5, 12);
+    ctx.lineTo(ex + 5, 12);
+    ctx.lineTo(ex, 30);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.beginPath();
+    ctx.moveTo(ex - 2.4, 12);
+    ctx.lineTo(ex + 2.4, 12);
+    ctx.lineTo(ex, 22);
+    ctx.closePath();
+    ctx.fill();
+  });
+  ctx.shadowBlur = 0;
+  ctx.restore();
+  ctx.restore();
+
+  // Lower Frieze: 9,000 RPM Redline Tachometer & N2O Purge Strip
+  ctx.fillStyle = '#05030c';
+  ctx.fillRect(16, 396, 992, 68);
+  ctx.strokeStyle = '#3ef5ff';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(16, 396);
+  ctx.lineTo(1008, 396);
+  ctx.stroke();
+
+  for (let t = 0; t < 24; t++) {
+    const bx = 258 + t * 20;
+    const bh = 10 + Math.round(t * 0.9);
+    ctx.fillStyle = t < 14 ? '#3ef5ff' : (t < 19 ? '#ff3ea5' : '#ff2248');
+    ctx.fillRect(bx, 444 - bh, 12, bh);
+  }
+  ctx.fillStyle = 'rgba(248, 244, 255, 0.80)';
+  ctx.font = '500 10px "JetBrains Mono", monospace';
+  ctx.fillText('RPM', 258, 418);
+  ctx.fillStyle = '#ff3b5c';
+  ctx.textAlign = 'right';
+  ctx.fillText('9K REDLINE · N2O', 730, 418);
+  ctx.textAlign = 'left';
+
+  // Editorial Typography
+  ctx.fillStyle = '#3ef5ff';
+  ctx.font = '500 16px "JetBrains Mono", monospace';
+  ctx.fillText('NEON 4  ·  WET-NEON MIDNIGHT STREET CIRCUIT', 56, 62);
+
+  ctx.fillStyle = '#f8f4ff';
+  ctx.font = 'italic 600 62px "Cormorant Garamond", "Georgia", serif';
+  ctx.fillText('Redline', 54, 130);
+
+  ctx.fillStyle = '#ff5ab4';
+  ctx.font = '500 15px "JetBrains Mono", monospace';
+  ctx.fillText('UNDERGROUND', 56, 242);
+  ctx.fillStyle = 'rgba(248, 244, 255, 0.80)';
+  ctx.font = '400 14px "JetBrains Mono", monospace';
+  ctx.fillText('WIDEBODY JDM', 56, 268);
+  ctx.fillText('N2O DRIFT', 56, 292);
+  ctx.fillText('UNDERGLOW', 56, 316);
+
+  ctx.fillStyle = '#3ef5ff';
+  ctx.font = '500 15px "JetBrains Mono", monospace';
+  ctx.fillText('NO. 17', 56, 436);
+  ctx.textAlign = 'right';
+  ctx.fillStyle = '#ff5ab4';
+  ctx.fillText('NEON 4 · 132 BPM', 968, 436);
+  ctx.textAlign = 'left';
+
+  ctx.strokeStyle = 'rgba(62, 245, 255, 0.64)';
+  ctx.lineWidth = 3;
+  roundedRectPath(ctx, 26, 24, 972, 432, 20);
+  ctx.stroke();
+}
+
 // ── SHARED TECHNICAL LAB GRID HELPER FOR NEON 4 LABS ────────────────────────
 function drawLabGridBackdrop(ctx, c0, c1, c2, gridColor) {
   const bg = ctx.createLinearGradient(0, 0, 1024, 480);
@@ -3752,6 +4410,10 @@ function drawCassetteStickerToCanvas(canvas, tape) {
     drawHadalArtwork(ctx);
   } else if (tape.artStyle === 'caldera') {
     drawCaldera1200Artwork(ctx);
+  } else if (tape.artStyle === 'whitepine') {
+    drawWhitepineArtwork(ctx);
+  } else if (tape.artStyle === 'underground') {
+    drawRedlineUndergroundArtwork(ctx);
   } else if (tape.artStyle === 'lab-glass-tide') {
     drawLabGlassTideArtwork(ctx);
   } else if (tape.artStyle === 'lab-caustic-sanctum') {
@@ -3792,6 +4454,8 @@ function drawCassetteStickerToCanvas(canvas, tape) {
     asphalt: '#ff4b66',
     hadal: '#2df2ff',
     caldera: '#ff8b38',
+    whitepine: '#9ce6ff',
+    underground: '#3ef5ff',
     'lab-glass-tide': '#8ef9eb',
     'lab-caustic-sanctum': '#ffe4a8',
     'lab-gyroid-abyss': '#62f4ff',
@@ -4003,7 +4667,9 @@ function buildCassetteInstance(tape, stageEl) {
 
   const isNeon4 = tape.creatorTag === 'NEON 4';
   const isLab = Boolean(tape.prismaticShell);
+  const isFrosted = Boolean(tape.frostedShell);
   const accentHex = tape.iridescenceAccent || tape.hubColor || 0xffffff;
+  const sheenHex = tape.sheenColor || accentHex;
 
   itemScene.add(new THREE.AmbientLight(0xffffff, 1.22));
 
@@ -4047,8 +4713,8 @@ function buildCassetteInstance(tape, stageEl) {
   const root = new THREE.Group();
   itemScene.add(root);
 
-  const baseIridescence = isLab ? 0.92 : (isNeon4 ? 0.72 : 0.28);
-  const baseEnvIntensity = isLab ? 1.48 : (isNeon4 ? 1.32 : 1.15);
+  const baseIridescence = isLab ? 0.92 : (isFrosted ? 0.84 : (isNeon4 ? 0.72 : 0.28));
+  const baseEnvIntensity = isLab ? 1.48 : (isFrosted ? 1.38 : (isNeon4 ? 1.32 : 1.15));
 
   const shellMat = new THREE.MeshPhysicalMaterial({
     color: tape.shellColor,
@@ -4056,21 +4722,21 @@ function buildCassetteInstance(tape, stageEl) {
     attenuationDistance: 0.85,
     transparent: true,
     opacity: 1.0,
-    transmission: isLab ? 0.90 : 0.86,
+    transmission: isLab ? 0.90 : (isFrosted ? 0.88 : 0.86),
     ior: isLab ? 1.54 : 1.5,
     thickness: 0.68,
-    roughness: isLab ? 0.05 : 0.065,
+    roughness: isLab ? 0.05 : (isFrosted ? 0.095 : 0.065),
     metalness: 0.02,
     clearcoat: 1.0,
-    clearcoatRoughness: 0.04,
+    clearcoatRoughness: isFrosted ? 0.055 : 0.04,
     iridescence: baseIridescence,
     iridescenceIOR: isLab ? 1.46 : (isNeon4 ? 1.38 : 1.32),
-    iridescenceThicknessRange: isLab ? [180, 620] : (isNeon4 ? [160, 520] : [140, 360]),
+    iridescenceThicknessRange: isLab ? [180, 620] : (isFrosted ? [180, 560] : (isNeon4 ? [160, 520] : [140, 360])),
     specularIntensity: 1.0,
     specularColor: new THREE.Color(isNeon4 ? accentHex : 0xffffff),
-    sheen: isNeon4 ? 0.32 : 0.10,
+    sheen: isFrosted ? 0.38 : (isNeon4 ? 0.32 : 0.10),
     sheenRoughness: 0.26,
-    sheenColor: new THREE.Color(accentHex),
+    sheenColor: new THREE.Color(sheenHex),
     envMapIntensity: baseEnvIntensity
   });
 
@@ -4266,8 +4932,8 @@ function matchesFilter(tape, filterKey) {
 }
 
 const FILTER_SUMMARIES = {
-  all: 'Fifteen cassettes, four pure-shader labs & curated dispatches',
-  games: 'Cassettes No. 01–15 — playable interactive 3D works',
+  all: 'Seventeen cassettes, four pure-shader labs & curated dispatches',
+  games: 'Cassettes No. 01–17 — playable interactive 3D works',
   neon4: 'Zero-Blender pure-code 3D games & linkable GLSL shader labs',
   labs: 'Zero-tutorial interactive GLSL studies engineered for Neon 4',
   external: 'Curated frontier AI 3D showcases & WebGPU / Three.js benchmarks'

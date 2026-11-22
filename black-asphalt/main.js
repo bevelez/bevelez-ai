@@ -102,9 +102,9 @@ composer.addPass(renderPass);
 
 const bloomPass = new UnrealBloomPass(
   new THREE.Vector2(Math.floor(window.innerWidth * 0.5), Math.floor(window.innerHeight * 0.5)),
-  0.42, // selective HDR bloom strength (crisp highlights without blowout)
-  0.34, // tight cinematic bloom halo
-  1.18  // threshold: blooms only HDR lights, brake bars, sparks, sodium lamps, fire & cores
+  0.24, // calibrated selective HDR bloom strength (razor-sharp reflections & silhouette)
+  0.28, // tight cinematic bloom halo without hazy glare bleed
+  1.24  // strict HDR threshold: only crisp highlights, LEDs, sparks & fire bloom
 );
 composer.addPass(bloomPass);
 
@@ -119,7 +119,7 @@ const FinalPostShader = {
     uChroma: { value: 0.0014 },
     uSpeedWarp: { value: 0.0 },
     uDamagePulse: { value: 0.0 },
-    uExposure: { value: 1.14 }
+    uExposure: { value: 1.06 }
   },
   vertexShader: /* glsl */ `
     varying vec2 vUv;

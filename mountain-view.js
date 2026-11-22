@@ -99,7 +99,7 @@ const NIGHT = {
   wall: '#3b4252', roof: '#4a5162', googleRoof: '#4a5162', hangar1: '#4a515d', hangar: '#46403b', tent: '#dde1ea', canopy: '#353c4a', glass: '#44566c',
   skyTop: '#0a0e1a', skyHorizon: '#2a3555', fog: '#161c2d', fogNear: 2600, fogFar: 15000,
   hemiSky: '#3e4f7a', hemiGround: '#1e222c', hemi: 1.9, sun: '#aabbe6', sunI: 0.7, exposure: 1.05,
-  canopyA: '#27412e', canopyB: '#1d3325', trunk: '#25262c', lit: 0.42, bloom: 0.42, stars: 1.0, lamp: 1.0,
+  canopyA: '#27412e', canopyB: '#1d3325', trunk: '#25262c', lit: 0.42, bloom: 0.30, stars: 1.0, lamp: 1.0,
 };
 
 // lerpable registry: every colour/uniform that changes between day and night
@@ -1226,9 +1226,9 @@ function applyAll(t, r = rainNow) {
   buildingUniforms.uRain.value = r;
 
   if (bloomPass) {
-    // Boost subtle HDR bloom at night & in Night-Rain so wet puddles & US-101 traffic ribbons glow
-    const nightBloom = THREE.MathUtils.lerp(NIGHT.bloom, 0.58, r);
-    const dayBloom = THREE.MathUtils.lerp(DAY.bloom, 0.12, r);
+    // Subtle calibrated HDR bloom at night & in Night-Rain so wet puddles & US-101 traffic ribbons glow crisply
+    const nightBloom = THREE.MathUtils.lerp(NIGHT.bloom, 0.38, r);
+    const dayBloom = DAY.bloom;
     bloomPass.strength = THREE.MathUtils.lerp(dayBloom, nightBloom, t);
     bloomPass.enabled = bloomPass.strength > 0.02;
   }
@@ -1256,7 +1256,7 @@ function setupPost() {
     gtaoPass.blendIntensity = 0.85;
     composer.addPass(gtaoPass);
   }
-  bloomPass = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.0, 0.5, 0.86);
+  bloomPass = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.0, 0.36, 0.96);
   bloomPass.enabled = false;
   composer.addPass(bloomPass);
 

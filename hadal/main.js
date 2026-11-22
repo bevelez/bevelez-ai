@@ -118,9 +118,9 @@ const buoys = createBreadcrumbBuoys(scene, 24);
 const leviathans = createLeviathans(scene);
 
 const post = createAbyssalComposer(renderer, scene, camera, {
-  bloomStrength: 0.44,
-  bloomRadius: 0.56,
-  bloomThreshold: 0.86,
+  bloomStrength: 0.28,
+  bloomRadius: 0.38,
+  bloomThreshold: 1.02,
   glassDistort: 0.088,
   condensation: 0.52,
 });

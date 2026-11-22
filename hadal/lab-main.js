@@ -78,9 +78,9 @@ for (let i = 0; i < 10; i++) {
 }
 
 const post = createAbyssalComposer(renderer, scene, camera, {
-  bloomStrength: 0.44,
-  bloomRadius: 0.56,
-  bloomThreshold: 0.85,
+  bloomStrength: 0.28,
+  bloomRadius: 0.38,
+  bloomThreshold: 1.02,
   glassDistort: 0.045,
   condensation: 0.28,
 });

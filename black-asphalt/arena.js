@@ -532,7 +532,7 @@ export function createBrutalistArena(renderer, scene) {
     envMapIntensity: 1.35
   });
   const sodiumEmissiveMat = new THREE.MeshBasicMaterial({
-    color: new THREE.Color(4.8, 2.35, 0.68)
+    color: new THREE.Color(2.1, 1.15, 0.38)
   });
   const hazardCollarMat = new THREE.MeshStandardMaterial({
     color: 0xd48e1a,
@@ -795,8 +795,8 @@ export function createBrutalistArena(renderer, scene) {
         float mist = 0.82 + 0.18 * sin(vWorldPos.y * 0.85 + uTime * 3.8 + vWorldPos.x * 0.35);
         // Distance fade to keep horizon clean
         float distFade = smoothstep(135.0, 18.0, length(cameraPosition - vWorldPos));
-        float alpha = edge * vert * mist * distFade * (0.085 + 0.055 * uWetness);
-        vec3 col = mix(vec3(1.15, 0.56, 0.16), vec3(1.45, 0.88, 0.38), vUv.y);
+        float alpha = edge * vert * mist * distFade * (0.048 + 0.032 * uWetness);
+        vec3 col = mix(vec3(0.92, 0.44, 0.12), vec3(1.12, 0.66, 0.26), vUv.y);
         gl_FragColor = vec4(col * alpha, alpha);
       }
     `
@@ -856,11 +856,11 @@ export function createBrutalistArena(renderer, scene) {
   scene.add(shardMesh);
 
   const MAX_SPARKS = 240;
-  const sparkGeo = new THREE.BoxGeometry(0.085, 0.085, 1.0);
+  const sparkGeo = new THREE.BoxGeometry(0.048, 0.048, 0.82);
   const sparkMat = new THREE.MeshBasicMaterial({
     color: 0xffffff,
     transparent: true,
-    opacity: 0.96,
+    opacity: 0.88,
     blending: THREE.AdditiveBlending,
     depthWrite: false
   });
@@ -900,7 +900,7 @@ export function createBrutalistArena(renderer, scene) {
         float soft = pow(1.0 - r2, 1.85);
         // Detect bright fire/nitro vs smoke/spray via luminance
         float lum = max(vColor.r, max(vColor.g, vColor.b));
-        float alpha = soft * (lum > 1.2 ? 0.82 : 0.44);
+        float alpha = soft * (lum > 1.2 ? 0.56 : 0.24);
         gl_FragColor = vec4(vColor, alpha);
       }
     `
@@ -912,9 +912,9 @@ export function createBrutalistArena(renderer, scene) {
 
   // HDR Flak Autocannon Tracer Bolts
   const MAX_TRACERS = 48;
-  const tracerGeo = new THREE.BoxGeometry(0.14, 0.14, 2.8);
+  const tracerGeo = new THREE.BoxGeometry(0.11, 0.11, 2.4);
   const tracerMat = new THREE.MeshBasicMaterial({
-    color: new THREE.Color(6.2, 2.85, 0.65),
+    color: new THREE.Color(2.8, 1.35, 0.36),
     blending: THREE.AdditiveBlending,
     transparent: true,
     depthWrite: false
@@ -928,7 +928,7 @@ export function createBrutalistArena(renderer, scene) {
   const MAX_CORES = 12;
   const coreGeo = createOverchargeCoreGeo();
   const coreMat = new THREE.MeshBasicMaterial({
-    color: new THREE.Color(4.2, 2.2, 0.35)
+    color: new THREE.Color(2.2, 1.25, 0.25)
   });
   const coreMesh = new THREE.InstancedMesh(coreGeo, coreMat, MAX_CORES);
   coreMesh.frustumCulled = false;

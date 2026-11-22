@@ -310,7 +310,7 @@ try {
     renderPass = new RenderPass(scene, camera);
     composer.addPass(renderPass);
 
-    bloomPass = new UnrealBloomPass(new THREE.Vector2(initVp.w, initVp.h), 0.62, 0.46, 0.72);
+    bloomPass = new UnrealBloomPass(new THREE.Vector2(initVp.w, initVp.h), 0.32, 0.34, 0.96);
     composer.addPass(bloomPass);
 
     shockwavePass = new ShaderPass(createOctetShockwaveShader(THREE));
@@ -977,9 +977,9 @@ function updateBloomAndSpectrum(state, beatPhase) {
 
   if (bloomPass) {
     bloomPass.strength = clamp(
-      0.56 + 0.18 * beatPulse + (isOverdrive ? 0.32 : 0) + (isTransition ? 0.14 : 0),
-      0.42,
-      1.28
+      0.30 + 0.10 * beatPulse + (isOverdrive ? 0.14 : 0) + (isTransition ? 0.08 : 0),
+      0.26,
+      0.54
     );
   }
   if (renderer && 'toneMappingExposure' in renderer) {

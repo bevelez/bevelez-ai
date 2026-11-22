@@ -796,7 +796,7 @@ export class CanyonTerrainSystem {
     this.monolithEmissiveMat = new THREE.MeshStandardMaterial({
       color: 0xffb347,
       emissive: 0xff8c24,
-      emissiveIntensity: 3.4,
+      emissiveIntensity: 1.85,
       roughness: 0.25,
       metalness: 0.1,
     });
@@ -868,10 +868,10 @@ export class CanyonTerrainSystem {
       // Vertical golden dust/thermal flare columns rising 230m into the golden sky
       const sectorCol =
         c.sectorIndex === 0
-          ? new THREE.Color(1.85, 0.95, 0.35)
+          ? new THREE.Color(1.22, 0.64, 0.24)
           : c.sectorIndex === 1
-            ? new THREE.Color(2.1, 0.55, 0.22)
-            : new THREE.Color(0.55, 1.55, 2.2);
+            ? new THREE.Color(1.38, 0.38, 0.16)
+            : new THREE.Color(0.36, 1.05, 1.48);
 
       const flareMat = new THREE.ShaderMaterial({
         vertexShader: FLARE_VERT,

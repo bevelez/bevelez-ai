@@ -355,8 +355,8 @@ try {
   renderPass = new RenderPass(scene, camera);
   composer.addPass(renderPass);
 
-  // Subtle HDR bloom tuned so neon grind rails, beacons & thrusters pop without washing out buildings
-  bloomPass = new UnrealBloomPass(new THREE.Vector2(initW, initH), 0.40, 0.42, 0.88);
+  // Crisp selective HDR bloom tuned so neon grind rails, beacons & thrusters pop without washing out buildings
+  bloomPass = new UnrealBloomPass(new THREE.Vector2(initW, initH), 0.28, 0.34, 0.98);
   composer.addPass(bloomPass);
 
   // Single merged ink-edge/cel-rim accent & beat-synced radial boost speed-lines ShaderPass

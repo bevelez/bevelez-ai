@@ -1,0 +1,863 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>WHITEPINE: POWDER RUN — Tape No. 16 · bevelez.ai</title>
+  <meta name="description" content="Tape No. 16: WHITEPINE: POWDER RUN — Hyper-realistic zero-Blender 3D Alpine Snow Forest Snowmobile Game with Nishita alpenglow twilight, deformable snow track trenches, frozen creek ice drifts, billowing powder roostertails, and blizzard pine slalom at 60fps." />
+  <meta name="theme-color" content="#0e1b2e" />
+  <link rel="canonical" href="https://bevelez.ai/whitepine.html" />
+
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="bevelez.ai" />
+  <meta property="og:title" content="WHITEPINE: POWDER RUN — Tape No. 16 · 3D Alpine Snowmobile Game" />
+  <meta property="og:description" content="Zero Blender. Zero 3D models. Zero textures. Carve a procedural backcountry turbo sled through snow-laden alpine pines, deform live powder trenches, slide across cracked frozen creeks, and survive escalating timberline whiteouts at 60fps." />
+  <meta property="og:url" content="https://bevelez.ai/whitepine.html" />
+  <meta property="og:image" content="https://bevelez.ai/assets/og-cover.jpg" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:site" content="@bevelez" />
+  <meta name="twitter:title" content="WHITEPINE: POWDER RUN — Zero-Blender Alpine Snow Forest Snowmobile Game" />
+  <meta name="twitter:description" content="Pure-code Three.js + GLSL alpine snowmobile descent: deformable snow track trenches, sparkling ice-crystal snow, frozen creek ice-drifts, volumetric LED beams & falling blizzard snow." />
+  <meta name="twitter:image" content="https://bevelez.ai/assets/og-cover.jpg" />
+
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%2316325c'/%3E%3Cstop offset='0.65' stop-color='%234c6c9a'/%3E%3Cstop offset='1' stop-color='%23eb9f7a'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='14' fill='url(%23g)'/%3E%3Ccircle cx='46' cy='18' r='6' fill='%23ffd2a4' fill-opacity='0.9'/%3E%3Cpolygon points='22,12 36,36 28,36 39,52 5,52 16,36 8,36' fill='%23143326' stroke='%23dce8f7' stroke-width='2' stroke-linejoin='round'/%3E%3Cpath d='M36 52 Q44 42 54 38' fill='none' stroke='%23ff621c' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E" />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+
+  <style>
+    :root {
+      --bg: #0e1b2e;
+      --glass: rgba(11, 20, 34, 0.56);
+      --glass-strong: rgba(10, 18, 30, 0.82);
+      --border: rgba(208, 228, 250, 0.22);
+      --border-strong: rgba(255, 166, 98, 0.58);
+      --ink: #f1f6fc;
+      --muted: rgba(212, 226, 244, 0.72);
+      --flare: #ff6b22;
+      --amber: #ffbe6e;
+      --ice: #6de2ff;
+      --warn: #ff4738;
+      --display: 'Chakra Petch', sans-serif;
+      --sans: 'Space Grotesk', -apple-system, BlinkMacSystemFont, sans-serif;
+      --mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: var(--sans);
+      -webkit-font-smoothing: antialiased;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: none;
+    }
+
+    #stage {
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+    }
+
+    #stage canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* HUD Shell */
+    #hud-root {
+      position: fixed;
+      inset: 0;
+      z-index: 10;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 16px 20px 20px;
+      transition: opacity 0.24s ease;
+    }
+
+    #hud-root.hud-hidden {
+      opacity: 0;
+    }
+
+    #hud-root.hud-hidden * {
+      pointer-events: none !important;
+    }
+
+    #hud-root.attract-mode .hud-center,
+    #hud-root.attract-mode .hud-bottom {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .hud-center,
+    .hud-bottom {
+      transition: opacity 0.28s ease;
+    }
+
+    .glass {
+      background: var(--glass);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid var(--border);
+    }
+
+    /* Top Bar */
+    .hud-top {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: start;
+      gap: 12px;
+    }
+
+    .top-left,
+    .top-right {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      flex-wrap: wrap;
+    }
+
+    .top-right {
+      justify-content: flex-end;
+    }
+
+    .pill {
+      pointer-events: auto;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 11px;
+      border-radius: 999px;
+      background: var(--glass);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid var(--border);
+      color: var(--ink);
+      text-decoration: none;
+      font-family: var(--mono);
+      font-size: 10.5px;
+      font-weight: 600;
+      letter-spacing: 0.07em;
+      text-transform: uppercase;
+      cursor: pointer;
+      transition: border-color 0.16s ease, background 0.16s ease, color 0.16s ease;
+    }
+
+    .pill:hover {
+      background: var(--glass-strong);
+      border-color: var(--border-strong);
+      color: var(--amber);
+    }
+
+    .pill.active {
+      border-color: rgba(109, 226, 255, 0.72);
+      color: var(--ice);
+      background: rgba(12, 32, 52, 0.78);
+    }
+
+    .pill.muted {
+      color: var(--muted);
+    }
+
+    .tape-tag {
+      padding: 6px 11px;
+      border-radius: 999px;
+      font-family: var(--mono);
+      font-size: 10.5px;
+      font-weight: 600;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--amber);
+    }
+
+    #surface-tag {
+      padding: 5px 10px;
+      border-radius: 999px;
+      font-family: var(--mono);
+      font-size: 10px;
+      font-weight: 600;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: #d6e9ff;
+      transition: border-color 0.2s ease, color 0.2s ease, background 0.2s ease;
+    }
+
+    #surface-tag[data-state="ice"] {
+      border-color: rgba(109, 226, 255, 0.72);
+      color: var(--ice);
+      background: rgba(10, 38, 60, 0.76);
+    }
+
+    #surface-tag[data-state="drift"] {
+      border-color: rgba(255, 134, 56, 0.72);
+      color: var(--amber);
+    }
+
+    #surface-tag[data-state="air"] {
+      border-color: rgba(255, 208, 128, 0.85);
+      color: #fff2cc;
+      background: rgba(54, 34, 14, 0.72);
+    }
+
+    /* Center Telemetry Strip */
+    .hud-center {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .telemetry-bar {
+      display: flex;
+      align-items: stretch;
+      gap: 2px;
+      border-radius: 10px;
+      overflow: hidden;
+    }
+
+    .t-cell {
+      padding: 7px 14px;
+      min-width: 96px;
+      text-align: center;
+      border-right: 1px solid rgba(208, 228, 250, 0.12);
+    }
+
+    .t-cell:last-child {
+      border-right: none;
+    }
+
+    .t-label {
+      font-family: var(--mono);
+      font-size: 9px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 1px;
+    }
+
+    .t-val {
+      font-family: var(--display);
+      font-size: 24px;
+      font-weight: 700;
+      line-height: 1.05;
+      letter-spacing: 0.03em;
+      color: var(--ink);
+    }
+
+    .t-val.urgent {
+      color: var(--warn);
+      text-shadow: 0 0 14px rgba(255, 71, 56, 0.65);
+    }
+
+    .t-val.hot {
+      color: var(--amber);
+      text-shadow: 0 0 12px rgba(255, 152, 64, 0.58);
+    }
+
+    .mult-track {
+      width: 100%;
+      height: 3px;
+      margin-top: 4px;
+      background: rgba(255, 255, 255, 0.12);
+      border-radius: 2px;
+      overflow: hidden;
+    }
+
+    #mult-fill {
+      width: 0%;
+      height: 100%;
+      background: linear-gradient(90deg, var(--flare), var(--amber));
+      transition: width 0.08s linear;
+    }
+
+    .gate-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 4px 12px;
+      border-radius: 999px;
+      font-family: var(--mono);
+      font-size: 10.5px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      color: #ffd9b0;
+      border-color: rgba(255, 128, 52, 0.38);
+    }
+
+    #gate-arrow {
+      display: inline-block;
+      color: var(--flare);
+      font-size: 12px;
+      transition: transform 0.08s linear;
+    }
+
+    /* Floating Action Callout */
+    #callout-box {
+      position: fixed;
+      top: 112px;
+      left: 50%;
+      transform: translate(-50%, -8px);
+      z-index: 12;
+      pointer-events: none;
+      text-align: center;
+      padding: 8px 18px;
+      border-radius: 8px;
+      background: rgba(11, 20, 34, 0.72);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 1px solid rgba(255, 166, 98, 0.42);
+      opacity: 0;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+    }
+
+    #callout-box.visible {
+      opacity: 1;
+      transform: translate(-50%, 0);
+    }
+
+    #callout-box[data-tone="ice"] {
+      border-color: rgba(109, 226, 255, 0.65);
+    }
+
+    #callout-box[data-tone="warn"] {
+      border-color: rgba(255, 71, 56, 0.72);
+    }
+
+    #callout-title {
+      font-family: var(--display);
+      font-size: 19px;
+      font-weight: 700;
+      letter-spacing: 0.09em;
+      text-transform: uppercase;
+      color: var(--amber);
+    }
+
+    #callout-box[data-tone="ice"] #callout-title {
+      color: var(--ice);
+    }
+
+    #callout-box[data-tone="warn"] #callout-title {
+      color: var(--warn);
+    }
+
+    #callout-sub {
+      font-family: var(--mono);
+      font-size: 10px;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-top: 1px;
+    }
+
+    /* Bottom Telemetry */
+    .hud-bottom {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .controls-legend {
+      padding: 8px 13px;
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      font-family: var(--mono);
+      font-size: 10px;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+    }
+
+    .kbd {
+      display: inline-block;
+      padding: 2px 5px;
+      margin-right: 4px;
+      border-radius: 3px;
+      background: rgba(255, 255, 255, 0.11);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      color: var(--ink);
+      font-weight: 700;
+    }
+
+    .speedo-card {
+      padding: 10px 16px;
+      border-radius: 10px;
+      min-width: 176px;
+    }
+
+    .speed-row {
+      display: flex;
+      align-items: baseline;
+      justify-content: flex-end;
+      gap: 6px;
+    }
+
+    #speed-val {
+      font-family: var(--display);
+      font-size: 38px;
+      font-weight: 700;
+      line-height: 0.95;
+      letter-spacing: 0.02em;
+      color: var(--ink);
+    }
+
+    .speed-unit {
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.12em;
+      color: var(--amber);
+    }
+
+    .boost-row {
+      margin-top: 8px;
+    }
+
+    .boost-head {
+      display: flex;
+      justify-content: space-between;
+      font-family: var(--mono);
+      font-size: 9px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+
+    .boost-track {
+      width: 100%;
+      height: 6px;
+      border-radius: 3px;
+      background: rgba(255, 255, 255, 0.12);
+      overflow: hidden;
+    }
+
+    #boost-fill {
+      width: 78%;
+      height: 100%;
+      background: linear-gradient(90deg, var(--ice), var(--amber), var(--flare));
+      transition: width 0.06s linear;
+    }
+
+    /* Frame-0 Attract Overlay (sleek editorial card docked lower-left so sled, roostertail & pine valley shine!) */
+    #attract-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 20;
+      display: flex;
+      align-items: flex-end;
+      justify-content: flex-start;
+      padding: 24px 24px 28px;
+      pointer-events: none;
+      transition: opacity 0.35s ease, transform 0.35s ease;
+    }
+
+    #attract-overlay.hidden {
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(14px);
+    }
+
+    .attract-card {
+      pointer-events: auto;
+      width: min(410px, 90vw);
+      padding: 18px 22px 20px;
+      border-radius: 14px;
+      background: rgba(9, 17, 30, 0.64);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(226, 238, 252, 0.24);
+      box-shadow: 0 20px 54px rgba(4, 10, 20, 0.52);
+      text-align: left;
+    }
+
+    .attract-kicker {
+      font-family: var(--mono);
+      font-size: 10px;
+      font-weight: 600;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--amber);
+      margin-bottom: 5px;
+    }
+
+    .attract-title {
+      font-family: var(--display);
+      font-size: clamp(24px, 3.4vw, 34px);
+      font-weight: 700;
+      line-height: 1.04;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: #f6faff;
+    }
+
+    .attract-sub {
+      margin-top: 8px;
+      font-size: 12.5px;
+      line-height: 1.46;
+      color: var(--muted);
+    }
+
+    .attract-actions {
+      margin-top: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: flex-start;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .cta-btn {
+      appearance: none;
+      border: none;
+      padding: 12px 30px;
+      border-radius: 999px;
+      background: linear-gradient(135deg, #ff6d24, #ff9d42);
+      color: #09111c;
+      font-family: var(--display);
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      cursor: pointer;
+      box-shadow: 0 10px 28px rgba(255, 107, 34, 0.4);
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .cta-btn:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 14px 34px rgba(255, 122, 48, 0.55);
+    }
+
+    .attract-hint {
+      margin-top: 12px;
+      font-family: var(--mono);
+      font-size: 10px;
+      letter-spacing: 0.09em;
+      text-transform: uppercase;
+      color: rgba(212, 226, 244, 0.6);
+    }
+
+    /* End-of-Run Alpine Rank Debrief Card */
+    #debrief-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 25;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: rgba(7, 14, 24, 0.52);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      transition: opacity 0.3s ease;
+    }
+
+    #debrief-overlay.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .debrief-card {
+      width: min(500px, 94vw);
+      padding: 26px 28px;
+      border-radius: 14px;
+      background: rgba(10, 19, 32, 0.88);
+      border: 1px solid rgba(255, 174, 106, 0.38);
+      box-shadow: 0 28px 72px rgba(3, 8, 16, 0.68);
+      text-align: center;
+    }
+
+    #rank-badge {
+      display: inline-block;
+      padding: 5px 14px;
+      border-radius: 999px;
+      background: rgba(255, 107, 34, 0.18);
+      border: 1px solid rgba(255, 146, 72, 0.58);
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--amber);
+    }
+
+    .debrief-heading {
+      margin-top: 10px;
+      font-family: var(--mono);
+      font-size: 10px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    #debrief-score {
+      font-family: var(--display);
+      font-size: 46px;
+      font-weight: 700;
+      line-height: 1.05;
+      color: #ffffff;
+      margin-top: 2px;
+    }
+
+    .debrief-grid {
+      margin-top: 18px;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+
+    .d-stat {
+      padding: 10px 8px;
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(208, 228, 250, 0.12);
+    }
+
+    .d-label {
+      font-family: var(--mono);
+      font-size: 9px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    .d-val {
+      margin-top: 3px;
+      font-family: var(--display);
+      font-size: 20px;
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    .debrief-actions {
+      margin-top: 20px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    /* Mobile Touch Controls */
+    .touch-controls {
+      display: none;
+      position: fixed;
+      bottom: 20px;
+      left: 16px;
+      right: 16px;
+      z-index: 15;
+      justify-content: space-between;
+      pointer-events: none;
+    }
+
+    .touch-group {
+      display: flex;
+      gap: 10px;
+      pointer-events: auto;
+    }
+
+    .touch-btn {
+      width: 58px;
+      height: 58px;
+      border-radius: 50%;
+      background: rgba(11, 20, 34, 0.64);
+      border: 1px solid rgba(208, 228, 250, 0.34);
+      color: var(--ink);
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+    }
+
+    @media (pointer: coarse), (max-width: 780px) {
+      .controls-legend {
+        display: none;
+      }
+      .touch-controls {
+        display: flex;
+      }
+      .hud-top {
+        grid-template-columns: 1fr;
+      }
+      .top-right {
+        justify-content: flex-start;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="stage"></div>
+
+  <!-- Minimal Frosted-Glass Alpine HUD -->
+  <div id="hud-root" class="attract-mode">
+    <header class="hud-top">
+      <div class="top-left">
+        <a class="pill" href="./vault.html">← Archive</a>
+        <span class="glass tape-tag">No. 16 · WHITEPINE</span>
+        <span id="surface-tag" class="glass" data-state="snow">ALPINE POWDER</span>
+      </div>
+
+      <div class="hud-center">
+        <div class="glass telemetry-bar">
+          <div class="t-cell">
+            <div class="t-label">TIME</div>
+            <div id="timer-val" class="t-val">60.0</div>
+          </div>
+          <div class="t-cell">
+            <div class="t-label">SCORE</div>
+            <div id="score-val" class="t-val">0</div>
+          </div>
+          <div class="t-cell">
+            <div class="t-label">SLALOM</div>
+            <div id="mult-val" class="t-val">1×</div>
+            <div class="mult-track"><div id="mult-fill"></div></div>
+          </div>
+        </div>
+        <div class="glass gate-pill">
+          <span id="gate-arrow">▲</span>
+          <span>NEXT FLARE GATE</span>
+          <strong id="gate-dist-val">92m</strong>
+        </div>
+      </div>
+
+      <div class="top-right">
+        <button id="cam-btn" class="pill" type="button">CAM: POWDER CHASE [C]</button>
+        <button id="weather-btn" class="pill" type="button">WX: ALPENGLOW [B]</button>
+        <button id="audio-btn" class="pill" type="button">AUDIO: ON [M]</button>
+        <button id="hud-btn" class="pill" type="button">HUD [H]</button>
+        <button id="restart-btn" class="pill" type="button">RESTART [R]</button>
+      </div>
+    </header>
+
+    <footer class="hud-bottom">
+      <div class="glass controls-legend">
+        <span><span class="kbd">WASD</span>Carve</span>
+        <span><span class="kbd">SPACE</span>Powder Drift</span>
+        <span><span class="kbd">SHIFT</span>Turbo Surge</span>
+        <span><span class="kbd">C</span>Helmet FPV</span>
+        <span><span class="kbd">B</span>Blizzard</span>
+        <span><span class="kbd">H</span>Clean Clip</span>
+      </div>
+
+      <div class="glass speedo-card">
+        <div class="speed-row">
+          <span id="speed-val">086</span>
+          <span class="speed-unit">KM/H</span>
+        </div>
+        <div class="boost-row">
+          <div class="boost-head">
+            <span>TURBO SURGE</span>
+            <span>SHIFT</span>
+          </div>
+          <div class="boost-track"><div id="boost-fill"></div></div>
+        </div>
+      </div>
+    </footer>
+
+    <!-- Live Action Callout Banner (inside #hud-root so [H] hides 100% of HUD!) -->
+    <div id="callout-box" data-tone="amber">
+      <div id="callout-title">PINE SLALOM 3×</div>
+      <div id="callout-sub">+960 PTS · SNOW DUMPED</div>
+    </div>
+  </div>
+
+  <!-- Frame-0 Attract Overlay (unobstructed live powder descent) -->
+  <section id="attract-overlay" aria-label="Whitepine Powder Run Intro">
+    <div class="attract-card">
+      <div class="attract-kicker">CASSETTE NO. 16 · ZERO-BLENDER ALPINE DESCENT</div>
+      <h1 class="attract-title">WHITEPINE: POWDER RUN</h1>
+      <p class="attract-sub">
+        Carve fresh backcountry trenches down an alpenglow pine valley. Thread snow-laden spruces for 8× slalom multipliers, drift across cracked frozen creeks, and blast through orange timberline flare gates as the blizzard closes in.
+      </p>
+      <div class="attract-actions">
+        <button id="drop-in-btn" class="cta-btn" type="button">DROP IN</button>
+      </div>
+      <div class="attract-hint">PRESS ANY KEY OR CLICK DROP IN · [C] HELMET FPV · [B] WEATHER · [H] CLEAN HUD</div>
+    </div>
+  </section>
+
+  <!-- 60-Second Alpine Rank Debrief Card -->
+  <section id="debrief-overlay" class="hidden" aria-label="Alpine Run Debrief">
+    <div class="debrief-card">
+      <span id="rank-badge">BACKCOUNTRY ACE</span>
+      <div class="debrief-heading">60-SECOND POWDER RUN COMPLETE</div>
+      <div id="debrief-score">28,450</div>
+
+      <div class="debrief-grid">
+        <div class="d-stat">
+          <div class="d-label">DISTANCE</div>
+          <div id="debrief-dist" class="d-val">2.14 km</div>
+        </div>
+        <div class="d-stat">
+          <div class="d-label">TOP SPEED</div>
+          <div id="debrief-speed" class="d-val">168 km/h</div>
+        </div>
+        <div class="d-stat">
+          <div class="d-label">FLARE GATES</div>
+          <div id="debrief-gates" class="d-val">18</div>
+        </div>
+        <div class="d-stat">
+          <div class="d-label">PINE SLALOMS</div>
+          <div id="debrief-slaloms" class="d-val">14</div>
+        </div>
+        <div class="d-stat">
+          <div class="d-label">BEST AIR</div>
+          <div id="debrief-air" class="d-val">1.42s</div>
+        </div>
+        <div class="d-stat">
+          <div class="d-label">PEAK MULT</div>
+          <div id="debrief-mult" class="d-val">7×</div>
+        </div>
+      </div>
+
+      <div class="debrief-actions">
+        <button id="debrief-restart-btn" class="cta-btn" type="button">RUN IT BACK [R]</button>
+        <a class="pill" href="./vault.html">← BACK TO ARCHIVE</a>
+      </div>
+    </div>
+  </section>
+
+  <!-- Touch Controls for Mobile -->
+  <div class="touch-controls">
+    <div class="touch-group">
+      <button id="touch-left" class="touch-btn" type="button">◀</button>
+      <button id="touch-right" class="touch-btn" type="button">▶</button>
+    </div>
+    <div class="touch-group">
+      <button id="touch-drift" class="touch-btn" type="button">CRV</button>
+      <button id="touch-turbo" class="touch-btn" type="button">TRB</button>
+    </div>
+  </div>
+
+  <script type="module" src="./whitepine/main.js"></script>
+</body>
+</html>

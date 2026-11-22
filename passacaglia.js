@@ -631,9 +631,9 @@ composer.addPass(new RenderPass(scene, camera));
 const bloomScale = isMobileDevice ? 0.5 : 0.75;
 const bloomPass = new UnrealBloomPass(
   new THREE.Vector2(Math.floor(window.innerWidth * bloomScale), Math.floor(window.innerHeight * bloomScale)),
-  0.46,
-  0.42,
-  0.52
+  0.32,
+  0.36,
+  0.82
 );
 composer.addPass(bloomPass);
 composer.addPass(new OutputPass());
@@ -1784,7 +1784,7 @@ function animate(now) {
   mirrorFloor.material.uniforms.uTime.value = timeSec;
   mirrorFloor.material.uniforms.uEnergy.value = energy;
   mirrorFloor.material.uniforms.uLensBlend.value = lensBlend;
-  bloomPass.strength = 0.44 + energy * 0.22 + lensBlend * 0.08;
+  bloomPass.strength = 0.30 + energy * 0.14 + lensBlend * 0.05;
 
   controls.update();
   composer.render();

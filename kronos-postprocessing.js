@@ -422,13 +422,13 @@ export function initPostProcessing(renderer, scene, camera, width, height, optio
 
   const bloomPass = new UnrealBloomPass(
     new THREE.Vector2(w, h),
-    0.35,
-    0.40,
-    0.88
+    0.28,
+    0.34,
+    0.95
   );
-  bloomPass.threshold = 0.88;
-  bloomPass.strength = 0.35;
-  bloomPass.radius = 0.40;
+  bloomPass.threshold = 0.95;
+  bloomPass.strength = 0.28;
+  bloomPass.radius = 0.34;
   bloomPass.enabled = !isLowTier;
   composer.addPass(bloomPass);
 

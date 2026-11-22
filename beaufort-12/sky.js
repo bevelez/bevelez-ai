@@ -320,7 +320,7 @@ vec3 evalAtmosphere(vec3 dir, vec3 sunDir) {
   // Mie forward scattering halo + golden sunset horizon bloom
   float mieWide = pow(sunAlign, 5.0) * 0.45 * midCurve;
   float mieTight = pow(sunAlign, 48.0) * 0.85;
-  float sunDisk = smoothstep(0.99915, 0.99975, dot(dir, sunDir)) * 8.0 * smoothstep(-0.02, 0.03, sunDir.y);
+  float sunDisk = smoothstep(0.99915, 0.99975, dot(dir, sunDir)) * 3.8 * smoothstep(-0.02, 0.03, sunDir.y);
 
   float clearFactor = 1.0 - uStormIntensity * 0.62;
   col += uSunColor * (mieWide + mieTight) * sunVis * (0.45 + 0.55 * clearFactor);
@@ -1257,9 +1257,9 @@ export function createStormComposer(renderer, scene, camera) {
   // Selective bloom on HDR flares, lightning, nav strobes & fierce sun speculars only
   const bloomPass = new UnrealBloomPass(
     new THREE.Vector2(Math.max(1, Math.floor(size.x * 0.5)), Math.max(1, Math.floor(size.y * 0.5))),
-    0.32, // crisp cinematic strength
-    0.46, // tighter halo radius
-    1.18  // strict HDR-only threshold
+    0.26, // calibrated crisp strength without sunset haze
+    0.34, // tight optical halo radius
+    1.22  // strict HDR-only threshold
   );
   composer.addPass(bloomPass);
 

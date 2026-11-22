@@ -115,8 +115,8 @@ void main() {
   float tipFade = smoothstep(0.0, 0.12, vUv.y) * (1.0 - smoothstep(0.75, 1.0, vUv.y));
   float alpha = (0.28 + 0.58 * (scroll * 0.6 + mist * 0.4)) * edge * tipFade * uIntensity;
 
-  vec3 coreCol = mix(vec3(0.25, 1.35, 2.35), vec3(1.45, 2.6, 3.2), scroll * (1.0 - vUv.y * 0.45));
-  gl_FragColor = vec4(coreCol, clamp(alpha, 0.0, 0.82));
+  vec3 coreCol = mix(vec3(0.16, 0.85, 1.45), vec3(0.85, 1.55, 1.95), scroll * (1.0 - vUv.y * 0.45));
+  gl_FragColor = vec4(coreCol, clamp(alpha * 0.68, 0.0, 0.60));
 }
 `;
 
@@ -261,31 +261,31 @@ export class ExpeditionCrawler {
       transparent: true,
       opacity: 0.82,
     });
-    // Cool-white 6500K LED roof lightbar & headlights (crisp selective HDR)
+    // Cool-white 6500K LED roof lightbar & headlights (crisp selective HDR without white blowout)
     this.matHeadlight = new THREE.MeshStandardMaterial({
       color: 0xffffff,
-      emissive: new THREE.Color(2.2, 2.5, 3.0),
+      emissive: new THREE.Color(1.55, 1.72, 1.98),
       emissiveIntensity: 1.0,
       roughness: 0.1,
     });
     // Glowing rear thermal vents (pulses with throttle & diff-lock heat without blowing out louver detail)
     this.matRearVent = new THREE.MeshStandardMaterial({
       color: 0x1a0603,
-      emissive: new THREE.Color(1.9, 0.42, 0.06),
-      emissiveIntensity: 0.72,
+      emissive: new THREE.Color(1.65, 0.38, 0.06),
+      emissiveIntensity: 0.68,
       roughness: 0.35,
     });
     // Crimson rear brake/taillight strips
     this.matTaillight = new THREE.MeshStandardMaterial({
       color: 0x3a0404,
-      emissive: new THREE.Color(2.2, 0.12, 0.05),
-      emissiveIntensity: 0.95,
+      emissive: new THREE.Color(1.85, 0.12, 0.05),
+      emissiveIntensity: 0.90,
       roughness: 0.22,
     });
     // Pressurized Cryo-Foam turret cyan pressure indicator
     this.matCryoGlow = new THREE.MeshStandardMaterial({
       color: 0x14384a,
-      emissive: new THREE.Color(0.55, 2.9, 4.5),
+      emissive: new THREE.Color(0.35, 1.75, 2.55),
       emissiveIntensity: 1.0,
       roughness: 0.18,
     });

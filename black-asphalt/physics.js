@@ -263,11 +263,11 @@ export function createCombatSimulation(scene, arena, asphalt, callbacks = {}) {
       sp.len = 0.55 + Math.random() * 1.15;
       if (hot) {
         const w = Math.random();
-        sp.r = 5.5 + w * 2.5;
-        sp.g = 1.9 + w * 2.2;
-        sp.b = 0.35 + w * 0.85;
+        sp.r = 2.6 + w * 1.2;
+        sp.g = 1.05 + w * 0.95;
+        sp.b = 0.22 + w * 0.42;
       } else {
-        sp.r = 2.6; sp.g = 3.2; sp.b = 4.6;
+        sp.r = 1.5; sp.g = 1.9; sp.b = 2.6;
       }
     }
   }
@@ -601,9 +601,9 @@ export function createCombatSimulation(scene, arena, asphalt, callbacks = {}) {
         Math.cos(a) * 4.5,
         3.0 + Math.random() * 5.2,
         Math.sin(a) * 4.5,
-        1.2, isFire ? 4.8 : 6.4,
-        isFire ? 3.8 : 0.14, isFire ? 1.35 : 0.14, isFire ? 0.25 : 0.16,
-        isFire ? 0.65 : 1.35
+        1.2, isFire ? 4.2 : 5.8,
+        isFire ? 2.2 : 0.14, isFire ? 0.78 : 0.14, isFire ? 0.16 : 0.16,
+        isFire ? 0.60 : 1.25
       );
     }
     asphalt.addRipple(v.x, v.z, 2.2);
@@ -866,8 +866,8 @@ export function createCombatSimulation(scene, arena, asphalt, callbacks = {}) {
           -v.vx * 0.15 + nlx * s * 2.2 + (Math.random() - 0.5) * 1.5,
           1.4 + Math.random() * 2.2,
           -v.vz * 0.15 + nlz * s * 2.2 + (Math.random() - 0.5) * 1.5,
-          0.55, 2.35,
-          0.52, 0.64, 0.78, 0.46
+          0.42, 1.55,
+          0.34, 0.42, 0.54, 0.36
         );
       }
     }
@@ -1554,11 +1554,11 @@ export function createCombatSimulation(scene, arena, asphalt, callbacks = {}) {
     if (!player.wrecked) {
       const fx = Math.sin(player.yaw);
       const fz = Math.cos(player.yaw);
-      asphalt.setDynamicLight(idx++, player.x + fx * 6.8, 1.2, player.z + fz * 6.8, 16.5, 1.9, 2.1, 2.55);
-      const brakeGlow = player.braking ? 3.8 : 1.1;
-      asphalt.setDynamicLight(idx++, player.x - fx * 3.1, 0.9, player.z - fz * 3.1, 9.5, brakeGlow, 0.14, 0.08);
+      asphalt.setDynamicLight(idx++, player.x + fx * 6.8, 1.2, player.z + fz * 6.8, 16.5, 1.45, 1.62, 1.95);
+      const brakeGlow = player.braking ? 2.1 : 0.85;
+      asphalt.setDynamicLight(idx++, player.x - fx * 3.1, 0.9, player.z - fz * 3.1, 9.5, brakeGlow, 0.12, 0.06);
       if (player.nitroActive) {
-        asphalt.setDynamicLight(idx++, player.x - fx * 3.8, 1.0, player.z - fz * 3.8, 13.0, 2.8, 1.45, 0.55);
+        asphalt.setDynamicLight(idx++, player.x - fx * 3.8, 1.0, player.z - fz * 3.8, 12.0, 1.7, 0.85, 0.32);
       }
     }
 

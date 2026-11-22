@@ -50,8 +50,8 @@ function createGhostIridescentMaterial() {
   return new THREE.ShaderMaterial({
     transparent: true,
     depthWrite: false,
-    blending: THREE.AdditiveBlending,
-    side: THREE.DoubleSide,
+    blending: THREE.NormalBlending,
+    side: THREE.FrontSide,
     uniforms: {
       uTime: { value: 0 },
       uOpacity: { value: 1.0 }
@@ -85,12 +85,12 @@ function createGhostIridescentMaterial() {
         float ndv = abs(dot(normalize(vNormalView), normalize(vViewDir)));
         float fresnel = pow(1.0 - clamp(ndv, 0.0, 1.0), 2.1);
         float shift = sin(ndv * 5.0 + uTime * 2.2 + vWorldPos.y * 0.6) * 0.5 + 0.5;
-        vec3 colA = vec3(0.45, 0.96, 1.0);
-        vec3 colB = vec3(1.0, 0.80, 0.44);
-        vec3 colC = vec3(0.66, 0.58, 1.0);
+        vec3 colA = vec3(0.38, 0.88, 0.96);
+        vec3 colB = vec3(0.95, 0.74, 0.42);
+        vec3 colC = vec3(0.58, 0.52, 0.94);
         vec3 irid = mix(mix(colA, colB, shift), colC, fresnel * 0.45);
-        float alpha = clamp(0.14 + fresnel * 0.82, 0.0, 0.92) * vis;
-        gl_FragColor = vec4(irid * (0.65 + fresnel * 1.45) * vis, alpha);
+        float alpha = clamp(0.14 + fresnel * 0.54, 0.0, 0.66) * vis;
+        gl_FragColor = vec4(irid * (0.68 + fresnel * 0.62), alpha);
       }
     `
   });

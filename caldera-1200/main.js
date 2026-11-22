@@ -105,8 +105,8 @@ void main() {
   float edge = pow(abs(dot(normalize(vNormal), normalize(vViewDir))), 1.35);
   float pulse = 0.72 + 0.28 * sin(vUv.y * 28.0 - uTime * 7.5);
   float fade = smoothstep(0.0, 0.06, vUv.y) * pow(1.0 - vUv.y, 1.4);
-  float alpha = edge * pulse * fade * uActive * 0.72;
-  gl_FragColor = vec4(uColor * (1.2 + pulse * 0.8), alpha);
+  float alpha = edge * pulse * fade * uActive * 0.52;
+  gl_FragColor = vec4(uColor * (0.85 + pulse * 0.45), alpha);
 }
 `;
 
@@ -211,8 +211,8 @@ function buildSeismicCores() {
 
     const coreMat = new THREE.MeshStandardMaterial({
       color: 0x24ffe0,
-      emissive: new THREE.Color(0.35, 3.6, 2.9),
-      emissiveIntensity: 1.25,
+      emissive: new THREE.Color(0.24, 2.1, 1.7),
+      emissiveIntensity: 1.1,
       metalness: 0.2,
       roughness: 0.12,
     });
@@ -233,7 +233,7 @@ function buildSeismicCores() {
 
     const beamUniforms = {
       uTime: { value: 0 },
-      uColor: { value: new THREE.Color(0.25, 3.2, 2.6) },
+      uColor: { value: new THREE.Color(0.16, 1.65, 1.35) },
       uActive: { value: 1.0 },
     };
     const beamMat = new THREE.ShaderMaterial({
@@ -349,8 +349,8 @@ function buildExtractionGate() {
   // Towering extraction sky beacon
   extractBeamUniforms = {
     uTime: { value: 0 },
-    uColor: { value: new THREE.Color(2.8, 1.6, 0.35) },
-    uActive: { value: 0.45 },
+    uColor: { value: new THREE.Color(1.65, 0.98, 0.24) },
+    uActive: { value: 0.42 },
   };
   const exBeamGeo = new THREE.CylinderGeometry(1.6, 5.2, 92, 18, 1, true);
   exBeamGeo.translate(0, 46, 0);

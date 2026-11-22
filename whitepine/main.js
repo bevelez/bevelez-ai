@@ -1,0 +1,1279 @@
+import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+
+import {
+  AlpineTerrainSystem,
+  WEATHER_PRESETS,
+  getTerrainInfo,
+  getTrailCenterX,
+  getTrailSlopeX,
+} from './terrain.js';
+import { AlpineForestSystem } from './forest.js';
+import { MountainSled } from './sled.js';
+import { AlpineSnowFXSystem } from './snow-fx.js';
+import { AlpineAudioEngine } from './audio.js';
+
+// -----------------------------------------------------------------------------
+// Merged Alpine Optics Final Pass:
+// ACESFilmic Tone Mapping + Linear->sRGB + Speed Vignette + Turbo CA +
+// Helmet/Windshield FPV Frost-Crystal & Snowflake Lens Rim + Anti-Banding Dither
+// -----------------------------------------------------------------------------
+
+const AlpineOpticsShader = {
+  uniforms: {
+    tDiffuse: { value: null },
+    uExposure: { value: 1.04 },
+    uSpeedNorm: { value: 0.0 },
+    uTurbo: { value: 0.0 },
+    uFpv: { value: 0.0 },
+    uBlizzard: { value: 0.45 },
+    uTime: { value: 0.0 },
+    uAspect: { value: 16 / 9 },
+  },
+  vertexShader: /* glsl */ `
+    varying vec2 vUv;
+    void main() {
+      vUv = uv;
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+    }
+  `,
+  fragmentShader: /* glsl */ `
+    uniform sampler2D tDiffuse;
+    uniform float uExposure;
+    uniform float uSpeedNorm;
+    uniform float uTurbo;
+    uniform float uFpv;
+    uniform float uBlizzard;
+    uniform float uTime;
+    uniform float uAspect;
+
+    varying vec2 vUv;
+
+    float hash21(vec2 p) {
+      p = fract(p * vec2(127.1, 311.7));
+      p += dot(p, p + 34.12);
+      return fract(p.x * p.y);
+    }
+
+    float noise2(vec2 p) {
+      vec2 i = floor(p);
+      vec2 f = fract(p);
+      vec2 u = f * f * (3.0 - 2.0 * f);
+      return mix(
+        mix(hash21(i), hash21(i + vec2(1.0, 0.0)), u.x),
+        mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), u.x),
+        u.y
+      );
+    }
+
+    float fbmFrost(vec2 p) {
+      float v = 0.0;
+      float a = 0.52;
+      mat2 rot = mat2(0.8, 0.6, -0.6, 0.8);
+      for (int i = 0; i < 4; i++) {
+        v += a * noise2(p);
+        p = rot * p * 2.15 + vec2(4.7, 9.2);
+        a *= 0.5;
+      }
+      return v;
+    }
+
+    vec3 acesFilmic(vec3 x) {
+      const float a = 2.51;
+      const float b = 0.03;
+      const float c = 2.43;
+      const float d = 0.59;
+      const float e = 0.14;
+      return clamp((x * (a * x + b)) / (x * (c * x + d) + e), 0.0, 1.0);
+    }
+
+    vec3 linearToSRGB(vec3 c) {
+      vec3 lo = c * 12.92;
+      vec3 hi = 1.055 * pow(max(c, vec3(0.0)), vec3(1.0 / 2.4)) - 0.055;
+      return mix(lo, hi, step(vec3(0.0031308), c));
+    }
+
+    void main() {
+      vec2 uv = vUv;
+      vec2 centered = uv - 0.5;
+      vec2 aspectP = vec2(centered.x * uAspect, centered.y);
+      float r2 = dot(centered, centered);
+      float rEdge = length(vec2(centered.x * 1.12, centered.y * 1.28));
+
+      // Subtle peripheral chromatic aberration during high-speed Turbo Surge
+      float caAmt = (0.0008 + uTurbo * 0.0042 + uSpeedNorm * 0.0012) * r2;
+      vec2 caOff = centered * caAmt;
+
+      // Subtle crystalline frost-crystal rim clinging ONLY to the outer 12-16% visor edge in Helmet FPV Cam
+      float frostMask = 0.0;
+      float frostCrystals = 0.0;
+      if (uFpv > 0.01) {
+        float edgeBand = smoothstep(0.54, 0.86, rEdge);
+        float fNoise = fbmFrost(aspectP * 8.5 + vec2(1.7, 3.3));
+        float fDetail = fbmFrost(aspectP * 28.0 + vec2(3.1, 1.7));
+        frostMask = smoothstep(0.28, 0.82, edgeBand * (0.62 + 0.58 * fNoise + 0.16 * uBlizzard)) * uFpv;
+        frostCrystals = smoothstep(0.58, 0.86, fDetail) * frostMask;
+
+        // Delicate refractive shimmer through rim frost crystals
+        uv += vec2(fDetail - 0.5, fNoise - 0.5) * 0.0055 * frostMask;
+      }
+
+      vec3 col;
+      col.r = texture2D(tDiffuse, clamp(uv + caOff, 0.001, 0.999)).r;
+      col.g = texture2D(tDiffuse, clamp(uv, 0.001, 0.999)).g;
+      col.b = texture2D(tDiffuse, clamp(uv - caOff, 0.001, 0.999)).b;
+
+      // Crisp frost-crystal & randomly jittered backlit micro-snowflakes along the outer FPV visor rim
+      if (uFpv > 0.01) {
+        vec3 frostCol = vec3(0.74, 0.85, 0.96);
+        col = mix(col, mix(col * 0.86 + frostCol * 0.28, frostCol * 0.88, 0.36), frostMask * 0.52);
+        col += vec3(0.92, 0.96, 1.0) * frostCrystals * 0.24;
+
+        // Jittered random-offset tiny snowflakes stuck along outer visor perimeter (zero grid regularity!)
+        vec2 fg = aspectP * 14.0;
+        vec2 flakeCell = floor(fg);
+        vec2 flakeFrac = fract(fg);
+        float rx = hash21(flakeCell + 41.3);
+        float ry = hash21(flakeCell + 97.1);
+        if (rx > 0.78) {
+          vec2 offset = vec2(0.18 + ry * 0.64, 0.18 + fract(rx * 13.7) * 0.64);
+          float dFlake = length(flakeFrac - offset);
+          float rad = 0.055 + fract(ry * 7.3) * 0.085;
+          float spec = smoothstep(rad, rad * 0.2, dFlake) * smoothstep(0.52, 0.78, rEdge) * uFpv;
+          col += vec3(0.84, 0.92, 1.0) * spec * 0.34;
+        }
+
+        // Subtle curved alpine ski-goggle outer rim vignette
+        float goggleRim = smoothstep(0.68, 0.92, rEdge) * uFpv;
+        col *= (1.0 - goggleRim * 0.48);
+      }
+
+      // Crisp ACESFilmic HDR tone mapping
+      col *= uExposure;
+      col = acesFilmic(col);
+
+      // Clean cinematic speed vignette
+      float vig = 1.0 - smoothstep(0.36, 0.95, length(centered * vec2(1.22, 1.32))) * (0.24 + uSpeedNorm * 0.14 + uTurbo * 0.12);
+      col *= vig;
+
+      // Linear -> sRGB + tiny anti-banding dither
+      col = linearToSRGB(col);
+      float dither = (hash21(gl_FragCoord.xy + fract(uTime * 17.0)) - 0.5) / 255.0;
+      col = clamp(col + dither, 0.0, 1.0);
+
+      gl_FragColor = vec4(col, 1.0);
+    }
+  `,
+};
+
+// -----------------------------------------------------------------------------
+// Helper: Safe Pointer Lock Guard (required contract)
+// -----------------------------------------------------------------------------
+
+function safeRequestPointerLock(el) {
+  if (!el || typeof el.requestPointerLock !== 'function') return;
+  try {
+    Promise.resolve(el.requestPointerLock()).catch(() => {});
+  } catch {
+    // Ignore unsupported or rejected pointer lock
+  }
+}
+
+// -----------------------------------------------------------------------------
+// Main Game Controller
+// -----------------------------------------------------------------------------
+
+const RUN_DURATION = 60.0;
+
+class WhitepinePowderRun {
+  constructor() {
+    this.container = document.getElementById('stage');
+
+    // Scene & Camera
+    this.scene = new THREE.Scene();
+    this.scene.background = new THREE.Color(0x203554);
+
+    this.camera = new THREE.PerspectiveCamera(
+      62,
+      window.innerWidth / window.innerHeight,
+      0.16,
+      1900
+    );
+
+    // WebGL2 Renderer: capped DPR <= 1.5, NoToneMapping (handled in AlpineOpticsShaderPass)
+    this.renderer = new THREE.WebGLRenderer({
+      antialias: true,
+      powerPreference: 'high-performance',
+    });
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+    this.renderer.setSize(window.innerWidth, window.innerHeight);
+    this.renderer.toneMapping = THREE.NoToneMapping;
+    this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.container.appendChild(this.renderer.domElement);
+
+    // HalfFloat Post-Processing Pipeline:
+    // RenderPass -> Strictly Calibrated Selective UnrealBloomPass -> AlpineOpticsShaderPass
+    const rtW = Math.floor(window.innerWidth * this.renderer.getPixelRatio());
+    const rtH = Math.floor(window.innerHeight * this.renderer.getPixelRatio());
+    const halfFloatRT = new THREE.WebGLRenderTarget(rtW, rtH, {
+      type: THREE.HalfFloatType,
+      minFilter: THREE.LinearFilter,
+      magFilter: THREE.LinearFilter,
+    });
+
+    this.composer = new EffectComposer(this.renderer, halfFloatRT);
+    this.composer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+    this.composer.setSize(window.innerWidth, window.innerHeight);
+
+    this.renderPass = new RenderPass(this.scene, this.camera);
+    this.composer.addPass(this.renderPass);
+
+    // Explicitly calibrated selective bloom: strength 0.27 (0.24-0.32), radius 0.30, threshold 1.09 (1.05-1.15)
+    // Bright sunlit snow stays crisp & high-contrast; only LED headlamps, brake bar, flare gates & diamond glints bloom!
+    this.bloomPass = new UnrealBloomPass(
+      new THREE.Vector2(window.innerWidth, window.innerHeight),
+      0.27,
+      0.30,
+      1.09
+    );
+    this.composer.addPass(this.bloomPass);
+
+    this.opticsPass = new ShaderPass(AlpineOpticsShader);
+    this.opticsPass.uniforms.uAspect.value = window.innerWidth / window.innerHeight;
+    this.composer.addPass(this.opticsPass);
+
+    // Core Alpine Systems
+    this.terrainSystem = new AlpineTerrainSystem(this.scene, this.renderer);
+    this.forestSystem = new AlpineForestSystem(this.scene);
+    this.sled = new MountainSled(this.scene);
+    this.snowFX = new AlpineSnowFXSystem(this.scene, this.sled);
+    this.audio = new AlpineAudioEngine();
+
+    // Game Mode & State
+    this.mode = 'attract'; // 'attract' | 'playing' | 'finished'
+    this.cameraMode = 'chase'; // 'chase' | 'fpv'
+    this.fpvBlend = 0.0;
+    this.hudHidden = false;
+    this.manualWeatherOverride = false;
+    this.weatherIdx = 0;
+
+    // Input State
+    this.keys = {
+      up: false,
+      down: false,
+      left: false,
+      right: false,
+      drift: false,
+      turbo: false,
+    };
+
+    // Sled Kinematic & Gameplay State
+    this.sledState = {
+      x: 0,
+      y: 0,
+      z: 0,
+      vx: 0,
+      vy: 0,
+      vz: -24,
+      heading: 0,
+      pitch: 0,
+      roll: 0,
+      speed: 24,
+      steerAngle: 0,
+      grounded: true,
+      driftFactor: 0,
+      turboActive: false,
+      braking: false,
+      boost: 0.75,
+      iceFactor: 0,
+      suspensionCompression: 0,
+      airtime: 0,
+    };
+
+    // Run Telemetry & Scoring
+    this.run = {
+      timeRemaining: RUN_DURATION,
+      score: 0,
+      multiplier: 1,
+      comboTimer: 0,
+      maxMultiplier: 1,
+      distanceMeters: 0,
+      topSpeedKmh: 0,
+      gatesCleared: 0,
+      treeSlaloms: 0,
+      bestAirSec: 0,
+      iceDriftAccum: 0,
+    };
+
+    this._shakeAmt = 0;
+    this._camPos = new THREE.Vector3();
+    this._camLook = new THREE.Vector3();
+    this._calloutTimer = 0;
+    this._lastTime = performance.now();
+    this._elapsed = 0;
+    this._fpsFrames = 0;
+    this._fpsAccum = 0;
+    this._fps = 60;
+
+    this._cacheUI();
+    this._bindEvents();
+    this._resetSledPosition(0);
+    this._syncCameraInstant();
+
+    // Expose read-only diagnostics handle for QA inspection
+    window.__WHITEPINE__ = {
+      getState: () => ({
+        mode: this.mode,
+        cameraMode: this.cameraMode,
+        weather: this.terrainSystem.activeState.label,
+        speedKmh: Math.round(this.sledState.speed * 3.6),
+        score: Math.round(this.run.score),
+        multiplier: this.run.multiplier,
+        timeRemaining: +this.run.timeRemaining.toFixed(1),
+        gatesCleared: this.run.gatesCleared,
+        treeSlaloms: this.run.treeSlaloms,
+        iceFactor: +this.sledState.iceFactor.toFixed(2),
+        bloom: {
+          strength: this.bloomPass.strength,
+          radius: this.bloomPass.radius,
+          threshold: this.bloomPass.threshold,
+        },
+        fps: this._fps,
+        hudHidden: this.hudHidden,
+      }),
+      dropIn: () => this.startRun(),
+      setCameraMode: (m) => this.setCameraMode(m),
+      setWeather: (i) => {
+        this.manualWeatherOverride = true;
+        this.weatherIdx = i % WEATHER_PRESETS.length;
+        const p = this.terrainSystem.setWeather(this.weatherIdx, true);
+        this._updateWeatherPill(p.label);
+      },
+      toggleHud: () => this.toggleHud(),
+      restart: () => this.restartRun(),
+    };
+
+    this._loop = this._loop.bind(this);
+    requestAnimationFrame(this._loop);
+  }
+
+  _cacheUI() {
+    this.ui = {
+      hudRoot: document.getElementById('hud-root'),
+      attractOverlay: document.getElementById('attract-overlay'),
+      debriefOverlay: document.getElementById('debrief-overlay'),
+      dropInBtn: document.getElementById('drop-in-btn'),
+      restartBtn: document.getElementById('restart-btn'),
+      debriefRestartBtn: document.getElementById('debrief-restart-btn'),
+      camBtn: document.getElementById('cam-btn'),
+      weatherBtn: document.getElementById('weather-btn'),
+      audioBtn: document.getElementById('audio-btn'),
+      hudBtn: document.getElementById('hud-btn'),
+
+      timerVal: document.getElementById('timer-val'),
+      scoreVal: document.getElementById('score-val'),
+      multVal: document.getElementById('mult-val'),
+      multFill: document.getElementById('mult-fill'),
+      speedVal: document.getElementById('speed-val'),
+      boostFill: document.getElementById('boost-fill'),
+      gateDistVal: document.getElementById('gate-dist-val'),
+      gateArrow: document.getElementById('gate-arrow'),
+      surfaceTag: document.getElementById('surface-tag'),
+      calloutBox: document.getElementById('callout-box'),
+      calloutTitle: document.getElementById('callout-title'),
+      calloutSub: document.getElementById('callout-sub'),
+
+      rankBadge: document.getElementById('rank-badge'),
+      debriefScore: document.getElementById('debrief-score'),
+      debriefDist: document.getElementById('debrief-dist'),
+      debriefSpeed: document.getElementById('debrief-speed'),
+      debriefGates: document.getElementById('debrief-gates'),
+      debriefSlaloms: document.getElementById('debrief-slaloms'),
+      debriefAir: document.getElementById('debrief-air'),
+      debriefMult: document.getElementById('debrief-mult'),
+    };
+  }
+
+  _bindEvents() {
+    window.addEventListener('resize', () => this._onResize());
+
+    const keyMap = {
+      KeyW: 'up',
+      ArrowUp: 'up',
+      KeyS: 'down',
+      ArrowDown: 'down',
+      KeyA: 'left',
+      ArrowLeft: 'left',
+      KeyD: 'right',
+      ArrowRight: 'right',
+      Space: 'drift',
+      ShiftLeft: 'turbo',
+      ShiftRight: 'turbo',
+    };
+
+    window.addEventListener('keydown', (e) => {
+      if (e.repeat && ['KeyC', 'KeyB', 'KeyH', 'KeyM', 'KeyR'].includes(e.code)) return;
+
+      this.audio.unlock();
+
+      if (e.code === 'KeyC') {
+        this.toggleCameraMode();
+        return;
+      }
+      if (e.code === 'KeyB') {
+        this.cycleWeather();
+        return;
+      }
+      if (e.code === 'KeyH') {
+        this.toggleHud();
+        return;
+      }
+      if (e.code === 'KeyM') {
+        this.toggleAudio();
+        return;
+      }
+      if (e.code === 'KeyR') {
+        this.restartRun();
+        return;
+      }
+
+      const action = keyMap[e.code];
+      if (action) {
+        e.preventDefault();
+        this.keys[action] = true;
+        if (this.mode === 'attract') {
+          this.startRun();
+        }
+      } else if (
+        this.mode === 'attract' &&
+        (e.code === 'Enter' || e.key === ' ')
+      ) {
+        e.preventDefault();
+        this.startRun();
+      }
+    });
+
+    window.addEventListener('keyup', (e) => {
+      const action = keyMap[e.code];
+      if (action) {
+        this.keys[action] = false;
+      }
+    });
+
+    // Clear stuck keys on blur
+    window.addEventListener('blur', () => {
+      for (const k in this.keys) this.keys[k] = false;
+    });
+
+    // UI Buttons
+    this.ui.dropInBtn?.addEventListener('click', () => {
+      this.audio.unlock();
+      this.startRun();
+    });
+    this.ui.restartBtn?.addEventListener('click', () => {
+      this.audio.unlock();
+      this.restartRun();
+    });
+    this.ui.debriefRestartBtn?.addEventListener('click', () => {
+      this.audio.unlock();
+      this.restartRun();
+    });
+    this.ui.camBtn?.addEventListener('click', () => {
+      this.audio.unlock();
+      this.toggleCameraMode();
+    });
+    this.ui.weatherBtn?.addEventListener('click', () => {
+      this.audio.unlock();
+      this.cycleWeather();
+    });
+    this.ui.audioBtn?.addEventListener('click', () => {
+      this.audio.unlock();
+      this.toggleAudio();
+    });
+    this.ui.hudBtn?.addEventListener('click', () => {
+      this.toggleHud();
+    });
+
+    // Mobile / Touch steering controls
+    const touchBindings = [
+      ['touch-left', 'left'],
+      ['touch-right', 'right'],
+      ['touch-drift', 'drift'],
+      ['touch-turbo', 'turbo'],
+    ];
+    for (const [id, key] of touchBindings) {
+      const el = document.getElementById(id);
+      if (!el) continue;
+      const onDown = (ev) => {
+        ev.preventDefault();
+        this.audio.unlock();
+        if (this.mode === 'attract') this.startRun();
+        this.keys[key] = true;
+        this.keys.up = true;
+      };
+      const onUp = (ev) => {
+        ev.preventDefault();
+        this.keys[key] = false;
+      };
+      el.addEventListener('pointerdown', onDown);
+      el.addEventListener('pointerup', onUp);
+      el.addEventListener('pointercancel', onUp);
+      el.addEventListener('pointerleave', onUp);
+    }
+
+    // Subtle guarded pointer lock hook only if explicitly double-clicked on canvas in FPV (optional)
+    this.renderer.domElement.addEventListener('pointerdown', () => {
+      this.audio.unlock();
+    });
+    this._safePointerLockRef = safeRequestPointerLock;
+  }
+
+  _onResize() {
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    this.camera.aspect = w / h;
+    this.camera.updateProjectionMatrix();
+    this.renderer.setPixelRatio(dpr);
+    this.renderer.setSize(w, h);
+    this.composer.setPixelRatio(dpr);
+    this.composer.setSize(w, h);
+    this.bloomPass.setSize(w, h);
+    this.opticsPass.uniforms.uAspect.value = w / h;
+    this.snowFX.flakes.uniforms.uPixelRatio.value = dpr;
+  }
+
+  _resetSledPosition(startZ = 0) {
+    const startX = getTrailCenterX(startZ);
+    const info = getTerrainInfo(startX, startZ);
+    const slopeX = getTrailSlopeX(startZ);
+    const startHeading = Math.atan2(slopeX, 1.0); // aligned down -Z valley slope
+
+    const s = this.sledState;
+    s.x = startX;
+    s.y = info.y;
+    s.z = startZ;
+    s.heading = startHeading;
+    s.speed = 24.0;
+    s.vx = -Math.sin(startHeading) * s.speed;
+    s.vz = -Math.cos(startHeading) * s.speed;
+    s.vy = 0;
+    s.pitch = -0.11;
+    s.roll = 0;
+    s.steerAngle = 0;
+    s.grounded = true;
+    s.driftFactor = 0;
+    s.turboActive = false;
+    s.braking = false;
+    s.boost = 0.78;
+    s.iceFactor = 0;
+    s.suspensionCompression = 0;
+    s.airtime = 0;
+
+    this.terrainSystem.resetTracks(s.x, s.z);
+    this.forestSystem.populateAround(s.z);
+    this.snowFX.reset(s.z);
+  }
+
+  startRun() {
+    this.mode = 'playing';
+    this.manualWeatherOverride = false;
+    this.weatherIdx = 0;
+    const preset = this.terrainSystem.setWeather(0, false);
+    this._updateWeatherPill(preset.label);
+
+    this.run = {
+      timeRemaining: RUN_DURATION,
+      score: 0,
+      multiplier: 1,
+      comboTimer: 0,
+      maxMultiplier: 1,
+      distanceMeters: 0,
+      topSpeedKmh: 0,
+      gatesCleared: 0,
+      treeSlaloms: 0,
+      bestAirSec: 0,
+      iceDriftAccum: 0,
+    };
+
+    this._resetSledPosition(0);
+    this._syncCameraInstant();
+
+    this.ui.attractOverlay?.classList.add('hidden');
+    this.ui.debriefOverlay?.classList.add('hidden');
+    this.ui.hudRoot?.classList.remove('attract-mode');
+
+    this._showCallout('DROP IN', 'CARVE FLARE GATES · THREAD PINES FOR 8× SLALOM', 'amber');
+  }
+
+  restartRun() {
+    this.startRun();
+  }
+
+  setCameraMode(mode) {
+    this.cameraMode = mode === 'fpv' ? 'fpv' : 'chase';
+    this.sled.setFirstPersonMode(this.cameraMode === 'fpv');
+    if (this.ui.camBtn) {
+      this.ui.camBtn.textContent =
+        this.cameraMode === 'fpv' ? 'CAM: HELMET FPV [C]' : 'CAM: POWDER CHASE [C]';
+      this.ui.camBtn.classList.toggle('active', this.cameraMode === 'fpv');
+    }
+  }
+
+  toggleCameraMode() {
+    this.setCameraMode(this.cameraMode === 'chase' ? 'fpv' : 'chase');
+  }
+
+  cycleWeather() {
+    this.manualWeatherOverride = true;
+    this.weatherIdx = (this.weatherIdx + 1) % WEATHER_PRESETS.length;
+    const preset = this.terrainSystem.setWeather(this.weatherIdx, false);
+    this._updateWeatherPill(preset.label);
+    this._showCallout(preset.label, 'ALPINE WEATHER SHIFT', 'ice');
+  }
+
+  _updateWeatherPill(label) {
+    if (this.ui.weatherBtn) {
+      this.ui.weatherBtn.textContent = `WX: ${label} [B]`;
+    }
+  }
+
+  toggleAudio() {
+    const muted = this.audio.toggleMute();
+    if (this.ui.audioBtn) {
+      this.ui.audioBtn.textContent = muted ? 'AUDIO: OFF [M]' : 'AUDIO: ON [M]';
+      this.ui.audioBtn.classList.toggle('muted', muted);
+    }
+  }
+
+  toggleHud() {
+    this.hudHidden = !this.hudHidden;
+    this.ui.hudRoot?.classList.toggle('hud-hidden', this.hudHidden);
+  }
+
+  _showCallout(title, sub, tone = 'amber') {
+    if (!this.ui.calloutBox) return;
+    this.ui.calloutTitle.textContent = title;
+    this.ui.calloutSub.textContent = sub;
+    this.ui.calloutBox.dataset.tone = tone;
+    this.ui.calloutBox.classList.add('visible');
+    this._calloutTimer = 1.65;
+  }
+
+  _finishRun() {
+    this.mode = 'finished';
+    const r = this.run;
+    const score = Math.round(r.score);
+
+    let rank = 'TIMBERLINE SCOUT';
+    if (score >= 42000) rank = 'SUMMIT LEGEND';
+    else if (score >= 28000) rank = 'BACKCOUNTRY ACE';
+    else if (score >= 16000) rank = 'POWDER CARVER';
+
+    if (this.ui.rankBadge) this.ui.rankBadge.textContent = rank;
+    if (this.ui.debriefScore) this.ui.debriefScore.textContent = score.toLocaleString();
+    if (this.ui.debriefDist)
+      this.ui.debriefDist.textContent = `${(r.distanceMeters / 1000).toFixed(2)} km`;
+    if (this.ui.debriefSpeed)
+      this.ui.debriefSpeed.textContent = `${Math.round(r.topSpeedKmh)} km/h`;
+    if (this.ui.debriefGates) this.ui.debriefGates.textContent = String(r.gatesCleared);
+    if (this.ui.debriefSlaloms) this.ui.debriefSlaloms.textContent = String(r.treeSlaloms);
+    if (this.ui.debriefAir)
+      this.ui.debriefAir.textContent = `${r.bestAirSec.toFixed(2)}s`;
+    if (this.ui.debriefMult) this.ui.debriefMult.textContent = `${r.maxMultiplier}×`;
+
+    this.ui.debriefOverlay?.classList.remove('hidden');
+  }
+
+  // ---------------------------------------------------------------------------
+  // Snowmobile Powder / Ice / Mogul Air Physics Step
+  // ---------------------------------------------------------------------------
+
+  _stepPhysics(dt, elapsed) {
+    const s = this.sledState;
+    const prevZ = s.z;
+    const prevX = s.x;
+
+    // Determine controls (Player vs smooth Frame-0 Attract Carve Autopilot)
+    let throttleInput = 0;
+    let steerInput = 0;
+    let driftInput = false;
+    let turboInput = false;
+    let brakeInput = false;
+
+    if (this.mode === 'playing') {
+      throttleInput = this.keys.up ? 1.0 : this.keys.down ? -0.45 : 0.38; // gentle alpine downhill momentum even off-throttle
+      brakeInput = this.keys.down;
+      steerInput = (this.keys.left ? 1 : 0) - (this.keys.right ? 1 : 0);
+      driftInput = this.keys.drift;
+      turboInput = this.keys.turbo && s.boost > 0.04;
+    } else {
+      // Frame-0 Attract Mode & Post-Finish Scenic Glide: buttery autonomous powder carving!
+      const lookZ = s.z - 22.0;
+      const nextGate = this.snowFX.flareGates.getNextGateAhead(s.z);
+      const carveSway = Math.sin(elapsed * 0.78) * 5.8;
+      let targetX = getTrailCenterX(lookZ) + carveSway;
+      if (nextGate && s.z - nextGate.z < 52.0) {
+        targetX = THREE.MathUtils.lerp(targetX, nextGate.x, 0.72);
+      }
+
+      const desiredHeading = Math.atan2(-(targetX - s.x), 22.0);
+      let headingDiff = desiredHeading - s.heading;
+      while (headingDiff > Math.PI) headingDiff -= Math.PI * 2;
+      while (headingDiff < -Math.PI) headingDiff += Math.PI * 2;
+
+      const treeAvoid = this.forestSystem.getAutopilotAvoidance(s.x, s.z);
+      steerInput = THREE.MathUtils.clamp(headingDiff * 2.2 - treeAvoid * 0.45, -1, 1);
+      throttleInput = this.mode === 'finished' ? 0.25 : 0.76;
+      driftInput = Math.abs(steerInput) > 0.42;
+      turboInput = false;
+    }
+
+    s.braking = brakeInput;
+
+    // Smooth steering & deep-powder drift state
+    const steerRate = driftInput ? 9.5 : 7.2;
+    s.steerAngle = THREE.MathUtils.lerp(s.steerAngle, steerInput, Math.min(1, dt * steerRate));
+    const targetDrift = driftInput && s.grounded && s.speed > 10 ? 1.0 : 0.0;
+    s.driftFactor = THREE.MathUtils.lerp(s.driftFactor, targetDrift, Math.min(1, dt * 8.0));
+
+    // Turbo surge & Boost charge management
+    s.turboActive = turboInput && this.mode === 'playing';
+    if (s.turboActive) {
+      s.boost = Math.max(0, s.boost - dt * 0.34);
+    } else {
+      const carveRecharge =
+        (s.driftFactor * 0.16 + (Math.abs(s.steerAngle) > 0.35 ? 0.05 : 0.02)) * dt;
+      s.boost = Math.min(1.0, s.boost + carveRecharge);
+    }
+
+    // Current terrain surface sample
+    const info = getTerrainInfo(s.x, s.z);
+    s.iceFactor = info.iceFactor;
+
+    // Steering yaw authority (enhanced when leaning deep with Space drift, slightly looser on ice)
+    const speedAuthority = THREE.MathUtils.clamp(s.speed / 12.0, 0.35, 1.15);
+    const turnRate =
+      (1.52 + s.driftFactor * 0.56) *
+      (s.grounded ? 1.0 : 0.32) *
+      (1.0 - s.iceFactor * 0.22);
+    s.heading += s.steerAngle * turnRate * speedAuthority * dt;
+
+    // Keep sled naturally oriented generally downhill (-Z) without spinning backwards
+    const trailSlopeHeading = Math.atan2(getTrailSlopeX(s.z), 1.0);
+    const maxYawDev = 1.12;
+    const relYaw = s.heading - trailSlopeHeading;
+    if (relYaw > maxYawDev) s.heading = trailSlopeHeading + maxYawDev;
+    if (relYaw < -maxYawDev) s.heading = trailSlopeHeading - maxYawDev;
+
+    const fwdX = -Math.sin(s.heading);
+    const fwdZ = -Math.cos(s.heading);
+    const rightX = Math.cos(s.heading);
+    const rightZ = -Math.sin(s.heading);
+
+    // Decompose horizontal velocity into forward & lateral carving components
+    let vFwd = s.vx * fwdX + s.vz * fwdZ;
+    let vLat = s.vx * rightX + s.vz * rightZ;
+
+    if (s.grounded) {
+      // Forward thrust + alpine downhill gravity assist + aerodynamic / deep-powder drag
+      const maxSpeed = s.turboActive ? 52.0 : 39.0;
+      const engineAccel = s.turboActive ? 34.0 : throttleInput >= 0 ? 19.5 * throttleInput : 24.0 * throttleInput;
+      const slopeAssist = Math.max(0, -info.normal.z * fwdZ - info.normal.x * fwdX) * 26.0;
+      const drag = 0.011 * vFwd * Math.abs(vFwd) + 0.14 * vFwd;
+      const carveDrag = s.driftFactor * Math.abs(s.steerAngle) * 3.8;
+
+      vFwd += (engineAccel + slopeAssist - drag - carveDrag) * dt;
+      vFwd = THREE.MathUtils.clamp(vFwd, 7.5, maxSpeed);
+
+      // Lateral carving grip:
+      // Powder = crisp carve bite; Space Drift = deep sweeping powder slide; Frozen Creek = glossy low-grip ice slide!
+      let latGrip = 5.8;
+      if (s.iceFactor > 0.25) {
+        latGrip = THREE.MathUtils.lerp(5.8, 1.08, s.iceFactor);
+      } else if (s.driftFactor > 0.1) {
+        latGrip = THREE.MathUtils.lerp(5.8, 2.75, s.driftFactor);
+      }
+      vLat *= Math.exp(-latGrip * dt);
+    } else {
+      // Airborne momentum conservation
+      vFwd *= Math.exp(-0.08 * dt);
+      vLat *= Math.exp(-0.35 * dt);
+    }
+
+    s.vx = fwdX * vFwd + rightX * vLat;
+    s.vz = fwdZ * vFwd + rightZ * vLat;
+
+    // Smooth alpine halfpipe snowbank berm redirection (curves sled naturally back into the skiable powder glade!)
+    const bermLimit = info.trailHalfWidth - 1.5;
+    const wallExcess = Math.abs(info.offsetFromCenter) - bermLimit;
+    if (wallExcess > 0) {
+      const pushDir = info.offsetFromCenter > 0 ? -1 : 1; // -1 = push left (-X), +1 = push right (+X)
+      s.vx += pushDir * (11.0 + wallExcess * 12.0) * dt;
+      // Note: fwdX = -sin(heading), so positive heading turns LEFT (-X = pushDir -1) and negative heading turns RIGHT (+X = pushDir +1)!
+      const targetBankHeading = trailSlopeHeading - pushDir * 0.44;
+      s.heading = THREE.MathUtils.lerp(
+        s.heading,
+        targetBankHeading,
+        Math.min(1, dt * (2.6 + wallExcess * 0.55))
+      );
+      if (wallExcess > 3.2) {
+        s.x = info.trailCenterX + Math.sign(info.offsetFromCenter) * (bermLimit + 3.2);
+      }
+    }
+
+    // Advance horizontal position
+    s.x += s.vx * dt;
+    s.z += s.vz * dt;
+    s.speed = Math.hypot(s.vx, s.vz);
+
+    // Sample new terrain surface height & slope for mogul launches & landings!
+    const nextInfo = getTerrainInfo(s.x, s.z);
+    const groundY = nextInfo.y;
+    const prevGroundY = info.y;
+    const terrainVelY = (groundY - prevGroundY) / Math.max(dt, 0.001);
+
+    if (s.grounded) {
+      // Launch into ballistic airtime off steep powder mogul kickers!
+      const upwardLaunch = terrainVelY > 3.6 && s.speed > 19.0 && nextInfo.mogulHeight > 0.55;
+      const dropLaunch = s.vy - terrainVelY > 4.2 && s.speed > 21.0;
+
+      if (upwardLaunch || dropLaunch) {
+        s.grounded = false;
+        s.vy = Math.max(s.vy, terrainVelY * 1.08 + 2.8);
+        s.y += s.vy * dt;
+        s.airtime = dt;
+      } else {
+        s.y = groundY;
+        s.vy = terrainVelY;
+        s.airtime = 0;
+      }
+    } else {
+      // Ballistic alpine mogul flight
+      s.vy -= 17.8 * dt;
+      s.y += s.vy * dt;
+      s.airtime += dt;
+
+      if (s.y <= groundY) {
+        const impact = Math.abs(s.vy - terrainVelY);
+        s.y = groundY;
+        s.vy = terrainVelY;
+        s.grounded = true;
+        s.suspensionCompression = Math.min(1.0, impact * 0.09);
+
+        if (s.airtime > 0.35) {
+          this.snowFX.triggerLandingBurst(s.x, s.y, s.z, impact, nextInfo.iceFactor);
+          this.audio.playLandingThump(impact, nextInfo.iceFactor > 0.45);
+          this._shakeAmt = Math.max(this._shakeAmt, Math.min(0.42, impact * 0.032));
+
+          if (this.mode === 'playing') {
+            const airBonus = Math.round(480 * s.airtime * this.run.multiplier);
+            this.run.score += airBonus;
+            this.run.bestAirSec = Math.max(this.run.bestAirSec, s.airtime);
+            this.run.comboTimer = 4.6;
+            s.boost = Math.min(1.0, s.boost + Math.min(0.32, s.airtime * 0.22));
+            this._showCallout(
+              `BIG AIR ${s.airtime.toFixed(2)}s`,
+              `+${airBonus.toLocaleString()} PTS · TURBO RECHARGED`,
+              'ice'
+            );
+          }
+        }
+        s.airtime = 0;
+      }
+    }
+
+    // Decay coil-over suspension compression smoothly
+    s.suspensionCompression = THREE.MathUtils.lerp(
+      s.suspensionCompression,
+      0,
+      Math.min(1, dt * 8.5)
+    );
+
+    // Align sled pitch & deep-powder banking roll with terrain slope & carving lean!
+    const slopePitch = Math.atan2(
+      nextInfo.normal.x * fwdX + nextInfo.normal.z * fwdZ,
+      nextInfo.normal.y
+    );
+    const targetPitch = s.grounded
+      ? THREE.MathUtils.clamp(-slopePitch, -0.45, 0.45)
+      : THREE.MathUtils.clamp(s.vy * 0.028, -0.35, 0.38);
+
+    const slopeRoll = Math.atan2(
+      nextInfo.normal.x * rightX + nextInfo.normal.z * rightZ,
+      nextInfo.normal.y
+    );
+    const carveLean = s.steerAngle * (0.28 + s.driftFactor * 0.24);
+    const targetRoll = THREE.MathUtils.clamp(slopeRoll + carveLean, -0.64, 0.64);
+
+    s.pitch = THREE.MathUtils.lerp(s.pitch, targetPitch, Math.min(1, dt * 10.0));
+    s.roll = THREE.MathUtils.lerp(s.roll, targetRoll, Math.min(1, dt * 9.0));
+
+    // Spatial Collision & < 3.8m Tree-Slalom Near-Miss Detection
+    const { collision, nearMisses } = this.forestSystem.checkSledInteractions(
+      s.x,
+      s.y,
+      s.z,
+      s.speed
+    );
+
+    if (collision) {
+      // Forgiving snow-glancing deflection so high-speed flow feels exhilarating, not frustrating
+      s.x += collision.nx * (collision.penetration + 0.22);
+      s.z += collision.nz * (collision.penetration + 0.22);
+      s.vx = s.vx * 0.62 + collision.nx * 9.5;
+      s.vz = Math.min(-9.0, s.vz * 0.62 + collision.nz * 4.0);
+      s.speed = Math.hypot(s.vx, s.vz);
+      this._shakeAmt = Math.max(this._shakeAmt, 0.65);
+      this.snowFX.triggerLandingBurst(collision.x, s.y + 0.6, collision.z, 11, 0);
+      this.audio.playTreeHit();
+
+      if (this.mode === 'playing') {
+        this.run.multiplier = Math.max(1, Math.floor(this.run.multiplier * 0.5));
+        this._showCallout(
+          collision.type === 'boulder' ? 'GRANITE GRAZE' : 'PINE CLIP',
+          'SPEED SCRUBBED · WATCH THE TIMBERLINE',
+          'warn'
+        );
+      }
+    }
+
+    for (const nm of nearMisses) {
+      // Shake loose cascading burst of snow off pine boughs!
+      this.snowFX.triggerTreeSnowDump(nm.x, nm.y, nm.z, nm.height);
+
+      if (this.mode === 'playing') {
+        this.run.treeSlaloms++;
+        this.run.multiplier = Math.min(8, this.run.multiplier + 1);
+        this.run.maxMultiplier = Math.max(this.run.maxMultiplier, this.run.multiplier);
+        this.run.comboTimer = 5.2;
+        const pts = 320 * this.run.multiplier;
+        this.run.score += pts;
+        s.boost = Math.min(1.0, s.boost + 0.16);
+        this.audio.playNearMiss(this.run.multiplier);
+        this._showCallout(
+          `PINE SLALOM ${this.run.multiplier}×`,
+          `+${pts.toLocaleString()} PTS · SNOW DUMPED`,
+          'amber'
+        );
+      }
+    }
+
+    // Scoring, Distance, Ice Drift Bonus, Combo Decay & Escalating Storm Timer (Playing Mode)
+    if (this.mode === 'playing') {
+      const stepDist = Math.hypot(s.x - prevX, s.z - prevZ);
+      this.run.distanceMeters += stepDist;
+      const kmh = s.speed * 3.6;
+      this.run.topSpeedKmh = Math.max(this.run.topSpeedKmh, kmh);
+
+      // Continuous speed + carve score
+      const carveBonus = 1.0 + s.driftFactor * 0.65 + (s.turboActive ? 0.5 : 0.0);
+      this.run.score += stepDist * 4.2 * carveBonus * this.run.multiplier;
+
+      // Frozen Creek Ice-Drift Bonus!
+      if (s.grounded && s.iceFactor > 0.35 && Math.abs(vLat) > 2.2) {
+        this.run.iceDriftAccum += dt;
+        this.run.score += 240 * dt * this.run.multiplier;
+        this.run.comboTimer = Math.max(this.run.comboTimer, 3.8);
+        if (this.run.iceDriftAccum > 0.65) {
+          this.run.iceDriftAccum = 0;
+          this._showCallout(
+            'FROZEN CREEK DRIFT',
+            `+${Math.round(240 * this.run.multiplier)} ICE SLIDE BONUS`,
+            'ice'
+          );
+        }
+      } else {
+        this.run.iceDriftAccum = 0;
+      }
+
+      // Combo multiplier decay timer
+      if (this.run.multiplier > 1) {
+        this.run.comboTimer -= dt;
+        if (this.run.comboTimer <= 0) {
+          this.run.multiplier = Math.max(1, this.run.multiplier - 1);
+          this.run.comboTimer = this.run.multiplier > 1 ? 3.5 : 0;
+        }
+      }
+
+      // 60-Second Countdown + Automatic Escalating Storm Arc (unless player manually toggled B)
+      this.run.timeRemaining = Math.max(0, this.run.timeRemaining - dt);
+      if (!this.manualWeatherOverride) {
+        const elapsedRun = RUN_DURATION - this.run.timeRemaining;
+        const autoWx = elapsedRun < 22.0 ? 0 : elapsedRun < 43.0 ? 1 : 2;
+        if (autoWx !== this.weatherIdx) {
+          this.weatherIdx = autoWx;
+          const p = this.terrainSystem.setWeather(autoWx, false);
+          this._updateWeatherPill(p.label);
+          this._showCallout(
+            p.label,
+            autoWx === 1 ? 'BLIZZARD SQUALL MOVING IN' : 'FINAL SPRINT · FOLLOW THE FLARES!',
+            'ice'
+          );
+        }
+      }
+
+      if (this.run.timeRemaining <= 0) {
+        this._finishRun();
+      }
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Cinematic Low Powder Chase Cam <-> Frost-Rim Helmet/Windshield FPV Cam
+  // ---------------------------------------------------------------------------
+
+  _syncCameraInstant() {
+    const s = this.sledState;
+    const fwdX = -Math.sin(s.heading);
+    const fwdZ = -Math.cos(s.heading);
+    this._camPos.set(s.x - fwdX * 6.4, s.y + 2.55, s.z - fwdZ * 6.4);
+    this._camLook.set(s.x + fwdX * 14.0, s.y + 1.0, s.z + fwdZ * 14.0);
+    this.camera.position.copy(this._camPos);
+    this.camera.lookAt(this._camLook);
+  }
+
+  _updateCamera(dt, elapsed, anchors) {
+    const s = this.sledState;
+    const targetFpv = this.cameraMode === 'fpv' ? 1.0 : 0.0;
+    this.fpvBlend = THREE.MathUtils.lerp(this.fpvBlend, targetFpv, Math.min(1, dt * 9.0));
+
+    const fwdX = -Math.sin(s.heading);
+    const fwdZ = -Math.cos(s.heading);
+    const rightX = Math.cos(s.heading);
+    const rightZ = -Math.sin(s.heading);
+
+    // Low Powder Chase Cam (cinematic 3/4 framing showing sled, leaning rider, roostertail & carved snow trenches!)
+    const speedRatio = THREE.MathUtils.clamp((s.speed - 16) / 34, 0, 1);
+    const attractOrbit = this.mode === 'attract' ? 1.65 + Math.sin(elapsed * 0.5) * 0.85 : 0;
+    const backDist = (this.mode === 'attract' ? 5.9 : 5.45) + speedRatio * 0.95 + s.driftFactor * 0.45;
+    const camHeight = (this.mode === 'attract' ? 2.55 : 2.38) + (s.grounded ? 0 : 0.42);
+    const lateralSwing = -s.steerAngle * (0.95 + s.driftFactor * 0.55) + attractOrbit;
+
+    let chaseX = s.x - fwdX * backDist + rightX * lateralSwing;
+    let chaseZ = s.z - fwdZ * backDist + rightZ * lateralSwing;
+    // Keep chase camera cleanly inside the open skiable corridor & clear of pine bough tips!
+    const camTrailCenter = getTrailCenterX(chaseZ);
+    const camTrailLim = getTerrainInfo(camTrailCenter, chaseZ).trailHalfWidth - 1.8;
+    chaseX = THREE.MathUtils.clamp(chaseX, camTrailCenter - camTrailLim, camTrailCenter + camTrailLim);
+    const clearCam = this.forestSystem.nudgeCameraClear(chaseX, chaseZ);
+    chaseX = clearCam.x;
+    chaseZ = clearCam.z;
+
+    const groundAtCam = getTerrainInfo(chaseX, chaseZ).y;
+    const chaseY = Math.max(groundAtCam + 1.55, s.y + camHeight);
+
+    const chaseLookX = s.x + fwdX * (this.mode === 'attract' ? 8.5 : 13.5);
+    const chaseLookY = s.y + (this.mode === 'attract' ? 0.72 : 0.92);
+    const chaseLookZ = s.z + fwdZ * (this.mode === 'attract' ? 8.5 : 13.5);
+
+    // Smooth Chase follow, then enforce post-lerp pine canopy clearance so trees never clip the lens!
+    const followSmooth = 1.0 - Math.exp(-dt * 8.5);
+    this._camPos.x = THREE.MathUtils.lerp(this._camPos.x, chaseX, followSmooth);
+    this._camPos.y = THREE.MathUtils.lerp(this._camPos.y, chaseY, followSmooth);
+    this._camPos.z = THREE.MathUtils.lerp(this._camPos.z, chaseZ, followSmooth);
+    const postClear = this.forestSystem.nudgeCameraClear(this._camPos.x, this._camPos.z);
+    this._camPos.x = postClear.x;
+    this._camPos.z = postClear.z;
+
+    this._camLook.x = THREE.MathUtils.lerp(this._camLook.x, chaseLookX, followSmooth * 1.25);
+    this._camLook.y = THREE.MathUtils.lerp(this._camLook.y, chaseLookY, followSmooth * 1.25);
+    this._camLook.z = THREE.MathUtils.lerp(this._camLook.z, chaseLookZ, followSmooth * 1.25);
+
+    // Blend cleanly between Low Powder Chase & Helmet/Windshield FPV Cam
+    this.camera.position.lerpVectors(this._camPos, anchors.fpvEyePos, this.fpvBlend);
+
+    const lookTarget = new THREE.Vector3().lerpVectors(
+      this._camLook,
+      anchors.fpvLookPos,
+      this.fpvBlend
+    );
+
+    // Subtle impact/mogul camera shake
+    if (this._shakeAmt > 0.002) {
+      this._shakeAmt = Math.max(0, this._shakeAmt - dt * 1.85);
+      this.camera.position.x += (Math.random() - 0.5) * this._shakeAmt * 0.42;
+      this.camera.position.y += (Math.random() - 0.5) * this._shakeAmt * 0.35;
+    }
+
+    this.camera.lookAt(lookTarget);
+
+    // Subtle FPV helmet horizon bank into powder turns
+    if (this.fpvBlend > 0.02) {
+      this.camera.rotateZ(s.roll * 0.38 * this.fpvBlend);
+    }
+
+    // Dynamic Speed & Turbo FOV kick
+    const baseFov = this.cameraMode === 'fpv' ? 74 : 61;
+    const targetFov = baseFov + speedRatio * 9.0 + (s.turboActive ? 6.5 : 0);
+    if (Math.abs(this.camera.fov - targetFov) > 0.05) {
+      this.camera.fov = THREE.MathUtils.lerp(this.camera.fov, targetFov, Math.min(1, dt * 6.5));
+      this.camera.updateProjectionMatrix();
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // HUD Telemetry Refresh
+  // ---------------------------------------------------------------------------
+
+  _updateHUD(dt) {
+    const s = this.sledState;
+    const r = this.run;
+
+    if (this._calloutTimer > 0) {
+      this._calloutTimer -= dt;
+      if (this._calloutTimer <= 0 && this.ui.calloutBox) {
+        this.ui.calloutBox.classList.remove('visible');
+      }
+    }
+
+    if (this.ui.timerVal) {
+      this.ui.timerVal.textContent = r.timeRemaining.toFixed(1);
+      this.ui.timerVal.classList.toggle('urgent', r.timeRemaining < 10.0 && this.mode === 'playing');
+    }
+    if (this.ui.scoreVal) {
+      this.ui.scoreVal.textContent = Math.round(r.score).toLocaleString();
+    }
+    if (this.ui.multVal) {
+      this.ui.multVal.textContent = `${r.multiplier}×`;
+      this.ui.multVal.classList.toggle('hot', r.multiplier >= 4);
+    }
+    if (this.ui.multFill) {
+      const pct = r.multiplier > 1 ? Math.min(100, (r.comboTimer / 5.2) * 100) : 0;
+      this.ui.multFill.style.width = `${pct}%`;
+    }
+    if (this.ui.speedVal) {
+      this.ui.speedVal.textContent = String(Math.round(s.speed * 3.6)).padStart(3, '0');
+    }
+    if (this.ui.boostFill) {
+      this.ui.boostFill.style.width = `${Math.round(s.boost * 100)}%`;
+    }
+
+    // Surface state tag (POWDER / FROZEN CREEK / AIRBORNE)
+    if (this.ui.surfaceTag) {
+      if (!s.grounded) {
+        this.ui.surfaceTag.textContent = `AIRBORNE ${s.airtime.toFixed(1)}s`;
+        this.ui.surfaceTag.dataset.state = 'air';
+      } else if (s.iceFactor > 0.35) {
+        this.ui.surfaceTag.textContent = 'FROZEN CREEK · LOW GRIP';
+        this.ui.surfaceTag.dataset.state = 'ice';
+      } else if (s.driftFactor > 0.35) {
+        this.ui.surfaceTag.textContent = 'DEEP POWDER CARVE';
+        this.ui.surfaceTag.dataset.state = 'drift';
+      } else {
+        this.ui.surfaceTag.textContent = 'ALPINE POWDER';
+        this.ui.surfaceTag.dataset.state = 'snow';
+      }
+    }
+
+    // Next Backcountry Timberline Flare Gate Distance & Direction Indicator
+    const nextGate = this.snowFX.flareGates.getNextGateAhead(s.z);
+    if (nextGate && this.ui.gateDistVal && this.ui.gateArrow) {
+      const dist = Math.max(0, Math.round(s.z - nextGate.z));
+      this.ui.gateDistVal.textContent = `${dist}m`;
+      const dx = nextGate.x - s.x;
+      const clampedDeg = THREE.MathUtils.clamp((dx / Math.max(12, dist)) * 65, -45, 45);
+      this.ui.gateArrow.style.transform = `rotate(${clampedDeg}deg)`;
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // Frame Loop
+  // ---------------------------------------------------------------------------
+
+  _loop(now) {
+    requestAnimationFrame(this._loop);
+
+    const rawDt = (now - this._lastTime) * 0.001;
+    this._lastTime = now;
+    const dt = Math.min(0.05, Math.max(0.001, rawDt));
+    this._elapsed += dt;
+
+    // FPS tracker
+    this._fpsFrames++;
+    this._fpsAccum += rawDt;
+    if (this._fpsAccum >= 0.5) {
+      this._fps = Math.round(this._fpsFrames / this._fpsAccum);
+      this._fpsFrames = 0;
+      this._fpsAccum = 0;
+    }
+
+    // 1) Physics & Sled Articulation
+    this._stepPhysics(dt, this._elapsed);
+    this.sled.updateVisuals(this.sledState, dt, this._elapsed);
+    const anchors = this.sled.getWorldAnchors();
+
+    // 2) Camera Tracking (Low Powder Chase <-> Frost-Rim Helmet FPV)
+    this._updateCamera(dt, this._elapsed, anchors);
+
+    // 3) Update Alpine Terrain, Deformable Snow Tracks, Sky, Mountains & Shadows
+    this.terrainSystem.update(
+      dt,
+      this._elapsed,
+      this.sledState,
+      anchors.headlightPos,
+      anchors.headlightDir
+    );
+    const weatherState = this.terrainSystem.activeState;
+
+    // 4) Update Swaying Snow-Laden Alpine Pine Forest
+    this.forestSystem.update(dt, this._elapsed, this.sledState.z, weatherState.windStrength);
+
+    // 5) Update Falling Snow, Blizzard Streaks, Spindrift, Powder Roostertails, Volumetric Beams & Flare Gates
+    const { gateCleared } = this.snowFX.update(
+      dt,
+      this._elapsed,
+      this.camera,
+      this.sledState,
+      anchors,
+      weatherState
+    );
+
+    if (gateCleared && this.mode === 'playing') {
+      this.run.gatesCleared++;
+      this.run.comboTimer = 5.2;
+      const pts = Math.round(500 * this.run.multiplier * (1.0 + gateCleared.precision * 0.35));
+      this.run.score += pts;
+      this.sledState.boost = Math.min(1.0, this.sledState.boost + 0.34);
+      this.audio.playGateChime(this.run.multiplier);
+      this._showCallout(
+        `FLARE GATE #${this.run.gatesCleared}`,
+        `+${pts.toLocaleString()} PTS · +TURBO SURGE`,
+        'amber'
+      );
+    }
+
+    // 6) Procedural Alpine Audio Update
+    this.audio.update(
+      this.sledState,
+      weatherState,
+      this._elapsed,
+      this.mode === 'playing'
+    );
+
+    // 7) Update Final Alpine Optics Shader Uniforms & Render HalfFloat Composer
+    const opt = this.opticsPass.uniforms;
+    opt.uExposure.value = weatherState.exposure;
+    opt.uSpeedNorm.value = THREE.MathUtils.clamp((this.sledState.speed - 14) / 36, 0, 1);
+    opt.uTurbo.value = THREE.MathUtils.lerp(
+      opt.uTurbo.value,
+      this.sledState.turboActive ? 1.0 : 0.0,
+      Math.min(1, dt * 8)
+    );
+    opt.uFpv.value = this.fpvBlend;
+    opt.uBlizzard.value = weatherState.snowIntensity;
+    opt.uTime.value = this._elapsed;
+
+    this.composer.render();
+
+    // 8) HUD Update
+    this._updateHUD(dt);
+  }
+}
+
+new WhitepinePowderRun();

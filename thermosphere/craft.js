@@ -55,15 +55,15 @@ void main() {
   // Subtle high-speed exhaust flicker
   float flicker = 0.88 + 0.12 * sin(uTime * 67.0 + axial * 19.0);
 
-  vec3 cruiseCol = mix(vec3(1.8, 0.65, 0.16), vec3(3.4, 1.85, 0.75), diamonds);
-  vec3 burnerCol = mix(vec3(0.45, 0.85, 3.8), vec3(4.5, 4.2, 5.2), diamonds);
+  vec3 cruiseCol = mix(vec3(1.2, 0.42, 0.12), vec3(2.1, 1.15, 0.44), diamonds);
+  vec3 burnerCol = mix(vec3(0.28, 0.62, 2.25), vec3(2.0, 2.15, 2.85), diamonds);
   vec3 coreCol = mix(cruiseCol, burnerCol, uAfterburner);
 
-  // White-hot nozzle throat core
+  // Crisp nozzle throat core
   float throat = exp(-axial * 7.5);
-  coreCol += vec3(3.2, 2.8, 2.4) * throat * (0.6 + 0.8 * uAfterburner);
+  coreCol += vec3(1.7, 1.45, 1.2) * throat * (0.45 + 0.55 * uAfterburner);
 
-  float intensity = coreFade * tipFade * flicker * (0.45 + 0.75 * uThrottle + 1.1 * uAfterburner);
+  float intensity = coreFade * tipFade * flicker * (0.40 + 0.55 * uThrottle + 0.75 * uAfterburner);
   gl_FragColor = vec4(coreCol * intensity, clamp(intensity, 0.0, 1.0));
 }
 `;
@@ -215,12 +215,12 @@ void main() {
   float n2 = noise(vec2(vUv.x * 32.0 + 2.3, vUv.y * 10.0 - uTime * 26.0));
   float mist = 0.45 + 0.55 * (n1 * 0.65 + n2 * 0.35);
 
-  // Sunlit silver-white forward scattering + golden horizon glint
+  // Sunlit silver-white forward scattering + subtle golden rim (kept below HDR bloom threshold for crisp translucency)
   float backLight = pow(max(dot(-V, L), 0.0), 4.0);
-  vec3 vaporCol = mix(vec3(0.88, 0.94, 1.05), vec3(2.4, 1.95, 1.45), backLight * 0.65);
+  vec3 vaporCol = mix(vec3(0.76, 0.84, 0.94), vec3(1.16, 0.96, 0.76), backLight * 0.52);
 
-  float alpha = edgeProfile * rim * mist * uStrength * 0.72;
-  gl_FragColor = vec4(vaporCol, clamp(alpha, 0.0, 0.85));
+  float alpha = edgeProfile * rim * mist * uStrength * 0.44;
+  gl_FragColor = vec4(vaporCol, clamp(alpha, 0.0, 0.62));
 }
 `;
 
@@ -594,7 +594,7 @@ export class SupersonicCraft {
     const nozzleGlowMat = new THREE.MeshStandardMaterial({
       color: 0xffb060,
       emissive: 0xff7b28,
-      emissiveIntensity: 3.5,
+      emissiveIntensity: 1.9,
       roughness: 0.2,
     });
 

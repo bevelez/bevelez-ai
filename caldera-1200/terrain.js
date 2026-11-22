@@ -479,9 +479,9 @@ vec3 blackbodyMagma(float t) {
   float x = clamp(t, 0.0, 1.25);
   vec3 c0 = vec3(0.012, 0.006, 0.006);   // Cool basalt char
   vec3 c1 = vec3(0.38, 0.014, 0.002);    // 550°C deep crimson
-  vec3 c2 = vec3(1.55, 0.19, 0.008);     // 850°C molten vermilion
-  vec3 c3 = vec3(3.15, 0.88, 0.055);     // 1050°C blazing orange-gold
-  vec3 c4 = vec3(5.6, 3.65, 1.45);       // 1200°C blinding incandescent white-gold
+  vec3 c2 = vec3(1.45, 0.18, 0.008);     // 850°C molten vermilion
+  vec3 c3 = vec3(2.65, 0.78, 0.050);     // 1050°C blazing orange-gold
+  vec3 c4 = vec3(4.05, 2.65, 1.05);      // 1200°C crisp incandescent white-gold
 
   vec3 col = mix(c0, c1, smoothstep(0.10, 0.34, x));
   col = mix(col, c2, smoothstep(0.34, 0.60, x));
@@ -534,12 +534,12 @@ void main() {
   vec3 volSky = mix(volMid, volZenith, pow(zenithT, 0.52));
   volSky = mix(volSky, volHoriz, horizonGlow * 0.88);
 
-  // Forward Mie solar scattering + hazy volcanic sun disk
-  float mie = pow(max(sunCos, 0.0), 8.0) * 0.55 + pow(max(sunCos, 0.0), 64.0) * 1.4;
-  float sunDisk = smoothstep(0.9982, 0.9994, sunCos);
-  vec3 sunCol = vec3(2.8, 0.95, 0.34);
+  // Forward Mie solar scattering + crisp volcanic sun disk
+  float mie = pow(max(sunCos, 0.0), 8.0) * 0.48 + pow(max(sunCos, 0.0), 64.0) * 1.15;
+  float sunDisk = smoothstep(0.9984, 0.9995, sunCos);
+  vec3 sunCol = vec3(2.2, 0.78, 0.28);
   volSky += sunCol * mie * (0.45 + 0.55 * horizonGlow);
-  volSky += vec3(8.5, 4.2, 1.8) * sunDisk * smoothstep(-0.02, 0.05, elev);
+  volSky += vec3(4.2, 2.1, 0.92) * sunDisk * smoothstep(-0.02, 0.05, elev);
 
   // Drifting high volcanic ash clouds backlit by lava & dusk sun
   if (elev > 0.01) {
@@ -580,8 +580,8 @@ void main() {
     float aurora = pow(band, 5.0) * smoothstep(0.06, 0.26, elev) * (1.0 - smoothstep(0.45, 0.85, elev));
     iceSky += mix(vec3(0.06, 0.72, 0.68), vec3(0.18, 0.42, 0.92), band) * aurora * 0.48;
   }
-  iceSky += vec3(1.1, 1.5, 2.0) * (pow(max(sunCos, 0.0), 10.0) * 0.38 + pow(max(sunCos, 0.0), 72.0) * 1.1);
-  iceSky += vec3(4.2, 5.5, 7.2) * sunDisk * smoothstep(-0.02, 0.05, elev);
+  iceSky += vec3(0.95, 1.3, 1.75) * (pow(max(sunCos, 0.0), 10.0) * 0.32 + pow(max(sunCos, 0.0), 72.0) * 0.85);
+  iceSky += vec3(2.4, 3.2, 4.2) * sunDisk * smoothstep(-0.02, 0.05, elev);
   vec3 envIceUnder = vec3(0.08, 0.42, 0.68) + vec3(0.24, 0.95, 1.35) * fillRing;
   vec3 visIceUnder = vec3(0.015, 0.052, 0.105) + vec3(0.04, 0.14, 0.24) * fillRing;
   iceSky = mix(iceSky, mix(visIceUnder, envIceUnder, uIsEnvMap), underMask);
@@ -905,8 +905,8 @@ void main() {
     float cone = smoothstep(0.76, 0.96, dot(dirH, normalize(uRigFwd - vec3(0.0, 0.16, 0.0))));
     float atten = 1.0 / (1.0 + distH * distH * 0.0045);
     float hNdotL = max(dot(N, -dirH), 0.0);
-    vec3 hLightCol = vec3(2.8, 3.1, 3.6);
-    headlightContrib = (rockAlbedo * hNdotL + F * 0.32) * hLightCol * cone * atten * 2.6;
+    vec3 hLightCol = vec3(1.85, 2.05, 2.35);
+    headlightContrib = (rockAlbedo * hNdotL + F * 0.22) * hLightCol * cone * atten * 1.65;
   }
 
   // Active Cryo-Foam impact glow flash on surface
@@ -914,13 +914,13 @@ void main() {
   if (uCryoImpactStrength > 0.01) {
     float cd = length(vWorldPos.xz - uCryoImpactPos.xz);
     float ring = exp(-cd * cd * 0.085) * uCryoImpactStrength;
-    cryoFlash = vec3(0.28, 1.35, 2.25) * ring;
+    cryoFlash = vec3(0.18, 0.82, 1.35) * ring;
   }
 
   // Physical Blackbody Magma Emission (HDR -> triggers selective UnrealBloomPass!)
   vec3 magmaEmission = blackbodyMagma(finalTemp) * smoothstep(0.14, 0.30, finalTemp);
   // Subtle icy subsurface gleam inside freshly quenched Cryo-Foam obsidian fissures
-  vec3 cryoVeins = vec3(0.16, 0.78, 1.35) * obsidianMask * (1.0 - smoothstep(0.01, 0.085, microEdge)) * (0.25 + 0.55 * cryo);
+  vec3 cryoVeins = vec3(0.12, 0.56, 0.96) * obsidianMask * (1.0 - smoothstep(0.01, 0.085, microEdge)) * (0.25 + 0.50 * cryo);
 
   vec3 volcanicColor = (diffSun + diffAmb + specSun + specEnv) * rigShadow + fissureBounce + headlightContrib + magmaEmission + cryoVeins + cryoFlash;
 
@@ -963,21 +963,21 @@ void main() {
     float ia = iceRough * iceRough;
     float ia2 = ia * ia;
     float iden = NdotH * NdotH * (ia2 - 1.0) + 1.0;
-    float iD = ia2 / (3.14159 * iden * iden + 1e-4);
+    float iD = min(ia2 / (3.14159 * iden * iden + 1e-4), 10.0);
     vec3 iF = fresnelSchlick(NdotV, vec3(0.028, 0.045, 0.068));
-    vec3 arcticRefl = mix(vec3(0.04, 0.20, 0.38), vec3(0.28, 0.62, 0.84), smoothstep(-0.1, 0.55, R.y));
-    vec3 iceSpec = iD * iF * NdotL * vec3(1.1, 1.5, 2.0) * 0.42 + iF * arcticRefl * (1.0 - iceRough) * 1.15;
+    vec3 arcticRefl = mix(vec3(0.04, 0.20, 0.38), vec3(0.26, 0.56, 0.78), smoothstep(-0.1, 0.55, R.y));
+    vec3 iceSpec = iD * iF * NdotL * vec3(0.95, 1.35, 1.75) * 0.36 + iF * arcticRefl * (1.0 - iceRough) * 1.0;
 
     // Crystalline frost micro-facet sparkles (sharp twinkling diamond glints!)
     vec2 spCell = floor(pomXZ * 16.0);
     vec2 spHash = hash22(spCell);
     vec3 facetN = normalize(N + vec3(spHash.x - 0.5, 0.0, spHash.y - 0.5) * 0.58);
     float glint = pow(max(dot(reflect(-V, facetN), L), 0.0), 72.0) * smoothstep(0.72, 0.98, hash21(spCell + 3.1));
-    vec3 frostSparkle = vec3(2.2, 3.2, 4.2) * glint * (0.4 + 0.85 * snowMask);
+    vec3 frostSparkle = vec3(1.35, 1.95, 2.55) * glint * (0.4 + 0.75 * snowMask);
 
-    // Glowing turquoise glacial crevasses (triggers selective HDR bloom only in actively melted cracks!)
-    float glowCore = clamp((iceCrack3 * (0.35 + meltFactor * 0.92) + openMagma * (0.72 - moatCool * 0.45)) * (1.0 - frostCover * 0.82), 0.0, 1.2);
-    vec3 crevasseGlow = mix(brightCyanSSS, vec3(1.35, 2.75, 3.6), smoothstep(0.62, 1.12, glowCore)) * smoothstep(0.22, 0.95, glowCore) * 0.72;
+    // Glowing turquoise glacial crevasses (triggers crisp selective HDR bloom without whiteout glare!)
+    float glowCore = clamp((iceCrack3 * (0.35 + meltFactor * 0.85) + openMagma * (0.65 - moatCool * 0.45)) * (1.0 - frostCover * 0.82), 0.0, 1.15);
+    vec3 crevasseGlow = mix(vec3(0.12, 0.68, 1.12), vec3(0.62, 1.55, 2.15), smoothstep(0.58, 1.08, glowCore)) * smoothstep(0.22, 0.95, glowCore) * 0.62;
 
     vec3 iceColor = iceBase * (0.36 + 0.68 * NdotL) + iceSpec + frostSparkle + crevasseGlow + cryoFlash;
     finalColor = mix(volcanicColor, iceColor, clamp(uGlacierMode, 0.0, 1.0));
@@ -1085,15 +1085,15 @@ void main() {
   if (r2 > 1.0) discard;
   float core = exp(-r2 * 4.2);
 
-  // Volcanic blazing orange-white ember vs Glacier diamond-frost glint vs Cryo-Foam burst
-  vec3 emberCol = mix(vec3(3.2, 0.65, 0.08), vec3(7.5, 4.6, 1.8), clamp(vHeat, 0.0, 1.0));
-  vec3 glacierCol = mix(vec3(0.45, 1.65, 2.8), vec3(2.8, 4.4, 5.6), clamp(vHeat, 0.0, 1.0));
-  vec3 cryoCol = vec3(0.85, 2.8, 4.4);
+  // Volcanic crisp orange-white ember vs Glacier diamond-frost glint vs Cryo-Foam burst
+  vec3 emberCol = mix(vec3(2.4, 0.52, 0.08), vec3(4.2, 2.55, 0.95), clamp(vHeat, 0.0, 1.0));
+  vec3 glacierCol = mix(vec3(0.32, 1.15, 1.95), vec3(1.5, 2.3, 3.0), clamp(vHeat, 0.0, 1.0));
+  vec3 cryoCol = vec3(0.32, 1.05, 1.55);
 
   vec3 col = mix(emberCol, glacierCol, uGlacierMode);
   col = mix(col, cryoCol, vKind);
 
-  gl_FragColor = vec4(col * core, core * vAlpha);
+  gl_FragColor = vec4(col * core, core * vAlpha * mix(1.0, 0.62, vKind));
 }
 `;
 
@@ -1456,8 +1456,8 @@ export class VolcanicTerrainSystem {
     this.renderPass = new RenderPass(this.scene, this.camera);
     this.composer.addPass(this.renderPass);
 
-    // Selective HDR UnrealBloomPass (tight cinema threshold > 1.48 so ONLY white-hot magma & cryo flash bloom!)
-    this.bloomPass = new UnrealBloomPass(new THREE.Vector2(Math.floor(w * 0.5), Math.floor(h * 0.5)), 0.30, 0.36, 1.48);
+    // Selective HDR UnrealBloomPass (tight cinema threshold > 1.48 so ONLY white-hot magma & cryo flash bloom crisply!)
+    this.bloomPass = new UnrealBloomPass(new THREE.Vector2(Math.floor(w * 0.5), Math.floor(h * 0.5)), 0.24, 0.30, 1.48);
     this.composer.addPass(this.bloomPass);
 
     // Merged Volcanic Post Pass (Heat-Haze Shimmer + CA + ACESFilmic + Vignette + sRGB)

@@ -806,8 +806,8 @@ void main() {
     vec3 topoCol = mix(tealMid, amberCrest, clamp(monoWeight * 0.65 + curvature * 0.7, 0.0, 1.0));
     float contourEnergy = max(elevLine * 0.95, radLine * 0.58) + monoGridY * monoWeight * 0.55;
 
-    sonarAccum += cyanHot * leadRing * fade * 1.45;
-    sonarAccum += topoCol * trail * fade * (contourEnergy * 1.35 + edgeGlow * 0.52 + 0.09);
+    sonarAccum += cyanHot * leadRing * fade * 1.12;
+    sonarAccum += topoCol * trail * fade * (contourEnergy * 1.25 + edgeGlow * 0.48 + 0.08);
   }
 
   // Beer-Lambert exponential deep-water absorption
@@ -1343,9 +1343,9 @@ const ABYSSAL_POST_SHADER = {
 
 export function createAbyssalComposer(renderer, scene, camera, options = {}) {
   const {
-    bloomStrength = 0.42,
-    bloomRadius = 0.55,
-    bloomThreshold = 0.86,
+    bloomStrength = 0.28,
+    bloomRadius = 0.38,
+    bloomThreshold = 1.02,
     glassDistort = 0.085,
     condensation = 0.52,
   } = options;

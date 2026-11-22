@@ -213,13 +213,13 @@ function getHeadlightBeamMaterial() {
 
 // --- Nitro Afterburner Flame Cone ---
 function createNitroFlameMesh() {
-  const geo = new THREE.ConeGeometry(0.18, 1.45, 10, 1, true);
+  const geo = new THREE.ConeGeometry(0.13, 1.08, 10, 1, true);
   geo.rotateX(-Math.PI * 0.5); // Tip points backward -Z
-  geo.translate(0, 0, -0.72);
+  geo.translate(0, 0, -0.54);
   const mat = new THREE.MeshBasicMaterial({
-    color: new THREE.Color(4.5, 2.2, 0.55),
+    color: new THREE.Color(2.2, 1.15, 0.34),
     transparent: true,
-    opacity: 0.92,
+    opacity: 0.78,
     blending: THREE.AdditiveBlending,
     depthWrite: false,
     side: THREE.DoubleSide
@@ -243,8 +243,8 @@ export const VEHICLE_SPECS = {
     accel: 34.0,
     bodyColor: 0x1d242e,
     trimColor: 0x2f3640,
-    headlightColor: new THREE.Color(3.4, 3.8, 4.6),
-    beamColor: new THREE.Color(0.75, 0.86, 1.1),
+    headlightColor: new THREE.Color(2.1, 2.35, 2.75),
+    beamColor: new THREE.Color(0.62, 0.72, 0.92),
     rideHeight: 0.44,
     wheels: [
       { x:  1.06, y: 0.42, z:  1.48, front: true,  scale: 1.04 },
@@ -265,8 +265,8 @@ export const VEHICLE_SPECS = {
     accel: 29.0,
     bodyColor: 0x4b3826,
     trimColor: 0x262a30,
-    headlightColor: new THREE.Color(5.0, 3.4, 1.1),
-    beamColor: new THREE.Color(1.15, 0.78, 0.28),
+    headlightColor: new THREE.Color(2.6, 1.8, 0.62),
+    beamColor: new THREE.Color(0.88, 0.60, 0.22),
     rideHeight: 0.42,
     wheels: [
       { x:  0.96, y: 0.40, z:  1.34, front: true,  scale: 0.98 },
@@ -287,8 +287,8 @@ export const VEHICLE_SPECS = {
     accel: 24.0,
     bodyColor: 0x56201c,
     trimColor: 0x23262b,
-    headlightColor: new THREE.Color(5.2, 2.7, 0.85),
-    beamColor: new THREE.Color(1.2, 0.65, 0.22),
+    headlightColor: new THREE.Color(2.7, 1.45, 0.48),
+    beamColor: new THREE.Color(0.92, 0.50, 0.18),
     rideHeight: 0.50,
     wheels: [
       { x:  1.18, y: 0.48, z:  1.62, front: true,  scale: 1.18 },
@@ -309,8 +309,8 @@ export const VEHICLE_SPECS = {
     accel: 22.0,
     bodyColor: 0x262930,
     trimColor: 0x3b3028,
-    headlightColor: new THREE.Color(6.2, 3.1, 0.72),
-    beamColor: new THREE.Color(1.35, 0.72, 0.2),
+    headlightColor: new THREE.Color(3.0, 1.6, 0.42),
+    beamColor: new THREE.Color(1.0, 0.54, 0.16),
     rideHeight: 0.62,
     wheels: [
       { x:  1.52, y: 0.60, z:  2.75, front: true,  scale: 1.44 },
@@ -692,13 +692,13 @@ export function createArmoredVehicleMesh(type = 'player') {
   const nitroFlames = [];
   if (type === 'player') {
     const barrelGeo = createFlakBarrelGeo();
-    const flashGeo = new THREE.ConeGeometry(0.24, 0.95, 7, 1, true);
+    const flashGeo = new THREE.ConeGeometry(0.14, 0.58, 7, 1, true);
     flashGeo.rotateX(Math.PI * 0.5);
-    flashGeo.translate(0, 0, 0.45);
+    flashGeo.translate(0, 0, 0.28);
     const flashMat = new THREE.MeshBasicMaterial({
-      color: new THREE.Color(6.8, 3.2, 0.65),
+      color: new THREE.Color(2.4, 1.25, 0.30),
       transparent: true,
-      opacity: 0.95,
+      opacity: 0.82,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
       side: THREE.DoubleSide
@@ -790,23 +790,23 @@ export function createArmoredVehicleMesh(type = 'player') {
       headlightMat.color.setRGB(0.15, 0.12, 0.08);
       beamMesh.visible = false;
     } else {
-      const bBoost = braking ? 6.8 : 1.75;
-      brakeMat.color.setRGB(bBoost, braking ? 0.42 : 0.14, braking ? 0.18 : 0.10);
+      const bBoost = braking ? 2.65 : 1.38;
+      brakeMat.color.setRGB(bBoost, braking ? 0.18 : 0.10, braking ? 0.09 : 0.06);
       headlightMat.color.copy(spec.headlightColor);
       // Keep beams clean & unobstructed in hood cam
       beamMesh.visible = true;
-      beamMat.uniforms.uOpacity.value = hoodCamMode ? 0.06 : (type === 'juggernaut' ? 0.19 : 0.14);
+      beamMat.uniforms.uOpacity.value = hoodCamMode ? 0.05 : (type === 'juggernaut' ? 0.15 : 0.11);
     }
 
-    // Nitro flames
+    // Nitro flames (crisp controlled HDR jet core without rear glare washout)
     for (let i = 0; i < nitroFlames.length; i++) {
       const fl = nitroFlames[i];
       if (!isWrecked && nitro > 0.05) {
         fl.visible = true;
-        const jitter = 0.82 + 0.36 * Math.sin(timeSec * 58.0 + i * 2.1);
-        const s = (0.55 + nitro * 0.95) * jitter;
-        fl.scale.set(0.75 + nitro * 0.45, 0.75 + nitro * 0.45, s);
-        fl.material.color.setRGB(3.6 + nitro * 3.0, 2.2 + nitro * 1.4, 0.65 + nitro * 2.4);
+        const jitter = 0.85 + 0.30 * Math.sin(timeSec * 58.0 + i * 2.1);
+        const s = (0.50 + nitro * 0.72) * jitter;
+        fl.scale.set(0.72 + nitro * 0.32, 0.72 + nitro * 0.32, s);
+        fl.material.color.setRGB(1.95 + nitro * 1.15, 1.05 + nitro * 0.58, 0.32 + nitro * 0.95);
       } else {
         fl.visible = false;
       }
@@ -818,12 +818,13 @@ export function createArmoredVehicleMesh(type = 'player') {
       flakBarrels[1].position.z = 0.92 - barrelRecoilR * 0.24;
       muzzleFlashes[0].visible = muzzleFlashL > 0.01;
       muzzleFlashes[1].visible = muzzleFlashR > 0.01;
+      const hoodScale = hoodCamMode ? 0.58 : 1.0;
       if (muzzleFlashL > 0.01) {
-        muzzleFlashes[0].scale.setScalar(0.65 + muzzleFlashL * 0.85);
+        muzzleFlashes[0].scale.setScalar((0.55 + muzzleFlashL * 0.65) * hoodScale);
         muzzleFlashes[0].rotation.z = timeSec * 41.0;
       }
       if (muzzleFlashR > 0.01) {
-        muzzleFlashes[1].scale.setScalar(0.65 + muzzleFlashR * 0.85);
+        muzzleFlashes[1].scale.setScalar((0.55 + muzzleFlashR * 0.65) * hoodScale);
         muzzleFlashes[1].rotation.z = -timeSec * 41.0;
       }
     }

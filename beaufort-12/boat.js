@@ -460,9 +460,9 @@ export function createHydrofoil() {
 
   // 8. Emissive HDR Navigation Strobes & Volumetric Searchlight Beams
   const strobeGeo = new THREE.SphereGeometry(0.085, 10, 10);
-  const portLightMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(4.5, 0.35, 0.25) });
-  const stbdLightMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.25, 4.4, 1.2) });
-  const mastStrobeMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(4.8, 3.6, 1.6) });
+  const portLightMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.6, 0.22, 0.16) });
+  const stbdLightMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.16, 2.5, 0.72) });
+  const mastStrobeMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.4, 1.85, 0.85) });
 
   const portStrobe = new THREE.Mesh(strobeGeo, portLightMat);
   portStrobe.position.set(-1.32, 2.14, 0.92);
@@ -510,8 +510,8 @@ export function createHydrofoil() {
         // vUv.y = 1 near lamp apex, 0 at far cone end
         float axialFade = pow(vUv.y, 1.75) * smoothstep(1.0, 0.90, vUv.y);
         float edgeSoft = pow(abs(dot(normalize(vNormalV), normalize(vViewDir))), 1.6);
-        float alpha = axialFade * edgeSoft * 0.22 * uIntensity;
-        fragColor = vec4(uColor * (1.2 + uIntensity * 0.5), alpha);
+        float alpha = axialFade * edgeSoft * 0.15 * uIntensity;
+        fragColor = vec4(uColor * (0.92 + uIntensity * 0.28), alpha);
       }
     `
   });
@@ -521,7 +521,7 @@ export function createHydrofoil() {
   coneGeo.rotateX(Math.PI * 0.5); // Apex at origin, opens along -Z
 
   const searchCones = new THREE.Group();
-  const lampLensMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(4.5, 5.2, 6.0) });
+  const lampLensMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.4, 2.8, 3.2) });
   for (const side of [-1, 1]) {
     const pod = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.14, 0.34, 12).rotateX(Math.PI * 0.5), darkMetalMat);
     pod.position.set(side * 0.58, 2.34, -0.32);
@@ -553,14 +553,14 @@ export function createHydrofoil() {
     // Coast-Guard double-flash rescue mast strobe
     const strobeCycle = time % 1.4;
     const pulse = (strobeCycle < 0.09 || (strobeCycle > 0.22 && strobeCycle < 0.31)) ? 1.0 : 0.14;
-    mastStrobeMat.color.setRGB(2.6 * pulse, 2.0 * pulse, 0.95 * pulse);
+    mastStrobeMat.color.setRGB(2.0 * pulse, 1.55 * pulse, 0.72 * pulse);
 
-    // Waterjet turbine glow intensifies dramatically during Surge Boost
-    const glow = 0.7 + boostFactor * 4.2;
+    // Waterjet turbine glow intensifies crisply during Surge Boost without over-blooming
+    const glow = 0.65 + boostFactor * 1.55;
     jetCoreMat.color.setRGB(
-      THREE.MathUtils.lerp(0.25, 1.45, boostFactor) * glow,
-      THREE.MathUtils.lerp(1.25, 1.95, boostFactor) * glow,
-      THREE.MathUtils.lerp(2.1, 3.6, boostFactor) * glow
+      THREE.MathUtils.lerp(0.22, 0.95, boostFactor) * glow,
+      THREE.MathUtils.lerp(0.95, 1.45, boostFactor) * glow,
+      THREE.MathUtils.lerp(1.65, 2.25, boostFactor) * glow
     );
 
     // Searchlight cone brightness strengthens in darker storms
