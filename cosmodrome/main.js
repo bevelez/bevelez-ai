@@ -8,6 +8,7 @@
 
 import * as THREE from 'three';
 import { loadGIBakeV2 } from '../tools/gi-baker/gi_loader_v2.js';
+import { fetchJSONQueued } from '../engine/afterlight/net-queue.js';
 import { updateAfterlightMaterials } from '../engine/afterlight/afterlight-material.js';
 import { createAfterlightPost } from '../engine/afterlight/afterlight-post.js';
 import { createUniversalCameraUI } from '../engine/afterlight/universal-camera.js';
@@ -126,21 +127,22 @@ function createSkyAndIBL(renderer, skyTexture) {
 // ============================================================================
 // Lighting Setup (4096² PCFSoftShadowMap Sun aligned 1:1 with C++ GI v2)
 // ============================================================================
-function createHangarLights(scene) {
+function createHangarLights(scene, isMobile = false) {
   // Primary Golden-Steppe Afternoon Sun (aligned strictly with SUN_DIR = [0.48, 0.80, 0.36]!)
   const sunLight = new THREE.DirectionalLight(0xffdca2, 6.20);
   sunLight.position.set(SUN_DIR[0] * 48, SUN_DIR[1] * 48 + 4.0, SUN_DIR[2] * 48 + 1.0);
   sunLight.target.position.set(0.0, 2.0, 1.0);
   sunLight.castShadow = true;
-  sunLight.shadow.mapSize.set(4096, 4096);
+  const shadowRes = isMobile ? 2048 : 4096;
+  sunLight.shadow.mapSize.set(shadowRes, shadowRes);
   sunLight.shadow.camera.near = 8.0;
   sunLight.shadow.camera.far = 96.0;
   sunLight.shadow.camera.left = -28.0;
   sunLight.shadow.camera.right = 28.0;
   sunLight.shadow.camera.top = 28.0;
   sunLight.shadow.camera.bottom = -28.0;
-  sunLight.shadow.bias = -0.00028;
-  sunLight.shadow.normalBias = 0.025;
+  sunLight.shadow.bias = -0.0005;
+  sunLight.shadow.normalBias = 0.045;
   sunLight.shadow.radius = 1.9;
   scene.add(sunLight);
   scene.add(sunLight.target);
@@ -203,38 +205,65 @@ async function init() {
   const loaderEl = document.getElementById('cosmodrome-loader');
   const loaderText = document.getElementById('cosmodrome-loader-text');
 
+  const isMobile = typeof window !== 'undefined' && (
+    window.matchMedia?.('(pointer: coarse)')?.matches ||
+    /Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '')
+  );
+  const defaultSharpness = isMobile ? 0.45 : 0.72;
+
   const renderer = new THREE.WebGLRenderer({
     canvas,
-    antialias: false, // 4x MSAA runs natively inside createAfterlightPost() RGBA16F HDR target!
+    antialias: false, // MSAA runs natively inside createAfterlightPost() RGBA16F HDR target on desktop!
     powerPreference: 'high-performance',
     preserveDrawingBuffer: true, // Crisp HUD-free PNG captures in Universal Camera!
   });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isMobile ? 1.25 : 2.0));
   renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-  renderer.shadowMap.autoUpdate = false; // Static sun + static hangar: 4K shadow map rendered once after GLB load!
+  renderer.shadowMap.autoUpdate = false; // Static sun + static hangar: shadow map rendered once after GLB load!
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x0a0b0d);
 
-  const camera = new THREE.PerspectiveCamera(52, window.innerWidth / window.innerHeight, 0.14, 190);
+  const camera = new THREE.PerspectiveCamera(52, window.innerWidth / window.innerHeight, 0.18, 185);
   const vp0 = COSMODROME_VIEWPOINTS[0];
   camera.position.set(vp0.position[0], vp0.position[1], vp0.position[2]);
   camera.lookAt(vp0.lookAt[0], vp0.lookAt[1], vp0.lookAt[2]);
 
+  // Unified live streaming progress tracker
+  let giDone = 0, giTotal = 6;
+  let glbDone = 0, glbTotal = 11;
+  let texDone = 0, texTotal = 0;
+  let manifestDone = 0;
+  const updateLoaderText = () => {
+    if (!loaderText) return;
+    const done = giDone + glbDone + texDone + manifestDone;
+    const total = giTotal + glbTotal + texTotal + 1;
+    loaderText.textContent = `Loading assets ${Math.min(done, total)}/${total}…`;
+  };
+
   // 1. Initialize Afterlight PBR Materials, Steppe Sky Dome, IBL, Lighting, Water & Volumetrics
-  const materials = createCosmodromeMaterials(renderer, null);
+  const materials = createCosmodromeMaterials(renderer, null, {
+    onTexProgress: (d, t) => {
+      texDone = d;
+      texTotal = t;
+      updateLoaderText();
+    },
+  });
+  texTotal = materials.texCount;
+  updateLoaderText();
+
   const skyBundle = createSkyAndIBL(renderer, materials.skyTexture);
   scene.add(skyBundle.skyDome);
   scene.environment = skyBundle.envMap;
 
-  const lights = createHangarLights(scene);
+  const lights = createHangarLights(scene, isMobile);
   const arch = buildCosmodromeArchitecture(materials);
   scene.add(arch.group);
 
-  const water = createCosmodromeWater(renderer);
+  const water = createCosmodromeWater(renderer, { isMobile });
   scene.add(water.trenchWaterMesh);
   materials.setFloorPlanarReflect(water.floorReflectTexture);
 
@@ -243,8 +272,9 @@ async function init() {
 
   const audio = createCosmodromeAudio();
 
-  // 2. HalfFloat RGBA16F HDR Post-Processing (4x MSAA, ACES Filmic, Clamped Unsharp Mask 0.90, Bloom 0.16)
+  // 2. HalfFloat RGBA16F HDR Post-Processing (ACES Filmic, Anti-Flicker Exposure, Clamped Unsharp)
   const post = createAfterlightPost(renderer, scene, camera, {
+    isMobile,
     exposureEV: 0.56,
     autoExposure: false,
     bloomStrength: 0.16,
@@ -252,10 +282,10 @@ async function init() {
     bloomKnee: 0.44,
     lensDirtStrength: 0.18,
     splitToneStrength: 0.38,
-    sharpness: 0.90,
-    grainStrength: 0.015,
+    sharpness: defaultSharpness,
+    grainStrength: isMobile ? 0.010 : 0.015,
     vignetteStrength: 0.28,
-    msaaSamples: 4,
+    msaaSamples: isMobile ? 0 : 4,
   });
 
   // 3. Zero-Chrome Full-Bleed Universal Camera UI (NO opaque modal box, NO pill clutter!)
@@ -278,7 +308,7 @@ async function init() {
     moveSpeed: 5.2,
     flyMode: true,
     exposureEV: 0.56,
-    sharpness: 0.90,
+    sharpness: defaultSharpness,
     giEnabled: true,
     splitX: 0.0,
     lightShafts: true,
@@ -317,14 +347,32 @@ async function init() {
     },
   });
 
-  // 4. Parallel Load: 2048² 5-Bounce C++ GI v2 Assets + Contact Manifest + All 10 Blender .glb Models + Ivy!
-  if (loaderText) loaderText.textContent = 'Loading 2K 5-Bounce C++ GI & Blender Hangar Assets…';
-
+  // 4. Queued 503-Proof Load: 2048² 5-Bounce C++ GI v2 Assets + Contact Manifest + All 10 Blender .glb Models + Ivy!
   const [giBake, contactManifest, props] = await Promise.all([
-    loadGIBakeV2(GI_BASE_URL, { THREE }),
-    fetch(`${GI_BASE_URL}/contact_manifest.json`).then((r) => (r.ok ? r.json() : null)),
-    loadCosmodromeProps(materials),
+    loadGIBakeV2(GI_BASE_URL, {
+      THREE,
+      onProgress: (d, t) => {
+        giDone = d;
+        giTotal = t;
+        updateLoaderText();
+      },
+    }),
+    fetchJSONQueued(`${GI_BASE_URL}/contact_manifest.json`)
+      .catch(() => null)
+      .then((m) => {
+        manifestDone = 1;
+        updateLoaderText();
+        return m;
+      }),
+    loadCosmodromeProps(materials, {
+      onProgress: (d, t) => {
+        glbDone = d;
+        glbTotal = t;
+        updateLoaderText();
+      },
+    }),
   ]);
+  await materials.texturesReady;
 
   scene.add(props.group);
   materials.bindGIBake(giBake);

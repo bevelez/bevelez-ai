@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { createScreeScatterer, createSimulatedBanner } from '../engine/afterlight/scree-cloth.js';
+import { loadGLBQueued } from '../engine/afterlight/net-queue.js';
 import { TEMPLE_LAYOUT, buildHeroPlacements, BANNER_PLACEMENTS } from './layout.js';
 
 const MODELS_BASE = './assets/temple-v2/models';
@@ -219,12 +220,12 @@ function buildHyruleBanners(materials) {
 function buildTempleScree(materials) {
   const L = TEMPLE_LAYOUT;
 
-  // Height sampler matches floor + lower chancel + upper octagonal dais!
+  // Height sampler matches floor + lower chancel + upper octagonal dais (+10mm lift prevents floor z-fighting!)
   const sampleHeight = (x, z) => {
     const dDais = Math.hypot(x / 3.2, (z + 16.6) / 2.95);
-    if (dDais < 1.0) return L.upperDaisY;
-    if (z < -11.9 && Math.abs(x) < 5.6) return L.lowerChancelY;
-    return 0.0;
+    if (dDais < 1.0) return L.upperDaisY + 0.010;
+    if (z < -11.9 && Math.abs(x) < 5.6) return L.lowerChancelY + 0.010;
+    return 0.010;
   };
 
   // Keep immediate Master Sword pedestal footprint & Goddess plinth centers unobstructed
@@ -359,19 +360,21 @@ function buildTempleScree(materials) {
 // ============================================================================
 // Master Hero Props, GLB Loader, Foliage, Banners, Flames & Scree Builder
 // ============================================================================
-export async function loadTempleProps(materials) {
+export async function loadTempleProps(materials, opts = {}) {
   const group = new THREE.Group();
   group.name = 'TempleProps';
 
   const placements = buildHeroPlacements();
   const uniqueModels = [...new Set(placements.map((p) => p.model))];
+  const onProgress = typeof opts.onProgress === 'function' ? opts.onProgress : null;
 
   const gltfLoader = new GLTFLoader();
   const loadedTemplates = new Map();
+  let loadedModels = 0;
 
   await Promise.all(
     uniqueModels.map(async (filename) => {
-      const gltf = await gltfLoader.loadAsync(`${MODELS_BASE}/${filename}`);
+      const gltf = await loadGLBQueued(gltfLoader, `${MODELS_BASE}/${filename}`);
       const root = gltf.scene;
 
       // Collect primitive meshes in deterministic glTF order + remap foliage sprite sheets ONCE!
@@ -401,6 +404,8 @@ export async function loadTempleProps(materials) {
       });
 
       loadedTemplates.set(filename, { root, primMeshes, wickCentroids });
+      loadedModels++;
+      onProgress?.(loadedModels, uniqueModels.length, filename);
     })
   );
 

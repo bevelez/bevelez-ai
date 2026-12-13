@@ -1320,8 +1320,10 @@ export class AlpineTerrainSystem {
       this.activeState.sunColor.getHex(),
       this.activeState.sunIntensity
     );
+    const isCoarsePointer = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+    const shadowRes = isCoarsePointer ? 1024 : 2048;
     this.sunLight.castShadow = true;
-    this.sunLight.shadow.mapSize.set(2048, 2048);
+    this.sunLight.shadow.mapSize.set(shadowRes, shadowRes);
     this.sunLight.shadow.camera.near = 5;
     this.sunLight.shadow.camera.far = 230;
     const shadowBound = 68;

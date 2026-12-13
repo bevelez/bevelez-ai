@@ -1,6 +1,8 @@
 // Mountain View 3D — Zero-Blender Hyper-Real Atmosphere, Optical Bay Water,
 // Wet-Asphalt Cyberpunk Road Specular, GPU-Instanced Highway Traffic Ribbons & Bike God-Rays.
 
+import { loadTextureQueued } from './engine/afterlight/net-queue.js';
+
 function clamp(v, min, max) {
   return v < min ? min : v > max ? max : v;
 }
@@ -152,17 +154,14 @@ export function createNishitaSkySystem({ THREE, scene, renderer }) {
 
   let goldenSkyLoaded = false;
   if (typeof THREE.TextureLoader === 'function') {
-    const texLoader = new THREE.TextureLoader();
-    texLoader.load(
-      './assets/temple-v2/tex/golden_cathedral_sky.webp',
-      (tex) => {
-        if ('colorSpace' in tex && THREE.SRGBColorSpace) tex.colorSpace = THREE.SRGBColorSpace;
-        tex.wrapS = THREE.RepeatWrapping;
-        tex.wrapT = THREE.ClampToEdgeWrapping;
-        tex.minFilter = THREE.LinearFilter;
-        tex.magFilter = THREE.LinearFilter;
-        tex.generateMipmaps = false;
-        tex.needsUpdate = true;
+    loadTextureQueued('./assets/temple-v2/tex/golden_cathedral_sky.webp', {
+      srgb: true,
+      wrapS: THREE.RepeatWrapping,
+      wrapT: THREE.ClampToEdgeWrapping,
+      generateMipmaps: false,
+      minFilter: THREE.LinearFilter,
+      magFilter: THREE.LinearFilter,
+      onLoad: (tex) => {
         skyUniforms.uGoldenSkyTex.value = tex;
         skyUniforms.uHasGoldenSky.value = 1.0;
         if (pmremMat?.uniforms) {
@@ -173,9 +172,7 @@ export function createNishitaSkySystem({ THREE, scene, renderer }) {
         // Force immediate PMREM refresh on next update
         lastBakeTime = -999;
       },
-      undefined,
-      () => { /* graceful fallback to analytical Nishita */ }
-    );
+    });
   }
 
   const skyMat = new THREE.ShaderMaterial({
@@ -617,8 +614,8 @@ export function createGerstnerWaterMaterial({ THREE, bounds, waterPolys, dayDeep
     uniforms,
     fog: true,
     polygonOffset: true,
-    polygonOffsetFactor: -0.15,
-    polygonOffsetUnits: -9,
+    polygonOffsetFactor: -0.25,
+    polygonOffsetUnits: -10,
     vertexShader: /* glsl */ `
       #include <fog_pars_vertex>
       varying vec3 vWPos;

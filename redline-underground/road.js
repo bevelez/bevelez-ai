@@ -897,7 +897,10 @@ function buildRoadMeshes(track, asphaltMat, v2Assets = null) {
   stripGeo.setIndex(stripIdx);
   const stripMat = new THREE.MeshBasicMaterial({
     color: new THREE.Color(0.32, 0.72, 1.05),
-    side: THREE.DoubleSide
+    side: THREE.DoubleSide,
+    polygonOffset: true,
+    polygonOffsetFactor: -2,
+    polygonOffsetUnits: -2
   });
   group.add(new THREE.Mesh(stripGeo, stripMat));
 

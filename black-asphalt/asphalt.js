@@ -66,10 +66,12 @@ export function getPuddleFactor(x, z, wetness = 0.55) {
  */
 export function createFloodedAsphalt(renderer, scene, giRuntime = null, asphaltUv2Rect = null, v2Assets = null) {
   function getHalfResSize() {
-    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    const isCoarse = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+    const dpr = Math.min(window.devicePixelRatio || 1, isCoarse ? 1.25 : 1.5);
+    const scale = isCoarse ? 0.42 : 0.5;
     return {
-      w: Math.max(256, Math.floor(window.innerWidth * dpr * 0.5)),
-      h: Math.max(256, Math.floor(window.innerHeight * dpr * 0.5))
+      w: Math.max(256, Math.floor(window.innerWidth * dpr * scale)),
+      h: Math.max(256, Math.floor(window.innerHeight * dpr * scale))
     };
   }
 
@@ -477,7 +479,8 @@ export function createFloodedAsphalt(renderer, scene, giRuntime = null, asphaltU
     opacity: 0.46,
     depthWrite: false,
     polygonOffset: true,
-    polygonOffsetFactor: -1
+    polygonOffsetFactor: -2,
+    polygonOffsetUnits: -2
   });
   const skidMesh = new THREE.InstancedMesh(skidGeo, skidMat, MAX_SKIDS);
   skidMesh.frustumCulled = false;
@@ -498,7 +501,7 @@ export function createFloodedAsphalt(renderer, scene, giRuntime = null, asphaltU
   function addSkidMark(x, z, yaw, width = 0.45, length = 1.4, isScorch = false) {
     const idx = skidCursor;
     skidCursor = (skidCursor + 1) % MAX_SKIDS;
-    _skidDummy.position.set(x, isScorch ? 0.022 : 0.015, z);
+    _skidDummy.position.set(x, isScorch ? 0.024 : 0.018, z);
     _skidDummy.rotation.set(0, yaw, 0);
     _skidDummy.scale.set(width / 0.46, 1.0, length / 1.55);
     _skidDummy.updateMatrix();

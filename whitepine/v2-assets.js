@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { loadGLBQueued, loadTextureQueued } from '../engine/afterlight/net-queue.js';
 
 // -----------------------------------------------------------------------------
 // Whitepine Powder Run v2 — Blender 4.5 GLB & WebP PBR Asset Loader
@@ -21,84 +22,10 @@ export function makeSolidFallback(rgba, isSRGB = false) {
 export function createWhitepineV2Assets(renderer) {
   const maxAniso = Math.min(8, renderer?.capabilities?.getMaxAnisotropy?.() || 4);
   const gltfLoader = new GLTFLoader();
-
-  // Deduplicated Image queue (max 4 concurrent + 3 retries)
-  const MAX_CONCURRENT = 4;
-  let inFlight = 0;
-  const queue = [];
-  const waiters = new Map(); // filename -> { img, listeners[], failed }
   const trackPromises = [];
 
-  function pump() {
-    while (inFlight < MAX_CONCURRENT && queue.length > 0) {
-      const job = queue.shift();
-      inFlight++;
-      loadOne(job);
-    }
-  }
-
-  function loadOne(job) {
-    const img = new Image();
-    img.crossOrigin = 'anonymous';
-    img.onload = () => {
-      inFlight--;
-      const entry = waiters.get(job.filename);
-      if (entry) {
-        entry.img = img;
-        const cbs = entry.listeners.splice(0);
-        for (const cb of cbs) cb(img, null);
-      }
-      pump();
-    };
-    img.onerror = () => {
-      inFlight--;
-      if (job.attempt < 3) {
-        setTimeout(() => {
-          queue.push({ filename: job.filename, attempt: job.attempt + 1 });
-          pump();
-        }, 160 * (job.attempt + 1));
-      } else {
-        const entry = waiters.get(job.filename);
-        if (entry) {
-          entry.failed = true;
-          const cbs = entry.listeners.splice(0);
-          for (const cb of cbs) cb(null, new Error(`Failed to load ${job.filename}`));
-        }
-      }
-      pump();
-    };
-    img.src = V2_TEX_BASE + job.filename;
-  }
-
-  function requestImage(filename) {
-    return new Promise((resolve, reject) => {
-      let entry = waiters.get(filename);
-      if (entry) {
-        if (entry.img) {
-          resolve(entry.img);
-          return;
-        }
-        if (entry.failed) {
-          reject(new Error(`Image previously failed: ${filename}`));
-          return;
-        }
-        entry.listeners.push((img, err) => (err ? reject(err) : resolve(img)));
-        return;
-      }
-      entry = {
-        img: null,
-        failed: false,
-        listeners: [(img, err) => (err ? reject(err) : resolve(img))],
-      };
-      waiters.set(filename, entry);
-      queue.push({ filename, attempt: 0 });
-      pump();
-    });
-  }
-
   /**
-   * Creates a WebGL2-safe THREE.Texture whose .image remains null until WebP arrives,
-   * ensuring texStorage2D allocates ONCE at native full resolution.
+   * Creates a WebGL2-safe THREE.Texture routed through the global max-4 / 5x-retry net-queue.
    */
   function createWebPTexture(
     filename,
@@ -112,49 +39,36 @@ export function createWhitepineV2Assets(renderer) {
       onLoad = null,
     } = {}
   ) {
-    const tex = new THREE.Texture();
-    tex.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
-    tex.flipY = flipY;
-    tex.wrapS = wrapS;
-    tex.wrapT = wrapT;
-    tex.repeat.set(repeatX, repeatY);
-    tex.anisotropy = maxAniso;
     const useMips = wrapT !== THREE.ClampToEdgeWrapping || filename.indexOf('_sky') === -1;
-    tex.generateMipmaps = useMips;
-    tex.minFilter = useMips ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter;
-    tex.magFilter = THREE.LinearFilter;
-
-    const p = requestImage(filename)
-      .then((img) => {
-        tex.image = img;
-        tex.needsUpdate = true;
-        if (onLoad) onLoad(tex);
-        return tex;
-      })
-      .catch(() => null);
+    let resolveP;
+    const p = new Promise((resolve) => { resolveP = resolve; });
+    const tex = loadTextureQueued(V2_TEX_BASE + filename, {
+      srgb,
+      flipY,
+      wrapS,
+      wrapT,
+      anisotropy: maxAniso,
+      generateMipmaps: useMips,
+      minFilter: useMips ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter,
+      magFilter: THREE.LinearFilter,
+      onLoad: (t) => {
+        if (onLoad) onLoad(t);
+        resolveP(t);
+      },
+      onError: () => resolveP(null),
+    });
+    tex.repeat.set(repeatX, repeatY);
     trackPromises.push(p);
     return { tex, ready: p };
   }
 
-  function loadGLB(filename, attempt = 0) {
+  function loadGLB(filename) {
     const url = V2_MODEL_BASE + filename;
-    const p = new Promise((resolve) => {
-      gltfLoader.load(
-        url,
-        (gltf) => resolve(gltf),
-        undefined,
-        () => {
-          if (attempt < 3) {
-            setTimeout(() => {
-              loadGLB(filename, attempt + 1).then(resolve);
-            }, 180 * (attempt + 1));
-          } else {
-            resolve(null);
-          }
-        }
-      );
+    const p = loadGLBQueued(gltfLoader, url).catch((err) => {
+      console.warn(`[Whitepine v2] Failed to load GLB ${filename}:`, err);
+      return null;
     });
-    if (attempt === 0) trackPromises.push(p);
+    trackPromises.push(p);
     return p;
   }
 

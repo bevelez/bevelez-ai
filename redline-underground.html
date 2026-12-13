@@ -920,8 +920,80 @@
       .nitro-card { width: 154px; }
     }
 
-    @media (max-width: 680px) {
+    @media (max-width: 768px) {
+      .hud-top {
+        top: max(10px, env(safe-area-inset-top));
+        left: 10px;
+        right: 10px;
+        flex-wrap: wrap;
+        gap: 6px 8px;
+      }
+      .hud-top-left {
+        gap: 5px;
+        max-width: 100%;
+      }
+      #hud-root:not(.active-race) .race-telemetry-strip { display: none; }
+      #hud-root:not(.active-race) ~ .touch-controls { display: none; }
+      .hud-top-right {
+        align-items: flex-end;
+        max-width: 100%;
+        margin-left: auto;
+      }
+      .toolbar {
+        flex-wrap: wrap;
+        justify-content: flex-end;
+        gap: 4px;
+      }
       .toolbar .btn-text { display: none; }
+      .hud-btn, .archive-link {
+        padding: 5px 8px;
+        font-size: 10px;
+      }
+      .zone-pill {
+        font-size: 9.5px;
+        padding: 4px 8px;
+        max-width: 170px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .rep-card { padding: 5px 9px; }
+      .rep-val { font-size: 18px; }
+      #title-overlay {
+        padding: 12px 12px max(16px, env(safe-area-inset-bottom));
+      }
+      .title-card {
+        padding: 14px 14px 12px;
+        border-radius: 14px;
+      }
+      .title-heading {
+        font-size: clamp(24px, 7.2vw, 32px);
+      }
+      .title-sub {
+        font-size: 11.5px;
+        margin-bottom: 10px;
+      }
+      .btn-primary {
+        padding: 10px 22px;
+        font-size: 14px;
+      }
+      .keybind-grid { display: none; }
+      .hud-bottom {
+        left: 10px;
+        right: 10px;
+        bottom: 82px;
+      }
+      #minimap-canvas { width: 96px; height: 96px; }
+      .tach-wrap, #tach-canvas { width: 124px; height: 124px; }
+      .speed-num { font-size: 26px; }
+      .nitro-card { width: 136px; padding: 6px 8px; }
+      .touch-controls {
+        bottom: max(12px, env(safe-area-inset-bottom));
+        left: 10px;
+        right: 10px;
+      }
+      .touch-btn { width: 50px; height: 50px; }
+      .finish-card { padding: 18px 16px; }
       .stat-grid { grid-template-columns: repeat(2, 1fr); }
     }
   </style>

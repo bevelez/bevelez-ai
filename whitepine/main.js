@@ -269,12 +269,19 @@ const AlpineAutoExposureShader = {
     void main() {
       float logSum = 0.0;
       float wSum = 0.0;
-      // 8x8 center-weighted log-average luminance metering across snow ridges & pine canopy
+      // 8x8 x 4-tap box-filtered center-weighted metering (eliminates sparse-tap snow glint flicker!)
+      const vec2 o0 = vec2(-0.022, -0.022);
+      const vec2 o1 = vec2( 0.022, -0.022);
+      const vec2 o2 = vec2(-0.022,  0.022);
+      const vec2 o3 = vec2( 0.022,  0.022);
       for (int y = 0; y < 8; y++) {
         for (int x = 0; x < 8; x++) {
           vec2 uv = (vec2(float(x), float(y)) + 0.5) / 8.0;
-          vec3 c = texture2D(tScene, uv).rgb;
-          float lum = clamp(dot(c, vec3(0.2126, 0.7152, 0.0722)), 0.015, 3.5);
+          float l0 = clamp(dot(texture2D(tScene, clamp(uv + o0, 0.01, 0.99)).rgb, vec3(0.2126, 0.7152, 0.0722)), 0.025, 1.75);
+          float l1 = clamp(dot(texture2D(tScene, clamp(uv + o1, 0.01, 0.99)).rgb, vec3(0.2126, 0.7152, 0.0722)), 0.025, 1.75);
+          float l2 = clamp(dot(texture2D(tScene, clamp(uv + o2, 0.01, 0.99)).rgb, vec3(0.2126, 0.7152, 0.0722)), 0.025, 1.75);
+          float l3 = clamp(dot(texture2D(tScene, clamp(uv + o3, 0.01, 0.99)).rgb, vec3(0.2126, 0.7152, 0.0722)), 0.025, 1.75);
+          float lum = 0.25 * (l0 + l1 + l2 + l3);
           vec2 d = uv - vec2(0.5, 0.46);
           float w = exp(-dot(d, d) * 2.2);
           logSum += log(lum) * w;
@@ -282,10 +289,10 @@ const AlpineAutoExposureShader = {
         }
       }
       float avgLum = exp(logSum / max(wSum, 1e-4));
-      float targetExp = clamp((uKeyValue / max(avgLum, 0.05)) * uWeatherBias, 0.68, 1.44);
+      float targetExp = clamp((uKeyValue / max(avgLum, 0.055)) * uWeatherBias, 0.78, 1.30);
       float prevExp = texture2D(tPrevExp, vec2(0.5)).r;
-      // Faster iris contraction onto bright sunlit snow ridges; smooth recovery entering pine shadow
-      float adaptSpeed = (targetExp < prevExp) ? 2.6 : 1.25;
+      // Smooth photographic iris adaptation with zero pumping across pine canopy transitions
+      float adaptSpeed = (targetExp < prevExp) ? 1.30 : 0.85;
       float adapted = (uFirstFrame > 0.5 || prevExp <= 0.01)
         ? targetExp
         : mix(prevExp, targetExp, 1.0 - exp(-uDt * adaptSpeed));
@@ -554,16 +561,19 @@ class WhitepinePowderRun {
     this.camera = new THREE.PerspectiveCamera(
       62,
       window.innerWidth / window.innerHeight,
-      0.16,
-      1900
+      0.36,
+      1650
     );
 
-    // WebGL2 Renderer: capped DPR <= 1.5, NoToneMapping (handled in AlpineOpticsShaderPass)
+    this._isCoarsePointer = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+    this._dprCap = this._isCoarsePointer ? 1.25 : 1.5;
+
+    // WebGL2 Renderer: capped DPR (<= 1.25 mobile / <= 1.5 desktop), NoToneMapping (handled in AlpineOpticsShaderPass)
     this.renderer = new THREE.WebGLRenderer({
-      antialias: true,
+      antialias: !this._isCoarsePointer,
       powerPreference: 'high-performance',
     });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, this._dprCap));
     this.renderer.setSize(window.innerWidth, window.innerHeight);
     this.renderer.toneMapping = THREE.NoToneMapping;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -681,7 +691,7 @@ class WhitepinePowderRun {
     });
 
     this.composer = new EffectComposer(this.renderer, halfFloatRT);
-    this.composer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+    this.composer.setPixelRatio(Math.min(window.devicePixelRatio || 1, this._dprCap));
     this.composer.setSize(window.innerWidth, window.innerHeight);
 
     this.volCompositePass = new ShaderPass(AlpineVolumetricCompositeShader);
@@ -1041,7 +1051,7 @@ class WhitepinePowderRun {
   _onResize() {
     const w = window.innerWidth;
     const h = window.innerHeight;
-    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    const dpr = Math.min(window.devicePixelRatio || 1, this._dprCap);
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
     this.renderer.setPixelRatio(dpr);

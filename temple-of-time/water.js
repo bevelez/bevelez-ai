@@ -33,15 +33,40 @@ const FLIP_BLUR_FRAG = /* glsl */ `
   }
 `;
 
-export function createPlanarReflector(renderer, { waterY = 0.0, scale = 0.5 } = {}) {
+export function createPlanarReflector(renderer, { waterY = 0.0, scale = 0.5, isMobile = null } = {}) {
+  const mobile = isMobile ?? (typeof window !== 'undefined' && (
+    window.matchMedia?.('(pointer: coarse)')?.matches ||
+    /Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '')
+  ));
+  const maxDim = mobile ? 512 : 1024;
+  const gl = renderer.getContext?.();
+  const isWebGL2 = renderer.capabilities?.isWebGL2 ?? (typeof WebGL2RenderingContext !== 'undefined' && gl instanceof WebGL2RenderingContext);
+  const halfFloatOk = gl
+    ? (isWebGL2
+        ? Boolean(gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float'))
+        : Boolean(gl.getExtension('EXT_color_buffer_half_float')))
+    : true;
+  const rtType = halfFloatOk ? THREE.HalfFloatType : THREE.UnsignedByteType;
+
+  const clampDims = (w, h) => {
+    let rw = Math.max(128, Math.floor(w * scale));
+    let rh = Math.max(128, Math.floor(h * scale));
+    const m = Math.max(rw, rh);
+    if (m > maxDim) {
+      const k = maxDim / m;
+      rw = Math.max(128, Math.floor(rw * k));
+      rh = Math.max(128, Math.floor(rh * k));
+    }
+    return [rw, rh];
+  };
+
   const drawSize = new THREE.Vector2();
   renderer.getDrawingBufferSize(drawSize);
-  let rtW = Math.max(128, Math.floor(drawSize.x * scale));
-  let rtH = Math.max(128, Math.floor(drawSize.y * scale));
+  let [rtW, rtH] = clampDims(drawSize.x, drawSize.y);
 
   const makeRT = (w, h, withDepth) =>
     new THREE.WebGLRenderTarget(w, h, {
-      type: THREE.HalfFloatType,
+      type: rtType,
       format: THREE.RGBAFormat,
       minFilter: THREE.LinearFilter,
       magFilter: THREE.LinearFilter,
@@ -49,6 +74,7 @@ export function createPlanarReflector(renderer, { waterY = 0.0, scale = 0.5 } = 
       wrapT: THREE.ClampToEdgeWrapping,
       depthBuffer: withDepth,
       stencilBuffer: false,
+      samples: 0,
     });
 
   const rawRT = makeRT(rtW, rtH, true);
@@ -82,8 +108,7 @@ export function createPlanarReflector(renderer, { waterY = 0.0, scale = 0.5 } = 
   let enabled = true;
 
   function setSize(drawW, drawH) {
-    const nw = Math.max(128, Math.floor(drawW * scale));
-    const nh = Math.max(128, Math.floor(drawH * scale));
+    const [nw, nh] = clampDims(drawW, drawH);
     if (nw === rtW && nh === rtH) return;
     rtW = nw;
     rtH = nh;

@@ -38,11 +38,11 @@ export function createRoadWorld({ THREE, scene, neonColor, v2Assets }) {
     showMidgarCity: false,
     showMakoReactor: false,
     skyTopHex: '#0d0924',
-    skyMidHex: '#251245',
-    skyHorizonHex: '#7d2a5a',
-    fogHex: '#281140',
-    fogDensity: 0.0029,
-    roadColorHex: '#262133',
+    skyMidHex: '#281344',
+    skyHorizonHex: '#7d2f5c',
+    fogHex: '#331747',
+    fogDensity: 0.0028,
+    roadColorHex: '#2a2436',
     roadRoughness: 0.70,
     roadMetalness: 0.03,
     laneDashes: ['#ff9d4a', '#ff5ea6'],
@@ -50,12 +50,24 @@ export function createRoadWorld({ THREE, scene, neonColor, v2Assets }) {
     cssCyan: '#00e5ff',
     cssMagenta: '#ff2a85',
     cssBgDeep: '#0d0924',
-    ambientLightHex: '#352256',
-    ambientIntensity: 1.65,
-    horizonLightHex: '#ff8a50',
-    horizonIntensity: 1.05,
-    cityRimHex: '#3ce2ff',
-    cityRimIntensity: 1.10
+    hemiSkyHex: '#7e5596',
+    hemiGroundHex: '#150c1e',
+    hemiIntensity: 0.56,
+    sunKeyHex: '#ff9a62',
+    sunKeyIntensity: 2.35,
+    sunKeyDir: [-0.62, 0.42, -0.66],
+    rimHex: '#60b8f0',
+    rimIntensity: 0.40,
+    rimDir: [0.64, 0.34, 0.68],
+    lampPools: {
+      spacing: 8,
+      zPhaseOffset: 4.0,
+      color: '#ffa462',
+      intensity: 34,
+      distance: 24,
+      y: 6.4,
+      xAlternating: 5.8
+    }
   };
 
   // ==========================================================================
@@ -137,11 +149,11 @@ export function createRoadWorld({ THREE, scene, neonColor, v2Assets }) {
     fog: false
   });
 
-  // Left and right ground/ocean planes outside road width (leave X in [-9.0, +9.0] untouched for asphalt)
+  // Left and right ground/ocean planes outside road width (dropped to Y = -0.14 & |X| >= 9.25 for zero coplanar grazing)
   for (const side of [-1, 1]) {
     const flank = new THREE.Mesh(new THREE.PlaneGeometry(340, 420), oceanMat);
     flank.rotation.x = -Math.PI / 2;
-    flank.position.set(side * (9.0 + 170), -0.06, -180);
+    flank.position.set(side * (9.25 + 170), -0.14, -180);
     group.add(flank);
   }
 
@@ -325,34 +337,27 @@ export function createRoadWorld({ THREE, scene, neonColor, v2Assets }) {
   // ==========================================================================
   // 3. HEADLESS BLENDER 4.5 16m HIGHWAY SEGMENTS (Lamps + Barriers + Fan Palms)
   // ==========================================================================
-  const lampPoolTex = createSoftPoolTexture(THREE, 'rgba(255, 186, 118, 0.48)', 'rgba(255, 110, 88, 0.16)');
+  const lampPoolTex = createSoftPoolTexture(THREE, 'rgba(255, 186, 118, 0.44)', 'rgba(255, 110, 88, 0.14)');
   const lampPoolMat = new THREE.MeshBasicMaterial({
     map: lampPoolTex,
     transparent: true,
-    opacity: 0.24,
+    opacity: 0.20,
     blending: THREE.AdditiveBlending,
-    depthWrite: false
+    depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -2,
+    polygonOffsetUnits: -2
   });
-  const lampPoolGeo = new THREE.PlaneGeometry(4.8, 6.0);
+  const lampPoolGeo = new THREE.PlaneGeometry(4.4, 5.6);
   lampPoolGeo.rotateX(-Math.PI / 2);
 
   // Subtle elevated promenade planter curb outside the concrete highway barrier
   const vergeMat = new THREE.MeshStandardMaterial({
-    color: 0x2a2236,
+    name: 'outrun_verge',
+    color: 0x2c2438,
     roughness: 0.90,
     metalness: 0.02,
     envMapIntensity: 0.22
-  });
-
-  // 2 scrolling warm highway luminaire PointLights for authentic stainless steel glints on the DeLorean
-  const coastalLights = [
-    { x: -6.2, y: 6.8, z: -28 },
-    { x: 6.2, y: 6.8, z: -4 }
-  ].map((cfg) => {
-    const l = new THREE.PointLight(0xffa462, 42, 26, 1.85);
-    l.position.set(cfg.x, cfg.y, cfg.z);
-    group.add(l);
-    return l;
   });
 
   let segmentVariants = null;
@@ -379,6 +384,7 @@ export function createRoadWorld({ THREE, scene, neonColor, v2Assets }) {
       const assembly = new THREE.Group();
 
       // 1. Continuous 16m beveled concrete coastal barriers + aero-curved highway lamps (2x 8m modules per side)
+      // Tiny Z scale (0.9975) prevents coplanar end-cap z-fighting at z=0 and z=+-8!
       for (const side of [-1, 1]) {
         for (const zOff of [-4.0, 4.0]) {
           const lamp = lampModel.clone(true);
@@ -386,12 +392,13 @@ export function createRoadWorld({ THREE, scene, neonColor, v2Assets }) {
           // at X = +9.42 inner face aligns flush at +9.06 (just outside 18m asphalt!)
           lamp.position.set(side * 9.42, 0, zOff);
           lamp.rotation.y = side > 0 ? 0 : Math.PI;
+          lamp.scale.set(1, 1, 0.9975);
           assembly.add(lamp);
         }
 
-        // Raised coastal boulevard verge strip grounding the palm trees seamlessly
-        const verge = new THREE.Mesh(new THREE.BoxGeometry(8.5, 0.24, 16.0), vergeMat);
-        verge.position.set(side * 14.0, 0.08, 0);
+        // Raised coastal boulevard verge strip strictly outside barrier outer face (X >= 10.0) & shrunk in Z to avoid seams
+        const verge = new THREE.Mesh(new THREE.BoxGeometry(8.0, 0.22, 15.94), vergeMat);
+        verge.position.set(side * 14.0, 0.11, 0);
         assembly.add(verge);
       }
 
@@ -406,11 +413,12 @@ export function createRoadWorld({ THREE, scene, neonColor, v2Assets }) {
 
       const merged = v2Assets.mergeGroupByMaterial(assembly, `OutrunV2Segment_${vIdx}`);
 
-      // Add soft grounded downward warm lamp pools on the asphalt shoulders
+      // Add soft grounded downward warm lamp pools cleanly above asphalt (Y=0.024, polygonOffset, clear of curb)
       for (const side of [-1, 1]) {
         for (const zOff of [-4.0, 4.0]) {
           const pool = new THREE.Mesh(lampPoolGeo, lampPoolMat);
-          pool.position.set(side * 6.5, 0.015, zOff);
+          pool.position.set(side * 6.1, 0.024, zOff);
+          pool.renderOrder = 1;
           merged.add(pool);
         }
       }
@@ -435,7 +443,10 @@ export function createRoadWorld({ THREE, scene, neonColor, v2Assets }) {
   function createSegment(index) {
     if (!segmentVariants || segmentVariants.length === 0) return null;
     const proto = segmentVariants[index % segmentVariants.length];
-    return proto.clone(true);
+    const seg = proto.clone(true);
+    // Deterministic tiny alternating Y stagger prevents any adjacent 16m tile seam z-fighting
+    seg.userData.yStagger = (index % 2) * 0.006;
+    return seg;
   }
 
   let scrollAccum = 0;
@@ -447,14 +458,6 @@ export function createRoadWorld({ THREE, scene, neonColor, v2Assets }) {
     oceanUniforms.uTime.value = elapsed;
     oceanUniforms.uScrollZ.value = scrollAccum;
     oceanUniforms.uAudioBass.value = bass;
-
-    for (let i = 0; i < coastalLights.length; i++) {
-      const l = coastalLights[i];
-      l.position.z += baseSpeed * safeDt;
-      if (l.position.z > 14) l.position.z -= 48;
-      const env = THREE.MathUtils.smoothstep(l.position.z, -44, -30) * (1 - THREE.MathUtils.smoothstep(l.position.z, 4, 14));
-      l.intensity = 42 * env * (1.0 + bass * 0.14);
-    }
   }
 
   return {

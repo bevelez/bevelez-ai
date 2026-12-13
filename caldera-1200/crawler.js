@@ -7,6 +7,7 @@
 
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { loadGLBQueued, loadTextureQueued } from '../engine/afterlight/net-queue.js';
 
 function clamp(v, lo, hi) {
   return v < lo ? lo : v > hi ? hi : v;
@@ -200,15 +201,15 @@ export class ExpeditionCrawler {
     this.roverGroup.scale.setScalar(ROVER_GLB_SCALE);
     this.chassis.add(this.roverGroup);
 
-    const texLoader = new THREE.TextureLoader();
     const loadGLBTex = (url, isColor = false, repeat = 2.0) => {
-      const tex = texLoader.load(url);
-      tex.flipY = false; // Mandatory for Blender GLB UVs
-      tex.wrapS = THREE.RepeatWrapping;
-      tex.wrapT = THREE.RepeatWrapping;
+      const tex = loadTextureQueued(url, {
+        srgb: isColor,
+        flipY: false, // Mandatory for Blender GLB UVs
+        wrapS: THREE.RepeatWrapping,
+        wrapT: THREE.RepeatWrapping,
+        anisotropy: 8,
+      });
       tex.repeat.set(repeat, repeat);
-      tex.colorSpace = isColor ? THREE.SRGBColorSpace : THREE.NoColorSpace;
-      tex.anisotropy = 8;
       this.loadedTextures.push(tex);
       return tex;
     };
@@ -222,9 +223,8 @@ export class ExpeditionCrawler {
     const brushedR = loadGLBTex('./assets/classics-v2/tex/kronos_brushed_metal-r.webp', false, 2.4);
 
     const loader = new GLTFLoader();
-    loader.load(
-      './assets/wave3-v2/models/caldera_rover.glb',
-      (gltf) => {
+    loadGLBQueued(loader, './assets/wave3-v2/models/caldera_rover.glb')
+      .then((gltf) => {
         const model = gltf.scene;
 
         // Bind museum-grade PBR maps & calibrate metallic/emissive response on every rover material
@@ -306,12 +306,10 @@ export class ExpeditionCrawler {
           for (const gm of this.roverGlassMeshes) gm.visible = false;
         }
         this._syncVisualTransform(0.016);
-      },
-      undefined,
-      (err) => {
+      })
+      .catch((err) => {
         console.error('[Caldera 1200] Failed to load caldera_rover.glb:', err);
-      }
-    );
+      });
 
     // Subtle warm magma rim light illuminating chassis steel & wheels from below without washing out ceramic orange
     const roverRim = new THREE.PointLight(0xff8e3a, 0.88, 9.5, 1.6);

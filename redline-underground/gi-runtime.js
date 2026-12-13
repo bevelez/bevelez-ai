@@ -5,6 +5,7 @@
 
 import * as THREE from 'three';
 import { loadGIBake } from '../tools/gi-baker/gi_loader.js';
+import { loadTextureQueued } from '../engine/afterlight/net-queue.js';
 import {
   CANYON_PERIOD,
   CANYON_Y_BASE,
@@ -261,44 +262,30 @@ export function createRedlineGIRuntime(renderer) {
     onTexCallbacks.push(cb);
   }
 
-  // Load Nano Banana PBR textures cleanly (falls back gracefully on offline/error)
-  const loader = new THREE.TextureLoader();
-
-  loader.load(
-    TEX_ASPHALT_URL,
-    (tex) => {
-      tex.colorSpace = THREE.SRGBColorSpace;
-      tex.wrapS = THREE.RepeatWrapping;
-      tex.wrapT = THREE.RepeatWrapping;
-      tex.anisotropy = maxAniso;
-      tex.needsUpdate = true;
+  // Load Nano Banana PBR textures cleanly through the global max-4 / 5x-retry queue
+  loadTextureQueued(TEX_ASPHALT_URL, {
+    srgb: true,
+    wrapS: THREE.RepeatWrapping,
+    wrapT: THREE.RepeatWrapping,
+    anisotropy: maxAniso,
+    onLoad: (tex) => {
       uniforms.uAsphaltMap.value = tex;
       asphaltLoaded = true;
       onTexCallbacks.forEach((cb) => cb('asphalt', tex));
-    },
-    undefined,
-    () => {
-      // Procedural Canvas2D fallback remains seamlessly active
     }
-  );
+  });
 
-  loader.load(
-    TEX_BRICK_URL,
-    (tex) => {
-      tex.colorSpace = THREE.SRGBColorSpace;
-      tex.wrapS = THREE.RepeatWrapping;
-      tex.wrapT = THREE.RepeatWrapping;
-      tex.anisotropy = maxAniso;
-      tex.needsUpdate = true;
+  loadTextureQueued(TEX_BRICK_URL, {
+    srgb: true,
+    wrapS: THREE.RepeatWrapping,
+    wrapT: THREE.RepeatWrapping,
+    anisotropy: maxAniso,
+    onLoad: (tex) => {
       uniforms.uBrickMap.value = tex;
       brickLoaded = true;
       onTexCallbacks.forEach((cb) => cb('brick', tex));
-    },
-    undefined,
-    () => {
-      // Procedural Canvas2D fallback remains seamlessly active
     }
-  );
+  });
 
   // Load C++20 3-Bounce Multi-Bounce Modular GI Bake asynchronously
   const giReadyPromise = loadGIBake('./assets/redline-underground', { THREE })

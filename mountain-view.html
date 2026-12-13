@@ -11,6 +11,88 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" />
   <link rel="stylesheet" href="./mountain-view.css?v=4" />
+  <style>
+    @media (max-width: 768px) {
+      .hud.top-left {
+        top: max(8px, env(safe-area-inset-top));
+        left: max(8px, env(safe-area-inset-left));
+        gap: 5px;
+      }
+      .hud.top-right {
+        top: max(8px, env(safe-area-inset-top));
+        right: max(8px, env(safe-area-inset-right));
+        gap: 5px;
+      }
+      .pill {
+        height: 32px;
+        font-size: 12px;
+      }
+      .pill.icon,
+      .hud.top-left .pill:first-child,
+      .rain-btn,
+      .ride-btn {
+        width: 32px;
+        height: 32px;
+        padding: 0;
+        justify-content: center;
+      }
+      .title {
+        padding: 0 9px;
+        font-size: 12px;
+        max-width: 118px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .switch {
+        width: 64px;
+        height: 32px;
+      }
+      .switch .knob {
+        top: 3px;
+        left: 3px;
+        width: 24px;
+        height: 24px;
+      }
+      html[data-phase="night"] .switch .knob {
+        left: 36px;
+      }
+      .switch .sun,
+      .switch .moon {
+        top: 7px;
+        width: 16px;
+        height: 16px;
+      }
+      .switch .sun { left: 7px; }
+      .switch .moon { right: 7px; }
+      .switch .sun svg,
+      .switch .moon svg {
+        width: 16px;
+        height: 16px;
+      }
+      .hud.bottom {
+        left: 8px;
+        right: 8px;
+        bottom: max(10px, env(safe-area-inset-bottom));
+        transform: none;
+        max-width: none;
+      }
+      .chips .pill {
+        height: 30px;
+        padding: 0 10px;
+        font-size: 11.5px;
+      }
+      .attrib {
+        left: 8px;
+        bottom: max(48px, calc(env(safe-area-inset-bottom) + 42px));
+        font-size: 9px;
+        max-width: calc(100vw - 16px);
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+    }
+  </style>
   <script type="importmap">
     {
       "imports": {

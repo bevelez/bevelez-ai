@@ -65,7 +65,7 @@ renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 stage.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(52, window.innerWidth / window.innerHeight, 0.25, 850);
+const camera = new THREE.PerspectiveCamera(52, window.innerWidth / window.innerHeight, 0.35, 800);
 
 const terrain = new VolcanicTerrainSystem(renderer, scene, camera, {
   isLab: false,
@@ -207,6 +207,7 @@ function buildSeismicCores() {
     scene.add(group);
 
     const ped = new THREE.Mesh(pedGeo, pedMat);
+    ped.position.y = -0.18;
     group.add(ped);
 
     const coreMat = new THREE.MeshStandardMaterial({

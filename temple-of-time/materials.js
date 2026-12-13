@@ -7,26 +7,44 @@
 
 import * as THREE from 'three';
 import { createAfterlightMaterial } from '../engine/afterlight/afterlight-material.js';
+import { loadTextureQueued } from '../engine/afterlight/net-queue.js';
 import { WET_PATCHES } from './layout.js';
 
 const TEX_BASE = './assets/temple-v2/tex';
 
-export function createTempleMaterials(renderer, giBake = null) {
-  const loader = new THREE.TextureLoader();
-  const maxAniso = Math.min(8, renderer?.capabilities?.getMaxAnisotropy?.() ?? 4);
+export function createTempleMaterials(renderer, giBake = null, opts = {}) {
+  const isMobile = typeof window !== 'undefined' && (
+    window.matchMedia?.('(pointer: coarse)')?.matches ||
+    /Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '')
+  );
+  const maxAniso = Math.min(isMobile ? 2 : 8, renderer?.capabilities?.getMaxAnisotropy?.() ?? 4);
   const texCache = new Map();
+  const texPromises = [];
   const afterlightMats = [];
+  let texLoadedCount = 0;
+  let texTotalCount = 0;
+  const onTexProgress = typeof opts.onTexProgress === 'function' ? opts.onTexProgress : null;
 
   function loadTex(filename, { srgb = true, flipY = true, wrap = THREE.RepeatWrapping, aniso = maxAniso } = {}) {
     const key = `${filename}|${srgb ? 1 : 0}|${flipY ? 1 : 0}|${wrap}`;
     if (texCache.has(key)) return texCache.get(key);
-    const tex = loader.load(`${TEX_BASE}/${filename}`);
-    tex.flipY = flipY;
-    tex.wrapS = wrap;
-    tex.wrapT = wrap;
-    tex.anisotropy = aniso;
-    tex.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
-    tex.needsUpdate = true;
+    texTotalCount++;
+    let resolveTex;
+    texPromises.push(new Promise((r) => { resolveTex = r; }));
+    const settle = () => {
+      texLoadedCount++;
+      onTexProgress?.(texLoadedCount, texTotalCount, filename);
+      resolveTex();
+    };
+    const tex = loadTextureQueued(`${TEX_BASE}/${filename}`, {
+      srgb,
+      flipY,
+      wrapS: wrap,
+      wrapT: wrap,
+      anisotropy: aniso,
+      onLoad: settle,
+      onError: settle,
+    });
     texCache.set(key, tex);
     return tex;
   }
@@ -216,6 +234,9 @@ export function createTempleMaterials(renderer, giBake = null) {
       alphaTest,
       side: THREE.DoubleSide,
       envMapIntensity: 0.5,
+      polygonOffset: true,
+      polygonOffsetFactor: 1,
+      polygonOffsetUnits: 1,
     });
 
   arch.roseGlass      = makeStainedGlass(roseTex,   0xffe6b0, 3.10, 0.32);
@@ -545,6 +566,9 @@ export function createTempleMaterials(renderer, giBake = null) {
       roughness: 0.46,
       metalness: 0.02,
       envMapIntensity: 0.48,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -1,
     }),
     rubbleChunk: makeVol({
       color: 0x999082,
@@ -558,6 +582,9 @@ export function createTempleMaterials(renderer, giBake = null) {
       metalness: 0.0,
       side: THREE.DoubleSide,
       envMapIntensity: 0.18,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+      polygonOffsetUnits: -2,
     }),
     pebble: makeVol({
       color: 0x80796f,
@@ -571,6 +598,9 @@ export function createTempleMaterials(renderer, giBake = null) {
       metalness: 0.0,
       side: THREE.DoubleSide,
       envMapIntensity: 0.24,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+      polygonOffsetUnits: -2,
     }),
   };
 
@@ -606,6 +636,8 @@ export function createTempleMaterials(renderer, giBake = null) {
     glb.foliage_tree_cards.dispose();
   }
 
+  const texturesReady = Promise.all(texPromises);
+
   return {
     arch,
     glb,
@@ -613,6 +645,8 @@ export function createTempleMaterials(renderer, giBake = null) {
     scree,
     skyTexture,
     afterlightMats,
+    texturesReady,
+    get texCount() { return texTotalCount; },
     bindGIBake,
     setPlanarReflect,
     dispose,

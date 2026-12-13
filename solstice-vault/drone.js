@@ -3,6 +3,7 @@
 
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { loadGLBQueued } from '../engine/afterlight/net-queue.js';
 import { CIRCUIT_GATES, applyGISHProbeHook } from './temple.js';
 
 export const START_POS = new THREE.Vector3(0.0, 0.44, 42.5);
@@ -15,7 +16,7 @@ let cachedDroneGltfPromise = null;
 function loadCinewhoopGLTF() {
   if (!cachedDroneGltfPromise) {
     const loader = new GLTFLoader();
-    cachedDroneGltfPromise = loader.loadAsync(DRONE_GLB_URL);
+    cachedDroneGltfPromise = loadGLBQueued(loader, DRONE_GLB_URL);
   }
   return cachedDroneGltfPromise;
 }

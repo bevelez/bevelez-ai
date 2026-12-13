@@ -13,6 +13,7 @@ import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { loadGLBQueued, loadTextureQueued, fetchJSONQueued } from './engine/afterlight/net-queue.js';
 import {
   createNishitaSkySystem,
   createGerstnerWaterMaterial,
@@ -26,9 +27,10 @@ import {
 // ---------------------------------------------------------------- setup
 const ORIGIN = { lat: 37.396, lon: -122.079 };
 const R_EARTH = 6378137;
-const isCoarse = matchMedia('(pointer: coarse)').matches;
+const isCoarse = matchMedia('(pointer: coarse)').matches || /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent);
 const isSmall = innerWidth < 760;
-const LOW = isCoarse;          // phones: no GTAO, fewer trees
+const LOW = isCoarse;          // phones: no GTAO, fewer trees, samples: 0, DPR <= 1.25
+const MAX_DPR = LOW ? 1.25 : 1.5;
 const DENSE = !(isCoarse || isSmall);
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -44,7 +46,7 @@ const elHome = document.getElementById('home');
 const elRide = document.getElementById('ride');
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+renderer.setPixelRatio(Math.min(devicePixelRatio, MAX_DPR));
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -153,51 +155,27 @@ const roadWetUniforms = {
   uSunDir: { value: new THREE.Vector3(0.35, 0.65, 0.67).normalize() },
 };
 
-// Shared 2K WebP PBR texture loaders (concurrency-4 queued + 1-retry for zero connection resets)
+// Shared 2K WebP PBR texture loaders via global 503-proof max-4 retry queue
 const maxAniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
-const pbrTexLoader = new THREE.TextureLoader();
-const _texQueue = [];
-let _texInFlight = 0;
-function _pumpTexQueue() {
-  while (_texInFlight < 4 && _texQueue.length > 0) {
-    const job = _texQueue.shift();
-    _texInFlight++;
-    pbrTexLoader.load(
-      job.url,
-      (loaded) => {
-        job.tex.image = loaded.image;
-        job.tex.needsUpdate = true;
-        if (job.onLoad) job.onLoad(job.tex);
-        _texInFlight--;
-        _pumpTexQueue();
-      },
-      undefined,
-      () => {
-        _texInFlight--;
-        if (job.retries < 2) {
-          job.retries++;
-          setTimeout(() => { _texQueue.push(job); _pumpTexQueue(); }, 120 * job.retries);
-        }
-        _pumpTexQueue();
-      }
-    );
-  }
-}
 function makeSolid1x1(r, g, b, a = 255) {
   const dt = new THREE.DataTexture(new Uint8Array([r, g, b, a]), 1, 1, THREE.RGBAFormat);
   dt.needsUpdate = true;
   return dt;
 }
 function loadPbrMap(url, { srgb = false, flipY = true, wrap = THREE.RepeatWrapping, repeat = 1, onLoad } = {}) {
-  const tex = new THREE.Texture();
-  tex.wrapS = wrap;
-  tex.wrapT = wrap;
+  const tex = loadTextureQueued(url, {
+    srgb,
+    flipY,
+    wrapS: wrap,
+    wrapT: wrap,
+    anisotropy: maxAniso,
+    onLoad: (loaded) => {
+      if (repeat !== 1) loaded.repeat.set(repeat, repeat);
+      loaded.needsUpdate = true;
+      if (onLoad) onLoad(loaded);
+    },
+  });
   if (repeat !== 1) tex.repeat.set(repeat, repeat);
-  tex.flipY = flipY;
-  tex.anisotropy = maxAniso;
-  if (srgb) tex.colorSpace = THREE.SRGBColorSpace;
-  _texQueue.push({ url, tex, onLoad, retries: 0 });
-  _pumpTexQueue();
   return tex;
 }
 
@@ -260,8 +238,8 @@ let starMat = null;
 // ---------------------------------------------------------------- geometry helpers
 const layerMats = [];
 function flatMat(dayHex, nightHex, order, extra = {}) {
-  // slope factor kept tiny: a large factor pulls flat roads through the trail at eye level; units do the layering
-  const m = new THREE.MeshStandardMaterial({ color: dayHex, roughness: 1.0, metalness: 0.0, envMapIntensity: 0.25, polygonOffset: true, polygonOffsetFactor: -order * 0.05, polygonOffsetUnits: -order * 3, ...extra });
+  // slope factor kept subtle so flat roads never pull through the trail at eye level; units do crisp z-layering
+  const m = new THREE.MeshStandardMaterial({ color: dayHex, roughness: 1.0, metalness: 0.0, envMapIntensity: 0.25, polygonOffset: true, polygonOffsetFactor: -order * 0.08, polygonOffsetUnits: -order * 4, ...extra });
   trackColor(m.color, dayHex, nightHex);
   layerMats.push(m);
   return m;
@@ -293,11 +271,13 @@ function polygonsGeometry(polys) {
   return merged;
 }
 
-// polyline -> flat ribbon of given width (metres), lying on the ground
+// polyline -> flat ribbon of given width (metres), lying on the ground with tiny per-segment lift to prevent intersection z-fighting
 function ribbonGeometry(lines, width, y) {
   const positions = [], indices = [];
   const half = width / 2;
+  let lineIdx = 0;
   for (const line of lines) {
+    const ly = y + (lineIdx++ % 7) * 0.0022;
     const pts = [];
     for (let i = 0; i < line.p.length; i += 2) pts.push(new THREE.Vector2(line.p[i] / 10, -line.p[i + 1] / 10));
     if (pts.length < 2) continue;
@@ -313,7 +293,7 @@ function ribbonGeometry(lines, width, y) {
       if (n.lengthSq() < 1e-6) n.copy(n1); else n.normalize();
       const miter = Math.min(2.2, 1 / Math.max(0.45, n.dot(n1)));
       const o = n.multiplyScalar(w * miter);
-      positions.push(pts[i].x + o.x, y, pts[i].y + o.y, pts[i].x - o.x, y, pts[i].y - o.y);
+      positions.push(pts[i].x + o.x, ly, pts[i].y + o.y, pts[i].x - o.x, ly, pts[i].y - o.y);
       if (i > 0) {
         const a = base + (i - 1) * 2;
         indices.push(a, a + 2, a + 1, a + 1, a + 2, a + 3);
@@ -436,8 +416,8 @@ async function nextFrame(msg) {
 
 let routeData = null;
 async function build() {
-  bundle = await (await fetch('./assets/mountain-view-map.json?v=3')).json();
-  try { routeData = await (await fetch('./assets/mountain-view-ride.json?v=2')).json(); } catch (e) { routeData = null; }
+  bundle = await fetchJSONQueued('./assets/mountain-view-map.json?v=3');
+  try { routeData = await fetchJSONQueued('./assets/mountain-view-ride.json?v=2'); } catch (e) { routeData = null; }
   bounds = bundle.bounds.map(v => v / 10);
 
   await nextFrame('Laying the ground…');
@@ -458,9 +438,9 @@ async function build() {
     group.add(m);
     return m;
   };
-  addPolys(bundle.wetland, flatMat(DAY.wetland, NIGHT.wetland, 1), 0.05);
-  addPolys(bundle.parks, flatMat(DAY.park, NIGHT.park, 2), 0.08);
-  addPolys(bundle.aero.aprons, flatMat(DAY.apron, NIGHT.apron, 3), 0.1);
+  addPolys(bundle.wetland, flatMat(DAY.wetland, NIGHT.wetland, 1), 0.02);
+  addPolys(bundle.parks, flatMat(DAY.park, NIGHT.park, 2), 0.05);
+  addPolys(bundle.aero.aprons, flatMat(DAY.apron, NIGHT.apron, 4), 0.10);
 
   await nextFrame('Filling the bay…');
   buildWater();
@@ -476,26 +456,26 @@ async function build() {
     const key = DAY.road[c] ? c : c.replace(/l$/, '');
     const [fillD, caseD] = DAY.road[key], [fillN, caseN] = NIGHT.road[key];
     const w = ROAD_W[c];
-    const y = 0.14 + i * 0.045;
+    const y = 0.15 + i * 0.042;
     if (c !== 'cy') {
-      const casing = new THREE.Mesh(ribbonGeometry(lines, w + 1.6, y), flatMat(caseD, caseN, 4 + i * 2));
+      const casing = new THREE.Mesh(ribbonGeometry(lines, w + 1.6, y), flatMat(caseD, caseN, 8 + i * 2));
       casing.receiveShadow = true;
       group.add(casing);
     }
-    const fillMat = flatMat(fillD, fillN, 5 + i * 2);
+    const fillMat = flatMat(fillD, fillN, 9 + i * 2);
     if (c !== 'cy' && c !== 'pe') {
       applyWetRoadShader(fillMat, roadWetUniforms, { tier: c, asphaltPBR });
     }
-    const fill = new THREE.Mesh(ribbonGeometry(lines, w, y + 0.02), fillMat);
+    const fill = new THREE.Mesh(ribbonGeometry(lines, w, y + 0.022), fillMat);
     fill.receiveShadow = true;
     group.add(fill);
   });
   trafficSystem = createTrafficRibbonSystem({ THREE, group, roads: bundle.roads, low: LOW });
-  // streams, rail, runways, taxiways
-  group.add(Object.assign(new THREE.Mesh(ribbonGeometry(bundle.streams, 3.2, 0.09), flatMat(DAY.stream, NIGHT.stream, 3)), { receiveShadow: true }));
-  group.add(Object.assign(new THREE.Mesh(ribbonGeometry(bundle.rail, 3.4, 0.8), flatMat(DAY.rail, NIGHT.rail, 32)), { receiveShadow: true }));
-  group.add(Object.assign(new THREE.Mesh(ribbonGeometry(bundle.aero.taxiways, 23, 0.11), flatMat(DAY.taxiway, NIGHT.taxiway, 3)), { receiveShadow: true }));
-  group.add(Object.assign(new THREE.Mesh(ribbonGeometry(bundle.aero.runways.map(r => ({ ...r, w: r.w * 10 })), 61, 0.12), flatMat(DAY.runway, NIGHT.runway, 4)), { receiveShadow: true }));
+  // streams, rail, runways, taxiways (strictly non-overlapping Y & polygonOffset orders)
+  group.add(Object.assign(new THREE.Mesh(ribbonGeometry(bundle.streams, 3.2, 0.08), flatMat(DAY.stream, NIGHT.stream, 3)), { receiveShadow: true }));
+  group.add(Object.assign(new THREE.Mesh(ribbonGeometry(bundle.rail, 3.4, 0.82), flatMat(DAY.rail, NIGHT.rail, 38)), { receiveShadow: true }));
+  group.add(Object.assign(new THREE.Mesh(ribbonGeometry(bundle.aero.taxiways, 23, 0.12), flatMat(DAY.taxiway, NIGHT.taxiway, 5)), { receiveShadow: true }));
+  group.add(Object.assign(new THREE.Mesh(ribbonGeometry(bundle.aero.runways.map(r => ({ ...r, w: r.w * 10 })), 61, 0.14), flatMat(DAY.runway, NIGHT.runway, 6)), { receiveShadow: true }));
 
   await nextFrame('Raising 8,010 buildings…');
   buildBuildings();
@@ -529,7 +509,7 @@ function buildWater() {
   trackColor(mat.uniforms.uDeep.value, DAY.waterDeep, NIGHT.waterDeep);
   trackColor(mat.uniforms.uShallow.value, DAY.waterShallow, NIGHT.waterShallow);
   const m = new THREE.Mesh(g, mat);
-  m.position.y = 0.12;
+  m.position.y = 0.11;
   m.userData.water = true;
   group.add(m);
   waterMat = mat;
@@ -571,6 +551,7 @@ function buildBuildings() {
   const merged = mergeGeometries(geos, false);
   geos.forEach(g => g.dispose());
   const mesh = new THREE.Mesh(merged, wall);
+  mesh.position.y = -0.06;
   mesh.castShadow = true;
   mesh.receiveShadow = true;
   group.add(mesh);
@@ -665,6 +646,7 @@ function buildIcon(b) {
     const glass = new THREE.MeshStandardMaterial({ color: DAY.glass, roughness: 0.09, metalness: 0.78, envMapIntensity: 2.2 });
     trackColor(glass.color, DAY.glass, NIGHT.glass);
     const bm = new THREE.Mesh(base, glass);
+    bm.position.y = -0.06;
     bm.castShadow = bm.receiveShadow = true;
     iconGroup.add(bm);
     const canopyMat = new THREE.MeshStandardMaterial({
@@ -1031,8 +1013,8 @@ async function buildTrees() {
   let palmParts = null;
   try {
     const [ctGltf, palmGltf] = await Promise.all([
-      gltfLoader.loadAsync('./assets/temple-v2/models/courtyard_tree.glb'),
-      gltfLoader.loadAsync('./assets/night-drive-v2/models/la_palm_tree.glb'),
+      loadGLBQueued(gltfLoader, './assets/temple-v2/models/courtyard_tree.glb'),
+      loadGLBQueued(gltfLoader, './assets/night-drive-v2/models/la_palm_tree.glb'),
     ]);
     const ct = {};
     ctGltf.scene.traverse((obj) => {
@@ -1916,7 +1898,7 @@ function animate() {
 }
 
 function onResize() {
-  const dpr = Math.min(devicePixelRatio, 1.5);
+  const dpr = Math.min(devicePixelRatio, MAX_DPR);
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
   renderer.setPixelRatio(dpr);

@@ -6,6 +6,7 @@
 
 import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { loadTextureQueued } from '../engine/afterlight/net-queue.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { Pass, FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
@@ -1219,28 +1220,28 @@ const VOLCANIC_AUTO_EXP_SHADER = {
     varying vec2 vUv;
 
     void main() {
-      // Center-weighted 5x5 grid log-luminance integration (zero CPU readPixels stall!)
+      // Center-weighted 8x8 grid log-luminance integration (smooth, zero brightness pumping!)
       float logSum = 0.0;
       float wSum = 0.0;
-      for (int y = 0; y < 5; y++) {
-        for (int x = 0; x < 5; x++) {
-          vec2 suv = vec2((float(x) + 0.5) / 5.0, (float(y) + 0.5) / 5.0);
+      for (int y = 0; y < 8; y++) {
+        for (int x = 0; x < 8; x++) {
+          vec2 suv = vec2((float(x) + 0.5) / 8.0, (float(y) + 0.5) / 8.0);
           vec3 c = texture2D(tSceneHDR, suv).rgb;
           float lum = dot(max(c, vec3(0.0)), vec3(0.2126, 0.7152, 0.0722));
           float w = 1.38 - length(suv - vec2(0.5));
-          // Tight upper clamp prevents localized Cryo-Foam jet or 1200C fissure from crushing basalt shadow detail
-          logSum += log(clamp(lum, 0.032, 5.0)) * w;
+          // Tight upper clamp prevents localized Cryo-Foam jet or 1200C fissure from flickering basalt exposure
+          logSum += log(clamp(lum, 0.048, 2.2)) * w;
           wSum += w;
         }
       }
       float avgLum = exp(logSum / max(wSum, 1e-4));
       // Calibrated middle-grey key for dark volcanic dusk basalt (0.155) & arctic glacier twilight (0.195)
       float targetKey = mix(0.155, 0.195, uGlacierMode);
-      float desiredExp = clamp(targetKey / max(avgLum, 0.095), 0.74, 1.16);
+      float desiredExp = clamp(targetKey / max(avgLum, 0.105), 0.84, 1.12);
 
       float prevExp = texture2D(tPrevExp, vec2(0.5)).r;
       if (!(prevExp > 0.1 && prevExp < 5.0)) prevExp = desiredExp;
-      float adaptSpeed = (desiredExp < prevExp) ? 2.65 : 1.35;
+      float adaptSpeed = (desiredExp < prevExp) ? 1.15 : 0.80;
       float adapted = (uInit > 0.5)
         ? desiredExp
         : mix(prevExp, desiredExp, clamp(1.0 - exp(-uDt * adaptSpeed), 0.0, 1.0));
@@ -1734,7 +1735,8 @@ export class VolcanicTerrainSystem {
       this.sunLight.shadow.camera.right = d;
       this.sunLight.shadow.camera.top = d;
       this.sunLight.shadow.camera.bottom = -d;
-      this.sunLight.shadow.bias = -0.0008;
+      this.sunLight.shadow.bias = -0.0005;
+      this.sunLight.shadow.normalBias = 0.045;
     }
     this.scene.add(this.sunLight);
     this.scene.add(this.sunLight.target);
@@ -1791,24 +1793,19 @@ export class VolcanicTerrainSystem {
     };
 
     const maxAniso = Math.min(8, this.renderer.capabilities.getMaxAnisotropy());
-    const texLoader = new THREE.TextureLoader();
     const loadPBRMap = (url, onReady) => {
-      texLoader.load(
-        url,
-        (loaded) => {
-          loaded.wrapS = THREE.RepeatWrapping;
-          loaded.wrapT = THREE.RepeatWrapping;
-          loaded.colorSpace = THREE.NoColorSpace;
-          loaded.anisotropy = maxAniso;
-          loaded.generateMipmaps = true;
-          loaded.minFilter = THREE.LinearMipmapLinearFilter;
-          loaded.magFilter = THREE.LinearFilter;
-          loaded.needsUpdate = true;
+      loadTextureQueued(url, {
+        srgb: false,
+        wrapS: THREE.RepeatWrapping,
+        wrapT: THREE.RepeatWrapping,
+        anisotropy: maxAniso,
+        generateMipmaps: true,
+        minFilter: THREE.LinearMipmapLinearFilter,
+        magFilter: THREE.LinearFilter,
+        onLoad: (loaded) => {
           onReady(loaded);
         },
-        undefined,
-        () => {}
-      );
+      });
     };
 
     // Stream desert_sandstone.webp (-n, -r) + cosmodrome_rust_steel.webp (-n, -r) to sharpen volcanic basalt & ferric crust!
@@ -1837,6 +1834,9 @@ export class VolcanicTerrainSystem {
       uniforms: this.terrainUniforms,
       vertexShader: TERRAIN_VERT,
       fragmentShader: TERRAIN_FRAG,
+      polygonOffset: true,
+      polygonOffsetFactor: 1,
+      polygonOffsetUnits: 1,
     });
 
     this.terrainMesh = new THREE.Mesh(geo, mat);
@@ -1907,7 +1907,9 @@ export class VolcanicTerrainSystem {
   _initPostProcessing() {
     const w = Math.max(1, window.innerWidth);
     const h = Math.max(1, window.innerHeight);
-    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    const isMobile = window.matchMedia?.('(pointer: coarse)')?.matches || /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent);
+    this._maxDpr = isMobile ? 1.25 : 1.5;
+    const dpr = Math.min(window.devicePixelRatio || 1, this._maxDpr);
     this.renderer.setPixelRatio(dpr);
     this.renderer.setSize(w, h);
     this.renderer.toneMapping = THREE.NoToneMapping;
@@ -1951,7 +1953,7 @@ export class VolcanicTerrainSystem {
   resize(width, height) {
     const w = Math.max(1, width);
     const h = Math.max(1, height);
-    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    const dpr = Math.min(window.devicePixelRatio || 1, this._maxDpr || 1.5);
     this.renderer.setPixelRatio(dpr);
     this.renderer.setSize(w, h);
     this.composer.setPixelRatio(dpr);

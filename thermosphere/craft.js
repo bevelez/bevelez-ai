@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { loadGLBQueued, loadTextureQueued } from '../engine/afterlight/net-queue.js';
 
 /**
  * THERMOSPHERE — Blender 4.5 Orbital Re-Entry Capsule & Supersonic Plasma FX
@@ -590,15 +591,15 @@ export class SupersonicCraft {
   }
 
   _loadCapsuleGLB() {
-    const texLoader = new THREE.TextureLoader();
     const loadGLBTex = (url, isColor = false, repeat = 2.0) => {
-      const tex = texLoader.load(url);
-      tex.flipY = false; // Mandatory for Blender GLB UV convention
-      tex.wrapS = THREE.RepeatWrapping;
-      tex.wrapT = THREE.RepeatWrapping;
+      const tex = loadTextureQueued(url, {
+        srgb: isColor,
+        flipY: false, // Mandatory for Blender GLB UV convention
+        wrapS: THREE.RepeatWrapping,
+        wrapT: THREE.RepeatWrapping,
+        anisotropy: 8,
+      });
       tex.repeat.set(repeat, repeat);
-      tex.colorSpace = isColor ? THREE.SRGBColorSpace : THREE.NoColorSpace;
-      tex.anisotropy = 8;
       this.loadedTextures.push(tex);
       return tex;
     };
@@ -608,9 +609,8 @@ export class SupersonicCraft {
     const brushedA = loadGLBTex('./assets/classics-v2/tex/kronos_brushed_metal.webp', true, 2.5);
 
     const gltfLoader = new GLTFLoader();
-    gltfLoader.load(
-      './assets/wave3-v2/models/orbital_reentry_capsule.glb',
-      (gltf) => {
+    loadGLBQueued(gltfLoader, './assets/wave3-v2/models/orbital_reentry_capsule.glb')
+      .then((gltf) => {
         const model = gltf.scene;
         // Center capsule vertically around its conical center of mass (bbox Y: 0..4.02 -> shift -1.72),
         // rotate Y by PI so the 3 gold-rimmed crew portholes face the chase camera, and scale 1.42x!
@@ -679,12 +679,10 @@ export class SupersonicCraft {
         });
 
         this.capsuleTiltGroup.add(model);
-      },
-      undefined,
-      (err) => {
+      })
+      .catch((err) => {
         console.error('[Thermosphere] Failed to load orbital_reentry_capsule.glb:', err);
-      }
-    );
+      });
   }
 
   _initStreakPool() {

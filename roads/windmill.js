@@ -580,7 +580,12 @@ export function createRoadWorld({ THREE, scene, neonColor, giSystem = null, nano
   // Strictly periodic in Z (period = 144m) so two scrolling chunks tile seamlessly with ZERO wireframe!
   function sampleMojaveGroundY(x, zWorld) {
     const absX = Math.abs(x);
-    if (absX <= 9.4) return -0.14;
+    // Keep terrain trough well below asphalt (Y = -0.65) across the full road corridor so far-Z terrain NEVER bleeds through!
+    if (absX <= 8.95) return -0.65;
+    if (absX < 9.75) {
+      const t = (absX - 8.95) / 0.80;
+      return -0.65 + t * t * (3.0 - 2.0 * t) * 0.53;
+    }
     const d = absX - 9.4;
     // Smooth gently-sloped desert shoulder in prop zone (|x| <= 30m) so every turbine, Joshua tree
     // and sandstone boulder sits 100% flush with zero floating; rolling dunes open up beyond |x| > 26m!
@@ -617,6 +622,8 @@ export function createRoadWorld({ THREE, scene, neonColor, giSystem = null, nano
     }
     geo.computeVertexNormals();
     const mesh = new THREE.Mesh(geo, desertTerrainMat);
+    mesh.receiveShadow = true;
+    mesh.castShadow = false;
     mesh.position.set(0, 0, zCenter);
     group.add(mesh);
     return mesh;
@@ -833,8 +840,9 @@ export function createRoadWorld({ THREE, scene, neonColor, giSystem = null, nano
       shape.lineTo(-0.04, 0.50);
       shape.closePath();
 
-      const g = new THREE.ExtrudeGeometry(shape, { depth: 24.0, bevelEnabled: false });
-      g.translate(0, 0, -12.0);
+      // Slightly shorter than 24m (23.94m) so adjacent tile guardrail end-caps NEVER z-fight!
+      const g = new THREE.ExtrudeGeometry(shape, { depth: 23.94, bevelEnabled: false });
+      g.translate(0, 0, -11.97);
       if (side > 0) {
         g.rotateY(Math.PI);
       }
@@ -967,11 +975,28 @@ export function createRoadWorld({ THREE, scene, neonColor, giSystem = null, nano
       //  replaced 100% by real Cycles-verified Headless Blender 4.5 wind_turbine_modern.glb,
       //  mojave_joshua_tree.glb, and mojave_boulder_cluster.glb models!)
 
-      groupTile.add(new THREE.Mesh(mergeSimpleGeometries(THREE, woodGeos), weatheredWoodMat));
-      groupTile.add(new THREE.Mesh(mergeSimpleGeometries(THREE, steelGeos), galvWBeamMat));
-      groupTile.add(new THREE.Mesh(mergeSimpleGeometries(THREE, wireGeos), darkWireMat));
-      groupTile.add(new THREE.Mesh(mergeSimpleGeometries(THREE, insGeos), insulatorMat));
-      groupTile.add(new THREE.Mesh(mergeSimpleGeometries(THREE, reflGeos), delinReflectorMat));
+      const woodMesh = new THREE.Mesh(mergeSimpleGeometries(THREE, woodGeos), weatheredWoodMat);
+      woodMesh.castShadow = true;
+      woodMesh.receiveShadow = true;
+      groupTile.add(woodMesh);
+
+      const steelMesh = new THREE.Mesh(mergeSimpleGeometries(THREE, steelGeos), galvWBeamMat);
+      steelMesh.castShadow = true;
+      steelMesh.receiveShadow = true;
+      groupTile.add(steelMesh);
+
+      const wireMesh = new THREE.Mesh(mergeSimpleGeometries(THREE, wireGeos), darkWireMat);
+      wireMesh.castShadow = false;
+      wireMesh.receiveShadow = false;
+      groupTile.add(wireMesh);
+
+      const insMesh = new THREE.Mesh(mergeSimpleGeometries(THREE, insGeos), insulatorMat);
+      insMesh.castShadow = true;
+      insMesh.receiveShadow = true;
+      groupTile.add(insMesh);
+
+      const reflMesh = new THREE.Mesh(mergeSimpleGeometries(THREE, reflGeos), delinReflectorMat);
+      groupTile.add(reflMesh);
 
       return groupTile;
     }
@@ -1082,6 +1107,7 @@ export function createRoadWorld({ THREE, scene, neonColor, giSystem = null, nano
     if (!v2StaticVariants || !v2TurbineModel) return null;
     const seg = new THREE.Group();
     seg.name = `MojaveV2Segment_${index}`;
+    seg.userData.yStagger = (index % 2) * 0.005;
 
     // 1. Utility poles, catenary power lines & corrugated galvanized W-beam guardrails
     const utilityProto = (index % 2 === 0) ? mojaveDetails.withTransformer : mojaveDetails.standard;
@@ -1091,8 +1117,9 @@ export function createRoadWorld({ THREE, scene, neonColor, giSystem = null, nano
     seg.add(v2StaticVariants[index % v2StaticVariants.length].clone(true));
 
     // 3. Real Headless Blender 4.5 Modern Utility Wind Turbines (w/ separate spinning RotorHub!)
-    const leftX = -25.2 - (index % 3) * 2.6;
-    const rightX = 25.8 + ((index + 1) % 3) * 2.8;
+    // Positioned cleanly so spinning 3-blade rotor shadows slice dramatically right across the Mojave highway!
+    const leftX = -22.2 - (index % 3) * 2.2;
+    const rightX = 23.0 + ((index + 1) % 3) * 2.4;
     const farSide = index % 2 === 0 ? -1 : 1;
     const farX = farSide * (50.0 + (index % 3) * 5.0);
 
@@ -1246,24 +1273,36 @@ export function createRoadWorld({ THREE, scene, neonColor, giSystem = null, nano
       showMidgarCity: false,
       showMakoReactor: false,
       skyTopHex: '#1d2d52',
-      skyMidHex: '#7d3b32',
-      skyHorizonHex: '#e6883e',
-      fogHex: '#592922',
-      fogDensity: 0.0021,
-      roadColorHex: '#2f2520',
-      roadRoughness: 0.78,
+      skyMidHex: '#844034',
+      skyHorizonHex: '#e88b42',
+      fogHex: '#6e372a',
+      fogDensity: 0.0020,
+      roadColorHex: '#332822',
+      roadRoughness: 0.80,
       roadMetalness: 0.02,
       laneDashes: ['#e8c05c', '#efe5cf'],
       underglowHex: '#c86828',
       cssCyan: '#ffcc44',
       cssMagenta: '#ff5533',
       cssBgDeep: '#1d2236',
-      ambientLightHex: '#5c362c',
-      ambientIntensity: 1.85,
-      horizonLightHex: '#ff9640',
-      horizonIntensity: 1.40,
-      cityRimHex: '#ffd884',
-      cityRimIntensity: 1.15
+      hemiSkyHex: '#d89260',
+      hemiGroundHex: '#24140e',
+      hemiIntensity: 0.64,
+      sunKeyHex: '#ffb058',
+      sunKeyIntensity: 2.85,
+      sunKeyDir: [-0.66, 0.50, -0.56],
+      rimHex: '#7aa0d4',
+      rimIntensity: 0.34,
+      rimDir: [0.68, 0.38, 0.62],
+      lampPools: {
+        spacing: 24,
+        zPhaseOffset: 0.0,
+        color: '#ffb45c',
+        intensity: 26,
+        distance: 28,
+        y: 8.5,
+        xAlternating: 5.5
+      }
     },
     sunConfig: {
       stops: [

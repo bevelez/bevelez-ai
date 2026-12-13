@@ -13,6 +13,7 @@ import { createHarmonicWorld } from './harmonic-lock/world.js';
 import { createHarmonicCombat } from './harmonic-lock/combat.js';
 import { createHarmonicAudio } from './harmonic-lock/audio.js';
 import { createOctetShockwaveShader, createAfterlightClarityShader } from './harmonic-lock/sdf-horizon.js';
+import { loadTextureQueued } from './engine/afterlight/net-queue.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
@@ -244,7 +245,7 @@ function setAttrSafe(el, name, value) {
 // ---------------------------------------------------------------------------
 // 2. THREE.JS RENDERER & HDR EFFECTCOMPOSER (RenderPass + Bloom + OutputPass)
 // ---------------------------------------------------------------------------
-const isCoarsePointer = Boolean(win.matchMedia?.('(pointer: coarse)')?.matches);
+const isCoarsePointer = Boolean(win.matchMedia?.('(pointer: coarse)')?.matches || /Mobi|Android|iPhone|iPad/i.test(win.navigator?.userAgent || ''));
 
 function getViewportSize() {
   return {
@@ -254,7 +255,7 @@ function getViewportSize() {
 }
 
 const initVp = getViewportSize();
-const getCappedDpr = () => Math.min(Number(win.devicePixelRatio) || 1, 1.5);
+const getCappedDpr = () => Math.min(Number(win.devicePixelRatio) || 1, isCoarsePointer ? 1.25 : 1.5);
 const initDpr = getCappedDpr();
 const scene = new THREE.Scene();
 if (typeof THREE.Color === 'function') {
@@ -341,7 +342,7 @@ try {
 // ---------------------------------------------------------------------------
 // 3. SUBSYSTEM INSTANTIATION (WORLD + COMBAT + 124 BPM WEB AUDIO)
 // ---------------------------------------------------------------------------
-const world = createHarmonicWorld({ THREE, scene, renderer });
+const world = createHarmonicWorld({ THREE, scene, renderer, loadTextureQueued });
 const combat = createHarmonicCombat();
 const audio = createHarmonicAudio();
 

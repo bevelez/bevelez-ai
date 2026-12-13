@@ -32,7 +32,8 @@ const renderer = new THREE.WebGLRenderer({
   powerPreference: 'high-performance',
   stencil: false
 });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+const isCoarsePointer = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isCoarsePointer ? 1.25 : 1.5));
 renderer.setSize(window.innerWidth, window.innerHeight, false);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -43,7 +44,7 @@ container.appendChild(renderer.domElement);
 
 // --- Scene & Camera ---
 const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(56, window.innerWidth / window.innerHeight, 0.25, 650);
+const camera = new THREE.PerspectiveCamera(56, window.innerWidth / window.innerHeight, 0.28, 520);
 // Monumental architectural low-angle composition down the flooded nave toward the Split Monolith & Oculus
 camera.position.set(-6.4, 3.65, 29.8);
 

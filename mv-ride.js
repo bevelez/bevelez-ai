@@ -2,6 +2,7 @@
 // Stevens Creek Trail to Gradient Canopy. Loaded on demand by mountain-view.js.
 
 import * as THREE from 'three';
+import { loadTextureQueued, fetchJSONQueued } from './engine/afterlight/net-queue.js';
 
 const EYE = 1.55 + 0.13;
 const RIDE_FOV = 68;
@@ -22,13 +23,14 @@ export function createRide(ctx) {
   scene.add(rideGroup);
 
   const maxAniso = Math.min(8, renderer?.capabilities?.getMaxAnisotropy?.() || 4);
-  const rideTexLoader = new THREE.TextureLoader();
   function loadRidePbrTex(url, srgb, rx = 1, ry = 1) {
-    const t = rideTexLoader.load(url);
-    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    const t = loadTextureQueued(url, {
+      srgb,
+      wrapS: THREE.RepeatWrapping,
+      wrapT: THREE.RepeatWrapping,
+      anisotropy: maxAniso,
+    });
     t.repeat.set(rx, ry);
-    t.anisotropy = maxAniso;
-    if (srgb && 'colorSpace' in t && THREE.SRGBColorSpace) t.colorSpace = THREE.SRGBColorSpace;
     return t;
   }
   const concretePBR = {
@@ -149,7 +151,13 @@ export function createRide(ctx) {
   // yellow dashes down the middle of the trail (the paint in the trail photos)
   function buildCentreDashes() {
     const geo = new THREE.BoxGeometry(1.3, 0.02, 0.12);
-    const mat = new THREE.MeshStandardMaterial({ color: 0xe9d98a, roughness: 1 });
+    const mat = new THREE.MeshStandardMaterial({
+      color: 0xe9d98a,
+      roughness: 1,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -4,
+    });
     phased.push({ mat, day: new THREE.Color(0xe9d98a), night: new THREE.Color(0x6e6a4a) });
     const n = Math.floor(total / 3.8);
     const mesh = new THREE.InstancedMesh(geo, mat, n);
@@ -608,7 +616,7 @@ export function createRide(ctx) {
   // ------------------------------------------------------------ lifecycle
   async function start() {
     if (!data) {
-      data = await (await fetch('./assets/mountain-view-ride.json?v=2')).json();
+      data = await fetchJSONQueued('./assets/mountain-view-ride.json?v=2');
       buildCurves();
       setVariant('stierlin');
       buildScenery();
@@ -616,7 +624,7 @@ export function createRide(ctx) {
     }
     for (const [ev, fn] of Object.entries(handlers)) addEventListener(ev, fn, { passive: ev !== 'keydown' });
     controls.enabled = false;
-    mapFov = camera.fov; mapNear = camera.near; camera.fov = RIDE_FOV; camera.near = 0.4; camera.updateProjectionMatrix();
+    mapFov = camera.fov; mapNear = camera.near; camera.fov = RIDE_FOV; camera.near = 0.35; camera.updateProjectionMatrix();
     hud.classList.add('on');
     document.documentElement.dataset.ride = 'on';
     renderMarks();

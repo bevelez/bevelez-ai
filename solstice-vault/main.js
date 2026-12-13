@@ -64,7 +64,8 @@ const renderer = new THREE.WebGLRenderer({
   powerPreference: 'high-performance',
   stencil: false
 });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+const isCoarsePointer = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isCoarsePointer ? 1.25 : 1.5));
 renderer.setSize(window.innerWidth, window.innerHeight, false);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -74,7 +75,7 @@ container.appendChild(renderer.domElement);
 
 // --- Scene & Camera ---
 const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(78, window.innerWidth / window.innerHeight, 0.14, 650);
+const camera = new THREE.PerspectiveCamera(78, window.innerWidth / window.innerHeight, 0.26, 520);
 
 // --- Temple, Planar Mirror Water, Gates & HalfFloat Action-Cam Composer ---
 const temple = createSanctumTemple(renderer, scene, {

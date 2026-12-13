@@ -470,7 +470,7 @@ function createEdgeOverlay(THREE, geom, lineMat, thresholdAngle = 22) {
 // MAIN WORLD & FLEET FACTORY
 // ============================================================================
 
-export function createBroadsideWorld({ THREE, scene, renderer = null, GLTFLoader = null } = {}) {
+export function createBroadsideWorld({ THREE, scene, renderer = null, GLTFLoader = null, loadGLBQueued = null, loadTextureQueued = null } = {}) {
   if (!THREE) {
     throw new Error('createBroadsideWorld requires { THREE, scene }');
   }
@@ -481,7 +481,7 @@ export function createBroadsideWorld({ THREE, scene, renderer = null, GLTFLoader
     scene.add(group);
   }
 
-  const pbrUniforms = createProceduralPbrUniforms(THREE, renderer);
+  const pbrUniforms = createProceduralPbrUniforms(THREE, renderer, loadTextureQueued);
   let viewMode = '3d'; // '3d' | 'cad'
   let cadTheme = 'dark'; // 'dark' | 'light'
   let internalElapsed = 0;
@@ -771,6 +771,7 @@ export function createBroadsideWorld({ THREE, scene, renderer = null, GLTFLoader
     scene,
     renderer,
     parentGroup: envGroup,
+    loadTextureQueued,
   });
 
   // Wind-Streamline Ribbons aligned dynamically to wind.angle & wind.knots
@@ -1521,6 +1522,26 @@ export function createBroadsideWorld({ THREE, scene, renderer = null, GLTFLoader
 
   function loadGlbWebpMap(url, isSrgb, repeatX, repeatY, onReady) {
     if (typeof Image === 'undefined') return;
+    const maxAniso = Math.min(8, renderer?.capabilities?.getMaxAnisotropy?.() || 4);
+    if (typeof loadTextureQueued === 'function') {
+      const tex = loadTextureQueued(url, {
+        srgb: isSrgb,
+        flipY: false, // Strictly false for Blender glTF TEXCOORD_0 UVs!
+        wrapS: THREE.RepeatWrapping,
+        wrapT: THREE.RepeatWrapping,
+        anisotropy: maxAniso,
+        generateMipmaps: true,
+        minFilter: THREE.LinearMipmapLinearFilter,
+        magFilter: THREE.LinearFilter,
+        onLoad: (loaded) => {
+          loaded.repeat.set(repeatX, repeatY);
+          loaded.needsUpdate = true;
+          onReady(loaded);
+        },
+      });
+      tex.repeat.set(repeatX, repeatY);
+      return;
+    }
     const img = new Image();
     img.crossOrigin = 'anonymous';
     img.onload = () => {
@@ -1534,7 +1555,7 @@ export function createBroadsideWorld({ THREE, scene, renderer = null, GLTFLoader
       tex.repeat.set(repeatX, repeatY);
       tex.minFilter = THREE.LinearMipmapLinearFilter;
       tex.magFilter = THREE.LinearFilter;
-      tex.anisotropy = Math.min(8, renderer?.capabilities?.getMaxAnisotropy?.() || 4);
+      tex.anisotropy = maxAniso;
       tex.generateMipmaps = true;
       tex.needsUpdate = true;
       onReady(tex);
@@ -1790,46 +1811,53 @@ export function createBroadsideWorld({ THREE, scene, renderer = null, GLTFLoader
     });
 
     const gltfLoader = new GLTFLoader();
-    gltfLoader.load(
-      './assets/wave3-v2/models/aether_frigate.glb',
-      (gltf) => {
-        aetherFrigateTemplate = gltf.scene;
-        playerGlbGroup = instantiateFrigateGlb('player');
-        if (playerGlbGroup) {
-          // Precision emerald aether lift coils tucked cleanly beneath the frigate's twin propeller nacelles
-          playerAetherAccents = new THREE.Group();
-          const liftRingG = new THREE.TorusGeometry(1.18, 0.075, 8, 22);
-          for (const sx of [-4.57, 4.57]) {
-            const coilPivot = new THREE.Group();
-            coilPivot.position.set(sx, -0.32, 6.12);
-            const ring = new THREE.Mesh(liftRingG, mats3d.aetherCore);
-            ring.rotation.x = Math.PI * 0.5;
-            ring.raycast = () => {};
-            coilPivot.add(ring);
-            playerAetherAccents.add(coilPivot);
-            sponsonLiftRings.push(coilPivot);
-          }
-          playerGlbGroup.add(playerAetherAccents);
-          shipBody.add(playerGlbGroup);
-          playerGlbReady = true;
+    const onFrigateLoaded = (gltf) => {
+      aetherFrigateTemplate = gltf.scene;
+      playerGlbGroup = instantiateFrigateGlb('player');
+      if (playerGlbGroup) {
+        // Precision emerald aether lift coils tucked cleanly beneath the frigate's twin propeller nacelles
+        playerAetherAccents = new THREE.Group();
+        const liftRingG = new THREE.TorusGeometry(1.18, 0.075, 8, 22);
+        for (const sx of [-4.57, 4.57]) {
+          const coilPivot = new THREE.Group();
+          coilPivot.position.set(sx, -0.32, 6.12);
+          const ring = new THREE.Mesh(liftRingG, mats3d.aetherCore);
+          ring.rotation.x = Math.PI * 0.5;
+          ring.raycast = () => {};
+          coilPivot.add(ring);
+          playerAetherAccents.add(coilPivot);
+          sponsonLiftRings.push(coilPivot);
         }
-        // Upgrade any already-spawned enemy airships immediately
-        for (const rec of activeEnemies.values()) {
-          if (!rec.glbGroup) {
-            rec.glbGroup = instantiateFrigateGlb(rec.kind);
-            if (rec.glbGroup) {
-              rec.body.add(rec.glbGroup);
-            }
-          }
-          applyEnemyMaterialMode(rec);
-        }
-        applySceneAtmosphere();
-      },
-      undefined,
-      () => {
-        // Keep procedural fallback seamlessly if offline
+        playerGlbGroup.add(playerAetherAccents);
+        shipBody.add(playerGlbGroup);
+        playerGlbReady = true;
       }
-    );
+      // Upgrade any already-spawned enemy airships immediately
+      for (const rec of activeEnemies.values()) {
+        if (!rec.glbGroup) {
+          rec.glbGroup = instantiateFrigateGlb(rec.kind);
+          if (rec.glbGroup) {
+            rec.body.add(rec.glbGroup);
+          }
+        }
+        applyEnemyMaterialMode(rec);
+      }
+      applySceneAtmosphere();
+    };
+    if (typeof loadGLBQueued === 'function') {
+      loadGLBQueued(gltfLoader, './assets/wave3-v2/models/aether_frigate.glb')
+        .then(onFrigateLoaded)
+        .catch(() => {
+          // Keep procedural fallback seamlessly if offline
+        });
+    } else {
+      gltfLoader.load(
+        './assets/wave3-v2/models/aether_frigate.glb',
+        onFrigateLoaded,
+        undefined,
+        () => {}
+      );
+    }
   }
 
   // --- 3C. SUBSYSTEM AFFLICTION PLUMES (Fire, Steam Leak & Engineer Crew Repair Ring) ---

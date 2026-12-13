@@ -264,12 +264,12 @@ export const ROAD_SKY_PROFILES = {
     cloudShadowColor: '#190b34',
     turbidity: 2.4,
     airglowIntensity: 0.92,
-    envIntensity: 0.94,
+    envIntensity: 0.72,
     iblStrips: [
-      { color: '#ff8a52', intensity: 3.1, pos: [0, 8, -28], scale: [34, 9, 1], rotX: 0 },
-      { color: '#ff5292', intensity: 2.3, pos: [-16, 12, -4], scale: [2.2, 2.2, 46], rotX: 0 },
-      { color: '#38d8ff', intensity: 2.4, pos: [16, 12, -4], scale: [2.2, 2.2, 46], rotX: 0 },
-      { color: '#9c5cff', intensity: 1.7, pos: [0, 22, 0], scale: [18, 1.4, 42], rotX: 0 }
+      { color: '#ff9662', intensity: 2.6, pos: [0, 8, -28], scale: [34, 9, 1], rotX: 0 },
+      { color: '#ff6e8e', intensity: 1.6, pos: [-16, 12, -4], scale: [2.2, 2.2, 46], rotX: 0 },
+      { color: '#68b8e8', intensity: 1.5, pos: [16, 12, -4], scale: [2.2, 2.2, 46], rotX: 0 },
+      { color: '#7858b8', intensity: 1.2, pos: [0, 22, 0], scale: [18, 1.4, 42], rotX: 0 }
     ]
   },
   1: {
@@ -283,7 +283,7 @@ export const ROAD_SKY_PROFILES = {
     cloudShadowColor: '#051412',
     turbidity: 2.8,
     airglowIntensity: 1.05,
-    envIntensity: 0.88,
+    envIntensity: 0.68,
     iblStrips: [
       { color: '#33ffbb', intensity: 3.4, pos: [0, 10, -28], scale: [28, 12, 1], rotX: 0 },
       { color: '#ffaa33', intensity: 2.3, pos: [-15, 11, -2], scale: [1.8, 1.8, 44], rotX: 0 },
@@ -302,7 +302,7 @@ export const ROAD_SKY_PROFILES = {
     cloudShadowColor: '#07171c',
     turbidity: 2.6,
     airglowIntensity: 1.0,
-    envIntensity: 0.88,
+    envIntensity: 0.68,
     iblStrips: [
       { color: '#66ffdd', intensity: 3.0, pos: [0, 12, -28], scale: [30, 12, 1], rotX: 0 },
       { color: '#ff9e38', intensity: 2.5, pos: [-14, 10, 0], scale: [1.6, 1.6, 46], rotX: 0 },
@@ -321,7 +321,7 @@ export const ROAD_SKY_PROFILES = {
     cloudShadowColor: '#361238',
     turbidity: 3.6,
     airglowIntensity: 1.0,
-    envIntensity: 0.94,
+    envIntensity: 0.72,
     iblStrips: [
       { color: '#ff8a52', intensity: 3.6, pos: [0, 8, -28], scale: [38, 12, 1], rotX: 0 },
       { color: '#ffb84d', intensity: 2.7, pos: [-13, 12, -2], scale: [2.4, 1.4, 48], rotX: 0 },
@@ -340,7 +340,7 @@ export const ROAD_SKY_PROFILES = {
     cloudShadowColor: '#4a1414',
     turbidity: 4.2,
     airglowIntensity: 1.0,
-    envIntensity: 0.96,
+    envIntensity: 0.74,
     iblStrips: [
       { color: '#ffaa38', intensity: 3.9, pos: [0, 8, -28], scale: [40, 14, 1], rotX: 0 },
       { color: '#ff7028', intensity: 2.2, pos: [-18, 10, -4], scale: [2.2, 3.0, 44], rotX: 0 },
@@ -359,7 +359,7 @@ export const ROAD_SKY_PROFILES = {
     cloudShadowColor: '#020916',
     turbidity: 1.5,
     airglowIntensity: 1.15,
-    envIntensity: 0.90,
+    envIntensity: 0.70,
     iblStrips: [
       { color: '#00c8e8', intensity: 3.4, pos: [0, 14, -26], scale: [22, 10, 1], rotX: 0 },
       { color: '#00c4e8', intensity: 2.8, pos: [-11, 10, 0], scale: [1.6, 1.6, 52], rotX: 0 },
@@ -429,7 +429,8 @@ export function createSkyAndPMREMSystem({ THREE, renderer, scene }) {
     depthWrite: false,
     fog: false
   });
-  const skyDome = new THREE.Mesh(new THREE.SphereGeometry(520, 48, 28), skyMat);
+  // Radius 410m sits cleanly inside camera.far (480m) while staying behind sun (-320m) & distant ridges (-292m)
+  const skyDome = new THREE.Mesh(new THREE.SphereGeometry(410, 48, 28), skyMat);
   skyDome.name = 'ProceduralSkyDome';
   skyDome.renderOrder = -20;
   skyDome.frustumCulled = false;
@@ -574,14 +575,8 @@ export function createSkyAndPMREMSystem({ THREE, renderer, scene }) {
     if (camera) {
       skyDome.position.set(camera.position.x, 0, camera.position.z);
     }
-
-    // Throttled live PMREM shimmer re-bake (gentle cadence to avoid frame hitches while preserving live steel sheen)
-    pmremRebakeTimer += dt;
-    const interval = activeModeIdx === 5 ? 2.4 : 3.6;
-    if (pmremRebakeTimer >= interval && elapsed - lastRebakeTime >= interval * 0.9) {
-      pmremRebakeTimer = 0;
-      bakePMREM(elapsed, bass);
-    }
+    // PMREM stays rock-steady after mode bake & sky-texture arrival (eliminates 3s reflection pop/hitch;
+    // live moving illumination across the DeLorean is driven at 60 FPS by phase-locked overhead GI PointLights!)
   }
 
   function dispose() {

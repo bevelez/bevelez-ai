@@ -7,6 +7,7 @@ import {
 } from './clair-de-lune/conservatory-materials.js';
 import { GLSL_SAMPLE_GI_LIGHTMAP } from './tools/gi-baker/gi_loader.js';
 import { createAfterlightPost } from './engine/afterlight/afterlight-post.js';
+import { loadGLBQueued, loadTextureQueued } from './engine/afterlight/net-queue.js';
 import { applyRoundEdgeMargins } from './engine/afterlight/round-edge.js';
 import { createSimulatedBanner } from './engine/afterlight/scree-cloth.js';
 
@@ -254,8 +255,8 @@ scene.fog = new THREE.FogExp2(0x070b18, 0.0115);
 const camera = new THREE.PerspectiveCamera(
   42,
   window.innerWidth / window.innerHeight,
-  0.08,
-  150
+  0.18,
+  120
 );
 
 // Architectural Conservatory Coordinate Constants
@@ -281,7 +282,9 @@ const renderer = new THREE.WebGLRenderer({
   powerPreference: 'high-performance',
   preserveDrawingBuffer: false
 });
-const cappedDpr = Math.min(window.devicePixelRatio || 1, 1.5);
+const isCoarsePointer = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+const dprCap = isCoarsePointer ? 1.25 : 1.5;
+const cappedDpr = Math.min(window.devicePixelRatio || 1, dprCap);
 renderer.setPixelRatio(cappedDpr);
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.toneMapping = THREE.NoToneMapping; // Handled in RGBA16F HDR by createAfterlightPost (ACES Filmic)
@@ -298,11 +301,11 @@ const afterlightPost = createAfterlightPost(renderer, scene, camera, {
   bloomKnee: 0.36,
   lensDirtStrength: 0.08,
   splitToneStrength: 0.28,
-  sharpness: 0.56,
+  sharpness: isCoarsePointer ? 0.42 : 0.56,
   grainStrength: 0.011,
   vignetteStrength: 0.24,
   dofEnabled: false,
-  msaaSamples: 4
+  msaaSamples: isCoarsePointer ? 0 : 4
 });
 
 const sharedShaderUniforms = {
@@ -317,7 +320,6 @@ const sharedShaderUniforms = {
 const ASSET_TEX_BASE = './assets/classics-v2/tex/';
 const ASSET_MODEL_BASE = './assets/classics-v2/models/';
 const maxAniso = Math.min(8, renderer.capabilities.getMaxAnisotropy() || 4);
-const texLoader = new THREE.TextureLoader();
 
 const loadTracker = {
   texturesLoaded: 0,
@@ -327,23 +329,21 @@ const loadTracker = {
 };
 
 function loadPbrTex(filename, { isColor = false, repeat = [1, 1], flipY = true, onLoaded = null } = {}) {
-  const tex = texLoader.load(
-    `${ASSET_TEX_BASE}${filename}`,
-    (t) => {
+  const tex = loadTextureQueued(`${ASSET_TEX_BASE}${filename}`, {
+    srgb: isColor,
+    flipY,
+    wrapS: THREE.RepeatWrapping,
+    wrapT: THREE.RepeatWrapping,
+    anisotropy: maxAniso,
+    onLoad: (t) => {
       loadTracker.texturesLoaded++;
       if (onLoaded) onLoaded(t);
     },
-    undefined,
-    (err) => {
+    onError: (err) => {
       console.warn(`[Clair de Lune] Failed to load texture ${filename}:`, err);
     }
-  );
-  tex.wrapS = THREE.RepeatWrapping;
-  tex.wrapT = THREE.RepeatWrapping;
+  });
   tex.repeat.set(repeat[0], repeat[1]);
-  tex.flipY = flipY;
-  tex.anisotropy = maxAniso;
-  tex.colorSpace = isColor ? THREE.SRGBColorSpace : THREE.NoColorSpace;
   return tex;
 }
 
@@ -530,15 +530,15 @@ const overheadKeyLight = new THREE.DirectionalLight(0xc2dcff, 2.05);
 overheadKeyLight.position.copy(moonDirVec).multiplyScalar(17.5).add(new THREE.Vector3(0.0, 0.3, -1.5));
 overheadKeyLight.target.position.set(0.0, floorY + 0.85, PIANO_POS_Z);
 overheadKeyLight.castShadow = true;
-overheadKeyLight.shadow.mapSize.set(2048, 2048);
+overheadKeyLight.shadow.mapSize.set(isCoarsePointer ? 1024 : 2048, isCoarsePointer ? 1024 : 2048);
 overheadKeyLight.shadow.camera.left = -9.5;
 overheadKeyLight.shadow.camera.right = 9.5;
 overheadKeyLight.shadow.camera.top = 8.2;
 overheadKeyLight.shadow.camera.bottom = -8.2;
 overheadKeyLight.shadow.camera.near = 1.5;
 overheadKeyLight.shadow.camera.far = 34.0;
-overheadKeyLight.shadow.bias = -0.00032;
-overheadKeyLight.shadow.normalBias = 0.008;
+overheadKeyLight.shadow.bias = -0.00038;
+overheadKeyLight.shadow.normalBias = 0.018;
 overheadKeyLight.shadow.radius = 4.5;
 scene.add(overheadKeyLight);
 scene.add(overheadKeyLight.target);
@@ -1777,9 +1777,8 @@ for (let midi = FIRST_MIDI; midi <= LAST_MIDI; midi++) {
 const gltfLoader = new GLTFLoader();
 
 // A. Steinway Model D 9-Foot Concert Grand Piano (16.3K tris)
-gltfLoader.load(
-  `${ASSET_MODEL_BASE}concert_grand_piano.glb`,
-  (gltf) => {
+loadGLBQueued(gltfLoader, `${ASSET_MODEL_BASE}concert_grand_piano.glb`)
+  .then((gltf) => {
     const model = gltf.scene;
     model.name = 'concert_grand_piano_glb';
 
@@ -1804,15 +1803,12 @@ gltfLoader.load(
 
     pianoRig.add(model);
     loadTracker.modelsLoaded++;
-  },
-  undefined,
-  (err) => console.error('[Clair de Lune] Failed to load concert_grand_piano.glb:', err)
-);
+  })
+  .catch((err) => console.error('[Clair de Lune] Failed to load concert_grand_piano.glb:', err));
 
 // B. Sculpted Arched Parisian French Windows (5.1K tris each — 3 back + 2 left bays!)
-gltfLoader.load(
-  `${ASSET_MODEL_BASE}conservatory_arch_window.glb`,
-  (gltf) => {
+loadGLBQueued(gltfLoader, `${ASSET_MODEL_BASE}conservatory_arch_window.glb`)
+  .then((gltf) => {
     const template = gltf.scene;
 
     const windowWoodMat = new THREE.MeshStandardMaterial({
@@ -1849,6 +1845,9 @@ gltfLoader.load(
       transparent: true,
       opacity: 0.12,
       depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -1,
       side: THREE.DoubleSide,
       envMapIntensity: 0.95
     });
@@ -1892,15 +1891,12 @@ gltfLoader.load(
 
     scene.add(windowsGroup);
     loadTracker.modelsLoaded++;
-  },
-  undefined,
-  (err) => console.error('[Clair de Lune] Failed to load conservatory_arch_window.glb:', err)
-);
+  })
+  .catch((err) => console.error('[Clair de Lune] Failed to load conservatory_arch_window.glb:', err));
 
 // C. Ornate 5-Branch Brass Candelabras (3.8K tris each) with flickering HDR flames & warm pools
-gltfLoader.load(
-  `${ASSET_MODEL_BASE}ornate_candelabra.glb`,
-  (gltf) => {
+loadGLBQueued(gltfLoader, `${ASSET_MODEL_BASE}ornate_candelabra.glb`)
+  .then((gltf) => {
     const template = gltf.scene;
 
     const antiqueBrassMat = new THREE.MeshPhysicalMaterial({
@@ -1988,10 +1984,8 @@ gltfLoader.load(
 
     scene.add(candelabraGroup);
     loadTracker.modelsLoaded++;
-  },
-  undefined,
-  (err) => console.error('[Clair de Lune] Failed to load ornate_candelabra.glb:', err)
-);
+  })
+  .catch((err) => console.error('[Clair de Lune] Failed to load ornate_candelabra.glb:', err));
 
 // ============================================================================
 // 12. FLOATING MOONLIT DUST MOTES & RISING HARMONIC NOTE PARTICLES
@@ -2524,7 +2518,7 @@ animate();
 window.addEventListener('resize', () => {
   const w = window.innerWidth;
   const h = window.innerHeight;
-  const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+  const dpr = Math.min(window.devicePixelRatio || 1, dprCap);
   camera.aspect = w / h;
   camera.updateProjectionMatrix();
   renderer.setPixelRatio(dpr);

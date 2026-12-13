@@ -33,6 +33,16 @@ class MeshBuilder {
     this.nrm = [];
     this.uv = [];
     this.idx = [];
+    this.postAtlasOps = [];
+  }
+
+  recordPostOp(fn, adjust) {
+    const startTri = this.idx.length / 3;
+    fn();
+    const endTri = this.idx.length / 3;
+    if (endTri > startTri) {
+      this.postAtlasOps.push({ startTri, endTri, adjust });
+    }
   }
 
   addQuad(p0, p1, p2, p3, n, u0, v0, u1, v1) {
@@ -314,7 +324,31 @@ class MeshBuilder {
       flags: this.receiveLightmap
         ? (GI_FLAG_CAST_SHADOW | GI_FLAG_RECEIVE_LIGHTMAP)
         : GI_FLAG_CAST_SHADOW,
+      postAtlasOps: this.postAtlasOps,
     };
+  }
+}
+
+function applyPostAtlasOps(meshes) {
+  for (let mIdx = 0; mIdx < meshes.length; mIdx++) {
+    const m = meshes[mIdx];
+    const ops = m.postAtlasOps;
+    if (!ops || ops.length === 0) continue;
+    const pos = m.positions;
+    const idx = m.indices;
+    for (let o = 0; o < ops.length; o++) {
+      const { startTri, endTri, adjust } = ops[o];
+      const visited = new Set();
+      for (let t = startTri; t < endTri; t++) {
+        for (let k = 0; k < 3; k++) {
+          const vi = idx ? idx[t * 3 + k] : (t * 3 + k);
+          if (visited.has(vi)) continue;
+          visited.add(vi);
+          adjust(pos, vi * 3);
+        }
+      }
+    }
+    delete m.postAtlasOps;
   }
 }
 
@@ -424,8 +458,14 @@ export function buildKomorebiArchitecture() {
   // Shoji bottom runner sill (shikii) & top lintel beam (kamoi) along East wall (X = 8.32) & South opening (Z = 1.92)
   hinokiTrim.addBox(8.20, engawaY, -7.2, 8.46, engawaY + 0.035, 1.98);
   yakisugiTimber.addBox(8.18, engawaY + 2.50, -8.85, 8.52, engawaY + 2.74, 2.15);
-  hinokiTrim.addBox(4.45, engawaY, 1.80, 8.46, engawaY + 0.035, 2.04);
-  yakisugiTimber.addBox(4.35, engawaY + 2.50, 1.82, 8.52, engawaY + 2.74, 2.14);
+  hinokiTrim.recordPostOp(
+    () => hinokiTrim.addBox(4.45, engawaY, 1.80, 8.46, engawaY + 0.035, 2.04),
+    (pos, p) => { if (pos[p] > 8.194) pos[p] = 8.194; }
+  );
+  yakisugiTimber.recordPostOp(
+    () => yakisugiTimber.addBox(4.35, engawaY + 2.50, 1.82, 8.52, engawaY + 2.74, 2.14),
+    (pos, p) => { if (pos[p] > 8.174) pos[p] = 8.174; }
+  );
 
   // Modular Kyoto Tatami Mats (2 columns x 4 rows on engawa top Y = 0.565) with dark indigo Heri borders!
   const tatCols = [4.72, 6.42];
@@ -472,8 +512,13 @@ export function buildKomorebiArchitecture() {
   // Recessed Tokonoma Sanctuary Niche (Z = -9.55..-8.86, X = -2.4..+2.4)
   graniteCoping.addBox(-2.45, deckY, -9.58, 2.45, deckY + 0.24, -8.82); // stone tokonoma dais
   shikkuiPlaster.addBox(-2.45, deckY + 0.24, -9.72, 2.45, 3.88, -9.54); // recessed back plaster wall
-  shikkuiPlaster.addBox(-2.55, deckY, -9.72, -2.38, 4.75, -8.86); // niche west cheek
-  shikkuiPlaster.addBox( 2.38, deckY, -9.72,  2.55, 4.75, -8.86); // niche east cheek
+  shikkuiPlaster.recordPostOp(
+    () => {
+      shikkuiPlaster.addBox(-2.55, deckY, -9.72, -2.38, 4.75, -8.86); // niche west cheek
+      shikkuiPlaster.addBox( 2.38, deckY, -9.72,  2.55, 4.75, -8.86); // niche east cheek
+    },
+    (pos, p) => { if (pos[p + 2] > -8.868) pos[p + 2] = -8.868; }
+  );
   // Subtle northern transom clerestory opening at Y = 3.88..4.55 with vertical cedar lattice mullions!
   shikkuiPlaster.addBox(-2.45, 4.55, -9.08, 2.45, wallTop, -8.86);
   yakisugiTimber.addBox(-2.48, 3.84, -9.08, 2.48, 3.94, -8.80);
@@ -486,16 +531,34 @@ export function buildKomorebiArchitecture() {
   yakisugiTimber.addBox(-8.82, deckY, -8.90, -8.60, wainscotTop, 2.20);
   yakisugiTimber.addBox(-8.84, wainscotTop, -8.90, -8.54, wainscotTop + 0.10, 2.20);
   shikkuiPlaster.addBox(-8.92, wainscotTop + 0.10, -8.90, -8.64, wallTop, 2.20);
-  // Decorative shinkabe vertical timber pilasters & horizontal mid-rails on West & North walls
-  for (const pz of [-6.6, -4.4, -2.2, 0.0]) {
-    yakisugiTimber.addBox(-8.68, wainscotTop, pz - 0.09, -8.54, wallTop, pz + 0.09);
-  }
-  yakisugiTimber.addBox(-8.68, 3.55, -8.85, -8.54, 3.70, 2.15);
-  for (const px of [-6.4, -4.4, 4.4, 6.4]) {
-    yakisugiTimber.addBox(px - 0.09, wainscotTop, -8.90, px + 0.09, wallTop, -8.76);
-  }
-  yakisugiTimber.addBox(-8.65, 3.55, -8.90, -2.40, 3.70, -8.76);
-  yakisugiTimber.addBox( 2.40, 3.55, -8.90,  8.65, 3.70, -8.76);
+  // Decorative shinkabe vertical timber pilasters & horizontal mid-rails (stepped joinery post-atlas -> ZERO z-fighting!)
+  yakisugiTimber.recordPostOp(
+    () => {
+      for (const pz of [-6.6, -4.4, -2.2, 0.0]) {
+        yakisugiTimber.addBox(-8.68, wainscotTop, pz - 0.09, -8.54, wallTop, pz + 0.09);
+      }
+    },
+    (pos, p) => { if (pos[p] > -8.55) pos[p] = -8.532; }
+  );
+  yakisugiTimber.recordPostOp(
+    () => yakisugiTimber.addBox(-8.68, 3.55, -8.85, -8.54, 3.70, 2.15),
+    (pos, p) => { if (pos[p] > -8.55) pos[p] = -8.536; }
+  );
+  yakisugiTimber.recordPostOp(
+    () => {
+      for (const px of [-6.4, -4.4, 4.4, 6.4]) {
+        yakisugiTimber.addBox(px - 0.09, wainscotTop, -8.90, px + 0.09, wallTop, -8.76);
+      }
+    },
+    (pos, p) => { if (pos[p + 2] > -8.77) pos[p + 2] = -8.752; }
+  );
+  yakisugiTimber.recordPostOp(
+    () => {
+      yakisugiTimber.addBox(-8.65, 3.55, -8.90, -2.40, 3.70, -8.76);
+      yakisugiTimber.addBox( 2.40, 3.55, -8.90,  8.65, 3.70, -8.76);
+    },
+    (pos, p) => { if (pos[p + 2] > -8.77) pos[p + 2] = -8.756; }
+  );
 
   // --- East Wall Upper Plaster Header & Flanking Solid Bays around the 3 Backlit Shoji Screens ---
   // Solid plaster pier at NE corner (Z: -8.9..-7.15) & upper transoms above shoji screens (Y: 3.25..5.45)
@@ -629,14 +692,24 @@ export function buildKomorebiArchitecture() {
   // Koi pond floor (Y = -0.58)
   basaltDeck.addBox(pond.minX - 0.6, pond.floorY - 0.12, pond.minZ - 0.4, pond.maxX + 0.6, pond.floorY, pond.maxZ + 0.4, { skipFaces: 8 });
 
-  // Mossy garden earth banks surrounding the koi pond (West, East, North transitions)
-  courtyardEarth.addBox(-11.2, -0.60, 2.0, -8.2, courtyardY, 11.2, { skipFaces: 8 });
-  courtyardEarth.addBox(  8.2, -0.60, 2.0, 11.2, courtyardY, 11.2, { skipFaces: 8 });
+  // Mossy garden earth banks surrounding the koi pond (recessed 8-12mm below basalt apron post-atlas -> ZERO z-fighting!)
+  courtyardEarth.recordPostOp(
+    () => {
+      courtyardEarth.addBox(-11.2, -0.60, 2.0, -8.2, courtyardY, 11.2, { skipFaces: 8 });
+      courtyardEarth.addBox(  8.2, -0.60, 2.0, 11.2, courtyardY, 11.2, { skipFaces: 8 });
+    },
+    (pos, p) => { pos[p + 1] -= 0.008; }
+  );
   // Courtyard NW & NE corner moss shelves framing the maple trees & tsukubai
-  courtyardEarth.addBox(-8.4, -0.60, 2.0, -3.1, courtyardY, 5.4, { skipFaces: 8 });
-  courtyardEarth.addBox( 4.6, -0.60, 2.0,  8.4, courtyardY, 4.9, { skipFaces: 8 });
-  courtyardEarth.addBox( 4.8, -0.60, 7.6,  8.4, courtyardY, 11.0, { skipFaces: 8 });
-  courtyardEarth.addBox(-8.4, -0.60, 8.6, -4.4, courtyardY, 11.0, { skipFaces: 8 });
+  courtyardEarth.recordPostOp(
+    () => {
+      courtyardEarth.addBox(-8.4, -0.60, 2.0, -3.1, courtyardY, 5.4, { skipFaces: 8 });
+      courtyardEarth.addBox( 4.6, -0.60, 2.0,  8.4, courtyardY, 4.9, { skipFaces: 8 });
+      courtyardEarth.addBox( 4.8, -0.60, 7.6,  8.4, courtyardY, 11.0, { skipFaces: 8 });
+      courtyardEarth.addBox(-8.4, -0.60, 8.6, -4.4, courtyardY, 11.0, { skipFaces: 8 });
+    },
+    (pos, p) => { pos[p + 1] -= 0.014; }
+  );
 
   // Submerged Granite Support Plinths for Pond Torii Gate 1 (X = ±1.60, Z = 7.6) & Pond Yukimi Lanterns!
   graniteCoping.addBox(-2.12, pond.floorY, 7.12, -1.08, 0.06, 8.08, { skipFaces: 8 });
@@ -667,16 +740,27 @@ export function buildKomorebiArchitecture() {
   // F. SHRINE APPROACH TERRACE, STEPS & WALLED COURTYARD ENCLOSURE
   // =========================================================================
   // South courtyard shrine terrace (Z: 10.6..17.3, X: -11.2..+11.2)
-  // Flanking moss garden soil beds
-  courtyardEarth.addBox(-11.2, -0.60, 10.6, -2.9, sanctuaryY, 17.3, { skipFaces: 8 });
-  courtyardEarth.addBox(  2.9, -0.60, 10.6, 11.2, sanctuaryY, 17.3, { skipFaces: 8 });
+  // Flanking moss garden soil beds (recessed 8mm below central basalt paving post-atlas -> ZERO z-fighting!)
+  courtyardEarth.recordPostOp(
+    () => {
+      courtyardEarth.addBox(-11.2, -0.60, 10.6, -2.9, sanctuaryY, 17.3, { skipFaces: 8 });
+      courtyardEarth.addBox(  2.9, -0.60, 10.6, 11.2, sanctuaryY, 17.3, { skipFaces: 8 });
+    },
+    (pos, p) => { pos[p + 1] -= 0.008; }
+  );
   // Central basalt approach paving under Torii 2 & Torii 3
   basaltDeck.addBox(-2.95, -0.60, 10.6, 2.95, sanctuaryY, 17.3, { skipFaces: 8 });
   // Granite retaining wall facing the koi pond at Z = 10.6
   graniteCoping.addBox(-11.0, pond.floorY, 10.35, -1.6, sanctuaryY + 0.04, 10.75, { skipFaces: 8 });
   graniteCoping.addBox(  1.6, pond.floorY, 10.35, 11.0, sanctuaryY + 0.04, 10.75, { skipFaces: 8 });
   // Wide stone steps from pond stepping stones up onto Shrine Terrace
-  graniteCoping.addBox(-1.65, pond.floorY, 10.35, 1.65, 0.24, 10.82, { skipFaces: 8 });
+  graniteCoping.recordPostOp(
+    () => graniteCoping.addBox(-1.65, pond.floorY, 10.35, 1.65, 0.24, 10.82, { skipFaces: 8 }),
+    (pos, p) => {
+      pos[p] = Math.max(-1.594, Math.min(1.594, pos[p]));
+      if (pos[p + 2] < 10.36) pos[p + 2] = 10.344;
+    }
+  );
   graniteCoping.addBox(-1.65, 0.20, 10.80, 1.65, sanctuaryY + 0.01, 11.22, { skipFaces: 8 });
   // Elevated inner sanctuary platform beneath Torii 3 (Z: 13.7..17.2, Y = 0.46)
   graniteCoping.addBox(-3.6, sanctuaryY - 0.02, 13.75, 3.6, 0.46, 17.20, { skipFaces: 8 });
@@ -768,6 +852,9 @@ export function buildKomorebiArchitecture() {
     allowRotate: true,
     minChartMeters: 0.06,
   });
+
+  // Apply post-atlas millimeter offsets so ZERO coplanar triangles exist while preserving exact baked UV2s!
+  applyPostAtlasOps(lightmapMeshes);
 
   // Walkable floor elevation helper (used by camera walking physics & scree scatterer)
   function sampleFloorY(x, z) {

@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { createScreeScatterer, createDrapedCloth } from '../engine/afterlight/scree-cloth.js';
+import { loadGLBQueued } from '../engine/afterlight/net-queue.js';
 import { COSMODROME_LAYOUT, buildHeroPlacements, DRAPED_TARP_PLACEMENTS } from './layout.js';
 
 const COSMO_MODELS_BASE = './assets/cosmodrome-v2/models';
@@ -183,6 +184,8 @@ function buildCosmodromeScree(materials) {
   }
 
   const rebarGeo = makeRebarShardGeo();
+  // Lift scree base 10mm above hangar floor Y=0 so flat slabs, spall & steppe leaves never z-fight!
+  const sampleHeight = () => 0.010;
 
   const scree = createScreeScatterer([
     {
@@ -197,6 +200,7 @@ function buildCosmodromeScree(materials) {
       scaleMax: 2.35,
       tiltMax: 0.52,
       maxDistance: 52,
+      sampleHeight,
       exclude,
       anchors: [...collapsePiles, ...wallAndCurbAnchors, ...pierAnchors],
     },
@@ -212,6 +216,7 @@ function buildCosmodromeScree(materials) {
       scaleMax: 2.15,
       tiltMax: 0.18,
       maxDistance: 50,
+      sampleHeight,
       exclude,
       anchors: [
         ...collapsePiles,
@@ -232,6 +237,7 @@ function buildCosmodromeScree(materials) {
       tiltMax: 0.14,
       maxDistance: 44,
       castShadow: true,
+      sampleHeight,
       exclude,
       anchors: [...collapsePiles, ...wallAndCurbAnchors],
     },
@@ -248,6 +254,7 @@ function buildCosmodromeScree(materials) {
       tiltMax: 0.08,
       maxDistance: 40,
       castShadow: false,
+      sampleHeight,
       exclude,
       anchors: [
         ...collapsePiles,
@@ -268,6 +275,7 @@ function buildCosmodromeScree(materials) {
       tiltMax: 0.12,
       maxDistance: 42,
       castShadow: false,
+      sampleHeight,
       exclude,
       anchors: [
         { type: 'pile', x:  7.2, z: -2.0, radius: 5.5, height: 0.01, weight: 3.5 },
@@ -290,7 +298,7 @@ function buildCosmodromeScree(materials) {
 // ============================================================================
 // Master Blender .glb Loader, Foliage Sprite Remapper, Tarps, Scree & Contact AO Binder
 // ============================================================================
-export async function loadCosmodromeProps(materials) {
+export async function loadCosmodromeProps(materials, opts = {}) {
   const group = new THREE.Group();
   group.name = 'CosmodromeProps';
 
@@ -300,14 +308,17 @@ export async function loadCosmodromeProps(materials) {
     const key = `${p.baseDir}/${p.model}`;
     if (!uniqueSpecs.has(key)) uniqueSpecs.set(key, { baseDir: p.baseDir, model: p.model });
   }
+  const onProgress = typeof opts.onProgress === 'function' ? opts.onProgress : null;
 
   const gltfLoader = new GLTFLoader();
   const loadedTemplates = new Map();
+  const totalModels = uniqueSpecs.size;
+  let loadedModels = 0;
 
   await Promise.all(
     [...uniqueSpecs.entries()].map(async ([specKey, spec]) => {
       const base = spec.baseDir === 'temple' ? TEMPLE_MODELS_BASE : COSMO_MODELS_BASE;
-      const gltf = await gltfLoader.loadAsync(`${base}/${spec.model}`);
+      const gltf = await loadGLBQueued(gltfLoader, `${base}/${spec.model}`);
       const root = gltf.scene;
       const primMeshes = [];
 
@@ -327,6 +338,8 @@ export async function loadCosmodromeProps(materials) {
       });
 
       loadedTemplates.set(specKey, { root, primMeshes });
+      loadedModels++;
+      onProgress?.(loadedModels, totalModels, spec.model);
     })
   );
 

@@ -7,6 +7,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { VolcanicTerrainSystem } from './terrain.js';
 import { VolcanicAudio } from './audio.js';
+import { loadTextureQueued } from '../engine/afterlight/net-queue.js';
 
 const stage = document.getElementById('three-stage');
 const hudRoot = document.getElementById('hud-root');
@@ -33,7 +34,7 @@ const renderer = new THREE.WebGLRenderer({
 stage.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(46, window.innerWidth / window.innerHeight, 0.2, 800);
+const camera = new THREE.PerspectiveCamera(46, window.innerWidth / window.innerHeight, 0.35, 760);
 camera.position.set(14.5, 8.6, 17.6);
 
 const controls = new OrbitControls(camera, renderer.domElement);
@@ -108,14 +109,13 @@ function buildHexBasaltPerimeter() {
   const merged = mergeGeometries(parts, false);
   for (const p of parts) p.dispose();
 
-  const texLoader = new THREE.TextureLoader();
   const loadColTex = (url, isColor = false) => {
-    const t = texLoader.load(url);
-    t.wrapS = THREE.RepeatWrapping;
-    t.wrapT = THREE.RepeatWrapping;
-    t.colorSpace = isColor ? THREE.SRGBColorSpace : THREE.NoColorSpace;
-    t.anisotropy = 8;
-    return t;
+    return loadTextureQueued(url, {
+      srgb: isColor,
+      wrapS: THREE.RepeatWrapping,
+      wrapT: THREE.RepeatWrapping,
+      anisotropy: 8,
+    });
   };
   const colNormal = loadColTex('./assets/night-drive-v2/tex/desert_sandstone-n.webp', false);
   const colRough = loadColTex('./assets/night-drive-v2/tex/desert_sandstone-r.webp', false);

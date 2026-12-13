@@ -513,34 +513,89 @@ body{margin:0;background:var(--anatomy-page);color:var(--anatomy-text);font:14px
   white-space: nowrap;
 }
 
-@media (max-width: 720px) {
-  .fd .iso-plate {
-    padding: 46px 8px 80px;
+@media (max-width: 768px) {
+  .iso-page {
+    width: calc(100% - 16px);
+    margin: 12px auto 36px;
   }
 
-  .fd .iso-plate-corner[data-corner="fig"],
-  .fd .iso-plate-corner[data-corner="title"] {
+  .fd-topbar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+
+  .fd-brand {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .fd-sep {
+    display: none;
+  }
+
+  .fd-meta {
     font-size: 9.5px;
     letter-spacing: 0.05em;
   }
 
+  .fd-toolbar {
+    width: 100%;
+    justify-content: flex-start;
+    gap: 5px;
+  }
+
+  .fd-cam-tools {
+    flex-wrap: wrap;
+    max-width: 100%;
+  }
+
+  .fd-tool-btn {
+    padding: 0 6px;
+    font-size: 9.5px;
+  }
+
+  .fd-mode-btn,
+  .fd-theme-btn {
+    height: 26px;
+    padding: 0 8px;
+    font-size: 9.5px;
+  }
+
+  .fd .iso-plate {
+    padding: 46px 8px 86px;
+  }
+
+  .fd .iso-plate-corner[data-corner="fig"],
+  .fd .iso-plate-corner[data-corner="title"] {
+    font-size: 9px;
+    letter-spacing: 0.04em;
+  }
+
+  .fd .iso-plate-corner[data-corner="title"] {
+    max-width: 72%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
   .fd .iso-plate-corner[data-corner="readout"] {
-    bottom: 44px;
+    bottom: 48px;
     left: 0;
     right: auto;
-    font-size: 10px;
+    font-size: 9.5px;
     max-width: 100%;
     overflow: hidden;
     text-overflow: ellipsis;
   }
 
   .fd-controls {
-    left: 14px;
-    bottom: 12px;
+    left: 10px;
+    right: 10px;
+    bottom: 10px;
     gap: 5px;
-    flex-wrap: nowrap;
-    max-width: calc(100% - 28px);
-    white-space: nowrap;
+    flex-wrap: wrap;
+    max-width: calc(100% - 20px);
+    white-space: normal;
   }
 
   .fd-fire,
@@ -569,6 +624,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+import { loadGLBQueued, loadTextureQueued } from './engine/afterlight/net-queue.js';
 
 const AZIMUTH = 45;
 const ELEVATION = 30;
@@ -1848,29 +1904,30 @@ function buildRenderer3D() {
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
+  const isMobile = Boolean(window.matchMedia?.('(pointer: coarse)')?.matches || /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent));
   const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(44, D.W / D.H, 0.25, 2200);
+  const camera = new THREE.PerspectiveCamera(44, D.W / D.H, 0.5, 1800);
 
-  // --- Safe WebP PBR Texture Loader (flipY = false for Blender GLB UVs, zero texStorage2D errors!) ---
+  // --- 503-Proof Queued WebP PBR Texture Loader (flipY = false for Blender GLB UVs, zero texStorage2D errors!) ---
   const maxAniso = Math.min(8, renderer.capabilities.getMaxAnisotropy() || 4);
   function loadWebpTex(url, { srgb = false, flipY = false, repeatX = 1, repeatY = 1, wrapS = THREE.RepeatWrapping, wrapT = THREE.RepeatWrapping } = {}, onLoad = null) {
-    const img = new Image();
-    img.crossOrigin = 'anonymous';
-    img.onload = () => {
-      const tex = new THREE.Texture(img);
-      tex.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
-      tex.flipY = flipY;
-      tex.wrapS = wrapS;
-      tex.wrapT = wrapT;
-      tex.repeat.set(repeatX, repeatY);
-      tex.minFilter = THREE.LinearMipmapLinearFilter;
-      tex.magFilter = THREE.LinearFilter;
-      tex.anisotropy = maxAniso;
-      tex.generateMipmaps = true;
-      tex.needsUpdate = true;
-      if (onLoad) onLoad(tex);
-    };
-    img.src = url;
+    const tex = loadTextureQueued(url, {
+      srgb,
+      flipY,
+      wrapS,
+      wrapT,
+      anisotropy: maxAniso,
+      generateMipmaps: true,
+      minFilter: THREE.LinearMipmapLinearFilter,
+      magFilter: THREE.LinearFilter,
+      onLoad: (loaded) => {
+        loaded.repeat.set(repeatX, repeatY);
+        loaded.needsUpdate = true;
+        if (onLoad) onLoad(loaded);
+      },
+    });
+    tex.repeat.set(repeatX, repeatY);
+    return tex;
   }
 
   // --- Photographic North Atlantic Storm Sky Dome + Dynamic PMREM IBL ---
@@ -2024,15 +2081,16 @@ function buildRenderer3D() {
   const keyLight = new THREE.DirectionalLight(0xb8d4f4, 2.05);
   keyLight.position.set(28, 34, 22);
   keyLight.castShadow = true;
-  keyLight.shadow.mapSize.set(2048, 2048);
+  const shadowRes = isMobile ? 1024 : 2048;
+  keyLight.shadow.mapSize.set(shadowRes, shadowRes);
   keyLight.shadow.camera.near = 5;
   keyLight.shadow.camera.far = 120;
   keyLight.shadow.camera.left = -22;
   keyLight.shadow.camera.right = 22;
   keyLight.shadow.camera.top = 24;
   keyLight.shadow.camera.bottom = -16;
-  keyLight.shadow.bias = -0.0004;
-  keyLight.shadow.normalBias = 0.03;
+  keyLight.shadow.bias = -0.00045;
+  keyLight.shadow.normalBias = 0.045;
   scene.add(keyLight);
 
   const sunsetRimLight = new THREE.DirectionalLight(0xff9c48, 1.35);
@@ -2052,6 +2110,9 @@ function buildRenderer3D() {
   const oceanMat = new THREE.ShaderMaterial({
     glslVersion: THREE.GLSL3,
     uniforms: oceanUniforms,
+    polygonOffset: true,
+    polygonOffsetFactor: 1,
+    polygonOffsetUnits: 1,
     vertexShader: /* glsl */ `
       uniform float uTime;
       out vec3 vWorldPos;
@@ -2435,11 +2496,10 @@ function buildRenderer3D() {
     run();
   });
 
-  // Load Blender 4.5 Cursed Galleon Hero Model (8.0K tris, forward -Z, base Y=0)
+  // Load Blender 4.5 Cursed Galleon Hero Model (8.0K tris, forward -Z, base Y=0) via 503-proof queue
   const gltfLoader = new GLTFLoader();
-  gltfLoader.load(
-    './assets/wave3-v2/models/cursed_galleon.glb',
-    (gltf) => {
+  loadGLBQueued(gltfLoader, './assets/wave3-v2/models/cursed_galleon.glb')
+    .then((gltf) => {
       const model = gltf.scene;
       // Set waterline cleanly at bilge belly (Y = -1.65) and center length around Z = 0
       model.position.set(0, -1.65, 1.5);
@@ -2462,10 +2522,8 @@ function buildRenderer3D() {
       });
       shipPivot.add(model);
       run();
-    },
-    undefined,
-    () => {}
-  );
+    })
+    .catch(() => {});
 
   // Invisible assembly raycast zones so clicking the 3D galleon highlights & pins assemblies cleanly
   const pickZones = [];
@@ -2493,7 +2551,7 @@ function buildRenderer3D() {
   const initH = Math.max(2, D.H);
   const hdrTarget = new THREE.WebGLRenderTarget(initW, initH, {
     type: THREE.HalfFloatType,
-    samples: 4,
+    samples: isMobile ? 0 : 4,
   });
   const composer = new EffectComposer(renderer, hdrTarget);
   composer.addPass(new RenderPass(scene, camera));
@@ -2598,7 +2656,7 @@ function buildRenderer3D() {
   }
 
   function draw() {
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const dpr = Math.min(window.devicePixelRatio || 1, isMobile ? 1.25 : 2);
     const rect = stage.getBoundingClientRect();
     const cssW = Math.max(1, Math.round(rect.width || D.W));
     const cssH = Math.max(1, Math.round(rect.height || D.H));

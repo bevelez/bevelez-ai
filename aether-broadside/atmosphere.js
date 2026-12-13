@@ -958,7 +958,7 @@ function makeDummy3DTexture(THREE) {
   return tex;
 }
 
-export function createProceduralPbrUniforms(THREE = null, renderer = null) {
+export function createProceduralPbrUniforms(THREE = null, renderer = null, loadTextureQueued = null) {
   const dummyOak = makeDummy2DTexture(THREE, [120, 88, 60, 255], false);
   const dummyBrass = makeDummy2DTexture(THREE, [170, 140, 84, 255], false);
   const dummyIrr = makeDummy2DTexture(THREE, [0, 0, 0, 255], true);
@@ -992,13 +992,29 @@ export function createProceduralPbrUniforms(THREE = null, renderer = null) {
     uBoilerPulse: { value: 1.0 },
   };
 
-  // Async Nano Banana texture hydration (zero-block boot, automatic procedural fallback if offline)
+  // Async Nano Banana texture hydration via 503-proof queue (zero-block boot, automatic procedural fallback if offline)
   if (THREE && typeof THREE.TextureLoader === 'function' && typeof Image !== 'undefined') {
-    const loader = new THREE.TextureLoader();
+    const loader = typeof loadTextureQueued === 'function' ? null : new THREE.TextureLoader();
     const maxAniso = Math.min(8, renderer?.capabilities?.getMaxAnisotropy?.() || 4);
 
     const loadTileTex = (url, mapUniform, readyUniform) => {
       try {
+        if (typeof loadTextureQueued === 'function') {
+          loadTextureQueued(url, {
+            srgb: true,
+            wrapS: THREE.RepeatWrapping,
+            wrapT: THREE.RepeatWrapping,
+            anisotropy: maxAniso,
+            onLoad: (tex) => {
+              mapUniform.value = tex;
+              readyUniform.value = 1.0;
+            },
+            onError: () => {
+              readyUniform.value = 0.0;
+            },
+          });
+          return;
+        }
         loader.load(
           url,
           (tex) => {
@@ -1871,7 +1887,7 @@ function buildBranchingLightningGeometry(THREE, seed = 1889) {
   return geom;
 }
 
-export function createStormAtmosphere({ THREE, scene, renderer, parentGroup } = {}) {
+export function createStormAtmosphere({ THREE, scene, renderer, parentGroup, loadTextureQueued = null } = {}) {
   const isWebGL2 = Boolean(renderer?.capabilities?.isWebGL2);
   const canUseShaders = Boolean(
     THREE &&
@@ -2192,25 +2208,10 @@ export function createStormAtmosphere({ THREE, scene, renderer, parentGroup } = 
 
   initPmrem();
 
-  // Async photographic North Atlantic storm sky panorama hydration + immediate PMREM rebake
+  // Async photographic North Atlantic storm sky panorama hydration via 503-proof queue + immediate PMREM rebake
   if (THREE && typeof Image !== 'undefined' && canUseShaders) {
-    const stormImg = new Image();
-    stormImg.crossOrigin = 'anonymous';
-    stormImg.onload = () => {
+    const applyStormSkyTex = (tex) => {
       try {
-        const tex = new THREE.Texture(stormImg);
-        if ('colorSpace' in tex && THREE.SRGBColorSpace !== undefined) {
-          tex.colorSpace = THREE.SRGBColorSpace;
-        }
-        tex.flipY = true;
-        tex.wrapS = THREE.RepeatWrapping;
-        tex.wrapT = THREE.ClampToEdgeWrapping;
-        tex.minFilter = THREE.LinearMipmapLinearFilter;
-        tex.magFilter = THREE.LinearFilter;
-        tex.anisotropy = Math.min(8, renderer?.capabilities?.getMaxAnisotropy?.() || 4);
-        tex.generateMipmaps = true;
-        tex.needsUpdate = true;
-
         skyUniforms.uStormSkyTex.value = tex;
         skyUniforms.uStormSkyReady.value = 1.0;
 
@@ -2234,7 +2235,40 @@ export function createStormAtmosphere({ THREE, scene, renderer, parentGroup } = 
         }
       } catch (_) {}
     };
-    stormImg.src = './assets/classics-v2/tex/storm_ocean_sky.webp';
+    if (typeof loadTextureQueued === 'function') {
+      loadTextureQueued('./assets/classics-v2/tex/storm_ocean_sky.webp', {
+        srgb: true,
+        flipY: true,
+        wrapS: THREE.RepeatWrapping,
+        wrapT: THREE.ClampToEdgeWrapping,
+        anisotropy: Math.min(8, renderer?.capabilities?.getMaxAnisotropy?.() || 4),
+        generateMipmaps: true,
+        minFilter: THREE.LinearMipmapLinearFilter,
+        magFilter: THREE.LinearFilter,
+        onLoad: applyStormSkyTex,
+      });
+    } else {
+      const stormImg = new Image();
+      stormImg.crossOrigin = 'anonymous';
+      stormImg.onload = () => {
+        try {
+          const tex = new THREE.Texture(stormImg);
+          if ('colorSpace' in tex && THREE.SRGBColorSpace !== undefined) {
+            tex.colorSpace = THREE.SRGBColorSpace;
+          }
+          tex.flipY = true;
+          tex.wrapS = THREE.RepeatWrapping;
+          tex.wrapT = THREE.ClampToEdgeWrapping;
+          tex.minFilter = THREE.LinearMipmapLinearFilter;
+          tex.magFilter = THREE.LinearFilter;
+          tex.anisotropy = Math.min(8, renderer?.capabilities?.getMaxAnisotropy?.() || 4);
+          tex.generateMipmaps = true;
+          tex.needsUpdate = true;
+          applyStormSkyTex(tex);
+        } catch (_) {}
+      };
+      stormImg.src = './assets/classics-v2/tex/storm_ocean_sky.webp';
+    }
   }
 
   function rebakeLightningPmrem(elapsedTime) {

@@ -3,6 +3,7 @@
 
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { loadGLBQueued, loadTextureQueued } from '../engine/afterlight/net-queue.js';
 
 // -----------------------------------------------------------------------------
 // Nano Banana Weathered Marine Steel & Riveted Naval Plating (with Instant Fallbacks)
@@ -71,38 +72,29 @@ function getMarinePBRResources() {
     uMarineStorm: { value: 0.76 }
   };
 
-  const loader = new THREE.TextureLoader();
-  loader.load(
-    MARINE_TEX_PATHS.steel,
-    (tex) => {
-      tex.wrapS = THREE.RepeatWrapping;
-      tex.wrapT = THREE.RepeatWrapping;
-      tex.colorSpace = THREE.SRGBColorSpace;
-      tex.anisotropy = 4;
-      tex.needsUpdate = true;
+  loadTextureQueued(MARINE_TEX_PATHS.steel, {
+    srgb: true,
+    wrapS: THREE.RepeatWrapping,
+    wrapT: THREE.RepeatWrapping,
+    anisotropy: 4,
+    onLoad: (tex) => {
       sharedUniforms.uSteelTex.value = tex;
       const w = tex.image && tex.image.width ? tex.image.width : 512;
       sharedUniforms.uSteelTexel.value = 1.0 / Math.max(w, 128);
-    },
-    undefined,
-    () => {}
-  );
+    }
+  });
 
-  loader.load(
-    MARINE_TEX_PATHS.brass,
-    (tex) => {
-      tex.wrapS = THREE.RepeatWrapping;
-      tex.wrapT = THREE.RepeatWrapping;
-      tex.colorSpace = THREE.SRGBColorSpace;
-      tex.anisotropy = 4;
-      tex.needsUpdate = true;
+  loadTextureQueued(MARINE_TEX_PATHS.brass, {
+    srgb: true,
+    wrapS: THREE.RepeatWrapping,
+    wrapT: THREE.RepeatWrapping,
+    anisotropy: 4,
+    onLoad: (tex) => {
       sharedUniforms.uBrassTex.value = tex;
       const w = tex.image && tex.image.width ? tex.image.width : 512;
       sharedUniforms.uBrassTexel.value = 1.0 / Math.max(w, 128);
-    },
-    undefined,
-    () => {}
-  );
+    }
+  });
 
   _marineTexCache = sharedUniforms;
   return sharedUniforms;
@@ -997,9 +989,8 @@ export function createHydrofoil() {
   let isCockpitMode = false;
 
   const gltfLoader = new GLTFLoader();
-  gltfLoader.load(
-    './assets/wave3-v2/models/hydrofoil_trimaran.glb',
-    (gltf) => {
+  loadGLBQueued(gltfLoader, './assets/wave3-v2/models/hydrofoil_trimaran.glb')
+    .then((gltf) => {
       const model = gltf.scene;
       // Exact scale & waterline alignment:
       // GLB bbox Y in [0.000, 14.479], foils at Y=0.0..0.3, central hull keel at Y=1.38, deck at Y=2.45.
@@ -1090,12 +1081,10 @@ export function createHydrofoil() {
         const side = idx === 0 ? -1 : 1;
         cone.position.set(side * 0.82, 0.56, -1.78);
       });
-    },
-    undefined,
-    () => {
+    })
+    .catch(() => {
       // Keep procedural fallback seamlessly if offline
-    }
-  );
+    });
 
   function setCockpitMode(isCockpit) {
     isCockpitMode = Boolean(isCockpit);

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { loadGLBQueued, loadTextureQueued } from '../engine/afterlight/net-queue.js';
 import {
   createCelMaterial,
   createHiFiMesh,
@@ -12,7 +13,6 @@ import {
 // ============================================================================
 // 0. BLENDER 4.5 GLB & HIGH-RES WEBP PBR ASSET CACHE (CLASSICS-V2)
 // ============================================================================
-const _pbrTexLoader = new THREE.TextureLoader();
 const _pbrBaseCache = new Map();
 const _pbrVariantCache = new Map();
 const _pbrPendingPromises = [];
@@ -23,15 +23,14 @@ function loadBasePBRTexture(url, isColor) {
   if (_pbrBaseCache.has(url)) return _pbrBaseCache.get(url);
   const entry = { tex: null, loaded: false, clones: [] };
   const promise = new Promise((resolve) => {
-    const tex = _pbrTexLoader.load(
-      url,
-      (loaded) => {
+    const tex = loadTextureQueued(url, {
+      srgb: isColor,
+      flipY: true,
+      wrapS: THREE.RepeatWrapping,
+      wrapT: THREE.RepeatWrapping,
+      anisotropy: 8,
+      onLoad: (loaded) => {
         entry.loaded = true;
-        loaded.wrapS = THREE.RepeatWrapping;
-        loaded.wrapT = THREE.RepeatWrapping;
-        loaded.anisotropy = 8;
-        loaded.colorSpace = isColor ? THREE.SRGBColorSpace : THREE.NoColorSpace;
-        loaded.needsUpdate = true;
         for (let i = 0; i < entry.clones.length; i++) {
           const c = entry.clones[i];
           c.source = loaded.source;
@@ -39,16 +38,11 @@ function loadBasePBRTexture(url, isColor) {
         }
         resolve(loaded);
       },
-      undefined,
-      (err) => {
+      onError: (err) => {
         console.warn('[kronos] failed to load PBR texture:', url, err);
         resolve(null);
       }
-    );
-    tex.wrapS = THREE.RepeatWrapping;
-    tex.wrapT = THREE.RepeatWrapping;
-    tex.anisotropy = 8;
-    tex.colorSpace = isColor ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+    });
     entry.tex = tex;
   });
   _pbrPendingPromises.push(promise);
@@ -60,16 +54,19 @@ function getPBRTextureVariant(url, isColor, repeatX = 1, repeatY = 1, flipY = tr
   const key = `${url}|${repeatX.toFixed(3)}|${repeatY.toFixed(3)}|${flipY ? 1 : 0}`;
   if (_pbrVariantCache.has(key)) return _pbrVariantCache.get(key);
   const base = loadBasePBRTexture(url, isColor);
-  const t = base.tex.clone();
-  t.source = base.tex.source;
+  const t = new THREE.Texture();
   t.wrapS = THREE.RepeatWrapping;
   t.wrapT = THREE.RepeatWrapping;
   t.repeat.set(repeatX, repeatY);
   t.flipY = flipY;
   t.anisotropy = 8;
   t.colorSpace = isColor ? THREE.SRGBColorSpace : THREE.NoColorSpace;
-  t.needsUpdate = true;
-  if (!base.loaded) base.clones.push(t);
+  if (base.loaded) {
+    t.source = base.tex.source;
+    t.needsUpdate = true;
+  } else {
+    base.clones.push(t);
+  }
   _pbrVariantCache.set(key, t);
   return t;
 }
@@ -155,14 +152,7 @@ export function createBrushedMetalMaterial(options = {}) {
 
 export function loadKronosGLB(url) {
   if (_glbCache.has(url)) return _glbCache.get(url);
-  const p = new Promise((resolve, reject) => {
-    _glbLoader.load(
-      url,
-      (gltf) => resolve(gltf),
-      undefined,
-      (err) => reject(err)
-    );
-  });
+  const p = loadGLBQueued(_glbLoader, url);
   _pbrPendingPromises.push(p.catch(() => null));
   _glbCache.set(url, p);
   return p;
@@ -2501,21 +2491,21 @@ export function buildBoomboxStage(scene) {
   });
 
   const lowerLedStrip = new THREE.Mesh(new THREE.BoxGeometry(8.95, 0.032, 0.04), riserLedCyanMat);
-  lowerLedStrip.position.set(0, 0.345, 2.44);
+  lowerLedStrip.position.set(0, 0.345, 2.468);
   soundRigGroup.add(lowerLedStrip);
 
   const upperLedStrip = new THREE.Mesh(new THREE.BoxGeometry(8.45, 0.028, 0.04), riserLedGoldMat);
-  upperLedStrip.position.set(0, 0.845, 2.285);
+  upperLedStrip.position.set(0, 0.845, 2.305);
   soundRigGroup.add(upperLedStrip);
 
-  // Side step stairs leading onto the DJ riser (left & right flanks)
-  [-4.45, 4.45].forEach((sx) => {
-    const step1 = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.30, 1.35), stageConcreteMat);
-    step1.position.set(sx, 0.15, 0.45);
+  // Side step stairs leading onto the DJ riser (left & right flanks — non-coplanar depths & clean step clearances)
+  [-1, 1].forEach((sideSign) => {
+    const step1 = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.30, 1.38), stageConcreteMat);
+    step1.position.set(sideSign * 4.82, 0.15, 0.45);
     step1.receiveShadow = true;
     soundRigGroup.add(step1);
-    const step2 = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.60, 1.35), stageDarkSteelMat);
-    step2.position.set(sx > 0 ? sx - 0.12 : sx + 0.12, 0.30, 0.45);
+    const step2 = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.62, 1.32), stageDarkSteelMat);
+    step2.position.set(sideSign * 4.48, 0.31, 0.45);
     step2.receiveShadow = true;
     soundRigGroup.add(step2);
   });
@@ -3215,12 +3205,16 @@ export function buildBoomboxStage(scene) {
       transparent: true,
       opacity: 0.22,
       depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -1,
       blending: THREE.AdditiveBlending,
       toneMapped: false
     });
     const poolMesh = new THREE.Mesh(poolGeo, poolMat);
     poolMesh.name = `spotlight_floor_pool_${sIdx}`;
-    poolMesh.position.set(sx * 1.25, 0.028, 5.2);
+    poolMesh.position.set(sx * 1.25, 0.022, 5.2);
+    poolMesh.renderOrder = 1;
     poolMesh.layers.set(1);
     soundRigGroup.add(poolMesh);
     spotlightFloorPools.push(poolMesh);

@@ -318,17 +318,44 @@ function configureFloorMirrorCamera(mirrorCam, mainCamera, waterY) {
   e[14] = cVec.w * scaleClip;
 }
 
-export function createCosmodromeWater(renderer) {
+export function createCosmodromeWater(renderer, opts = {}) {
+  const isMobile = opts.isMobile ?? (typeof window !== 'undefined' && (
+    window.matchMedia?.('(pointer: coarse)')?.matches ||
+    /Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '')
+  ));
   const L = COSMODROME_LAYOUT;
   const drawSize = new THREE.Vector2();
   renderer.getDrawingBufferSize(drawSize);
-  const maxSamples = Math.min(4, renderer.capabilities?.maxSamples ?? 4);
+  const maxSamples = isMobile ? 0 : Math.min(4, renderer.capabilities?.maxSamples ?? 4);
 
-  // 1. High-Res 4x MSAA Planar Mirror Target for the Flooded Flame Trench (Y = -0.34m)
-  let trenchW = Math.max(256, Math.floor(drawSize.x * 0.70));
-  let trenchH = Math.max(256, Math.floor(drawSize.y * 0.70));
+  const gl = renderer.getContext?.();
+  const isWebGL2 = renderer.capabilities?.isWebGL2 ?? (typeof WebGL2RenderingContext !== 'undefined' && gl instanceof WebGL2RenderingContext);
+  const halfFloatOk = gl
+    ? (isWebGL2
+        ? Boolean(gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float'))
+        : Boolean(gl.getExtension('EXT_color_buffer_half_float')))
+    : true;
+  const rtType = halfFloatOk ? THREE.HalfFloatType : THREE.UnsignedByteType;
+
+  const clampScaled = (w, h, scale, minDim, maxDim) => {
+    let rw = Math.max(minDim, Math.floor(w * scale));
+    let rh = Math.max(minDim, Math.floor(h * scale));
+    const m = Math.max(rw, rh);
+    if (m > maxDim) {
+      const k = maxDim / m;
+      rw = Math.max(minDim, Math.floor(rw * k));
+      rh = Math.max(minDim, Math.floor(rh * k));
+    }
+    return [rw, rh];
+  };
+
+  const trenchMax = isMobile ? 512 : 1024;
+  const floorMax = isMobile ? 384 : 768;
+
+  // 1. Planar Mirror Target for the Flooded Flame Trench (Y = -0.34m)
+  let [trenchW, trenchH] = clampScaled(drawSize.x, drawSize.y, isMobile ? 0.45 : 0.70, 128, trenchMax);
   const trenchRT = new THREE.WebGLRenderTarget(trenchW, trenchH, {
-    type: THREE.HalfFloatType,
+    type: rtType,
     format: THREE.RGBAFormat,
     minFilter: THREE.LinearFilter,
     magFilter: THREE.LinearFilter,
@@ -339,11 +366,10 @@ export function createCosmodromeWater(renderer) {
     samples: maxSamples,
   });
 
-  // 2. Half-Res Planar Mirror Target + Y-Flip for Hangar Floor Skylight Puddles (Y = 0.0)
-  let floorW = Math.max(128, Math.floor(drawSize.x * 0.45));
-  let floorH = Math.max(128, Math.floor(drawSize.y * 0.45));
+  // 2. Planar Mirror Target + Y-Flip for Hangar Floor Skylight Puddles (Y = 0.0)
+  let [floorW, floorH] = clampScaled(drawSize.x, drawSize.y, isMobile ? 0.35 : 0.45, 128, floorMax);
   const makeFloorRT = (w, h, withDepth) => new THREE.WebGLRenderTarget(w, h, {
-    type: THREE.HalfFloatType,
+    type: rtType,
     format: THREE.RGBAFormat,
     minFilter: THREE.LinearFilter,
     magFilter: THREE.LinearFilter,
@@ -351,6 +377,7 @@ export function createCosmodromeWater(renderer) {
     wrapT: THREE.ClampToEdgeWrapping,
     depthBuffer: withDepth,
     stencilBuffer: false,
+    samples: 0,
   });
   const floorRawRT = makeFloorRT(floorW, floorH, true);
   const floorOutRT = makeFloorRT(floorW, floorH, false);
@@ -419,14 +446,12 @@ export function createCosmodromeWater(renderer) {
   let enabled = true;
 
   function setSize(drawW, drawH) {
-    const ntw = Math.max(256, Math.floor(drawW * 0.70));
-    const nth = Math.max(256, Math.floor(drawH * 0.70));
+    const [ntw, nth] = clampScaled(drawW, drawH, isMobile ? 0.45 : 0.70, 128, trenchMax);
     if (ntw !== trenchW || nth !== trenchH) {
       trenchW = ntw; trenchH = nth;
       trenchRT.setSize(trenchW, trenchH);
     }
-    const nfw = Math.max(128, Math.floor(drawW * 0.45));
-    const nfh = Math.max(128, Math.floor(drawH * 0.45));
+    const [nfw, nfh] = clampScaled(drawW, drawH, isMobile ? 0.35 : 0.45, 128, floorMax);
     if (nfw !== floorW || nfh !== floorH) {
       floorW = nfw; floorH = nfh;
       floorRawRT.setSize(floorW, floorH);

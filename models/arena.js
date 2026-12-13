@@ -2215,7 +2215,7 @@ function createPerfectBadgeCanvas() {
 
 export function buildFloorRhythmDial(scene) {
   const dialGroup = new THREE.Group();
-  dialGroup.position.y = 0.025;
+  dialGroup.position.y = 0.028;
   scene.add(dialGroup);
 
   const dialTex = createFloorDialTexture();
@@ -2225,11 +2225,15 @@ export function buildFloorRhythmDial(scene) {
       map: dialTex,
       transparent: true,
       opacity: 0.70,
-      depthWrite: false
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+      polygonOffsetUnits: -2
     })
   );
   basePlane.name = 'floor_dial_base_plane';
   basePlane.rotation.x = -Math.PI / 2;
+  basePlane.renderOrder = 2;
   dialGroup.add(basePlane);
 
   const pulseGeo = new THREE.RingGeometry(0.66, 0.76, 48);
@@ -2239,11 +2243,15 @@ export function buildFloorRhythmDial(scene) {
     side: THREE.DoubleSide,
     transparent: true,
     opacity: 0.70,
-    depthWrite: false
+    depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -3,
+    polygonOffsetUnits: -3
   });
   const pulseRing = new THREE.Mesh(pulseGeo, pulseMat);
   pulseRing.name = 'floor_dial_pulse_ring';
-  pulseRing.position.y = 0.01;
+  pulseRing.position.y = 0.015;
+  pulseRing.renderOrder = 3;
   dialGroup.add(pulseRing);
 
   const { tex: badgeTex, updateBadge } = createPerfectBadgeCanvas();
@@ -2253,17 +2261,21 @@ export function buildFloorRhythmDial(scene) {
       map: badgeTex,
       transparent: true,
       opacity: 0.70,
-      depthWrite: false
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -4,
+      polygonOffsetUnits: -4
     })
   );
   badgePlane.name = 'floor_dial_badge_plane';
   badgePlane.rotation.x = -Math.PI / 2;
-  badgePlane.position.set(-0.32, 0.02, -0.125);
+  badgePlane.position.set(-0.32, 0.030, -0.125);
+  badgePlane.renderOrder = 4;
   dialGroup.add(badgePlane);
 
   // 3D Red Directional Threat Chevrons pointing toward active attackers
   const threatChevronGroup = new THREE.Group();
-  threatChevronGroup.position.y = 0.03;
+  threatChevronGroup.position.y = 0.045;
   threatChevronGroup.visible = true;
   dialGroup.add(threatChevronGroup);
 
@@ -2272,7 +2284,10 @@ export function buildFloorRhythmDial(scene) {
     side: THREE.DoubleSide,
     transparent: true,
     opacity: 0.92,
-    depthWrite: false
+    depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -5,
+    polygonOffsetUnits: -5
   });
 
   // 3 nested chevron arrows at radius ~1.15m, 1.40m, 1.65m pointing outward
@@ -2730,10 +2745,14 @@ export function buildSubwooferShockwaveRing() {
     transparent: true,
     opacity: 0.95,
     side: THREE.DoubleSide,
-    depthWrite: false
+    depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -3,
+    polygonOffsetUnits: -3
   });
   const mesh = new THREE.Mesh(geo, mat);
   mesh.rotation.x = -Math.PI / 2;
+  mesh.renderOrder = 3;
   return mesh;
 }
 

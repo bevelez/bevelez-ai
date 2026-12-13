@@ -453,7 +453,21 @@
 
     @media (max-width: 720px) {
       #hud-root {
-        padding: 14px;
+        padding: max(10px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom));
+      }
+      .hud-top {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 8px;
+      }
+      .top-right {
+        flex-wrap: wrap;
+        gap: 6px;
+        justify-content: flex-start;
+      }
+      .glass-pill {
+        padding: 6px 10px;
+        font-size: 0.58rem;
       }
       .title-card {
         display: none;
@@ -463,6 +477,7 @@
       }
       .controls-dock {
         width: 100%;
+        padding: 12px 14px;
       }
     }
   </style>

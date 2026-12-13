@@ -972,7 +972,8 @@ const renderer = new THREE.WebGLRenderer({
 });
 const _initW = Math.max(1, window.innerWidth || 1280);
 const _initH = Math.max(1, window.innerHeight || 800);
-renderer.setPixelRatio(IS_LOW_TIER ? 1 : Math.min(window.devicePixelRatio || 1, 1.5));
+const IS_COARSE_POINTER = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+renderer.setPixelRatio(IS_LOW_TIER ? 1 : Math.min(window.devicePixelRatio || 1, IS_COARSE_POINTER ? 1.25 : 1.5));
 renderer.setSize(_initW, _initH);
 renderer.shadowMap.enabled = !IS_LOW_TIER;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -1058,7 +1059,7 @@ const cameraJuice = {
   decaySpeed: 8.5
 };
 
-const camera = new THREE.PerspectiveCamera(45, _initW / _initH, 0.05, 140);
+const camera = new THREE.PerspectiveCamera(45, _initW / _initH, 0.25, 120);
 camera.position.copy(CAMERA_PRESETS.orbit.pos);
 camera.lookAt(CAMERA_PRESETS.orbit.lookAt);
 
@@ -1692,10 +1693,14 @@ const bruisers = [0, 1, 2, 3, 4].map((idx) => {
     side: THREE.DoubleSide,
     transparent: true,
     opacity: 0.0,
-    depthWrite: false
+    depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -3,
+    polygonOffsetUnits: -3
   });
   const teleRing = new THREE.Mesh(teleGeo, teleMat);
-  teleRing.position.y = 0.03;
+  teleRing.position.y = 0.036;
+  teleRing.renderOrder = 3;
   bObj.rig.root.add(teleRing);
 
   const contactShadow = (bObj.rig && bObj.rig.contactShadowDecal) || createContactShadowDecal(1.20, 0.90, 0.50);
@@ -1741,10 +1746,14 @@ const kronosTeleMat = new THREE.MeshBasicMaterial({
   side: THREE.DoubleSide,
   transparent: true,
   opacity: 0.0,
-  depthWrite: false
+  depthWrite: false,
+  polygonOffset: true,
+  polygonOffsetFactor: -3,
+  polygonOffsetUnits: -3
 });
 const kronosTeleRing = new THREE.Mesh(kronosTeleGeo, kronosTeleMat);
-kronosTeleRing.position.y = 0.032;
+kronosTeleRing.position.y = 0.038;
+kronosTeleRing.renderOrder = 3;
 kronosRig.root.add(kronosTeleRing);
 kronosRig.teleRing = kronosTeleRing;
 kronosRig.teleMat = kronosTeleMat;
@@ -5065,7 +5074,7 @@ function syncViewportResize() {
   const isPhone = w <= 600 || IS_LOW_TIER;
   camera.aspect = w / h;
   camera.updateProjectionMatrix();
-  renderer.setPixelRatio(isPhone ? 1.0 : Math.min(window.devicePixelRatio || 1, 1.5));
+  renderer.setPixelRatio(isPhone ? 1.0 : Math.min(window.devicePixelRatio || 1, IS_COARSE_POINTER ? 1.25 : 1.5));
   renderer.shadowMap.enabled = !isPhone;
   renderer.setSize(w, h);
   renderer.getSize(_rendererSizeVec);

@@ -45,7 +45,7 @@ function createFallingSnowflakes(count = 2800) {
     uHeadlightPos: { value: new THREE.Vector3() },
     uHeadlightDir: { value: new THREE.Vector3(0, 0, -1) },
     uHeadlightStrength: { value: 1.0 },
-    uPixelRatio: { value: Math.min(window.devicePixelRatio || 1, 1.5) },
+    uPixelRatio: { value: Math.min(window.devicePixelRatio || 1, (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) ? 1.25 : 1.5) },
   };
 
   const mat = new THREE.ShaderMaterial({

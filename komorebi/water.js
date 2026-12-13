@@ -243,16 +243,42 @@ void main() {
 }
 `;
 
-export function createKomorebiWater(renderer, scene, materials) {
+export function createKomorebiWater(renderer, scene, materials, opts = {}) {
+  const isMobile = opts.isMobile ?? (typeof window !== 'undefined' && (
+    window.matchMedia?.('(pointer: coarse)')?.matches ||
+    /Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '')
+  ));
   const { pool, pond, waterY } = LAYOUT;
   const drawSize = new THREE.Vector2();
   renderer.getDrawingBufferSize(drawSize);
 
-  const maxSamples = Math.min(4, renderer.capabilities?.maxSamples ?? 0);
-  const reflW = Math.max(1024, Math.min(1440, Math.floor(drawSize.x * 0.85)));
-  const reflH = Math.max(576, Math.min(1024, Math.floor(drawSize.y * 0.85)));
+  const gl = renderer.getContext?.();
+  const isWebGL2 = renderer.capabilities?.isWebGL2 ?? (typeof WebGL2RenderingContext !== 'undefined' && gl instanceof WebGL2RenderingContext);
+  const halfFloatOk = gl
+    ? (isWebGL2
+        ? Boolean(gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float'))
+        : Boolean(gl.getExtension('EXT_color_buffer_half_float')))
+    : true;
+  const rtType = halfFloatOk ? THREE.HalfFloatType : THREE.UnsignedByteType;
+
+  const maxDim = isMobile ? 512 : 1024;
+  const reflScale = isMobile ? 0.45 : 0.72;
+  const computeReflSize = (w, h) => {
+    let rw = Math.max(128, Math.floor(w * reflScale));
+    let rh = Math.max(128, Math.floor(h * reflScale));
+    const m = Math.max(rw, rh);
+    if (m > maxDim) {
+      const k = maxDim / m;
+      rw = Math.max(128, Math.floor(rw * k));
+      rh = Math.max(128, Math.floor(rh * k));
+    }
+    return [rw, rh];
+  };
+
+  const maxSamples = isMobile ? 0 : Math.min(4, renderer.capabilities?.maxSamples ?? 0);
+  const [reflW, reflH] = computeReflSize(drawSize.x, drawSize.y);
   const reflRT = new THREE.WebGLRenderTarget(reflW, reflH, {
-    type: THREE.HalfFloatType,
+    type: rtType,
     format: THREE.RGBAFormat,
     minFilter: THREE.LinearFilter,
     magFilter: THREE.LinearFilter,
@@ -369,8 +395,7 @@ export function createKomorebiWater(renderer, scene, materials) {
   }
 
   function setSize(w, h) {
-    const rw = Math.max(1024, Math.min(1440, Math.floor(w * 0.85)));
-    const rh = Math.max(576, Math.min(1024, Math.floor(h * 0.85)));
+    const [rw, rh] = computeReflSize(w, h);
     if (reflRT.width !== rw || reflRT.height !== rh) {
       reflRT.setSize(rw, rh);
     }

@@ -271,10 +271,12 @@ function createContactShadowMesh(width, length) {
     opacity: 0.78,
     depthWrite: false,
     polygonOffset: true,
-    polygonOffsetFactor: -2
+    polygonOffsetFactor: -3,
+    polygonOffsetUnits: -3
   });
   const mesh = new THREE.Mesh(_sharedContactShadowGeo, mat);
-  mesh.position.y = 0.018;
+  mesh.position.y = 0.026;
+  mesh.renderOrder = 2;
   mesh.scale.set(width * 1.24, 1.0, length * 1.16);
   mesh.renderOrder = 2;
   return mesh;

@@ -76,7 +76,29 @@ const BLOOM_COMBINE_FRAG = /* glsl */ `
   }
 `;
 
-// 4. Stall-free GPU 1x1 Eye-Adaptation Auto-Exposure shader (samples coarse scene luminance)
+// 4a. Smooth 4-tap bilinear box downsample for anti-aliased luminance pyramid (zero flicker/pumping!)
+const LUM_DOWNSAMPLE_FRAG = /* glsl */ `
+  precision highp float;
+  uniform sampler2D tInput;
+  uniform vec2 uTexelSize;
+  varying vec2 vUv;
+
+  void main() {
+    vec2 o = uTexelSize * 1.25;
+    vec3 c =
+      max(texture2D(tInput, clamp(vUv + vec2(-o.x, -o.y), vec2(0.002), vec2(0.998))).rgb, vec3(0.0)) +
+      max(texture2D(tInput, clamp(vUv + vec2( o.x, -o.y), vec2(0.002), vec2(0.998))).rgb, vec3(0.0)) +
+      max(texture2D(tInput, clamp(vUv + vec2(-o.x,  o.y), vec2(0.002), vec2(0.998))).rgb, vec3(0.0)) +
+      max(texture2D(tInput, clamp(vUv + vec2( o.x,  o.y), vec2(0.002), vec2(0.998))).rgb, vec3(0.0));
+    c *= 0.25;
+    // Clamp extreme specular fireflies before luminance integration
+    float m = max(c.r, max(c.g, c.b));
+    if (m > 8.0) c *= (8.0 / m);
+    gl_FragColor = vec4(c, 1.0);
+  }
+`;
+
+// 4b. Stall-free GPU 1x1 Eye-Adaptation Auto-Exposure shader (samples pre-filtered 8x8 luminance mip!)
 const AUTO_EXPOSURE_FRAG = /* glsl */ `
   precision highp float;
   uniform sampler2D tScene;
@@ -90,21 +112,23 @@ const AUTO_EXPOSURE_FRAG = /* glsl */ `
   void main() {
     float logSum = 0.0;
     float wSum = 0.0;
-    for (int y = 0; y < 7; y++) {
-      for (int x = 0; x < 7; x++) {
-        vec2 uv = (vec2(float(x), float(y)) + 0.5) / 7.0;
+    for (int y = 0; y < 5; y++) {
+      for (int x = 0; x < 5; x++) {
+        vec2 uv = (vec2(float(x), float(y)) + 0.5) / 5.0;
         vec2 dc = uv - 0.5;
-        float w = exp(-dot(dc, dc) * 4.5);
+        float w = exp(-dot(dc, dc) * 3.2);
         vec3 c = max(texture2D(tScene, uv).rgb, vec3(0.0));
         float lum = dot(c, vec3(0.2126, 0.7152, 0.0722));
-        logSum += log2(clamp(lum, 0.015, 12.0)) * w;
+        logSum += log2(clamp(lum, 0.025, 6.0)) * w;
         wSum += w;
       }
     }
     float avgLum = exp2(logSum / max(wSum, 1e-4));
-    float targetExp = clamp(uKeyValue / max(avgLum, 0.03), 0.55, 2.25);
+    // Narrow smooth clamp [0.82, 1.22] prevents brightness pumping on camera motion
+    float targetExp = clamp(uKeyValue / max(avgLum, 0.04), 0.82, 1.22);
     float prevExp = texture2D(tPrevExp, vec2(0.5)).r;
-    float alpha = (uReset > 0.5 || prevExp <= 0.001) ? 1.0 : (1.0 - exp(-uDelta * uSpeed));
+    float safeSpeed = clamp(uSpeed, 0.1, 1.2);
+    float alpha = (uReset > 0.5 || prevExp <= 0.001) ? 1.0 : (1.0 - exp(-uDelta * safeSpeed));
     float adapted = mix(prevExp, targetExp, clamp(alpha, 0.0, 1.0));
     gl_FragColor = vec4(adapted, avgLum, 0.0, 1.0);
   }
@@ -331,8 +355,8 @@ const FINAL_SHARPEN_FRAG = /* glsl */ `
          texture2D(tInput, vUv + vec2(-px.x, -px.y)).rgb) * 0.0625;
 
       vec3 detail = (c - blur) * uSharpness;
-      vec3 minDelta = -0.18 * c;
-      vec3 maxDelta =  0.24 * c;
+      vec3 minDelta = -0.14 * c;
+      vec3 maxDelta =  0.18 * c;
       c = clamp(c + clamp(detail, minDelta, maxDelta), 0.0, 1.0);
     }
 
@@ -375,25 +399,42 @@ export const AFTERLIGHT_FILM_STOCKS = [
  * @param {object} [opts]
  */
 export function createAfterlightPost(renderer, scene, camera, opts = {}) {
+  const isMobile = opts.isMobile ?? (
+    typeof window !== 'undefined' && (
+      window.matchMedia?.('(pointer: coarse)')?.matches ||
+      /Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '')
+    )
+  );
+
+  // Safely verify HalfFloat color-buffer renderability on WebGL2 / mobile GPUs
+  const gl = renderer.getContext?.();
+  const isWebGL2 = renderer.capabilities?.isWebGL2 ?? (typeof WebGL2RenderingContext !== 'undefined' && gl instanceof WebGL2RenderingContext);
+  const halfFloatRenderable = gl
+    ? (isWebGL2
+        ? Boolean(gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float'))
+        : Boolean(gl.getExtension('EXT_color_buffer_half_float')))
+    : true;
+  const hdrType = halfFloatRenderable ? THREE.HalfFloatType : THREE.UnsignedByteType;
+
   const params = {
     exposureEV:        opts.exposureEV        ?? 0.0,
     autoExposure:      opts.autoExposure      ?? false,
-    autoExposureSpeed: opts.autoExposureSpeed ?? 1.8,
+    autoExposureSpeed: Math.min(1.2, opts.autoExposureSpeed ?? 1.0),
     autoExposureKey:   opts.autoExposureKey   ?? 0.18,
     bloomStrength:     opts.bloomStrength     ?? 0.18,
     bloomThreshold:    opts.bloomThreshold    ?? 1.25,
     bloomKnee:         opts.bloomKnee         ?? 0.45,
     lensDirtStrength:  opts.lensDirtStrength  ?? 0.22,
     splitToneStrength: opts.splitToneStrength ?? 0.35,
-    sharpness:         opts.sharpness         ?? 0.90,
-    grainStrength:     opts.grainStrength     ?? 0.018,
+    sharpness:         opts.sharpness         ?? (isMobile ? 0.45 : 0.70),
+    grainStrength:     opts.grainStrength     ?? (isMobile ? 0.010 : 0.016),
     vignetteStrength:  opts.vignetteStrength  ?? 0.36,
     dofEnabled:        opts.dofEnabled        ?? false,
     focusDist:         opts.focusDist         ?? 6.0,
     aperture:          opts.aperture          ?? 2.8,
     focalLengthMm:     opts.focalLengthMm     ?? 35.0,
     filmStock:         opts.filmStock         ?? 0,
-    msaaSamples:       opts.msaaSamples       ?? 4,
+    msaaSamples:       isMobile ? 0 : (opts.msaaSamples ?? 4),
   };
 
   const fsGeo = new THREE.PlaneGeometry(2, 2);
@@ -407,7 +448,7 @@ export function createAfterlightPost(renderer, scene, camera, opts = {}) {
   };
 
   const makeRT = (w, h, rtOpts = {}) => new THREE.WebGLRenderTarget(Math.max(1, w), Math.max(1, h), {
-    type: rtOpts.type ?? THREE.HalfFloatType,
+    type: rtOpts.type ?? hdrType,
     format: THREE.RGBAFormat,
     minFilter: THREE.LinearFilter,
     magFilter: THREE.LinearFilter,
@@ -424,10 +465,10 @@ export function createAfterlightPost(renderer, scene, camera, opts = {}) {
   let width = Math.max(1, drawSize.x | 0);
   let height = Math.max(1, drawSize.y | 0);
 
-  // Full-res MSAA HDR target (used in normal Explore mode for crisp 4x MSAA)
-  const maxSamples = Math.min(params.msaaSamples, renderer.capabilities?.maxSamples ?? 4);
+  // Full-res MSAA HDR target (samples = 0 on mobile to prevent HalfFloat MSAA OOM/flicker!)
+  const maxSamples = isMobile ? 0 : Math.min(params.msaaSamples, renderer.capabilities?.maxSamples ?? 0);
   const hdrMsaaTarget = makeRT(width, height, {
-    type: THREE.HalfFloatType,
+    type: hdrType,
     depthBuffer: true,
     samples: maxSamples,
   });
@@ -438,15 +479,15 @@ export function createAfterlightPost(renderer, scene, camera, opts = {}) {
   depthTex.minFilter = THREE.NearestFilter;
   depthTex.magFilter = THREE.NearestFilter;
   const hdrDepthTarget = makeRT(width, height, {
-    type: THREE.HalfFloatType,
+    type: hdrType,
     depthBuffer: true,
     samples: 0,
     depthTexture: depthTex,
   });
 
-  // DoF output HDR target & Tonemapped sRGB target (input to Clamped Unsharp Mask)
-  const dofTarget = makeRT(width, height, { type: THREE.HalfFloatType });
-  const tonemapTarget = makeRT(width, height, { type: THREE.HalfFloatType });
+  // DoF output HDR target & Tonemapped sRGB target (8-bit UnsignedByte cuts mobile bandwidth in half!)
+  const dofTarget = makeRT(width, height, { type: hdrType });
+  const tonemapTarget = makeRT(width, height, { type: THREE.UnsignedByteType });
 
   // 5-mip separable bloom pyramid (ping-pong A/B per mip level + combined bloom target)
   const BLOOM_MIPS = 5;
@@ -455,15 +496,17 @@ export function createAfterlightPost(renderer, scene, camera, opts = {}) {
   for (let i = 0; i < BLOOM_MIPS; i++) {
     const mw = Math.max(1, width >> (i + 1));
     const mh = Math.max(1, height >> (i + 1));
-    bloomA.push(makeRT(mw, mh, { type: THREE.HalfFloatType }));
-    bloomB.push(makeRT(mw, mh, { type: THREE.HalfFloatType }));
+    bloomA.push(makeRT(mw, mh, { type: hdrType }));
+    bloomB.push(makeRT(mw, mh, { type: hdrType }));
   }
-  const bloomCombined = makeRT(Math.max(1, width >> 1), Math.max(1, height >> 1), { type: THREE.HalfFloatType });
+  const bloomCombined = makeRT(Math.max(1, width >> 1), Math.max(1, height >> 1), { type: hdrType });
 
-  // 1x1 GPU Auto-Exposure ping-pong targets
+  // Anti-aliased low-res luminance pyramid (32x32 -> 8x8) + 1x1 GPU Auto-Exposure ping-pong targets
+  const lumMip0 = makeRT(32, 32, { type: hdrType });
+  const lumMip1 = makeRT(8, 8, { type: hdrType });
   const autoExpTargets = [
-    makeRT(1, 1, { type: THREE.HalfFloatType }),
-    makeRT(1, 1, { type: THREE.HalfFloatType }),
+    makeRT(1, 1, { type: hdrType }),
+    makeRT(1, 1, { type: hdrType }),
   ];
   let expIdx = 0;
   let needsExpReset = true;
@@ -506,9 +549,20 @@ export function createAfterlightPost(renderer, scene, camera, opts = {}) {
     depthWrite: false,
   }));
 
+  const lumDownPass = makePass(new THREE.ShaderMaterial({
+    uniforms: {
+      tInput:     { value: null },
+      uTexelSize: { value: new THREE.Vector2(1 / 32, 1 / 32) },
+    },
+    vertexShader: FULLSCREEN_VERT,
+    fragmentShader: LUM_DOWNSAMPLE_FRAG,
+    depthTest: false,
+    depthWrite: false,
+  }));
+
   const autoExpPass = makePass(new THREE.ShaderMaterial({
     uniforms: {
-      tScene:    { value: null },
+      tScene:    { value: lumMip1.texture },
       tPrevExp:  { value: autoExpTargets[0].texture },
       uDelta:    { value: 0.016 },
       uSpeed:    { value: params.autoExposureSpeed },
@@ -602,7 +656,7 @@ export function createAfterlightPost(renderer, scene, camera, opts = {}) {
     Object.assign(params, partial);
     prefilterPass.material.uniforms.uThreshold.value = params.bloomThreshold;
     prefilterPass.material.uniforms.uKnee.value = params.bloomKnee;
-    autoExpPass.material.uniforms.uSpeed.value = params.autoExposureSpeed;
+    autoExpPass.material.uniforms.uSpeed.value = Math.min(1.2, params.autoExposureSpeed);
     autoExpPass.material.uniforms.uKeyValue.value = params.autoExposureKey;
 
     dofPass.material.uniforms.uFocusDist.value = params.focusDist;
@@ -693,11 +747,21 @@ export function createAfterlightPost(renderer, scene, camera, opts = {}) {
       renderer.render(bloomCombinePass.scene, fsCam);
     }
 
-    // 4. Optional GPU Auto-Exposure Adaptation (zero CPU readPixels stall)
+    // 4. Optional GPU Auto-Exposure Adaptation (pre-filtered 32x32 -> 8x8 mip eliminates flicker!)
     let curExpTex = autoExpTargets[expIdx].texture;
     if (params.autoExposure) {
+      lumDownPass.material.uniforms.tInput.value = hdrColorTex;
+      lumDownPass.material.uniforms.uTexelSize.value.set(1.0 / 32.0, 1.0 / 32.0);
+      renderer.setRenderTarget(lumMip0);
+      renderer.render(lumDownPass.scene, fsCam);
+
+      lumDownPass.material.uniforms.tInput.value = lumMip0.texture;
+      lumDownPass.material.uniforms.uTexelSize.value.set(1.0 / 8.0, 1.0 / 8.0);
+      renderer.setRenderTarget(lumMip1);
+      renderer.render(lumDownPass.scene, fsCam);
+
       const nextIdx = 1 - expIdx;
-      autoExpPass.material.uniforms.tScene.value = hdrColorTex;
+      autoExpPass.material.uniforms.tScene.value = lumMip1.texture;
       autoExpPass.material.uniforms.tPrevExp.value = curExpTex;
       autoExpPass.material.uniforms.uDelta.value = Math.max(0.001, Math.min(0.1, dt));
       autoExpPass.material.uniforms.uReset.value = needsExpReset ? 1.0 : 0.0;
@@ -751,11 +815,14 @@ export function createAfterlightPost(renderer, scene, camera, opts = {}) {
       bloomA[i].dispose();
       bloomB[i].dispose();
     }
+    lumMip0.dispose();
+    lumMip1.dispose();
     autoExpTargets[0].dispose();
     autoExpTargets[1].dispose();
     prefilterPass.material.dispose();
     blurPass.material.dispose();
     bloomCombinePass.material.dispose();
+    lumDownPass.material.dispose();
     autoExpPass.material.dispose();
     dofPass.material.dispose();
     tonemapPass.material.dispose();

@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { createScreeScatterer, createDrapedCloth } from '../engine/afterlight/scree-cloth.js';
+import { loadGLBQueued } from '../engine/afterlight/net-queue.js';
 import { GLB_PLACEMENTS, KOI_CONFIGS, LAYOUT } from './config.js';
 
 const MODEL_BASE = './assets/komorebi-v2/models';
@@ -189,20 +190,24 @@ function createWaterStreamMesh() {
  * Loads all 11 Blender 4.5 .glb models, instantiates the hero scene props, binds per-vertex Contact AO,
  * creates animated Koi fish, Tsukubai pouring water streams, Scree debris + Fallen Maple Leaves + Ferns + Draped Cloth!
  */
-export async function buildKomorebiProps(scene, materials, archData) {
+export async function buildKomorebiProps(scene, materials, archData, opts = {}) {
   const loader = new GLTFLoader();
   const rootGroup = new THREE.Group();
   rootGroup.name = 'KomorebiBlenderProps';
   scene.add(rootGroup);
 
-  // 1. Load all 11 unique GLBs in parallel
+  // 1. Load all 11 unique GLBs politely through 503-proof queue
   const uniqueModels = [...new Set([...GLB_PLACEMENTS.map((p) => p.model), 'koi_fish'])];
   const templates = new Map();
+  const onProgress = typeof opts.onProgress === 'function' ? opts.onProgress : null;
+  let loadedModels = 0;
 
   await Promise.all(
     uniqueModels.map(async (modelName) => {
-      const gltf = await loader.loadAsync(`${MODEL_BASE}/${modelName}.glb`);
+      const gltf = await loadGLBQueued(loader, `${MODEL_BASE}/${modelName}.glb`);
       templates.set(modelName, gltf.scene);
+      loadedModels++;
+      onProgress?.(loadedModels, uniqueModels.length, modelName);
     })
   );
 
@@ -364,10 +369,10 @@ export async function buildKomorebiProps(scene, materials, archData) {
     return false;
   };
 
-  // Sample ground height cleanly for scree & fallen leaves
+  // Sample ground height cleanly for scree & fallen leaves (+10mm lift prevents deck/terrace z-fighting!)
   const sampleScreeY = (x, z) => {
     const fy = archData.sampleFloorY(x, z);
-    return Math.max(0.015, fy);
+    return Math.max(0.015, fy + 0.010);
   };
 
   const leafAnchors = [
@@ -421,7 +426,7 @@ export async function buildKomorebiProps(scene, materials, archData) {
     seed: 2222,
     anchors: floatingLeafAnchors,
     exclude: excludeDryLandForPond,
-    sampleHeight: () => 0.008,
+    sampleHeight: () => 0.014,
     scaleMin: 0.58,
     scaleMax: 1.15,
     tiltMax: 0.02,

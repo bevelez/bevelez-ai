@@ -30,7 +30,8 @@ const renderer = new THREE.WebGLRenderer({
   powerPreference: 'high-performance',
   stencil: false
 });
-let currentDpr = Math.min(window.devicePixelRatio || 1, 1.5);
+const isMobileDevice = window.matchMedia?.('(pointer: coarse)')?.matches || /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent);
+let currentDpr = Math.min(window.devicePixelRatio || 1, isMobileDevice ? 1.25 : 1.5);
 renderer.setPixelRatio(currentDpr);
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.toneMapping = THREE.NoToneMapping;
@@ -39,7 +40,7 @@ stageEl.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
 
-const camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.25, 2400);
+const camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.4, 2200);
 // Dramatic low wave-crest vantage looking diagonally toward molten sunset & backlit swells
 camera.position.set(16.5, 6.4, 24.0);
 

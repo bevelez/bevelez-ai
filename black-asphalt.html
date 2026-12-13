@@ -828,13 +828,98 @@
       font-size: 20px;
     }
 
-    @media (max-width: 760px) {
+    @media (max-width: 768px) {
+      .hud-top {
+        top: max(10px, env(safe-area-inset-top));
+        left: 10px;
+        right: 10px;
+        flex-direction: column;
+        align-items: stretch;
+        gap: 6px;
+      }
+      .top-left {
+        gap: 6px;
+        width: 100%;
+      }
+      .nav-row {
+        flex-wrap: wrap;
+        gap: 6px;
+      }
+      .archive-link, .tape-badge {
+        padding: 5px 8px;
+        font-size: 9.5px;
+      }
+      .telemetry-strip {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 4px;
+        width: 100%;
+      }
+      .stat-box {
+        min-width: 0;
+        padding: 5px 6px;
+      }
+      .stat-label {
+        font-size: 7.5px;
+        letter-spacing: 0.08em;
+      }
+      .stat-value {
+        font-size: 14px;
+      }
+      .stat-sub {
+        font-size: 7.5px;
+      }
+      .top-center {
+        position: fixed;
+        top: auto;
+        bottom: 132px;
+        left: 10px;
+        right: 10px;
+        transform: none;
+        width: auto;
+      }
+      .top-right {
+        width: 100%;
+        align-items: flex-start;
+      }
+      .btn-row {
+        flex-wrap: wrap;
+        justify-content: flex-start;
+        gap: 5px;
+      }
+      .ctrl-btn {
+        padding: 5px 8px;
+        font-size: 9.5px;
+      }
+      #title-overlay {
+        padding: 12px 12px max(16px, env(safe-area-inset-bottom));
+      }
+      .title-card {
+        padding: 16px 14px;
+        max-width: calc(100vw - 24px);
+      }
+      .title-main {
+        font-size: clamp(24px, 7.6vw, 34px);
+      }
+      .title-pitch {
+        font-size: 12px;
+        margin: 8px auto 12px;
+      }
+      .btn-primary {
+        padding: 10px 22px;
+        font-size: 13.5px;
+      }
+      .cta-sub { display: none; }
       .keys-hint { display: none; }
-      .radar-frame { width: 88px; height: 88px; }
-      .dash-cluster { width: 200px; padding: 10px 12px; }
-      #hud-speed { font-size: 32px; }
-      .stat-box { min-width: 74px; padding: 6px 8px; }
-      .stat-value { font-size: 17px; }
+      .hud-bottom {
+        left: 10px;
+        right: 10px;
+        bottom: max(12px, env(safe-area-inset-bottom));
+      }
+      .radar-frame { width: 76px; height: 76px; }
+      .dash-cluster { width: 178px; padding: 8px 10px; }
+      #hud-speed { font-size: 28px; }
+      .debrief-card { padding: 18px 16px; }
     }
   </style>
 </head>

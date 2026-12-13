@@ -64,7 +64,7 @@ function finiteOr(v, fallback = 0) {
   return Number.isFinite(v) ? v : fallback;
 }
 
-export function createCourierPlayer({ THREE, scene }) {
+export function createCourierPlayer({ THREE, scene, loadTextureQueued = null }) {
   if (!THREE) {
     throw new Error('createCourierPlayer requires { THREE, scene }');
   }
@@ -280,8 +280,16 @@ export function createCourierPlayer({ THREE, scene }) {
   let boardMetalMat = mats.charcoal;
   let boardBrassMat = mats.yellow;
   if (typeof THREE.MeshStandardMaterial === 'function' && typeof THREE.TextureLoader === 'function' && typeof document !== 'undefined') {
-    const tl = new THREE.TextureLoader();
+    const tl = typeof loadTextureQueued === 'function' ? null : new THREE.TextureLoader();
     const mkTex = (url, srgb) => {
+      if (typeof loadTextureQueued === 'function') {
+        return loadTextureQueued(url, {
+          srgb,
+          wrapS: THREE.RepeatWrapping,
+          wrapT: THREE.RepeatWrapping,
+          anisotropy: 4,
+        });
+      }
       const t = tl.load(url);
       t.wrapS = t.wrapT = THREE.RepeatWrapping;
       if (srgb && 'colorSpace' in t && THREE.SRGBColorSpace) t.colorSpace = THREE.SRGBColorSpace;

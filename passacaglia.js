@@ -18,6 +18,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { Reflector } from 'three/addons/objects/Reflector.js';
+import { loadTextureQueued } from './engine/afterlight/net-queue.js';
 
 // ============================================================================
 // 1. STORY CHAPTERS TIMELINE (0:00 - 2:23.5, zero leading dead air)
@@ -591,7 +592,12 @@ function sampleSceneIntoBuffer(sceneKey, localProgress, timeSec, outXYZ, outPen)
 // ============================================================================
 
 const container = document.getElementById('canvas-container');
-const isMobileDevice = window.innerWidth < 860 || (navigator.maxTouchPoints > 0 && window.innerWidth < 1024);
+const isMobileDevice = Boolean(
+  window.matchMedia?.('(pointer: coarse)')?.matches ||
+  /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent) ||
+  window.innerWidth < 860 ||
+  (navigator.maxTouchPoints > 0 && window.innerWidth < 1024)
+);
 const cappedDpr = Math.min(window.devicePixelRatio || 1, isMobileDevice ? 1.25 : 1.5);
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
 renderer.setPixelRatio(cappedDpr);
@@ -604,7 +610,7 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x020612);
 
 // Subtle, balanced camera elevation centered at X=0
-const camera = new THREE.PerspectiveCamera(36, window.innerWidth / window.innerHeight, 0.1, 140);
+const camera = new THREE.PerspectiveCamera(36, window.innerWidth / window.innerHeight, 0.4, 120);
 camera.position.set(0.0, 1.18, 6.05);
 
 const controls = new OrbitControls(camera, renderer.domElement);
@@ -622,7 +628,7 @@ const composerTarget = new THREE.WebGLRenderTarget(
   Math.max(1, Math.floor(window.innerHeight * cappedDpr)),
   {
     type: THREE.HalfFloatType,
-    samples: renderer.capabilities.isWebGL2 ? 4 : 0
+    samples: (!isMobileDevice && renderer.capabilities.isWebGL2) ? 4 : 0
   }
 );
 const composer = new EffectComposer(renderer, composerTarget);
@@ -645,7 +651,7 @@ const PassacagliaClarityShader = {
   uniforms: {
     tDiffuse: { value: null },
     uResolution: { value: new THREE.Vector2(window.innerWidth * cappedDpr, window.innerHeight * cappedDpr) },
-    uSharpness: { value: 0.88 }
+    uSharpness: { value: isMobileDevice ? 0.52 : 0.78 }
   },
   vertexShader: /* glsl */`
     varying vec2 vUv;
@@ -734,8 +740,7 @@ composer.addPass(clarityPass);
   scene.add(keyRim, goldRim, ambFill);
 }
 
-// Verified 2K WebP Brushed Metal PBR Maps (kronos_brushed_metal)
-const passTexLoader = new THREE.TextureLoader();
+// Verified 2K WebP Brushed Metal PBR Maps via 503-proof queue (kronos_brushed_metal)
 const maxAniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
 function makeNeutralDataTex(r, g, b, a = 255) {
   const dt = new THREE.DataTexture(new Uint8Array([r, g, b, a]), 1, 1, THREE.RGBAFormat);
@@ -743,14 +748,18 @@ function makeNeutralDataTex(r, g, b, a = 255) {
   return dt;
 }
 function loadPassPbr(url, srgb, rx = 1, ry = 1, onLoad = null) {
-  const t = passTexLoader.load(url, (loaded) => {
-    loaded.needsUpdate = true;
-    if (onLoad) onLoad(loaded);
+  const t = loadTextureQueued(url, {
+    srgb,
+    wrapS: THREE.RepeatWrapping,
+    wrapT: THREE.RepeatWrapping,
+    anisotropy: maxAniso,
+    onLoad: (loaded) => {
+      loaded.repeat.set(rx, ry);
+      loaded.needsUpdate = true;
+      if (onLoad) onLoad(loaded);
+    },
   });
-  t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.repeat.set(rx, ry);
-  t.anisotropy = maxAniso;
-  if (srgb) t.colorSpace = THREE.SRGBColorSpace;
   return t;
 }
 const brushedMetalAlbedo = loadPassPbr('./assets/classics-v2/tex/kronos_brushed_metal.webp', true, 12, 2);
@@ -1070,23 +1079,26 @@ const ObsidianMirrorShader = {
 const mirrorFloorGeo = new THREE.CircleGeometry(14.0, 96);
 const mirrorScale = isMobileDevice ? 0.45 : 0.75;
 const mirrorFloor = new Reflector(mirrorFloorGeo, {
-  clipBias: 0.003,
+  clipBias: 0.008,
   textureWidth: Math.max(128, Math.floor(window.innerWidth * mirrorScale * cappedDpr)),
   textureHeight: Math.max(128, Math.floor(window.innerHeight * mirrorScale * cappedDpr)),
   color: 0xdceeff,
   shader: ObsidianMirrorShader
 });
 mirrorFloor.rotation.x = -Math.PI / 2;
-mirrorFloor.position.set(0, FLOOR_Y - 0.02, 0);
+mirrorFloor.position.set(0, FLOOR_Y - 0.036, 0);
 mirrorFloor.material.transparent = true;
 mirrorFloor.material.depthWrite = false;
+mirrorFloor.material.polygonOffset = true;
+mirrorFloor.material.polygonOffsetFactor = 2;
+mirrorFloor.material.polygonOffsetUnits = 4;
 mirrorFloor.renderOrder = -2;
 scene.add(mirrorFloor);
 
 // Sculpted Machined Brushed-Titanium & Antique-Gold Astrolabe Compass Plinth Ring
 {
   const astrolabeGroup = new THREE.Group();
-  astrolabeGroup.position.set(0, FLOOR_Y - 0.008, 0);
+  astrolabeGroup.position.set(0, FLOOR_Y - 0.012, 0);
 
   const brushedTitaniumMat = new THREE.MeshStandardMaterial({
     color: 0x3b4e72,
@@ -1143,7 +1155,7 @@ scene.add(mirrorFloor);
   for (let i = 0; i < 24; i++) {
     const a = (i / 24) * Math.PI * 2;
     const isMajor = (i % 3 === 0);
-    tp.set(Math.sin(a) * (FLOOR_RADIUS - 0.02), 0.006, Math.cos(a) * (FLOOR_RADIUS - 0.02));
+    tp.set(Math.sin(a) * (FLOOR_RADIUS - 0.02), 0.013, Math.cos(a) * (FLOOR_RADIUS - 0.02));
     tq.setFromAxisAngle(ty, a);
     ts.set(isMajor ? 1.5 : 0.9, 1.0, isMajor ? 1.7 : 0.9);
     tm.compose(tp, tq, ts);
@@ -1156,7 +1168,7 @@ scene.add(mirrorFloor);
 const ringPts = [];
 for (let i = 0; i <= 160; i++) {
   const a = (i / 160) * Math.PI * 2;
-  ringPts.push(new THREE.Vector3(Math.cos(a) * FLOOR_RADIUS, FLOOR_Y, Math.sin(a) * FLOOR_RADIUS));
+  ringPts.push(new THREE.Vector3(Math.cos(a) * FLOOR_RADIUS, FLOOR_Y + 0.005, Math.sin(a) * FLOOR_RADIUS));
 }
 const baseRingMat = new THREE.LineBasicMaterial({
   color: 0x52a8e8,
@@ -1164,7 +1176,9 @@ const baseRingMat = new THREE.LineBasicMaterial({
   opacity: 0.14,
   depthWrite: false
 });
-sculptureGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(ringPts), baseRingMat));
+const baseRingLine = new THREE.Line(new THREE.BufferGeometry().setFromPoints(ringPts), baseRingMat);
+baseRingLine.renderOrder = 2;
+sculptureGroup.add(baseRingLine);
 
 // 240-bin 3D Fourier Spectrum Horizon Bars around the floor ring
 const specPositions = new Float32Array(NUM_SPECTRUM_BINS * 2 * 3);

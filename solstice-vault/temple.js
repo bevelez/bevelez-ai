@@ -9,6 +9,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+import { loadGLBQueued, loadTextureQueued } from '../engine/afterlight/net-queue.js';
 import {
   loadGIBake,
   GLSL_SAMPLE_GI_LIGHTMAP,
@@ -1606,8 +1607,8 @@ function buildBlenderSanctumAssetBundle(oculusSpecs, colliders, glbMaterials, on
     for (const pz of innerPierZs) {
       // Orthogonal 90-deg turns vary moss patina while keeping square abacus & plinth aligned with nave!
       const ry = ((colIdx++) % 4) * (Math.PI * 0.5);
-      // Base rests flush atop Tier 2 stepped water plinth (y = 0.34m); top docks cleanly at 20.74m into architrave!
-      intactColumnMats.push(makeMat(sx * 12.5, 0.34, pz, 0, ry, 0, 2.78, 3.00, 2.78));
+      // Base rests flush atop Tier 2 stepped water plinth (y = 0.365m, 2.5cm proud of +0.34m walkway); top docks cleanly into architrave!
+      intactColumnMats.push(makeMat(sx * 12.5, 0.365, pz, 0, ry, 0, 2.78, 3.00, 2.78));
     }
   }
   // 2 Freestanding intact Corinthian apse columns rising out of the distant flooded apses
@@ -1801,7 +1802,7 @@ function buildBlenderSanctumAssetBundle(oculusSpecs, colliders, glbMaterials, on
   const readyPromise = Promise.all(
     Object.entries(modelUrls).map(async ([key, url]) => {
       try {
-        const gltf = await gltfLoader.loadAsync(url);
+        const gltf = await loadGLBQueued(gltfLoader, url);
         return [key, gltf.scene];
       } catch (err) {
         console.warn(`[SolsticeVault] GLB load failed (${url}):`, err?.message || err);
@@ -1927,29 +1928,25 @@ export function createSanctumTemple(renderer, scene, options = {}) {
     uGiRenderWidth: { value: Math.max(1, drawBufSize.x) }
   };
 
-  // Load 2K/1K WebP PBR Texture Sets (Travertine Marble, Mossy Pavers, Ashlar, Gold Bronze, 3x2 Ivy Atlas & Sky Panoramas)
-  const texLoader = new THREE.TextureLoader();
+  // Load 2K/1K WebP PBR Texture Sets via global max-4 / 5x-retry net-queue
   const maxAniso = Math.min(8, renderer.capabilities.getMaxAnisotropy ? renderer.capabilities.getMaxAnisotropy() : 4);
   const loadedTextures = [];
   const texPromises = [];
 
   function loadTexAsync(url, { srgb = false, flipY = true, wrapS = THREE.RepeatWrapping, wrapT = THREE.RepeatWrapping, aniso = maxAniso } = {}) {
     const p = new Promise((resolve) => {
-      texLoader.load(
-        url,
-        (tex) => {
-          tex.wrapS = wrapS;
-          tex.wrapT = wrapT;
-          tex.flipY = flipY;
-          if (srgb) tex.colorSpace = THREE.SRGBColorSpace;
-          tex.anisotropy = aniso;
-          tex.needsUpdate = true;
+      loadTextureQueued(url, {
+        srgb,
+        flipY,
+        wrapS,
+        wrapT,
+        anisotropy: aniso,
+        onLoad: (tex) => {
           loadedTextures.push(tex);
           resolve(tex);
         },
-        undefined,
-        () => resolve(null)
-      );
+        onError: () => resolve(null)
+      });
     });
     texPromises.push(p);
     return p;
@@ -2082,6 +2079,9 @@ export function createSanctumTemple(renderer, scene, options = {}) {
     emissive: new THREE.Color(0x1f3011),
     emissiveIntensity: 0.42,
     alphaTest: 0.38,
+    polygonOffset: true,
+    polygonOffsetFactor: -1,
+    polygonOffsetUnits: -1,
     side: THREE.DoubleSide,
     normalScale: new THREE.Vector2(0.85, 0.85)
   });
@@ -2330,9 +2330,11 @@ export function createSanctumTemple(renderer, scene, options = {}) {
   // ------------------------------------------------------------------
   // 7. DIRECTIONAL SUNLIGHT (2048x2048 PCFSoftShadowMap) + HEMI + FOG
   // ------------------------------------------------------------------
+  const isCoarsePointer = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+  const shadowRes = isCoarsePointer ? 1024 : 2048;
   const sunLight = new THREE.DirectionalLight(initialMood.sunColor, initialMood.sunIntensity);
   sunLight.castShadow = true;
-  sunLight.shadow.mapSize.set(2048, 2048);
+  sunLight.shadow.mapSize.set(shadowRes, shadowRes);
   sunLight.shadow.camera.near = 10;
   sunLight.shadow.camera.far = 220;
   const shadowExtent = 78;
@@ -2340,8 +2342,8 @@ export function createSanctumTemple(renderer, scene, options = {}) {
   sunLight.shadow.camera.right = shadowExtent;
   sunLight.shadow.camera.top = shadowExtent;
   sunLight.shadow.camera.bottom = -shadowExtent;
-  sunLight.shadow.bias = -0.00045;
-  sunLight.shadow.normalBias = 0.04;
+  sunLight.shadow.bias = -0.00048;
+  sunLight.shadow.normalBias = 0.048;
   scene.add(sunLight);
   scene.add(sunLight.target);
 
@@ -2837,11 +2839,15 @@ export function createSanctumComposer(renderer, scene, camera, options = {}) {
   const size = new THREE.Vector2();
   renderer.getDrawingBufferSize(size);
 
+  const isCoarsePointer = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+  const dprCap = isCoarsePointer ? 1.25 : 1.5;
+
   const renderTarget = new THREE.WebGLRenderTarget(
     Math.max(1, Math.floor(size.x)),
     Math.max(1, Math.floor(size.y)),
     {
       type: THREE.HalfFloatType,
+      samples: 0,
       minFilter: THREE.LinearFilter,
       magFilter: THREE.LinearFilter,
       format: THREE.RGBAFormat
@@ -2849,7 +2855,7 @@ export function createSanctumComposer(renderer, scene, camera, options = {}) {
   );
 
   const composer = new EffectComposer(renderer, renderTarget);
-  composer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+  composer.setPixelRatio(Math.min(window.devicePixelRatio || 1, dprCap));
   composer.setSize(window.innerWidth, window.innerHeight);
 
   const renderPass = new RenderPass(scene, camera);
@@ -2880,7 +2886,7 @@ export function createSanctumComposer(renderer, scene, camera, options = {}) {
   let adaptedExposure = 1.08;
 
   function resize(width, height) {
-    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    const dpr = Math.min(window.devicePixelRatio || 1, dprCap);
     renderer.setPixelRatio(dpr);
     renderer.setSize(width, height, false);
     composer.setPixelRatio(dpr);

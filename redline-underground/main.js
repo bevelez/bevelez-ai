@@ -80,7 +80,9 @@ const renderer = new THREE.WebGLRenderer({
   powerPreference: 'high-performance',
   stencil: false
 });
-let currentDpr = Math.min(window.devicePixelRatio || 1, 1.5);
+const isCoarsePointer = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+const dprCap = isCoarsePointer ? 1.25 : 1.5;
+let currentDpr = Math.min(window.devicePixelRatio || 1, dprCap);
 renderer.setPixelRatio(currentDpr);
 renderer.setSize(window.innerWidth, window.innerHeight, false);
 renderer.toneMapping = THREE.NoToneMapping;
@@ -88,7 +90,7 @@ renderer.outputColorSpace = THREE.SRGBColorSpace;
 container.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(66, window.innerWidth / Math.max(1, window.innerHeight), 0.16, 1100);
+const camera = new THREE.PerspectiveCamera(66, window.innerWidth / Math.max(1, window.innerHeight), 0.36, 1100);
 
 // --- C++ 3-Bounce Modular GI + Blender 4.5 / WebP v2 Assets, World, City, Audio & Race ---
 const giRuntime = createRedlineGIRuntime(renderer);
@@ -219,15 +221,24 @@ class EyeAdaptationPass extends Pass {
         void main() {
           float logSum = 0.0;
           float wSum = 0.0;
-          // 8x8 road/horizon center-weighted metering (avoids dark zenith sky skewing street exposure)
+          // 8x8 x 4-tap box-filtered road/horizon center-weighted metering (winsorized against headlights/glints -> ZERO flicker!)
+          const vec2 o0 = vec2(-0.022, -0.022);
+          const vec2 o1 = vec2( 0.022, -0.022);
+          const vec2 o2 = vec2(-0.022,  0.022);
+          const vec2 o3 = vec2( 0.022,  0.022);
           for (int y = 0; y < 8; y++) {
             for (int x = 0; x < 8; x++) {
               vec2 uv = (vec2(float(x), float(y)) + 0.5) / 8.0;
-              vec3 c = texture2D(tScene, uv).rgb;
-              // Guard against any non-finite HDR sample poisoning 1x1 eye-adaptation EMA!
-              c = clamp(mix(c, vec3(0.08), step(vec3(1e4), abs(c))), vec3(0.0), vec3(32.0));
-              float lum = max(dot(c, vec3(0.2126, 0.7152, 0.0722)), 0.008);
-              // Weight road & lower-mid horizon where cars, asphalt & tunnel walls live
+              vec3 c0 = texture2D(tScene, clamp(uv + o0, 0.01, 0.99)).rgb;
+              vec3 c1 = texture2D(tScene, clamp(uv + o1, 0.01, 0.99)).rgb;
+              vec3 c2 = texture2D(tScene, clamp(uv + o2, 0.01, 0.99)).rgb;
+              vec3 c3 = texture2D(tScene, clamp(uv + o3, 0.01, 0.99)).rgb;
+              // Guard non-finite & winsorize sharp HDR glints before box averaging
+              float l0 = clamp(dot(clamp(mix(c0, vec3(0.08), step(vec3(1e4), abs(c0))), vec3(0.0), vec3(4.0)), vec3(0.2126, 0.7152, 0.0722)), 0.018, 1.45);
+              float l1 = clamp(dot(clamp(mix(c1, vec3(0.08), step(vec3(1e4), abs(c1))), vec3(0.0), vec3(4.0)), vec3(0.2126, 0.7152, 0.0722)), 0.018, 1.45);
+              float l2 = clamp(dot(clamp(mix(c2, vec3(0.08), step(vec3(1e4), abs(c2))), vec3(0.0), vec3(4.0)), vec3(0.2126, 0.7152, 0.0722)), 0.018, 1.45);
+              float l3 = clamp(dot(clamp(mix(c3, vec3(0.08), step(vec3(1e4), abs(c3))), vec3(0.0), vec3(4.0)), vec3(0.2126, 0.7152, 0.0722)), 0.018, 1.45);
+              float lum = 0.25 * (l0 + l1 + l2 + l3);
               vec2 d = (uv - vec2(0.5, 0.44)) * vec2(1.0, 1.35);
               float w = exp(-dot(d, d) * 2.5);
               logSum += log(lum) * w;
@@ -235,12 +246,11 @@ class EyeAdaptationPass extends Pass {
             }
           }
           float avgLum = exp(logSum / max(wSum, 1e-4));
-          // Nocturnal street-racer key value: deep obsidian midnight outdoors, tighter iris inside bright tunnel!
-          float keyVal = mix(0.155, 0.112, uTunnelBlend);
-          float targetExp = clamp(keyVal / max(avgLum, 0.055), 0.62, 1.38);
+          // Rock-steady nocturnal exposure: smooth iris shift in/out of tunnels with zero brightness pumping!
+          float keyVal = mix(0.155, 0.118, uTunnelBlend);
+          float targetExp = clamp(keyVal / max(avgLum, 0.065), 0.72, 1.26);
           float prevExp = texture2D(tPrevExp, vec2(0.5)).r;
-          // Asymmetric cinema eye adaptation: fast iris close into bright tunnel, natural iris dilation out!
-          float adaptSpeed = (targetExp < prevExp) ? 3.1 : 1.4;
+          float adaptSpeed = (targetExp < prevExp) ? 1.35 : 0.85;
           float adapted = (uFirstFrame > 0.5 || prevExp <= 0.01)
             ? targetExp
             : mix(prevExp, targetExp, 1.0 - exp(-max(uDt, 0.001) * adaptSpeed));
@@ -282,7 +292,6 @@ class EyeAdaptationPass extends Pass {
 }
 
 // --- Post-Processing: HalfFloat HDR EffectComposer + Eye Adaptation + Restrained Bloom + ACES Filmic + Clamped Unsharp Mask ---
-const isCoarsePointer = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
 function createHalfFloatRT() {
   const w = Math.max(1, Math.floor(window.innerWidth * currentDpr));
   const h = Math.max(1, Math.floor(window.innerHeight * currentDpr));
@@ -1052,7 +1061,7 @@ syncAudioButtons();
 function handleResize() {
   const w = window.innerWidth;
   const h = Math.max(1, window.innerHeight);
-  currentDpr = Math.min(window.devicePixelRatio || 1, 1.5);
+  currentDpr = Math.min(window.devicePixelRatio || 1, dprCap);
   renderer.setPixelRatio(currentDpr);
   renderer.setSize(w, h, false);
   camera.aspect = w / h;

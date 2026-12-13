@@ -563,13 +563,14 @@ const TAPES = [
 // ============================================================================
 // 2. SINGLE SHARED OFFSCREEN WEBGL RENDERER & PMREM ENVIRONMENT
 // ============================================================================
-const isMobile = window.innerWidth < 900 || (typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0 && window.innerWidth < 1024);
+const isCoarsePointer = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+const isMobile = isCoarsePointer || window.innerWidth < 900 || (typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0 && window.innerWidth < 1024);
 
 function getStagePixelRatio() {
   const dpr = Number.isFinite(window.devicePixelRatio) && window.devicePixelRatio > 0
     ? window.devicePixelRatio
     : 1;
-  return Math.min(dpr, isMobile ? 1.5 : 2);
+  return Math.min(dpr, isMobile ? 1.25 : 2);
 }
 
 let sharedRenderW = 520;

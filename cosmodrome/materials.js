@@ -9,6 +9,7 @@
 
 import * as THREE from 'three';
 import { createAfterlightMaterial } from '../engine/afterlight/afterlight-material.js';
+import { loadTextureQueued } from '../engine/afterlight/net-queue.js';
 import { FLOOR_WET_PATCHES, COSMODROME_LAYOUT } from './layout.js';
 
 const COSMO_TEX_BASE = './assets/wave1-v2/tex';
@@ -219,23 +220,40 @@ function createCanvasTarpTexture(aniso) {
   return tex;
 }
 
-export function createCosmodromeMaterials(renderer, giBake = null) {
-  const loader = new THREE.TextureLoader();
-  const maxAniso = Math.min(8, renderer?.capabilities?.getMaxAnisotropy?.() ?? 4);
+export function createCosmodromeMaterials(renderer, giBake = null, opts = {}) {
+  const isMobile = typeof window !== 'undefined' && (
+    window.matchMedia?.('(pointer: coarse)')?.matches ||
+    /Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '')
+  );
+  const maxAniso = Math.min(isMobile ? 2 : 8, renderer?.capabilities?.getMaxAnisotropy?.() ?? 4);
   const texCache = new Map();
+  const texPromises = [];
   const ownedCanvasTex = [];
   const afterlightMats = [];
+  let texLoadedCount = 0;
+  let texTotalCount = 0;
+  const onTexProgress = typeof opts.onTexProgress === 'function' ? opts.onTexProgress : null;
 
   function loadTex(baseUrl, filename, { srgb = true, flipY = true, wrap = THREE.RepeatWrapping, aniso = maxAniso } = {}) {
     const key = `${baseUrl}/${filename}|${srgb ? 1 : 0}|${flipY ? 1 : 0}|${wrap}`;
     if (texCache.has(key)) return texCache.get(key);
-    const tex = loader.load(`${baseUrl}/${filename}`);
-    tex.flipY = flipY;
-    tex.wrapS = wrap;
-    tex.wrapT = wrap;
-    tex.anisotropy = aniso;
-    tex.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
-    tex.needsUpdate = true;
+    texTotalCount++;
+    let resolveTex;
+    texPromises.push(new Promise((r) => { resolveTex = r; }));
+    const settle = () => {
+      texLoadedCount++;
+      onTexProgress?.(texLoadedCount, texTotalCount, filename);
+      resolveTex();
+    };
+    const tex = loadTextureQueued(`${baseUrl}/${filename}`, {
+      srgb,
+      flipY,
+      wrapS: wrap,
+      wrapT: wrap,
+      anisotropy: aniso,
+      onLoad: settle,
+      onError: settle,
+    });
     texCache.set(key, tex);
     return tex;
   }
@@ -406,6 +424,9 @@ export function createCosmodromeMaterials(renderer, giBake = null) {
       antiTile: false,
       roundEdgeRadius: 0.0,
       envMapIntensity: 0.36,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -1,
     }),
 
     shadowShell: new THREE.MeshBasicMaterial({
@@ -702,6 +723,9 @@ export function createCosmodromeMaterials(renderer, giBake = null) {
       roughness: 0.82,
       metalness: 0.02,
       envMapIntensity: 0.26,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -1,
     }),
     rebarBolt: makeVol({
       color: 0x6e432d,
@@ -715,6 +739,9 @@ export function createCosmodromeMaterials(renderer, giBake = null) {
       metalness: 0.0,
       side: THREE.DoubleSide,
       envMapIntensity: 0.16,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+      polygonOffsetUnits: -2,
     }),
     steppeLeaf: makeVol({
       color: 0x8a7242, // Dry wind-blown golden-ochre Kazakhstan steppe leaves & twigs!
@@ -722,6 +749,9 @@ export function createCosmodromeMaterials(renderer, giBake = null) {
       metalness: 0.0,
       side: THREE.DoubleSide,
       envMapIntensity: 0.20,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+      polygonOffsetUnits: -2,
     }),
   };
 
@@ -753,6 +783,8 @@ export function createCosmodromeMaterials(renderer, giBake = null) {
     glb.lamp_glow.dispose();
   }
 
+  const texturesReady = Promise.all(texPromises);
+
   return {
     arch,
     glb,
@@ -760,6 +792,8 @@ export function createCosmodromeMaterials(renderer, giBake = null) {
     scree,
     skyTexture,
     afterlightMats,
+    texturesReady,
+    get texCount() { return texTotalCount; },
     bindGIBake,
     setFloorPlanarReflect,
     dispose,

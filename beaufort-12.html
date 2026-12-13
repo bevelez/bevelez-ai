@@ -664,11 +664,20 @@
     }
 
     @media (max-width: 780px) {
-      .hud-top { grid-template-columns: 1fr; justify-items: center; }
-      .top-left, .top-right { justify-content: center; }
-      .compass-bar { width: min(300px, 88vw); }
-      .hud-bottom { justify-content: center; }
-      .hero-card { padding: 24px 20px; }
+      #hud-root { padding: max(10px, env(safe-area-inset-top)) 10px max(12px, env(safe-area-inset-bottom)); }
+      .hud-top { grid-template-columns: 1fr; justify-items: center; gap: 6px; }
+      .top-left, .top-right { justify-content: center; flex-wrap: wrap; gap: 5px; max-width: 100%; }
+      .pill { padding: 5px 9px; font-size: 0.62rem; }
+      .compass-bar { width: min(300px, calc(100vw - 24px)); }
+      .hud-bottom { justify-content: center; flex-wrap: wrap; gap: 8px; }
+      #title-overlay, #debrief-overlay { padding: 14px 12px; }
+      .hero-card, .debrief-card {
+        width: min(366px, calc(100vw - 24px));
+        max-height: calc(100dvh - 28px);
+        overflow-y: auto;
+        padding: 18px 16px;
+      }
+      .keys-strip { display: none; }
     }
   </style>
 </head>

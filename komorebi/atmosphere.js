@@ -15,7 +15,11 @@ function mulberry32(seed) {
   };
 }
 
-export function createKomorebiAtmosphere(renderer, scene, materials, archData) {
+export function createKomorebiAtmosphere(renderer, scene, materials, archData, opts = {}) {
+  const isMobile = opts.isMobile ?? (typeof window !== 'undefined' && (
+    window.matchMedia?.('(pointer: coarse)')?.matches ||
+    /Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '')
+  ));
   const sunDir = new THREE.Vector3(...SUN_CONFIG.sunDir).normalize();
 
   // =========================================================================
@@ -109,15 +113,16 @@ export function createKomorebiAtmosphere(renderer, scene, materials, archData) {
   sunLight.position.copy(sunDir).multiplyScalar(28.0).add(new THREE.Vector3(0, 0, 3.0));
   sunLight.target.position.set(0, 0.5, 3.0);
   sunLight.castShadow = true;
-  sunLight.shadow.mapSize.set(4096, 4096);
+  const shadowRes = isMobile ? 2048 : 4096;
+  sunLight.shadow.mapSize.set(shadowRes, shadowRes);
   sunLight.shadow.camera.left = -15.5;
   sunLight.shadow.camera.right = 15.5;
   sunLight.shadow.camera.top = 15.5;
   sunLight.shadow.camera.bottom = -15.5;
   sunLight.shadow.camera.near = 4.0;
   sunLight.shadow.camera.far = 54.0;
-  sunLight.shadow.bias = -0.00035;
-  sunLight.shadow.normalBias = 0.024;
+  sunLight.shadow.bias = -0.0005;
+  sunLight.shadow.normalBias = 0.045;
   sunLight.shadow.radius = 2.0;
   scene.add(sunLight);
   scene.add(sunLight.target);

@@ -419,16 +419,33 @@
       pointer-events: auto;
     }
 
-    @media (max-width: 720px) {
+    @media (max-width: 768px) {
       #hud-root {
-        padding: 14px;
+        padding: max(10px, env(safe-area-inset-top)) 10px max(14px, env(safe-area-inset-bottom));
+      }
+      .hud-top {
+        flex-wrap: wrap;
+        gap: 6px;
+      }
+      .nav-row,
+      .top-right {
+        flex-wrap: wrap;
+        gap: 5px;
+        max-width: 100%;
+      }
+      .glass-pill,
+      .telemetry-chip {
+        padding: 5px 9px;
+        font-size: 0.60rem;
       }
       .title-card,
       .stack-badges {
         display: none;
       }
       .controls-dock {
-        width: 100%;
+        width: calc(100vw - 20px);
+        max-width: 390px;
+        padding: 12px 13px;
       }
     }
   </style>

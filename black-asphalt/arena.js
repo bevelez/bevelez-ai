@@ -693,10 +693,12 @@ export function createBrutalistArena(renderer, scene, giRuntime = null, v2Assets
   const hemiLight = new THREE.HemisphereLight(0x5576a4, 0x2c1c12, 0.76);
   scene.add(hemiLight);
 
+  const isCoarsePointer = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+  const shadowRes = isCoarsePointer ? 1024 : 2048;
   const moonLight = new THREE.DirectionalLight(0xaac8f2, 1.56);
   moonLight.position.set(-34, 58, -40);
   moonLight.castShadow = true;
-  moonLight.shadow.mapSize.set(2048, 2048);
+  moonLight.shadow.mapSize.set(shadowRes, shadowRes);
   moonLight.shadow.camera.near = 12;
   moonLight.shadow.camera.far = 160;
   const sSpan = 62;

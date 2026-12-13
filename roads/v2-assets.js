@@ -4,9 +4,19 @@
 
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeSimpleGeometries } from './gi-nightdrive.js';
+import { loadGLBQueued, loadTextureQueued } from '../engine/afterlight/net-queue.js';
 
 const V2_TEX_BASE = './assets/night-drive-v2/tex/';
 const V2_MODEL_BASE = './assets/night-drive-v2/models/';
+
+// Emissive-only materials that should neither cast nor receive shadows
+const NON_SHADOW_MAT_NAMES = new Set([
+  'lamp_glow',
+  'gantry_lamp',
+  'turbine_beacon',
+  'outrun_lamp_glow',
+  'viaduct_uplight'
+]);
 
 function makeSolidFallback(THREE, rgba, isSRGB = false) {
   const tex = new THREE.DataTexture(new Uint8Array(rgba), 1, 1, THREE.RGBAFormat);
@@ -26,67 +36,8 @@ export function createNightDriveV2Assets({ THREE, renderer, onSkyReady = null })
   const maxAniso = Math.min(8, renderer?.capabilities?.getMaxAnisotropy?.() || 4);
   const gltfLoader = new GLTFLoader();
 
-  // Deduplicated Image loader with concurrency cap & exponential retry
-  const MAX_CONCURRENT_IMAGES = 4;
-  let activeImageLoads = 0;
-  const imageQueue = [];
-  const imageWaiters = new Map(); // filename -> { img, listeners[] }
-
-  function pumpImageQueue() {
-    while (activeImageLoads < MAX_CONCURRENT_IMAGES && imageQueue.length > 0) {
-      const job = imageQueue.shift();
-      activeImageLoads++;
-      startImageJob(job);
-    }
-  }
-
-  function startImageJob(job) {
-    const img = new Image();
-    img.crossOrigin = 'anonymous';
-    img.onload = () => {
-      activeImageLoads--;
-      const entry = imageWaiters.get(job.filename);
-      if (entry) {
-        entry.img = img;
-        const cbs = entry.listeners.splice(0);
-        for (const cb of cbs) cb(img);
-      }
-      pumpImageQueue();
-    };
-    img.onerror = () => {
-      activeImageLoads--;
-      if (job.attempt < 3) {
-        const delay = 180 * (job.attempt + 1);
-        setTimeout(() => {
-          imageQueue.push({ filename: job.filename, attempt: job.attempt + 1 });
-          pumpImageQueue();
-        }, delay);
-      } else {
-        console.warn(`[NightDrive v2] Texture notice (${job.filename}): load failed after retries`);
-      }
-      pumpImageQueue();
-    };
-    img.src = V2_TEX_BASE + job.filename;
-  }
-
-  function requestImage(filename, cb) {
-    let entry = imageWaiters.get(filename);
-    if (entry) {
-      if (entry.img) {
-        cb(entry.img);
-      } else {
-        entry.listeners.push(cb);
-      }
-      return;
-    }
-    entry = { img: null, listeners: [cb] };
-    imageWaiters.set(filename, entry);
-    imageQueue.push({ filename, attempt: 0 });
-    pumpImageQueue();
-  }
-
-  // Create a ready-to-bind THREE.Texture (leaves image unset until WebP arrives so WebGL2
-  // allocates texStorage2D ONCE at full native resolution — zero GL_INVALID_VALUE 1281!)
+  // Create a ready-to-bind THREE.Texture routed through engine/afterlight/net-queue.js
+  // (global max-4 concurrency semaphore + exponential retry on GitHub Pages HTTP 503 + URL dedupe!)
   function createQueuedTexture(filename, {
     srgb = false,
     flipY = false,
@@ -96,23 +47,21 @@ export function createNightDriveV2Assets({ THREE, renderer, onSkyReady = null })
     repeatY = 1,
     onLoad = null
   } = {}) {
-    const tex = new THREE.Texture();
-    tex.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
-    tex.flipY = flipY;
-    tex.wrapS = wrapS;
-    tex.wrapT = wrapT;
-    tex.repeat.set(repeatX, repeatY);
-    tex.anisotropy = maxAniso;
-    tex.generateMipmaps = true;
-    tex.minFilter = THREE.LinearMipmapLinearFilter;
-    tex.magFilter = THREE.LinearFilter;
-
-    requestImage(filename, (img) => {
-      tex.image = img;
-      tex.needsUpdate = true;
-      if (onLoad) onLoad(tex);
+    const tex = loadTextureQueued(V2_TEX_BASE + filename, {
+      srgb,
+      flipY,
+      wrapS,
+      wrapT,
+      anisotropy: maxAniso,
+      generateMipmaps: true,
+      minFilter: THREE.LinearMipmapLinearFilter,
+      magFilter: THREE.LinearFilter,
+      onLoad: (loadedTex) => {
+        loadedTex.repeat.set(repeatX, repeatY);
+        if (onLoad) onLoad(loadedTex);
+      }
     });
-
+    tex.repeat.set(repeatX, repeatY);
     return tex;
   }
 
@@ -308,12 +257,12 @@ export function createNightDriveV2Assets({ THREE, renderer, onSkyReady = null })
     palm_fronds: new THREE.MeshStandardMaterial({
       name: 'palm_fronds',
       color: new THREE.Color('#3b642c'),
-      emissive: new THREE.Color('#142410'),
-      emissiveIntensity: 0.35,
-      roughness: 0.58,
+      emissive: new THREE.Color('#0c1709'),
+      emissiveIntensity: 0.18,
+      roughness: 0.62,
       metalness: 0.0,
       side: THREE.DoubleSide,
-      envMapIntensity: 0.55
+      envMapIntensity: 0.42
     }),
     palm_fan_cards: new THREE.MeshStandardMaterial({
       name: 'palm_fan_cards',
@@ -321,15 +270,15 @@ export function createNightDriveV2Assets({ THREE, renderer, onSkyReady = null })
       normalMap: palmAtlasNormal,
       normalScale: new THREE.Vector2(0.65, 0.65),
       roughnessMap: palmAtlasRough,
-      roughness: 0.62,
+      roughness: 0.66,
       metalness: 0.0,
       alphaTest: 0.38,
       transparent: false,
       side: THREE.DoubleSide,
-      color: new THREE.Color('#b8cc9e'),
-      emissive: new THREE.Color('#182814'),
-      emissiveIntensity: 0.28,
-      envMapIntensity: 0.50
+      color: new THREE.Color('#b4c89a'),
+      emissive: new THREE.Color('#0d170b'),
+      emissiveIntensity: 0.16,
+      envMapIntensity: 0.38
     }),
 
     viaduct_concrete: new THREE.MeshStandardMaterial({
@@ -523,6 +472,8 @@ export function createNightDriveV2Assets({ THREE, renderer, onSkyReady = null })
     const merged = mergeSimpleGeometries(THREE, geos);
     const mesh = new THREE.Mesh(merged, sharedMaterials.palm_fan_cards);
     mesh.name = 'PalmCrownFanAccents';
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
     return mesh;
   }
 
@@ -562,6 +513,8 @@ export function createNightDriveV2Assets({ THREE, renderer, onSkyReady = null })
     const merged = mergeSimpleGeometries(THREE, geos);
     const mesh = new THREE.Mesh(merged, sharedMaterials.joshua_rosette_cards);
     mesh.name = 'JoshuaRosetteAccents';
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
     return mesh;
   }
 
@@ -600,6 +553,11 @@ export function createNightDriveV2Assets({ THREE, renderer, onSkyReady = null })
         else if (mName === 'lamp_pole') child.material = sharedMaterials.outrun_lamp_pole;
         else if (mName === 'lamp_glow') child.material = sharedMaterials.outrun_lamp_glow;
       }
+
+      const finalMatName = (child.material?.name || '').toLowerCase();
+      const castsAndReceives = !NON_SHADOW_MAT_NAMES.has(finalMatName);
+      child.castShadow = castsAndReceives;
+      child.receiveShadow = castsAndReceives;
     });
 
     if (key === 'la_palm_tree') {
@@ -609,35 +567,24 @@ export function createNightDriveV2Assets({ THREE, renderer, onSkyReady = null })
     }
   }
 
-  function loadModel(key, attempt = 0) {
+  function loadModel(key) {
     if (modelCache.has(key)) return Promise.resolve(modelCache.get(key));
-    if (attempt === 0 && pendingLoads.has(key)) return pendingLoads.get(key);
+    if (pendingLoads.has(key)) return pendingLoads.get(key);
 
     const url = `${V2_MODEL_BASE}${key}.glb`;
-    const promise = new Promise((resolve) => {
-      gltfLoader.load(
-        url,
-        (gltf) => {
-          pendingLoads.delete(key);
-          applyDefaultMaterialsToModel(key, gltf.scene);
-          modelCache.set(key, gltf.scene);
-          resolve(gltf.scene);
-        },
-        undefined,
-        (err) => {
-          if (attempt < 3) {
-            setTimeout(() => {
-              loadModel(key, attempt + 1).then(resolve);
-            }, 220 * (attempt + 1));
-            return;
-          }
-          pendingLoads.delete(key);
-          console.warn(`[NightDrive v2] Failed to load ${url}:`, err);
-          resolve(null);
-        }
-      );
-    });
-    if (attempt === 0) pendingLoads.set(key, promise);
+    const promise = loadGLBQueued(gltfLoader, url, { retries: 5, baseDelayMs: 280 })
+      .then((gltf) => {
+        pendingLoads.delete(key);
+        applyDefaultMaterialsToModel(key, gltf.scene);
+        modelCache.set(key, gltf.scene);
+        return gltf.scene;
+      })
+      .catch((err) => {
+        pendingLoads.delete(key);
+        console.warn(`[NightDrive v2] Failed to load ${url}:`, err);
+        return null;
+      });
+    pendingLoads.set(key, promise);
     return promise;
   }
 
@@ -679,6 +626,10 @@ export function createNightDriveV2Assets({ THREE, renderer, onSkyReady = null })
       const mergedGeo = mergeSimpleGeometries(THREE, geos);
       const mesh = new THREE.Mesh(mergedGeo, mat);
       mesh.name = mat.name || 'MergedMesh';
+      const mName = (mat.name || '').toLowerCase();
+      const castsAndReceives = !NON_SHADOW_MAT_NAMES.has(mName);
+      mesh.castShadow = castsAndReceives;
+      mesh.receiveShadow = castsAndReceives;
       out.add(mesh);
     }
     return out;

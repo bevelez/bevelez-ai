@@ -63,7 +63,7 @@ html, body {
   background: radial-gradient(ellipse at 50% 46%, transparent 64%, rgba(4, 2, 10, 0.26) 100%);
 }
 
-/* UI Overlay Layout */
+/* UI Overlay Layout (safe-area aware for notched phones & tablets) */
 .ui-layer {
   position: fixed;
   inset: 0;
@@ -71,7 +71,7 @@ html, body {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  padding: 14px 20px;
+  padding: max(14px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
   pointer-events: none;
 }
 
@@ -410,6 +410,11 @@ body.is-steering .hero-wrapper {
   cursor: pointer;
 }
 
+.mobile-pill-label,
+.mobile-pill-hint {
+  display: none;
+}
+
 .hero-bio {
   font-size: 0.88rem;
   line-height: 1.45;
@@ -600,6 +605,10 @@ body.is-steering .hero-wrapper {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 5px;
+}
+
+.gi-featured-links .gi-chip:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
 }
 
 .gi-chip {
@@ -1127,8 +1136,15 @@ body.is-steering .hero-wrapper {
   flex-wrap: wrap;
 }
 
+/* Hide desktop keyboard hints on touch / coarse-pointer devices regardless of screen width */
+@media (pointer: coarse) {
+  .drive-hint {
+    display: none !important;
+  }
+}
+
 /* ============================================================================
-   RESPONSIVE TUNING FOR FOLDABLES (UNFOLDED ~760-960px) & PHONES (FOLDED <520px)
+   RESPONSIVE TUNING FOR TABLETS (<= 1024px) & MOBILE PORTRAIT PHONES (<= 768px)
    ============================================================================ */
 @media (max-width: 1024px) {
   .brand-divider,
@@ -1138,88 +1154,21 @@ body.is-steering .hero-wrapper {
   }
 
   .ui-layer {
-    padding: 10px 12px;
+    padding: max(10px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
   }
 
   .hero-wrapper {
-    max-width: 420px;
-    margin-top: 6px;
+    max-width: 400px;
+    margin-top: 8px;
   }
 
   .hero-card {
-    padding: 10px 12px;
+    padding: 12px 14px;
   }
 
   .hero-title {
-    font-size: 1.05rem;
-    margin-bottom: 5px;
-    white-space: nowrap;
-  }
-
-  .hero-bio {
-    font-size: 0.76rem;
-    line-height: 1.35;
+    font-size: 1.08rem;
     margin-bottom: 6px;
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
-  }
-
-  .role-box {
-    padding: 5px 8px;
-    margin-bottom: 6px;
-  }
-
-  .role-value {
-    font-size: 0.75rem;
-  }
-
-  .tape-callout {
-    padding: 6px 8px;
-    margin-bottom: 5px;
-  }
-
-  .tape-callout-title {
-    font-size: 0.76rem;
-  }
-
-  .neon4-pill {
-    padding: 4px 8px;
-    margin-bottom: 6px;
-    gap: 6px;
-  }
-
-  .neon4-pill-label {
-    font-size: 0.60rem;
-  }
-
-  .neon4-pill-sub {
-    font-size: 0.68rem;
-  }
-
-  .gi-featured-dock {
-    padding: 5px 7px;
-    gap: 4px;
-    margin-bottom: 6px;
-  }
-
-  .gi-featured-label {
-    font-size: 0.52rem;
-  }
-
-  .gi-chip {
-    padding: 3px 6px;
-    font-size: 0.54rem;
-  }
-
-  .links-row {
-    gap: 5px;
-  }
-
-  .social-link {
-    padding: 4px 7px;
-    font-size: 0.68rem;
   }
 }
 
@@ -1234,14 +1183,14 @@ body.is-steering .hero-wrapper {
   }
 
   .road-pill {
-    padding: 3px 5px;
-    font-size: 0.56rem;
-    letter-spacing: 0.02em;
+    padding: 4px 6px;
+    font-size: 0.60rem;
+    letter-spacing: 0.03em;
     gap: 3px;
   }
 
   .road-nav-btn {
-    padding: 2px 4px;
+    padding: 2px 5px;
     font-size: 1.0rem;
   }
 
@@ -1264,13 +1213,13 @@ body.is-steering .hero-wrapper {
   .bottom-bar {
     flex-wrap: wrap;
     justify-content: space-between;
-    gap: 6px;
+    gap: 7px;
   }
 
   .road-selector {
     order: 2;
     margin: 0 auto;
-    max-width: 540px;
+    max-width: 100%;
     width: 100%;
     justify-content: space-between;
   }
@@ -1284,7 +1233,17 @@ body.is-steering .hero-wrapper {
   }
 }
 
-@media (max-width: 540px) {
+/* Mobile Portrait & Small Landscape (<= 768px): Unobstructed 3D Highway + Floating Bio Pill + Swipeable Road Bar */
+@media (max-width: 768px) {
+  .ui-layer {
+    padding:
+      max(10px, env(safe-area-inset-top))
+      max(12px, env(safe-area-inset-right))
+      max(12px, env(safe-area-inset-bottom))
+      max(12px, env(safe-area-inset-left));
+    gap: 8px;
+  }
+
   #audio-visualizer,
   #btn-cinema,
   .dial-label,
@@ -1293,180 +1252,227 @@ body.is-steering .hero-wrapper {
     display: none;
   }
 
-  .radio-dial {
-    padding: 0 6px;
+  .top-bar {
+    gap: 6px;
+    min-height: 36px;
   }
 
-  .dial-name {
-    font-size: 0.62rem;
-    letter-spacing: 0.05em;
+  .brand-cluster {
+    padding: 6px 9px;
+    font-size: 0.68rem;
+    gap: 6px;
+    border-radius: 999px;
   }
 
   .audio-cluster {
     gap: 5px;
-  }
-
-  .brand-cluster {
-    padding: 5px 9px;
-    font-size: 0.68rem;
+    min-width: 0;
   }
 
   .cyber-btn {
-    padding: 5px 8px;
+    padding: 6px 9px;
     font-size: 0.64rem;
     gap: 4px;
+    min-height: 32px;
+    border-radius: 999px;
   }
 
+  .radio-dial {
+    min-height: 32px;
+    padding: 0 8px;
+    max-width: 118px;
+    overflow: hidden;
+    border-radius: 999px;
+  }
+
+  .dial-name {
+    font-size: 0.60rem;
+    letter-spacing: 0.04em;
+    padding: 4px 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    max-width: 102px;
+  }
+
+  #btn-lyria-modal {
+    padding: 6px 9px;
+  }
+
+  /* Hero Card Wrapper — floats cleanly beneath top bar without blocking the highway */
   .hero-wrapper {
+    width: 100%;
     max-width: 100%;
-    margin-top: 4px;
+    margin: 0 0 auto 0;
   }
 
-  .hero-card {
-    padding: 8px 10px;
-    border-radius: 8px;
-    max-height: 262px !important;
-    overflow: hidden !important;
+  /* Collapsed Mobile State: Sleek compact floating pill ("BRANDON VELEZ · INFO / ARCHIVE ▾") */
+  .hero-card.collapsed {
+    width: fit-content;
+    max-width: 100%;
+    padding: 7px 10px 7px 13px;
+    border-radius: 999px;
+    background: rgba(10, 7, 24, 0.74);
+    border-color: rgba(0, 243, 255, 0.34);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45), 0 0 16px rgba(0, 243, 255, 0.10);
   }
 
-  .title-row {
+  .hero-card.collapsed .card-corner {
+    display: none;
+  }
+
+  .hero-card.collapsed .title-row {
+    align-items: center;
+    gap: 8px;
+  }
+
+  .hero-card.collapsed .hero-title {
+    display: inline-flex;
+    align-items: center;
     gap: 6px;
-  }
-
-  .hero-title {
-    font-size: 0.95rem;
-    line-height: 1.15;
-    margin-bottom: 3px;
-  }
-
-  .card-collapse-btn {
-    width: 20px;
-    height: 18px;
-    font-size: 0.8rem;
-  }
-
-  .hero-bio {
+    margin-bottom: 0;
     font-size: 0.72rem;
-    line-height: 1.30;
-    margin-bottom: 4px;
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
+    line-height: 1;
+    background: none;
+    -webkit-background-clip: initial;
+    -webkit-text-fill-color: initial;
+    filter: none;
   }
 
-  .role-box {
-    display: flex;
-    flex-direction: row;
-    align-items: baseline;
-    gap: 6px;
-    padding: 3px 6px;
-    margin-bottom: 4px;
+  .hero-card.collapsed .title-glitch {
+    display: none;
   }
 
-  .role-label {
-    font-size: 0.55rem;
-    letter-spacing: 0.10em;
-    flex-shrink: 0;
+  .hero-card.collapsed .mobile-pill-label {
+    display: inline;
+    font-family: var(--font-display);
+    font-weight: 800;
+    letter-spacing: 0.05em;
+    color: #ffffff;
   }
 
-  .role-value {
-    font-size: 0.68rem;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+  .hero-card.collapsed .mobile-pill-hint {
+    display: inline;
+    font-family: var(--font-mono);
+    font-size: 0.60rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    color: var(--neon-cyan);
   }
 
-  .tape-callout {
-    padding: 4px 7px;
-    margin-bottom: 4px;
-    gap: 7px;
-  }
-
-  .tape-callout-icon {
+  .hero-card.collapsed .card-collapse-btn {
     width: 22px;
-    height: 15px;
+    height: 22px;
+    border-radius: 999px;
+    font-size: 0.76rem;
+    background: rgba(0, 243, 255, 0.14);
   }
 
-  .tape-callout-label {
-    font-size: 0.54rem;
+  /* Expanded Mobile State: Clean scrollable frosted sheet fitting calc(100vw - 24px) with ZERO clipping! */
+  .hero-card:not(.collapsed) {
+    width: 100%;
+    max-width: 100%;
+    max-height: min(72dvh, 560px);
+    overflow-y: auto;
+    overflow-x: hidden;
+    -webkit-overflow-scrolling: touch;
+    touch-action: pan-y;
+    scrollbar-width: thin;
+    padding: 14px 15px 15px;
+    border-radius: 14px;
+    background: rgba(9, 6, 22, 0.88);
+    border-color: rgba(0, 243, 255, 0.36);
+    box-shadow: 0 18px 48px rgba(0, 0, 0, 0.72), 0 0 28px rgba(0, 243, 255, 0.14);
   }
 
-  .tape-callout-title {
-    font-size: 0.68rem;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+  .hero-card:not(.collapsed) .hero-title {
+    font-size: 1.06rem;
+    line-height: 1.18;
+    margin-bottom: 8px;
   }
 
-  .neon4-pill {
-    padding: 3px 7px;
-    margin-bottom: 4px;
-    gap: 5px;
+  .hero-card:not(.collapsed) .card-collapse-btn {
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+    font-size: 0.86rem;
   }
 
-  .neon4-pill-label {
-    font-size: 0.56rem;
+  .hero-card:not(.collapsed) .hero-bio {
+    font-size: 0.84rem;
+    line-height: 1.45;
+    margin-bottom: 10px;
+    display: block;
+    overflow: visible;
+    -webkit-line-clamp: unset;
   }
 
-  .neon4-pill-sub {
+  .hero-card:not(.collapsed) .role-box {
+    padding: 8px 10px;
+    margin-bottom: 10px;
+  }
+
+  .hero-card:not(.collapsed) .role-value {
+    font-size: 0.80rem;
+    line-height: 1.35;
+    white-space: normal;
+  }
+
+  .hero-card:not(.collapsed) .tape-callout {
+    padding: 9px 10px;
+    margin-bottom: 8px;
+  }
+
+  .hero-card:not(.collapsed) .tape-callout-title {
+    font-size: 0.80rem;
+  }
+
+  .hero-card:not(.collapsed) .neon4-pill {
+    padding: 7px 10px;
+    margin-bottom: 9px;
+  }
+
+  .hero-card:not(.collapsed) .gi-featured-dock {
+    padding: 8px 10px;
+    gap: 6px;
+    margin-bottom: 11px;
+  }
+
+  .hero-card:not(.collapsed) .gi-chip {
+    padding: 6px 8px;
     font-size: 0.62rem;
   }
 
-  .gi-featured-dock {
-    padding: 4px 6px;
-    gap: 3px;
-    margin-bottom: 4px;
-  }
-
-  .gi-featured-label {
-    font-size: 0.48rem;
-  }
-
-  .gi-featured-links {
+  .hero-card:not(.collapsed) .links-row {
+    display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 3px;
+    gap: 6px;
   }
 
-  .gi-chip {
-    padding: 2px 5px;
-    font-size: 0.49rem;
-    gap: 3px;
+  .hero-card:not(.collapsed) .social-link {
+    justify-content: center;
+    padding: 8px 10px;
+    font-size: 0.74rem;
   }
 
   .traffic-hud {
-    top: 48px;
+    top: calc(max(10px, env(safe-area-inset-top)) + 42px);
   }
 
   .traffic-hud-card {
     gap: 10px;
-    padding: 4px 10px;
+    padding: 5px 11px;
   }
 
   .traffic-stat-value {
-    font-size: 0.80rem;
+    font-size: 0.84rem;
   }
 
-  .links-row {
-    gap: 4px;
-    flex-wrap: nowrap;
-    overflow-x: auto;
-  }
-
-  .social-link {
-    padding: 3px 6px;
-    font-size: 0.64rem;
-    gap: 3px;
-    white-space: nowrap;
-  }
-
-  .speed-value {
-    font-size: 1.02rem;
-  }
-
+  /* Mobile Bottom Driving Bar: Clean 2-row layout (Row 1: Speed + Boost/Cam/Traffic, Row 2: Swipeable Road Strip) */
   .bottom-bar {
     flex-wrap: wrap;
     justify-content: space-between;
+    align-items: center;
     row-gap: 8px;
     column-gap: 6px;
     padding: 0;
@@ -1474,60 +1480,143 @@ body.is-steering .hero-wrapper {
 
   .telemetry-group {
     order: 1;
-    padding: 5px 10px;
+    padding: 6px 11px;
+    border-radius: 999px;
+    min-height: 36px;
+  }
+
+  .speed-value {
+    font-size: 1.05rem;
+  }
+
+  .speed-unit {
+    font-size: 0.58rem;
   }
 
   .controls-group {
     order: 1;
-    gap: 6px;
-  }
-
-  .road-selector {
-    order: 2;
-    width: 100%;
-    max-width: 360px;
-    min-width: 0;
-    justify-content: space-between;
-    padding: 2px 3px;
-    margin: 0 auto;
-    gap: 1px;
-    box-sizing: border-box;
-  }
-
-  .road-nav-btn {
-    padding: 1px 2px;
-    font-size: 0.90rem;
-    flex-shrink: 0;
-  }
-
-  .road-pills {
-    gap: 2px;
-    flex: 1 1 auto;
-    min-width: 0;
-    justify-content: space-between;
+    gap: 5px;
     flex-wrap: nowrap;
   }
 
-  .road-pill {
-    padding: 2px 3px;
-    font-size: 0.45rem;
-    letter-spacing: 0;
-    gap: 1.5px;
+  .controls-group .cyber-btn-small {
+    padding: 6px 9px;
+    font-size: 0.60rem;
+    min-height: 36px;
+    border-radius: 999px;
+  }
+
+  /* Prominent thumb-friendly mobile BOOST pill */
+  #btn-turbo {
+    background: linear-gradient(135deg, rgba(0, 243, 255, 0.22), rgba(255, 0, 127, 0.24));
+    border-color: var(--neon-cyan);
+    color: #ffffff;
+    padding: 6px 12px;
+    font-weight: 700;
+    box-shadow: 0 0 14px rgba(0, 243, 255, 0.24);
+  }
+
+  #btn-turbo.active {
+    background: linear-gradient(135deg, rgba(255, 158, 0, 0.34), rgba(255, 0, 127, 0.38));
+    border-color: var(--neon-amber);
+    box-shadow: 0 0 18px rgba(255, 158, 0, 0.45);
+  }
+
+  /* Horizontally Scrollable Road-Mode Selector Strip (readable, touch-friendly, zero squishing!) */
+  .road-selector {
+    order: 2;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    padding: 4px;
+    gap: 3px;
+    border-radius: 12px;
+    background: rgba(8, 5, 22, 0.78);
+    border-color: rgba(0, 243, 255, 0.28);
+  }
+
+  .road-nav-btn {
+    padding: 4px 7px;
+    font-size: 1.05rem;
+    flex-shrink: 0;
+    min-width: 26px;
+    min-height: 30px;
+  }
+
+  .road-pills {
     flex: 1 1 auto;
     min-width: 0;
-    justify-content: center;
+    gap: 6px;
+    padding: 1px 2px;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overflow-y: hidden;
+    -webkit-overflow-scrolling: touch;
+    touch-action: pan-x;
+    scroll-snap-type: x proximity;
+    scrollbar-width: none;
+  }
+
+  .road-pills::-webkit-scrollbar {
+    display: none;
+  }
+
+  .road-pill {
+    flex: 0 0 auto;
+    scroll-snap-align: center;
+    padding: 7px 10px;
+    font-size: 0.68rem;
+    letter-spacing: 0.04em;
+    gap: 5px;
+    border-radius: 8px;
+    min-height: 30px;
     white-space: nowrap;
   }
 
   .road-num {
-    width: 10px;
-    height: 10px;
-    font-size: 0.44rem;
+    width: 15px;
+    height: 15px;
+    font-size: 0.58rem;
     flex-shrink: 0;
   }
 
   .road-name {
-    font-size: 0.45rem;
+    font-size: 0.68rem;
     line-height: 1;
+  }
+}
+
+/* Extra-narrow phone polish (<= 400px e.g. iPhone 390px & SE 375px) */
+@media (max-width: 400px) {
+  .brand-cluster {
+    padding: 5px 8px;
+    font-size: 0.64rem;
+  }
+
+  .radio-dial {
+    max-width: 98px;
+    padding: 0 7px;
+  }
+
+  .dial-name {
+    max-width: 84px;
+    font-size: 0.56rem;
+  }
+
+  .telemetry-group {
+    padding: 5px 9px;
+  }
+
+  .speed-value {
+    font-size: 0.96rem;
+  }
+
+  .controls-group .cyber-btn-small {
+    padding: 5px 7px;
+    font-size: 0.56rem;
+  }
+
+  #btn-turbo {
+    padding: 5px 10px;
   }
 }

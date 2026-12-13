@@ -4,6 +4,11 @@
 // and Per-Vertex Baked Contact GI/AO (contact_ao.bin.gz, magic GIV2 -> Float32BufferAttribute('aContactAO', 4)).
 
 import * as THREE from 'three';
+import {
+  fetchQueued,
+  fetchArrayBufferQueued,
+  fetchJSONQueued,
+} from '../../engine/afterlight/net-queue.js';
 
 export {
   GISceneWriter,
@@ -192,14 +197,16 @@ export function decodeRGBEToFloat32(rgbeBytes) {
 }
 
 // ============================================================================
-// Gzip Fetch + Native Browser DecompressionStream('gzip')
+// Gzip Fetch + Native Browser DecompressionStream('gzip') via 503-Proof Queue
 // ============================================================================
 async function fetchGzipBytes(url) {
-  const res = await fetch(url);
-  if (!res.ok) {
-    throw new Error(`[gi_loader_v2] Failed to fetch ${url} (HTTP ${res.status})`);
+  let buf;
+  try {
+    buf = await fetchArrayBufferQueued(url);
+  } catch (err) {
+    throw new Error(`[gi_loader_v2] Failed to fetch ${url}: ${err?.message ?? err}`);
   }
-  const raw = new Uint8Array(await res.arrayBuffer());
+  const raw = new Uint8Array(buf);
   if (raw.length >= 2 && raw[0] === 0x1f && raw[1] === 0x8b) {
     if (typeof DecompressionStream === 'undefined') {
       throw new Error('[gi_loader_v2] Browser does not support DecompressionStream("gzip")');
@@ -209,6 +216,7 @@ async function fetchGzipBytes(url) {
   }
   return raw;
 }
+void fetchQueued;
 
 // ============================================================================
 // 6-Face 3D Ambient-Cube Volume Parser (magic GIC2)
@@ -440,12 +448,14 @@ function makeHDR2DTexture(T, halfData, W, H) {
 export async function loadGIBakeV2(baseUrl, options = {}) {
   const T = options.THREE ?? THREE;
   const base = baseUrl.replace(/\/+$/, '');
+  const onProgress = typeof options.onProgress === 'function' ? options.onProgress : null;
 
-  const metaRes = await fetch(`${base}/gi_meta.json`);
-  if (!metaRes.ok) {
-    throw new Error(`[gi_loader_v2] Failed to fetch ${base}/gi_meta.json (HTTP ${metaRes.status})`);
+  let meta;
+  try {
+    meta = await fetchJSONQueued(`${base}/gi_meta.json`);
+  } catch (err) {
+    throw new Error(`[gi_loader_v2] Failed to fetch ${base}/gi_meta.json: ${err?.message ?? err}`);
   }
-  const meta = await metaRes.json();
 
   const skyFile    = meta.files?.sky        ?? 'lightmap_sky.rgbe.gz';
   const bounceFile = meta.files?.bounce     ?? 'lightmap_bounce.rgbe.gz';
@@ -453,19 +463,30 @@ export async function loadGIBakeV2(baseUrl, options = {}) {
   const cubeFile   = meta.files?.volumeCube ?? 'volume_cube.bin.gz';
   const conFile    = options.contactUrl ? null : (meta.files?.contactAO ?? null);
 
-  const fetches = [
-    fetchGzipBytes(`${base}/${skyFile}`),
-    fetchGzipBytes(`${base}/${bounceFile}`),
-    fetchGzipBytes(`${base}/${dirFile}`),
-    fetchGzipBytes(`${base}/${cubeFile}`),
+  const fileEntries = [
+    { label: skyFile,    url: `${base}/${skyFile}` },
+    { label: bounceFile, url: `${base}/${bounceFile}` },
+    { label: dirFile,    url: `${base}/${dirFile}` },
+    { label: cubeFile,   url: `${base}/${cubeFile}` },
   ];
   if (options.contactUrl) {
-    fetches.push(fetchGzipBytes(options.contactUrl));
+    fileEntries.push({ label: 'contact_ao', url: options.contactUrl });
   } else if (conFile) {
-    fetches.push(fetchGzipBytes(`${base}/${conFile}`));
+    fileEntries.push({ label: conFile, url: `${base}/${conFile}` });
   }
 
-  const results = await Promise.all(fetches);
+  const totalFiles = fileEntries.length + 1; // +1 for gi_meta.json
+  let loadedFiles = 1;
+  onProgress?.(loadedFiles, totalFiles, 'gi_meta.json');
+
+  const results = await Promise.all(
+    fileEntries.map(async (entry) => {
+      const data = await fetchGzipBytes(entry.url);
+      loadedFiles++;
+      onProgress?.(loadedFiles, totalFiles, entry.label);
+      return data;
+    })
+  );
   const [skyRgbe, bounceRgbe, dirRgba, cubeRaw] = results;
   const contactRaw = results.length > 4 ? results[4] : null;
 

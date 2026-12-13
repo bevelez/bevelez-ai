@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { applyRoundEdgeMargins } from '../engine/afterlight/round-edge.js';
 import { createAfterlightPost } from '../engine/afterlight/afterlight-post.js';
 import { createUniversalCameraUI } from '../engine/afterlight/universal-camera.js';
+import { fetchJSONQueued } from '../engine/afterlight/net-queue.js';
 import { loadGIBakeV2 } from '../tools/gi-baker/gi_loader_v2.js';
 
 import { LAYOUT, VIEWPOINTS } from './config.js';
@@ -19,12 +20,18 @@ const container = document.getElementById('canvas-container');
 const loadingPill = document.getElementById('loading-pill');
 const loadingStatus = document.getElementById('loading-status');
 
+const isMobile = typeof window !== 'undefined' && (
+  window.matchMedia?.('(pointer: coarse)')?.matches ||
+  /Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '')
+);
+const defaultSharpness = isMobile ? 0.45 : 0.72;
+
 const renderer = new THREE.WebGLRenderer({
-  antialias: false, // 4x MSAA handled inside RGBA16F HDR target in afterlight-post.js
+  antialias: false, // MSAA handled inside RGBA16F HDR target in afterlight-post.js on desktop
   powerPreference: 'high-performance',
   preserveDrawingBuffer: true,
 });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isMobile ? 1.25 : 2.0));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -33,14 +40,34 @@ renderer.toneMapping = THREE.NoToneMapping; // Handled in ACES Filmic HDR post p
 container.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.1, 240);
+const camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.18, 200);
 
 // Initialize camera cleanly at Viewpoint 0 (Onsen Hall)
 camera.position.set(...VIEWPOINTS[0].position);
 camera.lookAt(...VIEWPOINTS[0].lookAt);
 
+// Unified live streaming progress tracker
+let giDone = 0, giTotal = 6;
+let glbDone = 0, glbTotal = 11;
+let texDone = 0, texTotal = 0;
+let manifestDone = 0;
+function updateLoadingStatus() {
+  if (!loadingStatus) return;
+  const done = giDone + glbDone + texDone + manifestDone;
+  const total = giTotal + glbTotal + texTotal + 1;
+  loadingStatus.textContent = `Loading assets ${Math.min(done, total)}/${total}…`;
+}
+
 // 1. Build Materials, Architecture (+ analytic roundEdge bevels!), Water, Atmosphere & Audio
-const materials = createKomorebiMaterials(renderer);
+const materials = createKomorebiMaterials(renderer, {
+  onTexProgress: (d, t) => {
+    texDone = d;
+    texTotal = t;
+    updateLoadingStatus();
+  },
+});
+texTotal = materials.texCount;
+updateLoadingStatus();
 const archData = buildKomorebiArchitecture();
 
 function plainMeshToThree(m) {
@@ -80,26 +107,28 @@ for (const m of archData.volumeStaticMeshes) {
 }
 scene.add(archGroup);
 
-const water = createKomorebiWater(renderer, scene, materials);
-const atmosphere = createKomorebiAtmosphere(renderer, scene, materials, archData);
+const water = createKomorebiWater(renderer, scene, materials, { isMobile });
+const atmosphere = createKomorebiAtmosphere(renderer, scene, materials, archData, { isMobile });
 const audio = createKomorebiAudio();
 audio.setMuted(true);
 
-// 2. HalfFloat (RGBA16F) HDR Post-Processing Pipeline (ACES Filmic, Clamped Unsharp 0.90, Restrained Bloom)
+// 2. HalfFloat (RGBA16F) HDR Post-Processing Pipeline (ACES Filmic, Anti-Flicker Exposure, Clamped Unsharp)
 const post = createAfterlightPost(renderer, scene, camera, {
+  isMobile,
   exposureEV: 0.12,
+  autoExposure: false,
   bloomStrength: 0.16,
   bloomThreshold: 1.25,
   bloomKnee: 0.45,
   lensDirtStrength: 0.18,
   splitToneStrength: 0.30,
-  sharpness: 0.90,
-  grainStrength: 0.014,
+  sharpness: defaultSharpness,
+  grainStrength: isMobile ? 0.010 : 0.014,
   vignetteStrength: 0.30,
   focusDist: VIEWPOINTS[0].focusDist,
   aperture: 2.8,
   focalLengthMm: 35,
-  msaaSamples: 4,
+  msaaSamples: isMobile ? 0 : 4,
 });
 
 // Runtime state shared with Universal Camera UI
@@ -232,16 +261,35 @@ function handleResize() {
 window.addEventListener('resize', handleResize);
 handleResize();
 
-// 4. Stream 2K 5-Bounce C++ GI v2 Assets + 11 Sculpted Blender 4.5 .glb Hero Props in Parallel!
+// 4. Queued 503-Proof Stream: 2K 5-Bounce C++ GI v2 Assets + 11 Sculpted Blender 4.5 .glb Hero Props!
 async function loadAssets() {
   try {
-    if (loadingStatus) loadingStatus.textContent = 'Streaming 5-bounce GI & sculpted Kyoto assets…';
+    updateLoadingStatus();
 
     const [giBake, contactManifest, props] = await Promise.all([
-      loadGIBakeV2('./assets/komorebi-v2/gi'),
-      fetch('./assets/komorebi-v2/gi/contact_manifest.json').then((r) => (r.ok ? r.json() : null)),
-      buildKomorebiProps(scene, materials, archData),
+      loadGIBakeV2('./assets/komorebi-v2/gi', {
+        onProgress: (d, t) => {
+          giDone = d;
+          giTotal = t;
+          updateLoadingStatus();
+        },
+      }),
+      fetchJSONQueued('./assets/komorebi-v2/gi/contact_manifest.json')
+        .catch(() => null)
+        .then((m) => {
+          manifestDone = 1;
+          updateLoadingStatus();
+          return m;
+        }),
+      buildKomorebiProps(scene, materials, archData, {
+        onProgress: (d, t) => {
+          glbDone = d;
+          glbTotal = t;
+          updateLoadingStatus();
+        },
+      }),
     ]);
+    await materials.texturesReady;
 
     propsSystem = props;
     materials.bindGIBake(giBake);

@@ -703,7 +703,7 @@ export function createCarEffects(scene) {
     depthWrite: false,
     blending: THREE.NormalBlending,
     uniforms: {
-      uPixelRatio: { value: Math.min(window.devicePixelRatio || 1, 1.5) }
+      uPixelRatio: { value: Math.min(window.devicePixelRatio || 1, (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) ? 1.25 : 1.5) }
     },
     vertexShader: /* glsl */ `
       attribute float aLife;

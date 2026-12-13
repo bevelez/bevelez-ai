@@ -2,46 +2,49 @@
 // Shadow-Aware Volumetric Light Shafts & GPU Eye-Adaptation AgX Filmic Tone Mapping for Night Drive
 
 import { loadGIBake } from '../tools/gi-baker/gi_loader.js';
+import { loadTextureQueued } from '../engine/afterlight/net-queue.js';
 
 export const GI_WORLD_CONFIGS = [
   {
     id: 'outrun',
     tileLen: 16,
-    giIntensity: 0.46,
-    carGiIntensity: 0.44,
-    roadGiIntensity: 0.46,
+    giIntensity: 0.42,
+    carGiIntensity: 0.38,
+    roadGiIntensity: 0.34,
+    fixedExposure: 1.06,
     exposureTargetKey: 0.24,
-    exposureMin: 0.88,
-    exposureMax: 1.24,
+    exposureMin: 0.96,
+    exposureMax: 1.14,
     shaftCount: 8,
     shaftSpacing: 16,
-    shaftColorA: '#ff4ca2',
-    shaftColorB: '#ff9644',
-    shaftDir: [0.22, -0.78, 0.58],
-    shaftOpacity: 0.11,
-    shaftRadius: 4.8,
-    shaftLength: 24.0,
-    shaftAnchorY: 13.5,
+    shaftColorA: '#ff7098',
+    shaftColorB: '#ffaa60',
+    shaftDir: [0.42, -0.64, 0.64],
+    shaftOpacity: 0.065,
+    shaftRadius: 4.4,
+    shaftLength: 22.0,
+    shaftAnchorY: 13.0,
     shaftOffsetX: 6.4,
     bladeShadow: 0.0,
   },
   {
     id: 'reactor',
     tileLen: 16,
-    giIntensity: 0.58,
-    carGiIntensity: 0.52,
-    roadGiIntensity: 0.52,
+    giIntensity: 0.48,
+    carGiIntensity: 0.42,
+    roadGiIntensity: 0.36,
+    fixedExposure: 1.12,
     exposureTargetKey: 0.23,
-    exposureMin: 0.90,
-    exposureMax: 1.30,
+    exposureMin: 1.00,
+    exposureMax: 1.20,
     shaftCount: 10,
     shaftSpacing: 16,
     shaftColorA: '#28ffba',
     shaftColorB: '#ffae3b',
-    shaftDir: [0.34, -0.82, 0.46],
-    shaftOpacity: 0.16,
-    shaftRadius: 4.6,
-    shaftLength: 23.0,
+    shaftDir: [0.34, -0.78, 0.52],
+    shaftOpacity: 0.09,
+    shaftRadius: 4.4,
+    shaftLength: 22.0,
     shaftAnchorY: 13.0,
     shaftOffsetX: 6.2,
     bladeShadow: 0.0,
@@ -49,20 +52,21 @@ export const GI_WORLD_CONFIGS = [
   {
     id: 'midgar',
     tileLen: 16,
-    giIntensity: 0.52,
-    carGiIntensity: 0.48,
-    roadGiIntensity: 0.46,
+    giIntensity: 0.44,
+    carGiIntensity: 0.40,
+    roadGiIntensity: 0.34,
+    fixedExposure: 1.10,
     exposureTargetKey: 0.23,
-    exposureMin: 0.90,
-    exposureMax: 1.28,
+    exposureMin: 0.98,
+    exposureMax: 1.18,
     shaftCount: 9,
     shaftSpacing: 16,
     shaftColorA: '#42f2d0',
     shaftColorB: '#ffaa44',
-    shaftDir: [-0.30, -0.84, 0.45],
-    shaftOpacity: 0.14,
-    shaftRadius: 4.4,
-    shaftLength: 22.0,
+    shaftDir: [-0.34, -0.78, 0.52],
+    shaftOpacity: 0.08,
+    shaftRadius: 4.2,
+    shaftLength: 21.0,
     shaftAnchorY: 12.2,
     shaftOffsetX: 6.0,
     bladeShadow: 0.0,
@@ -70,63 +74,66 @@ export const GI_WORLD_CONFIGS = [
   {
     id: 'city',
     tileLen: 16,
-    giIntensity: 0.60,
-    carGiIntensity: 0.52,
-    roadGiIntensity: 0.54,
+    giIntensity: 0.48,
+    carGiIntensity: 0.42,
+    roadGiIntensity: 0.36,
+    fixedExposure: 0.96,
     exposureTargetKey: 0.25,
-    exposureMin: 0.74,
+    exposureMin: 0.88,
     exposureMax: 1.04,
     shaftCount: 10,
     shaftSpacing: 16,
-    shaftColorA: '#ff9652',
-    shaftColorB: '#ffd488',
-    shaftDir: [-0.46, -0.68, 0.56],
-    shaftOpacity: 0.17,
-    shaftRadius: 5.2,
-    shaftLength: 26.0,
-    shaftAnchorY: 14.5,
+    shaftColorA: '#ff9a5c',
+    shaftColorB: '#ffd68c',
+    shaftDir: [0.46, -0.60, 0.65],
+    shaftOpacity: 0.085,
+    shaftRadius: 4.8,
+    shaftLength: 24.0,
+    shaftAnchorY: 14.0,
     shaftOffsetX: 7.4,
     bladeShadow: 0.0,
   },
   {
     id: 'windmill',
     tileLen: 24,
-    giIntensity: 0.58,
-    carGiIntensity: 0.48,
-    roadGiIntensity: 0.46,
+    giIntensity: 0.44,
+    carGiIntensity: 0.38,
+    roadGiIntensity: 0.32,
+    fixedExposure: 0.92,
     exposureTargetKey: 0.24,
-    exposureMin: 0.70,
-    exposureMax: 0.98,
+    exposureMin: 0.84,
+    exposureMax: 1.00,
     shaftCount: 8,
     shaftSpacing: 24,
     shaftColorA: '#ffad44',
-    shaftColorB: '#ff6c2c',
-    shaftDir: [0.48, -0.62, 0.62],
-    shaftOpacity: 0.16,
-    shaftRadius: 6.6,
-    shaftLength: 32.0,
-    shaftAnchorY: 18.0,
+    shaftColorB: '#ff7034',
+    shaftDir: [0.54, -0.56, 0.63],
+    shaftOpacity: 0.08,
+    shaftRadius: 6.0,
+    shaftLength: 30.0,
+    shaftAnchorY: 17.5,
     shaftOffsetX: 8.6,
     bladeShadow: 1.0,
   },
   {
     id: 'tunnel',
     tileLen: 12,
-    giIntensity: 0.56,
-    carGiIntensity: 0.50,
-    roadGiIntensity: 0.52,
+    giIntensity: 0.46,
+    carGiIntensity: 0.42,
+    roadGiIntensity: 0.36,
+    fixedExposure: 1.14,
     exposureTargetKey: 0.22,
-    exposureMin: 0.92,
-    exposureMax: 1.32,
-    shaftCount: 12,
+    exposureMin: 1.04,
+    exposureMax: 1.24,
+    shaftCount: 10,
     shaftSpacing: 12,
-    shaftColorA: '#22d8f0',
+    shaftColorA: '#28d8f0',
     shaftColorB: '#ffad38',
-    shaftDir: [0.06, -0.94, 0.33],
-    shaftOpacity: 0.10,
-    shaftRadius: 3.8,
-    shaftLength: 13.5,
-    shaftAnchorY: 8.6,
+    shaftDir: [0.06, -0.92, 0.38],
+    shaftOpacity: 0.06,
+    shaftRadius: 3.6,
+    shaftLength: 13.0,
+    shaftAnchorY: 8.5,
     shaftOffsetX: 2.2,
     bladeShadow: 0.0,
   },
@@ -208,7 +215,6 @@ function createProceduralFallbackTexture(THREE, kind) {
 
 export function createNanoBananaTextureSet({ THREE, renderer }) {
   const maxAniso = Math.min(8, renderer?.capabilities?.getMaxAnisotropy?.() || 4);
-  const loader = new THREE.TextureLoader();
 
   const specs = {
     asphalt: './assets/night-drive-v2/tex/la_asphalt_albedo.webp',
@@ -223,30 +229,26 @@ export function createNanoBananaTextureSet({ THREE, renderer }) {
   for (const [key, url] of Object.entries(specs)) {
     const fallback = createProceduralFallbackTexture(THREE, key);
     fallback.anisotropy = maxAniso;
-    // Uniform container so hot-swapping from procedural fallback -> Nano Banana JPG updates all bound shaders automatically!
+    // Uniform container so hot-swapping from procedural fallback -> WebP/JPG updates all bound shaders automatically!
     const uniform = { value: fallback };
     textures[key] = { uniform, fallback, texture: fallback, url };
 
-    loader.load(
-      url,
-      (loadedTex) => {
-        loadedTex.wrapS = THREE.RepeatWrapping;
-        loadedTex.wrapT = THREE.RepeatWrapping;
-        loadedTex.colorSpace = THREE.SRGBColorSpace;
-        loadedTex.anisotropy = maxAniso;
-        loadedTex.generateMipmaps = true;
-        loadedTex.minFilter = THREE.LinearMipmapLinearFilter;
-        loadedTex.magFilter = THREE.LinearFilter;
-        loadedTex.needsUpdate = true;
+    loadTextureQueued(url, {
+      srgb: true,
+      flipY: true,
+      wrapS: THREE.RepeatWrapping,
+      wrapT: THREE.RepeatWrapping,
+      anisotropy: maxAniso,
+      generateMipmaps: true,
+      onLoad: (loadedTex) => {
         textures[key].texture = loadedTex;
         uniform.value = loadedTex;
         loadedFlags[key] = true;
       },
-      undefined,
-      () => {
+      onError: () => {
         // Keep seamless procedural fallback silently if texture unavailable
       }
-    );
+    });
   }
 
   return {
@@ -987,69 +989,19 @@ export function createVolumetricShaftsSystem({ THREE, scene }) {
 }
 
 // ============================================================================
-// 5. GPU 1x1 EYE-ADAPTATION AUTO-EXPOSURE + AGX FILMIC NIGHT GRADE SHADER
+// 5. ROCK-STEADY CINEMATIC EXPOSURE + AGX FILMIC NIGHT GRADE SHADER (ZERO PUMP/FLICKER)
 // ============================================================================
-const ADAPT_VERTEX = /* glsl */ `
-  varying vec2 vUv;
-  void main() {
-    vUv = uv;
-    gl_Position = vec4(position.xy, 0.0, 1.0);
-  }
-`;
-
-const ADAPT_FRAGMENT = /* glsl */ `
-  precision highp float;
-
-  uniform sampler2D tScene;
-  uniform sampler2D tPrevAdapt;
-  uniform float uDt;
-  uniform float uTargetKey;
-  uniform float uMinExposure;
-  uniform float uMaxExposure;
-  uniform float uFirstFrame;
-
-  void main() {
-    // 7x5 center-weighted metering grid across rendered HDR frame (skips top/bottom HUD strips)
-    float logSum = 0.0;
-    float weightSum = 0.0;
-    for (int iy = 0; iy < 5; iy++) {
-      float vy = mix(0.20, 0.80, float(iy) / 4.0);
-      for (int ix = 0; ix < 7; ix++) {
-        float vx = mix(0.16, 0.84, float(ix) / 6.0);
-        vec2 uv = vec2(vx, vy);
-        vec3 hdr = max(texture2D(tScene, uv).rgb, vec3(0.0));
-        float lum = dot(hdr, vec3(0.2126, 0.7152, 0.0722));
-        // Clamp extreme neon/sun spikes in meter so one small lamp never crushes the whole frame
-        lum = min(lum, 6.5);
-        vec2 d = uv - vec2(0.5, 0.48);
-        float w = exp(-dot(d, d) * 3.2);
-        logSum += log(max(lum, 0.015)) * w;
-        weightSum += w;
-      }
-    }
-    float avgLum = exp(logSum / max(weightSum, 0.001));
-    float targetExp = clamp(uTargetKey / max(avgLum, 0.04), uMinExposure, uMaxExposure);
-
-    float prevExp = uFirstFrame > 0.5 ? targetExp : texture2D(tPrevAdapt, vec2(0.5)).r;
-    // Asymmetric human eye adaptation: cones adapt faster to brightness, rods adapt gently into darkness
-    float tau = targetExp < prevExp ? 0.65 : 1.35;
-    float alpha = 1.0 - exp(-max(uDt, 0.001) / tau);
-    float adaptedExp = mix(prevExp, targetExp, clamp(alpha, 0.0, 1.0));
-    gl_FragColor = vec4(adaptedExp, avgLum, targetExp, 1.0);
-  }
-`;
-
-// Unified HDR Eye-Adaptation + Troy Sobotka AgX Filmic Tone Mapping + Linear->sRGB + Optics Grade
+// Unified AgX Filmic Tone Mapping + Linear->sRGB + Clean Cinematic Optics Grade
 export const AgXNightGradeShader = {
   uniforms: {
     tDiffuse: { value: null },
     tAdaptation: { value: null },
     uResolution: { value: null },
     uTime: { value: 0 },
-    uExposureMul: { value: 1.0 },
-    uAberration: { value: 0.0005 },
-    uGrain: { value: 0.014 },
-    uVignette: { value: 0.16 },
+    uExposureMul: { value: 1.06 },
+    uAberration: { value: 0.00035 },
+    uGrain: { value: 0.004 },
+    uVignette: { value: 0.14 },
   },
   vertexShader: /* glsl */ `
     varying vec2 vUv;
@@ -1106,10 +1058,10 @@ export const AgXNightGradeShader = {
       val = agxDefaultContrastApprox(val);
       val = agxMatInv * val;
 
-      // AgX Punchy cinema look (outputs directly in display sRGB — preserves obsidian noir blacks & vivid neon highlights!)
-      val = pow(max(val, vec3(0.0)), vec3(1.24));
+      // Clean, cohesive cinema AgX grade (natural shadow contrast + luminous highlights, zero harsh neon clipping)
+      val = pow(max(val, vec3(0.0)), vec3(1.13));
       float luma = dot(val, vec3(0.2126, 0.7152, 0.0722));
-      val = mix(vec3(luma), val, 1.22);
+      val = mix(vec3(luma), val, 1.10);
       return clamp(val, 0.0, 1.0);
     }
 
@@ -1122,40 +1074,40 @@ export const AgXNightGradeShader = {
       float r2 = dot(c, c);
 
       // Subtle lens chromatic aberration in HDR space before AgX rolloff
-      vec2 shift = c * (uAberration * (0.3 + r2 * 3.2));
+      vec2 shift = c * (uAberration * (0.25 + r2 * 2.8));
       float cr = texture2D(tDiffuse, vUv + shift).r;
       float cg = texture2D(tDiffuse, vUv).g;
       float cb = texture2D(tDiffuse, vUv - shift).b;
       vec3 hdr = max(vec3(cr, cg, cb), vec3(0.0));
 
-      // Real-time GPU Eye-Adaptation Auto-Exposure
-      float adaptedExp = texture2D(tAdaptation, vec2(0.5)).r;
-      float exposure = clamp(adaptedExp, 0.65, 1.55) * uExposureMul;
-      hdr *= exposure;
+      // Rock-steady ultra-smooth calibrated cinematic exposure (ZERO per-frame streetlamp pumping!)
+      hdr *= clamp(uExposureMul, 0.65, 1.55);
 
-      // AgX Punchy Filmic Highlight Rolloff (outputs display sRGB directly, zero double-gamma!)
+      // AgX Filmic Highlight Rolloff (outputs display sRGB directly, zero double-gamma!)
       vec3 col = agxToneMap(hdr);
 
-      // Subtle crisp optical vignette
-      col *= 1.0 - uVignette * smoothstep(0.28, 1.02, r2 * 1.9);
+      // Subtle clean optical vignette
+      col *= 1.0 - uVignette * smoothstep(0.32, 1.05, r2 * 1.85);
 
-      // Whisper-fine luminance-weighted 35mm film grain (peaks softly in midtones, clean blacks & highlights)
-      float g = hash(vUv * uResolution + fract(uTime * 0.731) * 977.0) - 0.5;
-      float luma = dot(col, vec3(0.299, 0.587, 0.114));
-      float midMask = 4.0 * luma * (1.0 - luma);
-      col += g * uGrain * (0.24 + 0.76 * midMask);
+      // Whisper-fine subtle film texture (never buzzes or fizzes in motion)
+      if (uGrain > 0.0005) {
+        float g = hash(vUv * uResolution + fract(uTime * 0.13) * 193.0) - 0.5;
+        float luma = dot(col, vec3(0.299, 0.587, 0.114));
+        float midMask = 4.0 * luma * (1.0 - luma);
+        col += g * uGrain * (0.20 + 0.80 * midMask);
+      }
 
       gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
     }
   `,
 };
 
-// Post-Tonemap Clamped Unsharp Mask Clarity Pass (Afterlight-grade optical crispness, zero ringing!)
+// Post-Tonemap Subtle Clamped Optical Clarity Pass (clean definition, zero edge ringing or grain fizz!)
 export const NightDriveClarityShader = {
   uniforms: {
     tDiffuse: { value: null },
     uResolution: { value: null },
-    uSharpness: { value: 0.72 },
+    uSharpness: { value: 0.26 },
   },
   vertexShader: /* glsl */ `
     varying vec2 vUv;
@@ -1187,7 +1139,7 @@ export const NightDriveClarityShader = {
            texture2D(tDiffuse, vUv + vec2(-px.x, -px.y)).rgb) * 0.0625;
 
         vec3 detail = (c - blur) * uSharpness;
-        c = clamp(c + clamp(detail, -0.16 * c, 0.22 * c), 0.0, 1.0);
+        c = clamp(c + clamp(detail, -0.10 * c, 0.12 * c), 0.0, 1.0);
       }
       gl_FragColor = vec4(c, 1.0);
     }
@@ -1195,94 +1147,53 @@ export const NightDriveClarityShader = {
 };
 
 /**
- * Zero-readback GPU Ping-Pong 1x1 Eye-Adaptation Auto-Exposure Pass.
- * Drop directly into EffectComposer right before gradePass (after bloomPass)!
+ * Rock-Steady Smooth Mode Exposure Controller (replaces the old 35-point unblurred HDR
+ * sampler that caused brightness pumping/flickering as streetlights passed sample points!).
+ * Smoothly glides between calibrated per-mode cinematic exposures with ZERO per-frame pumping.
  */
 export function createEyeAdaptationPass({ THREE, Pass, gradePass }) {
-  const make1x1 = () => {
-    const rt = new THREE.WebGLRenderTarget(1, 1, {
-      type: THREE.HalfFloatType,
-      minFilter: THREE.NearestFilter,
-      magFilter: THREE.NearestFilter,
-      depthBuffer: false,
-      stencilBuffer: false,
-    });
-    rt.texture.generateMipmaps = false;
-    return rt;
-  };
-
-  let rtPrev = make1x1();
-  let rtCurr = make1x1();
-
-  const adaptUniforms = {
-    tScene: { value: null },
-    tPrevAdapt: { value: rtPrev.texture },
-    uDt: { value: 0.016 },
-    uTargetKey: { value: 0.24 },
-    uMinExposure: { value: 0.88 },
-    uMaxExposure: { value: 1.24 },
-    uFirstFrame: { value: 1.0 },
-  };
-
-  const adaptMat = new THREE.ShaderMaterial({
-    uniforms: adaptUniforms,
-    vertexShader: ADAPT_VERTEX,
-    fragmentShader: ADAPT_FRAGMENT,
-    depthTest: false,
-    depthWrite: false,
-  });
-
-  const quadScene = new THREE.Scene();
-  const quadCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
-  const quadGeo = new THREE.PlaneGeometry(2, 2);
-  quadScene.add(new THREE.Mesh(quadGeo, adaptMat));
-
-  gradePass.uniforms.tAdaptation.value = rtCurr.texture;
+  const neutralTex = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1);
+  neutralTex.needsUpdate = true;
+  gradePass.uniforms.tAdaptation.value = neutralTex;
 
   class EyeAdaptationPass extends Pass {
     constructor() {
       super();
       this.needsSwap = false;
       this.dt = 0.016;
+      this.currentExposure = GI_WORLD_CONFIGS[0].fixedExposure;
+      this.targetExposure = GI_WORLD_CONFIGS[0].fixedExposure;
       this.firstFrame = true;
+      gradePass.uniforms.uExposureMul.value = this.currentExposure;
     }
 
     applyRoadMode(modeIdx) {
       const cfg = GI_WORLD_CONFIGS[modeIdx] || GI_WORLD_CONFIGS[0];
-      adaptUniforms.uTargetKey.value = cfg.exposureTargetKey;
-      adaptUniforms.uMinExposure.value = cfg.exposureMin;
-      adaptUniforms.uMaxExposure.value = cfg.exposureMax;
+      this.targetExposure = cfg.fixedExposure ?? 1.04;
+      if (this.firstFrame) {
+        this.currentExposure = this.targetExposure;
+        gradePass.uniforms.uExposureMul.value = this.currentExposure;
+      }
     }
 
     setDelta(dt) {
       this.dt = Math.min(Math.max(dt || 0.016, 0.001), 0.1);
     }
 
-    render(renderer, _writeBuffer, readBuffer) {
-      adaptUniforms.tScene.value = readBuffer.texture;
-      adaptUniforms.tPrevAdapt.value = rtPrev.texture;
-      adaptUniforms.uDt.value = this.dt;
-      adaptUniforms.uFirstFrame.value = this.firstFrame ? 1.0 : 0.0;
-
-      const prevTarget = renderer.getRenderTarget();
-      renderer.setRenderTarget(rtCurr);
-      renderer.render(quadScene, quadCam);
-      renderer.setRenderTarget(prevTarget);
-
-      gradePass.uniforms.tAdaptation.value = rtCurr.texture;
-      this.firstFrame = false;
-
-      // Ping-pong for next frame
-      const tmp = rtPrev;
-      rtPrev = rtCurr;
-      rtCurr = tmp;
+    render() {
+      if (this.firstFrame) {
+        this.currentExposure = this.targetExposure;
+        this.firstFrame = false;
+      } else {
+        // Ultra-smooth low-frequency transition on road mode switch (tau = 0.35s); rock-steady during cruise!
+        const alpha = 1.0 - Math.exp(-this.dt / 0.35);
+        this.currentExposure += (this.targetExposure - this.currentExposure) * alpha;
+      }
+      gradePass.uniforms.uExposureMul.value = this.currentExposure;
     }
 
     dispose() {
-      rtPrev.dispose();
-      rtCurr.dispose();
-      quadGeo.dispose();
-      adaptMat.dispose();
+      neutralTex.dispose();
     }
   }
 

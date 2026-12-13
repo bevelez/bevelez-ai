@@ -3,6 +3,7 @@
 
 import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { loadTextureQueued } from '../engine/afterlight/net-queue.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 
@@ -735,6 +736,7 @@ export function createStormSky(renderer, mainScene, options = {}) {
     sunLight.shadow.camera.top = 35;
     sunLight.shadow.camera.bottom = -35;
     sunLight.shadow.bias = -0.0005;
+    sunLight.shadow.normalBias = 0.04;
   }
   mainScene.add(sunLight);
   mainScene.add(sunLight.target);
@@ -799,32 +801,29 @@ export function createStormSky(renderer, mainScene, options = {}) {
   // Initial PMREM environment bake at frame 0
   bakePMREM(0);
 
-  // Load photographic North Atlantic storm twilight sky & re-bake PMREM reflections on arrival
+  // Load photographic North Atlantic storm twilight sky via 503-proof queue & re-bake PMREM reflections on arrival
   let loadedStormSkyTex = null;
   if (typeof Image !== 'undefined') {
-    const skyImg = new Image();
-    skyImg.crossOrigin = 'anonymous';
-    skyImg.onload = () => {
-      const tex = new THREE.Texture(skyImg);
-      tex.colorSpace = THREE.SRGBColorSpace;
-      tex.flipY = true;
-      tex.wrapS = THREE.RepeatWrapping;
-      tex.wrapT = THREE.ClampToEdgeWrapping;
-      tex.minFilter = THREE.LinearMipmapLinearFilter;
-      tex.magFilter = THREE.LinearFilter;
-      tex.anisotropy = Math.min(8, renderer?.capabilities?.getMaxAnisotropy?.() || 4);
-      tex.generateMipmaps = true;
-      tex.needsUpdate = true;
-      loadedStormSkyTex = tex;
-      skyUniforms.uStormSkyTex.value = tex;
-      skyUniforms.uStormSkyReady.value = 1.0;
-      pmremUniforms.uStormSkyTex.value = tex;
-      pmremUniforms.uStormSkyReady.value = 1.0;
-      state.stormSkyTex = tex;
-      state.stormSkyReady = 1.0;
-      bakePMREM(performance.now());
-    };
-    skyImg.src = './assets/classics-v2/tex/storm_ocean_sky.webp';
+    loadTextureQueued('./assets/classics-v2/tex/storm_ocean_sky.webp', {
+      srgb: true,
+      flipY: true,
+      wrapS: THREE.RepeatWrapping,
+      wrapT: THREE.ClampToEdgeWrapping,
+      anisotropy: Math.min(8, renderer?.capabilities?.getMaxAnisotropy?.() || 4),
+      generateMipmaps: true,
+      minFilter: THREE.LinearMipmapLinearFilter,
+      magFilter: THREE.LinearFilter,
+      onLoad: (tex) => {
+        loadedStormSkyTex = tex;
+        skyUniforms.uStormSkyTex.value = tex;
+        skyUniforms.uStormSkyReady.value = 1.0;
+        pmremUniforms.uStormSkyTex.value = tex;
+        pmremUniforms.uStormSkyReady.value = 1.0;
+        state.stormSkyTex = tex;
+        state.stormSkyReady = 1.0;
+        bakePMREM(performance.now());
+      }
+    });
   }
 
   function triggerLightning(anchorPos, forwardDir = null) {
@@ -1228,7 +1227,7 @@ const StormAutoExposureShader = {
         for (int x = 0; x < 8; x++) {
           vec2 uv = (vec2(float(x), float(y)) + 0.5) / 8.0;
           vec3 c = texture2D(tScene, uv).rgb;
-          float lum = clamp(dot(c, vec3(0.2126, 0.7152, 0.0722)), 0.008, 6.0);
+          float lum = clamp(dot(c, vec3(0.2126, 0.7152, 0.0722)), 0.024, 2.4);
           vec2 d = uv - vec2(0.5, 0.48);
           float w = exp(-dot(d, d) * 2.1);
           logSum += log(lum) * w;
@@ -1238,17 +1237,17 @@ const StormAutoExposureShader = {
       float avgLum = exp(logSum / max(wSum, 1e-4));
       // Target photographic storm key calibrated for brooding slate thunderheads, deep indigo troughs & vivid emerald crests!
       float keyVal = mix(0.168, 0.138, uStormIntensity);
-      float meteredExp = clamp(keyVal / max(avgLum, 0.036), 0.48, 1.24);
-      // Blend metered exposure with elevation-aware base exposure so sunsets stay richly moody & midnight squalls deep,
-      // while sudden lightning flashes immediately pull exposure down to preserve crisp cloud/wave detail!
-      float flashHold = clamp(uLightningFlash * 1.20, 0.0, 0.88);
-      float targetExp = mix(mix(uBaseExposure * 0.92, meteredExp, 0.65), min(meteredExp, 0.64), flashHold);
-      targetExp = clamp(targetExp, 0.46, 1.28);
+      float meteredExp = clamp(keyVal / max(avgLum, 0.048), 0.76, 1.18);
+      // Blend metered exposure gently so choppy wave specular glints never pump brightness,
+      // while sudden lightning flashes smoothly pull exposure down to preserve crisp cloud/wave detail!
+      float flashHold = clamp(uLightningFlash * 1.10, 0.0, 0.82);
+      float targetExp = mix(mix(uBaseExposure * 0.94, meteredExp, 0.36), min(meteredExp, 0.68), flashHold);
+      targetExp = clamp(targetExp, 0.62, 1.20);
 
       float prevExp = texture2D(tPrevExp, vec2(0.5)).r;
-      // Fast virtual iris contraction on lightning strikes / bright sun breaks; calm recovery into dark squall
-      float adaptDown = mix(3.0, 7.2, uLightningFlash);
-      float adaptSpeed = (targetExp < prevExp) ? adaptDown : 1.18;
+      // Smooth flicker-free virtual iris contraction on lightning strikes; calm recovery into dark squall
+      float adaptDown = mix(1.35, 4.4, uLightningFlash);
+      float adaptSpeed = (targetExp < prevExp) ? adaptDown : 0.85;
       float adapted = (uFirstFrame > 0.5 || prevExp <= 0.01)
         ? targetExp
         : mix(prevExp, targetExp, 1.0 - exp(-uDt * adaptSpeed));

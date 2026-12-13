@@ -68,7 +68,9 @@ const renderer = new THREE.WebGLRenderer({
   powerPreference: 'high-performance',
   stencil: false
 });
-let currentDpr = Math.min(window.devicePixelRatio || 1, 1.5);
+const isCoarsePointer = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+const dprCap = isCoarsePointer ? 1.25 : 1.5;
+let currentDpr = Math.min(window.devicePixelRatio || 1, dprCap);
 renderer.setPixelRatio(currentDpr);
 renderer.setSize(window.innerWidth, window.innerHeight, false);
 renderer.shadowMap.enabled = true;
@@ -79,7 +81,7 @@ container.appendChild(renderer.domElement);
 
 // --- Scene & Camera ---
 const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(64, window.innerWidth / window.innerHeight, 0.18, 420);
+const camera = new THREE.PerspectiveCamera(64, window.innerWidth / window.innerHeight, 0.32, 380);
 
 // --- Core World, Blender 4.5 + WebP PBR Asset Suite, Live C++20 Multi-Bounce GI & Simulation ---
 const giRuntime = createGIRuntime();
@@ -112,6 +114,7 @@ function createHalfFloatRT() {
   const h = Math.max(1, Math.floor(window.innerHeight * currentDpr));
   return new THREE.WebGLRenderTarget(w, h, {
     type: THREE.HalfFloatType,
+    samples: 0,
     minFilter: THREE.LinearFilter,
     magFilter: THREE.LinearFilter,
     format: THREE.RGBAFormat
@@ -190,12 +193,23 @@ class EyeAdaptationPass extends Pass {
         void main() {
           float logSum = 0.0;
           float wSum = 0.0;
-          // 8x8 center-weighted nocturnal luminance metering across the arena viewport
+          // 8x8 x 4-tap box-filtered center-weighted metering (winsorized against sparks/headlights -> ZERO flicker!)
+          const vec2 o0 = vec2(-0.022, -0.022);
+          const vec2 o1 = vec2( 0.022, -0.022);
+          const vec2 o2 = vec2(-0.022,  0.022);
+          const vec2 o3 = vec2( 0.022,  0.022);
           for (int y = 0; y < 8; y++) {
             for (int x = 0; x < 8; x++) {
               vec2 uv = (vec2(float(x), float(y)) + 0.5) / 8.0;
-              vec3 c = texture2D(tScene, uv).rgb;
-              float lum = max(dot(c, vec3(0.2126, 0.7152, 0.0722)), 0.012);
+              vec3 c0 = texture2D(tScene, clamp(uv + o0, 0.01, 0.99)).rgb;
+              vec3 c1 = texture2D(tScene, clamp(uv + o1, 0.01, 0.99)).rgb;
+              vec3 c2 = texture2D(tScene, clamp(uv + o2, 0.01, 0.99)).rgb;
+              vec3 c3 = texture2D(tScene, clamp(uv + o3, 0.01, 0.99)).rgb;
+              float l0 = clamp(dot(clamp(mix(c0, vec3(0.08), step(vec3(1e4), abs(c0))), vec3(0.0), vec3(4.0)), vec3(0.2126, 0.7152, 0.0722)), 0.022, 1.45);
+              float l1 = clamp(dot(clamp(mix(c1, vec3(0.08), step(vec3(1e4), abs(c1))), vec3(0.0), vec3(4.0)), vec3(0.2126, 0.7152, 0.0722)), 0.022, 1.45);
+              float l2 = clamp(dot(clamp(mix(c2, vec3(0.08), step(vec3(1e4), abs(c2))), vec3(0.0), vec3(4.0)), vec3(0.2126, 0.7152, 0.0722)), 0.022, 1.45);
+              float l3 = clamp(dot(clamp(mix(c3, vec3(0.08), step(vec3(1e4), abs(c3))), vec3(0.0), vec3(4.0)), vec3(0.2126, 0.7152, 0.0722)), 0.022, 1.45);
+              float lum = 0.25 * (l0 + l1 + l2 + l3);
               vec2 d = uv - vec2(0.5, 0.46);
               float w = exp(-dot(d, d) * 2.6);
               logSum += log(lum) * w;
@@ -203,10 +217,10 @@ class EyeAdaptationPass extends Pass {
             }
           }
           float avgLum = exp(logSum / max(wSum, 1e-4));
-          // Restrained nocturnal iris bounds: preserves rich wet obsidian asphalt blacks while revealing car clearcoat & piers
-          float targetExp = clamp(uKeyValue / max(avgLum, 0.036), 0.84, 1.36);
+          // Rock-steady nocturnal iris bounds: preserves rich wet obsidian asphalt blacks with zero exposure pumping
+          float targetExp = clamp(uKeyValue / max(avgLum, 0.042), 0.88, 1.26);
           float prevExp = texture2D(tPrevExp, vec2(0.5)).r;
-          float adaptSpeed = (targetExp < prevExp) ? 2.65 : 1.25;
+          float adaptSpeed = (targetExp < prevExp) ? 1.25 : 0.80;
           float adapted = (uFirstFrame > 0.5 || prevExp <= 0.05)
             ? targetExp
             : mix(prevExp, targetExp, 1.0 - exp(-uDt * adaptSpeed));

@@ -239,9 +239,10 @@ export function createWetAsphaltRoadSystem({
 
   function computeReflectionSize() {
     const vp = getViewportSize();
+    const isNarrow = vp.width <= 768;
     const dpr = Math.min(renderer.getPixelRatio(), 1.25);
-    const rw = Math.min(448, Math.max(160, Math.round(vp.width * dpr * 0.30)));
-    const rh = Math.min(252, Math.max(112, Math.round(vp.height * dpr * 0.30)));
+    const rw = Math.min(isNarrow ? 256 : 360, Math.max(144, Math.round(vp.width * dpr * 0.25)));
+    const rh = Math.min(isNarrow ? 160 : 204, Math.max(96, Math.round(vp.height * dpr * 0.25)));
     return { rw, rh };
   }
 
@@ -392,9 +393,9 @@ export function createWetAsphaltRoadSystem({
         float wrPaintChip = smoothstep(0.28, 0.68, wrAggregate + (1.0 - uStripeWear) * 0.35);
         diffuseColor.rgb = mix(diffuseColor.rgb, uStripeColor * (0.48 + 0.34 * wrAggregate), wrEdgeStripe * wrPaintChip * 0.58);
 
-        // Crisp grounded ambient occlusion directly underneath the DeLorean chassis & 4 tires
-        vec2 wrCarDelta = (vRoadWorldPos.xz - uCarPos.xz) / vec2(1.22, 2.42);
-        float wrCarShadow = 1.0 - 0.86 * exp(-dot(wrCarDelta, wrCarDelta) * 1.75);
+        // Soft grounded ambient occlusion directly underneath the DeLorean chassis (complements real directional shadow + contact AO)
+        vec2 wrCarDelta = (vRoadWorldPos.xz - uCarPos.xz) / vec2(1.25, 2.45);
+        float wrCarShadow = 1.0 - 0.68 * exp(-dot(wrCarDelta, wrCarDelta) * 1.65);
         diffuseColor.rgb *= wrCarShadow;`
       )
       .replace(
@@ -533,12 +534,6 @@ export function createWetAsphaltRoadSystem({
     // Skip planar reflection pass entirely on strictly dry matte roads (Mojave!) for extra FPS headroom
     if (uniforms.uReflectionStrength.value <= 0.005) return;
 
-    // Update soft-blurred puddle planar reflection at half-rate (30Hz) while rendering main scene at 60Hz,
-    // keeping reflections buttery smooth on puddles while reclaiming ~40% GPU frame budget!
-    reflFrameCounter++;
-    if (!forceNextReflection && (reflFrameCounter % 2 !== 0)) return;
-    forceNextReflection = false;
-
     camera.updateMatrixWorld();
     camera.getWorldPosition(camWorldPos);
     camera.getWorldQuaternion(camWorldQuat);
@@ -558,10 +553,17 @@ export function createWetAsphaltRoadSystem({
     virtualCam.updateMatrixWorld();
     virtualCam.updateProjectionMatrix();
 
+    // Always update projection matrix every frame so puddles never strobe/jitter during lateral steering!
     uniforms.uReflectionMatrix.value
       .copy(biasMatrix)
       .multiply(virtualCam.projectionMatrix)
       .multiply(virtualCam.matrixWorldInverse);
+
+    // On mobile viewports update reflection RT every 2nd frame; on desktop render smoothly every frame (zero 30Hz strobe!)
+    reflFrameCounter++;
+    const isMobileVp = getViewportSize().width <= 768;
+    if (!forceNextReflection && isMobileVp && (reflFrameCounter % 2 !== 0)) return;
+    forceNextReflection = false;
 
     // Oblique near-plane clipping (Lengyel 2005) at y = +0.005
     clipPlaneObj.set(worldUp, -0.005);
@@ -599,10 +601,14 @@ export function createWetAsphaltRoadSystem({
     }
 
     const prevTarget = renderer.getRenderTarget();
+    const prevShadowAuto = renderer.shadowMap.autoUpdate;
+    // Pause directional shadow-map re-render during the small inverted planar reflection pass!
+    renderer.shadowMap.autoUpdate = false;
     renderer.setRenderTarget(reflectionRT);
     renderer.clear();
     renderer.render(scene, virtualCam);
     renderer.setRenderTarget(prevTarget);
+    renderer.shadowMap.autoUpdate = prevShadowAuto;
 
     roadMesh.visible = prevRoadVis;
     if (excludeMeshes && excludeMeshes.length) {

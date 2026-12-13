@@ -172,6 +172,8 @@ export function createTrafficArcadeSystem({ THREE, scene, neonColor, audioEngine
     const variant = i % 2;
 
     const body = new THREE.Mesh(bodyGeos[variant], bodyMats[i % bodyMats.length]);
+    body.castShadow = true;
+    body.receiveShadow = true;
     car.add(body);
 
     // 4 wheels tucked into wheel wells
@@ -184,6 +186,8 @@ export function createTrafficArcadeSystem({ THREE, scene, neonColor, audioEngine
     for (const [wx, wy, wz] of wheelOffsets) {
       const wheel = new THREE.Mesh(wheelGeo, wheelMat);
       wheel.position.set(wx, wy, wz);
+      wheel.castShadow = true;
+      wheel.receiveShadow = true;
       car.add(wheel);
     }
 

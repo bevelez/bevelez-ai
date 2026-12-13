@@ -13,6 +13,7 @@ import { StormOpticsShader } from './aether-broadside/atmosphere.js';
 import { createBroadsideSimulation, computeSailTrimMultiplier } from './aether-broadside/systems.js';
 import { createBroadsideAudio } from './aether-broadside/audio.js';
 import { loadGIBake } from './tools/gi-baker/gi_loader.js';
+import { loadGLBQueued, loadTextureQueued } from './engine/afterlight/net-queue.js';
 
 const SUBSYSTEM_IDS = Object.freeze(['boiler', 'sponsons', 'gunDeck', 'rigging', 'propulsor']);
 const BOILER_KEYS = Object.freeze(['propulsion', 'sponsons', 'ordnance']);
@@ -231,7 +232,7 @@ const ui = {
 // ---------------------------------------------------------------------------
 // 2. THREE.JS SCENE, RENDERER & EFFECTCOMPOSER (RenderPass + Bloom + Output)
 // ---------------------------------------------------------------------------
-const isCoarsePointer = Boolean(win.matchMedia?.('(pointer: coarse)')?.matches);
+const isCoarsePointer = Boolean(win.matchMedia?.('(pointer: coarse)')?.matches || /Mobi|Android|iPhone|iPad/i.test(win.navigator?.userAgent || ''));
 
 function getViewportSize() {
   return {
@@ -242,7 +243,7 @@ function getViewportSize() {
 
 const initVp = getViewportSize();
 const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(58, initVp.w / initVp.h, 0.4, 2400);
+const camera = new THREE.PerspectiveCamera(58, initVp.w / initVp.h, 0.5, 2200);
 camera.position.set(0, 26, 162);
 
 const raycaster = new THREE.Raycaster();
@@ -265,7 +266,7 @@ try {
     antialias: true,
     powerPreference: 'high-performance'
   });
-  renderer.setPixelRatio?.(Math.min(Number(win.devicePixelRatio) || 1, 1.5));
+  renderer.setPixelRatio?.(Math.min(Number(win.devicePixelRatio) || 1, isCoarsePointer ? 1.25 : 1.5));
   renderer.setSize?.(initVp.w, initVp.h);
   if (renderer.shadowMap) {
     renderer.shadowMap.enabled = true;
@@ -341,7 +342,7 @@ try {
 // ---------------------------------------------------------------------------
 const sim = createBroadsideSimulation();
 const audio = createBroadsideAudio();
-const ships = createBroadsideWorld({ THREE, scene, renderer, GLTFLoader });
+const ships = createBroadsideWorld({ THREE, scene, renderer, GLTFLoader, loadGLBQueued, loadTextureQueued });
 ships.setObstacles(sim.getObstacles());
 
 // Hydrate pre-baked local ship-space C++ 3-bounce L1 SH probe volume (16x10x24) + deck irradiance

@@ -25,9 +25,9 @@ export function createRoadWorld({ THREE, scene, neonColor, giSystem = null, nano
     skyTopHex: '#02050b',
     skyMidHex: '#030812',
     skyHorizonHex: '#040b18',
-    fogHex: '#050c18',
-    fogDensity: 0.0054,
-    roadColorHex: '#202630',
+    fogHex: '#060f1c',
+    fogDensity: 0.0052,
+    roadColorHex: '#242a35',
     roadRoughness: 0.66,
     roadMetalness: 0.04,
     laneDashes: ['#46d8f0', '#f0a642'],
@@ -35,12 +35,25 @@ export function createRoadWorld({ THREE, scene, neonColor, giSystem = null, nano
     cssCyan: '#00e5ff',
     cssMagenta: '#ffaa22',
     cssBgDeep: '#02050b',
-    ambientLightHex: '#101d32',
-    ambientIntensity: 1.45,
-    horizonLightHex: '#1a6888',
-    horizonIntensity: 0.35,
-    cityRimHex: '#ffa83c',
-    cityRimIntensity: 1.05
+    hemiSkyHex: '#2b5578',
+    hemiGroundHex: '#091018',
+    hemiIntensity: 0.52,
+    sunKeyHex: '#92dcf5',
+    sunKeyIntensity: 2.15,
+    sunKeyDir: [0.18, 0.86, -0.48],
+    rimHex: '#ffaa48',
+    rimIntensity: 0.44,
+    rimDir: [-0.45, 0.35, 0.82],
+    lampPools: {
+      spacing: 12,
+      zPhaseOffset: -3.0,
+      color: '#46d8f4',
+      altColor: '#ffa238',
+      intensity: 48,
+      distance: 26,
+      y: 6.8,
+      xAlternating: 3.4
+    }
   };
 
   // --------------------------------------------------------------------------
@@ -65,24 +78,7 @@ export function createRoadWorld({ THREE, scene, neonColor, giSystem = null, nano
 
   const fanRotors = [];
 
-  // --------------------------------------------------------------------------
-  // 2. SCROLLING OVERHEAD + LOW CURB BULKHEAD POINTLIGHT POOL (72m loop)
-  // --------------------------------------------------------------------------
-  const LIGHT_Z_MIN = -54;
-  const LIGHT_Z_MAX = 18;
-  const LIGHT_SPAN = LIGHT_Z_MAX - LIGHT_Z_MIN; // 72m
-
-  const overheadLights = [
-    { color: 0x22c8e8, x: -2.6, y: 7.05, z: -54, baseIntensity: 56, dist: 28 },
-    { color: 0xffa030, x: 7.2,  y: 1.40, z: -36, baseIntensity: 32, dist: 18 },
-    { color: 0x22c8e8, x: 2.6,  y: 7.05, z: -18, baseIntensity: 56, dist: 28 },
-    { color: 0xff9e2c, x: -7.2, y: 1.40, z: 0,   baseIntensity: 32, dist: 18 }
-  ].map((cfg) => {
-    const light = new THREE.PointLight(cfg.color, cfg.baseIntensity, cfg.dist, 1.85);
-    light.position.set(cfg.x, cfg.y, cfg.z);
-    group.add(light);
-    return { light, baseIntensity: cfg.baseIntensity, baseX: cfg.x };
-  });
+  // Overhead & curb PointLight pools are now synchronized directly to the 12m tile scroll in main.js!
 
   // --------------------------------------------------------------------------
   // 3. DISTANT VANISHING-POINT PORTAL HALO AT Z = -245 (fog: false)
@@ -470,29 +466,29 @@ export function createRoadWorld({ THREE, scene, neonColor, giSystem = null, nano
       }
     }
 
-    // 2. Longitudinal Steel Purlin Stringers tying ribs together along upper ocean-vault shoulders
+    // 2. Longitudinal Steel Purlin Stringers tying ribs together along upper ocean-vault shoulders (11.94m avoids tile seam z-fighting)
     const purlinAngles = [0.16 * Math.PI, 0.32 * Math.PI, 0.68 * Math.PI, 0.84 * Math.PI];
     for (const th of purlinAngles) {
       const p = sampleBorePoint(th, 0.955);
-      const purlin = new THREE.BoxGeometry(0.24, 0.22, 12.0);
+      const purlin = new THREE.BoxGeometry(0.24, 0.22, 11.94);
       purlin.translate(p.x, p.y, 0);
       steelGeos.push(purlin);
     }
 
     // 3. Elevated Beveled Concrete Inspection Curbs along BOTH sides (|x| = 8.45..9.62, y = 0..0.72)
     for (const side of [-1, 1]) {
-      // Main curb walkway block
-      const curbMain = new THREE.BoxGeometry(1.12, 0.64, 12.0);
+      // Main curb walkway block (11.94m prevents coplanar Z end-cap z-fighting between 12m segments!)
+      const curbMain = new THREE.BoxGeometry(1.12, 0.64, 11.94);
       curbMain.translate(side * 9.04, 0.32, 0);
       concreteGeos.push(curbMain);
 
       // Chamfered concrete coping nosing lip
-      const curbTop = new THREE.BoxGeometry(1.18, 0.11, 11.96);
+      const curbTop = new THREE.BoxGeometry(1.18, 0.11, 11.92);
       curbTop.translate(side * 9.02, 0.68, 0);
       concreteGeos.push(curbTop);
 
       // Sloped concrete drainage toe apron along asphalt edge
-      const curbToe = new THREE.BoxGeometry(0.18, 0.16, 12.0);
+      const curbToe = new THREE.BoxGeometry(0.18, 0.16, 11.94);
       curbToe.translate(side * 8.42, 0.08, 0);
       concreteGeos.push(curbToe);
 
@@ -502,15 +498,15 @@ export function createRoadWorld({ THREE, scene, neonColor, giSystem = null, nano
         seam.translate(side * 9.02, 0.735, ez);
         steelGeos.push(seam);
 
-        const drain = new THREE.BoxGeometry(0.32, 0.03, 0.56);
-        drain.translate(side * 8.20, 0.018, ez + 2.0);
+        const drain = new THREE.BoxGeometry(0.32, 0.036, 0.56);
+        drain.translate(side * 8.18, 0.022, ez + 2.0);
         steelGeos.push(drain);
       }
 
       // 4. Tubular Brushed-Stainless Safety Handrail atop both inspection curbs
       // Top & mid continuous tubular stainless rails (r = 0.032)
       for (const ry of [1.22, 1.70]) {
-        const rail = new THREE.CylinderGeometry(0.032, 0.032, 12.0, 8);
+        const rail = new THREE.CylinderGeometry(0.032, 0.032, 11.94, 8);
         rail.rotateX(Math.PI / 2);
         rail.translate(side * 8.64, ry, 0);
         handrailGeos.push(rail);
@@ -532,13 +528,13 @@ export function createRoadWorld({ THREE, scene, neonColor, giSystem = null, nano
         const ty = trayHeights[ti];
         const tx = side * (9.24 + ti * 0.04);
         // Perforated channel tray rail
-        const tray = new THREE.BoxGeometry(0.28, 0.09, 12.0);
+        const tray = new THREE.BoxGeometry(0.28, 0.09, 11.94);
         tray.translate(tx, ty, 0);
         cableTrayGeos.push(tray);
 
         // Twin heavy armored HV conduit pipes resting inside tray
         for (const pOff of [-0.07, 0.07]) {
-          const pipe = new THREE.CylinderGeometry(0.052, 0.052, 12.0, 7);
+          const pipe = new THREE.CylinderGeometry(0.052, 0.052, 11.94, 7);
           pipe.rotateX(Math.PI / 2);
           pipe.translate(tx - side * pOff, ty + 0.085, 0);
           cableTrayGeos.push(pipe);
@@ -654,10 +650,26 @@ export function createRoadWorld({ THREE, scene, neonColor, giSystem = null, nano
       });
     }
 
-    template.add(new THREE.Mesh(mergeSimpleGeometries(THREE, steelGeos), ribSteelMat));
-    template.add(new THREE.Mesh(mergeSimpleGeometries(THREE, cableTrayGeos), cableTrayMat));
-    template.add(new THREE.Mesh(mergeSimpleGeometries(THREE, concreteGeos), curbConcreteMat));
-    template.add(new THREE.Mesh(mergeSimpleGeometries(THREE, handrailGeos), stainlessRailMat));
+    const ribSteelMesh = new THREE.Mesh(mergeSimpleGeometries(THREE, steelGeos), ribSteelMat);
+    ribSteelMesh.castShadow = true;
+    ribSteelMesh.receiveShadow = true;
+    template.add(ribSteelMesh);
+
+    const cableTrayMesh = new THREE.Mesh(mergeSimpleGeometries(THREE, cableTrayGeos), cableTrayMat);
+    cableTrayMesh.castShadow = true;
+    cableTrayMesh.receiveShadow = true;
+    template.add(cableTrayMesh);
+
+    const concreteMesh = new THREE.Mesh(mergeSimpleGeometries(THREE, concreteGeos), curbConcreteMat);
+    concreteMesh.castShadow = true;
+    concreteMesh.receiveShadow = true;
+    template.add(concreteMesh);
+
+    const handrailMesh = new THREE.Mesh(mergeSimpleGeometries(THREE, handrailGeos), stainlessRailMat);
+    handrailMesh.castShadow = true;
+    handrailMesh.receiveShadow = true;
+    template.add(handrailMesh);
+
     template.add(new THREE.Mesh(mergeSimpleGeometries(THREE, lampLensGeos), amberLampMat));
 
     // Grounded localized warm amber service light pools directly on the matte asphalt beside each curb lamp
@@ -666,16 +678,20 @@ export function createRoadWorld({ THREE, scene, neonColor, giSystem = null, nano
       map: warmPoolTex,
       color: new THREE.Color('#ffaa3c'),
       transparent: true,
-      opacity: 0.26,
+      opacity: 0.22,
       blending: THREE.AdditiveBlending,
-      depthWrite: false
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+      polygonOffsetUnits: -2
     });
-    const poolGeo = new THREE.PlaneGeometry(3.2, 4.4);
+    const poolGeo = new THREE.PlaneGeometry(2.8, 4.2);
     poolGeo.rotateX(-Math.PI / 2);
     for (const side of [-1, 1]) {
       for (const lz of [-3.0, 3.0]) {
         const pool = new THREE.Mesh(poolGeo, warmPoolMat);
-        pool.position.set(side * 7.25, 0.014, lz);
+        pool.position.set(side * 6.85, 0.024, lz);
+        pool.renderOrder = 1;
         template.add(pool);
       }
     }
@@ -774,13 +790,20 @@ export function createRoadWorld({ THREE, scene, neonColor, giSystem = null, nano
     clone.traverse((child) => {
       if (!child.isMesh || !child.name) return;
       if (child.name.includes('TunnelFanRotor')) {
+        child.castShadow = true;
+        child.receiveShadow = true;
         fanRotors.push({
           mesh: child,
           dir: child.name.endsWith('_R') ? -1 : 1
         });
       } else if (child.name.includes('TunnelArchLED')) {
+        child.castShadow = false;
+        child.receiveShadow = false;
         child.material = sharedWaveMat;
       } else if (child.material && child.material.isMeshStandardMaterial) {
+        // Outer tunnel shell receives shadows without occluding the overhead directional shaft light!
+        child.castShadow = false;
+        child.receiveShadow = true;
         child.material.roughness = Math.max(child.material.roughness || 0.65, 0.62);
         child.material.metalness = Math.min(child.material.metalness || 0.4, 0.45);
         if (nanoBanana) {
@@ -821,20 +844,7 @@ export function createRoadWorld({ THREE, scene, neonColor, giSystem = null, nano
     const high = metrics?.high || 0;
     const spectrum = metrics?.spectrum;
 
-    // 1. Scroll Overhead & Low Curb Bulkhead PointLight Pool
-    for (let i = 0; i < overheadLights.length; i++) {
-      const entry = overheadLights[i];
-      const light = entry.light;
-      light.position.z += speed * safeDt;
-      if (light.position.z > LIGHT_Z_MAX) {
-        light.position.z -= LIGHT_SPAN;
-      }
-      const z = light.position.z;
-      const env = smoothstep(LIGHT_Z_MIN, LIGHT_Z_MIN + 12, z) * (1 - smoothstep(LIGHT_Z_MAX - 9, LIGHT_Z_MAX, z));
-      light.intensity = entry.baseIntensity * env * (1.0 + bass * 0.22 + bBlend * 0.18);
-    }
-
-    // 2. Spin Twin Axial Jet-Fan Booster Rotors
+    // 1. Spin Twin Axial Jet-Fan Booster Rotors (overhead PointLight pools run phase-locked in main.js)
     if (fanRotors.length > 0) {
       const spinDelta = (5.4 + speed * 0.055 + bBlend * 4.2) * safeDt;
       for (let i = 0; i < fanRotors.length; i++) {

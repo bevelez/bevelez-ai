@@ -6,6 +6,7 @@
 import * as DefaultTHREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { fetchQueued, loadGLBQueued, loadTextureQueued } from '../engine/afterlight/net-queue.js';
 
 const CELL_SIZE = 32;
 
@@ -239,7 +240,7 @@ function clamp(v, lo, hi) {
 async function loadJsonAsset(relBrowserUrl, fallbackPath) {
   if (typeof fetch === 'function') {
     try {
-      const res = await fetch(relBrowserUrl);
+      const res = await fetchQueued(relBrowserUrl);
       if (res && res.ok) return await res.json();
     } catch (_) {
       // Fall through to Node fs fallback for sandboxed verification suites
@@ -456,9 +457,11 @@ function buildRibbonGeometry(THREE, lines, defaultWidth, y) {
   const normals = [];
   const indices = [];
   const halfDefault = defaultWidth * 0.5;
+  let lineIdx = 0;
 
   for (const line of lines || []) {
     if (!line.p || line.p.length < 4) continue;
+    const ly = y + (lineIdx++ % 7) * 0.002;
     const pts = [];
     for (let i = 0; i < line.p.length; i += 2) {
       const wx = line.p[i] * 0.1;
@@ -498,7 +501,7 @@ function buildRibbonGeometry(THREE, lines, defaultWidth, y) {
       const miter = Math.min(2.1, 1.0 / dot) * halfW;
       const ox = nx * miter, oz = nz * miter;
 
-      positions.push(curr[0] + ox, y, curr[1] + oz, curr[0] - ox, y, curr[1] - oz);
+      positions.push(curr[0] + ox, ly, curr[1] + oz, curr[0] - ox, ly, curr[1] - oz);
       normals.push(0, 1, 0, 0, 1, 0);
 
       if (i > 0) {
@@ -616,13 +619,12 @@ export async function createPirateWorld({ THREE: InjectedTHREE, scene, renderer 
     }
   };
 
-  // Shared 2K WebP PBR texture & PMREM loader helpers (safe in headless mocks)
+  // Shared 2K WebP PBR texture & PMREM loader helpers via global 503-proof queue (safe in headless mocks)
   const canLoadWebGLAssets = Boolean(
     typeof THREE.TextureLoader === 'function' &&
     (renderer?.capabilities || typeof document !== 'undefined')
   );
   const maxAniso = Math.min(8, renderer?.capabilities?.getMaxAnisotropy?.() || 4);
-  const texLoader = canLoadWebGLAssets ? new THREE.TextureLoader() : null;
 
   function makeNeutralTex(r, g, b, a = 255) {
     if (typeof THREE.DataTexture !== 'function') return null;
@@ -631,48 +633,21 @@ export async function createPirateWorld({ THREE: InjectedTHREE, scene, renderer 
     return dt;
   }
 
-  const texQueue = [];
-  let texInFlight = 0;
-  function pumpTexQueue() {
-    if (!texLoader) return;
-    while (texInFlight < 4 && texQueue.length > 0) {
-      const job = texQueue.shift();
-      texInFlight++;
-      texLoader.load(
-        job.url,
-        (loaded) => {
-          job.tex.image = loaded.image;
-          job.tex.needsUpdate = true;
-          if (job.onLoad) job.onLoad(job.tex);
-          texInFlight--;
-          pumpTexQueue();
-        },
-        undefined,
-        () => {
-          texInFlight--;
-          if (job.retries < 2) {
-            job.retries++;
-            setTimeout(() => { texQueue.push(job); pumpTexQueue(); }, 120 * job.retries);
-          }
-          pumpTexQueue();
-        }
-      );
-    }
-  }
-
   function loadPbrTex(url, { srgb = false, flipY = true, wrap = THREE.RepeatWrapping, rx = 1, ry = 1, onLoad } = {}) {
-    if (!texLoader || typeof THREE.Texture !== 'function') return null;
-    const tex = new THREE.Texture();
-    tex.wrapS = wrap;
-    tex.wrapT = wrap;
+    if (!canLoadWebGLAssets || typeof THREE.Texture !== 'function') return null;
+    const tex = loadTextureQueued(url, {
+      srgb,
+      flipY,
+      wrapS: wrap,
+      wrapT: wrap,
+      anisotropy: maxAniso,
+      onLoad: (loaded) => {
+        if (rx !== 1 || ry !== 1) loaded.repeat.set(rx, ry);
+        loaded.needsUpdate = true;
+        if (onLoad) onLoad(loaded);
+      },
+    });
     if (rx !== 1 || ry !== 1) tex.repeat.set(rx, ry);
-    tex.flipY = flipY;
-    tex.anisotropy = maxAniso;
-    if (srgb && 'colorSpace' in tex && THREE.SRGBColorSpace) {
-      tex.colorSpace = THREE.SRGBColorSpace;
-    }
-    texQueue.push({ url, tex, onLoad, retries: 0 });
-    pumpTexQueue();
     return tex;
   }
 
@@ -686,10 +661,13 @@ export async function createPirateWorld({ THREE: InjectedTHREE, scene, renderer 
   ) {
     const pmremGen = new THREE.PMREMGenerator(renderer);
     pmremGen.compileEquirectangularShader?.();
-    texLoader.load(
-      './assets/classics-v2/tex/storm_ocean_sky.webp',
-      (skyTex) => {
-        if ('colorSpace' in skyTex && THREE.SRGBColorSpace) skyTex.colorSpace = THREE.SRGBColorSpace;
+    loadTextureQueued('./assets/classics-v2/tex/storm_ocean_sky.webp', {
+      srgb: true,
+      flipY: true,
+      wrapS: THREE.ClampToEdgeWrapping,
+      wrapT: THREE.ClampToEdgeWrapping,
+      anisotropy: maxAniso,
+      onLoad: (skyTex) => {
         if (THREE.EquirectangularReflectionMapping !== undefined) {
           skyTex.mapping = THREE.EquirectangularReflectionMapping;
         }
@@ -700,9 +678,8 @@ export async function createPirateWorld({ THREE: InjectedTHREE, scene, renderer 
         skyTex.dispose?.();
         pmremGen.dispose?.();
       },
-      undefined,
-      () => { pmremGen.dispose?.(); }
-    );
+      onError: () => { pmremGen.dispose?.(); },
+    });
   }
 
   // Shared 2K WebP PBR sets
@@ -1023,7 +1000,7 @@ export async function createPirateWorld({ THREE: InjectedTHREE, scene, renderer 
     uTime: { value: 0 },
   };
   const skyDome = new THREE.Mesh(
-    new THREE.SphereGeometry(24000, 40, 24),
+    new THREE.SphereGeometry(12000, 40, 24),
     new THREE.ShaderMaterial({
       uniforms: skyUniforms,
       side: THREE.BackSide,
@@ -1367,8 +1344,8 @@ export async function createPirateWorld({ THREE: InjectedTHREE, scene, renderer 
       roughness: 0.92,
       metalness: 0.06,
       polygonOffset: true,
-      polygonOffsetFactor: -order * 0.05,
-      polygonOffsetUnits: -order * 3,
+      polygonOffsetFactor: -order * 0.08,
+      polygonOffsetUnits: -order * 4,
       ...extra,
     });
 
@@ -1389,10 +1366,10 @@ export async function createPirateWorld({ THREE: InjectedTHREE, scene, renderer 
     return m;
   };
 
-  addPolygonLayer(bundle.wetland, flatLayerMat('#132332', 1), 0.03);
-  addPolygonLayer(bundle.parks, flatLayerMat('#142a2d', 2), 0.06);
+  addPolygonLayer(bundle.wetland, flatLayerMat('#132332', 1), 0.02);
+  addPolygonLayer(bundle.parks, flatLayerMat('#142a2d', 2), 0.05);
   if (bundle.aero) {
-    addPolygonLayer(bundle.aero.aprons, applyWetAsphaltShader(flatLayerMat('#1b1933', 3), 0.65), 0.08);
+    addPolygonLayer(bundle.aero.aprons, applyWetAsphaltShader(flatLayerMat('#1b1933', 4), 0.65), 0.09);
   }
 
   // Shimmering neon-dusk Bay & Shoreline Lake water
@@ -1409,8 +1386,8 @@ export async function createPirateWorld({ THREE: InjectedTHREE, scene, renderer 
       const waterMat = new THREE.ShaderMaterial({
         uniforms: waterUniforms,
         polygonOffset: true,
-        polygonOffsetFactor: -0.15,
-        polygonOffsetUnits: -8,
+        polygonOffsetFactor: -0.25,
+        polygonOffsetUnits: -12,
         vertexShader: `
           varying vec3 vWPos;
           void main() {
@@ -1434,14 +1411,15 @@ export async function createPirateWorld({ THREE: InjectedTHREE, scene, renderer 
         `,
       });
       const waterMesh = new THREE.Mesh(waterGeo, waterMat);
-      waterMesh.position.y = 0.09;
+      waterMesh.position.y = 0.095;
       group.add(waterMesh);
     }
   }
 
-  // Streets & arterials with bold graphic curb casings
+  // Streets & arterials with bold graphic curb casings (strictly separated Y & polygonOffset orders)
   const ROAD_W = { mw: 13, mwl: 8, tr: 12, trl: 7, pr: 13, prl: 7, se: 10.5, sel: 6, te: 8.5, tel: 6, re: 6.5, pe: 4.0, cy: 2.4 };
   const ROAD_ORDER = ['cy', 'pe', 're', 'tel', 'te', 'sel', 'se', 'prl', 'pr', 'trl', 'tr', 'mwl', 'mw'];
+  const ROAD_SURFACE_Y = {};
   const ROAD_PALETTE = {
     re: ['#1f1c38', '#2d2850'],
     te: ['#221f3d', '#352e5e'],
@@ -1462,40 +1440,42 @@ export async function createPirateWorld({ THREE: InjectedTHREE, scene, renderer 
     const palKey = ROAD_PALETTE[c] ? c : c.replace(/l$/, '');
     const [fillHex, caseHex] = ROAD_PALETTE[palKey] || ROAD_PALETTE.re;
     const w = ROAD_W[c] || 7;
-    const y = 0.12 + idx * 0.032;
+    const y = 0.15 + idx * 0.035;
+    ROAD_SURFACE_Y[c] = y + 0.02;
     if (c !== 'cy') {
-      group.add(new THREE.Mesh(buildRibbonGeometry(THREE, lines, w + 1.8, y), flatLayerMat(caseHex, 4 + idx * 2)));
+      group.add(new THREE.Mesh(buildRibbonGeometry(THREE, lines, w + 1.8, y), flatLayerMat(caseHex, 8 + idx * 2)));
     }
     const puddleAmt = c === 'cy' ? 0.55 : 1.0;
     group.add(
       new THREE.Mesh(
-        buildRibbonGeometry(THREE, lines, w, y + 0.015),
-        applyWetAsphaltShader(flatLayerMat(fillHex, 5 + idx * 2, { roughness: 0.78 }), puddleAmt)
+        buildRibbonGeometry(THREE, lines, w, y + 0.02),
+        applyWetAsphaltShader(flatLayerMat(fillHex, 9 + idx * 2, { roughness: 0.78 }), puddleAmt)
       )
     );
   });
 
   if (bundle.streams && bundle.streams.length) {
-    group.add(new THREE.Mesh(buildRibbonGeometry(THREE, bundle.streams, 3.6, 0.08), flatLayerMat('#113a62', 3, { emissive: 0x072540, emissiveIntensity: 0.45 })));
+    group.add(new THREE.Mesh(buildRibbonGeometry(THREE, bundle.streams, 3.6, 0.07), flatLayerMat('#113a62', 3, { emissive: 0x072540, emissiveIntensity: 0.45 })));
   }
   if (bundle.rail && bundle.rail.length) {
-    group.add(new THREE.Mesh(buildRibbonGeometry(THREE, bundle.rail, 3.6, 0.58), flatLayerMat('#3a335c', 30, { metalness: 0.4, roughness: 0.5 })));
+    group.add(new THREE.Mesh(buildRibbonGeometry(THREE, bundle.rail, 3.6, 0.65), flatLayerMat('#3a335c', 36, { metalness: 0.4, roughness: 0.5 })));
   }
   if (bundle.aero) {
     if (bundle.aero.taxiways && bundle.aero.taxiways.length) {
-      group.add(new THREE.Mesh(buildRibbonGeometry(THREE, bundle.aero.taxiways, 22, 0.10), applyWetAsphaltShader(flatLayerMat('#201d38', 3), 0.65)));
+      group.add(new THREE.Mesh(buildRibbonGeometry(THREE, bundle.aero.taxiways, 22, 0.11), applyWetAsphaltShader(flatLayerMat('#201d38', 6), 0.65)));
     }
     if (bundle.aero.runways && bundle.aero.runways.length) {
       const rw = bundle.aero.runways.map((r) => ({ ...r, w: (r.w || 6) * 10 }));
-      group.add(new THREE.Mesh(buildRibbonGeometry(THREE, rw, 60, 0.11), applyWetAsphaltShader(flatLayerMat('#262342', 4), 0.70)));
+      group.add(new THREE.Mesh(buildRibbonGeometry(THREE, rw, 60, 0.13), applyWetAsphaltShader(flatLayerMat('#262342', 7), 0.70)));
     }
   }
 
-  // Arterial glowing center dashes & warm-amber/cyan streetlamp halos
+  // Arterial glowing center dashes aligned cleanly above each road class (zero coplanar rail/road z-fighting)
   {
     const dashPositions = [];
     for (const r of bundle.roads || []) {
       if (!['pr', 'se', 'te', 'tr', 'mw'].includes(r.c)) continue;
+      const dashY = (ROAD_SURFACE_Y[r.c] ?? 0.45) + 0.04;
       const p = r.p;
       let carry = 4;
       for (let i = 2; i < p.length; i += 2) {
@@ -1508,15 +1488,20 @@ export async function createPirateWorld({ THREE: InjectedTHREE, scene, renderer 
         if (len < 1) continue;
         for (; carry < len; carry += 11) {
           const t = carry / len;
-          dashPositions.push(x0 + dx * t, 0.58, z0 + dz * t, Math.atan2(-dz, dx));
+          dashPositions.push(x0 + dx * t, dashY, z0 + dz * t, Math.atan2(-dz, dx));
         }
         carry -= len;
       }
     }
     const dashCount = Math.min(12000, Math.floor(dashPositions.length / 4));
     if (dashCount > 0) {
-      const dashGeo = new THREE.BoxGeometry(2.8, 0.04, 0.18);
-      const dashMat = new THREE.MeshBasicMaterial({ color: 0xffb347 });
+      const dashGeo = new THREE.BoxGeometry(2.8, 0.036, 0.18);
+      const dashMat = new THREE.MeshBasicMaterial({
+        color: 0xffb347,
+        polygonOffset: true,
+        polygonOffsetFactor: -1,
+        polygonOffsetUnits: -6,
+      });
       const dashMesh = new THREE.InstancedMesh(dashGeo, dashMat, dashCount);
       const m4 = new THREE.Matrix4();
       const q = new THREE.Quaternion();
@@ -2088,8 +2073,8 @@ export async function createPirateWorld({ THREE: InjectedTHREE, scene, renderer 
       try {
         const treeLoader = new GLTFLoader();
         const [palmGltf, oakGltf] = await Promise.all([
-          treeLoader.loadAsync('./assets/night-drive-v2/models/la_palm_tree.glb'),
-          treeLoader.loadAsync('./assets/temple-v2/models/courtyard_tree.glb'),
+          loadGLBQueued(treeLoader, './assets/night-drive-v2/models/la_palm_tree.glb'),
+          loadGLBQueued(treeLoader, './assets/temple-v2/models/courtyard_tree.glb'),
         ]);
 
         const palmList = palmSpots.filter((s) => !s.isOak);
@@ -2424,7 +2409,7 @@ export async function createPirateWorld({ THREE: InjectedTHREE, scene, renderer 
     if (canLoadWebGLAssets && typeof GLTFLoader === 'function') {
       try {
         const galleonLoader = new GLTFLoader();
-        const gltf = await galleonLoader.loadAsync('./assets/wave3-v2/models/cursed_galleon.glb');
+        const gltf = await loadGLBQueued(galleonLoader, './assets/wave3-v2/models/cursed_galleon.glb');
         const gWoodAlb = loadPbrTex('./assets/classics-v2/tex/airship_mahogany_planks.webp', { srgb: true, flipY: false });
         const gWoodN = loadPbrTex('./assets/classics-v2/tex/airship_mahogany_planks-n.webp', { srgb: false, flipY: false });
         const gWoodR = loadPbrTex('./assets/classics-v2/tex/airship_mahogany_planks-r.webp', { srgb: false, flipY: false });

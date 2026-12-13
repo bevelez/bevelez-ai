@@ -4,6 +4,7 @@
 
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { loadGLBQueued, loadTextureQueued } from '../engine/afterlight/net-queue.js';
 
 const V2_MODEL_BASE = './assets/vehicles-v2/models/';
 const V2_TEX_BASE = './assets/wave1-v2/tex/';
@@ -21,80 +22,10 @@ export function createBlackAsphaltV2Assets(renderer, { onSkyReady = null } = {})
   const maxAniso = Math.min(8, renderer?.capabilities?.getMaxAnisotropy?.() || 4);
   const gltfLoader = new GLTFLoader();
 
-  // --- Concurrency-Limited Deduplicated Image Loader ---
-  const MAX_CONCURRENT = 4;
-  let inFlight = 0;
-  const queue = [];
-  const imageCache = new Map(); // filename -> { img, failed, listeners[] }
-
-  function pumpQueue() {
-    while (inFlight < MAX_CONCURRENT && queue.length > 0) {
-      const job = queue.shift();
-      inFlight++;
-      runImageJob(job);
-    }
-  }
-
-  function runImageJob(job) {
-    const img = new Image();
-    img.crossOrigin = 'anonymous';
-    img.onload = () => {
-      inFlight--;
-      const entry = imageCache.get(job.filename);
-      if (entry) {
-        entry.img = img;
-        const cbs = entry.listeners.splice(0);
-        for (const cb of cbs) cb(img, null);
-      }
-      pumpQueue();
-    };
-    img.onerror = () => {
-      inFlight--;
-      if (job.attempt < 3) {
-        setTimeout(() => {
-          queue.push({ filename: job.filename, attempt: job.attempt + 1 });
-          pumpQueue();
-        }, 160 * (job.attempt + 1));
-      } else {
-        const entry = imageCache.get(job.filename);
-        if (entry) {
-          entry.failed = true;
-          const cbs = entry.listeners.splice(0);
-          for (const cb of cbs) cb(null, new Error(`Failed to load ${job.filename}`));
-        }
-        console.warn(`[Black Asphalt v2] Texture load failed: ${job.filename}`);
-      }
-      pumpQueue();
-    };
-    img.src = V2_TEX_BASE + job.filename;
-  }
-
-  function requestImage(filename, cb) {
-    let entry = imageCache.get(filename);
-    if (entry) {
-      if (entry.img) cb(entry.img, null);
-      else if (entry.failed) cb(null, new Error(`Failed: ${filename}`));
-      else entry.listeners.push(cb);
-      return;
-    }
-    entry = { img: null, failed: false, listeners: [cb] };
-    imageCache.set(filename, entry);
-    queue.push({ filename, attempt: 0 });
-    pumpQueue();
-  }
-
-  // Track critical asset completion for clean frame-0 verification
+  // Track critical asset completion (all WebPs + GLBs share global max-4 / 5x-retry net-queue)
   const pendingPromises = [];
   const createdTextures = [];
   const createdFallbacks = [];
-
-  function trackImagePromise(filename) {
-    const p = new Promise((resolve) => {
-      requestImage(filename, () => resolve());
-    });
-    pendingPromises.push(p);
-    return p;
-  }
 
   // Creates a WebGL2-safe THREE.Texture (leaves image unset until WebP arrives -> zero texStorage2D mismatch!)
   function createQueuedTexture(filename, {
@@ -106,28 +37,28 @@ export function createBlackAsphaltV2Assets(renderer, { onSkyReady = null } = {})
     repeatY = 1,
     onLoad = null
   } = {}) {
-    const tex = new THREE.Texture();
-    tex.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
-    tex.flipY = flipY;
-    tex.wrapS = wrapS;
-    tex.wrapT = wrapT;
-    tex.repeat.set(repeatX, repeatY);
-    tex.anisotropy = maxAniso;
-    tex.generateMipmaps = true;
-    tex.minFilter = THREE.LinearMipmapLinearFilter;
-    tex.magFilter = THREE.LinearFilter;
-    createdTextures.push(tex);
-
-    const p = new Promise((resolve) => {
-      requestImage(filename, (img) => {
-        if (img) {
-          tex.image = img;
-          tex.needsUpdate = true;
-          if (onLoad) onLoad(tex);
-        }
-        resolve(tex);
-      });
+    let resolveP;
+    const p = new Promise((resolve) => { resolveP = resolve; });
+    const tex = loadTextureQueued(V2_TEX_BASE + filename, {
+      srgb,
+      flipY,
+      wrapS,
+      wrapT,
+      anisotropy: maxAniso,
+      generateMipmaps: true,
+      minFilter: THREE.LinearMipmapLinearFilter,
+      magFilter: THREE.LinearFilter,
+      onLoad: (t) => {
+        if (onLoad) onLoad(t);
+        resolveP(t);
+      },
+      onError: () => {
+        console.warn(`[Black Asphalt v2] Texture load failed: ${filename}`);
+        resolveP(tex);
+      }
     });
+    tex.repeat.set(repeatX, repeatY);
+    createdTextures.push(tex);
     pendingPromises.push(p);
     return tex;
   }
@@ -229,29 +160,15 @@ export function createBlackAsphaltV2Assets(renderer, { onSkyReady = null } = {})
   function loadGLB(filename) {
     if (glbPromises.has(filename)) return glbPromises.get(filename);
     const url = V2_MODEL_BASE + filename;
-    const p = new Promise((resolve, reject) => {
-      let attempt = 0;
-      const tryLoad = () => {
-        gltfLoader.load(
-          url,
-          (gltf) => {
-            glbCache.set(filename, gltf);
-            resolve(gltf);
-          },
-          undefined,
-          (err) => {
-            attempt++;
-            if (attempt <= 2) {
-              setTimeout(tryLoad, 180 * attempt);
-            } else {
-              console.error(`[Black Asphalt v2] Failed to load GLB ${url}:`, err);
-              reject(err);
-            }
-          }
-        );
-      };
-      tryLoad();
-    });
+    const p = loadGLBQueued(gltfLoader, url)
+      .then((gltf) => {
+        glbCache.set(filename, gltf);
+        return gltf;
+      })
+      .catch((err) => {
+        console.error(`[Black Asphalt v2] Failed to load GLB ${url}:`, err);
+        throw err;
+      });
     glbPromises.set(filename, p);
     pendingPromises.push(p.catch(() => null));
     return p;

@@ -42,33 +42,33 @@ const AutoExposureShader = {
     varying vec2 vUv;
 
     void main() {
-      // Center-weighted 5x5 grid geometric-mean log luminance (zero CPU stall!)
+      // Center-weighted 7x7 grid geometric-mean log luminance (smooth, zero flicker/pumping!)
       float logSum = 0.0;
       float wSum = 0.0;
-      for (int y = 0; y < 5; y++) {
-        for (int x = 0; x < 5; x++) {
-          vec2 suv = vec2((float(x) + 0.5) / 5.0, (float(y) + 0.5) / 5.0);
+      for (int y = 0; y < 7; y++) {
+        for (int x = 0; x < 7; x++) {
+          vec2 suv = vec2((float(x) + 0.5) / 7.0, (float(y) + 0.5) / 7.0);
           vec3 c = texture2D(tSceneHDR, suv).rgb;
-          // Clamp extreme outliers so solar disk never blacks out the viewport
+          // Tight outlier clamp prevents solar disk / specular glints from flickering exposure
           float lum = dot(max(c, vec3(0.0)), vec3(0.2126, 0.7152, 0.0722));
           float w = 1.40 - length(suv - vec2(0.5));
-          logSum += log(clamp(lum, 0.032, 7.5)) * w;
+          logSum += log(clamp(lum, 0.045, 3.0)) * w;
           wSum += w;
         }
       }
       float avgLum = exp(logSum / max(wSum, 1e-4));
-      // Account for cloud-deck penetration flash so iris contracts realistically as you pierce sunlit clouds
-      float effectiveLum = avgLum + uCloudFlash * 0.55;
-      // Calibrated middle-grey key: deep obsidian orbital space (0.18) -> sunlit canyon carving (0.26)
+      // Account for cloud-deck penetration flash so iris contracts smoothly as you pierce sunlit clouds
+      float effectiveLum = avgLum + uCloudFlash * 0.42;
+      // Calibrated middle-grey key: deep obsidian orbital space (0.18) -> sunlit canyon carving (0.25)
       float orbitT = smoothstep(0.30, 0.90, uAltitude);
-      float targetKey = mix(0.26, 0.18, orbitT);
-      float maxExp = mix(1.18, 1.04, orbitT);
-      float desiredExp = clamp(targetKey / max(effectiveLum, 0.085), 0.70, maxExp);
+      float targetKey = mix(0.25, 0.18, orbitT);
+      float maxExp = mix(1.14, 1.04, orbitT);
+      float desiredExp = clamp(targetKey / max(effectiveLum, 0.095), 0.78, maxExp);
 
       float prevExp = texture2D(tPrevExp, vec2(0.5)).r;
       if (!(prevExp > 0.1 && prevExp < 5.0)) prevExp = desiredExp;
-      // Rapid pupil constriction into blinding clouds (3.6/s), smooth dilation into canyon shadow & orbit (1.35/s)
-      float adaptSpeed = (desiredExp < prevExp) ? 3.60 : 1.35;
+      // Smooth flicker-free adaptation (never pumps during fast canyon turns!)
+      float adaptSpeed = (desiredExp < prevExp) ? 1.65 : 0.90;
       float adapted = (uInit > 0.5)
         ? desiredExp
         : mix(prevExp, desiredExp, clamp(1.0 - exp(-uDt * adaptSpeed), 0.0, 1.0));
@@ -427,7 +427,8 @@ class ThermosphereGame {
       powerPreference: 'high-performance',
       stencil: false,
     });
-    this.targetDpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    const isMobile = window.matchMedia?.('(pointer: coarse)')?.matches || /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent);
+    this.targetDpr = Math.min(window.devicePixelRatio || 1, isMobile ? 1.25 : 1.5);
     this.renderer.setPixelRatio(this.targetDpr);
     this.renderer.setSize(window.innerWidth, window.innerHeight);
     // Single linear-HDR tone mapping happens exclusively in ScreenFXShader!

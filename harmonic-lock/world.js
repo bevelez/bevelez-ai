@@ -123,7 +123,7 @@ const SHARD_POOL_SIZE = 96;
 const BOLT_POOL_SIZE = 64;
 const WAKE_SEGMENTS = 16;
 
-export function createHarmonicWorld({ THREE, scene, renderer = null }) {
+export function createHarmonicWorld({ THREE, scene, renderer = null, loadTextureQueued = null }) {
   if (!THREE) {
     throw new Error('createHarmonicWorld requires { THREE, scene }');
   }
@@ -135,14 +135,24 @@ export function createHarmonicWorld({ THREE, scene, renderer = null }) {
   const sdfHorizon = createSdfHorizonSystem({ THREE, scene });
   let pmremEnv = createSynestheticPmrem({ THREE, scene, renderer });
 
-  // Verified 2K WebP brushed titanium micro-normal & roughness maps (keeps deep obsidian-sapphire metallic albedo!)
+  // Verified 2K WebP brushed titanium micro-normal & roughness maps via 503-proof queue
   const brushedPBR = (() => {
     if (typeof THREE.TextureLoader !== 'function' || (!renderer?.capabilities && typeof document === 'undefined')) {
       return {};
     }
-    const loader = new THREE.TextureLoader();
     const maxAniso = Math.min(8, renderer?.capabilities?.getMaxAnisotropy?.() || 4);
+    const loader = typeof loadTextureQueued === 'function' ? null : new THREE.TextureLoader();
     const loadTex = (url) => {
+      if (typeof loadTextureQueued === 'function') {
+        const t = loadTextureQueued(url, {
+          srgb: false,
+          wrapS: THREE.RepeatWrapping,
+          wrapT: THREE.RepeatWrapping,
+          anisotropy: maxAniso,
+        });
+        t.repeat.set(2.5, 2.5);
+        return t;
+      }
       const t = loader.load(url, undefined, undefined, () => {});
       t.wrapS = t.wrapT = THREE.RepeatWrapping;
       t.repeat.set(2.5, 2.5);

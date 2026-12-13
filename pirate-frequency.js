@@ -11,6 +11,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { createPirateWorld } from './pirate-frequency/world.js';
 import { createCourierPlayer } from './pirate-frequency/player.js';
 import { createPirateAudio } from './pirate-frequency/audio.js';
+import { loadTextureQueued } from './engine/afterlight/net-queue.js';
 
 const RUN_DURATION_SEC = 180.0;
 const ZONE_TRIGGER_RADIUS_M = 14.0;
@@ -125,8 +126,8 @@ const ui = {
 // ---------------------------------------------------------------------------
 // 2. THREE.JS SCENE, RENDERER & EFFECTCOMPOSER (BLOOM + INK/SPEED + OUTPUT)
 // ---------------------------------------------------------------------------
-const isCoarsePointer = Boolean(win.matchMedia?.('(pointer: coarse)')?.matches);
-const MAX_DPR = 1.5;
+const isCoarsePointer = Boolean(win.matchMedia?.('(pointer: coarse)')?.matches || /Mobi|Android|iPhone|iPad/i.test(win.navigator?.userAgent || ''));
+const MAX_DPR = isCoarsePointer ? 1.25 : 1.5;
 const getCappedDpr = () => Math.min(Number(win.devicePixelRatio) || 1, MAX_DPR);
 const getViewportSize = () => ({
   w: Math.max(1, Number(win.innerWidth) || 1440),
@@ -137,7 +138,7 @@ const { w: initW, h: initH } = getViewportSize();
 const initDpr = getCappedDpr();
 
 const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(64, initW / initH, 0.35, 32000);
+const camera = new THREE.PerspectiveCamera(64, initW / initH, 0.5, 16000);
 camera.position.set(-75, 18, 565);
 
 const renderer = new THREE.WebGLRenderer({
@@ -423,7 +424,7 @@ try {
 // 3. SUBSYSTEM INSTANTIATION (AUDIO + PLAYER + WORLD)
 // ---------------------------------------------------------------------------
 const audio = createPirateAudio();
-const player = createCourierPlayer({ THREE, scene });
+const player = createCourierPlayer({ THREE, scene, loadTextureQueued });
 let world = null;
 
 // ---------------------------------------------------------------------------

@@ -4,6 +4,7 @@
 
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { loadGLBQueued, loadTextureQueued } from '../engine/afterlight/net-queue.js';
 
 const V2_TEX_BASE = './assets/wave1-v2/tex/';
 const V2_MODEL_BASE = './assets/vehicles-v2/models/';
@@ -21,64 +22,7 @@ export function createRedlineV2Assets(renderer) {
   const maxAniso = Math.min(8, renderer?.capabilities?.getMaxAnisotropy?.() || 4);
   const gltfLoader = new GLTFLoader();
 
-  // Deduplicated concurrency-limited image loader (max 4 in-flight, 3 retries)
-  const MAX_CONCURRENT = 4;
-  let activeCount = 0;
-  const queue = [];
-  const imageCache = new Map(); // filename -> { img, listeners[], failed }
-
-  function pump() {
-    while (activeCount < MAX_CONCURRENT && queue.length > 0) {
-      const job = queue.shift();
-      activeCount++;
-      startJob(job);
-    }
-  }
-
-  function startJob(job) {
-    const img = new Image();
-    img.crossOrigin = 'anonymous';
-    img.onload = () => {
-      activeCount--;
-      const entry = imageCache.get(job.filename);
-      if (entry) {
-        entry.img = img;
-        const cbs = entry.listeners.splice(0);
-        for (let i = 0; i < cbs.length; i++) cbs[i](img);
-      }
-      pump();
-    };
-    img.onerror = () => {
-      activeCount--;
-      if (job.attempt < 3) {
-        setTimeout(() => {
-          queue.push({ filename: job.filename, attempt: job.attempt + 1 });
-          pump();
-        }, 160 * (job.attempt + 1));
-      } else {
-        const entry = imageCache.get(job.filename);
-        if (entry) entry.failed = true;
-        console.warn(`[Redline v2] Texture failed to load: ${job.filename}`);
-      }
-      pump();
-    };
-    img.src = V2_TEX_BASE + job.filename;
-  }
-
-  function requestImage(filename, cb) {
-    let entry = imageCache.get(filename);
-    if (entry) {
-      if (entry.img) cb(entry.img);
-      else if (!entry.failed) entry.listeners.push(cb);
-      return;
-    }
-    entry = { img: null, listeners: [cb], failed: false };
-    imageCache.set(filename, entry);
-    queue.push({ filename, attempt: 0 });
-    pump();
-  }
-
-  // Track readiness across all textures + GLBs for clean inspection & zero-pop swaps
+  // Track readiness across all textures + GLBs (routed through global max-4 / 5x-retry net-queue)
   const readyPromises = [];
   const status = {
     texturesLoaded: 0,
@@ -104,26 +48,28 @@ export function createRedlineV2Assets(renderer) {
     onLoad = null
   } = {}) {
     status.texturesTotal++;
-    const tex = new THREE.Texture();
-    tex.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
-    tex.flipY = flipY;
-    tex.wrapS = wrapS;
-    tex.wrapT = wrapT;
-    tex.repeat.set(repeatX, repeatY);
-    tex.anisotropy = maxAniso;
-    tex.generateMipmaps = true;
-    tex.minFilter = THREE.LinearMipmapLinearFilter;
-    tex.magFilter = THREE.LinearFilter;
-
-    const p = new Promise((resolve) => {
-      requestImage(filename, (img) => {
-        tex.image = img;
-        tex.needsUpdate = true;
+    let resolveP;
+    const p = new Promise((resolve) => { resolveP = resolve; });
+    const tex = loadTextureQueued(V2_TEX_BASE + filename, {
+      srgb,
+      flipY,
+      wrapS,
+      wrapT,
+      anisotropy: maxAniso,
+      generateMipmaps: true,
+      minFilter: THREE.LinearMipmapLinearFilter,
+      magFilter: THREE.LinearFilter,
+      onLoad: (t) => {
         status.texturesLoaded++;
-        if (onLoad) onLoad(tex, img);
-        resolve(tex);
-      });
+        if (onLoad) onLoad(t, t.image);
+        resolveP(t);
+      },
+      onError: () => {
+        console.warn(`[Redline v2] Texture failed to load: ${filename}`);
+        resolveP(tex);
+      }
     });
+    tex.repeat.set(repeatX, repeatY);
     readyPromises.push(p);
     return tex;
   }
@@ -142,23 +88,27 @@ export function createRedlineV2Assets(renderer) {
     const placeholder = makePlaceholder1x1(placeholderRgba, srgb);
     const uniform = { value: placeholder };
 
-    const p = new Promise((resolve) => {
-      requestImage(filename, (img) => {
-        const tex = new THREE.Texture(img);
-        tex.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
-        tex.flipY = flipY;
-        tex.wrapS = wrapS;
-        tex.wrapT = wrapT;
-        tex.anisotropy = maxAniso;
-        tex.generateMipmaps = true;
-        tex.minFilter = THREE.LinearMipmapLinearFilter;
-        tex.magFilter = THREE.LinearFilter;
-        tex.needsUpdate = true;
+    let resolveP;
+    const p = new Promise((resolve) => { resolveP = resolve; });
+    loadTextureQueued(V2_TEX_BASE + filename, {
+      srgb,
+      flipY,
+      wrapS,
+      wrapT,
+      anisotropy: maxAniso,
+      generateMipmaps: true,
+      minFilter: THREE.LinearMipmapLinearFilter,
+      magFilter: THREE.LinearFilter,
+      onLoad: (tex) => {
         uniform.value = tex;
         status.texturesLoaded++;
-        if (onLoad) onLoad(tex, img);
-        resolve(tex);
-      });
+        if (onLoad) onLoad(tex, tex.image);
+        resolveP(tex);
+      },
+      onError: () => {
+        console.warn(`[Redline v2] Texture failed to load: ${filename}`);
+        resolveP(placeholder);
+      }
     });
     readyPromises.push(p);
     return { uniform, promise: p, placeholder };
@@ -251,23 +201,18 @@ export function createRedlineV2Assets(renderer) {
     }),
   };
 
-  // --- 4. Blender 4.5 GLB Models ---
+  // --- 4. Blender 4.5 GLB Models (via global queued 503-retry pipeline) ---
   function loadGLB(filename, flagKey) {
-    const p = new Promise((resolve) => {
-      gltfLoader.load(
-        V2_MODEL_BASE + filename,
-        (gltf) => {
-          status.modelsLoaded++;
-          status[flagKey] = true;
-          resolve(gltf);
-        },
-        undefined,
-        (err) => {
-          console.warn(`[Redline v2] Failed loading ${filename}:`, err);
-          resolve(null);
-        }
-      );
-    });
+    const p = loadGLBQueued(gltfLoader, V2_MODEL_BASE + filename)
+      .then((gltf) => {
+        status.modelsLoaded++;
+        status[flagKey] = true;
+        return gltf;
+      })
+      .catch((err) => {
+        console.warn(`[Redline v2] Failed loading ${filename}:`, err);
+        return null;
+      });
     readyPromises.push(p);
     return p;
   }

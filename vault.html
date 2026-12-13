@@ -635,21 +635,71 @@
 
     @media (max-width: 860px) {
       .page-shell {
-        padding: 18px 20px 64px;
+        padding: max(14px, env(safe-area-inset-top)) 16px max(56px, env(safe-area-inset-bottom));
+        gap: 10px;
+      }
+      .header {
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px 12px;
+      }
+      .brand {
+        gap: 8px;
+        min-width: 0;
+      }
+      .brand-section {
+        font-size: 0.61rem;
+        letter-spacing: 0.06em;
+      }
+      .nav-right {
+        gap: 14px;
       }
       .archive-toolbar {
-        align-items: flex-start;
+        flex-direction: column;
+        align-items: stretch;
+        gap: 8px;
         padding: 10px 0;
       }
+      .filter-strip {
+        width: 100%;
+        gap: 6px;
+      }
+      .filter-tab {
+        font-size: 0.58rem;
+        padding: 5px 9px;
+        gap: 5px;
+        letter-spacing: 0.06em;
+      }
       .filter-summary {
-        font-size: 0.9rem;
+        font-size: 0.86rem;
+        line-height: 1.35;
       }
       .tape-grid {
-        grid-template-columns: 1fr;
-        row-gap: 44px;
+        grid-template-columns: minmax(0, 1fr);
+        row-gap: 36px;
+        column-gap: 0;
+      }
+      .tape-card {
+        width: 100%;
+        min-width: 0;
       }
       .tape-stage {
-        height: 260px;
+        height: 220px;
+        width: 100%;
+      }
+      .tape-caption {
+        max-width: 100%;
+        width: 100%;
+        padding: 0 4px;
+      }
+      .work-title {
+        font-size: 1.58rem;
+      }
+      .work-desc {
+        font-size: 0.76rem;
+      }
+      .gi-ribbon-rule {
+        width: 14px;
       }
       .deck-controls {
         display: none;

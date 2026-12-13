@@ -16,10 +16,12 @@ export function createPlanarWater(renderer, scene, temple) {
   const shared = temple.sharedUniforms;
 
   function getHalfResSize() {
-    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    const isCoarse = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+    const dpr = Math.min(window.devicePixelRatio || 1, isCoarse ? 1.25 : 1.5);
+    const scale = isCoarse ? 0.42 : 0.5;
     return {
-      w: Math.max(256, Math.floor(window.innerWidth * dpr * 0.5)),
-      h: Math.max(256, Math.floor(window.innerHeight * dpr * 0.5))
+      w: Math.max(256, Math.floor(window.innerWidth * dpr * scale)),
+      h: Math.max(256, Math.floor(window.innerHeight * dpr * scale))
     };
   }
 

@@ -62,11 +62,15 @@ const CSS_TEXT = /* css */ `
   transform: translate(-50%, 16px);
   pointer-events: none;
 }
+.al-entry-head {
+  display: contents;
+}
 .al-entry-title-wrap {
   display: flex;
   flex-direction: column;
   gap: 1px;
   white-space: nowrap;
+  order: 1;
 }
 .al-entry-title {
   font-family: 'Cormorant Garamond', Georgia, 'Times New Roman', serif;
@@ -89,6 +93,14 @@ const CSS_TEXT = /* css */ `
   padding: 0 6px;
   border-left: 1px solid rgba(255, 244, 224, 0.12);
   border-right: 1px solid rgba(255, 244, 224, 0.12);
+  order: 2;
+}
+.al-entry-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+  order: 3;
 }
 .al-vp-btn {
   background: transparent;
@@ -461,6 +473,281 @@ const CSS_TEXT = /* css */ `
   font-weight: 600;
 }
 .al-action-btn.primary:hover { background: #ffffff; }
+
+/* Viewpoints selector inside Settings Drawer */
+.al-drawer-vps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.al-drawer-vp-btn {
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 244, 224, 0.14);
+  color: rgba(245, 240, 230, 0.78);
+  font-size: 11px;
+  font-weight: 500;
+  padding: 5px 10px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background 0.18s, color 0.18s, border-color 0.18s;
+}
+.al-drawer-vp-btn:hover {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.12);
+}
+.al-drawer-vp-btn.active {
+  color: #13110e;
+  background: rgba(246, 236, 214, 0.94);
+  border-color: transparent;
+  font-weight: 600;
+}
+
+/* 5. Native Ultra-Minimal Mobile Touch Controls (100% hidden on desktop!) */
+.al-mobile-pills,
+.al-vstick {
+  display: none;
+}
+.al-ui-root.al-touch-device .al-mobile-pills {
+  position: absolute;
+  top: max(14px, env(safe-area-inset-top));
+  right: max(12px, env(safe-area-inset-right));
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  pointer-events: auto;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(-6px);
+  transition: opacity 0.24s ease, transform 0.24s ease, visibility 0.24s ease;
+}
+.al-ui-root.al-touch-device .al-mobile-pills.visible {
+  opacity: 1;
+  visibility: visible;
+  transform: translateY(0);
+}
+.al-mob-pill-btn {
+  height: 38px;
+  min-width: 38px;
+  padding: 0 11px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 244, 224, 0.18);
+  background: rgba(12, 11, 9, 0.56);
+  backdrop-filter: blur(16px) saturate(1.2);
+  -webkit-backdrop-filter: blur(16px) saturate(1.2);
+  color: rgba(248, 242, 230, 0.90);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.34);
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background 0.18s, color 0.18s, border-color 0.18s, transform 0.12s;
+}
+.al-mob-pill-btn.icon-only {
+  width: 38px;
+  padding: 0;
+}
+.al-mob-pill-btn:active {
+  transform: scale(0.94);
+}
+.al-mob-pill-btn.active {
+  background: rgba(246, 236, 214, 0.94);
+  color: #13110e;
+  border-color: transparent;
+}
+
+/* Floating Left-Half Minimal Virtual Thumbstick */
+.al-ui-root.al-touch-device .al-vstick {
+  position: absolute;
+  left: 66px;
+  bottom: max(76px, calc(env(safe-area-inset-bottom) + 60px));
+  width: 88px;
+  height: 88px;
+  margin-left: -44px;
+  margin-top: -44px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 246, 228, 0.28);
+  background: rgba(12, 11, 9, 0.22);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.28);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.22s ease, border-color 0.18s ease, background 0.18s ease, visibility 0.22s ease;
+}
+.al-ui-root.al-touch-device .al-vstick.idle {
+  opacity: 0.46;
+  visibility: visible;
+  top: auto;
+  margin-top: 0;
+}
+.al-ui-root.al-touch-device .al-vstick.active {
+  opacity: 1;
+  visibility: visible;
+  bottom: auto;
+  border-color: rgba(255, 246, 228, 0.56);
+  background: rgba(12, 11, 9, 0.34);
+  transition: opacity 0.08s ease;
+}
+.al-vstick-knob {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: rgba(248, 238, 218, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.4);
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.38);
+  transform: translate(0px, 0px);
+  will-change: transform;
+}
+
+/* 6. Mobile Portrait & Landscape Responsive Rules */
+@media (max-width: 768px) {
+  .al-entry-bar {
+    border-radius: 20px;
+    width: calc(100vw - 24px);
+    max-width: 420px;
+    bottom: max(14px, env(safe-area-inset-bottom));
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+    padding: 12px 14px;
+  }
+  .al-entry-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    width: 100%;
+  }
+  .al-entry-title-wrap {
+    order: 0;
+    min-width: 0;
+    flex: 1 1 auto;
+    overflow: hidden;
+  }
+  .al-entry-title {
+    font-size: 18px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .al-entry-sub {
+    font-size: 9px;
+    letter-spacing: 0.10em;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .al-entry-cta {
+    order: 0;
+    gap: 8px;
+  }
+  .al-explore-btn {
+    padding: 7px 15px;
+    font-size: 11px;
+  }
+  .al-vp-group {
+    order: 0;
+    width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    border: none;
+    border-top: 1px solid rgba(255, 244, 224, 0.1);
+    padding: 8px 18px 0 0;
+    gap: 6px;
+    -webkit-mask-image: linear-gradient(to right, #000 86%, transparent 100%);
+    mask-image: linear-gradient(to right, #000 86%, transparent 100%);
+  }
+  .al-vp-group::-webkit-scrollbar {
+    display: none;
+  }
+  .al-hint {
+    left: 16px;
+    bottom: max(14px, env(safe-area-inset-bottom));
+    font-size: 10px;
+  }
+  .al-wipe-labels {
+    top: max(60px, calc(env(safe-area-inset-top) + 48px));
+    padding: 0 16px;
+    font-size: 9px;
+  }
+  .al-drawer {
+    top: max(12px, env(safe-area-inset-top));
+    right: 12px;
+    bottom: max(12px, env(safe-area-inset-bottom));
+    width: min(312px, calc(100vw - 24px));
+    padding: 16px;
+    gap: 14px;
+  }
+}
+
+@media (max-width: 640px) {
+  .al-bracket {
+    width: 18px;
+    height: 18px;
+  }
+  .al-bracket.tl { top: max(14px, env(safe-area-inset-top)); left: 14px; }
+  .al-bracket.tr { top: max(14px, env(safe-area-inset-top)); right: 14px; }
+  .al-bracket.bl { bottom: max(14px, env(safe-area-inset-bottom)); left: 14px; }
+  .al-bracket.br { bottom: max(14px, env(safe-area-inset-bottom)); right: 14px; }
+  .al-cam-pill {
+    border-radius: 22px;
+    width: calc(100vw - 20px);
+    max-width: 410px;
+    bottom: max(14px, env(safe-area-inset-bottom));
+    padding: 10px 10px;
+    gap: 8px 6px;
+    flex-wrap: wrap;
+    justify-content: center;
+    overflow-x: visible;
+  }
+  .al-cam-div {
+    display: none;
+  }
+  .al-cam-seg {
+    background: rgba(255, 255, 255, 0.05);
+    border-radius: 999px;
+    padding: 2px;
+  }
+  .al-cam-btn {
+    font-size: 10.5px;
+    padding: 5px 6px;
+  }
+  .al-ev-readout {
+    font-size: 10.5px;
+    min-width: 42px;
+  }
+  .al-shutter-btn {
+    width: 34px;
+    height: 34px;
+  }
+  .al-shutter-btn::after {
+    width: 22px;
+    height: 22px;
+  }
+}
+
+@media (max-height: 500px) and (max-width: 920px) {
+  .al-entry-bar {
+    bottom: max(10px, env(safe-area-inset-bottom));
+    padding: 8px 12px;
+    gap: 8px;
+  }
+  .al-cam-pill {
+    bottom: max(10px, env(safe-area-inset-bottom));
+    padding: 6px 10px;
+  }
+  .al-ui-root.al-touch-device .al-vstick.idle {
+    bottom: max(46px, calc(env(safe-area-inset-bottom) + 36px));
+  }
+}
 `;
 
 function injectStyles() {
@@ -527,9 +814,34 @@ export function createUniversalCameraUI(opts = {}) {
   const lookSensitivity = opts.lookSensitivity ?? 0.0022;
   const keys = new Set();
 
+  let isTouchDevice = typeof window !== 'undefined' && (
+    window.matchMedia?.('(pointer: coarse)')?.matches ||
+    'ontouchstart' in window ||
+    (navigator.maxTouchPoints ?? 0) > 0 ||
+    /Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '')
+  );
+
+  // Ensure mobile browsers never scroll-bounce or pinch-zoom the live WebGL canvas
+  if (canvas) {
+    canvas.style.touchAction = 'none';
+  }
+
   let isDragging = false;
   let dragStartX = 0, dragStartY = 0, dragMoved = false;
   let lastDragX = 0, lastDragY = 0;
+
+  // Multi-touch virtual thumbstick (left 46%) + touch-drag look (right 54%)
+  let stickPointerId = null;
+  let stickOriginX = 0, stickOriginY = 0;
+  let stickMoved = false;
+  let stickInputX = 0, stickInputY = 0; // analog [-1..1]
+  const STICK_MAX_R = 40;
+
+  let lookPointerId = null;
+  let lookStartX = 0, lookStartY = 0;
+  let lookLastX = 0, lookLastY = 0;
+  let lookMoved = false;
+
   let hintTimer = null;
   let focusPipTimer = null;
 
@@ -538,24 +850,28 @@ export function createUniversalCameraUI(opts = {}) {
 
   // Build minimal DOM
   const root = document.createElement('div');
-  root.className = 'al-ui-root';
+  root.className = 'al-ui-root' + (isTouchDevice ? ' al-touch-device' : '');
 
-  // 1. Entry floating bar (edge-to-edge live scene!)
+  // 1. Entry floating bar (edge-to-edge live scene; desktop 1-row pill, mobile 2-row glass card!)
   const entryBar = document.createElement('div');
   entryBar.className = 'al-entry-bar';
   entryBar.innerHTML = `
-    <div class="al-entry-title-wrap">
-      <div class="al-entry-title">${opts.title ?? 'Afterlight'}</div>
-      ${opts.subtitle ? `<div class="al-entry-sub">${opts.subtitle}</div>` : ''}
+    <div class="al-entry-head">
+      <div class="al-entry-title-wrap">
+        <div class="al-entry-title">${opts.title ?? 'Afterlight'}</div>
+        ${opts.subtitle ? `<div class="al-entry-sub">${opts.subtitle}</div>` : ''}
+      </div>
+      <div class="al-entry-cta">
+        <button type="button" class="al-explore-btn">Explore</button>
+        <button type="button" class="al-icon-btn" aria-label="Settings" title="Settings (Esc)">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="3"></circle>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+          </svg>
+        </button>
+      </div>
     </div>
     ${viewpoints.length > 0 ? '<div class="al-vp-group"></div>' : ''}
-    <button type="button" class="al-explore-btn">Explore</button>
-    <button type="button" class="al-icon-btn" aria-label="Settings" title="Settings (Esc)">
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-        <circle cx="12" cy="12" r="3"></circle>
-        <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
-      </svg>
-    </button>
   `;
   root.appendChild(entryBar);
 
@@ -573,11 +889,41 @@ export function createUniversalCameraUI(opts = {}) {
     });
   }
 
-  // 2. Explore fade-out keybind hint & GI split wipe labels
+  // 2. Explore fade-out keybind / touch hint & GI split wipe labels
+  const DESKTOP_HINT = 'WASD Move · Mouse Look · P Camera · G GI Wipe · Esc Settings';
+  const TOUCH_HINT = 'Left thumb: Move · Right thumb: Look';
   const hintEl = document.createElement('div');
   hintEl.className = 'al-hint al-hidden';
-  hintEl.textContent = 'WASD Move · Mouse Look · P Camera · G GI Wipe · Esc Settings';
+  hintEl.textContent = isTouchDevice ? TOUCH_HINT : DESKTOP_HINT;
   root.appendChild(hintEl);
+
+  // 2b. Mobile Quick-Pills (top-right, visible ONLY in Explore mode on touch devices)
+  const mobilePills = document.createElement('div');
+  mobilePills.className = 'al-mobile-pills';
+  mobilePills.innerHTML = `
+    <button type="button" class="al-mob-pill-btn icon-only" data-action="mob-cam" aria-label="Universal Camera" title="Universal Camera">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path>
+        <circle cx="12" cy="13" r="4"></circle>
+      </svg>
+    </button>
+    <button type="button" class="al-mob-pill-btn" data-action="mob-gi" aria-label="Toggle GI Split" title="Direct vs GI Split">GI</button>
+    <button type="button" class="al-mob-pill-btn icon-only" data-action="mob-settings" aria-label="Settings & Viewpoints" title="Settings & Viewpoints">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="12" r="3"></circle>
+        <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+      </svg>
+    </button>
+  `;
+  root.appendChild(mobilePills);
+  const mobGiBtn = mobilePills.querySelector('[data-action="mob-gi"]');
+
+  // 2c. Floating Left-Half Minimal Virtual Thumbstick (touch devices only)
+  const vstickEl = document.createElement('div');
+  vstickEl.className = 'al-vstick';
+  vstickEl.innerHTML = '<div class="al-vstick-knob"></div>';
+  root.appendChild(vstickEl);
+  const vstickKnob = vstickEl.querySelector('.al-vstick-knob');
 
   const wipeLabels = document.createElement('div');
   wipeLabels.className = 'al-wipe-labels';
@@ -659,6 +1005,12 @@ export function createUniversalCameraUI(opts = {}) {
       <button type="button" class="al-icon-btn" data-action="close-drawer" aria-label="Close">×</button>
     </div>
 
+    ${viewpoints.length > 0 ? `
+    <div class="al-field">
+      <div class="al-field-row"><span>Viewpoints</span><span class="al-field-val">${viewpoints.length}</span></div>
+      <div class="al-drawer-vps"></div>
+    </div>` : ''}
+
     <div class="al-field">
       <div class="al-field-row"><span>Exposure EV</span><span class="al-field-val" data-val="ev">0.00 EV</span></div>
       <input type="range" class="al-slider" data-input="ev" min="-2" max="2" step="0.05" value="${state.exposureEV}" />
@@ -703,6 +1055,62 @@ export function createUniversalCameraUI(opts = {}) {
   const shaftsSwitch = drawer.querySelector('[data-toggle="shafts"]');
   const reflSwitch = drawer.querySelector('[data-toggle="reflections"]');
   const audioSwitch = drawer.querySelector('[data-toggle="audio"]');
+  const drawerVpWrap = drawer.querySelector('.al-drawer-vps');
+  const drawerVpBtns = [];
+  if (drawerVpWrap) {
+    viewpoints.forEach((vp, idx) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'al-drawer-vp-btn' + (idx === 0 ? ' active' : '');
+      b.textContent = vp.label ?? `View ${idx + 1}`;
+      b.addEventListener('click', () => {
+        setViewpoint(idx);
+        if (isTouchDevice && state.mode === 'settings') {
+          setMode(state.prevModeBeforeSettings === 'entry' ? 'entry' : 'explore');
+        }
+      });
+      drawerVpWrap.appendChild(b);
+      drawerVpBtns.push(b);
+    });
+  }
+
+  function enableTouchMode() {
+    if (isTouchDevice) return;
+    isTouchDevice = true;
+    root.classList.add('al-touch-device');
+    hintEl.textContent = TOUCH_HINT;
+    mobilePills.classList.toggle('visible', state.mode === 'explore');
+    updateVStickVisibility();
+  }
+
+  function resetTouchControls() {
+    stickPointerId = null;
+    stickMoved = false;
+    stickInputX = 0;
+    stickInputY = 0;
+    lookPointerId = null;
+    lookMoved = false;
+    vstickEl.classList.remove('active');
+    vstickEl.style.left = '';
+    vstickEl.style.top = '';
+    vstickKnob.style.transform = 'translate(0px, 0px)';
+    updateVStickVisibility();
+  }
+
+  function updateVStickVisibility() {
+    if (!isTouchDevice) return;
+    if (stickPointerId !== null) {
+      vstickEl.classList.remove('idle');
+      vstickEl.classList.add('active');
+    } else if (state.mode === 'explore') {
+      vstickEl.classList.remove('active');
+      vstickEl.classList.add('idle');
+      vstickEl.style.left = '';
+      vstickEl.style.top = '';
+    } else {
+      vstickEl.classList.remove('active', 'idle');
+    }
+  }
 
   // Safe Pointer Lock helper (never throws unhandled rejection!)
   function safeRequestPointerLock() {
@@ -751,6 +1159,7 @@ export function createUniversalCameraUI(opts = {}) {
     wipeValEl.textContent = `${Math.round(state.splitX * 100)}%`;
     wipeSlider.value = String(state.splitX);
     wipeLabels.classList.toggle('active', state.splitX > 0.01 && state.splitX < 0.99);
+    if (mobGiBtn) mobGiBtn.classList.toggle('active', state.splitX > 0.05);
 
     giSwitch.classList.toggle('on', state.giEnabled);
     shaftsSwitch.classList.toggle('on', state.lightShafts);
@@ -787,6 +1196,7 @@ export function createUniversalCameraUI(opts = {}) {
     if (index < 0 || index >= viewpoints.length) return;
     state.activeViewpoint = index;
     vpBtns.forEach((b, i) => b.classList.toggle('active', i === index));
+    drawerVpBtns.forEach((b, i) => b.classList.toggle('active', i === index));
     const vp = viewpoints[index];
     if (camera && vp.position) {
       camera.position.set(vp.position[0], vp.position[1], vp.position[2]);
@@ -817,10 +1227,17 @@ export function createUniversalCameraUI(opts = {}) {
     entryBar.classList.toggle('al-hidden', nextMode !== 'entry');
     camOverlay.classList.toggle('active', nextMode === 'camera');
     drawer.classList.toggle('open', nextMode === 'settings');
+    mobilePills.classList.toggle('visible', nextMode === 'explore');
+
+    if (nextMode === 'settings' || nextMode === 'entry') {
+      resetTouchControls();
+    } else {
+      updateVStickVisibility();
+    }
 
     if (nextMode === 'explore') {
       flashHintBriefly();
-      if (requestLock) safeRequestPointerLock();
+      if (requestLock && !isTouchDevice) safeRequestPointerLock();
     } else {
       hintEl.classList.add('al-hidden');
       safeExitPointerLock();
@@ -941,9 +1358,50 @@ export function createUniversalCameraUI(opts = {}) {
     syncPostAndCallbacks();
   });
   exitCamBtn.addEventListener('click', () => setMode('explore'));
+  mobilePills.querySelector('[data-action="mob-cam"]').addEventListener('click', () => {
+    setMode(state.mode === 'camera' ? 'explore' : 'camera');
+  });
+  mobGiBtn.addEventListener('click', () => {
+    setSplitX(state.splitX > 0.05 ? 0.0 : 0.5);
+  });
+  mobilePills.querySelector('[data-action="mob-settings"]').addEventListener('click', () => {
+    setMode('settings');
+  });
 
-  // Canvas pointer-lock & click-drag look fallback
+  // Canvas pointer-lock, desktop click-drag look, AND multi-touch mobile controls
   const onPointerDown = (e) => {
+    if (e.pointerType === 'touch') {
+      enableTouchMode();
+      if (state.mode === 'settings') return;
+
+      const vw = typeof window !== 'undefined' ? window.innerWidth : 390;
+      const vh = typeof window !== 'undefined' ? window.innerHeight : 844;
+      const inLeftZone = e.clientX < vw * 0.46;
+
+      if ((state.mode === 'explore' || state.mode === 'camera') && inLeftZone && stickPointerId === null) {
+        stickPointerId = e.pointerId;
+        stickOriginX = e.clientX;
+        stickOriginY = e.clientY;
+        stickMoved = false;
+        stickInputX = 0;
+        stickInputY = 0;
+        const clampedX = Math.max(52, Math.min(vw - 52, stickOriginX));
+        const clampedY = Math.max(52, Math.min(vh - 52, stickOriginY));
+        vstickEl.style.left = `${clampedX}px`;
+        vstickEl.style.top = `${clampedY}px`;
+        vstickKnob.style.transform = 'translate(0px, 0px)';
+        updateVStickVisibility();
+        try { canvas?.setPointerCapture?.(e.pointerId); } catch (_) {}
+      } else if (lookPointerId === null) {
+        lookPointerId = e.pointerId;
+        lookStartX = lookLastX = e.clientX;
+        lookStartY = lookLastY = e.clientY;
+        lookMoved = false;
+        try { canvas?.setPointerCapture?.(e.pointerId); } catch (_) {}
+      }
+      return;
+    }
+
     if (e.button !== 0) return;
     isDragging = true;
     dragMoved = false;
@@ -952,6 +1410,39 @@ export function createUniversalCameraUI(opts = {}) {
   };
 
   const onPointerMove = (e) => {
+    if (e.pointerType === 'touch') {
+      if (e.pointerId === stickPointerId) {
+        const rawDx = e.clientX - stickOriginX;
+        const rawDy = e.clientY - stickOriginY;
+        const dist = Math.hypot(rawDx, rawDy);
+        if (dist > 5) stickMoved = true;
+        const clamped = Math.min(dist, STICK_MAX_R);
+        const s = dist > 1e-4 ? clamped / dist : 0;
+        const kx = rawDx * s;
+        const ky = rawDy * s;
+        vstickKnob.style.transform = `translate(${kx.toFixed(1)}px, ${ky.toFixed(1)}px)`;
+
+        const norm = clamped / STICK_MAX_R;
+        const eff = norm > 0.08 ? (norm - 0.08) / 0.92 : 0;
+        stickInputX = dist > 1e-4 ? (rawDx / dist) * eff : 0;
+        stickInputY = dist > 1e-4 ? (-rawDy / dist) * eff : 0;
+        return;
+      }
+      if (e.pointerId === lookPointerId && state.mode !== 'settings') {
+        const dx = e.clientX - lookLastX;
+        const dy = e.clientY - lookLastY;
+        lookLastX = e.clientX;
+        lookLastY = e.clientY;
+        if (Math.hypot(e.clientX - lookStartX, e.clientY - lookStartY) > 6) {
+          lookMoved = true;
+        }
+        targetYaw -= dx * lookSensitivity * 1.65;
+        targetPitch = Math.max(-1.42, Math.min(1.42, targetPitch - dy * lookSensitivity * 1.65));
+        return;
+      }
+      return;
+    }
+
     const locked = typeof document !== 'undefined' && document.pointerLockElement === canvas;
     if (locked && (state.mode === 'explore' || state.mode === 'camera')) {
       targetYaw -= e.movementX * lookSensitivity;
@@ -972,6 +1463,32 @@ export function createUniversalCameraUI(opts = {}) {
   };
 
   const onPointerUp = (e) => {
+    if (e.pointerType === 'touch') {
+      if (e.pointerId === stickPointerId) {
+        const wasTap = !stickMoved;
+        stickPointerId = null;
+        stickMoved = false;
+        stickInputX = 0;
+        stickInputY = 0;
+        vstickKnob.style.transform = 'translate(0px, 0px)';
+        updateVStickVisibility();
+        if (wasTap && state.mode === 'camera' && state.autoFocus) {
+          performClickFocus(e.clientX, e.clientY);
+        }
+        return;
+      }
+      if (e.pointerId === lookPointerId) {
+        const wasTap = !lookMoved;
+        lookPointerId = null;
+        lookMoved = false;
+        if (wasTap && state.mode === 'camera' && state.autoFocus) {
+          performClickFocus(e.clientX, e.clientY);
+        }
+        return;
+      }
+      return;
+    }
+
     if (!isDragging) return;
     isDragging = false;
     if (!dragMoved && state.mode === 'camera' && state.autoFocus) {
@@ -1012,6 +1529,7 @@ export function createUniversalCameraUI(opts = {}) {
   if (typeof window !== 'undefined') {
     window.addEventListener('pointermove', onPointerMove);
     window.addEventListener('pointerup', onPointerUp);
+    window.addEventListener('pointercancel', onPointerUp);
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
   }
@@ -1037,8 +1555,8 @@ export function createUniversalCameraUI(opts = {}) {
 
     if (state.mode === 'settings' || state.mode === 'entry') return;
 
-    // WASD / Arrow movement
-    let fIn = 0, rIn = 0, uIn = 0;
+    // WASD / Arrow movement + Analog Left Virtual Thumbstick
+    let fIn = stickInputY, rIn = stickInputX, uIn = 0;
     if (keys.has('KeyW') || keys.has('ArrowUp')) fIn += 1;
     if (keys.has('KeyS') || keys.has('ArrowDown')) fIn -= 1;
     if (keys.has('KeyD') || keys.has('ArrowRight')) rIn += 1;
@@ -1048,7 +1566,7 @@ export function createUniversalCameraUI(opts = {}) {
       if (keys.has('KeyQ') || keys.has('KeyC')) uIn -= 1;
     }
 
-    if (fIn !== 0 || rIn !== 0 || uIn !== 0) {
+    if (Math.abs(fIn) > 1e-4 || Math.abs(rIn) > 1e-4 || uIn !== 0) {
       camera.getWorldDirection(forward);
       if (!flyMode) {
         forward.y = 0;
@@ -1060,7 +1578,11 @@ export function createUniversalCameraUI(opts = {}) {
       moveDelta.addScaledVector(forward, fIn);
       moveDelta.addScaledVector(right, rIn);
       if (flyMode) moveDelta.y += uIn;
-      if (moveDelta.lengthSq() > 1e-6) moveDelta.normalize();
+      const rawLen = moveDelta.length();
+      if (rawLen > 1e-6) {
+        // Preserve smooth analog thumbstick speed (<= 1.0) while capping diagonal WASD to 1.0
+        moveDelta.multiplyScalar(Math.min(1.0, rawLen) / rawLen);
+      }
 
       const spd = moveSpeed * (keys.has('ShiftLeft') || keys.has('ShiftRight') ? sprintMult : 1.0);
       camera.position.addScaledVector(moveDelta, spd * clampedDt);
@@ -1082,6 +1604,7 @@ export function createUniversalCameraUI(opts = {}) {
     if (typeof window !== 'undefined') {
       window.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('pointerup', onPointerUp);
+      window.removeEventListener('pointercancel', onPointerUp);
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
     }

@@ -32,6 +32,16 @@ class MeshBuilder {
     this.nrm = [];
     this.uv = [];
     this.idx = [];
+    this.postAtlasOps = [];
+  }
+
+  recordPostOp(fn, adjust) {
+    const startTri = this.idx.length / 3;
+    fn();
+    const endTri = this.idx.length / 3;
+    if (endTri > startTri) {
+      this.postAtlasOps.push({ startTri, endTri, adjust });
+    }
   }
 
   addQuad(v0, v1, v2, v3, uv0, uv1, uv2, uv3, flip = false) {
@@ -227,7 +237,31 @@ class MeshBuilder {
       uvs: new Float32Array(this.uv),
       uv2s: null,
       indices: new Uint32Array(this.idx),
+      postAtlasOps: this.postAtlasOps,
     };
+  }
+}
+
+function applyPostAtlasOps(meshes) {
+  for (let mIdx = 0; mIdx < meshes.length; mIdx++) {
+    const m = meshes[mIdx];
+    const ops = m.postAtlasOps;
+    if (!ops || ops.length === 0) continue;
+    const pos = m.positions;
+    const idx = m.indices;
+    for (let o = 0; o < ops.length; o++) {
+      const { startTri, endTri, adjust } = ops[o];
+      const visited = new Set();
+      for (let t = startTri; t < endTri; t++) {
+        for (let k = 0; k < 3; k++) {
+          const vi = idx ? idx[t * 3 + k] : (t * 3 + k);
+          if (visited.has(vi)) continue;
+          visited.add(vi);
+          adjust(pos, vi * 3);
+        }
+      }
+    }
+    delete m.postAtlasOps;
   }
 }
 
@@ -443,11 +477,18 @@ export function generateCosmodromeArchitectureData() {
         : [[ hw - 2.05, 11.05], [ hw - 1.25, 9.85], [ hw - 1.25, 11.45], [ hw - 2.05, 11.45]];
       brutalistWalls.addProfileZ(cPts, z0 - 0.04, z1 + 0.04, 2.8);
 
-      // Monumental chamfered brutalist roof-haunch knee brace (Y = 13.6..17.2m)
+      // Monumental chamfered brutalist roof-haunch knee brace (10mm recessed in Z post-atlas -> ZERO z-fighting w/ ribs!)
       const hPts = side < 0
         ? [[-hw + 1.25, 13.6], [-hw + 4.4, 16.55], [-hw + 4.4, 17.25], [-hw + 1.25, 17.25]]
         : [[ hw - 4.4, 16.55], [ hw - 1.25, 13.6], [ hw - 1.25, 17.25], [ hw - 4.4, 17.25]];
-      vaultCeiling.addProfileZ(hPts, z0, z1, 3.4);
+      const ribMidZ = (z0 + z1) * 0.5;
+      vaultCeiling.recordPostOp(
+        () => vaultCeiling.addProfileZ(hPts, z0, z1, 3.4),
+        (pos, p) => {
+          const dz = pos[p + 2] - ribMidZ;
+          if (Math.abs(dz) > 0.05) pos[p + 2] -= Math.sign(dz) * 0.010;
+        }
+      );
     }
 
     // Deep monolithic transverse roof rib spanning the full 25.6m hangar vault!
@@ -538,9 +579,14 @@ export function generateCosmodromeArchitectureData() {
   for (const px of [-9.2, -5.6, -2.0]) {
     vaultCeiling.addBox(px - 0.24, 16.65, -hl + 0.6, px + 0.24, 17.26, hl - 0.6, 3.4, 4);
   }
-  // Raised brutalist skylight parapet curbs + shattered broken concrete overhang teeth around the breach!
-  vaultCeiling.addBox(0.45, 17.25, -7.75, 0.85, 18.35, 7.75, 3.0);
-  vaultCeiling.addBox(10.55, 17.25, -7.75, 10.95, 18.35, 15.75, 3.0);
+  // Raised brutalist skylight parapet curbs (16mm proud soffit post-atlas -> ZERO z-fighting with roof slab Y=17.25!)
+  vaultCeiling.recordPostOp(
+    () => {
+      vaultCeiling.addBox(0.45, 17.25, -7.75, 0.85, 18.35, 7.75, 3.0);
+      vaultCeiling.addBox(10.55, 17.25, -7.75, 10.95, 18.35, 15.75, 3.0);
+    },
+    (pos, p) => { if (pos[p + 1] < 17.30) pos[p + 1] = 17.234; }
+  );
   // Jagged broken concrete chunks cantilevered along the shattered skylight lip
   const jagLips = [
     [0.8, 2.3, -7.4, -5.9],
@@ -597,10 +643,13 @@ export function generateCosmodromeArchitectureData() {
   // Watertight North exterior shadow shell
   shadowShell.addBox(-hw - wt, -1.6, nz - wt - 0.2, hw + wt, roofY + 1.0, nz - 0.15, 4.0);
 
-  // Deep beveled blast-door concrete frame surround + threshold safety bumpers
+  // Deep beveled blast-door concrete frame surround + threshold safety bumpers (header 12mm proud post-atlas -> ZERO z-fighting!)
   brutalistWalls.addBox(-doorHalfW - 0.65, 0.0, nz + 0.75, -doorHalfW + 0.15, doorH + 0.75, nz + 1.15, 2.8, 8);
   brutalistWalls.addBox( doorHalfW - 0.15, 0.0, nz + 0.75,  doorHalfW + 0.65, doorH + 0.75, nz + 1.15, 2.8, 8);
-  brutalistWalls.addBox(-doorHalfW - 0.65, doorH, nz + 0.75, doorHalfW + 0.65, doorH + 0.85, nz + 1.15, 2.8);
+  brutalistWalls.recordPostOp(
+    () => brutalistWalls.addBox(-doorHalfW - 0.65, doorH, nz + 0.75, doorHalfW + 0.65, doorH + 0.85, nz + 1.15, 2.8),
+    (pos, p) => { if (pos[p + 2] > nz + 1.14) pos[p + 2] = nz + 1.162; }
+  );
   hazardCurb.addBox(-doorHalfW - 0.58, 0.0, nz + 1.15, -doorHalfW + 0.08, 1.45, nz + 1.24, 1.2, 8 | 32);
   hazardCurb.addBox( doorHalfW - 0.08, 0.0, nz + 1.15,  doorHalfW + 0.58, 1.45, nz + 1.24, 1.2, 8 | 32);
 
@@ -667,11 +716,14 @@ export function generateCosmodromeArchitectureData() {
   // Twin parallel weathered safety-orange riveted steel box-girders
   craneOrange.addBox(-craneSpanX, gy0, cz - 1.35, craneSpanX, gy1, cz - 0.65, 2.8);
   craneOrange.addBox(-craneSpanX, gy0, cz + 0.65, craneSpanX, gy1, cz + 1.35, 2.8);
-  // End-truck bogies riding on East & West crane rails
+  // End-truck bogies riding on East & West crane rails (12mm wider outer face post-atlas -> ZERO z-fighting w/ girders!)
   for (const side of [-1, 1]) {
     const ex0 = side > 0 ? craneSpanX - 0.85 : -craneSpanX;
     const ex1 = side > 0 ? craneSpanX : -craneSpanX + 0.85;
-    rivetedSteel.addBox(ex0, gy0 - 0.05, cz - 2.15, ex1, gy1 + 0.18, cz + 2.15, 2.2);
+    rivetedSteel.recordPostOp(
+      () => rivetedSteel.addBox(ex0, gy0 - 0.05, cz - 2.15, ex1, gy1 + 0.18, cz + 2.15, 2.2),
+      (pos, p) => { if (Math.abs(pos[p]) > craneSpanX - 0.02) pos[p] += Math.sign(pos[p]) * 0.012; }
+    );
   }
   // Vertical stiffener ribs along the safety-orange box girders for rich silhouette & shadow detail
   for (let gx = -9.6; gx <= 9.6; gx += 2.4) {
@@ -713,6 +765,9 @@ export function generateCosmodromeArchitectureData() {
     allowRotate: true,
     autoSplitSeams: true,
   });
+
+  // Apply post-atlas millimeter offsets so ZERO coplanar triangles exist while preserving exact baked UV2s!
+  applyPostAtlasOps(staticMeshes);
 
   const nonLightmapMeshes = [
     shadowShell.build(),

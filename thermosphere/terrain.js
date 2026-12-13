@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { loadTextureQueued } from '../engine/afterlight/net-queue.js';
 
 /**
  * THERMOSPHERE — Deterministic Stratified Red-Rock Canyon & Clipmap Terrain
@@ -959,20 +960,16 @@ export class CanyonTerrainSystem {
     this.archGroup = new THREE.Group();
     this.group.add(this.archGroup);
 
-    // Stream Nano Banana Navajo Sandstone PBR texture asynchronously (zero boot stall!)
-    const loader = new THREE.TextureLoader();
-    loader.load(
-      './assets/thermosphere/tex/navajo_sandstone.jpg',
-      (loaded) => {
-        loaded.wrapS = THREE.RepeatWrapping;
-        loaded.wrapT = THREE.RepeatWrapping;
-        loaded.colorSpace = THREE.NoColorSpace; // Exact manual pow(2.2) decode in custom GLSL
-        loaded.anisotropy = 8;
-        loaded.generateMipmaps = true;
-        loaded.minFilter = THREE.LinearMipmapLinearFilter;
-        loaded.magFilter = THREE.LinearFilter;
-        loaded.needsUpdate = true;
-
+    // Stream Nano Banana Navajo Sandstone PBR texture asynchronously via 503-proof queue (zero boot stall!)
+    loadTextureQueued('./assets/thermosphere/tex/navajo_sandstone.jpg', {
+      srgb: false, // Exact manual pow(2.2) decode in custom GLSL
+      wrapS: THREE.RepeatWrapping,
+      wrapT: THREE.RepeatWrapping,
+      anisotropy: 8,
+      generateMipmaps: true,
+      minFilter: THREE.LinearMipmapLinearFilter,
+      magFilter: THREE.LinearFilter,
+      onLoad: (loaded) => {
         this.sandstoneTex = loaded;
         this.uniforms.uSandstoneTex.value = loaded;
         this.uniforms.uHasSandstoneTex.value = 1.0;
@@ -995,9 +992,7 @@ export class CanyonTerrainSystem {
         this.archMat.normalScale = new THREE.Vector2(0.85, 0.85);
         this.archMat.needsUpdate = true;
       },
-      undefined,
-      () => {}
-    );
+    });
 
     this._buildCourse();
   }

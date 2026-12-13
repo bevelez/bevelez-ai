@@ -8,6 +8,7 @@
 
 import * as THREE from 'three';
 import { loadGIBakeV2 } from '../tools/gi-baker/gi_loader_v2.js';
+import { fetchJSONQueued } from '../engine/afterlight/net-queue.js';
 import { updateAfterlightMaterials } from '../engine/afterlight/afterlight-material.js';
 import { createAfterlightPost } from '../engine/afterlight/afterlight-post.js';
 import { createUniversalCameraUI } from '../engine/afterlight/universal-camera.js';
@@ -112,21 +113,22 @@ function createSkyAndIBL(renderer, skyTexture) {
 // ============================================================================
 // Lighting Setup (4096² PCFSoftShadowMap Sun aligned 1:1 with C++ GI + Candles)
 // ============================================================================
-function createCathedralLights(scene) {
+function createCathedralLights(scene, isMobile = false) {
   // Primary Golden-Hour Afternoon Sun (exact match to C++ GI v2 SUN_DIR!)
   const sunLight = new THREE.DirectionalLight(0xffd896, 5.65);
   sunLight.position.set(SUN_DIR[0] * 38, SUN_DIR[1] * 38, SUN_DIR[2] * 38 - 4.0);
   sunLight.target.position.set(0.0, 1.0, -4.0);
   sunLight.castShadow = true;
-  sunLight.shadow.mapSize.set(4096, 4096);
+  const shadowRes = isMobile ? 2048 : 4096;
+  sunLight.shadow.mapSize.set(shadowRes, shadowRes);
   sunLight.shadow.camera.near = 6.0;
   sunLight.shadow.camera.far = 78.0;
   sunLight.shadow.camera.left = -22.0;
   sunLight.shadow.camera.right = 22.0;
   sunLight.shadow.camera.top = 24.0;
   sunLight.shadow.camera.bottom = -20.0;
-  sunLight.shadow.bias = -0.00032;
-  sunLight.shadow.normalBias = 0.026;
+  sunLight.shadow.bias = -0.0005;
+  sunLight.shadow.normalBias = 0.045;
   sunLight.shadow.radius = 2.0;
   scene.add(sunLight);
   scene.add(sunLight.target);
@@ -199,38 +201,65 @@ async function init() {
   const loaderEl = document.getElementById('temple-loader');
   const loaderText = document.getElementById('temple-loader-text');
 
+  const isMobile = typeof window !== 'undefined' && (
+    window.matchMedia?.('(pointer: coarse)')?.matches ||
+    /Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '')
+  );
+  const defaultSharpness = isMobile ? 0.45 : 0.72;
+
   const renderer = new THREE.WebGLRenderer({
     canvas,
-    antialias: false, // 4x MSAA happens inside RGBA16F HDR target of createAfterlightPost()!
+    antialias: false, // MSAA happens inside RGBA16F HDR target of createAfterlightPost() on desktop!
     powerPreference: 'high-performance',
     preserveDrawingBuffer: true, // Enables crisp clean PNG captures!
   });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isMobile ? 1.25 : 2.0));
   renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-  renderer.shadowMap.autoUpdate = false; // Static sun + static cathedral: crisp 4K shadow map updated on load!
+  renderer.shadowMap.autoUpdate = false; // Static sun + static cathedral: crisp shadow map updated on load!
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x0c0a08);
 
-  const camera = new THREE.PerspectiveCamera(52, window.innerWidth / window.innerHeight, 0.12, 160);
+  const camera = new THREE.PerspectiveCamera(52, window.innerWidth / window.innerHeight, 0.18, 165);
   const vp0 = TEMPLE_VIEWPOINTS[0];
   camera.position.set(vp0.position[0], vp0.position[1], vp0.position[2]);
   camera.lookAt(vp0.lookAt[0], vp0.lookAt[1], vp0.lookAt[2]);
 
+  // Unified live streaming progress tracker (textures + GI v2 + contact manifest + 16 GLBs)
+  let giDone = 0, giTotal = 6;
+  let glbDone = 0, glbTotal = 16;
+  let texDone = 0, texTotal = 0;
+  let manifestDone = 0;
+  const updateLoaderText = () => {
+    if (!loaderText) return;
+    const done = giDone + glbDone + texDone + manifestDone;
+    const total = giTotal + glbTotal + texTotal + 1;
+    loaderText.textContent = `Loading assets ${Math.min(done, total)}/${total}…`;
+  };
+
   // 1. Initialize Afterlight PBR Materials, Sky Dome, IBL, Lighting, Volumetrics & Water Reflector
-  const materials = createTempleMaterials(renderer, null);
+  const materials = createTempleMaterials(renderer, null, {
+    onTexProgress: (d, t) => {
+      texDone = d;
+      texTotal = t;
+      updateLoaderText();
+    },
+  });
+  texTotal = materials.texCount;
+  updateLoaderText();
+
   const skyBundle = createSkyAndIBL(renderer, materials.skyTexture);
   scene.add(skyBundle.skyDome);
   scene.environment = skyBundle.envMap;
 
-  const lights = createCathedralLights(scene);
+  const lights = createCathedralLights(scene, isMobile);
   const arch = buildTempleArchitecture(materials);
   scene.add(arch.group);
 
-  const reflector = createPlanarReflector(renderer, { waterY: 0.0, scale: 0.5 });
+  const reflector = createPlanarReflector(renderer, { waterY: 0.0, scale: isMobile ? 0.38 : 0.5, isMobile });
   materials.setPlanarReflect(reflector.texture);
 
   const volumetrics = createTempleVolumetrics(renderer);
@@ -238,8 +267,9 @@ async function init() {
 
   const audio = createTempleAudio();
 
-  // 2. HalfFloat RGBA16F HDR Post-Processing (ACES Filmic, Clamped Unsharp Mask 0.92, Bloom 0.17)
+  // 2. HalfFloat RGBA16F HDR Post-Processing (ACES Filmic, Anti-Flicker Stable Exposure, Clamped Unsharp)
   const post = createAfterlightPost(renderer, scene, camera, {
+    isMobile,
     exposureEV: 0.42,
     autoExposure: false,
     bloomStrength: 0.17,
@@ -247,10 +277,10 @@ async function init() {
     bloomKnee: 0.45,
     lensDirtStrength: 0.18,
     splitToneStrength: 0.36,
-    sharpness: 0.92,
-    grainStrength: 0.014,
+    sharpness: defaultSharpness,
+    grainStrength: isMobile ? 0.010 : 0.014,
     vignetteStrength: 0.30,
-    msaaSamples: 4,
+    msaaSamples: isMobile ? 0 : 4,
   });
 
   // 3. Zero-Chrome Full-Bleed Universal Camera UI (NO giant modal box on load!)
@@ -272,7 +302,7 @@ async function init() {
     moveSpeed: 4.5,
     flyMode: true,
     exposureEV: 0.42,
-    sharpness: 0.92,
+    sharpness: defaultSharpness,
     giEnabled: true,
     splitX: 0.0,
     lightShafts: true,
@@ -318,14 +348,32 @@ async function init() {
     }
   });
 
-  // 4. Parallel Load: 2048² 5-Bounce C++ GI v2 Assets + Contact Manifest + All 16 Blender .glb Models!
-  if (loaderText) loaderText.textContent = 'Loading 2K 5-Bounce C++ GI & 16 Blender Assets…';
-
+  // 4. Queued 503-Proof Load: 2048² 5-Bounce C++ GI v2 Assets + Contact Manifest + All 16 Blender .glb Models!
   const [giBake, contactManifest, props] = await Promise.all([
-    loadGIBakeV2(GI_BASE_URL, { THREE }),
-    fetch(`${GI_BASE_URL}/contact_manifest.json`).then((r) => (r.ok ? r.json() : null)),
-    loadTempleProps(materials),
+    loadGIBakeV2(GI_BASE_URL, {
+      THREE,
+      onProgress: (d, t) => {
+        giDone = d;
+        giTotal = t;
+        updateLoaderText();
+      },
+    }),
+    fetchJSONQueued(`${GI_BASE_URL}/contact_manifest.json`)
+      .catch(() => null)
+      .then((m) => {
+        manifestDone = 1;
+        updateLoaderText();
+        return m;
+      }),
+    loadTempleProps(materials, {
+      onProgress: (d, t) => {
+        glbDone = d;
+        glbTotal = t;
+        updateLoaderText();
+      },
+    }),
   ]);
+  await materials.texturesReady;
 
   scene.add(props.group);
   materials.bindGIBake(giBake);

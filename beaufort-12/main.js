@@ -49,7 +49,8 @@ const renderer = new THREE.WebGLRenderer({
   powerPreference: 'high-performance',
   stencil: false
 });
-let currentDpr = Math.min(window.devicePixelRatio || 1, 1.5);
+const isMobileDevice = window.matchMedia?.('(pointer: coarse)')?.matches || /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent);
+let currentDpr = Math.min(window.devicePixelRatio || 1, isMobileDevice ? 1.25 : 1.5);
 renderer.setPixelRatio(currentDpr);
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.toneMapping = THREE.NoToneMapping;
@@ -59,7 +60,7 @@ renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 stageEl.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.2, 2400);
+const camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.45, 2200);
 
 // --- Shared World Systems ---
 const sky = createStormSky(renderer, scene, {
@@ -812,6 +813,7 @@ function stepCamera(dt) {
 
     const targetFov = 72 + craft.boostActive * 11;
     camera.fov += (targetFov - camera.fov) * Math.min(1, dt * 6.0);
+    if (camera.near !== 0.3) camera.near = 0.3;
     camera.updateProjectionMatrix();
   } else {
     // Low wake-skimming action chase cam framing the full hydrofoil trimaran & wing sail cleanly!
@@ -848,6 +850,7 @@ function stepCamera(dt) {
 
     const targetFov = 58 + Math.min(8, craft.speed * 0.18) + craft.boostActive * 12;
     camera.fov += (targetFov - camera.fov) * Math.min(1, dt * 5.5);
+    if (camera.near !== 0.45) camera.near = 0.45;
     camera.updateProjectionMatrix();
   }
 }

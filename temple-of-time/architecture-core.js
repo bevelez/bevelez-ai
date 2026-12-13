@@ -27,6 +27,16 @@ class MeshBuilder {
     this.nrm = [];
     this.uv = [];
     this.idx = [];
+    this.postAtlasOps = [];
+  }
+
+  recordPostOp(fn, fnAdjust) {
+    const startTri = this.idx.length / 3;
+    fn();
+    const endTri = this.idx.length / 3;
+    if (endTri > startTri) {
+      this.postAtlasOps.push({ startTri, endTri, adjust: fnAdjust });
+    }
   }
 
   // Add oriented quad (v0->v1->v2->v3 CCW when viewed from front along normal)
@@ -237,7 +247,33 @@ class MeshBuilder {
       normals: new Float32Array(this.nrm),
       uvs: new Float32Array(this.uv),
       indices: new Uint32Array(this.idx),
+      postAtlasOps: this.postAtlasOps,
     };
+  }
+}
+
+// Applies surgical millimeter-level z-fighting fixes AFTER packUV2Atlas() so pre-baked 2K UV2s stay 100% bit-exact!
+function applyPostAtlasOps(meshes) {
+  for (let mIdx = 0; mIdx < meshes.length; mIdx++) {
+    const m = meshes[mIdx];
+    const ops = m.postAtlasOps;
+    if (!ops || ops.length === 0) continue;
+    const pos = m.positions;
+    const idx = m.indices;
+    for (let o = 0; o < ops.length; o++) {
+      const { startTri, endTri, adjust } = ops[o];
+      const visited = new Set();
+      for (let t = startTri; t < endTri; t++) {
+        for (let k = 0; k < 3; k++) {
+          const vi = idx ? idx[t * 3 + k] : (t * 3 + k);
+          if (visited.has(vi)) continue;
+          visited.add(vi);
+          const p = vi * 3;
+          adjust(pos, p);
+        }
+      }
+    }
+    delete m.postAtlasOps;
   }
 }
 
@@ -438,14 +474,20 @@ export function generateTempleArchitectureData() {
   // Lower Chancel 3 broad marble steps (Y = 0 -> 0.14 -> 0.28 -> 0.42)
   chancelMarble.addBox(-5.6, 0.00, -11.95, 5.6, 0.14, -10.80, floorTileM, 8);
   chancelMarble.addBox(-5.6, 0.14, -11.95, 5.6, 0.28, -11.18, floorTileM, 8);
-  chancelMarble.addBox(-5.6, 0.28, -11.95, 5.6, 0.42, -11.56, floorTileM, 8);
+  chancelMarble.recordPostOp(
+    () => chancelMarble.addBox(-5.6, 0.28, -11.95, 5.6, 0.42, -11.56, floorTileM, 8),
+    (pos, p) => { if (pos[p + 2] < -11.935) pos[p + 2] = -11.935; }
+  );
   // Lower Chancel main marble terrace floor (Y = 0.42)
   chancelMarble.addBox(-6.0, 0.00, L.apseWallZ - 0.2, 6.0, L.lowerChancelY, -11.94, floorTileM, 8);
   // Side aisle chancel returns (steps up into north apse chapels at X = ±5.6..±9.4)
   for (const sgn of [-1, 1]) {
     const xA = sgn < 0 ? -L.aisleHalfWidth : 5.6;
     const xB = sgn < 0 ? -5.6 : L.aisleHalfWidth;
-    stoneTrim.addBox(xA, 0.0, -13.6, xB, 0.21, -12.6, 2.4, 8);
+    stoneTrim.recordPostOp(
+      () => stoneTrim.addBox(xA, 0.0, -13.6, xB, 0.21, -12.6, 2.4, 8),
+      (pos, p) => { if (pos[p + 2] < -13.574) pos[p + 2] = -13.574; }
+    );
     stoneTrim.addBox(xA, 0.0, -14.4, xB, 0.42, -13.58, 2.4, 8);
   }
 
@@ -525,12 +567,19 @@ export function generateTempleArchitectureData() {
     //   West (-1): bays 0 (8.1), 2 (-2.7), 3 (-8.1) intact; bay 1 (+2.7) shattered open!
     //   East (+1): bays 0 (8.1), 3 (-8.1) intact; bays 1 (+2.7) & 2 (-2.7) SHATTERED OPEN!
     L.bayCenterZs.forEach((bz, bIdx) => {
-      // Seal upper pointed arch shoulders of every side-aisle lancet embrasure (ZERO triangular sky leaks!)
-      addLancetArchSpandrels(
-        ashlarWalls,
-        (x0 + x1) * 0.5, winBotY, bz,
-        winHalfW + 0.02, winTopY - winBotY + 0.04, wallT,
-        side < 0 ? '+X' : '-X', 2.8
+      // Seal upper pointed arch shoulders of every side-aisle lancet embrasure (6mm recessed post-atlas -> ZERO z-fighting!)
+      const wallMidX = (x0 + x1) * 0.5;
+      ashlarWalls.recordPostOp(
+        () => addLancetArchSpandrels(
+          ashlarWalls,
+          wallMidX, winBotY, bz,
+          winHalfW + 0.02, winTopY - winBotY + 0.04, wallT,
+          side < 0 ? '+X' : '-X', 2.8
+        ),
+        (pos, p) => {
+          const dx = pos[p] - wallMidX;
+          if (Math.abs(dx) > 0.1) pos[p] -= Math.sign(dx) * 0.007;
+        }
       );
       const isShattered = (side === 1 && (bIdx === 1 || bIdx === 2)) || (side === -1 && bIdx === 1);
       if (isShattered) return;
@@ -607,9 +656,18 @@ export function generateTempleArchitectureData() {
     for (const [zHi, zLo] of bayIntervals) {
       const isBreach = (side === 1 && zHi === 0.0 && zLo === -8.1);
       if (isBreach) {
-        // Jagged broken stone stubs framing the breach edges!
-        stoneTrim.addBox(x0, 11.4, -0.55, x1, 14.2,  0.05, 2.2);
-        stoneTrim.addBox(x0, 11.4, -8.25, x1, 13.7, -7.65, 2.2);
+        // Jagged broken stone stubs framing the breach edges (8mm proud post-atlas -> ZERO z-fighting!)
+        const stubMidX = (x0 + x1) * 0.5;
+        stoneTrim.recordPostOp(
+          () => {
+            stoneTrim.addBox(x0, 11.4, -0.55, x1, 14.2,  0.05, 2.2);
+            stoneTrim.addBox(x0, 11.4, -8.25, x1, 13.7, -7.65, 2.2);
+          },
+          (pos, p) => {
+            const dx = pos[p] - stubMidX;
+            if (Math.abs(dx) > 0.05) pos[p] += Math.sign(dx) * 0.008;
+          }
+        );
         continue;
       }
 
@@ -791,7 +849,10 @@ export function generateTempleArchitectureData() {
   //   Center: X = [-1.18 .. +1.18], Y = [2.15 .. 8.38]
   //   Right:  X = [+1.98 .. +4.22], Y = [2.00 .. 8.05]
   ashlarWalls.addBox(-6.6, 0.0, apseZBack, 6.6, 2.02, apseZFront, 2.8, 8); // Lower dado below lancets
-  ashlarWalls.addBox(-1.18, 2.02, apseZBack, 1.18, 2.16, apseZFront, 2.6); // Slight raised sill for center lancet
+  ashlarWalls.recordPostOp(
+    () => ashlarWalls.addBox(-1.18, 2.02, apseZBack, 1.18, 2.16, apseZFront, 2.6),
+    (pos, p) => { pos[p] = Math.max(-1.158, Math.min(1.158, pos[p])); }
+  ); // Slight raised sill for center lancet (trimmed cleanly inside ±1.16 piers!)
   // Vertical piers separating the 3 Sage Lancets
   ashlarWalls.addBox(-6.60, 2.02, apseZBack, -4.20, 8.65, apseZFront, 2.8);
   ashlarWalls.addBox(-2.00, 2.02, apseZBack, -1.16, 8.65, apseZFront, 2.6);
@@ -801,12 +862,20 @@ export function generateTempleArchitectureData() {
   ashlarWalls.addBox(-4.20, 8.02, apseZBack, -2.00, 8.65, apseZFront, 2.6);
   ashlarWalls.addBox(-1.16, 8.35, apseZBack,  1.16, 8.65, apseZFront, 2.6);
   ashlarWalls.addBox( 2.00, 8.02, apseZBack,  4.20, 8.65, apseZFront, 2.6);
-  // Pointed Gothic arch masonry spandrels seal the upper shoulders of all 3 Apse Sage Lancets cleanly!
+  // Pointed Gothic arch masonry spandrels seal the upper shoulders of all 3 Apse Sage Lancets (7mm recessed post-atlas -> ZERO z-fighting!)
   const apseMidZ = (apseZFront + apseZBack) * 0.5;
   const apseTh = apseZFront - apseZBack;
-  addLancetArchSpandrels(ashlarWalls, -3.10, 2.00, apseMidZ, 1.12, 6.06, apseTh, '+Z', 2.6);
-  addLancetArchSpandrels(ashlarWalls,  0.00, 2.15, apseMidZ, 1.18, 6.24, apseTh, '+Z', 2.6);
-  addLancetArchSpandrels(ashlarWalls,  3.10, 2.00, apseMidZ, 1.12, 6.06, apseTh, '+Z', 2.6);
+  ashlarWalls.recordPostOp(
+    () => {
+      addLancetArchSpandrels(ashlarWalls, -3.10, 2.00, apseMidZ, 1.12, 6.06, apseTh, '+Z', 2.6);
+      addLancetArchSpandrels(ashlarWalls,  0.00, 2.15, apseMidZ, 1.18, 6.24, apseTh, '+Z', 2.6);
+      addLancetArchSpandrels(ashlarWalls,  3.10, 2.00, apseMidZ, 1.12, 6.06, apseTh, '+Z', 2.6);
+    },
+    (pos, p) => {
+      const dz = pos[p + 2] - apseMidZ;
+      if (Math.abs(dz) > 0.1) pos[p + 2] -= Math.sign(dz) * 0.007;
+    }
+  );
   // Carved Apse transoms & sill cornice molding
   stoneTrim.addBox(-5.65, 1.84, apseZFront, 5.65, 2.06, apseZFront + 0.24, 2.2);
   stoneTrim.addBox(-5.65, 8.55, apseZFront, 5.65, 8.92, apseZFront + 0.28, 2.2);
@@ -821,9 +890,9 @@ export function generateTempleArchitectureData() {
     36, 2.8
   );
 
-  // Backlit Circular Triforce Rose Window Stained-Glass Disc directly behind rose_window_tracery.glb!
+  // Backlit Circular Triforce Rose Window Stained-Glass Disc cleanly recessed behind rose_window_tracery.glb (ZERO overlap!)
   {
-    const cx = 0.0, cy = 12.23, cz = apseZFront + 0.11, R = 3.22, segs = 40;
+    const cx = 0.0, cy = 12.23, cz = apseZFront - 0.04, R = 3.155, segs = 40;
     for (let i = 0; i < segs; i++) {
       const a0 = (i / segs) * Math.PI * 2;
       const a1 = ((i + 1) / segs) * Math.PI * 2;
@@ -840,10 +909,10 @@ export function generateTempleArchitectureData() {
     }
   }
 
-  // 3 Backlit Apse Sage Lancet Stained-Glass Panes (mapped to exact 3 vertical bands of lancet_sage_glass.webp!)
-  addLancetGlassPane(lancetEmerald,  -3.10, 2.04, apseZFront + 0.12, 1.06, 5.95, '+Z', 0.000, 0.333);
-  addLancetGlassPane(lancetAmber,     0.00, 2.18, apseZFront + 0.12, 1.14, 6.18, '+Z', 0.333, 0.667);
-  addLancetGlassPane(lancetSapphire,  3.10, 2.04, apseZFront + 0.12, 1.06, 5.95, '+Z', 0.667, 1.000);
+  // 3 Backlit Apse Sage Lancet Stained-Glass Panes cleanly recessed behind lancet_tracery.glb (ZERO z-fighting!)
+  addLancetGlassPane(lancetEmerald,  -3.10, 2.04, apseZFront - 0.10, 1.06, 5.95, '+Z', 0.000, 0.333);
+  addLancetGlassPane(lancetAmber,     0.00, 2.18, apseZFront - 0.10, 1.14, 6.18, '+Z', 0.333, 0.667);
+  addLancetGlassPane(lancetSapphire,  3.10, 2.04, apseZFront - 0.10, 1.06, 5.95, '+Z', 0.667, 1.000);
 
   // =========================================================================
   // 7. SOLID SOUTH NARTHEX ENTRANCE WALL (Z = +14.0) & CARVED OAK PORTAL DOORS
@@ -892,6 +961,9 @@ export function generateTempleArchitectureData() {
     allowRotate: true,
     autoSplitSeams: true,
   });
+
+  // Apply post-atlas millimeter offsets so ZERO coplanar triangles exist while preserving exact baked UV2s!
+  applyPostAtlasOps(staticMeshes);
 
   const nonLightmapMeshes = [
     ironRods.build(),

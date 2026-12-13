@@ -1,18 +1,19 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { BEACON_SPECS, EXTRACTION_BELL_POS, mapSDF, calcSDFNormal } from './sdf-cavern.js';
+import { loadGLBQueued, loadTextureQueued } from '../engine/afterlight/net-queue.js';
 
-// Shared Kronos Brushed Metal PBR Texture Set helper (flipY=false for GLB UVs, flipY=true for procedural meshes)
+// Shared Kronos Brushed Metal PBR Texture Set helper via 503-proof queue (flipY=false for GLB UVs, flipY=true for procedural meshes)
 function loadBrushedMetalPBR(flipY = false, repeat = 2.4) {
-  const loader = new THREE.TextureLoader();
   const make = (url, isColor) => {
-    const tex = loader.load(url);
-    tex.flipY = flipY;
-    tex.wrapS = THREE.RepeatWrapping;
-    tex.wrapT = THREE.RepeatWrapping;
+    const tex = loadTextureQueued(url, {
+      srgb: isColor,
+      flipY,
+      wrapS: THREE.RepeatWrapping,
+      wrapT: THREE.RepeatWrapping,
+      anisotropy: 8,
+    });
     tex.repeat.set(repeat, repeat);
-    tex.colorSpace = isColor ? THREE.SRGBColorSpace : THREE.NoColorSpace;
-    tex.anisotropy = 8;
     return tex;
   };
   return {
@@ -391,16 +392,26 @@ export function createCockpitRig(camera) {
 
   function makeDiegeticBar(xPos, width, colorHex) {
     const trackGeo = new THREE.PlaneGeometry(width, 0.019);
-    const trackMat = new THREE.MeshBasicMaterial({ color: 0x091620 });
+    const trackMat = new THREE.MeshBasicMaterial({
+      color: 0x091620,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -2,
+    });
     const track = new THREE.Mesh(trackGeo, trackMat);
     track.position.set(xPos, 0, 0);
     gaugeGroup.add(track);
 
     const fillGeo = new THREE.PlaneGeometry(width - 0.008, 0.013);
     fillGeo.translate((width - 0.008) * 0.5, 0, 0); // anchor left edge for clean scale.x
-    const fillMat = new THREE.MeshBasicMaterial({ color: colorHex });
+    const fillMat = new THREE.MeshBasicMaterial({
+      color: colorHex,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+      polygonOffsetUnits: -4,
+    });
     const fill = new THREE.Mesh(fillGeo, fillMat);
-    fill.position.set(xPos - (width - 0.008) * 0.5, 0, 0.002);
+    fill.position.set(xPos - (width - 0.008) * 0.5, 0, 0.003);
     gaugeGroup.add(fill);
 
     return { track, fill, fillMat, trackGeo, trackMat, fillGeo };
@@ -587,9 +598,8 @@ export function createExternalProbe(scene) {
   root.add(modelHolder);
 
   const gltfLoader = new GLTFLoader();
-  gltfLoader.load(
-    './assets/wave3-v2/models/hadal_bathyscaphe.glb',
-    (gltf) => {
+  loadGLBQueued(gltfLoader, './assets/wave3-v2/models/hadal_bathyscaphe.glb')
+    .then((gltf) => {
       const model = gltf.scene;
       // Model bbox: 3.54 x 3.134 x 5.084m, base Y=0, forward -Z.
       // Scale 0.78 -> 2.76 x 2.44 x 3.97m; center Y around pressure sphere axis (-1.11m).
@@ -649,12 +659,10 @@ export function createExternalProbe(scene) {
       });
 
       modelHolder.add(model);
-    },
-    undefined,
-    (err) => {
+    })
+    .catch((err) => {
       console.error('[Hadal] Failed to load hadal_bathyscaphe.glb:', err);
-    }
-  );
+    });
 
   // Subtle hydrodynamic cavitation glow rings centered strictly inside GLB twin thruster ducts
   // Measured GLB duct centers: cx = +-1.351, cy = 1.459, z = 1.74 -> *0.78 & y-1.11 = (+-1.054, +0.028, +1.35)

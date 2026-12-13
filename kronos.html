@@ -880,17 +880,21 @@
       .top-right-dock {
         top: 8px;
         right: 6px;
-        max-width: calc(100vw - 170px);
+        max-width: calc(100vw - 166px);
         transform: none;
         align-items: flex-end;
         gap: 4px;
       }
       .cam-controls-row {
         gap: 3px;
+        flex-wrap: wrap;
+        justify-content: flex-end;
       }
       .cam-view-pills {
         padding: 2px;
         gap: 2px;
+        flex-wrap: wrap;
+        justify-content: flex-end;
       }
       .cam-pill {
         font-size: 0.54rem;
@@ -908,6 +912,28 @@
       .audio-controls-row {
         padding: 3px 5px;
         gap: 3px;
+        flex-wrap: wrap;
+        justify-content: flex-end;
+      }
+      .shell-overlay {
+        padding: 12px;
+      }
+      .shell-card {
+        width: min(366px, calc(100vw - 24px));
+        padding: 18px 16px;
+        gap: 10px;
+        transform: none;
+      }
+      .shell-title {
+        font-size: clamp(1.75rem, 8.5vw, 2.3rem);
+      }
+      .shell-subtitle {
+        font-size: 0.80rem;
+        line-height: 1.38;
+      }
+      .shell-cta-btn {
+        font-size: 1.25rem;
+        padding: 9px 20px;
       }
       .play-cta {
         font-size: 0.78rem;

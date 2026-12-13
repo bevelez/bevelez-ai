@@ -404,10 +404,42 @@
 
     @media (max-width: 860px) {
       .ui {
-        padding: 16px 18px;
+        padding: max(12px, env(safe-area-inset-top)) 14px max(14px, env(safe-area-inset-bottom));
+      }
+      .top-bar {
+        gap: 8px;
+      }
+      .composer {
+        font-size: 0.60rem;
+      }
+      .title {
+        font-size: 1.35rem;
       }
       .chapter-strip {
-        grid-template-columns: repeat(4, 1fr);
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 5px;
+      }
+      .chapter-node,
+      .chapter-node-meta {
+        min-width: 0;
+        overflow: hidden;
+      }
+      .chapter-short {
+        font-size: 0.58rem;
+        min-width: 0;
+      }
+      .controls-row {
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+      .transport-group {
+        flex-wrap: wrap;
+        gap: 6px;
+        max-width: 100%;
+      }
+      .pill-btn {
+        padding: 6px 11px;
+        font-size: 0.64rem;
       }
       .math-formula, .fourier-controls {
         display: none;

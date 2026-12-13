@@ -7,29 +7,49 @@ import {
   createAfterlightMaterial,
   updateAfterlightMaterials,
 } from '../engine/afterlight/afterlight-material.js';
+import { loadTextureQueued } from '../engine/afterlight/net-queue.js';
 import { DECK_WET_PATCHES, SUN_CONFIG } from './config.js';
 
 const TEX_BASE = './assets/komorebi-v2/tex';
 
-export function createKomorebiMaterials(renderer) {
-  const loader = new THREE.TextureLoader();
-  const maxAniso = Math.min(8, renderer.capabilities?.getMaxAnisotropy?.() ?? 4);
+export function createKomorebiMaterials(renderer, opts = {}) {
+  const isMobile = typeof window !== 'undefined' && (
+    window.matchMedia?.('(pointer: coarse)')?.matches ||
+    /Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '')
+  );
+  const maxAniso = Math.min(isMobile ? 2 : 8, renderer.capabilities?.getMaxAnisotropy?.() ?? 4);
   const texCache = new Map();
+  const texPromises = [];
   const allMaterials = [];
+  let texLoadedCount = 0;
+  let texTotalCount = 0;
+  const onTexProgress = typeof opts.onTexProgress === 'function' ? opts.onTexProgress : null;
 
-  function loadTex(filename, opts = {}) {
-    const flipY = opts.flipY ?? true;
-    const isColor = opts.isColor ?? true;
-    const clamp = opts.clamp ?? false;
+  function loadTex(filename, texOpts = {}) {
+    const flipY = texOpts.flipY ?? true;
+    const isColor = texOpts.isColor ?? true;
+    const clamp = texOpts.clamp ?? false;
     const key = `${filename}|${flipY ? 1 : 0}|${isColor ? 1 : 0}|${clamp ? 1 : 0}`;
     if (texCache.has(key)) return texCache.get(key);
 
-    const tex = loader.load(`${TEX_BASE}/${filename}`);
-    tex.flipY = flipY;
-    tex.colorSpace = isColor ? THREE.SRGBColorSpace : THREE.NoColorSpace;
-    tex.wrapS = clamp ? THREE.ClampToEdgeWrapping : THREE.RepeatWrapping;
-    tex.wrapT = clamp ? THREE.ClampToEdgeWrapping : THREE.RepeatWrapping;
-    tex.anisotropy = maxAniso;
+    texTotalCount++;
+    let resolveTex;
+    texPromises.push(new Promise((r) => { resolveTex = r; }));
+    const settle = () => {
+      texLoadedCount++;
+      onTexProgress?.(texLoadedCount, texTotalCount, filename);
+      resolveTex();
+    };
+    const wrap = clamp ? THREE.ClampToEdgeWrapping : THREE.RepeatWrapping;
+    const tex = loadTextureQueued(`${TEX_BASE}/${filename}`, {
+      srgb: isColor,
+      flipY,
+      wrapS: wrap,
+      wrapT: wrap,
+      anisotropy: maxAniso,
+      onLoad: settle,
+      onError: settle,
+    });
     texCache.set(key, tex);
     return tex;
   }
@@ -179,6 +199,9 @@ export function createKomorebiMaterials(renderer) {
       antiTile: false,
       roundEdgeRadius: 0.004,
       edgeWearStrength: 0.05,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -1,
       probeMin,
       probeMax,
     })),
@@ -212,6 +235,9 @@ export function createKomorebiMaterials(renderer) {
       dampFloorY: 0.0,
       mossStrength: 0.82,
       mossColor: 0x28411b,
+      polygonOffset: true,
+      polygonOffsetFactor: 2,
+      polygonOffsetUnits: 2,
       probeMin,
       probeMax,
     })),
@@ -525,6 +551,9 @@ export function createKomorebiMaterials(renderer) {
       alphaTest: 0.42,
       side: THREE.DoubleSide,
       roundEdgeRadius: 0.0,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+      polygonOffsetUnits: -2,
     }),
     fernFoliage: makeVol({
       ...glbBamboo,
@@ -561,6 +590,9 @@ export function createKomorebiMaterials(renderer) {
       roughness: 0.90,
       side: THREE.DoubleSide,
       roundEdgeRadius: 0.0,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+      polygonOffsetUnits: -2,
     }),
     linenTowel: makeVol({
       ...loadPBR('shoji_washi_paper', { flipY: true }),
@@ -593,12 +625,16 @@ export function createKomorebiMaterials(renderer) {
     return reg(mat);
   }
 
+  const texturesReady = Promise.all(texPromises);
+
   return {
     arch,
     glb,
     extras,
     skyTexture,
     allMaterials,
+    texturesReady,
+    get texCount() { return texTotalCount; },
     bindGIBake,
     setPlanarReflect,
     update,

@@ -1059,8 +1059,8 @@ export function buildSolsticeTempleGeometryData() {
     for (const pz of innerPierZs) {
       // Tier 1: Submerged broad masonry footing block (y = -1.38..-0.54)
       b.addChamferedSlab('concrete', composeMat4(px, -0.96, pz), 3.86, 0.84, 3.86, 0.10, 0.34, { ny: 0.1 }, { ny: true });
-      // Tier 2: Water-breaking lower stepped plinth dado (y = -0.54..+0.34)
-      b.addChamferedSlab('concrete', composeMat4(px, -0.10, pz), 3.36, 0.88, 3.36, 0.10, 0.88, { ny: 0.1 }, { ny: true });
+      // Tier 2: Water-breaking lower stepped plinth dado (y = -0.515..+0.365 — stands 2.5cm proud of +0.34m walkway to eliminate coplanar z-fighting!)
+      b.addChamferedSlab('concrete', composeMat4(px, -0.075, pz), 3.36, 0.88, 3.36, 0.10, 0.88, { ny: 0.1 }, { ny: true });
 
       // Procedural pier shaft, attic base & Doric capital replaced at runtime by Blender 4.5 24-fluted Corinthian columns
       // (retained in UV2 atlas chart packing so existing pre-baked C++ 3-bounce GI lightmap stays 100% aligned!)
