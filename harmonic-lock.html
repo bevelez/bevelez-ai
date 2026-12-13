@@ -1155,6 +1155,24 @@
       border-radius: 3px;
     }
 
+    .touch-only {
+      display: none;
+    }
+
+    .mobile-dodge-panel,
+    .mobile-lock-btn {
+      display: none;
+    }
+
+    @media (max-width: 768px), (pointer: coarse) {
+      .desktop-only {
+        display: none !important;
+      }
+      .touch-only {
+        display: inline;
+      }
+    }
+
     /* Responsive Cockpit Reflow */
     @media (max-width: 1080px) {
       .bottom-deck {
@@ -1172,7 +1190,7 @@
 
     @media (max-width: 768px) {
       #hud-root {
-        padding: max(10px, env(safe-area-inset-top)) 10px max(12px, env(safe-area-inset-bottom));
+        padding: max(10px, env(safe-area-inset-top)) 10px max(10px, env(safe-area-inset-bottom));
       }
       .top-telemetry {
         flex-wrap: wrap;
@@ -1188,8 +1206,75 @@
         padding: 6px 10px;
       }
       .bottom-deck {
-        grid-template-columns: minmax(0, 1fr);
+        grid-template-columns: 88px minmax(0, 1fr);
+        align-items: stretch;
         gap: 6px;
+      }
+      .center-controls-panel {
+        grid-column: 1 / -1;
+        order: -2;
+      }
+      .form-panel {
+        grid-column: 1 / -1;
+        order: -1;
+        gap: 4px;
+        padding: 5px 9px;
+      }
+      .mobile-dodge-panel {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 5px;
+        pointer-events: auto;
+      }
+      .mobile-dodge-pad {
+        position: relative;
+        width: 76px;
+        height: 76px;
+        border-radius: 50%;
+        background: radial-gradient(circle, rgba(0, 240, 255, 0.16) 0%, rgba(4, 10, 24, 0.92) 76%);
+        border: 1.5px solid rgba(0, 240, 255, 0.56);
+        box-shadow: 0 0 14px rgba(0, 240, 255, 0.18), inset 0 0 10px rgba(0, 240, 255, 0.1);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        touch-action: none;
+        cursor: pointer;
+      }
+      .mobile-dodge-knob {
+        width: 28px;
+        height: 28px;
+        border-radius: 50%;
+        background: radial-gradient(circle at 35% 35%, #ffffff, var(--cyan));
+        border: 1.5px solid #ffffff;
+        box-shadow: 0 0 12px rgba(0, 240, 255, 0.72);
+        pointer-events: none;
+        transition: transform 0.04s linear;
+      }
+      .mobile-dodge-label {
+        position: absolute;
+        bottom: 4px;
+        font-family: 'JetBrains Mono', monospace;
+        font-size: 0.44rem;
+        font-weight: 700;
+        letter-spacing: 0.12em;
+        color: rgba(232, 249, 255, 0.72);
+        pointer-events: none;
+      }
+      .mobile-lock-btn {
+        display: flex;
+        width: 100%;
+        justify-content: center;
+        padding: 5px 8px;
+        border-color: rgba(0, 240, 255, 0.52);
+        background: rgba(0, 240, 255, 0.14);
+        touch-action: none;
+      }
+      .mobile-lock-btn[data-locking="true"] {
+        border-color: var(--gold);
+        background: rgba(255, 209, 102, 0.24);
+        color: #ffffff;
+        box-shadow: 0 0 14px rgba(255, 209, 102, 0.4);
       }
       .deck-panel {
         min-width: 0;
@@ -1218,7 +1303,7 @@
     @media (max-width: 400px) {
       .cockpit-guides { inset: 6px; }
       #hud-root {
-        padding: max(8px, env(safe-area-inset-top)) 8px max(10px, env(safe-area-inset-bottom));
+        padding: max(8px, env(safe-area-inset-top)) 8px max(8px, env(safe-area-inset-bottom));
       }
       .top-telemetry { gap: 4px; }
       .top-left-cluster,
@@ -1252,20 +1337,36 @@
         white-space: nowrap;
       }
       .upper-center-stack {
-        top: 104px;
+        top: 96px;
         width: calc(100vw - 16px);
       }
       .bottom-deck {
-        grid-template-columns: minmax(0, 1fr);
+        grid-template-columns: 82px minmax(0, 1fr);
         gap: 5px;
       }
+      .mobile-dodge-panel {
+        padding: 4px;
+      }
+      .mobile-dodge-pad {
+        width: 72px;
+        height: 72px;
+      }
+      .mobile-dodge-knob {
+        width: 26px;
+        height: 26px;
+      }
       .deck-panel {
-        padding: 6px 8px;
-        gap: 5px;
+        padding: 5px 7px;
+        gap: 4px;
         min-width: 0;
         width: 100%;
         overflow: hidden;
       }
+      .form-panel {
+        padding: 4px 7px;
+        gap: 3px;
+      }
+      .shield-pip { height: 6px; }
       .octet-strip-row {
         gap: 3px;
         justify-content: center;
@@ -1286,18 +1387,24 @@
         overflow: hidden;
         text-overflow: ellipsis;
       }
-      .panel-kicker { font-size: 0.48rem; letter-spacing: 0.08em; }
-      #form-readout, #overdrive-status { font-size: 0.60rem; }
-      #shield-count-label, #evolution-label { font-size: 0.54rem; min-width: 0; }
-      .tactical-btn-row { gap: 5px; }
+      .panel-kicker { font-size: 0.46rem; letter-spacing: 0.07em; }
+      #form-readout, #overdrive-status { font-size: 0.56rem; }
+      #shield-count-label, #evolution-label { font-size: 0.50rem; min-width: 0; }
+      .overdrive-track { height: 5px; }
+      .tactical-btn-row { gap: 4px; }
       .tactical-btn {
-        padding: 6px 6px;
-        font-size: 0.51rem;
+        padding: 5px 5px;
+        font-size: 0.49rem;
         letter-spacing: 0.02em;
-        gap: 3px;
+        gap: 2px;
         min-width: 0;
+        touch-action: manipulation;
       }
-      .btn-sub { font-size: 0.46rem; }
+      .btn-sub { font-size: 0.44rem; }
+      .mobile-lock-btn {
+        padding: 5px 6px;
+        font-size: 0.50rem;
+      }
       .overlay-backdrop { padding: 10px; }
       .vector-modal-card {
         width: calc(100vw - 20px);
@@ -1523,10 +1630,18 @@
         </div>
       </section>
 
+      <!-- Mobile Virtual Flight Dodge Stick (Shown on Mobile / Touch) -->
+      <section class="deck-panel mobile-dodge-panel" aria-label="Touch Flight Dodge Stick">
+        <div id="mobile-dodge-pad" class="mobile-dodge-pad" role="slider" aria-label="Dodge Flight Pad">
+          <div id="mobile-dodge-knob" class="mobile-dodge-knob"></div>
+          <span class="mobile-dodge-label">DODGE</span>
+        </div>
+      </section>
+
       <!-- Right: Overdrive Resonance Gauge + Clickable Action Buttons -->
       <section class="deck-panel overdrive-panel" aria-label="Overdrive Resonance and Tactical Actions">
         <div class="overdrive-header-row">
-          <span class="panel-kicker">OVERDRIVE RESONANCE</span>
+          <span class="panel-kicker">OVERDRIVE<span class="desktop-only"> RESONANCE</span></span>
           <span id="overdrive-status" data-ready="true">100% READY</span>
         </div>
         <div class="overdrive-track">
@@ -1534,14 +1649,17 @@
         </div>
         <div class="tactical-btn-row">
           <button id="btn-barrel-roll" class="tactical-btn" type="button" title="Spin-deflect enemy plasma bolts (SPACE)">
-            <span>[BARREL ROLL]</span>
+            <span><span class="desktop-only">[BARREL </span>ROLL<span class="desktop-only">]</span></span>
             <span class="btn-sub" id="barrel-roll-status">READY</span>
           </button>
           <button id="btn-overdrive" class="tactical-btn overdrive-cta" data-ready="true" type="button" title="Unleash Synesthetic Resonance Wave (Q / E)">
-            <span>[OVERDRIVE]</span>
+            <span><span class="desktop-only">[</span>OVERDRIVE<span class="desktop-only">]</span></span>
             <span class="btn-sub" id="overdrive-btn-tag">READY</span>
           </button>
         </div>
+        <button id="btn-mobile-lock" class="tactical-btn mobile-lock-btn" type="button" data-locking="false" title="Hold to Paint-Lock targets around reticle, release to fire quantized salvo (J)">
+          <span>HOLD LOCK · RELEASE SALVO</span>
+        </button>
       </section>
     </footer>
   </div>
@@ -1562,12 +1680,18 @@
         <div class="briefing-cell">
           <span class="briefing-num">01 // PAINT-LOCK</span>
           <span class="briefing-head">8-Octagon Salvo</span>
-          <span class="briefing-desc">Hold pointer or J/Enter to paint up to 8 locks (4.0x Full Harmonic Octet), then release to quantize onto the next 16th-note.</span>
+          <span class="briefing-desc">
+            <span class="desktop-only">Hold pointer or J/Enter to paint up to 8 locks (4.0x Full Harmonic Octet), then release to quantize onto the next 16th-note.</span>
+            <span class="touch-only">Touch &amp; drag the sky (or hold LOCK) to paint up to 8 locks (4.0x Octet), then release to fire on the 16th-note beat.</span>
+          </span>
         </div>
         <div class="briefing-cell">
           <span class="briefing-num">02 // DEFLECTION</span>
-          <span class="briefing-head">Star Fox Barrel Roll</span>
-          <span class="briefing-desc">Tap SPACE or [BARREL ROLL] to spin-deflect incoming plasma bolts for +250 pts and +8% Overdrive charge.</span>
+          <span class="briefing-head">Dodge &amp; Barrel Roll</span>
+          <span class="briefing-desc">
+            <span class="desktop-only">Tap SPACE or [BARREL ROLL] to spin-deflect incoming plasma bolts for +250 pts and +8% Overdrive charge.</span>
+            <span class="touch-only">Steer with the DODGE pad, tap ROLL to spin-deflect plasma bolts (+250 pts), and tap OVERDRIVE for a resonance wave.</span>
+          </span>
         </div>
         <div class="briefing-cell">
           <span class="briefing-num">03 // METAMORPHOSIS</span>

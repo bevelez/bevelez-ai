@@ -185,35 +185,116 @@ class PassacagliaAudioEngine {
     this.audio.preload = 'auto';
     this.audio.playsInline = true;
     this.isPlaying = false;
+    this.hasStarted = false;
     this._starting = false;
+    this._audioUnlocked = false;
+    this._useFallbackClock = false;
+    this._clockSec = 0;
+    this._lastWallMs = performance.now();
+    this._pendingSeek = null;
     this.smoothedEnergy = 0.2;
+
+    const applyPendingSeek = () => {
+      if (this._pendingSeek === null) return;
+      const target = this._pendingSeek;
+      try {
+        this.audio.currentTime = target;
+        if (Math.abs((this.audio.currentTime || 0) - target) <= 0.45) {
+          this._pendingSeek = null;
+          this._useFallbackClock = false;
+        }
+      } catch (_) {}
+    };
+    this.audio.addEventListener('loadedmetadata', applyPendingSeek);
+    this.audio.addEventListener('canplay', applyPendingSeek);
   }
 
   async play() {
-    if (this._starting || (this.isPlaying && !this.audio.paused)) return;
+    this.hasStarted = true;
+    if (this._starting) return;
+    if (this.isPlaying && (this._useFallbackClock || !this.audio.paused)) return;
     this._starting = true;
+    this.isPlaying = true;
+    this._lastWallMs = performance.now();
     try {
       await this.audio.play();
-      this.isPlaying = true;
-    } catch (err) {
-      console.warn('Audio play prevented:', err);
+      this._audioUnlocked = true;
+      if (this._pendingSeek !== null) {
+        try {
+          this.audio.currentTime = this._pendingSeek;
+          if (Math.abs((this.audio.currentTime || 0) - this._pendingSeek) <= 0.45) {
+            this._pendingSeek = null;
+            this._useFallbackClock = false;
+          } else {
+            this._useFallbackClock = true;
+          }
+        } catch (_) {
+          this._useFallbackClock = true;
+        }
+      } else if (this._clockSec > 0.2 && Math.abs((this.audio.currentTime || 0) - this._clockSec) > 0.5) {
+        try {
+          this.audio.currentTime = this._clockSec;
+          if (Math.abs((this.audio.currentTime || 0) - this._clockSec) > 0.5) {
+            this._useFallbackClock = true;
+          }
+        } catch (_) {
+          this._useFallbackClock = true;
+        }
+      }
+    } catch (_) {
+      // Autoplay or audio decode prevented — advance smoothly via fallback visual clock
+      this._useFallbackClock = true;
     } finally {
       this._starting = false;
     }
   }
 
   pause() {
+    this._clockSec = this.getCurrentTime();
     this.audio.pause();
     this.isPlaying = false;
   }
 
   seek(seconds) {
     const target = Math.max(0, Math.min(TOTAL_DURATION - 0.05, seconds));
-    this.audio.currentTime = target;
+    this._clockSec = target;
+    this._lastWallMs = performance.now();
+    this._pendingSeek = target;
+    try {
+      if (this.audio.readyState >= 1) {
+        this.audio.currentTime = target;
+        if (Math.abs((this.audio.currentTime || 0) - target) <= 0.45) {
+          this._pendingSeek = null;
+          this._useFallbackClock = false;
+        } else {
+          // Server without byte-range seeking (206) resets currentTime to 0; keep visual clock exact
+          this._useFallbackClock = true;
+        }
+      } else {
+        this._useFallbackClock = true;
+      }
+    } catch (_) {
+      this._useFallbackClock = true;
+    }
   }
 
   getCurrentTime() {
-    return this.audio.currentTime || 0;
+    if (!this.isPlaying) {
+      return this._clockSec;
+    }
+    if (this._audioUnlocked && !this._useFallbackClock && !this.audio.paused) {
+      const t = this.audio.currentTime;
+      if (Number.isFinite(t)) {
+        this._clockSec = t;
+        this._lastWallMs = performance.now();
+        return t;
+      }
+    }
+    const now = performance.now();
+    const dt = Math.max(0, Math.min(0.25, (now - this._lastWallMs) * 0.001));
+    this._lastWallMs = now;
+    this._clockSec = (this._clockSec + dt) % TOTAL_DURATION;
+    return this._clockSec;
   }
 
   getEnergy(targetChapterEnergy, timeSec) {
@@ -652,19 +733,52 @@ container.appendChild(renderer.domElement);
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x020612);
 
-// Subtle, balanced camera elevation centered at X=0
+// Subtle, balanced camera elevation centered at X=0 (portrait-aware framing for narrow phones & Fold 8)
 const camera = new THREE.PerspectiveCamera(36, window.innerWidth / window.innerHeight, 0.4, 120);
-camera.position.set(0.0, 1.18, 6.05);
+
+const CAMERA_VIEWS = [
+  { name: 'Front',   pos: [0.0, 1.18, 6.05],  target: [0.0, -0.05, 0.0] },
+  { name: '3/4',     pos: [3.25, 1.48, 5.15], target: [0.0, -0.04, 0.0] },
+  { name: 'Low',     pos: [-2.10, 0.42, 5.75], target: [0.0, 0.06, 0.0] },
+  { name: 'Zenith',  pos: [0.0, 4.35, 4.65],  target: [0.0, -0.18, 0.0] },
+];
+let currentViewIdx = 0;
+let activeCameraLerp = null;
+
+function getPortraitDistScale() {
+  const aspect = window.innerWidth / Math.max(1, window.innerHeight);
+  if (aspect >= 0.78) return 1.0;
+  // Pull camera slightly back on tall narrow portrait screens (344x882 / 320x840) so sculpture floats cleanly between header & footer
+  return Math.min(1.48, 1.0 + (0.78 - aspect) * 1.18);
+}
+
+function getScaledViewPose(idx) {
+  const v = CAMERA_VIEWS[idx % CAMERA_VIEWS.length];
+  const scale = getPortraitDistScale();
+  const yBias = scale > 1.05 ? -0.14 : 0.0;
+  const tgt = new THREE.Vector3(v.target[0], v.target[1] + yBias, v.target[2]);
+  const basePos = new THREE.Vector3(v.pos[0], v.pos[1], v.pos[2]);
+  const offset = basePos.clone().sub(new THREE.Vector3(v.target[0], v.target[1], v.target[2])).multiplyScalar(scale);
+  return { pos: tgt.clone().add(offset), target: tgt };
+}
+
+const initPose = getScaledViewPose(0);
+camera.position.copy(initPose.pos);
 
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true;
 controls.dampingFactor = 0.05;
 controls.enablePan = false;
+controls.rotateSpeed = isMobileDevice ? 0.68 : 0.9;
 controls.minDistance = 3.8;
-controls.maxDistance = 9.5;
+controls.maxDistance = 12.0;
 controls.maxPolarAngle = Math.PI * 0.525;
-controls.minPolarAngle = Math.PI * 0.24;
-controls.target.set(0, -0.05, 0);
+controls.minPolarAngle = Math.PI * 0.18;
+controls.touches = { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_ROTATE };
+controls.target.copy(initPose.target);
+controls.addEventListener('start', () => {
+  activeCameraLerp = null;
+});
 
 const composerTarget = new THREE.WebGLRenderTarget(
   Math.max(1, Math.floor(window.innerWidth * cappedDpr)),
@@ -1531,10 +1645,18 @@ const playLabel = document.getElementById('play-label');
 const btnRestart = document.getElementById('btn-restart');
 const timeReadout = document.getElementById('time-readout');
 const whisperPrompt = document.getElementById('whisper-prompt');
+const whisperText = document.getElementById('whisper-text');
 const sliderN = document.getElementById('slider-n');
 const harmonicsValEl = document.getElementById('harmonics-val');
 const btnEpicycles = document.getElementById('btn-epicycles');
 const btnFourierLens = document.getElementById('btn-fourier-lens');
+const btnView = document.getElementById('btn-view');
+const btnEpicyclesTop = document.getElementById('btn-epicycles-top');
+const btnLensTop = document.getElementById('btn-lens-top');
+
+if (whisperText && isMobileDevice) {
+  whisperText.textContent = 'Tap anywhere to begin the Passacaglia';
+}
 
 const audioEngine = new PassacagliaAudioEngine();
 
@@ -1584,9 +1706,9 @@ function formatTime(sec) {
 
 async function startPlayback() {
   whisperPrompt.classList.add('fade-out');
-  await audioEngine.play();
   btnPlay.classList.add('active');
   playLabel.textContent = 'Pause';
+  await audioEngine.play();
 }
 
 function pausePlayback() {
@@ -1595,13 +1717,64 @@ function pausePlayback() {
   playLabel.textContent = 'Resume';
 }
 
-btnPlay.addEventListener('click', (e) => {
-  e.stopPropagation();
+function togglePlayback() {
   if (audioEngine.isPlaying) {
     pausePlayback();
   } else {
     startPlayback();
   }
+}
+
+function setCameraView(idx, instant = false) {
+  currentViewIdx = ((idx % CAMERA_VIEWS.length) + CAMERA_VIEWS.length) % CAMERA_VIEWS.length;
+  const pose = getScaledViewPose(currentViewIdx);
+  if (instant) {
+    activeCameraLerp = null;
+    camera.position.copy(pose.pos);
+    controls.target.copy(pose.target);
+    controls.update();
+  } else {
+    activeCameraLerp = { pos: pose.pos, target: pose.target };
+  }
+  if (btnView) {
+    btnView.textContent = `View: ${CAMERA_VIEWS[currentViewIdx].name}`;
+    btnView.classList.toggle('active', currentViewIdx !== 0);
+  }
+}
+
+function cycleCameraView() {
+  setCameraView(currentViewIdx + 1, false);
+}
+
+function toggleEpicycles() {
+  showEpicycles = !showEpicycles;
+  epicycleGroup.visible = showEpicycles;
+  const label = `Epicycles: ${showEpicycles ? 'On' : 'Off'}`;
+  if (btnEpicycles) {
+    btnEpicycles.textContent = label;
+    btnEpicycles.classList.toggle('active', showEpicycles);
+  }
+  if (btnEpicyclesTop) {
+    btnEpicyclesTop.textContent = label;
+    btnEpicyclesTop.classList.toggle('active', showEpicycles);
+  }
+}
+
+function toggleFourierLens() {
+  fourierLensActive = !fourierLensActive;
+  if (btnFourierLens) {
+    btnFourierLens.textContent = `Fourier Lens: ${fourierLensActive ? 'On' : 'Off'}`;
+    btnFourierLens.classList.toggle('active', fourierLensActive);
+  }
+  if (btnLensTop) {
+    btnLensTop.textContent = `Lens: ${fourierLensActive ? 'On' : 'Off'}`;
+    btnLensTop.classList.toggle('active', fourierLensActive);
+  }
+}
+
+btnPlay.addEventListener('click', (e) => {
+  e.stopPropagation();
+  togglePlayback();
 });
 
 btnRestart.addEventListener('click', (e) => {
@@ -1619,36 +1792,155 @@ sliderN.addEventListener('input', (e) => {
   if (harmonicsValEl) harmonicsValEl.textContent = String(userHarmonicsN);
 });
 
-btnEpicycles.addEventListener('click', (e) => {
-  e.stopPropagation();
-  showEpicycles = !showEpicycles;
-  epicycleGroup.visible = showEpicycles;
-  btnEpicycles.textContent = `Epicycles: ${showEpicycles ? 'On' : 'Off'}`;
-  btnEpicycles.classList.toggle('active', showEpicycles);
-});
+if (btnEpicycles) {
+  btnEpicycles.addEventListener('click', (e) => {
+    e.stopPropagation();
+    toggleEpicycles();
+  });
+}
+
+if (btnEpicyclesTop) {
+  btnEpicyclesTop.addEventListener('click', (e) => {
+    e.stopPropagation();
+    toggleEpicycles();
+  });
+}
 
 if (btnFourierLens) {
   btnFourierLens.addEventListener('click', (e) => {
     e.stopPropagation();
-    fourierLensActive = !fourierLensActive;
-    btnFourierLens.textContent = `Fourier Lens: ${fourierLensActive ? 'On' : 'Off'}`;
-    btnFourierLens.classList.toggle('active', fourierLensActive);
+    toggleFourierLens();
   });
 }
 
+if (btnLensTop) {
+  btnLensTop.addEventListener('click', (e) => {
+    e.stopPropagation();
+    toggleFourierLens();
+  });
+}
+
+if (btnView) {
+  btnView.addEventListener('click', (e) => {
+    e.stopPropagation();
+    cycleCameraView();
+  });
+}
+
+let lastTouchActionMs = 0;
+let touchStartX = 0;
+let touchStartY = 0;
+let touchMovedDist = 0;
+let lastCanvasTapMs = 0;
+
+whisperPrompt.addEventListener('touchend', (e) => {
+  e.preventDefault();
+  e.stopPropagation();
+  lastTouchActionMs = performance.now();
+  if (!audioEngine.isPlaying) {
+    startPlayback();
+  }
+}, { passive: false });
+
 whisperPrompt.addEventListener('click', (e) => {
   e.stopPropagation();
+  if (performance.now() - lastTouchActionMs < 450) return;
   if (!audioEngine.isPlaying) {
     startPlayback();
   }
 });
 
+container.addEventListener('touchstart', (e) => {
+  if (e.touches.length === 1) {
+    touchStartX = e.touches[0].clientX;
+    touchStartY = e.touches[0].clientY;
+    touchMovedDist = 0;
+  } else {
+    touchMovedDist = 999;
+  }
+}, { passive: true });
+
+container.addEventListener('touchmove', (e) => {
+  if (e.touches.length === 1) {
+    const d = Math.hypot(e.touches[0].clientX - touchStartX, e.touches[0].clientY - touchStartY);
+    if (d > touchMovedDist) touchMovedDist = d;
+  }
+}, { passive: true });
+
+container.addEventListener('touchend', (e) => {
+  if (touchMovedDist > 12) return;
+  const nowMs = performance.now();
+  lastTouchActionMs = nowMs;
+  if (!audioEngine.hasStarted) {
+    startPlayback();
+    lastCanvasTapMs = 0;
+    return;
+  }
+  // Smooth double-tap on canvas cycles camera perspective on touch devices
+  if (nowMs - lastCanvasTapMs < 340) {
+    cycleCameraView();
+    lastCanvasTapMs = 0;
+  } else {
+    lastCanvasTapMs = nowMs;
+  }
+}, { passive: true });
+
+container.addEventListener('touchcancel', () => {
+  touchMovedDist = 999;
+}, { passive: true });
+
 window.addEventListener('click', (e) => {
+  if (performance.now() - lastTouchActionMs < 450) return;
   if (e.target.closest('.ui')) return;
   if (!audioEngine.isPlaying && !whisperPrompt.classList.contains('fade-out')) {
     startPlayback();
   }
 });
+
+window.addEventListener('keydown', (e) => {
+  if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.isContentEditable)) return;
+  if (e.repeat) return;
+  if (e.code === 'Space') {
+    e.preventDefault();
+    togglePlayback();
+  } else if (e.code === 'KeyV') {
+    cycleCameraView();
+  } else if (e.code === 'KeyL') {
+    toggleFourierLens();
+  } else if (e.code === 'KeyE') {
+    toggleEpicycles();
+  } else if (e.code === 'KeyR') {
+    if (activeChapterIdx !== 0) {
+      prevXYZ.set(blendedXYZ);
+      manualTransitionProgress = 0.0;
+    }
+    audioEngine.seek(0);
+    startPlayback();
+  } else if (e.code.startsWith('Digit')) {
+    const idx = parseInt(e.code.slice(5), 10) - 1;
+    if (idx >= 0 && idx < CHAPTERS.length) {
+      if (idx !== activeChapterIdx) {
+        prevXYZ.set(blendedXYZ);
+        manualTransitionProgress = 0.0;
+      }
+      audioEngine.seek(CHAPTERS[idx].startTime + 0.05);
+      if (!audioEngine.isPlaying) startPlayback();
+    }
+  }
+});
+
+window.__PASSACAGLIA__ = {
+  getCameraPos: () => ({ x: +camera.position.x.toFixed(3), y: +camera.position.y.toFixed(3), z: +camera.position.z.toFixed(3) }),
+  getViewName: () => CAMERA_VIEWS[currentViewIdx].name,
+  cycleView: cycleCameraView,
+  setView: setCameraView,
+  togglePlay: togglePlayback,
+  isPlaying: () => audioEngine.isPlaying,
+  getTime: () => +audioEngine.getCurrentTime().toFixed(2),
+  getChapterIndex: () => activeChapterIdx,
+  isLensActive: () => fourierLensActive,
+  isEpicyclesOn: () => showEpicycles,
+};
 
 // ============================================================================
 // 8. ANIMATION LOOP (CRYSTALLIZATION + GEODESICS + 18-MODE 3D EPICYCLES)
@@ -1885,7 +2177,7 @@ function animate(now) {
 
   lensBlend += ((fourierLensActive ? 1.0 : 0.0) - lensBlend) * Math.min(1.0, dt * 6.0);
 
-  const songTime = audioEngine.isPlaying ? audioEngine.getCurrentTime() : (now * 0.001) % TOTAL_DURATION;
+  const songTime = audioEngine.hasStarted ? audioEngine.getCurrentTime() : (now * 0.00075) % 18.0;
   if (audioEngine.isPlaying && songTime >= TOTAL_DURATION - 0.15) {
     audioEngine.seek(0);
   }
@@ -1911,7 +2203,7 @@ function animate(now) {
     }
   });
 
-  if (audioEngine.isPlaying) {
+  if (audioEngine.hasStarted) {
     timeReadout.textContent = `${formatTime(songTime)} / ${formatTime(TOTAL_DURATION)}`;
   }
 
@@ -2067,6 +2359,17 @@ function animate(now) {
   stylusCore.rotation.y = timeSec * 1.9;
   stylusCore.rotation.x = timeSec * 1.1;
 
+  if (activeCameraLerp) {
+    const k = 1.0 - Math.exp(-dt * 5.2);
+    camera.position.lerp(activeCameraLerp.pos, k);
+    controls.target.lerp(activeCameraLerp.target, k);
+    if (camera.position.distanceTo(activeCameraLerp.pos) < 0.02 && controls.target.distanceTo(activeCameraLerp.target) < 0.01) {
+      camera.position.copy(activeCameraLerp.pos);
+      controls.target.copy(activeCameraLerp.target);
+      activeCameraLerp = null;
+    }
+  }
+
   controls.update();
   composer.render();
 }
@@ -2077,6 +2380,10 @@ window.addEventListener('resize', () => {
   const dpr = Math.min(window.devicePixelRatio || 1, isMobileDevice ? 1.25 : 1.5);
   camera.aspect = w / h;
   camera.updateProjectionMatrix();
+  if (!activeCameraLerp) {
+    const pose = getScaledViewPose(currentViewIdx);
+    activeCameraLerp = { pos: pose.pos, target: pose.target };
+  }
   renderer.setPixelRatio(dpr);
   renderer.setSize(w, h);
   composer.setPixelRatio(dpr);

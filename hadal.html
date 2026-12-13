@@ -529,8 +529,14 @@
 
     #launch-banner.hidden {
       opacity: 0;
+      visibility: hidden;
       transform: translate(-50%, 14px);
       pointer-events: none;
+    }
+
+    #launch-banner.hidden *,
+    #finish-overlay:not(.visible) * {
+      pointer-events: none !important;
     }
 
     .launch-head {
@@ -720,9 +726,137 @@
       pointer-events: auto;
     }
 
-    @media (max-width: 860px) {
+    /* Mobile / Touch Submarine Controls (visible ONLY during active gameplay) */
+    #touch-controls {
+      display: none;
+      position: fixed;
+      left: 12px;
+      right: 12px;
+      bottom: max(12px, env(safe-area-inset-bottom));
+      z-index: 16;
+      justify-content: space-between;
+      align-items: flex-end;
+      pointer-events: none;
+      touch-action: none;
+    }
+
+    .hadal-dpad {
+      display: grid;
+      grid-template-columns: repeat(3, 38px);
+      grid-template-rows: repeat(3, 38px);
+      gap: 4px;
+      pointer-events: auto;
+      touch-action: none;
+    }
+
+    .hadal-dpad-hub {
+      grid-column: 2;
+      grid-row: 2;
+      width: 14px;
+      height: 14px;
+      align-self: center;
+      justify-self: center;
+      border-radius: 50%;
+      background: rgba(69, 236, 255, 0.22);
+      border: 1px solid rgba(69, 236, 255, 0.45);
+      pointer-events: none;
+    }
+
+    .hadal-dpad .touch-btn[data-hadal-hold="forward"] { grid-column: 2; grid-row: 1; }
+    .hadal-dpad .touch-btn[data-hadal-hold="left"]    { grid-column: 1; grid-row: 2; }
+    .hadal-dpad .touch-btn[data-hadal-hold="right"]   { grid-column: 3; grid-row: 2; }
+    .hadal-dpad .touch-btn[data-hadal-hold="back"]    { grid-column: 2; grid-row: 3; }
+
+    .hadal-actions {
+      display: grid;
+      grid-template-columns: repeat(2, 52px);
+      grid-template-rows: repeat(2, 46px);
+      gap: 6px;
+      pointer-events: auto;
+      touch-action: none;
+    }
+
+    .touch-btn {
+      appearance: none;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 1px;
+      border-radius: 11px;
+      background: rgba(5, 16, 24, 0.72);
+      border: 1px solid rgba(78, 224, 245, 0.36);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      color: var(--ink);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.62rem;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      line-height: 1;
+      cursor: pointer;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.36);
+      transition: background 0.1s ease, border-color 0.1s ease, transform 0.08s ease;
+    }
+
+    .touch-btn > * {
+      pointer-events: none;
+    }
+
+    .touch-btn .tb-icon {
+      font-size: 0.74rem;
+      line-height: 1;
+      color: var(--cyan-bright);
+    }
+
+    .touch-btn .tb-lbl {
+      font-size: 0.48rem;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+    }
+
+    .touch-btn.sonar-accent {
+      border-color: rgba(69, 236, 255, 0.68);
+      background: linear-gradient(145deg, rgba(14, 52, 68, 0.84), rgba(5, 19, 28, 0.82));
+    }
+
+    .touch-btn.lamp-accent {
+      border-color: rgba(255, 174, 60, 0.52);
+    }
+
+    .touch-btn.lamp-accent .tb-icon {
+      color: var(--amber);
+    }
+
+    .touch-btn.pressed {
+      background: rgba(69, 236, 255, 0.32);
+      border-color: var(--cyan-bright);
+      color: #ffffff;
+      transform: scale(0.95);
+    }
+
+    .touch-btn.lamp-accent.pressed {
+      background: rgba(255, 174, 60, 0.32);
+      border-color: #ffd89b;
+    }
+
+    @media (pointer: coarse), (max-width: 860px) {
+      #hud-root.active-dive:not(.hud-hidden) ~ #touch-controls {
+        display: flex;
+      }
       #hud-root {
         padding: max(10px, env(safe-area-inset-top)) 10px max(12px, env(safe-area-inset-bottom));
+      }
+      #hud-root:not(.active-dive) .hud-bottom {
+        opacity: 0;
+        pointer-events: none;
+      }
+      #hud-root.active-dive .hud-bottom {
+        margin-bottom: 126px;
       }
       .hud-top,
       .hud-bottom {
@@ -739,7 +873,7 @@
       }
       .hud-pill {
         padding: 5px 9px;
-        font-size: 0.62rem;
+        font-size: 0.60rem;
       }
       .mission-pod {
         max-width: calc(100vw - 20px);
@@ -747,6 +881,15 @@
       }
       .controls-hint {
         display: none;
+      }
+      #hud-threat-banner {
+        top: 132px;
+      }
+      #hud-toast {
+        top: 162px;
+      }
+      #launch-banner {
+        bottom: max(16px, env(safe-area-inset-bottom));
       }
       .title-card,
       .finish-card {
@@ -763,8 +906,29 @@
       #hud-root {
         padding: max(8px, env(safe-area-inset-top)) 8px max(10px, env(safe-area-inset-bottom));
       }
-      .hud-top, .hud-bottom {
+      #hud-root.active-dive .hud-bottom {
+        margin-bottom: 118px;
+      }
+      #touch-controls {
+        left: 8px;
+        right: 8px;
+        bottom: max(10px, env(safe-area-inset-bottom));
+      }
+      .hadal-dpad {
+        grid-template-columns: repeat(3, 35px);
+        grid-template-rows: repeat(3, 35px);
+        gap: 3px;
+      }
+      .hadal-actions {
+        grid-template-columns: repeat(2, 48px);
+        grid-template-rows: repeat(2, 43px);
         gap: 5px;
+      }
+      .touch-btn {
+        border-radius: 10px;
+      }
+      .hud-top, .hud-bottom {
+        gap: 4px;
       }
       .top-left, .top-right {
         gap: 4px;
@@ -777,16 +941,16 @@
       .mission-pod {
         width: 100%;
         max-width: calc(100vw - 16px);
-        padding: 5px 10px;
-        border-radius: 12px;
+        padding: 4px 10px;
+        border-radius: 11px;
       }
       .mission-metrics { gap: 10px; }
-      #hud-depth { font-size: 1.12rem; }
-      #hud-timer, #hud-beacons { font-size: 0.76rem; }
-      .mission-sub { font-size: 0.52rem; letter-spacing: 0.08em; }
+      #hud-depth { font-size: 1.08rem; }
+      #hud-timer, #hud-beacons { font-size: 0.74rem; }
+      .mission-sub { font-size: 0.50rem; letter-spacing: 0.07em; }
       .vitals-pod {
         width: 100%;
-        padding: 6px 10px;
+        padding: 5px 9px;
         gap: 10px;
         border-radius: 10px;
       }
@@ -794,14 +958,17 @@
       .systems-pod {
         width: 100%;
         justify-content: space-between;
-        padding: 6px 10px;
-        gap: 6px;
-        font-size: 0.52rem;
+        padding: 5px 9px;
+        gap: 5px;
+        font-size: 0.51rem;
         border-radius: 10px;
-        flex-wrap: wrap;
+        flex-wrap: nowrap;
+      }
+      .sys-item {
+        white-space: nowrap;
       }
       #launch-banner {
-        bottom: max(112px, calc(env(safe-area-inset-bottom) + 106px));
+        bottom: max(14px, env(safe-area-inset-bottom));
         width: calc(100vw - 16px);
         padding: 12px 13px;
         gap: 7px;
@@ -814,6 +981,7 @@
       .primary-btn { padding: 9px 18px; font-size: 0.65rem; letter-spacing: 0.1em; }
       .launch-tip { font-size: 0.52rem; letter-spacing: 0.05em; }
       #hud-threat-banner {
+        top: 122px;
         font-size: 0.54rem;
         letter-spacing: 0.08em;
         padding: 4px 10px;
@@ -822,12 +990,36 @@
         overflow: hidden;
         text-overflow: ellipsis;
       }
+      #hud-toast {
+        top: 150px;
+        font-size: 0.60rem;
+        padding: 5px 12px;
+      }
       .finish-card {
         width: calc(100vw - 16px);
         padding: 16px 14px;
         gap: 12px;
       }
       .finish-actions { flex-wrap: wrap; }
+    }
+
+    @media (max-width: 340px) {
+      #hud-root.active-dive .hud-bottom {
+        margin-bottom: 112px;
+      }
+      .hadal-dpad {
+        grid-template-columns: repeat(3, 33px);
+        grid-template-rows: repeat(3, 33px);
+        gap: 3px;
+      }
+      .hadal-actions {
+        grid-template-columns: repeat(2, 45px);
+        grid-template-rows: repeat(2, 41px);
+        gap: 4px;
+      }
+      .systems-pod {
+        font-size: 0.47rem;
+      }
     }
   </style>
 </head>
@@ -908,6 +1100,44 @@
         <strong>L</strong> DIM LIGHTS · <strong>F</strong> TETHER BUOY · <strong>C</strong> PROBE CAM · <strong>R</strong> RESTART
       </div>
     </footer>
+  </div>
+
+  <!-- Mobile / Touch 6-DOF Submarine Controls (Active Gameplay Only) -->
+  <div id="touch-controls" aria-label="Bathyscaphe Touch Controls">
+    <div class="hadal-dpad" role="group" aria-label="Thruster D-Pad">
+      <button class="touch-btn" id="touch-fwd" data-hadal-hold="forward" type="button" aria-label="Thrust Forward">
+        <span class="tb-icon">▲</span>
+      </button>
+      <button class="touch-btn" id="touch-left" data-hadal-hold="left" type="button" aria-label="Strafe Left">
+        <span class="tb-icon">◀</span>
+      </button>
+      <span class="hadal-dpad-hub" aria-hidden="true"></span>
+      <button class="touch-btn" id="touch-right" data-hadal-hold="right" type="button" aria-label="Strafe Right">
+        <span class="tb-icon">▶</span>
+      </button>
+      <button class="touch-btn" id="touch-back" data-hadal-hold="back" type="button" aria-label="Thrust Reverse">
+        <span class="tb-icon">▼</span>
+      </button>
+    </div>
+
+    <div class="hadal-actions" role="group" aria-label="Depth, Sonar and Floodlights">
+      <button class="touch-btn" id="touch-ascend" data-hadal-hold="ascend" type="button" aria-label="Ascend">
+        <span class="tb-icon">⤒</span>
+        <span class="tb-lbl">ASC</span>
+      </button>
+      <button class="touch-btn sonar-accent" id="touch-sonar" data-hadal-tap="sonar" type="button" aria-label="Fire Sonar Ping">
+        <span class="tb-icon">◉</span>
+        <span class="tb-lbl">PING</span>
+      </button>
+      <button class="touch-btn" id="touch-dive" data-hadal-hold="dive" type="button" aria-label="Dive">
+        <span class="tb-icon">⤓</span>
+        <span class="tb-lbl">DIVE</span>
+      </button>
+      <button class="touch-btn lamp-accent" id="touch-lights" data-hadal-tap="lights" type="button" aria-label="Cycle Floodlights">
+        <span class="tb-icon">☀</span>
+        <span class="tb-lbl" id="touch-lights-lbl">HIGH</span>
+      </button>
+    </div>
   </div>
 
   <!-- Live Frame-0 Floating Dive Launch Briefing -->

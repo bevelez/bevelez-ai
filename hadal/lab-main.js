@@ -66,6 +66,9 @@ const hudRoot = document.getElementById('hud-root');
 const btnShowHud = document.getElementById('btn-show-hud');
 const btnHideHud = document.getElementById('btn-hide-hud');
 const btnSonar = document.getElementById('btn-sonar');
+const btnSonarMobile = document.getElementById('btn-sonar-mobile');
+const btnDrawerToggle = document.getElementById('btn-drawer-toggle');
+const controlsDock = document.getElementById('controls-dock');
 const btnDrift = document.getElementById('btn-drift');
 const btnMute = document.getElementById('btn-mute');
 
@@ -151,13 +154,16 @@ let dragLookPitch = 0;
 let targetLookYaw = 0;
 let targetLookPitch = 0;
 let isDragging = false;
+let dragPointerId = null;
 let dragMoved = 0;
 let lastPointerX = 0;
 let lastPointerY = 0;
 
-// Manual WASD drift offset when exploring off-rail
+// Manual WASD + Mobile Touch navigation drift offset
 const keys = new Set();
+const touchNav = { forward: false, back: false, left: false, right: false };
 const manualOffset = new THREE.Vector3();
+let drawerOpen = false;
 
 function applyGyroidMorph(t) {
   gyroidMorph = THREE.MathUtils.clamp(t, 0, 1);
@@ -242,6 +248,57 @@ btnSonar?.addEventListener('click', () => {
   fireSonarPulse(null, true);
 });
 
+btnSonarMobile?.addEventListener('click', () => {
+  audio.unlock();
+  userInteractedAt = performance.now() * 0.001;
+  fireSonarPulse(null, true);
+});
+
+function setDrawerOpen(open) {
+  drawerOpen = !!open;
+  controlsDock?.classList.toggle('drawer-open', drawerOpen);
+  if (btnDrawerToggle) {
+    btnDrawerToggle.textContent = drawerOpen ? 'Controls ▾' : 'Controls ▴';
+    btnDrawerToggle.setAttribute('aria-expanded', drawerOpen ? 'true' : 'false');
+  }
+}
+
+btnDrawerToggle?.addEventListener('click', () => setDrawerOpen(!drawerOpen));
+
+// Multi-touch Pointer Events for mobile cavern navigation buttons
+document.querySelectorAll('[data-lab-nav]').forEach((btn) => {
+  const dir = btn.getAttribute('data-lab-nav');
+  const activeIds = new Set();
+  const release = (e) => {
+    if (e && e.pointerId !== undefined) activeIds.delete(e.pointerId);
+    else activeIds.clear();
+    if (activeIds.size === 0) {
+      touchNav[dir] = false;
+      btn.classList.remove('pressed');
+    }
+  };
+  btn.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    audio.unlock();
+    activeIds.add(e.pointerId);
+    touchNav[dir] = true;
+    btn.classList.add('pressed');
+    try { btn.setPointerCapture(e.pointerId); } catch {}
+  });
+  btn.addEventListener('pointerup', release);
+  btn.addEventListener('pointercancel', release);
+  btn.addEventListener('lostpointercapture', release);
+});
+
+window.addEventListener('blur', () => {
+  keys.clear();
+  for (const k of Object.keys(touchNav)) touchNav[k] = false;
+  document.querySelectorAll('[data-lab-nav].pressed').forEach((b) => b.classList.remove('pressed'));
+  isDragging = false;
+  dragPointerId = null;
+});
+
 btnDrift?.addEventListener('click', () => {
   autoDrift = !autoDrift;
   btnDrift.textContent = autoDrift ? 'Drift: Auto' : 'Drift: Paused';
@@ -273,6 +330,8 @@ for (const btn of moodButtons) {
 
 renderer.domElement.addEventListener('pointerdown', (e) => {
   audio.unlock();
+  if (dragPointerId !== null) return;
+  dragPointerId = e.pointerId;
   isDragging = true;
   dragMoved = 0;
   lastPointerX = e.clientX;
@@ -280,28 +339,38 @@ renderer.domElement.addEventListener('pointerdown', (e) => {
 });
 
 window.addEventListener('pointermove', (e) => {
-  const nx = (e.clientX / Math.max(1, window.innerWidth)) * 2 - 1;
-  const ny = -((e.clientY / Math.max(1, window.innerHeight)) * 2 - 1);
-  pointerNdc.set(nx, ny);
+  if (!isDragging || e.pointerId === dragPointerId) {
+    const nx = (e.clientX / Math.max(1, window.innerWidth)) * 2 - 1;
+    const ny = -((e.clientY / Math.max(1, window.innerHeight)) * 2 - 1);
+    pointerNdc.set(nx, ny);
+  }
 
-  if (isDragging) {
+  if (isDragging && e.pointerId === dragPointerId) {
     const dx = e.clientX - lastPointerX;
     const dy = e.clientY - lastPointerY;
     dragMoved += Math.hypot(dx, dy);
     lastPointerX = e.clientX;
     lastPointerY = e.clientY;
-    targetLookYaw = THREE.MathUtils.clamp(targetLookYaw - dx * 0.0038, -1.25, 1.25);
-    targetLookPitch = THREE.MathUtils.clamp(targetLookPitch - dy * 0.0032, -0.82, 0.82);
+    targetLookYaw = THREE.MathUtils.clamp(targetLookYaw - dx * 0.0044, -1.25, 1.25);
+    targetLookPitch = THREE.MathUtils.clamp(targetLookPitch - dy * 0.0036, -0.82, 0.82);
   }
 });
 
 window.addEventListener('pointerup', (e) => {
-  if (!isDragging) return;
+  if (!isDragging || e.pointerId !== dragPointerId) return;
   isDragging = false;
+  dragPointerId = null;
   // Clean click (not drag-orbit) fires an expanding sonar contour wave from the clicked rock!
   if (dragMoved < 9 && e.target === renderer.domElement) {
     userInteractedAt = performance.now() * 0.001;
     fireSonarAtPointer(e.clientX, e.clientY);
+  }
+});
+
+window.addEventListener('pointercancel', (e) => {
+  if (e.pointerId === dragPointerId) {
+    isDragging = false;
+    dragPointerId = null;
   }
 });
 
@@ -370,14 +439,16 @@ function animate(now) {
     autoPulseTimer = 6.8;
   }
 
-  // Advance infinite autopilot spline cruise along -Z (or allow manual WASD override)
+  // Advance infinite autopilot spline cruise along -Z (or allow manual WASD + touch nav override)
   const forwardSpeed = autoDrift ? 6.8 : 0.0;
   let manualForward = 0;
-  if (keys.has('KeyW') || keys.has('ArrowUp')) manualForward += 11.5;
-  if (keys.has('KeyS') || keys.has('ArrowDown')) manualForward -= 9.0;
+  if (keys.has('KeyW') || keys.has('ArrowUp') || touchNav.forward) manualForward += 11.5;
+  if (keys.has('KeyS') || keys.has('ArrowDown') || touchNav.back) manualForward -= 9.0;
   travelZ -= (forwardSpeed + manualForward) * dt;
 
-  const strafeInput = (keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0) - (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0);
+  const strafeInput =
+    (keys.has('KeyD') || keys.has('ArrowRight') || touchNav.right ? 1 : 0) -
+    (keys.has('KeyA') || keys.has('ArrowLeft') || touchNav.left ? 1 : 0);
   const vertInput = (keys.has('KeyQ') ? 1 : 0) - (keys.has('KeyE') ? 1 : 0);
   manualOffset.x = THREE.MathUtils.clamp(manualOffset.x + strafeInput * dt * 8.0, -4.5, 4.5);
   manualOffset.y = THREE.MathUtils.clamp(manualOffset.y + vertInput * dt * 7.0, -3.8, 3.8);
@@ -485,6 +556,21 @@ function animate(now) {
     fpsAccum = 0;
   }
 }
+
+// Lightweight read-only QA inspection handle
+window.__GYROID_LAB__ = {
+  getState: () => ({
+    travelZ: +travelZ.toFixed(3),
+    manualOffset: { x: +manualOffset.x.toFixed(3), y: +manualOffset.y.toFixed(3) },
+    targetLookYaw: +targetLookYaw.toFixed(4),
+    targetLookPitch: +targetLookPitch.toFixed(4),
+    dragLookYaw: +dragLookYaw.toFixed(4),
+    autoDrift,
+    activeWaves: cavern.getActiveWaveCount(),
+    drawerOpen,
+    hudHidden,
+  }),
+};
 
 requestAnimationFrame(animate);
 finishLoaderWhenAssetsReady();

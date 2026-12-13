@@ -286,6 +286,7 @@
       background: rgba(255, 224, 205, 0.16);
       outline: none;
       cursor: pointer;
+      touch-action: pan-x;
     }
     input[type="range"]::-webkit-slider-thumb {
       -webkit-appearance: none;
@@ -398,8 +399,121 @@
       transform: translateX(-50%) translateY(0);
     }
 
+    #btn-show-hud {
+      position: fixed;
+      right: 12px;
+      bottom: max(12px, env(safe-area-inset-bottom));
+      z-index: 22;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.22s ease;
+    }
+    #btn-show-hud.visible {
+      opacity: 0.9;
+      pointer-events: auto;
+    }
+
+    .drawer-body {
+      display: flex;
+      flex-direction: column;
+      gap: 13px;
+    }
+
+    .mobile-dock-bar {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 5px;
+      width: 100%;
+    }
+
+    .quick-tools {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      min-width: 0;
+    }
+
+    .quick-btn {
+      appearance: none;
+      padding: 6px 8px;
+      border-radius: 8px;
+      border: 1px solid var(--glass-border);
+      background: rgba(255, 255, 255, 0.05);
+      color: var(--ink-muted);
+      font-family: var(--mono);
+      font-size: 0.56rem;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      cursor: pointer;
+      white-space: nowrap;
+      touch-action: manipulation;
+      transition: all 0.15s ease;
+    }
+
+    .quick-btn.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #0c090a;
+    }
+
+    .quick-btn[data-quick-tool="cryo"].active {
+      background: var(--cryo);
+      border-color: var(--cryo);
+      color: #041520;
+    }
+
+    .quick-actions {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+
+    .quick-erupt-btn {
+      appearance: none;
+      padding: 6px 8px;
+      border-radius: 8px;
+      border: 1px solid var(--glass-border-hi);
+      background: rgba(255, 116, 46, 0.22);
+      color: var(--ink);
+      font-family: var(--mono);
+      font-size: 0.58rem;
+      font-weight: 700;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+
+    html.glacier-theme .quick-erupt-btn {
+      background: rgba(78, 226, 255, 0.22);
+    }
+
+    .drawer-toggle-btn {
+      appearance: none;
+      padding: 6px 9px;
+      border-radius: 8px;
+      border: 1px solid var(--glass-border-hi);
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--ink);
+      font-family: var(--mono);
+      font-size: 0.56rem;
+      font-weight: 600;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      cursor: pointer;
+      white-space: nowrap;
+      touch-action: manipulation;
+    }
+
+    .control-dock.drawer-open .drawer-toggle-btn {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #0c090a;
+    }
+
     @media (max-width: 768px) {
-      #hud-root { padding: max(10px, env(safe-area-inset-top)) 10px max(14px, env(safe-area-inset-bottom)); }
+      #hud-root { padding: max(10px, env(safe-area-inset-top)) 10px max(12px, env(safe-area-inset-bottom)); }
       .top-bar { flex-direction: column; align-items: stretch; gap: 6px; }
       .top-left, .top-right { flex-wrap: wrap; justify-content: space-between; gap: 5px; }
       .glass-pill { padding: 5px 9px; font-size: 0.60rem; }
@@ -407,8 +521,28 @@
       .hint-card { display: none; }
       .title-pill .lab-tag { display: none; }
       .bottom-row { justify-content: center; }
-      .control-dock { width: calc(100vw - 20px); max-width: 396px; padding: 12px 13px; gap: 10px; }
+      .control-dock {
+        width: calc(100vw - 20px);
+        max-width: 400px;
+        padding: 8px 10px;
+        gap: 0;
+        border-radius: 14px;
+      }
+      .control-dock .drawer-body {
+        display: none;
+        gap: 10px;
+        padding-bottom: 10px;
+        margin-bottom: 8px;
+        border-bottom: 1px solid var(--glass-border);
+        max-height: min(50dvh, 280px);
+        overflow-y: auto;
+      }
+      .control-dock.drawer-open .drawer-body {
+        display: flex;
+      }
+      .mobile-dock-bar { display: flex; }
       .mode-btn, .tool-btn, .pulse-btn { font-size: 0.60rem; padding: 7px 6px; }
+      #hud-toast { top: 88px; }
     }
 
     /* Folded Samsung Galaxy Z Fold 8 narrow cover screen (344px / 320px) */
@@ -419,7 +553,8 @@
       .glass-pill { padding: 4px 7px; font-size: 0.54rem; letter-spacing: 0.04em; gap: 4px; }
       .title-pill { padding: 4px 10px; }
       .title-pill .lab-name { font-size: 0.92rem; }
-      .control-dock { width: calc(100vw - 16px); padding: 10px 11px; gap: 8px; border-radius: 14px; }
+      .control-dock { width: calc(100vw - 16px); padding: 7px 8px; border-radius: 13px; }
+      .control-dock .drawer-body { gap: 8px; padding-bottom: 8px; margin-bottom: 7px; }
       .dock-subtitle { font-size: 0.54rem; letter-spacing: 0.06em; line-height: 1.35; }
       .mode-btn { font-size: 0.56rem; padding: 6px 5px; letter-spacing: 0.04em; }
       .slider-label { font-size: 0.58rem; letter-spacing: 0.04em; }
@@ -434,14 +569,22 @@
         white-space: nowrap;
       }
       .pulse-btn { font-size: 0.58rem; padding: 8px 8px; letter-spacing: 0.06em; }
+      .quick-btn, .drawer-toggle-btn { font-size: 0.52rem; padding: 6px 6px; }
+      .quick-erupt-btn { font-size: 0.54rem; padding: 6px 7px; }
       #hud-toast {
+        top: 82px;
         max-width: calc(100vw - 20px);
-        font-size: 0.60rem;
-        padding: 6px 12px;
+        font-size: 0.58rem;
+        padding: 5px 12px;
         white-space: nowrap;
         overflow: hidden;
         text-overflow: ellipsis;
       }
+    }
+
+    @media (max-width: 340px) {
+      .quick-btn, .drawer-toggle-btn { font-size: 0.48rem; padding: 5px 5px; }
+      .quick-erupt-btn { font-size: 0.50rem; padding: 5px 6px; }
     }
   </style>
 </head>
@@ -468,37 +611,51 @@
     </header>
 
     <footer class="bottom-row">
-      <section class="control-dock" aria-label="Living Crust Shader Controls">
-        <span class="dock-subtitle">Zero-Blender · Voronoi POM + 1200°C Blackbody Radiation</span>
+      <section id="control-dock" class="control-dock" aria-label="Living Crust Shader Controls">
+        <div class="drawer-body">
+          <span class="dock-subtitle">Zero-Blender · Voronoi POM + 1200°C Blackbody Radiation</span>
 
-        <div class="mode-switch" role="group" aria-label="Shader Material Mode">
-          <button class="mode-btn active" id="btn-mode-magma" type="button">Basalt Magma</button>
-          <button class="mode-btn" id="btn-mode-glacier" type="button">Refractive Glacier</button>
-        </div>
-
-        <div class="slider-group">
-          <div class="slider-label">
-            <span>Crust Temperature</span>
-            <strong id="temp-val">655°C · CHARRED</strong>
+          <div class="mode-switch" role="group" aria-label="Shader Material Mode">
+            <button class="mode-btn active" id="btn-mode-magma" type="button">Basalt Magma</button>
+            <button class="mode-btn" id="btn-mode-glacier" type="button">Refractive Glacier</button>
           </div>
-          <input id="temp-slider" type="range" min="0.05" max="0.95" step="0.01" value="0.36" />
-        </div>
 
-        <div class="slider-group">
-          <div class="slider-label">
-            <span>Fracture Scale</span>
-            <strong id="scale-val">0.30× · TECTONIC</strong>
+          <div class="slider-group">
+            <div class="slider-label">
+              <span>Crust Temperature</span>
+              <strong id="temp-val">655°C · CHARRED</strong>
+            </div>
+            <input id="temp-slider" type="range" min="0.05" max="0.95" step="0.01" value="0.36" />
           </div>
-          <input id="scale-slider" type="range" min="0.14" max="0.54" step="0.01" value="0.30" />
+
+          <div class="slider-group">
+            <div class="slider-label">
+              <span>Fracture Scale</span>
+              <strong id="scale-val">0.30× · TECTONIC</strong>
+            </div>
+            <input id="scale-slider" type="range" min="0.14" max="0.54" step="0.01" value="0.30" />
+          </div>
+
+          <div class="tool-row" role="group" aria-label="Interaction Brush">
+            <button class="tool-btn active" id="btn-tool-melt" type="button">Melt / Fracture</button>
+            <button class="tool-btn" id="btn-tool-cryo" type="button">Cryo-Foam</button>
+            <button class="tool-btn" id="btn-tool-orbit" type="button">360° Orbit</button>
+          </div>
+
+          <button class="pulse-btn" id="btn-erupt" type="button">▲ Eruption Pulse [Space]</button>
         </div>
 
-        <div class="tool-row" role="group" aria-label="Interaction Brush">
-          <button class="tool-btn active" id="btn-tool-melt" type="button">Melt / Fracture</button>
-          <button class="tool-btn" id="btn-tool-cryo" type="button">Cryo-Foam</button>
-          <button class="tool-btn" id="btn-tool-orbit" type="button">360° Orbit</button>
+        <div class="mobile-dock-bar">
+          <div class="quick-tools" role="group" aria-label="Quick Brush Select">
+            <button class="quick-btn active" data-quick-tool="melt" type="button">Melt</button>
+            <button class="quick-btn" data-quick-tool="cryo" type="button">Cryo</button>
+            <button class="quick-btn" data-quick-tool="orbit" type="button">Orbit</button>
+          </div>
+          <div class="quick-actions">
+            <button class="quick-erupt-btn" id="btn-erupt-mobile" type="button" aria-label="Trigger Eruption Pulse">▲</button>
+            <button class="drawer-toggle-btn" id="btn-drawer-toggle" type="button" aria-expanded="false">Controls ▴</button>
+          </div>
         </div>
-
-        <button class="pulse-btn" id="btn-erupt" type="button">▲ Eruption Pulse [Space]</button>
       </section>
 
       <aside class="hint-card">
@@ -508,6 +665,8 @@
       </aside>
     </footer>
   </div>
+
+  <button class="glass-pill" id="btn-show-hud" type="button">SHOW HUD [H]</button>
 
   <script type="module" src="./caldera-1200/lab-main.js"></script>
 </body>

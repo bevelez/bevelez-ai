@@ -828,6 +828,166 @@
       font-size: 20px;
     }
 
+    /* Ergonomic Multi-Touch Mobile Driving Controls (visible ONLY during active combat on touch/narrow viewports) */
+    #touch-controls {
+      display: none;
+      position: fixed;
+      left: 10px;
+      right: 10px;
+      bottom: max(10px, env(safe-area-inset-bottom));
+      z-index: 15;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 10px;
+      pointer-events: none;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    .ba-pad-col {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      pointer-events: auto;
+      touch-action: none;
+    }
+
+    .ba-pad-col.right {
+      align-items: flex-end;
+    }
+
+    .ba-pad-row {
+      display: flex;
+      align-items: stretch;
+      gap: 6px;
+    }
+
+    .ba-btn {
+      appearance: none;
+      -webkit-tap-highlight-color: transparent;
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 1px;
+      border-radius: 8px;
+      background: rgba(9, 12, 18, 0.78);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 1.5px solid rgba(255, 174, 82, 0.34);
+      color: var(--ink);
+      font-family: 'Chakra Petch', sans-serif;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      cursor: pointer;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+      transition: transform 0.08s ease, background 0.1s ease, border-color 0.1s ease, box-shadow 0.1s ease;
+    }
+
+    .ba-btn span {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 7.5px;
+      font-weight: 600;
+      opacity: 0.72;
+      letter-spacing: 0.08em;
+    }
+
+    .ba-btn.ba-steer {
+      width: 56px;
+      height: 54px;
+      font-size: 18px;
+    }
+
+    .ba-btn.ba-flak {
+      width: 118px;
+      height: 30px;
+      font-size: 10.5px;
+      border-color: rgba(255, 76, 56, 0.56);
+      background: linear-gradient(145deg, rgba(52, 14, 14, 0.84), rgba(14, 10, 14, 0.84));
+      color: #ff9c8a;
+    }
+
+    .ba-btn.ba-nos {
+      width: 64px;
+      height: 32px;
+      font-size: 11px;
+      border-color: rgba(110, 216, 255, 0.56);
+      background: linear-gradient(145deg, rgba(14, 42, 62, 0.84), rgba(9, 14, 24, 0.84));
+      color: var(--cyan);
+    }
+
+    .ba-btn.ba-drift {
+      width: 64px;
+      height: 32px;
+      font-size: 10.5px;
+      border-color: rgba(255, 174, 82, 0.48);
+      color: var(--amber-bright);
+    }
+
+    .ba-btn.ba-brake {
+      width: 56px;
+      height: 52px;
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .ba-btn.ba-gas {
+      width: 72px;
+      height: 52px;
+      font-size: 13px;
+      border-color: rgba(255, 162, 62, 0.72);
+      background: linear-gradient(145deg, rgba(84, 44, 12, 0.86), rgba(20, 14, 10, 0.86));
+      color: var(--amber-bright);
+      box-shadow: 0 4px 18px rgba(255, 156, 56, 0.22);
+    }
+
+    .ba-btn.pressed {
+      transform: scale(0.95);
+      background: rgba(255, 156, 56, 0.36);
+      border-color: var(--amber-bright);
+      color: #ffffff;
+      box-shadow: 0 0 18px rgba(255, 156, 56, 0.55);
+    }
+
+    .ba-btn.ba-nos.pressed {
+      background: rgba(110, 216, 255, 0.44);
+      border-color: #ffffff;
+      box-shadow: 0 0 22px rgba(110, 216, 255, 0.72);
+    }
+
+    .ba-btn.ba-flak.pressed {
+      background: rgba(255, 58, 42, 0.46);
+      border-color: #ffd0c4;
+      box-shadow: 0 0 20px rgba(255, 52, 36, 0.65);
+    }
+
+    .cta-sub-mobile {
+      display: none;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 9.5px;
+      letter-spacing: 0.08em;
+      color: var(--amber);
+    }
+
+    @media (pointer: coarse), (max-width: 900px) {
+      #hud-root.is-playing #touch-controls {
+        display: flex;
+      }
+      #hud-root.is-playing .hud-bottom {
+        bottom: calc(max(10px, env(safe-area-inset-bottom)) + 100px);
+      }
+      .kb-hint, .keys-hint, .cta-sub {
+        display: none;
+      }
+      .cta-sub-mobile {
+        display: block;
+      }
+    }
+
     @media (max-width: 768px) {
       .hud-top {
         top: max(10px, env(safe-area-inset-top));
@@ -871,8 +1031,8 @@
       }
       .top-center {
         position: fixed;
-        top: auto;
-        bottom: 132px;
+        top: 150px;
+        bottom: auto;
         left: 10px;
         right: 10px;
         transform: none;
@@ -998,11 +1158,30 @@
         bottom: max(10px, env(safe-area-inset-bottom));
         gap: 6px;
       }
+      #hud-root.is-playing .hud-bottom {
+        bottom: calc(max(10px, env(safe-area-inset-bottom)) + 98px);
+      }
+      .top-center {
+        top: 138px;
+        left: 8px;
+        right: 8px;
+      }
+      #touch-controls {
+        left: 8px;
+        right: 8px;
+        bottom: max(10px, env(safe-area-inset-bottom));
+      }
+      .ba-btn.ba-steer { width: 52px; height: 50px; font-size: 16px; }
+      .ba-btn.ba-flak { width: 110px; height: 28px; font-size: 9.5px; }
+      .ba-btn.ba-nos, .ba-btn.ba-drift { width: 60px; height: 30px; font-size: 9.5px; }
+      .ba-btn.ba-brake { width: 52px; height: 48px; font-size: 10px; }
+      .ba-btn.ba-gas { width: 68px; height: 48px; font-size: 12px; }
       .radar-frame { width: 66px; height: 66px; }
       .dash-cluster { width: 168px; padding: 7px 9px; }
       #hud-speed { font-size: 24px; }
       .speed-unit, .hull-pct { font-size: 9.5px; }
-      .bar-meta { font-size: 7.5px; letter-spacing: 0.05em; }
+      .bar-meta { font-size: 7px; letter-spacing: 0.03em; gap: 6px; white-space: nowrap; }
+      .bar-meta span:last-child { overflow: hidden; text-overflow: ellipsis; }
       .debrief-card { padding: 15px 13px; }
       .debrief-title { font-size: 26px; }
     }
@@ -1020,6 +1199,25 @@
         left: 6px;
         right: 6px;
       }
+      #hud-root.is-playing .hud-bottom {
+        bottom: calc(max(8px, env(safe-area-inset-bottom)) + 92px);
+      }
+      .top-center {
+        top: 132px;
+        left: 6px;
+        right: 6px;
+      }
+      #touch-controls {
+        left: 6px;
+        right: 6px;
+        bottom: max(8px, env(safe-area-inset-bottom));
+      }
+      .ba-pad-col, .ba-pad-row { gap: 5px; }
+      .ba-btn.ba-steer { width: 48px; height: 48px; font-size: 15px; }
+      .ba-btn.ba-flak { width: 101px; height: 27px; font-size: 9px; }
+      .ba-btn.ba-nos, .ba-btn.ba-drift { width: 56px; height: 28px; font-size: 9px; }
+      .ba-btn.ba-brake { width: 48px; height: 46px; font-size: 9.5px; }
+      .ba-btn.ba-gas { width: 64px; height: 46px; font-size: 11px; }
       .radar-frame { width: 60px; height: 60px; }
       .dash-cluster { width: 156px; padding: 6px 8px; }
       #hud-speed { font-size: 22px; }
@@ -1088,10 +1286,10 @@
 
       <div class="top-right">
         <div class="btn-row">
-          <button id="btn-gi" class="ctrl-btn gi-active" type="button">C++ GI: ON [G]</button>
-          <button id="btn-cam" class="ctrl-btn" type="button"><span id="hud-cam-label">CHASE CAM</span> [C]</button>
-          <button id="btn-mute" class="ctrl-btn" type="button">AUDIO ON [M]</button>
-          <button id="btn-hide-hud" class="ctrl-btn" type="button">HUD [H]</button>
+          <button id="btn-gi" class="ctrl-btn gi-active" type="button">C++ GI: ON<span class="kb-hint"> [G]</span></button>
+          <button id="btn-cam" class="ctrl-btn" type="button"><span id="hud-cam-label">CHASE CAM</span><span class="kb-hint"> [C]</span></button>
+          <button id="btn-mute" class="ctrl-btn" type="button">AUDIO ON<span class="kb-hint"> [M]</span></button>
+          <button id="btn-hide-hud" class="ctrl-btn" type="button">HUD<span class="kb-hint"> [H]</span></button>
         </div>
         <div id="combat-feed"></div>
       </div>
@@ -1130,13 +1328,33 @@
           </div>
           <div class="bar-block">
             <div class="bar-meta">
-              <span>NITRO RAM [SHIFT]</span>
+              <span>NITRO RAM<span class="kb-hint"> [SHIFT]</span></span>
               <span>DRIFT TO RECHARGE</span>
             </div>
             <div class="bar-track">
               <div id="nitro-fill"></div>
             </div>
           </div>
+        </div>
+      </div>
+    </div>
+
+    <div id="touch-controls" role="group" aria-label="Touch Vehicular Combat Controls">
+      <div class="ba-pad-col left">
+        <button class="ba-btn ba-flak" id="tc-fire" data-ba="fire" type="button" aria-label="Fire Dual Flak Autocannons">FLAK CANNONS</button>
+        <div class="ba-pad-row">
+          <button class="ba-btn ba-steer" id="tc-left" data-ba="left" type="button" aria-label="Steer Left">◀</button>
+          <button class="ba-btn ba-steer" id="tc-right" data-ba="right" type="button" aria-label="Steer Right">▶</button>
+        </div>
+      </div>
+      <div class="ba-pad-col right">
+        <div class="ba-pad-row">
+          <button class="ba-btn ba-nos" id="tc-nitro" data-ba="nitro" type="button" aria-label="Nitro Ram Boost">NOS</button>
+          <button class="ba-btn ba-drift" id="tc-drift" data-ba="drift" type="button" aria-label="Handbrake Drift">DRIFT</button>
+        </div>
+        <div class="ba-pad-row">
+          <button class="ba-btn ba-brake" id="tc-brake" data-ba="brake" type="button" aria-label="Brake or Reverse">REV<span>BRK</span></button>
+          <button class="ba-btn ba-gas" id="tc-gas" data-ba="gas" type="button" aria-label="Accelerate Gas">GAS<span>DRIVE</span></button>
         </div>
       </div>
     </div>
@@ -1153,6 +1371,7 @@
       <div class="cta-row">
         <button id="btn-play" class="btn-primary" type="button">IGNITE &amp; FIGHT</button>
         <span class="cta-sub">OR PRESS WASD / ARROWS TO TAKE THE WHEEL AT 70 MPH</span>
+        <span class="cta-sub-mobile">STEER · GAS · DRIFT · NOS · DUAL FLAK TOUCH DECK</span>
       </div>
     </div>
   </div>

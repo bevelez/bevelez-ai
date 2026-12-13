@@ -229,6 +229,9 @@ const ui = {
   barrelRollStatus: byId('barrel-roll-status'),
   btnOverdrive: byId('btn-overdrive'),
   overdriveBtnTag: byId('overdrive-btn-tag'),
+  mobileDodgePad: byId('mobile-dodge-pad'),
+  mobileDodgeKnob: byId('mobile-dodge-knob'),
+  btnMobileLock: byId('btn-mobile-lock'),
 
   // Title Overlay & Synchronization Report Modal
   titleOverlay: byId('title-overlay'),
@@ -507,6 +510,14 @@ const pointerState = {
   activePointerId: null
 };
 let keyboardLockHeld = false;
+let mobileLockBtnHeld = false;
+let mobileLockPointerId = null;
+const dodgeTouch = {
+  active: false,
+  pointerId: null,
+  moveX: 0,
+  moveY: 0
+};
 
 // Build 8 radial mini-octagon nodes around #reticle-octet-nodes + 28 target brackets + 8 filaments
 const reticleOctetPolys = [];
@@ -1518,6 +1529,10 @@ function syncHudFromState(state) {
         : `${rollCd.toFixed(1)}S`;
   }
 
+  if (ui.btnMobileLock?.dataset) {
+    ui.btnMobileLock.dataset.locking = String(Boolean(state.isLocking || mobileLockBtnHeld));
+  }
+
   // Title & Victory / Signal Lost Synchronization Report Modals
   if (state.phase !== lastPhaseRendered) {
     lastPhaseRendered = state.phase;
@@ -1568,8 +1583,12 @@ function resolveLiveFlightInput() {
   const up = keysHeld.has('KeyW') || keysHeld.has('ArrowUp');
   const down = keysHeld.has('KeyS') || keysHeld.has('ArrowDown');
 
-  const moveX = (right ? 1 : 0) - (left ? 1 : 0);
-  const moveY = (up ? 1 : 0) - (down ? 1 : 0);
+  let moveX = (right ? 1 : 0) - (left ? 1 : 0);
+  let moveY = (up ? 1 : 0) - (down ? 1 : 0);
+  if (dodgeTouch.active) {
+    if (moveX === 0) moveX = dodgeTouch.moveX;
+    if (moveY === 0) moveY = dodgeTouch.moveY;
+  }
 
   return {
     moveX,
@@ -1652,10 +1671,23 @@ function renderSceneFrame() {
   renderer?.render?.(scene, camera);
 }
 
+function resetDodgeTouch() {
+  dodgeTouch.active = false;
+  dodgeTouch.pointerId = null;
+  dodgeTouch.moveX = 0;
+  dodgeTouch.moveY = 0;
+  if (ui.mobileDodgeKnob?.style) {
+    ui.mobileDodgeKnob.style.transform = 'translate(0px, 0px)';
+  }
+}
+
 function startRun() {
   pointerState.isDown = false;
   pointerState.activePointerId = null;
   keyboardLockHeld = false;
+  mobileLockBtnHeld = false;
+  mobileLockPointerId = null;
+  resetDodgeTouch();
 
   if (!isMuted && !audio.isPlaying) {
     audio.start();
@@ -1691,6 +1723,9 @@ function resetRun(options = {}) {
   pointerState.isDown = false;
   pointerState.activePointerId = null;
   keyboardLockHeld = false;
+  mobileLockBtnHeld = false;
+  mobileLockPointerId = null;
+  resetDodgeTouch();
   camRig.shake = 0;
   for (let i = 0; i < shockwaveSlots.length; i++) {
     shockwaveSlots[i].active = false;
@@ -1727,6 +1762,9 @@ function jumpToArea(areaIndex) {
   const clampedIdx = clamp(Math.round(finiteOr(Number(areaIndex), 0)), 0, 3);
   pointerState.isDown = false;
   keyboardLockHeld = false;
+  mobileLockBtnHeld = false;
+  mobileLockPointerId = null;
+  resetDodgeTouch();
 
   if (!isMuted && !audio.isPlaying) {
     audio.start();
@@ -1790,8 +1828,8 @@ function step(dt = 1 / 60, externalInput = null) {
   const vp = getViewportSize();
   lastProjections = world.getTargetScreenProjections(camera, vp.w, vp.h);
 
-  // Continuous Paint-Lock target sweep while pointer/key hold or combat.isLocking is active
-  if (st.phase === 'playing' && (st.isLocking || pointerState.isDown || keyboardLockHeld)) {
+  // Continuous Paint-Lock target sweep while pointer/key/button hold or combat.isLocking is active
+  if (st.phase === 'playing' && (st.isLocking || pointerState.isDown || keyboardLockHeld || mobileLockBtnHeld)) {
     if (!st.isLocking) {
       combat.beginLockSweep();
     }
@@ -1857,9 +1895,89 @@ function bindControls() {
     syncHudFromState(combat.getState());
   });
 
+  // Mobile Virtual Dodge Flight Pad (Multi-touch independent of canvas Paint-Lock!)
+  if (ui.mobileDodgePad) {
+    const updateDodgeFromEvent = (ev) => {
+      const rect = ui.mobileDodgePad.getBoundingClientRect?.();
+      if (!rect || rect.width <= 0 || rect.height <= 0) return;
+      const cx = rect.left + rect.width * 0.5;
+      const cy = rect.top + rect.height * 0.5;
+      const maxR = Math.max(16, rect.width * 0.36);
+      const rawDx = finiteOr(ev?.clientX, cx) - cx;
+      const rawDy = finiteOr(ev?.clientY, cy) - cy;
+      const mag = Math.hypot(rawDx, rawDy);
+      const clampedMag = Math.min(mag, maxR);
+      const scale = mag > 1e-4 ? clampedMag / mag : 0;
+      const kx = rawDx * scale;
+      const ky = rawDy * scale;
+      const nx = clamp(kx / maxR, -1, 1);
+      const ny = clamp(-ky / maxR, -1, 1);
+      dodgeTouch.moveX = Math.abs(nx) < 0.08 ? 0 : nx;
+      dodgeTouch.moveY = Math.abs(ny) < 0.08 ? 0 : ny;
+      if (ui.mobileDodgeKnob?.style) {
+        ui.mobileDodgeKnob.style.transform = `translate(${kx.toFixed(1)}px, ${ky.toFixed(1)}px)`;
+      }
+    };
+
+    const releaseDodge = (ev) => {
+      if (!dodgeTouch.active) return;
+      if (dodgeTouch.pointerId !== null && ev?.pointerId !== undefined && ev.pointerId !== dodgeTouch.pointerId) {
+        return;
+      }
+      resetDodgeTouch();
+    };
+
+    ui.mobileDodgePad.addEventListener?.('pointerdown', (ev) => {
+      ev?.stopPropagation?.();
+      ev?.preventDefault?.();
+      dodgeTouch.active = true;
+      dodgeTouch.pointerId = ev?.pointerId ?? null;
+      ui.mobileDodgePad.setPointerCapture?.(ev?.pointerId);
+      updateDodgeFromEvent(ev);
+    });
+    ui.mobileDodgePad.addEventListener?.('pointermove', (ev) => {
+      if (!dodgeTouch.active) return;
+      if (dodgeTouch.pointerId !== null && ev?.pointerId !== undefined && ev.pointerId !== dodgeTouch.pointerId) {
+        return;
+      }
+      ev?.stopPropagation?.();
+      updateDodgeFromEvent(ev);
+    });
+    ui.mobileDodgePad.addEventListener?.('pointerup', releaseDodge);
+    ui.mobileDodgePad.addEventListener?.('pointercancel', releaseDodge);
+  }
+
+  // Mobile Hold-to-Lock / Release-to-Fire Tactical Button (J/Enter touch parity)
+  if (ui.btnMobileLock) {
+    const releaseMobileLock = (ev) => {
+      if (!mobileLockBtnHeld) return;
+      if (mobileLockPointerId !== null && ev?.pointerId !== undefined && ev.pointerId !== mobileLockPointerId) {
+        return;
+      }
+      mobileLockBtnHeld = false;
+      mobileLockPointerId = null;
+      releaseQuantizedPaintLock();
+    };
+
+    ui.btnMobileLock.addEventListener?.('pointerdown', (ev) => {
+      ev?.stopPropagation?.();
+      ev?.preventDefault?.();
+      if (combat.getState().phase !== 'playing') return;
+      mobileLockBtnHeld = true;
+      mobileLockPointerId = ev?.pointerId ?? null;
+      ui.btnMobileLock.setPointerCapture?.(ev?.pointerId);
+      engagePaintLockSweep();
+      syncHudFromState(combat.getState());
+    });
+    ui.btnMobileLock.addEventListener?.('pointerup', releaseMobileLock);
+    ui.btnMobileLock.addEventListener?.('pointercancel', releaseMobileLock);
+  }
+
   // Viewport Paint-Lock Sweep & Release (Mouse / Touch)
   ui.canvasContainer?.addEventListener?.('pointerdown', (ev) => {
     if (ev && typeof ev.button === 'number' && ev.button !== 0) return;
+    if (dodgeTouch.active && ev?.pointerId === dodgeTouch.pointerId) return;
+    if (mobileLockBtnHeld && ev?.pointerId === mobileLockPointerId) return;
     updatePointerNdcFromClient(ev?.clientX, ev?.clientY);
 
     const st = combat.getState();
@@ -1870,8 +1988,8 @@ function bindControls() {
     ui.canvasContainer?.setPointerCapture?.(ev?.pointerId);
 
     combat.step(0.0005, {
-      moveX: 0,
-      moveY: 0,
+      moveX: dodgeTouch.active ? dodgeTouch.moveX : 0,
+      moveY: dodgeTouch.active ? dodgeTouch.moveY : 0,
       aimX: pointerState.ndcX,
       aimY: pointerState.ndcY
     });
@@ -1880,6 +1998,16 @@ function bindControls() {
   });
 
   win.addEventListener?.('pointermove', (ev) => {
+    if (dodgeTouch.active && ev?.pointerId === dodgeTouch.pointerId) return;
+    if (mobileLockBtnHeld && ev?.pointerId === mobileLockPointerId) return;
+    if (
+      pointerState.isDown &&
+      pointerState.activePointerId !== null &&
+      ev?.pointerId !== undefined &&
+      ev.pointerId !== pointerState.activePointerId
+    ) {
+      return;
+    }
     updatePointerNdcFromClient(ev?.clientX, ev?.clientY);
   });
 
@@ -1956,10 +2084,13 @@ function bindControls() {
 
   win.addEventListener?.('blur', () => {
     keysHeld.clear();
-    if (pointerState.isDown || keyboardLockHeld) {
+    resetDodgeTouch();
+    if (pointerState.isDown || keyboardLockHeld || mobileLockBtnHeld) {
       pointerState.isDown = false;
       pointerState.activePointerId = null;
       keyboardLockHeld = false;
+      mobileLockBtnHeld = false;
+      mobileLockPointerId = null;
       releaseQuantizedPaintLock();
     }
   });

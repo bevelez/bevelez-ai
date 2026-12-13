@@ -211,9 +211,17 @@ function updateBestDisplay() {
 function updateModeCameraUI() {
   const m = drone.getMode();
   if (elModeLabel) elModeLabel.textContent = m === 'arcade' ? 'ARCADE AUTO-LEVEL' : 'PRO ACRO 6-DOF';
-  if (btnModeToggle) btnModeToggle.textContent = m === 'arcade' ? 'MODE: ARCADE [M]' : 'MODE: ACRO [M]';
+  if (btnModeToggle) {
+    btnModeToggle.innerHTML = m === 'arcade'
+      ? 'MODE: ARCADE<span class="kb-hint"> [M]</span>'
+      : 'MODE: ACRO<span class="kb-hint"> [M]</span>';
+  }
   if (elCamLabel) elCamLabel.textContent = camMode === 'fpv' ? 'FPV ACTION LENS' : 'MICRO-DRONE CHASE';
-  if (btnCamToggle) btnCamToggle.textContent = camMode === 'fpv' ? 'CAM: FPV [C]' : 'CAM: CHASE [C]';
+  if (btnCamToggle) {
+    btnCamToggle.innerHTML = camMode === 'fpv'
+      ? 'CAM: FPV<span class="kb-hint"> [C]</span>'
+      : 'CAM: CHASE<span class="kb-hint"> [C]</span>';
+  }
   if (elFpvHorizon) {
     elFpvHorizon.style.opacity = camMode === 'fpv' && !hudHidden ? '0.68' : '0';
   }
@@ -244,6 +252,8 @@ function startRun(requestLock = false) {
   skimTimeSec = 0;
   dropletIntensity = 0;
   phase = 'racing';
+  hudRoot.classList.add('is-racing');
+  clearTouchFlightInputs();
 
   if (launchBanner) launchBanner.classList.add('hidden');
   if (finishOverlay) finishOverlay.classList.remove('visible');
@@ -266,7 +276,7 @@ function startRun(requestLock = false) {
   chaseCamPos.set(0, 1.35, 45.3);
   chaseCamLook.set(0, 0.9, 34.0);
 
-  if (requestLock) {
+  if (requestLock && !isCoarsePointer) {
     safeRequestPointerLock();
   }
   showSplitFlash('LAUNCH — GATE 01 AHEAD', true);
@@ -274,6 +284,8 @@ function startRun(requestLock = false) {
 
 function completeLap() {
   phase = 'finished';
+  hudRoot.classList.remove('is-racing');
+  clearTouchFlightInputs();
   const finalTime = lapTime;
   const isNewBest = !bestGhost || bestGhost.isPacer || finalTime < bestGhost.time;
 
@@ -307,7 +319,10 @@ function completeLap() {
 function syncGiUI() {
   const mode = temple.getGiMode();
   post.setGiSplitX(mode.splitX);
-  if (btnGiToggle) btnGiToggle.textContent = mode.label;
+  if (btnGiToggle) {
+    const cleanLabel = mode.label.replace(/\s*\[G\]\s*$/, '');
+    btnGiToggle.innerHTML = `${cleanLabel}<span class="kb-hint"> [G]</span>`;
+  }
   if (elGiSplitLabels) {
     elGiSplitLabels.classList.toggle('visible', mode.id === 'split' && !hudHidden);
   }
@@ -321,10 +336,37 @@ function toggleHud(forceState) {
   syncGiUI();
 }
 
-// --- Input Wiring ---
-let mouseDragging = false;
-let lastMouseX = 0;
-let lastMouseY = 0;
+// --- Input Wiring (Keyboard + Mouse Pointer-Lock + Multi-Touch Virtual Stick & Drag Aim) ---
+const physicalKeys = new Set();
+const touchStickKeys = new Set();
+const touchButtonPointers = new Map(); // pointerId -> { code, btn }
+
+function syncDroneKeys() {
+  drone.keys.clear();
+  for (const c of physicalKeys) drone.keys.add(c);
+  for (const c of touchStickKeys) drone.keys.add(c);
+  for (const entry of touchButtonPointers.values()) drone.keys.add(entry.code);
+}
+
+const elSvStick = document.getElementById('sv-stick');
+const elSvKnob = document.getElementById('sv-knob');
+let stickPointerId = null;
+let lookPointerId = null;
+let lastLookX = 0;
+let lastLookY = 0;
+
+function clearTouchFlightInputs() {
+  stickPointerId = null;
+  lookPointerId = null;
+  touchStickKeys.clear();
+  for (const entry of touchButtonPointers.values()) {
+    entry.btn.classList.remove('pressed');
+  }
+  touchButtonPointers.clear();
+  if (elSvStick) elSvStick.classList.remove('active');
+  if (elSvKnob) elSvKnob.style.transform = 'translate3d(0px, 0px, 0)';
+  syncDroneKeys();
+}
 
 window.addEventListener('keydown', (e) => {
   const code = e.code;
@@ -334,7 +376,8 @@ window.addEventListener('keydown', (e) => {
     e.preventDefault();
   }
 
-  drone.keys.add(code);
+  physicalKeys.add(code);
+  syncDroneKeys();
 
   // Instant launch on pressing any flight key from hover
   if (phase === 'hover' && (code === 'KeyW' || code === 'KeyA' || code === 'KeyS' || code === 'KeyD' || code === 'Space' || code === 'Enter')) {
@@ -362,7 +405,11 @@ window.addEventListener('keydown', (e) => {
     toggleHud();
   } else if (key === 'n') {
     const m = audio.toggleMute();
-    if (btnMuteToggle) btnMuteToggle.textContent = m ? 'AUDIO: OFF [N]' : 'AUDIO: ON [N]';
+    if (btnMuteToggle) {
+      btnMuteToggle.innerHTML = m
+        ? 'AUDIO: OFF<span class="kb-hint"> [N]</span>'
+        : 'AUDIO: ON<span class="kb-hint"> [N]</span>';
+    }
   } else if (key === '1') {
     temple.setMood('golden', false);
     showSplitFlash('GOLDEN HOUR', true);
@@ -376,51 +423,166 @@ window.addEventListener('keydown', (e) => {
 });
 
 window.addEventListener('keyup', (e) => {
-  drone.keys.delete(e.code);
+  physicalKeys.delete(e.code);
+  syncDroneKeys();
 });
 
 window.addEventListener('blur', () => {
-  drone.keys.clear();
-  mouseDragging = false;
+  physicalKeys.clear();
+  clearTouchFlightInputs();
 });
 
-// Smooth pointer-lock OR fallback drag-steer mouse aiming
+// Left-thumb virtual joystick -> WASD thrust & strafe
+function updateStickPointer(e) {
+  if (!elSvStick) return;
+  const rect = elSvStick.getBoundingClientRect();
+  const cx = rect.left + rect.width * 0.5;
+  const cy = rect.top + rect.height * 0.5;
+  const maxR = Math.max(20, rect.width * 0.36);
+  let dx = e.clientX - cx;
+  let dy = e.clientY - cy;
+  const len = Math.hypot(dx, dy);
+  if (len > maxR) {
+    dx = (dx / len) * maxR;
+    dy = (dy / len) * maxR;
+  }
+  const nx = dx / maxR;
+  const ny = -dy / maxR; // up is positive forward thrust
+  if (elSvKnob) {
+    elSvKnob.style.transform = `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0)`;
+  }
+  touchStickKeys.clear();
+  if (ny > 0.22) touchStickKeys.add('KeyW');
+  else if (ny < -0.22) touchStickKeys.add('KeyS');
+  if (nx > 0.22) touchStickKeys.add('KeyD');
+  else if (nx < -0.22) touchStickKeys.add('KeyA');
+  syncDroneKeys();
+}
+
+function releaseStickPointer(pointerId) {
+  if (stickPointerId !== pointerId) return;
+  stickPointerId = null;
+  touchStickKeys.clear();
+  if (elSvStick) elSvStick.classList.remove('active');
+  if (elSvKnob) elSvKnob.style.transform = 'translate3d(0px, 0px, 0)';
+  syncDroneKeys();
+}
+
+if (elSvStick) {
+  elSvStick.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    audio.init();
+    stickPointerId = e.pointerId;
+    elSvStick.classList.add('active');
+    try { elSvStick.setPointerCapture(e.pointerId); } catch {}
+    updateStickPointer(e);
+  });
+  elSvStick.addEventListener('pointermove', (e) => {
+    if (stickPointerId !== e.pointerId) return;
+    e.preventDefault();
+    e.stopPropagation();
+    updateStickPointer(e);
+  });
+  elSvStick.addEventListener('pointerup', (e) => releaseStickPointer(e.pointerId));
+  elSvStick.addEventListener('pointercancel', (e) => releaseStickPointer(e.pointerId));
+  elSvStick.addEventListener('lostpointercapture', (e) => releaseStickPointer(e.pointerId));
+  elSvStick.addEventListener('contextmenu', (e) => e.preventDefault());
+}
+
+// Right-thumb flight action buttons (Ascend / Descend-Skim / Surface-Skim Boost)
+const svActionBtns = document.querySelectorAll('#touch-controls [data-sv-key]');
+svActionBtns.forEach((btn) => {
+  const code = btn.dataset.svKey;
+  const releaseBtn = (pid) => {
+    const entry = touchButtonPointers.get(pid);
+    if (!entry) return;
+    entry.btn.classList.remove('pressed');
+    touchButtonPointers.delete(pid);
+    syncDroneKeys();
+  };
+  btn.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    audio.init();
+    try { btn.setPointerCapture(e.pointerId); } catch {}
+    touchButtonPointers.set(e.pointerId, { code, btn });
+    btn.classList.add('pressed');
+    syncDroneKeys();
+  });
+  btn.addEventListener('pointerup', (e) => {
+    e.preventDefault();
+    releaseBtn(e.pointerId);
+  });
+  btn.addEventListener('pointercancel', (e) => releaseBtn(e.pointerId));
+  btn.addEventListener('lostpointercapture', (e) => releaseBtn(e.pointerId));
+  btn.addEventListener('contextmenu', (e) => e.preventDefault());
+});
+
+// Smooth pointer-lock (desktop) OR direct multi-touch/mouse drag-steer aiming on viewport
 renderer.domElement.addEventListener('pointerdown', (e) => {
   audio.init();
   if (phase === 'hover') {
-    startRun(true);
+    startRun(e.pointerType === 'mouse');
     return;
   }
   if (phase === 'racing') {
-    if (document.pointerLockElement !== renderer.domElement) {
-      mouseDragging = true;
-      lastMouseX = e.clientX;
-      lastMouseY = e.clientY;
+    if (e.pointerType === 'mouse' && document.pointerLockElement !== renderer.domElement) {
+      lookPointerId = e.pointerId;
+      lastLookX = e.clientX;
+      lastLookY = e.clientY;
       safeRequestPointerLock();
+    } else if (lookPointerId === null) {
+      lookPointerId = e.pointerId;
+      lastLookX = e.clientX;
+      lastLookY = e.clientY;
     }
   }
 });
 
-window.addEventListener('pointerup', () => {
-  mouseDragging = false;
+window.addEventListener('pointermove', (e) => {
+  if (stickPointerId === e.pointerId) {
+    updateStickPointer(e);
+    return;
+  }
+  if (phase !== 'racing') return;
+  if (e.pointerType === 'mouse' && document.pointerLockElement === renderer.domElement) {
+    drone.addMouseDelta(e.movementX, e.movementY);
+  } else if (lookPointerId === e.pointerId) {
+    const dx = e.clientX - lastLookX;
+    const dy = e.clientY - lastLookY;
+    lastLookX = e.clientX;
+    lastLookY = e.clientY;
+    const sens = e.pointerType === 'touch' ? 1.9 : 1.45;
+    drone.addMouseDelta(dx * sens, dy * sens);
+  }
 });
 
-window.addEventListener('mousemove', (e) => {
-  if (phase !== 'racing') return;
-  if (document.pointerLockElement === renderer.domElement) {
-    drone.addMouseDelta(e.movementX, e.movementY);
-  } else if (mouseDragging) {
-    const dx = e.clientX - lastMouseX;
-    const dy = e.clientY - lastMouseY;
-    lastMouseX = e.clientX;
-    lastMouseY = e.clientY;
-    drone.addMouseDelta(dx * 1.45, dy * 1.45);
+window.addEventListener('pointerup', (e) => {
+  if (lookPointerId === e.pointerId) lookPointerId = null;
+  releaseStickPointer(e.pointerId);
+  const entry = touchButtonPointers.get(e.pointerId);
+  if (entry) {
+    entry.btn.classList.remove('pressed');
+    touchButtonPointers.delete(e.pointerId);
+    syncDroneKeys();
+  }
+});
+
+window.addEventListener('pointercancel', (e) => {
+  if (lookPointerId === e.pointerId) lookPointerId = null;
+  releaseStickPointer(e.pointerId);
+  const entry = touchButtonPointers.get(e.pointerId);
+  if (entry) {
+    entry.btn.classList.remove('pressed');
+    touchButtonPointers.delete(e.pointerId);
+    syncDroneKeys();
   }
 });
 
 // HUD button clicks
-if (btnLaunch) btnLaunch.addEventListener('click', () => startRun(true));
-if (btnRestartLap) btnRestartLap.addEventListener('click', () => startRun(true));
+if (btnLaunch) btnLaunch.addEventListener('click', () => startRun(!isCoarsePointer));
+if (btnRestartLap) btnRestartLap.addEventListener('click', () => startRun(!isCoarsePointer));
 if (btnModeToggle) {
   btnModeToggle.addEventListener('click', () => {
     drone.toggleMode();
@@ -443,7 +605,9 @@ if (btnGiToggle) {
 if (btnMuteToggle) {
   btnMuteToggle.addEventListener('click', () => {
     const m = audio.toggleMute();
-    btnMuteToggle.textContent = m ? 'AUDIO: OFF [N]' : 'AUDIO: ON [N]';
+    btnMuteToggle.innerHTML = m
+      ? 'AUDIO: OFF<span class="kb-hint"> [N]</span>'
+      : 'AUDIO: ON<span class="kb-hint"> [N]</span>';
   });
 }
 if (btnHideHud) btnHideHud.addEventListener('click', () => toggleHud(true));
@@ -548,6 +712,7 @@ window.__solstice = {
   playerDroneMesh,
   post,
   startRun,
+  getPhase: () => phase,
   setCamMode(next) {
     camMode = next === 'chase' ? 'chase' : 'fpv';
     updateModeCameraUI();

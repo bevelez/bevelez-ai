@@ -113,6 +113,7 @@ controls.minPolarAngle = 0.12;
 controls.maxPolarAngle = 1.40;
 controls.zoomToCursor = true;
 controls.rotateSpeed = 0.6;
+controls.addEventListener('start', () => { fly = null; });
 
 // local metres: x east, y up, z south (north is -z)
 function toLocal(lon, lat) {

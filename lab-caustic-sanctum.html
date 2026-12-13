@@ -249,7 +249,7 @@
       display: flex;
       flex-direction: column;
       gap: 12px;
-      padding: 15px 18px;
+      padding: 14px 18px;
       border-radius: 16px;
       background: var(--glass);
       border: 1px solid var(--border);
@@ -257,6 +257,63 @@
       -webkit-backdrop-filter: blur(18px);
       width: min(410px, 100%);
       box-shadow: 0 12px 36px rgba(0, 0, 0, 0.36);
+    }
+
+    .dock-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .dock-title {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.62rem;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--gold);
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .dock-toggle-btn {
+      appearance: none;
+      padding: 5px 10px;
+      border-radius: 999px;
+      border: 1px solid rgba(246, 201, 120, 0.45);
+      background: rgba(246, 201, 120, 0.14);
+      color: var(--gold-bright);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.58rem;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+      transition: background 0.18s ease, border-color 0.18s ease;
+    }
+
+    .dock-toggle-btn:hover {
+      background: rgba(246, 201, 120, 0.26);
+      border-color: var(--gold-bright);
+    }
+
+    .dock-body {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .controls-dock.collapsed {
+      padding: 9px 13px;
+      gap: 0;
+    }
+
+    .controls-dock.collapsed .dock-body {
+      display: none;
     }
 
     .mood-bar {
@@ -321,6 +378,7 @@
       background: rgba(255, 240, 212, 0.16);
       outline: none;
       cursor: pointer;
+      touch-action: pan-x;
     }
 
     input[type="range"]::-webkit-slider-thumb {
@@ -451,6 +509,20 @@
       color: var(--gold-bright);
     }
 
+    .hint-text-mobile {
+      display: none;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.54rem;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+      line-height: 1.4;
+    }
+
+    @media (pointer: coarse), (max-width: 900px) {
+      .kb-hint, .hint-text { display: none; }
+      .hint-text-mobile { display: inline; }
+    }
+
     @media (max-width: 720px) {
       #hud-root {
         padding: max(10px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom));
@@ -511,6 +583,20 @@
         gap: 9px;
         border-radius: 14px;
       }
+      .controls-dock.collapsed {
+        padding: 8px 11px;
+      }
+      .dock-body {
+        gap: 9px;
+      }
+      .dock-title {
+        font-size: 0.54rem;
+        letter-spacing: 0.07em;
+      }
+      .dock-toggle-btn {
+        padding: 4px 8px;
+        font-size: 0.52rem;
+      }
       .mood-bar {
         gap: 4px;
       }
@@ -566,6 +652,16 @@
         font-size: 0.50rem;
         letter-spacing: 0.01em;
       }
+      .controls-dock {
+        padding: 9px 10px;
+      }
+      .controls-dock.collapsed {
+        padding: 7px 10px;
+      }
+      .dock-toggle-btn {
+        padding: 4px 7px;
+        font-size: 0.49rem;
+      }
     }
   </style>
 </head>
@@ -600,39 +696,47 @@
       </div>
 
       <div class="top-right">
-        <button id="btn-gi" class="glass-pill" type="button" title="Toggle C++ Multi-Bounce GI Comparison (G)">GI: C++ 3-BOUNCE [G]</button>
-        <a class="glass-pill cta-pill" href="./solstice-vault.html">Fly Solstice Vault →</a>
-        <button id="btn-hide-hud" class="glass-pill" type="button" title="Toggle HUD (H)">HUD [H]</button>
+        <button id="btn-gi" class="glass-pill" type="button" title="Toggle C++ Multi-Bounce GI Comparison (G)">GI: C++ 3-BOUNCE<span class="kb-hint"> [G]</span></button>
+        <a class="glass-pill cta-pill" href="./solstice-vault.html">Solstice Vault →</a>
+        <button id="btn-hide-hud" class="glass-pill" type="button" title="Toggle HUD (H)">HUD<span class="kb-hint"> [H]</span></button>
       </div>
     </header>
 
     <footer class="hud-bottom">
-      <section class="controls-dock" aria-label="Lighting and Caustic Controls">
-        <div class="mood-bar" role="group" aria-label="Lighting Mood Presets">
-          <button class="mood-btn active" type="button" data-mood="golden">Golden Hour</button>
-          <button class="mood-btn" type="button" data-mood="storm">Storm Rain</button>
-          <button class="mood-btn" type="button" data-mood="midnight">Midnight Moon</button>
+      <section class="controls-dock" id="controls-dock" aria-label="Lighting and Caustic Controls">
+        <div class="dock-header">
+          <span class="dock-title">Caustic Sanctum · Lighting Lab</span>
+          <button id="btn-dock-toggle" class="dock-toggle-btn" type="button" aria-expanded="true" aria-controls="dock-body">Controls ▾</button>
         </div>
 
-        <div class="slider-group">
-          <div class="slider-head">
-            <label for="sun-slider">Sunbeam Angle</label>
-            <span class="slider-val" id="sun-val">28°</span>
+        <div class="dock-body" id="dock-body">
+          <div class="mood-bar" role="group" aria-label="Lighting Mood Presets">
+            <button class="mood-btn active" type="button" data-mood="golden">Golden Hour</button>
+            <button class="mood-btn" type="button" data-mood="storm">Storm Rain</button>
+            <button class="mood-btn" type="button" data-mood="midnight">Midnight Moon</button>
           </div>
-          <input id="sun-slider" type="range" min="12" max="76" step="1" value="28" />
-        </div>
 
-        <div class="slider-group">
-          <div class="slider-head">
-            <label for="caustic-slider">Caustic Shimmer</label>
-            <span class="slider-val" id="caustic-val">25%</span>
+          <div class="slider-group">
+            <div class="slider-head">
+              <label for="sun-slider">Sunbeam Angle</label>
+              <span class="slider-val" id="sun-val">28°</span>
+            </div>
+            <input id="sun-slider" type="range" min="12" max="76" step="1" value="28" />
           </div>
-          <input id="caustic-slider" type="range" min="0" max="1.6" step="0.01" value="0.25" />
-        </div>
 
-        <div class="dock-footer">
-          <span class="hint-text">DRAG ORBIT · CLICK WATER RIPPLE · G GI SPLIT · H HIDE</span>
-          <button id="btn-ripple" class="mini-btn" type="button">Pulse Ripple</button>
+          <div class="slider-group">
+            <div class="slider-head">
+              <label for="caustic-slider">Caustic Shimmer</label>
+              <span class="slider-val" id="caustic-val">25%</span>
+            </div>
+            <input id="caustic-slider" type="range" min="0" max="1.6" step="0.01" value="0.25" />
+          </div>
+
+          <div class="dock-footer">
+            <span class="hint-text">DRAG ORBIT · CLICK WATER RIPPLE · G GI SPLIT · H HIDE</span>
+            <span class="hint-text-mobile">DRAG ORBIT · TAP WATER RIPPLE</span>
+            <button id="btn-ripple" class="mini-btn" type="button">Pulse Ripple</button>
+          </div>
         </div>
       </section>
 
@@ -645,7 +749,7 @@
     </footer>
   </div>
 
-  <button id="btn-show-hud" class="glass-pill" type="button">Show HUD [H]</button>
+  <button id="btn-show-hud" class="glass-pill" type="button">Show HUD<span class="kb-hint"> [H]</span></button>
 
   <script type="module" src="./solstice-vault/lab-main.js"></script>
 </body>

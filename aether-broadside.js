@@ -151,6 +151,16 @@ const ui = {
   // Left Engineering Panel — 15.5-Bar Scotch Marine Aether-Boiler
   boilerPanel: byId('boiler-panel'),
   btnBoilerBalance: byId('btn-boiler-balance'),
+  btnBoilerClose: byId('btn-boiler-close'),
+  mobileTacticalBar: byId('mobile-tactical-bar'),
+  btnMobileStratumLow: byId('btn-mobile-stratum-low'),
+  btnMobileStratumMid: byId('btn-mobile-stratum-mid'),
+  btnMobileStratumHigh: byId('btn-mobile-stratum-high'),
+  btnMobileOverpressure: byId('btn-mobile-overpressure'),
+  btnMobileVent: byId('btn-mobile-vent'),
+  btnMobileBoiler: byId('btn-mobile-boiler'),
+  topAdmiraltyBar: doc?.querySelector?.('.top-admiralty-bar') || null,
+  bottomHelmDeck: doc?.querySelector?.('.bottom-helm-deck') || null,
   boilerPressureValue: byId('boiler-pressure-value'),
   boilerUnallocatedValue: byId('boiler-unallocated-value'),
   boilerPressureFill: byId('boiler-pressure-fill'),
@@ -925,6 +935,31 @@ function syncAudioMix(simState, force = false) {
   }
 }
 
+function setMobileBoilerOpen(open) {
+  const isOpen = Boolean(open);
+  doc?.body?.classList?.toggle?.('mobile-boiler-open', isOpen);
+  if (ui.btnMobileBoiler?.dataset) ui.btnMobileBoiler.dataset.active = String(isOpen);
+  if (ui.btnMobileBoiler?.setAttribute) ui.btnMobileBoiler.setAttribute('aria-expanded', String(isOpen));
+}
+
+function syncViewModeLabels() {
+  const narrow = getViewportSize().w <= 460;
+  if (ui.viewModeLabel) {
+    if (narrow) {
+      ui.viewModeLabel.textContent = viewMode === 'cad' ? 'EXIT CAD' : 'X-RAY CAD';
+    } else {
+      ui.viewModeLabel.textContent = viewMode === 'cad' ? 'CAD X-RAY SCHEMATIC' : '3D GUNNERY HELM';
+    }
+  }
+  if (ui.cadThemeLabel) {
+    if (narrow) {
+      ui.cadThemeLabel.textContent = cadTheme === 'light' ? 'LIGHT' : 'DARK';
+    } else {
+      ui.cadThemeLabel.textContent = cadTheme === 'light' ? 'LIGHT PLATE' : 'DARK PLATE';
+    }
+  }
+}
+
 function setViewMode(nextMode, nextTheme = cadTheme) {
   viewMode = nextMode === 'cad' ? 'cad' : '3d';
   if (nextTheme === 'light' || nextTheme === 'dark') {
@@ -938,16 +973,19 @@ function setViewMode(nextMode, nextTheme = cadTheme) {
     doc.body.dataset.view = viewMode;
     doc.body.dataset.theme = cadTheme;
   }
+  if (viewMode === 'cad') {
+    setMobileBoilerOpen(false);
+    // Clear stale 3D battle toast so CAD X-Ray schematic opens completely unobstructed on narrow screens
+    if (getViewportSize().w <= 768 && ui.toast?.dataset) {
+      toastTimer = 0;
+      ui.toast.dataset.visible = 'false';
+    }
+  }
 
   if (ui.btnViewMode?.dataset) {
     ui.btnViewMode.dataset.mode = viewMode;
   }
-  if (ui.viewModeLabel) {
-    ui.viewModeLabel.textContent = viewMode === 'cad' ? 'CAD X-RAY SCHEMATIC' : '3D GUNNERY HELM';
-  }
-  if (ui.cadThemeLabel) {
-    ui.cadThemeLabel.textContent = cadTheme === 'light' ? 'LIGHT PLATE' : 'DARK PLATE';
-  }
+  syncViewModeLabels();
 
   const st = sim.getState();
   // Snap 85% into target view immediately so screen anchors & raycasting are valid on frame 0
@@ -1056,43 +1094,81 @@ function updateCadPinsAndLeaders(simState) {
   }
 
   const wide = vp.w >= 960;
-  const minX = wide ? 388 : 110;
-  const maxX = wide ? vp.w - 384 : vp.w - 110;
-  const minY = 104;
-  const maxY = vp.h - 166;
+  const compactPortrait = vp.w <= 540;
+  const cardW = vp.w <= 400 ? 138 : (vp.w <= 768 ? 148 : 186);
+  const cardH = vp.w <= 768 ? 48 : 68;
+  const halfCardW = cardW * 0.5;
+  const halfCardH = cardH * 0.5;
+
+  const topRect = ui.topAdmiraltyBar?.getBoundingClientRect?.();
+  const bottomRect = ui.bottomHelmDeck?.getBoundingClientRect?.();
+  const safeTop = topRect && topRect.bottom > 0 ? topRect.bottom + (vp.w <= 768 ? 44 : 26) : 114;
+  const safeBottom = bottomRect && bottomRect.top > 0 ? bottomRect.top - (vp.w <= 768 ? 18 : 26) : (vp.h - 166);
+
+  const minX = wide ? 388 : Math.ceil(halfCardW + 6);
+  const maxX = wide ? vp.w - 384 : Math.floor(vp.w - halfCardW - 6);
+  const minY = Math.ceil(safeTop + halfCardH);
+  const maxY = Math.max(minY + 40, Math.floor(safeBottom - halfCardH));
 
   const pinPlacements = {};
-  for (let i = 0; i < SUBSYSTEM_IDS.length; i++) {
-    const id = SUBSYSTEM_IDS[i];
-    const a = anchors?.[id] || { x: cx, y: cy, visible: true };
-    const slot = CAD_PIN_SLOTS[id];
-    pinPlacements[id] = {
-      ax: finiteOr(a.x, cx),
-      ay: finiteOr(a.y, cy),
-      px: clamp(finiteOr(a.x, cx) + slot.dx, minX, Math.max(minX, maxX)),
-      py: clamp(finiteOr(a.y, cy) + slot.dy, minY, Math.max(minY, maxY))
-    };
-  }
-
-  // 3-pass non-overlap relaxation across the 5 CAD callout cards (178 x 64 px)
-  const cardW = 186;
-  const cardH = 68;
-  for (let pass = 0; pass < 3; pass++) {
+  if (compactPortrait) {
+    // Clean 2-rail Admiralty blueprint layout on narrow portrait screens so 0 pins overlap or clip
+    const leftRail = ['boiler', 'gunDeck', 'propulsor'];
+    const rightRail = ['sponsons', 'rigging'];
+    const spanY = Math.max(100, maxY - minY);
+    for (let i = 0; i < leftRail.length; i++) {
+      const id = leftRail[i];
+      const a = anchors?.[id] || { x: cx, y: cy, visible: true };
+      const frac = leftRail.length === 1 ? 0.5 : i / (leftRail.length - 1);
+      pinPlacements[id] = {
+        ax: finiteOr(a.x, cx),
+        ay: finiteOr(a.y, cy),
+        px: minX,
+        py: minY + frac * spanY
+      };
+    }
+    for (let i = 0; i < rightRail.length; i++) {
+      const id = rightRail[i];
+      const a = anchors?.[id] || { x: cx, y: cy, visible: true };
+      const frac = rightRail.length === 1 ? 0.5 : (0.18 + i * 0.64);
+      pinPlacements[id] = {
+        ax: finiteOr(a.x, cx),
+        ay: finiteOr(a.y, cy),
+        px: maxX,
+        py: minY + frac * spanY
+      };
+    }
+  } else {
     for (let i = 0; i < SUBSYSTEM_IDS.length; i++) {
-      for (let j = i + 1; j < SUBSYSTEM_IDS.length; j++) {
-        const pA = pinPlacements[SUBSYSTEM_IDS[i]];
-        const pB = pinPlacements[SUBSYSTEM_IDS[j]];
-        const ox = cardW - Math.abs(pA.px - pB.px);
-        const oy = cardH - Math.abs(pA.py - pB.py);
-        if (ox > 0 && oy > 0) {
-          if (oy <= ox) {
-            const shiftY = (oy * 0.52) * (pA.py <= pB.py ? -1 : 1);
-            pA.py = clamp(pA.py + shiftY, minY, Math.max(minY, maxY));
-            pB.py = clamp(pB.py - shiftY, minY, Math.max(minY, maxY));
-          } else {
-            const shiftX = (ox * 0.52) * (pA.px <= pB.px ? -1 : 1);
-            pA.px = clamp(pA.px + shiftX, minX, Math.max(minX, maxX));
-            pB.px = clamp(pB.px - shiftX, minX, Math.max(minX, maxX));
+      const id = SUBSYSTEM_IDS[i];
+      const a = anchors?.[id] || { x: cx, y: cy, visible: true };
+      const slot = CAD_PIN_SLOTS[id];
+      pinPlacements[id] = {
+        ax: finiteOr(a.x, cx),
+        ay: finiteOr(a.y, cy),
+        px: clamp(finiteOr(a.x, cx) + slot.dx, minX, Math.max(minX, maxX)),
+        py: clamp(finiteOr(a.y, cy) + slot.dy, minY, Math.max(minY, maxY))
+      };
+    }
+
+    // 4-pass non-overlap relaxation across the 5 CAD callout cards
+    for (let pass = 0; pass < 4; pass++) {
+      for (let i = 0; i < SUBSYSTEM_IDS.length; i++) {
+        for (let j = i + 1; j < SUBSYSTEM_IDS.length; j++) {
+          const pA = pinPlacements[SUBSYSTEM_IDS[i]];
+          const pB = pinPlacements[SUBSYSTEM_IDS[j]];
+          const ox = cardW - Math.abs(pA.px - pB.px);
+          const oy = cardH - Math.abs(pA.py - pB.py);
+          if (ox > 0 && oy > 0) {
+            if (oy <= ox) {
+              const shiftY = (oy * 0.52) * (pA.py <= pB.py ? -1 : 1);
+              pA.py = clamp(pA.py + shiftY, minY, Math.max(minY, maxY));
+              pB.py = clamp(pB.py - shiftY, minY, Math.max(minY, maxY));
+            } else {
+              const shiftX = (ox * 0.52) * (pA.px <= pB.px ? -1 : 1);
+              pA.px = clamp(pA.px + shiftX, minX, Math.max(minX, maxX));
+              pB.px = clamp(pB.px - shiftX, minX, Math.max(minX, maxX));
+            }
           }
         }
       }
@@ -1140,7 +1216,8 @@ function updateCadPinsAndLeaders(simState) {
     }
 
     // Chamfered 2-segment Admiralty leader line from 3D subsystem anchor to callout pin edge
-    const attachX = place.px + (place.ax < place.px ? -86 : 86);
+    const attachHalf = Math.max(40, halfCardW - 3);
+    const attachX = place.px + (place.ax < place.px ? -attachHalf : attachHalf);
     const attachY = place.py;
     const elbowX = lerp(place.ax, attachX, 0.55);
     const elbowY = attachY;
@@ -1273,6 +1350,17 @@ function syncHudFromState(simState) {
     if (ui.btnOverpressure.dataset) ui.btnOverpressure.dataset.overcharged = String(overcharged);
     ui.btnOverpressure.disabled = Boolean(!overcharged && boiler.overchargeCooldown > 0.05);
   }
+  if (ui.btnMobileOverpressure) {
+    if (ui.btnMobileOverpressure.dataset) ui.btnMobileOverpressure.dataset.overcharged = String(overcharged);
+    ui.btnMobileOverpressure.disabled = Boolean(!overcharged && boiler.overchargeCooldown > 0.05);
+    if (overcharged) {
+      ui.btnMobileOverpressure.textContent = `${finiteOr(boiler.overchargeTimer, 0).toFixed(0)}S⚡`;
+    } else if (finiteOr(boiler.overchargeCooldown, 0) > 0.05) {
+      ui.btnMobileOverpressure.textContent = `${Math.ceil(boiler.overchargeCooldown)}S`;
+    } else {
+      ui.btnMobileOverpressure.textContent = '19.5B';
+    }
+  }
   if (ui.overpressureStatus) {
     if (overcharged) {
       ui.overpressureStatus.textContent = `SURGE ${finiteOr(boiler.overchargeTimer, 0).toFixed(1)}s`;
@@ -1316,6 +1404,9 @@ function syncHudFromState(simState) {
   if (ui.btnStratumLow?.dataset) ui.btnStratumLow.dataset.active = String(simState.targetStratum === 'low');
   if (ui.btnStratumMid?.dataset) ui.btnStratumMid.dataset.active = String(simState.targetStratum === 'mid');
   if (ui.btnStratumHigh?.dataset) ui.btnStratumHigh.dataset.active = String(simState.targetStratum === 'high');
+  if (ui.btnMobileStratumLow?.dataset) ui.btnMobileStratumLow.dataset.active = String(simState.targetStratum === 'low');
+  if (ui.btnMobileStratumMid?.dataset) ui.btnMobileStratumMid.dataset.active = String(simState.targetStratum === 'mid');
+  if (ui.btnMobileStratumHigh?.dataset) ui.btnMobileStratumHigh.dataset.active = String(simState.targetStratum === 'high');
 
   const enemies = Array.isArray(simState.enemies) ? simState.enemies : [];
   const evadingAny = enemies.some((e) => e && e.hull > 0 && e.stratum !== simState.stratum);
@@ -1343,6 +1434,13 @@ function syncHudFromState(simState) {
       ui.btnVentSteam.dataset.urgent = String(anyFireOrLeak && ventCd <= 0.05);
     }
   }
+  if (ui.btnMobileVent) {
+    ui.btnMobileVent.disabled = ventCd > 0.05;
+    if (ui.btnMobileVent.dataset) {
+      ui.btnMobileVent.dataset.urgent = String(anyFireOrLeak && ventCd <= 0.05);
+    }
+    ui.btnMobileVent.textContent = ventCd > 0.05 ? `${Math.ceil(ventCd)}S` : (anyFireOrLeak ? 'VENT!' : 'VENT');
+  }
   if (ui.ventSteamStatus) {
     ui.ventSteamStatus.textContent = ventCd > 0.05 ? `${ventCd.toFixed(1)}s CD` : (anyFireOrLeak ? 'VENT NOW!' : 'READY');
   }
@@ -1354,9 +1452,13 @@ function syncHudFromState(simState) {
     ui.crewAvailableBadge.textContent = `${crewAvail} / ${crewTotal} STANDBY`;
   }
   if (ui.cadCrewReadout) {
-    ui.cadCrewReadout.textContent = crewAvail === 1
-      ? '1 ENGINEER CREW AVAILABLE'
-      : `${crewAvail} ENGINEER CREWS AVAILABLE`;
+    if (getViewportSize().w <= 540) {
+      ui.cadCrewReadout.textContent = `${crewAvail}/${crewTotal} CREWS READY`;
+    } else {
+      ui.cadCrewReadout.textContent = crewAvail === 1
+        ? '1 ENGINEER CREW AVAILABLE'
+        : `${crewAvail} ENGINEER CREWS AVAILABLE`;
+    }
   }
 
   for (let i = 0; i < SUBSYSTEM_IDS.length; i++) {
@@ -1529,7 +1631,14 @@ function startCampaign() {
   syncStormOpticsPass(st, 1 / 60, true);
   syncAudioMix(st, true);
   syncHudFromState(st);
-  showToast('COMMISSION ACTIVE', 'Wave 1: Corsair Picket sighted! Bring broadsides to bear [Q / E].', 'info', 3.6);
+  showToast(
+    'COMMISSION ACTIVE',
+    isCoarsePointer || getViewportSize().w <= 768
+      ? 'Wave 1: Corsair Picket sighted! Tap FIRE PORT / STBD.'
+      : 'Wave 1: Corsair Picket sighted! Bring broadsides to bear [Q / E].',
+    'info',
+    3.6
+  );
   return getState();
 }
 
@@ -1686,11 +1795,17 @@ function bindUiControls() {
   ui.btnCadTheme?.addEventListener?.('click', () => setCadTheme());
   ui.btnAudioToggle?.addEventListener?.('click', () => toggleAudioMute());
 
-  // Boiler Panel
+  // Boiler Panel & Mobile Tactical Engineering Strip
   ui.btnOverpressure?.addEventListener?.('click', () => handleEngageOverpressure());
+  ui.btnMobileOverpressure?.addEventListener?.('click', () => handleEngageOverpressure());
   ui.btnBoilerBalance?.addEventListener?.('click', () => {
     sim.setBoilerSplit({ propulsion: 5.5, sponsons: 5.0, ordnance: 5.0 });
     syncHudFromState(sim.getState());
+  });
+  ui.btnBoilerClose?.addEventListener?.('click', () => setMobileBoilerOpen(false));
+  ui.btnMobileBoiler?.addEventListener?.('click', () => {
+    const currentlyOpen = Boolean(doc?.body?.classList?.contains?.('mobile-boiler-open'));
+    setMobileBoilerOpen(!currentlyOpen);
   });
 
   ui.rowAllocPropulsion?.addEventListener?.('click', () => setFocusedBoilerChannel('propulsion'));
@@ -1736,25 +1851,25 @@ function bindUiControls() {
     syncHudFromState(sim.getState());
   });
 
-  // Altitude Strata
-  ui.btnStratumLow?.addEventListener?.('click', () => {
-    sim.setTargetStratum('low');
+  // Altitude Strata (Desktop Boiler Panel & Mobile Tactical Strip)
+  const setStratumAndSync = (stratum) => {
+    sim.setTargetStratum(stratum);
     syncHudFromState(sim.getState());
-  });
-  ui.btnStratumMid?.addEventListener?.('click', () => {
-    sim.setTargetStratum('mid');
-    syncHudFromState(sim.getState());
-  });
-  ui.btnStratumHigh?.addEventListener?.('click', () => {
-    sim.setTargetStratum('high');
-    syncHudFromState(sim.getState());
-  });
+  };
+  ui.btnStratumLow?.addEventListener?.('click', () => setStratumAndSync('low'));
+  ui.btnStratumMid?.addEventListener?.('click', () => setStratumAndSync('mid'));
+  ui.btnStratumHigh?.addEventListener?.('click', () => setStratumAndSync('high'));
+  ui.btnMobileStratumLow?.addEventListener?.('click', () => setStratumAndSync('low'));
+  ui.btnMobileStratumMid?.addEventListener?.('click', () => setStratumAndSync('mid'));
+  ui.btnMobileStratumHigh?.addEventListener?.('click', () => setStratumAndSync('high'));
 
   // Emergency Steam Vent
-  ui.btnVentSteam?.addEventListener?.('click', () => {
+  const ventAndSync = () => {
     sim.ventSteam();
     syncHudFromState(sim.getState());
-  });
+  };
+  ui.btnVentSteam?.addEventListener?.('click', ventAndSync);
+  ui.btnMobileVent?.addEventListener?.('click', ventAndSync);
 
   // Compact 3D Subsystem Pills & CAD Callout Pins
   for (let i = 0; i < SUBSYSTEM_IDS.length; i++) {
@@ -1792,14 +1907,24 @@ function bindUiControls() {
   // Quarterdeck Helm Hold/Step Buttons
   const bindHoldButton = (el, key, onTap) => {
     if (!el?.addEventListener) return;
-    el.addEventListener('pointerdown', () => { helmButtonHold[key] = true; });
-    el.addEventListener('pointerup', () => { helmButtonHold[key] = false; });
-    el.addEventListener('pointerleave', () => { helmButtonHold[key] = false; });
+    el.addEventListener('pointerdown', () => {
+      helmButtonHold[key] = true;
+    });
+    const release = () => { helmButtonHold[key] = false; };
+    el.addEventListener('pointerup', release);
+    el.addEventListener('pointercancel', release);
+    el.addEventListener('pointerleave', release);
     el.addEventListener('click', () => { if (onTap) onTap(); });
   };
 
-  bindHoldButton(ui.btnRudderPort, 'port', null);
-  bindHoldButton(ui.btnRudderStarboard, 'starboard', null);
+  bindHoldButton(ui.btnRudderPort, 'port', () => {
+    sim.step(0.08, { turn: -1, throttleDelta: 0 });
+    syncHudFromState(sim.getState());
+  });
+  bindHoldButton(ui.btnRudderStarboard, 'starboard', () => {
+    sim.step(0.08, { turn: 1, throttleDelta: 0 });
+    syncHudFromState(sim.getState());
+  });
   bindHoldButton(ui.btnThrottleDown, 'throttleDown', () => {
     const nextT = clamp(finiteOr(sim.getState().player?.throttle, 0.65) - 0.12, 0, 1);
     sim.step(0.001, { throttle: nextT });
@@ -1966,6 +2091,7 @@ function bindUiControls() {
       const pr = renderer?.getPixelRatio ? renderer.getPixelRatio() : 1;
       stormOpticsPass.uniforms.uTexelSize.value.set(1 / Math.max(1, vp.w * pr), 1 / Math.max(1, vp.h * pr));
     }
+    syncViewModeLabels();
     updateCadPinsAndLeaders(sim.getState());
   });
 }
@@ -1975,6 +2101,7 @@ function bindUiControls() {
 // ---------------------------------------------------------------------------
 initBoilerPipBars();
 bindUiControls();
+syncViewModeLabels();
 
 const bootState = sim.getState();
 ships.setViewMode('3d', 'dark');

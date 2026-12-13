@@ -764,6 +764,14 @@ class WhitepinePowderRun {
       drift: false,
       turbo: false,
     };
+    this.touch = {
+      up: false,
+      down: false,
+      left: false,
+      right: false,
+      drift: false,
+      turbo: false,
+    };
 
     // Sled Kinematic & Gameplay State
     this.sledState = {
@@ -826,7 +834,11 @@ class WhitepinePowderRun {
         mode: this.mode,
         cameraMode: this.cameraMode,
         weather: this.terrainSystem.activeState.label,
+        speed: +this.sledState.speed.toFixed(2),
         speedKmh: Math.round(this.sledState.speed * 3.6),
+        boost: +this.sledState.boost.toFixed(3),
+        driftFactor: +this.sledState.driftFactor.toFixed(3),
+        turboActive: !!this.sledState.turboActive,
         score: Math.round(this.run.score),
         multiplier: this.run.multiplier,
         timeRemaining: +this.run.timeRemaining.toFixed(1),
@@ -903,6 +915,7 @@ class WhitepinePowderRun {
       weatherBtn: document.getElementById('weather-btn'),
       audioBtn: document.getElementById('audio-btn'),
       hudBtn: document.getElementById('hud-btn'),
+      showHudBtn: document.getElementById('btn-show-hud'),
 
       timerVal: document.getElementById('timer-val'),
       scoreVal: document.getElementById('score-val'),
@@ -997,6 +1010,7 @@ class WhitepinePowderRun {
     // Clear stuck keys on blur
     window.addEventListener('blur', () => {
       for (const k in this.keys) this.keys[k] = false;
+      this._clearTouch();
     });
 
     // UI Buttons
@@ -1027,33 +1041,47 @@ class WhitepinePowderRun {
     this.ui.hudBtn?.addEventListener('click', () => {
       this.toggleHud();
     });
+    this.ui.showHudBtn?.addEventListener('click', () => {
+      this.toggleHud();
+    });
 
-    // Mobile / Touch steering controls
+    // Multi-touch Mobile Controls (Pointer Events + pointer capture)
     const touchBindings = [
       ['touch-left', 'left'],
       ['touch-right', 'right'],
       ['touch-drift', 'drift'],
+      ['touch-gas', 'up'],
       ['touch-turbo', 'turbo'],
     ];
     for (const [id, key] of touchBindings) {
       const el = document.getElementById(id);
       if (!el) continue;
+      const activeIds = new Set();
       const onDown = (ev) => {
         ev.preventDefault();
+        ev.stopPropagation();
         this.audio.unlock();
-        if (this.mode === 'attract') this.startRun();
-        this.keys[key] = true;
-        this.keys.up = true;
+        if (this.mode !== 'playing') return;
+        activeIds.add(ev.pointerId);
+        this.touch[key] = true;
+        el.classList.add('pressed');
+        try { el.setPointerCapture(ev.pointerId); } catch {}
       };
       const onUp = (ev) => {
-        ev.preventDefault();
-        this.keys[key] = false;
+        if (ev && ev.pointerId !== undefined) activeIds.delete(ev.pointerId);
+        else activeIds.clear();
+        if (activeIds.size === 0) {
+          this.touch[key] = false;
+          el.classList.remove('pressed');
+        }
       };
       el.addEventListener('pointerdown', onDown);
       el.addEventListener('pointerup', onUp);
       el.addEventListener('pointercancel', onUp);
-      el.addEventListener('pointerleave', onUp);
+      el.addEventListener('lostpointercapture', onUp);
     }
+
+    this._syncToolbarLabels();
 
     // Subtle guarded pointer lock hook only if explicitly double-clicked on canvas in FPV (optional)
     this.renderer.domElement.addEventListener('pointerdown', () => {
@@ -1083,6 +1111,37 @@ class WhitepinePowderRun {
     this.opticsPass.uniforms.uAspect.value = w / h;
     this.sharpenPass.uniforms.uResolution.value.set(rtW, rtH);
     this.snowFX.flakes.uniforms.uPixelRatio.value = dpr;
+    this._syncToolbarLabels();
+  }
+
+  _clearTouch() {
+    for (const k in this.touch) this.touch[k] = false;
+    document.querySelectorAll('#touch-controls .touch-btn.pressed').forEach((b) => b.classList.remove('pressed'));
+  }
+
+  _isCompactHud() {
+    return window.innerWidth <= 780;
+  }
+
+  _syncToolbarLabels() {
+    const compact = this._isCompactHud();
+    if (this.ui.camBtn) {
+      this.ui.camBtn.textContent = compact
+        ? (this.cameraMode === 'fpv' ? 'FPV' : 'CAM')
+        : (this.cameraMode === 'fpv' ? 'CAM: HELMET FPV [C]' : 'CAM: POWDER CHASE [C]');
+    }
+    if (this.ui.weatherBtn) {
+      const label = this.terrainSystem?.activeState?.label || 'ALPENGLOW';
+      this.ui.weatherBtn.textContent = compact ? 'WX' : `WX: ${label} [B]`;
+    }
+    if (this.ui.audioBtn) {
+      const muted = this.ui.audioBtn.classList.contains('muted');
+      this.ui.audioBtn.textContent = compact
+        ? (muted ? 'MUTE' : 'SFX')
+        : (muted ? 'AUDIO: OFF [M]' : 'AUDIO: ON [M]');
+    }
+    if (this.ui.hudBtn) this.ui.hudBtn.textContent = compact ? 'HUD' : 'HUD [H]';
+    if (this.ui.restartBtn) this.ui.restartBtn.textContent = compact ? '↺' : 'RESTART [R]';
   }
 
   _resetSledPosition(startZ = 0) {
@@ -1144,6 +1203,9 @@ class WhitepinePowderRun {
     this.ui.attractOverlay?.classList.add('hidden');
     this.ui.debriefOverlay?.classList.add('hidden');
     this.ui.hudRoot?.classList.remove('attract-mode');
+    this.ui.hudRoot?.classList.add('playing-mode');
+    this._clearTouch();
+    this._syncToolbarLabels();
 
     this._showCallout('DROP IN', 'CARVE FLARE GATES · THREAD PINES FOR 8× SLALOM', 'amber');
   }
@@ -1156,10 +1218,9 @@ class WhitepinePowderRun {
     this.cameraMode = mode === 'fpv' ? 'fpv' : 'chase';
     this.sled.setFirstPersonMode(this.cameraMode === 'fpv');
     if (this.ui.camBtn) {
-      this.ui.camBtn.textContent =
-        this.cameraMode === 'fpv' ? 'CAM: HELMET FPV [C]' : 'CAM: POWDER CHASE [C]';
       this.ui.camBtn.classList.toggle('active', this.cameraMode === 'fpv');
     }
+    this._syncToolbarLabels();
   }
 
   toggleCameraMode() {
@@ -1176,21 +1237,22 @@ class WhitepinePowderRun {
 
   _updateWeatherPill(label) {
     if (this.ui.weatherBtn) {
-      this.ui.weatherBtn.textContent = `WX: ${label} [B]`;
+      this.ui.weatherBtn.textContent = this._isCompactHud() ? 'WX' : `WX: ${label} [B]`;
     }
   }
 
   toggleAudio() {
     const muted = this.audio.toggleMute();
     if (this.ui.audioBtn) {
-      this.ui.audioBtn.textContent = muted ? 'AUDIO: OFF [M]' : 'AUDIO: ON [M]';
       this.ui.audioBtn.classList.toggle('muted', muted);
     }
+    this._syncToolbarLabels();
   }
 
   toggleHud() {
     this.hudHidden = !this.hudHidden;
     this.ui.hudRoot?.classList.toggle('hud-hidden', this.hudHidden);
+    this.ui.showHudBtn?.classList.toggle('visible', this.hudHidden);
   }
 
   _showCallout(title, sub, tone = 'amber') {
@@ -1204,6 +1266,8 @@ class WhitepinePowderRun {
 
   _finishRun() {
     this.mode = 'finished';
+    this.ui.hudRoot?.classList.remove('playing-mode');
+    this._clearTouch();
     const r = this.run;
     const score = Math.round(r.score);
 
@@ -1244,11 +1308,13 @@ class WhitepinePowderRun {
     let brakeInput = false;
 
     if (this.mode === 'playing') {
-      throttleInput = this.keys.up ? 1.0 : this.keys.down ? -0.45 : 0.38; // gentle alpine downhill momentum even off-throttle
-      brakeInput = this.keys.down;
-      steerInput = (this.keys.left ? 1 : 0) - (this.keys.right ? 1 : 0);
-      driftInput = this.keys.drift;
-      turboInput = this.keys.turbo && s.boost > 0.04;
+      const gas = this.keys.up || this.touch.up;
+      const brake = this.keys.down || this.touch.down;
+      throttleInput = gas ? 1.0 : brake ? -0.45 : 0.38; // gentle alpine downhill momentum even off-throttle
+      brakeInput = brake;
+      steerInput = (this.keys.left || this.touch.left ? 1 : 0) - (this.keys.right || this.touch.right ? 1 : 0);
+      driftInput = this.keys.drift || this.touch.drift;
+      turboInput = (this.keys.turbo || this.touch.turbo) && s.boost > 0.04;
     } else {
       // Frame-0 Attract Mode & Post-Finish Scenic Glide: buttery autonomous powder carving!
       const lookZ = s.z - 22.0;
@@ -1703,17 +1769,18 @@ class WhitepinePowderRun {
 
     // Surface state tag (POWDER / FROZEN CREEK / AIRBORNE)
     if (this.ui.surfaceTag) {
+      const compact = this._isCompactHud();
       if (!s.grounded) {
-        this.ui.surfaceTag.textContent = `AIRBORNE ${s.airtime.toFixed(1)}s`;
+        this.ui.surfaceTag.textContent = compact ? `AIR ${s.airtime.toFixed(1)}s` : `AIRBORNE ${s.airtime.toFixed(1)}s`;
         this.ui.surfaceTag.dataset.state = 'air';
       } else if (s.iceFactor > 0.35) {
-        this.ui.surfaceTag.textContent = 'FROZEN CREEK · LOW GRIP';
+        this.ui.surfaceTag.textContent = compact ? 'ICE CREEK' : 'FROZEN CREEK · LOW GRIP';
         this.ui.surfaceTag.dataset.state = 'ice';
       } else if (s.driftFactor > 0.35) {
-        this.ui.surfaceTag.textContent = 'DEEP POWDER CARVE';
+        this.ui.surfaceTag.textContent = compact ? 'CARVE' : 'DEEP POWDER CARVE';
         this.ui.surfaceTag.dataset.state = 'drift';
       } else {
-        this.ui.surfaceTag.textContent = 'ALPINE POWDER';
+        this.ui.surfaceTag.textContent = compact ? 'POWDER' : 'ALPINE POWDER';
         this.ui.surfaceTag.dataset.state = 'snow';
       }
     }

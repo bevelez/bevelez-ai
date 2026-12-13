@@ -221,6 +221,7 @@
       letter-spacing: 0.02em;
       color: #e62222;
       -webkit-text-stroke: 3.5px #ffffff;
+      paint-order: stroke fill;
       text-shadow: 5px 5px 0 #000, -2px -2px 0 #000;
     }
 
@@ -230,6 +231,7 @@
       letter-spacing: 0.04em;
       color: #ffc424;
       -webkit-text-stroke: 2px #000;
+      paint-order: stroke fill;
       text-shadow: 3px 3px 0 #000;
     }
 
@@ -242,6 +244,7 @@
       letter-spacing: 0.04em;
       color: #8899aa;
       -webkit-text-stroke: 2px #000;
+      paint-order: stroke fill;
       text-shadow: 3px 3px 0 #000;
       transition: color 0.18s ease, text-shadow 0.18s ease;
     }
@@ -825,6 +828,19 @@
       letter-spacing: 0.04em;
     }
 
+    .touch-only {
+      display: none;
+    }
+
+    @media (max-width: 759px), (pointer: coarse) {
+      .desktop-only {
+        display: none !important;
+      }
+      .touch-only {
+        display: inline;
+      }
+    }
+
     /* =========================================================================
        8. RESPONSIVE BREAKPOINTS (ZERO OVERLAP ON 344px, 375x812, 390px, 884px)
        ========================================================================= */
@@ -842,6 +858,7 @@
       .challenger-hp-row {
         font-size: 0.72rem;
         gap: 4px;
+        white-space: nowrap;
       }
       .hp-pips {
         gap: 2px;
@@ -954,24 +971,59 @@
         transform-origin: top center;
       }
       .left-rank-callout {
-        top: 256px;
+        top: 112px;
         left: 8px;
-        transform: rotate(-3deg);
+        gap: 3px;
+        padding: 5px 8px;
+        background: rgba(8, 10, 22, 0.72);
+        border: 1.5px solid #000;
+        border-left: 3px solid var(--gold);
+        box-shadow: 3px 3px 0 #000;
+        backdrop-filter: blur(4px);
+        transform: none;
+      }
+      .hits-line {
+        gap: 5px;
+        line-height: 1;
       }
       .hits-number {
-        font-size: 2.8rem;
+        font-size: 2.25rem;
         -webkit-text-stroke: 2px #ffffff;
+        text-shadow: 2px 2px 0 #000;
       }
       .hits-word {
-        font-size: 1.4rem;
+        font-size: 1.2rem;
+        -webkit-text-stroke: 1.5px #000;
+        text-shadow: 1.5px 1.5px 0 #000;
       }
       .srank-word {
-        font-size: 1.15rem;
-        margin-left: 16px;
+        margin-top: 1px;
+        margin-left: 0;
+        font-size: 1.02rem;
+        line-height: 1.1;
+        letter-spacing: 0.06em;
+        -webkit-text-stroke: 0;
+        text-shadow: 1.5px 1.5px 0 #000;
       }
       .hype-meter-container {
-        margin-left: 14px;
-        width: 110px;
+        margin-top: 2px;
+        margin-left: 0;
+        width: 112px;
+      }
+      .token-row {
+        gap: 3px;
+        margin-top: 3px;
+        white-space: nowrap;
+      }
+      .token-skull {
+        font-size: 0.88rem;
+      }
+      .token-label {
+        margin-left: 2px;
+        font-size: 0.54rem;
+        color: rgba(255, 255, 255, 0.88);
+        text-shadow: 1px 1px 0 #000;
+        white-space: nowrap;
       }
       .hype-label-row {
         font-size: 0.62rem;
@@ -1074,22 +1126,23 @@
         min-height: 20px;
       }
       .left-rank-callout {
-        top: 236px;
+        top: 108px;
         left: 6px;
+        padding: 4px 7px;
       }
       .hits-number {
-        font-size: 2.3rem;
+        font-size: 2.0rem;
       }
       .hits-word {
-        font-size: 1.15rem;
+        font-size: 1.05rem;
       }
       .srank-word {
-        font-size: 1.0rem;
-        margin-left: 12px;
+        font-size: 0.94rem;
+        margin-left: 0;
       }
       .hype-meter-container {
-        margin-left: 10px;
-        width: 98px;
+        margin-left: 0;
+        width: 104px;
       }
       .interactive-dock {
         bottom: 66px;
@@ -1176,6 +1229,13 @@
       .play-cta {
         font-size: 0.62rem;
       }
+      .left-rank-callout {
+        top: 118px;
+        max-width: 118px;
+      }
+      .hype-meter-container {
+        width: 98px;
+      }
       .key-desc {
         font-size: 0.51rem;
       }
@@ -1260,7 +1320,7 @@
   <!-- 1. TOP-LEFT STACKED HEALTH BARS (HONEST ZERO-STATE AT OPEN) -->
   <div class="top-left-hud">
     <div class="challenger-hp-row">
-      <span>CHALLENGER HP:</span>
+      <span><span class="desktop-only">CHALLENGER </span>HP:</span>
       <span class="hp-pips" id="challenger-hp-pips">
         <span class="hp-pip"></span>
         <span class="hp-pip"></span>
@@ -1296,11 +1356,11 @@
       <div class="hype-bar-outer">
         <div class="hype-bar-fill" id="hype-fill" style="width: 0%;"></div>
       </div>
-      <div class="token-row" id="token-row" title="Takedown tokens: spend with KICK [D] on a standing enemy">
+      <div class="token-row" id="token-row" title="Takedown tokens: spend with KICK on a standing enemy">
         <span class="token-skull" id="token-0">☠</span>
         <span class="token-skull" id="token-1">☠</span>
         <span class="token-skull" id="token-2">☠</span>
-        <span class="token-label">TAKEDOWN [D]</span>
+        <span class="token-label">TAKEDOWN<span class="desktop-only"> [D]</span></span>
       </div>
     </div>
   </div>
@@ -1380,14 +1440,14 @@
         <button class="cam-pill active" id="cam-mode-orbit" data-mode="orbit" type="button" title="3/4 Elevated Courtyard View">ORBIT VIEW</button>
         <button class="cam-pill" id="cam-mode-action" data-mode="action" type="button" title="Action Brawler Cam">ACTION CAM</button>
       </div>
-      <button class="cam-btn" id="btn-reset-cam" type="button" title="Reset Camera to Orbit View (Key: C)">[C] RESET CAM</button>
-      <button class="cam-btn" id="btn-pause" type="button" title="Pause / Resume Game (Key: P)">[P] PAUSE</button>
-      <button class="cam-btn" id="btn-restart" type="button" title="Restart Cypher (Key: R)">[R] RESTART</button>
+      <button class="cam-btn" id="btn-reset-cam" type="button" title="Reset Camera to Orbit View (Key: C)"><span class="desktop-only">[C] </span>RESET CAM</button>
+      <button class="cam-btn" id="btn-pause" type="button" title="Pause / Resume Game (Key: P)"><span class="desktop-only">[P] </span>PAUSE</button>
+      <button class="cam-btn" id="btn-restart" type="button" title="Restart Cypher (Key: R)"><span class="desktop-only">[R] </span>RESTART</button>
       <button class="cam-pill" id="btn-reduced-motion" type="button" title="Toggle Reduced Motion">MOTION: FULL</button>
       <span class="cam-hint">360° DRAG · SCROLL ZOOM</span>
     </div>
     <div class="audio-controls-row">
-      <button class="play-cta" id="btn-play" type="button">▶ PLAY LYRIA 3.5 BOSS TRACK</button>
+      <button class="play-cta" id="btn-play" type="button">▶ PLAY<span class="desktop-only"> LYRIA 3.5 BOSS TRACK</span></button>
       <div class="track-pills" id="track-pills">
         <button class="pill-btn active" data-track="flow" type="button" title="Google Flow Music Full Boss Rap Song">RAP</button>
         <button class="pill-btn" data-track="inst-1" type="button" title="Lyria RealTime Instrumental 1">INST 1</button>
@@ -1440,7 +1500,8 @@
       <span class="shell-tag">TAPE NO. 05 · LYRIA 3.5 × THREE.JS RHYTHM BRAWLER</span>
       <h1 class="shell-title">DJ KRONOS: BOOMBOX BATTLE</h1>
       <p class="shell-subtitle">
-        Strike on the 92 BPM beat ([S] Punch, [D] Kick). Enemies swing on the music: [F] Counter as their strike lands (perfect = instant K.O.), or [A] Dodge it. Dazed enemies fall to [S]; earned ☠ tokens turn [D] into a takedown.
+        <span class="desktop-only">Strike on the 92 BPM beat ([S] Punch, [D] Kick). Enemies swing on the music: [F] Counter as their strike lands (perfect = instant K.O.), or [A] Dodge it. Dazed enemies fall to [S]; earned ☠ tokens turn [D] into a takedown.</span>
+        <span class="touch-only">Tap PUNCH &amp; KICK on the 92 BPM beat. Tap COUNTER as enemies swing (perfect = instant K.O.) or DODGE away. Dazed enemies fall to PUNCH; earned ☠ tokens turn KICK into a takedown.</span>
       </p>
       <div class="boot-progress-wrap" id="boot-progress-wrap">
         <div class="boot-bar-outer">
@@ -1449,7 +1510,7 @@
         <div class="boot-status-text" id="boot-status-text">Building 3D Arena Stage…</div>
       </div>
       <div class="shell-cta-row">
-        <button class="shell-cta-btn" id="btn-start-cypher" type="button" disabled>ENTER THE CYPHER [SPACE / CLICK]</button>
+        <button class="shell-cta-btn" id="btn-start-cypher" type="button" disabled>ENTER THE CYPHER<span class="desktop-only"> [SPACE / CLICK]</span></button>
       </div>
     </div>
   </div>
@@ -1461,8 +1522,8 @@
       <h2 class="shell-title">TURNTABLE HOLD</h2>
       <p class="shell-subtitle">Audio and arena AI are paused.</p>
       <div class="shell-cta-row">
-        <button class="shell-cta-btn" id="btn-resume-cypher" type="button">RESUME [P]</button>
-        <button class="cam-btn" id="btn-pause-restart" type="button" style="font-size:1.25rem;padding:10px 18px;">RESTART [R]</button>
+        <button class="shell-cta-btn" id="btn-resume-cypher" type="button">RESUME<span class="desktop-only"> [P]</span></button>
+        <button class="cam-btn" id="btn-pause-restart" type="button" style="font-size:1.25rem;padding:10px 18px;">RESTART<span class="desktop-only"> [R]</span></button>
       </div>
     </div>
   </div>
@@ -1492,7 +1553,7 @@
         </div>
       </div>
       <div class="shell-cta-row">
-        <button class="shell-cta-btn" id="btn-results-restart" type="button">PLAY AGAIN [R]</button>
+        <button class="shell-cta-btn" id="btn-results-restart" type="button">PLAY AGAIN<span class="desktop-only"> [R]</span></button>
         <a href="./vault.html" class="archive-mini" style="font-size:0.85rem;padding:8px 14px;">← VAULT</a>
       </div>
     </div>

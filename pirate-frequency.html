@@ -927,7 +927,20 @@
       pointer-events: none;
     }
 
-    @media (pointer: coarse) {
+    .touch-only {
+      display: none;
+    }
+
+    @media (max-width: 768px), (pointer: coarse) {
+      .desktop-only {
+        display: none !important;
+      }
+      .touch-only {
+        display: inline;
+      }
+    }
+
+    @media (pointer: coarse), (hover: none) {
       .touch-controls {
         display: flex;
       }
@@ -1439,7 +1452,7 @@
       .hud-top-left {
         top: max(6px, env(safe-area-inset-top));
         left: 6px;
-        max-width: 108px;
+        max-width: 92px;
         gap: 3px;
       }
       .top-left-nav-row {
@@ -1460,27 +1473,39 @@
         box-shadow: 2px 2px 0 var(--ink);
       }
       .onair-dot { width: 6px; height: 6px; }
-      .station-freq { font-size: 0.86rem; }
+      .station-freq { font-size: 0.84rem; }
+      .stem-rack {
+        display: flex;
+        gap: 2px;
+        padding: 2px 3px;
+        border-width: 1.5px;
+        box-shadow: 2px 2px 0 var(--ink);
+      }
+      .stem-pill {
+        width: 16px;
+        padding: 2px;
+        gap: 0;
+        border-width: 1px;
+      }
+      .stem-pill-top { display: none; }
+      .stem-vu-track { height: 5px; }
 
       .hud-top-center {
         top: max(6px, env(safe-area-inset-top));
-        left: 50%;
+        left: 46%;
         transform: translateX(-50%);
       }
       .timer-card {
-        min-width: 64px;
-        max-width: 78px;
-        padding: 2px 6px 3px;
+        min-width: 58px;
+        max-width: 72px;
+        padding: 2px 7px 3px;
         border-width: 2px;
         outline-width: 1.5px;
         box-shadow: 3px 3px 0 var(--ink);
       }
       .timer-label {
-        font-size: 0.42rem;
-        letter-spacing: 0.04em;
-        max-width: 64px;
-        overflow: hidden;
-        text-overflow: ellipsis;
+        font-size: 0.44rem;
+        letter-spacing: 0.08em;
         white-space: nowrap;
       }
       .timer-digits {
@@ -1491,14 +1516,14 @@
       .hud-top-right {
         top: max(6px, env(safe-area-inset-top));
         right: 6px;
-        max-width: 116px;
+        max-width: 122px;
         gap: 3px;
       }
       .score-combo-row {
         gap: 4px;
       }
       .score-box {
-        min-width: 56px;
+        min-width: 64px;
         padding: 2px 5px;
         border-width: 2px;
         outline-width: 1.5px;
@@ -1507,19 +1532,23 @@
       .score-meta-row {
         font-size: 0.44rem;
         gap: 4px;
+        white-space: nowrap;
+      }
+      .deliveries-tag {
+        white-space: nowrap;
       }
       .score-digits {
         font-size: 1.05rem;
       }
       .combo-badge {
-        min-width: 40px;
+        min-width: 36px;
         padding: 2px 4px;
         border-width: 2px;
         outline-width: 1.5px;
         box-shadow: 2px 2px 0 var(--ink);
       }
       .combo-mult-text {
-        font-size: 1.05rem;
+        font-size: 1.02rem;
         -webkit-text-stroke: 1px var(--ink);
       }
       .combo-tier-label {
@@ -1533,12 +1562,24 @@
         font-size: 0.52rem;
         min-height: 22px;
         box-shadow: 2px 2px 0 var(--ink);
+        white-space: nowrap;
       }
 
       .hud-bottom-center {
         width: calc(100vw - 12px);
         max-width: calc(100vw - 12px);
-        gap: 5px;
+        gap: 4px;
+      }
+      .trick-toast {
+        padding: 3px 10px;
+        font-size: 0.96rem;
+        letter-spacing: 0.04em;
+        border-width: 2px;
+        box-shadow: 2px 3px 0 var(--ink);
+        transform: skewX(-5deg) scale(0.92);
+      }
+      .trick-toast.visible {
+        transform: skewX(-5deg) scale(1.0);
       }
       .beat-sync-widget {
         gap: 5px;
@@ -1560,14 +1601,15 @@
       .dispatch-distance { font-size: 1.1rem; }
 
       .touch-controls {
-        padding: 0 8px;
+        padding: 0 10px;
         bottom: max(8px, env(safe-area-inset-bottom));
       }
       .touch-steer-pad { width: 96px; height: 96px; }
       .touch-steer-knob { width: 36px; height: 36px; }
       .touch-action-cluster { grid-template-columns: repeat(2, 58px); gap: 5px; }
-      .touch-btn { height: 42px; font-size: 0.96rem; }
-      .touch-btn-trick { height: 44px; font-size: 1.1rem; }
+      .touch-btn { height: 42px; font-size: 0.96rem; transform: skewX(-5deg); }
+      .touch-btn:active { transform: skewX(-5deg) scale(0.95); }
+      .touch-btn-trick { height: 44px; font-size: 1.08rem; }
 
       .modal-overlay { padding: 10px; }
       .zine-card {
@@ -1584,9 +1626,27 @@
       .boot-status-text { font-size: 0.60rem; }
       .primary-arcade-btn { font-size: 1.32rem; padding: 9px 18px; }
     }
-    @media (pointer: coarse) and (max-width: 460px) {
+    @media (max-width: 350px) {
+      .hud-top-center {
+        left: 43%;
+      }
+      .timer-card {
+        min-width: 54px;
+        max-width: 64px;
+        padding: 2px 5px 3px;
+      }
+      .timer-digits { font-size: 1.24rem; }
+      .hud-top-right { max-width: 112px; }
+      .score-box { min-width: 60px; padding: 2px 4px; }
+      .score-meta-row { font-size: 0.41rem; gap: 3px; }
+      .score-digits { font-size: 0.96rem; }
+      .combo-badge { min-width: 32px; padding: 2px 3px; }
+      .hud-btn { font-size: 0.49rem; padding: 2px 4px; }
+      .trick-toast { font-size: 0.86rem; padding: 3px 8px; }
+    }
+    @media (pointer: coarse) and (max-width: 460px), (hover: none) and (max-width: 460px) {
       .hud-bottom-center {
-        bottom: 112px;
+        bottom: max(112px, calc(env(safe-area-inset-bottom) + 108px));
       }
     }
   </style>
@@ -1647,7 +1707,7 @@
   <!-- 2. TOP-CENTER HUD: BROADCAST COUNTDOWN TIMER + FLOATING BONUS POPUPS -->
   <div class="hud-top-center">
     <div class="timer-card" id="timer-card">
-      <span class="timer-label">BROADCAST AIRTIME</span>
+      <span class="timer-label"><span class="desktop-only">BROADCAST </span>AIRTIME</span>
       <span class="timer-digits" id="broadcast-timer">3:00</span>
     </div>
     <div class="hud-popups" id="hud-popups" aria-live="polite"></div>
@@ -1683,7 +1743,7 @@
           </div>
         </div>
       </div>
-      <button class="hud-btn" id="btn-respawn" type="button" title="Respawn on Street (Key: R)">[R] DROP</button>
+      <button class="hud-btn" id="btn-respawn" type="button" title="Respawn on Street (Key: R)"><span class="desktop-only">[R] </span>DROP</button>
       <button class="hud-btn" id="btn-audio-toggle" type="button" title="Mute / Unmute 107.7 FM Audio (Key: M)">🔊 ON AIR</button>
     </div>
   </aside>

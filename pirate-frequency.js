@@ -1081,7 +1081,7 @@ function buildMergedInput() {
   }
   return {
     keys: keysHeld,
-    throttle: touchState.active ? Math.max(0.85, touchState.throttle) : undefined,
+    throttle: touchState.active ? touchState.throttle : undefined,
     steer: touchState.active ? touchState.steer : undefined,
     jump: touchState.jump,
     trick: touchState.trick,
@@ -1412,7 +1412,7 @@ if (ui.touchSteerPad) {
     const dx = clamp((e.clientX - cx) / (rect.width * 0.42), -1, 1);
     const dy = clamp((e.clientY - cy) / (rect.height * 0.42), -1, 1);
     touchState.steer = Math.abs(dx) < 0.08 ? 0 : dx;
-    touchState.throttle = dy > 0.65 ? 0 : 1;
+    touchState.throttle = dy > 0.65 ? 0 : (dy < -0.15 ? 1 : 0.85);
     if (ui.touchSteerKnob && ui.touchSteerKnob.style) {
       ui.touchSteerKnob.style.transform = `translate(${(dx * 28).toFixed(1)}px, ${(dy * 24).toFixed(1)}px)`;
     }
@@ -1566,7 +1566,10 @@ async function bootPirateFrequency() {
 
     if (ui.bootBarFill && ui.bootBarFill.style) ui.bootBarFill.style.width = '100%';
     if (ui.bootStatusText) {
-      ui.bootStatusText.textContent = '107.7 FM Signal Locked — Click START BROADCAST or Press [SPACE]!';
+      const isCoarseTouch = Boolean(win.matchMedia?.('(pointer: coarse)')?.matches || (win.innerWidth || 1280) <= 768);
+      ui.bootStatusText.textContent = isCoarseTouch
+        ? '107.7 FM Signal Locked — Tap START BROADCAST!'
+        : '107.7 FM Signal Locked — Click START BROADCAST or Press [SPACE]!';
     }
     if (ui.btnStartBroadcast) {
       ui.btnStartBroadcast.disabled = false;

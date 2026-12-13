@@ -656,6 +656,11 @@
       pointer-events: none;
     }
 
+    #title-overlay.hidden *,
+    #finish-overlay:not(.visible) * {
+      pointer-events: none !important;
+    }
+
     .title-card {
       width: 100%;
       max-width: 660px;
@@ -873,7 +878,7 @@
       gap: 12px;
     }
 
-    /* Mobile Touch Controls (auto-visible only on touch devices) */
+    /* Mobile Touch Controls (auto-visible ONLY during active race on touch / narrow viewports) */
     .touch-controls {
       display: none;
       position: fixed;
@@ -882,21 +887,27 @@
       right: 14px;
       z-index: 15;
       justify-content: space-between;
+      align-items: flex-end;
       pointer-events: none;
+      touch-action: none;
     }
 
     .touch-cluster {
       display: flex;
       gap: 8px;
       pointer-events: auto;
+      touch-action: none;
     }
 
     .touch-btn {
+      appearance: none;
       width: 54px;
       height: 54px;
       border-radius: 14px;
-      background: rgba(8, 14, 28, 0.68);
-      border: 1px solid rgba(0, 229, 255, 0.38);
+      background: rgba(8, 14, 28, 0.74);
+      border: 1px solid rgba(0, 229, 255, 0.42);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
       color: #fff;
       font-family: 'JetBrains Mono', monospace;
       font-weight: 700;
@@ -904,20 +915,57 @@
       display: flex;
       align-items: center;
       justify-content: center;
+      cursor: pointer;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+      box-shadow: 0 5px 16px rgba(0, 0, 0, 0.48);
+      transition: background 0.1s ease, border-color 0.1s ease, transform 0.08s ease;
+    }
+
+    .touch-btn[data-touch="drift"] {
+      border-color: rgba(255, 36, 138, 0.62);
+      color: #ff9ccc;
+    }
+
+    .touch-btn[data-touch="nitro"] {
+      border-color: rgba(0, 229, 255, 0.78);
+      background: linear-gradient(145deg, rgba(0, 88, 128, 0.82), rgba(8, 18, 36, 0.82));
+      color: #aef9ff;
+    }
+
+    .touch-btn[data-touch="gas"] {
+      border-color: rgba(24, 255, 150, 0.68);
+      background: linear-gradient(145deg, rgba(10, 62, 46, 0.82), rgba(8, 18, 28, 0.82));
+      color: #b4ffde;
     }
 
     .touch-btn.pressed {
-      background: rgba(0, 229, 255, 0.32);
+      background: rgba(0, 229, 255, 0.36);
       border-color: #fff;
+      color: #fff;
+      transform: scale(0.94);
     }
 
-    @media (pointer: coarse) {
-      .touch-controls { display: flex; }
-      .hud-bottom { bottom: 84px; }
-      #minimap-canvas { width: 112px; height: 112px; }
-      .tach-wrap, #tach-canvas { width: 144px; height: 144px; }
-      .speed-num { font-size: 30px; }
-      .nitro-card { width: 154px; }
+    .touch-btn[data-touch="drift"].pressed {
+      background: rgba(255, 36, 138, 0.38);
+      border-color: #ffc2e0;
+    }
+
+    .touch-btn[data-touch="gas"].pressed {
+      background: rgba(24, 255, 150, 0.36);
+      border-color: #d6ffed;
+    }
+
+    @media (pointer: coarse), (max-width: 768px) {
+      #hud-root.active-race:not(.hud-hidden) ~ .touch-controls { display: flex; }
+      .hud-bottom { bottom: 82px; }
+      #drift-live { bottom: 196px; }
+      #minimap-canvas { width: 100px; height: 100px; }
+      .tach-wrap, #tach-canvas { width: 132px; height: 132px; }
+      .speed-num { font-size: 28px; }
+      .nitro-card { width: 144px; }
     }
 
     @media (max-width: 768px) {
@@ -925,41 +973,66 @@
         top: max(10px, env(safe-area-inset-top));
         left: 10px;
         right: 10px;
-        flex-wrap: wrap;
-        gap: 6px 8px;
+        display: grid;
+        grid-template-columns: repeat(12, minmax(0, 1fr));
+        align-items: center;
+        gap: 6px 4px;
       }
-      .hud-top-left {
-        gap: 5px;
-        max-width: 100%;
-      }
-      #hud-root:not(.active-race) .race-telemetry-strip { display: none; }
-      #hud-root:not(.active-race) ~ .touch-controls { display: none; }
+      .hud-top-left,
       .hud-top-right {
-        align-items: flex-end;
-        max-width: 100%;
-        margin-left: auto;
+        display: contents;
+      }
+      .archive-link {
+        grid-column: 1 / 4;
+        grid-row: 1;
+        justify-self: start;
       }
       .toolbar {
-        flex-wrap: wrap;
+        grid-column: 4 / 13;
+        grid-row: 1;
+        justify-self: end;
+        flex-wrap: nowrap;
         justify-content: flex-end;
         gap: 4px;
       }
-      .toolbar .btn-text { display: none; }
-      .hud-btn, .archive-link {
+      .race-telemetry-strip {
+        grid-column: 1 / 8;
+        grid-row: 2;
+        justify-self: start;
+        gap: 5px;
+      }
+      .rep-card {
+        grid-column: 8 / 13;
+        grid-row: 2;
+        justify-self: end;
         padding: 5px 8px;
-        font-size: 10px;
       }
       .zone-pill {
-        font-size: 9.5px;
-        padding: 4px 8px;
-        max-width: 170px;
+        grid-column: 1 / 13;
+        grid-row: 3;
+        justify-self: start;
+        font-size: 9px;
+        padding: 3px 8px;
+        max-width: 175px;
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
       }
-      .rep-card { padding: 5px 9px; }
-      .rep-val { font-size: 18px; }
-      #center-banner { top: 31%; max-width: calc(100vw - 24px); }
+      #hud-root:not(.active-race) .race-telemetry-strip,
+      #hud-root:not(.active-race) .rep-card { display: none; }
+      #hud-root:not(.active-race) .zone-pill { grid-row: 2; }
+      .toolbar .btn-text { display: none; }
+      .hud-btn, .archive-link {
+        padding: 5px 8px;
+        font-size: 10px;
+        white-space: nowrap;
+      }
+      .rep-val { font-size: 17px; }
+      #style-popups {
+        top: 120px;
+        right: 10px;
+      }
+      #center-banner { top: 34%; max-width: calc(100vw - 24px); }
       #center-banner-sub { font-size: 10px; letter-spacing: 0.14em; }
       #title-overlay {
         padding: 12px 12px max(16px, env(safe-area-inset-bottom));
@@ -983,18 +1056,28 @@
       .hud-bottom {
         left: 10px;
         right: 10px;
-        bottom: 82px;
+        bottom: 74px;
       }
-      #minimap-canvas { width: 96px; height: 96px; }
-      .tach-wrap, #tach-canvas { width: 124px; height: 124px; }
-      .speed-num { font-size: 26px; }
-      .nitro-card { width: 136px; padding: 6px 8px; }
+      #drift-live {
+        bottom: 224px;
+        padding: 5px 12px;
+      }
+      #minimap-canvas { width: 92px; height: 92px; }
+      .tach-wrap, #tach-canvas { width: 120px; height: 120px; }
+      .tach-center { padding-top: 8px; }
+      .speed-num { font-size: 25px; }
+      .speed-unit { font-size: 8.5px; }
+      .gear-pill { margin-top: 4px; padding: 1px 7px; font-size: 9.5px; }
+      .gear-pill span { font-size: 11px; }
+      .nitro-card { width: 132px; padding: 5px 8px; }
+      .nitro-header { font-size: 8.5px; letter-spacing: 0.08em; }
+      .nitro-key-hint { display: none; }
       .touch-controls {
-        bottom: max(12px, env(safe-area-inset-bottom));
+        bottom: max(10px, env(safe-area-inset-bottom));
         left: 10px;
         right: 10px;
       }
-      .touch-btn { width: 50px; height: 50px; }
+      .touch-btn { width: 48px; height: 48px; font-size: 11px; }
       .finish-card { padding: 18px 16px; }
       .stat-grid { grid-template-columns: repeat(2, 1fr); }
     }
@@ -1005,44 +1088,64 @@
         top: max(8px, env(safe-area-inset-top));
         left: 8px;
         right: 8px;
-        gap: 4px 6px;
+        gap: 5px 6px;
       }
+      .toolbar { gap: 3px; }
       .hud-btn, .archive-link {
         padding: 4px 6px;
         font-size: 9px;
-        gap: 4px;
+        gap: 3px;
       }
       .glow-dot {
         width: 7px;
         height: 7px;
       }
       .zone-pill {
-        font-size: 8.5px;
+        font-size: 8px;
         padding: 3px 7px;
         max-width: 148px;
       }
       .pos-card {
-        padding: 4px 9px;
+        padding: 4px 8px;
       }
       .pos-num {
-        font-size: 24px;
+        font-size: 22px;
+      }
+      .pos-ord, .pos-of {
+        font-size: 9.5px;
       }
       .lap-card {
-        padding: 4px 9px;
-        min-width: 92px;
+        padding: 4px 8px;
+        min-width: 78px;
+      }
+      .metric-label {
+        font-size: 8px;
+        letter-spacing: 0.08em;
       }
       .lap-val {
-        font-size: 14px;
+        font-size: 13px;
       }
       .timer-val {
-        font-size: 10.5px;
+        font-size: 10px;
       }
       .rep-card {
         padding: 4px 7px;
-        gap: 6px;
+        gap: 5px;
       }
       .rep-val {
         font-size: 15px;
+      }
+      .mult-badge {
+        padding: 2px 6px;
+        font-size: 11px;
+      }
+      #style-popups {
+        top: 114px;
+        right: 8px;
+      }
+      .style-popup {
+        font-size: 10px;
+        padding: 4px 8px;
       }
       #title-overlay {
         padding: 10px 8px max(12px, env(safe-area-inset-bottom));
@@ -1072,13 +1175,26 @@
       .hud-bottom {
         left: 8px;
         right: 8px;
-        bottom: 68px;
+        bottom: 64px;
       }
-      #minimap-canvas { width: 84px; height: 84px; }
-      .tach-wrap, #tach-canvas { width: 112px; height: 112px; }
-      .speed-num { font-size: 23px; }
-      .nitro-card { width: 124px; padding: 5px 7px; }
-      .nitro-header { font-size: 8.5px; letter-spacing: 0.08em; }
+      #drift-live {
+        bottom: 210px;
+      }
+      .minimap-card {
+        padding: 5px;
+        border-radius: 11px;
+      }
+      #minimap-canvas { width: 82px; height: 82px; }
+      .cluster-card { gap: 5px; }
+      .tach-wrap, #tach-canvas { width: 108px; height: 108px; }
+      .tach-center { padding-top: 6px; }
+      .speed-num { font-size: 22px; }
+      .speed-unit { font-size: 8px; }
+      .gear-pill { margin-top: 3px; padding: 1px 6px; font-size: 8.5px; }
+      .gear-pill span { font-size: 10px; }
+      .nitro-card { width: 118px; padding: 5px 7px; border-radius: 8px; }
+      .nitro-header { font-size: 8px; letter-spacing: 0.06em; margin-bottom: 4px; }
+      .nitro-track { height: 7px; }
       .touch-controls {
         left: 8px;
         right: 8px;
@@ -1090,7 +1206,7 @@
       .touch-btn {
         width: 44px;
         height: 44px;
-        font-size: 10px;
+        font-size: 9.5px;
         border-radius: 11px;
       }
       .finish-card { padding: 15px 13px; }
@@ -1102,11 +1218,28 @@
       .hud-top {
         left: 6px;
         right: 6px;
+        gap: 4px 3px;
       }
       .hud-btn, .archive-link {
         padding: 4px 5px;
-        font-size: 8.5px;
-        gap: 3px;
+        font-size: 8px;
+        gap: 2px;
+      }
+      .pos-card { padding: 3px 6px; }
+      .pos-num { font-size: 20px; }
+      .lap-card { padding: 3px 6px; min-width: 68px; }
+      .lap-val { font-size: 12px; }
+      .timer-val { font-size: 9px; }
+      .rep-card { padding: 3px 6px; gap: 4px; }
+      .rep-val { font-size: 13px; }
+      .metric-label { font-size: 7px; letter-spacing: 0.05em; }
+      .hud-bottom {
+        left: 6px;
+        right: 6px;
+        bottom: 58px;
+      }
+      #drift-live {
+        bottom: 200px;
       }
       .touch-controls {
         left: 6px;
@@ -1114,7 +1247,7 @@
       }
       .touch-btn {
         width: 40px;
-        height: 40px;
+        height: 41px;
         font-size: 9px;
       }
       .cassette-tag {
@@ -1163,7 +1296,7 @@
           </button>
           <button id="btn-cam" class="hud-btn glass" type="button" title="Switch Camera (C)">
             <span id="hud-cam-label">CHASE</span>
-            <span>[C]</span>
+            <span class="btn-text">[C]</span>
           </button>
           <button id="btn-music" class="hud-btn glass" type="button" title="Toggle 132 BPM Breakbeat (B)">
             <span class="btn-text">BEAT</span>
@@ -1223,7 +1356,7 @@
         </div>
         <div class="nitro-card glass">
           <div class="nitro-header">
-            <span class="n-tag">N2O NITROUS [SHIFT]</span>
+            <span class="n-tag">N2O<span class="nitro-key-hint"> NITROUS [SHIFT]</span></span>
             <span id="nitro-pct">75%</span>
           </div>
           <div class="nitro-track">
@@ -1235,16 +1368,16 @@
   </div>
 
   <!-- Mobile Touch Controls -->
-  <div class="touch-controls">
-    <div class="touch-cluster">
-      <button class="touch-btn" data-touch="left" type="button">&larr;</button>
-      <button class="touch-btn" data-touch="right" type="button">&rarr;</button>
+  <div id="touch-controls" class="touch-controls" aria-label="Street Racer Touch Controls">
+    <div class="touch-cluster" role="group" aria-label="Steering">
+      <button id="touch-left" class="touch-btn" data-touch="left" type="button" aria-label="Steer Left">&larr;</button>
+      <button id="touch-right" class="touch-btn" data-touch="right" type="button" aria-label="Steer Right">&rarr;</button>
     </div>
-    <div class="touch-cluster">
-      <button class="touch-btn" data-touch="drift" type="button">DRFT</button>
-      <button class="touch-btn" data-touch="nitro" type="button">N2O</button>
-      <button class="touch-btn" data-touch="brake" type="button">BRK</button>
-      <button class="touch-btn" data-touch="gas" type="button">GAS</button>
+    <div class="touch-cluster" role="group" aria-label="Drift, Nitrous, Brake and Gas">
+      <button id="touch-drift" class="touch-btn" data-touch="drift" type="button" aria-label="Handbrake Drift">DRFT</button>
+      <button id="touch-nitro" class="touch-btn" data-touch="nitro" type="button" aria-label="N2O Nitrous">N2O</button>
+      <button id="touch-brake" class="touch-btn" data-touch="brake" type="button" aria-label="Brake">BRK</button>
+      <button id="touch-gas" class="touch-btn" data-touch="gas" type="button" aria-label="Accelerate">GAS</button>
     </div>
   </div>
 

@@ -164,6 +164,8 @@ function showFinishScreen(summary) {
   elFinBestDrift.textContent = `${summary.bestDrift.toLocaleString()} PTS`;
   elFinNearMiss.textContent = String(summary.nearMisses);
 
+  if (hudRoot) hudRoot.classList.remove('active-race');
+  clearTouchState();
   finishOverlay.classList.add('visible');
 }
 
@@ -573,6 +575,11 @@ const touchState = { left: false, right: false, gas: false, brake: false, drift:
 let cameraMode = 0; // 0 = Low Tuner Chase, 1 = Rain-Streaked Hood/Bumper
 let hudHidden = false;
 
+function clearTouchState() {
+  for (const k of Object.keys(touchState)) touchState[k] = false;
+  document.querySelectorAll('[data-touch].pressed').forEach((b) => b.classList.remove('pressed'));
+}
+
 function getPlayerInput() {
   const throttle = (keys.has('KeyW') || keys.has('ArrowUp') || touchState.gas) ? 1.0 : 0.0;
   const brake = (keys.has('KeyS') || keys.has('ArrowDown') || touchState.brake) ? 1.0 : 0.0;
@@ -597,6 +604,7 @@ function launchNewRace() {
   if (titleOverlay) titleOverlay.classList.add('hidden');
   if (finishOverlay) finishOverlay.classList.remove('visible');
   if (hudRoot) hudRoot.classList.add('active-race');
+  clearTouchState();
   race.startRace();
 }
 
@@ -660,6 +668,7 @@ window.addEventListener('keyup', (e) => {
 
 window.addEventListener('blur', () => {
   keys.clear();
+  clearTouchState();
 });
 
 // Button click handlers
@@ -677,19 +686,31 @@ if (btnMusic) btnMusic.addEventListener('click', () => { audio.toggleMusic(); sy
 if (btnHideHud) btnHideHud.addEventListener('click', toggleHudVisibility);
 if (btnShowHud) btnShowHud.addEventListener('click', toggleHudVisibility);
 
-// Mobile / Touch Controls Binding
+// Multi-touch Mobile Controls Binding (Pointer Events + pointer capture)
 document.querySelectorAll('[data-touch]').forEach((btn) => {
   const key = btn.getAttribute('data-touch');
-  const setVal = (v) => (ev) => {
+  const activeIds = new Set();
+  const onDown = (ev) => {
     ev.preventDefault();
+    ev.stopPropagation();
     audio.unlock();
-    touchState[key] = v;
-    btn.classList.toggle('pressed', v);
+    activeIds.add(ev.pointerId);
+    touchState[key] = true;
+    btn.classList.add('pressed');
+    try { btn.setPointerCapture(ev.pointerId); } catch {}
   };
-  btn.addEventListener('pointerdown', setVal(true));
-  btn.addEventListener('pointerup', setVal(false));
-  btn.addEventListener('pointercancel', setVal(false));
-  btn.addEventListener('pointerleave', setVal(false));
+  const onUp = (ev) => {
+    if (ev && ev.pointerId !== undefined) activeIds.delete(ev.pointerId);
+    else activeIds.clear();
+    if (activeIds.size === 0) {
+      touchState[key] = false;
+      btn.classList.remove('pressed');
+    }
+  };
+  btn.addEventListener('pointerdown', onDown);
+  btn.addEventListener('pointerup', onUp);
+  btn.addEventListener('pointercancel', onUp);
+  btn.addEventListener('lostpointercapture', onUp);
 });
 
 // --- Dynamic Camera Rig (Attract Cam, Low Tuner Chase Cam, Rain-Streaked Hood Cam) ---
@@ -1128,6 +1149,15 @@ window.__redlineDebug = {
     playerGLB: race.player.visual.isGLBMounted ? race.player.visual.isGLBMounted() : false,
     mode: race.getMode(),
     zone: race.player.sample.zone,
+    speed: +race.player.speed.toFixed(2),
+    speedMph: Math.round(race.player.speed * 2.23694),
+    lateral: +race.player.lateral.toFixed(3),
+    steerSmoothed: +race.player.steerSmoothed.toFixed(3),
+    nitro: +race.player.nitro.toFixed(2),
+    nitroActive: +race.player.nitroActive.toFixed(3),
+    drifting: !!race.player.drifting,
+    gear: race.player.gear,
+    dist: +race.player.dist.toFixed(2),
     inTunnel: race.player.inTunnel,
     tunnelBlend: race.player.tunnelBlend,
     bloomStrength: bloomPass.strength,

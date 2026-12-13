@@ -65,6 +65,9 @@ const btnLens = document.getElementById('btn-lens');
 const btnWake = document.getElementById('btn-wake');
 const btnAudio = document.getElementById('btn-audio');
 const btnHideHud = document.getElementById('btn-hide-hud');
+const btnShowHud = document.getElementById('btn-show-hud');
+const controlDock = document.getElementById('control-dock');
+const btnDockToggle = document.getElementById('btn-dock-toggle');
 const fpsBadge = document.getElementById('fps-badge');
 const presetBtns = document.querySelectorAll('[data-preset]');
 
@@ -231,15 +234,35 @@ btnAudio.addEventListener('click', () => {
   syncUI();
 });
 
-function toggleHud() {
-  labState.hudHidden = !labState.hudHidden;
+function toggleHud(forceState) {
+  labState.hudHidden = typeof forceState === 'boolean' ? forceState : !labState.hudHidden;
   hudRoot.classList.toggle('hud-hidden', labState.hudHidden);
+  if (btnShowHud) btnShowHud.classList.toggle('visible', labState.hudHidden);
   if (labState.hudHidden) {
-    showToast('HUD Hidden — Press H to Restore');
+    showToast(isMobileDevice || window.innerWidth <= 768 ? 'HUD Hidden — Tap Show HUD' : 'HUD Hidden — Press H to Restore');
   }
 }
 
-btnHideHud.addEventListener('click', toggleHud);
+btnHideHud.addEventListener('click', () => toggleHud(true));
+if (btnShowHud) btnShowHud.addEventListener('click', () => toggleHud(false));
+
+function setDockCollapsed(collapsed) {
+  if (!controlDock) return;
+  controlDock.classList.toggle('collapsed', collapsed);
+  if (btnDockToggle) {
+    btnDockToggle.setAttribute('aria-expanded', String(!collapsed));
+    btnDockToggle.textContent = collapsed ? 'Controls ▴' : 'Controls ▾';
+  }
+}
+
+if (btnDockToggle && controlDock) {
+  btnDockToggle.addEventListener('click', (e) => {
+    e.stopPropagation();
+    setDockCollapsed(!controlDock.classList.contains('collapsed'));
+  });
+  controlDock.addEventListener('pointerdown', (e) => e.stopPropagation());
+  setDockCollapsed(window.innerWidth <= 768 || isMobileDevice);
+}
 
 window.addEventListener('keydown', (e) => {
   if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
@@ -325,6 +348,11 @@ window.addEventListener('pointerup', (e) => {
       audio.triggerRipplePlink();
     }
   }
+  pointerDown = false;
+  controls.enabled = !labState.wakeCarveMode;
+});
+
+window.addEventListener('pointercancel', () => {
   pointerDown = false;
   controls.enabled = !labState.wakeCarveMode;
 });
@@ -440,6 +468,15 @@ function animate(nowMs) {
 
   composer.render();
 }
+
+window.__glassTide = {
+  camera,
+  controls,
+  labState,
+  ocean,
+  sky,
+  setDockCollapsed
+};
 
 requestAnimationFrame(animate);
 finishLoaderWhenAssetsReady();

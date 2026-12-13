@@ -32,6 +32,8 @@ const btnHideHud = document.getElementById('btn-hide-hud');
 const btnGiToggle = document.getElementById('btn-gi');
 const btnRipple = document.getElementById('btn-ripple');
 const btnShowHudPill = document.getElementById('btn-show-hud');
+const controlsDock = document.getElementById('controls-dock');
+const btnDockToggle = document.getElementById('btn-dock-toggle');
 const elGiSplitLabels = document.getElementById('gi-split-labels');
 const statFpsEl = document.getElementById('stat-fps');
 const statDrawsEl = document.getElementById('stat-draws');
@@ -150,6 +152,14 @@ window.addEventListener('pointerup', (e) => {
   pointerDownPos = null;
 });
 
+window.addEventListener('pointercancel', () => {
+  if (isPaintingRipples) {
+    isPaintingRipples = false;
+    controls.enabled = true;
+  }
+  pointerDownPos = null;
+});
+
 renderer.domElement.addEventListener('contextmenu', (e) => e.preventDefault());
 
 // --- HUD Controls Wiring ---
@@ -203,10 +213,31 @@ let hudHidden = false;
 function syncGiUI() {
   const mode = temple.getGiMode();
   post.setGiSplitX(mode.splitX);
-  if (btnGiToggle) btnGiToggle.textContent = mode.label;
+  if (btnGiToggle) {
+    const cleanLabel = mode.label.replace(/\s*\[G\]\s*$/, '');
+    btnGiToggle.innerHTML = `${cleanLabel}<span class="kb-hint"> [G]</span>`;
+  }
   if (elGiSplitLabels) {
     elGiSplitLabels.classList.toggle('visible', mode.id === 'split' && !hudHidden);
   }
+}
+
+function setDockCollapsed(collapsed) {
+  if (!controlsDock) return;
+  controlsDock.classList.toggle('collapsed', collapsed);
+  if (btnDockToggle) {
+    btnDockToggle.setAttribute('aria-expanded', String(!collapsed));
+    btnDockToggle.textContent = collapsed ? 'Controls ▴' : 'Controls ▾';
+  }
+}
+
+if (btnDockToggle && controlsDock) {
+  btnDockToggle.addEventListener('click', (e) => {
+    e.stopPropagation();
+    setDockCollapsed(!controlsDock.classList.contains('collapsed'));
+  });
+  controlsDock.addEventListener('pointerdown', (e) => e.stopPropagation());
+  setDockCollapsed(window.innerWidth <= 768 || isCoarsePointer);
 }
 
 function toggleHud(forceState) {
@@ -263,6 +294,7 @@ window.__sanctum = {
   camera,
   controls,
   post,
+  setDockCollapsed,
   setUserInteracted(val) {
     userInteracted = Boolean(val);
   },

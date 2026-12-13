@@ -581,6 +581,7 @@ class ThermosphereGame {
     this.speed = 540;
     this.mach = 1.6;
     this.afterburner = 0;
+    this.airbrake = 0;
     this.burnerFuel = 1.0;
     this.plasmaIntensity = 1.0;
     this.gLoad = 1.0;
@@ -618,6 +619,16 @@ class ThermosphereGame {
     this.mouseNdcX = 0;
     this.mouseNdcY = 0;
     this.mouseLastMoved = -10;
+    this.touchInput = {
+      active: false,
+      x: 0,
+      y: 0,
+      boost: false,
+      brake: false,
+      stickPointerId: null,
+      burnerPointers: new Set(),
+      flarePointers: new Set(),
+    };
 
     // Adaptive FPS performance guard
     this._fpsAccum = 0;
@@ -665,6 +676,10 @@ class ThermosphereGame {
       callout: document.getElementById('hud-callout'),
       reticle: document.getElementById('flight-reticle'),
       horizonLine: document.getElementById('horizon-line'),
+      tsStick: document.getElementById('ts-stick'),
+      tsKnob: document.getElementById('ts-knob'),
+      tcBurner: document.getElementById('tc-burner'),
+      tcFlare: document.getElementById('tc-flare'),
       // Summary fields
       sumGrade: document.getElementById('sum-grade'),
       sumScore: document.getElementById('sum-score'),
@@ -734,16 +749,24 @@ class ThermosphereGame {
     });
 
     window.addEventListener('pointermove', (e) => {
+      if (e.pointerType && e.pointerType !== 'mouse') return;
       this.mouseNdcX = (e.clientX / window.innerWidth) * 2 - 1;
       this.mouseNdcY = (e.clientY / window.innerHeight) * 2 - 1;
       this.mouseLastMoved = this.time;
       this.mouseActive = true;
     });
 
+    window.addEventListener('blur', () => {
+      this.keys.clear();
+      this._resetTouchInput();
+    });
+
+    this._bindTouchControls();
+
     // Clicking canvas while in attract mode launches immediately
-    this.renderer.domElement.addEventListener('pointerdown', () => {
+    this.renderer.domElement.addEventListener('pointerdown', (e) => {
       this.audio.init();
-      if (this.mode === 'attract') {
+      if (this.mode === 'attract' && e.target === this.renderer.domElement) {
         this.startRun();
       }
     });
@@ -777,6 +800,129 @@ class ThermosphereGame {
       e.stopPropagation();
       this.audio.init();
       this.startRun();
+    });
+  }
+
+  _resetTouchInput() {
+    const ti = this.touchInput;
+    ti.active = false;
+    ti.x = 0;
+    ti.y = 0;
+    ti.boost = false;
+    ti.brake = false;
+    ti.stickPointerId = null;
+    ti.burnerPointers.clear();
+    ti.flarePointers.clear();
+    if (this.dom.tsStick) this.dom.tsStick.classList.remove('active');
+    if (this.dom.tsKnob) this.dom.tsKnob.style.transform = 'translate3d(0px, 0px, 0)';
+    if (this.dom.tcBurner) this.dom.tcBurner.classList.remove('pressed');
+    if (this.dom.tcFlare) this.dom.tcFlare.classList.remove('pressed');
+  }
+
+  _bindTouchControls() {
+    const stick = this.dom.tsStick;
+    const knob = this.dom.tsKnob;
+    const btnBurner = this.dom.tcBurner;
+    const btnFlare = this.dom.tcFlare;
+    const ti = this.touchInput;
+
+    const updateStickFromEvent = (e) => {
+      if (!stick) return;
+      const rect = stick.getBoundingClientRect();
+      const cx = rect.left + rect.width * 0.5;
+      const cy = rect.top + rect.height * 0.5;
+      const maxR = Math.max(22, rect.width * 0.36);
+      let dx = e.clientX - cx;
+      let dy = e.clientY - cy;
+      const len = Math.hypot(dx, dy);
+      if (len > maxR) {
+        dx = (dx / len) * maxR;
+        dy = (dy / len) * maxR;
+      }
+      ti.x = THREE.MathUtils.clamp(dx / maxR, -1, 1);
+      ti.y = THREE.MathUtils.clamp(-dy / maxR, -1, 1);
+      if (knob) {
+        knob.style.transform = `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0)`;
+      }
+    };
+
+    const releaseStick = (pointerId) => {
+      if (ti.stickPointerId !== pointerId) return;
+      ti.stickPointerId = null;
+      ti.active = false;
+      ti.x = 0;
+      ti.y = 0;
+      if (stick) stick.classList.remove('active');
+      if (knob) knob.style.transform = 'translate3d(0px, 0px, 0)';
+    };
+
+    if (stick) {
+      stick.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        this.audio.init();
+        ti.stickPointerId = e.pointerId;
+        ti.active = true;
+        stick.classList.add('active');
+        try { stick.setPointerCapture(e.pointerId); } catch {}
+        updateStickFromEvent(e);
+      });
+      stick.addEventListener('pointermove', (e) => {
+        if (ti.stickPointerId !== e.pointerId) return;
+        e.preventDefault();
+        e.stopPropagation();
+        updateStickFromEvent(e);
+      });
+      stick.addEventListener('pointerup', (e) => releaseStick(e.pointerId));
+      stick.addEventListener('pointercancel', (e) => releaseStick(e.pointerId));
+      stick.addEventListener('lostpointercapture', (e) => releaseStick(e.pointerId));
+      stick.addEventListener('contextmenu', (e) => e.preventDefault());
+    }
+
+    const bindHoldBtn = (el, setRef, prop) => {
+      if (!el) return;
+      const release = (pid) => {
+        if (!setRef.has(pid)) return;
+        setRef.delete(pid);
+        ti[prop] = setRef.size > 0;
+        el.classList.toggle('pressed', ti[prop]);
+      };
+      el.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        this.audio.init();
+        try { el.setPointerCapture(e.pointerId); } catch {}
+        setRef.add(e.pointerId);
+        ti[prop] = true;
+        el.classList.add('pressed');
+      });
+      el.addEventListener('pointerup', (e) => {
+        e.preventDefault();
+        release(e.pointerId);
+      });
+      el.addEventListener('pointercancel', (e) => release(e.pointerId));
+      el.addEventListener('lostpointercapture', (e) => release(e.pointerId));
+      el.addEventListener('contextmenu', (e) => e.preventDefault());
+      return release;
+    };
+
+    const releaseBurner = bindHoldBtn(btnBurner, ti.burnerPointers, 'boost');
+    const releaseFlare = bindHoldBtn(btnFlare, ti.flarePointers, 'brake');
+
+    window.addEventListener('pointermove', (e) => {
+      if (ti.stickPointerId === e.pointerId) {
+        updateStickFromEvent(e);
+      }
+    });
+    window.addEventListener('pointerup', (e) => {
+      releaseStick(e.pointerId);
+      if (releaseBurner) releaseBurner(e.pointerId);
+      if (releaseFlare) releaseFlare(e.pointerId);
+    });
+    window.addEventListener('pointercancel', (e) => {
+      releaseStick(e.pointerId);
+      if (releaseBurner) releaseBurner(e.pointerId);
+      if (releaseFlare) releaseFlare(e.pointerId);
     });
   }
 
@@ -820,7 +966,9 @@ class ThermosphereGame {
   toggleCamera() {
     this.isCockpit = !this.isCockpit;
     this.craft.setCockpitView(this.isCockpit);
-    this.dom.btnCam.textContent = this.isCockpit ? 'C · COCKPIT' : 'C · CHASE';
+    this.dom.btnCam.innerHTML = this.isCockpit
+      ? '<span class="kb-key">C · </span>COCKPIT'
+      : '<span class="kb-key">C · </span>CHASE';
     this.dom.btnCam.classList.toggle('active', this.isCockpit);
     this.showCallout(this.isCockpit ? 'CAM: GOPRO CANOPY' : 'CAM: SUPERSONIC CHASE', '#d4f4ff');
   }
@@ -833,7 +981,9 @@ class ThermosphereGame {
 
   toggleAudio() {
     const muted = this.audio.toggleMute();
-    this.dom.btnAudio.textContent = muted ? 'M · MUTED' : 'M · AUDIO';
+    this.dom.btnAudio.innerHTML = muted
+      ? '<span class="kb-key">M · </span>MUTED'
+      : '<span class="kb-key">M · </span>AUDIO';
     this.dom.btnAudio.classList.toggle('muted', muted);
   }
 
@@ -868,7 +1018,8 @@ class ThermosphereGame {
     this.mode = 'playing';
     this.dom.titleOverlay.classList.add('hidden');
     this.dom.summaryOverlay.classList.add('hidden');
-    this.dom.hudRoot.classList.add('live');
+    this.dom.hudRoot.classList.add('live', 'is-playing');
+    this._resetTouchInput();
 
     this.terrain.resetCourse();
 
@@ -881,6 +1032,7 @@ class ThermosphereGame {
     this.speed = 760;
     this.mach = 2.28;
     this.afterburner = 0;
+    this.airbrake = 0;
     this.burnerFuel = 1.0;
     this.plasmaIntensity = 1.0;
     this.gLoad = 1.0;
@@ -919,8 +1071,11 @@ class ThermosphereGame {
 
   _finishRun(breached = false) {
     this.mode = 'summary';
+    this.dom.hudRoot.classList.remove('is-playing');
+    this._resetTouchInput();
     this.dom.summaryOverlay.classList.remove('hidden');
     this.afterburner = 0;
+    this.airbrake = 0;
 
     let grade = 'C';
     if (this.score >= 38000) grade = 'S';
@@ -1031,7 +1186,7 @@ class ThermosphereGame {
     if (this.invulnTimer > 0) this.invulnTimer = Math.max(0, this.invulnTimer - dt);
     if (this.slipstreamCooldown > 0) this.slipstreamCooldown = Math.max(0, this.slipstreamCooldown - dt);
 
-    // --- 1. Gather Keyboard + Smooth Optional Mouse Inputs ---
+    // --- 1. Gather Keyboard + Virtual Flight Stick + Optional Mouse Inputs ---
     let steerX = 0;
     let steerY = 0;
 
@@ -1041,7 +1196,10 @@ class ThermosphereGame {
     if (this.keys.has('KeyS') || this.keys.has('ArrowDown')) steerY -= 1;
 
     const keyboardActive = steerX !== 0 || steerY !== 0;
-    if (!keyboardActive && this.mouseActive && this.time - this.mouseLastMoved < 3.5) {
+    if (!keyboardActive && this.touchInput.active) {
+      steerX = this.touchInput.x;
+      steerY = this.touchInput.y;
+    } else if (!keyboardActive && this.mouseActive && this.time - this.mouseLastMoved < 3.5) {
       // Smooth deadzoned cursor steering so mouse pilots can carve canyons effortlessly
       const mx = Math.abs(this.mouseNdcX) < 0.07 ? 0 : (this.mouseNdcX - Math.sign(this.mouseNdcX) * 0.07) / 0.93;
       const my = Math.abs(this.mouseNdcY) < 0.07 ? 0 : (this.mouseNdcY - Math.sign(this.mouseNdcY) * 0.07) / 0.93;
@@ -1054,7 +1212,10 @@ class ThermosphereGame {
     const wantBurner =
       this.keys.has('ShiftLeft') ||
       this.keys.has('ShiftRight') ||
-      this.keys.has('Space');
+      this.touchInput.boost;
+    const wantBrake =
+      this.keys.has('Space') ||
+      this.touchInput.brake;
 
     const groundH = getTerrainHeight(this.pos.x, this.pos.z);
     const agl = this.pos.y - groundH;
@@ -1065,21 +1226,24 @@ class ThermosphereGame {
     }
     const isOrbitalDive = !this.hasEnteredCanyon;
 
-    // --- 2. Afterburner & Mach Speed Dynamics ---
-    if (wantBurner && this.burnerFuel > 0.04 && !isOrbitalDive) {
+    // --- 2. Afterburner, Airbrake Flare & Mach Speed Dynamics ---
+    if (wantBurner && this.burnerFuel > 0.04) {
       this.afterburner = THREE.MathUtils.lerp(this.afterburner, 1.0, Math.min(1, dt * 8.0));
-      this.burnerFuel = Math.max(0, this.burnerFuel - dt * 0.34);
+      this.burnerFuel = Math.max(0, this.burnerFuel - dt * (isOrbitalDive ? 0.22 : 0.34));
     } else {
       this.afterburner = THREE.MathUtils.lerp(this.afterburner, 0.0, Math.min(1, dt * 5.0));
       // Gentle passive trickle recovery
       this.burnerFuel = Math.min(1.0, this.burnerFuel + dt * 0.075);
     }
+    this.airbrake = THREE.MathUtils.lerp(this.airbrake, wantBrake ? 1.0 : 0.0, Math.min(1, dt * 9.0));
 
     const baseCruise = 195 + this.currentSectorIndex * 18 + Math.min(35, (this.multiplier - 1) * 5);
-    const diveSpeed = THREE.MathUtils.lerp(310, 820, THREE.MathUtils.smoothstep(this.pos.y, 180, 1850));
+    const diveSpeed = THREE.MathUtils.lerp(310, 820, THREE.MathUtils.smoothstep(this.pos.y, 180, 1850))
+      + this.afterburner * 95
+      - this.airbrake * 125;
     const targetSpeed = isOrbitalDive
-      ? diveSpeed
-      : baseCruise + this.afterburner * 195 - Math.max(0, Math.sin(this.pitch)) * 40;
+      ? Math.max(190, diveSpeed)
+      : Math.max(125, baseCruise + this.afterburner * 195 - this.airbrake * 75 - Math.max(0, Math.sin(this.pitch)) * 40);
 
     this.speed = THREE.MathUtils.lerp(this.speed, targetSpeed, Math.min(1, dt * (isOrbitalDive ? 3.5 : 3.2)));
     this.mach = this.speed / 332.0;
@@ -1125,10 +1289,10 @@ class ThermosphereGame {
     // Pitch dynamics: exhilarating 4-second orbital plunge -> automatic silky flare-out at 24m AGL!
     if (isOrbitalDive) {
       const flareT = 1.0 - THREE.MathUtils.smoothstep(agl, 65, 440);
-      const divePitch = THREE.MathUtils.lerp(-0.92, -0.05, flareT) + steerY * 0.25;
+      const divePitch = THREE.MathUtils.lerp(-0.92, -0.05, flareT) + steerY * 0.28 + this.airbrake * 0.24;
       this.pitch = THREE.MathUtils.lerp(this.pitch, divePitch, Math.min(1, dt * 5.6));
     } else {
-      const targetPitch = THREE.MathUtils.clamp(steerY * 0.54, -0.58, 0.56);
+      const targetPitch = THREE.MathUtils.clamp(steerY * 0.54 + this.airbrake * 0.16, -0.58, 0.58);
       this.pitch = THREE.MathUtils.lerp(this.pitch, targetPitch, Math.min(1, dt * 5.8));
     }
 
@@ -1515,9 +1679,10 @@ class ThermosphereGame {
     this.terrain.update(this.camera.position, altitudeNorm, this.time, this.sunDir);
     this.cloudPass.setParams(altitudeNorm, this.time, sector3Blend, this.sunDir);
 
-    const pitchInput =
+    const kbPitch =
       (this.keys.has('KeyW') || this.keys.has('ArrowUp') ? 1 : 0) -
       (this.keys.has('KeyS') || this.keys.has('ArrowDown') ? 1 : 0);
+    const pitchInput = kbPitch !== 0 ? kbPitch : (this.touchInput.active ? this.touchInput.y : this.airbrake * 0.5);
     const rollInput = THREE.MathUtils.clamp(-this.roll, -1, 1);
 
     this.craft.update(

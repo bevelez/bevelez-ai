@@ -3349,3 +3349,13 @@ window.addEventListener('resize', () => {
     height * renderer.getPixelRatio()
   );
 });
+
+window.__NIGHT_DRIVE__ = {
+  getState: () => ({
+    carX: +carGroup.position.x.toFixed(3),
+    targetCarX: +targetCarX.toFixed(3),
+    speed: Math.round(displayedMph),
+    roadMode: currentRoadMode,
+    boosting: Boolean(keysPressed.boost || overdriveLocked),
+  }),
+};

@@ -524,6 +524,8 @@ function showWaveBanner(title, subtitle) {
 
 function showDebrief(summary) {
   if (!debriefOverlay) return;
+  hudRoot.classList.remove('is-playing');
+  clearTouchControls();
   const isWin = summary.mode === 'victory';
   elDebriefTag.textContent = isWin ? 'VIADUCT CLEARED // ALL HOSTILES WRECKED' : 'INTERCEPTOR CRITICAL // CHASSIS DESTROYED';
   elDebriefTitle.textContent = isWin ? 'ARENA CONQUERED' : 'TOTAL WRECKAGE';
@@ -585,9 +587,42 @@ const sim = createCombatSimulation(scene, arena, asphalt, {
   }
 });
 
-// --- Input Handling (Instant Zero-Friction Keyboard + Mouse Flak Firing) ---
+// --- Input Handling (Instant Zero-Friction Keyboard + Mouse Flak Firing + Multi-Touch Controls) ---
 const keys = Object.create(null);
 let mouseFiring = false;
+const touchState = {
+  left: false,
+  right: false,
+  gas: false,
+  brake: false,
+  drift: false,
+  nitro: false,
+  fire: false
+};
+const activeTouchPointers = new Map(); // pointerId -> { action, btn }
+
+function syncTouchState() {
+  touchState.left = false;
+  touchState.right = false;
+  touchState.gas = false;
+  touchState.brake = false;
+  touchState.drift = false;
+  touchState.nitro = false;
+  touchState.fire = false;
+  for (const entry of activeTouchPointers.values()) {
+    if (entry.action in touchState) {
+      touchState[entry.action] = true;
+    }
+  }
+}
+
+function clearTouchControls() {
+  for (const entry of activeTouchPointers.values()) {
+    entry.btn.classList.remove('pressed');
+  }
+  activeTouchPointers.clear();
+  syncTouchState();
+}
 
 const DRIVE_TRIGGER_CODES = new Set([
   'KeyW', 'KeyA', 'KeyS', 'KeyD',
@@ -599,6 +634,8 @@ function launchCombat(keepRolling = true, trustedGesture = true) {
   if (trustedGesture) audio.init();
   titleOverlay.classList.add('hidden');
   debriefOverlay.classList.remove('visible');
+  hudRoot.classList.add('is-playing');
+  clearTouchControls();
   sim.startPlay(keepRolling);
 }
 
@@ -611,7 +648,9 @@ function toggleCameraMode() {
 function syncGIButtonUI() {
   if (!btnGi) return;
   const on = giRuntime.isEnabled();
-  btnGi.textContent = on ? 'C++ GI: ON [G]' : 'C++ GI: OFF [G]';
+  btnGi.innerHTML = on
+    ? 'C++ GI: ON<span class="kb-hint"> [G]</span>'
+    : 'C++ GI: OFF<span class="kb-hint"> [G]</span>';
   btnGi.classList.toggle('gi-active', on);
 }
 
@@ -647,7 +686,11 @@ window.addEventListener('keydown', (e) => {
   } else if (e.code === 'KeyM') {
     if (e.isTrusted) {
       const m = audio.toggleMute();
-      if (btnMute) btnMute.textContent = m ? 'AUDIO OFF [M]' : 'AUDIO ON [M]';
+      if (btnMute) {
+        btnMute.innerHTML = m
+          ? 'AUDIO OFF<span class="kb-hint"> [M]</span>'
+          : 'AUDIO ON<span class="kb-hint"> [M]</span>';
+      }
     }
   } else if (e.code === 'KeyR') {
     launchCombat(false, e.isTrusted);
@@ -661,6 +704,53 @@ window.addEventListener('keyup', (e) => {
 window.addEventListener('blur', () => {
   for (const k of Object.keys(keys)) keys[k] = false;
   mouseFiring = false;
+  clearTouchControls();
+});
+
+// Multi-touch Pointer Events on dedicated mobile vehicular combat deck
+const baTouchBtns = document.querySelectorAll('#touch-controls [data-ba]');
+baTouchBtns.forEach((btn) => {
+  const action = btn.dataset.ba;
+  const release = (pid) => {
+    const entry = activeTouchPointers.get(pid);
+    if (!entry) return;
+    entry.btn.classList.remove('pressed');
+    activeTouchPointers.delete(pid);
+    syncTouchState();
+  };
+  btn.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (e.isTrusted) audio.init();
+    try { btn.setPointerCapture(e.pointerId); } catch {}
+    activeTouchPointers.set(e.pointerId, { action, btn });
+    btn.classList.add('pressed');
+    syncTouchState();
+  });
+  btn.addEventListener('pointerup', (e) => {
+    e.preventDefault();
+    release(e.pointerId);
+  });
+  btn.addEventListener('pointercancel', (e) => release(e.pointerId));
+  btn.addEventListener('lostpointercapture', (e) => release(e.pointerId));
+  btn.addEventListener('contextmenu', (e) => e.preventDefault());
+});
+
+window.addEventListener('pointerup', (e) => {
+  const entry = activeTouchPointers.get(e.pointerId);
+  if (entry) {
+    entry.btn.classList.remove('pressed');
+    activeTouchPointers.delete(e.pointerId);
+    syncTouchState();
+  }
+});
+window.addEventListener('pointercancel', (e) => {
+  const entry = activeTouchPointers.get(e.pointerId);
+  if (entry) {
+    entry.btn.classList.remove('pressed');
+    activeTouchPointers.delete(e.pointerId);
+    syncTouchState();
+  }
 });
 
 // LMB directly fires dual hood flak autocannons (zero pointer-lock issues!)
@@ -686,21 +776,23 @@ syncGIButtonUI();
 if (btnMute) {
   btnMute.addEventListener('click', () => {
     const m = audio.toggleMute();
-    btnMute.textContent = m ? 'AUDIO OFF [M]' : 'AUDIO ON [M]';
+    btnMute.innerHTML = m
+      ? 'AUDIO OFF<span class="kb-hint"> [M]</span>'
+      : 'AUDIO ON<span class="kb-hint"> [M]</span>';
   });
 }
 if (btnHideHud) btnHideHud.addEventListener('click', () => setHudHidden(true));
 if (btnShowHud) btnShowHud.addEventListener('click', () => setHudHidden(false));
 
 function readPlayerInput() {
-  const fwd = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0);
-  const steer = (keys.KeyA || keys.ArrowLeft ? 1 : 0) - (keys.KeyD || keys.ArrowRight ? 1 : 0);
+  const fwd = (keys.KeyW || keys.ArrowUp || touchState.gas ? 1 : 0) - (keys.KeyS || keys.ArrowDown || touchState.brake ? 1 : 0);
+  const steer = (keys.KeyA || keys.ArrowLeft || touchState.left ? 1 : 0) - (keys.KeyD || keys.ArrowRight || touchState.right ? 1 : 0);
   return {
     throttle: fwd,
     steer,
-    handbrake: !!keys.Space,
-    nitro: !!(keys.ShiftLeft || keys.ShiftRight),
-    fire: !!(mouseFiring || keys.KeyF)
+    handbrake: !!(keys.Space || touchState.drift),
+    nitro: !!(keys.ShiftLeft || keys.ShiftRight || touchState.nitro),
+    fire: !!(mouseFiring || keys.KeyF || touchState.fire)
   };
 }
 

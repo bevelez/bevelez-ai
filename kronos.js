@@ -2249,10 +2249,11 @@ function updateHudNumbers() {
       'A-RANK': '#ffc424',
       'S-RANK': '#ff1e38'
     };
+    const compactHud = (window.innerWidth || 1280) <= 759;
     elRankWord.style.color = rankColors[gameState.styleRank] || '#8899aa';
     elRankWord.style.textShadow = gameState.styleRank === 'S-RANK'
-      ? '0 0 14px rgba(255, 30, 56, 0.8), 3px 3px 0 #000'
-      : '3px 3px 0 #000';
+      ? (compactHud ? '0 0 10px rgba(255, 30, 56, 0.8), 1.5px 1.5px 0 #000' : '0 0 14px rgba(255, 30, 56, 0.8), 3px 3px 0 #000')
+      : (compactHud ? '1.5px 1.5px 0 #000' : '3px 3px 0 #000');
   }
   const elHypeFill = document.getElementById('hype-fill');
   const elHypeVal = document.getElementById('hype-val-text');
@@ -4848,7 +4849,8 @@ async function enterCypherFromStartOverlay() {
 }
 
 if (elBtnStartCypher) {
-  const _startBtnText = elBtnStartCypher.textContent;
+  const _isTouchViewport = Boolean(IS_COARSE_POINTER || (window.innerWidth || 1280) <= 759);
+  const _startBtnText = _isTouchViewport ? 'ENTER THE CYPHER' : 'ENTER THE CYPHER [SPACE / CLICK]';
   elBtnStartCypher.disabled = true;
   elBtnStartCypher.textContent = 'LOADING MOVES…';
   setBootProgress('Loading authored fight clips…', 92);
@@ -5039,7 +5041,7 @@ document.querySelectorAll('.cam-pill[data-mode]').forEach((pill) => {
 });
 
 function onPointerDown(e) {
-  if (e.target.closest('button, a, input, .top-right-dock, .top-left-hud, .bottom-right-arcade-deck, .interactive-dock, .kronos-modal-overlay')) {
+  if (e.target.closest('button, a, input, .top-right-dock, .top-left-hud, .bottom-right-arcade-deck, .interactive-dock, .shell-overlay, .kronos-modal-overlay')) {
     return;
   }
   cameraState.isDragging = true;

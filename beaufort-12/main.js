@@ -213,7 +213,7 @@ const craft = {
   wakeAccum: 0
 };
 
-// Input map
+// Input map (keyboard + multi-touch pointer controls)
 const keys = {
   up: false,
   down: false,
@@ -221,6 +221,39 @@ const keys = {
   right: false,
   boost: false
 };
+const touchKeys = {
+  up: false,
+  down: false,
+  left: false,
+  right: false,
+  boost: false
+};
+const activeTouchPointers = new Map(); // pointerId -> { action, btn }
+
+function clearTouchInputs() {
+  for (const entry of activeTouchPointers.values()) {
+    entry.btn.classList.remove('pressed');
+  }
+  activeTouchPointers.clear();
+  touchKeys.up = false;
+  touchKeys.down = false;
+  touchKeys.left = false;
+  touchKeys.right = false;
+  touchKeys.boost = false;
+}
+
+function syncTouchKeyStates() {
+  touchKeys.up = false;
+  touchKeys.down = false;
+  touchKeys.left = false;
+  touchKeys.right = false;
+  touchKeys.boost = false;
+  for (const entry of activeTouchPointers.values()) {
+    if (entry.action in touchKeys) {
+      touchKeys[entry.action] = true;
+    }
+  }
+}
 
 // Pre-allocated scratch vectors & Gerstner sample structs (ZERO per-frame GC!)
 const _sBow = { height: 0, normal: new THREE.Vector3(), steepness: 0 };
@@ -335,9 +368,14 @@ function startSortie() {
 
   titleOverlay.classList.add('hidden');
   debriefOverlay.classList.add('hidden');
+  hudRoot.classList.add('is-playing');
+  clearTouchInputs();
 
   spawnNextFlare(true);
-  triggerCallout('SOS FLARE SPOTTED', 'HOLD FOIL SPEED · WINCH SURVIVORS ABOARD', 'crimson');
+  const hintSub = isMobileDevice || window.innerWidth <= 900
+    ? 'PORT/STBD & SURGE · WINCH SURVIVORS'
+    : 'HOLD FOIL SPEED · WINCH SURVIVORS ABOARD';
+  triggerCallout('SOS FLARE SPOTTED', hintSub, 'crimson');
 }
 
 function restartSortie() {
@@ -358,6 +396,8 @@ function restartSortie() {
 
 function finishSortie() {
   game.mode = 'debrief';
+  hudRoot.classList.remove('is-playing');
+  clearTouchInputs();
   game.debriefOrbitAngle = craft.yaw + 0.6;
   if (game.isCockpit) {
     setCameraMode(false);
@@ -384,7 +424,16 @@ function setCameraMode(cockpit) {
   game.isCockpit = Boolean(cockpit);
   boat.setCockpitMode(game.isCockpit);
   btnCam.classList.toggle('active', game.isCockpit);
-  btnCam.textContent = game.isCockpit ? 'CAM: COCKPIT [C]' : 'CAM: CHASE [C]';
+  btnCam.innerHTML = game.isCockpit
+    ? 'CAM: COCKPIT<span class="kb-hint"> [C]</span>'
+    : 'CAM: CHASE<span class="kb-hint"> [C]</span>';
+}
+
+function syncMuteBtn(muted) {
+  btnMute.innerHTML = muted
+    ? 'AUDIO: OFF<span class="kb-hint"> [M]</span>'
+    : 'AUDIO: ON<span class="kb-hint"> [M]</span>';
+  btnMute.classList.toggle('active', !muted);
 }
 
 function toggleHud() {
@@ -401,8 +450,7 @@ btnCam.addEventListener('click', () => {
 });
 btnMute.addEventListener('click', () => {
   const m = audio.toggleMute();
-  btnMute.textContent = m ? 'AUDIO: OFF [M]' : 'AUDIO: ON [M]';
-  btnMute.classList.toggle('active', !m);
+  syncMuteBtn(m);
 });
 btnHud.addEventListener('click', toggleHud);
 
@@ -438,27 +486,72 @@ function handleKey(e, down) {
     restartSortie();
   } else if (k === 'm') {
     const m = audio.toggleMute();
-    btnMute.textContent = m ? 'AUDIO: OFF [M]' : 'AUDIO: ON [M]';
-    btnMute.classList.toggle('active', !m);
+    syncMuteBtn(m);
   }
 }
 
 window.addEventListener('keydown', (e) => handleKey(e, true));
 window.addEventListener('keyup', (e) => handleKey(e, false));
+window.addEventListener('blur', () => {
+  keys.up = keys.down = keys.left = keys.right = keys.boost = false;
+  clearTouchInputs();
+});
 
-// Touch / mobile basic pointer controls on stage (tap left/right to steer)
-let touchSteer = 0;
+// Multi-touch Pointer Events on dedicated mobile hydrofoil controls
+const touchControlBtns = document.querySelectorAll('#touch-controls [data-tc]');
+touchControlBtns.forEach((btn) => {
+  const action = btn.dataset.tc;
+  const releasePointer = (pointerId) => {
+    const entry = activeTouchPointers.get(pointerId);
+    if (!entry) return;
+    entry.btn.classList.remove('pressed');
+    activeTouchPointers.delete(pointerId);
+    syncTouchKeyStates();
+  };
+  btn.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    audio.unlock();
+    try { btn.setPointerCapture(e.pointerId); } catch {}
+    activeTouchPointers.set(e.pointerId, { action, btn });
+    btn.classList.add('pressed');
+    syncTouchKeyStates();
+  });
+  btn.addEventListener('pointerup', (e) => {
+    e.preventDefault();
+    releasePointer(e.pointerId);
+  });
+  btn.addEventListener('pointercancel', (e) => {
+    releasePointer(e.pointerId);
+  });
+  btn.addEventListener('lostpointercapture', (e) => {
+    releasePointer(e.pointerId);
+  });
+  btn.addEventListener('contextmenu', (e) => e.preventDefault());
+});
+
+window.addEventListener('pointerup', (e) => {
+  if (activeTouchPointers.has(e.pointerId)) {
+    const entry = activeTouchPointers.get(e.pointerId);
+    entry.btn.classList.remove('pressed');
+    activeTouchPointers.delete(e.pointerId);
+    syncTouchKeyStates();
+  }
+});
+window.addEventListener('pointercancel', (e) => {
+  if (activeTouchPointers.has(e.pointerId)) {
+    const entry = activeTouchPointers.get(e.pointerId);
+    entry.btn.classList.remove('pressed');
+    activeTouchPointers.delete(e.pointerId);
+    syncTouchKeyStates();
+  }
+});
+
+// Stage tap in attract mode launches sortie cleanly
 renderer.domElement.addEventListener('pointerdown', (e) => {
   if (game.mode === 'attract' && e.target === renderer.domElement) {
     startSortie();
-    return;
   }
-  if (e.pointerType === 'touch') {
-    touchSteer = e.clientX < window.innerWidth * 0.5 ? 1 : -1;
-  }
-});
-window.addEventListener('pointerup', () => {
-  touchSteer = 0;
 });
 
 window.addEventListener('resize', () => {
@@ -489,9 +582,9 @@ function stepCraftPhysics(dt) {
   let boostReq = false;
 
   if (game.mode === 'playing') {
-    throttle = (keys.up ? 1 : 0) - (keys.down ? 1 : 0);
-    steer = (keys.left ? 1 : 0) - (keys.right ? 1 : 0) + touchSteer;
-    boostReq = keys.boost;
+    throttle = ((keys.up || touchKeys.up) ? 1 : 0) - ((keys.down || touchKeys.down) ? 1 : 0);
+    steer = ((keys.left || touchKeys.left) ? 1 : 0) - ((keys.right || touchKeys.right) ? 1 : 0);
+    boostReq = keys.boost || touchKeys.boost;
   } else if (game.mode === 'attract') {
     // Cinematic autopilot surfing swells toward SOS flare
     const toX = game.flareX - craft.x;
@@ -636,7 +729,9 @@ function stepCraftPhysics(dt) {
           craft.speed *= 0.86;
           triggerCallout(
             `CREST SLAM · ${craft.airtime.toFixed(1)}s AIR`,
-            'TUCK BOW WITH [S] TO MATCH DOWN-SLOPE',
+            (isMobileDevice || window.innerWidth <= 900)
+              ? 'HOLD ▼ TUCK TO MATCH DOWN-SLOPE'
+              : 'TUCK BOW WITH [S] TO MATCH DOWN-SLOPE',
             'amber'
           );
         }
@@ -1072,6 +1167,15 @@ function animate(nowMs) {
   updateHUD(dt, flareDist);
   composer.render();
 }
+
+window.__beaufort = {
+  game,
+  craft,
+  keys,
+  touchKeys,
+  startSortie,
+  restartSortie
+};
 
 requestAnimationFrame(animate);
 finishLoaderWhenAssetsReady();

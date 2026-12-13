@@ -58,6 +58,11 @@ const toastEl = document.getElementById('hud-toast');
 const fpsBadge = document.getElementById('fps-badge');
 const btnAudio = document.getElementById('btn-audio');
 const btnHideHud = document.getElementById('btn-hide-hud');
+const btnShowHud = document.getElementById('btn-show-hud');
+const controlDock = document.getElementById('control-dock');
+const btnDrawerToggle = document.getElementById('btn-drawer-toggle');
+const btnEruptMobile = document.getElementById('btn-erupt-mobile');
+const quickToolBtns = Array.from(document.querySelectorAll('[data-quick-tool]'));
 const btnModeMagma = document.getElementById('btn-mode-magma');
 const btnModeGlacier = document.getElementById('btn-mode-glacier');
 const tempSlider = document.getElementById('temp-slider');
@@ -186,6 +191,9 @@ let isGlacier = false;
 let activeTool = 'melt'; // 'melt' | 'cryo' | 'orbit'
 let isPainting = false;
 let paintKind = 'melt'; // 'melt' | 'cryo'
+let paintPointerId = null;
+const activePointers = new Set();
+let drawerOpen = false;
 let hudHidden = false;
 let toastTimer = null;
 let camShake = 0;
@@ -225,10 +233,22 @@ function setTool(tool) {
   btnToolMelt.classList.toggle('active', tool === 'melt');
   btnToolCryo.classList.toggle('active', tool === 'cryo');
   btnToolOrbit.classList.toggle('active', tool === 'orbit');
+  for (const q of quickToolBtns) {
+    q.classList.toggle('active', q.dataset.quickTool === tool);
+  }
   controls.enabled = tool === 'orbit';
   stage.style.cursor = tool === 'orbit' ? 'grab' : 'crosshair';
   if (tool === 'orbit') {
     terrain.terrainUniforms.uBrushMode.value = 0.0;
+  }
+}
+
+function setDrawerOpen(open) {
+  drawerOpen = !!open;
+  controlDock?.classList.toggle('drawer-open', drawerOpen);
+  if (btnDrawerToggle) {
+    btnDrawerToggle.textContent = drawerOpen ? 'Controls ▾' : 'Controls ▴';
+    btnDrawerToggle.setAttribute('aria-expanded', drawerOpen ? 'true' : 'false');
   }
 }
 
@@ -303,6 +323,17 @@ renderer.domElement.addEventListener('contextmenu', (e) => e.preventDefault());
 
 renderer.domElement.addEventListener('pointerdown', (e) => {
   userInteracted = true;
+  activePointers.add(e.pointerId);
+
+  // Two-finger pinch/orbit on mobile always yields smoothly to OrbitControls!
+  if (activePointers.size >= 2) {
+    isPainting = false;
+    paintPointerId = null;
+    hasLastPaint = false;
+    controls.enabled = true;
+    return;
+  }
+
   if (activeTool === 'orbit' || e.altKey || e.button === 1) {
     controls.enabled = true;
     isPainting = false;
@@ -319,6 +350,7 @@ renderer.domElement.addEventListener('pointerdown', (e) => {
 
   controls.enabled = false;
   isPainting = true;
+  paintPointerId = e.pointerId;
   paintKind = e.button === 2 || e.shiftKey || activeTool === 'cryo' ? 'cryo' : 'melt';
   hasLastPaint = true;
   lastPaintPt.copy(hitPoint);
@@ -330,6 +362,7 @@ renderer.domElement.addEventListener('pointerdown', (e) => {
 
 window.addEventListener('pointermove', (e) => {
   if (activeTool === 'orbit' && !isPainting) return;
+  if (isPainting && e.pointerId !== paintPointerId) return;
   const onSlab = raycastSlab(e.clientX, e.clientY, hitPoint);
   if (onSlab) {
     const previewCryo = (isPainting ? paintKind === 'cryo' : e.shiftKey || activeTool === 'cryo');
@@ -341,7 +374,7 @@ window.addEventListener('pointermove', (e) => {
   }
 
   if (isPainting && onSlab) {
-    // Interpolate along fast mouse strokes so lava fractures carve silky-smooth continuous fissures!
+    // Interpolate along fast mouse/touch strokes so lava fractures carve silky-smooth continuous fissures!
     const dist = hasLastPaint ? lastPaintPt.distanceTo(hitPoint) : 0;
     const steps = Math.max(1, Math.min(8, Math.ceil(dist / 0.85)));
     for (let s = 1; s <= steps; s++) {
@@ -355,13 +388,20 @@ window.addEventListener('pointermove', (e) => {
   }
 });
 
-window.addEventListener('pointerup', () => {
-  if (isPainting) {
+function handlePointerEnd(e) {
+  activePointers.delete(e.pointerId);
+  if (isPainting && e.pointerId === paintPointerId) {
     isPainting = false;
+    paintPointerId = null;
     hasLastPaint = false;
     controls.enabled = activeTool === 'orbit';
   }
-});
+  if (activePointers.size === 0 && !isPainting) {
+    controls.enabled = activeTool === 'orbit';
+  }
+}
+window.addEventListener('pointerup', handlePointerEnd);
+window.addEventListener('pointercancel', handlePointerEnd);
 
 // Always allow smooth mouse-wheel zoom regardless of brush tool!
 renderer.domElement.addEventListener(
@@ -395,6 +435,10 @@ scaleSlider.addEventListener('input', () => {
 btnToolMelt.addEventListener('click', () => setTool('melt'));
 btnToolCryo.addEventListener('click', () => setTool('cryo'));
 btnToolOrbit.addEventListener('click', () => setTool('orbit'));
+for (const q of quickToolBtns) {
+  q.addEventListener('click', () => setTool(q.dataset.quickTool));
+}
+btnDrawerToggle?.addEventListener('click', () => setDrawerOpen(!drawerOpen));
 
 function doEruptionPulse() {
   terrain.triggerEruptionPulse(0, 0);
@@ -403,6 +447,7 @@ function doEruptionPulse() {
   showToast(isGlacier ? 'GLACIAL SEISMIC FRACTURE WAVE' : '1200°C MAGMA ERUPTION PULSE');
 }
 btnErupt.addEventListener('click', doEruptionPulse);
+btnEruptMobile?.addEventListener('click', doEruptionPulse);
 
 btnAudio.addEventListener('click', () => {
   const on = audio.toggle();
@@ -414,9 +459,11 @@ btnAudio.addEventListener('click', () => {
 function toggleHud() {
   hudHidden = !hudHidden;
   hudRoot.classList.toggle('hud-hidden', hudHidden);
-  showToast(hudHidden ? 'HUD HIDDEN · PRESS H TO RESTORE' : 'HUD RESTORED');
+  btnShowHud?.classList.toggle('visible', hudHidden);
+  showToast(hudHidden ? 'HUD HIDDEN · TAP SHOW HUD TO RESTORE' : 'HUD RESTORED');
 }
 btnHideHud.addEventListener('click', toggleHud);
+btnShowHud?.addEventListener('click', toggleHud);
 
 window.addEventListener('keydown', (e) => {
   if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
@@ -510,6 +557,21 @@ function animate(now) {
     fpsFrames = 0;
   }
 }
+
+// Lightweight read-only QA inspection handle
+window.__MAGMA_LAB__ = {
+  getState: () => ({
+    activeTool,
+    isGlacier,
+    isPainting,
+    drawerOpen,
+    hudHidden,
+    ambientHeat: +terrain.ambientHeat.toFixed(3),
+    fractureScale: +terrain.fractureScale.toFixed(3),
+    eruptionPulse: +terrain.eruptionPulse.toFixed(3),
+    camPos: { x: +camera.position.x.toFixed(3), y: +camera.position.y.toFixed(3), z: +camera.position.z.toFixed(3) },
+  }),
+};
 
 requestAnimationFrame(animate);
 finishLoaderWhenAssetsReady();

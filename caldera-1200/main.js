@@ -65,6 +65,8 @@ const btnDebriefRetry = document.getElementById('btn-debrief-retry');
 const btnCam = document.getElementById('btn-cam');
 const btnAudio = document.getElementById('btn-audio');
 const btnHideHud = document.getElementById('btn-hide-hud');
+const btnShowHud = document.getElementById('btn-show-hud');
+const cryoLabel = document.getElementById('cryo-label');
 const toastEl = document.getElementById('hud-toast');
 
 // Telemetry HUD elements
@@ -477,6 +479,31 @@ const keys = {
   space: false,
   lmb: false,
 };
+const touchState = {
+  up: false,
+  down: false,
+  left: false,
+  right: false,
+  cryo: false,
+};
+
+function clearTouchState() {
+  for (const k of Object.keys(touchState)) touchState[k] = false;
+  document.querySelectorAll('#touch-controls .touch-btn.pressed').forEach((b) => b.classList.remove('pressed'));
+}
+
+function isCompactHud() {
+  return window.innerWidth <= 480;
+}
+
+function syncToolbarLabels() {
+  const compact = isCompactHud();
+  if (btnCam) btnCam.textContent = compact ? (cabCam ? 'CAM: CAB' : 'CAM: 3/4') : (cabCam ? 'CAM: CAB [C]' : 'CAM: 3/4 [C]');
+  if (btnAudio) btnAudio.textContent = compact ? (audio.enabled ? 'SFX ON' : 'SFX OFF') : (audio.enabled ? 'AUDIO ON [M]' : 'AUDIO OFF [M]');
+  if (btnHideHud) btnHideHud.textContent = compact ? 'HUD' : 'HUD [H]';
+  if (btnRestart) btnRestart.textContent = compact ? '↺' : 'RESTART [R]';
+  if (cryoLabel) cryoLabel.textContent = compact ? 'Cryo-Foam' : 'Cryo-Foam [Space]';
+}
 
 function showToast(msg) {
   if (!toastEl) return;
@@ -529,14 +556,18 @@ function resetMission(startPlaying = true) {
   if (startPlaying) {
     gameState = 'playing';
     hudRoot.classList.remove('attract-mode');
+    hudRoot.classList.add('active-play');
     titleOverlay.classList.add('hidden');
     debriefOverlay.classList.add('hidden');
-    showToast('EXTRACT 3 SEISMIC CORES · FIRE CRYO-FOAM [SPACE] ON LAVA');
+    clearTouchState();
+    showToast('EXTRACT 3 SEISMIC CORES · FIRE CRYO-FOAM ON LAVA');
   } else {
     gameState = 'attract';
     hudRoot.classList.add('attract-mode');
+    hudRoot.classList.remove('active-play');
     titleOverlay.classList.remove('hidden');
     debriefOverlay.classList.add('hidden');
+    clearTouchState();
   }
 }
 
@@ -544,8 +575,8 @@ function startRunFromAttract() {
   if (gameState !== 'attract') return;
   if (!audio.enabled) {
     const on = audio.setEnabled(true);
-    btnAudio.textContent = on ? 'AUDIO ON [M]' : 'AUDIO OFF [M]';
     btnAudio.classList.toggle('active', on);
+    syncToolbarLabels();
   }
   resetMission(true);
 }
@@ -553,8 +584,10 @@ function startRunFromAttract() {
 function finishMission(won, reason) {
   if (gameState !== 'playing') return;
   gameState = won ? 'won' : 'lost';
+  hudRoot.classList.remove('active-play');
   keys.lmb = false;
   keys.space = false;
+  clearTouchState();
 
   if (won) {
     audio.playCoreChime(3);
@@ -586,15 +619,16 @@ function finishMission(won, reason) {
 function toggleCamera() {
   cabCam = !cabCam;
   crawler.setCabView(cabCam);
-  btnCam.textContent = cabCam ? 'CAM: CAB [C]' : 'CAM: 3/4 [C]';
   btnCam.classList.toggle('active', cabCam);
+  syncToolbarLabels();
   showToast(cabCam ? 'DRIVER CAB CAMERA' : 'LOW 3/4 TRACKING CAMERA');
 }
 
 function toggleHud() {
   hudHidden = !hudHidden;
   hudRoot.classList.toggle('hud-hidden', hudHidden);
-  showToast(hudHidden ? 'HUD HIDDEN · PRESS H TO RESTORE' : 'HUD RESTORED');
+  btnShowHud?.classList.toggle('visible', hudHidden);
+  showToast(hudHidden ? 'HUD HIDDEN · TAP SHOW HUD TO RESTORE' : 'HUD RESTORED');
 }
 
 // Safe helper guarding pointer lock if browser policies ever reject
@@ -612,11 +646,43 @@ btnRestart.addEventListener('click', () => resetMission(true));
 btnDebriefRetry.addEventListener('click', () => resetMission(true));
 btnCam.addEventListener('click', () => toggleCamera());
 btnHideHud.addEventListener('click', () => toggleHud());
+btnShowHud?.addEventListener('click', () => toggleHud());
 
 btnAudio.addEventListener('click', () => {
   const on = audio.toggle();
-  btnAudio.textContent = on ? 'AUDIO ON [M]' : 'AUDIO OFF [M]';
   btnAudio.classList.toggle('active', on);
+  syncToolbarLabels();
+});
+
+// Multi-touch Pointer Events for 6x6 Steering, Gas, Reverse & Cryo-Foam
+document.querySelectorAll('[data-caldera-hold]').forEach((btn) => {
+  const action = btn.getAttribute('data-caldera-hold');
+  const activeIds = new Set();
+  const release = (e) => {
+    if (e && e.pointerId !== undefined) activeIds.delete(e.pointerId);
+    else activeIds.clear();
+    if (activeIds.size === 0) {
+      touchState[action] = false;
+      btn.classList.remove('pressed');
+    }
+  };
+  btn.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (gameState !== 'playing') return;
+    activeIds.add(e.pointerId);
+    touchState[action] = true;
+    btn.classList.add('pressed');
+    try { btn.setPointerCapture(e.pointerId); } catch {}
+  });
+  btn.addEventListener('pointerup', release);
+  btn.addEventListener('pointercancel', release);
+  btn.addEventListener('lostpointercapture', release);
+});
+
+window.addEventListener('blur', () => {
+  for (const k of Object.keys(keys)) keys[k] = false;
+  clearTouchState();
 });
 
 renderer.domElement.addEventListener('pointerdown', (e) => {
@@ -659,8 +725,8 @@ window.addEventListener('keydown', (e) => {
     resetMission(true);
   } else if (k === 'm') {
     const on = audio.toggle();
-    btnAudio.textContent = on ? 'AUDIO ON [M]' : 'AUDIO OFF [M]';
     btnAudio.classList.toggle('active', on);
+    syncToolbarLabels();
   }
 });
 
@@ -678,6 +744,7 @@ window.addEventListener('resize', () => {
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
   terrain.resize(window.innerWidth, window.innerHeight);
+  syncToolbarLabels();
 });
 
 // -----------------------------------------------------------------------------
@@ -839,16 +906,16 @@ function stepPhysics(dt) {
     audio.playBasaltCrack(0.55);
   }
 
-  // Player 6x6 input
-  const throttle = (keys.up ? 1 : 0) - (keys.down ? 1 : 0);
-  const steer = (keys.left ? 1 : 0) - (keys.right ? 1 : 0);
+  // Player 6x6 input (keyboard + multi-touch controls)
+  const throttle = (keys.up || touchState.up ? 1 : 0) - (keys.down || touchState.down ? 1 : 0);
+  const steer = (keys.left || touchState.left ? 1 : 0) - (keys.right || touchState.right ? 1 : 0);
   crawler.update(
     dt,
     {
       throttle,
       steer,
       diffLock: keys.shift,
-      fireCryo: keys.space || keys.lmb,
+      fireCryo: keys.space || keys.lmb || touchState.cryo,
     },
     terrain,
     audio,
@@ -1105,5 +1172,23 @@ function animate(now) {
   }
 }
 
+// Lightweight read-only QA inspection handle
+window.__CALDERA__ = {
+  getState: () => ({
+    gameState,
+    pos: { x: +crawler.position.x.toFixed(3), y: +crawler.position.y.toFixed(3), z: +crawler.position.z.toFixed(3) },
+    speed: +crawler.speed.toFixed(3),
+    speedKmh: Math.round(Math.abs(crawler.speed) * 3.6),
+    heading: +crawler.heading.toFixed(4),
+    steerAngle: +crawler.steerAngle.toFixed(4),
+    cryoTank: +crawler.cryoTank.toFixed(4),
+    cryoFiring: !!crawler.cryoFiring,
+    lavaQuenchedArea: +crawler.lavaQuenchedArea.toFixed(2),
+    hullHeat: +crawler.hullHeat.toFixed(2),
+    hudHidden,
+  }),
+};
+
+syncToolbarLabels();
 requestAnimationFrame(animate);
 finishLoaderWhenAssetsReady();

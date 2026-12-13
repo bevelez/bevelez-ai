@@ -189,6 +189,11 @@
       font-weight: 600;
       letter-spacing: 0.16em;
       text-transform: uppercase;
+      text-align: center;
+      white-space: nowrap;
+      max-width: calc(100vw - 24px);
+      overflow: hidden;
+      text-overflow: ellipsis;
       padding: 6px 16px;
       border-radius: 999px;
       background: rgba(12, 11, 10, 0.66);
@@ -328,12 +333,192 @@
       font-weight: 600;
     }
 
-    /* Bottom Telemetry Deck */
+    /* Bottom Telemetry Deck + Mobile Touch Controls Stack */
+    .hud-lower {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      width: 100%;
+    }
+
     .hud-bottom {
       display: grid;
       grid-template-columns: 1fr auto 1fr;
       align-items: flex-end;
       gap: 16px;
+    }
+
+    /* Ergonomic Multi-Touch Mobile FPV Controls (visible ONLY while actively racing on touch/narrow screens) */
+    #touch-controls {
+      display: none;
+      width: 100%;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 10px;
+      pointer-events: none;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    .sv-stick-zone {
+      position: relative;
+      width: 96px;
+      height: 96px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 50% 50%, rgba(28, 24, 19, 0.56) 0%, rgba(12, 11, 10, 0.80) 100%);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1.5px solid rgba(255, 224, 174, 0.34);
+      box-shadow: 0 8px 26px rgba(0, 0, 0, 0.48), inset 0 0 18px rgba(246, 201, 120, 0.08);
+      pointer-events: auto;
+      touch-action: none;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .sv-stick-zone::before,
+    .sv-stick-zone::after {
+      content: '';
+      position: absolute;
+      background: rgba(255, 224, 174, 0.16);
+      pointer-events: none;
+    }
+    .sv-stick-zone::before { width: 68%; height: 1px; }
+    .sv-stick-zone::after { width: 1px; height: 68%; }
+
+    .sv-stick-label {
+      position: absolute;
+      bottom: 6px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.45rem;
+      letter-spacing: 0.1em;
+      color: rgba(246, 242, 234, 0.52);
+      pointer-events: none;
+    }
+
+    .sv-stick-knob {
+      position: relative;
+      z-index: 2;
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 38% 35%, #fff2cf, var(--gold));
+      border: 1.5px solid rgba(255, 246, 224, 0.9);
+      box-shadow: 0 0 16px rgba(246, 201, 120, 0.52);
+      transform: translate3d(0, 0, 0);
+      pointer-events: none;
+    }
+
+    .sv-stick-zone.active {
+      border-color: var(--gold-bright);
+      box-shadow: 0 0 22px rgba(246, 201, 120, 0.32);
+    }
+
+    .sv-stick-zone.active .sv-stick-knob {
+      box-shadow: 0 0 24px rgba(255, 230, 178, 0.82);
+    }
+
+    .sv-right-pad {
+      display: flex;
+      align-items: stretch;
+      gap: 7px;
+      pointer-events: auto;
+      touch-action: none;
+    }
+
+    .sv-alt-col {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .sv-btn {
+      appearance: none;
+      -webkit-tap-highlight-color: transparent;
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 1px;
+      border-radius: 12px;
+      background: rgba(13, 12, 11, 0.74);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1.5px solid rgba(255, 224, 174, 0.28);
+      color: var(--ink);
+      font-family: 'JetBrains Mono', monospace;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      cursor: pointer;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+      transition: transform 0.08s ease, background 0.1s ease, border-color 0.1s ease, box-shadow 0.1s ease;
+    }
+
+    .sv-btn.sv-alt {
+      width: 52px;
+      height: 41px;
+      font-size: 0.56rem;
+      color: var(--gold-bright);
+    }
+
+    .sv-btn.sv-boost {
+      width: 68px;
+      height: 88px;
+      font-size: 0.64rem;
+      border-color: rgba(114, 240, 228, 0.54);
+      background: linear-gradient(160deg, rgba(16, 46, 48, 0.84), rgba(12, 16, 18, 0.84));
+      color: var(--cyan);
+      box-shadow: 0 6px 20px rgba(114, 240, 228, 0.18);
+    }
+
+    .sv-btn span {
+      font-size: 0.45rem;
+      font-weight: 500;
+      opacity: 0.76;
+      letter-spacing: 0.08em;
+    }
+
+    .sv-btn.pressed {
+      transform: scale(0.95);
+      background: rgba(246, 201, 120, 0.30);
+      border-color: var(--gold-bright);
+      color: #ffffff;
+      box-shadow: 0 0 18px rgba(246, 201, 120, 0.48);
+    }
+
+    .sv-btn.sv-boost.pressed {
+      background: linear-gradient(160deg, rgba(114, 240, 228, 0.50), rgba(246, 201, 120, 0.34));
+      border-color: #d6fffa;
+      color: #ffffff;
+      box-shadow: 0 0 24px rgba(114, 240, 228, 0.72);
+    }
+
+    .launch-tip-mobile {
+      display: none;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.56rem;
+      letter-spacing: 0.06em;
+      color: var(--cyan);
+      text-align: center;
+      width: 100%;
+    }
+
+    @media (pointer: coarse), (max-width: 900px) {
+      #hud-root.is-racing #touch-controls {
+        display: flex;
+      }
+      .kb-hint, .controls-hint {
+        display: none;
+      }
+      .launch-tip-mobile {
+        display: block;
+      }
     }
 
     .flight-readout {
@@ -781,13 +966,30 @@
         padding: 10px 16px;
         font-size: 0.68rem;
       }
+      #split-flash {
+        font-size: 0.62rem;
+        letter-spacing: 0.10em;
+        padding: 5px 12px;
+      }
+      .hud-lower {
+        gap: 7px;
+      }
       .hud-bottom {
-        grid-template-columns: 1fr;
-        justify-items: center;
+        grid-template-columns: auto 1fr;
+        justify-items: stretch;
+        align-items: stretch;
+        gap: 6px;
       }
       .flight-readout {
-        padding: 6px 12px;
-        gap: 12px;
+        padding: 6px 10px;
+        gap: 10px;
+        width: auto;
+      }
+      .skim-pod {
+        min-width: 0;
+        width: 100%;
+        padding: 6px 10px;
+        justify-content: center;
       }
       .controls-hint {
         display: none;
@@ -830,22 +1032,52 @@
       }
       .skim-pod {
         min-width: 0;
-        width: min(268px, 100%);
-        padding: 7px 12px;
+        width: 100%;
+        padding: 6px 9px;
+        gap: 4px;
       }
       #skim-badge {
-        font-size: 0.55rem;
+        font-size: 0.52rem;
+        letter-spacing: 0.07em;
       }
       .mode-meta {
-        font-size: 0.50rem;
-        gap: 6px;
+        display: none;
       }
       .flight-readout {
-        padding: 5px 10px;
-        gap: 10px;
+        padding: 5px 9px;
+        gap: 8px;
+      }
+      .metric-label {
+        font-size: 0.48rem;
       }
       .metric-val {
-        font-size: 1.05rem;
+        font-size: 0.98rem;
+      }
+      .sv-stick-zone {
+        width: 88px;
+        height: 88px;
+      }
+      .sv-stick-knob {
+        width: 31px;
+        height: 31px;
+      }
+      .sv-right-pad {
+        gap: 5px;
+      }
+      .sv-alt-col {
+        gap: 5px;
+      }
+      .sv-btn.sv-alt {
+        width: 48px;
+        height: 38px;
+        font-size: 0.52rem;
+        border-radius: 10px;
+      }
+      .sv-btn.sv-boost {
+        width: 62px;
+        height: 81px;
+        font-size: 0.58rem;
+        border-radius: 11px;
       }
       #launch-banner {
         bottom: max(8px, env(safe-area-inset-bottom));
@@ -917,6 +1149,24 @@
       .launch-title {
         font-size: 1.28rem;
       }
+      .sv-stick-zone {
+        width: 82px;
+        height: 82px;
+      }
+      .sv-stick-knob {
+        width: 28px;
+        height: 28px;
+      }
+      .sv-btn.sv-alt {
+        width: 44px;
+        height: 36px;
+        font-size: 0.48rem;
+      }
+      .sv-btn.sv-boost {
+        width: 56px;
+        height: 77px;
+        font-size: 0.54rem;
+      }
     }
   </style>
 </head>
@@ -967,43 +1217,59 @@
       </div>
 
       <div class="top-right">
-        <button id="btn-gi" class="hud-pill" type="button">GI: C++ 3-BOUNCE [G]</button>
-        <button id="btn-mode" class="hud-pill" type="button">MODE: ARCADE [M]</button>
-        <button id="btn-cam" class="hud-pill" type="button">CAM: FPV [C]</button>
-        <button id="btn-mute" class="hud-pill" type="button">AUDIO: ON [N]</button>
-        <button id="btn-hide-hud" class="hud-pill" type="button">HUD [H]</button>
+        <button id="btn-gi" class="hud-pill" type="button">GI: C++ 3-BOUNCE<span class="kb-hint"> [G]</span></button>
+        <button id="btn-mode" class="hud-pill" type="button">MODE: ARCADE<span class="kb-hint"> [M]</span></button>
+        <button id="btn-cam" class="hud-pill" type="button">CAM: FPV<span class="kb-hint"> [C]</span></button>
+        <button id="btn-mute" class="hud-pill" type="button">AUDIO: ON<span class="kb-hint"> [N]</span></button>
+        <button id="btn-hide-hud" class="hud-pill" type="button">HUD<span class="kb-hint"> [H]</span></button>
       </div>
     </header>
 
-    <footer class="hud-bottom">
-      <div class="flight-readout">
-        <div class="metric">
-          <span class="metric-label">SPEED KM/H</span>
-          <span class="metric-val" id="hud-speed">000</span>
+    <div class="hud-lower">
+      <footer class="hud-bottom">
+        <div class="flight-readout">
+          <div class="metric">
+            <span class="metric-label">SPEED KM/H</span>
+            <span class="metric-val" id="hud-speed">000</span>
+          </div>
+          <div class="metric">
+            <span class="metric-label">WATER ALT</span>
+            <span class="metric-val alt-val" id="hud-alt">0.4M</span>
+          </div>
         </div>
-        <div class="metric">
-          <span class="metric-label">WATER ALT</span>
-          <span class="metric-val alt-val" id="hud-alt">0.4M</span>
-        </div>
-      </div>
 
-      <div class="skim-pod">
-        <span id="skim-badge">SKIM &lt; 1.4M TO CHARGE</span>
-        <div class="skim-track">
-          <div id="skim-meter-fill"></div>
+        <div class="skim-pod">
+          <span id="skim-badge">SKIM &lt; 1.4M TO CHARGE</span>
+          <div class="skim-track">
+            <div id="skim-meter-fill"></div>
+          </div>
+          <div class="mode-meta">
+            <span id="hud-mode-label">ARCADE AUTO-LEVEL</span>
+            <span>·</span>
+            <span id="hud-cam-label">FPV ACTION LENS</span>
+          </div>
         </div>
-        <div class="mode-meta">
-          <span id="hud-mode-label">ARCADE AUTO-LEVEL</span>
-          <span>·</span>
-          <span id="hud-cam-label">FPV ACTION LENS</span>
-        </div>
-      </div>
 
-      <div class="controls-hint">
-        <strong>WASD + MOUSE</strong> STEER · <strong>SPACE / Q</strong> ALT · <strong>SHIFT</strong> BOOST<br />
-        <strong>M</strong> ACRO · <strong>C</strong> CHASE · <strong>G</strong> GI SPLIT · <strong>R</strong> RESTART · <strong>1/2/3</strong> MOOD
+        <div class="controls-hint">
+          <strong>WASD + MOUSE</strong> STEER · <strong>SPACE / Q</strong> ALT · <strong>SHIFT</strong> BOOST<br />
+          <strong>M</strong> ACRO · <strong>C</strong> CHASE · <strong>G</strong> GI SPLIT · <strong>R</strong> RESTART · <strong>1/2/3</strong> MOOD
+        </div>
+      </footer>
+
+      <div id="touch-controls" role="group" aria-label="Touch Drone Flight Controls">
+        <div class="sv-stick-zone" id="sv-stick" role="slider" aria-label="Left Thumb Thrust Stick">
+          <div class="sv-stick-knob" id="sv-knob"></div>
+          <span class="sv-stick-label">THRUST</span>
+        </div>
+        <div class="sv-right-pad">
+          <div class="sv-alt-col">
+            <button class="sv-btn sv-alt" id="tc-up" data-sv-key="Space" type="button" aria-label="Ascend">▲<span>UP</span></button>
+            <button class="sv-btn sv-alt" id="tc-down" data-sv-key="KeyQ" type="button" aria-label="Descend and Skim">▼<span>SKIM</span></button>
+          </div>
+          <button class="sv-btn sv-boost" id="tc-boost" data-sv-key="ShiftLeft" type="button" aria-label="Surface Skim Boost">BOOST<span>SURGE</span></button>
+        </div>
       </div>
-    </footer>
+    </div>
   </div>
 
   <!-- Live Hover Floating Launch Prompt (Zero Opaque Blocker!) -->
@@ -1028,8 +1294,9 @@
     </div>
 
     <div class="launch-actions">
-      <button id="btn-launch" class="primary-btn" type="button">Launch Flight [W / Click]</button>
+      <button id="btn-launch" class="primary-btn" type="button">Launch Flight<span class="kb-hint"> [W / Click]</span></button>
       <span class="launch-tip">M: Arcade ↔ Pro Acro · C: FPV ↔ Chase · R: Instant Reset</span>
+      <span class="launch-tip-mobile">LEFT STICK FLY · DRAG SCREEN AIM · UP / SKIM / BOOST</span>
     </div>
   </section>
 
@@ -1064,7 +1331,7 @@
       </div>
 
       <div class="finish-actions">
-        <button id="btn-restart-lap" class="primary-btn" type="button">Race Ghost Again [R]</button>
+        <button id="btn-restart-lap" class="primary-btn" type="button">Race Ghost Again<span class="kb-hint"> [R]</span></button>
         <a class="hud-pill" href="./vault.html">← Archive</a>
       </div>
     </div>

@@ -326,6 +326,7 @@
       background: rgba(168, 248, 255, 0.16);
       outline: none;
       cursor: pointer;
+      touch-action: pan-x;
     }
 
     input[type="range"]::-webkit-slider-thumb {
@@ -419,9 +420,88 @@
       pointer-events: auto;
     }
 
+    .drawer-body {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .mobile-dock-bar {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      width: 100%;
+      touch-action: none;
+    }
+
+    .lab-nav-group {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      touch-action: none;
+    }
+
+    .lab-nav-btn {
+      appearance: none;
+      width: 34px;
+      height: 34px;
+      border-radius: 9px;
+      border: 1px solid rgba(78, 224, 245, 0.34);
+      background: rgba(5, 16, 24, 0.78);
+      color: var(--cyan-bright);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.70rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+      transition: background 0.1s ease, border-color 0.1s ease, transform 0.08s ease;
+    }
+
+    .lab-nav-btn.pressed {
+      background: rgba(69, 236, 255, 0.34);
+      border-color: #ffffff;
+      color: #ffffff;
+      transform: scale(0.94);
+    }
+
+    .mobile-dock-actions {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .drawer-toggle-btn {
+      appearance: none;
+      padding: 7px 10px;
+      border-radius: 9px;
+      border: 1px solid rgba(78, 224, 245, 0.36);
+      background: rgba(6, 20, 30, 0.8);
+      color: var(--cyan-bright);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.58rem;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      cursor: pointer;
+      white-space: nowrap;
+      touch-action: manipulation;
+    }
+
+    .controls-dock.drawer-open .drawer-toggle-btn {
+      background: rgba(69, 236, 255, 0.22);
+      border-color: var(--cyan-bright);
+    }
+
     @media (max-width: 768px) {
       #hud-root {
-        padding: max(10px, env(safe-area-inset-top)) 10px max(14px, env(safe-area-inset-bottom));
+        padding: max(10px, env(safe-area-inset-top)) 10px max(12px, env(safe-area-inset-bottom));
       }
       .hud-top {
         flex-wrap: wrap;
@@ -442,10 +522,33 @@
       .stack-badges {
         display: none;
       }
+      .hud-bottom {
+        justify-content: center;
+      }
       .controls-dock {
         width: calc(100vw - 20px);
-        max-width: 390px;
-        padding: 12px 13px;
+        max-width: 410px;
+        padding: 8px 10px;
+        gap: 0;
+        border-radius: 14px;
+      }
+      .controls-dock .drawer-body {
+        display: none;
+        gap: 10px;
+        padding-bottom: 10px;
+        margin-bottom: 8px;
+        border-bottom: 1px solid rgba(78, 224, 245, 0.14);
+        max-height: min(46dvh, 250px);
+        overflow-y: auto;
+      }
+      .controls-dock.drawer-open .drawer-body {
+        display: flex;
+      }
+      .mobile-dock-bar {
+        display: flex;
+      }
+      .dock-footer {
+        display: none;
       }
     }
 
@@ -464,10 +567,21 @@
       }
       .controls-dock {
         width: calc(100vw - 16px);
-        padding: 10px 11px;
-        gap: 9px;
-        border-radius: 14px;
+        padding: 7px 8px;
+        border-radius: 13px;
       }
+      .controls-dock .drawer-body {
+        gap: 8px;
+        padding-bottom: 8px;
+        margin-bottom: 7px;
+      }
+      .lab-nav-btn {
+        width: 31px;
+        height: 32px;
+        font-size: 0.64rem;
+        border-radius: 8px;
+      }
+      .lab-nav-group { gap: 3px; }
       .mood-bar { gap: 4px; }
       .mood-btn {
         padding: 6px 3px;
@@ -479,9 +593,21 @@
         white-space: nowrap;
       }
       .slider-head { font-size: 0.56rem; letter-spacing: 0.05em; }
-      .dock-footer { gap: 6px; }
-      .hint-text { font-size: 0.50rem; line-height: 1.35; }
-      .sonar-btn { padding: 6px 10px; font-size: 0.56rem; }
+      .sonar-btn { padding: 6px 8px; font-size: 0.54rem; border-radius: 8px; }
+      .drawer-toggle-btn { padding: 6px 8px; font-size: 0.54rem; border-radius: 8px; }
+    }
+
+    @media (max-width: 340px) {
+      .lab-nav-btn {
+        width: 28px;
+        height: 30px;
+        font-size: 0.60rem;
+      }
+      .sonar-btn,
+      .drawer-toggle-btn {
+        padding: 5px 7px;
+        font-size: 0.50rem;
+      }
     }
   </style>
 </head>
@@ -518,32 +644,47 @@
     </header>
 
     <footer class="hud-bottom">
-      <section class="controls-dock" aria-label="SDF Cavern and Sonar Controls">
-        <div class="mood-bar" role="group" aria-label="Depth Fog Tint Presets">
-          <button class="mood-btn active" type="button" data-mood="sunlit">Sunlit Trench</button>
-          <button class="mood-btn" type="button" data-mood="midnight">Midnight Abyss</button>
-          <button class="mood-btn" type="button" data-mood="biolum">Bioluminescent</button>
-        </div>
-
-        <div class="slider-group">
-          <div class="slider-head">
-            <label for="warp-slider">Gyroid Warp / Organic Scale</label>
-            <span class="slider-val" id="warp-val">45%</span>
+      <section id="controls-dock" class="controls-dock" aria-label="SDF Cavern and Sonar Controls">
+        <div class="drawer-body">
+          <div class="mood-bar" role="group" aria-label="Depth Fog Tint Presets">
+            <button class="mood-btn active" type="button" data-mood="sunlit">Sunlit Trench</button>
+            <button class="mood-btn" type="button" data-mood="midnight">Midnight Abyss</button>
+            <button class="mood-btn" type="button" data-mood="biolum">Bioluminescent</button>
           </div>
-          <input id="warp-slider" type="range" min="0" max="1" step="0.01" value="0.45" />
-        </div>
 
-        <div class="slider-group">
-          <div class="slider-head">
-            <label for="flood-slider">Floodlight Intensity</label>
-            <span class="slider-val" id="flood-val">115%</span>
+          <div class="slider-group">
+            <div class="slider-head">
+              <label for="warp-slider">Gyroid Warp / Organic Scale</label>
+              <span class="slider-val" id="warp-val">45%</span>
+            </div>
+            <input id="warp-slider" type="range" min="0" max="1" step="0.01" value="0.45" />
           </div>
-          <input id="flood-slider" type="range" min="0" max="1.8" step="0.02" value="1.15" />
+
+          <div class="slider-group">
+            <div class="slider-head">
+              <label for="flood-slider">Floodlight Intensity</label>
+              <span class="slider-val" id="flood-val">115%</span>
+            </div>
+            <input id="flood-slider" type="range" min="0" max="1.8" step="0.02" value="1.15" />
+          </div>
+
+          <div class="dock-footer">
+            <span class="hint-text">CLICK / SPACE SONAR · MOVE AIM LIGHTS · DRAG LOOK · H HIDE</span>
+            <button id="btn-sonar" class="sonar-btn" type="button">Sonar Pulse</button>
+          </div>
         </div>
 
-        <div class="dock-footer">
-          <span class="hint-text">CLICK / SPACE SONAR · MOVE AIM LIGHTS · DRAG LOOK · H HIDE</span>
-          <button id="btn-sonar" class="sonar-btn" type="button">Sonar Pulse</button>
+        <div class="mobile-dock-bar">
+          <div class="lab-nav-group" role="group" aria-label="Cavern Touch Navigation">
+            <button id="lab-nav-left" class="lab-nav-btn" data-lab-nav="left" type="button" aria-label="Steer Left">◀</button>
+            <button id="lab-nav-fwd" class="lab-nav-btn" data-lab-nav="forward" type="button" aria-label="Fly Forward">▲</button>
+            <button id="lab-nav-back" class="lab-nav-btn" data-lab-nav="back" type="button" aria-label="Reverse">▼</button>
+            <button id="lab-nav-right" class="lab-nav-btn" data-lab-nav="right" type="button" aria-label="Steer Right">▶</button>
+          </div>
+          <div class="mobile-dock-actions">
+            <button id="btn-sonar-mobile" class="sonar-btn" type="button">Sonar</button>
+            <button id="btn-drawer-toggle" class="drawer-toggle-btn" type="button" aria-expanded="false">Controls ▴</button>
+          </div>
         </div>
       </section>
 

@@ -297,6 +297,7 @@
       letter-spacing: 0.08em;
       color: var(--emerald);
       text-transform: uppercase;
+      text-align: center;
     }
     #callout-banner[data-accent="crimson"] .co-sub { color: #ff8a80; }
     #callout-banner[data-accent="amber"] .co-sub { color: var(--amber); }
@@ -339,6 +340,13 @@
       transform: scaleX(0);
     }
 
+    .hud-lower {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      width: 100%;
+    }
+
     /* Bottom Telemetry Deck */
     .hud-bottom {
       display: flex;
@@ -346,6 +354,118 @@
       justify-content: space-between;
       gap: 16px;
       flex-wrap: wrap;
+    }
+
+    /* Ergonomic Multi-Touch Mobile Controls (visible ONLY during active gameplay on touch/narrow viewports) */
+    #touch-controls {
+      display: none;
+      width: 100%;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 10px;
+      pointer-events: none;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    .tc-group {
+      display: flex;
+      align-items: flex-end;
+      gap: 8px;
+      pointer-events: auto;
+      touch-action: none;
+    }
+    .tc-trim-col {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .tc-btn {
+      appearance: none;
+      -webkit-tap-highlight-color: transparent;
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 1px;
+      border-radius: 14px;
+      background: rgba(7, 15, 25, 0.72);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(180, 224, 245, 0.28);
+      color: var(--ink);
+      font-family: var(--mono);
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      cursor: pointer;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+      transition: transform 0.08s ease, background 0.1s ease, border-color 0.1s ease, box-shadow 0.1s ease;
+    }
+    .tc-btn.tc-steer {
+      width: 56px;
+      height: 56px;
+      font-size: 1.05rem;
+    }
+    .tc-btn.tc-trim {
+      width: 62px;
+      height: 26px;
+      border-radius: 9px;
+      font-size: 0.56rem;
+      color: var(--muted);
+    }
+    .tc-btn.tc-boost {
+      width: 82px;
+      height: 57px;
+      font-size: 0.68rem;
+      border-color: rgba(59, 232, 196, 0.52);
+      background: linear-gradient(155deg, rgba(16, 48, 56, 0.82), rgba(7, 18, 28, 0.82));
+      color: var(--emerald);
+      box-shadow: 0 6px 20px rgba(59, 232, 196, 0.16);
+    }
+    .tc-btn .tc-sub {
+      font-size: 0.48rem;
+      font-weight: 500;
+      opacity: 0.78;
+      letter-spacing: 0.08em;
+    }
+    .tc-btn.pressed {
+      transform: scale(0.95);
+      background: rgba(59, 232, 196, 0.28);
+      border-color: var(--emerald);
+      color: #ffffff;
+      box-shadow: 0 0 18px rgba(59, 232, 196, 0.45);
+    }
+    .tc-btn.tc-boost.pressed {
+      background: linear-gradient(155deg, rgba(59, 232, 196, 0.52), rgba(40, 200, 255, 0.42));
+      border-color: #aefcf0;
+      box-shadow: 0 0 24px rgba(59, 232, 196, 0.65);
+    }
+
+    .touch-hint-strip {
+      display: none;
+      font-family: var(--mono);
+      font-size: 0.62rem;
+      letter-spacing: 0.06em;
+      color: var(--emerald);
+      opacity: 0.88;
+    }
+
+    @media (pointer: coarse), (max-width: 900px) {
+      #hud-root.is-playing #touch-controls {
+        display: flex;
+      }
+      .kb-hint {
+        display: none;
+      }
+      .keys-strip {
+        display: none;
+      }
+      .touch-hint-strip {
+        display: block;
+      }
     }
 
     .stat-card {
@@ -726,9 +846,30 @@
       .hero-title span { font-size: 0.68rem; letter-spacing: 0.22em; margin-top: 5px; }
       .hero-copy { font-size: 0.78rem; line-height: 1.46; }
       .primary-btn { padding: 10px 20px; font-size: 0.72rem; letter-spacing: 0.11em; }
+      .co-main { font-size: 0.76rem; }
+      .co-sub { font-size: 0.56rem; letter-spacing: 0.05em; }
+      #callout-banner { padding: 7px 12px; max-width: calc(100vw - 16px); }
+      .hud-lower { gap: 7px; }
+      .tc-btn.tc-steer { width: 50px; height: 50px; font-size: 0.96rem; border-radius: 12px; }
+      .tc-btn.tc-trim { width: 56px; height: 24px; font-size: 0.52rem; }
+      .tc-btn.tc-boost { width: 74px; height: 53px; font-size: 0.62rem; border-radius: 12px; }
+      .tc-group { gap: 6px; }
+      .tc-trim-col { gap: 4px; }
       .debrief-grid { gap: 7px; }
       .db-cell { padding: 8px 9px; }
       .db-cell .v { font-size: 0.92rem; }
+    }
+
+    @media (max-width: 350px) {
+      #hud-root { padding: max(7px, env(safe-area-inset-top)) 6px max(8px, env(safe-area-inset-bottom)); }
+      .pill { padding: 4px 6px; font-size: 0.51rem; }
+      .compass-bar { width: calc(100vw - 12px); height: 24px; padding: 0 8px; }
+      .clock-strip { max-width: calc(100vw - 12px); padding: 3px 8px; gap: 6px; }
+      .hud-lower { gap: 6px; }
+      .tc-group { gap: 5px; }
+      .tc-btn.tc-steer { width: 46px; height: 48px; font-size: 0.9rem; border-radius: 11px; }
+      .tc-btn.tc-trim { width: 52px; height: 23px; font-size: 0.49rem; }
+      .tc-btn.tc-boost { width: 68px; height: 50px; font-size: 0.58rem; border-radius: 11px; }
     }
   </style>
 </head>
@@ -758,9 +899,9 @@
       </div>
 
       <div class="top-right">
-        <button class="pill" id="btn-cam" type="button">CAM: CHASE [C]</button>
-        <button class="pill active" id="btn-mute" type="button">AUDIO: ON [M]</button>
-        <button class="pill" id="btn-hud" type="button">HUD [H]</button>
+        <button class="pill" id="btn-cam" type="button">CAM: CHASE<span class="kb-hint"> [C]</span></button>
+        <button class="pill active" id="btn-mute" type="button">AUDIO: ON<span class="kb-hint"> [M]</span></button>
+        <button class="pill" id="btn-hud" type="button">HUD<span class="kb-hint"> [H]</span></button>
       </div>
     </header>
 
@@ -772,36 +913,52 @@
       </div>
     </div>
 
-    <footer class="hud-bottom">
-      <div class="stat-card">
-        <div class="stat-col">
-          <span class="stat-label">Score</span>
-          <span class="stat-val" id="hud-score">0</span>
-        </div>
-        <div class="stat-col">
-          <span class="stat-label">Rescues</span>
-          <span class="stat-val rescue" id="hud-rescues">0</span>
-        </div>
-        <div class="stat-col">
-          <span class="stat-label">Chain</span>
-          <span class="stat-val emerald" id="hud-mult">1.0×</span>
-        </div>
-      </div>
-
-      <div class="speed-card">
-        <div class="speed-top">
-          <div class="speed-num">
-            <span id="hud-speed">46</span>
-            <span class="speed-unit">KTS</span>
+    <div class="hud-lower">
+      <footer class="hud-bottom">
+        <div class="stat-card">
+          <div class="stat-col">
+            <span class="stat-label">Score</span>
+            <span class="stat-val" id="hud-score">0</span>
           </div>
-          <span id="hud-foil" data-state="foil">FOILBORN</span>
+          <div class="stat-col">
+            <span class="stat-label">Rescues</span>
+            <span class="stat-val rescue" id="hud-rescues">0</span>
+          </div>
+          <div class="stat-col">
+            <span class="stat-label">Chain</span>
+            <span class="stat-val emerald" id="hud-mult">1.0×</span>
+          </div>
         </div>
-        <div class="boost-row">
-          <span class="boost-label">Surge [Shift]</span>
-          <div class="boost-track"><div id="boost-fill"></div></div>
+
+        <div class="speed-card">
+          <div class="speed-top">
+            <div class="speed-num">
+              <span id="hud-speed">46</span>
+              <span class="speed-unit">KTS</span>
+            </div>
+            <span id="hud-foil" data-state="foil">FOILBORN</span>
+          </div>
+          <div class="boost-row">
+            <span class="boost-label">Surge<span class="kb-hint"> [Shift]</span></span>
+            <div class="boost-track"><div id="boost-fill"></div></div>
+          </div>
+        </div>
+      </footer>
+
+      <div id="touch-controls" role="group" aria-label="Touch Hydrofoil Controls">
+        <div class="tc-group">
+          <button class="tc-btn tc-steer" id="tc-left" data-tc="left" type="button" aria-label="Steer Port">◀<span class="tc-sub">PORT</span></button>
+          <button class="tc-btn tc-steer" id="tc-right" data-tc="right" type="button" aria-label="Steer Starboard">▶<span class="tc-sub">STBD</span></button>
+        </div>
+        <div class="tc-group">
+          <div class="tc-trim-col">
+            <button class="tc-btn tc-trim" id="tc-up" data-tc="up" type="button" aria-label="Throttle and Trim Up">▲ TRIM</button>
+            <button class="tc-btn tc-trim" id="tc-down" data-tc="down" type="button" aria-label="Tuck Bow Down">▼ TUCK</button>
+          </div>
+          <button class="tc-btn tc-boost" id="tc-boost" data-tc="boost" type="button" aria-label="Foil Surge Boost">SURGE<span class="tc-sub">FOIL BOOST</span></button>
         </div>
       </div>
-    </footer>
+    </div>
   </div>
 
   <!-- Instant-Boot Live Attract Title Overlay -->
@@ -816,6 +973,7 @@
         Pilot SAR-12 across 6-meter backlit Gerstner swells. Launch off emerald crests, pitch-match down-slopes for chain multipliers, dodge lightning-lit cargo containers, and winch SOS flares aboard before the squall closes.
       </p>
       <button class="primary-btn" id="btn-start" type="button">Take Command</button>
+      <div class="touch-hint-strip">TOUCH RUDDER · FOIL TRIM · SURGE BOOST · COCKPIT CAM</div>
       <div class="keys-strip">
         <span><kbd>WASD</kbd> / <kbd>Arrows</kbd> Steer &amp; Trim</span>
         <span><kbd>Shift</kbd> Surge Boost</span>

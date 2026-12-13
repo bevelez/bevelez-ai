@@ -268,6 +268,33 @@ function safeExitPointerLock() {
   }
 }
 
+function isCompactHud() {
+  return window.innerWidth <= 480;
+}
+
+function syncToolbarLabels() {
+  const compact = isCompactHud();
+  const isCockpit = cameraMode === 'cockpit';
+  const cfg = FLOOD_LEVELS[floodLevelIdx];
+  if (btnCam) {
+    btnCam.textContent = compact
+      ? (isCockpit ? 'CAM: COCKPIT' : 'CAM: PROBE')
+      : (isCockpit ? 'CAM: COCKPIT [C]' : 'CAM: PROBE [C]');
+  }
+  if (btnLights) {
+    btnLights.textContent = compact ? `LAMP: ${cfg.label}` : `LIGHTS: ${cfg.label} [L]`;
+  }
+  const touchLightsLbl = document.getElementById('touch-lights-lbl');
+  if (touchLightsLbl) touchLightsLbl.textContent = cfg.label;
+  if (btnMute) {
+    btnMute.textContent = compact
+      ? (audio.isMuted() ? 'SFX: OFF' : 'SFX: ON')
+      : (audio.isMuted() ? 'AUDIO: OFF [M]' : 'AUDIO: ON [M]');
+  }
+  if (btnRestartTop) btnRestartTop.textContent = compact ? '↺' : '↺ [R]';
+  if (btnHideHud) btnHideHud.textContent = compact ? 'HUD' : 'HUD [H]';
+}
+
 function setCameraMode(mode) {
   cameraMode = mode;
   const isCockpit = mode === 'cockpit';
@@ -283,14 +310,14 @@ function setCameraMode(mode) {
   post.opticsPass.uniforms.uGlassDistort.value = isCockpit ? 0.088 : 0.022;
   post.opticsPass.uniforms.uCondensation.value = isCockpit ? 0.52 : 0.12;
   if (reticleEl) reticleEl.style.opacity = isCockpit ? '1' : '0.45';
-  if (btnCam) btnCam.textContent = isCockpit ? 'CAM: COCKPIT [C]' : 'CAM: PROBE [C]';
+  syncToolbarLabels();
 }
 
 function setFloodLevel(idx, playSound = true) {
   floodLevelIdx = ((idx % FLOOD_LEVELS.length) + FLOOD_LEVELS.length) % FLOOD_LEVELS.length;
   const cfg = FLOOD_LEVELS[floodLevelIdx];
   if (hudLightState) hudLightState.textContent = cfg.label;
-  if (btnLights) btnLights.textContent = `LIGHTS: ${cfg.label} [L]`;
+  syncToolbarLabels();
   if (playSound) {
     audio.playLampToggle(floodLevelIdx);
     showToast(
@@ -370,9 +397,10 @@ function startDive(requestLock = true) {
   }
 
   gameState = 'playing';
+  hudRoot?.classList.add('active-dive');
   launchBanner?.classList.add('hidden');
   finishOverlay?.classList.remove('visible');
-  if (requestLock) safeRequestPointerLock(renderer.domElement);
+  if (requestLock && !isMobileDevice) safeRequestPointerLock(renderer.domElement);
 
   // Immediately fire a crisp initial orientation sonar wave as player takes command!
   triggerActiveSonar(true, true);
@@ -417,12 +445,14 @@ function resetRun(autoStart = true) {
 
   if (autoStart) {
     gameState = 'playing';
+    hudRoot?.classList.add('active-dive');
     launchBanner?.classList.add('hidden');
-    safeRequestPointerLock(renderer.domElement);
+    if (!isMobileDevice) safeRequestPointerLock(renderer.domElement);
     triggerActiveSonar(true, true);
     showToast('NEW DIVE INITIATED — DESCEND INTO THE TRENCH', 'cyan', 2400);
   } else {
     gameState = 'attract';
+    hudRoot?.classList.remove('active-dive');
     launchBanner?.classList.remove('hidden');
   }
 }
@@ -430,6 +460,8 @@ function resetRun(autoStart = true) {
 function endRun(victory, reason = '') {
   if (gameState !== 'playing') return;
   gameState = victory ? 'victory' : 'failed';
+  hudRoot?.classList.remove('active-dive');
+  clearTouchControls();
   safeExitPointerLock();
 
   if (victory) {
@@ -479,9 +511,23 @@ function formatTime(sec) {
 // ----------------------------------------------------------------------------
 
 const keys = new Set();
-let isDragging = false;
+const touchControls = {
+  forward: false,
+  back: false,
+  left: false,
+  right: false,
+  ascend: false,
+  dive: false,
+};
+let lookPointerId = null;
 let lastMouseX = 0;
 let lastMouseY = 0;
+
+function clearTouchControls() {
+  for (const k of Object.keys(touchControls)) touchControls[k] = false;
+  document.querySelectorAll('#touch-controls .touch-btn.pressed').forEach((b) => b.classList.remove('pressed'));
+  lookPointerId = null;
+}
 
 btnDive?.addEventListener('click', () => startDive(true));
 btnRetry?.addEventListener('click', () => resetRun(true));
@@ -493,27 +539,85 @@ btnLights?.addEventListener('click', () => setFloodLevel(floodLevelIdx - 1, true
 btnMute?.addEventListener('click', () => {
   audio.unlock();
   audio.setMuted(!audio.isMuted());
-  btnMute.textContent = audio.isMuted() ? 'AUDIO: OFF [M]' : 'AUDIO: ON [M]';
+  syncToolbarLabels();
+});
+
+// Multi-touch Pointer Events for D-Pad & Ascend/Dive hold buttons
+document.querySelectorAll('[data-hadal-hold]').forEach((btn) => {
+  const action = btn.getAttribute('data-hadal-hold');
+  const activeIds = new Set();
+  const release = (e) => {
+    if (e && e.pointerId !== undefined) activeIds.delete(e.pointerId);
+    else activeIds.clear();
+    if (activeIds.size === 0) {
+      touchControls[action] = false;
+      btn.classList.remove('pressed');
+    }
+  };
+  btn.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    audio.unlock();
+    if (gameState !== 'playing') return;
+    activeIds.add(e.pointerId);
+    touchControls[action] = true;
+    btn.classList.add('pressed');
+    try { btn.setPointerCapture(e.pointerId); } catch {}
+  });
+  btn.addEventListener('pointerup', release);
+  btn.addEventListener('pointercancel', release);
+  btn.addEventListener('lostpointercapture', release);
+});
+
+// Tap buttons for Sonar Ping & Floodlight Dimmer
+document.querySelectorAll('[data-hadal-tap]').forEach((btn) => {
+  const action = btn.getAttribute('data-hadal-tap');
+  btn.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    audio.unlock();
+    if (gameState !== 'playing') return;
+    btn.classList.add('pressed');
+    if (action === 'sonar') {
+      triggerActiveSonar(true, false);
+    } else if (action === 'lights') {
+      setFloodLevel(floodLevelIdx - 1, true);
+    }
+  });
+  const unpress = () => btn.classList.remove('pressed');
+  btn.addEventListener('pointerup', unpress);
+  btn.addEventListener('pointercancel', unpress);
+  btn.addEventListener('pointerleave', unpress);
+});
+
+window.addEventListener('blur', () => {
+  keys.clear();
+  clearTouchControls();
 });
 
 renderer.domElement.addEventListener('pointerdown', (e) => {
   audio.unlock();
   if (gameState === 'attract') {
-    startDive(true);
+    startDive(e.pointerType === 'mouse');
     return;
   }
   if (gameState === 'playing') {
-    if (document.pointerLockElement !== renderer.domElement) {
+    if (e.pointerType === 'mouse' && document.pointerLockElement !== renderer.domElement) {
       safeRequestPointerLock(renderer.domElement);
     }
-    isDragging = true;
-    lastMouseX = e.clientX;
-    lastMouseY = e.clientY;
+    if (lookPointerId === null) {
+      lookPointerId = e.pointerId;
+      lastMouseX = e.clientX;
+      lastMouseY = e.clientY;
+    }
   }
 });
 
-window.addEventListener('pointerup', () => {
-  isDragging = false;
+window.addEventListener('pointerup', (e) => {
+  if (e.pointerId === lookPointerId) lookPointerId = null;
+});
+window.addEventListener('pointercancel', (e) => {
+  if (e.pointerId === lookPointerId) lookPointerId = null;
 });
 
 window.addEventListener('mousemove', (e) => {
@@ -525,13 +629,19 @@ window.addEventListener('mousemove', (e) => {
     subPitch = THREE.MathUtils.clamp(subPitch - dy * 0.0022, -1.32, 1.32);
     yawVel = -dx * 0.08;
     pitchVel = -dy * 0.08;
-  } else if (isDragging) {
+  }
+});
+
+window.addEventListener('pointermove', (e) => {
+  if (gameState !== 'playing') return;
+  if (document.pointerLockElement === renderer.domElement) return;
+  if (lookPointerId !== null && e.pointerId === lookPointerId) {
     const dx = e.clientX - lastMouseX;
     const dy = e.clientY - lastMouseY;
     lastMouseX = e.clientX;
     lastMouseY = e.clientY;
-    subYaw -= dx * 0.0042;
-    subPitch = THREE.MathUtils.clamp(subPitch - dy * 0.0038, -1.32, 1.32);
+    subYaw -= dx * 0.0046;
+    subPitch = THREE.MathUtils.clamp(subPitch - dy * 0.0040, -1.32, 1.32);
     yawVel = -dx * 0.1;
     pitchVel = -dy * 0.1;
   }
@@ -563,7 +673,7 @@ window.addEventListener('keydown', (e) => {
   } else if (code === 'KeyM') {
     audio.unlock();
     audio.setMuted(!audio.isMuted());
-    if (btnMute) btnMute.textContent = audio.isMuted() ? 'AUDIO: OFF [M]' : 'AUDIO: ON [M]';
+    syncToolbarLabels();
   } else if (code === 'KeyR') {
     resetRun(true);
   }
@@ -581,6 +691,7 @@ window.addEventListener('resize', () => {
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, maxDpr));
   renderer.setSize(w, h);
   post.setSize(w, h);
+  syncToolbarLabels();
 });
 
 // ----------------------------------------------------------------------------
@@ -611,10 +722,12 @@ function projectMarker(worldPos, el, distEl, distMeters, opacity) {
 
   if (!inFront) {
     sx = window.innerWidth - sx;
-    sy = window.innerHeight - 44;
+    sy = window.innerHeight - (window.innerWidth <= 860 ? 220 : 44);
   }
+  const topPad = window.innerWidth <= 860 ? 132 : 72;
+  const botPad = window.innerWidth <= 860 ? 220 : 84;
   sx = THREE.MathUtils.clamp(sx, 36, window.innerWidth - 36);
-  sy = THREE.MathUtils.clamp(sy, 72, window.innerHeight - 84);
+  sy = THREE.MathUtils.clamp(sy, topPad, Math.max(topPad + 20, window.innerHeight - botPad));
 
   el.style.transform = `translate3d(${sx.toFixed(1)}px, ${sy.toFixed(1)}px, 0)`;
   el.style.opacity = opacity.toFixed(2);
@@ -687,9 +800,9 @@ function animate(now) {
     tmpRight.set(1, 0, 0).applyQuaternion(subQuat);
     tmpUp.set(0, 1, 0);
 
-    const fIn = (keys.has('KeyW') ? 1 : 0) - (keys.has('KeyS') ? 1 : 0);
-    const rIn = (keys.has('KeyD') ? 1 : 0) - (keys.has('KeyA') ? 1 : 0);
-    const uIn = (keys.has('KeyQ') ? 1 : 0) - (keys.has('KeyE') ? 1 : 0);
+    const fIn = (keys.has('KeyW') || touchControls.forward ? 1 : 0) - (keys.has('KeyS') || touchControls.back ? 1 : 0);
+    const rIn = (keys.has('KeyD') || touchControls.right ? 1 : 0) - (keys.has('KeyA') || touchControls.left ? 1 : 0);
+    const uIn = (keys.has('KeyQ') || touchControls.ascend ? 1 : 0) - (keys.has('KeyE') || touchControls.dive ? 1 : 0);
     const boosting = keys.has('ShiftLeft') || keys.has('ShiftRight');
 
     const thrustMul = boosting ? 30.0 : 21.5;
@@ -976,19 +1089,45 @@ function animate(now) {
   }
   if (hudHullVal) hudHullVal.textContent = `${Math.round(hull * 100)}%`;
   if (hudSonarStatus) {
-    hudSonarStatus.textContent = sonarCooldown > 0.05 ? `RECHARGING` : `READY [SPACE]`;
+    hudSonarStatus.textContent = sonarCooldown > 0.05
+      ? (isCompactHud() ? 'COOL' : 'RECHARGING')
+      : (isCompactHud() ? 'READY' : 'READY [SPACE]');
     hudSonarStatus.classList.toggle('ready', sonarCooldown <= 0.05);
   }
   if (hudThreatBanner) {
+    hudThreatBanner.textContent = isCompactHud()
+      ? '⚠ ABYSSAL CONTACT — DIM LAMPS'
+      : '⚠ ABYSSAL CONTACT DETECTED — DIM LIGHTS [L]';
     hudThreatBanner.classList.toggle('visible', threatLevel > 0.32 && gameState === 'playing');
   }
 
   post.composer.render();
 }
 
+// Lightweight read-only QA inspection handle
+window.__HADAL__ = {
+  getState: () => ({
+    gameState,
+    cameraMode,
+    pos: { x: +subPos.x.toFixed(3), y: +subPos.y.toFixed(3), z: +subPos.z.toFixed(3) },
+    vel: { x: +subVel.x.toFixed(3), y: +subVel.y.toFixed(3), z: +subVel.z.toFixed(3) },
+    speed: +subVel.length().toFixed(3),
+    yaw: +subYaw.toFixed(4),
+    pitch: +subPitch.toFixed(4),
+    depth: getDepthMeters(subPos.y),
+    battery: +battery.toFixed(3),
+    hull: +hull.toFixed(3),
+    totalPings,
+    activeWaves: cavern.getActiveWaveCount(),
+    floodLevel: FLOOD_LEVELS[floodLevelIdx].label,
+    hudHidden,
+  }),
+};
+
 // Start in external bathyscaphe Probe view (toggles cleanly with [C] into pressurized Cockpit view!)
 setCameraMode('probe');
 setFloodLevel(2, false);
+syncToolbarLabels();
 // Initialize camera cleanly on Frame 0 at the 3/4 side-bow cathedral chasm pose
 camera.position.set(SPAWN_POS.x + 5.2, SPAWN_POS.y + 0.6, SPAWN_POS.z - 2.2);
 camera.lookAt(SPAWN_POS.x - 1.2, SPAWN_POS.y - 1.5, SPAWN_POS.z - 6.0);

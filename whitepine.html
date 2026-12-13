@@ -478,8 +478,14 @@
 
     #attract-overlay.hidden {
       opacity: 0;
+      visibility: hidden;
       pointer-events: none;
       transform: translateY(14px);
+    }
+
+    #attract-overlay.hidden *,
+    #debrief-overlay.hidden * {
+      pointer-events: none !important;
     }
 
     .attract-card {
@@ -579,6 +585,7 @@
 
     #debrief-overlay.hidden {
       opacity: 0;
+      visibility: hidden;
       pointer-events: none;
     }
 
@@ -663,6 +670,21 @@
       flex-wrap: wrap;
     }
 
+    #btn-show-hud {
+      position: fixed;
+      top: max(10px, env(safe-area-inset-top));
+      right: 10px;
+      z-index: 26;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease;
+    }
+
+    #btn-show-hud.visible {
+      opacity: 0.9;
+      pointer-events: auto;
+    }
+
     /* Mobile Touch Controls */
     .touch-controls {
       display: none;
@@ -672,21 +694,25 @@
       right: 16px;
       z-index: 15;
       justify-content: space-between;
+      align-items: flex-end;
       pointer-events: none;
+      touch-action: none;
     }
 
     .touch-group {
       display: flex;
       gap: 10px;
       pointer-events: auto;
+      touch-action: none;
     }
 
     .touch-btn {
-      width: 58px;
-      height: 58px;
-      border-radius: 50%;
-      background: rgba(11, 20, 34, 0.64);
-      border: 1px solid rgba(208, 228, 250, 0.34);
+      appearance: none;
+      width: 56px;
+      height: 56px;
+      border-radius: 15px;
+      background: rgba(11, 20, 34, 0.72);
+      border: 1px solid rgba(208, 228, 250, 0.36);
       color: var(--ink);
       font-family: var(--mono);
       font-size: 11px;
@@ -696,6 +722,42 @@
       justify-content: center;
       backdrop-filter: blur(8px);
       -webkit-backdrop-filter: blur(8px);
+      cursor: pointer;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+      box-shadow: 0 5px 16px rgba(4, 10, 20, 0.45);
+      transition: background 0.1s ease, border-color 0.1s ease, transform 0.08s ease;
+    }
+
+    .touch-btn.drift-btn {
+      border-color: rgba(109, 226, 255, 0.52);
+      color: #b8f1ff;
+    }
+
+    .touch-btn.gas-btn {
+      border-color: rgba(255, 190, 110, 0.56);
+      background: rgba(30, 26, 28, 0.76);
+      color: #ffe8c8;
+    }
+
+    .touch-btn.turbo-btn {
+      border-color: rgba(255, 107, 34, 0.72);
+      background: linear-gradient(145deg, rgba(84, 34, 16, 0.84), rgba(22, 16, 26, 0.82));
+      color: #ffd5b0;
+    }
+
+    .touch-btn.pressed {
+      background: rgba(255, 134, 56, 0.42);
+      border-color: #ffffff;
+      color: #ffffff;
+      transform: scale(0.94);
+    }
+
+    .touch-btn.drift-btn.pressed {
+      background: rgba(109, 226, 255, 0.36);
+      border-color: #d8f8ff;
     }
 
     @media (pointer: coarse), (max-width: 780px) {
@@ -712,29 +774,56 @@
         right: 12px;
       }
       .touch-btn {
-        width: 52px;
-        height: 52px;
+        width: 50px;
+        height: 50px;
         font-size: 10px;
+        border-radius: 13px;
       }
       .hud-top {
-        grid-template-columns: 1fr;
+        display: grid;
+        grid-template-columns: auto 1fr;
+        align-items: center;
         gap: 6px;
+      }
+      .top-left {
+        grid-column: 1;
+        grid-row: 1;
+        justify-content: flex-start;
+        flex-wrap: nowrap;
+        gap: 5px;
+      }
+      .top-right {
+        grid-column: 2;
+        grid-row: 1;
+        justify-content: flex-end;
+        flex-wrap: nowrap;
+        gap: 4px;
+      }
+      .hud-center {
+        grid-column: 1 / -1;
+        grid-row: 2;
+        gap: 5px;
+      }
+      #hud-root.playing-mode .tape-tag {
+        display: none;
       }
       #hud-root.attract-mode .hud-center {
         display: none;
       }
-      #hud-root.attract-mode ~ .touch-controls {
+      #hud-root:not(.playing-mode) ~ .touch-controls,
+      #hud-root.hud-hidden ~ .touch-controls {
         display: none;
-      }
-      .top-left,
-      .top-right {
-        justify-content: flex-start;
-        gap: 5px;
       }
       .pill, .tape-tag, #surface-tag {
         padding: 5px 8px;
         font-size: 9px;
         letter-spacing: 0.05em;
+        white-space: nowrap;
+      }
+      #surface-tag {
+        max-width: 110px;
+        overflow: hidden;
+        text-overflow: ellipsis;
       }
       .t-cell {
         padding: 5px 10px;
@@ -744,12 +833,15 @@
         font-size: 18px;
       }
       #callout-box {
-        top: 196px;
+        top: 132px;
         max-width: calc(100vw - 24px);
         padding: 6px 14px;
       }
       #callout-title {
-        font-size: 16px;
+        font-size: 15px;
+      }
+      #callout-sub {
+        font-size: 9px;
       }
       #attract-overlay {
         padding: 12px 12px max(16px, env(safe-area-inset-bottom));
@@ -769,12 +861,15 @@
         display: none;
       }
       .hud-bottom {
-        margin-bottom: 68px;
+        margin-bottom: 64px;
         justify-content: flex-end;
       }
       .speedo-card {
         padding: 8px 12px;
-        min-width: 148px;
+        min-width: 144px;
+      }
+      .boost-key-hint {
+        display: none;
       }
       #speed-val {
         font-size: 28px;
@@ -793,34 +888,47 @@
         padding: max(8px, env(safe-area-inset-top)) 8px max(10px, env(safe-area-inset-bottom));
       }
       .hud-top {
-        gap: 5px;
+        gap: 5px 4px;
       }
       .top-left,
       .top-right {
-        gap: 4px;
+        gap: 3px;
       }
       .pill, .tape-tag, #surface-tag {
-        padding: 4px 7px;
+        padding: 4px 6px;
         font-size: 8.5px;
-        letter-spacing: 0.04em;
+        letter-spacing: 0.03em;
+      }
+      #surface-tag {
+        max-width: 78px;
       }
       .telemetry-bar {
         max-width: 100%;
       }
       .t-cell {
-        padding: 4px 8px;
+        padding: 4px 9px;
         min-width: 68px;
       }
       .t-label {
-        font-size: 8px;
+        font-size: 7.5px;
       }
       .t-val {
         font-size: 16px;
       }
       .gate-pill {
-        font-size: 9px;
+        font-size: 8.5px;
         padding: 3px 9px;
-        gap: 6px;
+        gap: 5px;
+      }
+      #callout-box {
+        top: 118px;
+        padding: 5px 12px;
+      }
+      #callout-title {
+        font-size: 14px;
+      }
+      #callout-sub {
+        font-size: 8.5px;
       }
       #attract-overlay {
         padding: 10px 8px max(12px, env(safe-area-inset-bottom));
@@ -847,11 +955,11 @@
         font-size: 14px;
       }
       .hud-bottom {
-        margin-bottom: 62px;
+        margin-bottom: 58px;
       }
       .speedo-card {
         padding: 7px 10px;
-        min-width: 132px;
+        min-width: 128px;
       }
       #speed-val {
         font-size: 24px;
@@ -862,12 +970,13 @@
         bottom: max(10px, env(safe-area-inset-bottom));
       }
       .touch-group {
-        gap: 6px;
+        gap: 5px;
       }
       .touch-btn {
         width: 46px;
         height: 46px;
         font-size: 9.5px;
+        border-radius: 11px;
       }
       .debrief-card {
         padding: 15px 13px;
@@ -882,16 +991,29 @@
         padding: max(8px, env(safe-area-inset-top)) 6px max(8px, env(safe-area-inset-bottom));
       }
       .pill, .tape-tag, #surface-tag {
-        padding: 4px 6px;
+        padding: 4px 5px;
         font-size: 8px;
+      }
+      #surface-tag {
+        display: none;
       }
       .attract-card {
         width: calc(100vw - 12px);
         padding: 11px 12px;
       }
+      .hud-bottom {
+        margin-bottom: 54px;
+      }
+      .touch-controls {
+        left: 6px;
+        right: 6px;
+      }
+      .touch-group {
+        gap: 4px;
+      }
       .touch-btn {
-        width: 42px;
-        height: 42px;
+        width: 44px;
+        height: 44px;
         font-size: 9px;
       }
     }
@@ -960,7 +1082,7 @@
         <div class="boost-row">
           <div class="boost-head">
             <span>TURBO SURGE</span>
-            <span>SHIFT</span>
+            <span class="boost-key-hint">SHIFT</span>
           </div>
           <div class="boost-track"><div id="boost-fill"></div></div>
         </div>
@@ -1030,15 +1152,19 @@
     </div>
   </section>
 
-  <!-- Touch Controls for Mobile -->
-  <div class="touch-controls">
-    <div class="touch-group">
-      <button id="touch-left" class="touch-btn" type="button">◀</button>
-      <button id="touch-right" class="touch-btn" type="button">▶</button>
+  <!-- Mobile Show HUD Recovery Pill -->
+  <button id="btn-show-hud" class="pill" type="button">HUD</button>
+
+  <!-- Touch Controls for Mobile (Active Gameplay Only) -->
+  <div id="touch-controls" class="touch-controls" aria-label="Snowmobile Touch Controls">
+    <div class="touch-group" role="group" aria-label="Carve Steering">
+      <button id="touch-left" class="touch-btn" type="button" aria-label="Steer Left">◀</button>
+      <button id="touch-right" class="touch-btn" type="button" aria-label="Steer Right">▶</button>
     </div>
-    <div class="touch-group">
-      <button id="touch-drift" class="touch-btn" type="button">CRV</button>
-      <button id="touch-turbo" class="touch-btn" type="button">TRB</button>
+    <div class="touch-group" role="group" aria-label="Drift, Throttle and Turbo">
+      <button id="touch-drift" class="touch-btn drift-btn" type="button" aria-label="Powder Drift">DRFT</button>
+      <button id="touch-gas" class="touch-btn gas-btn" type="button" aria-label="Throttle">GAS</button>
+      <button id="touch-turbo" class="touch-btn turbo-btn" type="button" aria-label="Turbo Surge">TRB</button>
     </div>
   </div>
 

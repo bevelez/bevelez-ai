@@ -298,6 +298,18 @@
       }
       .hairline-slider {
         width: 54px;
+        height: 22px;
+        background: linear-gradient(
+          to bottom,
+          transparent calc(50% - 0.5px),
+          rgba(237, 233, 224, 0.30) calc(50% - 0.5px),
+          rgba(237, 233, 224, 0.30) calc(50% + 0.5px),
+          transparent calc(50% + 0.5px)
+        );
+      }
+      .hairline-slider::-webkit-slider-thumb {
+        width: 11px;
+        height: 11px;
       }
     }
 
