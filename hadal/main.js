@@ -118,9 +118,9 @@ const buoys = createBreadcrumbBuoys(scene, 24);
 const leviathans = createLeviathans(scene);
 
 const post = createAbyssalComposer(renderer, scene, camera, {
-  bloomStrength: 0.28,
-  bloomRadius: 0.38,
-  bloomThreshold: 1.02,
+  bloomStrength: 0.22,
+  bloomRadius: 0.34,
+  bloomThreshold: 1.15,
   glassDistort: 0.088,
   condensation: 0.52,
 });
@@ -227,8 +227,15 @@ function setCameraMode(mode) {
   const isCockpit = mode === 'cockpit';
   cockpit.setVisible(isCockpit);
   probe.setVisible(!isCockpit);
-  post.opticsPass.uniforms.uGlassDistort.value = isCockpit ? 0.088 : 0.032;
-  post.opticsPass.uniforms.uCondensation.value = isCockpit ? 0.52 : 0.16;
+  // Align volumetric LED floodlight beams directly to the Blender bathyscaphe's bow lightbar in probe cam,
+  // or outside the pressurized cockpit frame in first-person cockpit cam!
+  if (isCockpit) {
+    floodCones.setEmitterOffsets(0.92, -0.34, -0.52);
+  } else {
+    floodCones.setEmitterOffsets(0.54, 0.56, -1.32);
+  }
+  post.opticsPass.uniforms.uGlassDistort.value = isCockpit ? 0.088 : 0.022;
+  post.opticsPass.uniforms.uCondensation.value = isCockpit ? 0.52 : 0.12;
   if (reticleEl) reticleEl.style.opacity = isCockpit ? '1' : '0.45';
   if (btnCam) btnCam.textContent = isCockpit ? 'CAM: COCKPIT [C]' : 'CAM: PROBE [C]';
 }
@@ -595,22 +602,22 @@ function animate(now) {
   let threatLevel = 0;
 
   if (gameState === 'attract') {
-    // Live Frame-0 cinematic drift descending gently through the sunlit caustic upper trench fissure!
+    // Live Frame-0 cinematic hover inside the open sunlit cathedral chasm looking down into the gyroid abyss!
     subPos.set(
-      Math.sin(elapsed * 0.24) * 3.1,
-      11.5 - Math.sin(elapsed * 0.16) * 4.2,
-      5.5 - Math.cos(elapsed * 0.18) * 2.8
+      Math.sin(elapsed * 0.22) * 1.8,
+      10.8 - Math.sin(elapsed * 0.16) * 2.2,
+      3.8 - Math.cos(elapsed * 0.18) * 1.6
     );
-    subYaw = Math.sin(elapsed * 0.21) * 0.34;
-    subPitch = -0.36 + Math.cos(elapsed * 0.19) * 0.08;
-    subEuler.set(subPitch, subYaw, Math.sin(elapsed * 0.24) * 0.04, 'YXZ');
+    subYaw = 0.42 + Math.sin(elapsed * 0.19) * 0.18;
+    subPitch = -0.26 + Math.cos(elapsed * 0.17) * 0.06;
+    subEuler.set(subPitch, subYaw, Math.sin(elapsed * 0.22) * 0.03, 'YXZ');
     subQuat.setFromEuler(subEuler);
 
     // Automatic periodic sonar contour pulses on Frame 0 so the cavern silhouette shines immediately
     attractSonarTimer -= dt;
     if (attractSonarTimer <= 0) {
       triggerActiveSonar(false, true);
-      attractSonarTimer = 5.8;
+      attractSonarTimer = 5.4;
     }
   } else if (gameState === 'playing') {
     diveTime += dt;
@@ -806,21 +813,39 @@ function animate(now) {
     camera.position.copy(subPos);
     camera.quaternion.copy(subQuat);
   } else {
-    // External chase cam trailing 6.8m behind & 1.65m above the bathyscaphe
-    tmpChasePos
-      .copy(subPos)
-      .addScaledVector(tmpForward, -6.8)
-      .addScaledVector(tmpUp, 1.65);
+    // External chase cam: heroic 3/4 side-bow framing during Frame-0 attract looking straight down the open
+    // deep-sea gyroid megacavern (showcasing acrylic dome, yellow titanium hull, manipulator arms & forward
+    // volumetric LED floodlights cutting across the abyss, cleanly ABOVE the lower launch banner!)
+    const isAttractProbe = gameState === 'attract';
+    if (isAttractProbe) {
+      tmpChasePos
+        .copy(subPos)
+        .addScaledVector(tmpForward, 1.35)
+        .addScaledVector(tmpRight, 5.25)
+        .addScaledVector(tmpUp, 1.05);
+    } else {
+      tmpChasePos
+        .copy(subPos)
+        .addScaledVector(tmpForward, -6.5)
+        .addScaledVector(tmpUp, 1.55);
+    }
 
-    // Pull chase camera closer if rock is directly behind the sub
+    // Pull chase camera closer if rock is directly behind the camera
     const dChase = mapSDF(tmpChasePos.x, tmpChasePos.y, tmpChasePos.z, cavern.params);
     if (dChase < 1.1) {
       calcSDFNormal(tmpChasePos.x, tmpChasePos.y, tmpChasePos.z, tmpNorm, cavern.params);
       tmpChasePos.addScaledVector(tmpNorm, 1.1 - dChase);
     }
 
-    camera.position.lerp(tmpChasePos, 1.0 - Math.exp(-dt * 12.0));
-    chaseLookTarget.copy(subPos).addScaledVector(tmpForward, 8.0);
+    camera.position.lerp(tmpChasePos, 1.0 - Math.exp(-dt * 10.0));
+    if (isAttractProbe) {
+      chaseLookTarget
+        .copy(subPos)
+        .addScaledVector(tmpForward, 2.85)
+        .addScaledVector(tmpUp, -0.75);
+    } else {
+      chaseLookTarget.copy(subPos).addScaledVector(tmpForward, 8.0);
+    }
     camera.lookAt(chaseLookTarget);
   }
   camera.updateMatrixWorld();
@@ -830,9 +855,12 @@ function animate(now) {
   const depthMix = THREE.MathUtils.smoothstep(subPos.y, -48.0, 10.0);
   cavern.setDepthOptics(depthMix);
 
-  // World-space bow floodlight emitters matching the bathyscaphe bow housings
-  lightPosL.copy(subPos).addScaledVector(tmpRight, -0.92).addScaledVector(tmpUp, -0.34).addScaledVector(tmpForward, 0.52);
-  lightPosR.copy(subPos).addScaledVector(tmpRight, 0.92).addScaledVector(tmpUp, -0.34).addScaledVector(tmpForward, 0.52);
+  // World-space bow floodlight emitters matching the bathyscaphe LED lightbar (probe) or cockpit housings
+  const emitterSpread = cameraMode === 'cockpit' ? 0.92 : 0.54;
+  const emitterUp = cameraMode === 'cockpit' ? -0.34 : 0.56;
+  const emitterFwd = cameraMode === 'cockpit' ? 0.52 : 1.32;
+  lightPosL.copy(subPos).addScaledVector(tmpRight, -emitterSpread).addScaledVector(tmpUp, emitterUp).addScaledVector(tmpForward, emitterFwd);
+  lightPosR.copy(subPos).addScaledVector(tmpRight, emitterSpread).addScaledVector(tmpUp, emitterUp).addScaledVector(tmpForward, emitterFwd);
   lightDirWorld.copy(tmpForward).normalize();
 
   // Update SDF cavern, 6,000 marine snow bokeh particles, beacons, extraction bell, buoys & cockpit
@@ -912,7 +940,10 @@ function animate(now) {
   post.composer.render();
 }
 
-// Initial cockpit & floodlight state
-setCameraMode('cockpit');
+// Start in external bathyscaphe Probe view (toggles cleanly with [C] into pressurized Cockpit view!)
+setCameraMode('probe');
 setFloodLevel(2, false);
+// Initialize camera cleanly on Frame 0 at the 3/4 side-bow cathedral chasm pose
+camera.position.set(SPAWN_POS.x + 5.2, SPAWN_POS.y + 0.6, SPAWN_POS.z - 2.2);
+camera.lookAt(SPAWN_POS.x - 1.2, SPAWN_POS.y - 1.5, SPAWN_POS.z - 6.0);
 requestAnimationFrame(animate);

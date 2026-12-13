@@ -1,17 +1,20 @@
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 /**
- * THERMOSPHERE — Zero-Blender Procedural Supersonic Delta-Wing Interceptor & FX
+ * THERMOSPHERE — Blender 4.5 Orbital Re-Entry Capsule & Supersonic Plasma FX
  *
- * - Faceted delta-wing airframe built strictly with beveled ExtrudeGeometry,
- *   LatheGeometry nozzles/radome, and TubeGeometry canopy struts & pitot probes.
- * - Animated elevon surfaces & twin Mach diamond-shock afterburner plumes.
- * - Fresnel incandescent Re-Entry Plasma Bow-Shock shader (altitude > 1400m) +
- *   180 GPU-instanced ionization / supersonic airflow streaks.
- * - Prandtl-Glauert Mach-1 Vapor Condensation Cone + dynamic Wingtip Vortex Ribbons.
+ * - Loads Cycles-verified `assets/wave3-v2/models/orbital_reentry_capsule.glb`
+ *   oriented blunt-heatshield-first into the atmospheric plasma bow shock
+ *   (with lifting-body angle-of-attack trim and dynamic white-amber incandescent
+ *   thermal-load emission on `heatshield_ablative`).
+ * - Binds brushed aerospace titanium PBR maps (`flipY = false`) to RCS/trim.
+ * - Sculpted spherical-cap Re-Entry Plasma Bow-Shock Fresnel shader +
+ *   180 GPU-instanced ablation sparks + aft thruster diamond-shock plumes +
+ *   Prandtl-Glauert Mach-1 Vapor Condensation Collar + Wake Vortex Ribbons.
  */
 
-// --- Diamond-Shock Afterburner Plume Shader ---
+// --- Diamond-Shock Thruster Plume Shader ---
 
 const EXHAUST_VERT = /* glsl */ `
 varying vec2 vUv;
@@ -41,34 +44,32 @@ varying vec3 vViewPos;
 void main() {
   vec3 N = normalize(vNormal);
   vec3 V = normalize(vViewPos);
-  float coreFade = pow(abs(dot(N, V)), 0.75);
+  float coreFade = pow(abs(dot(N, V)), 0.78);
 
   // vUv.y = 1.0 at nozzle exit -> 0.0 at plume tip
   float axial = clamp(1.0 - vUv.y, 0.0, 1.0);
-  float tipFade = smoothstep(0.0, 0.07, axial) * pow(1.0 - axial, 1.35);
+  float tipFade = smoothstep(0.0, 0.08, axial) * pow(1.0 - axial, 1.45);
 
   // Standing supersonic Mach shock diamonds pulsing at high frequency
   float shockFreq = mix(18.0, 32.0, uAfterburner);
   float diamondWave = sin(axial * shockFreq - uTime * 38.0) * 0.5 + 0.5;
   float diamonds = pow(diamondWave, 3.5) * (1.0 - axial * 0.75);
 
-  // Subtle high-speed exhaust flicker
   float flicker = 0.88 + 0.12 * sin(uTime * 67.0 + axial * 19.0);
 
-  vec3 cruiseCol = mix(vec3(1.2, 0.42, 0.12), vec3(2.1, 1.15, 0.44), diamonds);
-  vec3 burnerCol = mix(vec3(0.28, 0.62, 2.25), vec3(2.0, 2.15, 2.85), diamonds);
+  vec3 cruiseCol = mix(vec3(1.15, 0.44, 0.14), vec3(2.05, 1.15, 0.46), diamonds);
+  vec3 burnerCol = mix(vec3(0.28, 0.64, 2.25), vec3(1.95, 2.15, 2.85), diamonds);
   vec3 coreCol = mix(cruiseCol, burnerCol, uAfterburner);
 
-  // Crisp nozzle throat core
   float throat = exp(-axial * 7.5);
-  coreCol += vec3(1.7, 1.45, 1.2) * throat * (0.45 + 0.55 * uAfterburner);
+  coreCol += vec3(1.65, 1.42, 1.18) * throat * (0.42 + 0.58 * uAfterburner);
 
-  float intensity = coreFade * tipFade * flicker * (0.40 + 0.55 * uThrottle + 0.75 * uAfterburner);
+  float intensity = coreFade * tipFade * flicker * (0.34 + 0.50 * uThrottle + 0.80 * uAfterburner);
   gl_FragColor = vec4(coreCol * intensity, clamp(intensity, 0.0, 1.0));
 }
 `;
 
-// --- Re-Entry Plasma Bow-Shock Fresnel Shader ---
+// --- Re-Entry Plasma Bow-Shock Fresnel Shader (Blunt-Body Capsule Envelope) ---
 
 const PLASMA_VERT = /* glsl */ `
 uniform float uTime;
@@ -83,8 +84,9 @@ void main() {
   vUv = uv;
   vLocalPos = position;
 
-  // Subtle high-energy bow-shock boundary oscillation
-  float ripple = sin(position.z * 2.4 - uTime * 28.0 + position.x * 1.9) * 0.055 * uIntensity;
+  // High-energy shock-layer boundary oscillation along turbulent wake
+  float wakeAmt = smoothstep(0.05, 0.65, uv.y);
+  float ripple = sin(position.z * 2.8 - uTime * 30.0 + atan(position.y, position.x) * 4.0) * 0.06 * wakeAmt * uIntensity;
   vec3 displaced = position + normal * ripple;
 
   vec4 wp = modelMatrix * vec4(displaced, 1.0);
@@ -125,34 +127,35 @@ void main() {
 
   vec3 N = normalize(vNormal);
   vec3 V = normalize(vViewDir);
-  // Brightest along grazing shock-front edges + hot stagnation nose
-  float fresnel = pow(1.0 - abs(dot(N, V)), 1.65);
+  // Crisp grazing bow-shock rim keeps sculpted ceramic TPS tiles clearly legible inside!
+  float fresnel = pow(1.0 - abs(dot(N, V)), 1.95);
 
-  // vUv.y = 0 at leading nose stagnation point -> 1 at trailing shock wake
-  float noseHeat = exp(-vUv.y * 3.2);
-  float wakeFade = (1.0 - smoothstep(0.25, 1.0, vUv.y)) * smoothstep(0.0, 0.06, vUv.y);
+  // vUv.y = 0 at leading blunt heatshield stagnation cap -> 1 at trailing plasma wake
+  float stagHeat = exp(-vUv.y * 4.4);
+  float rimBand = exp(-pow((vUv.y - 0.24) / 0.16, 2.0));
+  float wakeFade = (1.0 - smoothstep(0.28, 1.0, vUv.y)) * smoothstep(0.0, 0.05, vUv.y);
 
-  // Fast convective turbulent plasma filaments streaming aft
-  float n1 = noise(vec2(vUv.x * 10.0, vUv.y * 7.0 - uTime * 11.5));
-  float n2 = noise(vec2(vUv.x * 22.0 + 4.1, vUv.y * 14.0 - uTime * 19.0));
-  float streaks = 0.42 + 0.58 * (n1 * 0.6 + n2 * 0.4);
+  // Convective hypersonic plasma filaments streaming aft off the blunt heatshield shoulder
+  float n1 = noise(vec2(vUv.x * 12.0, vUv.y * 8.0 - uTime * 12.5));
+  float n2 = noise(vec2(vUv.x * 24.0 + 4.1, vUv.y * 16.0 - uTime * 21.0));
+  float streaks = 0.44 + 0.56 * (n1 * 0.6 + n2 * 0.4);
 
-  // Physical re-entry blackbody + ionized nitrogen glow ramp (rich fiery orange-gold, never flat white)
-  vec3 whiteHot = vec3(3.6, 2.35, 0.95);
-  vec3 amberShock = vec3(3.4, 0.96, 0.14);
-  vec3 orangeTail = vec3(2.3, 0.34, 0.05);
-  vec3 ionViolet = vec3(0.95, 0.22, 1.35);
+  // Physical re-entry blackbody + ionized nitrogen wake ramp
+  vec3 whiteAmber = vec3(3.4, 2.35, 1.05);
+  vec3 amberShock = vec3(3.15, 0.92, 0.14);
+  vec3 crimsonTail = vec3(2.1, 0.30, 0.05);
+  vec3 ionViolet = vec3(0.95, 0.24, 1.38);
 
-  vec3 col = mix(orangeTail, amberShock, 1.0 - smoothstep(0.14, 0.58, vUv.y));
-  col = mix(col, whiteHot, noseHeat * 0.72);
-  col = mix(col, ionViolet, smoothstep(0.68, 0.96, vUv.y) * 0.38);
+  vec3 col = mix(crimsonTail, amberShock, 1.0 - smoothstep(0.16, 0.62, vUv.y));
+  col = mix(col, whiteAmber, clamp(stagHeat * 0.78 + rimBand * 0.38, 0.0, 1.0));
+  col = mix(col, ionViolet, smoothstep(0.66, 0.96, vUv.y) * 0.42);
 
-  float energy = (fresnel * 1.15 + noseHeat * 0.65) * streaks * wakeFade * uIntensity;
-  gl_FragColor = vec4(col * energy * 1.15, clamp(energy * 0.88, 0.0, 1.0));
+  float energy = (fresnel * 1.25 + rimBand * fresnel * 0.75 + stagHeat * 0.42) * streaks * wakeFade * uIntensity;
+  gl_FragColor = vec4(col * energy * 1.05, clamp(energy * 0.84, 0.0, 1.0));
 }
 `;
 
-// --- Prandtl-Glauert Mach-1 Vapor Condensation Cone Shader ---
+// --- Prandtl-Glauert Mach-1 Vapor Condensation Collar Shader ---
 
 const MACH_CONE_VERT = /* glsl */ `
 uniform float uTime;
@@ -206,177 +209,54 @@ void main() {
   vec3 V = normalize(vViewDir);
   vec3 L = normalize(uSunDir);
 
-  // Soft feathery condensation profile along axial length (vUv.y: 0=rear flare, 1=front collar)
   float edgeProfile = smoothstep(0.0, 0.28, vUv.y) * (1.0 - smoothstep(0.62, 1.0, vUv.y));
   float rim = pow(1.0 - abs(dot(N, V)), 0.85) * 0.65 + 0.35;
 
-  // High-speed radial vapor striations
   float n1 = noise(vec2(vUv.x * 16.0, vUv.y * 5.0 - uTime * 16.0));
   float n2 = noise(vec2(vUv.x * 32.0 + 2.3, vUv.y * 10.0 - uTime * 26.0));
   float mist = 0.45 + 0.55 * (n1 * 0.65 + n2 * 0.35);
 
-  // Sunlit silver-white forward scattering + subtle golden rim (kept below HDR bloom threshold for crisp translucency)
   float backLight = pow(max(dot(-V, L), 0.0), 4.0);
   vec3 vaporCol = mix(vec3(0.76, 0.84, 0.94), vec3(1.16, 0.96, 0.76), backLight * 0.52);
 
-  float alpha = edgeProfile * rim * mist * uStrength * 0.44;
-  gl_FragColor = vec4(vaporCol, clamp(alpha, 0.0, 0.62));
+  float alpha = edgeProfile * rim * mist * uStrength * 0.42;
+  gl_FragColor = vec4(vaporCol, clamp(alpha, 0.0, 0.58));
 }
 `;
 
-// --- Helper Geometry Builders (Zero Primitive Boxes!) ---
-
-function buildDeltaWingGeometry() {
-  // Cranked-arrow supersonic delta wing planform in XY (extruded along thickness, then rotated into XZ)
-  const s = new THREE.Shape();
-  s.moveTo(0.0, -5.8);       // Forward chine root
-  s.lineTo(1.15, -2.6);      // LERX strake inflection
-  s.lineTo(4.85, 3.25);      // Swept starboard wingtip leading edge
-  s.lineTo(4.7, 4.35);       // Wingtip chord
-  s.lineTo(1.35, 3.85);      // Trailing edge notch
-  s.lineTo(0.0, 4.45);       // Center tail root
-  s.lineTo(-1.35, 3.85);
-  s.lineTo(-4.7, 4.35);
-  s.lineTo(-4.85, 3.25);     // Swept port wingtip leading edge
-  s.lineTo(-1.15, -2.6);
-  s.closePath();
-
-  const geo = new THREE.ExtrudeGeometry(s, {
-    depth: 0.16,
-    bevelEnabled: true,
-    bevelThickness: 0.11,
-    bevelSize: 0.16,
-    bevelSegments: 3,
-  });
-  // Rotate so shape XY maps cleanly to XZ (with -Y mapping to -Z forward!)
-  geo.rotateX(Math.PI / 2);
-  geo.translate(0, 0.08, 0);
-  return geo;
-}
-
-function buildFuselageSpineGeometry() {
-  const s = new THREE.Shape();
-  s.moveTo(0.0, -6.1);
-  s.lineTo(0.95, -2.2);
-  s.lineTo(1.35, 1.4);
-  s.lineTo(1.22, 4.8);
-  s.lineTo(0.0, 5.15);
-  s.lineTo(-1.22, 4.8);
-  s.lineTo(-1.35, 1.4);
-  s.lineTo(-0.95, -2.2);
-  s.closePath();
-
-  const geo = new THREE.ExtrudeGeometry(s, {
-    depth: 0.62,
-    bevelEnabled: true,
-    bevelThickness: 0.24,
-    bevelSize: 0.28,
-    bevelSegments: 3,
-  });
-  geo.rotateX(Math.PI / 2);
-  geo.translate(0, 0.44, 0);
-  return geo;
-}
-
-function buildVerticalStabilizerGeometry() {
-  const s = new THREE.Shape();
-  s.moveTo(0.0, 0.0);
-  s.lineTo(2.9, 0.0);
-  s.lineTo(3.45, 2.05);
-  s.lineTo(2.45, 2.15);
-  s.lineTo(0.4, 0.35);
-  s.closePath();
-
-  const geo = new THREE.ExtrudeGeometry(s, {
-    depth: 0.08,
-    bevelEnabled: true,
-    bevelThickness: 0.045,
-    bevelSize: 0.055,
-    bevelSegments: 2,
-  });
-  geo.translate(-1.5, 0, -0.04);
-  // Align fin chord along +Z
-  geo.rotateY(-Math.PI / 2);
-  return geo;
-}
-
-function buildElevonGeometry() {
-  const s = new THREE.Shape();
-  s.moveTo(0.0, 0.0);
-  s.lineTo(2.15, 0.22);
-  s.lineTo(2.05, 0.88);
-  s.lineTo(0.0, 0.72);
-  s.closePath();
-  const geo = new THREE.ExtrudeGeometry(s, {
-    depth: 0.07,
-    bevelEnabled: true,
-    bevelThickness: 0.03,
-    bevelSize: 0.04,
-    bevelSegments: 2,
-  });
-  geo.rotateX(Math.PI / 2);
-  return geo;
-}
-
-function buildOgiveNoseGeometry() {
-  // Smooth tangent-ogive hypersonic nose cone via LatheGeometry
-  const pts = [];
-  const segs = 16;
-  const len = 3.6;
-  const maxR = 0.72;
-  for (let i = 0; i <= segs; i++) {
-    const t = i / segs;
-    const r = maxR * Math.pow(t, 0.68);
-    const y = (1.0 - t) * len;
-    pts.push(new THREE.Vector2(Math.max(0.015, r), y));
-  }
-  const geo = new THREE.LatheGeometry(pts, 18);
-  // Point cone along -Z
-  geo.rotateX(-Math.PI / 2);
-  // Slightly flatten vertically for stealth chine aesthetic
-  geo.scale(1.18, 0.68, 1.0);
-  return geo;
-}
-
-function buildNozzleGeometry() {
-  // Fluted converging-diverging vectoring afterburner nozzle via LatheGeometry
-  const pts = [
-    new THREE.Vector2(0.54, 0.0),
-    new THREE.Vector2(0.58, 0.35),
-    new THREE.Vector2(0.48, 0.95),
-    new THREE.Vector2(0.41, 1.35),
-    new THREE.Vector2(0.46, 1.65),
-    new THREE.Vector2(0.39, 1.65),
-    new THREE.Vector2(0.34, 1.1),
-  ];
-  const geo = new THREE.LatheGeometry(pts, 18);
-  // Exhaust points toward +Z
-  geo.rotateX(Math.PI / 2);
-  return geo;
-}
+// --- Capsule-Matched Blunt-Body Plasma Bow-Shock & Mach Collar Geometries ---
 
 function buildPlasmaBowShockGeometry() {
-  // Parametric delta-matched paraboloid mantle wrapping nose and swept leading edges
-  const uSegs = 36;
-  const vSegs = 22;
+  // Detached blunt-body spherical-cap paraboloid bow shock wrapping the circular ablative heatshield
+  // Capsule (scale 1.42, centered y=-1.75, rx=+PI/2-0.14): heatshield face ~ z=-2.5, radius ~3.18m, apex ~ z=+3.2
+  const uSegs = 40;
+  const vSegs = 24;
   const positions = [];
   const uvs = [];
   const indices = [];
 
   for (let iv = 0; iv <= vSegs; iv++) {
-    const v = iv / vSegs; // 0 = nose tip, 1 = trailing wing wake
-    const z = -8.5 + v * 13.8;
-    const rx = 0.35 + Math.pow(v, 0.85) * 5.65;
-    const ry = 0.32 + Math.pow(v, 0.65) * 1.48;
-    const yDrop = -0.18 * v;
+    const v = iv / vSegs; // 0 = stagnation apex ahead of heatshield, 1 = trailing wake aft of capsule
+    let r, z;
+    if (v < 0.28) {
+      // Smooth spherical-cap bow shock standoff hugging blunt heatshield
+      const capT = v / 0.28;
+      const phi = capT * (Math.PI * 0.46);
+      r = Math.sin(phi) * 3.72;
+      z = -3.65 + (1.0 - Math.cos(phi)) * 1.95;
+    } else {
+      // Flared hypersonic shock wake streaming aft around conical ceramic hull
+      const wakeT = (v - 0.28) / 0.72;
+      r = 3.72 + Math.pow(wakeT, 0.85) * 1.15;
+      z = -1.70 + wakeT * 6.9;
+    }
 
     for (let iu = 0; iu <= uSegs; iu++) {
       const u = iu / uSegs;
       const theta = u * Math.PI * 2.0;
-      const x = Math.cos(theta) * rx;
-      // Flatten underside slightly to hug hypersonic belly shock wave
-      const rawY = Math.sin(theta) * ry;
-      const y = (rawY < 0 ? rawY * 0.72 : rawY * 1.05) + 0.15 + yDrop;
+      const x = Math.cos(theta) * r;
+      // Subtle lifting-body vertical offset matching heatshield AoA tilt
+      const y = Math.sin(theta) * r - 0.24 * (1.0 - v);
       positions.push(x, y, z);
       uvs.push(u, v);
     }
@@ -403,29 +283,26 @@ function buildPlasmaBowShockGeometry() {
 }
 
 function buildMachConeGeometry() {
-  // Sculpted flared Prandtl-Glauert vapor collar wrapping aft fuselage & wings
+  // Sculpted flared Prandtl-Glauert vapor collar wrapping capsule mid-aft cone
   const pts = [
-    new THREE.Vector2(4.9, 0.0),
-    new THREE.Vector2(3.6, 0.9),
-    new THREE.Vector2(2.35, 2.2),
-    new THREE.Vector2(1.45, 3.6),
-    new THREE.Vector2(1.05, 4.6),
+    new THREE.Vector2(5.1, 0.0),
+    new THREE.Vector2(4.0, 0.9),
+    new THREE.Vector2(2.95, 2.2),
+    new THREE.Vector2(2.15, 3.6),
+    new THREE.Vector2(1.75, 4.6),
   ];
   const geo = new THREE.LatheGeometry(pts, 40, 0, Math.PI * 2);
-  // Orient apex forward (-Z), wide condensation disc aft (+Z)
   geo.rotateX(-Math.PI / 2);
-  geo.scale(1.15, 0.86, 1.0);
   return geo;
 }
 
 /**
- * Dynamic world-space wingtip vortex condensation ribbon (zero per-frame allocations).
+ * Dynamic world-space wake vortex condensation ribbon (zero per-frame allocations).
  */
 class VortexRibbon {
   constructor(scene, segments = 34) {
     this.segments = segments;
     this.points = new Float32Array(segments * 3);
-    this.widths = new Float32Array(segments);
     this.initialized = false;
 
     const vertCount = segments * 2;
@@ -500,7 +377,6 @@ class VortexRibbon {
   update(tipWorldPos, craftUp, opacity) {
     if (!this.initialized) this.reset(tipWorldPos);
 
-    // Shift trail history back by 1 slot
     for (let i = this.segments - 1; i > 0; i--) {
       this.points[i * 3] = this.points[(i - 1) * 3];
       this.points[i * 3 + 1] = this.points[(i - 1) * 3 + 1];
@@ -516,7 +392,7 @@ class VortexRibbon {
 
     for (let i = 0; i < this.segments; i++) {
       const t = i / (this.segments - 1);
-      const halfW = 0.07 + t * 0.42;
+      const halfW = 0.07 + t * 0.44;
       const px = this.points[i * 3];
       const py = this.points[i * 3 + 1];
       const pz = this.points[i * 3 + 2];
@@ -547,132 +423,40 @@ export class SupersonicCraft {
     this.root = new THREE.Group();
     scene.add(this.root);
 
-    // --- Physically Based Titanium, Thermal Ceramic & Clearcoat Visor Materials ---
-    const titaniumMat = new THREE.MeshPhysicalMaterial({
-      color: 0xd2d8e0,
-      metalness: 0.86,
-      roughness: 0.21,
-      clearcoat: 0.92,
-      clearcoatRoughness: 0.12,
-      envMapIntensity: 1.55,
-    });
-
-    const gunmetalMat = new THREE.MeshPhysicalMaterial({
-      color: 0x3b414c,
-      metalness: 0.88,
-      roughness: 0.34,
-      clearcoat: 0.35,
-      envMapIntensity: 1.35,
-    });
-
-    const thermalTileMat = new THREE.MeshStandardMaterial({
-      color: 0x16181e,
-      metalness: 0.24,
-      roughness: 0.68,
-      envMapIntensity: 0.85,
-    });
-
-    const accentStripeMat = new THREE.MeshPhysicalMaterial({
-      color: 0xeb6b24,
-      metalness: 0.42,
-      roughness: 0.26,
-      clearcoat: 0.85,
-      envMapIntensity: 1.25,
-    });
-
-    const canopyGlassMat = new THREE.MeshPhysicalMaterial({
-      color: 0x18202c,
-      metalness: 0.92,
-      roughness: 0.06,
-      clearcoat: 1.0,
-      clearcoatRoughness: 0.05,
-      iridescence: 0.9,
-      iridescenceIOR: 1.45,
-      envMapIntensity: 2.0,
-    });
-
-    const nozzleGlowMat = new THREE.MeshStandardMaterial({
-      color: 0xffb060,
-      emissive: 0xff7b28,
-      emissiveIntensity: 1.9,
-      roughness: 0.2,
-    });
-
     this.airframeGroup = new THREE.Group();
     this.root.add(this.airframeGroup);
 
-    // 1. Cranked-Arrow Delta Wings (beveled ExtrudeGeometry)
-    const wingMesh = new THREE.Mesh(buildDeltaWingGeometry(), titaniumMat);
-    this.airframeGroup.add(wingMesh);
+    // 1. Museum-grade Blender 4.5 Orbital Re-Entry Capsule (replaces procedural delta-wing!)
+    this.capsuleGroup = new THREE.Group();
+    this.capsuleTiltGroup = new THREE.Group();
+    // Base attitude: blunt ablative heatshield (-Y in GLB) faces forward (-Z) into the plasma bow shock,
+    // conical TPS ceramic hull & portholes angle cleanly aft/upward (+Z/+Y) for crisp chase visibility!
+    this.capsuleTiltGroup.rotation.x = Math.PI * 0.5 - 0.14;
+    this.capsuleGroup.add(this.capsuleTiltGroup);
+    this.airframeGroup.add(this.capsuleGroup);
 
-    // Underside carbon-carbon thermal heat shield panel
-    const heatShieldGeo = buildDeltaWingGeometry();
-    heatShieldGeo.scale(0.92, 0.45, 0.94);
-    const heatShield = new THREE.Mesh(heatShieldGeo, thermalTileMat);
-    heatShield.position.y = -0.14;
-    this.airframeGroup.add(heatShield);
+    this.heatshieldMat = null;
+    this.viewportMat = null;
+    this.ceramicMat = null;
+    this.rcsMat = null;
+    this.goldFoilMat = null;
+    this.loadedTextures = [];
+    this._currentTrimPitch = 0;
+    this._currentTrimYaw = 0;
+    this._currentTrimRoll = 0;
 
-    // 2. Sculpted Central Fuselage Spine
-    const spineMesh = new THREE.Mesh(buildFuselageSpineGeometry(), titaniumMat);
-    this.airframeGroup.add(spineMesh);
+    this._loadCapsuleGLB();
 
-    // Aerospace orange-gold racing accent stripes along leading strakes
-    const stripeCurveL = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(-0.78, 0.34, -3.9),
-      new THREE.Vector3(-1.35, 0.25, -0.5),
-      new THREE.Vector3(-3.8, 0.21, 3.1),
-    ]);
-    const stripeCurveR = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(0.78, 0.34, -3.9),
-      new THREE.Vector3(1.35, 0.25, -0.5),
-      new THREE.Vector3(3.8, 0.21, 3.1),
-    ]);
-    this.airframeGroup.add(new THREE.Mesh(new THREE.TubeGeometry(stripeCurveL, 14, 0.065, 6, false), accentStripeMat));
-    this.airframeGroup.add(new THREE.Mesh(new THREE.TubeGeometry(stripeCurveR, 14, 0.065, 6, false), accentStripeMat));
+    // 2. First-Person GoPro Cockpit Strut Rig (visible strictly in Cockpit Cam [C]!)
+    const cockpitMetalMat = new THREE.MeshPhysicalMaterial({
+      color: 0x3b4452,
+      metalness: 0.86,
+      roughness: 0.34,
+      clearcoat: 0.35,
+      envMapIntensity: 1.45,
+    });
+    this._cockpitMetalMat = cockpitMetalMat;
 
-    // 3. Ogive Ceramic-Titanium Nose Cone (LatheGeometry)
-    const noseMesh = new THREE.Mesh(buildOgiveNoseGeometry(), titaniumMat);
-    noseMesh.position.set(0, 0.14, -4.6);
-    this.airframeGroup.add(noseMesh);
-
-    // Reinforced dark carbon nose tip cap for re-entry heat
-    const noseTipGeo = buildOgiveNoseGeometry();
-    noseTipGeo.scale(0.42, 0.42, 0.36);
-    const noseTip = new THREE.Mesh(noseTipGeo, thermalTileMat);
-    noseTip.position.set(0, 0.14, -6.95);
-    this.airframeGroup.add(noseTip);
-
-    // 4. Articulated Elevon Control Surfaces (pitch + roll animation)
-    const elevonGeo = buildElevonGeometry();
-    this.leftElevon = new THREE.Mesh(elevonGeo, gunmetalMat);
-    this.leftElevon.position.set(-1.45, 0.08, 3.78);
-    this.leftElevon.scale.x = -1;
-    this.airframeGroup.add(this.leftElevon);
-
-    this.rightElevon = new THREE.Mesh(elevonGeo, gunmetalMat);
-    this.rightElevon.position.set(1.45, 0.08, 3.78);
-    this.airframeGroup.add(this.rightElevon);
-
-    // 5. Twin Canted V-Tail Vertical Stabilizers (beveled ExtrudeGeometry)
-    const finGeo = buildVerticalStabilizerGeometry();
-    const leftFin = new THREE.Mesh(finGeo, gunmetalMat);
-    leftFin.position.set(-1.35, 0.38, 3.45);
-    leftFin.rotation.z = 0.44;
-    this.airframeGroup.add(leftFin);
-
-    const rightFin = new THREE.Mesh(finGeo, gunmetalMat);
-    rightFin.position.set(1.35, 0.38, 3.45);
-    rightFin.rotation.z = -0.44;
-    this.airframeGroup.add(rightFin);
-
-    // 6. Bubble Canopy + TubeGeometry Titanium Canopy Frame & Nose Pitot Probes
-    const canopyGeo = new THREE.SphereGeometry(0.86, 20, 14, 0, Math.PI * 2, 0, Math.PI * 0.54);
-    canopyGeo.scale(0.82, 0.72, 2.75);
-    this.canopyGlass = new THREE.Mesh(canopyGeo, canopyGlassMat);
-    this.canopyGlass.position.set(0, 0.62, -1.65);
-    this.airframeGroup.add(this.canopyGlass);
-
-    // Curved TubeGeometry canopy bow & sills (wide panoramic framing in GoPro cockpit cam!)
     this.cockpitStrutGroup = new THREE.Group();
     const bowCurve = new THREE.CatmullRomCurve3([
       new THREE.Vector3(-0.98, 0.66, -2.55),
@@ -691,7 +475,6 @@ export class SupersonicCraft {
       new THREE.Vector3(0.96, 0.72, -1.8),
       new THREE.Vector3(0.74, 0.68, 0.45),
     ]);
-    // Sleek angled HUD combiner rails framing lower cockpit windshield
     const hudFrameL = new THREE.CatmullRomCurve3([
       new THREE.Vector3(-0.28, 0.72, -2.75),
       new THREE.Vector3(-0.26, 1.04, -2.58),
@@ -700,45 +483,15 @@ export class SupersonicCraft {
       new THREE.Vector3(0.28, 0.72, -2.75),
       new THREE.Vector3(0.26, 1.04, -2.58),
     ]);
-    this.cockpitStrutGroup.add(new THREE.Mesh(new THREE.TubeGeometry(bowCurve, 24, 0.038, 8, false), gunmetalMat));
-    this.cockpitStrutGroup.add(new THREE.Mesh(new THREE.TubeGeometry(railL, 12, 0.042, 6, false), gunmetalMat));
-    this.cockpitStrutGroup.add(new THREE.Mesh(new THREE.TubeGeometry(railR, 12, 0.042, 6, false), gunmetalMat));
-    this.cockpitStrutGroup.add(new THREE.Mesh(new THREE.TubeGeometry(hudFrameL, 6, 0.015, 6, false), gunmetalMat));
-    this.cockpitStrutGroup.add(new THREE.Mesh(new THREE.TubeGeometry(hudFrameR, 6, 0.015, 6, false), gunmetalMat));
-
-    // Twin forward pitot-static air-data probes (TubeGeometry)
-    const pitotL = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(-0.46, 0.24, -5.6),
-      new THREE.Vector3(-0.56, 0.22, -7.25),
-    ]);
-    const pitotR = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(0.46, 0.24, -5.6),
-      new THREE.Vector3(0.56, 0.22, -7.25),
-    ]);
-    this.cockpitStrutGroup.add(new THREE.Mesh(new THREE.TubeGeometry(pitotL, 6, 0.022, 6, false), titaniumMat));
-    this.cockpitStrutGroup.add(new THREE.Mesh(new THREE.TubeGeometry(pitotR, 6, 0.022, 6, false), titaniumMat));
+    this.cockpitStrutGroup.add(new THREE.Mesh(new THREE.TubeGeometry(bowCurve, 24, 0.038, 8, false), cockpitMetalMat));
+    this.cockpitStrutGroup.add(new THREE.Mesh(new THREE.TubeGeometry(railL, 12, 0.042, 6, false), cockpitMetalMat));
+    this.cockpitStrutGroup.add(new THREE.Mesh(new THREE.TubeGeometry(railR, 12, 0.042, 6, false), cockpitMetalMat));
+    this.cockpitStrutGroup.add(new THREE.Mesh(new THREE.TubeGeometry(hudFrameL, 6, 0.015, 6, false), cockpitMetalMat));
+    this.cockpitStrutGroup.add(new THREE.Mesh(new THREE.TubeGeometry(hudFrameR, 6, 0.015, 6, false), cockpitMetalMat));
+    this.cockpitStrutGroup.visible = false;
     this.root.add(this.cockpitStrutGroup);
 
-    // Subtle wingtip navigation strobes (HDR emissive for selective bloom)
-    const navGeo = new THREE.SphereGeometry(0.11, 8, 8);
-    const navLeft = new THREE.Mesh(
-      navGeo,
-      new THREE.MeshBasicMaterial({ color: new THREE.Color(4.0, 0.35, 0.25) })
-    );
-    navLeft.position.set(-4.78, 0.14, 3.6);
-    this.airframeGroup.add(navLeft);
-
-    const navRight = new THREE.Mesh(
-      navGeo,
-      new THREE.MeshBasicMaterial({ color: new THREE.Color(0.35, 2.8, 4.2) })
-    );
-    navRight.position.set(4.78, 0.14, 3.6);
-    this.airframeGroup.add(navRight);
-
-    // 7. Twin Afterburner Nozzles (LatheGeometry) & Diamond-Shock Exhaust Plumes
-    const nozzleGeo = buildNozzleGeometry();
-    const glowRingGeo = new THREE.TorusGeometry(0.34, 0.06, 8, 16);
-
+    // 3. Aft Vernier / Orbital Boost Thruster Diamond-Shock Plumes (anchored around aft RCS ring)
     this.exhaustMat = new THREE.ShaderMaterial({
       vertexShader: EXHAUST_VERT,
       fragmentShader: EXHAUST_FRAG,
@@ -753,27 +506,23 @@ export class SupersonicCraft {
       side: THREE.DoubleSide,
     });
 
-    const plumeGeo = new THREE.CylinderGeometry(0.39, 0.03, 7.6, 16, 1, true);
+    const plumeGeo = new THREE.CylinderGeometry(0.20, 0.025, 5.4, 16, 1, true);
     plumeGeo.rotateX(Math.PI / 2);
-    plumeGeo.translate(0, 0, 3.8);
+    plumeGeo.translate(0, 0, 2.7);
 
     this.plumes = [];
-    for (const side of [-1, 1]) {
-      const nozzle = new THREE.Mesh(nozzleGeo, gunmetalMat);
-      nozzle.position.set(side * 0.72, 0.22, 4.45);
-      this.airframeGroup.add(nozzle);
-
-      const throat = new THREE.Mesh(glowRingGeo, nozzleGlowMat);
-      throat.position.set(side * 0.72, 0.22, 5.8);
-      this.airframeGroup.add(throat);
-
+    const thrusterOffsets = [
+      [-1.08, -0.18, 2.72],
+      [1.08, -0.18, 2.72],
+    ];
+    for (const [tx, ty, tz] of thrusterOffsets) {
       const plume = new THREE.Mesh(plumeGeo, this.exhaustMat);
-      plume.position.set(side * 0.72, 0.22, 5.75);
-      this.airframeGroup.add(plume);
+      plume.position.set(tx, ty, tz);
+      this.capsuleGroup.add(plume);
       this.plumes.push(plume);
     }
 
-    // 8. Re-Entry Plasma Bow-Shock Shell + Warm Plasma Glow Light
+    // 4. Blunt-Body Re-Entry Plasma Bow-Shock Shell + Dynamic Heatshield Rim Bounce Light
     this.plasmaMat = new THREE.ShaderMaterial({
       vertexShader: PLASMA_VERT,
       fragmentShader: PLASMA_FRAG,
@@ -789,16 +538,22 @@ export class SupersonicCraft {
     this.plasmaMesh = new THREE.Mesh(buildPlasmaBowShockGeometry(), this.plasmaMat);
     this.root.add(this.plasmaMesh);
 
-    this.plasmaLight = new THREE.PointLight(0xff7a22, 0, 26, 1.4);
-    this.plasmaLight.position.set(0, 1.2, -6.5);
+    // Warm incandescent plasma rim light illuminating ceramic TPS tiles & gold foil from the bow shock!
+    this.plasmaLight = new THREE.PointLight(0xff8c2e, 0, 28, 1.35);
+    this.plasmaLight.position.set(0, -1.6, -4.2);
     this.root.add(this.plasmaLight);
 
-    // Afterburner thruster warm-cyan bounce light on tail fins
-    this.burnerLight = new THREE.PointLight(0x66bbff, 2.5, 16, 1.5);
-    this.burnerLight.position.set(0, 0.5, 6.8);
+    // Subtle secondary rim bounce light illuminating the aft ceramic tiles & docking ring
+    this.rimFillLight = new THREE.PointLight(0x8cc8ff, 1.4, 18, 1.5);
+    this.rimFillLight.position.set(0, 3.2, 4.6);
+    this.root.add(this.rimFillLight);
+
+    // Afterburner thruster bounce light on aft docking collar
+    this.burnerLight = new THREE.PointLight(0x66bbff, 2.2, 16, 1.5);
+    this.burnerLight.position.set(0, 0.2, 4.8);
     this.root.add(this.burnerLight);
 
-    // 9. Prandtl-Glauert Mach-1 Vapor Condensation Cone
+    // 5. Prandtl-Glauert Mach-1 Vapor Condensation Collar
     this.machConeMat = new THREE.ShaderMaterial({
       vertexShader: MACH_CONE_VERT,
       fragmentShader: MACH_CONE_FRAG,
@@ -812,68 +567,169 @@ export class SupersonicCraft {
       side: THREE.DoubleSide,
     });
     this.machConeMesh = new THREE.Mesh(buildMachConeGeometry(), this.machConeMat);
-    this.machConeMesh.position.set(0, 0.18, 2.65);
+    this.machConeMesh.position.set(0, 0.0, 2.2);
     this.machConeMesh.visible = false;
     this.root.add(this.machConeMesh);
 
-    // 10. Wingtip Vortex Condensation Ribbons
+    // 6. Shoulder Wake Vortex Condensation Ribbons
     this.leftVortex = new VortexRibbon(scene, 34);
     this.rightVortex = new VortexRibbon(scene, 34);
 
-    // 11. GPU-Instanced Ionization Plasma Streaks & Supersonic Airflow Motes (180 instances)
-    this._initStreakPool(scene);
+    // 7. GPU-Instanced Ablation Plasma Sparks & Supersonic Airflow Motes (180 instances)
+    this._initStreakPool();
 
-    // Pre-allocated scratch vectors (zero per-frame allocations)
+    // Pre-allocated scratch vectors (zero per-frame heap allocations)
     this._tipLeft = new THREE.Vector3();
     this._tipRight = new THREE.Vector3();
     this._upVec = new THREE.Vector3();
     this._dummyObj = new THREE.Object3D();
     this._tmpColor = new THREE.Color();
+    this._heatColorCold = new THREE.Color(0x5a1002);
+    this._heatColorMid = new THREE.Color(0xff6b14);
+    this._heatColorHot = new THREE.Color(0xfff0c2);
   }
 
-  _initStreakPool(scene) {
-    this.streakCount = 180;
-    const streakGeo = new THREE.CylinderGeometry(0.035, 0.008, 1.0, 5, 1);
+  _loadCapsuleGLB() {
+    const texLoader = new THREE.TextureLoader();
+    const loadGLBTex = (url, isColor = false, repeat = 2.0) => {
+      const tex = texLoader.load(url);
+      tex.flipY = false; // Mandatory for Blender GLB UV convention
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(repeat, repeat);
+      tex.colorSpace = isColor ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+      tex.anisotropy = 8;
+      this.loadedTextures.push(tex);
+      return tex;
+    };
+
+    const brushedN = loadGLBTex('./assets/classics-v2/tex/kronos_brushed_metal-n.webp', false, 2.5);
+    const brushedR = loadGLBTex('./assets/classics-v2/tex/kronos_brushed_metal-r.webp', false, 2.5);
+    const brushedA = loadGLBTex('./assets/classics-v2/tex/kronos_brushed_metal.webp', true, 2.5);
+
+    const gltfLoader = new GLTFLoader();
+    gltfLoader.load(
+      './assets/wave3-v2/models/orbital_reentry_capsule.glb',
+      (gltf) => {
+        const model = gltf.scene;
+        // Center capsule vertically around its conical center of mass (bbox Y: 0..4.02 -> shift -1.72),
+        // rotate Y by PI so the 3 gold-rimmed crew portholes face the chase camera, and scale 1.42x!
+        model.position.set(0, -1.72, 0);
+        model.rotation.y = Math.PI;
+        model.scale.setScalar(1.42);
+
+        model.traverse((child) => {
+          if (!child.isMesh || !child.material) return;
+          child.castShadow = false;
+          child.receiveShadow = false;
+
+          const mats = Array.isArray(child.material) ? child.material : [child.material];
+          for (let i = 0; i < mats.length; i++) {
+            const mat = mats[i];
+            const name = mat.name || '';
+
+            if (name === 'capsule_ceramic_white') {
+              mat.color.setHex(0xf1f3f7);
+              mat.metalness = 0.06;
+              mat.roughness = 0.44;
+              mat.normalMap = brushedN;
+              mat.normalScale = new THREE.Vector2(0.18, 0.18);
+              mat.envMapIntensity = 1.45;
+              this.ceramicMat = mat;
+            } else if (name === 'heatshield_ablative') {
+              // Dark carbon-phenolic TPS base that glows incandescent white-amber under reentry thermal load!
+              mat.color.setHex(0x1b1716);
+              mat.metalness = 0.08;
+              mat.roughness = 0.82;
+              mat.normalMap = brushedN;
+              mat.normalScale = new THREE.Vector2(0.42, 0.42);
+              mat.emissive = new THREE.Color(0xff7c24);
+              mat.emissiveIntensity = 0.15;
+              mat.envMapIntensity = 1.0;
+              this.heatshieldMat = mat;
+            } else if (name === 'rcs_titanium') {
+              mat.color.setHex(0x9ca4b0);
+              mat.map = brushedA;
+              mat.normalMap = brushedN;
+              mat.normalScale = new THREE.Vector2(0.65, 0.65);
+              mat.roughnessMap = brushedR;
+              mat.metalness = 0.88;
+              mat.roughness = 0.46;
+              mat.envMapIntensity = 1.75;
+              this.rcsMat = mat;
+            } else if (name === 'viewport_glass') {
+              mat.color.setHex(0x0c1b2c);
+              mat.metalness = 0.35;
+              mat.roughness = 0.05;
+              mat.emissive = new THREE.Color(0x22688a);
+              mat.emissiveIntensity = 0.38;
+              mat.envMapIntensity = 2.25;
+              this.viewportMat = mat;
+            } else if (name === 'trim_gold_foil') {
+              mat.color.setHex(0xf0b83a);
+              mat.metalness = 0.94;
+              mat.roughness = 0.24;
+              mat.normalMap = brushedN;
+              mat.normalScale = new THREE.Vector2(0.55, 0.55);
+              mat.envMapIntensity = 1.95;
+              this.goldFoilMat = mat;
+            }
+            mat.needsUpdate = true;
+          }
+        });
+
+        this.capsuleTiltGroup.add(model);
+      },
+      undefined,
+      (err) => {
+        console.error('[Thermosphere] Failed to load orbital_reentry_capsule.glb:', err);
+      }
+    );
+  }
+
+  _initStreakPool() {
+    this.streakCount = 150;
+    const streakGeo = new THREE.CylinderGeometry(0.016, 0.004, 1.0, 5, 1);
     streakGeo.rotateX(Math.PI / 2);
 
     this.streakMat = new THREE.MeshBasicMaterial({
       color: 0xffffff,
       transparent: true,
-      opacity: 0.85,
+      opacity: 0.48,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
     });
 
     this.streakMesh = new THREE.InstancedMesh(streakGeo, this.streakMat, this.streakCount);
     this.streakMesh.frustumCulled = false;
-    // Attach streaks to craft root so they stream cleanly in craft airflow space!
     this.root.add(this.streakMesh);
 
     this.streaks = [];
     for (let i = 0; i < this.streakCount; i++) {
-      const side = i % 2 === 0 ? 1 : -1;
-      const spanT = Math.random();
+      const ang = Math.random() * Math.PI * 2.0;
+      const rad = 3.15 + Math.random() * 1.45;
       this.streaks.push({
-        x: side * (0.45 + spanT * 4.75) + (Math.random() - 0.5) * 1.4,
-        y: (Math.random() - 0.5) * 1.65,
-        z: -7.5 + spanT * 24.0,
-        speed: 55 + Math.random() * 85,
-        len: 1.8 + Math.random() * 3.4,
+        x: Math.cos(ang) * rad,
+        y: Math.sin(ang) * rad,
+        z: -3.2 + Math.random() * 14.0,
+        speed: 55 + Math.random() * 80,
+        len: 1.1 + Math.random() * 2.1,
         phase: Math.random() * 6.28,
       });
     }
   }
 
   setCockpitView(isCockpit) {
-    // Keep sleek canopy frame struts & nose visible in GoPro cockpit view while hiding glass dome
-    this.canopyGlass.visible = !isCockpit;
+    // Hide external capsule shell in GoPro Cockpit Cam while revealing sleek viewport frame struts!
+    this.capsuleGroup.visible = !isCockpit;
+    this.cockpitStrutGroup.visible = Boolean(isCockpit);
     this.machConeMesh.renderOrder = isCockpit ? 4 : 2;
   }
 
   resetTrails() {
     this.root.updateMatrixWorld(true);
-    this._tipLeft.set(-4.78, 0.14, 3.85).applyMatrix4(this.root.matrixWorld);
-    this._tipRight.set(4.78, 0.14, 3.85).applyMatrix4(this.root.matrixWorld);
+    this._tipLeft.set(-3.15, 0.0, 0.45).applyMatrix4(this.root.matrixWorld);
+    this._tipRight.set(3.15, 0.0, 0.45).applyMatrix4(this.root.matrixWorld);
     this.leftVortex.reset(this._tipLeft);
     this.rightVortex.reset(this._tipRight);
   }
@@ -891,46 +747,65 @@ export class SupersonicCraft {
       speed,
     } = state;
 
-    // 1. Animate articulated elevon surfaces
-    this.leftElevon.rotation.x = THREE.MathUtils.lerp(
-      this.leftElevon.rotation.x,
-      pitchInput * 0.34 - rollInput * 0.28,
-      Math.min(1, dt * 14)
-    );
-    this.rightElevon.rotation.x = THREE.MathUtils.lerp(
-      this.rightElevon.rotation.x,
-      pitchInput * 0.34 + rollInput * 0.28,
-      Math.min(1, dt * 14)
+    // 1. Subtle lifting-body reentry attitude trim & RCS gimbal feedback
+    const baseTilt = THREE.MathUtils.lerp(Math.PI * 0.5 - 0.22, Math.PI * 0.5 - 0.10, plasmaIntensity);
+    const kTrim = Math.min(1, dt * 8.5);
+    this._currentTrimPitch = THREE.MathUtils.lerp(this._currentTrimPitch, pitchInput * 0.14, kTrim);
+    this._currentTrimYaw = THREE.MathUtils.lerp(this._currentTrimYaw, -rollInput * 0.12, kTrim);
+    this._currentTrimRoll = THREE.MathUtils.lerp(this._currentTrimRoll, rollInput * 0.16, kTrim);
+
+    this.capsuleTiltGroup.rotation.set(
+      baseTilt + this._currentTrimPitch,
+      this._currentTrimYaw,
+      this._currentTrimRoll
     );
 
-    // 2. Twin Diamond-Shock Afterburner Plumes
+    // 2. Dynamic Incandescent White-Amber Thermal Emission on `heatshield_ablative`!
+    const machHeat = THREE.MathUtils.smoothstep(mach, 0.90, 1.75);
+    const thermalLoad = THREE.MathUtils.clamp(
+      plasmaIntensity * 1.0 + afterburner * 0.42 + machHeat * 0.34,
+      0.0,
+      1.15
+    );
+    if (this.heatshieldMat) {
+      const flicker = 0.92 + 0.08 * Math.sin(time * 27.0) + 0.05 * Math.cos(time * 43.0);
+      if (thermalLoad < 0.45) {
+        const t = thermalLoad / 0.45;
+        this.heatshieldMat.emissive.copy(this._heatColorCold).lerp(this._heatColorMid, t);
+      } else {
+        const t = Math.min(1.0, (thermalLoad - 0.45) / 0.60);
+        this.heatshieldMat.emissive.copy(this._heatColorMid).lerp(this._heatColorHot, t);
+      }
+      this.heatshieldMat.emissiveIntensity = (0.08 + Math.pow(thermalLoad, 1.65) * 2.55) * flicker;
+    }
+
+    // 3. Aft Vernier / Orbital Boost Thruster Diamond-Shock Plumes
     const throttle = THREE.MathUtils.clamp((speed - 80) / 260, 0.35, 1.0);
     this.exhaustMat.uniforms.uTime.value = time;
     this.exhaustMat.uniforms.uThrottle.value = throttle;
     this.exhaustMat.uniforms.uAfterburner.value = afterburner;
 
-    const plumeScaleZ = 0.65 + throttle * 0.55 + afterburner * 1.45 + Math.sin(time * 54) * 0.06;
-    const plumeScaleXY = 0.82 + afterburner * 0.42;
+    const plumeScaleZ = 0.55 + throttle * 0.48 + afterburner * 1.45 + Math.sin(time * 54) * 0.06;
+    const plumeScaleXY = 0.78 + afterburner * 0.44;
     for (let i = 0; i < this.plumes.length; i++) {
       this.plumes[i].scale.set(plumeScaleXY, plumeScaleXY, plumeScaleZ);
     }
 
-    this.burnerLight.intensity = 2.0 + afterburner * 6.5;
+    this.burnerLight.intensity = 1.8 + afterburner * 6.2;
     this.burnerLight.color.setRGB(
       THREE.MathUtils.lerp(1.0, 0.42, afterburner),
       THREE.MathUtils.lerp(0.55, 0.78, afterburner),
       THREE.MathUtils.lerp(0.22, 1.0, afterburner)
     );
 
-    // 3. Re-Entry Plasma Bow-Shock Shader (blazing incandescent for altitude > 1400m)
+    // 4. Re-Entry Plasma Bow-Shock Shader (blazing incandescent around blunt heatshield for altitude > 1400m)
     this.plasmaMat.uniforms.uTime.value = time;
-    this.plasmaMat.uniforms.uIntensity.value = isCockpit ? plasmaIntensity * 0.42 : plasmaIntensity;
+    this.plasmaMat.uniforms.uIntensity.value = isCockpit ? plasmaIntensity * 0.38 : plasmaIntensity;
     this.plasmaMesh.visible = plasmaIntensity > 0.008;
     this.plasmaMesh.scale.setScalar(isCockpit ? 1.18 : 1.0);
-    this.plasmaLight.intensity = plasmaIntensity * 12.0;
+    this.plasmaLight.intensity = plasmaIntensity * 14.5 + thermalLoad * 2.2;
 
-    // 4. Prandtl-Glauert Mach-1 Vapor Condensation Cone
-    // Peaks dramatically as craft punches through Mach 0.96 -> 1.18 and flares under high-G supersonic turns
+    // 5. Prandtl-Glauert Mach-1 Vapor Condensation Collar
     const transonicPeak =
       THREE.MathUtils.smoothstep(mach, 0.92, 1.01) *
       (1.0 - THREE.MathUtils.smoothstep(mach, 1.16, 1.42) * 0.55);
@@ -940,16 +815,15 @@ export class SupersonicCraft {
     this.machConeMat.uniforms.uStrength.value = coneStrength;
     if (sunDir) this.machConeMat.uniforms.uSunDir.value.copy(sunDir);
     this.machConeMesh.visible = coneStrength > 0.015 && !isCockpit;
-    const coneScale = 0.88 + coneStrength * 0.32;
-    this.machConeMesh.scale.set(coneScale, coneScale, 0.78 + coneStrength * 0.45);
+    const coneScale = 0.88 + coneStrength * 0.30;
+    this.machConeMesh.scale.set(coneScale, coneScale, 0.78 + coneStrength * 0.42);
 
-    // 5. Wingtip Vortex Ribbons (world-space trails)
+    // 6. Shoulder Wake Vortex Ribbons (world-space trails)
     this.root.updateMatrixWorld(true);
-    this._tipLeft.set(-4.78, 0.14, 3.85).applyMatrix4(this.root.matrixWorld);
-    this._tipRight.set(4.78, 0.14, 3.85).applyMatrix4(this.root.matrixWorld);
+    this._tipLeft.set(-3.15, 0.0, 0.45).applyMatrix4(this.root.matrixWorld);
+    this._tipRight.set(3.15, 0.0, 0.45).applyMatrix4(this.root.matrixWorld);
     this._upVec.set(0, 1, 0).applyQuaternion(this.root.quaternion);
 
-    // Suppress moisture wingtip trails in dry upper stratosphere / orbital vacuum!
     const lowAirMask = 1.0 - THREE.MathUtils.smoothstep(this.root.position.y, 480, 950);
     const vortexOpacity =
       THREE.MathUtils.clamp(
@@ -965,25 +839,25 @@ export class SupersonicCraft {
     this.leftVortex.update(this._tipLeft, this._upVec, vortexOpacity);
     this.rightVortex.update(this._tipRight, this._upVec, vortexOpacity);
 
-    // 6. GPU-Instanced Ionization Plasma Streaks / Supersonic Wind Motes
+    // 7. GPU-Instanced Ablation Plasma Sparks / Supersonic Wind Motes
     const isPlasmaMode = plasmaIntensity > 0.08;
-    const streakSpeedMul = isPlasmaMode ? 2.2 : 0.9 + mach * 1.15;
+    const streakSpeedMul = isPlasmaMode ? 2.15 : 0.9 + mach * 1.15;
     const activeOpacity = isPlasmaMode
-      ? (isCockpit ? 0.25 : 0.35 + plasmaIntensity * 0.45)
-      : THREE.MathUtils.clamp((mach - 0.55) * 0.36 + afterburner * 0.20 + humidity * 0.22, 0.05, 0.38);
+      ? (isCockpit ? 0.20 : 0.22 + plasmaIntensity * 0.28)
+      : THREE.MathUtils.clamp((mach - 0.55) * 0.34 + afterburner * 0.20 + humidity * 0.22, 0.05, 0.36);
     this.streakMat.opacity = activeOpacity;
 
     for (let i = 0; i < this.streakCount; i++) {
       const s = this.streaks[i];
       s.z += s.speed * streakSpeedMul * dt;
-      if (s.z > 20) {
+      if (s.z > 13.5) {
         if (isPlasmaMode) {
-          // Shed molten ionization sparks strictly along the nose & swept delta wing leading edges!
-          const side = i % 2 === 0 ? 1 : -1;
-          const spanT = Math.random();
-          s.z = -7.5 + spanT * 11.5;
-          s.x = side * (0.45 + spanT * 4.75) + (Math.random() - 0.5) * 1.4;
-          s.y = (Math.random() - 0.5) * 1.65;
+          // Shed fine molten ablation sparks strictly around the outer blunt heatshield rim!
+          const ang = Math.random() * Math.PI * 2.0;
+          const rad = 3.25 + Math.random() * 1.45;
+          s.z = -3.3 + Math.random() * 3.2;
+          s.x = Math.cos(ang) * rad;
+          s.y = Math.sin(ang) * rad - 0.18;
         } else {
           s.z = -36 - Math.random() * 26;
           const angle = Math.random() * Math.PI * 2;
@@ -993,11 +867,11 @@ export class SupersonicCraft {
         }
       }
 
-      const stretch = s.len * (isPlasmaMode ? 1.35 : 0.65 + mach * 0.85);
+      const stretch = s.len * (isPlasmaMode ? 0.92 : 0.65 + mach * 0.85);
       this._dummyObj.position.set(s.x, s.y, s.z);
       this._dummyObj.scale.set(
-        isPlasmaMode ? 0.85 : 0.55,
-        isPlasmaMode ? 0.85 : 0.55,
+        isPlasmaMode ? 0.72 : 0.55,
+        isPlasmaMode ? 0.72 : 0.55,
         stretch
       );
       this._dummyObj.updateMatrix();
@@ -1005,7 +879,8 @@ export class SupersonicCraft {
 
       if (isPlasmaMode) {
         const hot = Math.sin(s.phase + time * 11.0) * 0.5 + 0.5;
-        this._tmpColor.setRGB(2.6, 0.58 + hot * 0.85, 0.08 + hot * 0.22);
+        const wakeFade = THREE.MathUtils.clamp(1.0 - (s.z + 3.0) / 16.0, 0.18, 1.0);
+        this._tmpColor.setRGB(2.2 * wakeFade, (0.52 + hot * 0.78) * wakeFade, (0.08 + hot * 0.20) * wakeFade);
       } else {
         this._tmpColor.setRGB(1.15, 0.88, 0.55);
       }
@@ -1022,5 +897,7 @@ export class SupersonicCraft {
     this.plasmaMat.dispose();
     this.machConeMat.dispose();
     this.streakMat.dispose();
+    this._cockpitMetalMat.dispose();
+    for (const tex of this.loadedTextures) tex.dispose();
   }
 }

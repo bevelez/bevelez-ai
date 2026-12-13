@@ -3,16 +3,30 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
-import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { Pass } from 'three/addons/postprocessing/Pass.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
 import { CyberAudioEngine } from './audio.js?v=11';
-import { createRoadWorld as createDriveWorld } from './roads/the-drive.js?v=2';
-import { createRoadWorld as createWindmillWorld } from './roads/windmill.js?v=2';
-import { createRoadWorld as createTunnelWorld } from './roads/tunnel.js?v=2';
-import { createSkyAndPMREMSystem } from './roads/sky-pmrem.js?v=1';
-import { createWetAsphaltRoadSystem, attachCarCausticsShader } from './roads/wet-road-shader.js?v=1';
+import { createRoadWorld as createOutrunWorld } from './roads/outrun.js?v=1';
+import { createRoadWorld as createDriveWorld } from './roads/the-drive.js?v=5';
+import { createRoadWorld as createWindmillWorld } from './roads/windmill.js?v=5';
+import { createRoadWorld as createTunnelWorld } from './roads/tunnel.js?v=4';
+import { createSkyAndPMREMSystem } from './roads/sky-pmrem.js?v=3';
+import { createWetAsphaltRoadSystem } from './roads/wet-road-shader.js?v=4';
 import { createTrafficArcadeSystem } from './roads/traffic-arcade.js?v=1';
+import { createNightDriveV2Assets } from './roads/v2-assets.js?v=1';
+import {
+  createNanoBananaTextureSet,
+  createNightDriveGISystem,
+  createVolumetricShaftsSystem,
+  attachCarGIProbeShader,
+  attachWeatheredPBRAndGIShader,
+  AgXNightGradeShader,
+  NightDriveClarityShader,
+  createEyeAdaptationPass,
+  mergeSimpleGeometries,
+  makeStrutGeometry
+} from './roads/gi-nightdrive.js?v=3';
 
 // ============================================================================
 // 1. INITIALIZE SCENE, CAMERA, RENDERER & BLOOM POST-PROCESSING
@@ -43,8 +57,9 @@ const renderer = new THREE.WebGLRenderer({
   powerPreference: 'high-performance'
 });
 renderer.setSize(viewportSize().width, viewportSize().height);
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-renderer.toneMapping = THREE.NeutralToneMapping;
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+// AgX Punchy filmic tone mapping + real-time GPU eye-adaptation run once cleanly in gradePass
+renderer.toneMapping = THREE.NoToneMapping;
 renderer.toneMappingExposure = 1.0;
 container.appendChild(renderer.domElement);
 
@@ -61,83 +76,45 @@ function neonColor(hex, intensity = NEON_HDR) {
 const isCoarsePointer = window.matchMedia('(pointer: coarse)').matches;
 const composerTarget = new THREE.WebGLRenderTarget(1, 1, {
   type: THREE.HalfFloatType,
-  samples: isCoarsePointer ? 2 : 4
+  samples: isCoarsePointer ? 0 : 2
 });
 
 const renderScene = new RenderPass(scene, camera);
+// Restrained classy HDR bloom (strictly catches true HDR emitters, sun & taillights without washing out PBR textures)
 const bloomPass = new UnrealBloomPass(
   new THREE.Vector2(viewportSize().width, viewportSize().height),
-  0.30, // strength
-  0.36, // radius
-  0.96  // threshold (HDR: neon, sun, the thrusters and the light pooling under the car)
+  0.18, // strength
+  0.30, // radius
+  1.12  // threshold
 );
-const outputPass = new OutputPass(); // AgX tone mapping + sRGB, applied once, after bloom
 
-// Final display-space grade: radial chromatic aberration that breathes with the bass and the
-// boost, fine animated film grain that lives mostly in the shadows, and a soft lens vignette.
-const NightGradeShader = {
-  uniforms: {
-    tDiffuse: { value: null },
-    uResolution: { value: new THREE.Vector2(1, 1) },
-    uTime: { value: 0 },
-    uAberration: { value: 0.0012 },
-    uGrain: { value: 0.045 },
-    uVignette: { value: 0.32 }
-  },
-  vertexShader: /* glsl */`
-    varying vec2 vUv;
-    void main() {
-      vUv = uv;
-      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-    }
-  `,
-  fragmentShader: /* glsl */`
-    uniform sampler2D tDiffuse;
-    uniform vec2 uResolution;
-    uniform float uTime;
-    uniform float uAberration;
-    uniform float uGrain;
-    uniform float uVignette;
-    varying vec2 vUv;
-
-    float hash(vec2 p) {
-      return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453);
-    }
-
-    void main() {
-      vec2 c = vUv - 0.5;
-      float r2 = dot(c, c);
-
-      // Lens-like aberration: nothing at the centre, growing toward the edges
-      vec2 shift = c * (uAberration * (0.3 + r2 * 3.2));
-      float cr = texture2D(tDiffuse, vUv + shift).r;
-      float cg = texture2D(tDiffuse, vUv).g;
-      float cb = texture2D(tDiffuse, vUv - shift).b;
-      vec3 col = vec3(cr, cg, cb);
-
-      col *= 1.0 - uVignette * smoothstep(0.18, 0.95, r2 * 2.0);
-
-      float g = hash(vUv * uResolution + fract(uTime * 0.731) * 977.0) - 0.5;
-      float luma = dot(col, vec3(0.299, 0.587, 0.114));
-      col += g * uGrain * (0.35 + 0.65 * (1.0 - clamp(luma, 0.0, 1.0)));
-
-      gl_FragColor = vec4(col, 1.0);
-    }
-  `
-};
-const gradePass = new ShaderPass(NightGradeShader);
-gradePass.uniforms.uResolution.value.set(
+// Upgraded HDR NightGradeShader: GPU Real-Time Eye-Adaptation Auto-Exposure + AgX Filmic Highlight Rolloff
+const gradePass = new ShaderPass(AgXNightGradeShader);
+gradePass.uniforms.uResolution.value = new THREE.Vector2(
   viewportSize().width * renderer.getPixelRatio(),
   viewportSize().height * renderer.getPixelRatio()
 );
+// Post-tonemap Clamped Unsharp Mask Clarity Pass (Afterlight-grade optical crispness, zero ringing!)
+const clarityPass = new ShaderPass(NightDriveClarityShader);
+clarityPass.uniforms.uResolution.value = new THREE.Vector2(
+  viewportSize().width * renderer.getPixelRatio(),
+  viewportSize().height * renderer.getPixelRatio()
+);
+const eyeAdaptPass = createEyeAdaptationPass({ THREE, Pass, gradePass });
 
 const composer = new EffectComposer(renderer, composerTarget);
 composer.setSize(viewportSize().width, viewportSize().height);
 composer.addPass(renderScene);
 composer.addPass(bloomPass);
-composer.addPass(outputPass);
+composer.addPass(eyeAdaptPass);
 composer.addPass(gradePass);
+composer.addPass(clarityPass);
 let boostBlend = 0;
+
+// Nano Banana Weathered PBR Textures, C++20 Multi-Bounce GI Volumes & Shadow-Aware Volumetric Shafts
+const nanoBanana = createNanoBananaTextureSet({ THREE, renderer });
+const giSystem = createNightDriveGISystem({ THREE });
+const volumetricShafts = createVolumetricShaftsSystem({ THREE, scene });
 
 // ============================================================================
 // 2. LIGHTING
@@ -153,8 +130,19 @@ const cityRimLight = new THREE.DirectionalLight(0x00f3ff, 1.2);
 cityRimLight.position.set(-40, 25, 30);
 scene.add(cityRimLight);
 
-// Dynamic Analytical Sky Dome (Nishita Rayleigh+Mie + Volumetric Clouds) & Procedural PMREM IBL
+// Dynamic Analytical + Photorealistic Painted Cloud Sky Dome & Procedural PMREM IBL
 const skyPmrem = createSkyAndPMREMSystem({ THREE, renderer, scene });
+
+// High-Fidelity Headless Blender 4.5 GLB + 18-Map WebP PBR Texture Suite (Night Drive v2)
+const v2Assets = createNightDriveV2Assets({
+  THREE,
+  renderer,
+  onSkyReady: (modeIdx, tex) => {
+    skyPmrem.setSkyTexture(modeIdx, tex);
+  }
+});
+skyPmrem.setSkyTexture(3, v2Assets.textures.skies.laDusk);
+skyPmrem.setSkyTexture(4, v2Assets.textures.skies.mojaveSunset);
 
 // ============================================================================
 // 3. SYNTHWAVE SEGMENTED SUN & STARFIELD AT HORIZON
@@ -234,33 +222,49 @@ function createSkyGradientTexture(topHex, midHex, horizonHex) {
 }
 
 const sunGroup = new THREE.Group();
-const sunGeo = new THREE.PlaneGeometry(125, 125);
+const sunGeo = new THREE.PlaneGeometry(116, 116);
 const sunMat = new THREE.MeshBasicMaterial({
   map: sunTextures[0],
-  color: neonColor(0xffffff, 1.24),
+  color: neonColor(0xffffff, 1.10),
   transparent: true,
   fog: false,
   depthWrite: false
 });
 const sunMesh = new THREE.Mesh(sunGeo, sunMat);
-sunMesh.position.set(0, 38, -320);
+sunMesh.position.set(0, 31, -320);
 sunMesh.renderOrder = -6;
 sunGroup.add(sunMesh);
 scene.add(sunGroup);
 
-// Starfield & Cyber-Rain Particles
-const starCount = 1400;
+// Crisp soft-circle twilight starfield (eliminates square pixel confetti!)
+function createSoftStarTexture() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 32;
+  canvas.height = 32;
+  const ctx = canvas.getContext('2d');
+  const g = ctx.createRadialGradient(16, 16, 0, 16, 16, 16);
+  g.addColorStop(0.0, 'rgba(255, 255, 255, 1.0)');
+  g.addColorStop(0.35, 'rgba(235, 240, 255, 0.72)');
+  g.addColorStop(1.0, 'rgba(255, 255, 255, 0.0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 32, 32);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+const starCount = 720;
 const starGeo = new THREE.BufferGeometry();
 const starPositions = new Float32Array(starCount * 3);
 const starColors = new Float32Array(starCount * 3);
 
 for (let i = 0; i < starCount; i++) {
   starPositions[i * 3] = (Math.random() - 0.5) * 460;
-  starPositions[i * 3 + 1] = Math.random() * 160 + 2;
-  starPositions[i * 3 + 2] = -Math.random() * 340 + 20;
+  starPositions[i * 3 + 1] = Math.random() * 145 + 16;
+  starPositions[i * 3 + 2] = -Math.random() * 320 - 30;
 
-  const palette = Math.random() > 0.35 ? new THREE.Color(0x00f3ff) : new THREE.Color(0xff007f);
-  if (Math.random() > 0.7) palette.setHex(0xffffff);
+  const r = Math.random();
+  const palette = r > 0.45 ? new THREE.Color(0xfff4e6) : (r > 0.18 ? new THREE.Color(0xc8ecff) : new THREE.Color(0xffb8d8));
   starColors[i * 3] = palette.r;
   starColors[i * 3 + 1] = palette.g;
   starColors[i * 3 + 2] = palette.b;
@@ -269,10 +273,13 @@ starGeo.setAttribute('position', new THREE.BufferAttribute(starPositions, 3));
 starGeo.setAttribute('color', new THREE.BufferAttribute(starColors, 3));
 
 const starMat = new THREE.PointsMaterial({
-  size: 0.75,
+  size: 1.05,
+  map: createSoftStarTexture(),
   vertexColors: true,
   transparent: true,
-  opacity: 0.85,
+  opacity: 0.62,
+  blending: THREE.AdditiveBlending,
+  depthWrite: false,
   fog: false,
   sizeAttenuation: true
 });
@@ -285,12 +292,12 @@ scene.add(starField);
 const ROAD_LENGTH = 340;
 const ROAD_WIDTH = 18;
 
-// Dark reflective wet-asphalt highway surface (FBM puddles + rain ripples + 0.5x planar reflections)
+// Matte-first weathered asphalt highway surface (Nano Banana aggregate + tar cracks + localized damp sheen)
 const roadGeo = new THREE.PlaneGeometry(ROAD_WIDTH, ROAD_LENGTH);
 const roadMat = new THREE.MeshStandardMaterial({
-  color: 0x080612,
-  roughness: 0.3,
-  metalness: 0.68
+  color: 0x262032,
+  roughness: 0.68,
+  metalness: 0.04
 });
 const roadMesh = new THREE.Mesh(roadGeo, roadMat);
 roadMesh.rotation.x = -Math.PI / 2;
@@ -304,12 +311,15 @@ const wetRoad = createWetAsphaltRoadSystem({
   camera,
   roadMesh,
   roadMat,
-  getViewportSize: viewportSize
+  getViewportSize: viewportSize,
+  asphaltTexUniform: nanoBanana.getUniform('asphalt'),
+  v2AsphaltTextures: v2Assets.textures.asphalt,
+  giUniforms: giSystem.uniforms
 });
 
-// Glowing continuous neon shoulder rails (synchronized per mode)
-const outerRailMat = new THREE.MeshBasicMaterial({ color: neonColor(0xff9429) });
-const innerRailMat = new THREE.MeshBasicMaterial({ color: neonColor(0xff55aa) });
+// Continuous shoulder edge lines (neon on cyber roads, weathered painted lines on dry photographic roads)
+const outerRailMat = new THREE.MeshBasicMaterial({ color: neonColor(0xff9429, 1.05) });
+const innerRailMat = new THREE.MeshBasicMaterial({ color: neonColor(0xff55aa, 0.95) });
 
 function createGlowingRail(xPos, mat, width = 0.22) {
   const geo = new THREE.PlaneGeometry(width, ROAD_LENGTH);
@@ -320,10 +330,14 @@ function createGlowingRail(xPos, mat, width = 0.22) {
   return mesh;
 }
 
-createGlowingRail(-ROAD_WIDTH / 2, outerRailMat, 0.28);
-createGlowingRail(ROAD_WIDTH / 2, outerRailMat, 0.28);
-createGlowingRail(-ROAD_WIDTH / 2 + 0.5, innerRailMat, 0.1);
-createGlowingRail(ROAD_WIDTH / 2 - 0.5, innerRailMat, 0.1);
+const outerRails = [
+  createGlowingRail(-ROAD_WIDTH / 2 + 0.14, outerRailMat, 0.18),
+  createGlowingRail(ROAD_WIDTH / 2 - 0.14, outerRailMat, 0.18)
+];
+const innerRails = [
+  createGlowingRail(-ROAD_WIDTH / 2 + 0.56, innerRailMat, 0.09),
+  createGlowingRail(ROAD_WIDTH / 2 - 0.56, innerRailMat, 0.09)
+];
 
 // Scrolling Dashed Lane Dividers (3 lanes)
 const dashObjects = [];
@@ -360,8 +374,9 @@ export const ROAD_MODES = [
     skyHorizonHex: '#4a1568',
     fogHex: '#240b3d',
     fogDensity: 0.0035,
-    roadColorHex: '#15072b',
-    roadRoughness: 0.38,
+    roadColorHex: '#252034',
+    roadRoughness: 0.68,
+    roadMetalness: 0.04,
     laneDashes: ['#ff9429', '#ff55aa'],
     terrainWireHex: '#a855f7',
     underglowHex: '#ff0077',
@@ -374,12 +389,12 @@ export const ROAD_MODES = [
     showStars: true,
     showCity: false,
     segmentLength: 16,
-    ambientLightHex: '#28154a',
-    ambientIntensity: 1.4,
+    ambientLightHex: '#2f1a52',
+    ambientIntensity: 1.5,
     horizonLightHex: '#ff9429',
-    horizonIntensity: 0.85,
+    horizonIntensity: 0.58,
     cityRimHex: '#00e5ff',
-    cityRimIntensity: 1.2
+    cityRimIntensity: 1.15
   },
   {
     index: 1,
@@ -391,8 +406,9 @@ export const ROAD_MODES = [
     skyHorizonHex: '#0e2822',
     fogHex: '#071814',
     fogDensity: 0.0028,
-    roadColorHex: '#091416',
-    roadRoughness: 0.48,
+    roadColorHex: '#1f282a',
+    roadRoughness: 0.68,
+    roadMetalness: 0.04,
     laneDashes: ['#44ffcc', '#ffcc00'],
     terrainWireHex: '#33ffbb',
     underglowHex: '#00ffaa',
@@ -406,10 +422,10 @@ export const ROAD_MODES = [
     showMidgarCity: false,
     showMakoReactor: true,
     segmentLength: 16,
-    ambientLightHex: '#0e2420',
-    ambientIntensity: 1.5,
+    ambientLightHex: '#122924',
+    ambientIntensity: 1.55,
     horizonLightHex: '#33ffbb',
-    horizonIntensity: 0.14,
+    horizonIntensity: 0.16,
     cityRimHex: '#ffaa33',
     cityRimIntensity: 0.95
   },
@@ -423,8 +439,9 @@ export const ROAD_MODES = [
     skyHorizonHex: '#122c30',
     fogHex: '#0a1c20',
     fogDensity: 0.0032,
-    roadColorHex: '#0b1619',
-    roadRoughness: 0.52,
+    roadColorHex: '#212a2e',
+    roadRoughness: 0.70,
+    roadMetalness: 0.04,
     laneDashes: ['#d8ece8', '#e6b830'],
     terrainWireHex: '#88ffdd',
     underglowHex: '#00e699',
@@ -538,11 +555,12 @@ export const ROAD_MODES = [
   }
 ];
 
-// Instantiate bespoke Road World modules (Modes 3, 4, 5) and merge metadata BEFORE skyTextures precompute
+// Instantiate bespoke Road World modules (Modes 0, 3, 4, 5) and merge metadata BEFORE skyTextures precompute
 const roadWorlds = {
-  3: createDriveWorld({ THREE, scene, neonColor }),
-  4: createWindmillWorld({ THREE, scene, neonColor }),
-  5: createTunnelWorld({ THREE, scene, neonColor })
+  0: createOutrunWorld({ THREE, scene, neonColor, v2Assets }),
+  3: createDriveWorld({ THREE, scene, neonColor, giSystem, nanoBanana, v2Assets }),
+  4: createWindmillWorld({ THREE, scene, neonColor, giSystem, nanoBanana, v2Assets }),
+  5: createTunnelWorld({ THREE, scene, neonColor, giSystem, nanoBanana })
 };
 
 for (const [idxStr, world] of Object.entries(roadWorlds)) {
@@ -573,15 +591,19 @@ let envPropsSegmentSpacing = 16;
 let envPropsTotalSpan = 288;
 let currentRoadMode = 0;
 
-function loadModelTemplate(path) {
-  return new Promise((resolve) => {
-    if (loadedModelTemplates[path]) {
-      resolve(loadedModelTemplates[path]);
-      return;
-    }
+const pendingModelLoads = new Map();
+function loadModelTemplate(path, retryCount = 0) {
+  if (loadedModelTemplates[path]) {
+    return Promise.resolve(loadedModelTemplates[path]);
+  }
+  if (pendingModelLoads.has(path)) {
+    return pendingModelLoads.get(path);
+  }
+  const promise = new Promise((resolve) => {
     gltfLoader.load(
       path,
       (gltf) => {
+        pendingModelLoads.delete(path);
         gltf.scene.traverse((child) => {
           if (child.isMesh && child.material) {
             child.material.side = THREE.DoubleSide;
@@ -597,11 +619,20 @@ function loadModelTemplate(path) {
       },
       undefined,
       (err) => {
+        pendingModelLoads.delete(path);
+        if (retryCount < 2) {
+          setTimeout(() => {
+            loadModelTemplate(path, retryCount + 1).then(resolve);
+          }, 220 * (retryCount + 1));
+          return;
+        }
         console.warn(`[NightDrive] Model load notice for ${path}:`, err);
         resolve(null);
       }
     );
   });
+  pendingModelLoads.set(path, promise);
+  return promise;
 }
 
 function spawnEnvPropsForMode(modeIdx) {
@@ -613,11 +644,63 @@ function spawnEnvPropsForMode(modeIdx) {
   activeWindmillRotors = [];
   Object.values(roadWorlds).forEach((w) => w?.onResetSegments?.());
 
-  const template = loadedModelTemplates[mode.modelPath];
   const spacing = mode.segmentLength || 16;
-  const numSegments = Math.round(288 / spacing);
+  const world = roadWorlds[modeIdx];
+  const numSegments = world?.usesV2Segments
+    ? (spacing >= 24 ? 10 : 14)
+    : Math.round(288 / spacing);
   envPropsSegmentSpacing = spacing;
   envPropsTotalSpan = numSegments * spacing;
+
+  // High-Fidelity Headless Blender 4.5 v2 Segment Builder Path (Modes 0 Outrun, 3 The Drive, 4 Windmill)
+  if (world?.usesV2Segments) {
+    const firstSeg = world.createSegment(0);
+    if (!firstSeg) {
+      for (let i = 0; i < numSegments; i++) {
+        const placeholder = new THREE.Group();
+        placeholder.position.z = spacing - i * spacing;
+        if (mode.id === 'windmill') {
+          const rotorPlaceholder = new THREE.Group();
+          rotorPlaceholder.name = 'Rotor';
+          placeholder.add(rotorPlaceholder);
+          activeWindmillRotors.push(rotorPlaceholder);
+        }
+        scene.add(placeholder);
+        activeEnvPropGroups.push(placeholder);
+      }
+      if (window.NightDrive) {
+        window.NightDrive.activeWindmillRotors = activeWindmillRotors;
+      }
+      world.ensureAssetsLoaded().then((ok) => {
+        if (ok && currentRoadMode === modeIdx) {
+          spawnEnvPropsForMode(modeIdx);
+        }
+      });
+      return;
+    }
+
+    for (let i = 0; i < numSegments; i++) {
+      const seg = i === 0 ? firstSeg : world.createSegment(i);
+      const zPos = spacing - i * spacing;
+      seg.position.set(0, 0, zPos);
+      scene.add(seg);
+      activeEnvPropGroups.push(seg);
+
+      if (mode.id === 'windmill') {
+        seg.traverse((child) => {
+          if (child.name && /rotor/i.test(child.name)) {
+            activeWindmillRotors.push(child);
+          }
+        });
+      }
+    }
+    if (window.NightDrive) {
+      window.NightDrive.activeWindmillRotors = activeWindmillRotors;
+    }
+    return;
+  }
+
+  const template = loadedModelTemplates[mode.modelPath];
 
   if (!template) {
     for (let i = 0; i < numSegments; i++) {
@@ -652,6 +735,51 @@ function spawnEnvPropsForMode(modeIdx) {
 
     roadWorlds[modeIdx]?.onCloneSegment?.(clone, i);
 
+    // Fuse Nano Banana weathered PBR + C++ 3-bounce L1 SH indirect GI onto Modes 0, 1, 2 repeating props
+    if (modeIdx === 0 || modeIdx === 1 || modeIdx === 2) {
+      clone.traverse((child) => {
+        if (!child.isMesh || !child.material || !child.material.isMeshStandardMaterial) return;
+        if (modeIdx === 1 || modeIdx === 2) {
+          attachWeatheredPBRAndGIShader(child.material, {
+            texUniform: nanoBanana.getUniform('steel'),
+            giUniforms: giSystem.uniforms,
+            scale: 0.28,
+            albedoBlend: 0.42,
+            sobelStrength: 0.48,
+            grimeStrength: 0.34,
+            wetSheen: 0.14,
+            giScale: modeIdx === 1 ? 1.22 : 1.12,
+            useLocalTriplanar: true,
+            sampleWorldGI: true,
+            tag: modeIdx === 1 ? 'mako-steel' : 'midgar-steel'
+          });
+        } else {
+          attachWeatheredPBRAndGIShader(child.material, {
+            texUniform: nanoBanana.getUniform('concrete'),
+            giUniforms: giSystem.uniforms,
+            scale: 0.24,
+            albedoBlend: 0.24,
+            sobelStrength: 0.32,
+            grimeStrength: 0.18,
+            wetSheen: 0.08,
+            giScale: 0.98,
+            useLocalTriplanar: true,
+            sampleWorldGI: true,
+            tag: 'outrun-arch'
+          });
+        }
+      });
+
+      // Attach high-fidelity multi-part procedural roadside architecture per mode!
+      if (modeIdx === 0) {
+        clone.add(outrunRoadsideTemplate.clone(true));
+      } else if (modeIdx === 1) {
+        clone.add((i % 2 === 0 ? reactorRoadsideTemplates.withCross : reactorRoadsideTemplates.standard).clone(true));
+      } else if (modeIdx === 2) {
+        clone.add((i % 2 === 0 ? midgarRoadsideTemplates.withCross : midgarRoadsideTemplates.standard).clone(true));
+      }
+    }
+
     if (mode.id === 'windmill') {
       clone.traverse((child) => {
         if (child.name && /rotor/i.test(child.name)) {
@@ -666,17 +794,508 @@ function spawnEnvPropsForMode(modeIdx) {
   }
 }
 
+// ============================================================================
+// 4C. HIGH-FIDELITY PROCEDURAL ROADSIDE MODELS FOR ROADS 1, 2 & 3 (16m TILE)
+//   - Road 1 (Outrun Palms): Boulevard lamp posts w/ concrete plinths, beveled
+//     sidewalk curbs & raised highway reflector studs
+//   - Road 2 & Road 3 (Mako Reactor & Midgar): Layered steel pipe bundles,
+//     structural I-beam cross-bracing, elevated maintenance catwalks w/ handrails,
+//     yellow/black hazard safety bollards & sagging overhead power conduits
+// ============================================================================
+function createHazardChevronTexture() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 128;
+  canvas.height = 128;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#d49a16';
+  ctx.fillRect(0, 0, 128, 128);
+  ctx.fillStyle = '#18191e';
+  for (let i = -128; i < 256; i += 32) {
+    ctx.beginPath();
+    ctx.moveTo(i, 0);
+    ctx.lineTo(i + 16, 0);
+    ctx.lineTo(i - 48, 128);
+    ctx.lineTo(i - 64, 128);
+    ctx.closePath();
+    ctx.fill();
+  }
+  // Subtle industrial grime overlay
+  ctx.fillStyle = 'rgba(20, 22, 24, 0.16)';
+  ctx.fillRect(0, 96, 128, 32);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function createLampPoolTexture(innerRgba, midRgba) {
+  const canvas = document.createElement('canvas');
+  canvas.width = 128;
+  canvas.height = 128;
+  const ctx = canvas.getContext('2d');
+  const g = ctx.createRadialGradient(64, 64, 4, 64, 64, 64);
+  g.addColorStop(0.0, innerRgba);
+  g.addColorStop(0.42, midRgba);
+  g.addColorStop(1.0, 'rgba(0, 0, 0, 0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 128, 128);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function buildOutrunRoadsideTemplate() {
+  const tpl = new THREE.Group();
+  tpl.name = 'OutrunRoadsideDetail';
+
+  const curbGeos = [];
+  const metalGeos = [];
+  const studBodyGeos = [];
+  const studAmberGeos = [];
+  const studCyanGeos = [];
+  const lanternGeos = [];
+
+  // Beveled concrete sidewalk curb profile extruded along Z in [-8, +8]
+  function makeCurbGeo(side) {
+    const sh = new THREE.Shape();
+    sh.moveTo(0.0, 0.0);
+    sh.lineTo(1.38, 0.0);
+    sh.lineTo(1.38, 0.28);
+    sh.lineTo(0.14, 0.28);
+    sh.lineTo(0.04, 0.20);
+    sh.lineTo(0.0, 0.04);
+    sh.closePath();
+    const g = new THREE.ExtrudeGeometry(sh, { depth: 15.96, bevelEnabled: false });
+    g.translate(0, 0, -7.98);
+    if (side < 0) g.rotateY(Math.PI);
+    g.translate(side * 8.95, 0, 0);
+    g.computeVertexNormals();
+    return g;
+  }
+
+  for (const side of [-1, 1]) {
+    curbGeos.push(makeCurbGeo(side));
+
+    // Concrete sidewalk expansion joint seams every 4m
+    for (const sz of [-6.0, -2.0, 2.0, 6.0]) {
+      const seam = new THREE.BoxGeometry(1.36, 0.03, 0.06);
+      seam.translate(side * 9.64, 0.285, sz);
+      metalGeos.push(seam);
+    }
+
+    // Detailed Multi-Part Boulevard Lamp Post with Stepped Concrete Plinth (staggered z = -6 left, +2 right)
+    const lz = side < 0 ? -6.0 : 2.0;
+    const lx = side * 9.65;
+
+    // 2-tier stepped octagonal concrete pedestal plinth
+    const plinthBot = new THREE.CylinderGeometry(0.36, 0.42, 0.46, 8);
+    plinthBot.translate(lx, 0.50, lz);
+    curbGeos.push(plinthBot);
+
+    const plinthTop = new THREE.CylinderGeometry(0.28, 0.34, 0.36, 8);
+    plinthTop.translate(lx, 0.90, lz);
+    curbGeos.push(plinthTop);
+
+    // Fluted dark-iron cast base collar & tapered shaft
+    const collar = new THREE.CylinderGeometry(0.18, 0.24, 0.34, 8);
+    collar.translate(lx, 1.24, lz);
+    metalGeos.push(collar);
+
+    const shaft = new THREE.CylinderGeometry(0.075, 0.12, 4.1, 8);
+    shaft.translate(lx, 3.42, lz);
+    metalGeos.push(shaft);
+
+    const midRing = new THREE.CylinderGeometry(0.135, 0.135, 0.14, 8);
+    midRing.translate(lx, 2.75, lz);
+    metalGeos.push(midRing);
+
+    // Curved Miami-boulevard gooseneck lamp arm + decorative diagonal scroll brace
+    const armCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(lx, 5.42, lz),
+      new THREE.Vector3(side * 9.25, 6.08, lz),
+      new THREE.Vector3(side * 8.30, 6.26, lz),
+      new THREE.Vector3(side * 7.56, 6.04, lz)
+    ]);
+    metalGeos.push(new THREE.TubeGeometry(armCurve, 10, 0.048, 6, false));
+
+    const scrollBrace = makeStrutGeometry(THREE, lx, 4.80, lz, side * 8.62, 6.04, lz, 0.025, 0.025, 5);
+    if (scrollBrace) metalGeos.push(scrollBrace);
+
+    // Multi-part hooded boulevard lantern fixture
+    const hood = new THREE.ConeGeometry(0.32, 0.22, 8);
+    hood.translate(side * 7.50, 6.06, lz);
+    metalGeos.push(hood);
+
+    const finial = new THREE.CylinderGeometry(0.02, 0.05, 0.20, 6);
+    finial.translate(side * 7.50, 6.24, lz);
+    metalGeos.push(finial);
+
+    const globe = new THREE.CylinderGeometry(0.19, 0.14, 0.26, 8);
+    globe.translate(side * 7.50, 5.84, lz);
+    lanternGeos.push(globe);
+  }
+
+  // Highway Reflector Studs ("Botts' Dots" / Cat-Eyes) along lane lines & shoulders every 4m
+  for (const sz of [-6.0, -2.0, 2.0, 6.0]) {
+    for (const sx of [-8.52, -3.0, 0.0, 3.0, 8.52]) {
+      const housing = new THREE.BoxGeometry(0.11, 0.024, 0.11);
+      housing.translate(sx, 0.014, sz);
+      studBodyGeos.push(housing);
+
+      const lens = new THREE.BoxGeometry(0.075, 0.018, 0.04);
+      lens.translate(sx, 0.022, sz + 0.045);
+      if (Math.abs(sx) > 7.0 || sx === 0.0) {
+        studAmberGeos.push(lens);
+      } else {
+        studCyanGeos.push(lens);
+      }
+    }
+  }
+
+  const curbMat = new THREE.MeshStandardMaterial({
+    color: 0x5c5368,
+    roughness: 0.84,
+    metalness: 0.04,
+    envMapIntensity: 0.30
+  });
+  const lampMetalMat = new THREE.MeshStandardMaterial({
+    color: 0x20192c,
+    roughness: 0.52,
+    metalness: 0.68,
+    envMapIntensity: 0.65
+  });
+  const studBodyMat = new THREE.MeshStandardMaterial({
+    color: 0x3b3844,
+    roughness: 0.45,
+    metalness: 0.72
+  });
+  const lanternMat = new THREE.MeshBasicMaterial({ color: neonColor('#ffbe6e', 1.38) });
+  const studAmberMat = new THREE.MeshBasicMaterial({ color: neonColor('#ff9d3b', 1.28) });
+  const studCyanMat = new THREE.MeshBasicMaterial({ color: neonColor('#28e8ff', 1.24) });
+
+  attachWeatheredPBRAndGIShader(curbMat, {
+    texUniform: nanoBanana.getUniform('concrete'),
+    giUniforms: giSystem.uniforms,
+    scale: 0.30,
+    albedoBlend: 0.50,
+    sobelStrength: 0.48,
+    grimeStrength: 0.30,
+    wetSheen: 0.08,
+    giScale: 1.12,
+    useLocalTriplanar: true,
+    sampleWorldGI: true,
+    tag: 'outrun-curb-concrete'
+  });
+
+  tpl.add(new THREE.Mesh(mergeSimpleGeometries(THREE, curbGeos), curbMat));
+  tpl.add(new THREE.Mesh(mergeSimpleGeometries(THREE, metalGeos), lampMetalMat));
+  tpl.add(new THREE.Mesh(mergeSimpleGeometries(THREE, studBodyGeos), studBodyMat));
+  tpl.add(new THREE.Mesh(mergeSimpleGeometries(THREE, lanternGeos), lanternMat));
+  tpl.add(new THREE.Mesh(mergeSimpleGeometries(THREE, studAmberGeos), studAmberMat));
+  tpl.add(new THREE.Mesh(mergeSimpleGeometries(THREE, studCyanGeos), studCyanMat));
+
+  // Subtle grounded warm pavement spill beneath each boulevard lamp
+  const poolTex = createLampPoolTexture('rgba(255, 186, 108, 0.56)', 'rgba(255, 118, 88, 0.22)');
+  const poolMat = new THREE.MeshBasicMaterial({
+    map: poolTex,
+    transparent: true,
+    opacity: 0.22,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false
+  });
+  const poolGeo = new THREE.PlaneGeometry(4.8, 5.8);
+  poolGeo.rotateX(-Math.PI / 2);
+  for (const side of [-1, 1]) {
+    const p = new THREE.Mesh(poolGeo, poolMat);
+    p.position.set(side * 7.25, 0.015, side < 0 ? -6.0 : 2.0);
+    tpl.add(p);
+  }
+
+  return tpl;
+}
+
+function buildIndustrialCausewayTemplates(variant = 'reactor') {
+  const isReactor = variant === 'reactor';
+  const catwalkY = isReactor ? 4.35 : 3.90;
+  const hazTex = createHazardChevronTexture();
+
+  const steelMat = new THREE.MeshStandardMaterial({
+    color: isReactor ? 0x263536 : 0x2c343c,
+    roughness: 0.62,
+    metalness: 0.58,
+    envMapIntensity: 0.60
+  });
+  const pipeMat = new THREE.MeshStandardMaterial({
+    color: isReactor ? 0x364a48 : 0x3e4950,
+    roughness: 0.52,
+    metalness: 0.66,
+    envMapIntensity: 0.68
+  });
+  const catwalkMat = new THREE.MeshStandardMaterial({
+    color: 0x333c42,
+    roughness: 0.68,
+    metalness: 0.52,
+    envMapIntensity: 0.52
+  });
+  const hazardMat = new THREE.MeshStandardMaterial({
+    map: hazTex,
+    roughness: 0.58,
+    metalness: 0.24,
+    envMapIntensity: 0.45
+  });
+  const conduitMat = new THREE.MeshStandardMaterial({
+    color: 0x1a2024,
+    roughness: 0.64,
+    metalness: 0.42,
+    envMapIntensity: 0.45
+  });
+  const beaconMat = new THREE.MeshBasicMaterial({
+    color: neonColor(isReactor ? '#38ffbe' : '#ffaa38', 1.32)
+  });
+
+  attachWeatheredPBRAndGIShader(steelMat, {
+    texUniform: nanoBanana.getUniform('steel'),
+    giUniforms: giSystem.uniforms,
+    scale: 0.34,
+    albedoBlend: 0.44,
+    sobelStrength: 0.50,
+    grimeStrength: 0.36,
+    wetSheen: 0.14,
+    giScale: 1.24,
+    useLocalTriplanar: true,
+    sampleWorldGI: true,
+    tag: `${variant}-ibeam-steel`
+  });
+  attachWeatheredPBRAndGIShader(pipeMat, {
+    texUniform: nanoBanana.getUniform('steel'),
+    giUniforms: giSystem.uniforms,
+    scale: 0.40,
+    albedoBlend: 0.38,
+    sobelStrength: 0.44,
+    grimeStrength: 0.30,
+    wetSheen: 0.16,
+    giScale: 1.28,
+    useLocalTriplanar: true,
+    sampleWorldGI: true,
+    tag: `${variant}-pipe-steel`
+  });
+  attachWeatheredPBRAndGIShader(catwalkMat, {
+    texUniform: nanoBanana.getUniform('steel'),
+    giUniforms: giSystem.uniforms,
+    scale: 0.48,
+    albedoBlend: 0.40,
+    sobelStrength: 0.42,
+    grimeStrength: 0.32,
+    wetSheen: 0.12,
+    giScale: 1.20,
+    useLocalTriplanar: true,
+    sampleWorldGI: true,
+    tag: `${variant}-catwalk-steel`
+  });
+
+  function buildTile(hasOverheadCross) {
+    const tpl = new THREE.Group();
+    const steelGeos = [];
+    const pipeGeos = [];
+    const catGeos = [];
+    const bollardGeos = [];
+    const conduitGeos = [];
+    const lampGeos = [];
+
+    for (const side of [-1, 1]) {
+      // 1. Structural Flanged I-Beam Columns & Diagonal X-Bracing Bays (z = -8, 0, +8)
+      const colX = side * 9.75;
+      for (const cz of [-7.85, 0.0]) {
+        // I-beam web + twin outer/inner flange plates (y = 0..8.6m)
+        const web = new THREE.BoxGeometry(0.36, 8.6, 0.10);
+        web.translate(colX, 4.3, cz);
+        steelGeos.push(web);
+        for (const fx of [-0.18, 0.18]) {
+          const fl = new THREE.BoxGeometry(0.08, 8.6, 0.34);
+          fl.translate(colX + fx, 4.3, cz);
+          steelGeos.push(fl);
+        }
+        // Gusset base pedestal
+        const base = new THREE.BoxGeometry(0.58, 0.45, 0.58);
+        base.translate(colX, 0.225, cz);
+        steelGeos.push(base);
+      }
+
+      // Diagonal structural steel X-bracing between bay stanchions (y = 1.6..7.6m)
+      for (const [zA, zB] of [[-7.85, 0.0], [0.0, 7.85]]) {
+        const d1 = makeStrutGeometry(THREE, colX, 4.6, zA, colX, 7.9, zB, 0.048, 0.048, 5);
+        const d2 = makeStrutGeometry(THREE, colX, 7.9, zA, colX, 4.6, zB, 0.048, 0.048, 5);
+        if (d1) steelGeos.push(d1);
+        if (d2) steelGeos.push(d2);
+        // Horizontal longitudinal top tie-beam
+        const topTie = new THREE.BoxGeometry(0.24, 0.28, 7.85);
+        topTie.translate(colX, 8.2, (zA + zB) * 0.5);
+        steelGeos.push(topTie);
+      }
+
+      // 2. Layered Industrial Steel Pipe Bundles (3 parallel pressure conduits + bolted flange rings!)
+      const pipeSpecs = [
+        { x: side * 9.40, y: 1.72, r: 0.24 },
+        { x: side * 9.52, y: 2.38, r: 0.165 },
+        { x: side * 9.56, y: 2.88, r: 0.115 }
+      ];
+      for (const ps of pipeSpecs) {
+        const p = new THREE.CylinderGeometry(ps.r, ps.r, 16.0, 9);
+        p.rotateX(Math.PI / 2);
+        p.translate(ps.x, ps.y, 0);
+        pipeGeos.push(p);
+
+        // Bolted circular pipe flange collars every 4m
+        for (const fz of [-6.0, -2.0, 2.0, 6.0]) {
+          const flange = new THREE.CylinderGeometry(ps.r + 0.065, ps.r + 0.065, 0.12, 9);
+          flange.rotateX(Math.PI / 2);
+          flange.translate(ps.x, ps.y, fz);
+          steelGeos.push(flange);
+        }
+      }
+      // Industrial handwheel pressure valve on lower main conduit
+      const valveStem = new THREE.CylinderGeometry(0.032, 0.032, 0.34, 6);
+      valveStem.rotateZ(Math.PI / 2);
+      valveStem.translate(side * 9.08, 1.72, 2.0);
+      steelGeos.push(valveStem);
+      const valveWheel = new THREE.TorusGeometry(0.18, 0.025, 6, 10);
+      valveWheel.rotateY(Math.PI / 2);
+      valveWheel.translate(side * 8.92, 1.72, 2.0);
+      steelGeos.push(valveWheel);
+
+      // 3. Elevated Cantilevered Maintenance Catwalks with Knee-Braces & Twin Tubular Handrails
+      const cwX = side * 9.12;
+      // Catwalk grated deck & toe kickplate
+      const deck = new THREE.BoxGeometry(1.16, 0.12, 16.0);
+      deck.translate(cwX, catwalkY, 0);
+      catGeos.push(deck);
+      const kick = new THREE.BoxGeometry(0.06, 0.18, 16.0);
+      kick.translate(side * 8.58, catwalkY + 0.14, 0);
+      catGeos.push(kick);
+
+      // Angled triangular steel knee-braces supporting catwalk every 4m
+      for (const kz of [-6.0, -2.0, 2.0, 6.0]) {
+        const brace = makeStrutGeometry(THREE, side * 9.70, catwalkY - 1.05, kz, side * 8.64, catwalkY - 0.04, kz, 0.045, 0.045, 5);
+        if (brace) steelGeos.push(brace);
+      }
+
+      // Twin continuous tubular safety handrails + vertical stanchion posts every 2m
+      for (const ry of [catwalkY + 0.56, catwalkY + 1.06]) {
+        const rail = new THREE.CylinderGeometry(0.028, 0.028, 16.0, 6);
+        rail.rotateX(Math.PI / 2);
+        rail.translate(side * 8.60, ry, 0);
+        catGeos.push(rail);
+      }
+      for (let pz = -7.0; pz <= 7.01; pz += 2.0) {
+        const post = new THREE.CylinderGeometry(0.03, 0.032, 1.12, 6);
+        post.translate(side * 8.60, catwalkY + 0.56, pz);
+        catGeos.push(post);
+      }
+
+      // Under-catwalk industrial work-lamp marker
+      const lamp = new THREE.BoxGeometry(0.18, 0.09, 0.52);
+      lamp.translate(side * 8.78, catwalkY - 0.10, -2.0);
+      lampGeos.push(lamp);
+
+      // 4. Yellow/Black Hazard-Striped Safety Bollards along both highway shoulders (every 4m)
+      for (const bz of [-6.0, -2.0, 2.0, 6.0]) {
+        const basePlate = new THREE.BoxGeometry(0.36, 0.05, 0.36);
+        basePlate.translate(side * 8.80, 0.025, bz);
+        steelGeos.push(basePlate);
+
+        const body = new THREE.CylinderGeometry(0.125, 0.135, 0.98, 10);
+        body.translate(side * 8.80, 0.52, bz);
+        bollardGeos.push(body);
+
+        const dome = new THREE.SphereGeometry(0.125, 8, 6, 0, Math.PI * 2, 0, Math.PI * 0.5);
+        dome.translate(side * 8.80, 1.01, bz);
+        steelGeos.push(dome);
+      }
+
+      // 5. Longitudinal Sagging Overhead Power Conduits draped seamlessly across 16m bays
+      for (const [cxOff, cyTop, sag] of [[0.78, 7.95, 0.58], [1.22, 7.62, 0.72]]) {
+        const pts = [];
+        for (let s = 0; s <= 10; s++) {
+          const z = -8.0 + (s / 10) * 16.0;
+          const u = Math.abs(z) / 8.0; // 0 at z=0 pole bracket, 1 at tile seam z=+-8
+          const y = cyTop - sag * (2.0 * u - u * u);
+          pts.push(new THREE.Vector3(side * (9.75 - cxOff), y, z));
+        }
+        conduitGeos.push(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 12, 0.044, 5, false));
+      }
+      // Outrigger insulator arm holding longitudinal overhead conduits at z = 0
+      const arm = new THREE.BoxGeometry(1.45, 0.12, 0.14);
+      arm.translate(side * 9.02, 7.95, 0);
+      steelGeos.push(arm);
+    }
+
+    // 6. Alternating Overhead Industrial I-Beam Bridge & Cross-Road Sagging Power Conduits (every 32m!)
+    if (hasOverheadCross) {
+      // Overhead steel truss beam spanning x in [-9.8, +9.8] at y = 8.4..9.15m
+      for (const cy of [8.45, 9.15]) {
+        const chord = new THREE.BoxGeometry(19.8, 0.16, 0.22);
+        chord.translate(0, cy, 0);
+        steelGeos.push(chord);
+      }
+      for (let x = -9.0; x < 8.9; x += 1.8) {
+        const d1 = makeStrutGeometry(THREE, x, 8.45, 0, x + 1.8, 9.15, 0, 0.042, 0.042, 5);
+        const d2 = makeStrutGeometry(THREE, x + 1.8, 8.45, 0, x, 9.15, 0, 0.042, 0.042, 5);
+        if (d1) steelGeos.push(d1);
+        if (d2) steelGeos.push(d2);
+      }
+      // Twin heavy armored sagging power conduits arcing across the expressway!
+      for (const [zOff, sagY] of [[-1.6, 0.95], [1.6, 1.25]]) {
+        const crossCurve = new THREE.CatmullRomCurve3([
+          new THREE.Vector3(-9.4, 8.25, zOff),
+          new THREE.Vector3(-4.5, 8.25 - sagY * 0.72, zOff),
+          new THREE.Vector3(0.0,  8.25 - sagY, zOff),
+          new THREE.Vector3(4.5,  8.25 - sagY * 0.72, zOff),
+          new THREE.Vector3(9.4,  8.25, zOff)
+        ]);
+        conduitGeos.push(new THREE.TubeGeometry(crossCurve, 14, 0.052, 5, false));
+      }
+    }
+
+    tpl.add(new THREE.Mesh(mergeSimpleGeometries(THREE, steelGeos), steelMat));
+    tpl.add(new THREE.Mesh(mergeSimpleGeometries(THREE, pipeGeos), pipeMat));
+    tpl.add(new THREE.Mesh(mergeSimpleGeometries(THREE, catGeos), catwalkMat));
+    tpl.add(new THREE.Mesh(mergeSimpleGeometries(THREE, bollardGeos), hazardMat));
+    tpl.add(new THREE.Mesh(mergeSimpleGeometries(THREE, conduitGeos), conduitMat));
+    tpl.add(new THREE.Mesh(mergeSimpleGeometries(THREE, lampGeos), beaconMat));
+    return tpl;
+  }
+
+  return {
+    standard: buildTile(false),
+    withCross: buildTile(true)
+  };
+}
+
+const outrunRoadsideTemplate = buildOutrunRoadsideTemplate();
+const reactorRoadsideTemplates = buildIndustrialCausewayTemplates('reactor');
+const midgarRoadsideTemplates = buildIndustrialCausewayTemplates('midgar');
+
 // highwayProps alias for backwards compatibility
 const highwayProps = activeEnvPropGroups;
 
-// Preload all 5 road environment packages in background
-ROAD_MODES.forEach((m) => {
-  loadModelTemplate(m.modelPath).then((template) => {
-    if (currentRoadMode === m.index && template) {
-      spawnEnvPropsForMode(m.index);
+// Sequentially preload all 6 road environment packages in background (v2 Blender GLBs for 0/3/4, legacy GLBs for 1/2/5)
+(async () => {
+  for (const m of ROAD_MODES) {
+    const world = roadWorlds[m.index];
+    if (world?.usesV2Segments) {
+      const ok = await world.ensureAssetsLoaded();
+      if (currentRoadMode === m.index && ok) {
+        spawnEnvPropsForMode(m.index);
+      }
+    } else {
+      const template = await loadModelTemplate(m.modelPath);
+      if (currentRoadMode === m.index && template) {
+        spawnEnvPropsForMode(m.index);
+      }
     }
-  });
-});
+  }
+})();
 
 // Scrolling Outrun Wireframe Canyon / Mountains flanking the highway
 function createTerrainChunk(zOffset) {
@@ -716,6 +1335,19 @@ function createTerrainChunk(zOffset) {
     polygonOffset: true,
     polygonOffsetFactor: 1,
     polygonOffsetUnits: 1
+  });
+  attachWeatheredPBRAndGIShader(solidMat, {
+    texUniform: nanoBanana.getUniform('rock'),
+    giUniforms: null,
+    scale: 0.085,
+    albedoBlend: 0.48,
+    sobelStrength: 0.44,
+    grimeStrength: 0.16,
+    wetSheen: 0.0,
+    giScale: 0.0,
+    useLocalTriplanar: true,
+    sampleWorldGI: false,
+    tag: 'terrain-rock'
   });
   const solidMesh = new THREE.Mesh(geo, solidMat);
   chunkGroup.add(solidMesh);
@@ -898,6 +1530,21 @@ const craneSteelMat = new THREE.MeshStandardMaterial({
   metalness: 0.55,
   fog: false
 });
+[shinraHullMat, shinraExoMat, reactorHullMat, plateMat, craneSteelMat].forEach((m, i) => {
+  attachWeatheredPBRAndGIShader(m, {
+    texUniform: nanoBanana.getUniform('steel'),
+    giUniforms: null,
+    scale: 0.16,
+    albedoBlend: 0.38,
+    sobelStrength: 0.42,
+    grimeStrength: 0.28,
+    wetSheen: 0.22,
+    giScale: 0.0,
+    useLocalTriplanar: false,
+    sampleWorldGI: false,
+    tag: `midgar-landmark-${i}`
+  });
+});
 const craneWarnMat = new THREE.MeshStandardMaterial({
   color: 0xd4a017,
   roughness: 0.40,
@@ -940,6 +1587,19 @@ gltfLoader.load(
           child.material.roughness = 0.36;
           child.material.metalness = 0.58;
           child.material.emissiveIntensity = 1.35;
+          attachWeatheredPBRAndGIShader(child.material, {
+            texUniform: nanoBanana.getUniform('steel'),
+            giUniforms: null,
+            scale: 0.08,
+            albedoBlend: 0.34,
+            sobelStrength: 0.36,
+            grimeStrength: 0.24,
+            wetSheen: 0.18,
+            giScale: 0.0,
+            useLocalTriplanar: true,
+            sampleWorldGI: false,
+            tag: 'midgar-horizon-glb'
+          });
         }
       }
     });
@@ -1132,6 +1792,21 @@ gltfMakoReactorLoader.load(
         if ('emissiveIntensity' in child.material) {
           child.material.emissiveIntensity = 1.28;
         }
+        if (child.material.isMeshStandardMaterial) {
+          attachWeatheredPBRAndGIShader(child.material, {
+            texUniform: nanoBanana.getUniform('steel'),
+            giUniforms: null,
+            scale: 0.08,
+            albedoBlend: 0.38,
+            sobelStrength: 0.42,
+            grimeStrength: 0.28,
+            wetSheen: 0.20,
+            giScale: 0.0,
+            useLocalTriplanar: true,
+            sampleWorldGI: false,
+            tag: 'mako-reactor-glb'
+          });
+        }
         child.material.needsUpdate = true;
       }
     });
@@ -1161,31 +1836,103 @@ makoReactorGroup.add(reactorCrane2);
 makoReactorGroup.visible = Boolean(ROAD_MODES[currentRoadMode]?.showMakoReactor);
 
 // ============================================================================
-// 6. HERO CYBERPUNK SPORTS CAR (QUADRA / COUNTACH SYNTHWAVE SUPERCAR)
+// 6. HERO CYBERPUNK SPORTS CAR (1985 DELOREAN DMC-12 TIME MACHINE)
 // ============================================================================
 const carGroup = new THREE.Group();
-carGroup.position.set(0, 0.42, 6.5);
+carGroup.position.set(0, 0.388, 6.5);
 scene.add(carGroup);
+
+// Crisp Soft Dark Underbody Contact AO & 4-Tire Grounding Shadow Plane (tracks car X/yaw flush on asphalt)
+function createCarContactShadowMesh() {
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 512;
+  const ctx = canvas.getContext('2d');
+  ctx.clearRect(0, 0, 512, 512);
+
+  // 1. Broad soft ambient occlusion chassis penumbra
+  ctx.save();
+  ctx.translate(256, 256);
+  ctx.scale(0.84, 1.0);
+  const outerGrad = ctx.createRadialGradient(0, 0, 36, 0, 0, 236);
+  outerGrad.addColorStop(0.0, 'rgba(2, 2, 5, 0.90)');
+  outerGrad.addColorStop(0.55, 'rgba(3, 3, 7, 0.68)');
+  outerGrad.addColorStop(0.82, 'rgba(4, 4, 8, 0.24)');
+  outerGrad.addColorStop(1.0, 'rgba(0, 0, 0, 0.0)');
+  ctx.fillStyle = outerGrad;
+  ctx.beginPath();
+  ctx.arc(0, 0, 236, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+
+  // 2. Deep underbody floorpan shadow core (rounded rectangle matching 2.0m x 4.4m DMC-12 body)
+  ctx.save();
+  ctx.filter = 'blur(16px)';
+  ctx.fillStyle = 'rgba(0, 0, 2, 0.94)';
+  ctx.beginPath();
+  ctx.roundRect(142, 68, 228, 376, 44);
+  ctx.fill();
+  ctx.restore();
+
+  // 3. Four crisp dark tire contact-patch shadows matching exact Goodyear Eagle GT wheel offsets
+  // Plane spans 3.15m in X, 5.55m in Z -> px/m: xScale = 512/3.15 = 162.5, zScale = 512/5.55 = 92.25
+  const tirePatches = [
+    { x: -0.76, z: -1.24, rx: 32, rz: 44 },
+    { x: 0.76,  z: -1.24, rx: 32, rz: 44 },
+    { x: -0.75, z: 1.19,  rx: 35, rz: 48 },
+    { x: 0.75,  z: 1.19,  rx: 35, rz: 48 }
+  ];
+  for (const tp of tirePatches) {
+    const cx = 256 + tp.x * (512 / 3.15);
+    const cy = 256 + tp.z * (512 / 5.55);
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.scale(tp.rx / tp.rz, 1.0);
+    const tg = ctx.createRadialGradient(0, 0, 4, 0, 0, tp.rz);
+    tg.addColorStop(0.0, 'rgba(0, 0, 0, 0.98)');
+    tg.addColorStop(0.55, 'rgba(0, 0, 0, 0.78)');
+    tg.addColorStop(1.0, 'rgba(0, 0, 0, 0.0)');
+    ctx.fillStyle = tg;
+    ctx.beginPath();
+    ctx.arc(0, 0, tp.rz, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const mat = new THREE.MeshBasicMaterial({
+    map: tex,
+    transparent: true,
+    opacity: 0.94,
+    depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -1,
+    polygonOffsetUnits: -1
+  });
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(3.15, 5.55), mat);
+  mesh.name = 'DeLoreanContactShadow';
+  mesh.rotation.x = -Math.PI / 2;
+  mesh.position.set(0, 0.014, 6.5);
+  mesh.renderOrder = 1;
+  return mesh;
+}
+
+const carContactShadow = createCarContactShadowMesh();
+scene.add(carContactShadow);
 
 const fallbackCarBodyGroup = new THREE.Group();
 // Keep low-poly procedural fallback hidden unless the high-res BTTF DeLorean GLB fails to load
 fallbackCarBodyGroup.visible = false;
 carGroup.add(fallbackCarBodyGroup);
 
-// Shared Subsea Tunnel Voronoi Caustics uniforms projected onto DeLorean hood/roof in Road 6
-const carCausticsUniforms = {
-  uCarCaustics: { value: 0 },
-  uCarCausticTime: { value: 0 },
-  uCarCausticScroll: { value: 0 }
-};
-
 const bodyPaintMat = new THREE.MeshStandardMaterial({
-  color: 0x787e96,
-  metalness: 0.72,
-  roughness: 0.28,
-  envMapIntensity: 1.45
+  color: 0x858b99,
+  metalness: 0.78,
+  roughness: 0.31,
+  envMapIntensity: 0.85
 });
-attachCarCausticsShader(bodyPaintMat, carCausticsUniforms);
+attachCarGIProbeShader(bodyPaintMat, giSystem.uniforms);
 
 const darkTrimMat = new THREE.MeshStandardMaterial({
   color: 0x14121d,
@@ -1195,13 +1942,13 @@ const darkTrimMat = new THREE.MeshStandardMaterial({
 
 const glassMat = new THREE.MeshStandardMaterial({
   color: 0x051824,
-  metalness: 0.95,
-  roughness: 0.08,
+  metalness: 0.92,
+  roughness: 0.10,
   emissive: 0x00384d,
-  emissiveIntensity: 0.35,
-  envMapIntensity: 1.6
+  emissiveIntensity: 0.28,
+  envMapIntensity: 1.05
 });
-attachCarCausticsShader(glassMat, carCausticsUniforms);
+attachCarGIProbeShader(glassMat, giSystem.uniforms);
 
 // Lower wide aerodynamic wedge chassis
 const chassisGeo = new THREE.BoxGeometry(2.25, 0.44, 4.65);
@@ -1434,9 +2181,22 @@ gltfCarLoader.load(
           child.material.emissiveIntensity = Math.max(child.material.emissiveIntensity, 1.45);
         }
         if (child.material.isMeshStandardMaterial) {
-          // Brushed stainless-steel DeLorean body catches rich dynamic PMREM reflections & subsea caustics
-          child.material.envMapIntensity = child.material.metalness > 0.35 ? 1.55 : 1.15;
-          attachCarCausticsShader(child.material, carCausticsUniforms);
+          const mName = (child.material.name || '').toLowerCase();
+          const isGlass = mName.includes('window') || mName.includes('glas');
+          const isTireOrMatte = mName.includes('wheel') || mName.includes('grille') || mName.includes('engine') || mName.includes('calliper');
+          if (isGlass) {
+            child.material.roughness = THREE.MathUtils.clamp(child.material.roughness ?? 0.10, 0.08, 0.16);
+            child.material.envMapIntensity = 1.02;
+          } else if (isTireOrMatte || child.material.metalness <= 0.35) {
+            child.material.roughness = Math.max(child.material.roughness ?? 0.62, 0.54);
+            child.material.envMapIntensity = 0.56;
+          } else {
+            // Authentic brushed 304 stainless steel DMC-12 bodywork (roughness 0.28-0.34, ZERO mirror chrome / ZERO caustics)
+            child.material.roughness = THREE.MathUtils.clamp(child.material.roughness ?? 0.31, 0.29, 0.34);
+            child.material.metalness = THREE.MathUtils.clamp(child.material.metalness ?? 0.80, 0.74, 0.84);
+            child.material.envMapIntensity = 0.84;
+          }
+          attachCarGIProbeShader(child.material, giSystem.uniforms);
         }
         child.material.needsUpdate = true;
       }
@@ -1505,7 +2265,15 @@ function setRoadMode(newIndex) {
   if (wetRoad) {
     wetRoad.applyRoadMode(currentRoadMode);
   }
-  carCausticsUniforms.uCarCaustics.value = (currentRoadMode === 5) ? 1.0 : 0.0;
+  if (giSystem) {
+    giSystem.applyRoadMode(currentRoadMode);
+  }
+  if (volumetricShafts) {
+    volumetricShafts.applyRoadMode(currentRoadMode);
+  }
+  if (eyeAdaptPass) {
+    eyeAdaptPass.applyRoadMode(currentRoadMode);
+  }
 
   if (scene.fog) {
     scene.fog.color = new THREE.Color(mode.fogHex);
@@ -1532,30 +2300,37 @@ function setRoadMode(newIndex) {
     cityRimLight.intensity = mode.cityRimIntensity;
   }
 
-  // 5. Update Road Surface PBR Material
+  // 5. Update Road Surface PBR Material (matte-first dielectric asphalt across all 6 worlds)
   if (roadMat) {
     roadMat.color.set(mode.roadColorHex);
-    roadMat.roughness = mode.roadRoughness;
-    roadMat.metalness = mode.roadMetalness ?? ((mode.showMidgarCity || mode.showMakoReactor) ? 0.35 : 0.68);
+    roadMat.roughness = mode.roadRoughness ?? 0.70;
+    roadMat.metalness = mode.roadMetalness ?? 0.04;
   }
 
-  // 6. Update Lane Divider Colors & Shoulder Rails
+  // 6. Update Lane Divider Colors & Shoulder Rails (non-blooming painted highway markings on dry photographic roads)
+  const isDryPhotoRoad = currentRoadMode === 3 || currentRoadMode === 4;
+  const dashHdr = isDryPhotoRoad ? 0.86 : 1.08;
+  const railHdr = isDryPhotoRoad ? 0.76 : 1.04;
   if (dashMatCyan && mode.laneDashes[0]) {
-    dashMatCyan.color.copy(neonColor(mode.laneDashes[0]));
+    dashMatCyan.color.copy(neonColor(mode.laneDashes[0], dashHdr));
   }
   if (dashMatPink && mode.laneDashes[1]) {
-    dashMatPink.color.copy(neonColor(mode.laneDashes[1]));
+    dashMatPink.color.copy(neonColor(mode.laneDashes[1], dashHdr));
   }
   if (outerRailMat && mode.laneDashes[0]) {
-    outerRailMat.color.copy(neonColor(mode.laneDashes[0]));
+    outerRailMat.color.copy(neonColor(mode.laneDashes[0], railHdr));
   }
   if (innerRailMat && mode.laneDashes[1]) {
-    innerRailMat.color.copy(neonColor(mode.laneDashes[1]));
+    innerRailMat.color.copy(neonColor(mode.laneDashes[1], railHdr));
   }
+  innerRails.forEach((r) => {
+    r.visible = !isDryPhotoRoad;
+  });
 
-  // 7. Update Car Neon Underglow
+  // 7. Update Car Underglow (restrained on dry photographic roads so grounded contact shadow reads crisply)
   if (underglowLight && mode.underglowHex) {
     underglowLight.color.set(mode.underglowHex);
+    underglowLight.intensity = isDryPhotoRoad ? 0.38 : 1.15;
   }
 
   // 8. Toggle Celestial, Terrain & City Skyline Visibility
@@ -1575,6 +2350,7 @@ function setRoadMode(newIndex) {
   if (cityGroup) cityGroup.visible = Boolean(mode.showCity);
   if (midgarCityGroup) midgarCityGroup.visible = Boolean(mode.showMidgarCity);
   if (makoReactorGroup) makoReactorGroup.visible = Boolean(mode.showMakoReactor);
+  if (roadWorlds[0]?.group) roadWorlds[0].group.visible = (currentRoadMode === 0);
   if (roadWorlds[3]?.group) roadWorlds[3].group.visible = (currentRoadMode === 3);
   if (roadWorlds[4]?.group) roadWorlds[4].group.visible = (currentRoadMode === 4);
   if (roadWorlds[5]?.group) roadWorlds[5].group.visible = (currentRoadMode === 5);
@@ -1638,8 +2414,9 @@ const trafficArcade = createTrafficArcadeSystem({
 });
 
 // Global NightDrive API Contract
-window.NightDrive = {
+  window.NightDrive = {
   THREE: THREE,
+  renderer: renderer,
   roadMode: 0,
   ROAD_MODES: ROAD_MODES,
   roadWorlds: roadWorlds,
@@ -1653,10 +2430,16 @@ window.NightDrive = {
   roadMat: roadMat,
   wetRoad: wetRoad,
   skyPmrem: skyPmrem,
+  giSystem: giSystem,
+  nanoBanana: nanoBanana,
+  v2Assets: v2Assets,
+  volumetricShafts: volumetricShafts,
+  eyeAdaptPass: eyeAdaptPass,
   trafficArcade: trafficArcade,
   trafficEnabled: false,
   setTrafficMode: (flag) => trafficArcade.setEnabled(flag),
   getTrafficStats: () => trafficArcade.getStats(),
+  getGIStats: () => giSystem.getStats(),
   CAMERA_MODES: CAMERA_MODES,
   getCameraPreset: () => CAMERA_MODES[currentCameraIdx],
   getEnvironmentMetrics: () => ({
@@ -1683,8 +2466,9 @@ window.NightDrive = {
 };
 window.__NIGHT_DRIVE_SCENE__ = scene;
 
-// Initialize Mode 0 (OUTRUN PALMS)
+// Initialize Mode 0 (OUTRUN PALMS) & preload all 6 C++ Multi-Bounce GI volumes
 setRoadMode(0);
+giSystem.preloadAll();
 
 // ============================================================================
 // 7. INTERACTIVE CONTROLS (STEERING, OVERDRIVE BOOST, CAMERA MODES)
@@ -1739,6 +2523,11 @@ window.addEventListener('keydown', (e) => {
     if (cameraLabel) cameraLabel.textContent = `CAM: ${CAMERA_MODES[currentCameraIdx].name}`;
   } else if (e.key === 't' || e.key === 'T') {
     trafficArcade.toggle();
+  } else if (e.key === 'h' || e.key === 'H') {
+    if (heroWrapper && cinemaLabel) {
+      const hidden = heroWrapper.classList.toggle('hud-hidden');
+      cinemaLabel.textContent = hidden ? 'SHOW HUD' : 'HIDE HUD';
+    }
   }
 });
 
@@ -1918,6 +2707,9 @@ function attachVaultWarpTransition(el, targetHref) {
 
 attachVaultWarpTransition(document.getElementById('btn-secret-vault'), './vault.html');
 attachVaultWarpTransition(document.getElementById('btn-neon4-labs'), './vault.html#neon4');
+attachVaultWarpTransition(document.getElementById('btn-gi-temple'), './temple-of-time.html');
+attachVaultWarpTransition(document.getElementById('btn-gi-komorebi'), './komorebi.html');
+attachVaultWarpTransition(document.getElementById('btn-gi-cosmodrome'), './cosmodrome.html');
 
 // Lyria 3.5 Modal Controls
 btnLyriaModal.addEventListener('click', () => {
@@ -2033,7 +2825,11 @@ function animate() {
 
   carGroup.rotation.z = THREE.MathUtils.lerp(carGroup.rotation.z, -lateralVel * 0.028, dt * 8);
   carGroup.rotation.y = THREE.MathUtils.lerp(carGroup.rotation.y, -lateralVel * 0.018, dt * 8);
-  carGroup.position.y = 0.42 + Math.sin(elapsed * 18) * 0.008 + metrics.bass * 0.04;
+  carGroup.position.y = 0.388 + Math.sin(elapsed * 18) * 0.004 + metrics.bass * 0.012;
+
+  // Keep grounded underbody AO & 4-tire contact shadow flush on the asphalt tracking car X & yaw
+  carContactShadow.position.set(carGroup.position.x, 0.014, carGroup.position.z);
+  carContactShadow.rotation.y = carGroup.rotation.y;
 
   // Spin wheels
   carWheels.forEach((w) => {
@@ -2078,17 +2874,18 @@ function animate() {
   }
 
   // Authentic lateral taillights & soft overhead rim light without bleaching center license plate
-  const tailBase = 0.60 + metrics.bass * 0.12;
+  const tailBase = 0.56 + metrics.bass * 0.10;
   leftTailLight.intensity = tailBase;
   rightTailLight.intensity = tailBase;
-  rearOverheadLight.intensity = 1.35 + metrics.bass * 0.10;
+  rearOverheadLight.intensity = 1.05 + metrics.bass * 0.08;
 
-  // Post grade: aberration widens with bass hits, boost, and near-miss graze thrills
+  // Post grade: crisp low-aberration optics (widens on boost/near-miss), restrained classy bloom
   boostBlend = THREE.MathUtils.lerp(boostBlend, isBoosting ? 1 : 0, dt * 3);
   gradePass.uniforms.uTime.value = elapsed;
   gradePass.uniforms.uAberration.value =
-    0.0012 + metrics.bass * 0.0016 + boostBlend * 0.003 + (trafficState.aberrationKick || 0);
-  bloomPass.strength = 0.30 + metrics.bass * 0.07 + boostBlend * 0.06;
+    0.00045 + metrics.bass * 0.0009 + boostBlend * 0.0024 + (trafficState.aberrationKick || 0);
+  bloomPass.strength = 0.18 + metrics.bass * 0.045 + boostBlend * 0.045;
+  eyeAdaptPass.setDelta(dt);
 
   // Scroll Highway Lane Dashes
   const totalDashSpan = numDashesPerLane * dashSpacing;
@@ -2174,14 +2971,10 @@ function animate() {
   camera.position.z = THREE.MathUtils.lerp(camera.position.z, desiredCamZ, dt * 5);
   camera.lookAt(carGroup.position.x * 0.25, 1.8, camPreset.lookZ);
 
-  // Animate Subsea Tunnel underwater Voronoi caustics projected across DeLorean hood/roof
-  if (currentRoadMode === 5) {
-    carCausticsUniforms.uCarCausticTime.value = elapsed;
-    carCausticsUniforms.uCarCausticScroll.value += baseSpeed * 0.35 * simDt;
-  }
-
-  // Update 3D Analytical Sky Dome & throttled dynamic PMREM IBL shimmer
+  // Update 3D Analytical Sky Dome, C++ GI Repeating-Tile Scroll & Shadow-Aware Volumetric Shafts
   skyPmrem.update({ dt: simDt, elapsed, camera, metrics });
+  giSystem.update({ dt: simDt, baseSpeed });
+  volumetricShafts.update({ dt: simDt, elapsed, baseSpeed, boostBlend, metrics });
 
   roadWorlds[currentRoadMode]?.update?.({
     dt: simDt,
@@ -2194,14 +2987,15 @@ function animate() {
     camera
   });
 
-  // Render half-res planar reflection & update wet-asphalt puddle/ripple shader right before main pass
+  // Render WESTLINE puddle reflections (30Hz cadence, skipped on dry Mojave) & update PBR asphalt shader
   wetRoad.update({
     dt: simDt,
     elapsed,
     baseSpeed,
     boostBlend,
     metrics,
-    carGroup
+    carGroup,
+    excludeMeshes: [carContactShadow, volumetricShafts.group, starField]
   });
 
   composer.render();
@@ -2220,6 +3014,10 @@ window.addEventListener('resize', () => {
   composer.setSize(width, height);
   wetRoad.resize();
   gradePass.uniforms.uResolution.value.set(
+    width * renderer.getPixelRatio(),
+    height * renderer.getPixelRatio()
+  );
+  clarityPass.uniforms.uResolution.value.set(
     width * renderer.getPixelRatio(),
     height * renderer.getPixelRatio()
   );

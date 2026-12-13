@@ -1,11 +1,175 @@
-// BLACK ASPHALT: WRECKAGE — 100% Procedural Armored Interceptors & Boss Rig
-// Zero-Blender beveled ExtrudeGeometry armored bodies, LatheGeometry deep-dish combat wheels
-// & twin turbo intakes, TubeGeometry exo-rollcages, volumetric headlight cones, working HDR
-// brake bars, recoiling hood flak autocannons, and visible suspension pitch/roll/heave.
+// BLACK ASPHALT: WRECKAGE — Sculpted Blender 4.5 '69 Fastback Muscle Interceptor & Derby Rivals
+// Uses `assets/vehicles-v2/models/muscle_interceptor.glb` (18.7K tris, Y-up, base Y=0, forward -Z
+// oriented cleanly to Black Asphalt's +Z forward via PI yaw pivot) with detached spinning & steering
+// `Wheel_FL`/`Wheel_FR`/`Wheel_RL`/`Wheel_RR` nodes, Bullitt emerald-obsidian player clearcoat,
+// 5 varied weathered AI derby liveries, gleaming chrome supercharger & side pipes, grounded contact AO,
+// volumetric headlight cones, working HDR brake glow, recoiling hood flak cannons & 3D SH Probe GI.
 
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { attachSHProbeGI } from './gi-runtime.js';
 
+let _defaultGIRuntime = null;
+let _defaultV2Assets = null;
+let _rivalLiveryCursor = 0;
+
+export function setVehicleGIRuntime(giRuntime) {
+  _defaultGIRuntime = giRuntime || null;
+}
+
+export function setVehicleV2Assets(v2Assets) {
+  _defaultV2Assets = v2Assets || null;
+}
+
+// --- Varied Weathered Derby Muscle Liveries ---
+const PLAYER_LIVERY = {
+  name: 'BULLITT DARK EMERALD',
+  paintHex: 0x13422d, // Iconic Bullitt highland dark emerald clearcoat that catches wet sodium & storm-sky sheen
+  metalness: 0.68,
+  roughness: 0.20,
+  clearcoat: 0.96,
+  clearcoatRoughness: 0.08,
+  rimHex: 0xd6dde6,
+  steelHex: 0x222730
+};
+
+const RIVAL_DERBY_LIVERIES = [
+  {
+    name: 'RUSTED CRIMSON',
+    paintHex: 0x6b1814,
+    metalness: 0.48,
+    roughness: 0.36,
+    clearcoat: 0.56,
+    clearcoatRoughness: 0.28,
+    rimHex: 0xa2a8b0,
+    steelHex: 0x342924
+  },
+  {
+    name: 'MATTE GUNMETAL',
+    paintHex: 0x2f3640,
+    metalness: 0.62,
+    roughness: 0.44,
+    clearcoat: 0.32,
+    clearcoatRoughness: 0.36,
+    rimHex: 0x8e959e,
+    steelHex: 0x282c32
+  },
+  {
+    name: 'BURNT OCHRE',
+    paintHex: 0x874714,
+    metalness: 0.42,
+    roughness: 0.38,
+    clearcoat: 0.50,
+    clearcoatRoughness: 0.30,
+    rimHex: 0xaeb3ba,
+    steelHex: 0x362a22
+  },
+  {
+    name: 'MIDNIGHT NAVY',
+    paintHex: 0x132442,
+    metalness: 0.68,
+    roughness: 0.28,
+    clearcoat: 0.76,
+    clearcoatRoughness: 0.18,
+    rimHex: 0xc4ccd6,
+    steelHex: 0x252a34
+  },
+  {
+    name: 'FADED YELLOW',
+    paintHex: 0x947318,
+    metalness: 0.34,
+    roughness: 0.42,
+    clearcoat: 0.44,
+    clearcoatRoughness: 0.34,
+    rimHex: 0x969ba2,
+    steelHex: 0x322b23
+  }
+];
+
+const BOSS_LIVERY = {
+  name: 'SCORCHED WAR-OBSIDIAN',
+  paintHex: 0x22191a,
+  metalness: 0.68,
+  roughness: 0.36,
+  clearcoat: 0.55,
+  clearcoatRoughness: 0.24,
+  rimHex: 0x7d838c,
+  steelHex: 0x3a2820
+};
+
+// --- Archetype Gameplay Specs (100% Physics & Combat Parity Preserved!) ---
+export const VEHICLE_SPECS = {
+  player: {
+    name: 'WRAITH-08 INTERCEPTOR',
+    length: 4.9,
+    width: 2.24,
+    radius: 1.95,
+    mass: 1.35,
+    maxHp: 120,
+    topSpeed: 37.5,
+    nitroSpeed: 50.0,
+    accel: 34.0,
+    bodyColor: 0x123224,
+    trimColor: 0x252b34,
+    headlightColor: new THREE.Color(1.48, 1.56, 1.72),
+    beamColor: new THREE.Color(0.58, 0.70, 0.92),
+    rideHeight: 0.44,
+    modelScale: 1.08
+  },
+  scout: {
+    name: 'RAZOR SCOUT',
+    length: 4.3,
+    width: 2.02,
+    radius: 1.72,
+    mass: 0.92,
+    maxHp: 68,
+    topSpeed: 35.5,
+    nitroSpeed: 42.0,
+    accel: 29.0,
+    bodyColor: 0x7a441a,
+    trimColor: 0x2a2d33,
+    headlightColor: new THREE.Color(1.65, 1.18, 0.52),
+    beamColor: new THREE.Color(0.86, 0.58, 0.22),
+    rideHeight: 0.42,
+    modelScale: 0.97
+  },
+  bruiser: {
+    name: 'IRON BRUISER',
+    length: 5.35,
+    width: 2.48,
+    radius: 2.25,
+    mass: 1.85,
+    maxHp: 118,
+    topSpeed: 30.5,
+    nitroSpeed: 37.0,
+    accel: 24.0,
+    bodyColor: 0x6a1c17,
+    trimColor: 0x26292e,
+    headlightColor: new THREE.Color(1.72, 1.02, 0.42),
+    beamColor: new THREE.Color(0.90, 0.48, 0.18),
+    rideHeight: 0.48,
+    modelScale: 1.16
+  },
+  juggernaut: {
+    name: 'JUGGERNAUT RIG',
+    length: 8.6,
+    width: 3.25,
+    radius: 3.15,
+    mass: 3.8,
+    maxHp: 390,
+    topSpeed: 29.0,
+    nitroSpeed: 39.5,
+    accel: 22.0,
+    bodyColor: 0x262022,
+    trimColor: 0x3b2c24,
+    headlightColor: new THREE.Color(1.85, 1.06, 0.36),
+    beamColor: new THREE.Color(0.98, 0.52, 0.16),
+    rideHeight: 0.62,
+    modelScale: 1.56
+  }
+};
+
+// --- Geometry Helpers for Auxiliary Combat Attachments (Flak Barrels, Boss Plow, Volumetric Beams) ---
 function prepGeo(geo, matrix = null) {
   const g = geo.index ? geo.toNonIndexed() : geo.clone();
   if (matrix) g.applyMatrix4(matrix);
@@ -35,31 +199,6 @@ function m4(x, y, z, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) {
   return m;
 }
 
-// Extrudes a 2D side-profile shape (x = car Z length, y = car Y height) across car width (X)
-function extrudeSideProfile(pts, width, bevel = 0.08) {
-  const shape = new THREE.Shape();
-  pts.forEach(([z, y], idx) => {
-    if (idx === 0) shape.moveTo(z, y);
-    else shape.lineTo(z, y);
-  });
-  shape.closePath();
-
-  const innerW = Math.max(0.08, width - bevel * 2);
-  const geo = new THREE.ExtrudeGeometry(shape, {
-    depth: innerW,
-    bevelEnabled: true,
-    bevelThickness: bevel,
-    bevelSize: bevel,
-    bevelSegments: 2,
-    curveSegments: 3
-  });
-  // Extrude runs along +Z; rotateY(-PI/2) maps shape X->car +Z, shape Y->car +Y, extrude Z->car -X
-  geo.translate(0, 0, -innerW * 0.5);
-  geo.rotateY(-Math.PI * 0.5);
-  return geo;
-}
-
-// Extrudes a 2D plan-view wedge (x = car X width, y = car Z length) vertically
 function extrudePlanProfile(pts, height, bevel = 0.05) {
   const shape = new THREE.Shape();
   pts.forEach(([x, z], idx) => {
@@ -67,7 +206,6 @@ function extrudePlanProfile(pts, height, bevel = 0.05) {
     else shape.lineTo(x, z);
   });
   shape.closePath();
-
   const innerH = Math.max(0.04, height - bevel * 2);
   const geo = new THREE.ExtrudeGeometry(shape, {
     depth: innerH,
@@ -81,93 +219,68 @@ function extrudePlanProfile(pts, height, bevel = 0.05) {
   return geo;
 }
 
-function makeTube(points, radius = 0.048, tubularSegments = 14, radialSegments = 6) {
-  const curve = new THREE.CatmullRomCurve3(points.map(([x, y, z]) => new THREE.Vector3(x, y, z)));
-  return new THREE.TubeGeometry(curve, tubularSegments, radius, radialSegments, false);
+let _sharedFlakBarrelGeo = null;
+function getFlakBarrelGeo() {
+  if (_sharedFlakBarrelGeo) return _sharedFlakBarrelGeo;
+  const pts = [
+    new THREE.Vector2(0.008, 0.0),
+    new THREE.Vector2(0.048, 0.0),
+    new THREE.Vector2(0.048, 0.26),
+    new THREE.Vector2(0.036, 0.29),
+    new THREE.Vector2(0.033, 0.78),
+    new THREE.Vector2(0.046, 0.81),
+    new THREE.Vector2(0.046, 0.92),
+    new THREE.Vector2(0.024, 0.92),
+    new THREE.Vector2(0.024, 0.74),
+    new THREE.Vector2(0.008, 0.74)
+  ];
+  const barrel = new THREE.LatheGeometry(pts, 12);
+  barrel.rotateX(Math.PI * 0.5); // Points forward +Z
+  // Low-profile bolted receiver housing seated flush into the hood panel (zero floating gap!)
+  const mount = new THREE.BoxGeometry(0.11, 0.12, 0.34);
+  const merged = mergeGeometries([prepGeo(barrel), prepGeo(mount, m4(0, -0.05, 0.16))], false);
+  _sharedFlakBarrelGeo = merged;
+  return _sharedFlakBarrelGeo;
 }
 
-// --- Shared LatheGeometry Deep-Dish Armored Combat Tire ---
-let _sharedWheelGeo = null;
-let _sharedWheelMat = null;
-
-function getSharedWheelAssets() {
-  if (_sharedWheelGeo && _sharedWheelMat) {
-    return { geo: _sharedWheelGeo, mat: _sharedWheelMat };
+let _sharedContactShadowTex = null;
+let _sharedContactShadowGeo = null;
+function createContactShadowMesh(width, length) {
+  if (!_sharedContactShadowTex) {
+    const c = document.createElement('canvas');
+    c.width = 128;
+    c.height = 128;
+    const ctx = c.getContext('2d');
+    const grad = ctx.createRadialGradient(64, 64, 14, 64, 64, 62);
+    grad.addColorStop(0.0, 'rgba(0, 0, 0, 0.92)');
+    grad.addColorStop(0.55, 'rgba(0, 0, 0, 0.68)');
+    grad.addColorStop(0.82, 'rgba(0, 0, 0, 0.24)');
+    grad.addColorStop(1.0, 'rgba(0, 0, 0, 0.0)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 128, 128);
+    _sharedContactShadowTex = new THREE.CanvasTexture(c);
+    _sharedContactShadowTex.needsUpdate = true;
   }
-  // Lathe profile around Y, then rotated around Z so wheel axis aligns with car X!
-  const pts = [
-    new THREE.Vector2(0.01, -0.22),
-    new THREE.Vector2(0.16, -0.22),
-    new THREE.Vector2(0.24, -0.17),
-    new THREE.Vector2(0.27, -0.20),
-    new THREE.Vector2(0.36, -0.20),
-    new THREE.Vector2(0.42, -0.15),
-    new THREE.Vector2(0.42,  0.15),
-    new THREE.Vector2(0.36,  0.20),
-    new THREE.Vector2(0.27,  0.20),
-    new THREE.Vector2(0.23,  0.09), // Deep-dish steel rim cavity
-    new THREE.Vector2(0.14,  0.09),
-    new THREE.Vector2(0.12,  0.23), // Armored spiked lug hub
-    new THREE.Vector2(0.01,  0.24)
-  ];
-  const tireGeo = new THREE.LatheGeometry(pts, 18);
-  tireGeo.rotateZ(-Math.PI * 0.5); // Axle along +X
-
-  // Add 6 armored lug-spoke ribs inside the deep-dish rim so wheel spin is unmistakably visible!
-  const parts = [prepGeo(tireGeo)];
-  for (let i = 0; i < 6; i++) {
-    const a = (i / 6) * Math.PI * 2;
-    const spoke = new THREE.BoxGeometry(0.14, 0.055, 0.24);
-    parts.push(prepGeo(spoke, m4(0.13, Math.sin(a) * 0.16, Math.cos(a) * 0.16, a, 0, 0)));
+  if (!_sharedContactShadowGeo) {
+    _sharedContactShadowGeo = new THREE.PlaneGeometry(1, 1);
+    _sharedContactShadowGeo.rotateX(-Math.PI / 2);
   }
-  _sharedWheelGeo = mergeGeometries(parts, false);
-  for (const p of parts) p.dispose();
-
-  _sharedWheelMat = new THREE.MeshStandardMaterial({
-    color: 0x16191e,
-    roughness: 0.42,
-    metalness: 0.38,
-    envMapIntensity: 1.25
+  const mat = new THREE.MeshBasicMaterial({
+    map: _sharedContactShadowTex,
+    transparent: true,
+    opacity: 0.78,
+    depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -2
   });
-  return { geo: _sharedWheelGeo, mat: _sharedWheelMat };
+  const mesh = new THREE.Mesh(_sharedContactShadowGeo, mat);
+  mesh.position.y = 0.018;
+  mesh.scale.set(width * 1.24, 1.0, length * 1.16);
+  mesh.renderOrder = 2;
+  return mesh;
 }
 
-// --- LatheGeometry Twin Turbo Intake & Exhaust Barrel ---
-function createTurboIntakeGeo(scale = 1.0) {
-  const pts = [
-    new THREE.Vector2(0.01, 0.0),
-    new THREE.Vector2(0.16 * scale, 0.0),
-    new THREE.Vector2(0.19 * scale, 0.16 * scale),
-    new THREE.Vector2(0.15 * scale, 0.34 * scale),
-    new THREE.Vector2(0.19 * scale, 0.44 * scale),
-    new THREE.Vector2(0.13 * scale, 0.44 * scale),
-    new THREE.Vector2(0.11 * scale, 0.28 * scale),
-    new THREE.Vector2(0.01, 0.28 * scale)
-  ];
-  const geo = new THREE.LatheGeometry(pts, 12);
-  geo.rotateX(Math.PI * 0.5); // Points forward +Z
-  return geo;
-}
-
-function createFlakBarrelGeo() {
-  const pts = [
-    new THREE.Vector2(0.01, 0.0),
-    new THREE.Vector2(0.095, 0.0),
-    new THREE.Vector2(0.095, 0.36),
-    new THREE.Vector2(0.068, 0.40),
-    new THREE.Vector2(0.064, 1.05),
-    new THREE.Vector2(0.088, 1.08), // Slotted muzzle brake
-    new THREE.Vector2(0.088, 1.24),
-    new THREE.Vector2(0.048, 1.24),
-    new THREE.Vector2(0.048, 0.98),
-    new THREE.Vector2(0.01, 0.98)
-  ];
-  const geo = new THREE.LatheGeometry(pts, 10);
-  geo.rotateX(Math.PI * 0.5); // Points forward +Z
-  return geo;
-}
-
-// --- Volumetric Headlight Cone Shader (Shared) ---
+// --- Shared Volumetric Headlight Cone Shader ---
 let _sharedBeamMat = null;
 function getHeadlightBeamMaterial() {
   if (_sharedBeamMat) return _sharedBeamMat;
@@ -177,8 +290,8 @@ function getHeadlightBeamMaterial() {
     blending: THREE.AdditiveBlending,
     side: THREE.DoubleSide,
     uniforms: {
-      uColor: { value: new THREE.Color(0.85, 0.94, 1.15) },
-      uOpacity: { value: 0.14 }
+      uColor: { value: new THREE.Color(0.75, 0.86, 1.05) },
+      uOpacity: { value: 0.09 }
     },
     vertexShader: /* glsl */ `
       varying vec2 vUv;
@@ -200,9 +313,8 @@ function getHeadlightBeamMaterial() {
       varying vec3 vPosW;
       void main() {
         vec3 V = normalize(cameraPosition - vPosW);
-        float edge = pow(abs(dot(normalize(vNormalW), V)), 1.45);
-        // vUv.y = 1 at lamp tip, 0 at far cone mouth
-        float axial = pow(vUv.y, 1.65) * smoothstep(0.0, 0.18, vUv.y);
+        float edge = pow(abs(dot(normalize(vNormalW), V)), 1.55);
+        float axial = pow(vUv.y, 1.75) * smoothstep(0.0, 0.20, vUv.y);
         float a = edge * axial * uOpacity;
         gl_FragColor = vec4(uColor * a, a);
       }
@@ -211,15 +323,101 @@ function getHeadlightBeamMaterial() {
   return _sharedBeamMat;
 }
 
-// --- Nitro Afterburner Flame Cone ---
-function createNitroFlameMesh() {
-  const geo = new THREE.ConeGeometry(0.13, 1.08, 10, 1, true);
-  geo.rotateX(-Math.PI * 0.5); // Tip points backward -Z
-  geo.translate(0, 0, -0.54);
-  const mat = new THREE.MeshBasicMaterial({
-    color: new THREE.Color(2.2, 1.15, 0.34),
+// --- Shared Automotive Trim Materials (Photorealistic Clearcoat / Chrome / Glass / Rubber / Calipers) ---
+let _sharedCarMats = null;
+function getSharedCarMaterials(giRuntime, v2Assets) {
+  if (_sharedCarMats) return _sharedCarMats;
+
+  const chromeMat = new THREE.MeshPhysicalMaterial({
+    color: 0xeaf0f6,
+    metalness: 0.98,
+    roughness: 0.07,
+    clearcoat: 0.35,
+    clearcoatRoughness: 0.06,
+    envMapIntensity: 2.35
+  });
+
+  const glassMat = new THREE.MeshPhysicalMaterial({
+    color: 0x0a1118,
+    metalness: 0.14,
+    roughness: 0.05,
+    clearcoat: 1.0,
+    clearcoatRoughness: 0.04,
     transparent: true,
     opacity: 0.78,
+    envMapIntensity: 2.25
+  });
+
+  const interiorMat = new THREE.MeshStandardMaterial({
+    color: 0x0e0f12,
+    metalness: 0.06,
+    roughness: 0.84,
+    envMapIntensity: 0.42
+  });
+
+  const tireMat = new THREE.MeshStandardMaterial({
+    color: 0x111316,
+    metalness: 0.04,
+    roughness: 0.56, // Rain-damp rubber sidewalls
+    envMapIntensity: 0.65
+  });
+
+  const caliperMat = new THREE.MeshStandardMaterial({
+    color: 0xd41a12,
+    metalness: 0.36,
+    roughness: 0.24,
+    envMapIntensity: 1.15
+  });
+
+  const gunmetalBarrelMat = new THREE.MeshStandardMaterial({
+    color: 0x262c34,
+    metalness: 0.90,
+    roughness: 0.32,
+    envMapIntensity: 1.65
+  });
+  if (v2Assets?.textures?.glbVehicleSteel) {
+    gunmetalBarrelMat.normalMap = v2Assets.textures.glbVehicleSteel.normalMap;
+    gunmetalBarrelMat.normalScale = new THREE.Vector2(0.22, 0.22);
+    gunmetalBarrelMat.roughnessMap = v2Assets.textures.glbVehicleSteel.roughnessMap;
+  }
+
+  if (giRuntime) {
+    attachSHProbeGI(tireMat, giRuntime, {
+      cacheKey: 'ba-v2-tire-sh-v1',
+      giScale: 1.05,
+      specBounceScale: 0.28,
+      ambientKeep: 0.30,
+      iblKeep: 0.68
+    });
+    attachSHProbeGI(gunmetalBarrelMat, giRuntime, {
+      cacheKey: 'ba-v2-barrel-sh-v1',
+      giScale: 1.12,
+      specBounceScale: 0.44,
+      ambientKeep: 0.28,
+      iblKeep: 0.76
+    });
+  }
+
+  _sharedCarMats = {
+    chromeMat,
+    glassMat,
+    interiorMat,
+    tireMat,
+    caliperMat,
+    gunmetalBarrelMat
+  };
+  return _sharedCarMats;
+}
+
+// --- Nitro Afterburner Flame Cone ---
+function createNitroFlameMesh() {
+  const geo = new THREE.ConeGeometry(0.11, 0.98, 10, 1, true);
+  geo.rotateX(-Math.PI * 0.5); // Tip points backward -Z
+  geo.translate(0, 0, -0.49);
+  const mat = new THREE.MeshBasicMaterial({
+    color: new THREE.Color(1.85, 0.95, 0.30),
+    transparent: true,
+    opacity: 0.74,
     blending: THREE.AdditiveBlending,
     depthWrite: false,
     side: THREE.DoubleSide
@@ -229,584 +427,381 @@ function createNitroFlameMesh() {
   return mesh;
 }
 
-// --- Archetype Specifications ---
-export const VEHICLE_SPECS = {
-  player: {
-    name: 'WRAITH-08 INTERCEPTOR',
-    length: 4.9,
-    width: 2.24,
-    radius: 1.95,
-    mass: 1.35,
-    maxHp: 120,
-    topSpeed: 37.5,
-    nitroSpeed: 50.0,
-    accel: 34.0,
-    bodyColor: 0x1d242e,
-    trimColor: 0x2f3640,
-    headlightColor: new THREE.Color(2.1, 2.35, 2.75),
-    beamColor: new THREE.Color(0.62, 0.72, 0.92),
-    rideHeight: 0.44,
-    wheels: [
-      { x:  1.06, y: 0.42, z:  1.48, front: true,  scale: 1.04 },
-      { x: -1.06, y: 0.42, z:  1.48, front: true,  scale: 1.04 },
-      { x:  1.10, y: 0.45, z: -1.46, front: false, scale: 1.12 },
-      { x: -1.10, y: 0.45, z: -1.46, front: false, scale: 1.12 }
-    ]
-  },
-  scout: {
-    name: 'RAZOR SCOUT',
-    length: 4.3,
-    width: 2.02,
-    radius: 1.72,
-    mass: 0.92,
-    maxHp: 68,
-    topSpeed: 35.5,
-    nitroSpeed: 42.0,
-    accel: 29.0,
-    bodyColor: 0x4b3826,
-    trimColor: 0x262a30,
-    headlightColor: new THREE.Color(2.6, 1.8, 0.62),
-    beamColor: new THREE.Color(0.88, 0.60, 0.22),
-    rideHeight: 0.42,
-    wheels: [
-      { x:  0.96, y: 0.40, z:  1.34, front: true,  scale: 0.98 },
-      { x: -0.96, y: 0.40, z:  1.34, front: true,  scale: 0.98 },
-      { x:  1.02, y: 0.44, z: -1.30, front: false, scale: 1.08 },
-      { x: -1.02, y: 0.44, z: -1.30, front: false, scale: 1.08 }
-    ]
-  },
-  bruiser: {
-    name: 'IRON BRUISER',
-    length: 5.35,
-    width: 2.48,
-    radius: 2.25,
-    mass: 1.85,
-    maxHp: 118,
-    topSpeed: 30.5,
-    nitroSpeed: 37.0,
-    accel: 24.0,
-    bodyColor: 0x56201c,
-    trimColor: 0x23262b,
-    headlightColor: new THREE.Color(2.7, 1.45, 0.48),
-    beamColor: new THREE.Color(0.92, 0.50, 0.18),
-    rideHeight: 0.50,
-    wheels: [
-      { x:  1.18, y: 0.48, z:  1.62, front: true,  scale: 1.18 },
-      { x: -1.18, y: 0.48, z:  1.62, front: true,  scale: 1.18 },
-      { x:  1.22, y: 0.52, z: -1.58, front: false, scale: 1.26 },
-      { x: -1.22, y: 0.52, z: -1.58, front: false, scale: 1.26 }
-    ]
-  },
-  juggernaut: {
-    name: 'JUGGERNAUT RIG',
-    length: 8.6,
-    width: 3.25,
-    radius: 3.15,
-    mass: 3.8,
-    maxHp: 390,
-    topSpeed: 29.0,
-    nitroSpeed: 39.5,
-    accel: 22.0,
-    bodyColor: 0x262930,
-    trimColor: 0x3b3028,
-    headlightColor: new THREE.Color(3.0, 1.6, 0.42),
-    beamColor: new THREE.Color(1.0, 0.54, 0.16),
-    rideHeight: 0.62,
-    wheels: [
-      { x:  1.52, y: 0.60, z:  2.75, front: true,  scale: 1.44 },
-      { x: -1.52, y: 0.60, z:  2.75, front: true,  scale: 1.44 },
-      { x:  1.56, y: 0.62, z: -0.75, front: false, scale: 1.50 },
-      { x: -1.56, y: 0.62, z: -0.75, front: false, scale: 1.50 },
-      { x:  1.56, y: 0.62, z: -2.65, front: false, scale: 1.50 },
-      { x: -1.56, y: 0.62, z: -2.65, front: false, scale: 1.50 }
-    ]
-  }
-};
-
 /**
- * Procedurally fabricates an armored vehicle mesh rig for any archetype ('player'|'scout'|'bruiser'|'juggernaut').
+ * Builds a sculpted Blender 4.5 `muscle_interceptor.glb` vehicle rig for any archetype
+ * ('player' | 'scout' | 'bruiser' | 'juggernaut') with detached spinning/steering wheels,
+ * Bullitt emerald-obsidian or varied weathered derby liveries, and full combat FX wiring.
  */
-export function createArmoredVehicleMesh(type = 'player') {
+export function createArmoredVehicleMesh(type = 'player', giRuntime = null) {
+  const activeGI = giRuntime || _defaultGIRuntime;
+  const v2Assets = _defaultV2Assets;
   const spec = VEHICLE_SPECS[type] || VEHICLE_SPECS.player;
+  const s = spec.modelScale || 1.08;
+  const pivotY = spec.rideHeight;
+
+  // Select authentic livery (Player = Bullitt Dark Emerald-Obsidian; Rivals = 5 Weathered Derby Muscle Liveries)
+  let livery;
+  if (type === 'player') {
+    livery = PLAYER_LIVERY;
+  } else if (type === 'juggernaut') {
+    livery = BOSS_LIVERY;
+  } else {
+    livery = RIVAL_DERBY_LIVERIES[_rivalLiveryCursor % RIVAL_DERBY_LIVERIES.length];
+    _rivalLiveryCursor++;
+  }
+
   const root = new THREE.Group();
+
+  // Chassis suspension rig (pitches/rolls/heaves cleanly around suspension roll center `pivotY`)
   const chassisRig = new THREE.Group();
   chassisRig.rotation.order = 'YXZ';
-  chassisRig.position.y = spec.rideHeight;
+  chassisRig.position.y = pivotY;
   root.add(chassisRig);
 
-  const bodyParts = [];
-  const trimParts = [];
-  const headlightParts = [];
-  const brakeParts = [];
-  const beamParts = [];
+  // Detached wheel rig grounded at Y = 0, oriented +Z forward via PI Y rotation (matching bodyPivot!)
+  const wheelRig = new THREE.Group();
+  wheelRig.rotation.y = Math.PI;
+  wheelRig.scale.setScalar(s);
+  root.add(wheelRig);
 
-  if (type === 'player') {
-    // --- PLAYER: WRAITH-08 WIDEBODY MUSCLE-INTERCEPTOR ---
-    // Sculpted side-profile fastback armored shell
-    bodyParts.push(
-      prepGeo(
-        extrudeSideProfile(
-          [
-            [-2.32, 0.08],
-            [ 2.28, 0.04],
-            [ 2.40, 0.42],
-            [ 1.95, 0.56],
-            [ 0.65, 0.64], // Long muscular armored hood
-            [ 0.08, 1.06], // Raked armored windshield visor
-            [-0.86, 1.06], // Low roof
-            [-1.95, 0.68], // Fastback rear deck
-            [-2.38, 0.72], // Integrated ducktail lip
-            [-2.42, 0.30]
-          ],
-          1.84,
-          0.09
-        )
-      )
-    );
-    // Widebody beveled front & rear armored fender flares
-    for (const sx of [-1, 1]) {
-      bodyParts.push(
-        prepGeo(
-          extrudeSideProfile(
-            [[0.78, 0.14], [2.18, 0.14], [2.02, 0.58], [0.98, 0.58]],
-            0.34,
-            0.05
-          ),
-          m4(sx * 0.94, 0, 0)
-        )
-      );
-      bodyParts.push(
-        prepGeo(
-          extrudeSideProfile(
-            [[-2.22, 0.16], [-0.72, 0.16], [-0.94, 0.68], [-2.10, 0.66]],
-            0.40,
-            0.06
-          ),
-          m4(sx * 0.98, 0, 0)
-        )
-      );
-    }
+  // Body pivot inside chassisRig: cancels pivotY so rest height = Y=0, rotates GLB -Z forward -> +Z forward
+  const bodyPivot = new THREE.Group();
+  bodyPivot.position.set(0, -pivotY, 0);
+  bodyPivot.rotation.y = Math.PI;
+  bodyPivot.scale.setScalar(s);
+  chassisRig.add(bodyPivot);
 
-    // Serrated V-wedge front ram-plow
-    trimParts.push(
-      prepGeo(
-        extrudePlanProfile(
-          [[-1.14, 2.22], [1.14, 2.22], [0.92, 2.66], [0.0, 2.86], [-0.92, 2.66]],
-          0.42,
-          0.04
-        ),
-        m4(0, 0.24, 0)
-      )
-    );
-    // Twin LatheGeometry supercharger intakes emerging from hood power dome
-    trimParts.push(prepGeo(createTurboIntakeGeo(1.02), m4( 0.28, 0.76, 1.02)));
-    trimParts.push(prepGeo(createTurboIntakeGeo(1.02), m4(-0.28, 0.76, 1.02)));
+  // Grounded elliptical Contact AO shadow directly underneath the sculpted car
+  const contactShadow = createContactShadowMesh(2.04 * s, 4.86 * s);
+  root.add(contactShadow);
 
-    // Armored windshield visor slats & rear louvers (proud of beveled fastback)
-    trimParts.push(prepGeo(new THREE.BoxGeometry(1.48, 0.08, 0.55), m4(0, 0.94, 0.40, 0.58, 0, 0)));
-    for (let i = 0; i < 4; i++) {
-      trimParts.push(
-        prepGeo(new THREE.BoxGeometry(1.42, 0.055, 0.24), m4(0, 1.07 - i * 0.092, -1.04 - i * 0.25, -0.34, 0, 0))
-      );
-    }
-    // External TubeGeometry exo-rollcage wrapping roof & rear fenders
-    for (const sx of [-1, 1]) {
-      trimParts.push(
-        prepGeo(
-          makeTube(
-            [
-              [sx * 0.96, 0.56,  0.65],
-              [sx * 0.86, 1.18,  0.04],
-              [sx * 0.86, 1.18, -0.92],
-              [sx * 1.02, 0.78, -2.06]
-            ],
-            0.052
-          )
-        )
-      );
-      // Twin angled rear exhaust cannons
-      trimParts.push(prepGeo(createTurboIntakeGeo(0.76), m4(sx * 0.62, 0.22, -2.36, 0, Math.PI, 0)));
-    }
-    // Roof crossbar
-    trimParts.push(prepGeo(makeTube([[-0.86, 1.18, -0.45], [0.86, 1.18, -0.45]], 0.048, 6, 6)));
+  // --- Per-Vehicle Automotive PBR Materials (Disposed cleanly on rival respawn!) ---
+  const sharedMats = getSharedCarMaterials(activeGI, v2Assets);
+  const basePaintCol = new THREE.Color(livery.paintHex);
 
-    // Twin Xenon Headlights + Iconic Full-Width Twin Crimson LED Taillight Bar (flush outside bevel)
-    headlightParts.push(prepGeo(new THREE.BoxGeometry(0.48, 0.14, 0.08), m4( 0.64, 0.44, 2.50)));
-    headlightParts.push(prepGeo(new THREE.BoxGeometry(0.48, 0.14, 0.08), m4(-0.64, 0.44, 2.50)));
-    brakeParts.push(prepGeo(new THREE.BoxGeometry(1.92, 0.12, 0.09), m4(0, 0.58, -2.52)));
-    brakeParts.push(prepGeo(new THREE.BoxGeometry(1.72, 0.055, 0.09), m4(0, 0.43, -2.52)));
-
-    // Twin Volumetric Headlight Cones slicing forward through the rain
-    for (const sx of [-1, 1]) {
-      const cone = new THREE.CylinderGeometry(0.22, 2.65, 19.5, 12, 1, true);
-      cone.rotateX(-Math.PI * 0.5);
-      beamParts.push(prepGeo(cone, m4(sx * 0.68, 0.42, 12.1, 0.05, sx * 0.04, 0)));
-    }
-  } else if (type === 'scout') {
-    // --- RIVAL 1: RAZOR SCOUT (AGILE CYBER-WEDGE FLANKER) ---
-    bodyParts.push(
-      prepGeo(
-        extrudeSideProfile(
-          [
-            [-2.05, 0.12],
-            [ 2.15, 0.06],
-            [ 2.24, 0.34],
-            [ 1.35, 0.56],
-            [ 0.18, 0.96],
-            [-0.78, 0.94],
-            [-1.72, 0.64],
-            [-2.10, 0.54]
-          ],
-          1.56,
-          0.08
-        )
-      )
-    );
-    // Front razor splitter + high rear aero combat wing
-    trimParts.push(
-      prepGeo(
-        extrudePlanProfile(
-          [[-1.02, 1.92], [1.02, 1.92], [0.76, 2.38], [0.0, 2.52], [-0.76, 2.38]],
-          0.26,
-          0.03
-        ),
-        m4(0, 0.18, 0)
-      )
-    );
-    trimParts.push(prepGeo(new THREE.BoxGeometry(1.96, 0.09, 0.44), m4(0, 1.18, -1.86, -0.14, 0, 0)));
-    for (const sx of [-1, 1]) {
-      trimParts.push(prepGeo(new THREE.BoxGeometry(0.08, 0.62, 0.32), m4(sx * 0.64, 0.86, -1.82)));
-      trimParts.push(
-        prepGeo(
-          makeTube(
-            [
-              [sx * 0.84, 0.42,  1.25],
-              [sx * 0.64, 1.04,  0.15],
-              [sx * 0.64, 1.02, -0.88],
-              [sx * 0.88, 0.64, -1.92]
-            ],
-            0.048
-          )
-        )
-      );
-    }
-    headlightParts.push(prepGeo(new THREE.BoxGeometry(0.42, 0.14, 0.08), m4( 0.56, 0.38, 2.34)));
-    headlightParts.push(prepGeo(new THREE.BoxGeometry(0.42, 0.14, 0.08), m4(-0.56, 0.38, 2.34)));
-    brakeParts.push(prepGeo(new THREE.BoxGeometry(0.58, 0.16, 0.09), m4( 0.50, 0.50, -2.20)));
-    brakeParts.push(prepGeo(new THREE.BoxGeometry(0.58, 0.16, 0.09), m4(-0.50, 0.50, -2.20)));
-    for (const sx of [-1, 1]) {
-      const cone = new THREE.CylinderGeometry(0.18, 2.1, 15.0, 10, 1, true);
-      cone.rotateX(-Math.PI * 0.5);
-      beamParts.push(prepGeo(cone, m4(sx * 0.56, 0.38, 9.7, 0.05, 0, 0)));
-    }
-  } else if (type === 'bruiser') {
-    // --- RIVAL 2: IRON BRUISER (HEAVY ARMORED RAMMING TRUCK) ---
-    bodyParts.push(
-      prepGeo(
-        extrudeSideProfile(
-          [
-            [-2.52, 0.14],
-            [ 2.48, 0.10],
-            [ 2.58, 0.78],
-            [ 1.12, 0.88],
-            [ 0.72, 1.46], // Tall armored truck cab
-            [-0.65, 1.46],
-            [-0.86, 0.86], // Recessed rear combat flatbed
-            [-2.54, 0.86]
-          ],
-          2.12,
-          0.10
-        )
-      )
-    );
-    // Heavy spiked bull-plow bumper
-    trimParts.push(
-      prepGeo(
-        extrudePlanProfile(
-          [[-1.32, 2.38], [1.32, 2.38], [1.14, 2.86], [0.0, 3.08], [-1.14, 2.86]],
-          0.66,
-          0.05
-        ),
-        m4(0, 0.42, 0)
-      )
-    );
-    // Twin rear flatbed fuel drums (Lathe/Cylinder) + heavy TubeGeometry exo-rails
-    const drumL = new THREE.CylinderGeometry(0.32, 0.32, 1.25, 12);
-    drumL.rotateX(Math.PI * 0.5);
-    trimParts.push(prepGeo(drumL, m4( 0.46, 1.06, -1.68)));
-    const drumR = new THREE.CylinderGeometry(0.32, 0.32, 1.25, 12);
-    drumR.rotateX(Math.PI * 0.5);
-    trimParts.push(prepGeo(drumR, m4(-0.46, 1.06, -1.68)));
-    for (const sx of [-1, 1]) {
-      trimParts.push(
-        prepGeo(
-          makeTube(
-            [
-              [sx * 1.18, 0.58,  2.22],
-              [sx * 1.18, 0.58, -2.32],
-              [sx * 0.96, 1.54, -0.68],
-              [sx * 0.96, 1.54,  0.65]
-            ],
-            0.068
-          )
-        )
-      );
-    }
-    headlightParts.push(prepGeo(new THREE.BoxGeometry(0.58, 0.20, 0.10), m4( 0.78, 0.68, 2.70)));
-    headlightParts.push(prepGeo(new THREE.BoxGeometry(0.58, 0.20, 0.10), m4(-0.78, 0.68, 2.70)));
-    headlightParts.push(prepGeo(new THREE.BoxGeometry(1.4, 0.14, 0.14), m4(0, 1.62, 0.64)));
-    brakeParts.push(prepGeo(new THREE.BoxGeometry(2.08, 0.18, 0.10), m4(0, 0.64, -2.66)));
-    for (const sx of [-1, 1]) {
-      const cone = new THREE.CylinderGeometry(0.24, 2.5, 16.5, 10, 1, true);
-      cone.rotateX(-Math.PI * 0.5);
-      beamParts.push(prepGeo(cone, m4(sx * 0.78, 0.66, 10.8, 0.06, 0, 0)));
-    }
-  } else {
-    // --- WAVE-3 BOSS: JUGGERNAUT RIG (6-WHEEL TWIN-PLOW WAR HAULER) ---
-    bodyParts.push(
-      prepGeo(
-        extrudeSideProfile(
-          [
-            [-4.15, 0.22],
-            [ 3.85, 0.18],
-            [ 4.02, 1.32], // Colossal armored engine nose
-            [ 1.65, 1.45],
-            [ 1.25, 2.42], // Towering war-cab
-            [-0.55, 2.42],
-            [-0.95, 1.92], // Armored rear reactor deck
-            [-3.95, 1.88],
-            [-4.20, 0.92]
-          ],
-          2.64,
-          0.13
-        )
-      )
-    );
-    // Colossal Twin Hydraulic Ramming Plow Blades jutting forward!
-    for (const sx of [-1, 1]) {
-      trimParts.push(
-        prepGeo(
-          extrudePlanProfile(
-            [
-              [sx * 0.12, 3.72],
-              [sx * 1.72, 3.52],
-              [sx * 1.62, 4.35],
-              [sx * 0.35, 4.92]
-            ],
-            1.15,
-            0.07
-          ),
-          m4(0, 0.62, 0)
-        )
-      );
-      // Towering dual vertical smokestack exhaust pipes behind the cab
-      const stack = new THREE.CylinderGeometry(0.18, 0.24, 3.1, 10);
-      trimParts.push(prepGeo(stack, m4(sx * 1.42, 2.25, -0.68)));
-      // Heavy exo-cage ram rails down both flanks
-      trimParts.push(
-        prepGeo(
-          makeTube(
-            [
-              [sx * 1.56, 0.88,  3.55],
-              [sx * 1.58, 0.88, -3.85],
-              [sx * 1.38, 2.48, -0.42],
-              [sx * 1.38, 2.48,  1.15]
-            ],
-            0.095
-          )
-        )
-      );
-    }
-    // Blazing twin-tier roof searchlight bar + glowing reactor grille & rear furnace vents!
-    headlightParts.push(prepGeo(new THREE.BoxGeometry(0.75, 0.28, 0.14), m4( 0.96, 1.06, 4.18)));
-    headlightParts.push(prepGeo(new THREE.BoxGeometry(0.75, 0.28, 0.14), m4(-0.96, 1.06, 4.18)));
-    headlightParts.push(prepGeo(new THREE.BoxGeometry(2.15, 0.22, 0.18), m4(0, 2.66, 1.24)));
-    headlightParts.push(prepGeo(new THREE.BoxGeometry(1.18, 0.56, 0.12), m4(0, 0.72, 4.17))); // Glowing radiator core
-    // Glowing orange reactor side vents & rear tail furnace
-    brakeParts.push(prepGeo(new THREE.BoxGeometry(2.48, 0.28, 0.14), m4(0, 1.12, -4.35)));
-    brakeParts.push(prepGeo(new THREE.BoxGeometry(0.14, 0.42, 2.45), m4( 1.44, 1.48, -2.35)));
-    brakeParts.push(prepGeo(new THREE.BoxGeometry(0.14, 0.42, 2.45), m4(-1.44, 1.48, -2.35)));
-
-    for (const sx of [-1, 1]) {
-      const cone = new THREE.CylinderGeometry(0.36, 3.8, 24.0, 12, 1, true);
-      cone.rotateX(-Math.PI * 0.5);
-      beamParts.push(prepGeo(cone, m4(sx * 0.96, 1.1, 15.8, 0.06, 0, 0)));
-    }
-  }
-
-  // --- Vehicle Materials ---
-  const baseBodyCol = new THREE.Color(spec.bodyColor);
-  const bodyMat = new THREE.MeshPhysicalMaterial({
-    color: baseBodyCol.clone(),
-    roughness: 0.24,
-    metalness: 0.62,
-    clearcoat: 0.88,
-    clearcoatRoughness: 0.14,
-    envMapIntensity: 1.55,
+  const paintMat = new THREE.MeshPhysicalMaterial({
+    color: basePaintCol.clone(),
+    metalness: livery.metalness,
+    roughness: livery.roughness,
+    clearcoat: livery.clearcoat,
+    clearcoatRoughness: livery.clearcoatRoughness,
+    envMapIntensity: type === 'player' ? 2.35 : 1.75,
     emissive: new THREE.Color(0x000000),
     emissiveIntensity: 0.0
   });
-  const trimMat = new THREE.MeshStandardMaterial({
-    color: spec.trimColor,
-    roughness: 0.34,
+
+  const steelRamMat = new THREE.MeshStandardMaterial({
+    color: livery.steelHex,
     metalness: 0.86,
+    roughness: type === 'player' ? 0.36 : 0.48,
     envMapIntensity: 1.45
   });
-  const headlightMat = new THREE.MeshBasicMaterial({
-    color: spec.headlightColor.clone()
+  if (v2Assets?.textures?.glbVehicleSteel) {
+    steelRamMat.normalMap = v2Assets.textures.glbVehicleSteel.normalMap;
+    steelRamMat.normalScale = new THREE.Vector2(0.28, 0.28);
+    steelRamMat.roughnessMap = v2Assets.textures.glbVehicleSteel.roughnessMap;
+  }
+
+  const rimMat = new THREE.MeshStandardMaterial({
+    color: livery.rimHex,
+    metalness: 0.94,
+    roughness: type === 'player' ? 0.14 : 0.22,
+    envMapIntensity: 2.05
   });
-  const brakeMat = new THREE.MeshBasicMaterial({
-    color: new THREE.Color(1.9, 0.16, 0.12)
+
+  const headlightMat = new THREE.MeshStandardMaterial({
+    color: 0xfff4dc,
+    roughness: 0.08,
+    metalness: 0.05,
+    emissive: spec.headlightColor.clone(),
+    emissiveIntensity: 1.0,
+    toneMapped: true
   });
 
-  const bodyMesh = new THREE.Mesh(mergeGeometries(bodyParts, false), bodyMat);
-  bodyMesh.castShadow = true;
-  bodyMesh.receiveShadow = true;
-  chassisRig.add(bodyMesh);
+  const taillightMat = new THREE.MeshStandardMaterial({
+    color: 0x420606,
+    roughness: 0.10,
+    metalness: 0.05,
+    emissive: new THREE.Color(1.35, 0.06, 0.04),
+    emissiveIntensity: 1.0,
+    toneMapped: true
+  });
 
-  const trimMesh = new THREE.Mesh(mergeGeometries(trimParts, false), trimMat);
-  trimMesh.castShadow = true;
-  trimMesh.receiveShadow = true;
-  chassisRig.add(trimMesh);
+  if (activeGI) {
+    attachSHProbeGI(paintMat, activeGI, {
+      cacheKey: 'ba-v2-paint-sh-v1',
+      giScale: 1.15,
+      specBounceScale: 0.42,
+      ambientKeep: 0.28,
+      iblKeep: 0.84 // Preserve crisp rainy night sky & sodium reflections on clearcoat!
+    });
+    attachSHProbeGI(steelRamMat, activeGI, {
+      cacheKey: 'ba-v2-steel-sh-v1',
+      giScale: 1.10,
+      specBounceScale: 0.40,
+      ambientKeep: 0.28,
+      iblKeep: 0.74
+    });
+    attachSHProbeGI(rimMat, activeGI, {
+      cacheKey: 'ba-v2-rim-sh-v1',
+      giScale: 1.05,
+      specBounceScale: 0.44,
+      ambientKeep: 0.28,
+      iblKeep: 0.82
+    });
+  }
 
-  const headlightMesh = new THREE.Mesh(mergeGeometries(headlightParts, false), headlightMat);
-  chassisRig.add(headlightMesh);
+  const localDisposableMats = [paintMat, steelRamMat, rimMat, headlightMat, taillightMat, contactShadow.material];
+  const localDisposableGeos = [];
 
-  const brakeMesh = new THREE.Mesh(mergeGeometries(brakeParts, false), brakeMat);
-  chassisRig.add(brakeMesh);
-
+  // --- Volumetric Headlight Cones (Aligned Precisely to GLB Quad Headlamps!) ---
+  const beamParts = [];
+  const beamLen = type === 'juggernaut' ? 23.0 : (type === 'player' ? 18.5 : 15.0);
+  const hlX = 0.62 * s;
+  const hlY = 0.58 * s - pivotY;
+  const hlZ = 2.24 * s;
+  for (const sx of [-1, 1]) {
+    const cone = new THREE.CylinderGeometry(0.18 * s, 2.2 * s, beamLen, 12, 1, true);
+    cone.rotateX(-Math.PI * 0.5);
+    beamParts.push(prepGeo(cone, m4(sx * hlX, hlY, hlZ + beamLen * 0.5, 0.045, sx * 0.03, 0)));
+  }
   const beamMat = getHeadlightBeamMaterial().clone();
   beamMat.uniforms.uColor.value.copy(spec.beamColor);
-  beamMat.uniforms.uOpacity.value = type === 'juggernaut' ? 0.18 : 0.14;
-  const beamMesh = new THREE.Mesh(mergeGeometries(beamParts, false), beamMat);
+  beamMat.uniforms.uOpacity.value = type === 'juggernaut' ? 0.12 : 0.085;
+  const beamGeo = mergeGeometries(beamParts, false);
+  for (const g of beamParts) g.dispose();
+  localDisposableGeos.push(beamGeo);
+  localDisposableMats.push(beamMat);
+
+  const beamMesh = new THREE.Mesh(beamGeo, beamMat);
   beamMesh.renderOrder = 5;
   chassisRig.add(beamMesh);
 
-  for (const arr of [bodyParts, trimParts, headlightParts, brakeParts, beamParts]) {
-    for (const g of arr) g.dispose();
-  }
-
-  // --- Player-Specific Recoiling Hood Flak Autocannons & Twin Nitro Exhaust Flames ---
+  // --- Player-Specific Recoiling Hood Flak Autocannons & Rear Exhaust Nitro Flames ---
   const flakBarrels = [];
   const muzzleFlashes = [];
   const nitroFlames = [];
+
   if (type === 'player') {
-    const barrelGeo = createFlakBarrelGeo();
-    const flashGeo = new THREE.ConeGeometry(0.14, 0.58, 7, 1, true);
+    const barrelGeo = getFlakBarrelGeo();
+    const flashGeo = new THREE.ConeGeometry(0.11, 0.48, 7, 1, true);
     flashGeo.rotateX(Math.PI * 0.5);
-    flashGeo.translate(0, 0, 0.28);
+    flashGeo.translate(0, 0, 0.24);
     const flashMat = new THREE.MeshBasicMaterial({
-      color: new THREE.Color(2.4, 1.25, 0.30),
+      color: new THREE.Color(1.95, 1.05, 0.28),
       transparent: true,
-      opacity: 0.82,
+      opacity: 0.80,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
       side: THREE.DoubleSide
     });
+    localDisposableGeos.push(flashGeo);
+    localDisposableMats.push(flashMat);
 
+    // Seated flush onto the fastback hood shoulders flanking the chrome supercharger blower!
+    const barrelY = 0.865 * s - pivotY;
+    const barrelBaseZ = 0.84 * s;
     for (const sx of [-1, 1]) {
-      const barrel = new THREE.Mesh(barrelGeo, trimMat);
-      barrel.position.set(sx * 0.66, 0.74, 0.92);
+      const barrel = new THREE.Mesh(barrelGeo, sharedMats.gunmetalBarrelMat);
+      barrel.position.set(sx * 0.53 * s, barrelY, barrelBaseZ);
+      barrel.castShadow = true;
       chassisRig.add(barrel);
       flakBarrels.push(barrel);
 
       const flash = new THREE.Mesh(flashGeo, flashMat);
-      flash.position.set(sx * 0.66, 0.74, 2.18);
+      flash.position.set(sx * 0.53 * s, barrelY, barrelBaseZ + 0.96);
       flash.visible = false;
       chassisRig.add(flash);
       muzzleFlashes.push(flash);
 
+      // Rear twin exhaust nitro jets aligned to rear lower valence
       const flame = createNitroFlameMesh();
-      flame.position.set(sx * 0.62, 0.22, -2.42);
+      flame.position.set(sx * 0.54 * s, 0.28 * s - pivotY, -2.32 * s);
       chassisRig.add(flame);
       nitroFlames.push(flame);
+      localDisposableGeos.push(flame.geometry);
+      localDisposableMats.push(flame.material);
     }
   } else if (type === 'juggernaut') {
+    // Wave-3 Boss War-Rig Upgrades mounted seamlessly onto the giant sculpted Muscle Interceptor!
+    const bossArmorParts = [];
+    // Twin hydraulic front ramming plow blades extending ahead of the bull-bar
     for (const sx of [-1, 1]) {
+      bossArmorParts.push(
+        prepGeo(
+          extrudePlanProfile(
+            [
+              [sx * 0.14, 3.35],
+              [sx * 1.66, 3.18],
+              [sx * 1.56, 4.02],
+              [sx * 0.34, 4.46]
+            ],
+            0.96,
+            0.06
+          ),
+          m4(0, 0.52 - pivotY, 0)
+        )
+      );
+      // Towering dual vertical smokestack exhaust pipes flanking the fastback roof
+      const stack = new THREE.CylinderGeometry(0.14, 0.18, 2.35, 10);
+      bossArmorParts.push(prepGeo(stack, m4(sx * 1.52, 1.88 - pivotY, -0.58)));
+
       const flame = createNitroFlameMesh();
-      flame.position.set(sx * 1.42, 3.85, -0.68);
-      flame.rotation.x = Math.PI * 0.5; // Shoots straight up from smokestacks!
-      flame.scale.set(1.3, 1.3, 1.2);
+      flame.position.set(sx * 1.52, 3.06 - pivotY, -0.58);
+      flame.rotation.x = Math.PI * 0.5;
+      flame.scale.set(1.25, 1.25, 1.15);
       chassisRig.add(flame);
       nitroFlames.push(flame);
+      localDisposableGeos.push(flame.geometry);
+      localDisposableMats.push(flame.material);
+    }
+    const bossArmorGeo = mergeGeometries(bossArmorParts, false);
+    for (const g of bossArmorParts) g.dispose();
+    localDisposableGeos.push(bossArmorGeo);
+    const bossArmorMesh = new THREE.Mesh(bossArmorGeo, steelRamMat);
+    bossArmorMesh.castShadow = true;
+    bossArmorMesh.receiveShadow = true;
+    chassisRig.add(bossArmorMesh);
+
+    // Roof amber war-searchlight bar
+    const roofBarGeo = new THREE.BoxGeometry(1.78, 0.16, 0.16);
+    localDisposableGeos.push(roofBarGeo);
+    const roofBar = new THREE.Mesh(roofBarGeo, headlightMat);
+    roofBar.position.set(0, 1.44 * s - pivotY, 0.34 * s);
+    chassisRig.add(roofBar);
+  }
+
+  // --- Mount Sculpted Blender 4.5 `muscle_interceptor.glb` (Detaching Wheel_FL..RR for Spin & Steer!) ---
+  const wheelEntries = []; // { node, front, baseY }
+  let disposed = false;
+  let lastState = null;
+
+  function applyGLBToVehicle(gltf) {
+    if (disposed || !gltf?.scene) return;
+
+    const modelClone = gltf.scene.clone(true);
+    const foundWheels = [];
+
+    // Rebind every GLB material slot to calibrated photorealistic PBR materials
+    modelClone.traverse((obj) => {
+      if (obj.name === 'Wheel_FL' || obj.name === 'Wheel_FR' || obj.name === 'Wheel_RL' || obj.name === 'Wheel_RR') {
+        foundWheels.push(obj);
+      }
+      if (obj.isMesh) {
+        const matName = obj.material?.name || '';
+        obj.castShadow = matName !== 'car_glass' && matName !== 'headlight_glow' && matName !== 'taillight_glow';
+        obj.receiveShadow = true;
+
+        if (matName === 'car_paint') {
+          obj.material = paintMat;
+        } else if (matName === 'car_steel_ram') {
+          obj.material = steelRamMat;
+        } else if (matName === 'car_chrome') {
+          obj.material = sharedMats.chromeMat;
+        } else if (matName === 'car_glass') {
+          obj.material = sharedMats.glassMat;
+        } else if (matName === 'car_interior') {
+          obj.material = sharedMats.interiorMat;
+        } else if (matName === 'wheel_rim') {
+          obj.material = rimMat;
+        } else if (matName === 'tire_rubber') {
+          obj.material = sharedMats.tireMat;
+        } else if (matName === 'brake_caliper') {
+          obj.material = sharedMats.caliperMat;
+        } else if (matName === 'headlight_glow') {
+          obj.material = headlightMat;
+        } else if (matName === 'taillight_glow') {
+          obj.material = taillightMat;
+        }
+      }
+    });
+
+    // Reparent the 4 wheel pivot nodes into grounded `wheelRig` so body pitches/rolls while tires stay planted on Y=0!
+    for (const wNode of foundWheels) {
+      const localPos = wNode.position.clone();
+      if (wNode.parent) wNode.parent.remove(wNode);
+      wNode.position.copy(localPos);
+      wNode.rotation.order = 'YXZ';
+      wheelRig.add(wNode);
+      const isFront = wNode.name === 'Wheel_FL' || wNode.name === 'Wheel_FR';
+      wheelEntries.push({ node: wNode, front: isFront, baseY: localPos.y });
+    }
+
+    bodyPivot.add(modelClone);
+
+    // Apply most recent visual state immediately so wheels/damage/brakes sync on the very first frame!
+    if (lastState) {
+      setVisualState(lastState);
     }
   }
 
-  // --- Instanced Deep-Dish Combat Wheels (1 Draw Call per Vehicle!) ---
-  const wheelAssets = getSharedWheelAssets();
-  const wheelInst = new THREE.InstancedMesh(wheelAssets.geo, wheelAssets.mat, spec.wheels.length);
-  wheelInst.castShadow = true;
-  wheelInst.frustumCulled = false;
-  root.add(wheelInst);
-
-  const _wDummy = new THREE.Object3D();
-  _wDummy.rotation.order = 'YXZ';
-
-  function updateWheels(spinAngle, steerAngle, bounceOffset = 0) {
-    for (let i = 0; i < spec.wheels.length; i++) {
-      const w = spec.wheels[i];
-      _wDummy.position.set(w.x, w.y + bounceOffset * 0.22, w.z);
-      const sideFlip = w.x < 0 ? Math.PI : 0;
-      const steer = w.front ? steerAngle : 0;
-      // Rotate wheel: flip right-side hub outward, steer around Y, spin around axle X
-      _wDummy.rotation.set(w.x < 0 ? -spinAngle : spinAngle, steer + sideFlip, 0);
-      _wDummy.scale.setScalar(w.scale);
-      _wDummy.updateMatrix();
-      wheelInst.setMatrixAt(i, _wDummy.matrix);
+  if (v2Assets?.models) {
+    const cached = v2Assets.models.getCached('muscle_interceptor.glb');
+    if (cached) {
+      applyGLBToVehicle(cached);
+    } else {
+      v2Assets.models.musclePromise.then(applyGLBToVehicle).catch(() => {});
     }
-    wheelInst.instanceMatrix.needsUpdate = true;
   }
-  updateWheels(0, 0, 0);
 
   let damageRatio = 0;
-  let wrecked = false;
 
-  function setVisualState({
-    pitch = 0,
-    roll = 0,
-    heave = 0,
-    spinAngle = 0,
-    steerAngle = 0,
-    braking = false,
-    nitro = 0,
-    damage = 0,
-    isWrecked = false,
-    barrelRecoilL = 0,
-    barrelRecoilR = 0,
-    muzzleFlashL = 0,
-    muzzleFlashR = 0,
-    hoodCamMode = false,
-    timeSec = 0
-  }) {
-    chassisRig.rotation.x = pitch;
-    chassisRig.rotation.z = roll;
-    chassisRig.position.y = spec.rideHeight + heave;
+  function setVisualState(state) {
+    lastState = state;
+    const {
+      pitch = 0,
+      roll = 0,
+      heave = 0,
+      spinAngle = 0,
+      steerAngle = 0,
+      braking = false,
+      nitro = 0,
+      damage = 0,
+      isWrecked = false,
+      barrelRecoilL = 0,
+      barrelRecoilR = 0,
+      muzzleFlashL = 0,
+      muzzleFlashR = 0,
+      hoodCamMode = false,
+      timeSec = 0
+    } = state;
 
-    updateWheels(spinAngle, steerAngle, heave);
+    // Calibrated muscle-car suspension travel: crisp visible squat/dive & corner lean while keeping tires tucked cleanly in sculpted fender arches!
+    chassisRig.rotation.x = pitch * 0.65;
+    chassisRig.rotation.z = roll * 0.45;
+    chassisRig.position.y = pivotY + heave * 0.52;
 
-    // Working HDR crimson brake streaks (blazing bright under braking/drifting -> vivid puddle reflection!)
-    if (isWrecked) {
-      brakeMat.color.setRGB(0.25, 0.04, 0.02);
-      headlightMat.color.setRGB(0.15, 0.12, 0.08);
-      beamMesh.visible = false;
-    } else {
-      const bBoost = braking ? 2.65 : 1.38;
-      brakeMat.color.setRGB(bBoost, braking ? 0.18 : 0.10, braking ? 0.09 : 0.06);
-      headlightMat.color.copy(spec.headlightColor);
-      // Keep beams clean & unobstructed in hood cam
-      beamMesh.visible = true;
-      beamMat.uniforms.uOpacity.value = hoodCamMode ? 0.05 : (type === 'juggernaut' ? 0.15 : 0.11);
+    // Spin & Steer Blender-pivoted deep-dish mag wheels (GLB local forward = -Z -> forward roll = -spinAngle, left steer = +steerAngle!)
+    const wheelBounce = Math.max(-0.012, (heave * 0.10) / s);
+    for (let i = 0; i < wheelEntries.length; i++) {
+      const w = wheelEntries[i];
+      w.node.position.y = w.baseY + wheelBounce;
+      w.node.rotation.y = w.front ? steerAngle : 0;
+      w.node.rotation.x = -spinAngle;
     }
 
-    // Nitro flames (crisp controlled HDR jet core without rear glare washout)
+    // Working calibrated HDR headlights & crimson brake taillights (crisp glow, zero hazy bloom bleed!)
+    if (isWrecked) {
+      taillightMat.emissive.setRGB(0.22, 0.03, 0.02);
+      headlightMat.emissive.setRGB(0.14, 0.10, 0.06);
+      beamMesh.visible = false;
+    } else {
+      const bBoost = braking ? 2.15 : 1.25;
+      taillightMat.emissive.setRGB(bBoost, braking ? 0.06 : 0.03, braking ? 0.04 : 0.02);
+      headlightMat.emissive.copy(spec.headlightColor);
+      beamMesh.visible = true;
+      beamMat.uniforms.uOpacity.value = hoodCamMode ? 0.035 : (type === 'juggernaut' ? 0.11 : 0.08);
+    }
+
+    // Nitro exhaust flames
     for (let i = 0; i < nitroFlames.length; i++) {
       const fl = nitroFlames[i];
       if (!isWrecked && nitro > 0.05) {
         fl.visible = true;
-        const jitter = 0.85 + 0.30 * Math.sin(timeSec * 58.0 + i * 2.1);
-        const s = (0.50 + nitro * 0.72) * jitter;
-        fl.scale.set(0.72 + nitro * 0.32, 0.72 + nitro * 0.32, s);
-        fl.material.color.setRGB(1.95 + nitro * 1.15, 1.05 + nitro * 0.58, 0.32 + nitro * 0.95);
+        const jitter = 0.86 + 0.28 * Math.sin(timeSec * 58.0 + i * 2.1);
+        const lenScale = (0.48 + nitro * 0.68) * jitter;
+        fl.scale.set(0.70 + nitro * 0.30, 0.70 + nitro * 0.30, lenScale);
+        fl.material.color.setRGB(1.65 + nitro * 0.85, 0.88 + nitro * 0.45, 0.28 + nitro * 0.72);
       } else {
         fl.visible = false;
       }
@@ -814,69 +809,57 @@ export function createArmoredVehicleMesh(type = 'player') {
 
     // Player hood flak barrels & muzzle flashes
     if (flakBarrels.length === 2) {
-      flakBarrels[0].position.z = 0.92 - barrelRecoilL * 0.24;
-      flakBarrels[1].position.z = 0.92 - barrelRecoilR * 0.24;
+      const baseZ = 0.84 * s;
+      flakBarrels[0].position.z = baseZ - barrelRecoilL * 0.18;
+      flakBarrels[1].position.z = baseZ - barrelRecoilR * 0.18;
       muzzleFlashes[0].visible = muzzleFlashL > 0.01;
       muzzleFlashes[1].visible = muzzleFlashR > 0.01;
-      const hoodScale = hoodCamMode ? 0.58 : 1.0;
+      const hoodScale = hoodCamMode ? 0.54 : 1.0;
       if (muzzleFlashL > 0.01) {
-        muzzleFlashes[0].scale.setScalar((0.55 + muzzleFlashL * 0.65) * hoodScale);
+        muzzleFlashes[0].scale.setScalar((0.52 + muzzleFlashL * 0.58) * hoodScale);
         muzzleFlashes[0].rotation.z = timeSec * 41.0;
       }
       if (muzzleFlashR > 0.01) {
-        muzzleFlashes[1].scale.setScalar((0.55 + muzzleFlashR * 0.65) * hoodScale);
+        muzzleFlashes[1].scale.setScalar((0.52 + muzzleFlashR * 0.58) * hoodScale);
         muzzleFlashes[1].rotation.z = -timeSec * 41.0;
       }
     }
 
-    // Damage scorching + burning wreck fire glow
+    // Subtle damage darkening, clearcoat dulling & charred-ash wrecked finish (zero solid yellow body glow!)
     damageRatio = damage;
-    wrecked = isWrecked;
     if (isWrecked) {
-      bodyMat.color.copy(baseBodyCol).multiplyScalar(0.24);
-      const firePulse = 0.75 + 0.35 * Math.sin(timeSec * 19.0 + root.position.x);
-      bodyMat.emissive.setRGB(1.9 * firePulse, 0.55 * firePulse, 0.08);
-      bodyMat.emissiveIntensity = 1.0;
+      paintMat.color.copy(basePaintCol).multiplyScalar(0.18);
+      paintMat.roughness = 0.84;
+      paintMat.clearcoat = 0.05;
+      const firePulse = 0.65 + 0.35 * Math.sin(timeSec * 19.0 + root.position.x);
+      paintMat.emissive.setRGB(0.28 * firePulse, 0.06 * firePulse, 0.01);
+      paintMat.emissiveIntensity = 1.0;
     } else {
-      bodyMat.color.copy(baseBodyCol).multiplyScalar(1.0 - damageRatio * 0.38);
-      if (damageRatio > 0.65) {
-        const sparkEm = (damageRatio - 0.65) * 1.8 * (0.6 + 0.4 * Math.sin(timeSec * 16.0));
-        bodyMat.emissive.setRGB(sparkEm * 1.4, sparkEm * 0.38, sparkEm * 0.06);
-        bodyMat.emissiveIntensity = 1.0;
+      paintMat.color.copy(basePaintCol).multiplyScalar(1.0 - damageRatio * 0.36);
+      paintMat.roughness = Math.min(0.68, livery.roughness + damageRatio * 0.28);
+      paintMat.clearcoat = Math.max(0.18, livery.clearcoat * (1.0 - damageRatio * 0.55));
+      if (damageRatio > 0.70) {
+        const sparkEm = (damageRatio - 0.70) * 0.65 * (0.6 + 0.4 * Math.sin(timeSec * 16.0));
+        paintMat.emissive.setRGB(sparkEm * 0.9, sparkEm * 0.22, sparkEm * 0.03);
+        paintMat.emissiveIntensity = 1.0;
       } else {
-        bodyMat.emissiveIntensity = 0.0;
+        paintMat.emissiveIntensity = 0.0;
       }
     }
   }
 
   function dispose() {
-    bodyMesh.geometry.dispose();
-    trimMesh.geometry.dispose();
-    headlightMesh.geometry.dispose();
-    brakeMesh.geometry.dispose();
-    beamMesh.geometry.dispose();
-    bodyMat.dispose();
-    trimMat.dispose();
-    headlightMat.dispose();
-    brakeMat.dispose();
-    beamMat.dispose();
-    for (const b of flakBarrels) b.geometry.dispose();
-    for (const f of muzzleFlashes) {
-      f.geometry.dispose();
-      f.material.dispose();
-    }
-    for (const fl of nitroFlames) {
-      fl.geometry.dispose();
-      fl.material.dispose();
-    }
+    disposed = true;
+    for (const g of localDisposableGeos) g.dispose();
+    for (const m of localDisposableMats) m.dispose();
   }
 
   return {
     type,
     spec,
+    livery,
     root,
     chassisRig,
-    wheelInst,
     beamMesh,
     setVisualState,
     dispose

@@ -4,6 +4,10 @@
 // Overpass Pylons, Overhead Animated Monorail, Streetlamps w/ Subtle Mist Halos & GPU Rain Streaks.
 
 import * as THREE from 'three';
+import {
+  GLSL_REDLINE_SH_MODULAR,
+  GLSL_SOBEL_HELPER,
+} from './gi-runtime.js';
 
 const FOG_COLOR = new THREE.Color(0x060a16);
 const FOG_DENSITY = 0.00245;
@@ -20,18 +24,26 @@ function mulberry32(seed) {
   };
 }
 
-// --- 1. Dynamic PMREM Neon City Environment Cubemap ---
-function buildNeonPMREM(renderer) {
+// --- 1. Dynamic PMREM Midnight Sky + Neon City Environment Cubemap ---
+function buildNeonPMREM(renderer, skyTex = null) {
   const pmrem = new THREE.PMREMGenerator(renderer);
   pmrem.compileEquirectangularShader();
 
   const envScene = new THREE.Scene();
   envScene.background = new THREE.Color(0x050914);
 
-  // Midnight overcast urban sky gradient dome
-  const domeGeo = new THREE.SphereGeometry(48, 24, 16);
+  // Midnight overcast urban sky gradient dome (samples real `underground_neon_sky.webp` when loaded!)
+  const domeGeo = new THREE.SphereGeometry(48, 32, 20);
+  const fallbackTex = new THREE.DataTexture(new Uint8Array([16, 26, 52, 255]), 1, 1);
+  fallbackTex.colorSpace = THREE.SRGBColorSpace;
+  fallbackTex.needsUpdate = true;
+
   const domeMat = new THREE.ShaderMaterial({
     side: THREE.BackSide,
+    uniforms: {
+      uSkyTex: { value: skyTex || fallbackTex },
+      uUseSkyTex: { value: skyTex ? 1.0 : 0.0 }
+    },
     vertexShader: /* glsl */ `
       varying vec3 vDir;
       void main() {
@@ -40,15 +52,37 @@ function buildNeonPMREM(renderer) {
       }
     `,
     fragmentShader: /* glsl */ `
+      uniform sampler2D uSkyTex;
+      uniform float uUseSkyTex;
       varying vec3 vDir;
       void main() {
         float h = clamp(vDir.y, -1.0, 1.0);
-        vec3 zenith = vec3(0.02, 0.04, 0.11);
-        vec3 horizon = vec3(0.11, 0.16, 0.30);
-        vec3 ground = vec3(0.03, 0.05, 0.09);
+        vec3 zenith = vec3(0.025, 0.048, 0.125);
+        vec3 horizon = vec3(0.12, 0.17, 0.32);
+        vec3 ground = vec3(0.03, 0.05, 0.10);
         vec3 col = h >= 0.0
-          ? mix(horizon, zenith, pow(h, 0.55))
-          : mix(horizon * 0.7, ground, pow(-h, 0.45));
+          ? mix(horizon, zenith, pow(max(h, 0.0001), 0.55))
+          : mix(horizon * 0.72, ground, pow(max(-h, 0.0001), 0.45));
+
+        if (uUseSkyTex > 0.5) {
+          float az = atan(vDir.x, abs(vDir.z) < 1e-5 && abs(vDir.x) < 1e-5 ? 1e-5 : -vDir.z);
+          float el = asin(clamp(vDir.y, -1.0, 1.0));
+          float u = 0.5 + az / 2.25;
+          float v = clamp(el / 0.88 + 0.025, 0.008, 0.992);
+          vec3 texCol = texture2D(uSkyTex, vec2(u, v)).rgb;
+          float zFade = smoothstep(0.68, 1.05, el);
+          if (zFade > 0.001) {
+            texCol = mix(texCol, texture2D(uSkyTex, vec2(0.5, 0.985)).rgb, zFade);
+          }
+          // Expand atmospheric cloud sky dynamically so clearcoat paint reflects luminous midnight clouds!
+          vec3 skyHdr = texCol * 2.15 + max(texCol - vec3(0.22), vec3(0.0)) * 0.85;
+          if (h >= 0.0) {
+            col = mix(col * 0.35 + skyHdr, skyHdr, 0.85);
+          } else {
+            vec3 horizTex = texture2D(uSkyTex, vec2(u, 0.02)).rgb * 1.35;
+            col = mix(horizTex * 0.65, ground, clamp(-h * 3.5, 0.0, 1.0));
+          }
+        }
         gl_FragColor = vec4(col, 1.0);
       }
     `
@@ -58,14 +92,14 @@ function buildNeonPMREM(renderer) {
   // Crisp glowing neon city light strips & overhead highway lamps baked into reflection cubemap
   const rng = mulberry32(4217);
   const neonColors = [
-    new THREE.Color(0.20, 1.65, 2.20), // electric cyan
-    new THREE.Color(2.10, 0.32, 1.25), // hot magenta
-    new THREE.Color(2.20, 1.12, 0.24), // sodium amber
-    new THREE.Color(1.45, 1.75, 2.15), // cool crisp white
-    new THREE.Color(0.35, 1.95, 1.15), // neon emerald
+    new THREE.Color(0.24, 1.75, 2.25), // electric cyan
+    new THREE.Color(2.15, 0.32, 1.25), // hot magenta
+    new THREE.Color(2.25, 1.15, 0.28), // sodium amber
+    new THREE.Color(1.55, 1.85, 2.25), // cool crisp white
+    new THREE.Color(0.35, 1.95, 1.20), // neon emerald
   ];
 
-  // Overhead rhythmic streetlamp bands so car roofs & hoods get gorgeous racing light streaks!
+  // Overhead rhythmic streetlamp bands so car roofs & sculpted hoods catch clean racing light streaks!
   for (let i = 0; i < 18; i++) {
     const angle = (i / 18) * Math.PI * 2;
     const radius = 28;
@@ -105,18 +139,32 @@ function buildNeonPMREM(renderer) {
   pmrem.dispose();
   domeGeo.dispose();
   domeMat.dispose();
-  return envRT.texture;
+  fallbackTex.dispose();
+  return envRT;
 }
 
-// --- 2. Nocturnal Rain-Lit Sky Dome ---
-function buildNightSkyDome() {
-  const geo = new THREE.SphereGeometry(920, 32, 20);
+// --- 2. Brooding Rainy Midnight Metropolis Cloud Sky Dome (`underground_neon_sky.webp`) ---
+function buildNightSkyDome(v2Assets = null) {
+  const geo = new THREE.SphereGeometry(920, 40, 24);
+  const fallbackTex = new THREE.DataTexture(new Uint8Array([14, 22, 44, 255]), 1, 1);
+  fallbackTex.colorSpace = THREE.SRGBColorSpace;
+  fallbackTex.needsUpdate = true;
+
+  const uHasSkyTex = { value: v2Assets?.sky?.getTexture?.() ? 1.0 : 0.0 };
+  if (v2Assets?.sky?.onReady) {
+    v2Assets.sky.onReady(() => {
+      uHasSkyTex.value = 1.0;
+    });
+  }
+
   const mat = new THREE.ShaderMaterial({
     side: THREE.BackSide,
     depthWrite: false,
     uniforms: {
       uTime: { value: 0 },
-      uFogColor: { value: FOG_COLOR }
+      uFogColor: { value: FOG_COLOR },
+      uSkyTex: v2Assets?.sky?.uniform ?? { value: fallbackTex },
+      uHasSkyTex
     },
     vertexShader: /* glsl */ `
       varying vec3 vDir;
@@ -129,6 +177,8 @@ function buildNightSkyDome() {
       precision highp float;
       uniform float uTime;
       uniform vec3 uFogColor;
+      uniform sampler2D uSkyTex;
+      uniform float uHasSkyTex;
       varying vec3 vDir;
 
       float hash(vec2 p) {
@@ -156,26 +206,49 @@ function buildNightSkyDome() {
       }
 
       void main() {
-        float h = clamp(vDir.y, -0.2, 1.0);
-        vec3 zenith = vec3(0.012, 0.020, 0.052);
-        vec3 midSky = vec3(0.036, 0.058, 0.125);
-        vec3 cityGlow = vec3(0.11, 0.10, 0.21);
+        vec3 dir = normalize(vDir);
+        float h = clamp(dir.y, -0.2, 1.0);
+        vec3 col;
 
-        vec3 col = mix(cityGlow, midSky, smoothstep(0.0, 0.26, max(h, 0.0)));
-        col = mix(col, zenith, smoothstep(0.22, 0.85, max(h, 0.0)));
+        if (uHasSkyTex > 0.5) {
+          float az = atan(dir.x, abs(dir.z) < 1e-5 && abs(dir.x) < 1e-5 ? 1e-5 : -dir.z);
+          float el = asin(clamp(dir.y, -1.0, 1.0));
+          // Seamless 360-deg mirrored panoramic wrap + gentle slow atmospheric storm drift
+          float u = 0.5 + az / 2.25 + uTime * 0.0022;
+          float v = clamp(el / 0.88 + 0.025, 0.008, 0.992);
+          col = texture2D(uSkyTex, vec2(u, v)).rgb;
 
-        // Drifting storm-rain cloud deck underlit by downtown cyan/magenta/amber light pollution
-        if (h > 0.01) {
-          vec2 cloudUv = vDir.xz / (h + 0.18) * 1.45 + vec2(uTime * 0.014, -uTime * 0.009);
-          float c = fbm(cloudUv);
-          float cloudMask = smoothstep(0.38, 0.78, c) * smoothstep(0.01, 0.14, h) * smoothstep(0.95, 0.22, h);
-          float az = atan(vDir.z, vDir.x);
-          vec3 underLit = mix(vec3(0.06, 0.14, 0.25), vec3(0.18, 0.07, 0.19), 0.5 + 0.5 * sin(az * 2.0 + 0.6));
-          col += underLit * cloudMask * 0.58;
+          // Smooth zenith blend prevents any azimuth pole pinch directly overhead
+          float zenithFade = smoothstep(0.66, 1.05, el);
+          if (zenithFade > 0.001) {
+            vec3 zCol = texture2D(uSkyTex, vec2(0.5 + uTime * 0.0022, 0.985)).rgb;
+            col = mix(col, zCol, zenithFade);
+          }
+
+          // Luminous moody midnight sky exposure + subtle neon urban under-cloud rim
+          col *= 1.42;
+          col += max(col - vec3(0.24), vec3(0.0)) * 0.35;
+          float horizonBand = exp(-abs(max(h, 0.0) - 0.06) * 8.5);
+          vec3 urbanHaze = mix(vec3(0.04, 0.10, 0.20), vec3(0.16, 0.06, 0.16), 0.5 + 0.5 * sin(az * 2.0 + 0.6));
+          col += urbanHaze * horizonBand * 0.22;
+        } else {
+          vec3 zenith = vec3(0.012, 0.020, 0.052);
+          vec3 midSky = vec3(0.036, 0.058, 0.125);
+          vec3 cityGlow = vec3(0.11, 0.10, 0.21);
+          col = mix(cityGlow, midSky, smoothstep(0.0, 0.26, max(h, 0.0)));
+          col = mix(col, zenith, smoothstep(0.22, 0.85, max(h, 0.0)));
+          if (h > 0.01) {
+            vec2 cloudUv = dir.xz / (h + 0.18) * 1.45 + vec2(uTime * 0.014, -uTime * 0.009);
+            float c = fbm(cloudUv);
+            float cloudMask = smoothstep(0.38, 0.78, c) * smoothstep(0.01, 0.14, h) * smoothstep(0.95, 0.22, h);
+            float az = atan(dir.z, dir.x);
+            vec3 underLit = mix(vec3(0.06, 0.14, 0.25), vec3(0.18, 0.07, 0.19), 0.5 + 0.5 * sin(az * 2.0 + 0.6));
+            col += underLit * cloudMask * 0.58;
+          }
         }
 
-        // Subtle horizon mist blending seamlessly into scene fog
-        float hor = smoothstep(0.14, -0.02, h);
+        // Seamless horizon mist transition into nocturnal exponential scene fog
+        float hor = smoothstep(0.11, -0.02, h);
         col = mix(col, uFogColor * 1.15, hor);
         gl_FragColor = vec4(col, 1.0);
       }
@@ -187,8 +260,8 @@ function buildNightSkyDome() {
   return { mesh, material: mat };
 }
 
-// --- 3. Procedural Zero-Blender Skyscrapers (Custom GLSL Lit-Window Facades) ---
-function buildCitySkyscrapers(track) {
+// --- 3. Procedural Zero-Blender Skyscrapers (GLSL3 Lit-Window + Nano Banana Wet Brick PBR + C++ SH GI) ---
+function buildCitySkyscrapers(track, giRuntime) {
   const rng = mulberry32(88017);
   const placements = [];
 
@@ -257,25 +330,49 @@ function buildCitySkyscrapers(track) {
 
   const count = placements.length;
   const seedAttr = new Float32Array(count * 4);
+  const trackAttr = new Float32Array(count * 4); // x=dist, y=signedLat, z=roadY, w=streetProx
+  const basisAttr = new Float32Array(count * 4); // x=right.x, y=right.z, z=tan.x, w=tan.z
+  const centerAttr = new Float32Array(count * 2); // x=bldgCenter.x, y=bldgCenter.z
+
+  const giU = giRuntime?.uniforms ?? {};
 
   const bldgMat = new THREE.ShaderMaterial({
+    glslVersion: THREE.GLSL3,
     uniforms: {
       uTime: { value: 0 },
       uFogColor: { value: FOG_COLOR },
-      uFogDensity: { value: FOG_DENSITY }
+      uFogDensity: { value: FOG_DENSITY },
+      uBrickMap: giU.uBrickMap ?? { value: null },
+      uGiSh0: giU.uGiSh0 ?? { value: null },
+      uGiShX: giU.uGiShX ?? { value: null },
+      uGiShY: giU.uGiShY ?? { value: null },
+      uGiShZ: giU.uGiShZ ?? { value: null },
+      uGiProbeMin: giU.uGiProbeMin ?? { value: new THREE.Vector3(-20, -13, 0) },
+      uGiProbeMax: giU.uGiProbeMax ?? { value: new THREE.Vector3(20, 15, 68) },
+      uGiIntensity: giU.uGiIntensity ?? { value: 1.0 },
     },
     vertexShader: /* glsl */ `
-      attribute vec4 aBldgInfo; // x=width, y=height, z=depth, w=seed
-      varying vec3 vWorldPos;
-      varying vec3 vWorldNormal;
-      varying vec3 vLocalPos;
-      varying vec3 vLocalNormal;
-      varying vec4 vInfo;
+      in vec4 aBldgInfo;   // x=width, y=height, z=depth, w=seed
+      in vec4 aBldgTrack;  // x=sDist, y=signedLat, z=roadY, w=streetProx
+      in vec4 aBldgBasis;  // x=right.x, y=right.z, z=tan.x, w=tan.z
+      in vec2 aBldgCenter; // xz center of building footprint
+
+      out vec3 vWorldPos;
+      out vec3 vWorldNormal;
+      out vec3 vLocalPos;
+      out vec3 vLocalNormal;
+      out vec4 vInfo;
+      out vec4 vBldgTrack;
+      out vec4 vBldgBasis;
+      out vec2 vBldgCenter;
 
       void main() {
         vLocalPos = position;
         vLocalNormal = normal;
         vInfo = aBldgInfo;
+        vBldgTrack = aBldgTrack;
+        vBldgBasis = aBldgBasis;
+        vBldgCenter = aBldgCenter;
         vec4 wp = modelMatrix * instanceMatrix * vec4(position, 1.0);
         vWorldPos = wp.xyz;
         mat3 nMat = mat3(modelMatrix * instanceMatrix);
@@ -288,12 +385,21 @@ function buildCitySkyscrapers(track) {
       uniform float uTime;
       uniform vec3 uFogColor;
       uniform float uFogDensity;
+      uniform sampler2D uBrickMap;
 
-      varying vec3 vWorldPos;
-      varying vec3 vWorldNormal;
-      varying vec3 vLocalPos;
-      varying vec3 vLocalNormal;
-      varying vec4 vInfo;
+      ${GLSL_REDLINE_SH_MODULAR}
+      ${GLSL_SOBEL_HELPER}
+
+      in vec3 vWorldPos;
+      in vec3 vWorldNormal;
+      in vec3 vLocalPos;
+      in vec3 vLocalNormal;
+      in vec4 vInfo;
+      in vec4 vBldgTrack;
+      in vec4 vBldgBasis;
+      in vec2 vBldgCenter;
+
+      out vec4 fragColor;
 
       float hash21(vec2 p) {
         p = fract(p * vec2(127.1, 311.7));
@@ -302,19 +408,28 @@ function buildCitySkyscrapers(track) {
       }
 
       void main() {
-        vec3 N = normalize(vWorldNormal);
+        vec3 N0 = normalize(vWorldNormal);
         vec3 V = normalize(cameraPosition - vWorldPos);
         float isRoof = step(0.7, abs(vLocalNormal.y));
 
-        // Base dark wet architectural glass curtain-wall tone
         float tintSeed = vInfo.w;
-        vec3 wallBase = mix(vec3(0.016, 0.022, 0.038), vec3(0.028, 0.032, 0.048), tintSeed);
 
-        // World-scale architectural curtain-wall UV in meters
+        // World-scale architectural curtain-wall & masonry UV in meters
         float uMeters = abs(vLocalNormal.x) > 0.5
           ? (vLocalPos.z + 0.5) * vInfo.z
           : (vLocalPos.x + 0.5) * vInfo.x;
         float vMeters = vLocalPos.y * vInfo.y;
+
+        // --- Nano Banana Weathered Wet Underground Brick PBR + GLSL Sobel Micro-Normals ---
+        vec2 brickUv = vec2(uMeters * 0.24, vMeters * 0.24);
+        vec3 brickTex = texture(uBrickMap, brickUv).rgb;
+        vec2 brickSobel = sampleSobelGrad(uBrickMap, brickUv, 1.0 / 512.0);
+        float brickLum = rlLuma(brickTex);
+
+        // Lower urban brick podium (0..18m) + masonry warehouses (42% of mid-rise blocks) + spandrel piers!
+        float isBrickTower = step(0.56, tintSeed) * step(vInfo.y, 78.0);
+        float podiumMask = smoothstep(21.0, 11.5, vMeters);
+        float brickZone = clamp(max(podiumMask, isBrickTower * 0.88), 0.0, 1.0) * (1.0 - isRoof);
 
         // Fine high-rise architectural proportions: ~3.2m floor-to-floor, slim 1.55m glass bays
         float floorH = 3.1 + fract(tintSeed * 7.3) * 0.55;
@@ -322,10 +437,26 @@ function buildCitySkyscrapers(track) {
         vec2 cell = vec2(floor(uMeters / bayW), floor(vMeters / floorH));
         vec2 f = vec2(fract(uMeters / bayW), fract(vMeters / floorH));
 
-        // Sleek horizontal glass ribbon windows + dark structural floor spandrels & slim vertical mullions
+        // Sleek glass ribbon windows + weathered brick structural spandrels & vertical mullions
         float mullionX = smoothstep(0.05, 0.11, f.x) * smoothstep(0.95, 0.89, f.x);
         float spandrelY = smoothstep(0.24, 0.30, f.y) * smoothstep(0.86, 0.80, f.y);
         float pane = mullionX * spandrelY * (1.0 - isRoof);
+        // Brick covers all structural piers/spandrels AND heavy lower-street industrial masonry!
+        float brickMask = clamp((1.0 - pane) * (0.45 + 0.55 * brickZone) + brickZone * (1.0 - pane * 0.68), 0.0, 1.0) * (1.0 - isRoof);
+
+        // Perturb facade normal with Sobel brick relief (strong on wet masonry, flat on sleek glass panes)
+        vec3 wallUp = vec3(0.0, 1.0, 0.0);
+        vec3 wallRight = normalize(cross(wallUp, N0 + vec3(0.0, 0.0, 1e-4)));
+        float bumpStrength = brickMask * 3.8;
+        vec3 N = normalize(N0 - wallRight * brickSobel.x * bumpStrength - wallUp * brickSobel.y * bumpStrength);
+
+        // Rain-dampened dark wet brick streaks near lower street splash zone!
+        float rainStreak = 0.5 + 0.5 * sin(uMeters * 1.4 + floor(uMeters * 0.5) * 3.7);
+        float wallWetness = clamp(smoothstep(26.0, 3.0, vMeters) * (0.55 + 0.45 * rainStreak), 0.12, 0.94);
+
+        vec3 glassBase = mix(vec3(0.014, 0.020, 0.036), vec3(0.024, 0.028, 0.044), tintSeed);
+        vec3 brickAlbedo = brickTex * mix(vec3(0.36, 0.37, 0.44), vec3(0.20, 0.23, 0.30), wallWetness * 0.65);
+        vec3 wallBase = mix(glassBase, brickAlbedo, brickMask);
 
         // Office suites span 2-4 contiguous bays so lighting looks genuinely architectural!
         float suiteId = floor(cell.x * 0.35 + hash21(vec2(cell.y, tintSeed * 41.0)) * 3.0);
@@ -335,19 +466,16 @@ function buildCitySkyscrapers(track) {
         float litThresh = mix(0.76, 0.54, step(0.72, floorRand));
         float isLit = step(litThresh, suiteRand) * step(0.18, fineRand) * pane;
 
-        // Suppress lights at extreme bottom/top parapet & mechanical floors
         float mechFloor = 1.0 - step(0.92, fract(cell.y / 14.0));
         isLit *= step(5.0, vMeters) * step(vMeters, vInfo.y - 2.8) * mechFloor;
 
-        // Realistic nocturnal architectural interior color temperatures (no pastel noise!)
         float tempPick = hash21(vec2(suiteId * 1.7, cell.y * 1.3) + tintSeed * 19.0);
         vec3 winCol = tempPick < 0.52
-          ? vec3(0.98, 0.76, 0.46)   // warm amber-tungsten office
+          ? vec3(0.98, 0.76, 0.46)
           : (tempPick < 0.92
-            ? vec3(0.62, 0.84, 1.04) // crisp cool daylight-fluorescent
-            : vec3(0.32, 0.88, 1.05)); // cool architectural cyan server/studio room
+            ? vec3(0.62, 0.84, 1.04)
+            : vec3(0.32, 0.88, 1.05));
 
-        // Interior room depth gradient (brighter ceiling, darker desk sill + subtle vertical blinds)
         float blindGrad = (0.45 + 0.55 * smoothstep(0.24, 0.84, f.y)) * (0.85 + 0.15 * sin(f.x * 18.0));
         vec3 litEmission = winCol * isLit * blindGrad * (0.38 + 0.42 * suiteRand);
 
@@ -355,7 +483,7 @@ function buildCitySkyscrapers(track) {
         float groundShop = (1.0 - isRoof) * smoothstep(4.8, 4.1, vMeters) * smoothstep(0.6, 1.1, vMeters);
         float shopBay = smoothstep(0.06, 0.12, fract(uMeters * 0.24)) * smoothstep(0.94, 0.88, fract(uMeters * 0.24));
         vec3 shopCol = tintSeed < 0.48 ? vec3(0.10, 0.62, 0.88) : vec3(0.88, 0.42, 0.12);
-        litEmission += shopCol * groundShop * shopBay * 0.34;
+        litEmission += shopCol * groundShop * shopBay * 0.36;
 
         // Crisp slender rooftop neon crown trim on tall towers (strictly calibrated ~1.05 HDR)
         float crownTrim = (1.0 - isRoof) * smoothstep(vInfo.y - 0.95, vInfo.y - 0.22, vMeters) * step(64.0, vInfo.y);
@@ -364,11 +492,35 @@ function buildCitySkyscrapers(track) {
           : (tintSeed < 0.70 ? vec3(1.18, 0.18, 0.68) : vec3(1.18, 0.58, 0.12));
         litEmission += crownCol * crownTrim * 0.82;
 
-        // Dark reflective glass curtain-wall sheen catching sky & neon rim reflections
-        float fresnel = pow(1.0 - max(dot(N, V), 0.0), 3.2);
+        // --- C++ 3-Bounce Modular 3D L1 SH Volumetric Neon Bounce on Street Canyon Brick Walls! ---
+        float streetProx = vBldgTrack.w;
+        vec3 giBounce = vec3(0.0);
+        if (streetProx > 0.02 && isRoof < 0.5) {
+          float sampleLat = sign(vBldgTrack.y) * min(abs(vBldgTrack.y), 17.6);
+          float relH = clamp(vWorldPos.y - vBldgTrack.z, 0.4, 13.5);
+          float alongS = vBldgTrack.x + dot(vWorldPos.xz - vBldgCenter, vBldgBasis.zw);
+          vec3 canonN = normalize(vec3(
+            N.x * vBldgBasis.x + N.z * vBldgBasis.y,
+            N.y,
+            N.x * vBldgBasis.z + N.z * vBldgBasis.w
+          ));
+          vec3 shIrrad = sampleRedlineSH(sampleLat, relH, alongS, 0.0, canonN);
+          // Height attenuation so neon street bounce bathes lower/mid brick stories authentically!
+          float heightFalloff = smoothstep(38.0, 2.0, max(vWorldPos.y - vBldgTrack.z, 0.0));
+          giBounce = shIrrad * streetProx * (0.25 + 0.75 * heightFalloff);
+        }
+
+        // Direct moonlight + C++ 3-bounce neon canyon diffuse + wet brick/glass specular sheen!
+        float fresnel = pow(max(1.0 - clamp(dot(N, V), 0.0, 1.0), 0.0001), 3.2);
         float moon = max(dot(N, normalize(vec3(0.35, 0.75, -0.45))), 0.0);
         vec3 glassRefl = mix(vec3(0.02, 0.04, 0.09), vec3(0.06, 0.11, 0.22), pane);
-        vec3 col = wallBase * (0.60 + moon * 0.75) + glassRefl * fresnel * (0.65 + pane * 1.15);
+        // Wet rain-slicked brick catches grazing cyan/magenta/amber specular highlight!
+        float wetBrickSpec = fresnel * wallWetness * brickMask * (0.35 + 0.65 * smoothstep(0.04, 0.14, brickLum));
+
+        vec3 col = wallBase * (0.48 + moon * 0.72)
+          + (wallBase / 3.14159265) * giBounce * mix(0.65, 1.35, brickMask)
+          + giBounce * wetBrickSpec * 0.095
+          + glassRefl * fresnel * (0.55 + pane * 1.15);
         col += litEmission;
 
         // Exponential distance fog
@@ -376,13 +528,15 @@ function buildCitySkyscrapers(track) {
         float fogF = 1.0 - exp(-pow(dist * uFogDensity, 2.0));
         col = mix(col, uFogColor, clamp(fogF, 0.0, 1.0));
 
-        gl_FragColor = vec4(col, 1.0);
+        fragColor = vec4(col, 1.0);
       }
     `
   });
 
   const inst = new THREE.InstancedMesh(boxGeo, bldgMat, count);
   const dummy = new THREE.Object3D();
+  const trackSamples = track.samples;
+  const tLen = trackSamples.length;
 
   for (let i = 0; i < count; i++) {
     const p = placements[i];
@@ -396,9 +550,44 @@ function buildCitySkyscrapers(track) {
     seedAttr[i * 4 + 1] = p.h + 4.0;
     seedAttr[i * 4 + 2] = p.d;
     seedAttr[i * 4 + 3] = p.styleSeed;
+
+    // Project building center onto nearest circuit track sample for modular C++ SH probe lookup
+    let bestS = trackSamples[0];
+    let bestD2 = Infinity;
+    for (let k = 0; k < tLen; k += 2) {
+      const s = trackSamples[k];
+      const dx = p.x - s.pos.x;
+      const dz = p.z - s.pos.z;
+      const d2 = dx * dx + dz * dz;
+      if (d2 < bestD2) {
+        bestD2 = d2;
+        bestS = s;
+      }
+    }
+    const dx = p.x - bestS.pos.x;
+    const dz = p.z - bestS.pos.z;
+    const signedLat = dx * bestS.right.x + dz * bestS.right.z;
+    const dEdge = Math.max(0, Math.sqrt(bestD2) - p.radius);
+    const streetProx = THREE.MathUtils.clamp(1.0 - (dEdge - 14.0) / 80.0, 0.0, 1.0);
+
+    trackAttr[i * 4 + 0] = bestS.dist;
+    trackAttr[i * 4 + 1] = signedLat >= 0 ? Math.max(signedLat, 14.0) : Math.min(signedLat, -14.0);
+    trackAttr[i * 4 + 2] = bestS.pos.y;
+    trackAttr[i * 4 + 3] = streetProx;
+
+    basisAttr[i * 4 + 0] = bestS.right.x;
+    basisAttr[i * 4 + 1] = bestS.right.z;
+    basisAttr[i * 4 + 2] = bestS.tangent.x;
+    basisAttr[i * 4 + 3] = bestS.tangent.z;
+
+    centerAttr[i * 2 + 0] = p.x;
+    centerAttr[i * 2 + 1] = p.z;
   }
   inst.instanceMatrix.needsUpdate = true;
   boxGeo.setAttribute('aBldgInfo', new THREE.InstancedBufferAttribute(seedAttr, 4));
+  boxGeo.setAttribute('aBldgTrack', new THREE.InstancedBufferAttribute(trackAttr, 4));
+  boxGeo.setAttribute('aBldgBasis', new THREE.InstancedBufferAttribute(basisAttr, 4));
+  boxGeo.setAttribute('aBldgCenter', new THREE.InstancedBufferAttribute(centerAttr, 2));
   inst.frustumCulled = false;
 
   // --- Rooftop Blinking Red Aviation Beacons on the Tallest Towers ---
@@ -532,6 +721,8 @@ function buildNeonBillboards(track) {
   for (let i = 10; i < N; i += 16) {
     const s = track.samples[i];
     if (s.isTunnel) continue;
+    // Keep clean architectural clearance around the Downtown Monorail Viaduct & its piers (z = -58)
+    if (Math.abs(s.pos.z - (-58)) < 16 && s.pos.x < -210) continue;
 
     const side = i % 32 === 10 ? 1 : -1;
     const isVert = rng() > 0.38;
@@ -567,66 +758,255 @@ function buildNeonBillboards(track) {
   return group;
 }
 
-// --- 5. Elevated Overpass Concrete Pylons & Cross-City Animated Monorail ---
-function buildOverpassAndMonorail(track) {
+// --- 5. Elevated Overpass Sculpted Concrete Pylons (`street_overpass_pillar.glb`), Animated Monorail & Volumetric Shafts ---
+function buildOverpassAndMonorail(track, giRuntime, v2Assets = null) {
   const group = new THREE.Group();
+  const concreteRoad = v2Assets?.concreteRoad;
   const concreteMat = new THREE.MeshStandardMaterial({
-    color: 0x1c2434,
+    color: 0x525d70,
+    map: concreteRoad?.map || giRuntime?.uniforms?.uBrickMap?.value || null,
+    normalMap: concreteRoad?.normalMap || null,
+    normalScale: new THREE.Vector2(0.9, 0.9),
+    roughnessMap: concreteRoad?.roughnessMap || null,
     roughness: 0.78,
-    metalness: 0.18
+    metalness: 0.14
   });
 
-  // Twin concrete support piers under elevated highway sections
+  // Collect sculpted `street_overpass_pillar.glb` (9.68m X x 9.10m Y x 2.84m Z, base Y=0) transforms!
   const N = track.samples.length;
-  const pierGeo = new THREE.BoxGeometry(2.1, 1, 2.4);
-  pierGeo.translate(0, -0.5, 0);
-  const capGeo = new THREE.BoxGeometry(track.halfWidth * 1.9, 1.4, 2.6);
-
-  const pierMatrices = [];
-  const capMatrices = [];
+  const pillarMatrices = [];
   const dummy = new THREE.Object3D();
   const negTan = new THREE.Vector3();
   const basis = new THREE.Matrix4();
+  const upWorld = new THREE.Vector3(0, 1, 0);
 
-  for (let i = 0; i < N; i += 10) {
+  // A. Twin sculpted overpass support piers beneath the elevated Skyway Overpass deck (y >= 3.6m)
+  for (let i = 0; i < N; i += 12) {
     const s = track.samples[i];
     if (s.pos.y < 3.6) continue;
-    const h = s.pos.y + 4.5;
+    const baseY = -4.2;
+    const topY = s.pos.y - 1.48;
+    const h = Math.max(4.5, topY - baseY);
+    const scaleY = h / 9.10;
     negTan.copy(s.tangent).negate();
-    basis.makeBasis(s.right, new THREE.Vector3(0, 1, 0), negTan);
+    basis.makeBasis(s.right, upWorld, negTan);
 
-    // Crossbeam cap beneath deck
-    dummy.position.set(s.pos.x, s.pos.y - 1.75, s.pos.z);
-    dummy.quaternion.setFromRotationMatrix(basis);
-    dummy.scale.set(1, 1, 1);
-    dummy.updateMatrix();
-    capMatrices.push(dummy.matrix.clone());
-
-    // Twin piers left & right
     for (const side of [-1, 1]) {
-      const lat = side * (track.halfWidth * 0.65);
-      dummy.position.set(s.pos.x + s.right.x * lat, s.pos.y - 1.9, s.pos.z + s.right.z * lat);
-      dummy.scale.set(1, h, 1);
+      const lat = side * 5.8; // twin 9.68m piers side-by-side cleanly span the 23m deck without stretching steel pipes!
+      dummy.position.set(s.pos.x + s.right.x * lat, baseY, s.pos.z + s.right.z * lat);
+      dummy.quaternion.setFromRotationMatrix(basis);
+      dummy.scale.set(1.06, scaleY, 1.05);
       dummy.updateMatrix();
-      pierMatrices.push(dummy.matrix.clone());
+      pillarMatrices.push(dummy.matrix.clone());
     }
   }
 
-  if (pierMatrices.length > 0) {
-    const pierInst = new THREE.InstancedMesh(pierGeo, concreteMat, pierMatrices.length);
-    pierMatrices.forEach((m, i) => pierInst.setMatrixAt(i, m));
-    pierInst.instanceMatrix.needsUpdate = true;
+  // B. Monumental sculpted brutalist piers supporting the Downtown Monorail Viaduct (`monoY = 29.5, monoZ = -58`)
+  // Single clean sculpted hammerhead pier (`street_overpass_pillar.glb`) seated atop a tall weathered concrete plinth
+  // strictly OUTSIDE the 23m downtown boulevard (`x = -265`) — zero double-hammerhead silhouette, zero road/billboard clip!
+  const monoY = 29.5;
+  const monoZ = -58;
+  const monoPierXs = [-265 - 19.8, -265 + 19.8, -265 - 56, -265 + 56, -265 + 96, -265 + 148];
+  const plinthTopY = 17.4;
+  const plinthH = plinthTopY - (-4.2);
+  const headScaleY = (monoY - 0.85 - plinthTopY) / 9.10;
+  const plinthGeo = new THREE.BoxGeometry(2.6, plinthH, 3.2);
+  for (let i = 0; i < monoPierXs.length; i++) {
+    const px = monoPierXs[i];
+    if (track.minDistanceToTrackXZ(px, monoZ) < track.halfWidth + 5.0) continue;
+    // Lower weathered concrete pier shaft plinth
+    const plinth = new THREE.Mesh(plinthGeo, concreteMat);
+    plinth.position.set(px, -4.2 + plinthH * 0.5, monoZ);
+    group.add(plinth);
+    // Upper sculpted Blender 4.5 overpass hammerhead cradling the monorail viaduct beam cleanly!
+    dummy.position.set(px, plinthTopY, monoZ);
+    dummy.rotation.set(0, Math.PI * 0.5, 0);
+    dummy.scale.set(0.86, headScaleY, 1.08);
+    dummy.updateMatrix();
+    pillarMatrices.push(dummy.matrix.clone());
+  }
 
-    const capInst = new THREE.InstancedMesh(capGeo, concreteMat, capMatrices.length);
-    capMatrices.forEach((m, i) => capInst.setMatrixAt(i, m));
-    capInst.instanceMatrix.needsUpdate = true;
+  // C. Roadside flanking elevated highway ramp piers along Chinatown & Dockside industrial corridor
+  for (let i = 20; i < N; i += 44) {
+    const s = track.samples[i];
+    if (s.isTunnel || s.isOverpass) continue;
+    const side = (i % 88 === 20) ? 1 : -1;
+    const lat = side * (track.halfWidth + 10.5);
+    const px = s.pos.x + s.right.x * lat;
+    const pz = s.pos.z + s.right.z * lat;
+    if (track.minDistanceToTrackXZ(px, pz) < track.halfWidth + 6.5) continue;
+    negTan.copy(s.tangent).negate();
+    basis.makeBasis(s.right, upWorld, negTan);
+    dummy.position.set(px, s.pos.y - 0.6, pz);
+    dummy.quaternion.setFromRotationMatrix(basis);
+    dummy.scale.set(0.92, 1.15, 0.95);
+    dummy.updateMatrix();
+    pillarMatrices.push(dummy.matrix.clone());
+  }
 
-    group.add(pierInst, capInst);
+  // Mount instanced `street_overpass_pillar.glb` (2 draw calls total: concrete_urban + steel_pipe!)
+  if (v2Assets?.models?.pillarPromise && pillarMatrices.length > 0) {
+    const pillarConcreteMat = new THREE.MeshStandardMaterial({
+      color: 0x687282,
+      map: v2Assets.concreteGLB.map,
+      normalMap: v2Assets.concreteGLB.normalMap,
+      normalScale: new THREE.Vector2(1.05, 1.05),
+      roughnessMap: v2Assets.concreteGLB.roughnessMap,
+      roughness: 0.80,
+      metalness: 0.12
+    });
+    const pillarPipeMat = new THREE.MeshStandardMaterial({
+      color: 0x8a96a8,
+      map: v2Assets.rustSteelGLB.map,
+      normalMap: v2Assets.rustSteelGLB.normalMap,
+      normalScale: new THREE.Vector2(0.95, 0.95),
+      roughnessMap: v2Assets.rustSteelGLB.roughnessMap,
+      roughness: 0.52,
+      metalness: 0.78
+    });
+
+    v2Assets.models.pillarPromise.then((gltf) => {
+      if (!gltf) return;
+      gltf.scene.updateMatrixWorld(true);
+      gltf.scene.traverse((child) => {
+        if (!child.isMesh) return;
+        const mName = child.material?.name || '';
+        const mat = mName === 'steel_pipe' ? pillarPipeMat : pillarConcreteMat;
+        const inst = new THREE.InstancedMesh(child.geometry, mat, pillarMatrices.length);
+        for (let k = 0; k < pillarMatrices.length; k++) {
+          inst.setMatrixAt(k, pillarMatrices[k]);
+        }
+        inst.instanceMatrix.needsUpdate = true;
+        inst.frustumCulled = false;
+        group.add(inst);
+      });
+    });
+  }
+
+  // --- Dramatic Diagonal Volumetric Light Shafts Pouring Beneath Overpasses & Monorail Viaduct ---
+  const makeOverpassShaftMat = (r, g, b, opacity = 0.19) => new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    side: THREE.DoubleSide,
+    uniforms: {
+      uTime: { value: 0 },
+      uColor: { value: new THREE.Color(r, g, b) },
+      uOpacity: { value: opacity }
+    },
+    vertexShader: /* glsl */ `
+      varying vec2 vUv;
+      varying float vDist;
+      varying vec3 vNormalW;
+      varying vec3 vViewDir;
+      void main() {
+        vUv = uv;
+        vec4 wp = modelMatrix * vec4(position, 1.0);
+        vNormalW = normalize(mat3(modelMatrix) * normal);
+        vViewDir = normalize(cameraPosition - wp.xyz);
+        vec4 mv = viewMatrix * wp;
+        vDist = -mv.z;
+        gl_Position = projectionMatrix * mv;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      precision highp float;
+      uniform float uTime;
+      uniform vec3 uColor;
+      uniform float uOpacity;
+      varying vec2 vUv;
+      varying float vDist;
+      varying vec3 vNormalW;
+      varying vec3 vViewDir;
+
+      float hash(vec2 p) {
+        p = fract(p * vec2(127.1, 311.7));
+        p += dot(p, p + 34.5);
+        return fract(p.x * p.y);
+      }
+      float vnoise(vec2 p) {
+        vec2 i = floor(p);
+        vec2 f = fract(p);
+        vec2 u = f * f * (3.0 - 2.0 * f);
+        return mix(
+          mix(hash(i), hash(i + vec2(1.0, 0.0)), u.x),
+          mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x),
+          u.y
+        );
+      }
+
+      void main() {
+        // Silky feathered edges + strong top-source pouring diagonally down into rain mist
+        float xSoft = smoothstep(0.0, 0.30, vUv.x) * smoothstep(1.0, 0.70, vUv.x);
+        float ySoft = pow(clamp(vUv.y, 0.0001, 1.0), 1.45) * smoothstep(1.0, 0.88, vUv.y);
+        float viewFade = pow(max(abs(dot(normalize(vNormalW), normalize(vViewDir))), 0.0001), 0.65);
+        // Subtle animated rain-mist streaks falling down through the volumetric beam
+        float rayRibs = 0.66 + 0.34 * vnoise(vec2(vUv.x * 11.0, vUv.y * 3.0 + uTime * 0.9));
+        float rainFine = 0.78 + 0.22 * vnoise(vec2(vUv.x * 26.0 + 3.1, vUv.y * 9.0 + uTime * 2.4));
+        float distFade = smoothstep(340.0, 48.0, vDist) * smoothstep(3.5, 16.0, vDist);
+        float a = xSoft * ySoft * viewFade * rayRibs * rainFine * distFade * uOpacity;
+        if (a < 0.002) discard;
+        gl_FragColor = vec4(uColor, a);
+      }
+    `
+  });
+
+  const shaftMatCyan  = makeOverpassShaftMat(0.16, 0.82, 1.18, 0.18);
+  const shaftMatAmber = makeOverpassShaftMat(1.18, 0.62, 0.16, 0.17);
+  const shaftMatPink  = makeOverpassShaftMat(1.12, 0.20, 0.68, 0.14);
+
+  // A. Hero Diagonal Volumetric Shafts pouring beneath the Downtown Monorail Viaduct (visible Frame-0!)
+  const monoShaftSpecs = [
+    { x: -273.0, z: monoZ + 1.5, w: 9.5,  h: 32.0, rotZ: -0.30, rotX: 0.14, mat: shaftMatCyan },
+    { x: -265.0, z: monoZ + 2.5, w: 12.0, h: 33.0, rotZ: -0.26, rotX: 0.16, mat: shaftMatAmber },
+    { x: -257.0, z: monoZ + 1.0, w: 9.5,  h: 32.0, rotZ: -0.32, rotX: 0.12, mat: shaftMatCyan },
+    { x: -242.0, z: monoZ + 0.5, w: 10.5, h: 31.0, rotZ: -0.28, rotX: 0.14, mat: shaftMatPink },
+    { x: -288.0, z: monoZ + 0.5, w: 10.5, h: 31.0, rotZ: -0.28, rotX: 0.14, mat: shaftMatAmber },
+  ];
+  for (const sh of monoShaftSpecs) {
+    const p1 = new THREE.Mesh(new THREE.PlaneGeometry(sh.w, sh.h), sh.mat);
+    p1.position.set(sh.x, monoY * 0.50, sh.z);
+    p1.rotation.set(sh.rotX, 0.0, sh.rotZ);
+    p1.renderOrder = 3;
+    group.add(p1);
+
+    // Crossed plane at 55 deg so beams look richly volumetric as you drive underneath!
+    const p2 = new THREE.Mesh(new THREE.PlaneGeometry(sh.w * 0.85, sh.h), sh.mat);
+    p2.position.set(sh.x, monoY * 0.50, sh.z);
+    p2.rotation.set(sh.rotX, 0.92, sh.rotZ);
+    p2.renderOrder = 3;
+    group.add(p2);
+  }
+
+  // B. Dramatic Diagonal Volumetric Shafts beneath Elevated Skyway Overpass Deck & Pylons!
+  let overpassIdx = 0;
+  for (let i = 0; i < N; i += 24) {
+    const s = track.samples[i];
+    if (s.pos.y < 5.0 || s.isTunnel) continue;
+    const shMat = overpassIdx % 3 === 0 ? shaftMatCyan : (overpassIdx % 3 === 1 ? shaftMatAmber : shaftMatPink);
+    overpassIdx++;
+
+    const shH = s.pos.y + 5.5;
+    const shaftGroup = new THREE.Group();
+    negTan.copy(s.tangent).negate();
+    basis.makeBasis(s.right, new THREE.Vector3(0, 1, 0), negTan);
+    shaftGroup.position.set(s.pos.x, s.pos.y * 0.5 - 1.4, s.pos.z);
+    shaftGroup.quaternion.setFromRotationMatrix(basis);
+
+    const beamA = new THREE.Mesh(new THREE.PlaneGeometry(14.5, shH * 1.18), shMat);
+    beamA.rotation.set(0.16, 0.0, -0.34);
+    beamA.renderOrder = 3;
+    shaftGroup.add(beamA);
+
+    const beamB = new THREE.Mesh(new THREE.PlaneGeometry(12.5, shH * 1.18), shMat);
+    beamB.rotation.set(0.16, 0.88, -0.34);
+    beamB.renderOrder = 3;
+    shaftGroup.add(beamB);
+
+    group.add(shaftGroup);
   }
 
   // --- Elevated City Monorail Viaduct Crossing High Above Downtown Straight ---
-  const monoY = 29.5;
-  const monoZ = -58;
   const monoLen = 680;
   const viaductBeam = new THREE.Mesh(new THREE.BoxGeometry(monoLen, 2.0, 4.2), concreteMat);
   viaductBeam.position.set(0, monoY, monoZ);
@@ -671,9 +1051,129 @@ function buildOverpassAndMonorail(track) {
     // Glide smoothly from x=-340 to +340
     const cycle = (time * 38) % 720;
     trainGroup.position.x = -360 + cycle;
+    shaftMatCyan.uniforms.uTime.value = time;
+    shaftMatAmber.uniforms.uTime.value = time;
+    shaftMatPink.uniforms.uTime.value = time;
   }
 
   return { group, update };
+}
+
+// --- 5B. Industrial Dockside & Trackside 40ft Shipping Containers (`shipping_container.glb`) ---
+function buildTracksideShippingContainers(track, v2Assets = null) {
+  const group = new THREE.Group();
+  if (!v2Assets?.models?.containerPromise) return group;
+
+  const rng = mulberry32(51742);
+  const N = track.samples.length;
+  const instances = []; // { matrix, color }
+  const dummy = new THREE.Object3D();
+  const upWorld = new THREE.Vector3(0, 1, 0);
+  const negTan = new THREE.Vector3();
+  const basis = new THREE.Matrix4();
+
+  // Authentic weathered maritime freight container colorways
+  const freightPalette = [
+    new THREE.Color(0x88242a), // Maritime Crimson
+    new THREE.Color(0x1f4570), // Harbor Cobalt
+    new THREE.Color(0x1d5b5e), // Dockyard Teal
+    new THREE.Color(0xa66a22), // Industrial Ochre
+    new THREE.Color(0x414e60), // Steel Slate
+    new THREE.Color(0x7c3622), // Weathered Oxide
+    new THREE.Color(0x22543e), // Evergreen Cargo
+  ];
+
+  function canPlaceContainer(cx, cz, dirX, dirZ) {
+    // Check center and both 6.1m ends strictly clear of the 23m road & barriers!
+    const minCenter = track.halfWidth + 4.4;
+    const minEnd = track.halfWidth + 3.6;
+    if (track.minDistanceToTrackXZ(cx, cz) < minCenter) return false;
+    if (track.minDistanceToTrackXZ(cx + dirX * 6.0, cz + dirZ * 6.0) < minEnd) return false;
+    if (track.minDistanceToTrackXZ(cx - dirX * 6.0, cz - dirZ * 6.0) < minEnd) return false;
+    return true;
+  }
+
+  for (let i = 4; i < N; i += 9) {
+    const s = track.samples[i];
+    if (s.isTunnel || s.isOverpass || s.pos.y > 2.2) continue;
+
+    // Dense authentic harbor stacks around Dockside S-chicane & Drift Hairpin (u in 0.45..0.73),
+    // plus selective trackside industrial loading bays along Downtown straight & Chinatown!
+    const isDockyard = s.u >= 0.45 && s.u <= 0.73;
+    const isDowntownBay = (s.u >= 0.01 && s.u <= 0.14) || (s.u >= 0.93 && s.u <= 0.99);
+    if (!isDockyard && !isDowntownBay) continue;
+    if (!isDockyard && (i % 18 !== 4)) continue;
+
+    const sides = isDockyard ? [-1, 1] : [i % 36 === 4 ? -1 : 1];
+    for (const side of sides) {
+      const lat = side * (track.halfWidth + 5.2 + rng() * (isDockyard ? 5.5 : 2.2));
+      const cx = s.pos.x + s.right.x * lat;
+      const cz = s.pos.z + s.right.z * lat;
+      const yawJitter = (rng() - 0.5) * 0.18;
+
+      negTan.copy(s.tangent).negate();
+      basis.makeBasis(s.right, upWorld, negTan);
+      dummy.quaternion.setFromRotationMatrix(basis);
+      dummy.rotateY(yawJitter);
+
+      const fwd = new THREE.Vector3(0, 0, 1).applyQuaternion(dummy.quaternion);
+      if (!canPlaceContainer(cx, cz, fwd.x, fwd.z)) continue;
+
+      const stackH = isDockyard ? (rng() > 0.35 ? 2 : 1) : (rng() > 0.55 ? 2 : 1);
+      for (let tier = 0; tier < stackH; tier++) {
+        dummy.position.set(cx, Math.max(s.pos.y - 0.15, -0.4) + tier * 2.59, cz);
+        dummy.scale.set(1, 1, 1);
+        if (tier > 0) dummy.rotateY((rng() - 0.5) * 0.08);
+        dummy.updateMatrix();
+        const col = freightPalette[Math.floor(rng() * freightPalette.length)].clone();
+        col.multiplyScalar(0.82 + rng() * 0.28);
+        instances.push({ matrix: dummy.matrix.clone(), color: col });
+      }
+    }
+  }
+
+  if (instances.length === 0) return group;
+
+  const paintMat = new THREE.MeshStandardMaterial({
+    color: 0xffffff,
+    normalMap: v2Assets.containerWearGLB.normalMap,
+    normalScale: new THREE.Vector2(0.75, 0.75),
+    roughnessMap: v2Assets.containerWearGLB.roughnessMap,
+    roughness: 0.62,
+    metalness: 0.42,
+    envMapIntensity: 1.08
+  });
+
+  const steelMat = new THREE.MeshStandardMaterial({
+    color: 0x626c7c,
+    map: v2Assets.rustSteelGLB.map,
+    normalMap: v2Assets.rustSteelGLB.normalMap,
+    normalScale: new THREE.Vector2(0.85, 0.85),
+    roughnessMap: v2Assets.rustSteelGLB.roughnessMap,
+    roughness: 0.56,
+    metalness: 0.78
+  });
+
+  v2Assets.models.containerPromise.then((gltf) => {
+    if (!gltf) return;
+    gltf.scene.updateMatrixWorld(true);
+    gltf.scene.traverse((child) => {
+      if (!child.isMesh) return;
+      const mName = child.material?.name || '';
+      const isPaint = mName === 'container_paint';
+      const inst = new THREE.InstancedMesh(child.geometry, isPaint ? paintMat : steelMat, instances.length);
+      for (let k = 0; k < instances.length; k++) {
+        inst.setMatrixAt(k, instances[k].matrix);
+        if (isPaint) inst.setColorAt(k, instances[k].color);
+      }
+      inst.instanceMatrix.needsUpdate = true;
+      if (inst.instanceColor) inst.instanceColor.needsUpdate = true;
+      inst.frustumCulled = false;
+      group.add(inst);
+    });
+  });
+
+  return group;
 }
 
 // --- 6. Streetlamps with Subtle Volumetric Rain-Mist Halos ---
@@ -767,8 +1267,8 @@ function buildStreetlamps(track) {
       varying vec3 vNormalW;
       varying vec3 vViewDir;
       void main() {
-        float edgeSoft = pow(abs(dot(normalize(vNormalW), normalize(vViewDir))), 2.4);
-        float vertFade = pow(vUv.y, 2.1) * smoothstep(1.0, 0.82, vUv.y);
+        float edgeSoft = pow(max(abs(dot(normalize(vNormalW), normalize(vViewDir))), 0.0001), 2.4);
+        float vertFade = pow(max(vUv.y, 0.0001), 2.1) * smoothstep(1.0, 0.82, vUv.y);
         float distFade = smoothstep(210.0, 42.0, vDist) * smoothstep(5.0, 16.0, vDist);
         float a = edgeSoft * vertFade * distFade * 0.085;
         gl_FragColor = vec4(uColor, a);
@@ -947,31 +1447,45 @@ function buildMidnightRain() {
   return { mesh, update };
 }
 
-export function createMidnightCity(renderer, scene, track) {
+export function createMidnightCity(renderer, scene, track, giRuntime = null, v2Assets = null) {
   scene.background = FOG_COLOR.clone();
   scene.fog = new THREE.FogExp2(FOG_COLOR.getHex(), FOG_DENSITY);
 
-  // Bake dynamic neon city PMREM cubemap for photoreal glossy car paint reflections!
-  const envMap = buildNeonPMREM(renderer);
-  scene.environment = envMap;
+  // Bake initial Frame-0 PMREM cubemap, then upgrade seamlessly to real `underground_neon_sky.webp` PMREM IBL!
+  let envRT = buildNeonPMREM(renderer, v2Assets?.sky?.getTexture?.() || null);
+  scene.environment = envRT.texture;
 
-  // Scene Lighting (calibrated for moody nocturnal contrast + bright specular rim highlights)
-  const hemiLight = new THREE.HemisphereLight(0x3a5fa8, 0x0b1222, 0.95);
+  if (v2Assets?.sky?.onReady) {
+    v2Assets.sky.onReady((skyTex) => {
+      const nextRT = buildNeonPMREM(renderer, skyTex);
+      scene.environment = nextRT.texture;
+      if (envRT) envRT.dispose();
+      envRT = nextRT;
+    });
+  }
+
+  // Scene Lighting (calibrated for moody nocturnal contrast + sharp clearcoat automotive rim highlights)
+  const hemiLight = new THREE.HemisphereLight(0x4b74bd, 0x0e182c, 1.05);
   scene.add(hemiLight);
 
-  const moonDir = new THREE.DirectionalLight(0x88b4ff, 1.35);
+  const moonDir = new THREE.DirectionalLight(0x98c2ff, 1.55);
   moonDir.position.set(140, 220, -110);
   scene.add(moonDir);
 
-  // Subtle magenta/cyan secondary nocturnal urban bounce light
-  const cityBounce = new THREE.DirectionalLight(0xff4da6, 0.45);
+  // Complementary magenta & cyan nocturnal urban rim-bounce lights
+  const cityBounce = new THREE.DirectionalLight(0xff4da6, 0.52);
   cityBounce.position.set(-160, 75, 130);
   scene.add(cityBounce);
 
-  const sky = buildNightSkyDome();
-  const skyline = buildCitySkyscrapers(track);
+  const cyanRim = new THREE.DirectionalLight(0x26d8ff, 0.46);
+  cyanRim.position.set(110, 62, 145);
+  scene.add(cyanRim);
+
+  const sky = buildNightSkyDome(v2Assets);
+  const skyline = buildCitySkyscrapers(track, giRuntime);
   const billboards = buildNeonBillboards(track);
-  const overpass = buildOverpassAndMonorail(track);
+  const overpass = buildOverpassAndMonorail(track, giRuntime, v2Assets);
+  const containers = buildTracksideShippingContainers(track, v2Assets);
   const lamps = buildStreetlamps(track);
   const rain = buildMidnightRain();
 
@@ -979,6 +1493,7 @@ export function createMidnightCity(renderer, scene, track) {
   scene.add(skyline.group);
   scene.add(billboards);
   scene.add(overpass.group);
+  scene.add(containers);
   scene.add(lamps);
   scene.add(rain.mesh);
 
@@ -996,7 +1511,7 @@ export function createMidnightCity(renderer, scene, track) {
   }
 
   return {
-    envMap,
+    get envMap() { return envRT.texture; },
     fogColor: FOG_COLOR,
     fogDensity: FOG_DENSITY,
     update

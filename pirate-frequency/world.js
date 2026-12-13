@@ -5,6 +5,7 @@
 
 import * as DefaultTHREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 const CELL_SIZE = 32;
 
@@ -582,34 +583,157 @@ function evalCatmullRomPoint(pts, t) {
 }
 
 function makeGlowSpriteTexture(THREE, innerRgba, midRgba) {
-  const size = 32;
+  const size = 64;
   const data = new Uint8Array(size * size * 4);
   const c = (size - 1) * 0.5;
   for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) {
       const r = Math.min(1, Math.hypot(x - c, y - c) / c);
-      const falloff = Math.pow(1 - r, 2.2);
-      const core = Math.pow(1 - r, 5.5);
+      const edgeFade = Math.max(0, 1 - r * r);
+      const falloff = Math.exp(-r * r * 5.2) * edgeFade;
+      const core = Math.exp(-r * r * 18.0);
       const idx = (y * size + x) * 4;
       data[idx] = Math.round(clamp(midRgba[0] * falloff + innerRgba[0] * core, 0, 255));
       data[idx + 1] = Math.round(clamp(midRgba[1] * falloff + innerRgba[1] * core, 0, 255));
       data[idx + 2] = Math.round(clamp(midRgba[2] * falloff + innerRgba[2] * core, 0, 255));
-      data[idx + 3] = Math.round(clamp(255 * falloff, 0, 255));
+      data[idx + 3] = Math.round(clamp(255 * Math.min(1, falloff * 0.92 + core * 0.65), 0, 255));
     }
   }
   const tex = new THREE.DataTexture(data, size, size, THREE.RGBAFormat);
+  tex.minFilter = THREE.LinearFilter;
+  tex.magFilter = THREE.LinearFilter;
+  tex.generateMipmaps = false;
   if ('colorSpace' in tex && THREE.SRGBColorSpace) tex.colorSpace = THREE.SRGBColorSpace;
   tex.needsUpdate = true;
   return tex;
 }
 
-export async function createPirateWorld({ THREE: InjectedTHREE, scene, onProgress } = {}) {
+export async function createPirateWorld({ THREE: InjectedTHREE, scene, renderer = null, onProgress } = {}) {
   const THREE = InjectedTHREE || DefaultTHREE;
   const report = (pct, label) => {
     if (typeof onProgress === 'function') {
       try { onProgress(pct, label); } catch (_) { /* ignore UI progress hook errors */ }
     }
   };
+
+  // Shared 2K WebP PBR texture & PMREM loader helpers (safe in headless mocks)
+  const canLoadWebGLAssets = Boolean(
+    typeof THREE.TextureLoader === 'function' &&
+    (renderer?.capabilities || typeof document !== 'undefined')
+  );
+  const maxAniso = Math.min(8, renderer?.capabilities?.getMaxAnisotropy?.() || 4);
+  const texLoader = canLoadWebGLAssets ? new THREE.TextureLoader() : null;
+
+  function makeNeutralTex(r, g, b, a = 255) {
+    if (typeof THREE.DataTexture !== 'function') return null;
+    const dt = new THREE.DataTexture(new Uint8Array([r, g, b, a]), 1, 1, THREE.RGBAFormat);
+    dt.needsUpdate = true;
+    return dt;
+  }
+
+  const texQueue = [];
+  let texInFlight = 0;
+  function pumpTexQueue() {
+    if (!texLoader) return;
+    while (texInFlight < 4 && texQueue.length > 0) {
+      const job = texQueue.shift();
+      texInFlight++;
+      texLoader.load(
+        job.url,
+        (loaded) => {
+          job.tex.image = loaded.image;
+          job.tex.needsUpdate = true;
+          if (job.onLoad) job.onLoad(job.tex);
+          texInFlight--;
+          pumpTexQueue();
+        },
+        undefined,
+        () => {
+          texInFlight--;
+          if (job.retries < 2) {
+            job.retries++;
+            setTimeout(() => { texQueue.push(job); pumpTexQueue(); }, 120 * job.retries);
+          }
+          pumpTexQueue();
+        }
+      );
+    }
+  }
+
+  function loadPbrTex(url, { srgb = false, flipY = true, wrap = THREE.RepeatWrapping, rx = 1, ry = 1, onLoad } = {}) {
+    if (!texLoader || typeof THREE.Texture !== 'function') return null;
+    const tex = new THREE.Texture();
+    tex.wrapS = wrap;
+    tex.wrapT = wrap;
+    if (rx !== 1 || ry !== 1) tex.repeat.set(rx, ry);
+    tex.flipY = flipY;
+    tex.anisotropy = maxAniso;
+    if (srgb && 'colorSpace' in tex && THREE.SRGBColorSpace) {
+      tex.colorSpace = THREE.SRGBColorSpace;
+    }
+    texQueue.push({ url, tex, onLoad, retries: 0 });
+    pumpTexQueue();
+    return tex;
+  }
+
+  // Storm-Ocean nocturnal PMREM reflections for brushed steel, riveted brass, mahogany & wet streets
+  let envRT = null;
+  if (
+    canLoadWebGLAssets &&
+    renderer?.capabilities &&
+    typeof THREE.PMREMGenerator === 'function' &&
+    scene
+  ) {
+    const pmremGen = new THREE.PMREMGenerator(renderer);
+    pmremGen.compileEquirectangularShader?.();
+    texLoader.load(
+      './assets/classics-v2/tex/storm_ocean_sky.webp',
+      (skyTex) => {
+        if ('colorSpace' in skyTex && THREE.SRGBColorSpace) skyTex.colorSpace = THREE.SRGBColorSpace;
+        if (THREE.EquirectangularReflectionMapping !== undefined) {
+          skyTex.mapping = THREE.EquirectangularReflectionMapping;
+        }
+        try {
+          envRT = pmremGen.fromEquirectangular(skyTex);
+          scene.environment = envRT.texture;
+        } catch (_) { /* ignore */ }
+        skyTex.dispose?.();
+        pmremGen.dispose?.();
+      },
+      undefined,
+      () => { pmremGen.dispose?.(); }
+    );
+  }
+
+  // Shared 2K WebP PBR sets
+  const metalAlbedo = loadPbrTex('./assets/classics-v2/tex/kronos_brushed_metal.webp', { srgb: true, rx: 2, ry: 2 });
+  const metalNormal = loadPbrTex('./assets/classics-v2/tex/kronos_brushed_metal-n.webp', { srgb: false, rx: 2, ry: 2 });
+  const metalRough = loadPbrTex('./assets/classics-v2/tex/kronos_brushed_metal-r.webp', { srgb: false, rx: 2, ry: 2 });
+
+  const mahoganyAlbedo = loadPbrTex('./assets/classics-v2/tex/airship_mahogany_planks.webp', { srgb: true, rx: 2, ry: 2 });
+  const mahoganyNormal = loadPbrTex('./assets/classics-v2/tex/airship_mahogany_planks-n.webp', { srgb: false, rx: 2, ry: 2 });
+  const mahoganyRough = loadPbrTex('./assets/classics-v2/tex/airship_mahogany_planks-r.webp', { srgb: false, rx: 2, ry: 2 });
+
+  const brassAlbedo = loadPbrTex('./assets/classics-v2/tex/airship_brass_riveted.webp', { srgb: true, rx: 2, ry: 2 });
+  const brassNormal = loadPbrTex('./assets/classics-v2/tex/airship_brass_riveted-n.webp', { srgb: false, rx: 2, ry: 2 });
+  const brassRough = loadPbrTex('./assets/classics-v2/tex/airship_brass_riveted-r.webp', { srgb: false, rx: 2, ry: 2 });
+
+  // World-space 2K WebP road asphalt PBR maps for wet nocturnal streets
+  let asphReadyCount = 0;
+  const roadAsphaltPBR = {
+    tAlbedo: { value: makeNeutralTex(72, 68, 86, 255) },
+    tNormal: { value: makeNeutralTex(128, 128, 255, 255) },
+    tRough: { value: makeNeutralTex(210, 210, 210, 255) },
+    tPuddle: { value: makeNeutralTex(128, 128, 128, 255) },
+    uReady: { value: 0.0 },
+  };
+  if (canLoadWebGLAssets) {
+    const bumpReady = () => { if (++asphReadyCount >= 3) roadAsphaltPBR.uReady.value = 1.0; };
+    loadPbrTex('./assets/night-drive-v2/tex/la_asphalt_albedo.webp', { srgb: true, onLoad: (t) => { roadAsphaltPBR.tAlbedo.value = t; bumpReady(); } });
+    loadPbrTex('./assets/night-drive-v2/tex/la_asphalt_albedo-n.webp', { srgb: false, onLoad: (t) => { roadAsphaltPBR.tNormal.value = t; bumpReady(); } });
+    loadPbrTex('./assets/night-drive-v2/tex/la_asphalt_albedo-r.webp', { srgb: false, onLoad: (t) => { roadAsphaltPBR.tRough.value = t; bumpReady(); } });
+    loadPbrTex('./assets/night-drive-v2/tex/la_asphalt_puddle_mask.webp', { srgb: false, onLoad: (t) => { roadAsphaltPBR.tPuddle.value = t; } });
+  }
 
   report(0.08, 'Tuning 107.7 FM — Loading Mountain View OSM…');
   const bundle = await loadJsonAsset('./assets/mountain-view-map.json?v=3', './assets/mountain-view-map.json');
@@ -1024,7 +1148,8 @@ export async function createPirateWorld({ THREE: InjectedTHREE, scene, onProgres
 
   function applyWetAsphaltShader(mat, puddleStrength = 1.0) {
     if (!mat) return mat;
-    mat.customProgramCacheKey = () => 'pirate-wet-asphalt-v1';
+    mat.envMapIntensity = 1.45;
+    mat.customProgramCacheKey = () => 'pirate-wet-asphalt-v2-pbr';
     mat.onBeforeCompile = (shader) => {
       shader.uniforms.uTime = asphaltUniforms.uTime;
       shader.uniforms.uBeat = asphaltUniforms.uBeat;
@@ -1033,6 +1158,11 @@ export async function createPirateWorld({ THREE: InjectedTHREE, scene, onProgres
       shader.uniforms.uPlayerPos = asphaltUniforms.uPlayerPos;
       shader.uniforms.uMastPos = asphaltUniforms.uMastPos;
       shader.uniforms.uPuddleStrength = { value: puddleStrength };
+      shader.uniforms.tAsphAlbedo = roadAsphaltPBR.tAlbedo;
+      shader.uniforms.tAsphNormal = roadAsphaltPBR.tNormal;
+      shader.uniforms.tAsphRough = roadAsphaltPBR.tRough;
+      shader.uniforms.tAsphPuddle = roadAsphaltPBR.tPuddle;
+      shader.uniforms.uHasAsphPBR = roadAsphaltPBR.uReady;
 
       shader.vertexShader = shader.vertexShader
         .replace(
@@ -1057,6 +1187,11 @@ export async function createPirateWorld({ THREE: InjectedTHREE, scene, onProgres
           uniform vec3 uPlayerPos;
           uniform vec3 uMastPos;
           uniform float uPuddleStrength;
+          uniform sampler2D tAsphAlbedo;
+          uniform sampler2D tAsphNormal;
+          uniform sampler2D tAsphRough;
+          uniform sampler2D tAsphPuddle;
+          uniform float uHasAsphPBR;
           varying vec3 vAsphaltWPos;
 
           float pfAsphHash21(vec2 p) {
@@ -1097,17 +1232,37 @@ export async function createPirateWorld({ THREE: InjectedTHREE, scene, onProgres
           float pMacro = pfAsphFbm(pCoord * 0.048);
           float pMid = pfAsphNoise(pCoord * 0.19 + vec2(3.7, -5.3));
           float pField = pMacro * 0.76 + pMid * 0.24;
-          float pfPuddle = smoothstep(0.49, 0.59, pField) * uPuddleStrength;
-          float pfDamp = smoothstep(0.37, 0.54, pField) * uPuddleStrength;
+          float pfPbrRough = 0.82;
+          if (uHasAsphPBR > 0.5) {
+            vec2 pUv = pCoord * 0.11;
+            vec3 aTex = texture2D(tAsphAlbedo, pUv).rgb;
+            float aLuma = dot(aTex, vec3(0.299, 0.587, 0.114));
+            float pTex = texture2D(tAsphPuddle, pCoord * 0.045).r;
+            pField = mix(pField, pTex, 0.48);
+            pfPbrRough = texture2D(tAsphRough, pUv).g;
+            diffuseColor.rgb *= mix(0.76, 1.24, clamp(aLuma * 2.3, 0.0, 1.0));
+          }
+          float pfPuddle = smoothstep(0.55, 0.67, pField) * uPuddleStrength;
+          float pfDamp = smoothstep(0.42, 0.58, pField) * uPuddleStrength;
           float pfGrain = pfAsphNoise(pCoord * 1.15);
-          float wetAlbedo = mix(1.0, 0.44, pfPuddle) * mix(1.0, 0.78, pfDamp * (1.0 - pfPuddle));
+          float wetAlbedo = mix(1.0, 0.48, pfPuddle) * mix(1.0, 0.82, pfDamp * (1.0 - pfPuddle));
           diffuseColor.rgb *= wetAlbedo * (0.94 + 0.12 * pfGrain);`
         )
         .replace(
           '#include <roughnessmap_fragment>',
           `#include <roughnessmap_fragment>
+          roughnessFactor = mix(roughnessFactor, clamp(pfPbrRough * 0.92, 0.34, 0.92), asphDetailFade * 0.75);
           roughnessFactor = mix(roughnessFactor, 0.36, pfDamp * 0.65);
           roughnessFactor = mix(roughnessFactor, 0.05, pfPuddle);`
+        )
+        .replace(
+          '#include <normal_fragment_maps>',
+          `#include <normal_fragment_maps>
+          if (uHasAsphPBR > 0.5 && asphDetailFade > 0.01) {
+            vec3 nAsph = texture2D(tAsphNormal, vAsphaltWPos.xz * 0.11).xyz * 2.0 - 1.0;
+            float nAmt = asphDetailFade * (1.0 - pfPuddle * 0.85) * 0.45;
+            normal = normalize(normal + mat3(viewMatrix) * vec3(nAsph.x * nAmt, 0.0, nAsph.y * nAmt));
+          }`
         )
         .replace(
           '#include <metalnessmap_fragment>',
@@ -1195,8 +1350,8 @@ export async function createPirateWorld({ THREE: InjectedTHREE, scene, onProgres
             float puddleWeight = pfPuddle * fresnel * (0.82 + 0.18 * uBeat * uCombo) * sheenMod;
             float dampSheen = pfDamp * (1.0 - pfPuddle) * fresnel * 0.22 * sheenMod;
 
-            vec3 combinedRefl = (skyRefl * 0.62 + windowRefl * 0.78 + mastRefl) * puddleWeight
-                              + skyRefl * 0.36 * dampSheen
+            vec3 combinedRefl = (skyRefl * 0.34 + windowRefl * 0.58 + mastRefl * 0.85) * puddleWeight
+                              + skyRefl * 0.16 * dampSheen
                               + boardRefl;
             float reflFarFade = 1.0 - smoothstep(380.0, 1350.0, asphDist);
             totalEmissiveRadiance += combinedRefl * reflFarFade;
@@ -1219,7 +1374,7 @@ export async function createPirateWorld({ THREE: InjectedTHREE, scene, onProgres
 
   const groundPlane = new THREE.Mesh(
     new THREE.PlaneGeometry(48000, 48000),
-    applyWetAsphaltShader(flatLayerMat('#130d26', 0), 0.72)
+    flatLayerMat('#0f0a20', 0, { roughness: 0.95, metalness: 0.04, envMapIntensity: 0.32 })
   );
   groundPlane.rotation.x = -Math.PI / 2;
   groundPlane.position.set((bounds[0] + bounds[2]) * 0.5, -0.35, -(bounds[1] + bounds[3]) * 0.5);
@@ -1406,13 +1561,23 @@ export async function createPirateWorld({ THREE: InjectedTHREE, scene, onProgres
       const lampMat = new THREE.PointsMaterial({
         map: makeGlowSpriteTexture(THREE, [255, 245, 210], [255, 145, 55]),
         color: 0xffcf86,
-        size: 13,
+        size: 7.2,
         sizeAttenuation: true,
         transparent: true,
-        opacity: 0.88,
+        opacity: 0.76,
         depthWrite: false,
         blending: THREE.AdditiveBlending,
       });
+      lampMat.customProgramCacheKey = () => 'pf-lamp-glow-clamped';
+      lampMat.onBeforeCompile = (shader) => {
+        shader.vertexShader = shader.vertexShader.replace(
+          'gl_PointSize = size;',
+          'gl_PointSize = min(size, 26.0);'
+        ).replace(
+          'gl_PointSize *= ( scale / - mvPosition.z );',
+          'gl_PointSize = min(gl_PointSize * ( scale / - mvPosition.z ), 26.0);'
+        );
+      };
       const lampPoints = new THREE.Points(lampGeo, lampMat);
       lampPoints.frustumCulled = false;
       group.add(lampPoints);
@@ -1597,11 +1762,15 @@ export async function createPirateWorld({ THREE: InjectedTHREE, scene, onProgres
         const m = new THREE.Mesh(
           g,
           new THREE.MeshStandardMaterial({
-            color: silver ? 0x3b456e : 0x2f2948,
+            color: silver ? 0x4b5888 : 0x383054,
             emissive: silver ? 0x0b1c3d : 0x120a24,
-            emissiveIntensity: 0.55,
-            roughness: 0.42,
-            metalness: 0.55,
+            emissiveIntensity: 0.52,
+            roughness: silver ? 0.30 : 0.65,
+            metalness: silver ? 0.82 : 0.28,
+            map: silver ? metalAlbedo : mahoganyAlbedo,
+            normalMap: silver ? metalNormal : mahoganyNormal,
+            roughnessMap: silver ? metalRough : mahoganyRough,
+            envMapIntensity: silver ? 1.75 : 0.95,
             side: THREE.DoubleSide,
           })
         );
@@ -1681,11 +1850,15 @@ export async function createPirateWorld({ THREE: InjectedTHREE, scene, onProgres
         const dome = new THREE.Mesh(
           new THREE.CylinderGeometry(box.wid * 0.24, box.len * 0.48, H, 16, 1, false),
           new THREE.MeshStandardMaterial({
-            color: 0x283666,
+            color: 0x34467e,
             emissive: 0x0e2a47,
-            emissiveIntensity: 0.65,
-            roughness: 0.35,
-            metalness: 0.45,
+            emissiveIntensity: 0.60,
+            roughness: 0.28,
+            metalness: 0.74,
+            map: metalAlbedo,
+            normalMap: metalNormal,
+            roughnessMap: metalRough,
+            envMapIntensity: 1.65,
           })
         );
         dome.position.set(box.worldX, H * 0.5, box.worldZ);
@@ -1878,7 +2051,8 @@ export async function createPirateWorld({ THREE: InjectedTHREE, scene, onProgres
     }
   }
 
-  // Stylized boulevard palm & oak silhouettes (strictly clear of streets, zones & ramps)
+  // Sculpted Blender 4.5 boulevard palms (la_palm_tree.glb) & oaks (courtyard_tree.glb)
+  // (strictly clear of streets, zones & ramps, with clean mock fallback)
   {
     const rndT = mulberry32(909);
     const palmSpots = [];
@@ -1900,15 +2074,198 @@ export async function createPirateWorld({ THREE: InjectedTHREE, scene, onProgres
           const tz = z0 + (dz / len) * d + nz * 11.5 * side;
           if (getMaxBuildingHeightNear(tx, tz, 3.0) > 0) continue;
           if (Math.hypot(tx - SPAWN_POINT.x, tz - SPAWN_POINT.z) < 28) continue;
-          palmSpots.push({ x: tx, z: tz, s: 0.85 + rndT() * 0.4, rot: rndT() * Math.PI * 2 });
-          if (palmSpots.length >= 900) break;
+          const dSpawn = Math.hypot(tx - SPAWN_POINT.x, tz - SPAWN_POINT.z);
+          palmSpots.push({ x: tx, z: tz, s: 0.78 + rndT() * 0.36, rot: rndT() * Math.PI * 2, isOak: rndT() < 0.28, dSpawn });
+          if (palmSpots.length >= 640) break;
         }
-        if (palmSpots.length >= 900) break;
+        if (palmSpots.length >= 640) break;
       }
-      if (palmSpots.length >= 900) break;
+      if (palmSpots.length >= 640) break;
     }
 
-    if (palmSpots.length > 0) {
+    let blenderTreesMounted = false;
+    if (palmSpots.length > 0 && canLoadWebGLAssets && typeof GLTFLoader === 'function') {
+      try {
+        const treeLoader = new GLTFLoader();
+        const [palmGltf, oakGltf] = await Promise.all([
+          treeLoader.loadAsync('./assets/night-drive-v2/models/la_palm_tree.glb'),
+          treeLoader.loadAsync('./assets/temple-v2/models/courtyard_tree.glb'),
+        ]);
+
+        const palmList = palmSpots.filter((s) => !s.isOak);
+        const oakList = palmSpots.filter((s) => s.isOak);
+        const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
+        const pv = new THREE.Vector3(), sc = new THREE.Vector3();
+
+        // Mount instanced Blender LA Fan Palms w/ 2x2 RGBA palm_frond_atlas.webp crown fans
+        if (palmList.length > 0) {
+          const pm = {};
+          palmGltf.scene.traverse((obj) => {
+            if (!obj.isMesh || !obj.geometry) return;
+            const mn = (obj.material?.name || '').toLowerCase();
+            if (mn === 'palm_trunk') pm.trunk = obj.geometry.clone();
+            else if (mn === 'palm_skirt') pm.skirt = obj.geometry.clone();
+            else if (mn === 'palm_fronds') pm.fronds = obj.geometry.clone();
+          });
+          if (pm.trunk && pm.fronds) {
+            const sandN = loadPbrTex('./assets/night-drive-v2/tex/desert_sandstone-n.webp', { srgb: false, flipY: false });
+            const sandR = loadPbrTex('./assets/night-drive-v2/tex/desert_sandstone-r.webp', { srgb: false, flipY: false });
+            const palmTex = loadPbrTex('./assets/night-drive-v2/tex/palm_frond_atlas.webp', { srgb: true, flipY: false, wrap: THREE.ClampToEdgeWrapping });
+            const palmN = loadPbrTex('./assets/night-drive-v2/tex/palm_frond_atlas-n.webp', { srgb: false, flipY: false, wrap: THREE.ClampToEdgeWrapping });
+            const palmR = loadPbrTex('./assets/night-drive-v2/tex/palm_frond_atlas-r.webp', { srgb: false, flipY: false, wrap: THREE.ClampToEdgeWrapping });
+
+            const pTrunkMat = new THREE.MeshStandardMaterial({
+              color: 0x3b2c4e,
+              normalMap: sandN,
+              normalScale: new THREE.Vector2(0.55, 0.55),
+              roughnessMap: sandR,
+              roughness: 0.90,
+              envMapIntensity: 0.45,
+            });
+            const pSkirtMat = new THREE.MeshStandardMaterial({
+              color: 0x4b3540,
+              roughness: 0.92,
+              side: THREE.DoubleSide,
+              envMapIntensity: 0.35,
+            });
+            const pFrondMat = new THREE.MeshStandardMaterial({
+              color: 0x1d5860,
+              emissive: 0x072936,
+              emissiveIntensity: 0.55,
+              roughness: 0.55,
+              side: THREE.DoubleSide,
+              envMapIntensity: 0.85,
+            });
+            const pFanMat = new THREE.MeshStandardMaterial({
+              map: palmTex,
+              normalMap: palmN,
+              roughnessMap: palmR,
+              color: 0x52a8a4,
+              emissive: 0x0b323e,
+              emissiveIntensity: 0.48,
+              roughness: 0.58,
+              alphaTest: 0.38,
+              side: THREE.DoubleSide,
+              envMapIntensity: 0.78,
+            });
+
+            // Build 6 curved crown fan cutout cards
+            const cardGeos = [];
+            const crownCenter = new THREE.Vector3(1.06, 13.78, 0.18);
+            for (let ci = 0; ci < 6; ci++) {
+              const ang = (ci / 6) * Math.PI * 2 + 0.35;
+              const col = ci % 2, row = Math.floor(ci / 2) % 2;
+              const u0 = col * 0.5 + 0.015, u1 = (col + 1) * 0.5 - 0.015;
+              const v0 = row * 0.5 + 0.015, v1 = (row + 1) * 0.5 - 0.015;
+              const card = new THREE.PlaneGeometry(2.45, 2.45, 2, 2);
+              const pa = card.attributes.position;
+              for (let vi = 0; vi < pa.count; vi++) {
+                const pxA = pa.getX(vi), pyA = pa.getY(vi);
+                pa.setZ(vi, -(pxA * pxA + pyA * pyA) * 0.12);
+              }
+              card.computeVertexNormals();
+              const uva = card.attributes.uv;
+              for (let vi = 0; vi < uva.count; vi++) {
+                uva.setXY(vi, u0 + uva.getX(vi) * (u1 - u0), v0 + (1.0 - uva.getY(vi)) * (v1 - v0));
+              }
+              const mc = new THREE.Matrix4();
+              const qY = new THREE.Quaternion().setFromAxisAngle(up, ang);
+              const qP = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -0.68 - (ci % 2) * 0.24);
+              const rad = new THREE.Vector3(Math.sin(ang) * 1.35, -0.05 + (ci % 2) * 0.42, Math.cos(ang) * 1.35);
+              mc.compose(crownCenter.clone().add(rad), qY.multiply(qP), new THREE.Vector3(1, 1, 1));
+              card.applyMatrix4(mc);
+              cardGeos.push(card.toNonIndexed());
+            }
+            const fanGeo = safeMergeGeometries(THREE, cardGeos);
+            cardGeos.forEach((g) => g.dispose?.());
+
+            const iTrunk = new THREE.InstancedMesh(pm.trunk, pTrunkMat, palmList.length);
+            const iSkirt = pm.skirt ? new THREE.InstancedMesh(pm.skirt, pSkirtMat, palmList.length) : null;
+            const iFronds = new THREE.InstancedMesh(pm.fronds, pFrondMat, palmList.length);
+            const iFans = fanGeo ? new THREE.InstancedMesh(fanGeo, pFanMat, palmList.length) : null;
+            palmList.forEach((sp, i) => {
+              pv.set(sp.x, 0, sp.z);
+              q.setFromAxisAngle(up, sp.rot);
+              sc.set(sp.s * 0.85, sp.s * 0.90, sp.s * 0.85);
+              m4.compose(pv, q, sc);
+              iTrunk.setMatrixAt(i, m4);
+              if (iSkirt) iSkirt.setMatrixAt(i, m4);
+              iFronds.setMatrixAt(i, m4);
+              if (iFans) iFans.setMatrixAt(i, m4);
+            });
+            group.add(iTrunk, iFronds);
+            if (iSkirt) group.add(iSkirt);
+            if (iFans) group.add(iFans);
+            blenderTreesMounted = true;
+          }
+        }
+
+        // Mount instanced Blender Courtyard Oaks w/ 2x2 RGBA courtyard_tree_foliage.webp
+        if (oakList.length > 0) {
+          const ct = {};
+          oakGltf.scene.traverse((obj) => {
+            if (!obj.isMesh || !obj.geometry) return;
+            const mn = (obj.material?.name || '').toLowerCase();
+            if (mn === 'tree_bark') ct.bark = obj.geometry.clone();
+            else if (mn === 'foliage_tree_cards') ct.foliage = obj.geometry.clone();
+          });
+          if (ct.bark && ct.foliage) {
+            // 2x2 sprite-sheet UV remap
+            const posA = ct.foliage.attributes.position, uvA = ct.foliage.attributes.uv;
+            if (posA && uvA) {
+              const vc = posA.count, idxA = ct.foliage.index ? ct.foliage.index.array : null;
+              const tc = Math.floor((idxA ? idxA.length : vc) / 3);
+              const par = new Int32Array(vc);
+              for (let i = 0; i < vc; i++) par[i] = i;
+              const find = (x) => { while (par[x] !== x) { par[x] = par[par[x]]; x = par[x]; } return x; };
+              for (let t = 0; t < tc; t++) {
+                const a = idxA ? idxA[t * 3] : t * 3, b = idxA ? idxA[t * 3 + 1] : t * 3 + 1, c = idxA ? idxA[t * 3 + 2] : t * 3 + 2;
+                const ra = find(a), rb = find(b), rc = find(c);
+                par[rb] = ra; par[rc] = ra;
+              }
+              const rUv = mulberry32(919);
+              const cMap = new Map();
+              const nuv = new Float32Array(vc * 2), suv = uvA.array;
+              for (let i = 0; i < vc; i++) {
+                const rt = find(i);
+                let cell = cMap.get(rt);
+                if (cell === undefined) { cell = Math.floor(rUv() * 4); cMap.set(rt, cell); }
+                nuv[i * 2] = ((cell % 2) + clamp(suv[i * 2], 0.015, 0.985)) * 0.5;
+                nuv[i * 2 + 1] = (Math.floor(cell / 2) + clamp(1.0 - suv[i * 2 + 1], 0.015, 0.985)) * 0.5;
+              }
+              ct.foliage.setAttribute('uv', new THREE.BufferAttribute(nuv, 2));
+            }
+            const oBarkTex = loadPbrTex('./assets/temple-v2/tex/carved_oak_dark.webp', { srgb: true, flipY: false });
+            const oBarkN = loadPbrTex('./assets/temple-v2/tex/carved_oak_dark-n.webp', { srgb: false, flipY: false });
+            const oLeafTex = loadPbrTex('./assets/temple-v2/tex/courtyard_tree_foliage.webp', { srgb: true, flipY: false, wrap: THREE.ClampToEdgeWrapping });
+            const oLeafN = loadPbrTex('./assets/temple-v2/tex/courtyard_tree_foliage-n.webp', { srgb: false, flipY: false, wrap: THREE.ClampToEdgeWrapping });
+            const oBarkMat = new THREE.MeshStandardMaterial({
+              map: oBarkTex, normalMap: oBarkN, color: 0x3b2c4e, roughness: 0.90, envMapIntensity: 0.45,
+            });
+            const oLeafMat = new THREE.MeshStandardMaterial({
+              map: oLeafTex, normalMap: oLeafN, color: 0x458e88, emissive: 0x0b2a34, emissiveIntensity: 0.48,
+              roughness: 0.62, alphaTest: 0.38, side: THREE.DoubleSide, envMapIntensity: 0.72,
+            });
+            const iOBark = new THREE.InstancedMesh(ct.bark, oBarkMat, oakList.length);
+            const iOLeaf = new THREE.InstancedMesh(ct.foliage, oLeafMat, oakList.length);
+            oakList.forEach((sp, i) => {
+              pv.set(sp.x, 0, sp.z);
+              q.setFromAxisAngle(up, sp.rot);
+              sc.set(sp.s * 1.1, sp.s * 1.12, sp.s * 1.1);
+              m4.compose(pv, q, sc);
+              iOBark.setMatrixAt(i, m4);
+              iOLeaf.setMatrixAt(i, m4);
+            });
+            group.add(iOBark, iOLeaf);
+            blenderTreesMounted = true;
+          }
+        }
+      } catch (_) {
+        blenderTreesMounted = false;
+      }
+    }
+
+    if (!blenderTreesMounted && palmSpots.length > 0) {
       const trunkGeo = new THREE.CylinderGeometry(0.18, 0.34, 8.5, 6);
       trunkGeo.translate(0, 4.25, 0);
       const crownGeo = new THREE.ConeGeometry(2.9, 2.6, 7);
@@ -1938,9 +2295,9 @@ export async function createPirateWorld({ THREE: InjectedTHREE, scene, onProgres
   }
 
   // ------------------------------------------------------------------
-  // 5. Towering Pirate Radio Broadcast Mast (107.7 FM) + Expanding Rings
+  // 5. Towering Pirate Radio Broadcast Mast (107.7 FM) + Hovering Pirate Sky-Galleon
   // ------------------------------------------------------------------
-  report(0.76, 'Erecting 107.7 FM Pirate Broadcast Mast…');
+  report(0.76, 'Erecting 107.7 FM Pirate Broadcast Mast & Sky-Galleon…');
   const mastGroup = new THREE.Group();
   mastGroup.name = 'pirate-radio-mast';
   mastGroup.position.set(MAST_HUB.x, 0, MAST_HUB.z);
@@ -1949,14 +2306,45 @@ export async function createPirateWorld({ THREE: InjectedTHREE, scene, onProgres
   const mastWaveRings = [];
   let mastBeaconOrb = null;
   let mastAntennaArray = null;
+  let pirateSkyGalleon = null;
+  const GALLEON_ANCHOR = { x: -112.0, y: 24.5, z: 342.0, baseYaw: 0.48 };
   {
     const H = MAST_HUB.height;
     const steelMat = new THREE.MeshStandardMaterial({
-      color: 0x2a1e4a,
+      color: 0x44366e,
       emissive: 0x120829,
-      emissiveIntensity: 0.5,
-      roughness: 0.4,
-      metalness: 0.7,
+      emissiveIntensity: 0.42,
+      map: metalAlbedo,
+      normalMap: metalNormal,
+      normalScale: new THREE.Vector2(0.85, 0.85),
+      roughnessMap: metalRough,
+      roughness: 0.34,
+      metalness: 0.86,
+      envMapIntensity: 1.75,
+    });
+    const deckMahoganyMat = new THREE.MeshStandardMaterial({
+      color: 0x8a523c,
+      emissive: 0x180a10,
+      emissiveIntensity: 0.25,
+      map: mahoganyAlbedo,
+      normalMap: mahoganyNormal,
+      normalScale: new THREE.Vector2(0.85, 0.85),
+      roughnessMap: mahoganyRough,
+      roughness: 0.62,
+      metalness: 0.12,
+      envMapIntensity: 1.15,
+    });
+    const brassTrimMat = new THREE.MeshStandardMaterial({
+      color: 0xe6b968,
+      emissive: 0x3b2204,
+      emissiveIntensity: 0.25,
+      map: brassAlbedo,
+      normalMap: brassNormal,
+      normalScale: new THREE.Vector2(0.8, 0.8),
+      roughnessMap: brassRough,
+      roughness: 0.32,
+      metalness: 0.88,
+      envMapIntensity: 1.85,
     });
     const orangeNeonMat = new THREE.MeshBasicMaterial({ color: 0xff6b1a });
     const cyanNeonMat = new THREE.MeshBasicMaterial({ color: 0x00f0ff });
@@ -1979,18 +2367,23 @@ export async function createPirateWorld({ THREE: InjectedTHREE, scene, onProgres
       mastGroup.add(leg);
     }
 
-    // Elevated Broadcast Sky-Deck at y = 13m (rideable rooftop platform!)
+    // Elevated Broadcast Sky-Deck at y = 13m (rideable rooftop platform w/ mahogany deck & riveted brass frame!)
     const deck = new THREE.Mesh(
       new THREE.BoxGeometry(MAST_HUB.deckHalf * 2, 0.9, MAST_HUB.deckHalf * 2),
-      steelMat
+      deckMahoganyMat
     );
     deck.position.y = MAST_HUB.deckY - 0.45;
+    const deckBrassBand = new THREE.Mesh(
+      new THREE.BoxGeometry(MAST_HUB.deckHalf * 2 + 0.18, 0.52, MAST_HUB.deckHalf * 2 + 0.18),
+      brassTrimMat
+    );
+    deckBrassBand.position.y = MAST_HUB.deckY - 0.56;
     const deckTrim = new THREE.Mesh(
-      new THREE.BoxGeometry(MAST_HUB.deckHalf * 2 + 0.35, 0.28, MAST_HUB.deckHalf * 2 + 0.35),
+      new THREE.BoxGeometry(MAST_HUB.deckHalf * 2 + 0.35, 0.24, MAST_HUB.deckHalf * 2 + 0.35),
       cyanNeonMat
     );
     deckTrim.position.y = MAST_HUB.deckY - 0.12;
-    mastGroup.add(deck, deckTrim);
+    mastGroup.add(deck, deckBrassBand, deckTrim);
 
     // Upper tapered lattice spire from y = 13m to y = 158m
     const spireH = H - MAST_HUB.deckY;
@@ -2013,7 +2406,7 @@ export async function createPirateWorld({ THREE: InjectedTHREE, scene, onProgres
     innerCore.position.y = MAST_HUB.deckY + spireH * 0.5;
     mastGroup.add(innerCore);
 
-    // Alternating glowing neon broadcast collars up the mast
+    // Alternating glowing neon broadcast collars + riveted brass mounts up the mast
     for (let i = 0; i < 8; i++) {
       const frac = i / 7;
       const y = 24 + frac * (H - 34);
@@ -2025,6 +2418,105 @@ export async function createPirateWorld({ THREE: InjectedTHREE, scene, onProgres
       collar.rotation.x = Math.PI / 2;
       collar.position.y = y;
       mastGroup.add(collar);
+    }
+
+    // Heroic Blender 4.5 107.7 FM Pirate Frequency Broadcast Sky-Galleon hovering above the Castro skyline!
+    if (canLoadWebGLAssets && typeof GLTFLoader === 'function') {
+      try {
+        const galleonLoader = new GLTFLoader();
+        const gltf = await galleonLoader.loadAsync('./assets/wave3-v2/models/cursed_galleon.glb');
+        const gWoodAlb = loadPbrTex('./assets/classics-v2/tex/airship_mahogany_planks.webp', { srgb: true, flipY: false });
+        const gWoodN = loadPbrTex('./assets/classics-v2/tex/airship_mahogany_planks-n.webp', { srgb: false, flipY: false });
+        const gWoodR = loadPbrTex('./assets/classics-v2/tex/airship_mahogany_planks-r.webp', { srgb: false, flipY: false });
+        const gBrassAlb = loadPbrTex('./assets/classics-v2/tex/airship_brass_riveted.webp', { srgb: true, flipY: false });
+        const gBrassN = loadPbrTex('./assets/classics-v2/tex/airship_brass_riveted-n.webp', { srgb: false, flipY: false });
+        const gBrassR = loadPbrTex('./assets/classics-v2/tex/airship_brass_riveted-r.webp', { srgb: false, flipY: false });
+
+        const galleonMats = {
+          galleon_weathered_wood: new THREE.MeshStandardMaterial({
+            map: gWoodAlb,
+            normalMap: gWoodN,
+            normalScale: new THREE.Vector2(1.0, 1.0),
+            roughnessMap: gWoodR,
+            color: 0xb06c4c,
+            emissive: 0x2a1428,
+            emissiveIntensity: 0.45,
+            roughness: 0.60,
+            metalness: 0.16,
+            envMapIntensity: 1.65,
+          }),
+          galleon_bronze_barnacle: new THREE.MeshStandardMaterial({
+            map: gBrassAlb,
+            normalMap: gBrassN,
+            normalScale: new THREE.Vector2(0.95, 0.95),
+            roughnessMap: gBrassR,
+            color: 0xffcf75,
+            emissive: 0x452406,
+            emissiveIntensity: 0.42,
+            roughness: 0.28,
+            metalness: 0.88,
+            envMapIntensity: 2.15,
+          }),
+          galleon_tattered_sail: new THREE.MeshStandardMaterial({
+            color: 0x322b66,
+            emissive: 0x24487c,
+            emissiveIntensity: 0.82,
+            roughness: 0.70,
+            metalness: 0.08,
+            side: THREE.DoubleSide,
+            envMapIntensity: 1.35,
+          }),
+          lantern_ghost_glow: new THREE.MeshStandardMaterial({
+            color: 0xc2fcff,
+            emissive: 0x00f0ff,
+            emissiveIntensity: 2.35,
+            roughness: 0.12,
+            metalness: 0.1,
+          }),
+        };
+
+        const shipRoot = gltf.scene;
+        shipRoot.traverse((obj) => {
+          if (!obj.isMesh) return;
+          const mName = (obj.material?.name || '').toLowerCase();
+          if (galleonMats[mName]) {
+            obj.material = galleonMats[mName];
+          }
+        });
+
+        pirateSkyGalleon = new THREE.Group();
+        pirateSkyGalleon.name = 'pirate-broadcast-sky-galleon';
+        pirateSkyGalleon.position.set(GALLEON_ANCHOR.x, GALLEON_ANCHOR.y, GALLEON_ANCHOR.z);
+        pirateSkyGalleon.rotation.y = GALLEON_ANCHOR.baseYaw;
+        shipRoot.scale.setScalar(1.48);
+        pirateSkyGalleon.add(shipRoot);
+
+        // Twin cyan-orange hover repulsor rings beneath the Pirate Broadcast Sky-Galleon keel
+        const keelRingMat = new THREE.MeshBasicMaterial({
+          color: 0x00f0ff,
+          transparent: true,
+          opacity: 0.72,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+        });
+        for (const zOff of [-7.5, 5.5]) {
+          const ring = new THREE.Mesh(new THREE.TorusGeometry(4.2, 0.22, 8, 32), keelRingMat);
+          ring.rotation.x = Math.PI / 2;
+          ring.position.set(0, 0.4, zOff);
+          pirateSkyGalleon.add(ring);
+        }
+        // Subtle warm-gold & cyan theatrical rim lights on the Sky-Galleon hull & sails
+        if (typeof THREE.PointLight === 'function') {
+          const hullGoldLight = new THREE.PointLight(0xffb85c, 28, 65, 1.3);
+          hullGoldLight.position.set(10, 8, 12);
+          const sailCyanLight = new THREE.PointLight(0x00f0ff, 22, 65, 1.3);
+          sailCyanLight.position.set(-10, 14, -8);
+          pirateSkyGalleon.add(hullGoldLight, sailCyanLight);
+        }
+        group.add(pirateSkyGalleon);
+      } catch (_) {
+        /* ignore in headless mock */
+      }
     }
 
     // Rotating Yagi directional antenna cross-arms near the summit
@@ -2186,10 +2678,14 @@ export async function createPirateWorld({ THREE: InjectedTHREE, scene, onProgres
     metalness: 0.2,
   });
   const railPostMat = new THREE.MeshStandardMaterial({
-    color: 0x261d42,
+    color: 0x3b315e,
     emissive: 0x0e0820,
-    roughness: 0.55,
-    metalness: 0.65,
+    map: metalAlbedo,
+    normalMap: metalNormal,
+    roughnessMap: metalRough,
+    roughness: 0.38,
+    metalness: 0.84,
+    envMapIntensity: 1.55,
   });
 
   const rails = [];
@@ -2427,10 +2923,14 @@ export async function createPirateWorld({ THREE: InjectedTHREE, scene, onProgres
 
   const rampBodyMat = new THREE.MeshStandardMaterial({
     color: 0xff6b1a,
-    emissive: 0xd93b00,
-    emissiveIntensity: 1.15,
-    roughness: 0.3,
-    metalness: 0.25,
+    emissive: 0xc23400,
+    emissiveIntensity: 0.95,
+    normalMap: brassNormal,
+    normalScale: new THREE.Vector2(0.55, 0.55),
+    roughnessMap: brassRough,
+    roughness: 0.34,
+    metalness: 0.52,
+    envMapIntensity: 1.45,
     side: THREE.DoubleSide,
   });
   const rampStripMat = new THREE.MeshBasicMaterial({ color: 0xffe042, side: THREE.DoubleSide });
@@ -2835,8 +3335,14 @@ export async function createPirateWorld({ THREE: InjectedTHREE, scene, onProgres
     railCyanMat.emissiveIntensity = railBoost;
     railYellowMat.emissiveIntensity = railBoost * 0.96;
 
-    // Pirate Radio Broadcast Mast wave rings & summit strobe
+    // Pirate Radio Broadcast Mast wave rings, summit strobe & hovering Sky-Galleon
     if (mastAntennaArray) mastAntennaArray.rotation.y = safeElapsed * 0.55;
+    if (pirateSkyGalleon) {
+      pirateSkyGalleon.position.y = GALLEON_ANCHOR.y + Math.sin(safeElapsed * 0.85) * 1.35 + beatPulse * 0.42;
+      pirateSkyGalleon.rotation.y = GALLEON_ANCHOR.baseYaw + Math.sin(safeElapsed * 0.22) * 0.09;
+      pirateSkyGalleon.rotation.z = Math.sin(safeElapsed * 0.62) * 0.035;
+      pirateSkyGalleon.rotation.x = Math.cos(safeElapsed * 0.54) * 0.025;
+    }
     if (mastBeaconOrb) {
       const orbScale = 1.0 + beatPulse * (0.38 + tier * 0.14);
       mastBeaconOrb.scale.set(orbScale, orbScale, orbScale);

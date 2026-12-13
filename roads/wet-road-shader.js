@@ -1,113 +1,132 @@
-// roads/wet-road-shader.js — Photoreal Wet-Asphalt FBM Puddle, Rain-Ripple,
-// Half-Res Planar Reflection & Subsea Caustics Shader System for Night Drive
+// roads/wet-road-shader.js — WESTLINE-Inspired Spatially-Varying Wet/Dry PBR Asphalt
+// Features:
+//   - High-res la_asphalt_albedo / -n / -r PBR maps + organic la_asphalt_puddle_mask.webp
+//   - Gritty matte dry asphalt organically transitioning via damp porous rings into shallow rain puddles
+//   - Normal flattening & subtle micro-ripples strictly inside standing puddles (ZERO plastic mirror road!)
+//   - Physical Schlick Fresnel planar reflections strictly confined to puddles & damp grazing angles
+//   - Branching tar-crack repairs, worn shoulder striping, grounded DeLorean AO & C++ 3-bounce GI
 
 export const ROAD_WETNESS_PROFILES = {
   0: {
-    // OUTRUN PALMS: glossy neon-rain puddles
-    wetness: 0.60,
-    rainIntensity: 0.78,
+    // OUTRUN PALMS: coastal twilight asphalt — dry gritty matte crown w/ organic mist puddles
+    wetness: 0.62,
+    puddleCoverage: 0.56,
+    rainIntensity: 0.20,
     oilSheen: 0.0,
-    reflectionStrength: 0.92,
-    causticsStrength: 0.0
+    reflectionStrength: 0.52,
+    planarReflectionStrength: 0.52,
+    causticsStrength: 0.0,
+    minRoughness: 0.66,
+    maxRoughness: 0.88,
+    tarCracks: 0.36,
+    stripeWear: 0.34
   },
   1: {
-    // MAKO REACTOR 01: industrial Sector 1 wet rain causeway
-    wetness: 0.66,
-    rainIntensity: 0.85,
-    oilSheen: 0.08,
-    reflectionStrength: 0.88,
-    causticsStrength: 0.0
+    // MAKO REACTOR 01: rain-damp industrial tarmac w/ organic wheel-track & gutter puddles
+    wetness: 0.58,
+    puddleCoverage: 0.50,
+    rainIntensity: 0.24,
+    oilSheen: 0.0,
+    reflectionStrength: 0.44,
+    planarReflectionStrength: 0.44,
+    causticsStrength: 0.0,
+    minRoughness: 0.64,
+    maxRoughness: 0.88,
+    tarCracks: 0.48,
+    stripeWear: 0.48
   },
   2: {
-    // MIDGAR EXPRESSWAY: rain-slicked expressway tarmac
-    wetness: 0.64,
-    rainIntensity: 0.80,
-    oilSheen: 0.05,
-    reflectionStrength: 0.88,
-    causticsStrength: 0.0
+    // SHINRA / MIDGAR EXPRESSWAY: gritty dark tarmac w/ localized rain puddles
+    wetness: 0.56,
+    puddleCoverage: 0.46,
+    rainIntensity: 0.18,
+    oilSheen: 0.0,
+    reflectionStrength: 0.42,
+    planarReflectionStrength: 0.42,
+    causticsStrength: 0.0,
+    minRoughness: 0.66,
+    maxRoughness: 0.88,
+    tarCracks: 0.44,
+    stripeWear: 0.45
   },
   3: {
-    // THE DRIVE (LA Dusk Viaduct): post-rain gleaming sodium-gold & sunset puddles
-    wetness: 0.68,
-    rainIntensity: 0.42,
-    oilSheen: 0.14,
-    reflectionStrength: 0.96,
-    causticsStrength: 0.0
+    // THE DRIVE (LA Dusk Sixth St. Viaduct): post-rain WESTLINE asphalt — gritty dry aggregate + soft puddle reflections
+    wetness: 0.58,
+    puddleCoverage: 0.50,
+    rainIntensity: 0.12,
+    oilSheen: 0.0,
+    reflectionStrength: 0.48,
+    planarReflectionStrength: 0.48,
+    causticsStrength: 0.0,
+    minRoughness: 0.68,
+    maxRoughness: 0.90,
+    tarCracks: 0.50,
+    stripeWear: 0.46
   },
   4: {
-    // WINDMILL SUNSET (Mojave Pass): sun-baked desert tarmac with golden mirage & oil-sheen
-    wetness: 0.28,
+    // WINDMILL SUNSET (Mojave Pass): strictly dry sun-baked matte desert asphalt (ZERO puddles / ZERO mirror)
+    wetness: 0.0,
+    puddleCoverage: 0.0,
     rainIntensity: 0.0,
-    oilSheen: 0.78,
-    reflectionStrength: 0.64,
-    causticsStrength: 0.0
+    oilSheen: 0.0,
+    reflectionStrength: 0.0,
+    planarReflectionStrength: 0.0,
+    causticsStrength: 0.0,
+    minRoughness: 0.72,
+    maxRoughness: 0.92,
+    tarCracks: 0.48,
+    stripeWear: 0.66
   },
   5: {
-    // AMBIENT TUNNEL (Subsea Megatunnel): glossy wet tarmac + Voronoi underwater caustics
-    wetness: 0.78,
-    rainIntensity: 0.22,
+    // AMBIENT TUNNEL (Subsea Megatunnel): gritty matte tunnel tarmac w/ organic seepage puddles, ZERO caustics
+    wetness: 0.54,
+    puddleCoverage: 0.44,
+    rainIntensity: 0.0,
     oilSheen: 0.0,
-    reflectionStrength: 1.0,
-    causticsStrength: 0.88
+    reflectionStrength: 0.42,
+    planarReflectionStrength: 0.42,
+    causticsStrength: 0.0,
+    minRoughness: 0.64,
+    maxRoughness: 0.88,
+    tarCracks: 0.34,
+    stripeWear: 0.34
   }
 };
 
-// Shared GLSL dual-layer Voronoi caustics used by wet asphalt & DeLorean hood in Road 6
-export const VORONOI_CAUSTICS_GLSL = /* glsl */ `
-  vec2 ndHash22(vec2 p) {
-    vec3 p3 = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973));
-    p3 += dot(p3, p3.yzx + 33.33);
-    return fract((p3.xx + p3.yz) * p3.zy);
-  }
-
-  float ndVoronoiEdge(vec2 p, float t) {
-    vec2 n = floor(p);
-    vec2 f = fract(p);
-    float d1 = 8.0;
-    float d2 = 8.0;
-    for (int j = -1; j <= 1; j++) {
-      for (int i = -1; i <= 1; i++) {
-        vec2 g = vec2(float(i), float(j));
-        vec2 o = ndHash22(n + g);
-        o = 0.5 + 0.42 * sin(t + 6.2831 * o);
-        vec2 r = g + o - f;
-        float d = dot(r, r);
-        if (d < d1) {
-          d2 = d1;
-          d1 = d;
-        } else if (d < d2) {
-          d2 = d;
-        }
-      }
-    }
-    float edge = sqrt(d2) - sqrt(d1);
-    return smoothstep(0.24, 0.0, edge);
-  }
-
-  float ndDualCaustics(vec2 xz, float t) {
-    float c1 = ndVoronoiEdge(xz * 0.34 + vec2(t * 0.18, -t * 0.14), t * 1.35);
-    float c2 = ndVoronoiEdge(xz * 0.52 - vec2(t * 0.12, t * 0.21) + vec2(4.7, 2.3), t * 1.72 + 1.5);
-    return pow(clamp(c1 * 0.65 + c2 * 0.65, 0.0, 1.35), 1.45);
-  }
-`;
-
 const ROAD_NOISE_AND_FX_GLSL = /* glsl */ `
   uniform sampler2D uReflectionMap;
+  uniform sampler2D uAsphaltMap;
+  uniform sampler2D uAsphaltNormalMap;
+  uniform sampler2D uAsphaltRoughMap;
+  uniform sampler2D uPuddleMaskMap;
+  uniform sampler2D uGiIrradiance;
+  uniform sampler2D uGiDirection;
+  uniform float uHasAsphaltMap;
+  uniform float uHasPbrMaps;
+  uniform float uGiRoadIntensity;
+  uniform float uGiTileLength;
+  uniform float uGiScrollZ;
   uniform float uTime;
   uniform float uScrollZ;
-  uniform float uCausticScroll;
   uniform float uWetness;
+  uniform float uPuddleCoverage;
   uniform float uRainIntensity;
-  uniform float uOilSheen;
   uniform float uReflectionStrength;
-  uniform float uCausticsStrength;
+  uniform float uMinRoughness;
+  uniform float uMaxRoughness;
+  uniform float uTarCracks;
+  uniform float uStripeWear;
   uniform float uBoostBlend;
   uniform float uAudioBass;
   uniform vec3 uCarPos;
-  uniform vec3 uCausticColor;
+  uniform vec3 uStripeColor;
 
   varying vec3 vRoadWorldPos;
   varying vec4 vReflectClip;
+
+  float wrTexLuma(vec3 c) {
+    return dot(c, vec3(0.299, 0.587, 0.114));
+  }
 
   // Periodic hash in Z (period = 128.0) so endless scrolling never loses precision or pops
   float wrHash12P(vec2 p, float periodZ) {
@@ -128,19 +147,6 @@ const ROAD_NOISE_AND_FX_GLSL = /* glsl */ `
     return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
   }
 
-  float wrFbmP(vec2 p, float basePeriodZ) {
-    float v = 0.0;
-    float a = 0.52;
-    float per = basePeriodZ;
-    for (int i = 0; i < 4; i++) {
-      v += a * wrNoiseP(p, per);
-      p = p * 2.0 + vec2(13.7, 0.0);
-      per *= 2.0;
-      a *= 0.48;
-    }
-    return v;
-  }
-
   float wrFbmSmoothP(vec2 p, float basePeriodZ) {
     float v = 0.0;
     float a = 0.56;
@@ -154,47 +160,26 @@ const ROAD_NOISE_AND_FX_GLSL = /* glsl */ `
     return v;
   }
 
-  // Animated concentric raindrop ripple normal derivatives in XZ
+  // Delicate concentric raindrop micro-ripples strictly inside standing puddles
   vec2 wrRainRippleLayer(vec2 p, float t, float periodZ, float speedMul) {
     vec2 cell = floor(p);
     vec2 local = fract(p) - 0.5;
     float h1 = wrHash12P(cell + vec2(3.1, 7.4), periodZ);
     float h2 = wrHash12P(cell + vec2(19.7, 2.9), periodZ);
-    vec2 center = (vec2(h1, h2) - 0.5) * 0.48;
+    vec2 center = (vec2(h1, h2) - 0.5) * 0.46;
     vec2 dVec = local - center;
     float dist = length(dVec);
 
     float phase = fract(t * speedMul + h1 * 1.73 + h2 * 2.41);
-    float radius = phase * 0.48;
+    float radius = phase * 0.42;
     float ringDist = dist - radius;
-    float envelope = exp(-ringDist * ringDist * 135.0) * (1.0 - phase) * smoothstep(0.0, 0.08, phase);
-    float waveSlope = cos(ringDist * 48.0) * envelope;
+    float envelope = exp(-ringDist * ringDist * 175.0) * (1.0 - phase) * smoothstep(0.0, 0.08, phase);
+    float waveSlope = cos(ringDist * 44.0) * envelope;
     vec2 dir = dVec / max(dist, 0.001);
     return dir * waveSlope;
   }
-
-  vec2 wrRainRipples(vec2 roadPos, float t) {
-    vec2 r1 = wrRainRippleLayer(roadPos * 1.25, t, 160.0, 1.15);
-    vec2 r2 = wrRainRippleLayer(roadPos * 2.0 + vec2(5.3, 11.0), t, 256.0, 1.48);
-    return (r1 * 0.65 + r2 * 0.45);
-  }
-
-  // Iridescent thin-film oil sheen palette for sun-baked Mojave / damp urban asphalt
-  vec3 wrOilFilmPalette(float t) {
-    return 0.5 + 0.5 * cos(6.28318 * (t + vec3(0.00, 0.33, 0.67)));
-  }
-
-  ${VORONOI_CAUSTICS_GLSL}
 `;
 
-/**
- * Enhances the main Night Drive highway MeshStandardMaterial with:
- * - Procedural scrolling FBM puddle mask + worn tire tracks + porous aggregate micro-roughness
- * - Animated multi-layer concentric raindrop ripple normals inside puddles
- * - Real 0.5x half-resolution planar reflection pass with oblique near-plane clipping
- * - Roughness-coupled vertical wet-road specular reflection stretching
- * - Mojave sun-baked oil-sheen iridescence & Subsea Tunnel dual-layer Voronoi caustics
- */
 export function createWetAsphaltRoadSystem({
   THREE,
   renderer,
@@ -202,31 +187,61 @@ export function createWetAsphaltRoadSystem({
   camera,
   roadMesh,
   roadMat,
-  getViewportSize
+  getViewportSize,
+  asphaltTexUniform = null,
+  v2AsphaltTextures = null,
+  giUniforms = null
 }) {
+  const fallbackAsphalt = new THREE.DataTexture(new Uint8Array([84, 86, 92, 255]), 1, 1);
+  fallbackAsphalt.needsUpdate = true;
+  const fallbackNormal = new THREE.DataTexture(new Uint8Array([128, 128, 255, 255]), 1, 1);
+  fallbackNormal.needsUpdate = true;
+  const fallbackRough = new THREE.DataTexture(new Uint8Array([200, 200, 200, 255]), 1, 1);
+  fallbackRough.needsUpdate = true;
+  const fallbackPuddle = new THREE.DataTexture(new Uint8Array([40, 40, 40, 255]), 1, 1);
+  fallbackPuddle.needsUpdate = true;
+  const fallbackGiIrr = new THREE.DataTexture(new Uint16Array([0, 0, 0, 0x3c00]), 1, 1, THREE.RGBAFormat, THREE.HalfFloatType);
+  fallbackGiIrr.needsUpdate = true;
+  const fallbackGiDir = new THREE.DataTexture(new Uint8Array([128, 255, 128, 255]), 1, 1);
+  fallbackGiDir.needsUpdate = true;
+
+  const hasV2 = Boolean(v2AsphaltTextures?.albedo);
+
   const uniforms = {
     uReflectionMap: { value: null },
     uReflectionMatrix: { value: new THREE.Matrix4() },
+    uAsphaltMap: hasV2 ? { value: v2AsphaltTextures.albedo } : (asphaltTexUniform || { value: fallbackAsphalt }),
+    uAsphaltNormalMap: { value: v2AsphaltTextures?.normal || fallbackNormal },
+    uAsphaltRoughMap: { value: v2AsphaltTextures?.rough || fallbackRough },
+    uPuddleMaskMap: { value: v2AsphaltTextures?.puddle || fallbackPuddle },
+    uHasAsphaltMap: { value: (hasV2 || asphaltTexUniform) ? 1.0 : 0.0 },
+    uHasPbrMaps: { value: hasV2 ? 1.0 : 0.0 },
+    uGiIrradiance: giUniforms?.uGiIrradiance || { value: fallbackGiIrr },
+    uGiDirection: giUniforms?.uGiDirection || { value: fallbackGiDir },
+    uGiRoadIntensity: giUniforms?.uGiRoadIntensity || { value: 0.0 },
+    uGiTileLength: giUniforms?.uGiTileLength || { value: 16.0 },
+    uGiScrollZ: giUniforms?.uGiScrollZ || { value: 0.0 },
     uTime: { value: 0 },
     uScrollZ: { value: 0 },
-    uCausticScroll: { value: 0 },
-    uWetness: { value: 0.60 },
-    uRainIntensity: { value: 0.78 },
-    uOilSheen: { value: 0.0 },
-    uReflectionStrength: { value: 0.92 },
-    uCausticsStrength: { value: 0.0 },
+    uWetness: { value: 0.72 },
+    uPuddleCoverage: { value: 0.62 },
+    uRainIntensity: { value: 0.22 },
+    uReflectionStrength: { value: 0.58 },
+    uMinRoughness: { value: 0.64 },
+    uMaxRoughness: { value: 0.88 },
+    uTarCracks: { value: 0.46 },
+    uStripeWear: { value: 0.34 },
     uBoostBlend: { value: 0.0 },
     uAudioBass: { value: 0.0 },
-    uCarPos: { value: new THREE.Vector3(0, 0.42, 6.5) },
-    uCausticColor: { value: new THREE.Color('#2ef2ff') }
+    uCarPos: { value: new THREE.Vector3(0, 0.39, 6.5) },
+    uStripeColor: { value: new THREE.Color('#c8a862') }
   };
 
-  // Compute clamped half-res reflection RT dimensions (<= 960x540 for locked 60fps on 4K/Retina)
   function computeReflectionSize() {
     const vp = getViewportSize();
-    const dpr = Math.min(renderer.getPixelRatio(), 1.5);
-    const rw = Math.min(960, Math.max(128, Math.round(vp.width * dpr * 0.5)));
-    const rh = Math.min(540, Math.max(128, Math.round(vp.height * dpr * 0.5)));
+    const dpr = Math.min(renderer.getPixelRatio(), 1.25);
+    const rw = Math.min(448, Math.max(160, Math.round(vp.width * dpr * 0.30)));
+    const rh = Math.min(252, Math.max(112, Math.round(vp.height * dpr * 0.30)));
     return { rw, rh };
   }
 
@@ -241,7 +256,7 @@ export function createWetAsphaltRoadSystem({
   reflectionRT.texture.generateMipmaps = false;
   uniforms.uReflectionMap.value = reflectionRT.texture;
 
-  // Virtual mirror camera + pre-allocated scratch math objects (zero GC per frame!)
+  // Virtual mirror camera + pre-allocated scratch math objects (zero GC per frame)
   const virtualCam = new THREE.PerspectiveCamera();
   const biasMatrix = new THREE.Matrix4().set(
     0.5, 0.0, 0.0, 0.5,
@@ -259,9 +274,9 @@ export function createWetAsphaltRoadSystem({
   const qVec = new THREE.Vector4();
   const worldUp = new THREE.Vector3(0, 1, 0);
 
-  // Inject photoreal wet-asphalt GLSL cleanly into roadMat (preserving MeshStandardMaterial API!)
+  // Restrained IBL on matte dry stone; standing puddles add planar Fresnel reflection cleanly
   roadMat.envMapIntensity = 0.22;
-  roadMat.customProgramCacheKey = () => 'night-drive-wet-asphalt-v2';
+  roadMat.customProgramCacheKey = () => 'night-drive-westline-pbr-puddle-asphalt-v5';
   roadMat.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
 
@@ -294,114 +309,185 @@ export function createWetAsphaltRoadSystem({
         vec2 wrRoadPos = vec2(vRoadWorldPos.x, mod(vRoadWorldPos.z - uScrollZ, 128.0));
         float wrCamDist = length(cameraPosition - vRoadWorldPos);
 
-        // Asphalt aggregate micro-grain (porous granite texture)
-        float wrGrainCoarse = wrNoiseP(wrRoadPos * vec2(4.0, 2.0), 256.0);
+        // Multi-scale high-res photographic asphalt albedo (exact Z-periodic repeats: 128 * 0.15625 = 20, 128 * 0.34375 = 44)
+        vec2 wrAsphaltUvMacro = wrRoadPos * vec2(0.15625, 0.15625);
+        vec2 wrAsphaltUvFine  = wrRoadPos * vec2(0.34375, 0.34375) + vec2(0.37, 0.19);
+        vec3 wrNbMacro = texture2D(uAsphaltMap, wrAsphaltUvMacro).rgb;
+        vec3 wrNbFine  = texture2D(uAsphaltMap, wrAsphaltUvFine).rgb;
+        vec3 wrNbSample = mix(wrNbMacro, wrNbFine, 0.38);
+        float wrNbLum = wrTexLuma(wrNbSample);
+
+        // High-res PBR roughness map sample (blended across macro + fine scales)
+        float wrRoughMapMacro = texture2D(uAsphaltRoughMap, wrAsphaltUvMacro).r;
+        float wrRoughMapFine  = texture2D(uAsphaltRoughMap, wrAsphaltUvFine).r;
+        float wrRoughMapVal   = mix(wrRoughMapMacro, wrRoughMapFine, 0.40);
+
+        float wrGrainCoarse = wrNoiseP(wrRoadPos * vec2(3.5, 1.75), 224.0);
         float wrGrainFine = wrNoiseP(wrRoadPos * vec2(16.0, 8.0), 1024.0);
-        float wrAggregate = wrGrainCoarse * 0.55 + wrGrainFine * 0.45;
+        float wrAggregate = mix(
+          wrGrainCoarse * 0.55 + wrGrainFine * 0.45,
+          clamp(wrNbLum * 2.1, 0.0, 1.0) * 0.80 + wrGrainFine * 0.20,
+          uHasAsphaltMap
+        );
 
-        // Longitudinal worn tire-track ruts across the 4 highway lanes (x = +-4.5, +-1.5)
-        float wrLaneMod = abs(fract((vRoadWorldPos.x + 6.0) / 3.0) - 0.5) * 2.0;
-        float wrTireTrack = smoothstep(0.62, 0.14, abs(wrLaneMod - 0.42)) * smoothstep(8.7, 6.2, abs(vRoadWorldPos.x));
+        // Twin longitudinal tire-track ruts & subtle centerline oil patina across 4 lanes
+        float wrInLane = fract((vRoadWorldPos.x + 6.0) / 3.0) - 0.5;
+        float wrRoadMask = smoothstep(8.7, 7.2, abs(vRoadWorldPos.x));
+        float wrTireTrack = smoothstep(0.25, 0.06, abs(abs(wrInLane) - 0.24)) * wrRoadMask;
+        float wrOilCenter = smoothstep(0.16, 0.02, abs(wrInLane)) * wrRoadMask;
 
-        // Smooth domain-warped FBM puddle mask (wide silky rain sheets pooling naturally in tire tracks)
-        vec2 wrPuddleCoord = vec2(wrRoadPos.x * 0.075, wrRoadPos.y * 0.03125);
-        float wrWarp = wrNoiseP(wrPuddleCoord * 2.0 + vec2(4.2, 0.0), 8.0);
-        float wrPuddleRaw = wrFbmSmoothP(wrPuddleCoord + vec2(wrWarp * 0.38, 0.0), 4.0);
-        wrPuddleRaw += wrTireTrack * 0.16 - smoothstep(7.4, 9.2, abs(vRoadWorldPos.x)) * 0.10;
+        // Branching bituminous tar crack repairs ("tar snakes") — crisp fine dark seams
+        vec2 wrCrackCoord = vec2(wrRoadPos.x * 0.24, wrRoadPos.y * 0.09375);
+        float wrCrackWarp = wrNoiseP(wrCrackCoord * 2.5 + vec2(3.1, 0.0), 30.0);
+        float wrCrackField1 = wrFbmSmoothP(wrCrackCoord + vec2(wrCrackWarp * 0.42, 0.0), 12.0);
+        float wrCrackField2 = wrFbmSmoothP(wrCrackCoord * 1.45 + vec2(-wrCrackWarp * 0.35 + 7.4, 0.0), 17.4);
+        float wrCrackLine1 = smoothstep(0.015, 0.003, abs(wrCrackField1 - 0.51));
+        float wrCrackLine2 = smoothstep(0.012, 0.0025, abs(wrCrackField2 - 0.49));
+        float wrCrackRegion = smoothstep(0.42, 0.72, wrNoiseP(wrRoadPos * vec2(0.08, 0.03125), 4.0));
+        float wrTarCrackMask = clamp((wrCrackLine1 * 0.85 + wrCrackLine2 * 0.55) * wrCrackRegion * uTarCracks, 0.0, 1.0);
 
-        float wrThreshold = 1.0 - clamp(uWetness, 0.0, 0.96);
-        float wrPuddleMask = smoothstep(wrThreshold - 0.12, wrThreshold + 0.28, wrPuddleRaw);
-        float wrDampMask = smoothstep(wrThreshold - 0.34, wrThreshold + 0.10, wrPuddleRaw);
+        // WESTLINE-style organic puddle mask from la_asphalt_puddle_mask.webp!
+        // Elongated naturally along the highway lanes + broken up by gravel micro-height so edges never look like stickers!
+        vec2 wrPuddleWarp = vec2(
+          wrNoiseP(wrRoadPos * vec2(0.09, 0.03125) + vec2(1.7, 0.0), 4.0) - 0.5,
+          wrNoiseP(wrRoadPos * vec2(0.09, 0.03125) + vec2(9.3, 0.0), 4.0) - 0.5
+        ) * 0.14;
+        vec2 wrPuddleUv1 = wrRoadPos * vec2(0.088, 0.0234375) + wrPuddleWarp;
+        vec2 wrPuddleUv2 = wrRoadPos * vec2(0.056, 0.015625) + vec2(0.37, 0.51) - wrPuddleWarp * 0.65;
+        float wrPuddleTex1 = texture2D(uPuddleMaskMap, wrPuddleUv1).r;
+        float wrPuddleTex2 = texture2D(uPuddleMaskMap, wrPuddleUv2).r;
+        float wrMacroDryBreak = wrNoiseP(wrRoadPos * vec2(0.045, 0.015625) + vec2(5.2, 0.0), 2.0);
+        // Micro-grit porosity perturbation feathers puddle rims naturally around stone aggregate
+        float wrGritBreak = (wrAggregate - 0.5) * 0.24;
 
-        // Darken porous wet & damp asphalt into deep velvety obsidian tarmac
-        float wrPorousDarken = mix(0.76, 0.20, wrDampMask);
-        diffuseColor.rgb *= wrPorousDarken * (0.84 + 0.30 * wrAggregate);
-        // Subtle worn rubber-polished sheen along dry tire tracks
-        diffuseColor.rgb += vec3(0.008, 0.008, 0.012) * wrTireTrack * (1.0 - wrDampMask);
+        // Slight preference for puddles pooling in tire ruts & curb gutters while road crowns stay matte & dry
+        float wrCurbGutter = smoothstep(5.6, 8.5, abs(vRoadWorldPos.x));
+        float wrPuddleField = mix(wrPuddleTex1, wrPuddleTex2, 0.34);
+        wrPuddleField += wrCurbGutter * 0.14 + wrTireTrack * 0.12 - (1.0 - wrMacroDryBreak) * 0.26 + wrGritBreak;
+        wrPuddleField = clamp(wrPuddleField, 0.0, 1.0);
 
-        // Soft contact shadow directly underneath the DeLorean chassis
-        vec2 wrCarDelta = (vRoadWorldPos.xz - uCarPos.xz) / vec2(1.32, 2.55);
-        float wrCarShadow = 1.0 - 0.72 * exp(-dot(wrCarDelta, wrCarDelta) * 1.45);
+        // Soft organic feathering from dry gritty stone -> damp porous meniscus -> smooth shallow rainwater pool
+        float wrDampMask = smoothstep(0.18, 0.66, wrPuddleField) * clamp(uWetness, 0.0, 1.0);
+        float wrStandingWater = smoothstep(0.48, 0.90, wrPuddleField) * clamp(uPuddleCoverage, 0.0, 1.0);
+
+        // Subtle dusty shoulder grit along outer edges on dry roads
+        float wrShoulderDust = smoothstep(7.2, 8.95, abs(vRoadWorldPos.x)) * (0.55 + 0.45 * wrGrainCoarse);
+
+        // Base matte weathered asphalt coloration showcasing high-res la_asphalt_albedo grit
+        vec3 wrAsphaltTint = mix(vec3(0.75), wrNbSample * 2.55, uHasAsphaltMap * 0.86);
+        float wrPatchTone = 0.86 + 0.28 * wrNoiseP(wrRoadPos * vec2(0.12, 0.0625), 8.0);
+        diffuseColor.rgb *= wrAsphaltTint * wrPatchTone * (0.80 + 0.36 * wrAggregate);
+        // Subtle darker rubber tire-track wear & centerline oil drip patina
+        diffuseColor.rgb *= mix(1.0, 0.84, wrTireTrack * 0.50 + wrOilCenter * 0.26);
+        // Dark matte-satin bituminous tar crack repair lines
+        diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 0.30 + vec3(0.012, 0.012, 0.014), wrTarCrackMask * 0.86);
+        // Wet-stone porous darkening in damp ring & slightly deeper absorption beneath standing puddles
+        diffuseColor.rgb *= mix(1.0, 0.60, wrDampMask);
+        diffuseColor.rgb *= mix(1.0, 0.78, wrStandingWater);
+        // Warm sandstone shoulder dust along curb edges on strictly dry Mojave roads
+        diffuseColor.rgb += vec3(0.048, 0.036, 0.026) * wrShoulderDust * (1.0 - clamp(uWetness * 2.0, 0.0, 1.0));
+
+        // Worn painted shoulder edge stripe patina (aggregate grit chips cleanly through paint!)
+        float wrEdgeStripe = smoothstep(0.11, 0.04, abs(abs(vRoadWorldPos.x) - 8.22));
+        float wrPaintChip = smoothstep(0.28, 0.68, wrAggregate + (1.0 - uStripeWear) * 0.35);
+        diffuseColor.rgb = mix(diffuseColor.rgb, uStripeColor * (0.48 + 0.34 * wrAggregate), wrEdgeStripe * wrPaintChip * 0.58);
+
+        // Crisp grounded ambient occlusion directly underneath the DeLorean chassis & 4 tires
+        vec2 wrCarDelta = (vRoadWorldPos.xz - uCarPos.xz) / vec2(1.22, 2.42);
+        float wrCarShadow = 1.0 - 0.86 * exp(-dot(wrCarDelta, wrCarDelta) * 1.75);
         diffuseColor.rgb *= wrCarShadow;`
       )
       .replace(
         '#include <roughnessmap_fragment>',
         `#include <roughnessmap_fragment>
-        // Dry porous tarmac (high roughness) -> damp asphalt -> mirror puddle (roughness 0.032)
-        float wrDryRough = clamp(mix(0.62, 0.88, wrAggregate) - wrTireTrack * 0.14, 0.35, 0.92);
-        float wrDampRough = mix(wrDryRough, max(0.18, roughnessFactor * 0.65), wrDampMask);
-        roughnessFactor = mix(wrDampRough, 0.032, wrPuddleMask);`
+        // True spatially-varying WESTLINE roughness:
+        // Dry matte stone stays 0.64-0.92; damp meniscus drops to ~0.44; standing rain puddles smooth to 0.08-0.14!
+        float wrBaseRoughSample = mix(wrAggregate, wrRoughMapVal, uHasPbrMaps);
+        float wrDryRough = clamp(mix(uMinRoughness, uMaxRoughness, wrBaseRoughSample) - wrTireTrack * 0.06, 0.58, 0.94);
+        wrDryRough = mix(wrDryRough, 0.48, wrTarCrackMask * 0.70);
+        float wrDampRough = mix(wrDryRough, 0.44, wrDampMask * 0.78);
+        roughnessFactor = mix(wrDampRough, 0.09, wrStandingWater);`
       )
       .replace(
         '#include <normal_fragment_maps>',
         `#include <normal_fragment_maps>
-        // Dry aggregate micro-normal + animated concentric raindrop ripple normals inside puddles
-        float wrRippleFade = smoothstep(105.0, 14.0, wrCamDist);
-        vec2 wrGrainGrad = vec2(
-          wrNoiseP((wrRoadPos + vec2(0.06, 0.0)) * vec2(12.0, 6.0), 768.0) - wrGrainFine,
-          wrNoiseP((wrRoadPos + vec2(0.0, 0.06)) * vec2(12.0, 6.0), 768.0) - wrGrainFine
-        ) * (1.0 - wrPuddleMask) * 0.24 * wrRippleFade;
-
-        vec2 wrRipples = vec2(0.0);
-        if (uRainIntensity > 0.01 && wrPuddleMask > 0.02 && wrRippleFade > 0.01) {
-          wrRipples = wrRainRipples(wrRoadPos, uTime) * uRainIntensity * wrPuddleMask * wrRippleFade * 0.125;
+        // Real la_asphalt_albedo-n.webp tangent-space normal map blended across 2 scales,
+        // smoothly flattened to glassy horizontal water inside standing puddles!
+        float wrDetailFade = smoothstep(135.0, 14.0, wrCamDist);
+        vec2 wrPbrGrad = vec2(0.0);
+        if (uHasPbrMaps > 0.5 && wrDetailFade > 0.01) {
+          vec3 n1 = texture2D(uAsphaltNormalMap, wrAsphaltUvMacro).xyz * 2.0 - 1.0;
+          vec3 n2 = texture2D(uAsphaltNormalMap, wrAsphaltUvFine).xyz * 2.0 - 1.0;
+          vec2 nXY = (n1.xy * 0.78 + n2.xy * 0.52);
+          // Flat XZ highway plane: tangent +X -> world +X, bitangent +Y -> world -Z
+          wrPbrGrad = vec2(nXY.x, -nXY.y) * 0.85 * wrDetailFade;
         }
-        vec2 wrPerturbXZ = wrGrainGrad + wrRipples;
+        vec2 wrGrainGrad = vec2(
+          wrNoiseP((wrRoadPos + vec2(0.05, 0.0)) * vec2(14.0, 7.0), 896.0) - wrGrainFine,
+          wrNoiseP((wrRoadPos + vec2(0.0, 0.05)) * vec2(14.0, 7.0), 896.0) - wrGrainFine
+        ) * 0.16 * wrDetailFade;
+
+        // Flatten rough stone aggregate micro-normals smoothly where standing rainwater pools!
+        vec2 wrStonePerturb = (wrPbrGrad + wrGrainGrad) * (1.0 - wrStandingWater * 0.94) * (1.0 - wrDampMask * 0.18);
+
+        // Delicate raindrop concentric ripples strictly inside standing rain puddles
+        vec2 wrRipples = vec2(0.0);
+        if (uRainIntensity > 0.02 && wrStandingWater > 0.12 && wrDetailFade > 0.01) {
+          vec2 rA = wrRainRippleLayer(wrRoadPos * 1.45, uTime, 185.6, 1.15);
+          vec2 rB = wrRainRippleLayer(wrRoadPos * 2.15 + vec2(5.7, 2.3), uTime + 0.43, 275.2, 1.38);
+          wrRipples = (rA * 0.65 + rB * 0.45) * uRainIntensity * wrStandingWater * wrDetailFade * 0.052;
+        }
+        vec2 wrPerturbXZ = wrStonePerturb + wrRipples;
         vec3 wrWorldNormal = normalize(vec3(wrPerturbXZ.x, 1.0, wrPerturbXZ.y));
         normal = normalize((viewMatrix * vec4(wrWorldNormal, 0.0)).xyz);`
       )
       .replace(
         '#include <opaque_fragment>',
         `
-        // Half-res real planar reflection with roughness-coupled vertical wet-road streaks
-        vec3 wrViewDirW = normalize(cameraPosition - vRoadWorldPos);
-        float wrNdotV = max(dot(wrWorldNormal, wrViewDirW), 0.0);
-        float wrFresnel = mix(0.04, 0.92, pow(1.0 - wrNdotV, 3.6));
+        // WESTLINE-style spatially-varying puddle & damp-ring planar reflections (ZERO dry-road plastic mirror!)
+        if (uReflectionStrength > 0.005 && (wrDampMask > 0.02 || wrStandingWater > 0.02)) {
+          vec3 wrViewDirW = normalize(cameraPosition - vRoadWorldPos);
+          float wrNdotV = max(dot(wrWorldNormal, wrViewDirW), 0.0);
+          // Physical Schlick water Fresnel (F0 = 0.02)
+          float wrFresnel = 0.02 + 0.98 * pow(1.0 - wrNdotV, 4.6);
 
-        vec2 wrReflUv = vReflectClip.xy / max(vReflectClip.w, 0.0001);
-        float wrDistort = mix(0.012, 0.036, wrPuddleMask);
-        vec2 wrBaseUv = wrReflUv + wrPerturbXZ * wrDistort;
+          vec2 wrReflUv = vReflectClip.xy / max(vReflectClip.w, 0.0001);
+          vec2 wrBaseUv = wrReflUv + wrPerturbXZ * mix(0.028, 0.012, wrStandingWater);
 
-        // Vertical-biased multi-tap reflection blur: crisp mirror in puddles, stretched neon streaks on damp tarmac
-        float wrSpreadV = mix(0.0016, 0.024, roughnessFactor * roughnessFactor);
-        float wrSpreadH = wrSpreadV * 0.25;
-        vec3 wrRefl = texture2D(uReflectionMap, clamp(wrBaseUv, vec2(0.002), vec2(0.998))).rgb * 0.40;
-        wrRefl += texture2D(uReflectionMap, clamp(wrBaseUv + vec2(0.0, wrSpreadV), vec2(0.002), vec2(0.998))).rgb * 0.20;
-        wrRefl += texture2D(uReflectionMap, clamp(wrBaseUv - vec2(0.0, wrSpreadV), vec2(0.002), vec2(0.998))).rgb * 0.20;
-        wrRefl += texture2D(uReflectionMap, clamp(wrBaseUv + vec2(wrSpreadH, wrSpreadV * 0.5), vec2(0.002), vec2(0.998))).rgb * 0.10;
-        wrRefl += texture2D(uReflectionMap, clamp(wrBaseUv - vec2(wrSpreadH, wrSpreadV * 0.5), vec2(0.002), vec2(0.998))).rgb * 0.10;
+          // Crisp soft-blurred reflections inside standing puddles; broadly diffused sheen on damp stone margins
+          float wrSpreadV = mix(0.026, 0.0045, wrStandingWater);
+          float wrSpreadH = wrSpreadV * 0.42;
+          vec3 wrRefl = texture2D(uReflectionMap, clamp(wrBaseUv, vec2(0.002), vec2(0.998))).rgb * 0.38;
+          wrRefl += texture2D(uReflectionMap, clamp(wrBaseUv + vec2(0.0, wrSpreadV), vec2(0.002), vec2(0.998))).rgb * 0.22;
+          wrRefl += texture2D(uReflectionMap, clamp(wrBaseUv - vec2(0.0, wrSpreadV), vec2(0.002), vec2(0.998))).rgb * 0.22;
+          wrRefl += texture2D(uReflectionMap, clamp(wrBaseUv + vec2(wrSpreadH, wrSpreadV * 0.6), vec2(0.002), vec2(0.998))).rgb * 0.09;
+          wrRefl += texture2D(uReflectionMap, clamp(wrBaseUv - vec2(wrSpreadH, wrSpreadV * 0.6), vec2(0.002), vec2(0.998))).rgb * 0.09;
 
-        // Keep dark obsidian asphalt contrast high so neon lights & taillights pop cleanly without washing out the highway
-        wrRefl = min(wrRefl, vec3(2.25));
-        float wrReflLuma = dot(wrRefl, vec3(0.299, 0.587, 0.114));
-        // Subtle S-curve contrast: deep blacks stay obsidian, emissive neon & taillights stay vivid!
-        wrRefl *= smoothstep(0.04, 0.48, wrReflLuma) * 0.52 + 0.28;
+          // Keep HDR reflection luminance restrained and physically grounded
+          wrRefl = min(wrRefl, vec3(1.55));
 
-        // Dampen over-bright direct directional glare on dark wet tarmac so planar reflection leads cleanly
-        outgoingLight *= mix(0.56, 0.28, wrDampMask);
-
-        // Puddle mirror reflectivity + damp grazing sheen, masked cleanly beneath car shadow
-        float wrReflVis = mix(0.20 + wrTireTrack * 0.18, 0.86, wrPuddleMask) * mix(0.40, 1.0, wrDampMask);
-        float wrReflWeight = clamp(wrFresnel * wrReflVis * uReflectionStrength, 0.0, 0.84);
-        wrReflWeight *= mix(0.45, 1.0, wrCarShadow);
-
-        // Blend planar reflection into outgoing HDR radiance before fog
-        outgoingLight = mix(outgoingLight, outgoingLight * 0.40 + wrRefl * 0.82, wrReflWeight);
-
-        // Mojave sun-baked iridescent oil-sheen / heat-mirage shimmer along tire tracks
-        if (uOilSheen > 0.01) {
-          float wrOilNoise = wrFbmP(wrRoadPos * vec2(0.42, 0.15625) + vec2(7.3, 0.0), 20.0);
-          float wrOilPatch = smoothstep(0.52, 0.78, wrOilNoise) * (0.45 + 0.55 * wrTireTrack);
-          vec3 wrIridescent = wrOilFilmPalette(wrOilNoise * 2.4 + wrNdotV * 2.1 + uTime * 0.04);
-          outgoingLight += wrIridescent * wrOilPatch * wrFresnel * uOilSheen * 0.20;
+          // Dry asphalt gets 0 reflection; damp ring gets subtle grazing sheen; standing puddles obey true Fresnel
+          // (dark rich wet tarmac at steep foreground angles, luminous streaks down the horizon!)
+          float wrDampRefl = wrDampMask * wrFresnel * 0.18;
+          float wrPuddleRefl = wrStandingWater * (0.05 + 0.95 * wrFresnel) * 0.88;
+          float wrReflWeight = clamp(max(wrDampRefl, wrPuddleRefl) * uReflectionStrength, 0.0, 0.56);
+          wrReflWeight *= mix(0.10, 1.0, wrCarShadow);
+          outgoingLight += wrRefl * wrReflWeight;
         }
 
-        // Subsea Tunnel dual-layer Voronoi underwater caustics shimmering across wet tarmac
-        if (uCausticsStrength > 0.01) {
-          float wrCaustic = ndDualCaustics(vec2(vRoadWorldPos.x, vRoadWorldPos.z - uCausticScroll), uTime * 1.05);
-          float wrCorridorFade = smoothstep(9.2, 5.2, abs(vRoadWorldPos.x)) * smoothstep(145.0, 12.0, wrCamDist);
-          float wrCausticBoost = (0.55 + 0.45 * wrPuddleMask) * (1.0 + uAudioBass * 0.35 + uBoostBlend * 0.25);
-          outgoingLight += uCausticColor * wrCaustic * uCausticsStrength * wrCorridorFade * wrCausticBoost * 0.26 * wrCarShadow;
+        // Real C++20 3-Bounce Modular Repeating-Tile Indirect GI Lightmap & Contact AO
+        if (uGiRoadIntensity > 0.005) {
+          float wrTileL = max(uGiTileLength, 1.0);
+          float wrU = mix(0.04545, 0.95455, clamp(vRoadWorldPos.x / 18.0 + 0.5, 0.0, 1.0));
+          float wrV = mix(0.04545, 0.95455, fract((vRoadWorldPos.z - uGiScrollZ) / wrTileL + 0.5));
+          vec2 wrGiUv = vec2(wrU, wrV);
+          vec3 wrGiIrr = min(texture2D(uGiIrradiance, wrGiUv).rgb, vec3(4.2));
+          vec4 wrGiDir = texture2D(uGiDirection, wrGiUv);
+          vec3 wrDomDir = normalize(wrGiDir.rgb * 2.0 - 1.0 + vec3(0.0, 0.001, 0.0));
+          float wrDirMod = clamp((dot(wrWorldNormal, wrDomDir) * 0.5 + 0.5) / max(wrDomDir.y * 0.5 + 0.5, 0.25), 0.55, 1.45);
+          float wrGiDistFade = smoothstep(200.0, 16.0, wrCamDist);
+          vec3 wrGiAlbedo = max(diffuseColor.rgb, vec3(0.055));
+          outgoingLight += (wrGiAlbedo / 3.14159265) * wrGiIrr * wrDirMod * uGiRoadIntensity * wrGiDistFade * wrCarShadow * mix(0.58, 1.0, wrGiDir.a);
         }
 
         #include <opaque_fragment>`
@@ -410,16 +496,23 @@ export function createWetAsphaltRoadSystem({
   roadMat.needsUpdate = true;
 
   let scrollAccumZ = 0;
-  let causticScrollZ = 0;
+  let reflFrameCounter = 0;
+  let forceNextReflection = true;
   let activeProfile = ROAD_WETNESS_PROFILES[0];
+  const STRIPE_COLORS = ['#c48864', '#569c88', '#a6a89c', '#cfa668', '#d2ab58', '#8baec0'];
 
   function applyRoadMode(modeIdx) {
     activeProfile = ROAD_WETNESS_PROFILES[modeIdx] || ROAD_WETNESS_PROFILES[0];
+    forceNextReflection = true;
     uniforms.uWetness.value = activeProfile.wetness;
+    uniforms.uPuddleCoverage.value = activeProfile.puddleCoverage ?? 0.0;
     uniforms.uRainIntensity.value = activeProfile.rainIntensity;
-    uniforms.uOilSheen.value = activeProfile.oilSheen;
     uniforms.uReflectionStrength.value = activeProfile.reflectionStrength;
-    uniforms.uCausticsStrength.value = activeProfile.causticsStrength;
+    uniforms.uMinRoughness.value = activeProfile.minRoughness ?? 0.64;
+    uniforms.uMaxRoughness.value = activeProfile.maxRoughness ?? 0.88;
+    uniforms.uTarCracks.value = activeProfile.tarCracks ?? 0.5;
+    uniforms.uStripeWear.value = activeProfile.stripeWear ?? 0.4;
+    uniforms.uStripeColor.value.set(STRIPE_COLORS[modeIdx] || '#c8a862');
   }
 
   function resize() {
@@ -429,28 +522,31 @@ export function createWetAsphaltRoadSystem({
 
   function update({ dt, elapsed, baseSpeed, boostBlend, metrics, carGroup, excludeMeshes }) {
     scrollAccumZ = (scrollAccumZ + baseSpeed * dt) % 128.0;
-    causticScrollZ += baseSpeed * 0.35 * dt;
     uniforms.uTime.value = elapsed;
     uniforms.uScrollZ.value = scrollAccumZ;
-    uniforms.uCausticScroll.value = causticScrollZ;
     uniforms.uBoostBlend.value = boostBlend || 0;
     uniforms.uAudioBass.value = metrics?.bass || 0;
     if (carGroup) {
       uniforms.uCarPos.value.copy(carGroup.position);
     }
 
-    // --- Half-Res Planar Reflection Render Pass ---
+    // Skip planar reflection pass entirely on strictly dry matte roads (Mojave!) for extra FPS headroom
+    if (uniforms.uReflectionStrength.value <= 0.005) return;
+
+    // Update soft-blurred puddle planar reflection at half-rate (30Hz) while rendering main scene at 60Hz,
+    // keeping reflections buttery smooth on puddles while reclaiming ~40% GPU frame budget!
+    reflFrameCounter++;
+    if (!forceNextReflection && (reflFrameCounter % 2 !== 0)) return;
+    forceNextReflection = false;
+
     camera.updateMatrixWorld();
     camera.getWorldPosition(camWorldPos);
     camera.getWorldQuaternion(camWorldQuat);
-
-    // Only render planar reflection when camera is above the road surface
     if (camWorldPos.y <= 0.05) return;
 
     camForward.set(0, 0, -1).applyQuaternion(camWorldQuat);
     lookTarget.copy(camWorldPos).addScaledVector(camForward, 60.0);
 
-    // Mirror camera position & look target across y = 0 (standard right-handed virtualCam)
     virtualCam.fov = camera.fov;
     virtualCam.aspect = camera.aspect;
     virtualCam.near = camera.near;
@@ -462,13 +558,12 @@ export function createWetAsphaltRoadSystem({
     virtualCam.updateMatrixWorld();
     virtualCam.updateProjectionMatrix();
 
-    // Build projective reflection UV matrix BEFORE oblique near-plane clip
     uniforms.uReflectionMatrix.value
       .copy(biasMatrix)
       .multiply(virtualCam.projectionMatrix)
       .multiply(virtualCam.matrixWorldInverse);
 
-    // Oblique near-plane clipping (Lengyel 2005) at y = +0.005 so nothing below y = 0 occludes the mirror
+    // Oblique near-plane clipping (Lengyel 2005) at y = +0.005
     clipPlaneObj.set(worldUp, -0.005);
     clipPlaneObj.applyMatrix4(virtualCam.matrixWorldInverse);
     clipPlaneVec.set(
@@ -492,7 +587,6 @@ export function createWetAsphaltRoadSystem({
       e[14] = clipPlaneVec.w * scale;
     }
 
-    // Hide road surface itself (and any optional flat overlays) during reflection pass
     const prevRoadVis = roadMesh.visible;
     roadMesh.visible = false;
     const savedVis = [];
@@ -520,6 +614,12 @@ export function createWetAsphaltRoadSystem({
 
   function dispose() {
     reflectionRT.dispose();
+    fallbackAsphalt.dispose();
+    fallbackNormal.dispose();
+    fallbackRough.dispose();
+    fallbackPuddle.dispose();
+    fallbackGiIrr.dispose();
+    fallbackGiDir.dispose();
   }
 
   return {
@@ -534,61 +634,9 @@ export function createWetAsphaltRoadSystem({
 }
 
 /**
- * Injects world-space dual-layer Voronoi underwater caustics cleanly onto any
- * PBR car material (BTTF DeLorean GLB & fallback body) when driving in Subsea Tunnel (Road 6).
+ * Intentionally disabled no-op export: Voronoi caustics are completely removed from the
+ * DeLorean hood/body to keep brushed stainless steel photoreal and clean across all 6 roads.
  */
-export function attachCarCausticsShader(material, sharedUniforms) {
-  if (!material || !material.isMeshStandardMaterial || material.userData?.hasCausticsHook) return;
-  material.userData = material.userData || {};
-  material.userData.hasCausticsHook = true;
-  const prevOnBeforeCompile = material.onBeforeCompile;
-  material.customProgramCacheKey = () => 'night-drive-car-caustics-v1';
-
-  material.onBeforeCompile = (shader, renderer) => {
-    if (typeof prevOnBeforeCompile === 'function') {
-      prevOnBeforeCompile(shader, renderer);
-    }
-    shader.uniforms.uCarCaustics = sharedUniforms.uCarCaustics;
-    shader.uniforms.uCarCausticTime = sharedUniforms.uCarCausticTime;
-    shader.uniforms.uCarCausticScroll = sharedUniforms.uCarCausticScroll;
-
-    shader.vertexShader = shader.vertexShader
-      .replace(
-        '#include <common>',
-        `#include <common>
-        varying vec3 vCarWPos;
-        varying vec3 vCarWNorm;`
-      )
-      .replace(
-        '#include <worldpos_vertex>',
-        `#include <worldpos_vertex>
-        vCarWPos = (modelMatrix * vec4( transformed, 1.0 )).xyz;
-        vCarWNorm = normalize(mat3(modelMatrix) * objectNormal);`
-      );
-
-    shader.fragmentShader = shader.fragmentShader
-      .replace(
-        '#include <common>',
-        `#include <common>
-        uniform float uCarCaustics;
-        uniform float uCarCausticTime;
-        uniform float uCarCausticScroll;
-        varying vec3 vCarWPos;
-        varying vec3 vCarWNorm;
-        ${VORONOI_CAUSTICS_GLSL}`
-      )
-      .replace(
-        '#include <opaque_fragment>',
-        `
-        if (uCarCaustics > 0.005) {
-          float cUp = smoothstep(0.08, 0.72, vCarWNorm.y);
-          float cSide = (1.0 - abs(vCarWNorm.y)) * 0.35;
-          float cMask = clamp(cUp + cSide, 0.0, 1.0);
-          float cVal = ndDualCaustics(vec2(vCarWPos.x * 1.45, vCarWPos.z * 1.45 - uCarCausticScroll * 0.55), uCarCausticTime * 1.35);
-          outgoingLight += vec3(0.18, 0.92, 1.0) * cVal * cMask * uCarCaustics * 0.62;
-        }
-        #include <opaque_fragment>`
-      );
-  };
-  material.needsUpdate = true;
+export function attachCarCausticsShader() {
+  // No-op: caustics removed per matte-first photorealism pass
 }

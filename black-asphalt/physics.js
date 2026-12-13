@@ -34,6 +34,7 @@ function clamp(v, lo, hi) {
  */
 export function createCombatSimulation(scene, arena, asphalt, callbacks = {}) {
   const onEvent = callbacks.onEvent || (() => {});
+  const giRuntime = callbacks.giRuntime || null;
 
   // --- Wave Definitions (Escalating Downpour & Rivals -> Wave 3 Juggernaut Boss) ---
   const WAVES = [
@@ -116,23 +117,9 @@ export function createCombatSimulation(scene, arena, asphalt, callbacks = {}) {
 
   function syncDestructibleMeshes() {
     for (let i = 0; i < pillars.length; i++) {
-      const p = pillars[i];
-      if (p.intact) {
-        _tmpPos.set(p.x, 0, p.z);
-        _tmpQuat.identity();
-        _tmpScale.set(1, 1, 1);
-        _tmpMat.compose(_tmpPos, _tmpQuat, _tmpScale);
-        arena.pillarMesh.setMatrixAt(i, _tmpMat);
-        _tmpPos.set(p.x, 1.55, p.z);
-        _tmpMat.compose(_tmpPos, _tmpQuat, _tmpScale);
-        arena.collarMesh.setMatrixAt(i, _tmpMat);
-      } else {
-        arena.pillarMesh.setMatrixAt(i, _zeroMat);
-        arena.collarMesh.setMatrixAt(i, _zeroMat);
-      }
+      arena.setPillarState(i, pillars[i].intact);
     }
-    arena.pillarMesh.instanceMatrix.needsUpdate = true;
-    arena.collarMesh.instanceMatrix.needsUpdate = true;
+    arena.flushPillarMatrices();
 
     for (let i = 0; i < barriers.length; i++) {
       const b = barriers[i];
@@ -331,7 +318,7 @@ export function createCombatSimulation(scene, arena, asphalt, callbacks = {}) {
   // --- Vehicle Factory & Roster ---
   function createVehicleEntity(type, x, z, yaw, isPlayer = false) {
     const spec = VEHICLE_SPECS[type];
-    const meshRig = createArmoredVehicleMesh(type);
+    const meshRig = createArmoredVehicleMesh(type, giRuntime);
     scene.add(meshRig.root);
     meshRig.root.position.set(x, 0, z);
     meshRig.root.rotation.y = yaw;
@@ -554,7 +541,7 @@ export function createCombatSimulation(scene, arena, asphalt, callbacks = {}) {
           v.vx * 0.5 + Math.cos(a) * (7 + Math.random() * 10),
           4.5 + Math.random() * 7.5,
           v.vz * 0.5 + Math.sin(a) * (7 + Math.random() * 10),
-          v.spec.bodyColor,
+          v.meshRig.livery ? v.meshRig.livery.paintHex : v.spec.bodyColor,
           0.85 + Math.random() * 0.55
         );
       }
@@ -586,7 +573,7 @@ export function createCombatSimulation(scene, arena, asphalt, callbacks = {}) {
         v.vx * 0.4 + Math.cos(a) * (9 + Math.random() * 15),
         6.5 + Math.random() * 11,
         v.vz * 0.4 + Math.sin(a) * (9 + Math.random() * 15),
-        i % 2 === 0 ? v.spec.bodyColor : 0x262b32,
+        i % 2 === 0 ? (v.meshRig.livery ? v.meshRig.livery.paintHex : v.spec.bodyColor) : 0x262b32,
         0.95 + Math.random() * 0.75
       );
     }

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import {
   createCelMaterial,
   createHiFiMesh,
@@ -9,7 +10,419 @@ import {
 } from './shared.js?v=20261019g';
 
 // ============================================================================
-// 4. BOOMBOX SOUND-SYSTEM TRUCK LEVEL 3 (WITH EMBEDDED DJ KRONOS IN BOOTH!)
+// 0. BLENDER 4.5 GLB & HIGH-RES WEBP PBR ASSET CACHE (CLASSICS-V2)
+// ============================================================================
+const _pbrTexLoader = new THREE.TextureLoader();
+const _pbrBaseCache = new Map();
+const _pbrVariantCache = new Map();
+const _pbrPendingPromises = [];
+const _glbLoader = new GLTFLoader();
+const _glbCache = new Map();
+
+function loadBasePBRTexture(url, isColor) {
+  if (_pbrBaseCache.has(url)) return _pbrBaseCache.get(url);
+  const entry = { tex: null, loaded: false, clones: [] };
+  const promise = new Promise((resolve) => {
+    const tex = _pbrTexLoader.load(
+      url,
+      (loaded) => {
+        entry.loaded = true;
+        loaded.wrapS = THREE.RepeatWrapping;
+        loaded.wrapT = THREE.RepeatWrapping;
+        loaded.anisotropy = 8;
+        loaded.colorSpace = isColor ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+        loaded.needsUpdate = true;
+        for (let i = 0; i < entry.clones.length; i++) {
+          const c = entry.clones[i];
+          c.source = loaded.source;
+          c.needsUpdate = true;
+        }
+        resolve(loaded);
+      },
+      undefined,
+      (err) => {
+        console.warn('[kronos] failed to load PBR texture:', url, err);
+        resolve(null);
+      }
+    );
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.anisotropy = 8;
+    tex.colorSpace = isColor ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+    entry.tex = tex;
+  });
+  _pbrPendingPromises.push(promise);
+  _pbrBaseCache.set(url, entry);
+  return entry;
+}
+
+function getPBRTextureVariant(url, isColor, repeatX = 1, repeatY = 1, flipY = true) {
+  const key = `${url}|${repeatX.toFixed(3)}|${repeatY.toFixed(3)}|${flipY ? 1 : 0}`;
+  if (_pbrVariantCache.has(key)) return _pbrVariantCache.get(key);
+  const base = loadBasePBRTexture(url, isColor);
+  const t = base.tex.clone();
+  t.source = base.tex.source;
+  t.wrapS = THREE.RepeatWrapping;
+  t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(repeatX, repeatY);
+  t.flipY = flipY;
+  t.anisotropy = 8;
+  t.colorSpace = isColor ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+  t.needsUpdate = true;
+  if (!base.loaded) base.clones.push(t);
+  _pbrVariantCache.set(key, t);
+  return t;
+}
+
+export function getKronosPBRSet(kind = 'concrete', repeatX = 1, repeatY = 1, flipY = true) {
+  const baseName = kind === 'metal' ? 'kronos_brushed_metal' : 'kronos_club_concrete';
+  const root = './assets/classics-v2/tex/';
+  return {
+    map: getPBRTextureVariant(`${root}${baseName}.webp`, true, repeatX, repeatY, flipY),
+    normalMap: getPBRTextureVariant(`${root}${baseName}-n.webp`, false, repeatX, repeatY, flipY),
+    roughnessMap: getPBRTextureVariant(`${root}${baseName}-r.webp`, false, repeatX, repeatY, flipY)
+  };
+}
+
+const _pbrMaterialCache = new Map();
+
+export function createClubConcreteMaterial(options = {}) {
+  const rx = options.repeatX ?? 2;
+  const ry = options.repeatY ?? 2;
+  const color = options.color ?? 0x626874;
+  const roughness = options.roughness ?? 0.86;
+  const metalness = options.metalness ?? 0.06;
+  const normalScaleVal = options.normalScale ?? 0.72;
+  const envMapIntensity = options.envMapIntensity ?? 1.05;
+  const emissive = options.emissive ?? 0x000000;
+  const side = options.side ?? THREE.FrontSide;
+  const cacheKey = `conc|${color}|${rx}|${ry}|${roughness}|${metalness}|${normalScaleVal}|${envMapIntensity}|${emissive}|${side}|${options.aoMap ? options.aoMap.uuid : 0}|${options.lightMap ? options.lightMap.uuid : 0}`;
+  if (!options.unique && _pbrMaterialCache.has(cacheKey)) {
+    return _pbrMaterialCache.get(cacheKey);
+  }
+  const maps = getKronosPBRSet('concrete', rx, ry, true);
+  const mat = new THREE.MeshStandardMaterial({
+    color,
+    map: maps.map,
+    normalMap: maps.normalMap,
+    normalScale: new THREE.Vector2(normalScaleVal, normalScaleVal),
+    roughnessMap: maps.roughnessMap,
+    roughness,
+    metalness,
+    envMapIntensity,
+    emissive,
+    emissiveIntensity: options.emissiveIntensity ?? 1.0,
+    side,
+    ...(options.aoMap ? { aoMap: options.aoMap, aoMapIntensity: options.aoMapIntensity ?? 0.65 } : {}),
+    ...(options.lightMap ? { lightMap: options.lightMap, lightMapIntensity: options.lightMapIntensity ?? 0.45 } : {})
+  });
+  if (!options.unique) _pbrMaterialCache.set(cacheKey, mat);
+  return mat;
+}
+
+export function createBrushedMetalMaterial(options = {}) {
+  const rx = options.repeatX ?? 2;
+  const ry = options.repeatY ?? 2;
+  const color = options.color ?? 0x7c8698;
+  const roughness = options.roughness ?? 0.44;
+  const metalness = options.metalness ?? 0.86;
+  const normalScaleVal = options.normalScale ?? 0.55;
+  const envMapIntensity = options.envMapIntensity ?? 1.45;
+  const emissive = options.emissive ?? 0x000000;
+  const side = options.side ?? THREE.FrontSide;
+  const useAlbedoMap = options.useAlbedoMap !== false;
+  const cacheKey = `met|${color}|${rx}|${ry}|${roughness}|${metalness}|${normalScaleVal}|${envMapIntensity}|${emissive}|${side}|${useAlbedoMap ? 1 : 0}`;
+  if (!options.unique && _pbrMaterialCache.has(cacheKey)) {
+    return _pbrMaterialCache.get(cacheKey);
+  }
+  const maps = getKronosPBRSet('metal', rx, ry, true);
+  const mat = new THREE.MeshStandardMaterial({
+    color,
+    ...(useAlbedoMap ? { map: maps.map } : {}),
+    normalMap: maps.normalMap,
+    normalScale: new THREE.Vector2(normalScaleVal, normalScaleVal),
+    roughnessMap: maps.roughnessMap,
+    roughness,
+    metalness,
+    envMapIntensity,
+    emissive,
+    emissiveIntensity: options.emissiveIntensity ?? 1.0,
+    side
+  });
+  if (!options.unique) _pbrMaterialCache.set(cacheKey, mat);
+  return mat;
+}
+
+export function loadKronosGLB(url) {
+  if (_glbCache.has(url)) return _glbCache.get(url);
+  const p = new Promise((resolve, reject) => {
+    _glbLoader.load(
+      url,
+      (gltf) => resolve(gltf),
+      undefined,
+      (err) => reject(err)
+    );
+  });
+  _pbrPendingPromises.push(p.catch(() => null));
+  _glbCache.set(url, p);
+  return p;
+}
+
+export function whenKronosV2AssetsReady() {
+  return Promise.all(_pbrPendingPromises);
+}
+
+// Shared volumetric beam shader for PA Truss Tower moving-head spotlights
+const TRUSS_BEAM_VERT = /* glsl */ `
+  varying vec2 vUv;
+  varying vec3 vNormalView;
+  varying vec3 vViewDir;
+  varying vec3 vWorldPos;
+  void main() {
+    vUv = uv;
+    vec4 wp = modelMatrix * vec4(position, 1.0);
+    vWorldPos = wp.xyz;
+    vec4 mv = viewMatrix * wp;
+    vNormalView = normalize(normalMatrix * normal);
+    vViewDir = normalize(-mv.xyz);
+    gl_Position = projectionMatrix * mv;
+  }
+`;
+
+const TRUSS_BEAM_FRAG = /* glsl */ `
+  precision highp float;
+  uniform vec3 uColor;
+  uniform float uIntensity;
+  uniform float uBeatPulse;
+  uniform float uFever;
+  uniform float uTime;
+  uniform float uPhase;
+  varying vec2 vUv;
+  varying vec3 vNormalView;
+  varying vec3 vViewDir;
+  varying vec3 vWorldPos;
+  void main() {
+    float axial = clamp(vUv.y, 0.0, 1.0);
+    float lensSoft = smoothstep(1.0, 0.92, axial);
+    float tipFade = smoothstep(0.0, 0.40, axial);
+    float falloff = pow(axial, 1.05) * tipFade * lensSoft;
+    float ndotv = abs(dot(normalize(vNormalView), normalize(vViewDir)));
+    float edgeSoft = pow(clamp(ndotv, 0.0, 1.0), 1.95);
+    float coreHot = pow(clamp(ndotv, 0.0, 1.0), 5.0) * 0.45;
+    float groundFade = smoothstep(0.05, 0.85, vWorldPos.y);
+    float shimmer = 0.88 + 0.12 * sin(vUv.x * 18.8495 + uTime * 1.4 + uPhase);
+    vec3 col = mix(uColor, vec3(1.0, 0.96, 0.86), clamp(coreHot * 0.45, 0.0, 0.45));
+    float alpha = (edgeSoft + coreHot) * falloff * groundFade * shimmer * uIntensity * (0.78 + 0.52 * uBeatPulse + 0.48 * uFever);
+    gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.34));
+  }
+`;
+
+let _trussBeamGeo = null;
+function getTrussBeamGeo() {
+  if (!_trussBeamGeo) {
+    const len = 8.4;
+    _trussBeamGeo = new THREE.CylinderGeometry(0.085, 0.96, len, 18, 1, true);
+    _trussBeamGeo.rotateX(-Math.PI / 2);
+    _trussBeamGeo.translate(0, 0, len * 0.5);
+  }
+  return _trussBeamGeo;
+}
+
+/**
+ * Instantiates a Blender 4.5 sculpted `kronos_truss_speaker_tower.glb` with
+ * brushed-metal PBR binding (flipY=false), beat-pulsing top moving-head lenses,
+ * neon cyan sub accent, and sweeping volumetric club light cones.
+ */
+export function createKronosTrussTowerInstance(options = {}) {
+  const {
+    name = 'kronos_truss_tower',
+    position = [0, 0, 0],
+    rotationY = 0,
+    scale = 1.0,
+    beamColorHex = 0x24e5ff,
+    phaseOffset = 0,
+    beamIntensity = 0.17,
+    castShadow = false
+  } = options;
+
+  const group = new THREE.Group();
+  group.name = name;
+  group.position.set(position[0], position[1], position[2]);
+  group.rotation.y = rotationY;
+  group.scale.setScalar(scale);
+
+  const lensMaterials = [];
+  const cyanMaterials = [];
+  const coneMeshes = [];
+  const beamPivots = [];
+  const beamBaseColor = new THREE.Color(beamColorHex);
+  const scratchCol = new THREE.Color();
+  const goldAccent = new THREE.Color(0xffcf40);
+
+  // Create 3 moving-head volumetric club beam cones anchored to the top 3 fixtures of the GLB (y=7.41, z=0.78)
+  const fixtureXs = [-0.54, 0.0, 0.54];
+  const beamGeo = getTrussBeamGeo();
+  fixtureXs.forEach((fx, idx) => {
+    const pivot = new THREE.Group();
+    pivot.name = `${name}_beam_pivot_${idx}`;
+    pivot.rotation.order = 'YXZ';
+    pivot.position.set(fx, 7.38, 0.80);
+    const basePitch = 0.62 + (idx === 1 ? 0.08 : 0.0);
+    const baseYaw = -fx * 0.18;
+    pivot.rotation.set(basePitch, baseYaw, 0);
+
+    const mat = new THREE.ShaderMaterial({
+      uniforms: {
+        uColor: { value: beamBaseColor.clone() },
+        uIntensity: { value: beamIntensity },
+        uBeatPulse: { value: 0.0 },
+        uFever: { value: 0.0 },
+        uTime: { value: 0.0 },
+        uPhase: { value: phaseOffset + idx * 1.1 }
+      },
+      vertexShader: TRUSS_BEAM_VERT,
+      fragmentShader: TRUSS_BEAM_FRAG,
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      side: THREE.FrontSide,
+      toneMapped: false
+    });
+    const cone = new THREE.Mesh(beamGeo, mat);
+    cone.name = `${name}_volumetric_beam_${idx}`;
+    cone.layers.set(1);
+    cone.frustumCulled = false;
+    pivot.add(cone);
+    group.add(pivot);
+    beamPivots.push({ pivot, mat, basePitch, baseYaw, idx });
+  });
+
+  // Subtle grounded contact shadow beneath truss base plate
+  const towerShadow = createContactShadowDecal(2.35, 2.05, 0.62);
+  towerShadow.position.set(0, 0.008, 0.05);
+  towerShadow.layers.set(1);
+  group.add(towerShadow);
+
+  const glbMetalMaps = getKronosPBRSet('metal', 2, 2, false);
+  const readyPromise = loadKronosGLB('./assets/classics-v2/models/kronos_truss_speaker_tower.glb')
+    .then((gltf) => {
+      const clone = gltf.scene.clone(true);
+      clone.name = `${name}_glb`;
+      clone.traverse((node) => {
+        if (!node.isMesh) return;
+        node.castShadow = castShadow;
+        node.receiveShadow = true;
+        const origMats = Array.isArray(node.material) ? node.material : [node.material];
+        const newMats = origMats.map((m) => {
+          if (!m) return m;
+          const mat = m.clone();
+          const mn = (mat.name || '').toLowerCase();
+          if (mn === 'truss_aluminum') {
+            mat.color.setHex(0xcfd8e6);
+            mat.metalness = 0.92;
+            mat.roughness = 0.34;
+            mat.normalMap = glbMetalMaps.normalMap;
+            mat.normalScale = new THREE.Vector2(0.40, 0.40);
+            mat.roughnessMap = glbMetalMaps.roughnessMap;
+            mat.envMapIntensity = 1.65;
+          } else if (mn === 'booth_dark_steel') {
+            mat.color.setHex(0x464f60);
+            mat.map = glbMetalMaps.map;
+            mat.normalMap = glbMetalMaps.normalMap;
+            mat.normalScale = new THREE.Vector2(0.55, 0.55);
+            mat.roughnessMap = glbMetalMaps.roughnessMap;
+            mat.metalness = 0.84;
+            mat.roughness = 0.48;
+            mat.envMapIntensity = 1.45;
+          } else if (mn === 'speaker_cabinet') {
+            mat.color.setHex(0x282d38);
+            mat.map = glbMetalMaps.map;
+            mat.normalMap = glbMetalMaps.normalMap;
+            mat.normalScale = new THREE.Vector2(0.35, 0.35);
+            mat.roughnessMap = glbMetalMaps.roughnessMap;
+            mat.metalness = 0.24;
+            mat.roughness = 0.78;
+            mat.envMapIntensity = 0.95;
+          } else if (mn === 'speaker_cone') {
+            mat.color.setHex(0x3a404f);
+            mat.metalness = 0.20;
+            mat.roughness = 0.56;
+            mat.envMapIntensity = 1.05;
+            coneMeshes.push(node);
+          } else if (mn === 'light_lens') {
+            mat.color.copy(beamBaseColor);
+            mat.emissive.copy(beamBaseColor);
+            mat.emissiveIntensity = 1.55;
+            mat.roughness = 0.08;
+            mat.metalness = 0.05;
+            lensMaterials.push(mat);
+          } else if (mn === 'booth_neon_cyan') {
+            mat.color.setHex(0x2cebff);
+            mat.emissive.setHex(0x18e0ff);
+            mat.emissiveIntensity = 1.35;
+            mat.roughness = 0.16;
+            mat.metalness = 0.10;
+            cyanMaterials.push(mat);
+          }
+          mat.needsUpdate = true;
+          return mat;
+        });
+        node.material = Array.isArray(node.material) ? newMats : newMats[0];
+      });
+      group.add(clone);
+      return clone;
+    })
+    .catch((err) => {
+      console.warn('[kronos] failed to load truss speaker tower GLB:', err);
+      return null;
+    });
+
+  function update(elapsed = 0, beatPulse = 0, bass = 0, strobeColorA = null, strobeColorB = null, strobeIntensity = 1.0, feverRatio = 0, reducedMotion = false) {
+    const bp = Math.max(0, Math.min(1.5, beatPulse || 0));
+    const fever = Math.max(0, Math.min(1.0, feverRatio || 0));
+    const strobe = Math.max(0.4, Math.min(1.8, strobeIntensity || 1.0));
+
+    scratchCol.copy(beamBaseColor);
+    const targetStrobe = ((Math.round(phaseOffset) & 1) === 0) ? strobeColorB : strobeColorA;
+    if (targetStrobe && targetStrobe.isColor) {
+      scratchCol.lerp(targetStrobe, 0.42);
+    }
+    if (fever > 0.01) {
+      scratchCol.lerp(goldAccent, fever * 0.35);
+    }
+
+    const lensIntensity = (1.35 + bp * 1.05 + fever * 0.55) * Math.min(1.25, strobe);
+    for (let i = 0; i < lensMaterials.length; i++) {
+      lensMaterials[i].emissive.copy(scratchCol);
+      lensMaterials[i].color.copy(scratchCol);
+      lensMaterials[i].emissiveIntensity = lensIntensity;
+    }
+
+    const cyanIntensity = (1.15 + bp * 0.85 + (bass || 0) * 0.45 + fever * 0.45);
+    for (let i = 0; i < cyanMaterials.length; i++) {
+      cyanMaterials[i].emissiveIntensity = cyanIntensity;
+    }
+
+    const sweepSpeed = reducedMotion ? 0.0 : (0.65 + fever * 0.55);
+    for (let i = 0; i < beamPivots.length; i++) {
+      const b = beamPivots[i];
+      const yawOsc = reducedMotion ? 0 : Math.sin(elapsed * sweepSpeed + phaseOffset + b.idx * 0.9) * 0.24;
+      const pitchOsc = reducedMotion ? 0 : Math.cos(elapsed * sweepSpeed * 0.7 + phaseOffset + b.idx * 1.3) * 0.09;
+      b.pivot.rotation.y = b.baseYaw + yawOsc;
+      b.pivot.rotation.x = b.basePitch + pitchOsc - (reducedMotion ? 0 : bp * 0.03);
+      b.mat.uniforms.uColor.value.copy(scratchCol);
+      b.mat.uniforms.uBeatPulse.value = reducedMotion ? bp * 0.25 : bp;
+      b.mat.uniforms.uFever.value = fever;
+      b.mat.uniforms.uTime.value = elapsed;
+      b.mat.uniforms.uIntensity.value = beamIntensity * (0.85 + 0.15 * strobe);
+    }
+  }
+
+  return { group, update, readyPromise };
+}
+
+// ============================================================================
+// 4. BOOMBOX SOUND-SYSTEM STAGE (BLENDER 4.5 DJ BOOTH & FESTIVAL PA RIG)
 // ============================================================================
 let _marqueeTex = null;
 function createMarqueeTexture() {
@@ -1795,45 +2208,70 @@ export function createBakedArenaLightMapTexture() {
   return _arenaLightMapTex;
 }
 
-export function createFlightCase(w = 1.1, h = 0.85, d = 0.85, color = 0x181820, stencilText = 'KRONOS SOUND') {
+export function createFlightCase(w = 1.1, h = 0.85, d = 0.85, color = 0x262a34, stencilText = 'KRONOS SOUND') {
   const caseGroup = new THREE.Group();
-  const mainBox = createHiFiMesh(new THREE.BoxGeometry(w, h, d), color, 0.035);
+  const bodyMat = createBrushedMetalMaterial({
+    color: color === 0x181820 ? 0x383e4a : color,
+    repeatX: 1.5,
+    repeatY: 1.5,
+    metalness: 0.42,
+    roughness: 0.68,
+    normalScale: 0.55,
+    envMapIntensity: 1.0
+  });
+  const trimMat = createBrushedMetalMaterial({
+    color: 0xc2ccd8,
+    repeatX: 2,
+    repeatY: 1,
+    metalness: 0.90,
+    roughness: 0.30,
+    normalScale: 0.35,
+    envMapIntensity: 1.55,
+    useAlbedoMap: false
+  });
+  const latchMat = createBrushedMetalMaterial({
+    color: 0x8e98a8,
+    repeatX: 1,
+    repeatY: 1,
+    metalness: 0.88,
+    roughness: 0.36,
+    useAlbedoMap: false
+  });
+
+  const mainBox = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), bodyMat);
   mainBox.name = 'flight_case_mesh';
+  mainBox.castShadow = true;
+  mainBox.receiveShadow = true;
   caseGroup.add(mainBox);
 
-  const edgeMatColor = 0xa1aab8;
   const edgeT = 0.032;
-  [-h/2, h/2].forEach((ey) => {
-    [-d/2, d/2].forEach((ez) => {
-      const edge = createHiFiMesh(new THREE.BoxGeometry(w, edgeT, edgeT), edgeMatColor, 0.02);
+  [-h / 2, h / 2].forEach((ey) => {
+    [-d / 2, d / 2].forEach((ez) => {
+      const edge = new THREE.Mesh(new THREE.BoxGeometry(w + 0.004, edgeT, edgeT), trimMat);
       edge.position.set(0, ey, ez);
       caseGroup.add(edge);
     });
   });
-  [-w/2, w/2].forEach((ex) => {
-    [-d/2, d/2].forEach((ez) => {
-      const edge = createHiFiMesh(new THREE.BoxGeometry(edgeT, h, edgeT), edgeMatColor, 0.02);
+  [-w / 2, w / 2].forEach((ex) => {
+    [-d / 2, d / 2].forEach((ez) => {
+      const edge = new THREE.Mesh(new THREE.BoxGeometry(edgeT, h + 0.004, edgeT), trimMat);
       edge.position.set(ex, 0, ez);
       caseGroup.add(edge);
     });
   });
-  [-w/2, w/2].forEach((ex) => {
-    [-h/2, h/2].forEach((ey) => {
-      const edge = createHiFiMesh(new THREE.BoxGeometry(edgeT, edgeT, d), edgeMatColor, 0.02);
+  [-w / 2, w / 2].forEach((ex) => {
+    [-h / 2, h / 2].forEach((ey) => {
+      const edge = new THREE.Mesh(new THREE.BoxGeometry(edgeT, edgeT, d + 0.004), trimMat);
       edge.position.set(ex, ey, 0);
       caseGroup.add(edge);
     });
   });
 
-  const cornerR = 0.052;
-  [-w/2, w/2].forEach((cx) => {
-    [-h/2, h/2].forEach((cy) => {
-      [-d/2, d/2].forEach((cz) => {
-        const ball = createHiFiMesh(new THREE.SphereGeometry(cornerR, 8, 8), 0xc4ccdc, 0.02, null, 0x000000, {
-          isMetallic: true,
-          glintThreshold: 0.82,
-          glintIntensity: 1.5
-        });
+  const cornerR = 0.048;
+  [-w / 2, w / 2].forEach((cx) => {
+    [-h / 2, h / 2].forEach((cy) => {
+      [-d / 2, d / 2].forEach((cz) => {
+        const ball = new THREE.Mesh(new THREE.SphereGeometry(cornerR, 8, 8), trimMat);
         ball.position.set(cx, cy, cz);
         caseGroup.add(ball);
       });
@@ -1841,13 +2279,13 @@ export function createFlightCase(w = 1.1, h = 0.85, d = 0.85, color = 0x181820, 
   });
 
   [-w * 0.28, w * 0.28].forEach((lx) => {
-    const latch = createHiFiMesh(new THREE.BoxGeometry(0.08, 0.12, 0.02), 0x71717a, 0.015);
-    latch.position.set(lx, 0, d/2 + 0.012);
+    const latch = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.12, 0.022), latchMat);
+    latch.position.set(lx, 0, d / 2 + 0.012);
     caseGroup.add(latch);
   });
 
-  [-w/2 - 0.01, w/2 + 0.01].forEach((hx) => {
-    const handleDish = createHiFiMesh(new THREE.BoxGeometry(0.02, 0.14, 0.22), 0x22242c, 0.015);
+  [-w / 2 - 0.01, w / 2 + 0.01].forEach((hx) => {
+    const handleDish = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.14, 0.22), latchMat);
     handleDish.position.set(hx, 0, 0);
     caseGroup.add(handleDish);
   });
@@ -1859,7 +2297,7 @@ export function createFlightCase(w = 1.1, h = 0.85, d = 0.85, color = 0x181820, 
     const sCtx = stCanvas.getContext('2d');
     sCtx.clearRect(0, 0, 256, 64);
     sCtx.font = '900 24px Impact, monospace';
-    sCtx.fillStyle = 'rgba(235, 238, 245, 0.78)';
+    sCtx.fillStyle = 'rgba(235, 220, 175, 0.80)';
     sCtx.textAlign = 'center';
     sCtx.fillText(stencilText, 128, 42);
     const stTex = new THREE.CanvasTexture(stCanvas);
@@ -1868,65 +2306,104 @@ export function createFlightCase(w = 1.1, h = 0.85, d = 0.85, color = 0x181820, 
       new THREE.PlaneGeometry(w * 0.65, (w * 0.65) * 0.25),
       new THREE.MeshBasicMaterial({ map: stTex, transparent: true })
     );
-    stMesh.position.set(0, h * 0.2, d/2 + 0.018);
+    stMesh.position.set(0, h * 0.2, d / 2 + 0.018);
     caseGroup.add(stMesh);
   }
 
   return caseGroup;
 }
 
+let _clubHazardStripeTex = null;
+function getClubHazardStripeTex() {
+  if (_clubHazardStripeTex) return _clubHazardStripeTex;
+  const c = document.createElement('canvas');
+  c.width = 512;
+  c.height = 128;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#191d26';
+  ctx.fillRect(0, 0, 512, 128);
+  ctx.fillStyle = '#c49228';
+  for (let x = -128; x < 640; x += 64) {
+    ctx.beginPath();
+    ctx.moveTo(x, 0);
+    ctx.lineTo(x + 28, 0);
+    ctx.lineTo(x - 16, 128);
+    ctx.lineTo(x - 44, 128);
+    ctx.closePath();
+    ctx.fill();
+  }
+  // Subtle dark grit overlay so hazard plates look weathered Berlin concrete/steel, not bright plastic
+  ctx.fillStyle = 'rgba(10, 12, 18, 0.34)';
+  ctx.fillRect(0, 0, 512, 128);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  _clubHazardStripeTex = tex;
+  return tex;
+}
+
 export function createJerseyBarrier(w = 2.2, h = 0.88, d = 0.62) {
   const barrierGroup = new THREE.Group();
-  const tex = createJerseyBarrierTexture();
-  const bump = createJerseyBarrierBumpMap();
-
-  // Use 0xffffff so concrete texture is not darkened, with Track 4 creviceAO & chipped concrete bump relief
-  const basePlinth = createHiFiMesh(new THREE.BoxGeometry(w, 0.28, d), 0xffffff, 0.038, tex, 0x000000, {
-    creviceAO: true,
-    bumpMap: bump,
-    bumpScale: 0.04
+  const concreteMat = createClubConcreteMaterial({
+    color: 0x5c626e,
+    repeatX: 1.6,
+    repeatY: 0.8,
+    roughness: 0.88,
+    metalness: 0.06,
+    normalScale: 0.85,
+    envMapIntensity: 0.95
   });
+  const metalPlateMat = createBrushedMetalMaterial({
+    color: 0x4b5364,
+    repeatX: 1.5,
+    repeatY: 0.5,
+    roughness: 0.45,
+    metalness: 0.82
+  });
+
+  const basePlinth = new THREE.Mesh(new THREE.BoxGeometry(w, 0.28, d), concreteMat);
   basePlinth.name = 'jersey_barrier_mesh';
   basePlinth.position.y = 0.14;
+  basePlinth.castShadow = true;
+  basePlinth.receiveShadow = true;
   barrierGroup.add(basePlinth);
 
-  // Angled mid-slope section with concrete aggregate and crack relief
-  const midSlope = createHiFiMesh(new THREE.BoxGeometry(w, 0.22, d * 0.70), 0xffffff, 0.035, tex, 0x000000, {
-    bumpMap: bump,
-    bumpScale: 0.035
-  });
+  const midSlope = new THREE.Mesh(new THREE.BoxGeometry(w, 0.22, d * 0.70), concreteMat);
   midSlope.position.y = 0.39;
+  midSlope.castShadow = true;
+  midSlope.receiveShadow = true;
   barrierGroup.add(midSlope);
 
-  // Upper vertical stem section with warning stripe bump relief
-  const stem = createHiFiMesh(new THREE.BoxGeometry(w, 0.38, d * 0.38), 0xffffff, 0.035, tex, 0x000000, {
-    bumpMap: bump,
-    bumpScale: 0.035
-  });
+  const stem = new THREE.Mesh(new THREE.BoxGeometry(w, 0.38, d * 0.38), concreteMat);
   stem.position.y = 0.69;
+  stem.castShadow = true;
+  stem.receiveShadow = true;
   barrierGroup.add(stem);
 
-  const cap = createHiFiMesh(new THREE.CylinderGeometry(d * 0.19, d * 0.19, w, 10), 0x7a808c, 0.03);
+  const cap = new THREE.Mesh(new THREE.CylinderGeometry(d * 0.19, d * 0.19, w, 10), concreteMat);
   cap.rotation.z = Math.PI / 2;
   cap.position.y = 0.88;
   barrierGroup.add(cap);
 
-  // Retro-reflective safety orange warning stripe plates (unlit / high-visibility)
-  const stripeMat = new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide });
+  // Subtle brushed-steel weathered gold/black industrial hazard band (replaces bright cartoon stripes)
+  const stripeMat = new THREE.MeshStandardMaterial({
+    map: getClubHazardStripeTex(),
+    roughness: 0.52,
+    metalness: 0.38,
+    envMapIntensity: 1.0,
+    side: THREE.DoubleSide
+  });
 
-  // Front face stripe plate (+Z)
-  const frontStripe = new THREE.Mesh(new THREE.PlaneGeometry(w * 0.94, 0.36), stripeMat);
-  frontStripe.position.set(0, 0.52, d * 0.38 * 0.5 + 0.015);
+  const frontStripe = new THREE.Mesh(new THREE.PlaneGeometry(w * 0.88, 0.14), stripeMat);
+  frontStripe.position.set(0, 0.66, d * 0.38 * 0.5 + 0.008);
   barrierGroup.add(frontStripe);
 
-  // Angled mid-slope stripe plate facing slightly upward towards camera
-  const slopeStripe = new THREE.Mesh(new THREE.PlaneGeometry(w * 0.94, 0.22), stripeMat);
-  slopeStripe.position.set(0, 0.39, d * 0.70 * 0.5 + 0.012);
-  slopeStripe.rotation.x = -0.32;
-  barrierGroup.add(slopeStripe);
+  const backStripe = new THREE.Mesh(new THREE.PlaneGeometry(w * 0.88, 0.14), stripeMat);
+  backStripe.position.set(0, 0.66, -d * 0.38 * 0.5 - 0.008);
+  backStripe.rotation.y = Math.PI;
+  barrierGroup.add(backStripe);
 
   [-w * 0.32, w * 0.32].forEach((fx) => {
-    const slot = createHiFiMesh(new THREE.BoxGeometry(0.24, 0.10, d + 0.02), 0x222630, 0.02);
+    const slot = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.10, d + 0.02), metalPlateMat);
     slot.position.set(fx, 0.05, 0);
     barrierGroup.add(slot);
   });
@@ -1941,130 +2418,227 @@ export function buildBoomboxStage(scene) {
   soundRigGroup.scale.setScalar(0.86);
   scene.add(soundRigGroup);
 
-  // 1. Main Boombox Truck Base & Center Booth Cabinet
-  const stageChassisTex = createStageChassisTexture();
-  const stageChassisBump = createStageChassisBumpMap();
-  const stageBase = createHiFiMesh(new THREE.BoxGeometry(8.6, 1.35, 3.2), 0xffffff, 0.03, stageChassisTex, 0x120f20, {
-    creviceAO: true,
-    bumpMap: stageChassisBump,
-    bumpScale: 0.035,
-    isMetallic: true,
-    castShadow: true,
-    receiveShadow: true
+  // Shared PBR Materials for Cyberpunk Mega-Club Stage Hardware
+  const stageConcreteMat = createClubConcreteMaterial({
+    color: 0x525866,
+    repeatX: 4,
+    repeatY: 1.5,
+    roughness: 0.84,
+    metalness: 0.08,
+    normalScale: 0.80,
+    envMapIntensity: 1.10
   });
-  stageBase.position.set(0, 0.68, 0);
+  const stageDarkSteelMat = createBrushedMetalMaterial({
+    color: 0x303744,
+    repeatX: 3,
+    repeatY: 2,
+    roughness: 0.40,
+    metalness: 0.88,
+    normalScale: 0.52,
+    envMapIntensity: 1.55
+  });
+  const stageTrimAluminumMat = createBrushedMetalMaterial({
+    color: 0xc4cedd,
+    repeatX: 4,
+    repeatY: 1,
+    roughness: 0.30,
+    metalness: 0.92,
+    normalScale: 0.38,
+    envMapIntensity: 1.65,
+    useAlbedoMap: false
+  });
+  const stageGoldHardwareMat = createBrushedMetalMaterial({
+    color: 0xdca836,
+    repeatX: 2,
+    repeatY: 1,
+    roughness: 0.28,
+    metalness: 0.92,
+    normalScale: 0.30,
+    envMapIntensity: 1.65,
+    useAlbedoMap: false
+  });
+  const stageDarkCabinetMat = createBrushedMetalMaterial({
+    color: 0x343a46,
+    repeatX: 2,
+    repeatY: 2,
+    roughness: 0.62,
+    metalness: 0.55,
+    normalScale: 0.50,
+    envMapIntensity: 1.15
+  });
+
+  // 1. Two-Tier Industrial Berlin Club Concrete & Brushed-Steel DJ Riser (Top Flush at Y = 0.90)
+  const lowerPlinth = new THREE.Mesh(new THREE.BoxGeometry(9.2, 0.34, 3.85), stageConcreteMat);
+  lowerPlinth.position.set(0, 0.17, 0.52);
+  lowerPlinth.castShadow = true;
+  lowerPlinth.receiveShadow = true;
+  soundRigGroup.add(lowerPlinth);
+
+  const stageBase = new THREE.Mesh(new THREE.BoxGeometry(8.6, 0.56, 3.45), stageDarkSteelMat);
+  stageBase.position.set(0, 0.62, 0.55);
+  stageBase.castShadow = true;
+  stageBase.receiveShadow = true;
   soundRigGroup.add(stageBase);
 
-  // Front Trailer Skirt Graphic Plane with Cel Material and Ribbed Bump Relief
-  const skirtPlane = new THREE.Mesh(
-    new THREE.PlaneGeometry(8.55, 1.30),
-    createCelMaterial(0xffffff, stageChassisTex, 0x000000, {
-      bumpMap: stageChassisBump,
-      bumpScale: 0.035,
-      isMetallic: true
-    })
-  );
-  skirtPlane.position.set(0, 0.68, 1.61);
-  soundRigGroup.add(skirtPlane);
+  // Machined aluminum front step nosing & subtle recessed beat-reactive LED accent strips
+  const stepNosing = new THREE.Mesh(new THREE.BoxGeometry(8.66, 0.055, 0.08), stageTrimAluminumMat);
+  stepNosing.position.set(0, 0.89, 2.27);
+  soundRigGroup.add(stepNosing);
 
-  // Hydraulic Ground Stabilization Outriggers (matching concept art 2)
-  [-4.1, 4.1].forEach((ox) => {
-    const outriggerGroup = new THREE.Group();
-    outriggerGroup.position.set(ox, 0, 1.4);
-
-    const diagBeam = createHiFiMesh(new THREE.BoxGeometry(0.16, 0.65, 0.16), 0xf5b942, 0.025);
-    diagBeam.position.set(ox > 0 ? 0.22 : -0.22, 0.52, 0.15);
-    diagBeam.rotation.z = ox > 0 ? -0.42 : 0.42;
-    outriggerGroup.add(diagBeam);
-
-    const jackCyl = createHiFiMesh(new THREE.CylinderGeometry(0.08, 0.08, 0.55, 12), 0xf5b942, 0.025);
-    jackCyl.position.set(ox > 0 ? 0.42 : -0.42, 0.32, 0.3);
-    outriggerGroup.add(jackCyl);
-
-    const piston = createHiFiMesh(new THREE.CylinderGeometry(0.05, 0.05, 0.35, 10), 0xdce2ec, 0.02);
-    piston.position.set(ox > 0 ? 0.42 : -0.42, 0.14, 0.3);
-    outriggerGroup.add(piston);
-
-    const footPad = createHiFiMesh(new THREE.CylinderGeometry(0.24, 0.26, 0.06, 14), 0x181a24, 0.02);
-    footPad.position.set(ox > 0 ? 0.42 : -0.42, 0.03, 0.3);
-    outriggerGroup.add(footPad);
-
-    soundRigGroup.add(outriggerGroup);
+  const riserLedCyanMat = new THREE.MeshStandardMaterial({
+    color: 0x2cebff,
+    emissive: 0x18e0ff,
+    emissiveIntensity: 1.25,
+    roughness: 0.18,
+    metalness: 0.10
+  });
+  const riserLedGoldMat = new THREE.MeshStandardMaterial({
+    color: 0xffd24a,
+    emissive: 0xffb824,
+    emissiveIntensity: 1.25,
+    roughness: 0.18,
+    metalness: 0.10
   });
 
-  const centerCabinet = createHiFiMesh(new THREE.BoxGeometry(3.5, 3.6, 2.5), 0x201a38, 0.035, null, 0x000000, { castShadow: true });
-  centerCabinet.position.set(0, 3.1, -0.1);
+  const lowerLedStrip = new THREE.Mesh(new THREE.BoxGeometry(8.95, 0.032, 0.04), riserLedCyanMat);
+  lowerLedStrip.position.set(0, 0.345, 2.44);
+  soundRigGroup.add(lowerLedStrip);
+
+  const upperLedStrip = new THREE.Mesh(new THREE.BoxGeometry(8.45, 0.028, 0.04), riserLedGoldMat);
+  upperLedStrip.position.set(0, 0.845, 2.285);
+  soundRigGroup.add(upperLedStrip);
+
+  // Side step stairs leading onto the DJ riser (left & right flanks)
+  [-4.45, 4.45].forEach((sx) => {
+    const step1 = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.30, 1.35), stageConcreteMat);
+    step1.position.set(sx, 0.15, 0.45);
+    step1.receiveShadow = true;
+    soundRigGroup.add(step1);
+    const step2 = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.60, 1.35), stageDarkSteelMat);
+    step2.position.set(sx > 0 ? sx - 0.12 : sx + 0.12, 0.30, 0.45);
+    step2.receiveShadow = true;
+    soundRigGroup.add(step2);
+  });
+
+  // 2. Center Mega-Club Stage Backdrop Housing (Z = -0.82 so front face sits at Z = -0.22, giving DJ Kronos room at Z = 0.34)
+  const centerCabinet = new THREE.Mesh(new THREE.BoxGeometry(4.95, 4.65, 1.20), stageDarkSteelMat);
+  centerCabinet.position.set(0, 2.95, -0.82);
+  centerCabinet.castShadow = true;
+  centerCabinet.receiveShadow = true;
   soundRigGroup.add(centerCabinet);
 
-  // Recessed Glowing DJ Booth Backdrop
-  const boothBackCanvas = document.createElement('canvas');
-  boothBackCanvas.width = 256;
-  boothBackCanvas.height = 160;
-  const bCtx = boothBackCanvas.getContext('2d');
-  bCtx.fillStyle = '#12183b';
-  bCtx.fillRect(0, 0, 256, 160);
-  for (let i = 0; i < 12; i++) {
-    bCtx.fillStyle = i % 2 === 0 ? '#ff3898' : '#24e5ff';
-    const bh = 35 + ((i * 29) % 85);
-    bCtx.fillRect(12 + i * 20, 148 - bh, 13, bh);
-  }
-  const boothBackTex = new THREE.CanvasTexture(boothBackCanvas);
-  boothBackTex.colorSpace = THREE.SRGBColorSpace;
-
-  const boothWindow = new THREE.Mesh(
-    new THREE.PlaneGeometry(2.85, 1.55),
-    new THREE.MeshBasicMaterial({ map: boothBackTex })
-  );
-  boothWindow.position.set(0, 2.75, 1.16);
-  soundRigGroup.add(boothWindow);
-
-  // Neon Cyan Frame around DJ Booth Window
-  const boothFrame = createHiFiMesh(new THREE.BoxGeometry(3.05, 1.72, 0.14), 0x24e5ff, 0.02, null, 0x0a6688);
-  boothFrame.position.set(0, 2.75, 1.08);
-  soundRigGroup.add(boothFrame);
-
-  // 2. Twin Pro DJ Turntables Station on Console Desk
-  const djConsole = createHiFiMesh(new THREE.BoxGeometry(3.35, 1.35, 1.25), 0x18152b, 0.04);
-  djConsole.position.set(0, 1.35, 1.35);
-  soundRigGroup.add(djConsole);
-
-  const turntablePlatters = [];
-  [-0.75, 0.75].forEach((tx) => {
-    const deck = new THREE.Group();
-    deck.position.set(tx, 2.06, 1.45);
-    soundRigGroup.add(deck);
-
-    const plinth = createHiFiMesh(new THREE.BoxGeometry(0.72, 0.10, 0.62), 0x24222e, 0.04);
-    deck.add(plinth);
-
-    const platter = createHiFiMesh(new THREE.CylinderGeometry(0.24, 0.24, 0.03, 24), 0x111016, 0.03);
-    platter.position.set(-0.06, 0.065, 0);
-    deck.add(platter);
-    turntablePlatters.push(platter);
-
-    const label = createHiFiMesh(new THREE.CylinderGeometry(0.08, 0.08, 0.035, 18), 0xf5c538, 0.03);
-    label.position.set(-0.06, 0.07, 0);
-    deck.add(label);
-
-    const tonearm = createHiFiMesh(new THREE.CylinderGeometry(0.012, 0.012, 0.28, 8), 0xdde2ea, 0.02);
-    tonearm.position.set(0.22, 0.11, -0.04);
-    tonearm.rotation.set(0.2, 0, 0.75);
-    deck.add(tonearm);
-
-    [-0.20, -0.10, 0.0].forEach((bx, bIdx) => {
-      const btn = createHiFiMesh(
-        new THREE.BoxGeometry(0.04, 0.02, 0.04),
-        bIdx === 0 ? 0x24e5ff : 0xff2a85,
-        0.02,
-        null,
-        bIdx === 0 ? 0x0c4a66 : 0x660e33
-      );
-      btn.position.set(bx, 0.06, 0.22);
-      deck.add(btn);
-    });
+  // Vertical brushed-aluminum structural columns framing the stage backdrop LED wall
+  [-2.38, 2.38].forEach((cx) => {
+    const col = new THREE.Mesh(new THREE.BoxGeometry(0.16, 4.72, 0.18), stageTrimAluminumMat);
+    col.position.set(cx, 2.95, -0.21);
+    soundRigGroup.add(col);
   });
 
-  // 3. High-Resolution 20-Column Segmented Equalizer Display (1024x384)
+  // Thin vertical cyan LED edge accents flanking the live spectrum backdrop
+  [-2.22, 2.22].forEach((lx) => {
+    const rail = new THREE.Mesh(new THREE.BoxGeometry(0.045, 2.10, 0.05), riserLedCyanMat);
+    rail.position.set(lx, 2.52, -0.20);
+    soundRigGroup.add(rail);
+  });
+
+  // 2B. Sculpted Blender 4.5 Hero DJ Booth (`kronos_dj_booth.glb`) Seated Flush on Riser at Y = 0.90
+  // Crowd fascia faces +Z, DJ deck faces -Z; DJ Kronos stands cleanly behind at (0, 0.90, 0.34)
+  const djAnchor = { x: 0, y: 0.90, z: 0.34, scale: 1.06 };
+  const djBoothAnchor = new THREE.Group();
+  djBoothAnchor.name = 'kronos_dj_booth_anchor';
+  djBoothAnchor.position.set(0, 0.90, 1.48);
+  djBoothAnchor.scale.setScalar(0.96);
+  soundRigGroup.add(djBoothAnchor);
+
+  const boothGoldMats = [riserLedGoldMat];
+  const boothCyanMats = [riserLedCyanMat];
+  const boothConeNodes = [];
+  const turntablePlatters = [];
+
+  const glbBoothMetalMaps = getKronosPBRSet('metal', 2, 2, false);
+  const djBoothReadyPromise = loadKronosGLB('./assets/classics-v2/models/kronos_dj_booth.glb')
+    .then((gltf) => {
+      const boothRoot = gltf.scene.clone(true);
+      boothRoot.name = 'KronosDJBooth_v2';
+      boothRoot.traverse((node) => {
+        if (!node.isMesh) return;
+        node.castShadow = true;
+        node.receiveShadow = true;
+        const origMats = Array.isArray(node.material) ? node.material : [node.material];
+        const newMats = origMats.map((m) => {
+          if (!m) return m;
+          const mat = m.clone();
+          const mn = (mat.name || '').toLowerCase();
+          if (mn === 'booth_dark_steel') {
+            mat.color.setHex(0x4a5364);
+            mat.map = glbBoothMetalMaps.map;
+            mat.normalMap = glbBoothMetalMaps.normalMap;
+            mat.normalScale = new THREE.Vector2(0.58, 0.58);
+            mat.roughnessMap = glbBoothMetalMaps.roughnessMap;
+            mat.metalness = 0.86;
+            mat.roughness = 0.44;
+            mat.envMapIntensity = 1.60;
+          } else if (mn === 'deck_aluminum') {
+            mat.color.setHex(0xd4dce9);
+            mat.normalMap = glbBoothMetalMaps.normalMap;
+            mat.normalScale = new THREE.Vector2(0.32, 0.32);
+            mat.roughnessMap = glbBoothMetalMaps.roughnessMap;
+            mat.metalness = 0.94;
+            mat.roughness = 0.26;
+            mat.envMapIntensity = 1.75;
+          } else if (mn === 'mixer_dark') {
+            mat.color.setHex(0x3a4150);
+            mat.map = glbBoothMetalMaps.map;
+            mat.normalMap = glbBoothMetalMaps.normalMap;
+            mat.normalScale = new THREE.Vector2(0.45, 0.45);
+            mat.roughnessMap = glbBoothMetalMaps.roughnessMap;
+            mat.metalness = 0.68;
+            mat.roughness = 0.42;
+            mat.envMapIntensity = 1.38;
+          } else if (mn === 'speaker_cabinet') {
+            mat.color.setHex(0x282d38);
+            mat.map = glbBoothMetalMaps.map;
+            mat.normalMap = glbBoothMetalMaps.normalMap;
+            mat.normalScale = new THREE.Vector2(0.35, 0.35);
+            mat.roughnessMap = glbBoothMetalMaps.roughnessMap;
+            mat.metalness = 0.24;
+            mat.roughness = 0.72;
+            mat.envMapIntensity = 1.05;
+          } else if (mn === 'speaker_cone') {
+            mat.color.setHex(0x3a404f);
+            mat.metalness = 0.18;
+            mat.roughness = 0.54;
+            mat.envMapIntensity = 1.05;
+            boothConeNodes.push(node);
+          } else if (mn === 'booth_neon_gold') {
+            mat.color.setHex(0xffd652);
+            mat.emissive.setHex(0xffb824);
+            mat.emissiveIntensity = 1.38;
+            mat.roughness = 0.16;
+            mat.metalness = 0.14;
+            boothGoldMats.push(mat);
+          } else if (mn === 'booth_neon_cyan') {
+            mat.color.setHex(0x2cebff);
+            mat.emissive.setHex(0x18e0ff);
+            mat.emissiveIntensity = 1.32;
+            mat.roughness = 0.16;
+            mat.metalness = 0.12;
+            boothCyanMats.push(mat);
+          }
+          mat.needsUpdate = true;
+          return mat;
+        });
+        node.material = Array.isArray(node.material) ? newMats : newMats[0];
+      });
+      djBoothAnchor.add(boothRoot);
+      return boothRoot;
+    })
+    .catch((err) => {
+      console.warn('[kronos] failed to load kronos_dj_booth.glb:', err);
+      return null;
+    });
+
+  // 3. High-Resolution 20-Column Live Spectrum LED Backdrop Wall Behind DJ Kronos (1024x384)
   const eqCanvas = document.createElement('canvas');
   eqCanvas.width = 1024;
   eqCanvas.height = 384;
@@ -2072,11 +2646,16 @@ export function buildBoomboxStage(scene) {
   const eqTex = new THREE.CanvasTexture(eqCanvas);
   eqTex.colorSpace = THREE.SRGBColorSpace;
 
+  const eqBezel = new THREE.Mesh(new THREE.BoxGeometry(4.32, 2.08, 0.10), stageDarkCabinetMat);
+  eqBezel.position.set(0, 2.52, -0.24);
+  soundRigGroup.add(eqBezel);
+
   const eqScreen = new THREE.Mesh(
-    new THREE.PlaneGeometry(2.95, 0.98),
+    new THREE.PlaneGeometry(4.12, 1.88),
     new THREE.MeshBasicMaterial({ map: eqTex })
   );
-  eqScreen.position.set(0, 1.38, 1.99);
+  eqScreen.name = 'stage_eq_backdrop_screen';
+  eqScreen.position.set(0, 2.52, -0.185);
   soundRigGroup.add(eqScreen);
 
   const numCols = 20;
@@ -2091,7 +2670,7 @@ export function buildBoomboxStage(scene) {
   const peakLevels = new Float32Array(numCols);
   const peakHoldTimers = new Int32Array(numCols);
 
-  // 4. Dual Warm-Amber Analog VU Meter Dials with Ballistic Spring-Damper Physics (1024x360)
+  // 4. Dual Warm-Amber Analog VU Meter Console Mounted Above Spectrum Wall (1024x360)
   const vuCanvas = document.createElement('canvas');
   vuCanvas.width = 1024;
   vuCanvas.height = 360;
@@ -2099,11 +2678,16 @@ export function buildBoomboxStage(scene) {
   const vuTex = new THREE.CanvasTexture(vuCanvas);
   vuTex.colorSpace = THREE.SRGBColorSpace;
 
+  const vuBezel = new THREE.Mesh(new THREE.BoxGeometry(3.62, 1.08, 0.12), stageDarkSteelMat);
+  vuBezel.position.set(0, 4.18, -0.22);
+  soundRigGroup.add(vuBezel);
+
   const vuPanel = new THREE.Mesh(
-    new THREE.PlaneGeometry(2.95, 0.88),
+    new THREE.PlaneGeometry(3.42, 0.94),
     new THREE.MeshBasicMaterial({ map: vuTex })
   );
-  vuPanel.position.set(0, 4.18, 1.18);
+  vuPanel.name = 'stage_vu_panel';
+  vuPanel.position.set(0, 4.18, -0.155);
   soundRigGroup.add(vuPanel);
 
   const vuBallistics = {
@@ -2117,87 +2701,82 @@ export function buildBoomboxStage(scene) {
 
   const cachedVuGradL = vuCtx.createRadialGradient(256, 310, 20, 256, 240, 210);
   cachedVuGradL.addColorStop(0.0, '#fff4cc');
-  cachedVuGradL.addColorStop(0.55, '#f7ca5e');
-  cachedVuGradL.addColorStop(1.0, '#d19726');
+  cachedVuGradL.addColorStop(0.55, '#f0be4a');
+  cachedVuGradL.addColorStop(1.0, '#b57b1c');
   const cachedVuGradR = vuCtx.createRadialGradient(768, 310, 20, 768, 240, 210);
   cachedVuGradR.addColorStop(0.0, '#fff4cc');
-  cachedVuGradR.addColorStop(0.55, '#f7ca5e');
-  cachedVuGradR.addColorStop(1.0, '#d19726');
+  cachedVuGradR.addColorStop(0.55, '#f0be4a');
+  cachedVuGradR.addColorStop(1.0, '#b57b1c');
 
-  // 4B. Upward-Tilted Stage Canopy Roof Awning (~25° tilt) with Perimeter Amber Chase Bulbs
+  // 4B. Industrial Brushed-Steel Stage Canopy Awning & Iconic KRONOS BEATS Marquee
   const canopyGroup = new THREE.Group();
-  canopyGroup.position.set(0, 4.88, 0.40);
-  canopyGroup.rotation.x = -0.42; // ~24° upward awning tilt
+  canopyGroup.position.set(0, 5.10, 0.12);
+  canopyGroup.rotation.x = -0.34;
   soundRigGroup.add(canopyGroup);
 
-  // Main Canopy Roof Slab
-  const canopySlab = createHiFiMesh(new THREE.BoxGeometry(5.2, 0.24, 2.2), 0x18142c, 0.04);
-  canopySlab.position.set(0, 0, 0);
+  const canopySlab = new THREE.Mesh(new THREE.BoxGeometry(5.6, 0.24, 2.15), stageDarkSteelMat);
+  canopySlab.castShadow = true;
   canopyGroup.add(canopySlab);
 
-  // Underside Canopy Frame & Reflector Panel
-  const canopyLining = createHiFiMesh(new THREE.BoxGeometry(4.9, 0.06, 1.95), 0x221a36, 0.02);
+  const canopyLining = new THREE.Mesh(new THREE.BoxGeometry(5.3, 0.06, 1.90), stageDarkCabinetMat);
   canopyLining.position.set(0, -0.12, 0);
   canopyGroup.add(canopyLining);
 
-  // Perimeter Amber Chase Bulbs along Front & Side Underside Lip
-  const chaseBulbMat = new THREE.MeshBasicMaterial({ color: 0xffd13b });
-  const chaseBulbGeo = new THREE.SphereGeometry(0.075, 8, 8);
-  for (let bx = -2.35; bx <= 2.35; bx += 0.32) {
+  // Subtle warm-amber architectural under-canopy pinspots (restrained emissive, zero washout)
+  const chaseBulbMat = new THREE.MeshStandardMaterial({
+    color: 0xffd266,
+    emissive: 0xffb830,
+    emissiveIntensity: 1.35,
+    roughness: 0.20,
+    metalness: 0.10
+  });
+  const chaseBulbGeo = new THREE.SphereGeometry(0.055, 8, 8);
+  for (let bx = -2.40; bx <= 2.40; bx += 0.40) {
     const bulb = new THREE.Mesh(chaseBulbGeo, chaseBulbMat);
-    bulb.position.set(bx, -0.16, 1.02);
+    bulb.position.set(bx, -0.155, 0.96);
     canopyGroup.add(bulb);
   }
-  [-0.6, -0.2, 0.2, 0.6].forEach((bz) => {
-    [-2.42, 2.42].forEach((bx) => {
-      const sideBulb = new THREE.Mesh(chaseBulbGeo, chaseBulbMat);
-      sideBulb.position.set(bx, -0.16, bz);
-      canopyGroup.add(sideBulb);
-    });
-  });
 
-  // Twin Hydraulic Gas Struts propping up the Stage Canopy
-  [-2.2, 2.2].forEach((sx) => {
-    const strutOuter = createHiFiMesh(new THREE.CylinderGeometry(0.045, 0.045, 1.25, 8), 0xf5b942, 0.02);
-    strutOuter.position.set(sx, 3.8, 0.2);
-    strutOuter.rotation.x = 0.32;
+  // Twin brushed-gold & steel hydraulic struts supporting the canopy
+  [-2.35, 2.35].forEach((sx) => {
+    const strutOuter = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 1.25, 10), stageGoldHardwareMat);
+    strutOuter.position.set(sx, 3.95, -0.12);
+    strutOuter.rotation.x = 0.28;
     soundRigGroup.add(strutOuter);
 
-    const strutRod = createHiFiMesh(new THREE.CylinderGeometry(0.025, 0.025, 1.15, 8), 0xc4ccdc, 0.02);
-    strutRod.position.set(sx, 4.4, 0.45);
-    strutRod.rotation.x = 0.32;
+    const strutRod = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 1.15, 10), stageTrimAluminumMat);
+    strutRod.position.set(sx, 4.55, 0.10);
+    strutRod.rotation.x = 0.28;
     soundRigGroup.add(strutRod);
   });
 
-  // Header Banners & Neon Marquee mounted on canopy
-  const subBanner = createHiFiMesh(new THREE.BoxGeometry(4.8, 0.56, 0.6), 0x18142c, 0.035);
-  subBanner.position.set(0, 0.38, 0.65);
+  const subBanner = new THREE.Mesh(new THREE.BoxGeometry(5.0, 0.52, 0.52), stageDarkSteelMat);
+  subBanner.position.set(0, 0.36, 0.62);
   canopyGroup.add(subBanner);
 
   const subBannerPlane = new THREE.Mesh(
-    new THREE.PlaneGeometry(4.65, 0.50),
+    new THREE.PlaneGeometry(4.82, 0.46),
     new THREE.MeshBasicMaterial({ map: createTruckSubBannerTexture() })
   );
-  subBannerPlane.position.set(0, 0.38, 0.96);
+  subBannerPlane.position.set(0, 0.36, 0.89);
   canopyGroup.add(subBannerPlane);
 
-  const marqueeBox = createHiFiMesh(new THREE.BoxGeometry(4.4, 1.15, 0.75), 0x140f26, 0.04);
-  marqueeBox.position.set(0, 1.25, 0.45);
+  const marqueeBox = new THREE.Mesh(new THREE.BoxGeometry(4.55, 1.12, 0.66), stageDarkSteelMat);
+  marqueeBox.position.set(0, 1.18, 0.42);
   canopyGroup.add(marqueeBox);
 
   const marqueePlane = new THREE.Mesh(
-    new THREE.PlaneGeometry(4.25, 1.05),
+    new THREE.PlaneGeometry(4.36, 1.02),
     new THREE.MeshBasicMaterial({
       map: createMarqueeTexture(),
-      fog: false,
-      toneMapped: false
+      fog: false
     })
   );
   marqueePlane.name = 'stage_marquee_banner';
-  marqueePlane.position.set(0, 1.25, 0.84);
+  marqueePlane.position.set(0, 1.18, 0.76);
   canopyGroup.add(marqueePlane);
 
-  // 5. Left & Right Transforming Mechanical Speaker Wings & Stacked Amps
+  // 5. Left & Right Brushed-Steel Subwoofer Arrays & Signature Kronos Brass Horns
   const wooferCones = [];
   const conePts = [
     new THREE.Vector2(0.01, -0.05),
@@ -2209,159 +2788,119 @@ export function buildBoomboxStage(scene) {
   const wooferGeo = new THREE.LatheGeometry(conePts, 24);
   wooferGeo.rotateX(Math.PI / 2);
 
+  const wooferConeMat = new THREE.MeshStandardMaterial({
+    color: 0x222632,
+    roughness: 0.58,
+    metalness: 0.22,
+    envMapIntensity: 1.10
+  });
   const ampGrilleTex = createAmpGrilleTexture();
+  const ampGrilleMat = new THREE.MeshStandardMaterial({
+    map: ampGrilleTex,
+    roughness: 0.72,
+    metalness: 0.25,
+    envMapIntensity: 0.90
+  });
 
   function buildSpeakerCabinet(side) {
     const wing = new THREE.Group();
-    // Articulated mechanical wing angle (±0.35 rad)
-    wing.position.set(side * 3.15, 2.95, 0.25);
-    wing.rotation.y = side * -0.35;
+    wing.position.set(side * 3.42, 2.68, -0.12);
+    wing.rotation.y = side * -0.26;
 
-    // 1. Aerodynamic Wing Truss Fairing with Neon Trim
-    const wingTruss = createHiFiMesh(new THREE.BoxGeometry(2.45, 3.65, 2.1), 0x1a162b, 0.04, null, 0x000000, { castShadow: true });
+    // Sleek dark brushed-steel subwoofer enclosure (replaces flat cartoon pink box)
+    const wingTruss = new THREE.Mesh(new THREE.BoxGeometry(2.35, 3.60, 1.75), stageDarkSteelMat);
+    wingTruss.castShadow = true;
+    wingTruss.receiveShadow = true;
     wing.add(wingTruss);
 
-    const neonFrame = createHiFiMesh(
-      new THREE.BoxGeometry(2.52, 3.72, 1.95),
-      side < 0 ? 0xc84bff : 0x24e5ff,
-      0.0,
-      null,
-      side < 0 ? 0x4a1268 : 0x095266
-    );
-    wing.add(neonFrame);
+    // Brushed-aluminum vertical corner channels on cabinet
+    [-1.16, 1.16].forEach((cx) => {
+      const ch = new THREE.Mesh(new THREE.BoxGeometry(0.08, 3.64, 0.12), stageTrimAluminumMat);
+      ch.position.set(cx, 0, 0.86);
+      wing.add(ch);
+    });
 
-    // 2. High-Power Stacked Guitar / Bass Amplifier Cabinets
-    // A. 4x12 Speaker Cabinet (Black Tolex, Woven Cloth Grille, 8 Gold Corner Caps)
-    const cab412 = createHiFiMesh(new THREE.BoxGeometry(1.28, 1.32, 0.68), 0x15151a, 0.035);
-    cab412.position.set(side * -0.35, 0.95, 0.92);
+    // Subtle slim edge-accent LED strips along outer side of cabinet (gold left, cyan right)
+    const edgeAccent = new THREE.Mesh(
+      new THREE.BoxGeometry(0.045, 3.30, 0.045),
+      side < 0 ? riserLedGoldMat : riserLedCyanMat
+    );
+    edgeAccent.position.set(side * 1.18, 0, 0.90);
+    wing.add(edgeAccent);
+
+    // A. 4x12 Amplifier Cabinet with woven grille & brushed-gold corner hardware
+    const cab412 = new THREE.Mesh(new THREE.BoxGeometry(1.24, 1.28, 0.62), stageDarkCabinetMat);
+    cab412.position.set(side * -0.32, 0.94, 0.78);
     wing.add(cab412);
 
-    const cabGrille = new THREE.Mesh(
-      new THREE.PlaneGeometry(1.18, 1.22),
-      new THREE.MeshBasicMaterial({ map: ampGrilleTex })
-    );
-    cabGrille.position.set(side * -0.35, 0.95, 1.27);
+    const cabGrille = new THREE.Mesh(new THREE.PlaneGeometry(1.14, 1.18), ampGrilleMat);
+    cabGrille.position.set(side * -0.32, 0.94, 1.10);
     wing.add(cabGrille);
 
-    // 8 Gold Metal Corner Caps on 4x12
-    [-0.60, 0.60].forEach((cx) => {
-      [-0.62, 0.62].forEach((cy) => {
-        [-0.30, 0.30].forEach((cz) => {
-          const cornerCap = createHiFiMesh(new THREE.BoxGeometry(0.09, 0.09, 0.09), 0xd09e38, 0.02);
-          cornerCap.position.set(side * -0.35 + cx, 0.95 + cy, 0.92 + cz);
-          wing.add(cornerCap);
-        });
+    [-0.58, 0.58].forEach((cx) => {
+      [-0.60, 0.60].forEach((cy) => {
+        const cornerCap = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.085, 0.085), stageGoldHardwareMat);
+        cornerCap.position.set(side * -0.32 + cx, 0.94 + cy, 1.07);
+        wing.add(cornerCap);
       });
     });
 
-    // Gold Script Logo Plaque
-    const logoBadge = createHiFiMesh(new THREE.BoxGeometry(0.32, 0.08, 0.02), 0xd09e38, 0.015);
-    logoBadge.position.set(side * -0.35, 1.32, 1.28);
-    wing.add(logoBadge);
-
-    // B. Amplifier Head Unit mounted atop 4x12
-    const ampHead = createHiFiMesh(new THREE.BoxGeometry(1.22, 0.44, 0.58), 0x16161c, 0.03);
-    ampHead.position.set(side * -0.35, 1.88, 0.88);
+    const ampHead = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.42, 0.54), stageDarkSteelMat);
+    ampHead.position.set(side * -0.32, 1.84, 0.74);
     wing.add(ampHead);
 
-    const facePlate = createHiFiMesh(new THREE.BoxGeometry(1.12, 0.28, 0.02), 0xd8ac32, 0.02);
-    facePlate.position.set(side * -0.35, 1.88, 1.18);
+    const facePlate = new THREE.Mesh(new THREE.BoxGeometry(1.08, 0.24, 0.02), stageGoldHardwareMat);
+    facePlate.position.set(side * -0.32, 1.84, 1.02);
     wing.add(facePlate);
 
-    // Row of 6 chicken-head knobs
-    for (let k = 0; k < 6; k++) {
-      const kx = side * -0.35 - 0.38 + k * 0.15;
-      const knob = createHiFiMesh(new THREE.CylinderGeometry(0.025, 0.025, 0.03, 8), 0x111114, 0.015);
-      knob.rotation.x = Math.PI / 2;
-      knob.position.set(kx, 1.88, 1.20);
-      wing.add(knob);
-    }
-
-    // Glowing red jewel pilot light
-    const pilotJewel = new THREE.Mesh(
-      new THREE.SphereGeometry(0.032, 8, 8),
-      new THREE.MeshBasicMaterial({ color: 0xff1744 })
-    );
-    pilotJewel.position.set(side * -0.35 + 0.45, 1.88, 1.20);
-    wing.add(pilotJewel);
-
-    // Black leather carrying handle on amp head
-    const handle = createHiFiMesh(new THREE.BoxGeometry(0.32, 0.04, 0.08), 0x121216, 0.015);
-    handle.position.set(side * -0.35, 2.12, 0.88);
-    wing.add(handle);
-
-    // 3. High-Excursion Woofers (Responsive to Bass in updateStageDisplays)
+    // B. High-Excursion Matte-Carbon Woofers with Slim Calibrated LED Rings (Zero Blinding Pink Donuts!)
     const bigW = new THREE.Group();
-    bigW.position.set(side * 0.45, -0.58, 1.16);
-    bigW.scale.setScalar(1.38);
+    bigW.position.set(side * 0.40, -0.58, 0.94);
+    bigW.scale.setScalar(1.32);
 
-    const bigDrv = createHiFiMesh(wooferGeo, 0x141124, 0.045);
+    const bigDrv = new THREE.Mesh(wooferGeo, wooferConeMat);
     bigW.add(bigDrv);
 
-    const bigCap = createHiFiMesh(new THREE.SphereGeometry(0.22, 16, 12), 0xf5b942, 0.03);
+    const bigCap = new THREE.Mesh(new THREE.SphereGeometry(0.21, 16, 12), stageGoldHardwareMat);
     bigCap.scale.set(1, 1, 0.42);
     bigCap.position.z = 0.04;
     bigW.add(bigCap);
 
+    // Brushed aluminum mounting flange + slim subtle cyan/gold LED trim ring
+    const bigBezel = new THREE.Mesh(new THREE.TorusGeometry(0.64, 0.042, 12, 32), stageTrimAluminumMat);
+    bigBezel.position.z = 0.025;
+    bigW.add(bigBezel);
+
     const bigRing = new THREE.Mesh(
-      new THREE.TorusGeometry(0.62, 0.052, 12, 32),
-      new THREE.MeshBasicMaterial({ color: 0xe048ff })
+      new THREE.TorusGeometry(0.59, 0.018, 10, 32),
+      side < 0 ? riserLedGoldMat : riserLedCyanMat
     );
-    bigRing.position.z = 0.03;
+    bigRing.position.z = 0.045;
     bigW.add(bigRing);
 
     wing.add(bigW);
     wooferCones.push(bigW);
 
-    // Speaker mounting bolts around woofer perimeter rings
-    const screwGeo = new THREE.BoxGeometry(0.028, 0.028, 0.02);
-    const screwMat = new THREE.MeshBasicMaterial({ color: 0xf5b942 });
-    for (let i = 0; i < 8; i++) {
-      const ang = (i / 8) * Math.PI * 2;
-      const screw = new THREE.Mesh(screwGeo, screwMat);
-      screw.position.set(Math.cos(ang) * 0.62, Math.sin(ang) * 0.62, 0.06);
-      bigW.add(screw);
-    }
-
-    // Upper twin satellite driver
     const smallW = new THREE.Group();
-    smallW.position.set(side * 0.52, 0.88, 1.14);
-    smallW.scale.setScalar(0.72);
+    smallW.position.set(side * 0.48, 0.86, 0.93);
+    smallW.scale.setScalar(0.68);
 
-    const drv = createHiFiMesh(wooferGeo, 0x141124, 0.05);
+    const drv = new THREE.Mesh(wooferGeo, wooferConeMat);
     smallW.add(drv);
 
-    const ring = new THREE.Mesh(
-      new THREE.TorusGeometry(0.60, 0.06, 10, 24),
-      new THREE.MeshBasicMaterial({ color: side < 0 ? 0xd946ef : 0x24e5ff })
-    );
-    ring.position.z = 0.03;
-    smallW.add(ring);
+    const smallBezel = new THREE.Mesh(new THREE.TorusGeometry(0.62, 0.042, 10, 24), stageTrimAluminumMat);
+    smallBezel.position.z = 0.025;
+    smallW.add(smallBezel);
 
-    for (let i = 0; i < 6; i++) {
-      const ang = (i / 6) * Math.PI * 2;
-      const screw = new THREE.Mesh(screwGeo, screwMat);
-      screw.position.set(Math.cos(ang) * 0.60, Math.sin(ang) * 0.60, 0.06);
-      smallW.add(screw);
-    }
+    const ring = new THREE.Mesh(
+      new THREE.TorusGeometry(0.56, 0.020, 10, 24),
+      side < 0 ? riserLedCyanMat : riserLedGoldMat
+    );
+    ring.position.z = 0.045;
+    smallW.add(ring);
 
     wing.add(smallW);
     wooferCones.push(smallW);
-
-    // 4. Heavy-Duty Dual Hydraulic Actuators propping the wing boom arm
-    [0.45, 1.85].forEach((py) => {
-      const cylOuter = createHiFiMesh(new THREE.CylinderGeometry(0.085, 0.085, 1.1, 10), 0xf5b942, 0.03);
-      cylOuter.rotation.z = side * 0.48;
-      cylOuter.rotation.y = side * 0.35;
-      cylOuter.position.set(side * -0.95, py - 1.2, -0.15);
-      wing.add(cylOuter);
-
-      const pistonRod = createHiFiMesh(new THREE.CylinderGeometry(0.048, 0.048, 1.0, 10), 0xc4ccdc, 0.025);
-      pistonRod.rotation.z = side * 0.48;
-      pistonRod.rotation.y = side * 0.35;
-      pistonRod.position.set(side * -0.55, py - 1.0, -0.05);
-      wing.add(pistonRod);
-    });
 
     return wing;
   }
@@ -2371,36 +2910,39 @@ export function buildBoomboxStage(scene) {
   soundRigGroup.add(leftWingTower);
   soundRigGroup.add(rightWingTower);
 
-  // 6. Upgraded 5 Golden Brass Horn Bells (Shrunk to bell radius ~0.28-0.36 so they don't cover right side of screen)
+  // 6. Signature 5 Brushed-Gold Brass Horn Bells Mounted on Stage Wing Rigging
   const hornPts = [];
   for (let i = 0; i <= 16; i++) {
     const u = i / 16;
-    const r = 0.048 + Math.pow(u, 2.45) * 0.272; // Calibrated bell radius ~0.320 (spec: 0.28-0.36)
+    const r = 0.048 + Math.pow(u, 2.45) * 0.272;
     hornPts.push(new THREE.Vector2(r, u * 1.45));
   }
   const brassHornGeo = new THREE.LatheGeometry(hornPts, 32);
   brassHornGeo.rotateX(Math.PI / 2);
 
   const brassTex = createBrassInteriorTexture();
-  const brassMat = createMetallicCelMaterial(0xe4c65e, brassTex, 0x000000, {
-    glintThreshold: 0.88,
-    glintIntensity: 1.2
+  const brassMat = new THREE.MeshStandardMaterial({
+    color: 0xe6be54,
+    map: brassTex,
+    metalness: 0.92,
+    roughness: 0.26,
+    envMapIntensity: 1.70,
+    side: THREE.DoubleSide
   });
-  brassMat.side = THREE.DoubleSide;
 
-  // Solid dark backing material: DoubleSide + depthWrite: true to guarantee zero bleed-through
-  const solidBackingMat = new THREE.MeshBasicMaterial({
-    color: 0x140d06,
-    side: THREE.DoubleSide,
-    depthWrite: true
+  const solidBackingMat = new THREE.MeshStandardMaterial({
+    color: 0x140f08,
+    roughness: 0.85,
+    metalness: 0.2,
+    side: THREE.DoubleSide
   });
 
   const hornSpecs = [
-    { pos: [-3.15, 5.45, 0.85], rot: [0.14, -0.32, 0], baseScale: 1.0 },
-    { pos: [3.15, 5.75, 0.65], rot: [0.18, 0.15, 0], baseScale: 1.0 },
-    { pos: [4.35, 4.25, 0.65], rot: [0.08, 0.22, 0], baseScale: 0.85 },
-    { pos: [4.35, 3.05, 0.65], rot: [0.05, 0.22, 0], baseScale: 0.85 },
-    { pos: [4.35, 1.85, 0.65], rot: [0.02, 0.22, 0], baseScale: 0.85 }
+    { pos: [-3.35, 5.12, 0.55], rot: [0.14, -0.28, 0], baseScale: 0.96 },
+    { pos: [3.35, 5.25, 0.55], rot: [0.16, 0.24, 0], baseScale: 0.96 },
+    { pos: [4.38, 4.05, 0.35], rot: [0.08, 0.22, 0], baseScale: 0.78 },
+    { pos: [4.38, 2.95, 0.35], rot: [0.05, 0.22, 0], baseScale: 0.78 },
+    { pos: [4.38, 1.85, 0.35], rot: [0.02, 0.22, 0], baseScale: 0.78 }
   ];
 
   const brassHorns = [];
@@ -2410,27 +2952,22 @@ export function buildBoomboxStage(scene) {
     hGroup.rotation.set(...rot);
     hGroup.scale.setScalar(baseScale);
 
-    // 1. Outer Flared Brass Horn
     const bell = new THREE.Mesh(brassHornGeo, brassMat);
     hGroup.add(bell);
 
-    // 2. Chunky Outer Lip Ring
-    const lipRing = createHiFiMesh(new THREE.TorusGeometry(0.32, 0.032, 12, 32), 0xffe266, 0.045);
+    const lipRing = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.030, 12, 32), stageGoldHardwareMat);
     lipRing.position.z = 1.44;
     hGroup.add(lipRing);
 
-    // 3. Throat Baffle Disc (prevents view penetration from front)
     const throatDisc = new THREE.Mesh(new THREE.CircleGeometry(0.11, 20), solidBackingMat);
     throatDisc.position.z = 0.45;
     hGroup.add(throatDisc);
 
-    // 4. Rear Base Plug Cap (prevents background bleed-through from rear)
     const basePlugCap = new THREE.Mesh(new THREE.CircleGeometry(0.048, 16), solidBackingMat);
     basePlugCap.position.z = 0.01;
     hGroup.add(basePlugCap);
 
-    // 5. Tubular Mounting Truss Bracket (anchors horn to chassis)
-    const bracket = createHiFiMesh(new THREE.CylinderGeometry(0.038, 0.038, 0.65, 8), 0x222638, 0.03);
+    const bracket = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, 0.65, 8), stageDarkSteelMat);
     bracket.position.set(0, -0.28, -0.15);
     bracket.rotation.x = Math.PI / 4;
     hGroup.add(bracket);
@@ -2439,148 +2976,109 @@ export function buildBoomboxStage(scene) {
     brassHorns.push({ hGroup, baseScale });
   });
 
-  // 7. Gold Velvet-Rope Stanchions in front of the DJ Equalizer Booth
-  const stanchionX = [-1.85, -0.65, 0.65, 1.85];
-  stanchionX.forEach((sx, idx) => {
-    const post = createHiFiMesh(new THREE.CylinderGeometry(0.04, 0.05, 0.92, 10), 0xf5b942, 0.04);
-    post.position.set(sx, 0.46, 2.35);
-    soundRigGroup.add(post);
-
-    if (idx < stanchionX.length - 1) {
-      const nextX = stanchionX[idx + 1];
-      const ropePts = [];
-      for (let r = 0; r <= 10; r++) {
-        const u = r / 10;
-        const rx = THREE.MathUtils.lerp(sx, nextX, u);
-        const ry = 0.82 - Math.sin(u * Math.PI) * 0.24;
-        ropePts.push(new THREE.Vector3(rx, ry, 2.35));
-      }
-      const ropeCurve = new THREE.CatmullRomCurve3(ropePts);
-      const ropeGeo = new THREE.TubeGeometry(ropeCurve, 12, 0.032, 8, false);
-      const rope = createHiFiMesh(ropeGeo, 0xd92424, 0.04);
-      soundRigGroup.add(rope);
-    }
+  // 7. Flanking VIP Velvet-Rope Stanchions (Positioned Wide So Center Sculpted DJ Booth Fascia Is 100% Clear!)
+  const velvetRopeMat = new THREE.MeshStandardMaterial({
+    color: 0x9e1828,
+    roughness: 0.78,
+    metalness: 0.08
   });
-
-  // 8. Transforming Boombox Truck Cab, Heavy-Duty Wheels, Chrome Exhaust Stacks & Bull-Bar
-  const truckCabGroup = new THREE.Group();
-  truckCabGroup.position.set(-5.05, 0, -0.15);
-  soundRigGroup.add(truckCabGroup);
-
-  const cabBody = createHiFiMesh(new THREE.BoxGeometry(1.75, 2.55, 2.75), 0x1e1934, 0.04);
-  cabBody.position.set(0, 1.55, 0);
-  truckCabGroup.add(cabBody);
-
-  const cabHood = createHiFiMesh(new THREE.BoxGeometry(1.15, 1.45, 2.60), 0x262040, 0.04);
-  cabHood.position.set(-1.35, 1.00, 0);
-  truckCabGroup.add(cabHood);
-
-  // Gold Radiator Grille & Chrome Bull-Bar on Front of Truck Hood
-  const radiatorGrille = createHiFiMesh(new THREE.BoxGeometry(0.12, 0.92, 1.85), 0xf5b942, 0.03);
-  radiatorGrille.position.set(-1.92, 1.02, 0);
-  truckCabGroup.add(radiatorGrille);
-
-  // Glowing Amber Truck Headlights
-  [-0.98, 0.98].forEach((hz) => {
-    const tLight = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.16, 0.16, 0.08, 14),
-      new THREE.MeshBasicMaterial({ color: 0xffe46b })
-    );
-    tLight.rotation.z = Math.PI / 2;
-    tLight.position.set(-1.94, 1.02, hz);
-    truckCabGroup.add(tLight);
-  });
-
-  // Twin Vertical Chrome Exhaust Stacks behind Truck Cab
-  [-1.15, 1.15].forEach((ez) => {
-    const stackPipe = createHiFiMesh(
-      new THREE.CylinderGeometry(0.09, 0.11, 3.65, 12),
-      0xc4ccdc,
-      0.03,
-      null,
-      0x000000,
-      { isMetallic: true, glintThreshold: 0.82, glintIntensity: 1.8 }
-    );
-    stackPipe.position.set(0.72, 2.65, ez);
-    truckCabGroup.add(stackPipe);
-  });
-
-  // 6 Heavy-Duty Boombox Truck Tires with Gold Alloy Rims along Chassis Base
-  const truckWheelGeo = new THREE.CylinderGeometry(0.58, 0.58, 0.44, 20);
-  truckWheelGeo.rotateX(Math.PI / 2);
-  const truckRimGeo = new THREE.CylinderGeometry(0.32, 0.32, 0.46, 16);
-  truckRimGeo.rotateX(Math.PI / 2);
   [
-    [-5.95, 0.58, 1.48],
-    [-1.85, 0.58, 1.62],
-    [1.85,  0.58, 1.62],
-    [3.65,  0.58, 1.62]
-  ].forEach(([wx, wy, wz]) => {
-    const tire = createHiFiMesh(truckWheelGeo, 0x101016, 0.04);
-    tire.position.set(wx, wy, wz);
-    soundRigGroup.add(tire);
-
-    const rim = createHiFiMesh(truckRimGeo, 0xf5b942, 0.025);
-    rim.position.set(wx, wy, wz + 0.02);
-    soundRigGroup.add(rim);
-  });
-
-  // 9. Articulated Hydraulic Hinge Arms & Pistons Unfolding the Speaker Wings
-  [-1, 1].forEach((side) => {
-    [1.85, 4.15].forEach((hy) => {
-      const cylOuter = createHiFiMesh(new THREE.CylinderGeometry(0.085, 0.085, 0.85, 10), 0xf5b942, 0.03);
-      cylOuter.rotation.z = Math.PI / 2;
-      cylOuter.position.set(side * 1.65, hy, 0.85);
-      soundRigGroup.add(cylOuter);
-
-      const pistonRod = createHiFiMesh(new THREE.CylinderGeometry(0.048, 0.048, 0.95, 10), 0xc4ccdc, 0.025);
-      pistonRod.rotation.z = Math.PI / 2;
-      pistonRod.position.set(side * 2.15, hy, 0.85);
-      soundRigGroup.add(pistonRod);
+    [-3.75, -2.50],
+    [2.50, 3.75]
+  ].forEach(([sxA, sxB]) => {
+    [sxA, sxB].forEach((sx) => {
+      const base = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 0.04, 14), stageGoldHardwareMat);
+      base.position.set(sx, 0.02, 2.75);
+      soundRigGroup.add(base);
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.042, 0.88, 10), stageGoldHardwareMat);
+      post.position.set(sx, 0.46, 2.75);
+      soundRigGroup.add(post);
+      const finial = new THREE.Mesh(new THREE.SphereGeometry(0.055, 10, 8), stageGoldHardwareMat);
+      finial.position.set(sx, 0.92, 2.75);
+      soundRigGroup.add(finial);
     });
-
-    // Gold Corner Bumper Brackets & Bass-Reflex Ports on Wing Cabinets
-    [-0.95, 0.95].forEach((cx) => {
-      const cornerBracket = createHiFiMesh(new THREE.BoxGeometry(0.24, 0.24, 0.12), 0xf5b942, 0.025);
-      cornerBracket.position.set(side * 2.95 + cx, 1.42, 1.24);
-      soundRigGroup.add(cornerBracket);
-    });
+    const ropePts = [];
+    for (let r = 0; r <= 10; r++) {
+      const u = r / 10;
+      ropePts.push(new THREE.Vector3(THREE.MathUtils.lerp(sxA, sxB, u), 0.80 - Math.sin(u * Math.PI) * 0.22, 2.75));
+    }
+    const ropeGeo = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(ropePts), 12, 0.028, 8, false);
+    soundRigGroup.add(new THREE.Mesh(ropeGeo, velvetRopeMat));
   });
 
-  // 10. Pro DJ Mixer Crossfader Deck & Stage Monitor Wedges on Front Lip
-  const mixerBox = createHiFiMesh(new THREE.BoxGeometry(0.62, 0.11, 0.56), 0x14121d, 0.03);
-  mixerBox.position.set(0, 2.06, 1.46);
-  soundRigGroup.add(mixerBox);
-
-  [-0.18, 0, 0.18].forEach((fx) => {
-    const fader = createHiFiMesh(new THREE.BoxGeometry(0.06, 0.03, 0.14), 0xf5b942, 0.015);
-    fader.position.set(fx, 2.13, 1.54);
-    soundRigGroup.add(fader);
-  });
-
-  [-2.65, -1.25, 1.25, 2.65].forEach((mx) => {
-    const monWedge = createHiFiMesh(new THREE.BoxGeometry(0.76, 0.36, 0.52), 0x161424, 0.035);
-    monWedge.position.set(mx, 0.95, 1.85);
+  // 8. Brushed-Steel Stage Monitor Wedges Flanking the Front Stage Apron
+  [-3.05, 3.05].forEach((mx) => {
+    const monWedge = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.34, 0.50), stageDarkSteelMat);
+    monWedge.position.set(mx, 0.22, 2.66);
     monWedge.rotation.x = -0.38;
+    monWedge.castShadow = true;
     soundRigGroup.add(monWedge);
 
-    const monTrim = createHiFiMesh(new THREE.BoxGeometry(0.66, 0.26, 0.04), 0x2c2844, 0.02);
-    monTrim.position.set(0, 0.04, 0.25);
-    monWedge.add(monTrim);
+    const monGrille = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.24, 0.03), stageDarkCabinetMat);
+    monGrille.position.set(0, 0.03, 0.25);
+    monWedge.add(monGrille);
   });
 
-  // 11. Overhead Concert Lighting Box-Truss & 6 Sweeping Volumetric Spotlight Cones & Floor Pools
-  const topTruss = createHiFiMesh(new THREE.BoxGeometry(8.8, 0.28, 0.32), 0x2c3246, 0.035);
-  topTruss.position.set(0, 6.82, 0.95);
-  soundRigGroup.add(topTruss);
+  // 9. Twin Hero Blender 4.5 `kronos_truss_speaker_tower.glb` Flanking Main Stage PA Towers
+  const stageTrussTowers = [
+    createKronosTrussTowerInstance({
+      name: 'stage_truss_tower_left',
+      position: [-5.45, 0.0, 0.95],
+      rotationY: 0.24,
+      scale: 1.0,
+      beamColorHex: 0x24e5ff,
+      phaseOffset: 0.4,
+      beamIntensity: 0.16,
+      castShadow: true
+    }),
+    createKronosTrussTowerInstance({
+      name: 'stage_truss_tower_right',
+      position: [5.45, 0.0, 0.95],
+      rotationY: -0.24,
+      scale: 1.0,
+      beamColorHex: 0xffcf40,
+      phaseOffset: 2.1,
+      beamIntensity: 0.16,
+      castShadow: true
+    })
+  ];
+  stageTrussTowers.forEach((t) => soundRigGroup.add(t.group));
 
-  [-1, 1].forEach((side) => {
-    const trussPillar = createHiFiMesh(new THREE.BoxGeometry(0.24, 2.15, 0.24), 0x2c3246, 0.035);
-    trussPillar.position.set(side * 4.15, 5.75, 0.95);
-    soundRigGroup.add(trussPillar);
+  // 10. Overhead Sculpted Open Box-Truss Lighting Bridge Connecting the Twin 7.5m PA Towers
+  // Seated at y = 7.36 so KRONOS BEATS marquee below is 100% unobstructed from elevated Orbit View!
+  const trussBridgeGroup = new THREE.Group();
+  trussBridgeGroup.position.set(0, 7.36, 1.05);
+  soundRigGroup.add(trussBridgeGroup);
+
+  const trussSpan = 10.6;
+  const chordGeo = new THREE.CylinderGeometry(0.036, 0.036, trussSpan, 8);
+  chordGeo.rotateZ(Math.PI / 2);
+  [
+    [-0.18, -0.18],
+    [ 0.18, -0.18],
+    [-0.18,  0.18],
+    [ 0.18,  0.18]
+  ].forEach(([cy, cz]) => {
+    const chord = new THREE.Mesh(chordGeo, stageTrimAluminumMat);
+    chord.position.set(0, cy, cz);
+    trussBridgeGroup.add(chord);
   });
+  // Diagonal aluminum cross-bracing along the overhead box-truss
+  const braceGeo = new THREE.CylinderGeometry(0.016, 0.016, 0.52, 6);
+  for (let bx = -4.9; bx <= 4.9; bx += 0.54) {
+    [-0.18, 0.18].forEach((cz) => {
+      const diag = new THREE.Mesh(braceGeo, stageTrimAluminumMat);
+      diag.position.set(bx, 0, cz);
+      diag.rotation.z = ((Math.round(bx * 2) & 1) === 0 ? 1 : -1) * 0.78;
+      trussBridgeGroup.add(diag);
+    });
+    const vert = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.36, 6), stageTrimAluminumMat);
+    vert.position.set(bx, 0, 0.18);
+    trussBridgeGroup.add(vert);
+  }
 
-  const spotColors = [0xffd54f, 0xff2a85, 0x00f0ff, 0x00f0ff, 0x2979ff, 0xff2a85];
+  // 11. 6 Sweeping Volumetric Stage Spotlight Cones & Floor Pools
+  const spotColors = [0xffcf40, 0xff2a85, 0x24e5ff, 0x24e5ff, 0xffcf40, 0xff2a85];
   const VOL_CONE_LEN = 11.4;
   // Cylinder apex (r=0.16, uv.y=1) placed at z=0 (can lens), expanding to r=1.62 (uv.y=0) at z=VOL_CONE_LEN
   const volConeGeo = new THREE.CylinderGeometry(0.16, 1.62, VOL_CONE_LEN, 28, 1, true);
@@ -2665,15 +3163,15 @@ export function buildBoomboxStage(scene) {
     const canGroup = new THREE.Group();
     canGroup.name = `stage_spotlight_head_${sIdx}`;
     canGroup.rotation.order = 'YXZ';
-    canGroup.position.set(sx, 6.62, 1.08);
-    const basePitch = 0.60 + (sIdx % 2) * 0.09;
+    canGroup.position.set(sx, 7.08, 1.15);
+    const basePitch = 0.62 + (sIdx % 2) * 0.08;
     const baseYaw = -sx * 0.095;
     canGroup.rotation.x = basePitch;
     canGroup.rotation.y = baseYaw;
     soundRigGroup.add(canGroup);
     spotlightCanGroups.push(canGroup);
 
-    const canBody = createHiFiMesh(new THREE.CylinderGeometry(0.14, 0.18, 0.38, 12), 0x141622, 0.03);
+    const canBody = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.18, 0.38, 12), stageDarkSteelMat);
     canBody.rotation.x = Math.PI / 2;
     canGroup.add(canBody);
 
@@ -2749,17 +3247,17 @@ export function buildBoomboxStage(scene) {
 
   // 11B. GPU-Instanced Beat-Reactive Pyrotechnic Spark Bursts (Single InstancedMesh Draw Call)
   const PYRO_EMITTERS = [
-    { x: -3.72, y: 1.42, z: 1.56, dirX: -0.28, dirY: 1.35, dirZ: 0.30 }, // Front Left Stage Edge
-    { x:  3.72, y: 1.42, z: 1.56, dirX:  0.28, dirY: 1.35, dirZ: 0.30 }, // Front Right Stage Edge
-    { x: -1.96, y: 2.12, z: 1.58, dirX: -0.16, dirY: 1.42, dirZ: 0.32 }, // Left Booth Flank
-    { x:  1.96, y: 2.12, z: 1.58, dirX:  0.16, dirY: 1.42, dirZ: 0.32 }, // Right Booth Flank
-    { x: -3.20, y: 4.92, z: 0.96, dirX: -0.38, dirY: 1.25, dirZ: 0.26 }, // Upper Left Speaker Wing
-    { x:  3.20, y: 4.92, z: 0.96, dirX:  0.38, dirY: 1.25, dirZ: 0.26 }  // Upper Right Speaker Wing
+    { x: -3.95, y: 0.96, z: 2.18, dirX: -0.28, dirY: 1.35, dirZ: 0.30 }, // Front Left Riser Edge
+    { x:  3.95, y: 0.96, z: 2.18, dirX:  0.28, dirY: 1.35, dirZ: 0.30 }, // Front Right Riser Edge
+    { x: -2.28, y: 0.96, z: 2.18, dirX: -0.16, dirY: 1.42, dirZ: 0.32 }, // Left DJ Booth Flank
+    { x:  2.28, y: 0.96, z: 2.18, dirX:  0.16, dirY: 1.42, dirZ: 0.32 }, // Right DJ Booth Flank
+    { x: -3.40, y: 4.55, z: 0.68, dirX: -0.38, dirY: 1.25, dirZ: 0.26 }, // Upper Left Sub Wing
+    { x:  3.40, y: 4.55, z: 0.68, dirX:  0.38, dirY: 1.25, dirZ: 0.26 }  // Upper Right Sub Wing
   ];
 
-  // Physical stage pyro mortar nozzles (merged cleanly as static geometry)
+  // Physical stage pyro mortar nozzles (brushed steel)
   PYRO_EMITTERS.forEach((em) => {
-    const nozzle = createHiFiMesh(new THREE.CylinderGeometry(0.085, 0.11, 0.24, 10), 0x262a38, 0.025);
+    const nozzle = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.11, 0.24, 10), stageDarkSteelMat);
     nozzle.position.set(em.x, em.y - 0.08, em.z);
     nozzle.rotation.z = -em.dirX * 0.35;
     nozzle.rotation.x = em.dirZ * 0.30;
@@ -2767,7 +3265,7 @@ export function buildBoomboxStage(scene) {
 
     const muzzleRing = new THREE.Mesh(
       new THREE.TorusGeometry(0.085, 0.018, 6, 12),
-      new THREE.MeshBasicMaterial({ color: 0xffb830 })
+      stageGoldHardwareMat
     );
     muzzleRing.rotation.x = Math.PI / 2;
     muzzleRing.position.set(0, 0.12, 0);
@@ -3023,9 +3521,9 @@ export function buildBoomboxStage(scene) {
       // Analytical ray intersection of sweeping spotlight cone onto floor y = 0.028 (zero allocations)
       const sinP = Math.max(0.22, Math.sin(pitch));
       const cosP = Math.cos(pitch);
-      const distToFloor = (6.62 - 0.028) / sinP;
+      const distToFloor = (7.08 - 0.028) / sinP;
       const hitX = sp.sx + cosP * Math.sin(yaw) * distToFloor;
-      const hitZ = 1.08 + cosP * Math.cos(yaw) * distToFloor;
+      const hitZ = 1.15 + cosP * Math.cos(yaw) * distToFloor;
 
       sp.poolMesh.position.set(hitX, 0.028, hitZ);
       const poolScale = 0.94 + bp * 0.26 + fever * 0.28;
@@ -3043,14 +3541,29 @@ export function buildBoomboxStage(scene) {
       const u = sp.coneMat.uniforms;
       u.uColor.value.copy(_spotScratchCol);
       u.uAccentColor.value.copy((i & 1) === 0 ? _feverGoldCol : _feverPinkCol);
-      u.uIntensity.value = (0.31 + 0.07 * strobe) * (reducedMotion ? 0.85 : 1.0);
+      u.uIntensity.value = (0.20 + 0.06 * strobe) * (reducedMotion ? 0.85 : 1.0);
       u.uBeatPulse.value = reducedMotion ? bp * 0.25 : bp;
       u.uFever.value = fever;
       u.uTime.value = t;
 
       sp.lensMat.color.copy(_spotScratchCol);
       sp.poolMat.color.copy(_spotScratchCol);
-      sp.poolMat.opacity = Math.min(0.45, (0.20 + bp * 0.15 + fever * 0.14) * strobe);
+      sp.poolMat.opacity = Math.min(0.34, (0.14 + bp * 0.12 + fever * 0.10) * strobe);
+    }
+
+    // Sync twin hero stage PA truss towers (moving-head lenses, neon strips, volumetric beams)
+    for (let i = 0; i < stageTrussTowers.length; i++) {
+      stageTrussTowers[i].update(t, bp, bass, strobeColorA, strobeColorB, strobe, fever, reducedMotion);
+    }
+
+    // Pulse sculpted DJ booth gold/cyan EQ bars & deck LED rings cleanly on the music beat!
+    const goldPulse = (1.18 + bp * 0.78 + Math.min(0.65, (bass || 0) * 0.52) + fever * 0.42) * Math.min(1.22, strobe);
+    const cyanPulse = (1.12 + bp * 0.72 + fever * 0.48) * Math.min(1.22, strobe);
+    for (let i = 0; i < boothGoldMats.length; i++) {
+      boothGoldMats[i].emissiveIntensity = goldPulse;
+    }
+    for (let i = 0; i < boothCyanMats.length; i++) {
+      boothCyanMats[i].emissiveIntensity = cyanPulse;
     }
   }
 
@@ -3081,11 +3594,11 @@ export function buildBoomboxStage(scene) {
     soundRigGroup.add(wingContactShadow);
   });
 
-  // Stage road equipment flight cases on stage wings
-  [-3.8, 3.8].forEach((fx) => {
-    const stageCase = createFlightCase(0.9, 0.7, 0.7, 0x181820, 'KRONOS SOUND');
-    stageCase.position.set(fx, 0.35, 1.8);
-    stageCase.rotation.y = fx > 0 ? -0.2 : 0.2;
+  // Stage road equipment flight cases on stage flanks (upgraded brushed-metal PBR)
+  [-4.15, 4.15].forEach((fx) => {
+    const stageCase = createFlightCase(0.9, 0.7, 0.7, 0x343a46, 'KRONOS SOUND');
+    stageCase.position.set(fx, 0.35, 2.22);
+    stageCase.rotation.y = fx > 0 ? -0.22 : 0.22;
     soundRigGroup.add(stageCase);
   });
 
@@ -3294,11 +3807,15 @@ export function buildBoomboxStage(scene) {
   brassHorns.forEach(({ hGroup }) => mergeStaticGroupMeshes(hGroup));
 
   const preservedStageSet = new Set([
+    djBoothAnchor,
+    ...stageTrussTowers.map((t) => t.group),
     ...turntablePlatters,
     ...wooferCones,
     ...brassHorns.map((h) => h.hGroup),
     ...spotlightCanGroups,
     ...spotlightFloorPools,
+    lowerLedStrip,
+    upperLedStrip,
     pyroSparkMesh,
     eqScreen,
     vuPanel,
@@ -3308,6 +3825,10 @@ export function buildBoomboxStage(scene) {
 
   return {
     soundRigGroup,
+    djAnchor,
+    djBoothAnchor,
+    djBoothReadyPromise,
+    stageTrussTowers,
     leftWingTower,
     rightWingTower,
     wooferCones,

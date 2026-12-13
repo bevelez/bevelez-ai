@@ -995,7 +995,10 @@ export function buildInstancedArenaCrowd(scene, configs) {
     if (role === 'fixed' || origMat.isShaderMaterial) return origMat;
     const key = origMat.uuid + '_' + role;
     if (whiteMatCache.has(key)) return whiteMatCache.get(key);
-    const whiteMat = createCelMaterial(0xffffff, origMat.map || null, origMat.emissive ? origMat.emissive.getHex() : 0x000000);
+    const whiteMat = createCelMaterial(0xffffff, origMat.map || null, origMat.emissive ? origMat.emissive.getHex() : 0x000000, {
+      creviceAO: true,
+      rimIntensity: role === 'skin' ? 0.24 : 0.36
+    });
     whiteMatCache.set(key, whiteMat);
     return whiteMat;
   }

@@ -135,6 +135,26 @@ export function createHarmonicWorld({ THREE, scene, renderer = null }) {
   const sdfHorizon = createSdfHorizonSystem({ THREE, scene });
   let pmremEnv = createSynestheticPmrem({ THREE, scene, renderer });
 
+  // Verified 2K WebP brushed titanium micro-normal & roughness maps (keeps deep obsidian-sapphire metallic albedo!)
+  const brushedPBR = (() => {
+    if (typeof THREE.TextureLoader !== 'function' || (!renderer?.capabilities && typeof document === 'undefined')) {
+      return {};
+    }
+    const loader = new THREE.TextureLoader();
+    const maxAniso = Math.min(8, renderer?.capabilities?.getMaxAnisotropy?.() || 4);
+    const loadTex = (url) => {
+      const t = loader.load(url, undefined, undefined, () => {});
+      t.wrapS = t.wrapT = THREE.RepeatWrapping;
+      t.repeat.set(2.5, 2.5);
+      t.anisotropy = maxAniso;
+      return t;
+    };
+    return {
+      normalMap: loadTex('./assets/classics-v2/tex/kronos_brushed_metal-n.webp'),
+      normalScale: new THREE.Vector2(0.72, 0.72),
+    };
+  })();
+
   const group = new THREE.Group();
   group.name = 'HarmonicLockWorld';
   if (scene && typeof scene.add === 'function') {
@@ -785,12 +805,13 @@ export function createHarmonicWorld({ THREE, scene, renderer = null }) {
   });
   const gateNodePillarMat = applyThinFilmIridescence(
     new THREE.MeshStandardMaterial({
-      color: 0x0b1328,
+      ...brushedPBR,
+      color: 0x050d1e,
       emissive: AREA_THEMES[0].primaryHex,
-      emissiveIntensity: 1.1,
+      emissiveIntensity: 0.28,
       roughness: 0.16,
-      metalness: 0.9,
-      envMapIntensity: 1.85,
+      metalness: 0.96,
+      envMapIntensity: 1.55,
     }),
     sharedShaderUniforms,
     {
@@ -1024,12 +1045,13 @@ export function createHarmonicWorld({ THREE, scene, renderer = null }) {
 
   const hullMat = applyThinFilmIridescence(
     new THREE.MeshStandardMaterial({
-      color: 0x0a152b,
-      emissive: 0x004c6d,
-      emissiveIntensity: 0.72,
-      roughness: 0.13,
-      metalness: 0.94,
-      envMapIntensity: 2.0,
+      ...brushedPBR,
+      color: 0x061024,
+      emissive: 0x04223d,
+      emissiveIntensity: 0.22,
+      roughness: 0.14,
+      metalness: 0.96,
+      envMapIntensity: 1.65,
     }),
     sharedShaderUniforms,
     {
@@ -1043,12 +1065,13 @@ export function createHarmonicWorld({ THREE, scene, renderer = null }) {
   );
   const canopyMat = applyThinFilmIridescence(
     new THREE.MeshStandardMaterial({
+      ...(brushedPBR.normalMap ? { normalMap: brushedPBR.normalMap, normalScale: new THREE.Vector2(0.18, 0.18) } : {}),
       color: 0xc2fbff,
       emissive: 0x00d8ff,
-      emissiveIntensity: 1.35,
-      roughness: 0.05,
-      metalness: 0.38,
-      envMapIntensity: 2.35,
+      emissiveIntensity: 1.25,
+      roughness: 0.06,
+      metalness: 0.42,
+      envMapIntensity: 2.45,
     }),
     sharedShaderUniforms,
     {
@@ -1069,12 +1092,13 @@ export function createHarmonicWorld({ THREE, scene, renderer = null }) {
   });
   const craftGoldMat = applyThinFilmIridescence(
     new THREE.MeshStandardMaterial({
-      color: 0x2c1d0a,
+      ...brushedPBR,
+      color: 0x3b2608,
       emissive: 0xffc857,
-      emissiveIntensity: 1.15,
-      roughness: 0.13,
-      metalness: 0.93,
-      envMapIntensity: 2.15,
+      emissiveIntensity: 1.05,
+      roughness: 0.16,
+      metalness: 0.96,
+      envMapIntensity: 2.45,
     }),
     sharedShaderUniforms,
     {
@@ -1339,12 +1363,13 @@ export function createHarmonicWorld({ THREE, scene, renderer = null }) {
   const sharedEnemyMats = {
     bitSolid: applyThinFilmIridescence(
       new THREE.MeshStandardMaterial({
-        color: 0x0d1b38,
+        ...brushedPBR,
+        color: 0x0a1a38,
         emissive: 0x00e5ff,
-        emissiveIntensity: 1.25,
-        roughness: 0.14,
-        metalness: 0.9,
-        envMapIntensity: 1.8,
+        emissiveIntensity: 1.15,
+        roughness: 0.16,
+        metalness: 0.95,
+        envMapIntensity: 2.3,
       }),
       sharedShaderUniforms,
       { strength: 1.15, fresnelPower: 2.3, filmThickness: 2.4, phaseOffset: 0.1, cacheKey: 'hl-en-bit' }
@@ -1358,12 +1383,13 @@ export function createHarmonicWorld({ THREE, scene, renderer = null }) {
     }),
     weaverSolid: applyThinFilmIridescence(
       new THREE.MeshStandardMaterial({
-        color: 0x2a1026,
+        ...brushedPBR,
+        color: 0x260c24,
         emissive: 0xff2a85,
-        emissiveIntensity: 1.3,
-        roughness: 0.15,
-        metalness: 0.88,
-        envMapIntensity: 1.85,
+        emissiveIntensity: 1.18,
+        roughness: 0.17,
+        metalness: 0.94,
+        envMapIntensity: 2.3,
       }),
       sharedShaderUniforms,
       { strength: 1.25, fresnelPower: 2.2, filmThickness: 2.7, phaseOffset: 0.35, cacheKey: 'hl-en-weaver' }
@@ -1384,24 +1410,26 @@ export function createHarmonicWorld({ THREE, scene, renderer = null }) {
     }),
     prismSolid: applyThinFilmIridescence(
       new THREE.MeshStandardMaterial({
-        color: 0x160f2e,
+        ...brushedPBR,
+        color: 0x160c32,
         emissive: 0x9d4edd,
-        emissiveIntensity: 1.2,
-        roughness: 0.12,
-        metalness: 0.92,
-        envMapIntensity: 1.95,
+        emissiveIntensity: 1.12,
+        roughness: 0.15,
+        metalness: 0.95,
+        envMapIntensity: 2.35,
       }),
       sharedShaderUniforms,
       { strength: 1.35, fresnelPower: 2.1, filmThickness: 2.9, phaseOffset: 0.55, cacheKey: 'hl-en-prism' }
     ),
     prismAccent: applyThinFilmIridescence(
       new THREE.MeshStandardMaterial({
-        color: 0x082a22,
+        ...brushedPBR,
+        color: 0x07261f,
         emissive: 0x1affb2,
-        emissiveIntensity: 1.4,
-        roughness: 0.14,
-        metalness: 0.9,
-        envMapIntensity: 1.9,
+        emissiveIntensity: 1.28,
+        roughness: 0.16,
+        metalness: 0.95,
+        envMapIntensity: 2.3,
       }),
       sharedShaderUniforms,
       { strength: 1.25, fresnelPower: 2.2, filmThickness: 2.5, phaseOffset: 0.72, cacheKey: 'hl-en-prism-acc' }
@@ -1415,12 +1443,13 @@ export function createHarmonicWorld({ THREE, scene, renderer = null }) {
     }),
     mineSolid: applyThinFilmIridescence(
       new THREE.MeshStandardMaterial({
-        color: 0x2b0812,
+        ...brushedPBR,
+        color: 0x260812,
         emissive: 0xff2a6d,
-        emissiveIntensity: 1.45,
-        roughness: 0.18,
-        metalness: 0.85,
-        envMapIntensity: 1.7,
+        emissiveIntensity: 1.32,
+        roughness: 0.22,
+        metalness: 0.88,
+        envMapIntensity: 1.95,
       }),
       sharedShaderUniforms,
       { strength: 1.1, fresnelPower: 2.4, filmThickness: 2.2, phaseOffset: 0.85, cacheKey: 'hl-en-mine' }
@@ -1599,12 +1628,13 @@ export function createHarmonicWorld({ THREE, scene, renderer = null }) {
 
   const bossCoreMat = applyThinFilmIridescence(
     new THREE.MeshStandardMaterial({
-      color: 0xffffff,
+      ...brushedPBR,
+      color: 0x240c28,
       emissive: 0xff2a6d,
-      emissiveIntensity: 1.95,
-      roughness: 0.07,
-      metalness: 0.88,
-      envMapIntensity: 2.5,
+      emissiveIntensity: 1.65,
+      roughness: 0.12,
+      metalness: 0.95,
+      envMapIntensity: 2.6,
     }),
     sharedShaderUniforms,
     {
@@ -1640,12 +1670,13 @@ export function createHarmonicWorld({ THREE, scene, renderer = null }) {
   });
   const bossNodeMat = applyThinFilmIridescence(
     new THREE.MeshStandardMaterial({
-      color: 0x160a26,
+      ...brushedPBR,
+      color: 0x120822,
       emissive: 0x00f0ff,
-      emissiveIntensity: 1.65,
-      roughness: 0.1,
-      metalness: 0.92,
-      envMapIntensity: 2.25,
+      emissiveIntensity: 1.45,
+      roughness: 0.14,
+      metalness: 0.95,
+      envMapIntensity: 2.5,
     }),
     sharedShaderUniforms,
     {

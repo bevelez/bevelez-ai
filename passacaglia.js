@@ -15,6 +15,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { Reflector } from 'three/addons/objects/Reflector.js';
 
@@ -628,15 +629,151 @@ const composer = new EffectComposer(renderer, composerTarget);
 composer.setPixelRatio(cappedDpr);
 composer.setSize(window.innerWidth, window.innerHeight);
 composer.addPass(new RenderPass(scene, camera));
-const bloomScale = isMobileDevice ? 0.5 : 0.75;
+const bloomScale = isMobileDevice ? 0.5 : 1.0;
 const bloomPass = new UnrealBloomPass(
   new THREE.Vector2(Math.floor(window.innerWidth * bloomScale), Math.floor(window.innerHeight * bloomScale)),
-  0.32,
-  0.36,
-  0.82
+  0.19,
+  0.28,
+  0.98
 );
 composer.addPass(bloomPass);
 composer.addPass(new OutputPass());
+
+// Post-ACESFilmic Afterlight Clamped Unsharp Mask Clarity Pass (zero low-res haze, zero ringing)
+const PassacagliaClarityShader = {
+  name: 'PassacagliaClarityShader',
+  uniforms: {
+    tDiffuse: { value: null },
+    uResolution: { value: new THREE.Vector2(window.innerWidth * cappedDpr, window.innerHeight * cappedDpr) },
+    uSharpness: { value: 0.88 }
+  },
+  vertexShader: /* glsl */`
+    varying vec2 vUv;
+    void main() {
+      vUv = uv;
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+    }
+  `,
+  fragmentShader: /* glsl */`
+    precision highp float;
+    uniform sampler2D tDiffuse;
+    uniform vec2 uResolution;
+    uniform float uSharpness;
+    varying vec2 vUv;
+    void main() {
+      vec2 px = 1.0 / max(uResolution, vec2(1.0));
+      vec3 c = texture2D(tDiffuse, vUv).rgb;
+      if (uSharpness > 0.001) {
+        vec3 blur =
+          c * 0.25 +
+          (texture2D(tDiffuse, vUv + vec2( px.x,  0.0)).rgb +
+           texture2D(tDiffuse, vUv + vec2(-px.x,  0.0)).rgb +
+           texture2D(tDiffuse, vUv + vec2( 0.0,  px.y)).rgb +
+           texture2D(tDiffuse, vUv + vec2( 0.0, -px.y)).rgb) * 0.125 +
+          (texture2D(tDiffuse, vUv + vec2( px.x,  px.y)).rgb +
+           texture2D(tDiffuse, vUv + vec2(-px.x,  px.y)).rgb +
+           texture2D(tDiffuse, vUv + vec2( px.x, -px.y)).rgb +
+           texture2D(tDiffuse, vUv + vec2(-px.x, -px.y)).rgb) * 0.0625;
+        vec3 detail = (c - blur) * uSharpness;
+        c = clamp(c + clamp(detail, -0.18 * c, 0.24 * c), 0.0, 1.0);
+      }
+      gl_FragColor = vec4(c, 1.0);
+    }
+  `
+};
+const clarityPass = new ShaderPass(PassacagliaClarityShader);
+composer.addPass(clarityPass);
+
+// Nocturnal Studio PMREM Environment + Subtle Rim Lights for Jewel-Like Metallic Sheen
+{
+  const pmremGen = new THREE.PMREMGenerator(renderer);
+  const envScene = new THREE.Scene();
+  const envDome = new THREE.Mesh(
+    new THREE.SphereGeometry(20, 32, 16),
+    new THREE.ShaderMaterial({
+      side: THREE.BackSide,
+      depthWrite: false,
+      vertexShader: /* glsl */`
+        varying vec3 vDir;
+        void main() {
+          vDir = normalize(position);
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }
+      `,
+      fragmentShader: /* glsl */`
+        varying vec3 vDir;
+        void main() {
+          vec3 d = normalize(vDir);
+          float az = atan(d.z, d.x);
+          float elev = d.y;
+          vec3 col = mix(vec3(0.015, 0.035, 0.085), vec3(0.04, 0.09, 0.20), 0.5 + 0.5 * elev);
+          // Crisp cyan-sapphire & antique-gold studio strip specular reflectors
+          float stripA = pow(max(0.0, cos(az * 4.0 + 0.4)), 24.0) * smoothstep(-0.2, 0.8, elev);
+          float stripB = pow(max(0.0, cos(az * 3.0 - elev * 6.0)), 28.0);
+          float horizon = exp(-abs(elev) * 10.0);
+          col += vec3(0.45, 0.85, 1.25) * stripA * 3.0;
+          col += vec3(1.15, 0.88, 0.48) * stripB * 2.4;
+          col += vec3(0.32, 0.65, 1.05) * horizon * 1.4;
+          gl_FragColor = vec4(col, 1.0);
+        }
+      `
+    })
+  );
+  envScene.add(envDome);
+  const envRt = pmremGen.fromScene(envScene, 0.035);
+  scene.environment = envRt.texture;
+  envDome.geometry.dispose();
+  envDome.material.dispose();
+  pmremGen.dispose();
+
+  const keyRim = new THREE.DirectionalLight(0x9edbff, 1.6);
+  keyRim.position.set(4.5, 6.5, 5.0);
+  const goldRim = new THREE.DirectionalLight(0xffcf82, 1.15);
+  goldRim.position.set(-5.0, 3.8, -4.0);
+  const ambFill = new THREE.AmbientLight(0x162b52, 0.7);
+  scene.add(keyRim, goldRim, ambFill);
+}
+
+// Verified 2K WebP Brushed Metal PBR Maps (kronos_brushed_metal)
+const passTexLoader = new THREE.TextureLoader();
+const maxAniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+function makeNeutralDataTex(r, g, b, a = 255) {
+  const dt = new THREE.DataTexture(new Uint8Array([r, g, b, a]), 1, 1, THREE.RGBAFormat);
+  dt.needsUpdate = true;
+  return dt;
+}
+function loadPassPbr(url, srgb, rx = 1, ry = 1, onLoad = null) {
+  const t = passTexLoader.load(url, (loaded) => {
+    loaded.needsUpdate = true;
+    if (onLoad) onLoad(loaded);
+  });
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(rx, ry);
+  t.anisotropy = maxAniso;
+  if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+const brushedMetalAlbedo = loadPassPbr('./assets/classics-v2/tex/kronos_brushed_metal.webp', true, 12, 2);
+const brushedMetalNormal = loadPassPbr('./assets/classics-v2/tex/kronos_brushed_metal-n.webp', false, 12, 2);
+const brushedMetalRough = loadPassPbr('./assets/classics-v2/tex/kronos_brushed_metal-r.webp', false, 12, 2);
+const floorMicroNormalFallback = makeNeutralDataTex(128, 128, 255, 255);
+const floorMicroRoughFallback = makeNeutralDataTex(205, 205, 205, 255);
+let floorMicroNormalLoaded = null;
+let floorMicroRoughLoaded = null;
+loadPassPbr('./assets/classics-v2/tex/kronos_brushed_metal-n.webp', false, 1, 1, (tex) => {
+  floorMicroNormalLoaded = tex;
+  if (ObsidianMirrorShader?.uniforms?.tMicroNormal) ObsidianMirrorShader.uniforms.tMicroNormal.value = tex;
+  if (typeof mirrorFloor !== 'undefined' && mirrorFloor?.material?.uniforms?.tMicroNormal) {
+    mirrorFloor.material.uniforms.tMicroNormal.value = tex;
+  }
+});
+loadPassPbr('./assets/classics-v2/tex/kronos_brushed_metal-r.webp', false, 1, 1, (tex) => {
+  floorMicroRoughLoaded = tex;
+  if (ObsidianMirrorShader?.uniforms?.tMicroRough) ObsidianMirrorShader.uniforms.tMicroRough.value = tex;
+  if (typeof mirrorFloor !== 'undefined' && mirrorFloor?.material?.uniforms?.tMicroRough) {
+    mirrorFloor.material.uniforms.tMicroRough.value = tex;
+  }
+});
 
 // Deep Volumetric Nocturnal Nebula & Celestial Aurora Backdrop Shader Dome
 const nebulaDomeMat = new THREE.ShaderMaterial({
@@ -818,6 +955,8 @@ const ObsidianMirrorShader = {
     color: { value: null },
     tDiffuse: { value: null },
     textureMatrix: { value: null },
+    tMicroNormal: { value: floorMicroNormalLoaded || floorMicroNormalFallback },
+    tMicroRough: { value: floorMicroRoughLoaded || floorMicroRoughFallback },
     uTime: { value: 0 },
     uEnergy: { value: 0.22 },
     uLensBlend: { value: 0.0 },
@@ -837,6 +976,8 @@ const ObsidianMirrorShader = {
   fragmentShader: /* glsl */`
     uniform vec3 color;
     uniform sampler2D tDiffuse;
+    uniform sampler2D tMicroNormal;
+    uniform sampler2D tMicroRough;
     uniform float uTime;
     uniform float uEnergy;
     uniform float uLensBlend;
@@ -877,6 +1018,8 @@ const ObsidianMirrorShader = {
 
       float slate = slateFbm(xz * 1.65);
       float microGrain = vnoise(xz * 14.0);
+      vec2 microN = texture2D(tMicroNormal, xz * 0.42).xy * 2.0 - 1.0;
+      float microR = texture2D(tMicroRough, xz * 0.42).g;
       float wetPool = smoothstep(0.26, 0.72, slateFbm(xz * 0.42 + vec2(1.7, -2.3)));
 
       float rippleWave = sin(r * 7.5 - uTime * 1.45) * exp(-r * 0.48) * (0.0045 + uEnergy * 0.0055);
@@ -885,14 +1028,14 @@ const ObsidianMirrorShader = {
       float eps = 0.06;
       float sX = slateFbm((xz + vec2(eps, 0.0)) * 1.65) - slate;
       float sZ = slateFbm((xz + vec2(0.0, eps)) * 1.65) - slate;
-      float roughAmount = mix(0.012, 0.0035, wetPool);
-      vec2 distort = vec2(sX, sZ) * roughAmount * 12.0 + radialDir * rippleWave;
+      float roughAmount = mix(0.011, 0.0028, wetPool) * (0.75 + 0.50 * microR);
+      vec2 distort = (vec2(sX, sZ) * 12.0 + microN * 0.28) * roughAmount + radialDir * rippleWave;
 
       vec4 projUv = vUv;
       projUv.xy += distort * projUv.w;
 
-      // 5-tap micro-roughness reflection blur (razor-crisp glossy wet pools, subtly satin dark slate)
-      vec2 blurRad = vec2(mix(0.0042, 0.0012, wetPool)) * projUv.w;
+      // 5-tap micro-roughness reflection blur (razor-crisp glossy wet pools, finely brushed obsidian)
+      vec2 blurRad = vec2(mix(0.0034, 0.0009, wetPool)) * projUv.w;
       vec3 refl = texture2DProj(tDiffuse, projUv).rgb * 0.44;
       refl += texture2DProj(tDiffuse, projUv + vec4( blurRad.x,  blurRad.y, 0.0, 0.0)).rgb * 0.14;
       refl += texture2DProj(tDiffuse, projUv + vec4(-blurRad.x,  blurRad.y, 0.0, 0.0)).rgb * 0.14;
@@ -925,7 +1068,7 @@ const ObsidianMirrorShader = {
 };
 
 const mirrorFloorGeo = new THREE.CircleGeometry(14.0, 96);
-const mirrorScale = isMobileDevice ? 0.35 : 0.5;
+const mirrorScale = isMobileDevice ? 0.45 : 0.75;
 const mirrorFloor = new Reflector(mirrorFloorGeo, {
   clipBias: 0.003,
   textureWidth: Math.max(128, Math.floor(window.innerWidth * mirrorScale * cappedDpr)),
@@ -939,6 +1082,76 @@ mirrorFloor.material.transparent = true;
 mirrorFloor.material.depthWrite = false;
 mirrorFloor.renderOrder = -2;
 scene.add(mirrorFloor);
+
+// Sculpted Machined Brushed-Titanium & Antique-Gold Astrolabe Compass Plinth Ring
+{
+  const astrolabeGroup = new THREE.Group();
+  astrolabeGroup.position.set(0, FLOOR_Y - 0.008, 0);
+
+  const brushedTitaniumMat = new THREE.MeshStandardMaterial({
+    color: 0x3b4e72,
+    map: brushedMetalAlbedo,
+    normalMap: brushedMetalNormal,
+    normalScale: new THREE.Vector2(0.65, 0.65),
+    roughnessMap: brushedMetalRough,
+    roughness: 0.22,
+    metalness: 0.94,
+    envMapIntensity: 2.25
+  });
+  const antiqueGoldMat = new THREE.MeshStandardMaterial({
+    color: 0xdcb466,
+    map: brushedMetalAlbedo,
+    normalMap: brushedMetalNormal,
+    normalScale: new THREE.Vector2(0.45, 0.45),
+    roughnessMap: brushedMetalRough,
+    roughness: 0.20,
+    metalness: 0.96,
+    emissive: new THREE.Color(0x2e1e08),
+    emissiveIntensity: 0.28,
+    envMapIntensity: 2.4
+  });
+
+  const outerBezel = new THREE.Mesh(
+    new THREE.TorusGeometry(FLOOR_RADIUS, 0.026, 16, 128),
+    brushedTitaniumMat
+  );
+  outerBezel.rotation.x = Math.PI / 2;
+  outerBezel.scale.set(1, 1, 0.42);
+  astrolabeGroup.add(outerBezel);
+
+  const goldInlay = new THREE.Mesh(
+    new THREE.TorusGeometry(FLOOR_RADIUS - 0.055, 0.009, 12, 128),
+    antiqueGoldMat
+  );
+  goldInlay.rotation.x = Math.PI / 2;
+  goldInlay.scale.set(1, 1, 0.65);
+  astrolabeGroup.add(goldInlay);
+
+  const innerCompass = new THREE.Mesh(
+    new THREE.TorusGeometry(FLOOR_RADIUS * 0.52, 0.011, 12, 96),
+    brushedTitaniumMat
+  );
+  innerCompass.rotation.x = Math.PI / 2;
+  innerCompass.scale.set(1, 1, 0.55);
+  astrolabeGroup.add(innerCompass);
+
+  // 24 Horological Brushed-Gold Compass Ticks around the Astrolabe Perimeter
+  const tickGeo = new THREE.BoxGeometry(0.012, 0.010, 0.085);
+  const ticks = new THREE.InstancedMesh(tickGeo, antiqueGoldMat, 24);
+  const tm = new THREE.Matrix4(), tq = new THREE.Quaternion(), tp = new THREE.Vector3(), ts = new THREE.Vector3();
+  const ty = new THREE.Vector3(0, 1, 0);
+  for (let i = 0; i < 24; i++) {
+    const a = (i / 24) * Math.PI * 2;
+    const isMajor = (i % 3 === 0);
+    tp.set(Math.sin(a) * (FLOOR_RADIUS - 0.02), 0.006, Math.cos(a) * (FLOOR_RADIUS - 0.02));
+    tq.setFromAxisAngle(ty, a);
+    ts.set(isMajor ? 1.5 : 0.9, 1.0, isMajor ? 1.7 : 0.9);
+    tm.compose(tp, tq, ts);
+    ticks.setMatrixAt(i, tm);
+  }
+  astrolabeGroup.add(ticks);
+  sculptureGroup.add(astrolabeGroup);
+}
 
 const ringPts = [];
 for (let i = 0; i <= 160; i++) {
@@ -1149,18 +1362,22 @@ const curveShaderMaterial = new THREE.ShaderMaterial({
     void main() {
       if (vAlpha <= 0.002) discard;
       float d = abs(vCross);
-      float core = exp(-d * d * 9.5);
-      float halo = exp(-d * d * 2.0) * (0.34 + uEnergy * 0.24 + vWake * 0.34);
+      // Jewel-crisp optical fiber core + restrained luminous sheath (zero hazy blur)
+      float core = exp(-d * d * 12.2);
+      float halo = exp(-d * d * 2.5) * (0.28 + uEnergy * 0.20 + vWake * 0.28);
       float profile = core + halo;
 
       float depthMix = clamp((vDepth + 0.35) / 0.70, 0.0, 1.0);
       float harmonicShimmer = 0.5 + 0.5 * sin(vArc * 46.0 - uTime * 2.8);
+      // Subtle prismatic iridescence along the spun Fourier filament
+      vec3 irid = 0.5 + 0.5 * cos(6.2831853 * (vArc * 3.0 + depthMix * 0.35 - uTime * 0.12 + vec3(0.0, 0.14, 0.28)));
       vec3 baseCol = mix(uColorDeep, uColorCore, depthMix);
-      baseCol = mix(baseCol, uColorGold, harmonicShimmer * (0.12 + uEnergy * 0.18 + uLensBlend * 0.14));
+      baseCol = mix(baseCol, baseCol * (0.85 + 0.38 * irid), 0.28);
+      baseCol = mix(baseCol, uColorGold, harmonicShimmer * (0.14 + uEnergy * 0.18 + uLensBlend * 0.16));
       vec3 col = mix(baseCol, uColorWake, vWake * 0.62);
 
-      float energyPulse = 1.18 + uEnergy * 0.48 + vWake * 0.75 + harmonicShimmer * 0.16;
-      float outAlpha = clamp(vAlpha * profile * 0.94, 0.0, 1.0);
+      float energyPulse = 1.24 + uEnergy * 0.44 + vWake * 0.72 + harmonicShimmer * 0.18;
+      float outAlpha = clamp(vAlpha * profile * 0.96, 0.0, 1.0);
       if (outAlpha < 0.003) discard;
       gl_FragColor = vec4(col * energyPulse, outAlpha);
     }
@@ -1218,21 +1435,26 @@ const radiiMat = new THREE.LineBasicMaterial({
 const radiiLine = new THREE.Line(radiiGeo, radiiMat);
 epicycleGroup.add(radiiLine);
 
-// Subtle pinpoint at the end of the 18-mode epicycle chain
+// Faceted jewel pinpoint at the end of the 18-mode epicycle chain
 const stylusCore = new THREE.Mesh(
-  new THREE.SphereGeometry(0.012, 10, 10),
-  new THREE.MeshBasicMaterial({
-    color: 0x8ad4ff,
+  new THREE.OctahedronGeometry(0.020, 0),
+  new THREE.MeshStandardMaterial({
+    color: 0xd8f6ff,
+    emissive: new THREE.Color(0x74d8ff),
+    emissiveIntensity: 1.85,
+    roughness: 0.08,
+    metalness: 0.90,
+    envMapIntensity: 2.5,
     transparent: true,
-    opacity: 0.24
+    opacity: 0.85
   })
 );
 const stylusHalo = new THREE.Mesh(
-  new THREE.SphereGeometry(0.028, 10, 10),
+  new THREE.SphereGeometry(0.036, 12, 12),
   new THREE.MeshBasicMaterial({
-    color: 0x5bc4ff,
+    color: 0xffe0a4,
     transparent: true,
-    opacity: 0.06,
+    opacity: 0.12,
     blending: THREE.AdditiveBlending,
     depthWrite: false
   })
@@ -1784,7 +2006,9 @@ function animate(now) {
   mirrorFloor.material.uniforms.uTime.value = timeSec;
   mirrorFloor.material.uniforms.uEnergy.value = energy;
   mirrorFloor.material.uniforms.uLensBlend.value = lensBlend;
-  bloomPass.strength = 0.30 + energy * 0.14 + lensBlend * 0.05;
+  bloomPass.strength = 0.18 + energy * 0.08 + lensBlend * 0.04;
+  stylusCore.rotation.y = timeSec * 1.9;
+  stylusCore.rotation.x = timeSec * 1.1;
 
   controls.update();
   composer.render();
@@ -1801,6 +2025,7 @@ window.addEventListener('resize', () => {
   composer.setPixelRatio(dpr);
   composer.setSize(w, h);
   bloomPass.setSize(Math.floor(w * bloomScale), Math.floor(h * bloomScale));
+  clarityPass.uniforms.uResolution.value.set(w * dpr, h * dpr);
   curveShaderMaterial.uniforms.uResolution.value.set(w * dpr, h * dpr);
   curveShaderMaterial.uniforms.uPixelRatio.value = dpr;
   starMat.uniforms.uPixelRatio.value = dpr;

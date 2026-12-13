@@ -12,7 +12,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { createHarmonicWorld } from './harmonic-lock/world.js';
 import { createHarmonicCombat } from './harmonic-lock/combat.js';
 import { createHarmonicAudio } from './harmonic-lock/audio.js';
-import { createOctetShockwaveShader } from './harmonic-lock/sdf-horizon.js';
+import { createOctetShockwaveShader, createAfterlightClarityShader } from './harmonic-lock/sdf-horizon.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
@@ -254,6 +254,8 @@ function getViewportSize() {
 }
 
 const initVp = getViewportSize();
+const getCappedDpr = () => Math.min(Number(win.devicePixelRatio) || 1, 1.5);
+const initDpr = getCappedDpr();
 const scene = new THREE.Scene();
 if (typeof THREE.Color === 'function') {
   scene.background = new THREE.Color(0x03050c);
@@ -268,13 +270,14 @@ let renderPass = null;
 let bloomPass = null;
 let shockwavePass = null;
 let outputPass = null;
+let clarityPass = null;
 
 try {
   renderer = new THREE.WebGLRenderer({
     antialias: true,
     powerPreference: 'high-performance'
   });
-  renderer.setPixelRatio?.(Math.min(Number(win.devicePixelRatio) || 1, 1.5));
+  renderer.setPixelRatio?.(initDpr);
   renderer.setSize?.(initVp.w, initVp.h);
   if ('toneMapping' in renderer && THREE.ACESFilmicToneMapping !== undefined) {
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -298,27 +301,38 @@ try {
 try {
   if (renderer && typeof renderer.render === 'function' && renderer.capabilities) {
     if (typeof THREE.WebGLRenderTarget === 'function' && THREE.HalfFloatType !== undefined) {
-      const rt = new THREE.WebGLRenderTarget(initVp.w, initVp.h, {
-        samples: isCoarsePointer ? 0 : 4,
-        type: THREE.HalfFloatType
-      });
+      const rt = new THREE.WebGLRenderTarget(
+        Math.max(1, Math.floor(initVp.w * initDpr)),
+        Math.max(1, Math.floor(initVp.h * initDpr)),
+        {
+          samples: isCoarsePointer ? 0 : 4,
+          type: THREE.HalfFloatType
+        }
+      );
       composer = new EffectComposer(renderer, rt);
     } else {
       composer = new EffectComposer(renderer);
     }
+    composer.setPixelRatio?.(initDpr);
+    composer.setSize?.(initVp.w, initVp.h);
 
     renderPass = new RenderPass(scene, camera);
     composer.addPass(renderPass);
 
-    bloomPass = new UnrealBloomPass(new THREE.Vector2(initVp.w, initVp.h), 0.32, 0.34, 0.96);
+    // Restrained selective HDR bloom: jewel-like clarity with zero low-res haze
+    bloomPass = new UnrealBloomPass(new THREE.Vector2(initVp.w, initVp.h), 0.19, 0.26, 1.06);
     composer.addPass(bloomPass);
 
     shockwavePass = new ShaderPass(createOctetShockwaveShader(THREE));
-    shockwavePass.uniforms.uResolution.value.set(initVp.w, initVp.h);
+    shockwavePass.uniforms.uResolution.value.set(initVp.w * initDpr, initVp.h * initDpr);
     composer.addPass(shockwavePass);
 
     outputPass = new OutputPass();
     composer.addPass(outputPass);
+
+    clarityPass = new ShaderPass(createAfterlightClarityShader(THREE));
+    clarityPass.uniforms.uResolution.value.set(initVp.w * initDpr, initVp.h * initDpr);
+    composer.addPass(clarityPass);
   }
 } catch (_) {
   composer = null;
@@ -977,9 +991,9 @@ function updateBloomAndSpectrum(state, beatPhase) {
 
   if (bloomPass) {
     bloomPass.strength = clamp(
-      0.30 + 0.10 * beatPulse + (isOverdrive ? 0.14 : 0) + (isTransition ? 0.08 : 0),
-      0.26,
-      0.54
+      0.18 + 0.06 * beatPulse + (isOverdrive ? 0.08 : 0) + (isTransition ? 0.04 : 0),
+      0.16,
+      0.30
     );
   }
   if (renderer && 'toneMappingExposure' in renderer) {
@@ -1904,12 +1918,16 @@ function bindControls() {
 
   win.addEventListener?.('resize', () => {
     const vp = getViewportSize();
+    const dpr = getCappedDpr();
     camera.aspect = vp.w / vp.h;
     camera.updateProjectionMatrix?.();
+    renderer?.setPixelRatio?.(dpr);
     renderer?.setSize?.(vp.w, vp.h);
+    composer?.setPixelRatio?.(dpr);
     composer?.setSize?.(vp.w, vp.h);
     bloomPass?.setSize?.(vp.w, vp.h);
-    shockwavePass?.uniforms?.uResolution?.value?.set?.(vp.w, vp.h);
+    shockwavePass?.uniforms?.uResolution?.value?.set?.(vp.w * dpr, vp.h * dpr);
+    clarityPass?.uniforms?.uResolution?.value?.set?.(vp.w * dpr, vp.h * dpr);
 
     const st = combat.getState();
     const bp = finiteOr(audio.getBeatPhase(), 0);

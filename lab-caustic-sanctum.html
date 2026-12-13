@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Caustic Sanctum — Neon 4 Zero-Blender Brutalist Water Temple | bevelez.ai</title>
-  <meta name="description" content="Caustic Sanctum — Interactive zero-Blender WebGL2 flooded brutalist concrete cathedral with half-res planar mirror water, projected Voronoi caustics, volumetric skylight shafts, and dynamic Nishita PMREM." />
+  <title>Caustic Sanctum — Afterlight Flooded Travertine Water Temple | bevelez.ai</title>
+  <meta name="description" content="Caustic Sanctum — Interactive WebGL2 flooded classical travertine sanctuary with Blender 4.5 Corinthian columns, marble oracle statues, C++ 3-bounce GI, half-res planar mirror water, delicate caustics, and ACES Filmic clarity." />
   <meta name="theme-color" content="#0d0b09" />
   <link rel="canonical" href="https://bevelez.ai/lab-caustic-sanctum.html" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230d0b09'/%3E%3Ccircle cx='32' cy='23' r='11' fill='none' stroke='%23ffd27d' stroke-width='2.6'/%3E%3Cpath d='M16 44 Q32 36 48 44' fill='none' stroke='%2378d9d2' stroke-width='2.2'/%3E%3Cpath d='M22 50 Q32 45 42 50' fill='none' stroke='%23ffd27d' stroke-width='1.8' opacity='0.75'/%3E%3Cline x1='32' y1='12' x2='32' y2='39' stroke='%23ffd27d' stroke-width='1.6' opacity='0.6'/%3E%3C/svg%3E" />
@@ -413,6 +413,44 @@
       pointer-events: auto;
     }
 
+    #gi-split-labels {
+      position: fixed;
+      inset: 0;
+      z-index: 9;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.22s ease;
+    }
+
+    #gi-split-labels.visible {
+      opacity: 1;
+    }
+
+    .gi-split-tag {
+      position: absolute;
+      top: 74px;
+      padding: 5px 12px;
+      border-radius: 999px;
+      background: rgba(12, 11, 10, 0.72);
+      border: 1px solid rgba(255, 224, 174, 0.34);
+      backdrop-filter: blur(10px);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.62rem;
+      font-weight: 600;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+    }
+
+    .gi-split-tag.left {
+      right: calc(50% + 14px);
+      color: var(--muted);
+    }
+
+    .gi-split-tag.right {
+      left: calc(50% + 14px);
+      color: var(--gold-bright);
+    }
+
     @media (max-width: 720px) {
       #hud-root {
         padding: 14px;
@@ -432,6 +470,11 @@
 <body>
   <div id="canvas-container" aria-label="Caustic Sanctum interactive 3D brutalist water temple"></div>
 
+  <div id="gi-split-labels" aria-hidden="true">
+    <span class="gi-split-tag left">DIRECT SUN ONLY</span>
+    <span class="gi-split-tag right">C++ 3-BOUNCE GI</span>
+  </div>
+
   <div id="hud-root">
     <header class="hud-top">
       <div class="top-left">
@@ -445,15 +488,16 @@
           </div>
         </div>
         <div class="title-card">
-          <div class="eyebrow">Neon 4 Pure-Shader Lab // 02</div>
+          <div class="eyebrow">Afterlight Shader Lab // 02</div>
           <h1 class="work-title">Caustic Sanctum</h1>
           <p class="work-sub">
-            Zero-Blender flooded brutalist basilica — planar mirror optics, live Voronoi bounce caustics &amp; skylight god-rays.
+            Flooded classical travertine sanctuary — Blender 4.5 Corinthian colonnades &amp; oracle statues, C++ 3-bounce GI, Fresnel mineral basin &amp; skylight god-rays.
           </p>
         </div>
       </div>
 
       <div class="top-right">
+        <button id="btn-gi" class="glass-pill" type="button" title="Toggle C++ Multi-Bounce GI Comparison (G)">GI: C++ 3-BOUNCE [G]</button>
         <a class="glass-pill cta-pill" href="./solstice-vault.html">Fly Solstice Vault →</a>
         <button id="btn-hide-hud" class="glass-pill" type="button" title="Toggle HUD (H)">HUD [H]</button>
       </div>
@@ -470,30 +514,30 @@
         <div class="slider-group">
           <div class="slider-head">
             <label for="sun-slider">Sunbeam Angle</label>
-            <span class="slider-val" id="sun-val">27°</span>
+            <span class="slider-val" id="sun-val">28°</span>
           </div>
-          <input id="sun-slider" type="range" min="12" max="76" step="1" value="27" />
+          <input id="sun-slider" type="range" min="12" max="76" step="1" value="28" />
         </div>
 
         <div class="slider-group">
           <div class="slider-head">
-            <label for="caustic-slider">Caustic Projection</label>
-            <span class="slider-val" id="caustic-val">132%</span>
+            <label for="caustic-slider">Caustic Shimmer</label>
+            <span class="slider-val" id="caustic-val">25%</span>
           </div>
-          <input id="caustic-slider" type="range" min="0" max="2.2" step="0.02" value="1.32" />
+          <input id="caustic-slider" type="range" min="0" max="1.6" step="0.01" value="0.25" />
         </div>
 
         <div class="dock-footer">
-          <span class="hint-text">DRAG ORBIT · CLICK WATER / SHIFT+DRAG RIPPLE · H HIDE</span>
+          <span class="hint-text">DRAG ORBIT · CLICK WATER RIPPLE · G GI SPLIT · H HIDE</span>
           <button id="btn-ripple" class="mini-btn" type="button">Pulse Ripple</button>
         </div>
       </section>
 
       <div class="stack-badges">
-        <span class="stack-tag">Zero Blender</span>
-        <span class="stack-tag">Planar 0.5× Mirror</span>
-        <span class="stack-tag">Voronoi Caustics</span>
-        <span class="stack-tag">Nishita PMREM</span>
+        <span class="stack-tag">C++ 3-Bounce GI</span>
+        <span class="stack-tag">Blender 4.5 · 2K PBR</span>
+        <span class="stack-tag">Schlick Fresnel Basin</span>
+        <span class="stack-tag">ACES Filmic + Clarity</span>
       </div>
     </footer>
   </div>

@@ -96,7 +96,8 @@ import {
 import {
   buildBoomboxStage,
   createBakedArenaAOMapTexture,
-  createBakedArenaLightMapTexture
+  createBakedArenaLightMapTexture,
+  whenKronosV2AssetsReady
 } from './models/stage.js?v=20261019g';
 import {
   buildArenaEnvironment,
@@ -981,8 +982,51 @@ renderer.toneMappingExposure = 1.05;
 stageContainer.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x0b132b);
-scene.fog = new THREE.FogExp2(0x0b132b, 0.018);
+scene.background = new THREE.Color(0x070a14);
+scene.fog = new THREE.FogExp2(0x080c18, 0.0145);
+
+// Procedural Berlin Cyberpunk Mega-Club PMREM Environment Map (gives brushed aluminum trusses,
+// DJ hardware, dark steel barriers, and wet Berlin club concrete authentic metallic reflections!)
+try {
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  pmrem.compileEquirectangularShader();
+  const envScene = new THREE.Scene();
+  const envDomeMat = new THREE.ShaderMaterial({
+    side: THREE.BackSide,
+    vertexShader: `varying vec3 vD; void main(){ vD = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+    fragmentShader: /* glsl */ `
+      varying vec3 vD;
+      void main() {
+        vec3 d = normalize(vD);
+        float h = clamp(d.y, 0.0, 1.0);
+        // Deep midnight indigo industrial warehouse ceiling + horizon haze
+        vec3 sky = mix(vec3(0.08, 0.11, 0.22), vec3(0.025, 0.035, 0.075), pow(h, 0.55));
+        // Warm festival gold stage wash panel toward -Z / upper stage
+        float stageGold = pow(max(dot(d, normalize(vec3(0.20, 0.34, -0.92))), 0.0), 8.0);
+        // Electric cyan PA rig strip on left (-X) and cool steel fill on right (+X)
+        float cyanLeft = pow(max(dot(d, normalize(vec3(-0.78, 0.36, -0.50))), 0.0), 10.0);
+        float goldRight = pow(max(dot(d, normalize(vec3(0.76, 0.32, -0.55))), 0.0), 10.0);
+        float magentaBack = pow(max(dot(d, normalize(vec3(0.35, 0.48, 0.80))), 0.0), 14.0);
+        // Crisp overhead truss key reflection strip
+        float topKey = pow(max(dot(d, normalize(vec3(-0.22, 0.88, 0.42))), 0.0), 12.0);
+        sky += vec3(2.20, 1.65, 0.65) * stageGold;
+        sky += vec3(0.35, 1.85, 2.35) * cyanLeft;
+        sky += vec3(1.95, 1.42, 0.58) * goldRight;
+        sky += vec3(1.25, 0.30, 0.85) * magentaBack * 0.65;
+        sky += vec3(1.50, 1.48, 1.60) * topKey * 0.85;
+        // Dark damp concrete floor bounce
+        vec3 ground = mix(vec3(0.07, 0.08, 0.13), vec3(0.025, 0.028, 0.045), clamp(-d.y * 2.0, 0.0, 1.0));
+        gl_FragColor = vec4(mix(ground, sky, smoothstep(-0.08, 0.08, d.y)), 1.0);
+      }
+    `
+  });
+  envScene.add(new THREE.Mesh(new THREE.SphereGeometry(20, 24, 16), envDomeMat));
+  const envRT = pmrem.fromScene(envScene, 0.032);
+  scene.environment = envRT.texture;
+  pmrem.dispose();
+} catch (err) {
+  console.warn('[kronos] PMREM environment fallback:', err);
+}
 
 const CAMERA_PRESETS = {
   orbit: {
@@ -1071,14 +1115,14 @@ try {
 camera.layers.enable(0);
 camera.layers.enable(1);
 
-// Lights
-const hemiLight = new THREE.HemisphereLight(0x243258, 0x2e2438, 1.15);
+// Lights — Balanced for PBR Mega-Club Architecture + Crisp Key & Cool/Gold Rim on Skinned Fighters
+const hemiLight = new THREE.HemisphereLight(0x3a5282, 0x262230, 0.95);
 scene.add(hemiLight);
 
-const ambientLight = new THREE.AmbientLight(0xdce6ff, 0.53);
+const ambientLight = new THREE.AmbientLight(0xcbd9f6, 0.36);
 scene.add(ambientLight);
 
-const keyLight = new THREE.DirectionalLight(0xfff2d8, 1.78);
+const keyLight = new THREE.DirectionalLight(0xf6f8ff, 2.05);
 keyLight.position.set(-5.0, 14.0, 9.0);
 keyLight.castShadow = !IS_LOW_TIER;
 keyLight.shadow.mapSize.set(IS_LOW_TIER ? 1024 : 2048, IS_LOW_TIER ? 1024 : 2048);
@@ -1093,10 +1137,23 @@ keyLight.shadow.normalBias = 0.035;
 keyLight.shadow.camera.updateProjectionMatrix();
 scene.add(keyLight);
 
-const characterRimLight = new THREE.DirectionalLight(0x8ce8ff, 1.4);
-characterRimLight.position.set(0, 4.5, -7.5);
+// Cool electric-cyan rim sculpting left silhouettes of Challenger, Bruisers, and DJ Kronos
+const characterRimLight = new THREE.DirectionalLight(0x52ecff, 1.85);
+characterRimLight.position.set(-4.5, 4.8, -7.2);
 characterRimLight.castShadow = false;
 scene.add(characterRimLight);
+
+// Warm festival-gold rim sculpting right silhouettes so skinned fighters pop off dark club concrete
+const characterGoldRimLight = new THREE.DirectionalLight(0xffcf56, 1.55);
+characterGoldRimLight.position.set(5.5, 5.2, -6.2);
+characterGoldRimLight.castShadow = false;
+scene.add(characterGoldRimLight);
+
+// Focused warm hero wash over DJ Kronos & the sculpted Blender DJ Booth decks
+const djBoothHeroLight = new THREE.PointLight(0xfff0d4, 2.6, 10.5);
+djBoothHeroLight.position.set(2.15, 3.65, -3.95);
+djBoothHeroLight.castShadow = false;
+scene.add(djBoothHeroLight);
 
 // Perimeter bounce/streetlamp illumination for 3D balcony & perimeter spectators (0 extra draw calls in forward pass)
 const westBounceLight = new THREE.PointLight(0xffa834, 3.2, 18.0);
@@ -1203,6 +1260,12 @@ _bootTiming.afterFloor = performance.now();
 setBootProgress('Constructing Transforming Boombox Stage & Courtyard…');
 const boomboxStage = buildBoomboxStage(scene);
 const arenaEnv = buildArenaEnvironment(scene);
+whenKronosV2AssetsReady().then(() => {
+  scene.userData.kronosV2Ready = true;
+  if (postProcessing && postProcessing.tagSceneLayers) {
+    postProcessing.tagSceneLayers(scene);
+  }
+});
 if (postProcessing && postProcessing.tagSceneLayers) {
   postProcessing.tagSceneLayers(scene);
 }
@@ -1304,7 +1367,7 @@ const SKINNED_BODIES = !/[?&]skinned=0(&|$)/.test(window.location.search);
 // Fighters whose generated body has shipped (assets/models/<type>-skinned.glb). Kronos and the
 // Bruiser join once their meshes come out of the pipeline.
 const SKINNED_BODY_TYPES = new Set(['challenger', 'kronos', 'bruiser']);
-const SKINNED_BODY_SELF_LIGHT = 0.06;   // just enough to keep hue in the shadow band; the band itself must read
+const SKINNED_BODY_SELF_LIGHT = 0.09;   // keeps fighter hue vivid against dark Berlin club concrete while preserving 2-band cel shadow read
 let _skinnedBodyGradientMap = null;
 function getSkinnedBodyGradientMap() {
   if (_skinnedBodyGradientMap) return _skinnedBodyGradientMap;
@@ -1319,9 +1382,8 @@ async function attachSkinnedBody(rig, type) {
   try {
     const { scene: bodyScene } = await loadGLBAsset(`./assets/models/${type}-skinned.glb?v=20261019g`);
     // Hi-Fi Rush read: the projected art already carries its own shading, so the generated bodies
-    // get a flat two-band ramp (lit / 66 % shadow) instead of the deep 3-band ramp, a soft rim, and
-    // a touch of self-light from the texture so the shadow side keeps its colour.
-    applyKronosToonSkinning(bodyScene, { castShadow: true, receiveShadow: true, gradientMap: getSkinnedBodyGradientMap(), rimIntensity: 0.35, creviceAO: 0.0 });
+    // get a flat two-band ramp (lit / 46 % shadow) + crisp rim edge + gentle self-light so fighters pop cleanly.
+    applyKronosToonSkinning(bodyScene, { castShadow: true, receiveShadow: true, gradientMap: getSkinnedBodyGradientMap(), rimIntensity: 0.52, creviceAO: 0.0 });
     bodyScene.traverse((n) => {
       if (!n.isMesh && !n.isSkinnedMesh) return;
       const mats = Array.isArray(n.material) ? n.material : [n.material];
@@ -1509,7 +1571,9 @@ function preloadEnemyClips() {
 }
 
 const kronosRig = buildKronosBossModel();
-kronosRig.root.position.set(0, 1.38, 1.25);
+const _djAnchor = boomboxStage.djAnchor || { x: 0, y: 0.90, z: 0.34, scale: 1.06 };
+kronosRig.root.position.set(_djAnchor.x, _djAnchor.y, _djAnchor.z);
+kronosRig.root.scale.setScalar(_djAnchor.scale);
 boomboxStage.soundRigGroup.add(kronosRig.root);
 
 const challengerContactShadow = challengerRig.contactShadowDecal || createContactShadowDecal(1.25, 0.95, 0.50);
@@ -2253,8 +2317,9 @@ function spawnWave(waveNum) {
     if (gameState.kronosInRing) {
       gameState.kronosInRing = false;
       boomboxStage.soundRigGroup.add(kronosRig.root);
-      kronosRig.root.scale.setScalar(0.58);
-      kronosRig.root.position.set(0, 1.38, 1.25);
+      const a = boomboxStage.djAnchor || { x: 0, y: 0.90, z: 0.34, scale: 1.06 };
+      kronosRig.root.scale.setScalar(a.scale);
+      kronosRig.root.position.set(a.x, a.y, a.z);
       kronosRig.root.rotation.set(0, 0, 0);
       kronosRingBadge.mesh.visible = false;
     }
@@ -6854,7 +6919,11 @@ function animate() {
     _debugHarnessRef.recordJointSampleFrame();
   }
 
-  renderer.render(scene, camera);
+  if (postProcessing && postProcessing.render) {
+    postProcessing.render(rawDt);
+  } else {
+    renderer.render(scene, camera);
+  }
 
   if (!_crowdDeferredScheduled) {
     _crowdDeferredScheduled = true;

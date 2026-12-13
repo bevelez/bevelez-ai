@@ -78,11 +78,11 @@ for (let i = 0; i < 10; i++) {
 }
 
 const post = createAbyssalComposer(renderer, scene, camera, {
-  bloomStrength: 0.28,
-  bloomRadius: 0.38,
-  bloomThreshold: 1.02,
-  glassDistort: 0.045,
-  condensation: 0.28,
+  bloomStrength: 0.22,
+  bloomRadius: 0.34,
+  bloomThreshold: 1.15,
+  glassDistort: 0.042,
+  condensation: 0.24,
 });
 
 const audio = createHadalAudio();

@@ -264,6 +264,8 @@ in vec3 vWorldDir;
 in vec3 vWorldPos;
 
 uniform sampler3D uCloudNoise;
+uniform sampler2D uStormSkyTex;
+uniform float uStormSkyReady;
 uniform vec3 uSunDir;
 uniform float uTime;
 uniform vec2 uWindOffset;
@@ -339,6 +341,21 @@ vec3 evalNishitaStormSky(vec3 dir, vec3 sunDir) {
   float boltScatter = pow(lightDot, 5.5) * 0.78 + 0.16;
   sky += vec3(0.20, 0.38, 0.78) * uLightningIntensity * boltScatter * (0.55 + 0.45 * horizonFactor);
 
+  // Photographic North Atlantic storm twilight backdrop (seam-free C-infinity wrap aligned to sun azimuth!)
+  if (uStormSkyReady > 0.5 && dir.y > -0.05) {
+    float sunAz = atan(sunDir.x, -sunDir.z);
+    float dirAz = atan(dir.x, -dir.z);
+    float relAz = mod(dirAz - sunAz + 3.14159265, 6.2831853) - 3.14159265;
+    float uSym = 0.5 + 0.48 * sin(relAz);
+    float antiSun = 1.0 - smoothstep(-0.35, 0.55, dot(dir, sunDir));
+    float skyV = clamp(0.06 + pow(clamp(max(dir.y, 0.0) / 0.62, 0.0, 1.0), 0.72) * 0.92 + antiSun * 0.16, 0.05, 0.99);
+    vec3 photoLin = texture(uStormSkyTex, vec2(uSym, skyV)).rgb;
+    vec3 gradedPhoto = photoLin * vec3(1.16, 1.03, 0.96) * 1.18;
+    gradedPhoto += vec3(0.20, 0.38, 0.76) * uLightningIntensity * boltScatter * 0.65;
+    float photoBlend = smoothstep(-0.04, 0.06, dir.y) * 0.80;
+    sky = mix(sky, gradedPhoto, photoBlend);
+  }
+
   return sky;
 }
 
@@ -402,9 +419,9 @@ void main() {
       t += dt;
     }
 
-    // Fade upper ceiling smoothly into horizon haze
+    // Fade upper ceiling smoothly into horizon haze (keep photographic storm clouds crisp underneath!)
     float horizonFade = smoothstep(0.02, 0.20, dir.y);
-    skyCol = mix(skyCol, cloudLight + skyCol * transmittance, horizonFade * 0.94);
+    skyCol = mix(skyCol, cloudLight + skyCol * transmittance, horizonFade * (uStormSkyReady > 0.5 ? 0.52 : 0.94));
   }
 
   fragColor = vec4(skyCol, 1.0);
@@ -435,6 +452,8 @@ in vec3 vWorldPos;
 in vec2 vUv;
 
 uniform sampler3D uCloudNoise;
+uniform sampler2D uStormSkyTex;
+uniform float uStormSkyReady;
 uniform vec3 uSunDir;
 uniform float uTime;
 uniform vec2 uWindOffset;
@@ -635,6 +654,8 @@ in vec3 vWorldPos;
 in float vSeed;
 
 uniform sampler3D uCloudNoise;
+uniform sampler2D uStormSkyTex;
+uniform float uStormSkyReady;
 uniform vec3 uSunDir;
 uniform float uTime;
 uniform float uOpacity;
@@ -886,23 +907,135 @@ void main() {
 `;
 
 // ============================================================================
-// 8. PROCEDURAL PBR SHIP MATERIALS (onBeforeCompile — Triplanar Oak/Brass/Iron)
+// 8. NANO BANANA PBR + LOCAL SHIP-SPACE C++ L1 SH GI MATERIALS (onBeforeCompile)
 // ============================================================================
 
-export function createProceduralPbrUniforms() {
-  return {
+const SHIP_DECK_UV_BOUNDS = Object.freeze({
+  minX: -4.2,
+  maxX: 4.2,
+  minZ: -13.2,
+  maxZ: 13.2,
+  uMin: 0.04,
+  uSpan: 0.44,
+  vMin: 0.04,
+  vSpan: 0.92,
+});
+
+function makeDummy2DTexture(THREE, rgba = [128, 128, 128, 255], halfFloat = false) {
+  if (!THREE || typeof THREE.DataTexture !== 'function') return null;
+  const data = halfFloat ? new Uint16Array([0, 0, 0, 0x3c00]) : new Uint8Array(rgba);
+  const tex = new THREE.DataTexture(
+    data,
+    1,
+    1,
+    THREE.RGBAFormat,
+    halfFloat ? THREE.HalfFloatType : THREE.UnsignedByteType
+  );
+  tex.minFilter = THREE.LinearFilter;
+  tex.magFilter = THREE.LinearFilter;
+  tex.wrapS = THREE.ClampToEdgeWrapping;
+  tex.wrapT = THREE.ClampToEdgeWrapping;
+  tex.flipY = false;
+  tex.generateMipmaps = false;
+  tex.unpackAlignment = 1;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+function makeDummy3DTexture(THREE) {
+  if (!THREE || typeof THREE.Data3DTexture !== 'function') return null;
+  const tex = new THREE.Data3DTexture(new Uint16Array([0, 0, 0, 0x3c00]), 1, 1, 1);
+  tex.format = THREE.RGBAFormat;
+  tex.type = THREE.HalfFloatType;
+  tex.minFilter = THREE.LinearFilter;
+  tex.magFilter = THREE.LinearFilter;
+  tex.wrapS = THREE.ClampToEdgeWrapping;
+  tex.wrapT = THREE.ClampToEdgeWrapping;
+  tex.wrapR = THREE.ClampToEdgeWrapping;
+  tex.generateMipmaps = false;
+  tex.unpackAlignment = 1;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+export function createProceduralPbrUniforms(THREE = null, renderer = null) {
+  const dummyOak = makeDummy2DTexture(THREE, [120, 88, 60, 255], false);
+  const dummyBrass = makeDummy2DTexture(THREE, [170, 140, 84, 255], false);
+  const dummyIrr = makeDummy2DTexture(THREE, [0, 0, 0, 255], true);
+  const dummyDir = makeDummy2DTexture(THREE, [128, 255, 128, 255], false);
+  const dummySh0 = makeDummy3DTexture(THREE);
+  const dummyShX = makeDummy3DTexture(THREE);
+  const dummyShY = makeDummy3DTexture(THREE);
+  const dummyShZ = makeDummy3DTexture(THREE);
+
+  const uniforms = {
     uTime: { value: 0 },
-    uWetness: { value: 0.78 },
+    uWetness: { value: 0.80 },
     uLightningIntensity: { value: 0 },
+    // Nano Banana PBR tileable textures (512x512 JPEG with seamless procedural fallback)
+    uOakMap: { value: dummyOak },
+    uOakMapReady: { value: 0.0 },
+    uBrassMap: { value: dummyBrass },
+    uBrassMapReady: { value: 0.0 },
+    // Local ship-space C++ 3-bounce L1 SH volumetric probe grid (16x10x24) + deck irradiance
+    uGiIrradiance: { value: dummyIrr },
+    uGiDirection: { value: dummyDir },
+    uGiSh0: { value: dummySh0 },
+    uGiShX: { value: dummyShX },
+    uGiShY: { value: dummyShY },
+    uGiShZ: { value: dummyShZ },
+    uGiProbeMin: { value: THREE?.Vector3 ? new THREE.Vector3(-7.6, -4.0, -16.0) : { x: -7.6, y: -4.0, z: -16.0 } },
+    uGiProbeMax: { value: THREE?.Vector3 ? new THREE.Vector3(7.6, 22.0, 16.0) : { x: 7.6, y: 22.0, z: 16.0 } },
+    uGiIntensity: { value: 1.0 },
+    uShipGiReady: { value: 0.0 },
+    uShipInvMatrix: { value: THREE?.Matrix4 ? new THREE.Matrix4() : null },
+    uBoilerPulse: { value: 1.0 },
   };
+
+  // Async Nano Banana texture hydration (zero-block boot, automatic procedural fallback if offline)
+  if (THREE && typeof THREE.TextureLoader === 'function' && typeof Image !== 'undefined') {
+    const loader = new THREE.TextureLoader();
+    const maxAniso = Math.min(8, renderer?.capabilities?.getMaxAnisotropy?.() || 4);
+
+    const loadTileTex = (url, mapUniform, readyUniform) => {
+      try {
+        loader.load(
+          url,
+          (tex) => {
+            tex.wrapS = THREE.RepeatWrapping;
+            tex.wrapT = THREE.RepeatWrapping;
+            if ('colorSpace' in tex && THREE.SRGBColorSpace !== undefined) {
+              tex.colorSpace = THREE.SRGBColorSpace;
+            }
+            tex.anisotropy = maxAniso;
+            tex.needsUpdate = true;
+            mapUniform.value = tex;
+            readyUniform.value = 1.0;
+          },
+          undefined,
+          () => {
+            // Keep procedural fallback cleanly if texture cannot be fetched
+            readyUniform.value = 0.0;
+          }
+        );
+      } catch (_) {
+        readyUniform.value = 0.0;
+      }
+    };
+
+    loadTileTex('./assets/classics-v2/tex/airship_mahogany_planks.webp', uniforms.uOakMap, uniforms.uOakMapReady);
+    loadTileTex('./assets/classics-v2/tex/airship_brass_riveted.webp', uniforms.uBrassMap, uniforms.uBrassMapReady);
+  }
+
+  return uniforms;
 }
 
 /**
- * Enhances a Three.js MeshStandardMaterial with triplanar object-space procedural
- * weathered oak planking, riveted aged brass, hammered Krupp iron, woven sail canvas,
- * or volcanic storm basalt — complete with micro-bump normal perturbation & wet rain sheen.
+ * Enhances a Three.js MeshStandardMaterial with Nano Banana oiled oak & riveted brass
+ * triplanar PBR + 3x3 Sobel micro-normals + rain-wet sheen + optional local ship-space
+ * C++ 3-bounce L1 SH volumetric probe + deck irradiance GI (cleanly 0.0 in CAD mode).
  */
-export function enhanceShipMaterial(mat, kind, sharedUniforms) {
+export function enhanceShipMaterial(mat, kind, sharedUniforms, opts = {}) {
   if (!mat || typeof mat.onBeforeCompile !== 'function') return mat;
   if (mat.userData?.proceduralPbrApplied) return mat;
 
@@ -915,22 +1048,66 @@ export function enhanceShipMaterial(mat, kind, sharedUniforms) {
 
   if (kindCode === 0) return mat;
 
+  const enableShipGI = Boolean(opts.enableShipGI && sharedUniforms?.uGiSh0?.value);
+  const toneMode =
+    opts.tone === 'oakDeck' ? 1 :
+    opts.tone === 'mahogany' ? 2 :
+    opts.tone === 'mahoganyDark' ? 3 :
+    opts.tone === 'brassBright' ? 4 :
+    opts.tone === 'bronze' ? 5 : 0;
+
   mat.userData = mat.userData || {};
   mat.userData.proceduralPbrApplied = true;
   mat.userData.proceduralPbrKind = kind;
+  mat.userData.enableShipGI = enableShipGI;
 
   if ('envMapIntensity' in mat) {
-    mat.envMapIntensity = kindCode === 2 ? 1.55 : (kindCode === 3 ? 1.35 : 1.15);
+    mat.envMapIntensity = kindCode === 2 ? 1.55 : (kindCode === 3 ? 1.35 : 1.12);
   }
 
-  mat.customProgramCacheKey = () => `aether_pbr_v1_${kind}`;
+  mat.customProgramCacheKey = () => `aether_pbr_gi_v2_${kind}_t${toneMode}_gi${enableShipGI ? 1 : 0}`;
 
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.uPbrTime = sharedUniforms.uTime;
     shader.uniforms.uPbrWetness = sharedUniforms.uWetness;
     shader.uniforms.uPbrLightning = sharedUniforms.uLightningIntensity;
 
-    // Vertex: pass object-local coordinates & normal so planks/rivets lock onto moving ship hulls
+    if (kindCode === 1) {
+      shader.uniforms.uOakMap = sharedUniforms.uOakMap;
+      shader.uniforms.uOakMapReady = sharedUniforms.uOakMapReady;
+    } else if (kindCode === 2) {
+      shader.uniforms.uBrassMap = sharedUniforms.uBrassMap;
+      shader.uniforms.uBrassMapReady = sharedUniforms.uBrassMapReady;
+    }
+
+    if (enableShipGI) {
+      shader.uniforms.uShipInvMatrix = sharedUniforms.uShipInvMatrix;
+      shader.uniforms.uGiIrradiance = sharedUniforms.uGiIrradiance;
+      shader.uniforms.uGiDirection = sharedUniforms.uGiDirection;
+      shader.uniforms.uGiSh0 = sharedUniforms.uGiSh0;
+      shader.uniforms.uGiShX = sharedUniforms.uGiShX;
+      shader.uniforms.uGiShY = sharedUniforms.uGiShY;
+      shader.uniforms.uGiShZ = sharedUniforms.uGiShZ;
+      shader.uniforms.uGiProbeMin = sharedUniforms.uGiProbeMin;
+      shader.uniforms.uGiProbeMax = sharedUniforms.uGiProbeMax;
+      shader.uniforms.uGiIntensity = sharedUniforms.uGiIntensity;
+      shader.uniforms.uShipGiReady = sharedUniforms.uShipGiReady;
+      shader.uniforms.uBoilerPulse = sharedUniforms.uBoilerPulse;
+    }
+
+    const vertShipGiDecls = enableShipGI ? `
+uniform mat4 uShipInvMatrix;
+varying vec3 vShipLocalPos;
+varying vec3 vShipLocalNormal;
+` : '';
+
+    const vertShipGiBody = enableShipGI ? `
+vec4 pbrWorldPos = modelMatrix * vec4(transformed, 1.0);
+vShipLocalPos = (uShipInvMatrix * pbrWorldPos).xyz;
+vShipLocalNormal = normalize(mat3(uShipInvMatrix) * vPbrWorldNormal + vec3(0.0, 1e-6, 0.0));
+` : '';
+
+    // Vertex: pass object-space coords, view-space tangent axes (for Sobel normals), and ship-space GI coords
     shader.vertexShader = shader.vertexShader
       .replace(
         '#include <common>',
@@ -938,7 +1115,10 @@ export function enhanceShipMaterial(mat, kind, sharedUniforms) {
 varying vec3 vPbrObjPos;
 varying vec3 vPbrObjNormal;
 varying vec3 vPbrWorldNormal;
-`
+varying vec3 vPbrViewAxisX;
+varying vec3 vPbrViewAxisY;
+varying vec3 vPbrViewAxisZ;
+${vertShipGiDecls}`
       )
       .replace(
         '#include <begin_vertex>',
@@ -946,10 +1126,64 @@ varying vec3 vPbrWorldNormal;
 vPbrObjPos = position;
 vPbrObjNormal = normalize(normal + vec3(0.0, 1e-6, 0.0));
 vPbrWorldNormal = normalize(mat3(modelMatrix) * normal + vec3(0.0, 1e-6, 0.0));
-`
+{
+  mat3 pbrMv3 = mat3(modelViewMatrix);
+  vPbrViewAxisX = pbrMv3[0];
+  vPbrViewAxisY = pbrMv3[1];
+  vPbrViewAxisZ = pbrMv3[2];
+}
+${vertShipGiBody}`
       );
 
-    // Fragment: procedural triplanar PBR functions + bump perturbation + wet sheen
+    const fragTexUniforms =
+      kindCode === 1
+        ? `uniform sampler2D uOakMap;\nuniform float uOakMapReady;\n`
+        : (kindCode === 2
+          ? `uniform sampler2D uBrassMap;\nuniform float uBrassMapReady;\n`
+          : '');
+
+    const fragShipGiDecls = enableShipGI ? `
+varying vec3 vShipLocalPos;
+varying vec3 vShipLocalNormal;
+uniform sampler2D uGiIrradiance;
+uniform sampler2D uGiDirection;
+uniform highp sampler3D uGiSh0;
+uniform highp sampler3D uGiShX;
+uniform highp sampler3D uGiShY;
+uniform highp sampler3D uGiShZ;
+uniform vec3 uGiProbeMin;
+uniform vec3 uGiProbeMax;
+uniform float uGiIntensity;
+uniform float uShipGiReady;
+uniform float uBoilerPulse;
+
+vec3 sampleAetherShipSH(vec3 shipPos, vec3 shipN) {
+  vec3 span = max(uGiProbeMax - uGiProbeMin, vec3(1e-4));
+  vec3 uvw = clamp((shipPos - uGiProbeMin) / span, 0.0, 1.0);
+  vec3 c0 = texture(uGiSh0, uvw).rgb;
+  vec3 cx = texture(uGiShX, uvw).rgb;
+  vec3 cy = texture(uGiShY, uvw).rgb;
+  vec3 cz = texture(uGiShZ, uvw).rgb;
+  vec3 n = normalize(shipN);
+  vec3 linSH = c0 + cx * n.x + cy * n.y + cz * n.z;
+  return max(linSH, c0 * 0.08);
+}
+
+vec3 sampleAetherDeckLightmap(vec2 uv2, vec3 geomN, vec3 bumpN, out float bakedAO) {
+  vec3 irrad = texture(uGiIrradiance, uv2).rgb;
+  vec4 dirSample = texture(uGiDirection, uv2);
+  bakedAO = dirSample.a;
+  vec3 domDir = dirSample.rgb * 2.0 - 1.0;
+  float lenD = length(domDir);
+  domDir = lenD > 1e-4 ? (domDir / lenD) : geomN;
+  float hlBump = dot(bumpN, domDir) * 0.5 + 0.5;
+  float hlGeom = max(dot(geomN, domDir) * 0.5 + 0.5, 0.25);
+  float dirMod = clamp(hlBump / hlGeom, 0.50, 1.50);
+  return max(irrad * dirMod, vec3(0.0));
+}
+` : '';
+
+    // Fragment: Nano Banana triplanar + 3x3 Sobel micro-normals + procedural fallback + ship-space C++ GI
     shader.fragmentShader = shader.fragmentShader
       .replace(
         '#include <common>',
@@ -957,9 +1191,14 @@ vPbrWorldNormal = normalize(mat3(modelMatrix) * normal + vec3(0.0, 1e-6, 0.0));
 varying vec3 vPbrObjPos;
 varying vec3 vPbrObjNormal;
 varying vec3 vPbrWorldNormal;
+varying vec3 vPbrViewAxisX;
+varying vec3 vPbrViewAxisY;
+varying vec3 vPbrViewAxisZ;
 uniform float uPbrTime;
 uniform float uPbrWetness;
 uniform float uPbrLightning;
+${fragTexUniforms}
+${fragShipGiDecls}
 
 float pbrHash(vec2 p) {
   p = fract(p * vec2(127.1, 311.7));
@@ -999,56 +1238,184 @@ float pbrTriplanarNoise(vec3 pos, vec3 n, float scale) {
   return nx * w.x + ny * w.y + nz * w.z;
 }
 
-// Compute procedural surface parameters: vec3(albedoMul, roughnessDelta, bumpHeight)
-vec3 evalAetherProceduralPbr(vec3 pos, vec3 objN, vec3 worldN) {
-  float rainUp = smoothstep(0.15, 0.88, worldN.y);
-  float rainShimmer = pbrNoise(pos.xz * 2.8 + vec2(0.0, uPbrTime * 0.45));
-  float wetPool = smoothstep(0.32, 0.74, rainShimmer) * rainUp * uPbrWetness;
+float pbrLuma(vec3 c) {
+  return dot(c, vec3(0.299, 0.587, 0.114));
+}
+
+#if ${kindCode} == 1 || ${kindCode} == 2
+// 3x3 Sobel micro-normal gradient on a tileable 512x512 Nano Banana PBR map
+vec2 pbrSobelGrad(sampler2D texMap, vec2 uv) {
+  const float e = 1.0 / 512.0;
+  float tl = pbrLuma(texture2D(texMap, uv + vec2(-e,  e)).rgb);
+  float tc = pbrLuma(texture2D(texMap, uv + vec2( 0., e)).rgb);
+  float tr = pbrLuma(texture2D(texMap, uv + vec2( e,  e)).rgb);
+  float ml = pbrLuma(texture2D(texMap, uv + vec2(-e,  0.)).rgb);
+  float mr = pbrLuma(texture2D(texMap, uv + vec2( e,  0.)).rgb);
+  float bl = pbrLuma(texture2D(texMap, uv + vec2(-e, -e)).rgb);
+  float bc = pbrLuma(texture2D(texMap, uv + vec2( 0.,-e)).rgb);
+  float br = pbrLuma(texture2D(texMap, uv + vec2( e, -e)).rgb);
+  float gx = (tr + 2.0 * mr + br) - (tl + 2.0 * ml + bl);
+  float gy = (tl + 2.0 * tc + tr) - (bl + 2.0 * bc + br);
+  return vec2(gx, gy);
+}
+#endif
+
+struct AetherPbrEval {
+  vec3 albedoRgb;
+  float roughDelta;
+  float bumpH;
+  vec3 objSobelGrad;
+  float sobelStrength;
+  float wetPool;
+};
+
+AetherPbrEval evalAetherSurfacePbr(vec3 baseDiffuse, vec3 pos, vec3 objN, vec3 worldN) {
+  AetherPbrEval res;
+  res.albedoRgb = baseDiffuse;
+  res.roughDelta = 0.0;
+  res.bumpH = 0.0;
+  res.objSobelGrad = vec3(0.0);
+  res.sobelStrength = 0.0;
+
+  float rainUp = smoothstep(0.12, 0.85, worldN.y);
+  float rainShimmer = pbrNoise(pos.xz * 2.4 + vec2(0.0, uPbrTime * 0.42));
+  float rainRipple = pbrNoise(pos.xz * 6.5 + vec2(uPbrTime * 0.55, -uPbrTime * 0.72));
+  float wetPool = smoothstep(0.26, 0.72, rainShimmer * 0.72 + rainRipple * 0.28) * rainUp * uPbrWetness;
+  // Flanking spray dampness along hull sides
+  float sprayWet = (1.0 - rainUp) * smoothstep(0.35, 0.82, pbrNoise(vec2(pos.z * 0.65, pos.y * 1.4 - uPbrTime * 0.35))) * uPbrWetness * 0.42;
+  float totalWet = clamp(wetPool + sprayWet, 0.0, 1.0);
+  res.wetPool = totalWet;
 
   #if ${kindCode} == 1
-    // WEATHERED OAK & MAHOGANY SHIP PLANKING
+    // OILED MARITIME OAK & MAHOGANY PLANKING (Nano Banana ship_oak_planks.jpg + Procedural Fallback)
     vec3 w = abs(objN);
-    vec2 uvPlank = (w.y > 0.55) ? vec2(pos.z, pos.x) : ((w.x > 0.55) ? vec2(pos.z, pos.y) : vec2(pos.x, pos.y));
-    float plankRow = floor(uvPlank.y * 3.2);
-    float plankFracY = fract(uvPlank.y * 3.2);
-    float buttOffset = pbrHash(vec2(plankRow, 7.1)) * 4.0;
-    float buttFracX = fract((uvPlank.x + buttOffset) * 0.24);
+    vec3 tw = w * w * w;
+    tw /= max(tw.x + tw.y + tw.z, 0.0001);
 
-    float seamY = smoothstep(0.0, 0.065, plankFracY) * smoothstep(1.0, 0.935, plankFracY);
-    float seamX = smoothstep(0.0, 0.025, buttFracX) * smoothstep(1.0, 0.975, buttFracX);
-    float seam = seamY * seamX;
+    if (uOakMapReady > 0.5) {
+      // Orient planks fore-to-aft along local Z on deck & hull flanks, athwartships on transoms
+      vec2 uvY = vec2(pos.z * 0.23, pos.x * 0.29);
+      vec2 uvX = vec2(pos.z * 0.21, pos.y * 0.29);
+      vec2 uvZ = vec2(pos.x * 0.28, pos.y * 0.29);
 
-    // Fine elongated wood grain along plank length
-    float grainWarp = pbrNoise(vec2(uvPlank.x * 0.7, uvPlank.y * 2.4 + plankRow * 3.1));
-    float grain = pbrFbm(vec2(uvPlank.x * 1.4, uvPlank.y * 14.0 + grainWarp * 2.8));
-    float plankTint = 0.86 + 0.26 * pbrHash(vec2(plankRow, floor((uvPlank.x + buttOffset) * 0.24)));
+      vec3 cX = texture2D(uOakMap, uvX).rgb;
+      vec3 cY = texture2D(uOakMap, uvY).rgb;
+      vec3 cZ = texture2D(uOakMap, uvZ).rgb;
+      vec3 oakTex = cX * tw.x + cY * tw.y + cZ * tw.z;
 
-    float albedoMul = mix(0.42, plankTint * (0.85 + 0.28 * grain), seam);
-    // Darken damp rain-soaked planks slightly & lower roughness for crisp wet reflection sheen
-    albedoMul *= mix(1.0, 0.82, wetPool);
-    float roughDelta = mix(0.24, (0.5 - grain) * 0.14 - wetPool * 0.48, seam);
-    float bumpH = seam * (0.45 + 0.45 * grain);
-    return vec3(albedoMul, roughDelta, bumpH);
+      // Dominant-axis 3x3 Sobel micro-normal gradient for razor-crisp caulking & treenail rivets
+      vec2 g = vec2(0.0);
+      vec3 objGrad = vec3(0.0);
+      if (w.y >= w.x && w.y >= w.z) {
+        g = pbrSobelGrad(uOakMap, uvY);
+        objGrad = vec3(g.y, 0.0, g.x);
+      } else if (w.x >= w.z) {
+        g = pbrSobelGrad(uOakMap, uvX);
+        objGrad = vec3(0.0, g.y, g.x);
+      } else {
+        g = pbrSobelGrad(uOakMap, uvZ);
+        objGrad = vec3(g.x, g.y, 0.0);
+      }
+
+      float lum = pbrLuma(oakTex);
+      float seamMask = smoothstep(0.025, 0.095, lum); // dark caulking grooves stay matte & recessed
+
+      // Preserve distinct Admiralty oak deck vs oiled crimson-mahogany hull palette without double-darkening
+      #if ${toneMode} == 1
+        vec3 tinted = oakTex * vec3(1.78, 1.48, 1.10) + baseDiffuse * 0.10;
+      #elif ${toneMode} == 2
+        vec3 tinted = oakTex * vec3(1.48, 0.86, 0.64) + baseDiffuse * 0.22;
+      #elif ${toneMode} == 3
+        vec3 tinted = oakTex * vec3(0.94, 0.56, 0.42) + baseDiffuse * 0.16;
+      #else
+        vec3 tinted = oakTex * vec3(1.55, 1.26, 0.98);
+      #endif
+
+      // Wet rain-oiled wood darkens slightly and gleams with crisp low-roughness sheen on raised fibers
+      res.albedoRgb = tinted * mix(1.0, 0.80, totalWet);
+      res.roughDelta = mix(0.26, (0.14 - lum) * 0.68 - totalWet * 0.46, seamMask);
+      res.bumpH = lum * 1.4;
+      res.objSobelGrad = objGrad;
+      res.sobelStrength = 1.90 * mix(1.0, 0.75, wetPool);
+    } else {
+      vec2 uvPlank = (w.y > 0.55) ? vec2(pos.z, pos.x) : ((w.x > 0.55) ? vec2(pos.z, pos.y) : vec2(pos.x, pos.y));
+      float plankRow = floor(uvPlank.y * 3.2);
+      float plankFracY = fract(uvPlank.y * 3.2);
+      float buttOffset = pbrHash(vec2(plankRow, 7.1)) * 4.0;
+      float buttFracX = fract((uvPlank.x + buttOffset) * 0.24);
+      float seamY = smoothstep(0.0, 0.065, plankFracY) * smoothstep(1.0, 0.935, plankFracY);
+      float seamX = smoothstep(0.0, 0.025, buttFracX) * smoothstep(1.0, 0.975, buttFracX);
+      float seam = seamY * seamX;
+      float grainWarp = pbrNoise(vec2(uvPlank.x * 0.7, uvPlank.y * 2.4 + plankRow * 3.1));
+      float grain = pbrFbm(vec2(uvPlank.x * 1.4, uvPlank.y * 14.0 + grainWarp * 2.8));
+      float plankTint = 0.86 + 0.26 * pbrHash(vec2(plankRow, floor((uvPlank.x + buttOffset) * 0.24)));
+      float albedoMul = mix(0.42, plankTint * (0.85 + 0.28 * grain), seam) * mix(1.0, 0.82, totalWet);
+      res.albedoRgb = baseDiffuse * albedoMul;
+      res.roughDelta = mix(0.24, (0.5 - grain) * 0.14 - totalWet * 0.48, seam);
+      res.bumpH = seam * (0.45 + 0.45 * grain);
+    }
 
   #elif ${kindCode} == 2
-    // RIVETED AGED ADMIRALTY BRASS & BRONZE
+    // RIVETED HAMMERED ADMIRALTY BRASS & BRONZE (Nano Banana ship_riveted_brass.jpg + Procedural Fallback)
     vec3 w = abs(objN);
-    vec2 uvPanel = (w.y > 0.55) ? pos.xz : ((w.x > 0.55) ? pos.zy : pos.xy);
-    vec2 cell = fract(uvPanel * 1.45);
-    float seam = smoothstep(0.0, 0.04, cell.x) * smoothstep(1.0, 0.96, cell.x)
-               * smoothstep(0.0, 0.04, cell.y) * smoothstep(1.0, 0.96, cell.y);
+    vec3 tw = w * w * w;
+    tw /= max(tw.x + tw.y + tw.z, 0.0001);
 
-    // Periodic brass rivet dome grid along plate borders
-    vec2 rGrid = fract(uvPanel * 7.25) - 0.5;
-    float nearBorder = step(min(min(cell.x, 1.0 - cell.x), min(cell.y, 1.0 - cell.y)), 0.16);
-    float rivet = nearBorder * smoothstep(0.28, 0.08, length(rGrid));
+    if (uBrassMapReady > 0.5) {
+      vec2 uvY = pos.xz * 0.36;
+      vec2 uvX = pos.zy * 0.36;
+      vec2 uvZ = pos.xy * 0.36;
 
-    float brushed = pbrTriplanarNoise(pos, objN, 4.5);
-    float patina = smoothstep(0.56, 0.84, pbrTriplanarNoise(pos + vec3(3.1), objN, 1.6)) * (1.0 - seam * 0.45);
-    float albedoMul = mix(0.62, 0.92 + 0.22 * brushed, seam) + rivet * 0.18 - patina * 0.16;
-    float roughDelta = (1.0 - seam) * 0.25 + patina * 0.22 - rivet * 0.12 - wetPool * 0.14;
-    float bumpH = seam * 0.35 + rivet * 0.65 + brushed * 0.15;
-    return vec3(albedoMul, roughDelta, bumpH);
+      vec3 cX = texture2D(uBrassMap, uvX).rgb;
+      vec3 cY = texture2D(uBrassMap, uvY).rgb;
+      vec3 cZ = texture2D(uBrassMap, uvZ).rgb;
+      vec3 brassTex = cX * tw.x + cY * tw.y + cZ * tw.z;
+
+      vec2 g = vec2(0.0);
+      vec3 objGrad = vec3(0.0);
+      if (w.y >= w.x && w.y >= w.z) {
+        g = pbrSobelGrad(uBrassMap, uvY);
+        objGrad = vec3(g.x, 0.0, g.y);
+      } else if (w.x >= w.z) {
+        g = pbrSobelGrad(uBrassMap, uvX);
+        objGrad = vec3(0.0, g.y, g.x);
+      } else {
+        g = pbrSobelGrad(uBrassMap, uvZ);
+        objGrad = vec3(g.x, g.y, 0.0);
+      }
+
+      float lum = pbrLuma(brassTex);
+      // Detect subtle verdigris oxidation in seams/rivet pockets from green-blue hue ratio
+      float patina = clamp((brassTex.g - brassTex.r * 0.86) * 4.8 + smoothstep(0.18, 0.06, lum) * 0.55, 0.0, 1.0);
+
+      #if ${toneMode} == 4
+        vec3 tinted = mix(brassTex * vec3(2.45, 2.15, 1.48), baseDiffuse * (0.65 + lum * 1.45), 0.42);
+      #elif ${toneMode} == 5
+        vec3 tinted = mix(brassTex * vec3(1.55, 1.25, 0.82), baseDiffuse * (0.62 + lum * 1.35), 0.35);
+      #else
+        vec3 tinted = mix(brassTex * vec3(2.15, 1.78, 1.15), baseDiffuse * (0.65 + lum * 1.42), 0.38);
+      #endif
+
+      res.albedoRgb = tinted * mix(1.0, 0.90, totalWet * 0.5);
+      res.roughDelta = patina * 0.34 - smoothstep(0.24, 0.46, lum) * 0.14 - totalWet * 0.18;
+      res.bumpH = lum * 1.25;
+      res.objSobelGrad = objGrad;
+      res.sobelStrength = 2.25;
+    } else {
+      vec2 uvPanel = (w.y > 0.55) ? pos.xz : ((w.x > 0.55) ? pos.zy : pos.xy);
+      vec2 cell = fract(uvPanel * 1.45);
+      float seam = smoothstep(0.0, 0.04, cell.x) * smoothstep(1.0, 0.96, cell.x)
+                 * smoothstep(0.0, 0.04, cell.y) * smoothstep(1.0, 0.96, cell.y);
+      vec2 rGrid = fract(uvPanel * 7.25) - 0.5;
+      float nearBorder = step(min(min(cell.x, 1.0 - cell.x), min(cell.y, 1.0 - cell.y)), 0.16);
+      float rivet = nearBorder * smoothstep(0.28, 0.08, length(rGrid));
+      float brushed = pbrTriplanarNoise(pos, objN, 4.5);
+      float patina = smoothstep(0.56, 0.84, pbrTriplanarNoise(pos + vec3(3.1), objN, 1.6)) * (1.0 - seam * 0.45);
+      float albedoMul = mix(0.62, 0.92 + 0.22 * brushed, seam) + rivet * 0.18 - patina * 0.16;
+      res.albedoRgb = baseDiffuse * albedoMul;
+      res.roughDelta = (1.0 - seam) * 0.25 + patina * 0.22 - rivet * 0.12 - totalWet * 0.14;
+      res.bumpH = seam * 0.35 + rivet * 0.65 + brushed * 0.15;
+    }
 
   #elif ${kindCode} == 3
     // RIVETED KRUPP-IRON ARMOR PLATING
@@ -1060,12 +1427,11 @@ vec3 evalAetherProceduralPbr(vec3 pos, vec3 objN, vec3 worldN) {
     vec2 rGrid = fract(uvPanel * 5.1) - 0.5;
     float nearBorder = step(min(min(cell.x, 1.0 - cell.x), min(cell.y, 1.0 - cell.y)), 0.14);
     float rivet = nearBorder * smoothstep(0.26, 0.07, length(rGrid));
-
     float hammer = pbrTriplanarNoise(pos, objN, 3.2);
     float albedoMul = mix(0.55, 0.84 + 0.28 * hammer, seam) + rivet * 0.14;
-    float roughDelta = (1.0 - seam) * 0.22 + (0.5 - hammer) * 0.16 - wetPool * 0.28;
-    float bumpH = seam * 0.38 + rivet * 0.55 + hammer * 0.22;
-    return vec3(albedoMul, roughDelta, bumpH);
+    res.albedoRgb = baseDiffuse * albedoMul;
+    res.roughDelta = (1.0 - seam) * 0.22 + (0.5 - hammer) * 0.16 - totalWet * 0.28;
+    res.bumpH = seam * 0.38 + rivet * 0.55 + hammer * 0.22;
 
   #elif ${kindCode} == 4
     // WOVEN MARITIME SAIL CANVAS WITH VERTICAL PANEL SEAMS
@@ -1075,9 +1441,9 @@ vec3 evalAetherProceduralPbr(vec3 pos, vec3 objN, vec3 worldN) {
     float weave = (weaveX * 0.5 + weaveY * 0.5);
     float weather = pbrFbm(pos.xy * 0.85);
     float albedoMul = mix(0.80, 0.90 + 0.16 * weather, panelStitch) * (0.95 + 0.07 * weave);
-    float roughDelta = (0.5 - weather) * 0.08 - uPbrWetness * 0.08;
-    float bumpH = panelStitch * 0.4 + weave * 0.22 + weather * 0.18;
-    return vec3(albedoMul, roughDelta, bumpH);
+    res.albedoRgb = baseDiffuse * albedoMul;
+    res.roughDelta = (0.5 - weather) * 0.08 - uPbrWetness * 0.08;
+    res.bumpH = panelStitch * 0.4 + weave * 0.22 + weather * 0.18;
 
   #else
     // WET COLUMNAR VOLCANIC SKY-BASALT WITH MINERAL STRATA
@@ -1085,45 +1451,116 @@ vec3 evalAetherProceduralPbr(vec3 pos, vec3 objN, vec3 worldN) {
     float colRidges = sin(atan(pos.z, pos.x) * 10.0 + strata * 2.2) * 0.5 + 0.5;
     float crack = smoothstep(0.20, 0.58, pbrTriplanarNoise(pos, objN, 0.42));
     float albedoMul = (0.78 + 0.44 * strata + 0.18 * colRidges) * mix(0.62, 1.06, crack);
-    float roughDelta = (0.48 - strata) * 0.22 - wetPool * 0.44;
-    float bumpH = strata * 0.50 + crack * 0.45 + colRidges * 0.30;
-    return vec3(albedoMul, roughDelta, bumpH);
+    res.albedoRgb = baseDiffuse * albedoMul;
+    res.roughDelta = (0.48 - strata) * 0.22 - totalWet * 0.44;
+    res.bumpH = strata * 0.50 + crack * 0.45 + colRidges * 0.30;
   #endif
+
+  return res;
 }
 `
       )
       .replace(
         '#include <color_fragment>',
         `#include <color_fragment>
-vec3 aetherPbr = evalAetherProceduralPbr(vPbrObjPos, normalize(vPbrObjNormal), normalize(vPbrWorldNormal));
-diffuseColor.rgb *= aetherPbr.x;
+AetherPbrEval aetherPbr = evalAetherSurfacePbr(diffuseColor.rgb, vPbrObjPos, normalize(vPbrObjNormal), normalize(vPbrWorldNormal));
+diffuseColor.rgb = aetherPbr.albedoRgb;
 `
       )
       .replace(
         '#include <roughnessmap_fragment>',
         `#include <roughnessmap_fragment>
-roughnessFactor = clamp(roughnessFactor + aetherPbr.y, 0.08, 0.96);
+roughnessFactor = clamp(roughnessFactor + aetherPbr.roughDelta, 0.08, 0.96);
 `
       )
       .replace(
         '#include <normal_fragment_maps>',
         `#include <normal_fragment_maps>
 {
-  vec3 dPdx = dFdx(-vViewPosition);
-  vec3 dPdy = dFdy(-vViewPosition);
-  float dHdx = dFdx(aetherPbr.z);
-  float dHdy = dFdy(aetherPbr.z);
-  vec3 r1 = cross(dPdy, normal);
-  vec3 r2 = cross(normal, dPdx);
-  float det = dot(dPdx, r1);
-  if (abs(det) > 1e-6) {
-    float bScale = ${kindCode === 4 ? '0.16' : (kindCode === 5 ? '0.45' : '0.32')};
-    vec3 surfGrad = sign(det) * (dHdx * r1 + dHdy * r2);
-    normal = normalize(abs(det) * normal - bScale * surfGrad);
+  if (aetherPbr.sobelStrength > 0.001) {
+    vec3 objG = aetherPbr.objSobelGrad;
+    vec3 viewGrad = vPbrViewAxisX * objG.x + vPbrViewAxisY * objG.y + vPbrViewAxisZ * objG.z;
+    viewGrad -= normal * dot(viewGrad, normal);
+    float faceSign = gl_FrontFacing ? 1.0 : -1.0;
+    normal = normalize(normal - faceSign * viewGrad * aetherPbr.sobelStrength);
+  } else {
+    vec3 dPdx = dFdx(-vViewPosition);
+    vec3 dPdy = dFdy(-vViewPosition);
+    float dHdx = dFdx(aetherPbr.bumpH);
+    float dHdy = dFdy(aetherPbr.bumpH);
+    vec3 r1 = cross(dPdy, normal);
+    vec3 r2 = cross(normal, dPdx);
+    float det = dot(dPdx, r1);
+    if (abs(det) > 1e-6) {
+      float bScale = ${kindCode === 4 ? '0.16' : (kindCode === 5 ? '0.45' : '0.32')};
+      vec3 surfGrad = sign(det) * (dHdx * r1 + dHdy * r2);
+      normal = normalize(abs(det) * normal - bScale * surfGrad);
+    }
   }
 }
 `
       );
+
+    if (enableShipGI) {
+      const b = SHIP_DECK_UV_BOUNDS;
+      shader.fragmentShader = shader.fragmentShader.replace(
+        '#include <lights_fragment_maps>',
+        `#include <lights_fragment_maps>
+if (uGiIntensity > 0.001 && uShipGiReady > 0.5) {
+  vec3 giPos = vShipLocalPos;
+  vec3 geomShipN = normalize(vShipLocalNormal);
+  // Subtle micro-normal perturbation in ship space so brass rivets & oak seams catch directional emerald/sunset GI
+  vec3 bumpShipN = normalize(geomShipN - aetherPbr.objSobelGrad * (aetherPbr.sobelStrength * 0.22));
+  if (!gl_FrontFacing) {
+    geomShipN = -geomShipN;
+    bumpShipN = -bumpShipN;
+  }
+
+  // Tight ship-space bounds mask (1.0 on H.M.A.S. Flying Dutchman, smoothly 0.0 outside)
+  vec3 bMinFade = smoothstep(uGiProbeMin - vec3(1.2), uGiProbeMin + vec3(0.4), giPos);
+  vec3 bMaxFade = 1.0 - smoothstep(uGiProbeMax - vec3(0.4), uGiProbeMax + vec3(1.2), giPos);
+  float inShip = bMinFade.x * bMinFade.y * bMinFade.z * bMaxFade.x * bMaxFade.y * bMaxFade.z;
+  float giMix = clamp(uGiIntensity * inShip, 0.0, 1.0);
+
+  if (giMix > 0.001) {
+    vec3 shIrrad = sampleAetherShipSH(giPos, bumpShipN);
+    vec3 giIrrad = shIrrad;
+    float deckAO = 1.0;
+    float deckWeight = 0.0;
+
+    // High-resolution 512x512 baked deck irradiance & contact AO on exposed horizontal oak decks
+    if (geomShipN.y > 0.42 && giPos.y > 0.55 && giPos.y < 4.35 && abs(giPos.x) < 4.15 && abs(giPos.z) < 13.0) {
+      vec2 dUv = vec2(
+        ${b.uMin.toFixed(4)} + clamp((giPos.x - (${b.minX.toFixed(2)})) / ${(b.maxX - b.minX).toFixed(2)}, 0.0, 1.0) * ${b.uSpan.toFixed(4)},
+        ${b.vMin.toFixed(4)} + clamp((giPos.z - (${b.minZ.toFixed(2)})) / ${(b.maxZ - b.minZ).toFixed(2)}, 0.0, 1.0) * ${b.vSpan.toFixed(4)}
+      );
+      float lmAO = 1.0;
+      vec3 lmIrrad = sampleAetherDeckLightmap(dUv, geomShipN, bumpShipN, lmAO);
+      float lmEnergy = dot(lmIrrad, vec3(0.3333));
+      // Blend deck lightmap wherever texel is covered (avoids dark seams at open boiler bay edge)
+      deckWeight = smoothstep(0.42, 0.78, geomShipN.y) * smoothstep(0.02, 0.14, lmEnergy);
+      giIrrad = mix(shIrrad, lmIrrad, deckWeight * 0.68);
+      deckAO = mix(1.0, lmAO, deckWeight);
+    }
+
+    // Soft HDR knee so intense boiler-adjacent emerald irradiance never clips or blooms harshly
+    giIrrad = giIrrad / (vec3(1.0) + giIrrad * 0.085);
+
+    // Breathe emerald bounce gently in sync with live 15.5-bar / 19.5-bar Scotch boiler pulse!
+    float emeraldRatio = clamp((giIrrad.g - giIrrad.r * 0.78) / max(giIrrad.g, 0.08), 0.0, 1.0);
+    float boilerScale = mix(1.0, uBoilerPulse, emeraldRatio * 0.65);
+    giIrrad *= boilerScale;
+
+    // Replace flat hemisphere ambient on the ship with directional 3-bounce C++ GI + contact AO
+    irradiance = mix(irradiance, irradiance * 0.24 + giIrrad * 1.12, giMix);
+    float aoSpec = mix(0.42, 1.0, deckAO);
+    iblIrradiance *= mix(1.0, 0.56 * aoSpec, giMix);
+    radiance *= mix(1.0, mix(1.0, aoSpec, 0.62), giMix);
+  }
+}
+`
+      );
+    }
   };
 
   mat.needsUpdate = true;
@@ -1131,19 +1568,23 @@ roughnessFactor = clamp(roughnessFactor + aetherPbr.y, 0.08, 0.96);
 }
 
 // ============================================================================
-// 9. MERGED ACTION-CAM RAIN OPTICS & ATMOSPHERIC STORM POST-FX SHADER
-//    (Cleanly dissolves to exact identity passthrough 0.0 in CAD X-Ray mode!)
+// 9. AGX FILMIC AUTO-EXPOSURE, VOLUMETRIC SUN-BREAK SHAFTS & STORM OPTICS PASS
+//    (Operates on Linear HDR post-Bloom! Exact neutral Linear->sRGB in CAD mode!)
 // ============================================================================
 
 export const StormOpticsShader = {
   uniforms: {
     tDiffuse: { value: null },
     uTime: { value: 0 },
-    uIntensity: { value: 1.0 }, // 1.0 in 3D Gunnery Helm -> smoothly dissolves to 0.0 in CAD X-Ray
+    uIntensity: { value: 1.0 }, // 1.0 in 3D Gunnery Helm -> cleanly dissolves to 0.0 in CAD X-Ray
     uAspect: { value: 16 / 9 },
+    uTexelSize: { value: { x: 1 / 1440, y: 1 / 900 } },
     uWindX: { value: 0.25 },
     uLightning: { value: 0.0 },
     uRecoil: { value: 0.0 },
+    uExposure: { value: 1.06 }, // Smooth eye-adaptation linear exposure
+    uSunScreenPos: { value: { x: 0.22, y: 0.68 } },
+    uSunVisibility: { value: 0.65 },
   },
   vertexShader: /* glsl */ `
     varying vec2 vUv;
@@ -1158,16 +1599,47 @@ export const StormOpticsShader = {
     uniform float uTime;
     uniform float uIntensity;
     uniform float uAspect;
+    uniform vec2 uTexelSize;
     uniform float uWindX;
     uniform float uLightning;
     uniform float uRecoil;
+    uniform float uExposure;
+    uniform vec2 uSunScreenPos;
+    uniform float uSunVisibility;
 
     varying vec2 vUv;
+
+    // Exact IEC 61966-2-1 Linear -> sRGB transfer
+    vec3 linearToSRGBExact(vec3 c) {
+      c = max(c, vec3(0.0));
+      vec3 lo = c * 12.92;
+      vec3 hi = 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055;
+      return mix(lo, hi, step(vec3(0.0031308), c));
+    }
+
+    // Crisp ACES Filmic Tone Mapping + Storm Admiralty Clarity -> exact sRGB
+    vec3 acesFilmicStormGrade(vec3 hdrLinear) {
+      vec3 x = max(hdrLinear, vec3(0.0));
+      const float a = 2.51;
+      const float b = 0.03;
+      const float c = 2.43;
+      const float d = 0.59;
+      const float e = 0.14;
+      vec3 mapped = clamp((x * (a * x + b)) / (x * (c * x + d) + e), 0.0, 1.0);
+      // Preserve warm riveted brass, deep varnished mahogany & vivid emerald boiler glow
+      float luma = dot(mapped, vec3(0.2126, 0.7152, 0.0722));
+      mapped = clamp(mix(vec3(luma), mapped, 1.08), 0.0, 1.0);
+      return linearToSRGBExact(mapped);
+    }
 
     vec2 hash22(vec2 p) {
       vec3 p3 = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973));
       p3 += dot(p3, p3.yzx + 33.33);
       return fract((p3.xx + p3.yz) * p3.zy);
+    }
+
+    float ignDither(vec2 p) {
+      return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715))));
     }
 
     // Sliding glass raindrop + trailing micro-beads returning vec3(offsetX, offsetY, dropMask)
@@ -1177,7 +1649,6 @@ export const StormOpticsShader = {
       float colId = floor(st.x);
       vec2 colHash = hash22(vec2(colId, scale));
 
-      // Stagger vertical fall rate per column
       float fall = t * (0.38 + colHash.x * 0.36) + colHash.y * 19.0;
       st.y += fall;
 
@@ -1185,19 +1656,16 @@ export const StormOpticsShader = {
       vec2 f = fract(st) - 0.5;
       vec2 rnd = hash22(cellId + scale * 13.7);
 
-      // Horizontal meandering wiggle as drop runs down lens
       float xPos = (rnd.x - 0.5) * 0.55 + sin(t * 1.4 + rnd.y * 6.28) * 0.08;
-      // Non-linear gravity pulse: drop pauses, then slides rapidly downward
       float yPhase = fract(t * (0.28 + rnd.y * 0.24) + rnd.x);
       float yPos = -0.35 + 0.70 * pow(max(0.0001, yPhase), 0.65);
 
       vec2 d = f - vec2(xPos, yPos);
-      d.y *= 1.65; // slightly elongated teardrop profile
+      d.y *= 1.65;
       float dropDist = length(d);
       float dropRadius = 0.095 + 0.065 * rnd.y;
       float dropMask = smoothstep(dropRadius, dropRadius * 0.28, dropDist);
 
-      // Tiny static condensation bead left in the trail above the sliding drop
       vec2 trailD = vec2(f.x - xPos, fract(f.y * 4.0) - 0.5);
       trailD.y *= 0.65;
       float aboveDrop = smoothstep(yPos - 0.04, yPos + 0.14, f.y);
@@ -1207,20 +1675,69 @@ export const StormOpticsShader = {
       return vec3(refractDir, max(dropMask, trailMask));
     }
 
+    // Subtle Volumetric Sun-Break Crepuscular Shafts piercing the storm cloud canopy
+    vec3 evalVolumetricSunShafts(vec2 uv, float jitter) {
+      if (uSunVisibility <= 0.005) return vec3(0.0);
+
+      // Anchor shaft origin gently near upper-sky sun projection so off-edge sun breaks still cast diagonal rays
+      vec2 clampedSun = vec2(clamp(uSunScreenPos.x, -0.35, 1.35), clamp(uSunScreenPos.y, 0.38, 1.22));
+      vec2 toSunAspect = (clampedSun - uv) * vec2(uAspect, 1.0);
+      float distSun = length(toSunAspect);
+      vec2 deltaUv = clampedSun - uv;
+      float deltaLen = length(deltaUv);
+      vec2 dirStep = (deltaLen > 1e-4 ? (deltaUv / deltaLen) : vec2(0.0)) * min(deltaLen, 0.56) / 14.0;
+
+      // Sculpted angular storm-cloud break rays (slowly drifting with wind)
+      float ang = atan(toSunAspect.y, toSunAspect.x);
+      float windDrift = uTime * 0.065 + uWindX * 0.32;
+      float rayBroad = 0.5 + 0.5 * sin(ang * 7.5 + windDrift);
+      float rayMed   = 0.5 + 0.5 * sin(ang * 15.0 - windDrift * 1.35 + 1.1);
+      float rayFine  = 0.5 + 0.5 * sin(ang * 27.0 + windDrift * 0.85 + 2.4);
+      float cloudBreakMask = pow(clamp(rayBroad * 0.55 + rayMed * 0.30 + rayFine * 0.15, 0.0, 1.0), 1.65);
+
+      vec2 curUv = uv + dirStep * jitter;
+      float illum = 0.0;
+      float weight = 1.0;
+
+      for (int i = 0; i < 14; i++) {
+        curUv += dirStep;
+        vec2 sUv = clamp(curUv, vec2(0.002), vec2(0.998));
+        float inFrame = step(0.0, curUv.x) * step(curUv.x, 1.0) * step(0.0, curUv.y) * step(curUv.y, 1.0);
+        vec3 s = texture2D(tDiffuse, sUv).rgb;
+        float luma = dot(s, vec3(0.299, 0.587, 0.114));
+        // Detect bright golden Nishita sunset breaks in upper sky / horizon gap (exclude green boiler pixels)
+        float skyBreak = smoothstep(0.28, 1.15, luma) * smoothstep(0.18, 0.68, sUv.y);
+        float warmth = smoothstep(0.72, 1.28, s.r / max(s.g, 0.08));
+        // Keep gentle continuity when ray origin is slightly above top viewport edge
+        float offEdgeSky = (1.0 - inFrame) * smoothstep(0.95, 1.25, curUv.y) * 0.42;
+        illum += (skyBreak * warmth * inFrame + offEdgeSky) * weight;
+        weight *= 0.91;
+      }
+
+      illum = (illum / 14.0) * (0.28 + 0.95 * cloudBreakMask);
+      float verticalFade = smoothstep(0.06, 0.52, uv.y);
+      float radialEnv = exp(-distSun * 0.92) * smoothstep(1.95, 0.08, distSun);
+      // Warm copper-gold sunset crepuscular beams — subtle, crisp, zero haze or washout
+      vec3 shaftColor = mix(vec3(1.24, 0.64, 0.24), vec3(0.84, 0.90, 1.08), uLightning * 0.25);
+      return shaftColor * illum * radialEnv * (0.45 + 0.55 * verticalFade) * uSunVisibility * 0.46;
+    }
+
     void main() {
-      // Exact identity passthrough when dissolved out in Isometric X-Ray CAD mode!
+      vec3 rawLinear = texture2D(tDiffuse, vUv).rgb;
+      vec3 cadSrgb = linearToSRGBExact(rawLinear);
+
+      // Exact razor-sharp neutral output when in Isometric X-Ray CAD Damage Control mode!
       if (uIntensity <= 0.001) {
-        gl_FragColor = texture2D(tDiffuse, vUv);
+        gl_FragColor = vec4(cadSrgb, 1.0);
         return;
       }
 
       vec2 centered = (vUv - 0.5) * vec2(uAspect, 1.0);
       float rNorm = length(centered);
+      float jitter = ignDither(gl_FragCoord.xy);
 
       // Keep center gunnery sightlines ultra-clear; concentrate glass rain optics on outer frame
       float edgeRainMask = smoothstep(0.24, 0.82, rNorm);
-
-      // Wind-slanted rain UV coordinate
       vec2 rainUv = vUv + vec2((vUv.y - 0.5) * uWindX * 0.16, 0.0);
       vec3 r1 = rainLayer(rainUv, uTime, 9.5);
       vec3 r2 = rainLayer(rainUv * 1.35 + vec2(0.37, 0.19), uTime * 1.18 + 3.1, 15.0);
@@ -1228,32 +1745,59 @@ export const StormOpticsShader = {
       vec2 dropOffset = (r1.xy * 0.68 + r2.xy * 0.42) * edgeRainMask * uIntensity;
       float dropMask = clamp((r1.z * 0.75 + r2.z * 0.5) * edgeRainMask, 0.0, 1.0) * uIntensity;
 
-      vec2 sampleUv = clamp(vUv + dropOffset * 0.024, vec2(0.001), vec2(0.999));
+      vec2 sampleUv = clamp(vUv + dropOffset * 0.022, vec2(0.001), vec2(0.999));
 
-      // Subtle broadside-recoil & lightning peripheral chromatic split
-      float chromaAmt = (0.0005 + uRecoil * 0.0022 + uLightning * 0.0012) * smoothstep(0.35, 1.0, rNorm) * uIntensity;
+      // Subtle broadside-recoil & lightning peripheral chromatic split (in linear HDR)
+      float chromaAmt = (0.00045 + uRecoil * 0.0020 + uLightning * 0.0010) * smoothstep(0.35, 1.0, rNorm) * uIntensity;
       vec2 radialDir = normalize(vUv - 0.5 + vec2(1e-5));
       float cr = texture2D(tDiffuse, clamp(sampleUv + radialDir * chromaAmt, vec2(0.001), vec2(0.999))).r;
       float cg = texture2D(tDiffuse, sampleUv).g;
       float cb = texture2D(tDiffuse, clamp(sampleUv - radialDir * chromaAmt, vec2(0.001), vec2(0.999))).b;
-      vec3 col = vec3(cr, cg, cb);
+      vec3 hdrCol = max(vec3(cr, cg, cb), vec3(0.0));
 
-      // Pure optical glass refraction + delicate backlit bottom-crescent catchlight (no bright white dots!)
-      float crescent = clamp(-dropOffset.y * 5.2, 0.0, 1.0) * dropMask;
-      col += mix(vec3(0.68, 0.80, 0.96), vec3(1.0, 0.86, 0.65), 0.4) * crescent * (0.18 + uLightning * 0.16);
+      // Clamped unsharp clarity sharpening for brass rivets, mahogany planks & rigging cables (zero halos!)
+      {
+        vec2 dx = vec2(uTexelSize.x, 0.0);
+        vec2 dy = vec2(0.0, uTexelSize.y);
+        vec3 blur4 = (
+          texture2D(tDiffuse, clamp(sampleUv + dx, vec2(0.001), vec2(0.999))).rgb +
+          texture2D(tDiffuse, clamp(sampleUv - dx, vec2(0.001), vec2(0.999))).rgb +
+          texture2D(tDiffuse, clamp(sampleUv + dy, vec2(0.001), vec2(0.999))).rgb +
+          texture2D(tDiffuse, clamp(sampleUv - dy, vec2(0.001), vec2(0.999))).rgb
+        ) * 0.25;
+        vec3 detail = hdrCol - blur4;
+        vec3 delta = clamp(detail * 0.62 * uIntensity, -hdrCol * 0.14, hdrCol * 0.18 + vec3(0.02));
+        hdrCol = max(hdrCol + delta, vec3(0.0));
+      }
 
-      // Atmospheric storm vignette framing the 1889 admiralty glass
-      float vig = 1.0 - smoothstep(0.48, 1.20, rNorm) * (0.36 * uIntensity);
-      col *= vig;
+      // Add volumetric sun-break crepuscular shafts in linear HDR BEFORE ACES Filmic tone mapping
+      hdrCol += evalVolumetricSunShafts(sampleUv, jitter) * uIntensity;
 
-      // Subtle lightning ambient exposure punch
-      col *= 1.0 + uLightning * 0.05 * uIntensity;
+      // Delicate backlit raindrop catchlight in linear HDR
+      float crescent = clamp(-dropOffset.y * 5.0, 0.0, 1.0) * dropMask;
+      hdrCol += mix(vec3(0.55, 0.72, 0.96), vec3(1.15, 0.80, 0.48), 0.45) * crescent * (0.20 + uLightning * 0.18);
 
-      // Subtle 1-LSB blue-noise-style film dither to eliminate sky gradient banding
-      float dither = (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) / 255.0;
-      col += dither * uIntensity;
+      // Apply smooth eye-adaptation auto-exposure + gentle HDR soft-knee against lightning blowout
+      hdrCol *= uExposure;
+      float hdrLuma = dot(hdrCol, vec3(0.2126, 0.7152, 0.0722));
+      if (hdrLuma > 3.2) {
+        float softLuma = 3.2 + log2(1.0 + (hdrLuma - 3.2)) * 1.15;
+        hdrCol *= softLuma / hdrLuma;
+      }
 
-      gl_FragColor = vec4(col, 1.0);
+      // ACES Filmic Tone Mapping + Crisp Storm Grade -> exact sRGB
+      vec3 acesSrgb = acesFilmicStormGrade(hdrCol);
+
+      // Atmospheric 1889 admiralty glass vignette
+      float vig = 1.0 - smoothstep(0.50, 1.24, rNorm) * (0.30 * uIntensity);
+      acesSrgb *= vig;
+
+      // 1-LSB film dither to eliminate any sunset sky gradient banding
+      float dither = (jitter - 0.5) / 255.0;
+      acesSrgb = clamp(acesSrgb + dither * uIntensity, 0.0, 1.0);
+
+      vec3 finalCol = mix(cadSrgb, acesSrgb, uIntensity);
+      gl_FragColor = vec4(finalCol, 1.0);
     }
   `,
 };
@@ -1360,9 +1904,12 @@ export function createStormAtmosphere({ THREE, scene, renderer, parentGroup } = 
     parentGroup.add(skyDomeGroup, cloudSeaGroup, rainCurtainGroup);
   }
 
-  // --- A. ANALYTICAL NISHITA STORM SKY DOME ---
+  // --- A. ANALYTICAL NISHITA STORM SKY DOME + PHOTOGRAPHIC STORM SKY PANORAMA ---
+  const dummyStormSkyTex = makeDummy2DTexture(THREE, [28, 40, 62, 255], false);
   const skyUniforms = {
     uCloudNoise: { value: cloudNoise3D },
+    uStormSkyTex: { value: dummyStormSkyTex },
+    uStormSkyReady: { value: 0.0 },
     uSunDir: { value: sunDir.clone() },
     uTime: { value: 0 },
     uWindOffset: { value: windOffset },
@@ -1604,12 +2151,14 @@ export function createStormAtmosphere({ THREE, scene, renderer, parentGroup } = 
       pmremScene = new THREE.Scene();
       pmremSkyUniforms = {
         uCloudNoise: { value: cloudNoise3D },
+        uStormSkyTex: { value: dummyStormSkyTex },
+        uStormSkyReady: { value: 0.0 },
         uSunDir: { value: sunDir.clone() },
         uTime: { value: 0 },
         uWindOffset: { value: new THREE.Vector2(0, 0) },
         uLightningDir: { value: lightningDir.clone() },
         uLightningIntensity: { value: 0 },
-        uIncludeUpperClouds: { value: 0.0 }, // fast pure-Nishita + storm bounce for < 1.5ms bakes
+        uIncludeUpperClouds: { value: 0.0 }, // fast pure-Nishita + storm panorama for < 1.5ms bakes
       };
 
       const pmremSkyMat = new THREE.ShaderMaterial({
@@ -1642,6 +2191,51 @@ export function createStormAtmosphere({ THREE, scene, renderer, parentGroup } = 
   }
 
   initPmrem();
+
+  // Async photographic North Atlantic storm sky panorama hydration + immediate PMREM rebake
+  if (THREE && typeof Image !== 'undefined' && canUseShaders) {
+    const stormImg = new Image();
+    stormImg.crossOrigin = 'anonymous';
+    stormImg.onload = () => {
+      try {
+        const tex = new THREE.Texture(stormImg);
+        if ('colorSpace' in tex && THREE.SRGBColorSpace !== undefined) {
+          tex.colorSpace = THREE.SRGBColorSpace;
+        }
+        tex.flipY = true;
+        tex.wrapS = THREE.RepeatWrapping;
+        tex.wrapT = THREE.ClampToEdgeWrapping;
+        tex.minFilter = THREE.LinearMipmapLinearFilter;
+        tex.magFilter = THREE.LinearFilter;
+        tex.anisotropy = Math.min(8, renderer?.capabilities?.getMaxAnisotropy?.() || 4);
+        tex.generateMipmaps = true;
+        tex.needsUpdate = true;
+
+        skyUniforms.uStormSkyTex.value = tex;
+        skyUniforms.uStormSkyReady.value = 1.0;
+
+        if (pmremGenerator && pmremScene && pmremSkyUniforms) {
+          pmremSkyUniforms.uStormSkyTex.value = tex;
+          pmremSkyUniforms.uStormSkyReady.value = 1.0;
+          pmremSkyUniforms.uLightningIntensity.value = 0.0;
+          const nextAmb = pmremGenerator.fromScene(pmremScene, 0.035);
+          pmremSkyUniforms.uLightningIntensity.value = 1.05;
+          const nextLight = pmremGenerator.fromScene(pmremScene, 0.035);
+          pmremSkyUniforms.uLightningIntensity.value = 0.0;
+
+          if (ambientEnvRT) ambientEnvRT.dispose?.();
+          if (lightningEnvRT && lightningEnvRT !== ambientEnvRT) lightningEnvRT.dispose?.();
+          ambientEnvRT = nextAmb;
+          lightningEnvRT = nextLight;
+
+          if (activeIn3d && scene) {
+            scene.environment = (currentEnvMode === 'lightning' ? lightningEnvRT : ambientEnvRT).texture;
+          }
+        }
+      } catch (_) {}
+    };
+    stormImg.src = './assets/classics-v2/tex/storm_ocean_sky.webp';
+  }
 
   function rebakeLightningPmrem(elapsedTime) {
     if (!pmremGenerator || !pmremScene || !pmremSkyUniforms) return;

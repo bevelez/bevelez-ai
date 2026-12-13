@@ -1,5 +1,31 @@
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { BEACON_SPECS, EXTRACTION_BELL_POS, mapSDF, calcSDFNormal } from './sdf-cavern.js';
+
+// Shared Kronos Brushed Metal PBR Texture Set helper (flipY=false for GLB UVs, flipY=true for procedural meshes)
+function loadBrushedMetalPBR(flipY = false, repeat = 2.4) {
+  const loader = new THREE.TextureLoader();
+  const make = (url, isColor) => {
+    const tex = loader.load(url);
+    tex.flipY = flipY;
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.repeat.set(repeat, repeat);
+    tex.colorSpace = isColor ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+    tex.anisotropy = 8;
+    return tex;
+  };
+  return {
+    map: make('./assets/classics-v2/tex/kronos_brushed_metal.webp', true),
+    normalMap: make('./assets/classics-v2/tex/kronos_brushed_metal-n.webp', false),
+    roughnessMap: make('./assets/classics-v2/tex/kronos_brushed_metal-r.webp', false),
+    dispose() {
+      this.map.dispose();
+      this.normalMap.dispose();
+      this.roughnessMap.dispose();
+    },
+  };
+}
 
 // ============================================================================
 // HADAL — Zero-Blender Procedural Bathyscaphe Cockpit, External Probe,
@@ -46,18 +72,18 @@ void main() {
   float nearFade = smoothstep(0.0, 0.06, axial);
   float farFade = pow(1.0 - axial, 1.85);
 
-  // Soft view-angle Fresnel edge fade so cone never exhibits hard silhouette seams
+  // Soft view-angle Fresnel edge fade so cone reads crisply from both chase & 3/4 side angles without hard seams
   vec3 N = normalize(vNormalView);
   vec3 V = normalize(vViewPos);
-  float edge = pow(abs(dot(N, V)), 1.65);
+  float edge = pow(abs(dot(N, V)), 1.25);
 
   // Subtle drifting turbidity & caustic beam striations
   float swirl1 = sin(vUv.x * 18.8495 + uTime * 0.65 - axial * 6.0) * 0.5 + 0.5;
   float swirl2 = cos(vUv.x * 31.4159 - uTime * 0.42 + axial * 9.5) * 0.5 + 0.5;
   float turbidity = 0.72 + 0.28 * (swirl1 * 0.6 + swirl2 * 0.4);
 
-  float alpha = nearFade * farFade * edge * turbidity * uIntensity * 0.24;
-  vec3 col = mix(vec3(1.18, 1.08, 0.92), uBeamColor, smoothstep(0.05, 0.65, axial));
+  float alpha = nearFade * farFade * edge * turbidity * uIntensity * 0.34;
+  vec3 col = mix(vec3(1.24, 1.14, 0.96), uBeamColor, smoothstep(0.05, 0.65, axial));
   gl_FragColor = vec4(col * alpha, alpha);
 }
 `;
@@ -136,6 +162,10 @@ export function createFloodlightCones(parent, options = {}) {
     setIntensity(val) {
       mat.uniforms.uIntensity.value = val;
     },
+    setEmitterOffsets(newSpread, newY, newZ) {
+      leftPivot.position.set(-newSpread, newY, newZ);
+      rightPivot.position.set(newSpread, newY, newZ);
+    },
     setLocalAim(dirLocal) {
       targetQuat.setFromUnitVectors(baseForward, dirLocal);
       leftPivot.quaternion.copy(targetQuat);
@@ -167,18 +197,27 @@ export function createCockpitRig(camera) {
   const swayGroup = new THREE.Group();
   root.add(swayGroup);
 
+  const cockpitPBR = loadBrushedMetalPBR(true, 1.8);
+
   const titaniumMat = new THREE.MeshStandardMaterial({
-    color: 0x425463,
-    metalness: 0.74,
-    roughness: 0.34,
-    envMapIntensity: 1.85,
+    color: 0x5c7284,
+    map: cockpitPBR.map,
+    normalMap: cockpitPBR.normalMap,
+    normalScale: new THREE.Vector2(0.55, 0.55),
+    roughnessMap: cockpitPBR.roughnessMap,
+    metalness: 0.78,
+    roughness: 0.52,
+    envMapIntensity: 1.95,
   });
 
   const darkTrimMat = new THREE.MeshStandardMaterial({
-    color: 0x1a242c,
-    metalness: 0.62,
-    roughness: 0.42,
-    envMapIntensity: 1.45,
+    color: 0x24313c,
+    normalMap: cockpitPBR.normalMap,
+    normalScale: new THREE.Vector2(0.45, 0.45),
+    roughnessMap: cockpitPBR.roughnessMap,
+    metalness: 0.68,
+    roughness: 0.56,
+    envMapIntensity: 1.55,
   });
 
   const ochreAccentMat = new THREE.MeshStandardMaterial({
@@ -525,12 +564,14 @@ export function createCockpitRig(camera) {
       sonarRingMat.dispose();
       strobeMatL.dispose();
       strobeMatR.dispose();
+      cockpitPBR.dispose();
     },
   };
 }
 
 // ----------------------------------------------------------------------------
-// 3. External Bathyscaphe Submersible Model (Visible in C External Probe Cam)
+// 3. External Bathyscaphe Submersible Model (Blender 4.5 hadal_bathyscaphe.glb)
+//    Binds kronos_brushed_metal.webp (-n, -r, flipY = false) for titanium detail!
 // ----------------------------------------------------------------------------
 
 export function createExternalProbe(scene) {
@@ -538,205 +579,115 @@ export function createExternalProbe(scene) {
   root.visible = false;
   scene.add(root);
 
-  const hullOchreMat = new THREE.MeshStandardMaterial({
-    color: 0xf09c28,
-    metalness: 0.32,
-    roughness: 0.28,
-    envMapIntensity: 1.55,
-  });
+  const glbPBR = loadBrushedMetalPBR(false, 2.2);
+  let ledLensMat = null;
+  let viewportMat = null;
 
-  const titaniumMat = new THREE.MeshStandardMaterial({
-    color: 0x465a6b,
-    metalness: 0.84,
-    roughness: 0.26,
-    envMapIntensity: 1.75,
-  });
+  const modelHolder = new THREE.Group();
+  root.add(modelHolder);
 
-  const domeGlassMat = new THREE.MeshPhysicalMaterial({
-    color: 0x5be3f0,
-    metalness: 0.05,
-    roughness: 0.08,
-    transparent: true,
-    opacity: 0.56,
-    reflectivity: 0.95,
-  });
+  const gltfLoader = new GLTFLoader();
+  gltfLoader.load(
+    './assets/wave3-v2/models/hadal_bathyscaphe.glb',
+    (gltf) => {
+      const model = gltf.scene;
+      // Model bbox: 3.54 x 3.134 x 5.084m, base Y=0, forward -Z.
+      // Scale 0.78 -> 2.76 x 2.44 x 3.97m; center Y around pressure sphere axis (-1.11m).
+      model.scale.setScalar(0.78);
+      model.position.set(0, -1.11, 0);
 
-  const glowCyanMat = new THREE.MeshBasicMaterial({ color: 0x5af8ff });
-  const navRedMat = new THREE.MeshBasicMaterial({ color: 0xff3b2f });
-  const navGreenMat = new THREE.MeshBasicMaterial({ color: 0x36ff8f });
+      model.traverse((child) => {
+        if (!child.isMesh || !child.material) return;
+        const mats = Array.isArray(child.material) ? child.material : [child.material];
+        for (let i = 0; i < mats.length; i++) {
+          const mat = mats[i];
+          const name = mat.name || '';
+          if (name === 'sub_titanium_yellow') {
+            mat.color.setHex(0xf5aa18);
+            mat.metalness = 0.16;
+            mat.roughness = 0.42;
+            mat.normalMap = glbPBR.normalMap;
+            mat.normalScale = new THREE.Vector2(0.26, 0.26);
+            mat.roughnessMap = glbPBR.roughnessMap;
+            mat.envMapIntensity = 1.65;
+          } else if (name === 'sub_dark_frame') {
+            mat.color.setHex(0x465868);
+            mat.map = glbPBR.map;
+            mat.normalMap = glbPBR.normalMap;
+            mat.normalScale = new THREE.Vector2(0.78, 0.78);
+            mat.roughnessMap = glbPBR.roughnessMap;
+            mat.metalness = 0.84;
+            mat.roughness = 0.54;
+            mat.envMapIntensity = 1.9;
+          } else if (name === 'arm_steel') {
+            mat.color.setHex(0xc8d4de);
+            mat.map = glbPBR.map;
+            mat.normalMap = glbPBR.normalMap;
+            mat.normalScale = new THREE.Vector2(0.68, 0.68);
+            mat.roughnessMap = glbPBR.roughnessMap;
+            mat.metalness = 0.92;
+            mat.roughness = 0.36;
+            mat.envMapIntensity = 2.1;
+          } else if (name === 'viewport_acrylic') {
+            mat.color.setHex(0x166480);
+            mat.metalness = 0.14;
+            mat.roughness = 0.04;
+            mat.emissive = new THREE.Color(0x1a8ba6);
+            mat.emissiveIntensity = 0.42;
+            mat.envMapIntensity = 2.25;
+            viewportMat = mat;
+          } else if (name === 'led_lens') {
+            mat.color.setHex(0xeefaff);
+            mat.metalness = 0.0;
+            mat.roughness = 0.08;
+            mat.emissive = new THREE.Color(0xcff6ff);
+            mat.emissiveIntensity = 2.2;
+            ledLensMat = mat;
+          }
+          mat.needsUpdate = true;
+        }
+      });
 
-  // Pressure sphere + tapered aft hull via LatheGeometry
-  const lathePts = [];
-  for (let i = 0; i <= 16; i++) {
-    const t = i / 16;
-    const ang = t * Math.PI;
-    const r = Math.sin(ang) * (t < 0.55 ? 0.96 : 0.82 * (1.0 - (t - 0.55) * 0.45));
-    const y = Math.cos(ang) * 1.48;
-    lathePts.push(new THREE.Vector2(Math.max(0.02, r), y));
-  }
-  const hullGeo = new THREE.LatheGeometry(lathePts, 24);
-  hullGeo.rotateX(Math.PI * 0.5);
-  const hullMesh = new THREE.Mesh(hullGeo, titaniumMat);
-  root.add(hullMesh);
+      modelHolder.add(model);
+    },
+    undefined,
+    (err) => {
+      console.error('[Hadal] Failed to load hadal_bathyscaphe.glb:', err);
+    }
+  );
 
-  // Front acrylic observation hemisphere
-  const domeGeo = new THREE.SphereGeometry(0.76, 22, 16, 0, Math.PI * 2, 0, Math.PI * 0.55);
-  domeGeo.rotateX(-Math.PI * 0.5);
-  const domeMesh = new THREE.Mesh(domeGeo, domeGlassMat);
-  domeMesh.position.set(0, -0.02, -0.82);
-  root.add(domeMesh);
-
-  // Warm cyan interior console glow inside observation sphere
-  const innerCoreGeo = new THREE.SphereGeometry(0.32, 12, 10);
-  const innerCore = new THREE.Mesh(innerCoreGeo, glowCyanMat);
-  innerCore.position.set(0, -0.08, -0.82);
-  root.add(innerCore);
-
-  // Streamlined tapered syntactic-foam dorsal fairing (Lathe teardrop spine + beveled dorsal fin)
-  const dorsalPts = [
-    new THREE.Vector2(0.02, -1.05),
-    new THREE.Vector2(0.56, -0.82),
-    new THREE.Vector2(0.76, -0.35),
-    new THREE.Vector2(0.72, 0.38),
-    new THREE.Vector2(0.46, 0.96),
-    new THREE.Vector2(0.18, 1.32),
-    new THREE.Vector2(0.02, 1.44),
-  ];
-  const shroudGeo = new THREE.LatheGeometry(dorsalPts, 18);
-  shroudGeo.rotateX(Math.PI * 0.5);
-  shroudGeo.scale(0.95, 0.62, 1.0);
-  shroudGeo.translate(0, 0.56, 0.08);
-  const shroudMesh = new THREE.Mesh(shroudGeo, hullOchreMat);
-  root.add(shroudMesh);
-
-  // Vertical dorsal stabilizer fin + glowing stern telemetry strip
-  const vFinShape = new THREE.Shape();
-  vFinShape.moveTo(0, 0);
-  vFinShape.lineTo(0.86, 0);
-  vFinShape.lineTo(1.12, 0.56);
-  vFinShape.lineTo(0.42, 0.56);
-  vFinShape.closePath();
-  const vFinGeo = new THREE.ExtrudeGeometry(vFinShape, {
-    depth: 0.07,
-    bevelEnabled: true,
-    bevelThickness: 0.018,
-    bevelSize: 0.015,
-    bevelSegments: 2,
-  });
-  vFinGeo.rotateY(Math.PI * 0.5);
-  vFinGeo.translate(-0.035, 0.72, 1.15);
-  root.add(new THREE.Mesh(vFinGeo, titaniumMat));
-
-  const sternBarGeo = new THREE.CapsuleGeometry(0.032, 0.44, 6, 12);
-  sternBarGeo.rotateZ(Math.PI * 0.5);
-  const sternBar = new THREE.Mesh(sternBarGeo, glowCyanMat);
-  sternBar.position.set(0, 0.52, 1.28);
-  root.add(sternBar);
-
-  // Beveled horizontal dive-plane stabilizers
-  const finShape = new THREE.Shape();
-  finShape.moveTo(0, -0.42);
-  finShape.lineTo(0.75, -0.18);
-  finShape.lineTo(0.68, 0.24);
-  finShape.lineTo(0, 0.38);
-  finShape.closePath();
-
-  const finGeo = new THREE.ExtrudeGeometry(finShape, {
-    depth: 0.06,
-    bevelEnabled: true,
-    bevelThickness: 0.015,
-    bevelSize: 0.015,
-    bevelSegments: 2,
-  });
-  finGeo.rotateX(Math.PI * 0.5);
-
-  const finR = new THREE.Mesh(finGeo, hullOchreMat);
-  finR.position.set(0.68, 0.02, 0.28);
-  const finL = new THREE.Mesh(finGeo, hullOchreMat);
-  finL.scale.x = -1;
-  finL.position.set(-0.68, 0.02, 0.28);
-  root.add(finR, finL);
-
-  // Benthic tubular crash skids (TubeGeometry)
-  const skidCurveL = new THREE.CatmullRomCurve3([
-    new THREE.Vector3(-0.78, -0.58, -1.12),
-    new THREE.Vector3(-0.84, -0.88, -0.55),
-    new THREE.Vector3(-0.84, -0.88, 0.78),
-    new THREE.Vector3(-0.62, -0.42, 1.15),
-  ]);
-  const skidCurveR = new THREE.CatmullRomCurve3([
-    new THREE.Vector3(0.78, -0.58, -1.12),
-    new THREE.Vector3(0.84, -0.88, -0.55),
-    new THREE.Vector3(0.84, -0.88, 0.78),
-    new THREE.Vector3(0.62, -0.42, 1.15),
-  ]);
-  const skidGeoL = new THREE.TubeGeometry(skidCurveL, 18, 0.055, 8, false);
-  const skidGeoR = new THREE.TubeGeometry(skidCurveR, 18, 0.055, 8, false);
-  root.add(new THREE.Mesh(skidGeoL, titaniumMat), new THREE.Mesh(skidGeoR, titaniumMat));
-
-  // Twin ducted rear thrusters with spinning propellers & cavitation glow rings
-  const ductPts = [
-    new THREE.Vector2(0.24, -0.32),
-    new THREE.Vector2(0.31, -0.18),
-    new THREE.Vector2(0.30, 0.18),
-    new THREE.Vector2(0.22, 0.34),
-  ];
-  const ductGeo = new THREE.LatheGeometry(ductPts, 16);
-  ductGeo.rotateX(Math.PI * 0.5);
-
-  const bladeGeo = new THREE.PlaneGeometry(0.38, 0.08);
-  const cavGeo = new THREE.RingGeometry(0.11, 0.21, 16);
+  // Subtle hydrodynamic cavitation glow rings centered strictly inside GLB twin thruster ducts
+  // Measured GLB duct centers: cx = +-1.351, cy = 1.459, z = 1.74 -> *0.78 & y-1.11 = (+-1.054, +0.028, +1.35)
+  const cavGeo = new THREE.RingGeometry(0.05, 0.145, 18);
   const cavMat = new THREE.MeshBasicMaterial({
     color: 0x52f2ff,
     transparent: true,
-    opacity: 0.45,
+    opacity: 0.32,
     side: THREE.DoubleSide,
     blending: THREE.AdditiveBlending,
     depthWrite: false,
   });
 
-  const props = [];
+  const cavRings = [];
   for (const side of [-1, 1]) {
-    const pod = new THREE.Group();
-    pod.position.set(side * 0.92, -0.05, 0.96);
-    pod.add(new THREE.Mesh(ductGeo, titaniumMat));
-
-    const hub = new THREE.Group();
-    const b1 = new THREE.Mesh(bladeGeo, hullOchreMat);
-    const b2 = new THREE.Mesh(bladeGeo, hullOchreMat);
-    b2.rotation.z = Math.PI * 0.5;
-    hub.add(b1, b2);
-    pod.add(hub);
-
     const cav = new THREE.Mesh(cavGeo, cavMat);
-    cav.position.z = 0.35;
-    pod.add(cav);
-
-    root.add(pod);
-    props.push({ hub, cav });
+    cav.position.set(side * 1.05, 0.03, 1.35);
+    root.add(cav);
+    cavRings.push(cav);
   }
 
-  // Twin bow floodlight housings + navigation lights
-  const lampGeo = new THREE.CylinderGeometry(0.11, 0.15, 0.24, 12);
-  lampGeo.rotateX(Math.PI * 0.5);
-  const lensGeo = new THREE.CircleGeometry(0.10, 12);
-  const lensMat = new THREE.MeshBasicMaterial({ color: 0xfff5d8 });
+  // Sculptural key & rim fill lights mounted in sub-local space so titanium & yellow hull read crisply in deep abyss
+  const hullKeyLight = new THREE.PointLight(0x6de8fa, 3.0, 12.0, 1.35);
+  hullKeyLight.position.set(1.6, 2.4, -2.6);
+  root.add(hullKeyLight);
 
-  for (const side of [-1, 1]) {
-    const h = new THREE.Mesh(lampGeo, titaniumMat);
-    h.position.set(side * 0.92, -0.34, -0.58);
-    const lens = new THREE.Mesh(lensGeo, lensMat);
-    lens.position.set(side * 0.92, -0.34, -0.71);
-    lens.rotation.y = Math.PI;
-    root.add(h, lens);
-  }
+  const hullRimLight = new THREE.PointLight(0xffb85c, 1.15, 9.0, 1.5);
+  hullRimLight.position.set(-2.0, 1.2, 2.2);
+  root.add(hullRimLight);
 
-  const navGeo = new THREE.SphereGeometry(0.065, 8, 8);
-  const navL = new THREE.Mesh(navGeo, navRedMat);
-  navL.position.set(-1.35, 0.08, 0.25);
-  const navR = new THREE.Mesh(navGeo, navGreenMat);
-  navR.position.set(1.35, 0.08, 0.25);
-  root.add(navL, navR);
+  const bowSpillLight = new THREE.PointLight(0xc2f2ff, 2.4, 10.0, 1.4);
+  bowSpillLight.position.set(0, 0.65, -2.35);
+  root.add(bowSpillLight);
 
   return {
     root,
@@ -746,44 +697,27 @@ export function createExternalProbe(scene) {
     update(dt, pos, quat, speedNorm, floodIntensity) {
       root.position.copy(pos);
       root.quaternion.copy(quat);
-      const spin = (3.5 + speedNorm * 18.0) * dt;
-      for (let i = 0; i < props.length; i++) {
-        props[i].hub.rotation.z += spin * (i === 0 ? 1 : -1);
-        const s = 0.7 + speedNorm * 0.55;
-        props[i].cav.scale.setScalar(s);
+
+      const s = 0.76 + speedNorm * 0.42;
+      for (let i = 0; i < cavRings.length; i++) {
+        cavRings[i].scale.setScalar(s);
+        cavRings[i].rotation.z += (4.0 + speedNorm * 16.0) * dt * (i === 0 ? 1 : -1);
       }
-      cavMat.opacity = 0.16 + speedNorm * 0.58;
-      lensMat.color.setRGB(
-        0.2 + floodIntensity * 1.4,
-        0.22 + floodIntensity * 1.32,
-        0.24 + floodIntensity * 1.1
-      );
+      cavMat.opacity = 0.12 + speedNorm * 0.46;
+
+      if (ledLensMat) {
+        ledLensMat.emissiveIntensity = 0.22 + floodIntensity * 2.45;
+      }
+      if (viewportMat) {
+        viewportMat.emissiveIntensity = 0.34 + floodIntensity * 0.16;
+      }
+      bowSpillLight.intensity = 0.45 + floodIntensity * 2.5;
     },
     dispose() {
       scene.remove(root);
-      hullGeo.dispose();
-      domeGeo.dispose();
-      innerCoreGeo.dispose();
-      shroudGeo.dispose();
-      vFinGeo.dispose();
-      sternBarGeo.dispose();
-      finGeo.dispose();
-      skidGeoL.dispose();
-      skidGeoR.dispose();
-      ductGeo.dispose();
-      bladeGeo.dispose();
       cavGeo.dispose();
-      lampGeo.dispose();
-      lensGeo.dispose();
-      navGeo.dispose();
-      hullOchreMat.dispose();
-      titaniumMat.dispose();
-      domeGlassMat.dispose();
-      glowCyanMat.dispose();
-      navRedMat.dispose();
-      navGreenMat.dispose();
       cavMat.dispose();
-      lensMat.dispose();
+      glbPBR.dispose();
     },
   };
 }

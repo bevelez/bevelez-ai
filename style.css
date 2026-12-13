@@ -54,21 +54,13 @@ html, body {
   height: 100%;
 }
 
-/* Subtle CRT scanline + radial vignette */
+/* Clean cinema optical edge vignette (muddy CRT horizontal scanlines removed for crisp 3D clarity) */
 .crt-overlay {
   position: fixed;
   inset: 0;
   z-index: 2;
   pointer-events: none;
-  background:
-    radial-gradient(circle at 50% 45%, transparent 52%, rgba(3, 1, 10, 0.72) 100%),
-    repeating-linear-gradient(
-      to bottom,
-      rgba(255, 255, 255, 0) 0px,
-      rgba(255, 255, 255, 0) 2px,
-      rgba(0, 0, 0, 0.16) 3px,
-      rgba(0, 0, 0, 0.16) 4px
-    );
+  background: radial-gradient(ellipse at 50% 46%, transparent 64%, rgba(4, 2, 10, 0.26) 100%);
 }
 
 /* UI Overlay Layout */
@@ -516,7 +508,7 @@ body.is-steering .hero-wrapper {
   align-items: center;
   gap: 8px;
   padding: 6px 11px;
-  margin-bottom: 12px;
+  margin-bottom: 8px;
   background: linear-gradient(90deg, rgba(0, 243, 255, 0.10), rgba(255, 0, 127, 0.08));
   border: 1px solid rgba(0, 243, 255, 0.34);
   border-left: 2px solid var(--neon-cyan);
@@ -566,6 +558,114 @@ body.is-steering .hero-wrapper {
 
 .neon4-pill:hover .neon4-pill-arrow {
   transform: translateX(3px);
+}
+
+/* Featured C++ Multi-Bounce GI Trio Spotlight Dock */
+.gi-featured-dock {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 7px 9px 8px;
+  margin-bottom: 11px;
+  background: linear-gradient(135deg, rgba(255, 158, 0, 0.07), rgba(0, 243, 255, 0.05));
+  border: 1px solid rgba(255, 190, 92, 0.24);
+  border-left: 2px solid var(--neon-amber);
+  border-radius: 0 6px 6px 0;
+}
+
+.gi-featured-header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.gi-featured-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--neon-amber);
+  box-shadow: 0 0 8px rgba(255, 158, 0, 0.85);
+  flex-shrink: 0;
+}
+
+.gi-featured-label {
+  font-family: var(--font-mono);
+  font-size: 0.56rem;
+  font-weight: 700;
+  letter-spacing: 0.13em;
+  color: #ffc978;
+}
+
+.gi-featured-links {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.gi-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 7px;
+  min-width: 0;
+  border-radius: 4px;
+  background: rgba(8, 6, 22, 0.68);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: var(--text-main);
+  font-family: var(--font-mono);
+  font-size: 0.58rem;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-decoration: none;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: border-color 0.2s ease, background 0.2s ease, box-shadow 0.2s ease, transform 0.15s ease;
+}
+
+.gi-chip-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.gi-chip-temple .gi-chip-dot {
+  background: #ffd970;
+  box-shadow: 0 0 7px rgba(255, 217, 112, 0.85);
+}
+
+.gi-chip-komorebi .gi-chip-dot {
+  background: #ff7a45;
+  box-shadow: 0 0 7px rgba(255, 122, 69, 0.85);
+}
+
+.gi-chip-cosmodrome .gi-chip-dot {
+  background: #38f2c8;
+  box-shadow: 0 0 7px rgba(56, 242, 200, 0.85);
+}
+
+.gi-chip:hover {
+  transform: translateY(-1px);
+  color: #ffffff;
+}
+
+.gi-chip-temple:hover {
+  border-color: rgba(255, 217, 112, 0.72);
+  background: rgba(255, 198, 72, 0.16);
+  box-shadow: 0 0 12px rgba(255, 204, 86, 0.24);
+}
+
+.gi-chip-komorebi:hover {
+  border-color: rgba(255, 122, 69, 0.72);
+  background: rgba(255, 108, 56, 0.16);
+  box-shadow: 0 0 12px rgba(255, 118, 66, 0.24);
+}
+
+.gi-chip-cosmodrome:hover {
+  border-color: rgba(56, 242, 200, 0.72);
+  background: rgba(56, 242, 200, 0.14);
+  box-shadow: 0 0 12px rgba(56, 242, 200, 0.24);
 }
 
 /* Opt-In Near-Miss Traffic Combo Arcade HUD */
@@ -1098,6 +1198,21 @@ body.is-steering .hero-wrapper {
     font-size: 0.68rem;
   }
 
+  .gi-featured-dock {
+    padding: 5px 7px;
+    gap: 4px;
+    margin-bottom: 6px;
+  }
+
+  .gi-featured-label {
+    font-size: 0.52rem;
+  }
+
+  .gi-chip {
+    padding: 3px 6px;
+    font-size: 0.54rem;
+  }
+
   .links-row {
     gap: 5px;
   }
@@ -1210,7 +1325,7 @@ body.is-steering .hero-wrapper {
   .hero-card {
     padding: 8px 10px;
     border-radius: 8px;
-    max-height: 215px !important;
+    max-height: 262px !important;
     overflow: hidden !important;
   }
 
@@ -1296,6 +1411,27 @@ body.is-steering .hero-wrapper {
 
   .neon4-pill-sub {
     font-size: 0.62rem;
+  }
+
+  .gi-featured-dock {
+    padding: 4px 6px;
+    gap: 3px;
+    margin-bottom: 4px;
+  }
+
+  .gi-featured-label {
+    font-size: 0.48rem;
+  }
+
+  .gi-featured-links {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 3px;
+  }
+
+  .gi-chip {
+    padding: 2px 5px;
+    font-size: 0.49rem;
+    gap: 3px;
   }
 
   .traffic-hud {

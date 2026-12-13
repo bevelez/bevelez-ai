@@ -49,7 +49,7 @@
       inset: 0;
       z-index: 2;
       pointer-events: none;
-      background: radial-gradient(circle at 50% 54%, transparent 56%, rgba(4, 5, 9, 0.44) 100%);
+      background: radial-gradient(circle at 50% 54%, transparent 66%, rgba(4, 6, 12, 0.14) 100%);
     }
 
     /* Subtle floating invitation before first interaction (no modal box) */
@@ -269,7 +269,7 @@
   </script>
 </head>
 <body>
-  <div id="canvas-container" aria-label="3D Dark Grand Piano"></div>
+  <div id="canvas-container" aria-label="3D Steinway Concert Grand Piano in Moonlit Parisian Conservatory"></div>
   <div class="vignette" aria-hidden="true"></div>
 
   <div class="whisper-prompt" id="whisper-prompt">
@@ -284,6 +284,9 @@
       </div>
 
       <nav class="top-nav">
+        <button id="btn-gi" class="nav-link active" type="button" title="Toggle C++ 3-Bounce Moonlight Global Illumination (G)">
+          GI: 3-Bounce
+        </button>
         <button id="btn-mode" class="nav-link" type="button" title="Switch between automatic performance and playing each chord by touch">
           Mode: Auto
         </button>
@@ -322,6 +325,6 @@
     </footer>
   </div>
 
-  <script type="module" src="./clair-de-lune.js?v=7"></script>
+  <script type="module" src="./clair-de-lune.js?v=9"></script>
 </body>
 </html>

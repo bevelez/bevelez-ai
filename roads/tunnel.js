@@ -1,9 +1,14 @@
 // ============================================================================
 // Option 6 (ROAD_MODES[5], Key 6): AMBIENT TUNNEL
 // Tokyo Bay Aqua-Line x Cyberpunk 2077 x Wangan Midnight Subsea Megatunnel
+// Matte-first engineering: Heavy riveted steel arch ribs, wall cable trays,
+// elevated concrete inspection curbs + stainless handrails, warm recessed
+// bulkhead service lamps, and whisper-subtle pelagic glass vault ripples.
 // ============================================================================
 
-export function createRoadWorld({ THREE, scene, neonColor }) {
+import { attachWeatheredPBRAndGIShader, mergeSimpleGeometries } from './gi-nightdrive.js';
+
+export function createRoadWorld({ THREE, scene, neonColor, giSystem = null, nanoBanana = null }) {
   const group = new THREE.Group();
   group.name = 'AmbientTunnelWorld';
   group.visible = false;
@@ -20,41 +25,40 @@ export function createRoadWorld({ THREE, scene, neonColor }) {
     skyTopHex: '#02050b',
     skyMidHex: '#030812',
     skyHorizonHex: '#040b18',
-    fogHex: '#040b18',
-    fogDensity: 0.0052,
-    roadColorHex: '#040811',
-    roadRoughness: 0.085,
-    roadMetalness: 0.84,
-    laneDashes: ['#00e5ff', '#ffaa22'],
-    underglowHex: '#00aaff',
+    fogHex: '#050c18',
+    fogDensity: 0.0054,
+    roadColorHex: '#202630',
+    roadRoughness: 0.66,
+    roadMetalness: 0.04,
+    laneDashes: ['#46d8f0', '#f0a642'],
+    underglowHex: '#0099dd',
     cssCyan: '#00e5ff',
     cssMagenta: '#ffaa22',
     cssBgDeep: '#02050b',
-    ambientLightHex: '#0b1930',
-    ambientIntensity: 1.35,
-    horizonLightHex: '#00ccff',
-    horizonIntensity: 1.1,
-    cityRimHex: '#ffaa22',
-    cityRimIntensity: 1.15
+    ambientLightHex: '#101d32',
+    ambientIntensity: 1.45,
+    horizonLightHex: '#1a6888',
+    horizonIntensity: 0.35,
+    cityRimHex: '#ffa83c',
+    cityRimIntensity: 1.05
   };
 
   // --------------------------------------------------------------------------
   // 1. SHARED AUDIO-REACTIVE EMISSIVE WAVE MATERIALS FOR TunnelArchLED RIBS
   // --------------------------------------------------------------------------
-  // 24 cloned 12m segments (288m span) % 6 === 0 -> seamless cyclic wave wrap
   const NUM_ARCH_PHASES = 6;
-  const archColorDeep = new THREE.Color('#0048e8');
-  const archColorCrest = new THREE.Color('#00e5ff');
-  const archColorBoost = new THREE.Color('#7cf9ff');
+  const archColorDeep = new THREE.Color('#0042c8');
+  const archColorCrest = new THREE.Color('#18ccf0');
+  const archColorBoost = new THREE.Color('#7cf0ff');
   const archTempColor = new THREE.Color();
 
   const archWaveMaterials = Array.from({ length: NUM_ARCH_PHASES }, () =>
     new THREE.MeshStandardMaterial({
       color: 0x06162e,
-      emissive: new THREE.Color('#0068ff'),
-      emissiveIntensity: 1.5,
-      roughness: 0.24,
-      metalness: 0.52,
+      emissive: new THREE.Color('#0068e0'),
+      emissiveIntensity: 1.15,
+      roughness: 0.32,
+      metalness: 0.45,
       side: THREE.DoubleSide
     })
   );
@@ -62,21 +66,19 @@ export function createRoadWorld({ THREE, scene, neonColor }) {
   const fanRotors = [];
 
   // --------------------------------------------------------------------------
-  // 2. SCROLLING OVERHEAD POINTLIGHT POOL (Z in [-54, +18], 72m loop)
+  // 2. SCROLLING OVERHEAD + LOW CURB BULKHEAD POINTLIGHT POOL (72m loop)
   // --------------------------------------------------------------------------
-  // Sweeps real cyan & warm sodium-amber specular highlights across the
-  // DeLorean's brushed stainless-steel panels, rear louvers, and wet asphalt.
   const LIGHT_Z_MIN = -54;
   const LIGHT_Z_MAX = 18;
   const LIGHT_SPAN = LIGHT_Z_MAX - LIGHT_Z_MIN; // 72m
 
   const overheadLights = [
-    { color: 0x00e5ff, x: -2.8, y: 7.15, z: -54, baseIntensity: 84 },
-    { color: 0xff9f24, x: 2.8, y: 7.15, z: -36, baseIntensity: 76 },
-    { color: 0x00e5ff, x: 2.4, y: 7.15, z: -18, baseIntensity: 84 },
-    { color: 0xff9f24, x: -2.4, y: 7.15, z: 0, baseIntensity: 76 }
+    { color: 0x22c8e8, x: -2.6, y: 7.05, z: -54, baseIntensity: 56, dist: 28 },
+    { color: 0xffa030, x: 7.2,  y: 1.40, z: -36, baseIntensity: 32, dist: 18 },
+    { color: 0x22c8e8, x: 2.6,  y: 7.05, z: -18, baseIntensity: 56, dist: 28 },
+    { color: 0xff9e2c, x: -7.2, y: 1.40, z: 0,   baseIntensity: 32, dist: 18 }
   ].map((cfg) => {
-    const light = new THREE.PointLight(cfg.color, cfg.baseIntensity, 32, 1.75);
+    const light = new THREE.PointLight(cfg.color, cfg.baseIntensity, cfg.dist, 1.85);
     light.position.set(cfg.x, cfg.y, cfg.z);
     group.add(light);
     return { light, baseIntensity: cfg.baseIntensity, baseX: cfg.x };
@@ -94,20 +96,18 @@ export function createRoadWorld({ THREE, scene, neonColor }) {
     canvas.width = 512;
     canvas.height = 256;
     const ctx = canvas.getContext('2d');
-
     ctx.clearRect(0, 0, 512, 256);
 
-    // Clip to the subsea bore arch silhouette so zero glow bleeds outside tunnel walls
     ctx.save();
     ctx.beginPath();
     const steps = 64;
     for (let i = 0; i <= steps; i++) {
-      const theta = (i / steps) * Math.PI; // 0 (right) -> pi (left)
+      const theta = (i / steps) * Math.PI;
       const c = Math.cos(theta);
       const sign = c >= 0 ? 1 : -1;
       const u = Math.abs(c);
-      const nx = sign * Math.pow(u, 0.62); // -1 .. +1
-      const ny = Math.pow(Math.max(0, 1 - u * u), 0.20); // 0 .. 1 in upper vault
+      const nx = sign * Math.pow(u, 0.62);
+      const ny = Math.pow(Math.max(0, 1 - u * u), 0.20);
       const px = 256 + nx * 246;
       const py = 252 - (0.38 + 0.58 * ny) * 244;
       if (i === 0) ctx.moveTo(256 + 246, 252);
@@ -117,20 +117,18 @@ export function createRoadWorld({ THREE, scene, neonColor }) {
     ctx.closePath();
     ctx.clip();
 
-    // Deep-sea cyan horizon radial bloom
     const coreGrad = ctx.createRadialGradient(256, 152, 6, 256, 152, 235);
-    coreGrad.addColorStop(0.0, 'rgba(225, 253, 255, 0.96)');
-    coreGrad.addColorStop(0.18, 'rgba(0, 229, 255, 0.82)');
-    coreGrad.addColorStop(0.48, 'rgba(0, 132, 255, 0.36)');
-    coreGrad.addColorStop(0.78, 'rgba(4, 38, 88, 0.12)');
+    coreGrad.addColorStop(0.0, 'rgba(215, 248, 255, 0.90)');
+    coreGrad.addColorStop(0.20, 'rgba(0, 210, 242, 0.68)');
+    coreGrad.addColorStop(0.50, 'rgba(0, 118, 224, 0.28)');
+    coreGrad.addColorStop(0.80, 'rgba(4, 34, 78, 0.10)');
     coreGrad.addColorStop(1.0, 'rgba(0, 12, 28, 0.0)');
     ctx.fillStyle = coreGrad;
     ctx.fillRect(0, 0, 512, 256);
 
-    // Warm sodium-amber highway horizon reflection band at base of portal
     const roadGlow = ctx.createRadialGradient(256, 236, 4, 256, 236, 165);
-    roadGlow.addColorStop(0.0, 'rgba(255, 214, 138, 0.72)');
-    roadGlow.addColorStop(0.35, 'rgba(255, 159, 36, 0.34)');
+    roadGlow.addColorStop(0.0, 'rgba(255, 210, 132, 0.62)');
+    roadGlow.addColorStop(0.35, 'rgba(255, 155, 36, 0.26)');
     roadGlow.addColorStop(1.0, 'rgba(255, 120, 20, 0.0)');
     ctx.globalCompositeOperation = 'lighter';
     ctx.fillStyle = roadGlow;
@@ -144,18 +142,26 @@ export function createRoadWorld({ THREE, scene, neonColor }) {
 
   const portalGlowMat = new THREE.MeshBasicMaterial({
     map: createPortalGlowTexture(),
-    color: neonColor(0xffffff, 1.24),
+    color: neonColor(0xffffff, 1.12),
     transparent: true,
-    opacity: 0.92,
+    opacity: 0.78,
     blending: THREE.AdditiveBlending,
     depthWrite: false,
     fog: false
   });
-  const portalGlowDisc = new THREE.Mesh(new THREE.PlaneGeometry(19.8, 9.1), portalGlowMat);
-  portalGlowDisc.position.set(0, 4.55, -10);
+  const portalGlowDisc = new THREE.Mesh(new THREE.PlaneGeometry(19.4, 8.9), portalGlowMat);
+  portalGlowDisc.position.set(0, 4.45, -10);
   portalGroup.add(portalGlowDisc);
 
-  // Concentric glowing cyan & amber architectural bore arch rings framing the vanishing point
+  function sampleBorePoint(theta, scaleXY = 1.0) {
+    const c = Math.cos(theta);
+    const sign = c >= 0 ? 1 : -1;
+    const u = Math.abs(c);
+    const x = sign * 9.95 * Math.pow(u, 0.62) * scaleXY;
+    const y = (3.95 + 4.98 * Math.pow(Math.max(0, 1 - u * u), 0.20)) * scaleXY;
+    return { x, y };
+  }
+
   function buildBoreArchCurve(scaleXY) {
     const pts = [];
     const total = 34;
@@ -163,12 +169,8 @@ export function createRoadWorld({ THREE, scene, neonColor }) {
     pts.push(new THREE.Vector3(9.95 * scaleXY, 2.2, 0));
     for (let i = 0; i <= total; i++) {
       const theta = (i / total) * Math.PI;
-      const c = Math.cos(theta);
-      const sign = c >= 0 ? 1 : -1;
-      const u = Math.abs(c);
-      const x = sign * 9.95 * Math.pow(u, 0.62) * scaleXY;
-      const y = (3.95 + 4.98 * Math.pow(Math.max(0, 1 - u * u), 0.20)) * scaleXY;
-      pts.push(new THREE.Vector3(x, y, 0));
+      const p = sampleBorePoint(theta, scaleXY);
+      pts.push(new THREE.Vector3(p.x, p.y, 0));
     }
     pts.push(new THREE.Vector3(-9.95 * scaleXY, 2.2, 0));
     pts.push(new THREE.Vector3(-9.75 * scaleXY, 0.12, 0));
@@ -176,10 +178,10 @@ export function createRoadWorld({ THREE, scene, neonColor }) {
   }
 
   const portalRingConfigs = [
-    { zOff: 18, scale: 0.99, radius: 0.095, hex: '#00e5ff', hdr: 1.42 },
-    { zOff: 6, scale: 0.93, radius: 0.085, hex: '#ffaa22', hdr: 1.34 },
-    { zOff: -4, scale: 0.86, radius: 0.085, hex: '#00e5ff', hdr: 1.52 },
-    { zOff: -13, scale: 0.78, radius: 0.075, hex: '#88f4ff', hdr: 1.58 }
+    { zOff: 18, scale: 0.96, radius: 0.085, hex: '#14c8ea', hdr: 1.25 },
+    { zOff: 6,  scale: 0.91, radius: 0.075, hex: '#f29e2c', hdr: 1.20 },
+    { zOff: -4, scale: 0.85, radius: 0.075, hex: '#18d4f2', hdr: 1.32 },
+    { zOff: -13, scale: 0.78, radius: 0.068, hex: '#76e8fa', hdr: 1.38 }
   ];
 
   const portalRings = portalRingConfigs.map((cfg, idx) => {
@@ -195,181 +197,32 @@ export function createRoadWorld({ THREE, scene, neonColor }) {
     return { mesh, mat, baseColor: new THREE.Color(cfg.hex), hdr: cfg.hdr, phase: idx * 0.9 };
   });
 
-  // Distant wet-asphalt horizon reflection path leading into the portal
-  function createHorizonReflectionTexture() {
-    const canvas = document.createElement('canvas');
-    canvas.width = 128;
-    canvas.height = 256;
-    const ctx = canvas.getContext('2d');
-    const grad = ctx.createLinearGradient(0, 0, 0, 256);
-    grad.addColorStop(0.0, 'rgba(120, 245, 255, 0.75)');
-    grad.addColorStop(0.35, 'rgba(0, 205, 255, 0.35)');
-    grad.addColorStop(0.75, 'rgba(255, 165, 42, 0.14)');
-    grad.addColorStop(1.0, 'rgba(0, 0, 0, 0.0)');
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, 128, 256);
-
-    // Soft lateral falloff so edges feather into wet asphalt
-    ctx.globalCompositeOperation = 'destination-in';
-    const sideMask = ctx.createLinearGradient(0, 0, 128, 0);
-    sideMask.addColorStop(0.0, 'rgba(0,0,0,0)');
-    sideMask.addColorStop(0.28, 'rgba(0,0,0,1)');
-    sideMask.addColorStop(0.72, 'rgba(0,0,0,1)');
-    sideMask.addColorStop(1.0, 'rgba(0,0,0,0)');
-    ctx.fillStyle = sideMask;
-    ctx.fillRect(0, 0, 128, 256);
-
-    const tex = new THREE.CanvasTexture(canvas);
-    tex.colorSpace = THREE.SRGBColorSpace;
-    return tex;
-  }
-
-  const horizonSheenMat = new THREE.MeshBasicMaterial({
-    map: createHorizonReflectionTexture(),
-    transparent: true,
-    opacity: 0.42,
-    blending: THREE.AdditiveBlending,
-    depthWrite: false,
-    fog: false
-  });
-  const horizonSheen = new THREE.Mesh(new THREE.PlaneGeometry(11.5, 92), horizonSheenMat);
-  horizonSheen.rotation.x = -Math.PI / 2;
-  horizonSheen.position.set(0, 0.018, 36); // world Z = -245 + 36 = -209 (spans -255..-163)
-  portalGroup.add(horizonSheen);
-
   // --------------------------------------------------------------------------
-  // 4. WET CURBSIDE SPECULAR REFLECTION RIBBONS (X = +-8.55, Y = 0.015)
+  // 4. WHISPER-SUBTLE DEEP-OCEAN GLASS VAULT (85% CAUSTIC REDUCTION, OUTSIDE RIBS)
   // --------------------------------------------------------------------------
-  function createWetShimmerTexture() {
-    const canvas = document.createElement('canvas');
-    canvas.width = 128;
-    canvas.height = 512;
-    const ctx = canvas.getContext('2d');
-
-    ctx.clearRect(0, 0, 128, 512);
-
-    // Deterministic wet asphalt specular streaks in ice-cyan & warm sodium-amber
-    let seed = 4219;
-    const rand = () => {
-      seed = (seed * 16807) % 2147483647;
-      return (seed - 1) / 2147483646;
-    };
-
-    for (let i = 0; i < 64; i++) {
-      const cx = 20 + rand() * 88;
-      const cy = rand() * 512;
-      const rw = 3 + rand() * 11;
-      const rh = 24 + rand() * 68;
-      const isCyan = i % 3 !== 0;
-      const color = isCyan ? '0, 229, 255' : '255, 162, 38';
-      const alpha = 0.16 + rand() * 0.28;
-
-      for (const wrapY of [cy - 512, cy, cy + 512]) {
-        if (wrapY + rh < 0 || wrapY - rh > 512) continue;
-        const g = ctx.createRadialGradient(cx, wrapY, 0, cx, wrapY, rh);
-        g.addColorStop(0.0, `rgba(${color}, ${alpha})`);
-        g.addColorStop(0.55, `rgba(${color}, ${alpha * 0.4})`);
-        g.addColorStop(1.0, `rgba(${color}, 0)`);
-        ctx.save();
-        ctx.translate(cx, wrapY);
-        ctx.scale(rw / rh, 1.0);
-        ctx.translate(-cx, -wrapY);
-        ctx.fillStyle = g;
-        ctx.fillRect(cx - rh, wrapY - rh, rh * 2, rh * 2);
-        ctx.restore();
-      }
-    }
-
-    // Feather left & right ribbon edges smoothly
-    ctx.globalCompositeOperation = 'destination-in';
-    const edgeMask = ctx.createLinearGradient(0, 0, 128, 0);
-    edgeMask.addColorStop(0.0, 'rgba(0,0,0,0)');
-    edgeMask.addColorStop(0.22, 'rgba(0,0,0,1)');
-    edgeMask.addColorStop(0.78, 'rgba(0,0,0,1)');
-    edgeMask.addColorStop(1.0, 'rgba(0,0,0,0)');
-    ctx.fillStyle = edgeMask;
-    ctx.fillRect(0, 0, 128, 512);
-
-    const tex = new THREE.CanvasTexture(canvas);
-    tex.wrapS = THREE.RepeatWrapping;
-    tex.wrapT = THREE.RepeatWrapping;
-    tex.repeat.set(1, 13);
-    tex.colorSpace = THREE.SRGBColorSpace;
-    return tex;
-  }
-
-  const wetRibbonTex = createWetShimmerTexture();
-  const wetRibbonMat = new THREE.MeshBasicMaterial({
-    map: wetRibbonTex,
-    color: neonColor(0xffffff, 1.05),
-    transparent: true,
-    opacity: 0.11,
-    blending: THREE.AdditiveBlending,
-    depthWrite: false
-  });
-
-  const RIBBON_LEN = 290;
-  [-8.52, 8.52].forEach((xPos) => {
-    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(0.95, RIBBON_LEN), wetRibbonMat);
-    mesh.rotation.x = -Math.PI / 2;
-    mesh.position.set(xPos, 0.015, -RIBBON_LEN / 2 + 22);
-    group.add(mesh);
-  });
-
-  // Secondary subtle outer-lane wet cove-light reflection ribbons
-  const innerSheenMat = new THREE.MeshBasicMaterial({
-    map: wetRibbonTex,
-    color: neonColor('#00d8ff', 1.0),
-    transparent: true,
-    opacity: 0.05,
-    blending: THREE.AdditiveBlending,
-    depthWrite: false
-  });
-  [-5.75, 5.75].forEach((xPos) => {
-    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(0.55, RIBBON_LEN), innerSheenMat);
-    mesh.rotation.x = -Math.PI / 2;
-    mesh.position.set(xPos, 0.014, -RIBBON_LEN / 2 + 22);
-    group.add(mesh);
-  });
-
-  // --------------------------------------------------------------------------
-  // 4B. CURVED SUBSEA GLASS-TUBE FRESNEL REFRACTION + DUAL-LAYER VORONOI CAUSTICS
-  // --------------------------------------------------------------------------
-  function buildSubseaGlassTubeGeometry(scaleXY = 0.945, zMin = -246, zMax = 26, arcSegs = 40, zSegs = 32) {
+  function buildSubseaGlassTubeGeometry(scaleXY = 0.986, zMin = -246, zMax = 26, arcSegs = 40, zSegs = 32) {
     const positions = [];
     const normals = [];
     const uvs = [];
     const indices = [];
 
-    // Sample cross-section profile along the upper pressurized glass vault (theta in 0.06..0.94 PI)
     const profile = [];
     for (let i = 0; i <= arcSegs; i++) {
       const uArc = i / arcSegs;
       const theta = (0.04 + uArc * 0.92) * Math.PI;
-      const c = Math.cos(theta);
-      const sign = c >= 0 ? 1 : -1;
-      const u = Math.abs(c);
-      const x = sign * 9.95 * Math.pow(u, 0.62) * scaleXY;
-      const y = (3.95 + 4.98 * Math.pow(Math.max(0, 1 - u * u), 0.20)) * scaleXY;
-      profile.push({ x, y, uArc });
+      const p = sampleBorePoint(theta, scaleXY);
+      profile.push({ x: p.x, y: p.y, uArc });
     }
 
-    // Compute smooth inward-pointing cross-section normals
     const profNormals = profile.map((_, i) => {
       const prev = profile[Math.max(0, i - 1)];
       const next = profile[Math.min(arcSegs, i + 1)];
-      const tx = next.x - prev.x;
-      const ty = next.y - prev.y;
-      // Tangent goes from right (+X) up and over to left (-X); inward normal points toward bore center (0, 3.8)
-      let nx = ty;
-      let ny = -tx;
+      let nx = next.y - prev.y;
+      let ny = -(next.x - prev.x);
       const len = Math.hypot(nx, ny) || 1;
       nx /= len;
       ny /= len;
-      // Ensure normal faces inward toward (0, 3.6)
-      const toCenterX = -profile[i].x;
-      const toCenterY = 3.6 - profile[i].y;
-      if (nx * toCenterX + ny * toCenterY < 0) {
+      if (nx * (-profile[i].x) + ny * (3.6 - profile[i].y) < 0) {
         nx = -nx;
         ny = -ny;
       }
@@ -414,6 +267,8 @@ export function createRoadWorld({ THREE, scene, neonColor }) {
     uBoostBlend: { value: 0 }
   };
 
+  // Whisper-subtle pelagic deep-ocean light ripple strictly in the upper glass window bays
+  // outside the heavy riveted steel ribs (~85% reduction, NO bright Voronoi spiderweb!)
   const subseaGlassMat = new THREE.ShaderMaterial({
     uniforms: subseaGlassUniforms,
     vertexShader: /* glsl */ `
@@ -440,87 +295,55 @@ export function createRoadWorld({ THREE, scene, neonColor }) {
       varying vec3 vWorldNormal;
       varying vec2 vUv;
 
-      vec2 tgHash22(vec2 p) {
-        vec3 p3 = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973));
+      float tgHash(vec2 p) {
+        vec3 p3 = fract(vec3(p.xyx) * 0.1031);
         p3 += dot(p3, p3.yzx + 33.33);
-        return fract((p3.xx + p3.yz) * p3.zy);
+        return fract((p3.x + p3.y) * p3.z);
       }
 
-      float tgVoronoiEdge(vec2 p, float t) {
-        vec2 n = floor(p);
+      float tgNoise(vec2 p) {
+        vec2 i = floor(p);
         vec2 f = fract(p);
-        float d1 = 8.0;
-        float d2 = 8.0;
-        for (int j = -1; j <= 1; j++) {
-          for (int i = -1; i <= 1; i++) {
-            vec2 g = vec2(float(i), float(j));
-            vec2 o = tgHash22(n + g);
-            o = 0.5 + 0.43 * sin(t + 6.28318 * o);
-            vec2 r = g + o - f;
-            float d = dot(r, r);
-            if (d < d1) {
-              d2 = d1;
-              d1 = d;
-            } else if (d < d2) {
-              d2 = d;
-            }
-          }
-        }
-        return smoothstep(0.25, 0.0, sqrt(d2) - sqrt(d1));
-      }
-
-      float tgDualCaustics(vec2 p, float t) {
-        float c1 = tgVoronoiEdge(p * 0.36 + vec2(t * 0.19, -t * 0.12), t * 1.4);
-        float c2 = tgVoronoiEdge(p * 0.56 - vec2(t * 0.14, t * 0.18) + vec2(3.1, 7.4), t * 1.82 + 1.9);
-        return pow(clamp(c1 * 0.65 + c2 * 0.65, 0.0, 1.35), 1.4);
+        vec2 u = f * f * (3.0 - 2.0 * f);
+        return mix(
+          mix(tgHash(i), tgHash(i + vec2(1.0, 0.0)), u.x),
+          mix(tgHash(i + vec2(0.0, 1.0)), tgHash(i + vec2(1.0, 1.0)), u.x),
+          u.y
+        );
       }
 
       void main() {
         vec3 V = normalize(cameraPosition - vWorldPos);
         vec3 N = normalize(vWorldNormal);
         float ndotv = abs(dot(N, V));
+        float fresnel = pow(1.0 - ndotv, 3.6);
 
-        // Thick curved pressurized acrylic Fresnel refraction response
-        float fresnel = pow(1.0 - ndotv, 2.75);
-        float rimGlow = pow(1.0 - ndotv, 5.2);
-
-        // Scrolling glass vault coordinates along arch & bore length (matched to 12m structural segments)
         float zTrav = vWorldPos.z - uScrollZ;
-        vec2 glassCoord = vec2(vUv.x * 26.0, zTrav * 0.42);
 
-        // Chromatic R/G/B dispersion across curved pressurized glass wall
-        float disp = 0.14 * fresnel;
-        float cR = tgDualCaustics(glassCoord + vec2(disp, 0.0), uTime);
-        float cG = tgDualCaustics(glassCoord, uTime);
-        float cB = tgDualCaustics(glassCoord - vec2(disp, disp * 0.5), uTime);
-        vec3 causticRGB = vec3(cR * 0.28, cG * 0.92, cB * 1.15);
+        // Mask strictly to recessed window bays BETWEEN the 6m heavy riveted steel structural ribs
+        float bayPhase = fract(zTrav / 6.0);
+        float ribBayMask = smoothstep(0.06, 0.16, bayPhase) * smoothstep(0.94, 0.84, bayPhase);
 
-        // Refracted descending ocean-surface sunlight shafts shimmering through upper glass crown
-        float crownMask = smoothstep(0.08, 0.48, sin(vUv.x * 3.14159));
-        float shaftWave = 0.5 + 0.5 * sin(zTrav * 0.18 + vUv.x * 10.0 + uTime * 1.1);
-        float shaftWave2 = 0.5 + 0.5 * sin(zTrav * 0.31 - vUv.x * 7.0 - uTime * 0.75);
-        float oceanShafts = pow(shaftWave * shaftWave2, 1.6) * crownMask;
+        // Whisper-subtle deep-ocean pelagic light undulation (soft organic water swell, zero harsh web!)
+        vec2 p = vec2(vUv.x * 7.5, zTrav * 0.14);
+        float w1 = tgNoise(p + vec2(uTime * 0.16, -uTime * 0.09));
+        float w2 = tgNoise(p * 1.75 - vec2(uTime * 0.11, uTime * 0.14) + vec2(3.7, 1.9));
+        float gentleRipple = pow(clamp(w1 * 0.55 + w2 * 0.45, 0.0, 1.0), 2.2);
 
-        // Subtle curved acrylic panel mullions & refractive bevel glints every 12m
-        float ribPhase = fract(zTrav / 12.0);
-        float seamHighlight = exp(-pow((ribPhase - 0.5) * 28.0, 2.0)) * (0.28 + 0.72 * fresnel);
+        // Confine strictly to upper ocean-facing glass crown above the cable trays
+        float crownMask = smoothstep(0.18, 0.52, sin(vUv.x * 3.14159));
 
-        // Deep pelagic abyssal blue-teal tint visible through curved glass
-        vec3 deepWater = mix(vec3(0.01, 0.09, 0.18), vec3(0.04, 0.38, 0.56), crownMask * 0.65 + oceanShafts * 0.35);
-        vec3 fresnelTint = mix(vec3(0.06, 0.76, 1.0), vec3(0.55, 0.96, 1.0), rimGlow);
+        vec3 abyssalBlue = mix(vec3(0.008, 0.045, 0.095), vec3(0.025, 0.18, 0.28), crownMask);
+        vec3 rippleTint = vec3(0.04, 0.34, 0.44) * gentleRipple * crownMask * 0.24;
+        vec3 glassFresnel = vec3(0.05, 0.28, 0.38) * fresnel * 0.18;
 
-        vec3 col = deepWater * (0.18 + 0.45 * fresnel);
-        col += causticRGB * (0.34 + 0.34 * crownMask) * (0.85 + uAudioBass * 0.35 + uBoostBlend * 0.25);
-        col += vec3(0.14, 0.84, 1.0) * oceanShafts * 0.30;
-        col += fresnelTint * fresnel * 0.58;
-        col += vec3(0.55, 0.95, 1.0) * seamHighlight * 0.36;
+        vec3 col = (abyssalBlue * 0.22 + rippleTint + glassFresnel) * ribBayMask * (0.95 + uAudioBass * 0.12);
 
-        // Smooth distance & edge fade into the distant cyan portal
         float camDist = length(cameraPosition - vWorldPos);
-        float distFade = smoothstep(235.0, 28.0, camDist) * smoothstep(2.0, 10.0, camDist);
-        float lowerEdgeFade = smoothstep(0.0, 0.12, vUv.x) * smoothstep(1.0, 0.88, vUv.x);
+        float distFade = smoothstep(225.0, 26.0, camDist) * smoothstep(2.0, 10.0, camDist);
+        float lowerEdgeFade = smoothstep(0.06, 0.20, vUv.x) * smoothstep(0.94, 0.80, vUv.x);
 
-        float alpha = clamp((0.07 + fresnel * 0.34 + cG * 0.20 + oceanShafts * 0.10 + seamHighlight * 0.14) * distFade * lowerEdgeFade, 0.0, 0.54);
+        float alpha = clamp((0.02 + fresnel * 0.065 + gentleRipple * 0.042) * ribBayMask * distFade * lowerEdgeFade, 0.0, 0.11);
         gl_FragColor = vec4(col, alpha);
       }
     `,
@@ -536,78 +359,336 @@ export function createRoadWorld({ THREE, scene, neonColor }) {
   subseaGlassTube.renderOrder = 2;
   group.add(subseaGlassTube);
 
-  // Subtle wall caustic projection on cloned structural tunnel walls via shared uniforms
-  const wallCausticUniforms = {
-    uWallCausticTime: { value: 0 },
-    uWallCausticScroll: { value: 0 },
-    uWallCausticBass: { value: 0 }
-  };
-
-  function enhanceTunnelWallWithCaustics(mat) {
-    if (!mat || !mat.isMeshStandardMaterial || mat.userData?.hasTunnelCaustics) return;
-    mat.userData = mat.userData || {};
-    mat.userData.hasTunnelCaustics = true;
-    mat.customProgramCacheKey = () => 'night-drive-tunnel-wall-caustics-v1';
-    mat.onBeforeCompile = (shader) => {
-      shader.uniforms.uWallCausticTime = wallCausticUniforms.uWallCausticTime;
-      shader.uniforms.uWallCausticScroll = wallCausticUniforms.uWallCausticScroll;
-      shader.uniforms.uWallCausticBass = wallCausticUniforms.uWallCausticBass;
-
-      shader.vertexShader = shader.vertexShader
-        .replace('#include <common>', `#include <common>\nvarying vec3 vTwPos;`)
-        .replace('#include <worldpos_vertex>', `#include <worldpos_vertex>\nvTwPos = (modelMatrix * vec4(transformed, 1.0)).xyz;`);
-
-      shader.fragmentShader = shader.fragmentShader
-        .replace(
-          '#include <common>',
-          `#include <common>
-          uniform float uWallCausticTime;
-          uniform float uWallCausticScroll;
-          uniform float uWallCausticBass;
-          varying vec3 vTwPos;
-          vec2 twHash22(vec2 p) {
-            vec3 p3 = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973));
-            p3 += dot(p3, p3.yzx + 33.33);
-            return fract((p3.xx + p3.yz) * p3.zy);
-          }
-          float twVor(vec2 p, float t) {
-            vec2 n = floor(p);
-            vec2 f = fract(p);
-            float d1 = 8.0;
-            float d2 = 8.0;
-            for (int j = -1; j <= 1; j++) {
-              for (int i = -1; i <= 1; i++) {
-                vec2 g = vec2(float(i), float(j));
-                vec2 o = twHash22(n + g);
-                o = 0.5 + 0.42 * sin(t + 6.28318 * o);
-                vec2 r = g + o - f;
-                float d = dot(r, r);
-                if (d < d1) { d2 = d1; d1 = d; } else if (d < d2) { d2 = d; }
-              }
-            }
-            return smoothstep(0.24, 0.0, sqrt(d2) - sqrt(d1));
-          }`
-        )
-        .replace(
-          '#include <opaque_fragment>',
-          `
-          vec2 twUv = vec2(atan(vTwPos.y - 2.0, vTwPos.x) * 4.8, (vTwPos.z - uWallCausticScroll) * 0.28);
-          float twC1 = twVor(twUv + vec2(uWallCausticTime * 0.16, -uWallCausticTime * 0.11), uWallCausticTime * 1.35);
-          float twC2 = twVor(twUv * 1.48 - vec2(uWallCausticTime * 0.12, uWallCausticTime * 0.17), uWallCausticTime * 1.7 + 1.4);
-          float twCaust = pow(clamp(twC1 * 0.65 + twC2 * 0.65, 0.0, 1.3), 1.45);
-          float twFade = smoothstep(140.0, 14.0, length(cameraPosition - vTwPos)) * smoothstep(0.2, 1.8, vTwPos.y);
-          outgoingLight += vec3(0.14, 0.86, 1.0) * twCaust * twFade * (0.28 + uWallCausticBass * 0.16);
-          #include <opaque_fragment>`
-        );
-    };
-    mat.needsUpdate = true;
+  // --------------------------------------------------------------------------
+  // 4B. HIGH-FIDELITY MULTI-PART PROCEDURAL TUNNEL ENGINEERING ASSEMBLY (12m TILE)
+  //   - Heavy riveted steel structural tunnel arch ribs + gusset plates & bolts
+  //   - Longitudinal steel purlin stringers framing recessed ocean glass bays
+  //   - Horizontal multi-tier wall cable-tray conduits & cantilever brackets
+  //   - Elevated concrete inspection curbs + tubular stainless safety handrails
+  //   - Warm recessed bulkhead service lamps + grounded localized amber curb pools
+  // --------------------------------------------------------------------------
+  function createWarmPoolTexture() {
+    const canvas = document.createElement('canvas');
+    canvas.width = 128;
+    canvas.height = 128;
+    const ctx = canvas.getContext('2d');
+    const g = ctx.createRadialGradient(64, 64, 2, 64, 64, 64);
+    g.addColorStop(0.0, 'rgba(255, 204, 118, 0.78)');
+    g.addColorStop(0.35, 'rgba(255, 148, 42, 0.36)');
+    g.addColorStop(0.72, 'rgba(220, 96, 18, 0.10)');
+    g.addColorStop(1.0, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 128, 128);
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
   }
+
+  function buildHighFidelityTunnelDetailTemplate() {
+    const template = new THREE.Group();
+    template.name = 'TunnelEngineeringDetail';
+
+    const steelGeos = [];
+    const cableTrayGeos = [];
+    const concreteGeos = [];
+    const handrailGeos = [];
+    const lampLensGeos = [];
+    const giUniforms = giSystem?.uniforms || null;
+
+    // 1. Heavy Riveted Steel Structural Arch Ribs at z = -5.82 and z = 0.0 (every 6m, clear of fans at z=-3!)
+    const ribZPositions = [-5.82, 0.0];
+    const ribSteps = 16;
+    const archPts = [];
+    // Lower vertical haunch to full arch profile (scaleXY = 0.942 sits solidly inside GLB bore!)
+    archPts.push({ x: 9.28, y: 0.72 });
+    archPts.push({ x: 9.38, y: 2.35 });
+    for (let i = 0; i <= ribSteps; i++) {
+      const theta = (i / ribSteps) * Math.PI;
+      archPts.push(sampleBorePoint(theta, 0.942));
+    }
+    archPts.push({ x: -9.38, y: 2.35 });
+    archPts.push({ x: -9.28, y: 0.72 });
+
+    const tmpMat = new THREE.Matrix4();
+    const tmpQuat = new THREE.Quaternion();
+    const tmpPos = new THREE.Vector3();
+    const tmpScale = new THREE.Vector3(1, 1, 1);
+    const upY = new THREE.Vector3(0, 1, 0);
+
+    for (const rz of ribZPositions) {
+      for (let i = 0; i < archPts.length - 1; i++) {
+        const a = archPts[i];
+        const b = archPts[i + 1];
+        const dx = b.x - a.x;
+        const dy = b.y - a.y;
+        const segLen = Math.hypot(dx, dy);
+        if (segLen < 0.02) continue;
+
+        const dir = new THREE.Vector3(dx / segLen, dy / segLen, 0);
+        // Inward radial normal toward (0, 3.5)
+        let nx = dy / segLen;
+        let ny = -dx / segLen;
+        const mx = (a.x + b.x) * 0.5;
+        const my = (a.y + b.y) * 0.5;
+        if (nx * (-mx) + ny * (3.5 - my) < 0) {
+          nx = -nx;
+          ny = -ny;
+        }
+        tmpQuat.setFromUnitVectors(upY, dir);
+
+        // Deep riveted I-beam web
+        const web = new THREE.BoxGeometry(0.46, segLen + 0.04, 0.16);
+        tmpPos.set(mx, my, rz);
+        tmpMat.compose(tmpPos, tmpQuat, tmpScale);
+        web.applyMatrix4(tmpMat);
+        steelGeos.push(web);
+
+        // Wide inner steel flange plate (facing roadway)
+        const innerFlange = new THREE.BoxGeometry(0.08, segLen + 0.05, 0.44);
+        tmpPos.set(mx + nx * 0.23, my + ny * 0.23, rz);
+        tmpMat.compose(tmpPos, tmpQuat, tmpScale);
+        innerFlange.applyMatrix4(tmpMat);
+        steelGeos.push(innerFlange);
+
+        // Bolted splice gusset plates & 3D rivet stud rows every 3rd segment
+        if (i % 3 === 1) {
+          const gusset = new THREE.BoxGeometry(0.56, 0.42, 0.50);
+          tmpPos.set(mx + nx * 0.04, my + ny * 0.04, rz);
+          tmpMat.compose(tmpPos, tmpQuat, tmpScale);
+          gusset.applyMatrix4(tmpMat);
+          steelGeos.push(gusset);
+
+          // Twin protruding dome rivet heads on inner flange face
+          for (const zOff of [-0.13, 0.13]) {
+            const rivet = new THREE.BoxGeometry(0.06, 0.08, 0.08);
+            tmpPos.set(mx + nx * 0.285, my + ny * 0.285, rz + zOff);
+            tmpMat.compose(tmpPos, tmpQuat, tmpScale);
+            rivet.applyMatrix4(tmpMat);
+            handrailGeos.push(rivet);
+          }
+        }
+      }
+    }
+
+    // 2. Longitudinal Steel Purlin Stringers tying ribs together along upper ocean-vault shoulders
+    const purlinAngles = [0.16 * Math.PI, 0.32 * Math.PI, 0.68 * Math.PI, 0.84 * Math.PI];
+    for (const th of purlinAngles) {
+      const p = sampleBorePoint(th, 0.955);
+      const purlin = new THREE.BoxGeometry(0.24, 0.22, 12.0);
+      purlin.translate(p.x, p.y, 0);
+      steelGeos.push(purlin);
+    }
+
+    // 3. Elevated Beveled Concrete Inspection Curbs along BOTH sides (|x| = 8.45..9.62, y = 0..0.72)
+    for (const side of [-1, 1]) {
+      // Main curb walkway block
+      const curbMain = new THREE.BoxGeometry(1.12, 0.64, 12.0);
+      curbMain.translate(side * 9.04, 0.32, 0);
+      concreteGeos.push(curbMain);
+
+      // Chamfered concrete coping nosing lip
+      const curbTop = new THREE.BoxGeometry(1.18, 0.11, 11.96);
+      curbTop.translate(side * 9.02, 0.68, 0);
+      concreteGeos.push(curbTop);
+
+      // Sloped concrete drainage toe apron along asphalt edge
+      const curbToe = new THREE.BoxGeometry(0.18, 0.16, 12.0);
+      curbToe.translate(side * 8.42, 0.08, 0);
+      concreteGeos.push(curbToe);
+
+      // Recessed dark steel expansion joint bands & cast-iron drain grates every 4m
+      for (const ez of [-4.0, 0.0, 4.0]) {
+        const seam = new THREE.BoxGeometry(1.20, 0.04, 0.08);
+        seam.translate(side * 9.02, 0.735, ez);
+        steelGeos.push(seam);
+
+        const drain = new THREE.BoxGeometry(0.32, 0.03, 0.56);
+        drain.translate(side * 8.20, 0.018, ez + 2.0);
+        steelGeos.push(drain);
+      }
+
+      // 4. Tubular Brushed-Stainless Safety Handrail atop both inspection curbs
+      // Top & mid continuous tubular stainless rails (r = 0.032)
+      for (const ry of [1.22, 1.70]) {
+        const rail = new THREE.CylinderGeometry(0.032, 0.032, 12.0, 8);
+        rail.rotateX(Math.PI / 2);
+        rail.translate(side * 8.64, ry, 0);
+        handrailGeos.push(rail);
+      }
+      // Vertical stanchion posts & circular anchor baseplates every 2m
+      for (let pz = -5.0; pz <= 5.01; pz += 2.0) {
+        const post = new THREE.CylinderGeometry(0.034, 0.038, 1.02, 8);
+        post.translate(side * 8.64, 1.22, pz);
+        handrailGeos.push(post);
+
+        const baseFlange = new THREE.CylinderGeometry(0.085, 0.095, 0.04, 8);
+        baseFlange.translate(side * 8.64, 0.74, pz);
+        steelGeos.push(baseFlange);
+      }
+
+      // 5. Horizontal Wall Cable-Tray Conduits (3 industrial tiers along lower bore wall)
+      const trayHeights = [2.15, 2.68, 3.22];
+      for (let ti = 0; ti < trayHeights.length; ti++) {
+        const ty = trayHeights[ti];
+        const tx = side * (9.24 + ti * 0.04);
+        // Perforated channel tray rail
+        const tray = new THREE.BoxGeometry(0.28, 0.09, 12.0);
+        tray.translate(tx, ty, 0);
+        cableTrayGeos.push(tray);
+
+        // Twin heavy armored HV conduit pipes resting inside tray
+        for (const pOff of [-0.07, 0.07]) {
+          const pipe = new THREE.CylinderGeometry(0.052, 0.052, 12.0, 7);
+          pipe.rotateX(Math.PI / 2);
+          pipe.translate(tx - side * pOff, ty + 0.085, 0);
+          cableTrayGeos.push(pipe);
+        }
+
+        // Steel cantilever wall support brackets every 3m
+        for (const bz of [-4.5, -1.5, 1.5, 4.5]) {
+          const bracket = new THREE.BoxGeometry(0.42, 0.08, 0.12);
+          bracket.translate(tx + side * 0.08, ty - 0.06, bz);
+          steelGeos.push(bracket);
+        }
+      }
+
+      // Bolted waterproof electrical junction box at z = -3.0
+      const jBox = new THREE.BoxGeometry(0.26, 0.48, 0.38);
+      jBox.translate(side * 9.18, 1.58, -3.0);
+      steelGeos.push(jBox);
+
+      // 6. Warm Recessed Bulkhead Service Lamps (curb face + caged mid-wall fixtures every 6m!)
+      for (const lz of [-3.0, 3.0]) {
+        // Low recessed curb bulkhead housing + protective cross-bar + warm amber glass lens
+        const curbFrame = new THREE.BoxGeometry(0.10, 0.24, 0.58);
+        curbFrame.translate(side * 8.45, 0.44, lz);
+        steelGeos.push(curbFrame);
+
+        const curbCage = new THREE.BoxGeometry(0.12, 0.03, 0.56);
+        curbCage.translate(side * 8.43, 0.44, lz);
+        steelGeos.push(curbCage);
+
+        const curbLens = new THREE.BoxGeometry(0.06, 0.16, 0.46);
+        curbLens.translate(side * 8.42, 0.44, lz);
+        lampLensGeos.push(curbLens);
+
+        // Mid-wall hooded bulkhead service sconce at y = 1.92m
+        const wallHood = new THREE.BoxGeometry(0.24, 0.14, 0.42);
+        wallHood.translate(side * 9.04, 1.96, lz);
+        steelGeos.push(wallHood);
+
+        const wallLens = new THREE.BoxGeometry(0.14, 0.16, 0.30);
+        wallLens.translate(side * 9.00, 1.84, lz);
+        lampLensGeos.push(wallLens);
+      }
+    }
+
+    // Shared matte-first weathered industrial materials fused with Nano Banana + C++ 3-bounce SH GI
+    const ribSteelMat = new THREE.MeshStandardMaterial({
+      color: 0x26313d,
+      roughness: 0.62,
+      metalness: 0.58,
+      envMapIntensity: 0.65
+    });
+    const cableTrayMat = new THREE.MeshStandardMaterial({
+      color: 0x38424d,
+      roughness: 0.56,
+      metalness: 0.66,
+      envMapIntensity: 0.72
+    });
+    const curbConcreteMat = new THREE.MeshStandardMaterial({
+      color: 0x5c626b,
+      roughness: 0.84,
+      metalness: 0.04,
+      envMapIntensity: 0.35
+    });
+    const stainlessRailMat = new THREE.MeshStandardMaterial({
+      color: 0xb6c2cc,
+      roughness: 0.32,
+      metalness: 0.82,
+      envMapIntensity: 0.85
+    });
+    const amberLampMat = new THREE.MeshBasicMaterial({
+      color: neonColor('#ffaa38', 1.38)
+    });
+
+    if (nanoBanana) {
+      attachWeatheredPBRAndGIShader(ribSteelMat, {
+        texUniform: nanoBanana.getUniform('steel'),
+        giUniforms,
+        scale: 0.34,
+        albedoBlend: 0.44,
+        sobelStrength: 0.52,
+        grimeStrength: 0.36,
+        wetSheen: 0.14,
+        giScale: 1.15,
+        useLocalTriplanar: true,
+        sampleWorldGI: Boolean(giUniforms),
+        tag: 'tunnel-rib-steel'
+      });
+      attachWeatheredPBRAndGIShader(cableTrayMat, {
+        texUniform: nanoBanana.getUniform('steel'),
+        giUniforms,
+        scale: 0.42,
+        albedoBlend: 0.38,
+        sobelStrength: 0.42,
+        grimeStrength: 0.28,
+        wetSheen: 0.12,
+        giScale: 1.05,
+        useLocalTriplanar: true,
+        sampleWorldGI: Boolean(giUniforms),
+        tag: 'tunnel-cable-tray'
+      });
+      attachWeatheredPBRAndGIShader(curbConcreteMat, {
+        texUniform: nanoBanana.getUniform('concrete'),
+        giUniforms,
+        scale: 0.30,
+        albedoBlend: 0.52,
+        sobelStrength: 0.50,
+        grimeStrength: 0.38,
+        wetSheen: 0.10,
+        giScale: 1.18,
+        useLocalTriplanar: true,
+        sampleWorldGI: Boolean(giUniforms),
+        tag: 'tunnel-curb-concrete'
+      });
+    }
+
+    template.add(new THREE.Mesh(mergeSimpleGeometries(THREE, steelGeos), ribSteelMat));
+    template.add(new THREE.Mesh(mergeSimpleGeometries(THREE, cableTrayGeos), cableTrayMat));
+    template.add(new THREE.Mesh(mergeSimpleGeometries(THREE, concreteGeos), curbConcreteMat));
+    template.add(new THREE.Mesh(mergeSimpleGeometries(THREE, handrailGeos), stainlessRailMat));
+    template.add(new THREE.Mesh(mergeSimpleGeometries(THREE, lampLensGeos), amberLampMat));
+
+    // Grounded localized warm amber service light pools directly on the matte asphalt beside each curb lamp
+    const warmPoolTex = createWarmPoolTexture();
+    const warmPoolMat = new THREE.MeshBasicMaterial({
+      map: warmPoolTex,
+      color: new THREE.Color('#ffaa3c'),
+      transparent: true,
+      opacity: 0.26,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    });
+    const poolGeo = new THREE.PlaneGeometry(3.2, 4.4);
+    poolGeo.rotateX(-Math.PI / 2);
+    for (const side of [-1, 1]) {
+      for (const lz of [-3.0, 3.0]) {
+        const pool = new THREE.Mesh(poolGeo, warmPoolMat);
+        pool.position.set(side * 7.25, 0.014, lz);
+        template.add(pool);
+      }
+    }
+
+    return template;
+  }
+
+  const tunnelDetailTemplate = buildHighFidelityTunnelDetailTemplate();
 
   // --------------------------------------------------------------------------
   // 5. HIGH-VELOCITY SLIPSTREAM DUST / SPARK STREAKS (STRETCH UNDER BOOST)
   // --------------------------------------------------------------------------
-  // Placed along upper vault & outer bore margins so center sightlines stay clean
-  const STREAK_COUNT = 108;
+  const STREAK_COUNT = 84;
   const STREAK_Z_MIN = -225;
   const STREAK_Z_MAX = 22;
   const STREAK_Z_SPAN = STREAK_Z_MAX - STREAK_Z_MIN;
@@ -616,7 +697,7 @@ export function createRoadWorld({ THREE, scene, neonColor }) {
   const streakColors = new Float32Array(STREAK_COUNT * 6);
   const streakMeta = [];
 
-  const colCyan = new THREE.Color('#00e5ff');
+  const colCyan = new THREE.Color('#22d8f0');
   const colBlue = new THREE.Color('#2d88ff');
   const colAmber = new THREE.Color('#ffaa33');
 
@@ -630,22 +711,20 @@ export function createRoadWorld({ THREE, scene, neonColor }) {
     let sx;
     let sy;
     if (i % 3 === 0) {
-      // High crown slipstream streaks
-      sx = (sRand() - 0.5) * 14.4;
-      sy = 6.35 + sRand() * 2.15;
+      sx = (sRand() - 0.5) * 13.8;
+      sy = 6.25 + sRand() * 1.95;
     } else {
-      // Outer bore wall slipstream & tire-draft sparks
       const side = i % 2 === 0 ? 1 : -1;
-      sx = side * (7.35 + sRand() * 1.75);
-      sy = 0.85 + sRand() * 5.8;
+      sx = side * (6.85 + sRand() * 1.35);
+      sy = 0.85 + sRand() * 5.2;
     }
     const sz = STREAK_Z_MIN + sRand() * STREAK_Z_SPAN;
     const speedMul = 0.88 + sRand() * 0.42;
-    const baseLen = 1.35 + sRand() * 1.15;
+    const baseLen = 1.25 + sRand() * 1.05;
 
     streakMeta.push({ x: sx, y: sy, z: sz, speedMul, baseLen });
 
-    const cPick = i % 6 === 0 ? colAmber : (i % 3 === 0 ? colBlue : colCyan);
+    const cPick = i % 5 === 0 ? colAmber : (i % 3 === 0 ? colBlue : colCyan);
     const base = i * 6;
     streakPositions[base] = sx;
     streakPositions[base + 1] = sy;
@@ -654,13 +733,12 @@ export function createRoadWorld({ THREE, scene, neonColor }) {
     streakPositions[base + 4] = sy;
     streakPositions[base + 5] = sz - baseLen;
 
-    // Bright leading head, soft trailing tail
-    streakColors[base] = cPick.r * 1.15;
-    streakColors[base + 1] = cPick.g * 1.15;
-    streakColors[base + 2] = cPick.b * 1.15;
-    streakColors[base + 3] = cPick.r * 0.08;
-    streakColors[base + 4] = cPick.g * 0.08;
-    streakColors[base + 5] = cPick.b * 0.08;
+    streakColors[base] = cPick.r * 0.95;
+    streakColors[base + 1] = cPick.g * 0.95;
+    streakColors[base + 2] = cPick.b * 0.95;
+    streakColors[base + 3] = cPick.r * 0.06;
+    streakColors[base + 4] = cPick.g * 0.06;
+    streakColors[base + 5] = cPick.b * 0.06;
   }
 
   const streakGeo = new THREE.BufferGeometry();
@@ -670,7 +748,7 @@ export function createRoadWorld({ THREE, scene, neonColor }) {
   const streakMat = new THREE.LineBasicMaterial({
     vertexColors: true,
     transparent: true,
-    opacity: 0.42,
+    opacity: 0.28,
     blending: THREE.AdditiveBlending,
     depthWrite: false
   });
@@ -691,6 +769,7 @@ export function createRoadWorld({ THREE, scene, neonColor }) {
     if (!clone) return;
     const phaseIdx = ((index % NUM_ARCH_PHASES) + NUM_ARCH_PHASES) % NUM_ARCH_PHASES;
     const sharedWaveMat = archWaveMaterials[phaseIdx];
+    const giUniforms = giSystem?.uniforms || null;
 
     clone.traverse((child) => {
       if (!child.isMesh || !child.name) return;
@@ -702,9 +781,29 @@ export function createRoadWorld({ THREE, scene, neonColor }) {
       } else if (child.name.includes('TunnelArchLED')) {
         child.material = sharedWaveMat;
       } else if (child.material && child.material.isMeshStandardMaterial) {
-        enhanceTunnelWallWithCaustics(child.material);
+        child.material.roughness = Math.max(child.material.roughness || 0.65, 0.62);
+        child.material.metalness = Math.min(child.material.metalness || 0.4, 0.45);
+        if (nanoBanana) {
+          attachWeatheredPBRAndGIShader(child.material, {
+            texUniform: nanoBanana.getUniform('steel'),
+            giUniforms,
+            scale: 0.28,
+            albedoBlend: 0.42,
+            sobelStrength: 0.48,
+            grimeStrength: 0.36,
+            wetSheen: 0.14,
+            giScale: 1.10,
+            useLocalTriplanar: true,
+            sampleWorldGI: Boolean(giUniforms),
+            tag: 'tunnel-vault-matte'
+          });
+        }
+        // NOTE: Wall Voronoi caustics intentionally removed for clean matte architectural fidelity!
       }
     });
+
+    // Attach high-fidelity riveted steel ribs, cable trays, inspection curbs, handrails & bulkhead lamps
+    clone.add(tunnelDetailTemplate.clone(true));
   }
 
   function smoothstep(edge0, edge1, x) {
@@ -722,7 +821,7 @@ export function createRoadWorld({ THREE, scene, neonColor }) {
     const high = metrics?.high || 0;
     const spectrum = metrics?.spectrum;
 
-    // 1. Scroll Overhead PointLight Pool & modulate envelope smoothly across wrap
+    // 1. Scroll Overhead & Low Curb Bulkhead PointLight Pool
     for (let i = 0; i < overheadLights.length; i++) {
       const entry = overheadLights[i];
       const light = entry.light;
@@ -732,10 +831,10 @@ export function createRoadWorld({ THREE, scene, neonColor }) {
       }
       const z = light.position.z;
       const env = smoothstep(LIGHT_Z_MIN, LIGHT_Z_MIN + 12, z) * (1 - smoothstep(LIGHT_Z_MAX - 9, LIGHT_Z_MAX, z));
-      light.intensity = entry.baseIntensity * env * (1.0 + bass * 0.30 + bBlend * 0.24);
+      light.intensity = entry.baseIntensity * env * (1.0 + bass * 0.22 + bBlend * 0.18);
     }
 
-    // 2. Spin Twin Axial Jet-Fan Booster Rotors smoothly around local Z bore axis
+    // 2. Spin Twin Axial Jet-Fan Booster Rotors
     if (fanRotors.length > 0) {
       const spinDelta = (5.4 + speed * 0.055 + bBlend * 4.2) * safeDt;
       for (let i = 0; i < fanRotors.length; i++) {
@@ -744,8 +843,8 @@ export function createRoadWorld({ THREE, scene, neonColor }) {
       }
     }
 
-    // 3. Ripple Audio-Reactive Cobalt -> Ice-Cyan Chasing Light Waves down TunnelArchLEDs
-    const waveFreq = 3.4 + bBlend * 3.8;
+    // 3. Ripple Restrained Audio-Reactive Cobalt -> Cyan Light Waves down TunnelArchLEDs
+    const waveFreq = 3.2 + bBlend * 3.4;
     for (let p = 0; p < NUM_ARCH_PHASES; p++) {
       const mat = archWaveMaterials[p];
       const phaseAngle = t * waveFreq - (p / NUM_ARCH_PHASES) * Math.PI * 2;
@@ -754,32 +853,24 @@ export function createRoadWorld({ THREE, scene, neonColor }) {
 
       archTempColor.copy(archColorDeep).lerp(archColorCrest, Math.pow(wave01, 1.35));
       if (bBlend > 0.01) {
-        archTempColor.lerp(archColorBoost, bBlend * 0.45 * wave01);
+        archTempColor.lerp(archColorBoost, bBlend * 0.40 * wave01);
       }
       mat.emissive.copy(archTempColor);
-      mat.emissiveIntensity = 1.05 + wave01 * 0.92 + bass * 0.52 + specEnergy * 0.32 + bBlend * 0.42;
+      mat.emissiveIntensity = 0.85 + wave01 * 0.65 + bass * 0.38 + specEnergy * 0.24 + bBlend * 0.32;
     }
 
-    // 4. Scroll Wet Curbside Specular Reflection Ribbons & Subsea Glass-Tube Fresnel/Caustics
+    // 4. Update Whisper-Subtle Deep-Ocean Glass Vault Ripple
     tunnelScrollZ += speed * safeDt;
     subseaGlassUniforms.uTime.value = t;
     subseaGlassUniforms.uScrollZ.value = tunnelScrollZ;
     subseaGlassUniforms.uAudioBass.value = bass;
     subseaGlassUniforms.uBoostBlend.value = bBlend;
 
-    wallCausticUniforms.uWallCausticTime.value = t;
-    wallCausticUniforms.uWallCausticScroll.value = tunnelScrollZ * 0.45;
-    wallCausticUniforms.uWallCausticBass.value = bass;
-
-    wetRibbonTex.offset.y -= speed * safeDt * 0.045;
-    wetRibbonMat.opacity = 0.09 + high * 0.05 + bBlend * 0.04;
-    innerSheenMat.opacity = 0.04 + bass * 0.03 + bBlend * 0.03;
-
-    // 5. Animate Slipstream Dust/Spark Streaks (stretch tail dramatically under BOOST)
+    // 5. Animate Slipstream Dust/Spark Streaks
     const posAttr = streakGeo.attributes.position;
     const posArr = posAttr.array;
-    const stretchFactor = 1.0 + bBlend * 3.4 + bass * 0.45;
-    const streakVelocity = speed * (1.22 + bBlend * 0.58);
+    const stretchFactor = 1.0 + bBlend * 3.2 + bass * 0.40;
+    const streakVelocity = speed * (1.20 + bBlend * 0.55);
 
     for (let i = 0; i < STREAK_COUNT; i++) {
       const m = streakMeta[i];
@@ -793,17 +884,16 @@ export function createRoadWorld({ THREE, scene, neonColor }) {
       posArr[base + 5] = m.z - len;
     }
     posAttr.needsUpdate = true;
-    streakMat.opacity = 0.36 + bBlend * 0.34 + high * 0.10;
+    streakMat.opacity = 0.24 + bBlend * 0.30 + high * 0.08;
 
-    // 6. Subtle Horizon Portal Breathing & Audio-Reactive Ring Harmonics
-    const portalPulse = 1.0 + Math.sin(t * 2.4) * 0.035 + bass * 0.09 + bBlend * 0.06;
-    portalGlowDisc.scale.set(portalPulse, 0.98 + bass * 0.06, 1);
-    portalGlowMat.opacity = 0.86 + Math.sin(t * 3.1) * 0.05 + bass * 0.08;
-    horizonSheenMat.opacity = 0.38 + bass * 0.12 + bBlend * 0.08;
+    // 6. Subtle Horizon Portal Breathing
+    const portalPulse = 1.0 + Math.sin(t * 2.4) * 0.03 + bass * 0.07 + bBlend * 0.05;
+    portalGlowDisc.scale.set(portalPulse, 0.98 + bass * 0.05, 1);
+    portalGlowMat.opacity = 0.72 + Math.sin(t * 3.1) * 0.04 + bass * 0.06;
 
     for (let i = 0; i < portalRings.length; i++) {
       const pr = portalRings[i];
-      const ringWave = 0.92 + 0.16 * Math.sin(t * 3.2 - pr.phase) + bass * 0.22 + bBlend * 0.18;
+      const ringWave = 0.92 + 0.14 * Math.sin(t * 3.2 - pr.phase) + bass * 0.18 + bBlend * 0.15;
       pr.mat.color.copy(pr.baseColor).multiplyScalar(pr.hdr * ringWave);
     }
   }

@@ -328,11 +328,55 @@ const PirateStyleShader = {
   `
 };
 
+const PirateClarityShader = {
+  name: 'PirateClarityShader',
+  uniforms: {
+    tDiffuse: { value: null },
+    uResolution: { value: new THREE.Vector2(initW * initDpr, initH * initDpr) },
+    uSharpness: { value: 0.86 }
+  },
+  vertexShader: /* glsl */ `
+    varying vec2 vUv;
+    void main() {
+      vUv = uv;
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+    }
+  `,
+  fragmentShader: /* glsl */ `
+    precision highp float;
+    uniform sampler2D tDiffuse;
+    uniform vec2 uResolution;
+    uniform float uSharpness;
+    varying vec2 vUv;
+
+    void main() {
+      vec2 px = 1.0 / max(uResolution, vec2(1.0));
+      vec3 c = texture2D(tDiffuse, vUv).rgb;
+      if (uSharpness > 0.001) {
+        vec3 blur =
+          c * 0.25 +
+          (texture2D(tDiffuse, vUv + vec2( px.x,  0.0)).rgb +
+           texture2D(tDiffuse, vUv + vec2(-px.x,  0.0)).rgb +
+           texture2D(tDiffuse, vUv + vec2( 0.0,  px.y)).rgb +
+           texture2D(tDiffuse, vUv + vec2( 0.0, -px.y)).rgb) * 0.125 +
+          (texture2D(tDiffuse, vUv + vec2( px.x,  px.y)).rgb +
+           texture2D(tDiffuse, vUv + vec2(-px.x,  px.y)).rgb +
+           texture2D(tDiffuse, vUv + vec2( px.x, -px.y)).rgb +
+           texture2D(tDiffuse, vUv + vec2(-px.x, -px.y)).rgb) * 0.0625;
+        vec3 detail = (c - blur) * uSharpness;
+        c = clamp(c + clamp(detail, -0.18 * c, 0.24 * c), 0.0, 1.0);
+      }
+      gl_FragColor = vec4(c, 1.0);
+    }
+  `
+};
+
 let composer = null;
 let renderPass = null;
 let bloomPass = null;
 let stylePass = null;
 let outputPass = null;
+let clarityPass = null;
 
 // Pre-allocated scratch state for zero-allocation per-frame post-FX updates
 let smoothSpeedLineIntensity = 0.0;
@@ -355,8 +399,8 @@ try {
   renderPass = new RenderPass(scene, camera);
   composer.addPass(renderPass);
 
-  // Crisp selective HDR bloom tuned so neon grind rails, beacons & thrusters pop without washing out buildings
-  bloomPass = new UnrealBloomPass(new THREE.Vector2(initW, initH), 0.28, 0.34, 0.98);
+  // Restrained selective HDR bloom: neon rails, beacons & lanterns pop sharply with zero sky/building haze
+  bloomPass = new UnrealBloomPass(new THREE.Vector2(initW, initH), 0.21, 0.28, 1.06);
   composer.addPass(bloomPass);
 
   // Single merged ink-edge/cel-rim accent & beat-synced radial boost speed-lines ShaderPass
@@ -365,9 +409,14 @@ try {
 
   outputPass = new OutputPass();
   composer.addPass(outputPass);
+
+  // Post-ACESFilmic Afterlight Clamped Unsharp Mask for razor-sharp ink edges, architecture & galleon detail
+  clarityPass = new ShaderPass(PirateClarityShader);
+  composer.addPass(clarityPass);
 } catch (_) {
   composer = null;
   stylePass = null;
+  clarityPass = null;
 }
 
 // ---------------------------------------------------------------------------
@@ -1295,6 +1344,9 @@ win.addEventListener?.('resize', () => {
     stylePass.uniforms.uResolution?.value?.set?.(w * dpr, h * dpr);
     if (stylePass.uniforms.uEdgeScale) stylePass.uniforms.uEdgeScale.value = dpr;
   }
+  if (clarityPass && clarityPass.uniforms) {
+    clarityPass.uniforms.uResolution?.value?.set?.(w * dpr, h * dpr);
+  }
 });
 
 ui.btnStartBroadcast?.addEventListener?.('click', () => startRun());
@@ -1435,6 +1487,7 @@ async function bootPirateFrequency() {
     world = await createPirateWorld({
       THREE,
       scene,
+      renderer,
       onProgress(pct, label) {
         const clampedPct = clamp(Math.round((Number(pct) || 0) * 100), 5, 100);
         if (ui.bootBarFill && ui.bootBarFill.style) {

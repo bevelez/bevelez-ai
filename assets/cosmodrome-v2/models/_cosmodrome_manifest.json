@@ -1,0 +1,286 @@
+[
+  {
+    "tris": 18946,
+    "materials": [
+      "booster_dark_steel",
+      "booster_orange_band",
+      "booster_white_paint",
+      "cryo_pipe_metal",
+      "engine_bell_titanium"
+    ],
+    "nodes": [
+      "Orbital_Booster_Stage"
+    ],
+    "bbox_min": [
+      -2.693,
+      0.0,
+      -12.027
+    ],
+    "bbox_max": [
+      2.693,
+      4.76,
+      12.027
+    ],
+    "size": [
+      5.386,
+      4.76,
+      24.054
+    ],
+    "file": "orbital_booster_stage.glb",
+    "kb": 854.4
+  },
+  {
+    "tris": 7764,
+    "materials": [
+      "crane_cable",
+      "crane_dark_steel",
+      "crane_orange"
+    ],
+    "nodes": [
+      "Gantry_Crane_Hook"
+    ],
+    "bbox_min": [
+      -1.46,
+      0.0,
+      -1.3
+    ],
+    "bbox_max": [
+      1.46,
+      4.315,
+      1.3
+    ],
+    "size": [
+      2.92,
+      4.315,
+      2.6
+    ],
+    "file": "gantry_crane_hook.glb",
+    "kb": 354.5
+  },
+  {
+    "tris": 6076,
+    "materials": [
+      "lift_rubber",
+      "lift_steel",
+      "lift_yellow_orange"
+    ],
+    "nodes": [
+      "Scissor_Lift_Platform"
+    ],
+    "bbox_min": [
+      -1.355,
+      0.0,
+      -0.645
+    ],
+    "bbox_max": [
+      1.355,
+      5.065,
+      0.645
+    ],
+    "size": [
+      2.71,
+      5.065,
+      1.29
+    ],
+    "file": "scissor_lift_platform.glb",
+    "kb": 327.8
+  },
+  {
+    "tris": 6620,
+    "materials": [
+      "pipe_steel",
+      "tank_painted",
+      "valve_red"
+    ],
+    "nodes": [
+      "Cryo_Tank_Manifold"
+    ],
+    "bbox_min": [
+      -2.25,
+      0.0,
+      -1.072
+    ],
+    "bbox_max": [
+      2.25,
+      2.582,
+      1.072
+    ],
+    "size": [
+      4.5,
+      2.582,
+      2.145
+    ],
+    "file": "cryo_tank_manifold.glb",
+    "kb": 322.1
+  },
+  {
+    "tris": 4702,
+    "materials": [
+      "lamp_glow",
+      "rust_accent",
+      "truss_steel"
+    ],
+    "nodes": [
+      "Hangar_Catwalk_Truss"
+    ],
+    "bbox_min": [
+      -4.0,
+      0.0,
+      -1.374
+    ],
+    "bbox_max": [
+      4.0,
+      2.93,
+      1.374
+    ],
+    "size": [
+      8.0,
+      2.93,
+      2.748
+    ],
+    "file": "hangar_catwalk_truss.glb",
+    "kb": 271.1
+  },
+  {
+    "tris": 4996,
+    "materials": [
+      "lamp_glow",
+      "rust_accent",
+      "truss_steel"
+    ],
+    "nodes": [
+      "Hangar_Catwalk_Truss_Broken"
+    ],
+    "bbox_min": [
+      -4.003,
+      0.0,
+      -1.256
+    ],
+    "bbox_max": [
+      3.262,
+      3.318,
+      1.256
+    ],
+    "size": [
+      7.265,
+      3.318,
+      2.512
+    ],
+    "file": "hangar_catwalk_truss_broken.glb",
+    "kb": 282.4
+  },
+  {
+    "tris": 5628,
+    "materials": [
+      "cable_black",
+      "crate_olive",
+      "drum_rust",
+      "wood_spool"
+    ],
+    "nodes": [
+      "Cable_Reel",
+      "Oil_Drum",
+      "Tool_Crate"
+    ],
+    "bbox_min": [
+      -1.431,
+      0.0,
+      -0.901
+    ],
+    "bbox_max": [
+      1.039,
+      1.368,
+      0.994
+    ],
+    "size": [
+      2.47,
+      1.368,
+      1.895
+    ],
+    "file": "industrial_clutter_pack.glb",
+    "kb": 267.5
+  },
+  {
+    "tris": 1468,
+    "materials": [
+      "cable_black",
+      "drum_rust"
+    ],
+    "nodes": [
+      "Oil_Drum"
+    ],
+    "bbox_min": [
+      -0.307,
+      0.0,
+      -0.306
+    ],
+    "bbox_max": [
+      0.307,
+      0.906,
+      0.306
+    ],
+    "size": [
+      0.613,
+      0.906,
+      0.612
+    ],
+    "file": "oil_drum.glb",
+    "kb": 54.5
+  },
+  {
+    "tris": 2864,
+    "materials": [
+      "cable_black",
+      "drum_rust",
+      "wood_spool"
+    ],
+    "nodes": [
+      "Cable_Reel"
+    ],
+    "bbox_min": [
+      -0.82,
+      0.0,
+      -0.516
+    ],
+    "bbox_max": [
+      0.82,
+      1.368,
+      0.516
+    ],
+    "size": [
+      1.64,
+      1.368,
+      1.032
+    ],
+    "file": "cable_reel.glb",
+    "kb": 139.5
+  },
+  {
+    "tris": 1296,
+    "materials": [
+      "cable_black",
+      "crate_olive",
+      "drum_rust"
+    ],
+    "nodes": [
+      "Tool_Crate"
+    ],
+    "bbox_min": [
+      -0.634,
+      0.0,
+      -0.375
+    ],
+    "bbox_max": [
+      0.634,
+      0.565,
+      0.375
+    ],
+    "size": [
+      1.268,
+      0.565,
+      0.75
+    ],
+    "file": "tool_crate.glb",
+    "kb": 74.8
+  }
+]

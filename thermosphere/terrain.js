@@ -461,6 +461,8 @@ uniform vec3 uSunDir;
 uniform vec3 uCameraPos;
 uniform float uAltitude;
 uniform float uTime;
+uniform sampler2D uSandstoneTex;
+uniform float uHasSandstoneTex;
 
 varying vec3 vWorldPos;
 varying vec3 vNormal;
@@ -495,6 +497,27 @@ float triplanarRock(vec3 p, vec3 w) {
   return nx * w.x + ny * w.y + nz * w.z;
 }
 
+// World-space triplanar Navajo sandstone sampler (horizontal strata locked to elevation Y on cliff faces!)
+vec3 sampleSandstoneTriplanar(vec3 p, vec3 w, float scale, float warp) {
+  vec2 uvX = vec2(p.z, p.y) * scale + vec2(warp * 0.14, warp * 0.05);
+  vec2 uvY = p.xz * scale * 0.85 + vec2(warp * 0.12, -warp * 0.12);
+  vec2 uvZ = vec2(p.x, p.y) * scale + vec2(-warp * 0.14, warp * 0.05);
+  vec3 cx = texture2D(uSandstoneTex, uvX).rgb;
+  vec3 cy = texture2D(uSandstoneTex, uvY).rgb;
+  vec3 cz = texture2D(uSandstoneTex, uvZ).rgb;
+  return cx * w.x + cy * w.y + cz * w.z;
+}
+
+// 4-tap perceptual Sobel luminance gradient for crisp sandstone micro-normals
+vec2 sampleSandstoneSobel(vec2 uv) {
+  float eps = 1.0 / 512.0;
+  float lL = dot(texture2D(uSandstoneTex, uv + vec2(-eps, 0.0)).rgb, vec3(0.299, 0.587, 0.114));
+  float lR = dot(texture2D(uSandstoneTex, uv + vec2( eps, 0.0)).rgb, vec3(0.299, 0.587, 0.114));
+  float lD = dot(texture2D(uSandstoneTex, uv + vec2(0.0, -eps)).rgb, vec3(0.299, 0.587, 0.114));
+  float lU = dot(texture2D(uSandstoneTex, uv + vec2(0.0,  eps)).rgb, vec3(0.299, 0.587, 0.114));
+  return vec2(lL - lR, lD - lU);
+}
+
 vec3 strataColor(float h, float rockGrain, float s2, float s3) {
   float band1 = sin(h * 0.145 + rockGrain * 1.4) * 0.5 + 0.5;
   float band2 = sin(h * 0.41 - rockGrain * 2.2) * 0.5 + 0.5;
@@ -524,12 +547,13 @@ vec3 strataColor(float h, float rockGrain, float s2, float s3) {
 }
 
 void main() {
-  vec3 N = normalize(vNormal);
+  vec3 Ngeo = normalize(vNormal);
+  vec3 N = Ngeo;
   vec3 V = normalize(uCameraPos - vWorldPos);
   vec3 L = normalize(uSunDir);
 
-  // Triplanar projection weights
-  vec3 triW = abs(N);
+  // Triplanar projection weights locked to geometric normal (zero sliding)
+  vec3 triW = abs(Ngeo);
   triW = pow(triW, vec3(4.0));
   triW /= max(dot(triW, vec3(1.0)), 0.0001);
 
@@ -537,15 +561,48 @@ void main() {
   float detailFade = 1.0 - smoothstep(180.0, 2200.0, vDist);
   float rockGrain = triplanarRock(vWorldPos, triW);
 
-  // Perturb normal analytically with triplanar cliff striation & wind-swept sand ripples
-  float strataGrad = cos(vWorldPos.y * 0.42 + rockGrain * 2.5) * 0.22;
+  // Dual-scale anti-tiled Nano Banana Navajo sandstone triplanar fusion
+  vec3 texSRGB = vec3(0.55, 0.32, 0.20);
+  if (uHasSandstoneTex > 0.5) {
+    vec3 macroTex = sampleSandstoneTriplanar(vWorldPos, triW, 0.0095, rockGrain);
+    if (detailFade > 0.02) {
+      vec3 detailTex = sampleSandstoneTriplanar(vWorldPos, triW, 0.034, rockGrain * 0.65);
+      texSRGB = mix(macroTex, macroTex * 0.52 + detailTex * 0.48, detailFade);
+    } else {
+      texSRGB = macroTex;
+    }
+  }
+  vec3 texLinear = pow(max(texSRGB, vec3(0.001)), vec3(2.2));
+  float texLum = dot(texSRGB, vec3(0.299, 0.587, 0.114));
+
+  // Perturb normal analytically with triplanar cliff striation + Navajo Sobel micro-normals
+  float strataGrad = cos(vWorldPos.y * 0.42 + rockGrain * 2.5) * 0.20;
   float microX = fNoise(vWorldPos.xz * 0.24 + vec2(3.1, 0.0)) - 0.5;
   float microZ = fNoise(vWorldPos.xz * 0.24 + vec2(0.0, 3.1)) - 0.5;
-  vec3 bump = vec3(microX * 0.35, strataGrad, microZ * 0.35) * detailFade * (0.45 + 0.55 * (1.0 - N.y));
-  N = normalize(N + bump);
+  vec3 bump = vec3(microX * 0.32, strataGrad, microZ * 0.32) * detailFade * (0.45 + 0.55 * (1.0 - Ngeo.y));
+
+  vec3 sobelBump = vec3(0.0);
+  if (uHasSandstoneTex > 0.5 && detailFade > 0.02) {
+    float dScale = 0.034;
+    float wOff = rockGrain * 0.65;
+    if (triW.x > 0.08) {
+      vec2 gX = sampleSandstoneSobel(vec2(vWorldPos.z, vWorldPos.y) * dScale + vec2(wOff * 0.14, wOff * 0.05));
+      sobelBump += vec3(0.0, gX.y, gX.x) * triW.x;
+    }
+    if (triW.y > 0.08) {
+      vec2 gY = sampleSandstoneSobel(vWorldPos.xz * dScale * 0.85 + vec2(wOff * 0.12, -wOff * 0.12));
+      sobelBump += vec3(gY.x, 0.0, gY.y) * triW.y;
+    }
+    if (triW.z > 0.08) {
+      vec2 gZ = sampleSandstoneSobel(vec2(vWorldPos.x, vWorldPos.y) * dScale + vec2(-wOff * 0.14, wOff * 0.05));
+      sobelBump += vec3(gZ.x, gZ.y, 0.0) * triW.z;
+    }
+    sobelBump -= Ngeo * dot(sobelBump, Ngeo);
+  }
+  float slopeUp = smoothstep(0.72, 0.94, Ngeo.y);
+  N = normalize(Ngeo + bump + sobelBump * (1.65 * detailFade * uHasSandstoneTex * mix(1.0, 0.52, slopeUp)));
 
   // Slope-based sediment blending: rich sun-baked Utah red-earth on mesa tops, golden sand on canyon floor
-  float slopeUp = smoothstep(0.72, 0.94, N.y);
   float sandRipples = sin(vWorldPos.x * 0.55 + vWorldPos.z * 0.32 + rockGrain * 2.5) * 0.035 * detailFade;
   vec3 washSand = mix(vec3(0.58, 0.34, 0.18), vec3(0.20, 0.17, 0.17), vS2 * 0.62) + sandRipples;
   vec3 mesaCapRock = mix(vec3(0.48, 0.17, 0.08), vec3(0.14, 0.11, 0.13), vS2 * 0.68);
@@ -562,13 +619,27 @@ void main() {
   float vein = smoothstep(0.74, 0.88, fNoise(vec2(vWorldPos.y * 0.07, (vWorldPos.x + vWorldPos.z) * 0.025)));
   cliffCol = mix(cliffCol, vec3(0.08, 0.06, 0.07), vein * 0.45);
 
-  vec3 albedo = mix(cliffCol, flatSurface, slopeUp * (1.0 - spireMask * 0.75));
-  albedo *= 0.82 + 0.36 * rockGrain;
+  // Fuse photographic Navajo sandstone strata while keeping Sector 2 Obsidian & Sector 3 Caldera palettes authentic
+  if (uHasSandstoneTex > 0.5) {
+    float redRockWeight = (1.0 - vS2 * 0.78) * (1.0 - vS3 * 0.58) * (1.0 - spireMask * 0.85);
+    float grainContrast = mix(0.68, 1.40, texLum);
+    vec3 photoSandstone = mix(cliffCol * grainContrast, texLinear * mix(0.92, 1.38, rockGrain), 0.62);
+    cliffCol = mix(cliffCol * grainContrast, photoSandstone, redRockWeight);
+    flatSurface = mix(
+      flatSurface * mix(0.78, 1.26, texLum),
+      mix(flatSurface, texLinear * 1.18, smoothstep(0.15, 0.72, vWallT) * 0.52 + 0.16),
+      redRockWeight
+    );
+  }
 
-  // Crevice & canyon-base ambient occlusion
+  vec3 albedo = mix(cliffCol, flatSurface, slopeUp * (1.0 - spireMask * 0.75));
+  albedo *= 0.84 + 0.32 * rockGrain;
+
+  // Crevice & canyon-base ambient occlusion (enhanced by dark iron-oxide strata crevices)
   float canyonAO = mix(0.62, 1.0, smoothstep(8.0, 125.0, vWorldPos.y));
   float cliffAO = mix(0.76, 1.0, N.y * 0.5 + 0.5);
-  float ao = canyonAO * cliffAO;
+  float microAO = mix(1.0, 0.82 + 0.26 * smoothstep(0.16, 0.68, texLum), uHasSandstoneTex * detailFade);
+  float ao = canyonAO * cliffAO * microAO;
 
   // Direct golden-hour sunlight + rich high-contrast canyon shadow shading
   float NdotL = max(dot(N, L), 0.0);
@@ -578,12 +649,13 @@ void main() {
   vec3 skyFill = mix(vec3(0.16, 0.26, 0.48), vec3(0.08, 0.17, 0.38), uAltitude);
   vec3 warmBounce = mix(vec3(0.46, 0.16, 0.06), vec3(0.14, 0.10, 0.12), vS2 * 0.65);
 
-  // Specular highlights (stronger glassy sheen on obsidian spires, matte rough on desert sand)
-  float roughness = mix(mix(0.78, 0.92, slopeUp), 0.32, spireMask);
+  // Specular highlights (stronger glassy sheen on obsidian spires, strata-varied sandstone sheen)
+  float texRoughMod = mix(0.0, (0.52 - texLum) * 0.22, uHasSandstoneTex);
+  float roughness = clamp(mix(mix(0.76, 0.92, slopeUp), 0.30, spireMask) + texRoughMod, 0.22, 0.96);
   vec3 H = normalize(L + V);
   float NdotH = max(dot(N, H), 0.0);
   float specPow = mix(12.0, 64.0, 1.0 - roughness);
-  float spec = pow(NdotH, specPow) * mix(0.12, 0.58, spireMask);
+  float spec = pow(NdotH, specPow) * mix(0.13, 0.58, spireMask);
 
   // Warm grazing sunlit rim on towering cliff crests
   float fresnel = pow(1.0 - max(dot(N, V), 0.0), 4.0);
@@ -745,17 +817,82 @@ function createCanyonArchMesh(z, material) {
   return mesh;
 }
 
+function makeFallbackTex(r, g, b) {
+  const data = new Uint8Array([r, g, b, 255]);
+  const tex = new THREE.DataTexture(data, 1, 1, THREE.RGBAFormat);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+function buildSobelNormalTexture(img, strength = 2.4) {
+  const w = Math.min(512, img.naturalWidth || img.width || 512);
+  const h = Math.min(512, img.naturalHeight || img.height || 512);
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d');
+  ctx.drawImage(img, 0, 0, w, h);
+  const src = ctx.getImageData(0, 0, w, h).data;
+  const lum = new Float32Array(w * h);
+  for (let i = 0; i < w * h; i++) {
+    const o = i * 4;
+    lum[i] = (src[o] * 0.299 + src[o + 1] * 0.587 + src[o + 2] * 0.114) / 255.0;
+  }
+  const out = new Uint8Array(w * h * 4);
+  for (let y = 0; y < h; y++) {
+    const ym = (y - 1 + h) % h;
+    const yp = (y + 1) % h;
+    for (let x = 0; x < w; x++) {
+      const xm = (x - 1 + w) % w;
+      const xp = (x + 1) % w;
+      const gx =
+        (lum[ym * w + xm] + 2.0 * lum[y * w + xm] + lum[yp * w + xm]) -
+        (lum[ym * w + xp] + 2.0 * lum[y * w + xp] + lum[yp * w + xp]);
+      const gy =
+        (lum[ym * w + xm] + 2.0 * lum[ym * w + x] + lum[ym * w + xp]) -
+        (lum[yp * w + xm] + 2.0 * lum[yp * w + x] + lum[yp * w + xp]);
+      const nx = gx * strength;
+      const ny = gy * strength;
+      const nz = 1.0;
+      const inv = 1.0 / Math.sqrt(nx * nx + ny * ny + nz * nz);
+      const o = (y * w + x) * 4;
+      out[o + 0] = Math.round((nx * inv * 0.5 + 0.5) * 255);
+      out[o + 1] = Math.round((ny * inv * 0.5 + 0.5) * 255);
+      out[o + 2] = Math.round((nz * inv * 0.5 + 0.5) * 255);
+      out[o + 3] = 255;
+    }
+  }
+  const nTex = new THREE.DataTexture(out, w, h, THREE.RGBAFormat);
+  nTex.wrapS = THREE.RepeatWrapping;
+  nTex.wrapT = THREE.RepeatWrapping;
+  nTex.colorSpace = THREE.NoColorSpace;
+  nTex.generateMipmaps = true;
+  nTex.minFilter = THREE.LinearMipmapLinearFilter;
+  nTex.magFilter = THREE.LinearFilter;
+  nTex.needsUpdate = true;
+  return nTex;
+}
+
 export class CanyonTerrainSystem {
   constructor(scene, sunDir) {
     this.scene = scene;
     this.group = new THREE.Group();
     scene.add(this.group);
 
+    this.sandstoneFallback = makeFallbackTex(154, 86, 52);
+    this.sandstoneTex = null;
+    this.archColorTex = null;
+    this.archNormalTex = null;
+
     this.uniforms = {
       uSunDir: { value: sunDir.clone().normalize() },
       uCameraPos: { value: new THREE.Vector3() },
       uAltitude: { value: 1.0 },
       uTime: { value: 0.0 },
+      uSandstoneTex: { value: this.sandstoneFallback },
+      uHasSandstoneTex: { value: 0.0 },
     };
 
     // 5 concentric clipmap rings covering 18km x 18km with zero vertex swimming
@@ -811,7 +948,7 @@ export class CanyonTerrainSystem {
     this.beaconGroup = new THREE.Group();
     this.group.add(this.beaconGroup);
 
-    // Natural sandstone canyon arches
+    // Natural sandstone canyon arches (fused with Nano Banana Navajo sandstone + Sobel normal map)
     this.archMat = new THREE.MeshStandardMaterial({
       color: 0xa44b2a,
       roughness: 0.86,
@@ -821,6 +958,46 @@ export class CanyonTerrainSystem {
     this.arches = [];
     this.archGroup = new THREE.Group();
     this.group.add(this.archGroup);
+
+    // Stream Nano Banana Navajo Sandstone PBR texture asynchronously (zero boot stall!)
+    const loader = new THREE.TextureLoader();
+    loader.load(
+      './assets/thermosphere/tex/navajo_sandstone.jpg',
+      (loaded) => {
+        loaded.wrapS = THREE.RepeatWrapping;
+        loaded.wrapT = THREE.RepeatWrapping;
+        loaded.colorSpace = THREE.NoColorSpace; // Exact manual pow(2.2) decode in custom GLSL
+        loaded.anisotropy = 8;
+        loaded.generateMipmaps = true;
+        loaded.minFilter = THREE.LinearMipmapLinearFilter;
+        loaded.magFilter = THREE.LinearFilter;
+        loaded.needsUpdate = true;
+
+        this.sandstoneTex = loaded;
+        this.uniforms.uSandstoneTex.value = loaded;
+        this.uniforms.uHasSandstoneTex.value = 1.0;
+
+        // Apply matching sRGB Navajo sandstone + Sobel normal map to natural canyon arches
+        const archCol = loaded.clone();
+        archCol.colorSpace = THREE.SRGBColorSpace;
+        archCol.repeat.set(3.5, 1.6);
+        archCol.needsUpdate = true;
+        this.archColorTex = archCol;
+
+        const archNrm = buildSobelNormalTexture(loaded.image, 2.2);
+        archNrm.repeat.set(3.5, 1.6);
+        archNrm.anisotropy = 8;
+        this.archNormalTex = archNrm;
+
+        this.archMat.color.setHex(0xdcb096);
+        this.archMat.map = archCol;
+        this.archMat.normalMap = archNrm;
+        this.archMat.normalScale = new THREE.Vector2(0.85, 0.85);
+        this.archMat.needsUpdate = true;
+      },
+      undefined,
+      () => {}
+    );
 
     this._buildCourse();
   }
@@ -972,5 +1149,9 @@ export class CanyonTerrainSystem {
       a.geometry.dispose();
     }
     this.archMat.dispose();
+    this.sandstoneFallback.dispose();
+    if (this.sandstoneTex) this.sandstoneTex.dispose();
+    if (this.archColorTex) this.archColorTex.dispose();
+    if (this.archNormalTex) this.archNormalTex.dispose();
   }
 }

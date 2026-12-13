@@ -625,6 +625,7 @@ export class VolumetricCloudPass extends Pass {
     this.camera = camera;
     this.scale = scale;
     this.needsSwap = true;
+    this.lastDepthTexture = null;
 
     const cw = Math.max(1, Math.floor(width * scale));
     const ch = Math.max(1, Math.floor(height * scale));
@@ -689,7 +690,8 @@ export class VolumetricCloudPass extends Pass {
   }
 
   render(renderer, writeBuffer, readBuffer) {
-    this.raymarchMat.uniforms.uDepthTex.value = readBuffer.depthTexture || null;
+    this.lastDepthTexture = readBuffer.depthTexture || null;
+    this.raymarchMat.uniforms.uDepthTex.value = this.lastDepthTexture;
     this.raymarchMat.uniforms.uInvProjection.value.copy(this.camera.projectionMatrixInverse);
     this.raymarchMat.uniforms.uCamMatrixWorld.value.copy(this.camera.matrixWorld);
     this.raymarchMat.uniforms.uCameraPos.value.copy(this.camera.position);

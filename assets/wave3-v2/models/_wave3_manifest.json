@@ -1,0 +1,332 @@
+[
+  {
+    "file": "hydrofoil_trimaran.glb",
+    "bytes": 255736,
+    "tris": 6200,
+    "has_uv": true,
+    "bbox_min": [
+      -5.305,
+      0.0,
+      -8.352
+    ],
+    "bbox_max": [
+      5.311,
+      14.479,
+      7.318
+    ],
+    "size": [
+      10.617,
+      14.479,
+      15.671
+    ],
+    "materials": [
+      "hull_carbon",
+      "hull_accent_teal",
+      "foil_carbon",
+      "wing_sail",
+      "cockpit_trim"
+    ],
+    "nodes": [
+      "Hydrofoil_Trimaran"
+    ],
+    "node_details": [
+      {
+        "name": "Hydrofoil_Trimaran",
+        "translation": [
+          0,
+          0,
+          0
+        ],
+        "children": []
+      }
+    ],
+    "draco": false,
+    "build_sec": 0.09
+  },
+  {
+    "file": "aether_frigate.glb",
+    "bytes": 447716,
+    "tris": 10980,
+    "has_uv": true,
+    "bbox_min": [
+      -3.75,
+      0.0,
+      -9.968
+    ],
+    "bbox_max": [
+      3.75,
+      12.08,
+      7.65
+    ],
+    "size": [
+      7.5,
+      12.08,
+      17.618
+    ],
+    "materials": [
+      "hull_mahogany",
+      "brass_riveted",
+      "envelope_canvas",
+      "iron_cannons",
+      "cabin_glow"
+    ],
+    "nodes": [
+      "Aether_Frigate"
+    ],
+    "node_details": [
+      {
+        "name": "Aether_Frigate",
+        "translation": [
+          0,
+          0,
+          0
+        ],
+        "children": []
+      }
+    ],
+    "draco": false,
+    "build_sec": 0.11
+  },
+  {
+    "file": "orbital_reentry_capsule.glb",
+    "bytes": 427456,
+    "tris": 8800,
+    "has_uv": true,
+    "bbox_min": [
+      -2.24,
+      0.0,
+      -2.24
+    ],
+    "bbox_max": [
+      2.24,
+      4.02,
+      2.349
+    ],
+    "size": [
+      4.48,
+      4.02,
+      4.589
+    ],
+    "materials": [
+      "capsule_ceramic_white",
+      "heatshield_ablative",
+      "rcs_titanium",
+      "viewport_glass",
+      "trim_gold_foil"
+    ],
+    "nodes": [
+      "Orbital_Reentry_Capsule"
+    ],
+    "node_details": [
+      {
+        "name": "Orbital_Reentry_Capsule",
+        "translation": [
+          0,
+          0,
+          0
+        ],
+        "children": []
+      }
+    ],
+    "draco": false,
+    "build_sec": 0.07
+  },
+  {
+    "file": "hadal_bathyscaphe.glb",
+    "bytes": 335428,
+    "tris": 7884,
+    "has_uv": true,
+    "bbox_min": [
+      -1.77,
+      0.0,
+      -2.764
+    ],
+    "bbox_max": [
+      1.77,
+      3.134,
+      2.32
+    ],
+    "size": [
+      3.54,
+      3.134,
+      5.084
+    ],
+    "materials": [
+      "sub_titanium_yellow",
+      "sub_dark_frame",
+      "viewport_acrylic",
+      "led_lens",
+      "arm_steel"
+    ],
+    "nodes": [
+      "Hadal_Bathyscaphe"
+    ],
+    "node_details": [
+      {
+        "name": "Hadal_Bathyscaphe",
+        "translation": [
+          0,
+          0,
+          0
+        ],
+        "children": []
+      }
+    ],
+    "draco": false,
+    "build_sec": 0.17
+  },
+  {
+    "file": "caldera_rover.glb",
+    "bytes": 548192,
+    "tris": 10746,
+    "has_uv": true,
+    "bbox_min": [
+      -1.566,
+      0.0,
+      -2.82
+    ],
+    "bbox_max": [
+      1.566,
+      3.095,
+      2.63
+    ],
+    "size": [
+      3.132,
+      3.095,
+      5.45
+    ],
+    "materials": [
+      "wheel_titanium",
+      "rover_dark_steel",
+      "rover_ceramic_orange",
+      "rover_glass",
+      "lightbar_glow"
+    ],
+    "nodes": [
+      "Wheel_0",
+      "Wheel_1",
+      "Wheel_2",
+      "Wheel_3",
+      "Wheel_4",
+      "Wheel_5",
+      "Caldera_Rover"
+    ],
+    "node_details": [
+      {
+        "name": "Wheel_0",
+        "translation": [
+          -1.36,
+          0.565,
+          -1.72
+        ],
+        "children": []
+      },
+      {
+        "name": "Wheel_1",
+        "translation": [
+          1.36,
+          0.565,
+          -1.72
+        ],
+        "children": []
+      },
+      {
+        "name": "Wheel_2",
+        "translation": [
+          -1.36,
+          0.565,
+          -0.02
+        ],
+        "children": []
+      },
+      {
+        "name": "Wheel_3",
+        "translation": [
+          1.36,
+          0.565,
+          -0.02
+        ],
+        "children": []
+      },
+      {
+        "name": "Wheel_4",
+        "translation": [
+          -1.36,
+          0.565,
+          1.68
+        ],
+        "children": []
+      },
+      {
+        "name": "Wheel_5",
+        "translation": [
+          1.36,
+          0.565,
+          1.68
+        ],
+        "children": []
+      },
+      {
+        "name": "Caldera_Rover",
+        "translation": [
+          0,
+          0,
+          0
+        ],
+        "children": [
+          "Wheel_0",
+          "Wheel_1",
+          "Wheel_2",
+          "Wheel_3",
+          "Wheel_4",
+          "Wheel_5"
+        ]
+      }
+    ],
+    "draco": false,
+    "build_sec": 0.14
+  },
+  {
+    "file": "cursed_galleon.glb",
+    "bytes": 354840,
+    "tris": 8092,
+    "has_uv": true,
+    "bbox_min": [
+      -4.759,
+      0.0,
+      -14.384
+    ],
+    "bbox_max": [
+      4.816,
+      19.452,
+      10.286
+    ],
+    "size": [
+      9.575,
+      19.452,
+      24.67
+    ],
+    "materials": [
+      "galleon_weathered_wood",
+      "galleon_tattered_sail",
+      "galleon_bronze_barnacle",
+      "lantern_ghost_glow"
+    ],
+    "nodes": [
+      "Cursed_Galleon"
+    ],
+    "node_details": [
+      {
+        "name": "Cursed_Galleon",
+        "translation": [
+          0,
+          0,
+          0
+        ],
+        "children": []
+      }
+    ],
+    "draco": false,
+    "build_sec": 0.12
+  }
+]

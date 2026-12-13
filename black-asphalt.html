@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Tape No. 13: Black Asphalt: Wreckage — Wet-Asphalt Vehicular Combat Arena | bevelez.ai</title>
-  <meta name="description" content="Tape No. 13: Black Asphalt: Wreckage — Zero-Blender rain-lashed brutalist vehicular combat & drift arena with half-res planar black-mirror puddle reflections physically coupled to tire hydroplaning, shattering concrete pillars, and 60fps rigid-body wreckage." />
+  <meta name="description" content="Tape No. 13: Black Asphalt: Wreckage — Rain-lashed brutalist vehicular combat & drift arena featuring sculpted Blender 4.5 '69 fastback muscle interceptors, WESTLINE-grade wet asphalt puddles physically coupled to tire hydroplaning, shattering overpass piers, and 60fps rigid-body wreckage." />
   <meta name="theme-color" content="#070a10" />
   <link rel="canonical" href="https://bevelez.ai/black-asphalt.html" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23080b11'/%3E%3Crect x='6' y='6' width='52' height='52' rx='10' fill='none' stroke='%23ff9c38' stroke-width='2' stroke-opacity='0.45'/%3E%3Cpolygon points='32,12 49,38 41,46 23,46 15,38' fill='%231d242e' stroke='%23ff9c38' stroke-width='2.4' stroke-linejoin='round'/%3E%3Crect x='18' y='49' width='28' height='4.5' rx='2' fill='%23ff2820'/%3E%3Ccircle cx='24' cy='27' r='2.6' fill='%23e8f4ff'/%3E%3Ccircle cx='40' cy='27' r='2.6' fill='%23e8f4ff'/%3E%3C/svg%3E" />
@@ -12,13 +12,13 @@
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="bevelez.ai" />
   <meta property="og:title" content="Tape No. 13: Black Asphalt: Wreckage — Wet-Asphalt Vehicular Combat Arena" />
-  <meta property="og:description" content="Zero Blender, zero models, zero textures. Drift armored muscle-interceptors across rain-flooded brutalist concrete, bait rivals into hydroplaning over black-mirror puddles, and Nitro-Ram them straight through shattering support pillars at 60fps." />
+  <meta property="og:description" content="Sculpted '69 fastback muscle interceptors, wet-puddle WESTLINE asphalt, and brutalist overpass destruction. Drift across rain-flooded tarmac, bait rivals into hydroplaning over puddles, and Nitro-Ram them straight through shattering support piers at 60fps." />
   <meta property="og:url" content="https://bevelez.ai/black-asphalt.html" />
   <meta property="og:image" content="https://bevelez.ai/assets/og-cover.jpg" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:site" content="@bevelez" />
-  <meta name="twitter:title" content="Black Asphalt: Wreckage — Zero-Blender Wet-Puddle Vehicular Combat" />
-  <meta name="twitter:description" content="Pure-code Three.js + GLSL vehicular combat & drift arena: coplanar black-mirror puddle reflections coupled 1:1 to tire hydroplaning, destructible brutalist pillars, dual hood flak cannons & Juggernaut Rig boss." />
+  <meta name="twitter:title" content="Black Asphalt: Wreckage — Wet-Puddle Vehicular Combat Arena" />
+  <meta name="twitter:description" content="Sculpted Three.js + Blender 4.5 vehicular combat & drift arena: coplanar wet-puddle reflections coupled 1:1 to tire hydroplaning, destructible overpass piers, dual hood flak cannons & Juggernaut Boss." />
   <meta name="twitter:image" content="https://bevelez.ai/assets/og-cover.jpg" />
 
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -377,6 +377,11 @@
       border-color: var(--amber);
       color: var(--amber-bright);
       background: rgba(255, 156, 56, 0.14);
+    }
+
+    .ctrl-btn.gi-active {
+      border-color: rgba(255, 168, 68, 0.58);
+      color: var(--amber-bright);
     }
 
     #combat-feed {
@@ -893,6 +898,7 @@
 
       <div class="top-right">
         <div class="btn-row">
+          <button id="btn-gi" class="ctrl-btn gi-active" type="button">C++ GI: ON [G]</button>
           <button id="btn-cam" class="ctrl-btn" type="button"><span id="hud-cam-label">CHASE CAM</span> [C]</button>
           <button id="btn-mute" class="ctrl-btn" type="button">AUDIO ON [M]</button>
           <button id="btn-hide-hud" class="ctrl-btn" type="button">HUD [H]</button>
@@ -909,7 +915,7 @@
         <div class="keys-hint glass-card">
           <div><kbd>WASD</kbd> Drive &amp; Steer &nbsp; <kbd>SPACE</kbd> Handbrake Drift</div>
           <div><kbd>SHIFT</kbd> Nitro Ram &nbsp; <kbd>LMB</kbd>/<kbd>F</kbd> Dual Flak Autocannons</div>
-          <div><kbd>C</kbd> Chase/Hood Cam &nbsp; <kbd>H</kbd> Hide HUD &nbsp; <kbd>R</kbd> Restart</div>
+          <div><kbd>C</kbd> Chase/Hood Cam &nbsp; <kbd>G</kbd> Toggle C++ GI &nbsp; <kbd>H</kbd> Hide HUD &nbsp; <kbd>R</kbd> Restart</div>
         </div>
       </div>
 

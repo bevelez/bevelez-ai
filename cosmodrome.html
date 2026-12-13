@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Cosmodrome Bay 4 — Afterlight WebGL2 + 5-Bounce C++ GI v2 | bevelez.ai</title>
+  <meta name="description" content="Explore an abandoned Soviet brutalist Buran-Energia launch assembly hangar rebuilt on the Afterlight WebGL2 engine with 10 Cycles-verified Blender 4.5 hero assets, 2048² 5-bounce C++20 path-traced Global Illumination, 6-face ambient-cube probes, per-vertex Contact AO, MSAA flooded flame-trench planar mirror reflections, and 35mm Universal Camera." />
+  <meta name="theme-color" content="#0a0b0d" />
+  <link rel="canonical" href="https://bevelez.ai/cosmodrome.html" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230a0b0d'/%3E%3Ccircle cx='32' cy='32' r='22' fill='none' stroke='%23e86f28' stroke-width='2.2' stroke-opacity='0.8'/%3E%3Cpath d='M32 14 L39 38 L32 34 L25 38 Z' fill='%23f2e8d8'/%3E%3Crect x='24' y='42' width='16' height='4' rx='2' fill='%23e86f28'/%3E%3C/svg%3E" />
+
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="bevelez.ai" />
+  <meta property="og:title" content="Cosmodrome Bay 4 — Afterlight WebGL2 + 5-Bounce C++ GI Hangar" />
+  <meta property="og:description" content="Abandoned Baikonur-style brutalist rocket assembly hangar with 24m orbital booster, 2048² 5-bounce C++20 GI v2, MSAA flooded flame trench reflections, and 35mm Universal Camera." />
+  <meta property="og:url" content="https://bevelez.ai/cosmodrome.html" />
+  <meta property="og:image" content="https://bevelez.ai/assets/og-cover.jpg" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:site" content="@bevelez" />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,400&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #0a0b0d;
+      color: #f6f2ea;
+      font-family: 'Space Grotesk', -apple-system, BlinkMacSystemFont, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      user-select: none;
+    }
+
+    #cosmodrome-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      cursor: grab;
+    }
+    #cosmodrome-canvas:active { cursor: grabbing; }
+
+    /* Minimal floating loading pill that vanishes on ready (ZERO opaque modal wall!) */
+    #cosmodrome-loader {
+      position: fixed;
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      z-index: 80;
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 18px;
+      border-radius: 999px;
+      background: rgba(10, 11, 13, 0.78);
+      border: 1px solid rgba(255, 236, 208, 0.18);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      font-family: 'JetBrains Mono', ui-monospace, monospace;
+      font-size: 11px;
+      letter-spacing: 0.08em;
+      color: rgba(248, 236, 212, 0.92);
+      box-shadow: 0 12px 36px rgba(0, 0, 0, 0.48);
+      transition: opacity 0.45s ease, transform 0.45s ease;
+    }
+    #cosmodrome-loader.fade-out {
+      opacity: 0;
+      transform: translate(-50%, -44%);
+      pointer-events: none;
+    }
+    .loader-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #ee7d32;
+      box-shadow: 0 0 10px #ee7d32;
+      animation: pulse-dot 1.2s ease-in-out infinite;
+    }
+    @keyframes pulse-dot {
+      0%, 100% { opacity: 0.35; transform: scale(0.85); }
+      50% { opacity: 1.0; transform: scale(1.15); }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="cosmodrome-canvas"></canvas>
+  <div id="cosmodrome-loader">
+    <span class="loader-dot"></span>
+    <span id="cosmodrome-loader-text">Initializing Cosmodrome Bay 4…</span>
+  </div>
+  <script type="module" src="./cosmodrome/main.js"></script>
+</body>
+</html>

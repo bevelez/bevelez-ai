@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
@@ -19,6 +20,7 @@ import {
   createTrafficRibbonSystem,
   createRainCurtainSystem,
   createRideGodRaysShader,
+  createAfterlightClarityShader,
 } from './mv-atmosphere.js';
 
 // ---------------------------------------------------------------- setup
@@ -46,8 +48,8 @@ renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-renderer.toneMapping = THREE.NeutralToneMapping;
-renderer.toneMappingExposure = 1.0;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.04;
 elMap.appendChild(renderer.domElement);
 
 const labelRenderer = new CSS2DRenderer({ element: elLabels });
@@ -76,17 +78,17 @@ function toLocal(lon, lat) {
 
 // ---------------------------------------------------------------- palettes
 const DAY = {
-  land: '#ebe4d6', park: '#b8d9a0', wetland: '#c9d8b8', waterDeep: '#74acdf', waterShallow: '#9cc8ee',
-  apron: '#d6d3cd', runway: '#c4c2bd', taxiway: '#cfccc6', rail: '#b4b0a7', stream: '#9ec6ea',
+  land: '#dfd6c4', park: '#8ec074', wetland: '#a5bd92', waterDeep: '#3d7cc4', waterShallow: '#6ba8de',
+  apron: '#c5c1ba', runway: '#9e9c98', taxiway: '#b2afa9', rail: '#8f8b84', stream: '#68a6dd',
   road: {
-    re: ['#ffffff', '#cbc5b8'], te: ['#ffffff', '#c6bfb1'], se: ['#ffffff', '#bfb8aa'], sel: ['#ffffff', '#bfb8aa'],
-    pr: ['#fbefc8', '#dccb9f'], prl: ['#fbefc8', '#dccb9f'], tr: ['#f8d994', '#dbb463'], trl: ['#f8d994', '#dbb463'],
-    mw: ['#f6cf7c', '#d6aa55'], mwl: ['#f8d994', '#d6aa55'], pe: ['#f2efe8', '#dedad0'], cy: ['#e4e0d6', '#e4e0d6'],
+    re: ['#6c7078', '#aba496'], te: ['#636871', '#a0988a'], se: ['#5c616a', '#968f82'], sel: ['#5c616a', '#968f82'],
+    pr: ['#696762', '#cbb582'], prl: ['#696762', '#cbb582'], tr: ['#666159', '#cfa450'], trl: ['#666159', '#cfa450'],
+    mw: ['#5c5852', '#d4a348'], mwl: ['#625d56', '#d4a348'], pe: ['#d9d2c5', '#bfb8aa'], cy: ['#a5a198', '#a5a198'],
   },
-  wall: '#f0ede7', roof: '#f9f8f4', googleRoof: '#f4f3ef', hangar1: '#d9dde3', hangar: '#cdbfa8', tent: '#fbfbfa', canopy: '#9aa3ad', glass: '#b3c4d3',
-  skyTop: '#6fa8e6', skyHorizon: '#dde8f2', fog: '#dfe8f3', fogNear: 3200, fogFar: 17000,
-  hemiSky: '#e8f1ff', hemiGround: '#dfd2bc', hemi: 0.92, sun: '#fff2dc', sunI: 2.35, exposure: 1.02,
-  canopyA: '#63a152', canopyB: '#478b41', trunk: '#8a7256', lit: 0.0, bloom: 0.0, stars: 0.0, lamp: 0.0,
+  wall: '#e6dfd3', roof: '#f0ece3', googleRoof: '#e8e5de', hangar1: '#ced3da', hangar: '#c0b097', tent: '#f8f7f3', canopy: '#8c96a2', glass: '#7ea2c0',
+  skyTop: '#4e8cd9', skyHorizon: '#d3e1ef', fog: '#d6e2ef', fogNear: 3400, fogFar: 18500,
+  hemiSky: '#ddeaff', hemiGround: '#cfc0a7', hemi: 0.80, sun: '#ffe9c8', sunI: 2.85, exposure: 0.96,
+  canopyA: '#4e8e40', canopyB: '#387633', trunk: '#7d664c', lit: 0.0, bloom: 0.0, stars: 0.0, lamp: 0.0,
 };
 const NIGHT = {
   land: '#272c3c', park: '#223429', wetland: '#21292f', waterDeep: '#0f1a30', waterShallow: '#1b2b4a',
@@ -98,8 +100,8 @@ const NIGHT = {
   },
   wall: '#3b4252', roof: '#4a5162', googleRoof: '#4a5162', hangar1: '#4a515d', hangar: '#46403b', tent: '#dde1ea', canopy: '#353c4a', glass: '#44566c',
   skyTop: '#0a0e1a', skyHorizon: '#2a3555', fog: '#161c2d', fogNear: 2600, fogFar: 15000,
-  hemiSky: '#3e4f7a', hemiGround: '#1e222c', hemi: 1.9, sun: '#aabbe6', sunI: 0.7, exposure: 1.05,
-  canopyA: '#27412e', canopyB: '#1d3325', trunk: '#25262c', lit: 0.42, bloom: 0.30, stars: 1.0, lamp: 1.0,
+  hemiSky: '#3e4f7a', hemiGround: '#1e222c', hemi: 1.9, sun: '#aabbe6', sunI: 0.72, exposure: 1.08,
+  canopyA: '#27412e', canopyB: '#1d3325', trunk: '#25262c', lit: 0.42, bloom: 0.22, stars: 1.0, lamp: 1.0,
 };
 
 // lerpable registry: every colour/uniform that changes between day and night
@@ -149,6 +151,88 @@ const roadWetUniforms = {
   uNight: { value: 0 },
   uTime: { value: 0 },
   uSunDir: { value: new THREE.Vector3(0.35, 0.65, 0.67).normalize() },
+};
+
+// Shared 2K WebP PBR texture loaders (concurrency-4 queued + 1-retry for zero connection resets)
+const maxAniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+const pbrTexLoader = new THREE.TextureLoader();
+const _texQueue = [];
+let _texInFlight = 0;
+function _pumpTexQueue() {
+  while (_texInFlight < 4 && _texQueue.length > 0) {
+    const job = _texQueue.shift();
+    _texInFlight++;
+    pbrTexLoader.load(
+      job.url,
+      (loaded) => {
+        job.tex.image = loaded.image;
+        job.tex.needsUpdate = true;
+        if (job.onLoad) job.onLoad(job.tex);
+        _texInFlight--;
+        _pumpTexQueue();
+      },
+      undefined,
+      () => {
+        _texInFlight--;
+        if (job.retries < 2) {
+          job.retries++;
+          setTimeout(() => { _texQueue.push(job); _pumpTexQueue(); }, 120 * job.retries);
+        }
+        _pumpTexQueue();
+      }
+    );
+  }
+}
+function makeSolid1x1(r, g, b, a = 255) {
+  const dt = new THREE.DataTexture(new Uint8Array([r, g, b, a]), 1, 1, THREE.RGBAFormat);
+  dt.needsUpdate = true;
+  return dt;
+}
+function loadPbrMap(url, { srgb = false, flipY = true, wrap = THREE.RepeatWrapping, repeat = 1, onLoad } = {}) {
+  const tex = new THREE.Texture();
+  tex.wrapS = wrap;
+  tex.wrapT = wrap;
+  if (repeat !== 1) tex.repeat.set(repeat, repeat);
+  tex.flipY = flipY;
+  tex.anisotropy = maxAniso;
+  if (srgb) tex.colorSpace = THREE.SRGBColorSpace;
+  _texQueue.push({ url, tex, onLoad, retries: 0 });
+  _pumpTexQueue();
+  return tex;
+}
+
+let _asphLoadedCount = 0;
+const asphaltPBR = {
+  albedoUniform: { value: makeSolid1x1(110, 108, 105, 255) },
+  normalUniform: { value: makeSolid1x1(128, 128, 255, 255) },
+  roughUniform: { value: makeSolid1x1(210, 210, 210, 255) },
+  puddleUniform: { value: makeSolid1x1(120, 120, 120, 255) },
+  readyUniform: { value: 0.0 },
+  albedo: null,
+  normal: null,
+  rough: null,
+  puddle: null,
+};
+const markAsphPart = () => {
+  _asphLoadedCount++;
+  if (_asphLoadedCount >= 3) asphaltPBR.readyUniform.value = 1.0;
+};
+asphaltPBR.albedo = loadPbrMap('./assets/night-drive-v2/tex/la_asphalt_albedo.webp', {
+  srgb: true, onLoad: (t) => { asphaltPBR.albedoUniform.value = t; markAsphPart(); },
+});
+asphaltPBR.normal = loadPbrMap('./assets/night-drive-v2/tex/la_asphalt_albedo-n.webp', {
+  srgb: false, onLoad: (t) => { asphaltPBR.normalUniform.value = t; markAsphPart(); },
+});
+asphaltPBR.rough = loadPbrMap('./assets/night-drive-v2/tex/la_asphalt_albedo-r.webp', {
+  srgb: false, onLoad: (t) => { asphaltPBR.roughUniform.value = t; markAsphPart(); },
+});
+asphaltPBR.puddle = loadPbrMap('./assets/night-drive-v2/tex/la_asphalt_puddle_mask.webp', {
+  srgb: false, onLoad: (t) => { asphaltPBR.puddleUniform.value = t; },
+});
+
+const metalPBR = {
+  normalMap: loadPbrMap('./assets/classics-v2/tex/kronos_brushed_metal-n.webp', { srgb: false, repeat: 6 }),
+  roughnessMap: loadPbrMap('./assets/classics-v2/tex/kronos_brushed_metal-r.webp', { srgb: false, repeat: 6 }),
 };
 
 // stars: fixed points on the dome, faded in at night
@@ -309,8 +393,8 @@ function buildingSurface(mat, { windows = true } = {}) {
         float rim = smoothstep(vBh - 1.1, vBh - 0.15, vWPos.y);
         float floors = 1.0 - 0.035 * step(0.86, fract(vWPos.y / 3.4)) * step(6.5, vBh);
         diffuseColor.rgb *= mix(1.0, base * (1.0 + 0.09 * rim) * floors, wall);
-        // glass panes carry subtle sky-reflective tint by day
-        diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.84, 0.91, 1.02), bGlassMask * (1.0 - uNightTint));`)
+        // glass panes carry crisp California sky-reflective architectural tint by day
+        diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.56, 0.72, 0.90), bGlassMask * (1.0 - uNightTint));`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
         // glass windows & rain-slicked rooftops catch live Nishita PMREM sky reflections
         float roofWet = (1.0 - wall) * uRain;
@@ -400,7 +484,7 @@ async function build() {
     }
     const fillMat = flatMat(fillD, fillN, 5 + i * 2);
     if (c !== 'cy' && c !== 'pe') {
-      applyWetRoadShader(fillMat, roadWetUniforms, { tier: c });
+      applyWetRoadShader(fillMat, roadWetUniforms, { tier: c, asphaltPBR });
     }
     const fill = new THREE.Mesh(ribbonGeometry(lines, w, y + 0.02), fillMat);
     fill.receiveShadow = true;
@@ -457,8 +541,8 @@ function buildBuildings() {
   const geos = [];
   const wall = buildingSurface(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.92, metalness: 0.0, vertexColors: true }));
   const roofDay = new THREE.Color(DAY.roof);
-  // soft pastel wall tints, chosen per building so blocks read as separate buildings
-  const TINTS = ['#f6f3ec', '#f3eee5', '#f0eeea', '#f5f0eb', '#eef0f3', '#f4f0e7', '#f2ecee'].map(c => new THREE.Color(c));
+  // warm sunlit California stucco, sandstone, limestone & cool glass-slate tints per building
+  const TINTS = ['#eee5d6', '#e7dac6', '#e1e4e8', '#ecdfd2', '#d9e1e8', '#e9dfc9', '#e5dad5'].map(c => new THREE.Color(c));
   const rnd = mulberry32(7);
 
   for (const b of bundle.buildings) {
@@ -512,7 +596,15 @@ function buildIcon(b) {
     g.rotateY(Math.PI / 2); // extrude along +x (length)
     g.translate(-L / 2, 0, 0);
     const mat = silver
-      ? new THREE.MeshStandardMaterial({ color: DAY.hangar1, roughness: 0.22, metalness: 0.84, envMapIntensity: 1.9 })
+      ? new THREE.MeshStandardMaterial({
+          color: DAY.hangar1,
+          roughness: 0.24,
+          metalness: 0.86,
+          normalMap: metalPBR.normalMap,
+          normalScale: new THREE.Vector2(0.38, 0.38),
+          roughnessMap: metalPBR.roughnessMap,
+          envMapIntensity: 1.95,
+        })
       : new THREE.MeshStandardMaterial({ color: DAY.hangar, roughness: 0.88, metalness: 0.0, envMapIntensity: 0.85 });
     trackColor(mat.color, silver ? DAY.hangar1 : DAY.hangar, silver ? NIGHT.hangar1 : NIGHT.hangar);
     const m = placeOnBox(new THREE.Mesh(g, mat), box);
@@ -575,7 +667,15 @@ function buildIcon(b) {
     const bm = new THREE.Mesh(base, glass);
     bm.castShadow = bm.receiveShadow = true;
     iconGroup.add(bm);
-    const canopyMat = new THREE.MeshStandardMaterial({ color: DAY.canopy, roughness: 0.24, metalness: 0.62, envMapIntensity: 1.8 });
+    const canopyMat = new THREE.MeshStandardMaterial({
+      color: DAY.canopy,
+      roughness: 0.26,
+      metalness: 0.66,
+      normalMap: metalPBR.normalMap,
+      normalScale: new THREE.Vector2(0.28, 0.28),
+      roughnessMap: metalPBR.roughnessMap,
+      envMapIntensity: 1.85,
+    });
     trackColor(canopyMat.color, DAY.canopy, NIGHT.canopy);
     // bells on a grid inside the footprint
     const pts = [];
@@ -613,13 +713,13 @@ function buildIcon(b) {
 // Seven species, each an instanced crown + trunk. Placement comes from an occupancy raster
 // (buildings, roads, water block trees) and a "near buildings" mask that marks back yards.
 const SPECIES = {
-  oak:         { crown: 'round', r: 3.6, h: 6.8, trunkH: 3.0, trunkR: 0.40, colors: ['#549a4a', '#458a40', '#62a452', '#4d8e45'] },
-  liquidambar: { crown: 'round', r: 2.7, h: 7.4, trunkH: 3.6, trunkR: 0.30, colors: ['#c96a2e', '#d98a35', '#a84b2b', '#dfa63a', '#b7722c'] },
-  redwood:     { crown: 'cone',  r: 2.7, h: 17,  trunkH: 2.6, trunkR: 0.55, colors: ['#2f5f3b', '#386b43', '#2a553a'] },
-  cypress:     { crown: 'cone',  r: 0.95, h: 9,  trunkH: 1.0, trunkR: 0.22, colors: ['#35613c', '#2e5737'] },
-  eucalyptus:  { crown: 'tall',  r: 3.3, h: 11,  trunkH: 6.0, trunkR: 0.42, colors: ['#7d9b78', '#8aa585', '#6f8f6c'] },
-  palm:        { crown: 'palm',  r: 2.8, h: 2.0, trunkH: 9.5, trunkR: 0.30, colors: ['#4f904b', '#5b9b53', '#468844'] },
-  small:       { crown: 'round', r: 1.9, h: 3.6, trunkH: 1.7, trunkR: 0.18, colors: ['#8fba6c', '#a3c57c', '#e8bccb', '#f0d2dc', '#9ec47a'] },
+  oak:         { crown: 'round', r: 3.6, h: 6.8, trunkH: 3.0, trunkR: 0.40, colors: ['#527e46', '#46703d', '#5d894d', '#4c7542'] },
+  liquidambar: { crown: 'round', r: 2.7, h: 7.4, trunkH: 3.6, trunkR: 0.30, colors: ['#a66b3c', '#b58044', '#8f5238', '#ba8d48', '#986939'] },
+  redwood:     { crown: 'cone',  r: 2.7, h: 17,  trunkH: 2.6, trunkR: 0.55, colors: ['#305338', '#385d3f', '#2b4b34'] },
+  cypress:     { crown: 'cone',  r: 0.95, h: 9,  trunkH: 1.0, trunkR: 0.22, colors: ['#35573a', '#2e4e34'] },
+  eucalyptus:  { crown: 'tall',  r: 3.3, h: 11,  trunkH: 6.0, trunkR: 0.42, colors: ['#6c8267', '#778d72', '#60785d'] },
+  palm:        { crown: 'palm',  r: 2.8, h: 2.0, trunkH: 9.5, trunkR: 0.30, colors: ['#4a7a42', '#55844a', '#42703b'] },
+  small:       { crown: 'round', r: 1.9, h: 3.6, trunkH: 1.7, trunkR: 0.18, colors: ['#6f9259', '#7d9e64', '#c9a6b1', '#d1b3be', '#76975e'] },
 };
 const NIGHT_TREE = new THREE.Color(0.30, 0.36, 0.46); // crowns settle to a moonlit blue-green
 const treeMeshes = [];
@@ -635,17 +735,27 @@ function crownGeometry(sp) {
     g = new THREE.LatheGeometry(prof, 12);
     g.translate(0, sp.trunkH, 0);
   } else if (sp.crown === 'palm') {
+    // Graceful arching segmented palm fronds (fallback for far-edge suburban palms beyond hero Blender palms)
     const parts = [];
-    for (let i = 0; i < 8; i++) {
-      const f = new THREE.BoxGeometry(0.55, 0.10, sp.r * 1.7);
-      f.translate(0, 0, sp.r * 0.75);
-      f.rotateX(0.55);
-      f.rotateY(i * Math.PI / 4 + 0.2);
-      parts.push(f.toNonIndexed());
+    for (let i = 0; i < 10; i++) {
+      const ang = (i / 10) * Math.PI * 2 + (i % 2) * 0.14;
+      const frond = new THREE.PlaneGeometry(0.95, sp.r * 1.9, 2, 4);
+      const pos = frond.attributes.position;
+      for (let vi = 0; vi < pos.count; vi++) {
+        const px = pos.getX(vi);
+        const py = pos.getY(vi) + sp.r * 0.95; // 0..len
+        const u = py / (sp.r * 1.9);
+        const taper = Math.sin(Math.min(1, u) * Math.PI * 0.92);
+        const droop = -u * u * 1.25 + u * 0.55;
+        pos.setXYZ(vi, px * taper, droop, py);
+      }
+      frond.computeVertexNormals();
+      frond.rotateX(-0.18 + (i % 2) * 0.16);
+      frond.rotateY(ang);
+      parts.push(frond.toNonIndexed());
     }
-    parts.push(new THREE.IcosahedronGeometry(0.7, 0));
     g = mergeGeometries(parts, false);
-    g.translate(0, sp.trunkH + 0.3, 0);
+    g.translate(0, sp.trunkH + 0.2, 0);
   } else {
     // a puffy crown: one main sphere and three lobes, merged
     const parts = [];
@@ -727,17 +837,53 @@ async function buildTrees() {
 
   const rnd = mulberry32(1337);
   const budget = DENSE ? 52000 : 17000;
-  const spots = []; // {x, y, sp, s}
-  const put = (x, y, sp) => { spots.push({ x, y, sp, s: 0.8 + rnd() * 0.45, rot: rnd() * 6.283, c: rnd() }); };
+  const spots = []; // {x, y, sp, s, rot, c, prio}
+  const HERO_ANCHORS = [
+    toLocal(-122.0819, 37.3895), // Downtown Castro
+    toLocal(-122.0841, 37.4221), // Googleplex
+    toLocal(-122.0655, 37.4214), // Bay View
+    toLocal(-122.0808, 37.4268), // Shoreline Amphitheatre
+    toLocal(-122.0905, 37.4332), // Shoreline Lake
+    toLocal(-122.0540, 37.4130), // Hangar One
+    toLocal(-122.0957, 37.4028), // Rengstorff Park
+    toLocal(-122.0670, 37.3722), // Cuesta Park
+  ];
+  const rideAnchors = [];
+  if (routeData) {
+    for (const v of Object.values(routeData.variants)) {
+      for (let i = 0; i < v.points.length; i += 12) {
+        rideAnchors.push({ x: v.points[i], y: v.points[i + 1] });
+      }
+    }
+  }
+  const heroBonus = (x, y) => {
+    let best = 0;
+    for (let i = 0; i < HERO_ANCHORS.length; i++) {
+      const a = HERO_ANCHORS[i];
+      const d = Math.hypot(x - a.x, y - a.y);
+      const rad = i < 4 ? 820 : 580;
+      if (d < rad) best = Math.max(best, (1 - d / rad) * (i === 0 ? 11.0 : 8.5));
+    }
+    for (let i = 0; i < rideAnchors.length; i++) {
+      const a = rideAnchors[i];
+      const d = Math.hypot(x - a.x, y - a.y);
+      if (d < 110) best = Math.max(best, 7.2 - d * 0.04);
+    }
+    return best;
+  };
+  const put = (x, y, sp, basePrio = 0) => {
+    spots.push({ x, y, sp, s: 0.8 + rnd() * 0.45, rot: rnd() * 6.283, c: rnd(), prio: basePrio + heroBonus(x, y) });
+  };
 
   // streets: species depend on the kind of street
-  const BLVD = [['palm', 0.24], ['oak', 0.40], ['liquidambar', 0.18], ['small', 0.18]];
+  const BLVD = [['palm', 0.28], ['oak', 0.38], ['liquidambar', 0.18], ['small', 0.16]];
   const STREET = [['oak', 0.40], ['liquidambar', 0.24], ['small', 0.18], ['redwood', 0.08], ['cypress', 0.05], ['palm', 0.05]];
   const TRAIL = [['oak', 0.45], ['eucalyptus', 0.25], ['redwood', 0.15], ['small', 0.15]];
   const STREET_CFG = { pr: [11.5, 22, BLVD], se: [9.5, 20, BLVD], te: [9.5, 19, STREET], re: [7.5, 17, STREET], pe: [4.5, 16, [['small', 0.5], ['oak', 0.5]]], cy: [6.5, 14, TRAIL] };
   for (const r of bundle.roads) {
     const cfg = STREET_CFG[r.c]; if (!cfg) continue;
     const [off, gapBase, mix] = cfg; const gap = DENSE ? gapBase : gapBase * 1.5;
+    const stPrio = (r.c === 'pr' || r.c === 'se' || r.c === 'cy') ? 2.6 : (r.c === 'pe' ? 2.2 : 1.0);
     const pts = []; for (let i = 0; i < r.p.length; i += 2) pts.push([r.p[i] / 10, r.p[i + 1] / 10]);
     let carry = rnd() * gap;
     for (let i = 1; i < pts.length; i++) {
@@ -749,7 +895,7 @@ async function buildTrees() {
         for (const sgn of [-1, 1]) {
           if (rnd() > 0.66) continue;
           const tx = x + nx * off * sgn + (rnd() - 0.5) * 2, ty = y + ny * off * sgn + (rnd() - 0.5) * 2;
-          if (free(tx, ty)) put(tx, ty, pickSpecies(mix, rnd));
+          if (free(tx, ty)) put(tx, ty, pickSpecies(mix, rnd), stPrio);
         }
       }
       carry = ((carry - len) % gap + gap) % gap;
@@ -769,7 +915,7 @@ async function buildTrees() {
     for (let y = minY; y < maxY; y += step) for (let x = minX; x < maxX; x += step) {
       const jx = x + (rnd() - 0.5) * step, jy = y + (rnd() - 0.5) * step;
       if (rnd() > keep || !pointInPoly(jx, jy, pts) || !free(jx, jy)) continue;
-      put(jx, jy, pickSpecies(PARK, rnd));
+      put(jx, jy, pickSpecies(PARK, rnd), 2.1);
     }
   }
 
@@ -787,7 +933,7 @@ async function buildTrees() {
           if (rnd() > 0.7) continue;
           const off = 4 + rnd() * 7;
           const tx = x + nx * off * sgn, ty = y + ny * off * sgn;
-          if (free(tx, ty)) put(tx, ty, pickSpecies(CREEK, rnd));
+          if (free(tx, ty)) put(tx, ty, pickSpecies(CREEK, rnd), 2.4);
         }
       }
     }
@@ -805,21 +951,349 @@ async function buildTrees() {
     yardCandidates.push(jx, jy);
   }
   const yardN = Math.min(remaining, yardCandidates.length / 2);
-  for (let i = 0; i < yardN; i++) put(yardCandidates[i * 2], yardCandidates[i * 2 + 1], pickSpecies(YARD, rnd));
+  for (let i = 0; i < yardN; i++) put(yardCandidates[i * 2], yardCandidates[i * 2 + 1], pickSpecies(YARD, rnd), 0.2);
   await nextFrame();
 
-  // instanced meshes per species
+  // Helper: 2x2 sprite-sheet UV remapper for courtyard_tree.glb foliage cards (flipY = false)
+  function remapFoliageCardUVs(geometry, cols, rows, seed = 919) {
+    const posAttr = geometry.attributes.position;
+    const uvAttr = geometry.attributes.uv;
+    if (!posAttr || !uvAttr) return;
+    const vertCount = posAttr.count;
+    const idx = geometry.index ? geometry.index.array : null;
+    const triCount = Math.floor((idx ? idx.length : vertCount) / 3);
+    const parent = new Int32Array(vertCount);
+    for (let i = 0; i < vertCount; i++) parent[i] = i;
+    const find = (x) => { while (parent[x] !== x) { parent[x] = parent[parent[x]]; x = parent[x]; } return x; };
+    const unite = (a, b) => { const ra = find(a), rb = find(b); if (ra !== rb) parent[rb] = ra; };
+    for (let t = 0; t < triCount; t++) {
+      const i0 = idx ? idx[t * 3] : t * 3;
+      const i1 = idx ? idx[t * 3 + 1] : t * 3 + 1;
+      const i2 = idx ? idx[t * 3 + 2] : t * 3 + 2;
+      unite(i0, i1); unite(i1, i2);
+    }
+    const rngUv = mulberry32(seed);
+    const compCell = new Map();
+    const totalCells = cols * rows;
+    const newUv = new Float32Array(vertCount * 2);
+    const srcUv = uvAttr.array;
+    for (let i = 0; i < vertCount; i++) {
+      const root = find(i);
+      let cell = compCell.get(root);
+      if (cell === undefined) { cell = Math.floor(rngUv() * totalCells); compCell.set(root, cell); }
+      const c = cell % cols, r = Math.floor(cell / cols);
+      const u = Math.min(0.985, Math.max(0.015, srcUv[i * 2]));
+      const v = Math.min(0.985, Math.max(0.015, 1.0 - srcUv[i * 2 + 1]));
+      newUv[i * 2] = (c + u) / cols;
+      newUv[i * 2 + 1] = (r + v) / rows;
+    }
+    geometry.setAttribute('uv', new THREE.BufferAttribute(newUv, 2));
+  }
+
+  // Helper: 6 curved 2x2 RGBA cutout crown fan cards for la_palm_tree.glb
+  function buildPalmCrownFanGeo() {
+    const geos = [];
+    const crownCenter = new THREE.Vector3(1.06, 13.78, 0.18);
+    const numCards = 6;
+    for (let i = 0; i < numCards; i++) {
+      const ang = (i / numCards) * Math.PI * 2 + 0.35;
+      const col = i % 2, row = Math.floor(i / 2) % 2;
+      const u0 = col * 0.5 + 0.015, u1 = (col + 1) * 0.5 - 0.015;
+      const v0 = row * 0.5 + 0.015, v1 = (row + 1) * 0.5 - 0.015;
+      const card = new THREE.PlaneGeometry(2.45, 2.45, 2, 2);
+      const posA = card.attributes.position;
+      for (let vi = 0; vi < posA.count; vi++) {
+        const pxA = posA.getX(vi), pyA = posA.getY(vi);
+        posA.setZ(vi, -(pxA * pxA + pyA * pyA) * 0.12);
+      }
+      card.computeVertexNormals();
+      const uvA = card.attributes.uv;
+      for (let vi = 0; vi < uvA.count; vi++) {
+        uvA.setXY(vi, u0 + uvA.getX(vi) * (u1 - u0), v0 + (1.0 - uvA.getY(vi)) * (v1 - v0));
+      }
+      const mC = new THREE.Matrix4();
+      const qYaw = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), ang);
+      const qPitch = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -0.68 - (i % 2) * 0.24);
+      const radial = new THREE.Vector3(Math.sin(ang) * 1.35, -0.05 + (i % 2) * 0.42, Math.cos(ang) * 1.35);
+      mC.compose(crownCenter.clone().add(radial), qYaw.multiply(qPitch), new THREE.Vector3(1, 1, 1));
+      card.applyMatrix4(mC);
+      geos.push(card.toNonIndexed());
+    }
+    const merged = mergeGeometries(geos, false);
+    geos.forEach((g) => g.dispose());
+    return merged;
+  }
+
+  // Load verified Blender 4.5 sculpted tree models (courtyard_tree.glb + la_palm_tree.glb) in parallel
   const windUniform = { value: 0 };
+  const gltfLoader = new GLTFLoader();
+  let courtyardParts = null;
+  let palmParts = null;
+  try {
+    const [ctGltf, palmGltf] = await Promise.all([
+      gltfLoader.loadAsync('./assets/temple-v2/models/courtyard_tree.glb'),
+      gltfLoader.loadAsync('./assets/night-drive-v2/models/la_palm_tree.glb'),
+    ]);
+    const ct = {};
+    ctGltf.scene.traverse((obj) => {
+      if (!obj.isMesh || !obj.geometry) return;
+      const mn = (obj.material?.name || '').toLowerCase();
+      const geo = obj.geometry.clone();
+      if (mn === 'foliage_tree_cards') {
+        remapFoliageCardUVs(geo, 2, 2, 919);
+        ct.foliage = geo;
+      } else if (mn === 'tree_bark') {
+        ct.bark = geo;
+      }
+    });
+    if (ct.bark && ct.foliage) courtyardParts = ct;
+
+    const pm = {};
+    palmGltf.scene.traverse((obj) => {
+      if (!obj.isMesh || !obj.geometry) return;
+      const mn = (obj.material?.name || '').toLowerCase();
+      if (mn === 'palm_trunk') pm.trunk = obj.geometry.clone();
+      else if (mn === 'palm_skirt') pm.skirt = obj.geometry.clone();
+      else if (mn === 'palm_fronds') pm.fronds = obj.geometry.clone();
+    });
+    if (pm.trunk && pm.fronds) {
+      pm.fanCards = buildPalmCrownFanGeo();
+      palmParts = pm;
+    }
+  } catch (err) {
+    console.warn('Blender tree GLB fallback:', err);
+  }
+
+  // Partition hero Silicon Valley trees (Blender GLB instanced) vs distant suburban fill
+  const heroPalmSpots = [];
+  const heroBroadleafSpots = [];
   const bySpecies = {};
-  for (const sp of spots) (bySpecies[sp.sp] ||= []).push(sp);
+
+  if (palmParts || courtyardParts) {
+    const palmCandidates = [];
+    const broadleafCandidates = [];
+    const BROADLEAF_SET = new Set(['oak', 'liquidambar', 'eucalyptus', 'small']);
+    for (const sp of spots) {
+      if (palmParts && sp.sp === 'palm') palmCandidates.push(sp);
+      else if (courtyardParts && BROADLEAF_SET.has(sp.sp)) broadleafCandidates.push(sp);
+      else (bySpecies[sp.sp] ||= []).push(sp);
+    }
+    const maxHeroPalms = DENSE ? 1400 : 340;
+    const maxHeroBroad = DENSE ? 2600 : 420;
+
+    palmCandidates.sort((a, b) => b.prio - a.prio);
+    for (let i = 0; i < palmCandidates.length; i++) {
+      if (i < maxHeroPalms) heroPalmSpots.push(palmCandidates[i]);
+      else (bySpecies.palm ||= []).push(palmCandidates[i]);
+    }
+    broadleafCandidates.sort((a, b) => b.prio - a.prio);
+    for (let i = 0; i < broadleafCandidates.length; i++) {
+      if (i < maxHeroBroad) heroBroadleafSpots.push(broadleafCandidates[i]);
+      else (bySpecies[broadleafCandidates[i].sp] ||= []).push(broadleafCandidates[i]);
+    }
+  } else {
+    for (const sp of spots) (bySpecies[sp.sp] ||= []).push(sp);
+  }
+
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), pos = new THREE.Vector3();
   const up = new THREE.Vector3(0, 1, 0);
+
+  // 1. Instanced Blender 4.5 Courtyard Broadleaf Trees (2x2 RGBA cutout foliage + sculpted oak bark)
+  if (courtyardParts && heroBroadleafSpots.length > 0) {
+    const barkAlbedo = loadPbrMap('./assets/temple-v2/tex/carved_oak_dark.webp', { srgb: true, flipY: false });
+    const barkNormal = loadPbrMap('./assets/temple-v2/tex/carved_oak_dark-n.webp', { srgb: false, flipY: false });
+    const barkRough = loadPbrMap('./assets/temple-v2/tex/carved_oak_dark-r.webp', { srgb: false, flipY: false });
+    const leafAlbedo = loadPbrMap('./assets/temple-v2/tex/courtyard_tree_foliage.webp', { srgb: true, flipY: false, wrap: THREE.ClampToEdgeWrapping });
+    const leafNormal = loadPbrMap('./assets/temple-v2/tex/courtyard_tree_foliage-n.webp', { srgb: false, flipY: false, wrap: THREE.ClampToEdgeWrapping });
+    const leafRough = loadPbrMap('./assets/temple-v2/tex/courtyard_tree_foliage-r.webp', { srgb: false, flipY: false, wrap: THREE.ClampToEdgeWrapping });
+
+    const ctBarkMat = new THREE.MeshStandardMaterial({
+      map: barkAlbedo,
+      normalMap: barkNormal,
+      normalScale: new THREE.Vector2(0.85, 0.85),
+      roughnessMap: barkRough,
+      color: 0x8b7762,
+      roughness: 0.92,
+      metalness: 0.0,
+      envMapIntensity: 0.35,
+    });
+    trackColor(ctBarkMat.color, '#8b7762', '#2b2d36');
+
+    const ctLeafMat = new THREE.MeshStandardMaterial({
+      map: leafAlbedo,
+      normalMap: leafNormal,
+      normalScale: new THREE.Vector2(0.65, 0.65),
+      roughnessMap: leafRough,
+      color: 0xffffff,
+      roughness: 0.66,
+      metalness: 0.0,
+      alphaTest: 0.38,
+      side: THREE.DoubleSide,
+      emissive: new THREE.Color(0x283814),
+      emissiveIntensity: 0.28,
+      envMapIntensity: 0.45,
+    });
+    trackNumber(ctLeafMat, 'emissiveIntensity', 0.28, 0.04);
+    ctLeafMat.customProgramCacheKey = () => 'mv-blender-courtyard-leaf';
+    ctLeafMat.onBeforeCompile = (shader) => {
+      shader.uniforms.uWind = windUniform;
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', '#include <common>\nuniform float uWind;')
+        .replace('#include <begin_vertex>', `#include <begin_vertex>
+          vec3 ip = instanceMatrix[3].xyz;
+          float sway = sin(uWind * 1.15 + ip.x * 0.031 + ip.z * 0.027) * 0.16 + sin(uWind * 2.4 + ip.z * 0.06) * 0.06;
+          float lift = clamp((transformed.y - 2.2) / 6.0, 0.0, 1.0);
+          transformed.x += sway * lift;
+          transformed.z += sway * 0.55 * lift;`);
+    };
+
+    const ctBarkMesh = new THREE.InstancedMesh(courtyardParts.bark, ctBarkMat, heroBroadleafSpots.length);
+    const ctLeafMesh = new THREE.InstancedMesh(courtyardParts.foliage, ctLeafMat, heroBroadleafSpots.length);
+    const ctDayCols = new Float32Array(heroBroadleafSpots.length * 3);
+    const BLENDER_TINTS = {
+      oak: ['#bfdca4', '#aed294', '#cbe4b0', '#b5d69a'],
+      liquidambar: ['#eb9f56', '#f2b862', '#dc804e', '#f5c26b'],
+      eucalyptus: ['#c5d8bf', '#b6ccb2', '#cedec6'],
+      small: ['#c9e0ae', '#ecc2d0', '#e4cdd8', '#bdd99e'],
+    };
+    const BLENDER_SCALE = { oak: 1.14, liquidambar: 1.06, eucalyptus: 1.38, small: 0.68 };
+    const tmp = new THREE.Color();
+
+    heroBroadleafSpots.forEach((t, i) => {
+      const spScale = BLENDER_SCALE[t.sp] || 1.05;
+      const wobble = 0.88 + t.c * 0.26;
+      pos.set(t.x, 0, -t.y);
+      sc.set(t.s * spScale * wobble, t.s * spScale, t.s * spScale * (1.12 - t.c * 0.24));
+      q.setFromAxisAngle(up, t.rot);
+      m.compose(pos, q, sc);
+      ctBarkMesh.setMatrixAt(i, m);
+      ctLeafMesh.setMatrixAt(i, m);
+      const pal = BLENDER_TINTS[t.sp] || BLENDER_TINTS.oak;
+      tmp.set(pal[Math.floor(t.c * pal.length) % pal.length]);
+      tmp.offsetHSL(0, 0, (t.s - 1.0) * 0.05);
+      ctLeafMesh.setColorAt(i, tmp);
+      ctDayCols[i * 3] = tmp.r; ctDayCols[i * 3 + 1] = tmp.g; ctDayCols[i * 3 + 2] = tmp.b;
+    });
+    ctBarkMesh.castShadow = true;
+    ctBarkMesh.receiveShadow = true;
+    ctLeafMesh.castShadow = false;
+    ctLeafMesh.receiveShadow = true;
+    group.add(ctBarkMesh, ctLeafMesh);
+    treeMeshes.push({ crown: ctLeafMesh, trunk: ctBarkMesh, dayCols: ctDayCols });
+  }
+
+  // 2. Instanced Blender 4.5 California Street Palms (la_palm_tree.glb + 2x2 RGBA palm_frond_atlas.webp)
+  if (palmParts && heroPalmSpots.length > 0) {
+    const sandNorm = loadPbrMap('./assets/night-drive-v2/tex/desert_sandstone-n.webp', { srgb: false, flipY: false });
+    const sandRough = loadPbrMap('./assets/night-drive-v2/tex/desert_sandstone-r.webp', { srgb: false, flipY: false });
+    const palmAtlas = loadPbrMap('./assets/night-drive-v2/tex/palm_frond_atlas.webp', { srgb: true, flipY: false, wrap: THREE.ClampToEdgeWrapping });
+    const palmAtlasN = loadPbrMap('./assets/night-drive-v2/tex/palm_frond_atlas-n.webp', { srgb: false, flipY: false, wrap: THREE.ClampToEdgeWrapping });
+    const palmAtlasR = loadPbrMap('./assets/night-drive-v2/tex/palm_frond_atlas-r.webp', { srgb: false, flipY: false, wrap: THREE.ClampToEdgeWrapping });
+
+    const applyPalmWind = (mat, key) => {
+      mat.customProgramCacheKey = () => key;
+      mat.onBeforeCompile = (shader) => {
+        shader.uniforms.uWind = windUniform;
+        shader.vertexShader = shader.vertexShader
+          .replace('#include <common>', '#include <common>\nuniform float uWind;')
+          .replace('#include <begin_vertex>', `#include <begin_vertex>
+            vec3 ip = instanceMatrix[3].xyz;
+            float sway = sin(uWind * 1.15 + ip.x * 0.031 + ip.z * 0.027) * 0.28 + sin(uWind * 2.2 + ip.z * 0.05) * 0.10;
+            float lift = clamp((transformed.y - 3.5) / 11.5, 0.0, 1.0);
+            transformed.x += sway * lift * lift;
+            transformed.z += sway * 0.55 * lift * lift;`);
+      };
+      return mat;
+    };
+
+    const palmTrunkMat = applyPalmWind(new THREE.MeshStandardMaterial({
+      color: 0x7b6550,
+      normalMap: sandNorm,
+      normalScale: new THREE.Vector2(0.55, 0.55),
+      roughnessMap: sandRough,
+      roughness: 0.92,
+      metalness: 0.0,
+      envMapIntensity: 0.35,
+    }), 'mv-palm-trunk');
+    trackColor(palmTrunkMat.color, '#7b6550', '#2a2b34');
+
+    const palmSkirtMat = applyPalmWind(new THREE.MeshStandardMaterial({
+      color: 0x86653e,
+      normalMap: sandNorm,
+      normalScale: new THREE.Vector2(0.45, 0.45),
+      roughness: 0.94,
+      metalness: 0.0,
+      side: THREE.DoubleSide,
+      envMapIntensity: 0.25,
+    }), 'mv-palm-skirt');
+    trackColor(palmSkirtMat.color, '#86653e', '#2c2930');
+
+    const palmFrondsMat = applyPalmWind(new THREE.MeshStandardMaterial({
+      color: 0x4d823b,
+      emissive: new THREE.Color(0x182e12),
+      emissiveIntensity: 0.25,
+      roughness: 0.58,
+      metalness: 0.0,
+      side: THREE.DoubleSide,
+      envMapIntensity: 0.52,
+    }), 'mv-palm-fronds');
+    trackColor(palmFrondsMat.color, '#4d823b', '#203628');
+    trackNumber(palmFrondsMat, 'emissiveIntensity', 0.25, 0.04);
+
+    const palmFanMat = applyPalmWind(new THREE.MeshStandardMaterial({
+      map: palmAtlas,
+      normalMap: palmAtlasN,
+      normalScale: new THREE.Vector2(0.65, 0.65),
+      roughnessMap: palmAtlasR,
+      color: 0xd8e8c0,
+      emissive: new THREE.Color(0x1b3014),
+      emissiveIntensity: 0.24,
+      roughness: 0.62,
+      metalness: 0.0,
+      alphaTest: 0.38,
+      side: THREE.DoubleSide,
+      envMapIntensity: 0.48,
+    }), 'mv-palm-fans');
+    trackColor(palmFanMat.color, '#d8e8c0', '#3d524c');
+    trackNumber(palmFanMat, 'emissiveIntensity', 0.24, 0.04);
+
+    const pCount = heroPalmSpots.length;
+    const pTrunk = new THREE.InstancedMesh(palmParts.trunk, palmTrunkMat, pCount);
+    const pSkirt = palmParts.skirt ? new THREE.InstancedMesh(palmParts.skirt, palmSkirtMat, pCount) : null;
+    const pFronds = new THREE.InstancedMesh(palmParts.fronds, palmFrondsMat, pCount);
+    const pFans = new THREE.InstancedMesh(palmParts.fanCards, palmFanMat, pCount);
+
+    heroPalmSpots.forEach((t, i) => {
+      const ps = t.s * 0.86;
+      pos.set(t.x, 0, -t.y);
+      sc.set(ps, ps * (0.92 + t.c * 0.22), ps);
+      q.setFromAxisAngle(up, t.rot);
+      m.compose(pos, q, sc);
+      pTrunk.setMatrixAt(i, m);
+      if (pSkirt) pSkirt.setMatrixAt(i, m);
+      pFronds.setMatrixAt(i, m);
+      pFans.setMatrixAt(i, m);
+    });
+    pTrunk.castShadow = true; pTrunk.receiveShadow = true;
+    pFronds.castShadow = true; pFronds.receiveShadow = true;
+    pFans.castShadow = false; pFans.receiveShadow = true;
+    group.add(pTrunk, pFronds, pFans);
+    if (pSkirt) group.add(pSkirt);
+  }
+
+  // 3. Remaining distant suburban & coastal conifer canopy (instanced, seamless LOD match)
   for (const [name, list] of Object.entries(bySpecies)) {
     const sp = SPECIES[name];
     const crownGeo = crownGeometry(sp);
     const trunkGeo = new THREE.CylinderGeometry(sp.trunkR * 0.75, sp.trunkR, sp.trunkH + 0.4, 6);
     trunkGeo.translate(0, (sp.trunkH + 0.4) / 2, 0);
-    const crownMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95, envMapIntensity: 0.35, flatShading: false });
+    const crownMat = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      roughness: 0.88,
+      envMapIntensity: 0.42,
+      flatShading: false,
+      side: sp.crown === 'palm' ? THREE.DoubleSide : THREE.FrontSide,
+    });
     const crownY = sp.trunkH + sp.h / 2, crownBottom = sp.trunkH, crownTop = sp.trunkH + sp.h;
     crownMat.onBeforeCompile = (shader) => {
       shader.uniforms.uWind = windUniform;
@@ -1227,7 +1701,7 @@ function applyAll(t, r = rainNow) {
 
   if (bloomPass) {
     // Subtle calibrated HDR bloom at night & in Night-Rain so wet puddles & US-101 traffic ribbons glow crisply
-    const nightBloom = THREE.MathUtils.lerp(NIGHT.bloom, 0.38, r);
+    const nightBloom = THREE.MathUtils.lerp(NIGHT.bloom, 0.26, r);
     const dayBloom = DAY.bloom;
     bloomPass.strength = THREE.MathUtils.lerp(dayBloom, nightBloom, t);
     bloomPass.enabled = bloomPass.strength > 0.02;
@@ -1243,20 +1717,27 @@ function updateClock() {
 updateClock(); setInterval(updateClock, 30000);
 
 // ---------------------------------------------------------------- post-processing
-let composer = null, gtaoPass = null, bloomPass = null, godRaysPass = null;
+let composer = null, gtaoPass = null, bloomPass = null, godRaysPass = null, clarityPass = null;
 function setupPost() {
-  const rt = new THREE.WebGLRenderTarget(innerWidth, innerHeight, { samples: LOW ? 0 : 4, type: THREE.HalfFloatType });
+  const dpr = renderer.getPixelRatio();
+  const rt = new THREE.WebGLRenderTarget(
+    Math.max(1, Math.floor(innerWidth * dpr)),
+    Math.max(1, Math.floor(innerHeight * dpr)),
+    { samples: LOW ? 0 : 4, type: THREE.HalfFloatType }
+  );
   composer = new EffectComposer(renderer, rt);
+  composer.setPixelRatio(dpr);
+  composer.setSize(innerWidth, innerHeight);
   composer.addPass(new RenderPass(scene, camera));
   if (!LOW) {
     gtaoPass = new GTAOPass(scene, camera, innerWidth, innerHeight);
     gtaoPass.output = GTAOPass.OUTPUT.Default;
     gtaoPass.updateGtaoMaterial({ radius: 9, distanceExponent: 1.2, thickness: 3, scale: 1.1, samples: 12, distanceFallOff: 1, screenSpaceRadius: false });
     gtaoPass.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 4, radiusExponent: 1, rings: 2, samples: 8 });
-    gtaoPass.blendIntensity = 0.85;
+    gtaoPass.blendIntensity = 0.70;
     composer.addPass(gtaoPass);
   }
-  bloomPass = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.0, 0.36, 0.96);
+  bloomPass = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.0, 0.30, 1.10);
   bloomPass.enabled = false;
   composer.addPass(bloomPass);
 
@@ -1265,6 +1746,10 @@ function setupPost() {
   composer.addPass(godRaysPass);
 
   composer.addPass(new OutputPass());
+
+  clarityPass = new ShaderPass(createAfterlightClarityShader(THREE));
+  clarityPass.uniforms.uResolution.value.set(innerWidth * dpr, innerHeight * dpr);
+  composer.addPass(clarityPass);
 }
 
 // ---------------------------------------------------------------- ride (opt-in first-person commute)
@@ -1275,7 +1760,7 @@ async function startRide() {
     rideLoading = true;
     elRide.disabled = true;
     try {
-      const mod = await import('./mv-ride.js?v=2');
+      const mod = await import('./mv-ride.js?v=3');
       ride = mod.createRide({
         scene,
         camera,
@@ -1283,6 +1768,7 @@ async function startRide() {
         renderer,
         group,
         reduceMotion,
+        asphaltPBR,
         isNight: () => phaseTarget > 0.5,
         phase: () => Math.max(0, phaseNow),
         rain: () => rainNow,
@@ -1430,12 +1916,18 @@ function animate() {
 }
 
 function onResize() {
+  const dpr = Math.min(devicePixelRatio, 1.5);
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
+  renderer.setPixelRatio(dpr);
   renderer.setSize(innerWidth, innerHeight);
   labelRenderer.setSize(innerWidth, innerHeight);
-  if (composer) composer.setSize(innerWidth, innerHeight);
+  if (composer) {
+    composer.setPixelRatio(dpr);
+    composer.setSize(innerWidth, innerHeight);
+  }
   if (gtaoPass) gtaoPass.setSize(innerWidth, innerHeight);
+  if (clarityPass) clarityPass.uniforms.uResolution.value.set(innerWidth * dpr, innerHeight * dpr);
 }
 addEventListener('resize', onResize);
 elHome.addEventListener('click', () => flyTo('overview'));

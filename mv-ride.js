@@ -13,13 +13,30 @@ const MARK_LABEL = {
 };
 
 export function createRide(ctx) {
-  const { scene, camera, controls, renderer, group, onExit, isNight, reduceMotion } = ctx;
+  const { scene, camera, controls, renderer, group, onExit, isNight, reduceMotion, asphaltPBR } = ctx;
   const phase = ctx.phase || (() => 0);
   const rainLevel = ctx.rain || (() => 0);
   const getSunDir = ctx.sunDir || (() => new THREE.Vector3(0.35, 0.55, 0.72).normalize());
   const phased = []; // materials that darken at night: {mat, day, night}
   const rideGroup = new THREE.Group();
   scene.add(rideGroup);
+
+  const maxAniso = Math.min(8, renderer?.capabilities?.getMaxAnisotropy?.() || 4);
+  const rideTexLoader = new THREE.TextureLoader();
+  function loadRidePbrTex(url, srgb, rx = 1, ry = 1) {
+    const t = rideTexLoader.load(url);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.repeat.set(rx, ry);
+    t.anisotropy = maxAniso;
+    if (srgb && 'colorSpace' in t && THREE.SRGBColorSpace) t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  }
+  const concretePBR = {
+    map: loadRidePbrTex('./assets/night-drive-v2/tex/viaduct_concrete.webp', true, 3, 2),
+    normalMap: loadRidePbrTex('./assets/night-drive-v2/tex/viaduct_concrete-n.webp', false, 3, 2),
+    normalScale: new THREE.Vector2(0.75, 0.75),
+    roughnessMap: loadRidePbrTex('./assets/night-drive-v2/tex/viaduct_concrete-r.webp', false, 3, 2),
+  };
 
   let data = null, variant = 'stierlin', curve = null, lengths = null, total = 0;
   let s = 0, speed = 0, yaw = 0, yawTarget = 0, pedal = 0, active = false, paused = false, finished = false;
@@ -60,9 +77,9 @@ export function createRide(ctx) {
     const tun = v.segments.find(sg => sg.tag === 'tunnel');
     leveeFrom = tun ? tun.at + tun.len + 10 : (mk('trail_101') || 1200);
     leveeTo = (mk('crit_ramp') || 3000) + 60;
-    const deckMat = new THREE.MeshStandardMaterial({ color: 0x8e9199, roughness: 0.9 });
-    const pierMat = new THREE.MeshStandardMaterial({ color: 0x7c7f87, roughness: 0.95 });
-    const railMat = new THREE.MeshStandardMaterial({ color: 0xb9bcc3, roughness: 0.7, metalness: 0.3 });
+    const deckMat = new THREE.MeshStandardMaterial({ color: 0xb8b5ae, roughness: 0.90, ...concretePBR });
+    const pierMat = new THREE.MeshStandardMaterial({ color: 0xa6a39c, roughness: 0.94, ...concretePBR });
+    const railMat = new THREE.MeshStandardMaterial({ color: 0xc2c8d2, roughness: 0.42, metalness: 0.65, envMapIntensity: 1.4 });
     const seen = new Set();
     for (const key of Object.keys(data.variants)) {
       for (const c of data.variants[key].crossings || []) {
@@ -149,8 +166,8 @@ export function createRide(ctx) {
 
   // concrete box tunnels where the trail is tagged tunnel; decks with railings where it is a bridge
   function buildTunnelsAndBridges(v) {
-    const concrete = new THREE.MeshStandardMaterial({ color: 0x9a9b9c, roughness: 0.95 });
-    const rail = new THREE.MeshStandardMaterial({ color: 0xa9adb5, roughness: 0.6, metalness: 0.4 });
+    const concrete = new THREE.MeshStandardMaterial({ color: 0xb4b1aa, roughness: 0.92, ...concretePBR });
+    const rail = new THREE.MeshStandardMaterial({ color: 0xb4bac6, roughness: 0.44, metalness: 0.62, envMapIntensity: 1.35 });
     const wallGeo = new THREE.BoxGeometry(2.3, 3.4, 0.45); wallGeo.translate(0, 1.7, 0);
     const slabGeo = new THREE.BoxGeometry(2.3, 0.7, 7.0); slabGeo.translate(0, 3.75, 0);
     const deckGeo = new THREE.BoxGeometry(2.3, 0.35, 4.6); deckGeo.translate(0, 0.33, 0);
@@ -299,7 +316,7 @@ export function createRide(ctx) {
     const grass = new THREE.Color(0xa9c38c), asphalt = new THREE.Color(0x8a8781), edge = new THREE.Color(0x9a9c92), concrete = new THREE.Color(0x8d8c89);
     const cols = [grass, grass, edge, asphalt, asphalt, edge, grass, grass];
     const tunnels = curves[variant].data.segments.filter(sg => sg.tag === 'tunnel');
-    const positions = [], colors = [], indices = [];
+    const positions = [], colors = [], uvs = [], indices = [];
     let row = 0;
     for (let d = 0; d <= total; d += 2.5, row++) {
       const p = posAt(d), t = tanAt(d);
@@ -307,6 +324,7 @@ export function createRide(ctx) {
       const inTunnel = tunnels.some(tn => d >= tn.at - 3 && d <= tn.at + tn.len + 3);
       offs.forEach((o, j) => {
         positions.push(p.x + nx * o, surfaceY(d, o), p.z + nz * o);
+        uvs.push((o + 8.0) * 0.22, d * 0.22);
         const c = inTunnel && Math.abs(o) > 2.1 ? concrete : cols[j];
         colors.push(c.r, c.g, c.b);
       });
@@ -318,9 +336,24 @@ export function createRide(ctx) {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
     g.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
     g.setIndex(indices); g.computeVertexNormals();
-    const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, envMapIntensity: 1.3, polygonOffset: true, polygonOffsetFactor: -0.3, polygonOffsetUnits: -12 });
-    phased.push({ mat, day: new THREE.Color(0xffffff), night: new THREE.Color(0x4a5468) });
+    const trailPbrOpts = asphaltPBR ? {
+      map: asphaltPBR.albedo,
+      normalMap: asphaltPBR.normal,
+      normalScale: new THREE.Vector2(0.55, 0.55),
+      roughnessMap: asphaltPBR.rough,
+    } : {};
+    const mat = new THREE.MeshStandardMaterial({
+      vertexColors: true,
+      roughness: 0.88,
+      envMapIntensity: 1.45,
+      polygonOffset: true,
+      polygonOffsetFactor: -0.3,
+      polygonOffsetUnits: -12,
+      ...trailPbrOpts,
+    });
+    phased.push({ mat, day: new THREE.Color(0xd8d6d0), night: new THREE.Color(0x525d74) });
     trailSurfaceMat = mat;
     const mesh = new THREE.Mesh(g, mat);
     mesh.receiveShadow = true;

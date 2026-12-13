@@ -1,0 +1,50 @@
+{
+  "version": 2,
+  "lmWidth": 2048,
+  "lmHeight": 2048,
+  "lmSamples": 256,
+  "maxBounces": 5,
+  "probeDims": [32, 20, 44],
+  "probeSamples": 128,
+  "probeMin": [-13.4, -1.6, -24.6],
+  "probeMax": [13.4, 18.4, 24.6],
+  "sunDir": [0.48, 0.8, 0.36],
+  "sunRadiance": [12.4, 9.1, 5.4],
+  "skyZenith": [0.15, 0.32, 0.72],
+  "skyHorizon": [0.88, 0.68, 0.4],
+  "skyGround": [0.06, 0.055, 0.05],
+  "sunAngularRadius": 0.024,
+  "contactAoRangeMeters": [0.02, 1.4],
+  "dilationPx": 12,
+  "volumeEncoding": "ambient_cube_6face_rgbe_GIC2",
+  "irradianceUnits": "linear_hdr_irradiance_divide_by_pi_for_lambertian",
+  "files": {
+    "sky": "lightmap_sky.rgbe.gz",
+    "bounce": "lightmap_bounce.rgbe.gz",
+    "dirV2": "lightmap_dir_v2.rgba.gz",
+    "volumeCube": "volume_cube.bin.gz",
+    "contactAO": "contact_ao.bin.gz"
+  },
+  "stats": {
+    "triCount": 156964,
+    "validTexels": 2835715,
+    "coveragePct": 67.6087,
+    "nudgedProbes": 4908,
+    "filledProbes": 866,
+    "contactVertCount": 289901,
+    "nanCount": 0,
+    "threads": 10,
+    "bakeSeconds": 290.723,
+    "avgSky": [0.0296402, 0.0321116, 0.0430705],
+    "avgBounce": [0.115553, 0.0753674, 0.0471847],
+    "maxBounce": [1.96667, 1.47772, 1.01739],
+    "avgContactAO": 0.71503,
+    "sizesBytes": {
+      "skyGz": 8723190,
+      "bounceGz": 9089341,
+      "dirV2Gz": 8691007,
+      "volumeCubeGz": 574330,
+      "contactAoGz": 546471
+    }
+  }
+}

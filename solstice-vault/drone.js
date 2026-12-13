@@ -1,49 +1,63 @@
-// SOLSTICE VAULT — Procedural Cinewhoop Micro-Drone Mesh, Translucent Iridescent Glass Ghost,
+// SOLSTICE VAULT — Blender 4.5 FPV Cinewhoop Micro-Drone Mesh, Translucent Iridescent Glass Ghost,
 // Dual-Mode 6-DOF Flight Physics (Arcade Auto-Level <-> Pro Acro), Surface-Skim Boost & Slide Collision.
 
 import * as THREE from 'three';
-import { CIRCUIT_GATES } from './temple.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { CIRCUIT_GATES, applyGISHProbeHook } from './temple.js';
 
 export const START_POS = new THREE.Vector3(0.0, 0.44, 42.5);
 export const GHOST_STORAGE_KEY = 'solstice_vault_best_ghost_v1';
 
-// ============================================================================
-// Procedural Cinewhoop Micro-Drone Mesh (Zero Blender / Zero Primitives Boxes)
-// ============================================================================
-function createCarbonFrameGeometry() {
-  // Sleek beveled X-plate cinewhoop fuselage shape
-  const s = new THREE.Shape();
-  s.moveTo(-0.14, -0.26);
-  s.lineTo(0.14, -0.26);
-  s.lineTo(0.18, -0.10);
-  s.lineTo(0.32, -0.22);
-  s.lineTo(0.38, -0.15);
-  s.lineTo(0.20, 0.02);
-  s.lineTo(0.38, 0.17);
-  s.lineTo(0.32, 0.24);
-  s.lineTo(0.16, 0.12);
-  s.lineTo(0.12, 0.28);
-  s.lineTo(-0.12, 0.28);
-  s.lineTo(-0.16, 0.12);
-  s.lineTo(-0.32, 0.24);
-  s.lineTo(-0.38, 0.17);
-  s.lineTo(-0.20, 0.02);
-  s.lineTo(-0.38, -0.15);
-  s.lineTo(-0.32, -0.22);
-  s.lineTo(-0.18, -0.10);
-  s.closePath();
+const DRONE_GLB_URL = './assets/classics-v2/models/fpv_cinewhoop_drone.glb';
+const DRONE_VISUAL_SCALE = 2.55; // 0.322m native -> ~0.82m hero chase-cam silhouette inside 0.58m flight radius
 
-  const geo = new THREE.ExtrudeGeometry(s, {
-    depth: 0.045,
-    bevelEnabled: true,
-    bevelSegments: 2,
-    steps: 1,
-    bevelSize: 0.015,
-    bevelThickness: 0.012
-  });
-  geo.rotateX(Math.PI * 0.5);
-  geo.translate(0, 0.02, 0);
-  return geo;
+let cachedDroneGltfPromise = null;
+function loadCinewhoopGLTF() {
+  if (!cachedDroneGltfPromise) {
+    const loader = new GLTFLoader();
+    cachedDroneGltfPromise = loader.loadAsync(DRONE_GLB_URL);
+  }
+  return cachedDroneGltfPromise;
+}
+
+// ============================================================================
+// Blender 4.5 FPV Cinewhoop Micro-Drone Mesh + Translucent Iridescent Glass Ghost
+// ============================================================================
+function createCarbonWeaveTexture(size = 128) {
+  const data = new Uint8Array(size * size * 4);
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const tx = (x >> 2) & 3;
+      const ty = (y >> 2) & 3;
+      const diag = (tx + ty) & 3;
+      const isWarp = diag < 2;
+      const sub = isWarp ? ((x & 3) / 3.0) : ((y & 3) / 3.0);
+      const sheen = 0.72 + Math.sin(sub * Math.PI) * 0.28;
+      const v = Math.round((isWarp ? 34 : 22) * sheen);
+      const o = (y * size + x) * 4;
+      data[o + 0] = v;
+      data[o + 1] = v + 2;
+      data[o + 2] = v + 5;
+      data[o + 3] = 255;
+    }
+  }
+  const tex = new THREE.DataTexture(data, size, size, THREE.RGBAFormat);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(8, 8);
+  tex.flipY = false;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.generateMipmaps = true;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.magFilter = THREE.LinearFilter;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+let sharedCarbonTex = null;
+function getCarbonWeaveTexture() {
+  if (!sharedCarbonTex) sharedCarbonTex = createCarbonWeaveTexture(128);
+  return sharedCarbonTex;
 }
 
 function createGhostIridescentMaterial() {
@@ -96,150 +110,156 @@ function createGhostIridescentMaterial() {
   });
 }
 
-export function createMicroDroneMesh(isGhost = false) {
+export function createMicroDroneMesh(isGhost = false, temple = null) {
   const group = new THREE.Group();
-  const rotors = [];
+  const rotors = []; // { node, dir }
+  const propBlurMats = [];
 
   const ghostMat = isGhost ? createGhostIridescentMaterial() : null;
   const carbonMat = isGhost
     ? ghostMat
     : new THREE.MeshStandardMaterial({
-        color: 0x1b1d20,
+        color: 0xffffff,
+        map: getCarbonWeaveTexture(),
         roughness: 0.34,
-        metalness: 0.72
+        metalness: 0.46
       });
   const ductMat = isGhost
     ? ghostMat
     : new THREE.MeshStandardMaterial({
-        color: 0x2a2723,
-        roughness: 0.38,
-        metalness: 0.65
+        color: 0x26282e,
+        roughness: 0.58,
+        metalness: 0.18
       });
-  const bronzeMat = isGhost
+  const goldAnodizedMat = isGhost
     ? ghostMat
     : new THREE.MeshStandardMaterial({
-        color: 0xd4a45c,
-        roughness: 0.24,
-        metalness: 0.92
+        color: 0xdca854,
+        roughness: 0.22,
+        metalness: 0.94
+      });
+  const propMat = isGhost
+    ? ghostMat
+    : new THREE.MeshStandardMaterial({
+        color: 0x2b3038,
+        roughness: 0.26,
+        metalness: 0.42
       });
   const lensMat = isGhost
     ? ghostMat
     : new THREE.MeshStandardMaterial({
-        color: 0x0a131c,
-        roughness: 0.06,
-        metalness: 0.95
+        color: 0x091a28,
+        roughness: 0.05,
+        metalness: 0.95,
+        emissive: new THREE.Color(0x091f34),
+        emissiveIntensity: 0.35
       });
   const rearLedMat = isGhost
     ? ghostMat
-    : new THREE.MeshBasicMaterial({
-        color: 0xffc663
+    : new THREE.MeshStandardMaterial({
+        color: 0xffd175,
+        emissive: new THREE.Color(0xffc663),
+        emissiveIntensity: 2.2,
+        roughness: 0.2,
+        metalness: 0.1
       });
 
-  // Main beveled X-frame chassis
-  const frameMesh = new THREE.Mesh(createCarbonFrameGeometry(), carbonMat);
-  frameMesh.castShadow = !isGhost;
-  group.add(frameMesh);
-
-  // Upper beveled camera canopy & battery deck
-  const canopyPts = [
-    new THREE.Vector2(0.01, 0.13),
-    new THREE.Vector2(0.08, 0.12),
-    new THREE.Vector2(0.13, 0.07),
-    new THREE.Vector2(0.14, 0.02)
-  ];
-  const canopyGeo = new THREE.LatheGeometry(canopyPts, 16);
-  canopyGeo.scale(0.92, 1.0, 1.55);
-  const canopyMesh = new THREE.Mesh(canopyGeo, carbonMat);
-  canopyMesh.position.set(0, 0.02, 0.02);
-  group.add(canopyMesh);
-
-  // Front uptilted GoPro action-cam housing + bronze bezel
-  const camHolder = new THREE.Group();
-  camHolder.position.set(0, 0.11, -0.17);
-  camHolder.rotation.x = THREE.MathUtils.degToRad(20);
-  const camBody = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.062, 0.08, 12), bronzeMat);
-  camBody.rotation.x = Math.PI * 0.5;
-  camHolder.add(camBody);
-  const camLens = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.042, 0.022, 16), lensMat);
-  camLens.rotation.x = Math.PI * 0.5;
-  camLens.position.z = -0.042;
-  camHolder.add(camLens);
-  group.add(camHolder);
-
-  // 4 ducted cinewhoop prop guards + spinning translucent rotor discs
-  const ductProfile = [
-    new THREE.Vector2(0.165, -0.042),
-    new THREE.Vector2(0.188, -0.032),
-    new THREE.Vector2(0.192, 0.032),
-    new THREE.Vector2(0.165, 0.042),
-    new THREE.Vector2(0.156, 0.030),
-    new THREE.Vector2(0.156, -0.030),
-    new THREE.Vector2(0.165, -0.042)
-  ];
-  const ductGeo = new THREE.LatheGeometry(ductProfile, 24);
-  const hubGeo = new THREE.CylinderGeometry(0.028, 0.032, 0.065, 12);
-  const rotorBlurGeo = new THREE.CircleGeometry(0.152, 20);
-  rotorBlurGeo.rotateX(-Math.PI * 0.5);
-
-  const rotorMat = isGhost
-    ? ghostMat
-    : new THREE.MeshBasicMaterial({
-        color: 0xffe2b0,
-        transparent: true,
-        opacity: 0.24,
-        side: THREE.DoubleSide,
-        depthWrite: false
-      });
-
-  const propPositions = [
-    [-0.31, 0.02, -0.22],
-    [0.31, 0.02, -0.22],
-    [-0.31, 0.02, 0.22],
-    [0.31, 0.02, 0.22]
-  ];
-
-  for (let i = 0; i < propPositions.length; i++) {
-    const [px, py, pz] = propPositions[i];
-    const duct = new THREE.Mesh(ductGeo, ductMat);
-    duct.position.set(px, py, pz);
-    group.add(duct);
-
-    const hub = new THREE.Mesh(hubGeo, bronzeMat);
-    hub.position.set(px, py, pz);
-    group.add(hub);
-
-    // Dual spinning blades + subtle blur disk
-    const rotorPivot = new THREE.Group();
-    rotorPivot.position.set(px, py + 0.015, pz);
-    const blade = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.006, 0.026), bronzeMat);
-    const blade2 = new THREE.Mesh(new THREE.BoxGeometry(0.026, 0.006, 0.28), bronzeMat);
-    const disc = new THREE.Mesh(rotorBlurGeo, rotorMat);
-    rotorPivot.add(blade, blade2, disc);
-    group.add(rotorPivot);
-    rotors.push(rotorPivot);
+  // Dynamically light the micro-drone with live pre-baked C++ 3D L1 SH volumetric probes!
+  if (!isGhost && temple && temple.giUniforms) {
+    const opts = { clipReflection: true, clipUniform: temple.sharedUniforms.uClipReflection, giScale: 1.38 };
+    applyGISHProbeHook(carbonMat, temple.giUniforms, opts);
+    applyGISHProbeHook(ductMat, temple.giUniforms, opts);
+    applyGISHProbeHook(goldAnodizedMat, temple.giUniforms, opts);
+    applyGISHProbeHook(propMat, temple.giUniforms, opts);
+    applyGISHProbeHook(lensMat, temple.giUniforms, opts);
   }
 
-  // Rear glowing orientation light bar (changes from gold to cyan during Surface-Skim Boost!)
-  const ledGeo = new THREE.CapsuleGeometry(0.018, 0.14, 4, 8);
-  ledGeo.rotateZ(Math.PI * 0.5);
-  const rearLed = new THREE.Mesh(ledGeo, rearLedMat);
-  rearLed.position.set(0, 0.045, 0.27);
-  group.add(rearLed);
+  const matBySlot = {
+    drone_carbon: carbonMat,
+    drone_gold_anodized: goldAnodizedMat,
+    drone_duct_matte: ductMat,
+    drone_prop: propMat,
+    drone_lens: lensMat,
+    drone_led: rearLedMat
+  };
+
+  // Load museum-grade Blender 4.5 FPV Cinewhoop Drone (forward -Z matches drone.js!)
+  const readyPromise = loadCinewhoopGLTF()
+    .then((gltf) => {
+      const model = gltf.scene.clone(true);
+      model.scale.setScalar(DRONE_VISUAL_SCALE);
+      // Center vertically around drone physics pivot (native Y spans 0..0.108m)
+      model.position.set(0, -0.048 * DRONE_VISUAL_SCALE, 0);
+
+      model.traverse((obj) => {
+        if (obj.isMesh) {
+          const origName = obj.material?.name || '';
+          obj.material = isGhost ? ghostMat : (matBySlot[origName] || carbonMat);
+          obj.castShadow = !isGhost;
+          obj.receiveShadow = !isGhost;
+        }
+      });
+
+      // Bind the 4 exact motor-centered Blender propeller nodes with realistic CW/CCW torque directions
+      const propSpecs = [
+        { name: 'Prop_FL', dir:  1 },
+        { name: 'Prop_FR', dir: -1 },
+        { name: 'Prop_RL', dir: -1 },
+        { name: 'Prop_RR', dir:  1 }
+      ];
+      const blurGeo = new THREE.RingGeometry(0.011, 0.058, 24);
+      blurGeo.rotateX(-Math.PI * 0.5);
+
+      for (const spec of propSpecs) {
+        const node = model.getObjectByName(spec.name);
+        if (node) {
+          rotors.push({ node, dir: spec.dir });
+          if (!isGhost) {
+            const blurMat = new THREE.MeshBasicMaterial({
+              color: 0xf6d38b,
+              transparent: true,
+              opacity: 0.16,
+              side: THREE.DoubleSide,
+              depthWrite: false
+            });
+            const blurDisc = new THREE.Mesh(blurGeo, blurMat);
+            blurDisc.position.y = 0.004;
+            node.add(blurDisc);
+            propBlurMats.push(blurMat);
+          }
+        }
+      }
+
+      group.add(model);
+      return model;
+    })
+    .catch((err) => {
+      console.warn('[SolsticeVault] FPV Cinewhoop GLB load error:', err?.message || err);
+      return null;
+    });
 
   return {
     group,
     rotors,
     rearLedMat,
     ghostMat,
-    updateVisuals(dt, throttle, elapsedTime, isSkimming) {
-      const spinRate = 28.0 + throttle * 42.0;
+    readyPromise,
+    updateVisuals(dt, throttle, elapsedTime, isSkimming, speed = 0) {
+      const spinRate = 34.0 + throttle * 56.0 + Math.min(speed, 42.0) * 0.85;
       for (let i = 0; i < rotors.length; i++) {
-        rotors[i].rotation.y += (i % 2 === 0 ? 1 : -1) * spinRate * dt;
+        const r = rotors[i];
+        r.node.rotation.y += r.dir * spinRate * dt;
+      }
+      const targetBlur = THREE.MathUtils.clamp(0.08 + throttle * 0.22 + Math.min(speed, 35) * 0.004, 0.08, 0.34);
+      for (let i = 0; i < propBlurMats.length; i++) {
+        propBlurMats[i].opacity = targetBlur;
       }
       if (ghostMat) {
         ghostMat.uniforms.uTime.value = elapsedTime;
       } else if (rearLedMat) {
-        rearLedMat.color.setHex(isSkimming ? 0x69f5e6 : 0xffc864);
+        const hex = isSkimming ? 0x69f5e6 : 0xffc864;
+        rearLedMat.color.setHex(hex);
+        if (rearLedMat.emissive) rearLedMat.emissive.setHex(hex);
       }
     }
   };

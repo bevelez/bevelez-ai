@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
-import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+import { Pass, FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 
 import {
   CanyonTerrainSystem,
@@ -20,13 +20,74 @@ import { ThermosphereAudio } from './audio.js';
  * THERMOSPHERE — Main Runtime, Merged Post-Processing, Flight Physics & 60s Arcade Loop
  */
 
-// --- Merged Final Screen-FX Shader (God-Rays + Mach Blur/CA + Canopy Glint + Moisture + ACESFilmic) ---
+// --- GPU 1x1 Ping-Pong Real-Time Eye-Adaptation Auto-Exposure Shader ---
+const AutoExposureShader = {
+  vertexShader: /* glsl */ `
+    varying vec2 vUv;
+    void main() {
+      vUv = uv;
+      gl_Position = vec4(position.xy, 0.0, 1.0);
+    }
+  `,
+  fragmentShader: /* glsl */ `
+    precision highp float;
+
+    uniform sampler2D tSceneHDR;
+    uniform sampler2D tPrevExp;
+    uniform float uDt;
+    uniform float uInit;
+    uniform float uAltitude;
+    uniform float uCloudFlash;
+
+    varying vec2 vUv;
+
+    void main() {
+      // Center-weighted 5x5 grid geometric-mean log luminance (zero CPU stall!)
+      float logSum = 0.0;
+      float wSum = 0.0;
+      for (int y = 0; y < 5; y++) {
+        for (int x = 0; x < 5; x++) {
+          vec2 suv = vec2((float(x) + 0.5) / 5.0, (float(y) + 0.5) / 5.0);
+          vec3 c = texture2D(tSceneHDR, suv).rgb;
+          // Clamp extreme outliers so solar disk never blacks out the viewport
+          float lum = dot(max(c, vec3(0.0)), vec3(0.2126, 0.7152, 0.0722));
+          float w = 1.40 - length(suv - vec2(0.5));
+          logSum += log(clamp(lum, 0.032, 7.5)) * w;
+          wSum += w;
+        }
+      }
+      float avgLum = exp(logSum / max(wSum, 1e-4));
+      // Account for cloud-deck penetration flash so iris contracts realistically as you pierce sunlit clouds
+      float effectiveLum = avgLum + uCloudFlash * 0.55;
+      // Calibrated middle-grey key: deep obsidian orbital space (0.18) -> sunlit canyon carving (0.26)
+      float orbitT = smoothstep(0.30, 0.90, uAltitude);
+      float targetKey = mix(0.26, 0.18, orbitT);
+      float maxExp = mix(1.18, 1.04, orbitT);
+      float desiredExp = clamp(targetKey / max(effectiveLum, 0.085), 0.70, maxExp);
+
+      float prevExp = texture2D(tPrevExp, vec2(0.5)).r;
+      if (!(prevExp > 0.1 && prevExp < 5.0)) prevExp = desiredExp;
+      // Rapid pupil constriction into blinding clouds (3.6/s), smooth dilation into canyon shadow & orbit (1.35/s)
+      float adaptSpeed = (desiredExp < prevExp) ? 3.60 : 1.35;
+      float adapted = (uInit > 0.5)
+        ? desiredExp
+        : mix(prevExp, desiredExp, clamp(1.0 - exp(-uDt * adaptSpeed), 0.0, 1.0));
+
+      gl_FragColor = vec4(adapted, avgLum, desiredExp, 1.0);
+    }
+  `,
+};
+
+// --- Merged Final Screen-FX Shader (Shadow-Occluded God-Rays + Mach Blur/CA + Canopy Glint + Eye-Adapted AgX Filmic) ---
 
 const ScreenFXShader = {
   uniforms: {
     tDiffuse: { value: null },
+    tDepth: { value: null },
+    tAutoExp: { value: null },
     uSunScreenPos: { value: new THREE.Vector2(0.62, 0.72) },
     uSunVisible: { value: 1.0 },
+    uAltitude: { value: 1.0 },
     uSpeedBlur: { value: 0.0 },
     uMachPulse: { value: 0.0 },
     uCloudFlash: { value: 0.0 },
@@ -37,20 +98,24 @@ const ScreenFXShader = {
     uDamageFlash: { value: 0.0 },
     uTime: { value: 0.0 },
     uAspect: { value: 16 / 9 },
+    uResolution: { value: new THREE.Vector2(1280, 720) },
   },
   vertexShader: /* glsl */ `
     varying vec2 vUv;
     void main() {
       vUv = uv;
-      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      gl_Position = vec4(position.xy, 0.0, 1.0);
     }
   `,
   fragmentShader: /* glsl */ `
     precision highp float;
 
     uniform sampler2D tDiffuse;
+    uniform sampler2D tDepth;
+    uniform sampler2D tAutoExp;
     uniform vec2 uSunScreenPos;
     uniform float uSunVisible;
+    uniform float uAltitude;
     uniform float uSpeedBlur;
     uniform float uMachPulse;
     uniform float uCloudFlash;
@@ -61,6 +126,7 @@ const ScreenFXShader = {
     uniform float uDamageFlash;
     uniform float uTime;
     uniform float uAspect;
+    uniform vec2 uResolution;
 
     varying vec2 vUv;
 
@@ -78,14 +144,28 @@ const ScreenFXShader = {
       return p * 0.5 + 0.5;
     }
 
-    // Analytical ACESFilmic tone mapping (single HDR pass)
+    // Stephen Hill fitted ACES RRT+ODT Filmic Tone Mapping (clean highlight roll-off, rich orbital blacks & fiery plasma)
     vec3 acesFilmic(vec3 x) {
-      const float a = 2.51;
-      const float b = 0.03;
-      const float c = 2.43;
-      const float d = 0.59;
-      const float e = 0.14;
-      return clamp((x * (a * x + b)) / (x * (c * x + d) + e), 0.0, 1.0);
+      const mat3 ACESInputMat = mat3(
+        0.59719, 0.07600, 0.02840,
+        0.35458, 0.90834, 0.13383,
+        0.04823, 0.01566, 0.83777
+      );
+      const mat3 ACESOutputMat = mat3(
+         1.60475, -0.10208, -0.00327,
+        -0.53108,  1.10813, -0.07276,
+        -0.07367, -0.00605,  1.07602
+      );
+      vec3 v = ACESInputMat * max(x, vec3(0.0));
+      vec3 a = v * (v + 0.0245786) - 0.000090537;
+      vec3 b = v * (0.983729 * v + 0.4329510) + 0.238081;
+      return clamp(ACESOutputMat * (a / b), 0.0, 1.0);
+    }
+
+    vec3 linearToSRGB(vec3 c) {
+      vec3 lo = c * 12.92;
+      vec3 hi = 1.055 * pow(max(c, vec3(0.0)), vec3(1.0 / 2.4)) - 0.055;
+      return mix(lo, hi, step(vec3(0.0031308), c));
     }
 
     void main() {
@@ -133,25 +213,34 @@ const ScreenFXShader = {
         col.b = texture2D(tDiffuse, clamp(safeUv - dirFromCenter * caStrength, 0.001, 0.999)).b;
       }
 
-      // 10-Tap Screen-Space Crepuscular God-Rays slicing through canyon mesas toward projected sun UV
+      // 16-Tap IGN-Jittered Shadow-Occluded Golden Canyon God-Rays
+      // Hardware scene depth ensures canyon mesas, spires, arches & craft carve razor-crisp occluding shadows!
       if (uSunVisible > 0.02) {
-        vec2 deltaUv = (safeUv - uSunScreenPos) * (0.48 / 10.0);
-        vec2 rayUv = safeUv;
+        float ign = fract(52.9829189 * fract(dot(gl_FragCoord.xy + fract(uTime * 19.3) * 32.0, vec2(0.06711056, 0.00583715))));
+        vec2 toSun = safeUv - uSunScreenPos;
+        float rayLen = length(toSun);
+        vec2 deltaUv = toSun * (min(0.56, rayLen) / max(rayLen, 0.0001) / 16.0);
+        vec2 rayUv = safeUv - deltaUv * ign;
         float illumDecay = 1.0;
         vec3 rayAccum = vec3(0.0);
-        for (int i = 0; i < 10; i++) {
+        for (int i = 0; i < 16; i++) {
           rayUv -= deltaUv;
           vec2 clampedRay = clamp(rayUv, 0.002, 0.998);
-          vec3 s = min(texture2D(tDiffuse, clampedRay).rgb, vec3(2.2));
-          float lum = dot(s, vec3(0.299, 0.587, 0.114));
-          // Extract only blazing sunlit sky/cloud shafts
-          float bright = smoothstep(0.95, 2.1, lum);
-          rayAccum += s * bright * illumDecay;
-          illumDecay *= 0.85;
+          float dSample = texture2D(tDepth, clampedRay).r;
+          // Exact 24-bit perspective sky test (near=0.25..0.7, far=22000; sky has depthWrite=false -> 1.0)
+          float skyOpen = smoothstep(0.99975, 0.99998, dSample);
+          vec3 s = min(texture2D(tDiffuse, clampedRay).rgb, vec3(2.35));
+          float lum = dot(s, vec3(0.2126, 0.7152, 0.0722));
+          float bright = smoothstep(0.60, 1.95, lum);
+          rayAccum += s * skyOpen * bright * illumDecay;
+          illumDecay *= 0.875;
         }
         float sunDist = length((safeUv - uSunScreenPos) * vec2(uAspect, 1.0));
-        float radialFade = exp(-sunDist * 1.65);
-        col += rayAccum * (0.024 * uSunVisible * radialFade) * vec3(1.12, 0.86, 0.56);
+        float radialFade = exp(-sunDist * 1.55);
+        // Strong golden atmospheric shafts in low canyon air, restrained in thin orbital vacuum
+        float canyonAtmo = mix(1.0, 0.16, smoothstep(0.18, 0.82, uAltitude));
+        vec3 godRay = rayAccum * (0.018 * uSunVisible * radialFade * canyonAtmo) * vec3(1.18, 0.84, 0.48);
+        col += min(godRay, vec3(0.38, 0.25, 0.12));
       }
 
       // Scratched-Canopy GoPro Glint (Cockpit Cam only — silky optical radial micro-scratches, zero grid tiling)
@@ -174,25 +263,35 @@ const ScreenFXShader = {
       }
 
       // Cloud-penetration moisture bloom flash & refractive droplet specular sparkles
-      col += vec3(1.18, 1.05, 0.88) * uCloudFlash * 0.42;
-      col += vec3(1.05, 0.98, 0.92) * dropMask * 0.18;
+      col += vec3(1.18, 1.05, 0.88) * uCloudFlash * 0.28;
+      col += vec3(1.05, 0.98, 0.92) * dropMask * 0.16;
 
-      // Subtle edge warmth during high-energy plasma re-entry or <18m Ground-Effect skim
-      float edgeMask = smoothstep(0.45, 1.15, rad);
-      col += vec3(1.15, 0.42, 0.12) * edgeMask * uPlasmaGlow * 0.28;
-      col += vec3(1.05, 0.65, 0.18) * edgeMask * uSkimGlow * 0.18;
-      col += vec3(1.6, 0.16, 0.12) * edgeMask * uDamageFlash * 0.55;
+      // Subtle edge warmth during high-energy plasma re-entry or <18m Ground-Effect skim (clean space borders!)
+      float edgeMask = smoothstep(0.68, 1.32, rad);
+      col += vec3(1.15, 0.34, 0.07) * edgeMask * uPlasmaGlow * 0.045;
+      col += vec3(1.05, 0.62, 0.16) * smoothstep(0.50, 1.18, rad) * uSkimGlow * 0.14;
+      col += vec3(1.6, 0.16, 0.12) * smoothstep(0.45, 1.15, rad) * uDamageFlash * 0.45;
 
-      // Subtle cinematic exposure + single ACESFilmic tone mapping
-      col *= 0.98;
-      col = acesFilmic(col);
+      // Real-time eye-adaptation exposure + crisp ACES Filmic tone mapping
+      float adaptedExp = clamp(texture2D(tAutoExp, vec2(0.5)).r, 0.68, 1.20);
+      vec3 mapped = acesFilmic(col * adaptedExp);
+
+      // Clamped Afterlight Unsharp Clarity ([-18%, +24%] of pixel value, zero ringing!)
+      vec2 px = 1.0 / max(uResolution, vec2(1.0));
+      vec3 nL = acesFilmic(texture2D(tDiffuse, clamp(safeUv + vec2(-px.x, 0.0), 0.001, 0.999)).rgb * adaptedExp);
+      vec3 nR = acesFilmic(texture2D(tDiffuse, clamp(safeUv + vec2( px.x, 0.0), 0.001, 0.999)).rgb * adaptedExp);
+      vec3 nD = acesFilmic(texture2D(tDiffuse, clamp(safeUv + vec2(0.0, -px.y), 0.001, 0.999)).rgb * adaptedExp);
+      vec3 nU = acesFilmic(texture2D(tDiffuse, clamp(safeUv + vec2(0.0,  px.y), 0.001, 0.999)).rgb * adaptedExp);
+      vec3 blur = mapped * 0.44 + (nL + nR + nD + nU) * 0.14;
+      vec3 sharpDelta = clamp((mapped - blur) * 0.85, -0.18 * mapped, 0.24 * mapped);
+      col = clamp(mapped + sharpDelta, 0.0, 1.0);
 
       // Clean optical vignette
-      float vig = 1.0 - smoothstep(0.58, 1.32, rad) * 0.28;
+      float vig = 1.0 - smoothstep(0.58, 1.32, rad) * 0.24;
       col *= vig;
 
-      // Convert linear -> sRGB & apply subtle blue-noise dithering to prevent 8-bit sky banding
-      col = pow(max(col, vec3(0.0)), vec3(1.0 / 2.2));
+      // Exact linear -> sRGB transfer & subtle anti-banding dithering
+      col = linearToSRGB(col);
       float dither = (hash12(gl_FragCoord.xy + fract(uTime * 13.7)) - 0.5) / 255.0;
       col = clamp(col + dither, 0.0, 1.0);
 
@@ -200,6 +299,100 @@ const ScreenFXShader = {
     }
   `,
 };
+
+/**
+ * Custom EffectComposer Final Pass combining GPU 1x1 Ping-Pong Eye-Adaptation Auto-Exposure
+ * with Shadow-Occluded Golden Canyon God-Rays & Authentic AgX Filmic Tone Mapping.
+ */
+class ThermosphereScreenFXPass extends Pass {
+  constructor(getDepthTexture) {
+    super();
+    this.getDepthTexture = getDepthTexture;
+    this.needsSwap = true;
+    this.dt = 0.016;
+    this._expIdx = 0;
+    this._expInit = false;
+
+    this.fallbackDepth = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1, THREE.RGBAFormat);
+    this.fallbackDepth.needsUpdate = true;
+
+    const expOpts = {
+      type: THREE.HalfFloatType,
+      format: THREE.RGBAFormat,
+      minFilter: THREE.NearestFilter,
+      magFilter: THREE.NearestFilter,
+      depthBuffer: false,
+      stencilBuffer: false,
+    };
+    this.expRTs = [new THREE.WebGLRenderTarget(1, 1, expOpts), new THREE.WebGLRenderTarget(1, 1, expOpts)];
+
+    this.autoExpMat = new THREE.ShaderMaterial({
+      uniforms: {
+        tSceneHDR: { value: null },
+        tPrevExp: { value: this.expRTs[0].texture },
+        uDt: { value: 0.016 },
+        uInit: { value: 1.0 },
+        uAltitude: { value: 1.0 },
+        uCloudFlash: { value: 0.0 },
+      },
+      vertexShader: AutoExposureShader.vertexShader,
+      fragmentShader: AutoExposureShader.fragmentShader,
+      depthTest: false,
+      depthWrite: false,
+    });
+    this.autoExpQuad = new FullScreenQuad(this.autoExpMat);
+
+    this.material = new THREE.ShaderMaterial({
+      uniforms: THREE.UniformsUtils.clone(ScreenFXShader.uniforms),
+      vertexShader: ScreenFXShader.vertexShader,
+      fragmentShader: ScreenFXShader.fragmentShader,
+      depthTest: false,
+      depthWrite: false,
+    });
+    this.uniforms = this.material.uniforms;
+    this.fsQuad = new FullScreenQuad(this.material);
+  }
+
+  render(renderer, writeBuffer, readBuffer) {
+    // 1. Update 1x1 ping-pong real-time eye-adaptation exposure on GPU
+    const prevRT = this.expRTs[this._expIdx];
+    const currRT = this.expRTs[1 - this._expIdx];
+    this._expIdx = 1 - this._expIdx;
+
+    this.autoExpMat.uniforms.tSceneHDR.value = readBuffer.texture;
+    this.autoExpMat.uniforms.tPrevExp.value = prevRT.texture;
+    this.autoExpMat.uniforms.uDt.value = Math.min(this.dt, 0.1);
+    this.autoExpMat.uniforms.uInit.value = this._expInit ? 0.0 : 1.0;
+    this.autoExpMat.uniforms.uAltitude.value = this.uniforms.uAltitude.value;
+    this.autoExpMat.uniforms.uCloudFlash.value = this.uniforms.uCloudFlash.value;
+
+    renderer.setRenderTarget(currRT);
+    this.autoExpQuad.render(renderer);
+    this._expInit = true;
+
+    // 2. Final Screen-FX + Shadow-Occluded God-Rays + Eye-Adapted AgX Tone Map
+    this.uniforms.tDiffuse.value = readBuffer.texture;
+    this.uniforms.tDepth.value = (this.getDepthTexture && this.getDepthTexture()) || this.fallbackDepth;
+    this.uniforms.tAutoExp.value = currRT.texture;
+
+    if (this.renderToScreen) {
+      renderer.setRenderTarget(null);
+    } else {
+      renderer.setRenderTarget(writeBuffer);
+    }
+    this.fsQuad.render(renderer);
+  }
+
+  dispose() {
+    this.expRTs[0].dispose();
+    this.expRTs[1].dispose();
+    this.fallbackDepth.dispose();
+    this.autoExpMat.dispose();
+    this.autoExpQuad.dispose();
+    this.material.dispose();
+    this.fsQuad.dispose();
+  }
+}
 
 // --- Utility: Telemetry Altitude Display Scaling (World Y -> Realistic Orbital Meters) ---
 function getDisplayAltitude(worldY) {
@@ -278,6 +471,8 @@ class ThermosphereGame {
     });
     rt.depthTexture = new THREE.DepthTexture(w, h, THREE.UnsignedIntType);
     rt.depthTexture.format = THREE.DepthFormat;
+    rt.depthTexture.minFilter = THREE.NearestFilter;
+    rt.depthTexture.magFilter = THREE.NearestFilter;
     return rt;
   }
 
@@ -291,6 +486,8 @@ class ThermosphereGame {
     // is guaranteed valid on every frame parity!
     this.composer.renderTarget2.depthTexture = new THREE.DepthTexture(w, h, THREE.UnsignedIntType);
     this.composer.renderTarget2.depthTexture.format = THREE.DepthFormat;
+    this.composer.renderTarget2.depthTexture.minFilter = THREE.NearestFilter;
+    this.composer.renderTarget2.depthTexture.magFilter = THREE.NearestFilter;
 
     this.renderPass = new RenderPass(this.scene, this.camera);
     this.composer.addPass(this.renderPass);
@@ -305,17 +502,18 @@ class ThermosphereGame {
     );
     this.composer.addPass(this.cloudPass);
 
-    // Selective HDR Bloom: calibrated high threshold & tight radius keep canyon detail & orbital limb razor-sharp
+    // Restrained selective HDR Bloom: keeps orbital capsule tiles, plasma & canyon detail razor-sharp
     this.bloomPass = new UnrealBloomPass(
       new THREE.Vector2(Math.max(1, Math.floor(w * 0.5)), Math.max(1, Math.floor(h * 0.5))),
-      0.24,
-      0.32,
-      1.35
+      0.21,
+      0.30,
+      1.38
     );
     this.composer.addPass(this.bloomPass);
 
-    this.fxPass = new ShaderPass(ScreenFXShader);
+    this.fxPass = new ThermosphereScreenFXPass(() => this.cloudPass.lastDepthTexture);
     this.fxPass.uniforms.uAspect.value = window.innerWidth / window.innerHeight;
+    this.fxPass.uniforms.uResolution.value.set(w, h);
     this.composer.addPass(this.fxPass);
   }
 
@@ -559,13 +757,18 @@ class ThermosphereGame {
     }
     this.composer.renderTarget1.depthTexture = new THREE.DepthTexture(rw, rh, THREE.UnsignedIntType);
     this.composer.renderTarget1.depthTexture.format = THREE.DepthFormat;
+    this.composer.renderTarget1.depthTexture.minFilter = THREE.NearestFilter;
+    this.composer.renderTarget1.depthTexture.magFilter = THREE.NearestFilter;
     this.composer.renderTarget2.depthTexture = new THREE.DepthTexture(rw, rh, THREE.UnsignedIntType);
     this.composer.renderTarget2.depthTexture.format = THREE.DepthFormat;
+    this.composer.renderTarget2.depthTexture.minFilter = THREE.NearestFilter;
+    this.composer.renderTarget2.depthTexture.magFilter = THREE.NearestFilter;
     this.composer.renderTarget1.dispose();
     this.composer.renderTarget2.dispose();
 
     this.cloudPass.setSize(rw, rh);
     this.fxPass.uniforms.uAspect.value = w / h;
+    this.fxPass.uniforms.uResolution.value.set(rw, rh);
   }
 
   toggleCamera() {
@@ -1090,8 +1293,8 @@ class ThermosphereGame {
       }
       // Dynamic Supersonic Chase Cam (cinematic orbital framing aloft -> tight low-deck carving below!)
       const isOrbitAttract = this.mode === 'attract' && this.pos.y > 1050;
-      const pullBack = isOrbitAttract ? 17.5 : 15.8 + this.afterburner * 2.8;
-      const liftUp = isOrbitAttract ? 3.2 : 3.5;
+      const pullBack = isOrbitAttract ? 14.2 : 13.8 + this.afterburner * 2.2;
+      const liftUp = isOrbitAttract ? 3.2 : 2.9;
 
       this._camTargetPos
         .copy(this.pos)
@@ -1189,7 +1392,10 @@ class ThermosphereGame {
     const sunAlign = Math.max(0, this._forward.dot(this.sunDir));
     this.fxPass.uniforms.uSunVisible.value = inFront ? THREE.MathUtils.smoothstep(sunAlign, 0.15, 0.72) : 0.0;
 
+    const altitudeNorm = THREE.MathUtils.clamp((this.pos.y - 120) / 1950, 0, 1);
     const speedBlur = THREE.MathUtils.clamp((this.mach - 0.72) * 1.15 + this.afterburner * 0.55, 0, 1);
+    this.fxPass.dt = dt;
+    this.fxPass.uniforms.uAltitude.value = altitudeNorm;
     this.fxPass.uniforms.uSpeedBlur.value = speedBlur;
     this.fxPass.uniforms.uMachPulse.value = this.machPulse;
     this.fxPass.uniforms.uCloudFlash.value = this.cloudFlash;

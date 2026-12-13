@@ -86,9 +86,9 @@ vec3 mvEvalNishitaSky(vec3 dir, vec3 sunDir, vec3 moonDir, float nightMix, float
   float phaseM = (1.0 - g2) / pow(max(0.08, 1.0 + g2 - 2.0 * gMie * mu), 1.5) * 0.24;
 
   // Base zenith-to-horizon Rayleigh sky gradient + Mie forward aureole
-  vec3 zenithCol = mix(vec3(0.16, 0.40, 0.84), vec3(0.10, 0.21, 0.45), golden * 0.65);
-  vec3 horizonCol = mix(vec3(0.76, 0.86, 0.96), vec3(1.0, 0.62, 0.34), golden * 0.88);
-  float hPow = pow(1.0 - clamp(y, 0.0, 1.0), 2.65);
+  vec3 zenithCol = mix(vec3(0.08, 0.32, 0.82), vec3(0.07, 0.20, 0.48), golden * 0.55);
+  vec3 horizonCol = mix(vec3(0.56, 0.74, 0.92), vec3(0.98, 0.62, 0.34), golden * 0.82);
+  float hPow = pow(1.0 - clamp(y, 0.0, 1.0), 3.6);
 
   vec3 daySky = mix(zenithCol * (0.85 + 0.15 * viewExtinct), horizonCol, hPow) * (0.72 + 0.28 * phaseR);
   // Warm golden-hour Rayleigh/Mie scatter belt around sun azimuth
@@ -136,13 +136,47 @@ vec3 mvEvalNishitaSky(vec3 dir, vec3 sunDir, vec3 moonDir, float nightMix, float
 // 2. NISHITA SKY DOME + VOLUMETRIC BAY CLOUDS + THROTTLED DYNAMIC PMREM IBL
 // ---------------------------------------------------------------------------
 export function createNishitaSkySystem({ THREE, scene, renderer }) {
+  // 1x1 neutral fallback texture so shader uniforms are always WebGL-complete
+  const neutralSkyTex = new THREE.DataTexture(new Uint8Array([180, 165, 145, 255]), 1, 1, THREE.RGBAFormat);
+  neutralSkyTex.needsUpdate = true;
+
   const skyUniforms = {
     uSunDir: { value: new THREE.Vector3(0.35, 0.65, 0.67).normalize() },
     uMoonDir: { value: new THREE.Vector3(-0.62, 0.67, 0.41).normalize() },
     uNight: { value: 0.0 },
     uRain: { value: 0.0 },
     uTime: { value: 0.0 },
+    uGoldenSkyTex: { value: neutralSkyTex },
+    uHasGoldenSky: { value: 0.0 },
   };
+
+  let goldenSkyLoaded = false;
+  if (typeof THREE.TextureLoader === 'function') {
+    const texLoader = new THREE.TextureLoader();
+    texLoader.load(
+      './assets/temple-v2/tex/golden_cathedral_sky.webp',
+      (tex) => {
+        if ('colorSpace' in tex && THREE.SRGBColorSpace) tex.colorSpace = THREE.SRGBColorSpace;
+        tex.wrapS = THREE.RepeatWrapping;
+        tex.wrapT = THREE.ClampToEdgeWrapping;
+        tex.minFilter = THREE.LinearFilter;
+        tex.magFilter = THREE.LinearFilter;
+        tex.generateMipmaps = false;
+        tex.needsUpdate = true;
+        skyUniforms.uGoldenSkyTex.value = tex;
+        skyUniforms.uHasGoldenSky.value = 1.0;
+        if (pmremMat?.uniforms) {
+          pmremMat.uniforms.uGoldenSkyTex.value = tex;
+          pmremMat.uniforms.uHasGoldenSky.value = 1.0;
+        }
+        goldenSkyLoaded = true;
+        // Force immediate PMREM refresh on next update
+        lastBakeTime = -999;
+      },
+      undefined,
+      () => { /* graceful fallback to analytical Nishita */ }
+    );
+  }
 
   const skyMat = new THREE.ShaderMaterial({
     uniforms: skyUniforms,
@@ -163,6 +197,8 @@ export function createNishitaSkySystem({ THREE, scene, renderer }) {
       uniform float uNight;
       uniform float uRain;
       uniform float uTime;
+      uniform sampler2D uGoldenSkyTex;
+      uniform float uHasGoldenSky;
       varying vec3 vDir;
 
       ${NISHITA_GLSL_COMMON}
@@ -199,6 +235,17 @@ export function createNishitaSkySystem({ THREE, scene, renderer }) {
       void main() {
         vec3 rd = normalize(vDir);
         vec3 col = mvEvalNishitaSky(rd, uSunDir, uMoonDir, uNight, uRain);
+
+        // Enrich Silicon Valley daylight-to-golden-hour sky with 2K golden_cathedral_sky equirectangular panorama
+        if (uHasGoldenSky > 0.5 && rd.y > -0.05) {
+          float sunAz = atan(uSunDir.x, -uSunDir.z);
+          float viewAz = atan(rd.x, -rd.z) - sunAz;
+          vec2 eqUv = vec2(fract(viewAz / 6.2831853 + 0.5), clamp(asin(clamp(rd.y, -1.0, 1.0)) / 3.14159265 + 0.5, 0.01, 0.99));
+          vec3 panoCol = texture2D(uGoldenSkyTex, eqUv).rgb;
+          float goldenAmt = smoothstep(0.55, 0.08, uSunDir.y) * (1.0 - uNight);
+          float panoBlend = (1.0 - uNight) * (1.0 - uRain * 0.78) * smoothstep(-0.04, 0.09, rd.y) * mix(0.22, 0.46, goldenAmt);
+          col = mix(col, panoCol * mix(1.06, 1.18, goldenAmt), panoBlend);
+        }
 
         // Layered Volumetric SF Bay Coastal Clouds & Fog Ribbons
         if (rd.y > 0.015) {
@@ -348,6 +395,8 @@ export function createNishitaSkySystem({ THREE, scene, renderer }) {
         uMoonDir: { value: skyUniforms.uMoonDir.value.clone() },
         uNight: { value: 0.0 },
         uRain: { value: 0.0 },
+        uGoldenSkyTex: { value: skyUniforms.uGoldenSkyTex.value },
+        uHasGoldenSky: { value: skyUniforms.uHasGoldenSky.value },
       },
       side: THREE.BackSide,
       depthWrite: false,
@@ -364,12 +413,24 @@ export function createNishitaSkySystem({ THREE, scene, renderer }) {
         uniform vec3 uMoonDir;
         uniform float uNight;
         uniform float uRain;
+        uniform sampler2D uGoldenSkyTex;
+        uniform float uHasGoldenSky;
         varying vec3 vDir;
         ${NISHITA_GLSL_COMMON}
         void main() {
-          vec3 col = mvEvalNishitaSky(vDir, uSunDir, uMoonDir, uNight, uRain);
+          vec3 rd = normalize(vDir);
+          vec3 col = mvEvalNishitaSky(rd, uSunDir, uMoonDir, uNight, uRain);
+          if (uHasGoldenSky > 0.5 && rd.y > -0.05) {
+            float sunAz = atan(uSunDir.x, -uSunDir.z);
+            float viewAz = atan(rd.x, -rd.z) - sunAz;
+            vec2 eqUv = vec2(fract(viewAz / 6.2831853 + 0.5), clamp(asin(clamp(rd.y, -1.0, 1.0)) / 3.14159265 + 0.5, 0.01, 0.99));
+            vec3 panoCol = texture2D(uGoldenSkyTex, eqUv).rgb;
+            float goldenAmt = smoothstep(0.55, 0.08, uSunDir.y) * (1.0 - uNight);
+            float panoBlend = (1.0 - uNight) * (1.0 - uRain * 0.72) * smoothstep(-0.04, 0.10, rd.y) * mix(0.32, 0.58, goldenAmt);
+            col = mix(col, panoCol * 1.15, panoBlend);
+          }
           // Add subtle warm-city neon horizon band at night so glass & wet streets shimmer richly
-          float h = exp(-abs(vDir.y) * 8.0);
+          float h = exp(-abs(rd.y) * 8.0);
           col += mix(vec3(0.45, 0.30, 0.14), vec3(0.18, 0.42, 0.62), uRain) * h * uNight * (0.45 + 0.55 * uRain);
           gl_FragColor = vec4(col, 1.0);
         }
@@ -422,7 +483,7 @@ export function createNishitaSkySystem({ THREE, scene, renderer }) {
         Math.abs(rainMix - lastBakeRain) > 0.04 ||
         sunChanged;
 
-      if (forceBake || (stateChanged && elapsed - lastBakeTime >= 0.28)) {
+      if (forceBake || (goldenSkyLoaded && lastBakeTime < -100) || (stateChanged && elapsed - lastBakeTime >= 0.28)) {
         bakePmrem(sunDir, moonDir, nightMix, rainMix, elapsed);
       }
 
@@ -767,21 +828,28 @@ export function createGerstnerWaterMaterial({ THREE, bounds, waterPolys, dayDeep
 }
 
 // ---------------------------------------------------------------------------
-// 4. WET-ASPHALT PUDDLE & RAIN-RIPPLE SPECULAR ROAD SHADER (Cyberpunk Map DNA)
+// 4. WET-ASPHALT PBR (2K WebP la_asphalt_albedo / -n / -r / puddle_mask) ROAD SHADER
 // ---------------------------------------------------------------------------
-export function applyWetRoadShader(mat, sharedRoadUniforms, { tier = 're', cacheKey = 'mv-wet-road' } = {}) {
+export function applyWetRoadShader(mat, sharedRoadUniforms, { tier = 're', cacheKey = 'mv-wet-road-pbr', asphaltPBR = null } = {}) {
   if (!mat) return mat;
   const isArterial = tier === 'mw' || tier === 'mwl' || tier === 'tr' || tier === 'trl' || tier === 'pr' || tier === 'prl';
   const neonBoost = isArterial ? 1.0 : tier === 'se' || tier === 'te' ? 0.68 : 0.38;
 
-  mat.envMapIntensity = isArterial ? 2.2 : 1.5;
-  mat.customProgramCacheKey = () => `${cacheKey}-${isArterial ? 'art' : 'loc'}`;
+  mat.envMapIntensity = isArterial ? 2.15 : 1.45;
+  mat.customProgramCacheKey = () => `${cacheKey}-${isArterial ? 'art' : 'loc'}-${asphaltPBR ? 'pbr' : 'proc'}`;
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.uRain = sharedRoadUniforms.uRain;
     shader.uniforms.uNight = sharedRoadUniforms.uNight;
     shader.uniforms.uTime = sharedRoadUniforms.uTime;
     shader.uniforms.uSunDir = sharedRoadUniforms.uSunDir;
     shader.uniforms.uNeonBoost = { value: neonBoost };
+    if (asphaltPBR) {
+      shader.uniforms.tAsphaltAlbedo = asphaltPBR.albedoUniform;
+      shader.uniforms.tAsphaltNormal = asphaltPBR.normalUniform;
+      shader.uniforms.tAsphaltRough = asphaltPBR.roughUniform;
+      shader.uniforms.tAsphaltPuddle = asphaltPBR.puddleUniform;
+      shader.uniforms.uHasAsphaltPBR = asphaltPBR.readyUniform;
+    }
 
     shader.vertexShader = shader.vertexShader
       .replace(
@@ -804,6 +872,12 @@ export function applyWetRoadShader(mat, sharedRoadUniforms, { tier = 're', cache
         uniform float uTime;
         uniform vec3 uSunDir;
         uniform float uNeonBoost;
+        ${asphaltPBR ? `
+        uniform sampler2D tAsphaltAlbedo;
+        uniform sampler2D tAsphaltNormal;
+        uniform sampler2D tAsphaltRough;
+        uniform sampler2D tAsphaltPuddle;
+        uniform float uHasAsphaltPBR;` : ''}
         varying vec3 vRoadWPos;
 
         float rHash(vec2 p) {
@@ -841,18 +915,39 @@ export function applyWetRoadShader(mat, sharedRoadUniforms, { tier = 're', cache
       .replace(
         '#include <color_fragment>',
         `#include <color_fragment>
+        float roadCamD = length(cameraPosition - vRoadWPos);
+        float pbrFade = 1.0 - smoothstep(450.0, 2400.0, roadCamD);
         // Crisp automatic damp street sheen at night + full mirror puddles in Rain mode
         float mvWet = clamp(max(uRain, uNight * 0.34), 0.0, 1.0);
         float mvPuddleN = rFbm(vRoadWPos.xz * 0.036);
-        float mvPuddle = smoothstep(0.68 - mvWet * 0.44, 0.90 - mvWet * 0.32, mvPuddleN);
+        float mvPbrRough = 0.86;
+        ${asphaltPBR ? `
+        vec2 roadPbrUv = vRoadWPos.xz * 0.095;
+        if (uHasAsphaltPBR > 0.5) {
+          vec3 asphTex = texture2D(tAsphaltAlbedo, roadPbrUv).rgb;
+          float asphLuma = dot(asphTex, vec3(0.299, 0.587, 0.114));
+          float pudMaskTex = texture2D(tAsphaltPuddle, vRoadWPos.xz * 0.042).r;
+          mvPuddleN = mix(mvPuddleN, pudMaskTex, 0.52);
+          mvPbrRough = texture2D(tAsphaltRough, roadPbrUv).g;
+          // Crisp California charcoal asphalt PBR with mineral aggregate grit + subtle tier tint
+          float gritMod = mix(0.78, 1.22, clamp(asphLuma * 2.35, 0.0, 1.0));
+          vec3 darkAsph = asphTex * mix(1.18, 0.86, uNight) * mix(vec3(1.0), diffuseColor.rgb * 1.45, 0.24);
+          float closeAsphaltBlend = pbrFade * mix(0.68, 0.76, uNight);
+          diffuseColor.rgb = mix(diffuseColor.rgb * gritMod, darkAsph, closeAsphaltBlend);
+        } else {
+          float mvGrain = rNoise(vRoadWPos.xz * 0.75);
+          diffuseColor.rgb *= 0.96 + 0.08 * mvGrain;
+        }` : `
         float mvGrain = rNoise(vRoadWPos.xz * 0.75);
-        diffuseColor.rgb *= 0.96 + 0.08 * mvGrain;
+        diffuseColor.rgb *= 0.96 + 0.08 * mvGrain;`}
+        float mvPuddle = smoothstep(0.68 - mvWet * 0.44, 0.90 - mvWet * 0.32, mvPuddleN);
         // Porous wet-asphalt darkening (dramatically richer contrast in puddles)
-        diffuseColor.rgb *= mix(1.0, mix(0.62, 0.34, mvPuddle), mvWet);`
+        diffuseColor.rgb *= mix(1.0, mix(0.64, 0.36, mvPuddle), mvWet);`
       )
       .replace(
         '#include <roughnessmap_fragment>',
         `#include <roughnessmap_fragment>
+        roughnessFactor = mix(roughnessFactor, clamp(mvPbrRough * 0.92, 0.35, 0.95), pbrFade * 0.85);
         roughnessFactor = mix(roughnessFactor, mix(0.28, 0.035, mvPuddle), mvWet);`
       )
       .replace(
@@ -863,9 +958,15 @@ export function applyWetRoadShader(mat, sharedRoadUniforms, { tier = 're', cache
       .replace(
         '#include <normal_fragment_maps>',
         `#include <normal_fragment_maps>
+        ${asphaltPBR ? `
+        if (uHasAsphaltPBR > 0.5 && pbrFade > 0.01) {
+          vec3 nMap = texture2D(tAsphaltNormal, vRoadWPos.xz * 0.095).xyz * 2.0 - 1.0;
+          float nStr = pbrFade * (1.0 - mvPuddle * mvWet * 0.88) * 0.42;
+          vec3 worldPerturb = vec3(nMap.x * nStr, 0.0, nMap.y * nStr);
+          normal = normalize(normal + mat3(viewMatrix) * worldPerturb);
+        }` : ''}
         if (uRain > 0.02 && mvPuddle > 0.05) {
-          float camD = length(cameraPosition - vRoadWPos);
-          float ripAtten = 1.0 / (1.0 + camD * 0.0018);
+          float ripAtten = 1.0 / (1.0 + roadCamD * 0.0018);
           vec2 rip = rRainRipples(vRoadWPos.xz, uTime) * mvPuddle * uRain * ripAtten * 0.28;
           vec3 ripView = mat3(viewMatrix) * vec3(rip.x, 0.0, rip.y);
           normal = normalize(normal + ripView);
@@ -1330,6 +1431,63 @@ export function createRideGodRaysShader(THREE) {
         col += warmGold * upperRim * uRideMix * (1.0 - uNight) * (1.0 - uRain * 0.72) * (0.045 + 0.045 * uGolden);
 
         gl_FragColor = vec4(col, 1.0);
+      }
+    `,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// 8. AFTERLIGHT CLAMPED UNSHARP MASK CLARITY PASS (Post-ACESFilmic sRGB)
+// ---------------------------------------------------------------------------
+export function createAfterlightClarityShader(THREE) {
+  return {
+    uniforms: {
+      tDiffuse: { value: null },
+      uResolution: { value: new THREE.Vector2(1440, 900) },
+      uSharpness: { value: 0.86 },
+      uVignette: { value: 0.14 },
+    },
+    vertexShader: /* glsl */ `
+      varying vec2 vUv;
+      void main() {
+        vUv = uv;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      precision highp float;
+      uniform sampler2D tDiffuse;
+      uniform vec2 uResolution;
+      uniform float uSharpness;
+      uniform float uVignette;
+      varying vec2 vUv;
+
+      void main() {
+        vec2 px = 1.0 / max(uResolution, vec2(1.0));
+        vec3 c = texture2D(tDiffuse, vUv).rgb;
+
+        if (uSharpness > 0.001) {
+          vec3 blur =
+            c * 0.25 +
+            (texture2D(tDiffuse, vUv + vec2( px.x,  0.0)).rgb +
+             texture2D(tDiffuse, vUv + vec2(-px.x,  0.0)).rgb +
+             texture2D(tDiffuse, vUv + vec2( 0.0,  px.y)).rgb +
+             texture2D(tDiffuse, vUv + vec2( 0.0, -px.y)).rgb) * 0.125 +
+            (texture2D(tDiffuse, vUv + vec2( px.x,  px.y)).rgb +
+             texture2D(tDiffuse, vUv + vec2(-px.x,  px.y)).rgb +
+             texture2D(tDiffuse, vUv + vec2( px.x, -px.y)).rgb +
+             texture2D(tDiffuse, vUv + vec2(-px.x, -px.y)).rgb) * 0.0625;
+          vec3 detail = (c - blur) * uSharpness;
+          c = clamp(c + clamp(detail, -0.18 * c, 0.24 * c), 0.0, 1.0);
+        }
+
+        if (uVignette > 0.001) {
+          vec2 d = (vUv - 0.5) * vec2(uResolution.x / max(uResolution.y, 1.0), 1.0);
+          float vig = clamp(1.0 - dot(d, d) * (0.36 * uVignette), 0.72, 1.0);
+          c *= vig * vig;
+        }
+
+        gl_FragColor = vec4(c, 1.0);
       }
     `,
   };

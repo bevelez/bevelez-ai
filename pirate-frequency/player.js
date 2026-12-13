@@ -276,10 +276,46 @@ export function createCourierPlayer({ THREE, scene }) {
   tailKick.position.set(0, 0.036, 0.68);
   tailKick.rotation.x = -0.26;
 
-  // Recessed cassette tape deck window on top of board
-  const tapeBay = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.02, 0.78), mats.charcoal);
+  // Brushed metal & riveted brass PBR sheen for the hoverboard's cassette deck hardware & thrusters
+  let boardMetalMat = mats.charcoal;
+  let boardBrassMat = mats.yellow;
+  if (typeof THREE.MeshStandardMaterial === 'function' && typeof THREE.TextureLoader === 'function' && typeof document !== 'undefined') {
+    const tl = new THREE.TextureLoader();
+    const mkTex = (url, srgb) => {
+      const t = tl.load(url);
+      t.wrapS = t.wrapT = THREE.RepeatWrapping;
+      if (srgb && 'colorSpace' in t && THREE.SRGBColorSpace) t.colorSpace = THREE.SRGBColorSpace;
+      return t;
+    };
+    boardMetalMat = new THREE.MeshStandardMaterial({
+      color: 0x383a56,
+      map: mkTex('./assets/classics-v2/tex/kronos_brushed_metal.webp', true),
+      normalMap: mkTex('./assets/classics-v2/tex/kronos_brushed_metal-n.webp', false),
+      roughnessMap: mkTex('./assets/classics-v2/tex/kronos_brushed_metal-r.webp', false),
+      roughness: 0.28,
+      metalness: 0.88,
+      envMapIntensity: 1.75
+    });
+    boardBrassMat = new THREE.MeshStandardMaterial({
+      color: 0xf4c458,
+      map: mkTex('./assets/classics-v2/tex/airship_brass_riveted.webp', true),
+      normalMap: mkTex('./assets/classics-v2/tex/airship_brass_riveted-n.webp', false),
+      roughnessMap: mkTex('./assets/classics-v2/tex/airship_brass_riveted-r.webp', false),
+      roughness: 0.30,
+      metalness: 0.86,
+      envMapIntensity: 1.85
+    });
+  }
+
+  // Recessed brushed-metal cassette tape deck window on top of board
+  const tapeBay = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.02, 0.78), boardMetalMat);
   tapeBay.position.set(0, 0.038, 0);
   boardRig.add(tapeBay);
+
+  // Riveted brass trim bezel framing the hoverboard deck
+  const brassTrimBezel = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.015, 0.94), boardBrassMat);
+  brassTrimBezel.position.set(0, 0.034, 0);
+  boardRig.add(brassTrimBezel);
 
   // Cassette label stripe
   const labelStripe = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.014, 0.14), mats.yellowGlow);
@@ -314,7 +350,7 @@ export function createCourierPlayer({ THREE, scene }) {
   // Underside Dual Repulsor Pads & Twin Rear Plasma Hover-Thrusters
   const repulsorRings = [];
   for (const zOff of [-0.42, 0.42]) {
-    const pad = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.20, 0.045, 14), mats.charcoal);
+    const pad = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.20, 0.045, 14), boardMetalMat);
     pad.position.set(0, -0.052, zOff);
     boardRig.add(pad);
 
@@ -329,7 +365,7 @@ export function createCourierPlayer({ THREE, scene }) {
     const nozzle = addOutlinedMesh(
       boardRig,
       new THREE.CylinderGeometry(0.055, 0.078, 0.18, 10),
-      mats.charcoal,
+      boardMetalMat,
       1.09
     );
     nozzle.position.set(side * 0.145, -0.02, 0.78);

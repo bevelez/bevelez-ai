@@ -130,8 +130,8 @@ function createFallingSnowflakes(count = 2800) {
         float softDisc = smoothstep(0.5, 0.12, r / star);
 
         vec3 baseCol = mix(uAmbientColor * 0.88, uSunColor * 0.92, 0.25);
-        // Bright crisp LED scatter when catching headlights (kept controlled for crisp bloom!)
-        vec3 col = baseCol + vec3(0.72, 0.88, 1.0) * vHeadlightLit * 0.95;
+        // Warm ivory LED scatter when catching snowmobile headlamps (controlled cleanly for crisp bloom!)
+        vec3 col = baseCol + vec3(1.0, 0.89, 0.70) * vHeadlightLit * 0.98;
 
         gl_FragColor = vec4(col, softDisc * vAlpha);
       }
@@ -265,7 +265,7 @@ function createBlizzardSnowStreaks(count = 2400) {
         float alpha = shape * shape * vAlpha;
         if (alpha < 0.01) discard;
 
-        vec3 col = uStreakColor * 0.85 + vec3(0.8, 0.94, 1.0) * vHeadLit * 1.05;
+        vec3 col = uStreakColor * 0.85 + vec3(1.0, 0.90, 0.72) * vHeadLit * 1.05;
         gl_FragColor = vec4(col, alpha);
       }
     `,
@@ -683,8 +683,8 @@ function createVolumetricHeadlightBeams(sledChassis) {
 
   const uniforms = {
     uTime: { value: 0 },
-    uIntensity: { value: 0.5 },
-    uBeamColor: { value: new THREE.Color(0xcce8ff) },
+    uIntensity: { value: 0.55 },
+    uBeamColor: { value: new THREE.Color(0xffe4b8) },
   };
 
   const mat = new THREE.ShaderMaterial({
@@ -744,8 +744,8 @@ function createVolumetricHeadlightBeams(sledChassis) {
   const group = new THREE.Group();
   for (const side of [-1, 1]) {
     const beam = new THREE.Mesh(coneGeo, mat);
-    beam.position.set(side * 0.18, 0.77, -1.28);
-    beam.rotation.x = -0.09; // Slightly pitched down onto powder corridor
+    beam.position.set(side * 0.165, 0.77, -1.24);
+    beam.rotation.x = -0.09; // Slightly pitched down onto wind-rippled powder corridor
     beam.rotation.y = side * -0.045;
     beam.renderOrder = 6;
     group.add(beam);

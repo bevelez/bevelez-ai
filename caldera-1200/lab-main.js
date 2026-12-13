@@ -93,8 +93,14 @@ function buildHexBasaltPerimeter() {
       new THREE.Vector3(radius, 1.0, radius)
     );
     g.applyMatrix4(m);
+    const uvAttr = g.attributes.uv;
+    if (uvAttr) {
+      for (let u = 0; u < uvAttr.count; u++) {
+        uvAttr.setXY(u, uvAttr.getX(u) * 0.35, uvAttr.getY(u) * 0.35);
+      }
+    }
     for (const k of Object.keys(g.attributes)) {
-      if (k !== 'position' && k !== 'normal') g.deleteAttribute(k);
+      if (k !== 'position' && k !== 'normal' && k !== 'uv') g.deleteAttribute(k);
     }
     parts.push(g);
   }
@@ -102,10 +108,26 @@ function buildHexBasaltPerimeter() {
   const merged = mergeGeometries(parts, false);
   for (const p of parts) p.dispose();
 
+  const texLoader = new THREE.TextureLoader();
+  const loadColTex = (url, isColor = false) => {
+    const t = texLoader.load(url);
+    t.wrapS = THREE.RepeatWrapping;
+    t.wrapT = THREE.RepeatWrapping;
+    t.colorSpace = isColor ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+    t.anisotropy = 8;
+    return t;
+  };
+  const colNormal = loadColTex('./assets/night-drive-v2/tex/desert_sandstone-n.webp', false);
+  const colRough = loadColTex('./assets/night-drive-v2/tex/desert_sandstone-r.webp', false);
+
   const mat = new THREE.MeshStandardMaterial({
-    color: 0x16181e,
-    metalness: 0.45,
-    roughness: 0.52,
+    color: 0x161920,
+    normalMap: colNormal,
+    normalScale: new THREE.Vector2(1.05, 1.05),
+    roughnessMap: colRough,
+    metalness: 0.42,
+    roughness: 0.74,
+    envMapIntensity: 0.85,
   });
   const mesh = new THREE.Mesh(merged, mat);
   scene.add(mesh);
@@ -420,13 +442,13 @@ function animate(now) {
     camShake = Math.max(0, camShake - dt * 1.4);
   }
 
-  // Tint perimeter basalt monoliths toward frost-obsidian in Glacier Mode
+  // Tint perimeter basalt monoliths dark obsidian charcoal in Magma Mode -> frost-obsidian in Glacier Mode
   perimeterMat.color.setRGB(
-    0.086 + terrain.glacierMode * 0.16,
-    0.094 + terrain.glacierMode * 0.34,
-    0.118 + terrain.glacierMode * 0.48
+    0.034 + terrain.glacierMode * 0.16,
+    0.038 + terrain.glacierMode * 0.34,
+    0.048 + terrain.glacierMode * 0.48
   );
-  perimeterMat.roughness = 0.52 - terrain.glacierMode * 0.34;
+  perimeterMat.roughness = 0.78 - terrain.glacierMode * 0.42;
 
   terrain.postPass.uniforms.uCryoTint.value = isPainting && paintKind === 'cryo' ? 0.65 : 0.0;
   terrain.update(dt, controls.target);

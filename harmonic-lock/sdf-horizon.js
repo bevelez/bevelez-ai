@@ -108,11 +108,21 @@ export function applyThinFilmIridescence(material, sharedUniforms, options = {})
 
           // Crisp harmonic micro-lattice edge sheen pulsing at 124 BPM
           float hlLattice = 0.5 + 0.5 * sin(vHlLocalPos.z * uTfScanFreq - uIridescenceTime * 5.2 + vHlLocalPos.x * 6.0);
-          float hlRimBoost = (0.85 + 0.65 * uBeatPulse + 0.9 * uOverdrive) * (1.0 + uTfScanAmp * hlLattice);
+          float hlRimBoost = (0.85 + 0.62 * uBeatPulse + 0.85 * uOverdrive) * (1.0 + uTfScanAmp * hlLattice);
 
-          totalEmissiveRadiance += hlIrid * hlFresnel * uTfStrength * hlRimBoost;
+          // Tight anisotropic brushed-titanium specular glint along bevels & ridges
+          vec3 hlAnisoT = normalize(abs(hlN.y) < 0.92 ? cross(hlN, vec3(0.0, 1.0, 0.0)) : cross(hlN, vec3(1.0, 0.0, 0.0)));
+          vec3 hlLightDir = normalize(vec3(0.35, 0.68, 0.64));
+          vec3 hlHalf = normalize(hlLightDir + hlV);
+          float hlTdotH = dot(hlAnisoT, hlHalf);
+          float hlSinTH = sqrt(max(0.0, 1.0 - hlTdotH * hlTdotH));
+          float hlNdotH = max(dot(hlN, hlHalf), 0.0);
+          float hlAnisoSpec = pow(hlNdotH, 42.0) * pow(hlSinTH, 8.0) * smoothstep(0.0, 0.45, dot(hlN, hlLightDir));
+
+          totalEmissiveRadiance += hlIrid * hlFresnel * uTfStrength * hlRimBoost * 0.72;
+          totalEmissiveRadiance += mix(uAreaPrimary, hlSpectrum, 0.55) * hlAnisoSpec * (0.48 + 0.25 * uBeatPulse);
           // Subtle specular-chromatic edge gleam on grazing facets
-          diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb + hlIrid * 0.45, hlFresnel * 0.55);
+          diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb + hlIrid * 0.36, hlFresnel * 0.52);
         }`
       );
   };
@@ -279,27 +289,27 @@ export function createSynestheticPmrem({ THREE, scene, renderer }) {
         float az = atan(d.z, d.x);
 
         // Deep synesthetic obsidian void base
-        vec3 col = mix(uSecondary * 0.14, uPrimary * 0.09, 0.5 + 0.5 * elev);
+        vec3 col = mix(uSecondary * 0.05, uPrimary * 0.04, 0.5 + 0.5 * elev);
 
         // Equatorial luminous architectural horizon band
-        float horizonBand = exp(-abs(elev) * 9.5);
-        col += mix(uPrimary, uAccent, 0.45) * horizonBand * (1.85 * uEnergy);
+        float horizonBand = exp(-abs(elev) * 14.0);
+        col += mix(uPrimary, uAccent, 0.35) * horizonBand * (0.95 * uEnergy);
 
-        // Studio-style neon-prism strip-light ribs for crisp metallic specular streaks
-        float ribWave = pow(max(0.0, cos(az * 6.0 + uPhase)), 18.0);
+        // Razor-sharp studio neon-prism strip-light ribs for crisp obsidian-chrome reflections
+        float ribWave = pow(max(0.0, cos(az * 6.0 + uPhase)), 48.0);
         float ribMask = smoothstep(-0.35, 0.85, elev) * (1.0 - smoothstep(0.82, 0.99, elev));
-        col += mix(uPrimary, vec3(1.0), 0.55) * ribWave * ribMask * (3.2 * uEnergy);
+        col += mix(uPrimary, vec3(0.92, 0.98, 1.0), 0.45) * ribWave * ribMask * (2.3 * uEnergy);
 
-        // Secondary diagonal prism softbox arcs (gives chrome wings unmistakable 3D sheen!)
-        float diagArc = pow(max(0.0, cos(az * 3.0 - elev * 7.5 - uPhase * 0.6)), 24.0);
-        col += mix(uSecondary, uAccent, 0.6) * diagArc * (2.6 * uEnergy);
+        // Secondary diagonal prism softbox arcs (gives dark titanium wings crisp 3D sheen!)
+        float diagArc = pow(max(0.0, cos(az * 3.0 - elev * 7.5 - uPhase * 0.6)), 46.0);
+        col += mix(uSecondary, uAccent, 0.55) * diagArc * (1.9 * uEnergy);
 
         // Overhead zenith key ring + under-deck bounce strip
-        float zenithKey = smoothstep(0.76, 0.97, elev);
-        col += mix(uAccent, vec3(1.0, 0.96, 0.9), 0.7) * zenithKey * (2.4 * uEnergy);
+        float zenithKey = smoothstep(0.84, 0.98, elev);
+        col += mix(uAccent, vec3(0.90, 0.96, 1.0), 0.5) * zenithKey * (1.15 * uEnergy);
 
-        float floorStrip = smoothstep(-0.45, -0.82, elev) * (0.4 + 0.6 * pow(max(0.0, cos(az * 4.0)), 6.0));
-        col += uSecondary * floorStrip * (1.25 * uEnergy);
+        float floorStrip = smoothstep(-0.45, -0.82, elev) * (0.4 + 0.6 * pow(max(0.0, cos(az * 4.0)), 8.0));
+        col += uSecondary * floorStrip * (0.65 * uEnergy);
 
         gl_FragColor = vec4(col, 1.0);
       }
@@ -835,6 +845,53 @@ export function createOctetShockwaveShader(THREE) {
 
         col += crestGlow;
         gl_FragColor = vec4(col, 1.0);
+      }
+    `,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// 7. AFTERLIGHT CLAMPED UNSHARP MASK CLARITY PASS (Post-ACESFilmic sRGB)
+// ---------------------------------------------------------------------------
+export function createAfterlightClarityShader(THREE) {
+  return {
+    uniforms: {
+      tDiffuse: { value: null },
+      uResolution: { value: new THREE.Vector2(1440, 900) },
+      uSharpness: { value: 0.90 },
+    },
+    vertexShader: /* glsl */ `
+      varying vec2 vUv;
+      void main() {
+        vUv = uv;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      precision highp float;
+      uniform sampler2D tDiffuse;
+      uniform vec2 uResolution;
+      uniform float uSharpness;
+      varying vec2 vUv;
+
+      void main() {
+        vec2 px = 1.0 / max(uResolution, vec2(1.0));
+        vec3 c = texture2D(tDiffuse, vUv).rgb;
+        if (uSharpness > 0.001) {
+          vec3 blur =
+            c * 0.25 +
+            (texture2D(tDiffuse, vUv + vec2( px.x,  0.0)).rgb +
+             texture2D(tDiffuse, vUv + vec2(-px.x,  0.0)).rgb +
+             texture2D(tDiffuse, vUv + vec2( 0.0,  px.y)).rgb +
+             texture2D(tDiffuse, vUv + vec2( 0.0, -px.y)).rgb) * 0.125 +
+            (texture2D(tDiffuse, vUv + vec2( px.x,  px.y)).rgb +
+             texture2D(tDiffuse, vUv + vec2(-px.x,  px.y)).rgb +
+             texture2D(tDiffuse, vUv + vec2( px.x, -px.y)).rgb +
+             texture2D(tDiffuse, vUv + vec2(-px.x, -px.y)).rgb) * 0.0625;
+          vec3 detail = (c - blur) * uSharpness;
+          c = clamp(c + clamp(detail, -0.18 * c, 0.24 * c), 0.0, 1.0);
+        }
+        gl_FragColor = vec4(c, 1.0);
       }
     `,
   };

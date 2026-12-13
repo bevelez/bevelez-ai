@@ -14,7 +14,9 @@ import {
   createBakedArenaLightMapTexture,
   createBrickWarehouseBumpMap,
   createBrickWarehouseTexture,
+  createBrushedMetalMaterial,
   createChainLinkFenceSection,
+  createClubConcreteMaterial,
   createCorrugatedShutterBumpMap,
   createCorrugatedShutterTexture,
   createCourtAsphaltBumpMap,
@@ -23,11 +25,13 @@ import {
   createIndustrialLoftWindowBumpMap,
   createIndustrialLoftWindowTexture,
   createJerseyBarrier,
+  createKronosTrussTowerInstance,
   createRoofGravelTexture,
   createStreetArtMuralTexture,
   createVanGrilleTexture,
   createWoodenCrate,
-  createWoodenPallet
+  createWoodenPallet,
+  getKronosPBRSet
 } from './stage.js?v=20261019g';
 
 // ============================================================================
@@ -78,37 +82,50 @@ export function createWeatheredAsphaltArenaTexture() {
 export function createSteelBarricadeUnit() {
   const bGroup = new THREE.Group();
 
-  const frameColor = 0x8a92a6;
+  const pipeMat = createBrushedMetalMaterial({
+    color: 0xa4b0c4,
+    repeatX: 2,
+    repeatY: 1,
+    roughness: 0.34,
+    metalness: 0.90,
+    normalScale: 0.38,
+    envMapIntensity: 1.55,
+    useAlbedoMap: false
+  });
+  const footMat = createBrushedMetalMaterial({
+    color: 0x485060,
+    repeatX: 1,
+    repeatY: 1,
+    roughness: 0.48,
+    metalness: 0.84,
+    envMapIntensity: 1.30
+  });
   const framePipeRadius = 0.025;
 
-  // Top Rail
-  const topPipe = createHiFiMesh(new THREE.CylinderGeometry(framePipeRadius, framePipeRadius, 1.60, 8), frameColor, 0.04);
+  const topPipe = new THREE.Mesh(new THREE.CylinderGeometry(framePipeRadius, framePipeRadius, 1.60, 8), pipeMat);
   topPipe.rotation.z = Math.PI / 2;
   topPipe.position.y = 0.96;
+  topPipe.castShadow = true;
   bGroup.add(topPipe);
 
-  // Bottom Rail
-  const botPipe = createHiFiMesh(new THREE.CylinderGeometry(framePipeRadius, framePipeRadius, 1.60, 8), frameColor, 0.04);
+  const botPipe = new THREE.Mesh(new THREE.CylinderGeometry(framePipeRadius, framePipeRadius, 1.60, 8), pipeMat);
   botPipe.rotation.z = Math.PI / 2;
   botPipe.position.y = 0.14;
   bGroup.add(botPipe);
 
-  // Side Vertical Legs
   [-0.80, 0.80].forEach((lx) => {
-    const leg = createHiFiMesh(new THREE.CylinderGeometry(framePipeRadius, framePipeRadius, 0.96, 8), frameColor, 0.04);
+    const leg = new THREE.Mesh(new THREE.CylinderGeometry(framePipeRadius, framePipeRadius, 0.96, 8), pipeMat);
     leg.position.set(lx, 0.48, 0);
     bGroup.add(leg);
 
-    // Flat Bridge Foot on Floor
-    const foot = createHiFiMesh(new THREE.BoxGeometry(0.08, 0.022, 0.48), 0x5a6274, 0.04);
+    const foot = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.022, 0.48), footMat);
     foot.position.set(lx, 0.011, 0);
     bGroup.add(foot);
   });
 
-  // Vertical Internal Pickets (7 tubular spokes)
   for (let p = 1; p <= 7; p++) {
     const px = -0.80 + p * (1.60 / 8);
-    const picket = createHiFiMesh(new THREE.CylinderGeometry(0.011, 0.011, 0.80, 6), frameColor, 0.03);
+    const picket = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.80, 6), pipeMat);
     picket.position.set(px, 0.55, 0);
     bGroup.add(picket);
   }
@@ -247,23 +264,60 @@ export function buildIndustrialBuilding(scene) {
 
   const brickTex = createBrickWarehouseTexture();
 
-  // 1. Main Two-Story Warehouse Facade (11.2m x 8.8m x 2.2m) with Running-Bond Brickwork
-  // Thin depth 2.2m prevents back-wall camera orbit occlusion at X = -13.5
-  const mainFacadeGeo = assignPlanarUV2(new THREE.BoxGeometry(11.2, 8.8, 2.2), null, 'xy');
-  const mainFacade = createHiFiMesh(mainFacadeGeo, 0xffffff, 0.038, brickTex, 0x28140e, {
-    creviceAO: true,
-    bumpMap: createBrickWarehouseBumpMap(),
-    bumpScale: 0.04,
-    aoMap: createBakedArenaAOMapTexture(),
-    aoMapIntensity: 1.0,
-    lightMap: createBakedArenaLightMapTexture(),
-    lightMapIntensity: 1.0
+  // 1. Main Two-Story Berlin Industrial Concrete Club Facade (11.2m x 8.8m x 2.2m)
+  const wallConcreteMat = createClubConcreteMaterial({
+    color: 0x4c5260,
+    repeatX: 3.6,
+    repeatY: 2.8,
+    roughness: 0.88,
+    metalness: 0.06,
+    normalScale: 0.90,
+    envMapIntensity: 1.0
   });
+  const copingConcreteMat = createClubConcreteMaterial({
+    color: 0x646a78,
+    repeatX: 4,
+    repeatY: 0.5,
+    roughness: 0.84,
+    metalness: 0.08,
+    normalScale: 0.70
+  });
+  const clubSteelMat = createBrushedMetalMaterial({
+    color: 0x4a5264,
+    repeatX: 2.5,
+    repeatY: 1.5,
+    roughness: 0.44,
+    metalness: 0.86,
+    normalScale: 0.55,
+    envMapIntensity: 1.45
+  });
+  const railSteelMat = createBrushedMetalMaterial({
+    color: 0xa6b2c6,
+    repeatX: 3,
+    repeatY: 1,
+    roughness: 0.32,
+    metalness: 0.90,
+    normalScale: 0.36,
+    envMapIntensity: 1.55,
+    useAlbedoMap: false
+  });
+
+  const mainFacadeGeo = assignPlanarUV2(new THREE.BoxGeometry(11.2, 8.8, 2.2), null, 'xy');
+  const mainFacade = new THREE.Mesh(mainFacadeGeo, wallConcreteMat);
   mainFacade.position.set(0, 4.4, 1.2);
+  mainFacade.receiveShadow = true;
+  mainFacade.castShadow = true;
   building.add(mainFacade);
 
+  // Architectural recessed steel pilaster ribs giving depth to the concrete club wall
+  [-5.2, -2.6, 0.0, 2.6, 5.2].forEach((rx) => {
+    const rib = new THREE.Mesh(new THREE.BoxGeometry(0.18, 8.8, 0.14), clubSteelMat);
+    rib.position.set(rx, 4.4, 2.32);
+    building.add(rib);
+  });
+
   // Roof Concrete Coping Parapet with Weathered Stone Trim
-  const roofParapet = createHiFiMesh(new THREE.BoxGeometry(11.5, 0.42, 2.4), 0x555866, 0.04);
+  const roofParapet = new THREE.Mesh(new THREE.BoxGeometry(11.5, 0.42, 2.4), copingConcreteMat);
   roofParapet.position.set(0, 8.8, 1.2);
   building.add(roofParapet);
 
@@ -350,19 +404,27 @@ export function buildIndustrialBuilding(scene) {
   muralPlane.position.set(-2.6, 1.75, 2.33);
   building.add(muralPlane);
 
-  // 4. Ground Floor Corrugated Roll-Up Shutter Garage Door
+  // 4. Ground Floor Corrugated Brushed-Steel Roll-Up Shutter Garage Door
   const shutterTex = createCorrugatedShutterTexture();
   const shutterBump = createCorrugatedShutterBumpMap();
-  const rollUpDoor = createHiFiMesh(new THREE.BoxGeometry(3.2, 3.2, 0.16), 0xffffff, 0.04, shutterTex, 0x181a24, {
-    bumpMap: shutterBump,
-    bumpScale: 0.045,
-    isMetallic: true
-  });
+  const rollUpDoor = new THREE.Mesh(
+    new THREE.BoxGeometry(3.2, 3.2, 0.16),
+    new THREE.MeshStandardMaterial({
+      color: 0x7d8696,
+      map: shutterTex,
+      bumpMap: shutterBump,
+      bumpScale: 0.045,
+      metalness: 0.78,
+      roughness: 0.46,
+      envMapIntensity: 1.35
+    })
+  );
   rollUpDoor.position.set(0.4, 1.6, 2.32);
+  rollUpDoor.receiveShadow = true;
   building.add(rollUpDoor);
 
   // Overhead Roller Housing Drum Box
-  const rollerDrum = createHiFiMesh(new THREE.BoxGeometry(3.5, 0.45, 0.42), 0x222634, 0.035);
+  const rollerDrum = new THREE.Mesh(new THREE.BoxGeometry(3.5, 0.45, 0.42), clubSteelMat);
   rollerDrum.position.set(0.4, 3.35, 2.42);
   building.add(rollerDrum);
 
@@ -469,47 +531,59 @@ export function buildIndustrialBuilding(scene) {
     building.add(lintel);
   });
 
-  // 7. Second-Floor Cantilevered Steel VIP Balcony Deck & Industrial Pipe Railings
-  // Cantilevered Steel I-Beams with 45° Diagonal Support Cross-Braces
+  // 7. Second-Floor Cantilevered Brushed-Steel VIP Catwalk Balcony Deck & Pipe Railings
   [-0.6, 0.8, 2.2, 3.6].forEach((bx) => {
-    const beam = createHiFiMesh(new THREE.BoxGeometry(0.18, 0.28, 2.3), 0x2e354a, 0.04);
+    const beam = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.28, 2.3), clubSteelMat);
     beam.position.set(bx, 3.75, 3.1);
+    beam.castShadow = true;
     building.add(beam);
 
-    const brace = createHiFiMesh(new THREE.BoxGeometry(0.12, 0.12, 1.8), 0x242a3c, 0.03);
+    const brace = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, 1.8), clubSteelMat);
     brace.position.set(bx, 2.9, 2.8);
     brace.rotation.x = -Math.PI / 4;
     building.add(brace);
   });
 
-  const balconyDeck = createHiFiMesh(new THREE.BoxGeometry(4.8, 0.18, 2.05), 0x1e2232, 0.04);
+  const balconyDeck = new THREE.Mesh(new THREE.BoxGeometry(4.8, 0.18, 2.05), clubSteelMat);
   balconyDeck.position.set(1.5, 3.90, 3.2);
+  balconyDeck.castShadow = true;
+  balconyDeck.receiveShadow = true;
   building.add(balconyDeck);
+
+  // Subtle recessed cyan LED under-glow strip along VIP catwalk balcony lip
+  const balconyLed = new THREE.Mesh(
+    new THREE.BoxGeometry(4.65, 0.035, 0.04),
+    new THREE.MeshStandardMaterial({
+      color: 0x2cebff,
+      emissive: 0x18e0ff,
+      emissiveIntensity: 1.25,
+      roughness: 0.2
+    })
+  );
+  balconyLed.position.set(1.5, 3.82, 4.24);
+  building.add(balconyLed);
 
   const railGroup = new THREE.Group();
   railGroup.position.set(1.5, 3.98, 3.2);
 
-  // Top Rail & Mid Rail
-  const topRail = createHiFiMesh(new THREE.CylinderGeometry(0.038, 0.038, 4.8, 10), 0x68728a, 0.04);
+  const topRail = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.038, 4.8, 10), railSteelMat);
   topRail.rotation.z = Math.PI / 2;
   topRail.position.set(0, 1.05, 1.0);
   railGroup.add(topRail);
 
-  const midRail = createHiFiMesh(new THREE.CylinderGeometry(0.025, 0.025, 4.8, 8), 0x525c72, 0.03);
+  const midRail = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 4.8, 8), railSteelMat);
   midRail.rotation.z = Math.PI / 2;
   midRail.position.set(0, 0.52, 1.0);
   railGroup.add(midRail);
 
-  // Railing Upright Posts
   [-2.3, -1.15, 0, 1.15, 2.3].forEach((px) => {
-    const post = createHiFiMesh(new THREE.CylinderGeometry(0.032, 0.032, 1.05, 8), 0x424a60, 0.04);
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 1.05, 8), clubSteelMat);
     post.position.set(px, 0.52, 1.0);
     railGroup.add(post);
   });
 
-  // End Return Rails
   [-2.3, 2.3].forEach((ex) => {
-    const endTop = createHiFiMesh(new THREE.CylinderGeometry(0.035, 0.035, 1.95, 8), 0x68728a, 0.03);
+    const endTop = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 1.95, 8), railSteelMat);
     endTop.rotation.x = Math.PI / 2;
     endTop.position.set(ex, 1.05, 0);
     railGroup.add(endTop);
@@ -812,10 +886,44 @@ export function createViaductStoneBumpMap() {
 export function buildEastViaductBuilding(scene) {
   const viaductGroup = new THREE.Group();
 
-  const brickTex = createBrickWarehouseTexture();
+  const viaductConcreteMat = createClubConcreteMaterial({
+    color: 0x484e5c,
+    repeatX: 2.2,
+    repeatY: 2.2,
+    roughness: 0.88,
+    metalness: 0.06,
+    normalScale: 0.92,
+    envMapIntensity: 1.02
+  });
+  const plinthConcreteMat = createClubConcreteMaterial({
+    color: 0x5c6372,
+    repeatX: 1.5,
+    repeatY: 1.0,
+    roughness: 0.82,
+    metalness: 0.08,
+    normalScale: 0.80
+  });
+  const viaductSteelMat = createBrushedMetalMaterial({
+    color: 0x50596c,
+    repeatX: 2,
+    repeatY: 1,
+    roughness: 0.42,
+    metalness: 0.86,
+    normalScale: 0.50,
+    envMapIntensity: 1.45
+  });
+  const viaductRailMat = createBrushedMetalMaterial({
+    color: 0xb4c0d4,
+    repeatX: 6,
+    repeatY: 1,
+    roughness: 0.28,
+    metalness: 0.92,
+    normalScale: 0.35,
+    envMapIntensity: 1.65,
+    useAlbedoMap: false
+  });
 
-  // 1. Curved Brick Subway Viaduct Wrapping Behind the Stage (4 Semicircular Arches)
-  // Arch Nodes curving from behind stage North to East
+  // 1. Curved Brutalist Berlin Concrete Subway Viaduct Wrapping Behind Stage (4 Semicircular Arches)
   const archNodes = [
     { pos: [1.6, 0, -8.6],  rotY: -0.12 },
     { pos: [5.2, 0, -7.8],  rotY: -0.32 },
@@ -823,49 +931,43 @@ export function buildEastViaductBuilding(scene) {
     { pos: [11.0, 0, -1.8], rotY: -0.85 }
   ];
 
-  archNodes.forEach(({ pos, rotY }, idx) => {
+  archNodes.forEach(({ pos, rotY }) => {
     const archGroup = new THREE.Group();
     archGroup.position.set(...pos);
     archGroup.rotation.y = rotY;
 
-    // Massive Brick Pier Columns (Left & Right)
     [-1.85, 1.85].forEach((px) => {
-      const pier = createHiFiMesh(new THREE.BoxGeometry(1.2, 4.4, 3.2), 0xffffff, 0.04, brickTex, 0x24120c, { creviceAO: true });
+      const pier = new THREE.Mesh(new THREE.BoxGeometry(1.2, 4.4, 3.2), viaductConcreteMat);
       pier.position.set(px, 2.2, 0);
+      pier.receiveShadow = true;
       archGroup.add(pier);
 
-      // Stone Plinth Base
-      const plinth = createHiFiMesh(new THREE.BoxGeometry(1.35, 0.48, 3.35), 0x4a4852, 0.04, null, 0x000000, { creviceAO: true });
+      const plinth = new THREE.Mesh(new THREE.BoxGeometry(1.35, 0.48, 3.35), plinthConcreteMat);
       plinth.position.set(px, 0.24, 0);
       archGroup.add(plinth);
 
-      // Stone Impost Cap at Springline
-      const impost = createHiFiMesh(new THREE.BoxGeometry(1.35, 0.24, 3.35), 0x6e6a75, 0.035);
+      const impost = new THREE.Mesh(new THREE.BoxGeometry(1.35, 0.24, 3.35), viaductSteelMat);
       impost.position.set(px, 4.3, 0);
       archGroup.add(impost);
     });
 
-    // Deep Dark Recessed Tunnel Cavity
     const tunnelDark = new THREE.Mesh(
       new THREE.BoxGeometry(2.7, 4.2, 2.8),
-      new THREE.MeshBasicMaterial({ color: 0x07060c })
+      new THREE.MeshBasicMaterial({ color: 0x05060c })
     );
     tunnelDark.position.set(0, 2.1, -0.2);
     archGroup.add(tunnelDark);
 
-    // Semicircular Arched Brick Voussoirs (Arch Crown)
     const archRingGeo = new THREE.TorusGeometry(1.65, 0.30, 8, 24, Math.PI);
-    const archRing = createHiFiMesh(archRingGeo, 0xffffff, 0.035, brickTex, 0x24120c);
+    const archRing = new THREE.Mesh(archRingGeo, viaductConcreteMat);
     archRing.position.set(0, 4.3, 1.4);
     archGroup.add(archRing);
 
-    // Prominent Stone Center Keystone
-    const keystone = createHiFiMesh(new THREE.BoxGeometry(0.44, 0.54, 0.46), 0x8a7a72, 0.04);
+    const keystone = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.54, 0.46), viaductSteelMat);
     keystone.position.set(0, 5.95, 1.42);
     archGroup.add(keystone);
 
-    // Upper Spandrel Wall
-    const spandrel = createHiFiMesh(new THREE.BoxGeometry(4.8, 1.8, 3.2), 0xffffff, 0.04, brickTex, 0x24120c);
+    const spandrel = new THREE.Mesh(new THREE.BoxGeometry(4.8, 1.8, 3.2), viaductConcreteMat);
     spandrel.position.set(0, 6.1, 0);
     archGroup.add(spandrel);
 
@@ -906,13 +1008,9 @@ export function buildEastViaductBuilding(scene) {
     }
     const railCurve = new THREE.CatmullRomCurve3(railOffsetPts);
 
-    // Continuous Steel Rail
+    // Continuous Brushed Steel Rail
     const railGeo = new THREE.TubeGeometry(railCurve, 32, 0.038, 8, false);
-    const railMesh = createHiFiMesh(railGeo, 0x9ca8bc, 0.025, null, 0x000000, {
-      isMetallic: true,
-      glintThreshold: 0.85,
-      glintIntensity: 1.6
-    });
+    const railMesh = new THREE.Mesh(railGeo, viaductRailMat);
     viaductGroup.add(railMesh);
   });
 
@@ -948,20 +1046,21 @@ export function buildEastViaductBuilding(scene) {
   }
   const catwalkCurve = new THREE.CatmullRomCurve3(catwalkPts);
   const catwalkGeo = new THREE.TubeGeometry(catwalkCurve, 24, 0.03, 6, false);
-  viaductGroup.add(createHiFiMesh(catwalkGeo, 0x485268, 0.03));
+  viaductGroup.add(new THREE.Mesh(catwalkGeo, viaductRailMat));
 
-  // 3. Commercial Corner Shopfront Building & Dual Neon Marquees
+  // 3. Commercial Corner Club Facade & Dual Neon Marquees
   const cornerGroup = new THREE.Group();
   cornerGroup.position.set(10.2, 0, 1.8);
   cornerGroup.rotation.y = -0.58;
 
-  // Brick Corner Facade with warm terracotta running-bond brickwork
-  const cornerWall = createHiFiMesh(new THREE.BoxGeometry(6.2, 9.4, 4.2), 0xffffff, 0.04, brickTex, 0x24120c, { creviceAO: true });
+  // Dark Berlin Concrete Corner Facade with brushed steel architectural trim
+  const cornerWall = new THREE.Mesh(new THREE.BoxGeometry(6.2, 9.4, 4.2), viaductConcreteMat);
   cornerWall.position.set(0, 4.7, 0);
+  cornerWall.receiveShadow = true;
   cornerGroup.add(cornerWall);
 
   // Roof Parapet
-  const cornerParapet = createHiFiMesh(new THREE.BoxGeometry(6.5, 0.38, 4.4), 0x555866, 0.04);
+  const cornerParapet = new THREE.Mesh(new THREE.BoxGeometry(6.5, 0.38, 4.4), plinthConcreteMat);
   cornerParapet.position.set(0, 9.4, 0);
   cornerGroup.add(cornerParapet);
 
@@ -976,41 +1075,53 @@ export function buildEastViaductBuilding(scene) {
 
   const shopWinGlow = new THREE.Mesh(
     new THREE.PlaneGeometry(3.4, 2.4),
-    new THREE.MeshBasicMaterial({ color: 0xffb836, transparent: true, opacity: 0.28 })
+    new THREE.MeshBasicMaterial({ color: 0xffb836, transparent: true, opacity: 0.14 })
   );
   shopWinGlow.position.set(0, 1.6, 2.15);
   cornerGroup.add(shopWinGlow);
 
-  // Open perimeter architectural framing bars (unblocking interior window display)
-  const topBar = createHiFiMesh(new THREE.BoxGeometry(3.8, 0.12, 0.12), 0x181a24, 0.03);
+  // Open perimeter architectural framing bars (brushed dark steel)
+  const topBar = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.12, 0.12), viaductSteelMat);
   topBar.position.set(0, 2.94, 2.16);
   cornerGroup.add(topBar);
 
-  const botSill = createHiFiMesh(new THREE.BoxGeometry(3.9, 0.16, 0.16), 0x181a24, 0.03);
+  const botSill = new THREE.Mesh(new THREE.BoxGeometry(3.9, 0.16, 0.16), viaductSteelMat);
   botSill.position.set(0, 0.26, 2.16);
   cornerGroup.add(botSill);
 
-  const leftPost = createHiFiMesh(new THREE.BoxGeometry(0.12, 2.8, 0.12), 0x181a24, 0.03);
+  const leftPost = new THREE.Mesh(new THREE.BoxGeometry(0.12, 2.8, 0.12), viaductSteelMat);
   leftPost.position.set(-1.84, 1.6, 2.16);
   cornerGroup.add(leftPost);
 
-  const rightPost = createHiFiMesh(new THREE.BoxGeometry(0.12, 2.8, 0.12), 0x181a24, 0.03);
+  const rightPost = new THREE.Mesh(new THREE.BoxGeometry(0.12, 2.8, 0.12), viaductSteelMat);
   rightPost.position.set(1.84, 1.6, 2.16);
   cornerGroup.add(rightPost);
 
-  const midMullion = createHiFiMesh(new THREE.BoxGeometry(0.08, 2.8, 0.10), 0x181a24, 0.03);
+  const midMullion = new THREE.Mesh(new THREE.BoxGeometry(0.08, 2.8, 0.10), viaductSteelMat);
   midMullion.position.set(0, 1.6, 2.16);
   cornerGroup.add(midMullion);
 
-  const transomBar = createHiFiMesh(new THREE.BoxGeometry(3.8, 0.08, 0.10), 0x181a24, 0.03);
+  const transomBar = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.08, 0.10), viaductSteelMat);
   transomBar.position.set(0, 2.2, 2.16);
   cornerGroup.add(transomBar);
 
-  // Bodega striped fabric awning above display window
-  const shopAwning = createHiFiMesh(new THREE.BoxGeometry(3.9, 0.08, 1.1), 0xff2a85, 0.03);
+  // Sleek brushed-steel club canopy awning with slim neon cyan edge accent (replaces bright hot-pink slab)
+  const shopAwning = new THREE.Mesh(new THREE.BoxGeometry(3.9, 0.09, 1.1), viaductSteelMat);
   shopAwning.position.set(0, 3.12, 2.62);
-  shopAwning.rotation.x = 0.25;
+  shopAwning.rotation.x = 0.22;
   cornerGroup.add(shopAwning);
+
+  const shopAwningLed = new THREE.Mesh(
+    new THREE.BoxGeometry(3.88, 0.035, 0.04),
+    new THREE.MeshStandardMaterial({
+      color: 0x2cebff,
+      emissive: 0x18e0ff,
+      emissiveIntensity: 1.25,
+      roughness: 0.2
+    })
+  );
+  shopAwningLed.position.set(0, 3.00, 3.16);
+  cornerGroup.add(shopAwningLed);
 
   // Dual Glowing Neon Signs: "BOOMBOX BATTLE" in Cyan & Magenta
   const neonTop = new THREE.Mesh(
@@ -1113,23 +1224,46 @@ export function buildSouthEntranceAndVan(scene) {
   const group = new THREE.Group();
   group.position.set(0, 0, 11.4);
 
-  // 1. Steel Truss Entrance Arch ("CYPHER ARENA")
-  const archPillarL = createHiFiMesh(new THREE.BoxGeometry(0.55, 6.4, 0.55), 0x3a3f55, 0.04, null, 0x000000, { creviceAO: true });
+  const archSteelMat = createBrushedMetalMaterial({
+    color: 0x5a6478,
+    repeatX: 2,
+    repeatY: 3,
+    roughness: 0.38,
+    metalness: 0.88,
+    normalScale: 0.50,
+    envMapIntensity: 1.50
+  });
+  const southConcreteMat = createClubConcreteMaterial({
+    color: 0x484e5c,
+    repeatX: 2.5,
+    repeatY: 3.5,
+    roughness: 0.88,
+    metalness: 0.06,
+    normalScale: 0.88
+  });
+
+  // 1. Brushed-Steel Truss Entrance Arch ("CYPHER ARENA")
+  const archPillarL = new THREE.Mesh(new THREE.BoxGeometry(0.55, 6.4, 0.55), archSteelMat);
   archPillarL.position.set(-4.2, 3.2, 0);
   group.add(archPillarL);
 
-  const archPillarR = createHiFiMesh(new THREE.BoxGeometry(0.55, 6.4, 0.55), 0x3a3f55, 0.04, null, 0x000000, { creviceAO: true });
+  const archPillarR = new THREE.Mesh(new THREE.BoxGeometry(0.55, 6.4, 0.55), archSteelMat);
   archPillarR.position.set(4.2, 3.2, 0);
   group.add(archPillarR);
 
-  const archTop = createHiFiMesh(new THREE.BoxGeometry(9.0, 0.85, 0.65), 0x3a3f55, 0.04);
+  const archTop = new THREE.Mesh(new THREE.BoxGeometry(9.0, 0.85, 0.65), archSteelMat);
   archTop.position.set(0, 6.1, 0);
   group.add(archTop);
 
   // Lighted Arch Marquee Banner ("CYPHER ARENA")
   const marquee = new THREE.Mesh(
     new THREE.BoxGeometry(6.2, 0.95, 0.16),
-    new THREE.MeshBasicMaterial({ color: 0xffb81c })
+    new THREE.MeshStandardMaterial({
+      color: 0xffcf40,
+      emissive: 0xffa818,
+      emissiveIntensity: 1.15,
+      roughness: 0.22
+    })
   );
   marquee.position.set(0, 6.1, 0.38);
   group.add(marquee);
@@ -1161,17 +1295,34 @@ export function buildSouthEntranceAndVan(scene) {
   vanGroup.position.set(-7.5, 0, -6.9); // World x = -7.5m, z = 4.5m
   vanGroup.rotation.y = 0.45; // Angled facing inward into the alley / street
 
-  // Van Chassis & Body with Ambulance Decals & Emergency Texturing
-  const ambulanceTex = createAmbulanceSideTexture();
+  // Stealth dark brushed-steel sound-crew touring van (replaces bright white ambulance box)
+  const vanSteelMat = createBrushedMetalMaterial({
+    color: 0x363e4d,
+    repeatX: 2,
+    repeatY: 1,
+    roughness: 0.42,
+    metalness: 0.80,
+    envMapIntensity: 1.35
+  });
   const vanGrilleTex = createVanGrilleTexture();
 
-  const vanBody = createHiFiMesh(new THREE.BoxGeometry(2.3, 2.1, 4.6), 0xffffff, 0.04, ambulanceTex, 0x141822);
+  const vanBody = new THREE.Mesh(new THREE.BoxGeometry(2.3, 2.1, 4.6), vanSteelMat);
   vanBody.position.y = 1.35;
   vanGroup.add(vanBody);
 
-  const vanCab = createHiFiMesh(new THREE.BoxGeometry(2.25, 1.6, 1.8), 0xe2e6f0, 0.04);
+  const vanCab = new THREE.Mesh(new THREE.BoxGeometry(2.25, 1.6, 1.8), vanSteelMat);
   vanCab.position.set(0, 1.15, 2.3);
   vanGroup.add(vanCab);
+
+  // Subtle gold/cyan touring-crew side racing stripes on sound van
+  [-1.16, 1.16].forEach((vx) => {
+    const stripe = new THREE.Mesh(
+      new THREE.BoxGeometry(0.02, 0.14, 4.2),
+      new THREE.MeshStandardMaterial({ color: 0xffcf40, emissive: 0xc48814, emissiveIntensity: 0.45, roughness: 0.3 })
+    );
+    stripe.position.set(vx, 1.18, 0.1);
+    vanGroup.add(stripe);
+  });
 
   // Front Radiator Grille
   const grilleMesh = new THREE.Mesh(
@@ -1308,13 +1459,13 @@ export function buildSouthEntranceAndVan(scene) {
     aptGroup.position.set(bx, 0, 2.2); // Setback to world z = 13.6m gives > 0.13m clearance from ORBIT camera sphere
     aptGroup.rotation.y = idx === 0 ? 0.32 : -0.32;
 
-    // A. Main 3-Story Brownstone Brick Facade with creviceAO
-    const aptBody = createHiFiMesh(new THREE.BoxGeometry(5.2, 9.8, 3.8), 0xffffff, 0.038, aptBrickTex, 0x22120d, { creviceAO: true });
+    // A. Main 3-Story Berlin Club Concrete Facade
+    const aptBody = new THREE.Mesh(new THREE.BoxGeometry(5.2, 9.8, 3.8), southConcreteMat);
     aptBody.position.set(0, 4.9, 0);
     aptGroup.add(aptBody);
 
-    // B. Decorative Stone Roof Parapet Coping Crown
-    const aptParapet = createHiFiMesh(new THREE.BoxGeometry(5.35, 0.38, 3.95), 0x5a5864, 0.035);
+    // B. Decorative Concrete Roof Parapet Coping Crown
+    const aptParapet = new THREE.Mesh(new THREE.BoxGeometry(5.35, 0.38, 3.95), archSteelMat);
     aptParapet.position.set(0, 9.85, 0);
     aptGroup.add(aptParapet);
 
@@ -1476,7 +1627,7 @@ export function applyWetAsphaltPuddleShader(material, sharedUniforms = null) {
 
   material.userData = material.userData || {};
   material.userData.puddleUniforms = puddleUniforms;
-  material.customProgramCacheKey = () => 'kronos_wet_asphalt_puddles_v1';
+  material.customProgramCacheKey = () => (material.isMeshStandardMaterial ? 'kronos_pbr_wet_concrete_v2' : 'kronos_wet_asphalt_puddles_v1');
 
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uPuddleTime = puddleUniforms.uPuddleTime;
@@ -1547,19 +1698,18 @@ export function applyWetAsphaltPuddleShader(material, sharedUniforms = null) {
         vec3 toLight = lightPos - wPos;
         float dist = length( toLight );
         vec3 L = toLight / max( dist, 0.001 );
-        float atten = 1.0 / ( 1.0 + 0.036 * dist * dist );
+        float atten = 1.0 / ( 1.0 + 0.042 * dist * dist );
 
         float reflDot = max( dot( R, L ), 0.0 );
-        float sharpMirror = pow( reflDot, 64.0 );
-        float broadGloss = pow( reflDot, 14.0 ) * 0.16;
+        float sharpMirror = pow( reflDot, 72.0 );
+        float broadGloss = pow( reflDot, 16.0 ) * 0.14;
 
         vec2 hR = normalize( R.xz + vec2( 1e-4 ) );
         vec2 hL = normalize( L.xz + vec2( 1e-4 ) );
         float horizAlign = max( dot( hR, hL ), 0.0 );
-        float streak = pow( horizAlign, streakSpread * 1.5 ) * smoothstep( 0.02, 0.65, L.y ) * ( 1.0 - smoothstep( 0.30, 0.88, abs( R.y ) ) );
+        float streak = pow( horizAlign, streakSpread * 1.5 ) * smoothstep( 0.02, 0.65, L.y ) * ( 1.0 - smoothstep( 0.28, 0.86, abs( R.y ) ) );
 
-        float comicGlint = smoothstep( 0.66, 0.80, sharpMirror ) * 0.50;
-        return lightCol * intensity * atten * ( sharpMirror * 1.65 + broadGloss + streak * 0.52 + comicGlint );
+        return lightCol * intensity * atten * ( sharpMirror * 1.45 + broadGloss + streak * 0.44 );
       }`
     );
 
@@ -1568,41 +1718,58 @@ export function applyWetAsphaltPuddleShader(material, sharedUniforms = null) {
       `#include <map_fragment>
       vec2 pXZ = vPuddleWorldPos.xz;
       vec2 pWarp = vec2(
-        puddleFbm( pXZ * 0.23 + vec2( 3.1, 7.4 ) ),
-        puddleFbm( pXZ * 0.23 + vec2( 11.7, 2.8 ) )
+        puddleFbm( pXZ * 0.24 + vec2( 3.1, 7.4 ) ),
+        puddleFbm( pXZ * 0.24 + vec2( 11.7, 2.8 ) )
       );
-      float pField = puddleFbm( pXZ * 0.28 + ( pWarp - 0.5 ) * 1.55 );
+      float pField = puddleFbm( pXZ * 0.29 + ( pWarp - 0.5 ) * 1.45 );
 
+      // Keep the central fight ring & rhythm beat dial crisp and dry for 100% gameplay readability
       float dialDist = length( pXZ - vec2( -0.22, 1.68 ) );
-      float centerDry = smoothstep( 1.45, 2.75, dialDist );
-      float outerFade = 1.0 - smoothstep( 12.0, 20.5, length( pXZ ) );
-      float stagePoolBoost = 0.12 * exp( -pow( ( pXZ.y + 2.0 ) * 0.45, 2.0 ) ) * exp( -pow( ( pXZ.x - 1.0 ) * 0.24, 2.0 ) );
-      float gutterBoost = 0.09 * smoothstep( 4.2, 6.8, abs( pXZ.x ) ) * outerFade;
-      float pHeight = ( pField + stagePoolBoost + gutterBoost ) * ( 0.56 + 0.44 * centerDry ) * outerFade;
+      float centerDry = smoothstep( 1.95, 3.25, dialDist );
+      float outerFade = 1.0 - smoothstep( 13.0, 22.0, length( pXZ ) );
+      float stagePoolBoost = 0.11 * exp( -pow( ( pXZ.y + 2.2 ) * 0.44, 2.0 ) ) * exp( -pow( ( pXZ.x - 1.2 ) * 0.22, 2.0 ) );
+      float gutterBoost = 0.08 * smoothstep( 4.4, 7.2, abs( pXZ.x ) ) * outerFade;
+      float pHeight = ( pField + stagePoolBoost + gutterBoost ) * ( 0.42 + 0.58 * centerDry ) * outerFade;
 
-      float gDampMask = smoothstep( 0.40, 0.515, pHeight );
-      float gPuddleMask = smoothstep( 0.515, 0.548, pHeight );
-      float gPuddleRim = smoothstep( 0.502, 0.522, pHeight ) * ( 1.0 - smoothstep( 0.528, 0.556, pHeight ) );
+      float gDampMask = smoothstep( 0.40, 0.525, pHeight );
+      float gPuddleMask = smoothstep( 0.525, 0.562, pHeight );
+      float gPuddleRim = smoothstep( 0.512, 0.530, pHeight ) * ( 1.0 - smoothstep( 0.536, 0.565, pHeight ) );
 
-      float wetDarken = mix( 1.0, 0.66, gDampMask );
-      wetDarken = mix( wetDarken, 0.34, gPuddleMask );
-      vec3 wetAlbedo = diffuseColor.rgb * wetDarken;
-      float wetLum = dot( wetAlbedo, vec3( 0.299, 0.587, 0.114 ) );
-      diffuseColor.rgb = mix( diffuseColor.rgb, mix( vec3( wetLum ), wetAlbedo, 1.24 ), gDampMask );`
+      // Subtle architectural concrete expansion joints & sleek inlaid ring perimeter
+      vec2 tileGrid = abs( fract( pXZ * 0.25 + 0.5 ) - 0.5 );
+      float jointLine = 1.0 - smoothstep( 0.004, 0.011, min( tileGrid.x, tileGrid.y ) );
+      diffuseColor.rgb *= ( 1.0 - jointLine * 0.26 * ( 1.0 - gPuddleMask * 0.8 ) );
+
+      float ringEdge = exp( -pow( ( dialDist - 5.35 ) * 22.0, 2.0 ) ) * 0.22;
+      diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.16, 0.52, 0.64 ), ringEdge );
+
+      // Rich dark Berlin club concrete base + cool slate wet darkening
+      float wetDarken = mix( 1.0, 0.64, gDampMask );
+      wetDarken = mix( wetDarken, 0.36, gPuddleMask );
+      diffuseColor.rgb *= wetDarken;`
     );
+
+    if (material.isMeshStandardMaterial) {
+      shader.fragmentShader = shader.fragmentShader.replace(
+        '#include <roughnessmap_fragment>',
+        `#include <roughnessmap_fragment>
+        roughnessFactor = mix( roughnessFactor, 0.26, gDampMask * 0.78 );
+        roughnessFactor = mix( roughnessFactor, 0.07, gPuddleMask );`
+      );
+    }
 
     shader.fragmentShader = shader.fragmentShader.replace(
       '#include <normal_fragment_maps>',
       `vec3 puddleFlatNormal = normal;
       #include <normal_fragment_maps>
-      normal = normalize( mix( normal, puddleFlatNormal, gPuddleMask * 0.94 ) );`
+      normal = normalize( mix( normal, puddleFlatNormal, gPuddleMask * 0.92 ) );`
     );
 
     shader.fragmentShader = shader.fragmentShader.replace(
       '#include <aomap_fragment>',
       `#include <aomap_fragment>
       #ifdef USE_AOMAP
-      reflectedLight.directDiffuse *= ( ambientOcclusion * 0.65 + 0.35 );
+      reflectedLight.directDiffuse *= ( ambientOcclusion * 0.55 + 0.45 );
       #endif`
     );
 
@@ -1615,64 +1782,40 @@ export function applyWetAsphaltPuddleShader(material, sharedUniforms = null) {
         vec2 fromStage = pXZ - vec2( 2.35, -5.6 );
         float stageDist = length( fromStage );
         vec2 stageDir = fromStage / max( stageDist, 0.001 );
-        float ripplePhase = stageDist * 7.2 - uPuddleTime * 9.0;
+        float ripplePhase = stageDist * 7.2 - uPuddleTime * 8.5;
         float rippleWave = cos( ripplePhase ) * exp( -stageDist * 0.12 );
-        float rippleAmp = ( 0.009 + uPuddleBass * 0.024 + uPuddleBeatPulse * 0.028 + uPuddleFever * 0.024 ) * motionScale;
+        float rippleAmp = ( 0.006 + uPuddleBass * 0.018 + uPuddleBeatPulse * 0.020 + uPuddleFever * 0.018 ) * motionScale;
 
-        float microA = sin( pXZ.x * 10.5 + uPuddleTime * 3.1 ) * cos( pXZ.y * 9.3 - uPuddleTime * 2.6 );
-        float microB = cos( pXZ.x * 7.8 - uPuddleTime * 2.2 ) * sin( pXZ.y * 11.1 + uPuddleTime * 3.4 );
-        vec2 rippleGrad = stageDir * rippleWave * rippleAmp + vec2( microA, microB ) * ( 0.005 * motionScale );
+        float microA = sin( pXZ.x * 10.5 + uPuddleTime * 2.8 ) * cos( pXZ.y * 9.3 - uPuddleTime * 2.3 );
+        vec2 rippleGrad = stageDir * rippleWave * rippleAmp + vec2( microA, -microA ) * ( 0.003 * motionScale );
 
         vec3 pN = normalize( vec3( rippleGrad.x, 1.0, rippleGrad.y ) );
         float NdotV = max( dot( pN, pV ), 0.0 );
         float schlick = 0.04 + 0.96 * pow( 1.0 - NdotV, 4.2 );
-        float fresnel = mix( 0.24, 0.96, schlick );
-
+        float fresnel = mix( 0.18, 0.88, schlick );
         vec3 pR = reflect( -pV, pN );
 
-        // Linear-space deep midnight sky + moody neon horizon reflection (rich obsidian-indigo, zero milky washout)
         float skyElev = clamp( pR.y, 0.0, 1.0 );
-        vec3 skyZenith = vec3( 0.004, 0.008, 0.026 );
-        vec3 skyHorizon = mix( vec3( 0.016, 0.014, 0.048 ), mix( uPuddleStrobeColorA, uPuddleStrobeColorB, 0.5 ) * 0.10, 0.34 + 0.32 * uPuddleBeatPulse );
-        vec3 skyRefl = mix( skyHorizon, skyZenith, pow( skyElev, 0.50 ) );
+        vec3 skyRefl = mix( vec3( 0.012, 0.016, 0.036 ), vec3( 0.003, 0.005, 0.016 ), pow( skyElev, 0.55 ) );
 
-        float starNoise = puddleHash( floor( pR.xz * 38.0 / max( pR.y + 0.25, 0.25 ) ) );
-        skyRefl += vec3( 0.45, 0.65, 1.0 ) * smoothstep( 0.988, 0.999, starNoise ) * 0.28 * skyElev;
-
-        float pulseBoost = ( 0.90 + 0.85 * uPuddleBeatPulse + 0.65 * uPuddleFever ) * uPuddleStrobeIntensity;
-        vec3 feverGold = vec3( 1.0, 0.72, 0.08 );
-        vec3 colA = mix( uPuddleStrobeColorA, feverGold, uPuddleFever * 0.32 );
-        vec3 colB = mix( uPuddleStrobeColorB, vec3( 1.0, 0.08, 0.52 ), uPuddleFever * 0.40 );
+        float pulseBoost = ( 0.72 + 0.55 * uPuddleBeatPulse + 0.45 * uPuddleFever ) * min( 1.35, uPuddleStrobeIntensity );
+        vec3 goldStage = vec3( 1.0, 0.76, 0.22 );
+        vec3 cyanStage = vec3( 0.14, 0.88, 1.0 );
+        vec3 colA = mix( goldStage, uPuddleStrobeColorA, 0.35 );
+        vec3 colB = mix( cyanStage, uPuddleStrobeColorB, 0.45 );
 
         vec3 neonRefl = vec3( 0.0 );
-        neonRefl += puddleLightReflect( vPuddleWorldPos, pR, vec3(  2.4, 5.2, -3.8 ), colA, 2.20 * pulseBoost, 22.0 );
-        neonRefl += puddleLightReflect( vPuddleWorldPos, pR, vec3( -1.5, 4.2, -3.5 ), colB, 2.00 * pulseBoost, 22.0 );
-        neonRefl += puddleLightReflect( vPuddleWorldPos, pR, vec3(  2.2, 5.8, -5.2 ), mix( colA, colB, 0.5 ), 1.40 * pulseBoost, 14.0 );
+        neonRefl += puddleLightReflect( vPuddleWorldPos, pR, vec3(  2.35, 3.2, -4.4 ), goldStage, 1.55 * pulseBoost, 24.0 );
+        neonRefl += puddleLightReflect( vPuddleWorldPos, pR, vec3( -1.8,  4.8, -5.2 ), colB, 1.45 * pulseBoost, 22.0 );
+        neonRefl += puddleLightReflect( vPuddleWorldPos, pR, vec3(  6.5,  4.8, -3.5 ), colA, 1.25 * pulseBoost, 22.0 );
+        neonRefl += puddleLightReflect( vPuddleWorldPos, pR, vec3(  9.0,  5.8,  2.0 ), cyanStage, 0.95, 20.0 );
 
-        float sweepX1 = sin( uPuddleTime * 1.15 * motionScale ) * 4.4;
-        float sweepX2 = cos( uPuddleTime * 0.92 * motionScale + 1.4 ) * 4.6;
-        neonRefl += puddleLightReflect( vPuddleWorldPos, pR, vec3( sweepX1, 3.6, -1.8 ), colA, ( 0.85 + 1.05 * uPuddleBeatPulse ) * pulseBoost, 28.0 );
-        neonRefl += puddleLightReflect( vPuddleWorldPos, pR, vec3( sweepX2, 3.4, -1.2 ), colB, ( 0.85 + 1.05 * uPuddleBeatPulse ) * pulseBoost, 28.0 );
+        vec3 dampSheen = ( skyRefl * 0.22 + neonRefl * 0.18 ) * ( gDampMask - gPuddleMask ) * ( 0.22 + 0.38 * schlick );
+        vec3 mirrorCol = skyRefl + neonRefl * 0.80;
+        vec3 rimHighlight = mix( colB, goldStage, 0.40 ) * gPuddleRim * ( 0.025 + 0.035 * uPuddleBeatPulse );
 
-        vec3 amberCol = vec3( 1.0, 0.56, 0.10 );
-        neonRefl += puddleLightReflect( vPuddleWorldPos, pR, vec3( -6.5, 4.7, -4.6 ), amberCol, 1.15, 24.0 );
-        neonRefl += puddleLightReflect( vPuddleWorldPos, pR, vec3(  7.4, 4.7, -3.6 ), amberCol, 1.15, 24.0 );
-        neonRefl += puddleLightReflect( vPuddleWorldPos, pR, vec3( -6.6, 4.7,  5.8 ), amberCol, 1.05, 24.0 );
-        neonRefl += puddleLightReflect( vPuddleWorldPos, pR, vec3(  6.6, 4.7,  5.8 ), amberCol, 1.05, 24.0 );
-        neonRefl += puddleLightReflect( vPuddleWorldPos, pR, vec3(  9.0, 5.8,  2.0 ), vec3( 0.04, 0.78, 1.0 ), 1.35, 20.0 );
-        neonRefl += puddleLightReflect( vPuddleWorldPos, pR, vec3(  9.0, 6.8,  2.0 ), vec3( 1.0, 0.05, 0.36 ), 1.35, 20.0 );
-
-        // Beat-reactive strobe pulse wave gliding across mirror puddles
-        float beatWave = exp( -pow( mod( stageDist * 0.42 - uPuddleTime * 1.85 * motionScale, 5.5 ) - 1.2, 2.0 ) * 2.8 );
-        vec3 beatSheen = mix( colB, colA, 0.5 + 0.5 * sin( pXZ.x * 0.45 + uPuddleTime * 2.0 ) )
-          * ( uPuddleBeatPulse * 0.14 + uPuddleFever * 0.12 ) * ( 0.35 + 0.65 * beatWave ) * uPuddleStrobeIntensity;
-
-        vec3 dampSheen = ( skyRefl * 0.25 + neonRefl * 0.16 ) * ( gDampMask - gPuddleMask ) * ( 0.16 + 0.36 * schlick );
-        vec3 mirrorCol = skyRefl + neonRefl * 0.85 + beatSheen;
-        vec3 rimHighlight = mix( colB, vec3( 0.55, 0.75, 1.0 ), 0.50 ) * gPuddleRim * ( 0.035 + 0.055 * uPuddleBeatPulse );
-
-        outgoingLight = mix( outgoingLight, mirrorCol, gPuddleMask * fresnel * 0.72 );
-        outgoingLight += dampSheen + rimHighlight + ( neonRefl * 0.42 + beatSheen * 0.40 ) * gPuddleMask * ( 0.45 + 0.55 * fresnel );
+        outgoingLight = mix( outgoingLight, mirrorCol, gPuddleMask * fresnel * 0.58 );
+        outgoingLight += dampSheen + rimHighlight + neonRefl * 0.36 * gPuddleMask * ( 0.42 + 0.58 * fresnel );
       }
       #include <opaque_fragment>`
     );
@@ -1717,13 +1860,14 @@ export function buildArenaEnvironment(scene) {
   );
   scene.add(stars);
 
-  // 2. Left & Right "BOOMBOX BATTLE" Stage Signs
+  // 2. Left & Right "BOOMBOX BATTLE" Stage Signs (Cleared Wide of Twin Stage PA Towers)
   const bannerTex = createBattleBannerTexture();
+  const bannerFrameMat = createBrushedMetalMaterial({ color: 0x3c4352, repeatX: 1, repeatY: 1, metalness: 0.82, roughness: 0.42 });
   [
-    { pos: [-2.8, 2.25, -5.8], rotY: 0.25 },
-    { pos: [7.5, 2.25, -4.8], rotY: -0.35 }
+    { pos: [-4.2, 2.75, -6.5], rotY: 0.28 },
+    { pos: [8.4, 2.75, -4.6], rotY: -0.42 }
   ].forEach(({ pos, rotY }) => {
-    const bMesh = createHiFiMesh(new THREE.BoxGeometry(2.1, 1.05, 0.14), 0x1c1836, 0.04);
+    const bMesh = new THREE.Mesh(new THREE.BoxGeometry(2.1, 1.05, 0.14), bannerFrameMat);
     bMesh.position.set(...pos);
     bMesh.rotation.y = rotY;
     const face = new THREE.Mesh(
@@ -1791,137 +1935,133 @@ export function buildArenaEnvironment(scene) {
   // 7. Upgraded Dual-Color Clamped Power Cables (Yellow & Cyan at y = 0.035m)
   buildClampedPowerCables(scene);
 
-  // 8. Overhead Crisscrossing Festival String Lights (West-East & North-South)
+  // 8. Overhead Industrial Festival Rigging Cables & Warm-Gold / Cyan Edison Club Festoons
   const stringCoords = [
-    [new THREE.Vector3(-8.2, 5.4, -2.5), new THREE.Vector3(0, 5.8, -0.5), new THREE.Vector3(8.2, 5.4, 0.5)],
-    [new THREE.Vector3(0, 5.8, -4.5), new THREE.Vector3(0, 5.7, 1.5), new THREE.Vector3(0, 5.9, 7.8)]
+    [new THREE.Vector3(-8.2, 6.2, -2.5), new THREE.Vector3(0, 6.5, -0.5), new THREE.Vector3(8.2, 6.2, 0.5)],
+    [new THREE.Vector3(0, 6.5, -4.5), new THREE.Vector3(0, 6.4, 1.5), new THREE.Vector3(0, 6.6, 7.8)]
   ];
+  const festoonGoldMat = new THREE.MeshStandardMaterial({
+    color: 0xffd666,
+    emissive: 0xffb830,
+    emissiveIntensity: 1.35,
+    roughness: 0.18
+  });
+  const festoonCyanMat = new THREE.MeshStandardMaterial({
+    color: 0x3ceeff,
+    emissive: 0x18d8ff,
+    emissiveIntensity: 1.25,
+    roughness: 0.18
+  });
   stringCoords.forEach((pts) => {
     const curve = new THREE.CatmullRomCurve3(pts);
-    const wireGeo = new THREE.TubeGeometry(curve, 20, 0.02, 6, false);
-    perimeterPropsGroup.add(new THREE.Mesh(wireGeo, new THREE.MeshBasicMaterial({ color: 0x09080c })));
+    const wireGeo = new THREE.TubeGeometry(curve, 20, 0.016, 6, false);
+    perimeterPropsGroup.add(new THREE.Mesh(wireGeo, new THREE.MeshBasicMaterial({ color: 0x141720 })));
     for (let i = 1; i <= 8; i++) {
       const pt = curve.getPoint(i / 9);
       const bulb = new THREE.Mesh(
-        new THREE.SphereGeometry(0.09, 10, 10),
-        new THREE.MeshBasicMaterial({ color: i % 2 === 0 ? 0xffe566 : 0x52f2ff })
+        new THREE.SphereGeometry(0.068, 10, 10),
+        i % 2 === 0 ? festoonGoldMat : festoonCyanMat
       );
       bulb.position.copy(pt);
       bulb.position.y -= 0.08;
       perimeterPropsGroup.add(bulb);
-
-      // Hanging triangular block-party festival pennant flags
-      const flagGeo = new THREE.ConeGeometry(0.14, 0.30, 3);
-      flagGeo.rotateX(Math.PI);
-      const flag = new THREE.Mesh(
-        flagGeo,
-        new THREE.MeshBasicMaterial({ color: i % 3 === 0 ? 0xff2a48 : (i % 3 === 1 ? 0xffd13b : 0x24e5ff) })
-      );
-      flag.position.copy(pt);
-      flag.position.y -= 0.22;
-      perimeterPropsGroup.add(flag);
     }
   });
 
-  // 8B. 4 Urban Cast-Iron Street Lamp Posts with Glowing Warm Amber Lantern Globes
-  [
-    [-6.5, 0, -4.6],
-    [7.4,  0, -3.6],
-    [-6.6, 0,  5.8],
-    [6.6,  0,  5.8]
-  ].forEach(([lx, ly, lz]) => {
-    const lampGroup = new THREE.Group();
-    lampGroup.position.set(lx, ly, lz);
-    perimeterPropsGroup.add(lampGroup);
-
-    const basePedestal = createHiFiMesh(new THREE.CylinderGeometry(0.18, 0.26, 0.65, 10), 0x1a1d28, 0.04);
-    basePedestal.position.y = 0.325;
-    lampGroup.add(basePedestal);
-
-    const pole = createHiFiMesh(new THREE.CylinderGeometry(0.06, 0.09, 4.4, 10), 0x222634, 0.035);
-    pole.position.y = 2.52;
-    lampGroup.add(pole);
-
-    const crossArm = createHiFiMesh(new THREE.BoxGeometry(0.85, 0.08, 0.08), 0x222634, 0.03);
-    crossArm.position.y = 4.55;
-    lampGroup.add(crossArm);
-
-    [-0.36, 0.36].forEach((gx) => {
-      const globe = new THREE.Mesh(
-        new THREE.SphereGeometry(0.18, 12, 12),
-        new THREE.MeshBasicMaterial({ color: 0xffe478 })
-      );
-      globe.position.set(gx, 4.72, 0);
-      lampGroup.add(globe);
+  // 8B. 4 Perimeter Sculpted Blender 4.5 `kronos_truss_speaker_tower.glb` PA & Lighting Towers
+  // Framing the Fight Arena Perimeter (6 total PA Truss Towers with the 2 Hero Stage-Flank Towers!)
+  const perimeterTrussConfigs = [
+    { name: 'arena_truss_nw', position: [-5.65, 0, -6.15], target: [0.5, 0, 1.2], scale: 0.90, beamColorHex: 0xffcf40, phaseOffset: 0.9 },
+    { name: 'arena_truss_ne', position: [ 7.85, 0, -0.75], target: [0.0, 0, 1.5], scale: 0.90, beamColorHex: 0x24e5ff, phaseOffset: 1.8 },
+    { name: 'arena_truss_se', position: [ 7.95, 0,  6.25], target: [0.2, 0, 0.5], scale: 0.88, beamColorHex: 0xffcf40, phaseOffset: 3.1 },
+    { name: 'arena_truss_sw', position: [-4.65, 0,  9.55], target: [0.4, 0, 0.2], scale: 0.90, beamColorHex: 0x24e5ff, phaseOffset: 4.3 }
+  ];
+  const perimeterTrussTowers = perimeterTrussConfigs.map((cfg) => {
+    const rotY = Math.atan2(cfg.target[0] - cfg.position[0], cfg.target[2] - cfg.position[2]);
+    const inst = createKronosTrussTowerInstance({
+      name: cfg.name,
+      position: cfg.position,
+      rotationY: rotY,
+      scale: cfg.scale,
+      beamColorHex: cfg.beamColorHex,
+      phaseOffset: cfg.phaseOffset,
+      beamIntensity: 0.13,
+      castShadow: false
     });
+    scene.add(inst.group);
+    return inst;
   });
 
   mergeStaticGroupMeshes(perimeterPropsGroup);
 
-  // 9. Update Arena Floor Mesh with Weathered Asphalt & Graffiti Texture + Bump Map + Baked AO & LightMap + Wet Street Puddle Shader
-  const asphaltTex = createWeatheredAsphaltArenaTexture();
-  const courtBump = createCourtAsphaltBumpMap();
+  // 9. Upgrade Arena Floor Mesh to Crisp Dark Slate Berlin Club Concrete PBR + Wet Sheen Reflections
   const bakedAOTex = createBakedArenaAOMapTexture();
-  const bakedLightMapTex = createBakedArenaLightMapTexture();
   const puddleUniforms = getSharedArenaPuddleUniforms();
+
+  const clubFloorMat = createClubConcreteMaterial({
+    color: 0x3b4252,
+    repeatX: 16,
+    repeatY: 16,
+    roughness: 0.68,
+    metalness: 0.14,
+    normalScale: 0.62,
+    envMapIntensity: 1.45,
+    aoMap: bakedAOTex,
+    aoMapIntensity: 0.68,
+    unique: true
+  });
+  applyWetAsphaltPuddleShader(clubFloorMat, puddleUniforms);
 
   scene.traverse((obj) => {
     if (obj.geometry && obj.geometry.type === 'CircleGeometry' && obj.geometry.parameters && obj.geometry.parameters.radius >= 20) {
-      if (obj.material) {
-        obj.material.map = asphaltTex;
-        obj.material.bumpMap = courtBump;
-        obj.material.bumpScale = 0.04;
-        assignPlanarUV2(obj.geometry, null, 'xz');
-        obj.material.aoMap = bakedAOTex;
-        obj.material.aoMapIntensity = 1.0;
-        obj.material.lightMap = bakedLightMapTex;
-        obj.material.lightMapIntensity = 1.0;
-        applyWetAsphaltPuddleShader(obj.material, puddleUniforms);
-        obj.receiveShadow = true;
-      }
+      assignPlanarUV2(obj.geometry, null, 'xz');
+      obj.material = clubFloorMat;
+      obj.receiveShadow = true;
     }
   });
 
-  if (typeof window !== 'undefined' && window.floorMesh && window.floorMesh.material) {
-    window.floorMesh.material.map = asphaltTex;
-    window.floorMesh.material.bumpMap = courtBump;
-    window.floorMesh.material.bumpScale = 0.04;
-    window.floorMesh.material.aoMap = bakedAOTex;
-    window.floorMesh.material.aoMapIntensity = 1.0;
-    window.floorMesh.material.lightMap = bakedLightMapTex;
-    window.floorMesh.material.lightMapIntensity = 1.0;
+  if (typeof window !== 'undefined' && window.floorMesh) {
     if (window.floorMesh.geometry && !window.floorMesh.geometry.attributes.uv2) {
       assignPlanarUV2(window.floorMesh.geometry, null, 'xz');
     }
-    applyWetAsphaltPuddleShader(window.floorMesh.material, puddleUniforms);
+    window.floorMesh.material = clubFloorMat;
+    window.floorMesh.receiveShadow = true;
+  }
+
+  function updatePuddlesAndTowers(elapsed, beatPulse = 0, bass = 0, strobeColorA = null, strobeColorB = null, strobeIntensity = 1.0, feverRatio = 0, reducedMotion = false) {
+    updateArenaPuddles(elapsed, beatPulse, bass, strobeColorA, strobeColorB, strobeIntensity, feverRatio, reducedMotion);
+    for (let i = 0; i < perimeterTrussTowers.length; i++) {
+      perimeterTrussTowers[i].update(elapsed, beatPulse, bass, strobeColorA, strobeColorB, strobeIntensity, feverRatio, reducedMotion);
+    }
   }
 
   return {
-    updatePuddles: updateArenaPuddles,
-    puddleUniforms
+    updatePuddles: updatePuddlesAndTowers,
+    puddleUniforms,
+    perimeterTrussTowers
   };
 }
 
 /**
- * Procedural Courtyard Cypher Floor with baked asphalt, bump, AO, lightMap, and wet street-puddle reflections
+ * Procedural Courtyard Cypher Floor with Berlin Club Concrete PBR, baked AO, and wet sheen reflections
  */
 export function buildCourtyardFloor(scene) {
-  const asphaltTex = createWeatheredAsphaltArenaTexture();
-  const courtBump = createCourtAsphaltBumpMap();
   const bakedAOTex = createBakedArenaAOMapTexture();
-  const bakedLightMapTex = createBakedArenaLightMapTexture();
 
   const floorGeom = new THREE.CircleGeometry(42, 64);
   assignPlanarUV2(floorGeom, null, 'xz');
 
-  const floorMat = new THREE.MeshToonMaterial({
-    map: asphaltTex,
-    bumpMap: courtBump,
-    bumpScale: 0.04,
+  const floorMat = createClubConcreteMaterial({
+    color: 0x3b4252,
+    repeatX: 16,
+    repeatY: 16,
+    roughness: 0.68,
+    metalness: 0.14,
+    normalScale: 0.62,
+    envMapIntensity: 1.45,
     aoMap: bakedAOTex,
-    aoMapIntensity: 1.0,
-    lightMap: bakedLightMapTex,
-    lightMapIntensity: 1.0
+    aoMapIntensity: 0.68,
+    unique: true
   });
 
   applyWetAsphaltPuddleShader(floorMat, getSharedArenaPuddleUniforms());

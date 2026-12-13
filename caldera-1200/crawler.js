@@ -1,65 +1,15 @@
 // caldera-1200/crawler.js
-// Zero-Blender Procedural 6x6 Articulated Volcanic Expedition Crawler (< 30 draw calls)
-// Beveled ExtrudeGeometry armored cabin, LatheGeometry 6 deeply treaded beadlock wheels,
-// individually articulating wishbone suspension & coil-overs, TubeGeometry exo-rack,
-// pressurized Cryo-Foam turret cannon + custom GLSL jet, glowing rear thermal vents,
-// and synchronized 6-wheel Voronoi terrain physics coupled to VolcanicTerrainSystem.
+// Blender 4.5 6x6 Articulated Volcanic Expedition Rover (`caldera_rover.glb`)
+// Replaces procedural boxy chassis/wheels with Cycles-verified 10.7K-tri GLB featuring
+// 6 axle-centered wheel nodes (`Wheel_0..5`) with speed-synced rolling spin, independent
+// Voronoi terrain suspension articulation, Ackermann + rear counter-steer, weathered rust-steel
+// & brushed-titanium PBR maps (`flipY = false`), roof Cryo-Foam jet cannon & headlight cones!
 
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 function clamp(v, lo, hi) {
   return v < lo ? lo : v > hi ? hi : v;
-}
-
-// Normalizes geometry attributes (non-indexed, position + normal only) so mergeGeometries never fails
-function prepGeo(geo, transformMatrix = null) {
-  let g = geo.index ? geo.toNonIndexed() : geo.clone();
-  if (transformMatrix) g.applyMatrix4(transformMatrix);
-  if (!g.attributes.normal) g.computeVertexNormals();
-  // Strip extra attributes (uv, tangent, etc.) so all merged parts match cleanly
-  for (const key of Object.keys(g.attributes)) {
-    if (key !== 'position' && key !== 'normal') {
-      g.deleteAttribute(key);
-    }
-  }
-  return g;
-}
-
-function safeMerge(list) {
-  const merged = mergeGeometries(list, false);
-  for (const g of list) g.dispose();
-  return merged;
-}
-
-function makeTransform(px = 0, py = 0, pz = 0, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) {
-  const m = new THREE.Matrix4();
-  const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz, 'XYZ'));
-  m.compose(new THREE.Vector3(px, py, pz), q, new THREE.Vector3(sx, sy, sz));
-  return m;
-}
-
-// Builds a chamfered horizontal-profile ExtrudeGeometry centered on X (side silhouette extruded along width)
-function makeSideExtrude(pts, width, bevelSize = 0.08, bevelThickness = 0.08) {
-  const shape = new THREE.Shape();
-  shape.moveTo(pts[0][0], pts[0][1]);
-  for (let i = 1; i < pts.length; i++) {
-    shape.lineTo(pts[i][0], pts[i][1]);
-  }
-  shape.closePath();
-
-  const geo = new THREE.ExtrudeGeometry(shape, {
-    depth: width,
-    bevelEnabled: true,
-    bevelSegments: 2,
-    steps: 1,
-    bevelSize,
-    bevelThickness,
-  });
-  // Shape is in (Z, Y) -> rotate so shape X maps to +Z (forward) and extrusion depth centers on X
-  geo.translate(0, 0, -width * 0.5);
-  geo.rotateY(-Math.PI * 0.5);
-  return geo;
 }
 
 // Pressurized Cryo-Foam Jet Stream Shader (tapered turbulent blue-white liquid nitrogen spray!)
@@ -72,7 +22,6 @@ uniform float uTime;
 void main() {
   vUv = uv;
   vec3 pos = position;
-  // High-pressure radial flutter along jet length
   float flutter = sin(uv.y * 28.0 - uTime * 42.0) * 0.065 * uv.y;
   float flutter2 = cos(uv.y * 19.0 - uTime * 31.0 + pos.x * 5.0) * 0.055 * uv.y;
   pos.x += flutter;
@@ -121,19 +70,6 @@ void main() {
 `;
 
 // Volumetric Headlight Shaft Shader
-const BEAM_FRAG = /* glsl */ `
-precision highp float;
-varying vec2 vUv;
-varying vec3 vNormal;
-varying vec3 vViewDir;
-void main() {
-  float edge = pow(abs(dot(normalize(vNormal), normalize(vViewDir))), 1.6);
-  float fade = smoothstep(0.0, 0.14, vUv.y) * pow(1.0 - vUv.y, 1.85);
-  vec3 col = vec3(1.15, 1.35, 1.65) * edge * fade * 0.24;
-  gl_FragColor = vec4(col, edge * fade * 0.22);
-}
-`;
-
 const BEAM_VERT = /* glsl */ `
 varying vec2 vUv;
 varying vec3 vNormal;
@@ -147,18 +83,33 @@ void main() {
 }
 `;
 
+const BEAM_FRAG = /* glsl */ `
+precision highp float;
+varying vec2 vUv;
+varying vec3 vNormal;
+varying vec3 vViewDir;
+void main() {
+  float edge = pow(abs(dot(normalize(vNormal), normalize(vViewDir))), 1.6);
+  float fade = smoothstep(0.0, 0.14, vUv.y) * pow(1.0 - vUv.y, 1.85);
+  vec3 col = vec3(1.15, 1.35, 1.65) * edge * fade * 0.24;
+  gl_FragColor = vec4(col, edge * fade * 0.22);
+}
+`;
+
 // 6-Wheel Layout (Z+ is vehicle forward! X+ is vehicle left, X- is right in local space)
+// Matches caldera_rover.glb Wheel_0..5 (rotated PI around Y, scaled 1.14x) 1-to-1!
 export const WHEEL_LAYOUT = [
-  { name: 'FL', x: 1.54, z: 1.92, steer: 1.0 },
-  { name: 'FR', x: -1.54, z: 1.92, steer: 1.0 },
-  { name: 'ML', x: 1.54, z: 0.02, steer: 0.0 },
-  { name: 'MR', x: -1.54, z: 0.02, steer: 0.0 },
-  { name: 'RL', x: 1.54, z: -1.86, steer: -0.32 },
-  { name: 'RR', x: -1.54, z: -1.86, steer: -0.32 },
+  { name: 'FL', x: 1.55, z: 1.96, steer: 1.0 },
+  { name: 'FR', x: -1.55, z: 1.96, steer: 1.0 },
+  { name: 'ML', x: 1.55, z: 0.02, steer: 0.0 },
+  { name: 'MR', x: -1.55, z: 0.02, steer: 0.0 },
+  { name: 'RL', x: 1.55, z: -1.91, steer: -0.32 },
+  { name: 'RR', x: -1.55, z: -1.91, steer: -0.32 },
 ];
 
-export const WHEEL_RADIUS = 0.72;
-export const REST_SUSPENSION_Y = 0.72;
+const ROVER_GLB_SCALE = 1.14;
+export const WHEEL_RADIUS = 0.565 * ROVER_GLB_SCALE; // 0.644m true wheel radius on scaled GLB
+export const REST_SUSPENSION_Y = WHEEL_RADIUS;
 
 export class ExpeditionCrawler {
   constructor(scene) {
@@ -192,6 +143,7 @@ export class ExpeditionCrawler {
     this.peakTempC = 420;
     this.coresLoaded = 0;
     this.shakeImpulse = 0.0;
+    this._isCabView = false;
 
     // Per-wheel dynamic state
     this.wheelStates = WHEEL_LAYOUT.map((w) => ({
@@ -205,400 +157,213 @@ export class ExpeditionCrawler {
       collapse: 0.0,
     }));
 
+    // Rigged GLB wheel nodes populated on load (`Wheel_0..5`)
+    this.glbWheels = [];
+    this.roverGlassMeshes = [];
+    this.matLightbar = null;
+    this.loadedTextures = [];
+
     // Scratch vectors (zero GC during physics loop!)
     this._fwd = new THREE.Vector3();
     this._right = new THREE.Vector3();
     this._up = new THREE.Vector3(0, 1, 0);
-    this._zAxis = new THREE.Vector3(0, 0, 1);
     this._tmpA = new THREE.Vector3();
-    this._tmpB = new THREE.Vector3();
     this._tmpSample = {};
-    this._quat = new THREE.Quaternion();
     this._euler = new THREE.Euler(0, 0, 0, 'YXZ');
 
     this._buildMaterials();
-    this._buildChassisAndCab();
+    this._loadRoverGLB();
+    this._buildCoreCanisters();
     this._buildCryoTurret();
-    this._buildWheelsAndSuspension();
     this._buildHeadlightBeams();
     this._syncVisualTransform();
   }
 
   _buildMaterials() {
-    // Charcoal-titanium armored plating (catches orange underside PMREM glow!)
-    this.matArmor = new THREE.MeshStandardMaterial({
-      color: 0x1e232b,
-      metalness: 0.62,
-      roughness: 0.34,
-    });
-    // Volcanic expedition safety-orange accent armor
-    this.matAccent = new THREE.MeshPhysicalMaterial({
-      color: 0xd94518,
-      metalness: 0.28,
-      roughness: 0.28,
-      clearcoat: 0.72,
-      clearcoatRoughness: 0.22,
-    });
-    // Brushed titanium exo-rack, suspension wishbones & beadlock rings
     this.matSteel = new THREE.MeshStandardMaterial({
-      color: 0x626b78,
+      color: 0x5d6673,
       metalness: 0.86,
-      roughness: 0.26,
+      roughness: 0.28,
     });
-    // Heavy vulcanized off-road tire rubber
-    this.matRubber = new THREE.MeshStandardMaterial({
-      color: 0x141518,
-      metalness: 0.08,
-      roughness: 0.82,
-    });
-    // Tinted panoramic armored windshield glass
-    this.matGlass = new THREE.MeshPhysicalMaterial({
-      color: 0x0b1a28,
-      metalness: 0.15,
-      roughness: 0.06,
-      clearcoat: 1.0,
-      reflectivity: 1.0,
-      transparent: true,
-      opacity: 0.82,
-    });
-    // Cool-white 6500K LED roof lightbar & headlights (crisp selective HDR without white blowout)
-    this.matHeadlight = new THREE.MeshStandardMaterial({
-      color: 0xffffff,
-      emissive: new THREE.Color(1.55, 1.72, 1.98),
-      emissiveIntensity: 1.0,
-      roughness: 0.1,
-    });
-    // Glowing rear thermal vents (pulses with throttle & diff-lock heat without blowing out louver detail)
-    this.matRearVent = new THREE.MeshStandardMaterial({
-      color: 0x1a0603,
-      emissive: new THREE.Color(1.65, 0.38, 0.06),
-      emissiveIntensity: 0.68,
-      roughness: 0.35,
-    });
-    // Crimson rear brake/taillight strips
-    this.matTaillight = new THREE.MeshStandardMaterial({
-      color: 0x3a0404,
-      emissive: new THREE.Color(1.85, 0.12, 0.05),
-      emissiveIntensity: 0.90,
-      roughness: 0.22,
-    });
-    // Pressurized Cryo-Foam turret cyan pressure indicator
     this.matCryoGlow = new THREE.MeshStandardMaterial({
       color: 0x14384a,
       emissive: new THREE.Color(0.35, 1.75, 2.55),
       emissiveIntensity: 1.0,
       roughness: 0.18,
     });
-    // Cockpit warm-teal dash glow (visible through windshield + Cab Cam!)
-    this.matDashGlow = new THREE.MeshStandardMaterial({
-      color: 0x0b161c,
-      emissive: new THREE.Color(0.32, 1.45, 1.75),
-      emissiveIntensity: 0.9,
-      roughness: 0.3,
-    });
   }
 
-  _buildChassisAndCab() {
-    const armorParts = [];
-    const accentParts = [];
-    const steelParts = [];
-    const glassParts = [];
-    const headParts = [];
-    const ventParts = [];
-    const tailParts = [];
+  _loadRoverGLB() {
+    // Rotate GLB 180 deg around Y so GLB forward (-Z) aligns with crawler chassis forward (+Z)!
+    this.roverGroup = new THREE.Group();
+    this.roverGroup.rotation.y = Math.PI;
+    this.roverGroup.scale.setScalar(ROVER_GLB_SCALE);
+    this.chassis.add(this.roverGroup);
 
-    // 1. Lower Armored Skid-Plate Tub (angled front rock-crawler approach & rear departure)
-    const tubPts = [
-      [-2.75, 0.78],
-      [-2.35, 0.42],
-      [2.45, 0.42],
-      [2.95, 0.85],
-      [2.88, 1.28],
-      [-2.72, 1.28],
-    ];
-    armorParts.push(prepGeo(makeSideExtrude(tubPts, 2.02, 0.08, 0.08)));
-
-    // 2. Main Faceted Armored Expedition Cabin (raked forward windshield + sloped armored rear spine)
-    const cabPts = [
-      [-2.58, 1.22],
-      [2.56, 1.22],
-      [2.72, 1.48],
-      [1.92, 1.68],
-      [1.15, 2.42],
-      [-0.78, 2.46],
-      [-1.18, 2.02],
-      [-2.56, 1.88],
-    ];
-    armorParts.push(prepGeo(makeSideExtrude(cabPts, 1.88, 0.09, 0.09)));
-
-    // 3. Safety-Orange Expedition Side Armor Fairings + Hood Cowling + Wheel Arch Flares
-    const hoodPts = [
-      [1.35, 1.56],
-      [2.68, 1.38],
-      [2.78, 1.24],
-      [1.55, 1.24],
-    ];
-    accentParts.push(prepGeo(makeSideExtrude(hoodPts, 1.52, 0.05, 0.05)));
-
-    // Side armored door stripes + rear expedition quarter panels
-    for (const side of [-1, 1]) {
-      const sidePanel = makeSideExtrude(
-        [
-          [-2.42, 1.34],
-          [1.62, 1.34],
-          [1.48, 1.66],
-          [-2.36, 1.68],
-        ],
-        0.12,
-        0.03,
-        0.03
-      );
-      accentParts.push(prepGeo(sidePanel, makeTransform(side * 0.99, 0, 0)));
-
-      // 3 chamfered wheel-arch mudguard brows per side
-      for (const zPos of [1.92, 0.02, -1.86]) {
-        const brow = makeSideExtrude(
-          [
-            [-0.76, 0.0],
-            [-0.52, 0.28],
-            [0.52, 0.28],
-            [0.76, 0.0],
-            [0.64, -0.08],
-            [-0.64, -0.08],
-          ],
-          0.46,
-          0.03,
-          0.03
-        );
-        armorParts.push(prepGeo(brow, makeTransform(side * 1.32, 1.38, zPos)));
-      }
-    }
-
-    // 4. Front Heavy Rock-Bumper Bullbar & Tow Hooks (TubeGeometry + Extrude)
-    const bullPts = [
-      new THREE.Vector3(-1.12, 0.84, 2.75),
-      new THREE.Vector3(-1.12, 1.28, 3.08),
-      new THREE.Vector3(-0.62, 1.48, 3.16),
-      new THREE.Vector3(0.62, 1.48, 3.16),
-      new THREE.Vector3(1.12, 1.28, 3.08),
-      new THREE.Vector3(1.12, 0.84, 2.75),
-    ];
-    steelParts.push(prepGeo(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(bullPts), 24, 0.075, 8, false)));
-
-    // 5. External Titanium Roll-Cage / Exo-Rack wrapping cabin & rear deck (TubeGeometry)
-    for (const side of [-1, 1]) {
-      const railPts = [
-        new THREE.Vector3(side * 1.02, 1.28, 1.98),
-        new THREE.Vector3(side * 0.98, 2.48, 1.12),
-        new THREE.Vector3(side * 0.96, 2.58, -0.78),
-        new THREE.Vector3(side * 0.98, 2.12, -1.35),
-        new THREE.Vector3(side * 1.02, 1.96, -2.52),
-        new THREE.Vector3(side * 1.02, 1.26, -2.62),
-      ];
-      steelParts.push(prepGeo(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(railPts), 28, 0.055, 7, false)));
-    }
-    // Crossbars along roof rack
-    for (const cz of [0.95, 0.05, -0.72, -1.75, -2.42]) {
-      const cy = cz > -1.0 ? 2.55 : 2.02;
-      const bar = new THREE.CylinderGeometry(0.045, 0.045, 1.96, 7);
-      steelParts.push(prepGeo(bar, makeTransform(0, cy, cz, 0, 0, Math.PI * 0.5)));
-    }
-
-    // Rear pressurized Cryo reserve tanks (LatheGeometry) mounted horizontally on rear flanks
-    const tankProfile = [
-      new THREE.Vector2(0.01, -0.58),
-      new THREE.Vector2(0.22, -0.52),
-      new THREE.Vector2(0.24, -0.38),
-      new THREE.Vector2(0.24, 0.38),
-      new THREE.Vector2(0.20, 0.52),
-      new THREE.Vector2(0.08, 0.62),
-      new THREE.Vector2(0.01, 0.62),
-    ];
-    for (const side of [-1, 1]) {
-      const tankGeo = new THREE.LatheGeometry(tankProfile, 14);
-      steelParts.push(prepGeo(tankGeo, makeTransform(side * 0.86, 1.88, -1.86, Math.PI * 0.5, 0, 0)));
-    }
-
-    // 6. Panoramic Raked Armored Windshield + Side Cabin Glass
-    const windGeo = makeSideExtrude(
-      [
-        [1.14, 2.38],
-        [1.86, 1.68],
-        [1.76, 1.64],
-        [1.06, 2.32],
-      ],
-      1.66,
-      0.02,
-      0.02
-    );
-    glassParts.push(prepGeo(windGeo));
-
-    for (const side of [-1, 1]) {
-      const sideWin = makeSideExtrude(
-        [
-          [-0.65, 1.82],
-          [1.02, 1.82],
-          [0.92, 2.32],
-          [-0.55, 2.32],
-        ],
-        0.04,
-        0.01,
-        0.01
-      );
-      glassParts.push(prepGeo(sideWin, makeTransform(side * 0.99, 0, 0)));
-    }
-
-    // 7. Roof LED Lightbar + Dual Front Headlight Lenses
-    const roofBar = makeSideExtrude(
-      [
-        [1.04, 2.52],
-        [1.24, 2.52],
-        [1.22, 2.66],
-        [1.02, 2.66],
-      ],
-      1.48,
-      0.02,
-      0.02
-    );
-    headParts.push(prepGeo(roofBar));
-
-    for (const side of [-1, 1]) {
-      const lamp = new THREE.CylinderGeometry(0.14, 0.14, 0.12, 12);
-      headParts.push(prepGeo(lamp, makeTransform(side * 0.72, 1.38, 2.86, Math.PI * 0.5, 0, 0)));
-    }
-
-    // 8. Glowing Rear Thermal Exhaust Louvers & Crimson Tail Light Strips
-    for (let i = 0; i < 4; i++) {
-      const slat = makeSideExtrude(
-        [
-          [-2.78, 1.32 + i * 0.13],
-          [-2.62, 1.36 + i * 0.13],
-          [-2.62, 1.43 + i * 0.13],
-          [-2.78, 1.39 + i * 0.13],
-        ],
-        1.16,
-        0.01,
-        0.01
-      );
-      ventParts.push(prepGeo(slat));
-    }
-    for (const side of [-1, 1]) {
-      const tail = makeSideExtrude(
-        [
-          [-2.82, 1.34],
-          [-2.72, 1.34],
-          [-2.72, 1.72],
-          [-2.82, 1.72],
-        ],
-        0.16,
-        0.01,
-        0.01
-      );
-      tailParts.push(prepGeo(tail, makeTransform(side * 0.82, 0, 0)));
-    }
-
-    // Assemble merged meshes (only 7 draw calls for the entire detailed hull!)
-    const addMerged = (parts, mat, cast = true) => {
-      const m = new THREE.Mesh(safeMerge(parts), mat);
-      m.castShadow = cast;
-      m.receiveShadow = true;
-      this.chassis.add(m);
-      return m;
+    const texLoader = new THREE.TextureLoader();
+    const loadGLBTex = (url, isColor = false, repeat = 2.0) => {
+      const tex = texLoader.load(url);
+      tex.flipY = false; // Mandatory for Blender GLB UVs
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(repeat, repeat);
+      tex.colorSpace = isColor ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+      tex.anisotropy = 8;
+      this.loadedTextures.push(tex);
+      return tex;
     };
 
-    addMerged(armorParts, this.matArmor);
-    addMerged(accentParts, this.matAccent);
-    addMerged(steelParts, this.matSteel);
-    this.glassMesh = addMerged(glassParts, this.matGlass, false);
-    addMerged(headParts, this.matHeadlight, false);
-    this.rearVentMesh = addMerged(ventParts, this.matRearVent, false);
-    addMerged(tailParts, this.matTaillight, false);
+    const rustA = loadGLBTex('./assets/wave1-v2/tex/cosmodrome_rust_steel.webp', true, 2.2);
+    const rustN = loadGLBTex('./assets/wave1-v2/tex/cosmodrome_rust_steel-n.webp', false, 2.2);
+    const rustR = loadGLBTex('./assets/wave1-v2/tex/cosmodrome_rust_steel-r.webp', false, 2.2);
 
-    // Illuminated Interior Cockpit Console (visible through glass & inside Cab Cam!)
-    const dash = new THREE.Mesh(
-      prepGeo(
-        makeSideExtrude(
-          [
-            [0.92, 1.72],
-            [1.46, 1.66],
-            [1.42, 1.84],
-            [0.98, 1.86],
-          ],
-          1.42,
-          0.02,
-          0.02
-        )
-      ),
-      this.matDashGlow
+    const brushedA = loadGLBTex('./assets/classics-v2/tex/kronos_brushed_metal.webp', true, 2.4);
+    const brushedN = loadGLBTex('./assets/classics-v2/tex/kronos_brushed_metal-n.webp', false, 2.4);
+    const brushedR = loadGLBTex('./assets/classics-v2/tex/kronos_brushed_metal-r.webp', false, 2.4);
+
+    const loader = new GLTFLoader();
+    loader.load(
+      './assets/wave3-v2/models/caldera_rover.glb',
+      (gltf) => {
+        const model = gltf.scene;
+
+        // Bind museum-grade PBR maps & calibrate metallic/emissive response on every rover material
+        model.traverse((child) => {
+          if (!child.isMesh || !child.material) return;
+          child.castShadow = true;
+          child.receiveShadow = true;
+
+          const mats = Array.isArray(child.material) ? child.material : [child.material];
+          for (let i = 0; i < mats.length; i++) {
+            const mat = mats[i];
+            const name = mat.name || '';
+            if (name === 'rover_ceramic_orange') {
+              mat.color.setHex(0xd64818);
+              mat.metalness = 0.14;
+              mat.roughness = 0.42;
+              mat.normalMap = brushedN;
+              mat.normalScale = new THREE.Vector2(0.36, 0.36);
+              mat.roughnessMap = brushedR;
+              mat.envMapIntensity = 1.38;
+            } else if (name === 'rover_dark_steel') {
+              mat.color.setHex(0x3a3f48);
+              mat.map = rustA;
+              mat.normalMap = rustN;
+              mat.normalScale = new THREE.Vector2(0.75, 0.75);
+              mat.roughnessMap = rustR;
+              mat.metalness = 0.78;
+              mat.roughness = 0.64;
+              mat.envMapIntensity = 1.75;
+            } else if (name === 'wheel_titanium') {
+              mat.color.setHex(0x88919c);
+              mat.map = brushedA;
+              mat.normalMap = brushedN;
+              mat.normalScale = new THREE.Vector2(0.85, 0.85);
+              mat.roughnessMap = brushedR;
+              mat.metalness = 0.86;
+              mat.roughness = 0.46;
+              mat.envMapIntensity = 1.85;
+            } else if (name === 'rover_glass') {
+              mat.color.setHex(0x14222c);
+              mat.metalness = 0.26;
+              mat.roughness = 0.05;
+              mat.emissive = new THREE.Color(0x0d2834);
+              mat.emissiveIntensity = 0.35;
+              mat.envMapIntensity = 2.15;
+              this.roverGlassMeshes.push(child);
+            } else if (name === 'lightbar_glow') {
+              mat.color.setHex(0xffe6b8);
+              mat.metalness = 0.0;
+              mat.roughness = 0.12;
+              mat.emissive = new THREE.Color(1.18, 0.94, 0.54);
+              mat.emissiveIntensity = 0.92;
+              this.matLightbar = mat;
+            }
+            mat.needsUpdate = true;
+          }
+        });
+
+        // Wrap each axle-centered wheel node `Wheel_0..5` in a steering & suspension knuckle pivot
+        // so all 6 wheels spin cleanly on X, steer on Y, and articulate vertically over Voronoi slabs!
+        this.glbWheels = new Array(6).fill(null);
+        for (let i = 0; i < 6; i++) {
+          const wheelObj = model.getObjectByName(`Wheel_${i}`);
+          if (!wheelObj || !wheelObj.parent) continue;
+          const parent = wheelObj.parent;
+          const knuckle = new THREE.Group();
+          knuckle.name = `WheelKnuckle_${i}`;
+          knuckle.position.copy(wheelObj.position);
+          const baseY = wheelObj.position.y;
+          wheelObj.position.set(0, 0, 0);
+          parent.add(knuckle);
+          knuckle.add(wheelObj);
+          this.glbWheels[i] = { knuckle, wheel: wheelObj, baseY };
+        }
+
+        this.roverGroup.add(model);
+
+        if (this._isCabView) {
+          for (const gm of this.roverGlassMeshes) gm.visible = false;
+        }
+        this._syncVisualTransform(0.016);
+      },
+      undefined,
+      (err) => {
+        console.error('[Caldera 1200] Failed to load caldera_rover.glb:', err);
+      }
     );
-    this.chassis.add(dash);
 
-    // 3 Rear Seismic Core Containment Canisters (light up bright cyan-emerald as cores are collected!)
+    // Subtle warm magma rim light illuminating chassis steel & wheels from below without washing out ceramic orange
+    const roverRim = new THREE.PointLight(0xff8e3a, 0.88, 9.5, 1.6);
+    roverRim.position.set(0, 0.45, -1.8);
+    this.chassis.add(roverRim);
+  }
+
+  _buildCoreCanisters() {
+    // 3 Rear Seismic Core Containment Canisters on the rover's aft equipment deck
+    // (light up bright cyan-emerald as seismic cores are collected!)
     this.coreCanisters = [];
-    const canGeo = new THREE.CylinderGeometry(0.14, 0.14, 0.68, 12);
+    const canGeo = new THREE.CylinderGeometry(0.11, 0.11, 0.52, 12);
     for (let i = 0; i < 3; i++) {
       const mat = new THREE.MeshStandardMaterial({
         color: 0x162028,
-        emissive: new THREE.Color(0.25, 2.8, 2.1),
+        emissive: new THREE.Color(0.25, 2.4, 1.9),
         emissiveIntensity: 0.04,
-        metalness: 0.3,
-        roughness: 0.2,
+        metalness: 0.35,
+        roughness: 0.22,
       });
       const mesh = new THREE.Mesh(canGeo, mat);
-      mesh.position.set((i - 1) * 0.44, 1.98, -1.92);
-      mesh.rotation.x = 0.25;
+      mesh.position.set((i - 1) * 0.36, 2.02, -2.55);
+      mesh.rotation.x = 0.22;
       this.chassis.add(mesh);
       this.coreCanisters.push(mesh);
     }
   }
 
   _buildCryoTurret() {
+    // Sleek recessed front-bumper Cryo-Foam twin emitter nozzles + liquid-N2 jet stream
+    // Mounted cleanly under the front bumper lip so the sculpted orange hood & roof mast stay 100% spotless!
     this.turretPivot = new THREE.Group();
-    this.turretPivot.position.set(0, 2.58, -0.15);
+    this.turretPivot.position.set(0, 1.12, 2.74);
     this.chassis.add(this.turretPivot);
 
-    const turretSteel = [];
-    // Pedestal ring + housing
-    const baseLathe = new THREE.LatheGeometry(
-      [
-        new THREE.Vector2(0.01, 0),
-        new THREE.Vector2(0.46, 0),
-        new THREE.Vector2(0.42, 0.18),
-        new THREE.Vector2(0.32, 0.34),
-        new THREE.Vector2(0.01, 0.34),
-      ],
-      14
-    );
-    turretSteel.push(prepGeo(baseLathe));
-
-    // Twin insulated cryo cannon barrels (LatheGeometry pointed +Z)
-    const barrelProfile = [
-      new THREE.Vector2(0.01, -0.35),
-      new THREE.Vector2(0.11, -0.32),
-      new THREE.Vector2(0.11, 0.68),
-      new THREE.Vector2(0.14, 0.72),
-      new THREE.Vector2(0.14, 0.92),
-      new THREE.Vector2(0.09, 1.18),
-      new THREE.Vector2(0.05, 1.18),
-    ];
-    for (const side of [-0.15, 0.15]) {
-      const bGeo = new THREE.LatheGeometry(barrelProfile, 12);
-      turretSteel.push(prepGeo(bGeo, makeTransform(side, 0.36, 0.42, Math.PI * 0.5, 0, 0)));
+    const nozzleGeo = new THREE.CylinderGeometry(0.055, 0.075, 0.46, 10);
+    nozzleGeo.rotateX(Math.PI * 0.5);
+    for (const side of [-0.14, 0.14]) {
+      const barrel = new THREE.Mesh(nozzleGeo, this.matSteel);
+      barrel.position.set(side, 0.0, 0.16);
+      barrel.castShadow = true;
+      this.turretPivot.add(barrel);
     }
-    const turretMesh = new THREE.Mesh(safeMerge(turretSteel), this.matSteel);
-    turretMesh.castShadow = true;
-    this.turretPivot.add(turretMesh);
 
-    // Glowing cyan cryo-pressure collar ring on turret
-    const ringGeo = new THREE.TorusGeometry(0.28, 0.045, 8, 20);
-    ringGeo.rotateX(Math.PI * 0.5);
+    // Subtle cryo nozzle pressure ring (glows cyan when firing Cryo-Foam)
+    const ringGeo = new THREE.TorusGeometry(0.11, 0.022, 8, 18);
     this.cryoRingMesh = new THREE.Mesh(ringGeo, this.matCryoGlow);
-    this.cryoRingMesh.position.set(0, 0.24, 0);
+    this.cryoRingMesh.position.set(0, 0.0, 0.32);
     this.turretPivot.add(this.cryoRingMesh);
 
-    // High-velocity Pressurized Cryo-Foam Stream Mesh (sleek tapered liquid-N2 jet stretching muzzle -> ground!)
+    // High-velocity Pressurized Cryo-Foam Stream Mesh (tapered liquid-N2 jet stretching muzzle -> ground!)
     const jetGeo = new THREE.CylinderGeometry(0.12, 0.85, 1.0, 14, 16, true);
-    // Align so origin (y=0) is at muzzle and extends along +Z (0 -> +1)
     jetGeo.translate(0, 0.5, 0);
     jetGeo.rotateX(Math.PI * 0.5);
 
@@ -616,124 +381,15 @@ export class ExpeditionCrawler {
       side: THREE.DoubleSide,
     });
     this.cryoJetMesh = new THREE.Mesh(jetGeo, jetMat);
-    this.cryoJetMesh.position.set(0, 0.36, 1.55);
+    this.cryoJetMesh.position.set(0, 0.0, 0.42);
     this.cryoJetMesh.visible = false;
     this.cryoJetMesh.frustumCulled = false;
     this.turretPivot.add(this.cryoJetMesh);
   }
 
-  _buildWheelsAndSuspension() {
-    // 1. Build ONE shared deeply treaded tire + rim geometry pair (LatheGeometry + merged chevron lugs!)
-    const R = WHEEL_RADIUS;
-    const W = 0.62;
-    const tireProfile = [
-      new THREE.Vector2(0.36, -W * 0.48),
-      new THREE.Vector2(0.56, -W * 0.50),
-      new THREE.Vector2(R - 0.04, -W * 0.42),
-      new THREE.Vector2(R, -W * 0.28),
-      new THREE.Vector2(R, W * 0.28),
-      new THREE.Vector2(R - 0.04, W * 0.42),
-      new THREE.Vector2(0.56, W * 0.50),
-      new THREE.Vector2(0.36, W * 0.48),
-    ];
-    const tireLathe = new THREE.LatheGeometry(tireProfile, 24);
-    tireLathe.rotateZ(Math.PI * 0.5);
-
-    const rubberParts = [prepGeo(tireLathe)];
-    // 16 deep angled chevron off-road tread lugs around tire circumference!
-    const lugCount = 16;
-    for (let i = 0; i < lugCount; i++) {
-      const a = (i / lugCount) * Math.PI * 2;
-      const lug = new THREE.BoxGeometry(W * 0.46, 0.085, 0.14);
-      // Left & right staggered chevron blocks
-      const m1 = new THREE.Matrix4()
-        .makeRotationX(a)
-        .multiply(makeTransform(-W * 0.18, R - 0.01, 0, 0, 0.38, 0));
-      const m2 = new THREE.Matrix4()
-        .makeRotationX(a + Math.PI / lugCount)
-        .multiply(makeTransform(W * 0.18, R - 0.01, 0, 0, -0.38, 0));
-      rubberParts.push(prepGeo(lug, m1));
-      rubberParts.push(prepGeo(lug, m2));
-      lug.dispose();
-    }
-    const sharedTireGeo = safeMerge(rubberParts);
-
-    // Deep-dish beadlock wheel hub + 8 lug bolts (LatheGeometry + Cylinder bolts)
-    const rimProfile = [
-      new THREE.Vector2(0.01, -W * 0.34),
-      new THREE.Vector2(0.39, -W * 0.34),
-      new THREE.Vector2(0.41, -W * 0.22),
-      new THREE.Vector2(0.32, 0.0),
-      new THREE.Vector2(0.41, W * 0.28),
-      new THREE.Vector2(0.38, W * 0.36),
-      new THREE.Vector2(0.24, W * 0.22),
-      new THREE.Vector2(0.14, W * 0.38),
-      new THREE.Vector2(0.01, W * 0.38),
-    ];
-    const rimLathe = new THREE.LatheGeometry(rimProfile, 18);
-    rimLathe.rotateZ(Math.PI * 0.5);
-    const rimParts = [prepGeo(rimLathe)];
-    const boltGeo = new THREE.CylinderGeometry(0.028, 0.028, 0.08, 6);
-    boltGeo.rotateZ(Math.PI * 0.5);
-    for (let b = 0; b < 8; b++) {
-      const ba = (b / 8) * Math.PI * 2;
-      rimParts.push(prepGeo(boltGeo, makeTransform(W * 0.32, Math.cos(ba) * 0.29, Math.sin(ba) * 0.29)));
-      rimParts.push(prepGeo(boltGeo, makeTransform(-W * 0.32, Math.cos(ba) * 0.29, Math.sin(ba) * 0.29)));
-    }
-    boltGeo.dispose();
-    const sharedRimGeo = safeMerge(rimParts);
-
-    // Wishbone suspension arm & hydraulic coil-over strut geometries
-    const armGeo = new THREE.CylinderGeometry(0.065, 0.075, 1.0, 8);
-    armGeo.rotateX(Math.PI * 0.5); // Aligned along +Z so lookAt() aims cleanly from mount to hub!
-    const strutGeo = new THREE.CylinderGeometry(0.055, 0.055, 1.0, 8);
-    strutGeo.rotateX(Math.PI * 0.5);
-
-    this.wheelNodes = [];
-    for (let i = 0; i < WHEEL_LAYOUT.length; i++) {
-      const spec = WHEEL_LAYOUT[i];
-      const side = Math.sign(spec.x);
-
-      // Steering knuckle + vertical suspension hub pivot
-      const knuckle = new THREE.Group();
-      knuckle.position.set(spec.x, REST_SUSPENSION_Y, spec.z);
-      this.chassis.add(knuckle);
-
-      const spinGroup = new THREE.Group();
-      knuckle.add(spinGroup);
-
-      const tireMesh = new THREE.Mesh(sharedTireGeo, this.matRubber);
-      tireMesh.castShadow = true;
-      spinGroup.add(tireMesh);
-
-      const rimMesh = new THREE.Mesh(sharedRimGeo, this.matSteel);
-      spinGroup.add(rimMesh);
-
-      // Lower articulating wishbone arm (chassis lower frame -> wheel hub)
-      const armMount = new THREE.Vector3(side * 0.72, 0.66, spec.z);
-      const armMesh = new THREE.Mesh(armGeo, this.matSteel);
-      this.chassis.add(armMesh);
-
-      // Upper hydraulic shock strut (fender arch -> wheel hub)
-      const shockMount = new THREE.Vector3(side * 0.96, 1.38, spec.z);
-      const shockMesh = new THREE.Mesh(strutGeo, this.matAccent);
-      this.chassis.add(shockMesh);
-
-      this.wheelNodes.push({
-        knuckle,
-        spinGroup,
-        armMesh,
-        shockMesh,
-        armMount,
-        shockMount,
-        hubLocal: new THREE.Vector3(spec.x, REST_SUSPENSION_Y, spec.z),
-      });
-    }
-  }
-
   _buildHeadlightBeams() {
-    const beamGeo = new THREE.ConeGeometry(2.6, 16.5, 14, 1, true);
-    beamGeo.translate(0, -8.25, 0);
+    const beamGeo = new THREE.ConeGeometry(2.5, 16.0, 14, 1, true);
+    beamGeo.translate(0, -8.0, 0);
     beamGeo.rotateX(-Math.PI * 0.5);
     const beamMat = new THREE.ShaderMaterial({
       vertexShader: BEAM_VERT,
@@ -743,9 +399,10 @@ export class ExpeditionCrawler {
       blending: THREE.AdditiveBlending,
       side: THREE.DoubleSide,
     });
-    for (const side of [-0.72, 0.72]) {
+    // Positioned cleanly on the GLB's front bumper headlights (x = +-0.56*1.14, y = 1.15*1.14, z = 2.59*1.14)
+    for (const side of [-0.64, 0.64]) {
       const cone = new THREE.Mesh(beamGeo, beamMat);
-      cone.position.set(side, 1.36, 2.95);
+      cone.position.set(side, 1.31, 2.98);
       cone.rotation.x = 0.14;
       this.chassis.add(cone);
     }
@@ -797,13 +454,15 @@ export class ExpeditionCrawler {
   // Toggle clean cockpit visibility in Driver Cab Cam so windshield & near cryo glare stay razor-clear
   setCabView(isCab) {
     this._isCabView = Boolean(isCab);
-    if (this.glassMesh) this.glassMesh.visible = !isCab;
+    for (const gm of this.roverGlassMeshes) {
+      gm.visible = !this._isCabView;
+    }
   }
 
-  // Computes Driver Cab Camera position cleanly over the armored hood & bullbar with crisp caldera sightline!
+  // Computes Driver Cab Camera position cleanly over the armored hood & front bumper with crisp caldera sightline!
   getCabCameraPose(outPos, outLook) {
     this.chassis.updateMatrixWorld(true);
-    outPos.set(0, 2.28, 1.82).applyMatrix4(this.chassis.matrixWorld);
+    outPos.set(0, 2.38, 2.02).applyMatrix4(this.chassis.matrixWorld);
     outLook.set(0, 1.38, 24.0).applyMatrix4(this.chassis.matrixWorld);
   }
 
@@ -861,9 +520,8 @@ export class ExpeditionCrawler {
     }
     avgGroundY /= 6;
 
-    // Slope calculation along forward heading (so climbing caldera rim feels genuinely weighty!)
-    const forwardSlope = (frontY - rearY) / 3.78;
-    const lateralSlope = (leftY - rightY) / 3.08;
+    const forwardSlope = (frontY - rearY) / 3.87;
+    const lateralSlope = (leftY - rightY) / 3.10;
 
     // 3. Longitudinal 6x6 Drive Dynamics
     const speedRatio = clamp(Math.abs(this.speed) / 14.0, 0, 1);
@@ -876,16 +534,13 @@ export class ExpeditionCrawler {
     } else if (throttle < -0.02) {
       this.speed += throttle * (this.speed > 1.0 ? 28.0 : 13.5) * safeDt;
     } else {
-      // Heavy engine braking + volcanic basalt rolling resistance
       this.speed *= Math.max(0, 1.0 - safeDt * 3.2);
       if (Math.abs(this.speed) < 0.08) this.speed = 0;
     }
 
-    // Slope gravity drag (Diff-Lock overcomes steep caldera rim walls effortlessly!)
     const slopeDrag = forwardSlope * (this.diffLock ? 4.2 : 11.5);
     this.speed -= slopeDrag * safeDt;
 
-    // Molten lava viscous drag (sinking in lava slows you dramatically unless Diff-Lock or Cryo!)
     if (lavaWheelCount > 0 && !isAttract) {
       const lavaFrac = lavaWheelCount / 6;
       const dragRate = this.diffLock ? 1.15 : 3.2;
@@ -899,13 +554,12 @@ export class ExpeditionCrawler {
     const yawRate = this.steerAngle * 2.15 * turnSpeedFactor * steerDir;
     this.heading += yawRate * safeDt;
 
-    // Advance position & softly contain inside outer caldera walls (r < 126m, or north ramp z > -126m)
+    // Advance position & softly contain inside outer caldera walls
     const nextX = this.position.x + Math.sin(this.heading) * this.speed * safeDt;
     const nextZ = this.position.z + Math.cos(this.heading) * this.speed * safeDt;
     const nextSample = terrain.sampleTerrain(nextX, nextZ, this._tmpSample);
     const nextR = Math.sqrt(nextX * nextX + nextZ * nextZ);
 
-    // Block climbing sheer crater cliffs (> 23m high outside the northern extraction pad)
     const blockedWall = nextSample.height > 22.0 && !(Math.abs(nextX) < 20.0 && nextZ < -64.0);
     if (!blockedWall && nextR < 126.0) {
       this.position.x = nextX;
@@ -925,7 +579,7 @@ export class ExpeditionCrawler {
     this.pitch += (targetPitch - this.pitch) * Math.min(1.0, safeDt * 8.0);
     this.roll += (targetRoll - this.roll) * Math.min(1.0, safeDt * 8.0);
 
-    // Spin wheels proportionally to linear ground distance
+    // Spin Wheel_0..5 proportionally to exact ground travel distance
     this.wheelSpin += (this.speed / WHEEL_RADIUS) * safeDt;
 
     // 4. Stamp 6-Wheel Tire Ruts + Superheating Weight into Living Terrain Grid!
@@ -934,14 +588,10 @@ export class ExpeditionCrawler {
       const ws = this.wheelStates[i];
       if (!isAttract) {
         terrain.stampWheel(ws.worldPos.x, ws.worldPos.z, speedRatio, safeDt);
-      } else {
-        // In attract cam, gently warm fissures behind the rolling rear tires for Frame-0 drama!
-        if (i >= 4) {
-          terrain.stampHeat(ws.worldPos.x, ws.worldPos.z, 2.4, 0.28 * safeDt, 0.04 * safeDt);
-        }
+      } else if (i >= 4) {
+        terrain.stampHeat(ws.worldPos.x, ws.worldPos.z, 2.4, 0.28 * safeDt, 0.04 * safeDt);
       }
 
-      // Kick up glowing volcanic embers or icy obsidian shards from rolling tires!
       if (Math.abs(this.speed) > 1.8 && Math.random() < (0.28 + speedRatio * 0.45)) {
         const kickSign = this.speed >= 0 ? -1 : 1;
         terrain.spawnSpark(
@@ -963,18 +613,15 @@ export class ExpeditionCrawler {
     this.plateDanger = clamp(Math.max(maxCollapse, lavaWheelCount / 6), 0, 1);
 
     if (!isAttract) {
-      // Taking thermal hull damage if sinking into un-quenched lava or collapsed white-hot pit
       if (lavaWheelCount >= 2 || maxCollapse > 0.72) {
         const dmgRate = (lavaWheelCount * 4.4 + (maxCollapse > 0.72 ? 8.5 : 0)) * (this.diffLock ? 0.8 : 1.0);
         this.hullHeat = clamp(this.hullHeat + dmgRate * safeDt, 0, 100);
         this.shakeImpulse = Math.max(this.shakeImpulse, 0.28);
       } else {
-        // Chassis thermal radiators vent slowly on cool basalt or frozen obsidian
         const coolRate = cryoWheelCount >= 2 ? 12.0 : 4.2;
         this.hullHeat = clamp(this.hullHeat - coolRate * safeDt, 0, 100);
       }
 
-      // Trigger basalt cracking pop audio when crossing fracture threshold
       if (this.plateDanger > 0.38 && prevDanger <= 0.38 && audio) {
         audio.playBasaltCrack(0.9);
       }
@@ -985,7 +632,6 @@ export class ExpeditionCrawler {
     this.cryoFiring = canFire;
     if (canFire) {
       this.cryoTank = Math.max(0, this.cryoTank - safeDt * 0.32);
-      // Aim jet 11–18m ahead of crawler along heading + slight steer lead
       const aimDist = 11.5 + clamp(this.speed, 0, 16) * 0.42;
       const aimAng = this.heading + this.steerAngle * 0.45;
       const impX = this.position.x + Math.sin(aimAng) * aimDist;
@@ -994,7 +640,6 @@ export class ExpeditionCrawler {
       this.cryoImpactPos.set(impX, impY, impZ);
       this.cryoImpactActive = Math.min(1.0, this.cryoImpactActive + safeDt * 9.0);
 
-      // Stamp wide contiguous Cryo-Foam bridge along near + mid + impact footprint!
       let q = 0;
       q += terrain.stampCryo(impX, impZ, 6.2, 1.0);
       q += terrain.stampCryo(
@@ -1008,7 +653,6 @@ export class ExpeditionCrawler {
         if (audio && Math.random() < 0.35) audio.playGlassQuench();
       }
 
-      // Spawn swirling pressurized cryo mist & frozen crystals at impact zone!
       for (let p = 0; p < 3; p++) {
         terrain.spawnSpark(
           impX + (Math.random() - 0.5) * 3.8,
@@ -1021,13 +665,11 @@ export class ExpeditionCrawler {
         );
       }
 
-      // Aim turret & scale cryo jet mesh directly from muzzle to impact point
       this.turretPivot.rotation.y += (this.steerAngle * 0.45 - this.turretPivot.rotation.y) * Math.min(1.0, safeDt * 12.0);
-      const muzzleWorld = this._tmpA.set(0, 0.36, 1.55).applyMatrix4(this.turretPivot.matrixWorld);
+      const muzzleWorld = this._tmpA.set(0, 0.12, 0.62).applyMatrix4(this.turretPivot.matrixWorld);
       const jetLen = clamp(muzzleWorld.distanceTo(this.cryoImpactPos), 4.0, 22.0);
       this.cryoJetMesh.visible = true;
       this.cryoJetMesh.scale.set(1, 1, jetLen);
-      // Tilt jet gently downward onto the lava surface
       const dy = this.cryoImpactPos.y - muzzleWorld.y;
       this.cryoJetMesh.rotation.x = Math.atan2(-dy, Math.max(2.0, jetLen));
     } else {
@@ -1039,16 +681,16 @@ export class ExpeditionCrawler {
       }
     }
 
-    // Update animated cryo jet shader & pressure ring emissive glow (keep crisp translucency in Cab Cam!)
+    // Update animated cryo jet shader & LED lightbar emissive response
     this.cryoJetUniforms.uTime.value = terrain.time;
     this.cryoJetUniforms.uIntensity.value = this.cryoImpactActive * (this._isCabView ? 0.42 : 0.92);
-    this.cryoJetMesh.position.set(0, 0.36, this._isCabView ? 2.45 : 1.55);
-    this.matCryoGlow.emissiveIntensity = 0.25 + this.cryoTank * 1.15 + this.cryoImpactActive * 0.9;
+    this.cryoJetMesh.position.set(0, 0.0, this._isCabView ? 1.15 : 0.42);
+    this.matCryoGlow.emissiveIntensity = 0.08 + this.cryoImpactActive * 1.45;
 
-    // Rear thermal vents glow blazing bright under Diff-Lock torque or high hull heat
-    this.matRearVent.emissiveIntensity = 0.45 + Math.abs(throttle) * 0.6 + (this.diffLock ? 1.1 : 0) + (this.hullHeat / 100) * 1.3;
+    if (this.matLightbar) {
+      this.matLightbar.emissiveIntensity = 0.88 + (this.diffLock ? 0.35 : 0.0) + Math.abs(throttle) * 0.16;
+    }
 
-    // Decay camera micro-shake
     this.shakeImpulse = Math.max(0, this.shakeImpulse - safeDt * 2.2);
 
     // 7. Push crawler world position & headlights + cryo flash into terrain shader
@@ -1057,10 +699,9 @@ export class ExpeditionCrawler {
     terrain.terrainUniforms.uCryoImpactPos.value.copy(this.cryoImpactPos);
     terrain.terrainUniforms.uCryoImpactStrength.value = this.cryoImpactActive;
 
-    // 8. Sync visual chassis + 6 independently articulating wheel hubs & suspension arms!
+    // 8. Sync visual chassis + 6 independently articulating GLB wheel nodes (`Wheel_0..5`)!
     this._syncVisualTransform(safeDt);
 
-    // Update Web Audio engine rumble & cryo hiss
     if (audio) {
       audio.updateRigAudio(Math.abs(this.speed), Math.abs(throttle), this.diffLock, this.cryoFiring, this.plateDanger);
     }
@@ -1071,36 +712,19 @@ export class ExpeditionCrawler {
     this._euler.set(this.pitch, this.heading, this.roll, 'YXZ');
     this.chassis.quaternion.setFromEuler(this._euler);
 
-    // Articulate each of the 6 wheels independently to hug the exact Voronoi terrain underneath!
     for (let i = 0; i < 6; i++) {
       const ws = this.wheelStates[i];
-      const node = this.wheelNodes[i];
-
-      // Convert ground contact difference into local suspension compression/droop (-0.42m .. +0.46m)
       const relGround = ws.groundY - this.position.y;
-      const desiredSusp = clamp(relGround, -0.42, 0.46);
+      const desiredSusp = clamp(relGround, -0.32, 0.36);
       ws.suspY += (desiredSusp - ws.suspY) * Math.min(1.0, dt * 16.0);
 
-      const hubY = REST_SUSPENSION_Y + ws.suspY;
-      node.knuckle.position.set(ws.x, hubY, ws.z);
-      node.knuckle.rotation.y = this.steerAngle * ws.steer;
-      node.spinGroup.rotation.x = this.wheelSpin;
-
-      // Dynamically position & stretch lower wishbone arm & hydraulic coil-over strut in local chassis space
-      node.hubLocal.set(ws.x * 0.86, hubY, ws.z);
-      this._aimLocalCylinder(node.armMesh, node.armMount, node.hubLocal);
-      this._aimLocalCylinder(node.shockMesh, node.shockMount, node.hubLocal);
+      const glbW = this.glbWheels[i];
+      if (glbW) {
+        glbW.knuckle.position.y = glbW.baseY + ws.suspY / ROVER_GLB_SCALE;
+        glbW.knuckle.rotation.y = this.steerAngle * ws.steer;
+        // GLB forward is -Z -> negative X rotation rolls wheel top toward -Z (vehicle forward!)
+        glbW.wheel.rotation.x = -this.wheelSpin;
+      }
     }
-  }
-
-  _aimLocalCylinder(mesh, startLocal, endLocal) {
-    const dir = this._tmpA.copy(endLocal).sub(startLocal);
-    const len = Math.max(0.05, dir.length());
-    mesh.position.copy(startLocal).add(endLocal).multiplyScalar(0.5);
-    mesh.scale.set(1, 1, len);
-    dir.divideScalar(len);
-    // Cylinder was pre-rotated along +Z, so align local +Z with dir
-    this._quat.setFromUnitVectors(this._zAxis, dir);
-    mesh.quaternion.copy(this._quat);
   }
 }

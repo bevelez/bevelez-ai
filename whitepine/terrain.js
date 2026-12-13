@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { makeSolidFallback } from './v2-assets.js';
 
 // -----------------------------------------------------------------------------
 // Shared Exact Alpine Valley Terrain Math (1:1 parity with GLSL vertex shader)
@@ -172,22 +173,22 @@ export const WEATHER_PRESETS = [
     id: 'alpenglow',
     label: 'ALPENGLOW',
     sunDir: new THREE.Vector3(-0.62, 0.21, -0.75).normalize(),
-    sunColor: new THREE.Color(0xffb580),
-    sunIntensity: 2.05,
-    hemiSky: new THREE.Color(0x6d9be0),
+    sunColor: new THREE.Color(0xffbe8c),
+    sunIntensity: 2.30,
+    hemiSky: new THREE.Color(0x7ca6e6),
     hemiGround: new THREE.Color(0x284268),
-    hemiIntensity: 0.72,
-    fogColor: new THREE.Color(0x8899b8),
-    fogDensity: 0.0046,
+    hemiIntensity: 0.78,
+    fogColor: new THREE.Color(0x8fa0bf),
+    fogDensity: 0.0040,
     skyZenith: new THREE.Color(0x16315e),
     skyMid: new THREE.Color(0x4b6a9a),
-    skyHorizon: new THREE.Color(0xe8a586),
-    sunGlowColor: new THREE.Color(0xffcaa0),
+    skyHorizon: new THREE.Color(0xeaa88a),
+    sunGlowColor: new THREE.Color(0xffcfa6),
     cloudCover: 0.24,
     snowIntensity: 0.48,
     windStrength: 0.42,
-    headlightBeamAlpha: 0.46,
-    exposure: 1.04,
+    headlightBeamAlpha: 0.52,
+    exposure: 1.08,
   },
   {
     id: 'squall',
@@ -405,9 +406,9 @@ export class SnowTrackBuffer {
         this._ribPhase += distStep / subSteps;
         const ribPulse = 0.5 + 0.5 * Math.sin(this._ribPhase * 11.5);
 
-        // Twin front ski grooves (+1.32m forward, +/-0.64m lateral)
-        const skiFwd = 1.28;
-        const skiLat = 0.64;
+        // Twin front ski grooves aligned directly under sculpted sport_snowmobile.glb skis
+        const skiFwd = 1.02;
+        const skiLat = 0.57;
         const lsx = bx + fwdX * skiFwd - rightX * skiLat;
         const lsz = bz + fwdZ * skiFwd - rightZ * skiLat;
         const rsx = bx + fwdX * skiFwd + rightX * skiLat;
@@ -455,12 +456,16 @@ export class SnowTrackBuffer {
 }
 
 // -----------------------------------------------------------------------------
-// Analytical Nishita Rayleigh+Mie Alpine Sky Dome + Storm Clouds
+// Photorealistic Alpine Twilight Sky Dome (alpine_twilight_sky.webp) +
+// Analytical Nishita Rayleigh+Mie Storm Blending & PMREM IBL Source
 // -----------------------------------------------------------------------------
 
-function createAlpineSkyDome(initialPreset) {
+function createAlpineSkyDome(initialPreset, fallbackSkyTex) {
   const skyGeo = new THREE.SphereGeometry(1450, 48, 28);
   const skyUniforms = {
+    uSkyTex: { value: fallbackSkyTex },
+    uHasSkyTex: { value: 0.0 },
+    uSkyExposure: { value: 1.06 },
     uSunDir: { value: initialPreset.sunDir.clone() },
     uZenithColor: { value: initialPreset.skyZenith.clone() },
     uMidColor: { value: initialPreset.skyMid.clone() },
@@ -484,6 +489,9 @@ function createAlpineSkyDome(initialPreset) {
       }
     `,
     fragmentShader: /* glsl */ `
+      uniform sampler2D uSkyTex;
+      uniform float uHasSkyTex;
+      uniform float uSkyExposure;
       uniform vec3 uSunDir;
       uniform vec3 uZenithColor;
       uniform vec3 uMidColor;
@@ -523,52 +531,89 @@ function createAlpineSkyDome(initialPreset) {
         return v;
       }
 
+      vec3 sampleTwilightPanorama(vec3 dir) {
+        // Rotate azimuth gently so the golden-rose cloud heart aligns with our forward-left valley sun,
+        // then map [-PI..+PI] -> [-0.5..+1.5] so MirroredRepeatWrapping is 100% C-continuous across +/-PI (zero seam!)
+        float cosR = 0.94, sinR = 0.3412;
+        float rx = dir.x * cosR + (-dir.z) * sinR;
+        float rz = -dir.x * sinR + (-dir.z) * cosR;
+        float az = atan(rx, rz);
+        float el = asin(clamp(dir.y, -1.0, 1.0));
+        float u = az / 3.14159265 + 0.5;
+        float v = clamp(el / 0.86 + 0.04, 0.008, 0.992);
+        vec3 texCol = texture2D(uSkyTex, vec2(u, v)).rgb;
+
+        // Smooth zenith pole blend prevents any azimuth pinching straight overhead
+        float zenithFade = smoothstep(0.68, 1.06, el);
+        if (zenithFade > 0.001) {
+          vec3 zenithCol = texture2D(uSkyTex, vec2(0.5, 0.985)).rgb;
+          texCol = mix(texCol, zenithCol, zenithFade);
+        }
+
+        // Convert photographic rose-gold twilight cleanly into calibrated HDR for ACES & PMREM IBL
+        texCol *= uSkyExposure;
+        texCol += max(texCol - vec3(0.45), vec3(0.0)) * 0.42;
+
+        if (dir.y < 0.0) {
+          vec3 horiz = texture2D(uSkyTex, vec2(u, 0.02)).rgb * uSkyExposure;
+          texCol = mix(horiz * 0.58, uZenithColor * 0.34, clamp(-dir.y * 4.2, 0.0, 1.0));
+        }
+        return texCol;
+      }
+
       void main() {
         vec3 dir = normalize(vWorldDir);
         float y = clamp(dir.y, -0.15, 1.0);
         float h = clamp(dir.y, 0.0, 1.0);
 
-        // Nishita-inspired Rayleigh optical depth gradient
-        float rayleighCurve = pow(1.0 - h, 2.35);
-        vec3 sky = mix(uZenithColor, uMidColor, smoothstep(0.55, 0.06, h));
-        sky = mix(sky, uHorizonColor, pow(1.0 - h, 4.2));
+        // Analytical Nishita-inspired Rayleigh gradient (used as fallback & storm overcast layer)
+        vec3 procSky = mix(uZenithColor, uMidColor, smoothstep(0.55, 0.06, h));
+        procSky = mix(procSky, uHorizonColor, pow(1.0 - h, 4.2));
 
-        // Mie forward-scatter solar aureole + subtle crisp sun disk
         vec3 sunD = normalize(uSunDir);
         float cosTheta = max(dot(dir, sunD), 0.0);
         float g = 0.78;
         float miePhase = (1.0 - g * g) / pow(max(0.02, 1.0 + g * g - 2.0 * g * cosTheta), 1.5);
         float horizonBand = exp(-abs(dir.y - sunD.y) * 5.2);
-
         float cloudAtten = 1.0 - uCloudCover * 0.78;
-        vec3 mieGlow = uSunGlowColor * (miePhase * 0.055 + pow(cosTheta, 9.0) * 0.42) * cloudAtten * (0.65 + 0.55 * horizonBand);
-        sky += mieGlow;
+
+        vec3 sky = procSky;
+        if (uHasSkyTex > 0.5) {
+          vec3 photoSky = sampleTwilightPanorama(dir);
+          // Full photographic rose-gold & sapphire twilight in Alpenglow; smoothly veils into storm overcast in Squall/Whiteout
+          float stormVeil = smoothstep(0.32, 0.95, uCloudCover);
+          sky = mix(photoSky, mix(photoSky * 0.52, procSky, 0.72), stormVeil);
+          // Delicate golden Mie solar aureole harmonizing with the photographed alpenglow clouds
+          sky += uSunGlowColor * (miePhase * 0.026 + pow(cosTheta, 12.0) * 0.24) * cloudAtten * (0.6 + 0.4 * horizonBand);
+        } else {
+          vec3 mieGlow = uSunGlowColor * (miePhase * 0.055 + pow(cosTheta, 9.0) * 0.42) * cloudAtten * (0.65 + 0.55 * horizonBand);
+          sky += mieGlow;
+          float antiSun = max(dot(dir, normalize(vec3(-sunD.x, 0.1, -sunD.z))), 0.0);
+          sky += vec3(0.42, 0.24, 0.34) * pow(antiSun, 2.4) * exp(-abs(h - 0.08) * 10.0) * (1.0 - uCloudCover * 0.85) * 0.45;
+        }
 
         // Crisp sun disc (kept moderate in HDR so it blooms delicately without washing the sky)
         float sunDisc = smoothstep(0.9986, 0.9996, cosTheta) * cloudAtten * smoothstep(-0.02, 0.06, dir.y);
         sky += uSunGlowColor * sunDisc * 1.45;
 
-        // Opposite-horizon alpenglow Belt of Venus rose-pink band
-        float antiSun = max(dot(dir, normalize(vec3(-sunD.x, 0.1, -sunD.z))), 0.0);
-        sky += vec3(0.42, 0.24, 0.34) * pow(antiSun, 2.4) * exp(-abs(h - 0.08) * 10.0) * (1.0 - uCloudCover * 0.85) * 0.45;
-
-        // High-altitude alpine storm clouds
+        // Animated alpine storm clouds (subtle wisps in Alpenglow, dramatic surging deck in Squall/Whiteout)
         if (dir.y > 0.01) {
           vec2 cloudUV = dir.xz / (dir.y + 0.18) * 1.15 + vec2(uTime * 0.012, uTime * 0.008);
           float c1 = fbm(cloudUV);
           float c2 = fbm(cloudUV * 2.1 - vec2(uTime * 0.02, 0.0));
           float cloudDensity = smoothstep(0.68 - uCloudCover * 0.52, 0.94 - uCloudCover * 0.34, c1 * 0.72 + c2 * 0.28);
           float horizonFade = smoothstep(0.01, 0.22, dir.y);
+          float cloudOpacity = uHasSkyTex > 0.5
+            ? smoothstep(0.28, 0.88, uCloudCover) * 0.82
+            : (0.45 + 0.5 * uCloudCover);
 
-          // Sunlit warm cloud undersides vs cool storm tops
           vec3 cloudDark = mix(uZenithColor * 0.82, uMidColor * 0.95, 0.55);
           vec3 cloudLit = mix(uHorizonColor * 1.08, uSunGlowColor * 1.04, pow(cosTheta, 2.0));
           vec3 cloudCol = mix(cloudDark, cloudLit, smoothstep(0.2, 0.85, c2) * (1.0 - uCloudCover * 0.45));
-          sky = mix(sky, cloudCol, cloudDensity * horizonFade * (0.45 + 0.5 * uCloudCover));
+          sky = mix(sky, cloudCol, cloudDensity * horizonFade * cloudOpacity);
         }
 
-        // Below-horizon alpine shadow blend
-        if (y < 0.0) {
+        if (y < 0.0 && uHasSkyTex <= 0.5) {
           sky = mix(sky, uMidColor * 0.48, smoothstep(0.0, -0.14, y));
         }
 
@@ -588,8 +633,8 @@ function createAlpineSkyDome(initialPreset) {
 // -----------------------------------------------------------------------------
 
 function createAlpineMountainRing(initialPreset) {
-  const segs = 220;
-  const rings = 10;
+  const segs = 320;
+  const rings = 14;
   const innerR = 460;
   const outerR = 980;
 
@@ -602,11 +647,13 @@ function createAlpineMountainRing(initialPreset) {
     const s2 = Math.abs(Math.sin(a * 7.0 - layer * 2.3 + 0.6));
     const s3 = Math.abs(Math.sin(a * 15.0 + layer * 0.9 + 1.4));
     const s4 = Math.abs(Math.sin(a * 31.0 - layer * 3.1));
+    const s5 = Math.abs(Math.sin(a * 63.0 + layer * 4.7));
     return (
-      (1.0 - s1) * 0.46 +
-      (1.0 - s2) * 0.28 +
+      (1.0 - s1) * 0.42 +
+      (1.0 - s2) * 0.27 +
       (1.0 - s3) * 0.16 +
-      (1.0 - s4) * 0.1
+      (1.0 - s4) * 0.10 +
+      (1.0 - s5) * 0.05
     );
   }
 
@@ -739,7 +786,7 @@ function createAlpineMountainRing(initialPreset) {
 // Rolling Deformable Snow & Frozen Creek Terrain Surface (MeshStandardMaterial + onBeforeCompile)
 // -----------------------------------------------------------------------------
 
-function createSnowTerrainMesh(trackBuffer, initialPreset) {
+function createSnowTerrainMesh(trackBuffer, initialPreset, snowFallbacks) {
   const width = 224;
   const depth = 248;
   const segX = 160;
@@ -753,6 +800,10 @@ function createSnowTerrainMesh(trackBuffer, initialPreset) {
     uTrackTex: { value: trackBuffer.texture },
     uTrackCenter: { value: trackBuffer.center },
     uTrackSpan: { value: TRACK_WORLD_SPAN },
+    uSnowAlbedoTex: { value: snowFallbacks.albedo },
+    uSnowNormalTex: { value: snowFallbacks.normal },
+    uSnowRoughTex: { value: snowFallbacks.rough },
+    uHasSnowTex: { value: 0.0 },
     uSunDir: { value: initialPreset.sunDir.clone() },
     uSunColor: { value: initialPreset.sunColor.clone() },
     uHorizonColor: { value: initialPreset.skyHorizon.clone() },
@@ -763,10 +814,10 @@ function createSnowTerrainMesh(trackBuffer, initialPreset) {
   };
 
   const mat = new THREE.MeshStandardMaterial({
-    color: 0xd9e4f2,
-    roughness: 0.72,
+    color: 0xffffff,
+    roughness: 0.68,
     metalness: 0.02,
-    envMapIntensity: 0.55,
+    envMapIntensity: 0.64,
   });
 
   mat.onBeforeCompile = (shader) => {
@@ -914,6 +965,10 @@ function createSnowTerrainMesh(trackBuffer, initialPreset) {
         uniform sampler2D uTrackTex;
         uniform vec2 uTrackCenter;
         uniform float uTrackSpan;
+        uniform sampler2D uSnowAlbedoTex;
+        uniform sampler2D uSnowNormalTex;
+        uniform sampler2D uSnowRoughTex;
+        uniform float uHasSnowTex;
         uniform vec3 uSunDir;
         uniform vec3 uSunColor;
         uniform vec3 uHorizonColor;
@@ -1004,16 +1059,25 @@ function createSnowTerrainMesh(trackBuffer, initialPreset) {
         float wpIce = smoothstep(0.04, 0.72, vIceMask);
         float wpSnow = 1.0 - wpIce;
 
-        // Snow albedo carefully calibrated below HDR bloom threshold so sunlit snow stays crisp, NEVER milky
+        // Wind-rippled alpine_snow_packed.webp PBR albedo blended at two non-repeating world scales
+        vec2 wpSnowUv1 = vWorldPos.xz * 0.145;
+        vec2 wpSnowUv2 = mat2(0.80, -0.60, 0.60, 0.80) * (vWorldPos.xz * 0.048);
         float windDriftTex = wpNoise2D(vWorldPos.xz * vec2(0.18, 0.08)) * 0.5 +
                              wpNoise2D(vWorldPos.xz * vec2(0.65, 0.35)) * 0.5;
         vec3 freshSnow = mix(vec3(0.68, 0.75, 0.86), vec3(0.79, 0.84, 0.90), windDriftTex);
+        if (uHasSnowTex > 0.5) {
+          vec3 sAlb1 = texture2D(uSnowAlbedoTex, wpSnowUv1).rgb;
+          vec3 sAlb2 = texture2D(uSnowAlbedoTex, wpSnowUv2).rgb;
+          vec3 pbrSnow = mix(sAlb1, sAlb2, 0.36);
+          // Keep snow calibrated cleanly below bloom so wind-ripples & blue shadows stay sculptural!
+          freshSnow = pbrSnow * mix(vec3(0.76, 0.81, 0.88), vec3(0.86, 0.89, 0.94), windDriftTex);
+        }
 
         // Ambient-shadowed track trench trough + crisp horizontal paddle rib bands + bright displaced snow berm
         float trenchShade = clamp(wpTrk.r * 0.92 + wpTrk.b * 0.34, 0.0, 1.0);
-        vec3 troughCol = vec3(0.24, 0.39, 0.64);
+        vec3 troughCol = vec3(0.22, 0.37, 0.62);
         vec3 snowCol = mix(freshSnow, troughCol, trenchShade * 0.84);
-        snowCol = mix(snowCol, vec3(0.86, 0.90, 0.95), wpTrk.g * 0.48);
+        snowCol = mix(snowCol, vec3(0.87, 0.91, 0.96), wpTrk.g * 0.46);
 
         // Frozen alpine creek: glossy dark midnight blue-black ice with organic domain-warped parallax hairline fractures
         vec3 wpViewDirW = normalize(cameraPosition - vWorldPos);
@@ -1046,8 +1110,14 @@ function createSnowTerrainMesh(trackBuffer, initialPreset) {
         /* glsl */ `
         #include <roughnessmap_fragment>
         float wpIceRough = smoothstep(0.04, 0.72, vIceMask);
-        float wpSnowRough = mix(0.76, 0.52, wpSampleTrackFrag(vWorldPos.xz).r);
-        roughnessFactor = mix(wpSnowRough, 0.075, wpIceRough);
+        float wpPackedR = 0.72;
+        if (uHasSnowTex > 0.5) {
+          float r1 = texture2D(uSnowRoughTex, vWorldPos.xz * 0.145).r;
+          float r2 = texture2D(uSnowRoughTex, mat2(0.80, -0.60, 0.60, 0.80) * (vWorldPos.xz * 0.048)).r;
+          wpPackedR = mix(0.40, 0.84, mix(r1, r2, 0.35));
+        }
+        float wpSnowRough = mix(wpPackedR, 0.48, wpSampleTrackFrag(vWorldPos.xz).r);
+        roughnessFactor = mix(wpSnowRough, 0.070, wpIceRough);
         `
       )
       .replace(
@@ -1055,12 +1125,7 @@ function createSnowTerrainMesh(trackBuffer, initialPreset) {
         /* glsl */ `
         #include <normal_fragment_maps>
         {
-          // Micro-sastrugi wind-carved snow normals + crisp track-trench gradient normal
-          float epsN = 0.26;
-          float n0 = wpNoise2D(vWorldPos.xz * vec2(0.85, 0.42)) + 0.45 * wpNoise2D(vWorldPos.xz * 2.4);
-          float nx = wpNoise2D((vWorldPos.xz + vec2(epsN, 0.0)) * vec2(0.85, 0.42)) + 0.45 * wpNoise2D((vWorldPos.xz + vec2(epsN, 0.0)) * 2.4);
-          float nz = wpNoise2D((vWorldPos.xz + vec2(0.0, epsN)) * vec2(0.85, 0.42)) + 0.45 * wpNoise2D((vWorldPos.xz + vec2(0.0, epsN)) * 2.4);
-
+          // Wind-rippled alpine_snow_packed-n.webp micro-normals + crisp carved snowmobile trench normals
           vec4 trkR = wpSampleTrackFrag(vWorldPos.xz + vec2(0.22, 0.0));
           vec4 trkL = wpSampleTrackFrag(vWorldPos.xz - vec2(0.22, 0.0));
           vec4 trkF = wpSampleTrackFrag(vWorldPos.xz + vec2(0.0, 0.22));
@@ -1072,11 +1137,28 @@ function createSnowTerrainMesh(trackBuffer, initialPreset) {
           float hB = -trkB.r * 0.42 + trkB.g * 0.24 - trkB.b * 0.14;
 
           float snowMaskN = 1.0 - smoothstep(0.04, 0.72, vIceMask);
-          vec3 worldBump = vec3(
-            ((n0 - nx) * 0.18 + (hL - hR) * 1.45) * snowMaskN,
-            0.0,
-            ((n0 - nz) * 0.18 + (hB - hF) * 1.45) * snowMaskN
-          );
+          vec3 pbrBumpW = vec3(0.0);
+          if (uHasSnowTex > 0.5) {
+            vec2 sUv1 = vWorldPos.xz * 0.145;
+            vec2 sUv2 = mat2(0.80, -0.60, 0.60, 0.80) * (vWorldPos.xz * 0.048);
+            vec3 n1 = texture2D(uSnowNormalTex, sUv1).xyz * 2.0 - 1.0;
+            vec3 n2 = texture2D(uSnowNormalTex, sUv2).xyz * 2.0 - 1.0;
+            // Rotate secondary macro normal back to world XZ
+            vec2 n2Rot = vec2(n2.x * 0.80 + n2.y * 0.60, -n2.x * 0.60 + n2.y * 0.80);
+            vec2 rippleXY = n1.xy * 0.68 + n2Rot * 0.34;
+            vec3 Nw = normalize(vWorldNormalOut);
+            vec3 Tw = normalize(cross(vec3(0.0, 0.0, 1.0), Nw));
+            vec3 Bw = normalize(cross(Nw, Tw));
+            pbrBumpW = (Tw * rippleXY.x + Bw * (-rippleXY.y)) * 0.72;
+          } else {
+            float epsN = 0.26;
+            float n0 = wpNoise2D(vWorldPos.xz * vec2(0.85, 0.42)) + 0.45 * wpNoise2D(vWorldPos.xz * 2.4);
+            float nx = wpNoise2D((vWorldPos.xz + vec2(epsN, 0.0)) * vec2(0.85, 0.42)) + 0.45 * wpNoise2D((vWorldPos.xz + vec2(epsN, 0.0)) * 2.4);
+            float nz = wpNoise2D((vWorldPos.xz + vec2(0.0, epsN)) * vec2(0.85, 0.42)) + 0.45 * wpNoise2D((vWorldPos.xz + vec2(0.0, epsN)) * 2.4);
+            pbrBumpW = vec3((n0 - nx) * 0.18, 0.0, (n0 - nz) * 0.18);
+          }
+
+          vec3 worldBump = (pbrBumpW + vec3((hL - hR) * 1.45, 0.0, (hB - hF) * 1.45)) * snowMaskN;
           vec3 viewBump = (viewMatrix * vec4(worldBump, 0.0)).xyz;
           normal = normalize(normal + viewBump);
         }
@@ -1092,50 +1174,59 @@ function createSnowTerrainMesh(trackBuffer, initialPreset) {
           float iceM = smoothstep(0.04, 0.72, vIceMask);
           float snowM = 1.0 - iceM;
 
-          // 1) Sparkling Snow Crystal Micro-Glints (sub-cell diamond pinpoints — zero grid squares!)
+          // 1) Crisp Alpine Snow Micro-Sparkle Diamond Specular Glints (dual-layer pinpoint crystals!)
           float distCam = length(cameraPosition - vWorldPos);
-          float glintFade = (1.0 - smoothstep(10.0, 52.0, distCam)) * snowM;
+          float glintFade = (1.0 - smoothstep(8.0, 56.0, distCam)) * snowM;
           if (glintFade > 0.01) {
-            vec2 gScaled = vWorldPos.xz * 26.0;
+            vec3 sunD = normalize(uSunDir);
+            vec3 Hsun = normalize(sunD + Vw);
+            vec3 toLight = uHeadlightPos - vWorldPos;
+            float lDist = length(toLight);
+            vec3 Lh = toLight / max(lDist, 0.001);
+            float spot = smoothstep(0.75, 0.96, dot(-Lh, normalize(uHeadlightDir)));
+            float atten = 1.0 / (1.0 + lDist * lDist * 0.0022);
+            vec3 Hled = normalize(Lh + Vw);
+
+            // Fine foreground crystal sparkle
+            vec2 gScaled = vWorldPos.xz * 28.0;
             vec2 gCell = floor(gScaled);
             vec2 gFrac = fract(gScaled);
             vec2 rnd = wpHash22(gCell);
-            float pin = smoothstep(0.28, 0.04, length(gFrac - (0.2 + rnd * 0.6)));
+            float pin = smoothstep(0.26, 0.035, length(gFrac - (0.2 + rnd * 0.6)));
             if (pin > 0.01) {
-              vec3 crystalN = normalize(Nw + vec3((rnd.x - 0.5) * 1.25, 0.0, (rnd.y - 0.5) * 1.25));
+              vec3 crystalN = normalize(Nw + vec3((rnd.x - 0.5) * 1.35, 0.0, (rnd.y - 0.5) * 1.35));
+              float sunGlint = pow(max(dot(crystalN, Hsun), 0.0), 68.0) * pin * step(0.70, wpHash21(gCell + 11.7));
+              float ledGlint = pow(max(dot(crystalN, Hled), 0.0), 46.0) * pin * spot * atten * step(0.62, wpHash21(gCell + 29.3));
+              totalEmissiveRadiance += mix(uSunColor, vec3(1.0, 0.97, 0.92), 0.45) * sunGlint * 1.85 * glintFade;
+              totalEmissiveRadiance += vec3(1.0, 0.92, 0.76) * ledGlint * 1.95 * uHeadlightStrength * glintFade;
+            }
 
-              // Sun micro-glint
-              vec3 Hsun = normalize(normalize(uSunDir) + Vw);
-              float sunGlint = pow(max(dot(crystalN, Hsun), 0.0), 72.0) * pin;
-              sunGlint *= step(0.76, wpHash21(gCell + 11.7));
-
-              // Headlight micro-glint
-              vec3 toLight = uHeadlightPos - vWorldPos;
-              float lDist = length(toLight);
-              vec3 Lh = toLight / max(lDist, 0.001);
-              float spot = smoothstep(0.76, 0.96, dot(-Lh, normalize(uHeadlightDir)));
-              float atten = 1.0 / (1.0 + lDist * lDist * 0.0024);
-              vec3 Hled = normalize(Lh + Vw);
-              float ledGlint = pow(max(dot(crystalN, Hled), 0.0), 48.0) * pin * spot * atten * step(0.68, wpHash21(gCell + 29.3));
-
-              totalEmissiveRadiance += uSunColor * sunGlint * 1.45 * glintFade;
-              totalEmissiveRadiance += vec3(0.84, 0.94, 1.0) * ledGlint * 1.75 * uHeadlightStrength * glintFade;
+            // Mid-field frost facet twinkle
+            vec2 gScaled2 = vWorldPos.xz * 14.5 + vec2(4.7, 9.2);
+            vec2 gCell2 = floor(gScaled2);
+            vec2 gFrac2 = fract(gScaled2);
+            vec2 rnd2 = wpHash22(gCell2 + 73.1);
+            float pin2 = smoothstep(0.22, 0.03, length(gFrac2 - (0.22 + rnd2 * 0.56)));
+            if (pin2 > 0.01) {
+              vec3 crystalN2 = normalize(Nw + vec3((rnd2.x - 0.5) * 1.15, 0.0, (rnd2.y - 0.5) * 1.15));
+              float sunGlint2 = pow(max(dot(crystalN2, Hsun), 0.0), 82.0) * pin2 * step(0.78, wpHash21(gCell2 + 41.3));
+              totalEmissiveRadiance += vec3(0.98, 0.94, 0.90) * sunGlint2 * 1.35 * glintFade;
             }
           }
 
-          // 2) Dual LED Headlight Forward Snow Throw (illuminates powder & track grooves dramatically)
+          // 2) Warm LED Headlight Forward Snow Throw (illuminates wind-rippled powder & carved grooves!)
           {
             vec3 toHead = vWorldPos - uHeadlightPos;
             float hd = length(toHead);
-            if (hd < 72.0) {
+            if (hd < 74.0) {
               vec3 hDir = toHead / max(hd, 0.001);
               float cosA = dot(hDir, normalize(uHeadlightDir));
               float cone = smoothstep(0.74, 0.955, cosA);
-              float falloff = exp(-hd * 0.036) * smoothstep(72.0, 42.0, hd);
+              float falloff = exp(-hd * 0.034) * smoothstep(74.0, 42.0, hd);
               float wrapNdl = max(0.25, dot(Nw, -hDir) * 0.5 + 0.5);
               vec4 trkH = wpSampleTrackFrag(vWorldPos.xz);
-              float troughCatch = 1.0 + trkH.g * 0.25 - trkH.r * 0.22;
-              totalEmissiveRadiance += vec3(0.56, 0.72, 0.92) * cone * falloff * wrapNdl * troughCatch * 0.42 * uHeadlightStrength;
+              float troughCatch = 1.0 + trkH.g * 0.28 - trkH.r * 0.22;
+              totalEmissiveRadiance += vec3(0.92, 0.78, 0.58) * cone * falloff * wrapNdl * troughCatch * 0.44 * uHeadlightStrength;
             }
           }
 
@@ -1170,7 +1261,7 @@ function createSnowTerrainMesh(trackBuffer, initialPreset) {
       );
   };
 
-  mat.customProgramCacheKey = () => 'whitepine-snow-terrain-v1';
+  mat.customProgramCacheKey = () => 'whitepine-snow-terrain-v2';
 
   const mesh = new THREE.Mesh(geo, mat);
   mesh.receiveShadow = true;
@@ -1185,7 +1276,7 @@ function createSnowTerrainMesh(trackBuffer, initialPreset) {
 // -----------------------------------------------------------------------------
 
 export class AlpineTerrainSystem {
-  constructor(scene, renderer) {
+  constructor(scene, renderer, assets = null) {
     this.scene = scene;
     this.renderer = renderer;
 
@@ -1197,6 +1288,14 @@ export class AlpineTerrainSystem {
     // Track deformation DataTexture
     this.trackBuffer = new SnowTrackBuffer();
 
+    // 1x1 WebGL2-safe placeholders replaced cleanly once WebP textures finish decoding
+    const skyPlaceholder = makeSolidFallback([86, 112, 152, 255], true);
+    const snowFallbacks = {
+      albedo: makeSolidFallback([224, 232, 242, 255], true),
+      normal: makeSolidFallback([128, 128, 255, 255], false),
+      rough: makeSolidFallback([186, 186, 186, 255], false),
+    };
+
     // Fog
     this.fog = new THREE.FogExp2(
       this.activeState.fogColor.getHex(),
@@ -1204,16 +1303,16 @@ export class AlpineTerrainSystem {
     );
     scene.fog = this.fog;
 
-    // Sky Dome
-    this.sky = createAlpineSkyDome(this.activeState);
+    // Sky Dome (Photorealistic alpine_twilight_sky.webp + weather blending)
+    this.sky = createAlpineSkyDome(this.activeState, skyPlaceholder);
     scene.add(this.sky.mesh);
 
     // Distant Jagged Alpine Mountain Ring
     this.mountains = createAlpineMountainRing(this.activeState);
     scene.add(this.mountains.mesh);
 
-    // Snow + Frozen Creek Deformable Terrain
-    this.terrain = createSnowTerrainMesh(this.trackBuffer, this.activeState);
+    // Snow + Frozen Creek Deformable Terrain (alpine_snow_packed.webp + -n + -r)
+    this.terrain = createSnowTerrainMesh(this.trackBuffer, this.activeState, snowFallbacks);
     scene.add(this.terrain.mesh);
 
     // Lighting: Crisp Sled-Tracking Alpenglow Directional Sun (2048^2 PCFSoftShadowMap) + Alpine Blue Sky Hemisphere
@@ -1242,11 +1341,11 @@ export class AlpineTerrainSystem {
     );
     scene.add(this.hemiLight);
 
-    // Procedural PMREM Generator for dynamic alpine IBL
+    // Procedural PMREM Generator driven by the real alpine_twilight_sky.webp Sky Dome!
     this.pmrem = new THREE.PMREMGenerator(renderer);
     this.pmrem.compileCubemapShader();
     this._envScene = new THREE.Scene();
-    this._envSky = createAlpineSkyDome(this.activeState);
+    this._envSky = createAlpineSkyDome(this.activeState, skyPlaceholder);
     this._envSky.mesh.scale.setScalar(0.1);
     this._envScene.add(this._envSky.mesh);
     this._cubeRT = new THREE.WebGLCubeRenderTarget(128, {
@@ -1260,6 +1359,28 @@ export class AlpineTerrainSystem {
     this._lastEnvWeather = -1;
 
     this.rebuildIBL();
+
+    // Bind WebP alpine snow maps & photoreal twilight sky + refresh PMREM IBL once decoded!
+    if (assets?.textures?.snowTerrain?.ready) {
+      assets.textures.snowTerrain.ready.then(([alb, nrm, rgh]) => {
+        if (!alb || !nrm || !rgh) return;
+        const tu = this.terrain.uniforms;
+        tu.uSnowAlbedoTex.value = alb;
+        tu.uSnowNormalTex.value = nrm;
+        tu.uSnowRoughTex.value = rgh;
+        tu.uHasSnowTex.value = 1.0;
+      });
+    }
+    if (assets?.textures?.sky?.ready) {
+      assets.textures.sky.ready.then((skyTex) => {
+        if (!skyTex) return;
+        this.sky.uniforms.uSkyTex.value = skyTex;
+        this.sky.uniforms.uHasSkyTex.value = 1.0;
+        this._envSky.uniforms.uSkyTex.value = skyTex;
+        this._envSky.uniforms.uHasSkyTex.value = 1.0;
+        this.rebuildIBL();
+      });
+    }
   }
 
   _clonePreset(p) {

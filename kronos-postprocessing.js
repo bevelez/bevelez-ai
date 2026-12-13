@@ -9,6 +9,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { Pass } from 'three/addons/postprocessing/Pass.js';
+import { createAfterlightPost } from './engine/afterlight/afterlight-post.js';
 
 export function tagSceneLayers(root) {
   if (!root || !root.traverse) return;
@@ -420,15 +421,38 @@ export function initPostProcessing(renderer, scene, camera, width, height, optio
   renderPass.clearDepth = true;
   composer.addPass(renderPass);
 
+  const BASE_EXPOSURE_EV = 0.14;
+  const BASE_BLOOM_STRENGTH = 0.20; // Calibrated <= 0.24: crisp neon accents, zero washout
+  const BASE_BLOOM_THRESHOLD = 1.18;
+
+  let afterlight = null;
+  try {
+    afterlight = createAfterlightPost(renderer, scene, camera, {
+      exposureEV: BASE_EXPOSURE_EV,
+      bloomStrength: isLowTier ? 0.0 : BASE_BLOOM_STRENGTH,
+      bloomThreshold: BASE_BLOOM_THRESHOLD,
+      bloomKnee: 0.42,
+      lensDirtStrength: 0.12,
+      splitToneStrength: 0.22,
+      sharpness: isLowTier ? 0.45 : 0.85,
+      grainStrength: 0.008,
+      vignetteStrength: 0.20,
+      msaaSamples: isLowTier ? 0 : 4
+    });
+  } catch (err) {
+    console.warn('[kronos] Afterlight HDR post init fallback:', err);
+    afterlight = null;
+  }
+
   const bloomPass = new UnrealBloomPass(
     new THREE.Vector2(w, h),
-    0.28,
-    0.34,
-    0.95
+    BASE_BLOOM_STRENGTH,
+    0.32,
+    BASE_BLOOM_THRESHOLD
   );
-  bloomPass.threshold = 0.95;
-  bloomPass.strength = 0.28;
-  bloomPass.radius = 0.34;
+  bloomPass.threshold = BASE_BLOOM_THRESHOLD;
+  bloomPass.strength = BASE_BLOOM_STRENGTH;
+  bloomPass.radius = 0.32;
   bloomPass.enabled = !isLowTier;
   composer.addPass(bloomPass);
 
@@ -503,6 +527,15 @@ export function initPostProcessing(renderer, scene, camera, width, height, optio
     compositePass.uniforms.uShockwavePulse.value = impact.shockwavePulse;
     compositePass.uniforms.uShockwaveRadius.value = impact.shockwaveRadius;
     compositePass.uniforms.uShockwaveCenter.value.copy(impact.shockwaveCenter);
+    if (afterlight) {
+      const pulse = Math.max(0, Math.min(1, impact.shockwavePulse));
+      const dynamicBloom = isLowTier ? 0.0 : Math.min(0.24, BASE_BLOOM_STRENGTH + pulse * 0.038);
+      afterlight.setOptions({
+        bloomStrength: dynamicBloom,
+        exposureEV: BASE_EXPOSURE_EV + pulse * 0.12
+      });
+      bloomPass.strength = dynamicBloom;
+    }
   }
 
   function syncImpact(now = performance.now()) {
@@ -577,6 +610,9 @@ export function initPostProcessing(renderer, scene, camera, width, height, optio
     composer.setSize(newW, newH);
     depthNormalPass.setSize(newW, newH);
     bloomPass.setSize(newW, newH);
+    if (afterlight) {
+      afterlight.setSize(newW, newH);
+    }
 
     compositePass.uniforms.uResolution.value.set(newW, newH);
     compositePass.uniforms.resolution.value.set(newW, newH);
@@ -590,7 +626,7 @@ export function initPostProcessing(renderer, scene, camera, width, height, optio
 
   onResize(w, h);
 
-  function render() {
+  function render(dt = 0.016) {
     if (renderer && typeof renderer.getDrawingBufferSize === 'function') {
       renderer.getDrawingBufferSize(_drawBufVec);
       const curW = Math.max(1, Math.floor(_drawBufVec.x || 1));
@@ -599,7 +635,11 @@ export function initPostProcessing(renderer, scene, camera, width, height, optio
         onResize(curW, curH);
       }
     }
-    composer.render();
+    if (afterlight) {
+      afterlight.render(dt, scene, camera);
+    } else {
+      renderer.render(scene, camera);
+    }
   }
 
   function getState() {

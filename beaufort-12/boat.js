@@ -2,6 +2,386 @@
 // SOS Rescue Flare Buoy & Corrugated Steel Drifting Shipping Containers.
 
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+// -----------------------------------------------------------------------------
+// Nano Banana Weathered Marine Steel & Riveted Naval Plating (with Instant Fallbacks)
+// -----------------------------------------------------------------------------
+
+const MARINE_TEX_PATHS = {
+  steel: './assets/beaufort-12/tex/rusted_steel.jpg',
+  brass: './assets/beaufort-12/tex/ship_riveted_brass.jpg'
+};
+
+function makeMarineFallbackTexture(kind) {
+  const c = document.createElement('canvas');
+  c.width = 128;
+  c.height = 128;
+  const ctx = c.getContext('2d');
+
+  if (kind === 'steel') {
+    ctx.fillStyle = '#5c707f';
+    ctx.fillRect(0, 0, 128, 128);
+    ctx.strokeStyle = '#384652';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(1, 1, 62, 62);
+    ctx.strokeRect(65, 1, 62, 126);
+    ctx.strokeRect(1, 65, 62, 62);
+    ctx.fillStyle = '#7e3f23';
+    ctx.fillRect(18, 22, 26, 20);
+    ctx.fillRect(76, 68, 32, 24);
+    ctx.fillStyle = '#404e5a';
+    for (let i = 8; i < 124; i += 10) {
+      ctx.fillRect(i, 6, 3, 3);
+      ctx.fillRect(i, 69, 3, 3);
+    }
+  } else {
+    ctx.fillStyle = '#8b7a58';
+    ctx.fillRect(0, 0, 128, 128);
+    ctx.strokeStyle = '#4c412d';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(1, 1, 62, 62);
+    ctx.strokeRect(65, 65, 62, 62);
+    ctx.fillStyle = '#605239';
+    for (let i = 8; i < 124; i += 10) {
+      ctx.fillRect(i, 6, 3, 3);
+      ctx.fillRect(6, i, 3, 3);
+    }
+  }
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+let _marineTexCache = null;
+
+function getMarinePBRResources() {
+  if (_marineTexCache) return _marineTexCache;
+
+  const sharedUniforms = {
+    uSteelTex: { value: makeMarineFallbackTexture('steel') },
+    uBrassTex: { value: makeMarineFallbackTexture('brass') },
+    uSteelTexel: { value: 1.0 / 128.0 },
+    uBrassTexel: { value: 1.0 / 128.0 },
+    uMarineTime: { value: 0.0 },
+    uMarineStorm: { value: 0.76 }
+  };
+
+  const loader = new THREE.TextureLoader();
+  loader.load(
+    MARINE_TEX_PATHS.steel,
+    (tex) => {
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.anisotropy = 4;
+      tex.needsUpdate = true;
+      sharedUniforms.uSteelTex.value = tex;
+      const w = tex.image && tex.image.width ? tex.image.width : 512;
+      sharedUniforms.uSteelTexel.value = 1.0 / Math.max(w, 128);
+    },
+    undefined,
+    () => {}
+  );
+
+  loader.load(
+    MARINE_TEX_PATHS.brass,
+    (tex) => {
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.anisotropy = 4;
+      tex.needsUpdate = true;
+      sharedUniforms.uBrassTex.value = tex;
+      const w = tex.image && tex.image.width ? tex.image.width : 512;
+      sharedUniforms.uBrassTexel.value = 1.0 / Math.max(w, 128);
+    },
+    undefined,
+    () => {}
+  );
+
+  _marineTexCache = sharedUniforms;
+  return sharedUniforms;
+}
+
+/**
+ * Enriches a MeshPhysicalMaterial with object-space triplanar Nano Banana riveted steel/brass plating,
+ * GLSL Sobel micro-normals, weathered metal/rust roughness separation & animated salt-spray clearcoat streaks.
+ */
+function attachMarineSteelPBRShader(material, {
+  mode = 0, // 0=hull, 1=rescueOrange, 2=titaniumAlloy, 3=darkMetal, 4=containerBody, 5=containerFrame
+  useBrass = false,
+  plateScale = 0.42,
+  bumpScale = 1.15,
+  cacheKey
+}) {
+  const res = getMarinePBRResources();
+
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.uPlateTex = useBrass ? res.uBrassTex : res.uSteelTex;
+    shader.uniforms.uPlateTexel = useBrass ? res.uBrassTexel : res.uSteelTexel;
+    shader.uniforms.uMarineTime = res.uMarineTime;
+    shader.uniforms.uMarineStorm = res.uMarineStorm;
+    shader.uniforms.uPlateScale = { value: plateScale };
+    shader.uniforms.uBumpScale = { value: bumpScale };
+    shader.uniforms.uMarineMode = { value: mode };
+
+    shader.vertexShader = shader.vertexShader
+      .replace(
+        '#include <common>',
+        /* glsl */ `
+        #include <common>
+        varying vec3 vMarineLocalPos;
+        varying vec3 vMarineLocalNormal;
+        varying vec3 vMarineAxisX;
+        varying vec3 vMarineAxisY;
+        varying vec3 vMarineAxisZ;
+        `
+      )
+      .replace(
+        '#include <begin_vertex>',
+        /* glsl */ `
+        #include <begin_vertex>
+        vMarineLocalPos = position;
+        vMarineLocalNormal = normalize(objectNormal);
+        vMarineAxisX = normalize(normalMatrix * vec3(1.0, 0.0, 0.0));
+        vMarineAxisY = normalize(normalMatrix * vec3(0.0, 1.0, 0.0));
+        vMarineAxisZ = normalize(normalMatrix * vec3(0.0, 0.0, 1.0));
+        `
+      );
+
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        '#include <common>',
+        /* glsl */ `
+        #include <common>
+        uniform sampler2D uPlateTex;
+        uniform float uPlateTexel;
+        uniform float uMarineTime;
+        uniform float uMarineStorm;
+        uniform float uPlateScale;
+        uniform float uBumpScale;
+        uniform float uMarineMode;
+
+        varying vec3 vMarineLocalPos;
+        varying vec3 vMarineLocalNormal;
+        varying vec3 vMarineAxisX;
+        varying vec3 vMarineAxisY;
+        varying vec3 vMarineAxisZ;
+
+        vec3 mpObjToView(vec3 v) {
+          return vMarineAxisX * v.x + vMarineAxisY * v.y + vMarineAxisZ * v.z;
+        }
+
+        float mpLuma(vec3 c) {
+          return dot(c, vec3(0.299, 0.587, 0.114));
+        }
+
+        float mpHash21(vec2 p) {
+          p = fract(p * vec2(127.1, 311.7));
+          p += dot(p, p + 34.12);
+          return fract(p.x * p.y);
+        }
+
+        float mpNoise2(vec2 p) {
+          vec2 i = floor(p);
+          vec2 f = fract(p);
+          vec2 u = f * f * (3.0 - 2.0 * f);
+          return mix(
+            mix(mpHash21(i), mpHash21(i + vec2(1.0, 0.0)), u.x),
+            mix(mpHash21(i + vec2(0.0, 1.0)), mpHash21(i + vec2(1.0, 1.0)), u.x),
+            u.y
+          );
+        }
+
+        // 3x3 Sobel luminance gradient on a single triplanar projection
+        vec2 mpSobelGrad(vec2 uv, float ts) {
+          float tl = mpLuma(texture2D(uPlateTex, uv + vec2(-ts,  ts)).rgb);
+          float tc = mpLuma(texture2D(uPlateTex, uv + vec2(0.0,  ts)).rgb);
+          float tr = mpLuma(texture2D(uPlateTex, uv + vec2( ts,  ts)).rgb);
+          float ml = mpLuma(texture2D(uPlateTex, uv + vec2(-ts, 0.0)).rgb);
+          float mr = mpLuma(texture2D(uPlateTex, uv + vec2( ts, 0.0)).rgb);
+          float bl = mpLuma(texture2D(uPlateTex, uv + vec2(-ts, -ts)).rgb);
+          float bc = mpLuma(texture2D(uPlateTex, uv + vec2(0.0, -ts)).rgb);
+          float br = mpLuma(texture2D(uPlateTex, uv + vec2( ts, -ts)).rgb);
+          float gx = (tr + 2.0 * mr + br) - (tl + 2.0 * ml + bl);
+          float gy = (tl + 2.0 * tc + tr) - (bl + 2.0 * bc + br);
+          return vec2(gx, gy);
+        }
+        `
+      )
+      .replace(
+        '#include <color_fragment>',
+        /* glsl */ `
+        #include <color_fragment>
+        vec3 mpTriW = pow(abs(normalize(vMarineLocalNormal)), vec3(4.0));
+        mpTriW /= max(mpTriW.x + mpTriW.y + mpTriW.z, 1e-5);
+
+        vec2 mpUvX = vMarineLocalPos.zy * uPlateScale;
+        vec2 mpUvY = vMarineLocalPos.xz * uPlateScale;
+        vec2 mpUvZ = vMarineLocalPos.xy * uPlateScale;
+
+        vec3 mpTex =
+          texture2D(uPlateTex, mpUvX).rgb * mpTriW.x +
+          texture2D(uPlateTex, mpUvY).rgb * mpTriW.y +
+          texture2D(uPlateTex, mpUvZ).rgb * mpTriW.z;
+
+        float mpLum = mpLuma(mpTex);
+        // Rust / oxidized corrosion detector on rusted_steel.jpg
+        float mpRustMask = smoothstep(0.045, 0.19, mpTex.r - mpTex.b);
+        float mpSeamDark = smoothstep(0.26, 0.08, mpLum);
+
+        // Animated salt-spray wet clearcoat rivulet streaks streaming down/aft along marine surfaces!
+        float mpFlowDir = (uMarineMode < 3.5) ? 1.0 : 0.0; // craft streams aft+down; containers stream vertically down
+        vec2 mpStreakUv = vec2(
+          (vMarineLocalPos.z * 0.9 + vMarineLocalPos.x * 1.1) * 2.6,
+          vMarineLocalPos.y * 0.85 + uMarineTime * (0.42 + uMarineStorm * 0.55) - vMarineLocalPos.z * 0.35 * mpFlowDir
+        );
+        float mpRiv1 = mpNoise2(mpStreakUv * vec2(2.4, 0.55));
+        float mpRiv2 = mpNoise2(mpStreakUv * vec2(5.2, 1.15) + vec2(4.1, 7.3));
+        float mpWetStreak = smoothstep(0.42, 0.82, mpRiv1 * 0.65 + mpRiv2 * 0.35) * (0.62 + 0.38 * uMarineStorm);
+        // Subtle waterline splash saturation & salt crust near lower hull / container sides
+        float mpWaterline = 1.0 - smoothstep(-0.35, 0.45, vMarineLocalPos.y);
+        float mpSaltEdge = smoothstep(0.55, 0.88, mpRiv2) * mpWaterline * (1.0 - mpWetStreak) * 0.38;
+
+        if (uMarineMode < 0.5) {
+          // Mode 0: SAR-12 Deep-V Armored Charcoal-Navy Steel Hull & Bridge Roof
+          float plateTone = clamp(0.62 + mpLum * 1.18, 0.32, 1.38);
+          vec3 steelHull = diffuseColor.rgb * plateTone;
+          vec3 waterRust = vec3(0.24, 0.10, 0.05) * (0.75 + 0.5 * mpLum);
+          float hullWear = mpRustMask * (0.22 + 0.42 * mpWaterline);
+          diffuseColor.rgb = mix(steelHull, waterRust, hullWear);
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.46, 0.52, 0.58), mpSaltEdge * 0.45);
+          diffuseColor.rgb *= mix(1.0, 0.80, mpWetStreak * 0.45);
+        } else if (uMarineMode < 1.5) {
+          // Mode 1: SAR-12 High-Visibility Coast Guard Rescue Orange Sponsons & Cabin
+          float plateTone = clamp(0.72 + mpLum * 0.85, 0.48, 1.24);
+          vec3 chippedPaint = vec3(0.18, 0.12, 0.09);
+          float chipMask = mpRustMask * 0.32 + mpSeamDark * 0.24;
+          diffuseColor.rgb = mix(diffuseColor.rgb * plateTone, chippedPaint, clamp(chipMask, 0.0, 0.42));
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.66, 0.68, 0.72), mpSaltEdge * 0.28);
+          diffuseColor.rgb *= mix(1.0, 0.86, mpWetStreak * 0.35);
+        } else if (uMarineMode < 2.5) {
+          // Mode 2: Brushed & Riveted Titanium-Bronze Hydrofoil Wings, Waterjet Nacelles & Roll Cage
+          float hammered = clamp(0.66 + mpLum * 0.92, 0.42, 1.28);
+          vec3 alloyTint = mix(vec3(mpLum), mpTex, 0.26); // subtle marine bronze sheen on brushed titanium
+          diffuseColor.rgb = diffuseColor.rgb * mix(vec3(hammered), alloyTint * 1.65, 0.45);
+          diffuseColor.rgb *= mix(1.0, 0.88, mpWetStreak * 0.32);
+        } else if (uMarineMode < 3.5) {
+          // Mode 3: Gunmetal Riveted Marine Struts, Turrets & Cockpit Frame
+          float plateTone = clamp(0.64 + mpLum * 1.05, 0.38, 1.32);
+          diffuseColor.rgb *= plateTone;
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.22, 0.11, 0.06), mpRustMask * 0.28);
+          diffuseColor.rgb *= mix(1.0, 0.84, mpWetStreak * 0.38);
+        } else if (uMarineMode < 4.5) {
+          // Mode 4: Corrugated Steel Drifting Shipping Containers (Weathered Enamel + Exposed Rust Patches!)
+          float plateTone = clamp(0.58 + mpLum * 1.22, 0.34, 1.35);
+          vec3 cargoEnamel = diffuseColor.rgb * plateTone;
+          vec3 rustPatch = mix(vec3(0.28, 0.10, 0.04), mpTex * vec3(1.18, 0.86, 0.72), 0.55);
+          float rustWeight = clamp(mpRustMask * 0.95 + mpWaterline * 0.22 * mpRiv1, 0.0, 0.84);
+          diffuseColor.rgb = mix(cargoEnamel, rustPatch, rustWeight);
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.55, 0.60, 0.64), mpSaltEdge * 0.55);
+          diffuseColor.rgb *= mix(1.0, 0.76, mpWetStreak * 0.48);
+        } else {
+          // Mode 5: Heavy Riveted Maritime Corner Castings & Container End-Frames
+          float plateTone = clamp(0.55 + mpLum * 1.15, 0.30, 1.30);
+          vec3 weatheredBronzeIron = mix(diffuseColor.rgb * plateTone, mpTex * 0.42, 0.45);
+          diffuseColor.rgb = weatheredBronzeIron * mix(1.0, 0.80, mpWetStreak * 0.40);
+        }
+        `
+      )
+      .replace(
+        '#include <roughnessmap_fragment>',
+        /* glsl */ `
+        #include <roughnessmap_fragment>
+        {
+          // Weathered metal roughness: corroded rust & salt crust stay rough; drenched salt-spray streaks gleam!
+          float rustRough = (uMarineMode > 3.5 && uMarineMode < 4.5) ? 0.86 : 0.68;
+          float baseR = mix(roughnessFactor, rustRough, clamp(mpRustMask * 0.85 + mpSaltEdge * 0.65, 0.0, 0.92));
+          baseR += mpSeamDark * 0.16;
+          // Streaming wet salt-spray drops roughness crisply along water rivulets
+          roughnessFactor = clamp(mix(baseR, max(0.08, roughnessFactor * 0.52), mpWetStreak * 0.72), 0.06, 0.96);
+        }
+        `
+      )
+      .replace(
+        '#include <metalnessmap_fragment>',
+        /* glsl */ `
+        #include <metalnessmap_fragment>
+        {
+          // Oxidized rust patches lose metallic sheen while riveted steel plates stay physically metallic
+          float rustDeMetal = (uMarineMode > 3.5 && uMarineMode < 4.5) ? 0.88 : 0.55;
+          metalnessFactor = clamp(mix(metalnessFactor, 0.07, clamp(mpRustMask * rustDeMetal + mpSaltEdge * 0.5, 0.0, 0.92)), 0.04, 0.96);
+        }
+        `
+      )
+      .replace(
+        '#include <normal_fragment_maps>',
+        /* glsl */ `
+        #include <normal_fragment_maps>
+        {
+          // Object-space triplanar 3x3 Sobel micro-normals (rivets, plate welds & peeling rust relief!)
+          vec3 objBump = vec3(0.0);
+          float ts = uPlateTexel;
+          if (mpTriW.x > 0.05) {
+            vec2 g = mpSobelGrad(mpUvX, ts);
+            objBump += vec3(0.0, -g.y, -g.x) * mpTriW.x;
+          }
+          if (mpTriW.y > 0.05) {
+            vec2 g = mpSobelGrad(mpUvY, ts);
+            objBump += vec3(-g.x, 0.0, -g.y) * mpTriW.y;
+          }
+          if (mpTriW.z > 0.05) {
+            vec2 g = mpSobelGrad(mpUvZ, ts);
+            objBump += vec3(-g.x, -g.y, 0.0) * mpTriW.z;
+          }
+          // Project bump strictly tangent to local geometric normal -> transform to view space cleanly
+          vec3 locN = normalize(vMarineLocalNormal);
+          objBump -= locN * dot(objBump, locN);
+          float rustBoost = 1.0 + mpRustMask * 0.55;
+          vec3 viewBump = mpObjToView(objBump * uBumpScale * rustBoost);
+          normal = normalize(normal + viewBump);
+        }
+        `
+      )
+      .replace(
+        '#include <clearcoat_normal_fragment_maps>',
+        /* glsl */ `
+        #include <clearcoat_normal_fragment_maps>
+        #ifdef USE_CLEARCOAT
+        {
+          // Subtle streaming salt-spray water-rivulet perturbation on wet clearcoat reflection layer!
+          float r0 = mpNoise2(mpStreakUv * vec2(3.8, 0.85));
+          float rx = mpNoise2((mpStreakUv + vec2(0.08, 0.0)) * vec2(3.8, 0.85));
+          float ry = mpNoise2((mpStreakUv + vec2(0.0, 0.08)) * vec2(3.8, 0.85));
+          vec3 coatRipple = mpObjToView(vec3((r0 - rx) * 0.26, (r0 - ry) * 0.14, (r0 - rx) * 0.18));
+          clearcoatNormal = normalize(clearcoatNormal + coatRipple * mpWetStreak);
+        }
+        #endif
+        `
+      )
+      .replace(
+        '#include <lights_physical_fragment>',
+        /* glsl */ `
+        #include <lights_physical_fragment>
+        #ifdef USE_CLEARCOAT
+        {
+          // Salt-spray wet clearcoat streaks gleam razor-sharp; dry rust patches suppress clearcoat
+          float wetBoost = clamp(mpWetStreak * 0.85 + mpWaterline * 0.35, 0.0, 1.0);
+          float dryRust = clamp(mpRustMask * (uMarineMode > 3.5 ? 0.72 : 0.38), 0.0, 0.85);
+          material.clearcoat = clamp(mix(material.clearcoat * (1.0 - dryRust), 1.0, wetBoost), 0.12, 1.0);
+          material.clearcoatRoughness = clamp(mix(material.clearcoatRoughness + dryRust * 0.24, 0.055, wetBoost), 0.0525, 0.48);
+        }
+        #endif
+        `
+      );
+  };
+  material.customProgramCacheKey = () => cacheKey;
+}
 
 /**
  * Builds a closed lofted wave-piercing deep-V marine hull geometry from parametric cross-sections.
@@ -129,23 +509,37 @@ export function createHydrofoil() {
   const root = new THREE.Group();
   root.name = 'sar12-hydrofoil';
 
-  // --- Shared Wet Marine Clearcoat PBR Materials ---
+  // --- Shared Wet Marine Clearcoat PBR Materials (Nano Banana Riveted Steel + Sobel Micro-Normals + Salt-Spray Streaks) ---
   const hullMat = new THREE.MeshPhysicalMaterial({
-    color: 0x161f29,
-    metalness: 0.48,
-    roughness: 0.16,
+    color: 0x1a2531,
+    metalness: 0.56,
+    roughness: 0.20,
     clearcoat: 1.0,
-    clearcoatRoughness: 0.06,
-    envMapIntensity: 1.45
+    clearcoatRoughness: 0.07,
+    envMapIntensity: 1.50
+  });
+  attachMarineSteelPBRShader(hullMat, {
+    mode: 0,
+    useBrass: false,
+    plateScale: 0.46,
+    bumpScale: 1.42,
+    cacheKey: 'beaufort-hull-steel-sobel-v1'
   });
 
   const rescueOrangeMat = new THREE.MeshPhysicalMaterial({
     color: 0xe84218,
-    metalness: 0.22,
-    roughness: 0.18,
+    metalness: 0.24,
+    roughness: 0.20,
     clearcoat: 1.0,
     clearcoatRoughness: 0.06,
-    envMapIntensity: 1.35
+    envMapIntensity: 1.38
+  });
+  attachMarineSteelPBRShader(rescueOrangeMat, {
+    mode: 1,
+    useBrass: false,
+    plateScale: 0.52,
+    bumpScale: 1.12,
+    cacheKey: 'beaufort-orange-steel-sobel-v1'
   });
 
   const whiteChevronMat = new THREE.MeshPhysicalMaterial({
@@ -158,21 +552,35 @@ export function createHydrofoil() {
   });
 
   const titaniumMat = new THREE.MeshPhysicalMaterial({
-    color: 0x8ea0b2,
-    metalness: 0.88,
-    roughness: 0.20,
-    clearcoat: 0.55,
+    color: 0x90a3b5,
+    metalness: 0.86,
+    roughness: 0.22,
+    clearcoat: 0.62,
     clearcoatRoughness: 0.10,
     envMapIntensity: 1.65
   });
+  attachMarineSteelPBRShader(titaniumMat, {
+    mode: 2,
+    useBrass: true,
+    plateScale: 0.56,
+    bumpScale: 0.95,
+    cacheKey: 'beaufort-titanium-riveted-sobel-v1'
+  });
 
   const darkMetalMat = new THREE.MeshPhysicalMaterial({
-    color: 0x222933,
+    color: 0x242c37,
     metalness: 0.72,
     roughness: 0.28,
-    clearcoat: 0.6,
-    clearcoatRoughness: 0.14,
-    envMapIntensity: 1.3
+    clearcoat: 0.68,
+    clearcoatRoughness: 0.13,
+    envMapIntensity: 1.35
+  });
+  attachMarineSteelPBRShader(darkMetalMat, {
+    mode: 3,
+    useBrass: false,
+    plateScale: 0.58,
+    bumpScale: 1.05,
+    cacheKey: 'beaufort-darkmetal-steel-sobel-v1'
   });
 
   const glassMat = new THREE.MeshPhysicalMaterial({
@@ -184,11 +592,16 @@ export function createHydrofoil() {
     envMapIntensity: 2.35
   });
 
-  // 1. Deep-V Lofted Hull
+  // 1. Procedural Fallback Exterior (shown instantaneously on frame 0 until hydrofoil_trimaran.glb decodes)
+  const fallbackExterior = new THREE.Group();
+  fallbackExterior.name = 'sar12-procedural-fallback';
+  root.add(fallbackExterior);
+
+  // Deep-V Lofted Hull
   const hullMesh = new THREE.Mesh(buildDeepVHullGeometry(), hullMat);
   hullMesh.castShadow = true;
   hullMesh.receiveShadow = true;
-  root.add(hullMesh);
+  fallbackExterior.add(hullMesh);
 
   // 2. Beveled Side Rescue Sponsons / Fender Collars (ExtrudeGeometry)
   const sponsonShape = new THREE.Shape();
@@ -210,11 +623,11 @@ export function createHydrofoil() {
   // Port & Starboard beveled rescue orange rub-rails
   const portSponson = new THREE.Mesh(sponsonGeo, rescueOrangeMat);
   portSponson.position.set(-1.62, 0.22, 0.05);
-  root.add(portSponson);
+  fallbackExterior.add(portSponson);
 
   const stbdSponson = new THREE.Mesh(sponsonGeo, rescueOrangeMat);
   stbdSponson.position.set(1.62, 0.22, 0.05);
-  root.add(stbdSponson);
+  fallbackExterior.add(stbdSponson);
 
   // High-visibility white Coast Guard diagonal racing slash on forward flanks
   const stripeShape = new THREE.Shape();
@@ -235,7 +648,7 @@ export function createHydrofoil() {
     const s1 = new THREE.Mesh(stripeGeo, whiteChevronMat);
     s1.position.set(side * 1.48 - (side > 0 ? 0.04 : 0.02), 0.18, -2.05);
     s1.rotation.y = side * -0.15;
-    root.add(s1);
+    fallbackExterior.add(s1);
   }
 
   // 3. Streamlined Armored SAR Bridge Superstructure (ExtrudeGeometry with bevel)
@@ -305,7 +718,7 @@ export function createHydrofoil() {
   const visorMesh = new THREE.Mesh(visorGeo, glassMat);
   visorMesh.position.set(0, 0.74, 0.22);
   cabinExterior.add(visorMesh);
-  root.add(cabinExterior);
+  fallbackExterior.add(cabinExterior);
 
   // 4. Cockpit Interior Framing (visible ONLY in Cockpit Cam for immersive VIPER-11 framing!)
   const cockpitInterior = new THREE.Group();
@@ -338,31 +751,39 @@ export function createHydrofoil() {
   cockpitInterior.add(new THREE.Mesh(new THREE.TubeGeometry(topBrowCurve, 14, 0.06, 8, false), darkMetalMat));
   cockpitInterior.add(new THREE.Mesh(new THREE.TubeGeometry(dashCurve, 14, 0.085, 8, false), darkMetalMat));
 
-  // Illuminated Cyan/Amber Marine Telemetry Dash Bar (diegetic glow)
+  // Illuminated Cyan/Teal Marine Telemetry Dash Bar (diegetic glow)
   const dashGlowMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.25, 1.85, 1.65) });
   const dashBar = new THREE.Mesh(new THREE.CapsuleGeometry(0.014, 0.56, 4, 8), dashGlowMat);
   dashBar.rotation.z = Math.PI * 0.5;
   dashBar.position.set(0, 1.25, -1.32);
   cockpitInterior.add(dashBar);
 
-  // Orange bow deck nose strip visible through bottom of cockpit window
+  // Storm-Teal & Carbon Bow Prodder Nose visible through bottom of cockpit window
+  const cockpitTealMat = new THREE.MeshPhysicalMaterial({
+    color: 0x0d9ca6,
+    metalness: 0.25,
+    roughness: 0.18,
+    clearcoat: 1.0,
+    clearcoatRoughness: 0.05,
+    envMapIntensity: 1.55
+  });
   const bowNoseVis = new THREE.Mesh(
     new THREE.ExtrudeGeometry(
       new THREE.Shape([
-        new THREE.Vector2(-0.62, 0),
-        new THREE.Vector2(0.62, 0),
-        new THREE.Vector2(0.18, 2.8),
-        new THREE.Vector2(-0.18, 2.8)
+        new THREE.Vector2(-0.56, 0),
+        new THREE.Vector2(0.56, 0),
+        new THREE.Vector2(0.14, 3.2),
+        new THREE.Vector2(-0.14, 3.2)
       ]),
-      { depth: 0.14, bevelEnabled: true, bevelThickness: 0.04, bevelSize: 0.04, bevelSegments: 2 }
+      { depth: 0.12, bevelEnabled: true, bevelThickness: 0.03, bevelSize: 0.03, bevelSegments: 2 }
     ).rotateX(-Math.PI * 0.5),
-    rescueOrangeMat
+    cockpitTealMat
   );
   bowNoseVis.position.set(0, 0.88, -1.85);
   cockpitInterior.add(bowNoseVis);
   root.add(cockpitInterior);
 
-  // 5. Submerged Swept Hydrofoil Struts & Lifting Wings
+  // 5. Submerged Swept Hydrofoil Struts & Lifting Wings (procedural fallback)
   const foilGroup = new THREE.Group();
   const mainFoilWing = new THREE.Mesh(buildAirfoilGeometry(0.68, 0.14, 5.1), titaniumMat);
   mainFoilWing.position.set(0, -1.78, -0.45);
@@ -395,9 +816,9 @@ export function createHydrofoil() {
   const aftFoil = new THREE.Mesh(buildAirfoilGeometry(0.46, 0.10, 2.35), titaniumMat);
   aftFoil.position.set(0, -1.72, 4.22);
   foilGroup.add(aftFoil);
-  root.add(foilGroup);
+  fallbackExterior.add(foilGroup);
 
-  // 6. Twin Waterjet Nacelles (LatheGeometry) + Glowing HDR Turbine Cores
+  // 6. Twin Waterjet Nacelles (LatheGeometry) + Glowing HDR Turbine Cores (fallback)
   const nacelleGeo = buildWaterjetNacelleGeometry();
   const jetCoreMat = new THREE.MeshBasicMaterial({
     color: new THREE.Color(0.35, 1.35, 2.2) // HDR ramps sharply on Surge Boost
@@ -408,15 +829,15 @@ export function createHydrofoil() {
   for (const side of [-1, 1]) {
     const nac = new THREE.Mesh(nacelleGeo, titaniumMat);
     nac.position.set(side * 0.68, 0.04, 4.62);
-    root.add(nac);
+    fallbackExterior.add(nac);
 
     const core = new THREE.Mesh(jetCoreGeo, jetCoreMat);
     core.position.set(side * 0.68, 0.04, 5.48);
-    root.add(core);
+    fallbackExterior.add(core);
     jetCores.push(core);
   }
 
-  // 7. Tubular SAR Rescue Roll-Cage, Radar Mast & Antennas (TubeGeometry on CatmullRomCurve3)
+  // 7. Tubular SAR Rescue Roll-Cage, Radar Mast & Antennas (fallback)
   const cageCurve = new THREE.CatmullRomCurve3([
     new THREE.Vector3(-1.38, 0.72, 2.25),
     new THREE.Vector3(-1.25, 2.35, 1.85),
@@ -426,19 +847,18 @@ export function createHydrofoil() {
     new THREE.Vector3(1.38, 0.72, 2.25)
   ]);
   const rollCage = new THREE.Mesh(new THREE.TubeGeometry(cageCurve, 28, 0.068, 10, false), titaniumMat);
-  root.add(rollCage);
+  fallbackExterior.add(rollCage);
 
-  // Forward brace rails on roll-cage
   for (const side of [-1, 1]) {
     const brace = new THREE.CatmullRomCurve3([
       new THREE.Vector3(side * 0.74, 2.20, 0.45),
       new THREE.Vector3(side * 0.88, 2.58, 1.10),
       new THREE.Vector3(side * 0.72, 2.70, 1.52)
     ]);
-    root.add(new THREE.Mesh(new THREE.TubeGeometry(brace, 12, 0.045, 8, false), titaniumMat));
+    fallbackExterior.add(new THREE.Mesh(new THREE.TubeGeometry(brace, 12, 0.045, 8, false), titaniumMat));
   }
 
-  // Spinning Open-Array X-Band Marine Radar Scanner
+  // Spinning Open-Array X-Band Marine Radar Scanner (fallback)
   const radarGroup = new THREE.Group();
   radarGroup.position.set(0, 2.86, 1.50);
   const radarPedestal = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.18, 0.24, 12), darkMetalMat);
@@ -446,16 +866,15 @@ export function createHydrofoil() {
   const radarBar = new THREE.Mesh(buildAirfoilGeometry(0.16, 0.09, 1.48), whiteChevronMat);
   radarBar.position.y = 0.15;
   radarGroup.add(radarBar);
-  root.add(radarGroup);
+  fallbackExterior.add(radarGroup);
 
-  // Dual Whip VHF Antennas
   for (const side of [-1, 1]) {
     const antCurve = new THREE.CatmullRomCurve3([
       new THREE.Vector3(side * 0.92, 2.46, 1.72),
       new THREE.Vector3(side * 0.96, 3.35, 1.85),
       new THREE.Vector3(side * 1.02, 4.15, 2.12)
     ]);
-    root.add(new THREE.Mesh(new THREE.TubeGeometry(antCurve, 10, 0.016, 6, false), darkMetalMat));
+    fallbackExterior.add(new THREE.Mesh(new THREE.TubeGeometry(antCurve, 10, 0.016, 6, false), darkMetalMat));
   }
 
   // 8. Emissive HDR Navigation Strobes & Volumetric Searchlight Beams
@@ -466,15 +885,15 @@ export function createHydrofoil() {
 
   const portStrobe = new THREE.Mesh(strobeGeo, portLightMat);
   portStrobe.position.set(-1.32, 2.14, 0.92);
-  root.add(portStrobe);
+  fallbackExterior.add(portStrobe);
 
   const stbdStrobe = new THREE.Mesh(strobeGeo, stbdLightMat);
   stbdStrobe.position.set(1.32, 2.14, 0.92);
-  root.add(stbdStrobe);
+  fallbackExterior.add(stbdStrobe);
 
   const mastStrobe = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 10), mastStrobeMat);
   mastStrobe.position.set(0, 3.16, 1.50);
-  root.add(mastStrobe);
+  fallbackExterior.add(mastStrobe);
 
   // Searchlight Turret Pods + Soft Volumetric Additive Light Cones
   const searchlightMat = new THREE.ShaderMaterial({
@@ -525,12 +944,12 @@ export function createHydrofoil() {
   for (const side of [-1, 1]) {
     const pod = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.14, 0.34, 12).rotateX(Math.PI * 0.5), darkMetalMat);
     pod.position.set(side * 0.58, 2.34, -0.32);
-    root.add(pod);
+    fallbackExterior.add(pod);
 
     const lens = new THREE.Mesh(new THREE.CircleGeometry(0.13, 12), lampLensMat);
     lens.position.set(side * 0.58, 2.34, -0.50);
     lens.rotation.y = Math.PI;
-    root.add(lens);
+    fallbackExterior.add(lens);
 
     const cone = new THREE.Mesh(coneGeo, searchlightMat);
     cone.position.set(side * 0.58, 2.34, -0.50);
@@ -539,14 +958,165 @@ export function createHydrofoil() {
   }
   root.add(searchCones);
 
+  // ---------------------------------------------------------------------------
+  // 9. Museum-Grade Blender 4.5 Hydrofoil Trimaran Hero Vessel (.glb, 6.2K tris, -Z forward)
+  //    Replaces procedural SAR-12 hull/foils/cabin seamlessly upon load while keeping
+  //    waterline, foil clearance, nav strobes, searchlights, boost glow & cockpit cam 1:1!
+  // ---------------------------------------------------------------------------
+  const glbExterior = new THREE.Group();
+  glbExterior.name = 'hydrofoil-trimaran-glb';
+  glbExterior.visible = false;
+  root.add(glbExterior);
+
+  // Navigation strobes, masthead rescue beacon & boost hydro-thruster accents aligned to trimaran geometry
+  const trimPortStrobe = new THREE.Mesh(new THREE.SphereGeometry(0.095, 10, 10), portLightMat);
+  trimPortStrobe.position.set(-3.04, 0.25, -0.95);
+  glbExterior.add(trimPortStrobe);
+
+  const trimStbdStrobe = new THREE.Mesh(new THREE.SphereGeometry(0.095, 10, 10), stbdLightMat);
+  trimStbdStrobe.position.set(3.04, 0.25, -0.95);
+  glbExterior.add(trimStbdStrobe);
+
+  const trimMastStrobe = new THREE.Mesh(new THREE.SphereGeometry(0.125, 10, 10), mastStrobeMat);
+  trimMastStrobe.position.set(0.08, 10.02, -0.45);
+  glbExterior.add(trimMastStrobe);
+
+  // Twin crossbeam forward LED searchlight lenses matching the volumetric cones
+  for (const side of [-1, 1]) {
+    const tLens = new THREE.Mesh(new THREE.CircleGeometry(0.12, 12), lampLensMat);
+    tLens.position.set(side * 0.82, 0.56, -1.78);
+    tLens.rotation.y = Math.PI;
+    glbExterior.add(tLens);
+
+    const tBoost = new THREE.Mesh(jetCoreGeo, jetCoreMat);
+    tBoost.position.set(side * 0.36, -0.14, 5.72);
+    glbExterior.add(tBoost);
+  }
+
+  let glbLoaded = false;
+  let isCockpitMode = false;
+
+  const gltfLoader = new GLTFLoader();
+  gltfLoader.load(
+    './assets/wave3-v2/models/hydrofoil_trimaran.glb',
+    (gltf) => {
+      const model = gltf.scene;
+      // Exact scale & waterline alignment:
+      // GLB bbox Y in [0.000, 14.479], foils at Y=0.0..0.3, central hull keel at Y=1.38, deck at Y=2.45.
+      // At scale 0.80 and Y=-1.58: T-foils sit at local Y=-1.58 (slicing underwater when foiling!),
+      // hull keel floats cleanly at Y=-0.48 (flying 0.65m above swells on foils!), wing sail rises to Y=+10.0!
+      model.scale.setScalar(0.80);
+      model.position.set(0, -1.58, 0.35);
+
+      model.traverse((child) => {
+        if (!child.isMesh) return;
+        child.castShadow = true;
+        child.receiveShadow = true;
+
+        const upgradeMat = (srcMat) => {
+          const name = (srcMat?.name || '').toLowerCase();
+          if (name.includes('hull_accent_teal')) {
+            return new THREE.MeshPhysicalMaterial({
+              name: srcMat.name,
+              color: 0x10b2bc,
+              metalness: 0.24,
+              roughness: 0.16,
+              clearcoat: 1.0,
+              clearcoatRoughness: 0.045,
+              emissive: new THREE.Color(0x03262c),
+              emissiveIntensity: 0.24,
+              envMapIntensity: 1.65
+            });
+          }
+          if (name.includes('foil_carbon')) {
+            return new THREE.MeshPhysicalMaterial({
+              name: srcMat.name,
+              color: 0x141b24,
+              metalness: 0.56,
+              roughness: 0.16,
+              clearcoat: 0.96,
+              clearcoatRoughness: 0.05,
+              envMapIntensity: 1.85
+            });
+          }
+          if (name.includes('wing_sail')) {
+            return new THREE.MeshPhysicalMaterial({
+              name: srcMat.name,
+              color: 0xe6eff5,
+              metalness: 0.05,
+              roughness: 0.30,
+              clearcoat: 0.36,
+              clearcoatRoughness: 0.14,
+              envMapIntensity: 1.32
+            });
+          }
+          if (name.includes('cockpit_trim')) {
+            return new THREE.MeshPhysicalMaterial({
+              name: srcMat.name,
+              color: 0x2a3442,
+              metalness: 0.66,
+              roughness: 0.28,
+              clearcoat: 0.55,
+              clearcoatRoughness: 0.12,
+              envMapIntensity: 1.55
+            });
+          }
+          // Default: hull_carbon (glossy wet racing carbon weave)
+          return new THREE.MeshPhysicalMaterial({
+            name: srcMat?.name || 'hull_carbon',
+            color: 0x131a24,
+            metalness: 0.38,
+            roughness: 0.20,
+            clearcoat: 1.0,
+            clearcoatRoughness: 0.055,
+            envMapIntensity: 1.72
+          });
+        };
+
+        if (Array.isArray(child.material)) {
+          child.material = child.material.map(upgradeMat);
+        } else {
+          child.material = upgradeMat(child.material);
+        }
+      });
+
+      glbExterior.add(model);
+      glbLoaded = true;
+      fallbackExterior.visible = false;
+      glbExterior.visible = !isCockpitMode;
+
+      // Re-anchor volumetric searchlight cones cleanly onto the trimaran's forward crossbeam!
+      searchCones.children.forEach((cone, idx) => {
+        const side = idx === 0 ? -1 : 1;
+        cone.position.set(side * 0.82, 0.56, -1.78);
+      });
+    },
+    undefined,
+    () => {
+      // Keep procedural fallback seamlessly if offline
+    }
+  );
+
   function setCockpitMode(isCockpit) {
-    cabinExterior.visible = !isCockpit;
-    cockpitInterior.visible = isCockpit;
+    isCockpitMode = Boolean(isCockpit);
+    if (glbLoaded) {
+      glbExterior.visible = !isCockpitMode;
+      fallbackExterior.visible = false;
+    } else {
+      cabinExterior.visible = !isCockpitMode;
+      fallbackExterior.visible = true;
+    }
+    cockpitInterior.visible = isCockpitMode;
     // Slightly dim additive searchlight cones inside cockpit so vision stays crisp
-    searchlightMat.uniforms.uIntensity.value = isCockpit ? 0.42 : 0.82;
+    searchlightMat.uniforms.uIntensity.value = isCockpitMode ? 0.42 : 0.78;
   }
 
   function updateVisuals(dt, time, boostFactor, stormIntensity) {
+    // Animate salt-spray clearcoat rivulets across SAR-12 hull & drifting containers
+    const res = getMarinePBRResources();
+    res.uMarineTime.value = time;
+    res.uMarineStorm.value = stormIntensity;
+
     // Spin open-array marine radar scanner
     radarGroup.rotation.y += dt * 3.8;
 
@@ -1079,26 +1649,57 @@ const CONTAINER_PALETTE = [
   0x4c2824  // Oxidized iron hull brown
 ];
 
+let _sharedContainerPaintMats = null;
+let _sharedContainerFrameMat = null;
+
+function getContainerMaterials(colorIndex) {
+  if (!_sharedContainerPaintMats) {
+    _sharedContainerPaintMats = CONTAINER_PALETTE.map((hex, idx) => {
+      const mat = new THREE.MeshPhysicalMaterial({
+        color: hex,
+        metalness: 0.52,
+        roughness: 0.34,
+        clearcoat: 0.92,
+        clearcoatRoughness: 0.11,
+        envMapIntensity: 1.52
+      });
+      attachMarineSteelPBRShader(mat, {
+        mode: 4,
+        useBrass: false,
+        plateScale: 0.38,
+        bumpScale: 1.48,
+        cacheKey: `beaufort-container-steel-sobel-v1-${idx}`
+      });
+      return mat;
+    });
+
+    _sharedContainerFrameMat = new THREE.MeshPhysicalMaterial({
+      color: 0x2a313a,
+      metalness: 0.78,
+      roughness: 0.36,
+      clearcoat: 0.74,
+      clearcoatRoughness: 0.14,
+      envMapIntensity: 1.45
+    });
+    attachMarineSteelPBRShader(_sharedContainerFrameMat, {
+      mode: 5,
+      useBrass: true,
+      plateScale: 0.52,
+      bumpScale: 1.18,
+      cacheKey: 'beaufort-container-frame-rivet-v1'
+    });
+  }
+  return {
+    paintMat: _sharedContainerPaintMats[colorIndex % _sharedContainerPaintMats.length],
+    frameMat: _sharedContainerFrameMat
+  };
+}
+
 export function createShippingContainer(colorIndex = 0) {
   const { body, frame } = getContainerGeometries();
   const group = new THREE.Group();
 
-  const paintMat = new THREE.MeshPhysicalMaterial({
-    color: CONTAINER_PALETTE[colorIndex % CONTAINER_PALETTE.length],
-    metalness: 0.52,
-    roughness: 0.32,
-    clearcoat: 0.92,
-    clearcoatRoughness: 0.10,
-    envMapIntensity: 1.5
-  });
-
-  const frameMat = new THREE.MeshPhysicalMaterial({
-    color: 0x262c34,
-    metalness: 0.78,
-    roughness: 0.36,
-    clearcoat: 0.7,
-    clearcoatRoughness: 0.14
-  });
+  const { paintMat, frameMat } = getContainerMaterials(colorIndex);
 
   const bodyMesh = new THREE.Mesh(body, paintMat);
   bodyMesh.castShadow = true;

@@ -1,15 +1,19 @@
 // REDLINE UNDERGROUND — Cassette No. 17 Main Orchestrator
-// HalfFloat EffectComposer (RenderPass -> Strictly Calibrated Crisp Selective UnrealBloomPass ->
-// Merged UndergroundOpticsShaderPass w/ ACESFilmic, N2O Radial Speed-Tunnel Blur + Chromatic
-// Split ONLY during Nitrous boost, & Subtle Raindrop Lens Streaks), Dual Tuner Cameras,
+// HalfFloat EffectComposer (RenderPass -> GPU Eye-Adaptation Auto-Exposure -> Strictly Calibrated
+// Crisp Selective UnrealBloomPass <= 0.30 -> Merged UndergroundOpticsShaderPass w/ Khronos AgX
+// Filmic Tone Mapping, N2O Radial Speed-Tunnel Blur + Chromatic Split ONLY during Nitrous boost,
+// & Subtle Raindrop Lens Streaks), Modular C++ 3-Bounce GI Runtime, Dual Tuner Cameras,
 // Live Glowing Circuit Minimap, Analog/Digital RPM Tachometer & Full Street-Race HUD.
 
 import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { Pass, FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 
+import { createRedlineGIRuntime } from './gi-runtime.js';
+import { createRedlineV2Assets } from './v2-assets.js';
 import { createUndergroundRoad } from './road.js';
 import { createMidnightCity } from './city.js';
 import { createUndergroundAudio } from './audio.js';
@@ -86,9 +90,11 @@ container.appendChild(renderer.domElement);
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(66, window.innerWidth / Math.max(1, window.innerHeight), 0.16, 1100);
 
-// --- World, City, Audio & Race Simulation ---
-const road = createUndergroundRoad(scene);
-const city = createMidnightCity(renderer, scene, road.track);
+// --- C++ 3-Bounce Modular GI + Blender 4.5 / WebP v2 Assets, World, City, Audio & Race ---
+const giRuntime = createRedlineGIRuntime(renderer);
+const v2Assets = createRedlineV2Assets(renderer);
+const road = createUndergroundRoad(scene, giRuntime, v2Assets);
+const city = createMidnightCity(renderer, scene, road.track, giRuntime, v2Assets);
 const audio = createUndergroundAudio();
 
 // HUD Feedback Helpers
@@ -160,14 +166,129 @@ const race = createStreetRace(scene, road, audio, {
     }
   },
   onFinish: showFinishScreen
-});
+}, giRuntime, v2Assets);
 
-// --- Post-Processing: HalfFloat EffectComposer + Strictly Calibrated Selective Bloom ---
+// --- GPU Eye-Adaptation Auto-Exposure Pass (1x1 Ping-Pong HalfFloat EMA, Zero CPU Readback!) ---
+class EyeAdaptationPass extends Pass {
+  constructor() {
+    super();
+    this.needsSwap = false;
+    this.expRTs = [
+      new THREE.WebGLRenderTarget(1, 1, {
+        type: THREE.HalfFloatType,
+        minFilter: THREE.NearestFilter,
+        magFilter: THREE.NearestFilter,
+        depthBuffer: false
+      }),
+      new THREE.WebGLRenderTarget(1, 1, {
+        type: THREE.HalfFloatType,
+        minFilter: THREE.NearestFilter,
+        magFilter: THREE.NearestFilter,
+        depthBuffer: false
+      })
+    ];
+    this.expIdx = 0;
+    this.firstFrame = true;
+
+    this.material = new THREE.ShaderMaterial({
+      depthTest: false,
+      depthWrite: false,
+      uniforms: {
+        tScene: { value: null },
+        tPrevExp: { value: this.expRTs[0].texture },
+        uDt: { value: 0.016 },
+        uFirstFrame: { value: 1.0 },
+        uTunnelBlend: { value: 0.0 }
+      },
+      vertexShader: /* glsl */ `
+        varying vec2 vUv;
+        void main() {
+          vUv = uv;
+          gl_Position = vec4(position.xy, 0.0, 1.0);
+        }
+      `,
+      fragmentShader: /* glsl */ `
+        precision highp float;
+        uniform sampler2D tScene;
+        uniform sampler2D tPrevExp;
+        uniform float uDt;
+        uniform float uFirstFrame;
+        uniform float uTunnelBlend;
+        varying vec2 vUv;
+
+        void main() {
+          float logSum = 0.0;
+          float wSum = 0.0;
+          // 8x8 road/horizon center-weighted metering (avoids dark zenith sky skewing street exposure)
+          for (int y = 0; y < 8; y++) {
+            for (int x = 0; x < 8; x++) {
+              vec2 uv = (vec2(float(x), float(y)) + 0.5) / 8.0;
+              vec3 c = texture2D(tScene, uv).rgb;
+              // Guard against any non-finite HDR sample poisoning 1x1 eye-adaptation EMA!
+              c = clamp(mix(c, vec3(0.08), step(vec3(1e4), abs(c))), vec3(0.0), vec3(32.0));
+              float lum = max(dot(c, vec3(0.2126, 0.7152, 0.0722)), 0.008);
+              // Weight road & lower-mid horizon where cars, asphalt & tunnel walls live
+              vec2 d = (uv - vec2(0.5, 0.44)) * vec2(1.0, 1.35);
+              float w = exp(-dot(d, d) * 2.5);
+              logSum += log(lum) * w;
+              wSum += w;
+            }
+          }
+          float avgLum = exp(logSum / max(wSum, 1e-4));
+          // Nocturnal street-racer key value: deep obsidian midnight outdoors, tighter iris inside bright tunnel!
+          float keyVal = mix(0.155, 0.112, uTunnelBlend);
+          float targetExp = clamp(keyVal / max(avgLum, 0.055), 0.62, 1.38);
+          float prevExp = texture2D(tPrevExp, vec2(0.5)).r;
+          // Asymmetric cinema eye adaptation: fast iris close into bright tunnel, natural iris dilation out!
+          float adaptSpeed = (targetExp < prevExp) ? 3.1 : 1.4;
+          float adapted = (uFirstFrame > 0.5 || prevExp <= 0.01)
+            ? targetExp
+            : mix(prevExp, targetExp, 1.0 - exp(-max(uDt, 0.001) * adaptSpeed));
+          gl_FragColor = vec4(adapted, avgLum, 0.0, 1.0);
+        }
+      `
+    });
+    this.fsQuad = new FullScreenQuad(this.material);
+  }
+
+  get texture() {
+    return this.expRTs[this.expIdx].texture;
+  }
+
+  render(renderer, writeBuffer, readBuffer, deltaTime) {
+    const prevIdx = this.expIdx;
+    const nextIdx = 1 - prevIdx;
+    this.material.uniforms.tScene.value = readBuffer.texture;
+    this.material.uniforms.tPrevExp.value = this.expRTs[prevIdx].texture;
+    this.material.uniforms.uDt.value = Math.min(Math.max(deltaTime || 0.016, 0.001), 0.1);
+    this.material.uniforms.uFirstFrame.value = this.firstFrame ? 1.0 : 0.0;
+
+    const prevRT = renderer.getRenderTarget();
+    renderer.setRenderTarget(this.expRTs[nextIdx]);
+    this.fsQuad.render(renderer);
+    renderer.setRenderTarget(prevRT);
+
+    this.expIdx = nextIdx;
+    this.firstFrame = false;
+    if (this.onAdapted) this.onAdapted(this.expRTs[nextIdx].texture);
+  }
+
+  dispose() {
+    this.expRTs[0].dispose();
+    this.expRTs[1].dispose();
+    this.material.dispose();
+    this.fsQuad.dispose();
+  }
+}
+
+// --- Post-Processing: HalfFloat HDR EffectComposer + Eye Adaptation + Restrained Bloom + ACES Filmic + Clamped Unsharp Mask ---
+const isCoarsePointer = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
 function createHalfFloatRT() {
   const w = Math.max(1, Math.floor(window.innerWidth * currentDpr));
   const h = Math.max(1, Math.floor(window.innerHeight * currentDpr));
   return new THREE.WebGLRenderTarget(w, h, {
     type: THREE.HalfFloatType,
+    samples: isCoarsePointer ? 0 : 2,
     minFilter: THREE.LinearFilter,
     magFilter: THREE.LinearFilter,
     format: THREE.RGBAFormat
@@ -182,27 +303,32 @@ composer.setSize(window.innerWidth, window.innerHeight);
 const renderPass = new RenderPass(scene, camera);
 composer.addPass(renderPass);
 
-// Strictly Calibrated Crisp Selective Bloom (ZERO Washout!)
+// Real-Time GPU Eye-Adaptation Auto-Exposure (meters raw linear HDR scene before bloom!)
+const eyeAdaptPass = new EyeAdaptationPass();
+composer.addPass(eyeAdaptPass);
+
+// Strictly Restrained Selective HDR Bloom (threshold >= 1.10, strength <= 0.24 — ZERO glare washout!)
 const bloomPass = new UnrealBloomPass(
   new THREE.Vector2(Math.floor(window.innerWidth * 0.5), Math.floor(window.innerHeight * 0.5)),
-  0.28, // strictly inside 0.24-0.32 range
-  0.30, // tight crisp neon halo
-  1.12  // strictly inside 1.05-1.15 range: blooms only neon trims, taillights, N2O plasma & sparks
+  0.20, // strictly <= 0.24: razor-crisp neon trims & taillights with zero headlight glare washout
+  0.26, // tight optical halo
+  1.15  // strictly >= 1.10: blooms only true HDR emitters (taillights, HIDs, neon rims, N2O plasma)
 );
 composer.addPass(bloomPass);
 
 // Merged UndergroundOpticsShaderPass:
-// ACESFilmic Tone Mapping + N2O Radial Speed-Tunnel Blur & Chromatic Split (ONLY on Nitrous!) +
-// Subtle Raindrop Lens Streaks + Clean Cinematic Nocturnal Contrast + Linear->sRGB Output
+// Real-Time Eye-Adaptation + Stephen Hill ACES Filmic Tone Mapping + N2O Radial Speed-Tunnel Blur
+// & Chromatic Split (ONLY on Nitrous!) + Subtle Raindrop Lens Streaks + Exact Linear->sRGB Output
 const UndergroundOpticsShader = {
   uniforms: {
     tDiffuse: { value: null },
+    tExposure: { value: null },
     uTime: { value: 0.0 },
     uAspect: { value: window.innerWidth / Math.max(1, window.innerHeight) },
     uNitroBoost: { value: 0.0 },
-    uRainLens: { value: 0.16 },
+    uRainLens: { value: 0.14 },
     uSpeedNorm: { value: 0.0 },
-    uExposure: { value: 1.08 }
+    uExposureScale: { value: 1.04 }
   },
   vertexShader: /* glsl */ `
     varying vec2 vUv;
@@ -214,12 +340,13 @@ const UndergroundOpticsShader = {
   fragmentShader: /* glsl */ `
     precision highp float;
     uniform sampler2D tDiffuse;
+    uniform sampler2D tExposure;
     uniform float uTime;
     uniform float uAspect;
     uniform float uNitroBoost;
     uniform float uRainLens;
     uniform float uSpeedNorm;
-    uniform float uExposure;
+    uniform float uExposureScale;
     varying vec2 vUv;
 
     float pHash(vec2 p) {
@@ -259,13 +386,29 @@ const UndergroundOpticsShader = {
       return offset;
     }
 
+    // Stephen Hill fitted ACES RRT+ODT Filmic Tone Mapping (crisp highlight rolloff, vivid midnight neons!)
     vec3 acesFilmic(vec3 x) {
-      const float a = 2.51;
-      const float b = 0.03;
-      const float c = 2.43;
-      const float d = 0.59;
-      const float e = 0.14;
-      return clamp((x * (a * x + b)) / (x * (c * x + d) + e), 0.0, 1.0);
+      const mat3 ACESInputMat = mat3(
+        0.59719, 0.07600, 0.02840,
+        0.35458, 0.90834, 0.13383,
+        0.04823, 0.01566, 0.83777
+      );
+      const mat3 ACESOutputMat = mat3(
+         1.60475, -0.10208, -0.00327,
+        -0.53108,  1.10813, -0.07276,
+        -0.07367, -0.00605,  1.07602
+      );
+      vec3 v = ACESInputMat * max(x, vec3(0.0));
+      vec3 a = v * (v + 0.0245786) - 0.000090537;
+      vec3 b = v * (0.983729 * v + 0.4329510) + 0.238081;
+      return clamp(ACESOutputMat * (a / b), 0.0, 1.0);
+    }
+
+    vec3 linearToSRGB(vec3 c) {
+      vec3 safe = max(c, vec3(0.0));
+      vec3 lo = safe * 12.92;
+      vec3 hi = 1.055 * pow(max(safe, vec3(1e-6)), vec3(1.0 / 2.4)) - 0.055;
+      return mix(lo, hi, step(vec3(0.0031308), safe));
     }
 
     void main() {
@@ -276,7 +419,7 @@ const UndergroundOpticsShader = {
       // Subtle lens raindrop streaks concentrated toward outer edges
       vec2 rainOff = vec2(0.0);
       if (uRainLens > 0.005) {
-        rainOff = evalLensRain(vUv, uTime, uSpeedNorm + uNitroBoost * 0.6) * uRainLens * mix(0.22, 1.0, edgeMask);
+        rainOff = evalLensRain(vUv, uTime, uSpeedNorm + uNitroBoost * 0.6) * uRainLens * mix(0.18, 1.0, edgeMask);
       }
 
       vec2 baseUv = clamp(vUv + rainOff, vec2(0.002), vec2(0.998));
@@ -288,7 +431,6 @@ const UndergroundOpticsShader = {
         vec2 radialDir = centered * (0.022 * tunnelAmt);
         vec2 chromaShift = centered * (0.0065 * tunnelAmt);
 
-        // 5-tap radial speed-tunnel blur with crisp subtle outer RGB split
         vec3 acc = vec3(0.0);
         for (int i = 0; i < 5; i++) {
           float fi = float(i) * 0.25;
@@ -299,32 +441,112 @@ const UndergroundOpticsShader = {
           acc += vec3(rCh, gCh, bCh);
         }
         col = acc * 0.20;
-        // Crisp cyan-blue peripheral adrenaline edge tint during N2O
         col += vec3(0.01, 0.045, 0.095) * tunnelAmt * 0.45;
       } else {
-        // Zero chromatic split & razor-sharp optics outside N2O!
         col = texture2D(tDiffuse, baseUv).rgb;
       }
 
-      // Single ACESFilmic Tone Mapping Pass + Clean Cinematic Contrast
-      col *= uExposure;
+      // Apply Real-Time GPU Eye-Adaptation Exposure -> ACES Filmic Tone Map!
+      float adaptedExp = texture2D(tExposure, vec2(0.5)).r;
+      float exposure = (adaptedExp > 0.05 ? adaptedExp : 1.05) * uExposureScale;
+      col *= exposure;
       col = acesFilmic(col);
-      // Subtle punchy midnight contrast curve without crushing shadows
-      col = mix(col, col * col * (3.0 - 2.0 * col), 0.14);
 
-      // Clean subtle cinematic vignette
-      float vig = 1.0 - edgeMask * (0.28 + uNitroBoost * 0.14);
+      // Subtle nocturnal cinematic split-tone (cool slate shadows, crisp specular highlights)
+      float luma = dot(col, vec3(0.2126, 0.7152, 0.0722));
+      vec3 splitTint = mix(vec3(0.95, 0.98, 1.05), vec3(1.03, 1.01, 0.98), smoothstep(0.14, 0.80, luma));
+      col = mix(col, col * splitTint, 0.45);
+      // Punchy saturation retention so metallic sapphire/teal, crimson taillights & street neons pop cleanly
+      col = clamp(mix(vec3(luma), col, 1.10), 0.0, 1.0);
+
+      // Subtle cinematic contrast & vignette
+      col = mix(col, col * col * (3.0 - 2.0 * col), 0.10);
+      float vig = 1.0 - edgeMask * (0.24 + uNitroBoost * 0.14);
       col *= vig;
 
-      // Linear -> sRGB encoding
-      col = pow(max(col, vec3(0.0)), vec3(1.0 / 2.2));
-      gl_FragColor = vec4(col, 1.0);
+      // Exact Linear -> sRGB display encoding
+      gl_FragColor = vec4(linearToSRGB(clamp(col, 0.0, 1.0)), 1.0);
     }
   `
 };
 
 const opticsPass = new ShaderPass(UndergroundOpticsShader);
+opticsPass.uniforms.tExposure.value = eyeAdaptPass.texture;
+eyeAdaptPass.onAdapted = (tex) => {
+  opticsPass.uniforms.tExposure.value = tex;
+};
 composer.addPass(opticsPass);
+
+// Post-Tonemap Clamped Unsharp Mask Clarity Pass (Afterlight-grade razor clarity on car bodywork & wet asphalt!)
+const RedlineClarityShader = {
+  uniforms: {
+    tDiffuse: { value: null },
+    uResolution: { value: new THREE.Vector2(Math.floor(window.innerWidth * currentDpr), Math.floor(window.innerHeight * currentDpr)) },
+    uSharpness: { value: 0.72 },
+    uGrainStrength: { value: 0.008 },
+    uTime: { value: 0.0 }
+  },
+  vertexShader: /* glsl */ `
+    varying vec2 vUv;
+    void main() {
+      vUv = uv;
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+    }
+  `,
+  fragmentShader: /* glsl */ `
+    precision highp float;
+    uniform sampler2D tDiffuse;
+    uniform vec2 uResolution;
+    uniform float uSharpness;
+    uniform float uGrainStrength;
+    uniform float uTime;
+    varying vec2 vUv;
+
+    float hash12(vec2 p) {
+      vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+      p3 += dot(p3, p3.yzx + 33.33);
+      return fract((p3.x + p3.y) * p3.z);
+    }
+
+    void main() {
+      vec2 px = 1.0 / max(uResolution, vec2(1.0));
+      vec3 c = texture2D(tDiffuse, vUv).rgb;
+
+      // Clamped Unsharp Mask: 9-tap Gaussian neighborhood, detail clamped strictly to [-18%, +24%] of pixel value
+      if (uSharpness > 0.001) {
+        vec3 blur =
+          c * 0.25 +
+          (texture2D(tDiffuse, vUv + vec2( px.x,  0.0)).rgb +
+           texture2D(tDiffuse, vUv + vec2(-px.x,  0.0)).rgb +
+           texture2D(tDiffuse, vUv + vec2( 0.0,  px.y)).rgb +
+           texture2D(tDiffuse, vUv + vec2( 0.0, -px.y)).rgb) * 0.125 +
+          (texture2D(tDiffuse, vUv + vec2( px.x,  px.y)).rgb +
+           texture2D(tDiffuse, vUv + vec2(-px.x,  px.y)).rgb +
+           texture2D(tDiffuse, vUv + vec2( px.x, -px.y)).rgb +
+           texture2D(tDiffuse, vUv + vec2(-px.x, -px.y)).rgb) * 0.0625;
+
+        vec3 detail = (c - blur) * uSharpness;
+        vec3 minDelta = -0.18 * c;
+        vec3 maxDelta =  0.24 * c;
+        c = clamp(c + clamp(detail, minDelta, maxDelta), 0.0, 1.0);
+      }
+
+      // Ultra-subtle luminance-weighted 35mm organic film grain
+      if (uGrainStrength > 0.0005) {
+        float luma = dot(c, vec3(0.2126, 0.7152, 0.0722));
+        float midMask = 4.0 * luma * (1.0 - luma);
+        float n1 = hash12(gl_FragCoord.xy + fract(uTime * 17.31) * 419.0);
+        float n2 = hash12(gl_FragCoord.xy * 1.13 - fract(uTime * 11.73) * 283.0);
+        c = clamp(c + (n1 + n2 - 1.0) * uGrainStrength * (0.25 + 0.75 * midMask), 0.0, 1.0);
+      }
+
+      gl_FragColor = vec4(c, 1.0);
+    }
+  `
+};
+
+const clarityPass = new ShaderPass(RedlineClarityShader);
+composer.addPass(clarityPass);
 
 // --- Controls & Input State ---
 const keys = new Set();
@@ -458,14 +680,39 @@ const camTargetPos = new THREE.Vector3();
 const camTargetLook = new THREE.Vector3();
 let camInit = false;
 let currentFov = 66;
-let lensRainSmooth = 0.16;
+let lensRainSmooth = 0.14;
+let debugCameraOverride = 'none'; // 'none' | 'closeup' | 'rear_closeup'
 
 function updateCamera(dt, time, state) {
   const p = state.player;
   const s = p.sample;
   const spdRatio = THREE.MathUtils.clamp(Math.abs(p.speed) / 88, 0, 1);
 
-  if (state.mode === 'attract' || state.mode === 'finished') {
+  if (debugCameraOverride === 'closeup') {
+    // Low automotive hero 3/4 front-side close-up always placed toward the open center of the road (never clips barriers!)
+    const sideSign = p.lateral > 0 ? -1 : 1;
+    camTargetPos.copy(p.worldPos)
+      .addScaledVector(p.worldForward, 4.15)
+      .addScaledVector(p.worldRight, sideSign * 2.65)
+      .addScaledVector(s.up, 1.08);
+    camTargetLook.copy(p.worldPos)
+      .addScaledVector(p.worldForward, -0.35)
+      .addScaledVector(s.up, 0.56);
+    currentFov = 46;
+    camInit = false;
+  } else if (debugCameraOverride === 'rear_closeup') {
+    // Low rear-3/4 showcase framing twin exhausts, crimson taillights, wet puddle reflections & sculpted widebody haunches!
+    const sideSign = p.lateral > 0 ? -1 : 1;
+    camTargetPos.copy(p.worldPos)
+      .addScaledVector(p.worldForward, -4.15)
+      .addScaledVector(p.worldRight, sideSign * 2.35)
+      .addScaledVector(s.up, 1.12);
+    camTargetLook.copy(p.worldPos)
+      .addScaledVector(p.worldForward, 0.55)
+      .addScaledVector(s.up, 0.58);
+    currentFov = 48;
+    camInit = false;
+  } else if (state.mode === 'attract' || state.mode === 'finished') {
     // Exhilarating Frame-0 low rolling street-race attract cam:
     // Frames our widebody tuner + rival pack heroically in the upper-mid frame above the sleek title card!
     const sweep = 2.6 + Math.sin(time * 0.42) * 1.65;
@@ -642,8 +889,8 @@ function drawMinimap(state) {
     mapCtx.fill();
   }
 
-  // 3 AI Rivals color-coded dots
-  const rivalHex = ['#38d0ff', '#1aff8c', '#ff3b6b'];
+  // 3 AI Rivals color-coded dots (Crimson, Pearl White, Acid Lime)
+  const rivalHex = ['#ff3b5c', '#e6effa', '#6ef028'];
   for (let i = 1; i < state.racers.length; i++) {
     const r = state.racers[i];
     mapCtx.fillStyle = rivalHex[i - 1] || '#ff4da6';
@@ -815,6 +1062,7 @@ function handleResize() {
   composer.setSize(w, h);
   bloomPass.setSize(Math.floor(w * 0.5), Math.floor(h * 0.5));
   opticsPass.uniforms.uAspect.value = w / h;
+  clarityPass.uniforms.uResolution.value.set(Math.floor(w * currentDpr), Math.floor(h * currentDpr));
 }
 window.addEventListener('resize', handleResize);
 
@@ -833,21 +1081,57 @@ function animate(now) {
 
   updateCamera(dt, elapsed, state);
 
-  // Update Wet Asphalt Shader (underglow pools, dual headlights, rain ripples)
-  road.update(elapsed, state.nitroActive, state.underglows, state.headlight);
+  // Update Wet Asphalt Shader (underglow pools, dual headlights, taillight puddle reflections, grounded contact AO, rain ripples)
+  road.update(elapsed, state.nitroActive, state.underglows, state.headlight, state.taillights, state.carContacts);
 
   // Update Midnight Cityscape (sky dome clouds, blinking tower beacons, monorail, GPU rain streaks)
   city.update(elapsed, camera.position, state.player.worldVel, state.player.inTunnel);
 
-  // Update Merged UndergroundOpticsShaderPass
+  // Update Eye-Adaptation, ACES Filmic Optics & Clamped Unsharp Clarity Pass
+  eyeAdaptPass.material.uniforms.uTunnelBlend.value = state.player.tunnelBlend ?? (state.player.inTunnel ? 1.0 : 0.0);
+  opticsPass.uniforms.tExposure.value = eyeAdaptPass.texture;
   opticsPass.uniforms.uTime.value = elapsed;
   opticsPass.uniforms.uNitroBoost.value = state.nitroActive;
-  opticsPass.uniforms.uRainLens.value = lensRainSmooth;
+  opticsPass.uniforms.uRainLens.value = debugCameraOverride === 'none' ? lensRainSmooth : 0.0;
   opticsPass.uniforms.uSpeedNorm.value = THREE.MathUtils.clamp(state.speedMph / 200, 0, 1);
+  clarityPass.uniforms.uTime.value = elapsed;
 
   updateHud(state);
 
-  composer.render();
+  composer.render(dt);
 }
+
+// Lightweight read-only telemetry / inspection hook (non-intrusive)
+window.__redlineDebug = {
+  getStatus: () => ({
+    ...giRuntime.getStatus(),
+    v2: v2Assets.getStatus(),
+    playerGLB: race.player.visual.isGLBMounted ? race.player.visual.isGLBMounted() : false,
+    mode: race.getMode(),
+    zone: race.player.sample.zone,
+    inTunnel: race.player.inTunnel,
+    tunnelBlend: race.player.tunnelBlend,
+    bloomStrength: bloomPass.strength,
+    bloomThreshold: bloomPass.threshold,
+    sharpness: clarityPass.uniforms.uSharpness.value,
+  }),
+  startRace: () => launchNewRace(),
+  setCameraOverride: (mode = 'none') => {
+    debugCameraOverride = mode;
+    camInit = false;
+  },
+  jumpToZone: (uFrac) => {
+    const d = road.track.wrapDist(uFrac * road.track.totalLength);
+    race.racers.forEach((r, idx) => {
+      r.dist = road.track.wrapDist(d + (3 - idx) * 11);
+      r.lateral = [-3.2, 3.2, -2.2, 3.8][idx];
+      r.headingOffset = 0;
+      r.slipAngle = 0;
+      r.speed = Math.max(r.speed, 48);
+    });
+    camInit = false;
+  },
+  toggleHud: () => toggleHudVisibility(),
+};
 
 requestAnimationFrame(animate);

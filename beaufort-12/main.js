@@ -430,8 +430,8 @@ spawnNextFlare(true);
 {
   const s0 = sampleOcean(0, 0, 0, game.stormIntensity, _sCenter);
   craft.y = s0.height + 1.5;
-  _camCurPos.set(5.4, craft.y + 3.0, 10.6);
-  _camCurLook.set(-2.2, craft.y + 1.0, -6.5);
+  _camCurPos.set(9.4, craft.y + 4.4, 15.8);
+  _camCurLook.set(-2.4, craft.y + 3.2, -5.2);
 }
 
 // --- Physics Step (4-Point Hydrofoil Buoyancy Coupled to Exact sampleOcean()) ---
@@ -784,14 +784,14 @@ function stepCamera(dt) {
 
   if (game.mode === 'debrief') {
     game.debriefOrbitAngle += dt * 0.34;
-    const rad = 18.5;
+    const rad = 22.5;
     _camGoal.set(
       craft.x + Math.sin(game.debriefOrbitAngle) * rad,
-      craft.y + 6.2 + Math.sin(simTime * 0.6) * 0.9,
+      craft.y + 7.2 + Math.sin(simTime * 0.6) * 0.9,
       craft.z + Math.cos(game.debriefOrbitAngle) * rad
     );
     _camCurPos.lerp(_camGoal, Math.min(1, dt * 3.0));
-    _camLook.set(craft.x, craft.y + 1.1, craft.z);
+    _camLook.set(craft.x, craft.y + 3.0, craft.z);
     _camCurLook.lerp(_camLook, Math.min(1, dt * 5.0));
     camera.position.copy(_camCurPos);
     camera.lookAt(_camCurLook);
@@ -801,7 +801,7 @@ function stepCamera(dt) {
   }
 
   if (game.isCockpit) {
-    // Rigidly coupled inside SAR-12 bridge cockpit behind A-pillars & rain-lashed glass!
+    // Rigidly coupled inside hydrofoil cockpit behind A-pillars & rain-lashed glass!
     boat.root.updateMatrixWorld(true);
     _camGoal.set(shakeX * 0.18, 1.68 + shakeY * 0.14, -0.28).applyMatrix4(boat.root.matrixWorld);
     _camLook.set(0, 1.48, -32.0).applyMatrix4(boat.root.matrixWorld);
@@ -814,32 +814,32 @@ function stepCamera(dt) {
     camera.fov += (targetFov - camera.fov) * Math.min(1, dt * 6.0);
     camera.updateProjectionMatrix();
   } else {
-    // Low wake-skimming action chase cam (dramatic framing of wave crests & glowing SAR-12 hull!)
+    // Low wake-skimming action chase cam framing the full hydrofoil trimaran & wing sail cleanly!
     camera.up.set(0, 1, 0);
     const isAttract = game.mode === 'attract';
-    const chaseDist = isAttract ? 10.6 : (12.8 + craft.boostActive * 2.2);
-    // In attract mode, shoot from heroic starboard-aft three-quarter angle framing boat clearly right-of-center
-    const sideOffset = isAttract ? (5.4 + Math.sin(simTime * 0.28) * 2.2) : 0;
+    const chaseDist = isAttract ? 15.8 : (16.8 + craft.boostActive * 2.4);
+    // In attract mode, shoot from heroic starboard-aft three-quarter angle framing trimaran right-of-center
+    const sideOffset = isAttract ? (9.4 + Math.sin(simTime * 0.28) * 2.4) : 0;
 
     _camGoal.set(
       craft.x - fwdX * chaseDist + cosY * sideOffset,
-      craft.y + (isAttract ? 2.95 : 3.35) + Math.max(0, craft.airtime * 0.55),
+      craft.y + (isAttract ? 4.4 : 4.6) + Math.max(0, craft.airtime * 0.55),
       craft.z - fwdZ * chaseDist - sinY * sideOffset
     );
 
     // Prevent chase lens from ever submerging inside a towering 6m oncoming wave face
     sampleOcean(_camGoal.x, _camGoal.z, simTime, game.stormIntensity, _sCam);
-    if (_camGoal.y < _sCam.height + 1.85) {
-      _camGoal.y = _sCam.height + 1.85;
+    if (_camGoal.y < _sCam.height + 2.05) {
+      _camGoal.y = _sCam.height + 2.05;
     }
 
     _camCurPos.lerp(_camGoal, Math.min(1, dt * 6.8));
-    // Aim slightly port-side in attract mode so the gleaming SAR-12 hull sits prominently in right-center!
-    const lookSide = isAttract ? -2.2 : 0;
+    // Aim slightly port-side in attract mode so the full trimaran + wing sail sits prominently in right-center!
+    const lookSide = isAttract ? -2.4 : 0;
     _camLook.set(
-      craft.x + fwdX * (isAttract ? 6.5 : 18.0) + cosY * lookSide,
-      craft.y + (isAttract ? 1.05 : 1.25) + craft.pitch * 3.0,
-      craft.z + fwdZ * (isAttract ? 6.5 : 18.0) - sinY * lookSide
+      craft.x + fwdX * (isAttract ? 5.2 : 17.5) + cosY * lookSide,
+      craft.y + (isAttract ? 3.2 : 3.1) + craft.pitch * 3.0,
+      craft.z + fwdZ * (isAttract ? 5.2 : 17.5) - sinY * lookSide
     );
     _camCurLook.lerp(_camLook, Math.min(1, dt * 9.5));
 
@@ -993,9 +993,9 @@ function animate(nowMs) {
   spray.update(dt, skyState);
   rain.update(simTime, camera.position, skyState, game.isCockpit ? 0.25 : 0.1);
 
-  // 7. Update HalfFloat Action-Cam Post-Processing (Cockpit raindrop refraction & mechanical wiper!)
+  // 7. Update HalfFloat Action-Cam Post-Processing (Crepuscular God-Rays, GPU Eye-Adaptation AgX, Rain & Wiper!)
   const baseLensRain = game.isCockpit ? (0.68 + game.stormIntensity * 0.30) : (game.stormIntensity * 0.14);
-  const exposure = THREE.MathUtils.lerp(1.42, 1.08, THREE.MathUtils.smoothstep(game.sunElevationDeg, -6, 10));
+  const exposure = THREE.MathUtils.lerp(1.38, 1.06, THREE.MathUtils.smoothstep(game.sunElevationDeg, -6, 10));
   composer.update(dt, simTime, {
     exposure,
     barrelAmount: game.isCockpit ? 0.088 : 0.044,
@@ -1005,7 +1005,8 @@ function animate(nowMs) {
     wiperRate: 1.85 + game.stormIntensity * 0.55,
     lightningFlash: skyState.lightningFlash,
     boostFactor: craft.boostActive,
-    splashWetness: game.splashWetness
+    splashWetness: game.splashWetness,
+    skyState
   });
 
   // 8. Update Procedural Web Audio

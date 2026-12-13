@@ -18,11 +18,17 @@ const MPS_TO_MPH = 2.23694;
 const GEAR_MAX_SPEED = [0, 21.5, 34.5, 48.5, 62.5, 76.5, 102.0];
 
 const TRAFFIC_COLORS = [
-  0x2c3648, 0x4b5566, 0x1d2b44, 0x5c2b34,
-  0x3b4844, 0x6c727e, 0x252a38, 0x463d34
+  0xc64c12, // Burnt Orange Metallic
+  0x424c5c, // Gunmetal Metallic
+  0xd0d9e6, // Pearl Silver-White
+  0x243044, // Midnight Slate
+  0x7e1b2c, // Deep Crimson Metallic
+  0x525c6c, // Titanium Grey
+  0x283e4a, // Petrol Blue-Grey
+  0x343944  // Satin Charcoal
 ];
 
-export function createStreetRace(scene, road, audio, callbacks = {}) {
+export function createStreetRace(scene, road, audio, callbacks = {}, giRuntime = null, v2Assets = null) {
   const { track } = road;
   const fx = createCarEffects(scene);
 
@@ -56,7 +62,7 @@ export function createStreetRace(scene, road, audio, callbacks = {}) {
 
   // --- Instantiate 4 Widebody JDM Racers (Player + 3 Rivals) ---
   const racers = RACER_SPECS.map((spec, idx) => {
-    const visual = createWidebodyTunerCar(spec);
+    const visual = createWidebodyTunerCar(spec, giRuntime, v2Assets);
     scene.add(visual.root);
 
     return {
@@ -98,17 +104,18 @@ export function createStreetRace(scene, road, audio, callbacks = {}) {
       worldUp: new THREE.Vector3(0, 1, 0),
       worldVel: new THREE.Vector3(),
       inTunnel: false,
+      tunnelBlend: 0,
       sample: {}
     };
   });
 
   const player = racers[0];
 
-  // --- Instantiate 8 Procedural Civilian Night-Cruising Traffic Cars ---
+  // --- Instantiate 8 Sculpted Night-Cruising Street Traffic Coupes ---
   const traffic = [];
   const TRAFFIC_COUNT = 8;
   for (let i = 0; i < TRAFFIC_COUNT; i++) {
-    const car = createTrafficCar(TRAFFIC_COLORS[i % TRAFFIC_COLORS.length]);
+    const car = createTrafficCar(TRAFFIC_COLORS[i % TRAFFIC_COLORS.length], giRuntime, v2Assets, i);
     scene.add(car.root);
     const laneChoices = [-7.2, -3.2, 3.2, 7.2];
     const lane = laneChoices[i % laneChoices.length];
@@ -149,6 +156,7 @@ export function createStreetRace(scene, road, audio, callbacks = {}) {
   function syncRacerTransform(r) {
     const s = track.sampleAtDist(r.dist, r.sample);
     r.inTunnel = s.isTunnel;
+    r.tunnelBlend = s.tunnelBlend ?? (s.isTunnel ? 1.0 : 0.0);
 
     // World position sits cleanly on track surface + road crown height
     const frac = r.lateral / (track.halfWidth + 0.95);
@@ -168,6 +176,11 @@ export function createStreetRace(scene, road, audio, callbacks = {}) {
     _yawQuat.setFromAxisAngle(_upY, -totalYaw);
     r.visual.root.position.copy(r.worldPos);
     r.visual.root.quaternion.copy(_baseQuat).multiply(_yawQuat);
+
+    // Update car's C++ 3-bounce modular 3D L1 SH probe coordinate frame!
+    if (r.visual.setTrackGI) {
+      r.visual.setTrackGI(r.worldPos, s.right, s.up, s.tangent, r.dist, r.lateral, r.tunnelBlend);
+    }
 
     // Cache world-space forward, right, up & velocity vectors
     r.worldForward.set(0, 0, -1).applyQuaternion(r.visual.root.quaternion).normalize();
@@ -195,6 +208,9 @@ export function createStreetRace(scene, road, audio, callbacks = {}) {
     _basisMat.makeBasis(s.right, s.up, _negTan);
     tc.visual.root.position.copy(tc.worldPos);
     tc.visual.root.quaternion.setFromRotationMatrix(_basisMat);
+    if (tc.visual.setTrackGI) {
+      tc.visual.setTrackGI(tc.worldPos, s.right, s.up, s.tangent, tc.dist, tc.lateral, s.tunnelBlend ?? (s.isTunnel ? 1.0 : 0.0));
+    }
   }
 
   // --- Place Cars in Live Rolling Attract Pack (Frame 0!) ---
@@ -807,6 +823,16 @@ export function createStreetRace(scene, road, audio, callbacks = {}) {
     radius: 4.5,
     intensity: 0
   }));
+  const taillightPacket = racers.map(() => ({
+    pos: new THREE.Vector3(),
+    dir: new THREE.Vector3(0, 0, -1),
+    intensity: 1.0
+  }));
+  const carContactPacket = racers.map(() => ({
+    pos: new THREE.Vector3(),
+    forward: new THREE.Vector3(0, 0, -1),
+    right: new THREE.Vector3(1, 0, 0)
+  }));
 
   function update(dt, time, playerInput) {
     const clampedDt = Math.min(dt, 0.05);
@@ -880,15 +906,27 @@ export function createStreetRace(scene, road, audio, callbacks = {}) {
     // Update Particle FX
     fx.update(clampedDt);
 
-    // Pack real-time ground underglow pools for the Wet Midnight Asphalt Shader!
+    // Pack real-time ground underglow pools, taillight puddle streaks & chassis contact AO for Wet Asphalt!
     for (let i = 0; i < racers.length; i++) {
       const r = racers[i];
       const ug = r.visual.getUnderglowData();
       const pkt = underglowPacket[i];
       pkt.pos.copy(r.worldPos);
       pkt.color.copy(ug.color);
-      pkt.radius = r.isPlayer ? 2.45 : 2.15;
-      pkt.intensity = ug.intensity * 0.92;
+      pkt.radius = r.isPlayer ? 2.35 : 2.05;
+      pkt.intensity = ug.intensity * 0.86;
+
+      // Tail reflection emitter behind each coupe (+Z rear bumper -> -worldForward)
+      const tp = taillightPacket[i];
+      tp.pos.copy(r.worldPos).addScaledVector(r.worldForward, -2.25);
+      tp.dir.copy(r.worldForward);
+      tp.intensity = r.braking ? 1.55 : 0.95;
+
+      // Grounded chassis + 4-tire contact shadow packet
+      const cp = carContactPacket[i];
+      cp.pos.copy(r.worldPos);
+      cp.forward.copy(r.worldForward);
+      cp.right.copy(r.worldRight);
     }
 
     // Player headlight beam projection packet
@@ -926,6 +964,8 @@ export function createStreetRace(scene, road, audio, callbacks = {}) {
       drifting: player.drifting && Math.abs(player.slipAngle) > 0.18,
       underglowPreset: player.visual.getUnderglowData().preset,
       underglows: underglowPacket,
+      taillights: taillightPacket,
+      carContacts: carContactPacket,
       headlight,
       player,
       racers,

@@ -233,6 +233,8 @@ uniform float uRainIntensity;
 uniform float uLightningFlash;
 uniform vec3 uLightningDir;
 uniform vec3 uLightningColor;
+uniform sampler2D uStormSkyTex;
+uniform float uStormSkyReady;
 
 // Interactive ripples: vec4(worldX, worldZ, startTime, strength)
 uniform vec4 uRipples[16];
@@ -370,11 +372,30 @@ vec2 sampleRainRipples(vec2 xz, float t, float rain, float dist) {
   return grad * fade;
 }
 
-// Analytical sky reflection color matching sky.js atmosphere + cloud tone + sun & lightning
-vec3 sampleSkyReflection(vec3 R, vec3 sunDir, vec3 sunColor, vec3 zenith, vec3 horizon, float storm) {
-  float ry = clamp(R.y, 0.001, 1.0);
-  float horizonMix = pow(1.0 - ry, 3.4);
+// Analytical + Photographic North Atlantic storm sky reflection matching sky.js atmosphere
+vec3 sampleSkyReflection(vec3 R, float rawRy, vec3 sunDir, vec3 sunColor, vec3 zenith, vec3 horizon, float storm) {
+  float ry = clamp(R.y, 0.005, 1.0);
+  float horizonMix = pow(1.0 - ry, 3.2);
   vec3 col = mix(zenith, horizon, horizonMix);
+
+  float sunAlign = max(dot(R, sunDir), 0.0);
+  float sunVisible = smoothstep(-0.08, 0.06, sunDir.y);
+
+  // Seam-free C-infinity photographic storm_ocean_sky.webp reflections on glassy Gerstner swells
+  // Keeps reflection sampling above the 1px bright horizon edge & darkens self-occluded wave troughs naturally
+  if (uStormSkyReady > 0.5) {
+    float sunAz = atan(sunDir.x, -sunDir.z);
+    float rAz = atan(R.x, -R.z);
+    float relAz = mod(rAz - sunAz + 3.14159265, 6.2831853) - 3.14159265;
+    float uSym = 0.5 + 0.48 * sin(relAz);
+    float antiSun = 1.0 - smoothstep(-0.35, 0.55, dot(R, sunDir));
+    float skyV = clamp(0.16 + pow(clamp(ry / 0.65, 0.0, 1.0), 0.72) * 0.80 + antiSun * 0.14, 0.16, 0.99);
+    vec3 photoRef = texture(uStormSkyTex, vec2(uSym, skyV)).rgb;
+    float elevGain = mix(0.24, 1.18, sunVisible);
+    vec3 stormMood = mix(vec3(0.66, 0.78, 0.96), vec3(1.06, 0.95, 0.88), sunVisible);
+    float troughVis = smoothstep(-0.26, 0.08, rawRy);
+    col = mix(col, photoRef * elevGain * stormMood, 0.54 * troughVis);
+  }
 
   // Cloud ceiling overcast modulation in reflections
   float cloudMask = smoothstep(0.04, 0.32, ry);
@@ -384,14 +405,16 @@ vec3 sampleSkyReflection(vec3 R, vec3 sunDir, vec3 sunColor, vec3 zenith, vec3 h
   float cloudDensity = smoothstep(0.58 - storm * 0.34, 0.88 - storm * 0.22, c1 * 0.65 + c2 * 0.35);
 
   vec3 cloudDark = mix(vec3(0.11, 0.14, 0.19), vec3(0.03, 0.045, 0.075), storm);
-  float sunAlign = max(dot(R, sunDir), 0.0);
   vec3 cloudLit = mix(cloudDark, sunColor * 0.9 + horizon * 0.35, pow(sunAlign, 4.0) * 0.85 + 0.15);
-  col = mix(col, cloudLit, cloudDensity * cloudMask * (0.42 + 0.48 * storm));
+  col = mix(col, cloudLit, cloudDensity * cloudMask * (uStormSkyReady > 0.5 ? 0.30 : (0.42 + 0.48 * storm)));
 
   // Mie forward solar glow on horizon / reflection
-  float sunHalo = pow(sunAlign, 12.0) * 0.42 + pow(sunAlign, 160.0) * 1.4;
-  float sunVisible = smoothstep(-0.08, 0.06, sunDir.y);
-  col += sunColor * sunHalo * sunVisible * (1.0 - storm * 0.58);
+  float sunHalo = pow(sunAlign, 12.0) * 0.40 + pow(sunAlign, 160.0) * 1.35;
+  col += sunColor * sunHalo * sunVisible * (1.0 - storm * 0.58) * smoothstep(-0.18, 0.06, rawRy);
+
+  // Self-occluded downward wave trough grazing rays bounce deep dark ocean shadow instead of bright horizon
+  float troughShade = mix(0.28, 1.0, smoothstep(-0.32, 0.08, rawRy));
+  col *= troughShade;
 
   // Lightning sheet illumination in reflected thunderheads
   if (uLightningFlash > 0.005) {
@@ -465,11 +488,12 @@ void main() {
 
   // 4. Reflected Sky, Clouds, Sun Glint & Lightning Flash
   vec3 R = reflect(-V, N);
+  float rawRy = R.y;
   R.y = max(R.y, 0.015);
   vec3 sunDir = normalize(uSunDir);
   float sunVis = smoothstep(-0.10, 0.05, sunDir.y);
 
-  vec3 reflectionColor = sampleSkyReflection(R, sunDir, uSunColor, uSkyZenith, uSkyHorizon, uStormIntensity);
+  vec3 reflectionColor = sampleSkyReflection(R, rawRy, sunDir, uSunColor, uSkyZenith, uSkyHorizon, uStormIntensity);
 
   // Distance-broadened roughness for crisp sun path without aliasing
   float waterRough = clamp(0.045 + uStormIntensity * 0.055 + smoothstep(20.0, 420.0, dist) * 0.14, 0.04, 0.34);
@@ -649,6 +673,10 @@ export function createOcean() {
   let rippleCursor = 0;
   let wakeCursor = 0;
 
+  const fallbackOceanSkyTex = new THREE.DataTexture(new Uint8Array([32, 46, 68, 255]), 1, 1, THREE.RGBAFormat);
+  fallbackOceanSkyTex.colorSpace = THREE.SRGBColorSpace;
+  fallbackOceanSkyTex.needsUpdate = true;
+
   const uniforms = {
     uTime: { value: 0 },
     uCenterXZ: { value: new THREE.Vector2(0, 0) },
@@ -663,6 +691,8 @@ export function createOcean() {
     uLightningFlash: { value: 0.0 },
     uLightningDir: { value: new THREE.Vector3(0.2, 0.5, -0.8).normalize() },
     uLightningColor: { value: new THREE.Color(0.76, 0.88, 1.0) },
+    uStormSkyTex: { value: fallbackOceanSkyTex },
+    uStormSkyReady: { value: 0.0 },
     uRipples: { value: ripples },
     uContacts: { value: contacts },
     uWakeTrail: { value: wakeTrail },
@@ -747,11 +777,16 @@ export function createOcean() {
     if (skyState.lightningDir) {
       uniforms.uLightningDir.value.copy(skyState.lightningDir);
     }
+    if (skyState.stormSkyReady > 0.5 && skyState.stormSkyTex && uniforms.uStormSkyTex.value !== skyState.stormSkyTex) {
+      uniforms.uStormSkyTex.value = skyState.stormSkyTex;
+      uniforms.uStormSkyReady.value = 1.0;
+    }
   }
 
   function dispose() {
     geometry.dispose();
     material.dispose();
+    fallbackOceanSkyTex.dispose();
   }
 
   return {

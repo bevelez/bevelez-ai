@@ -15,6 +15,9 @@ const SKY_DOME_FRAGMENT = /* glsl */ `
 
   uniform float uTime;
   uniform float uUseNishita;
+  uniform float uUseSkyTex;
+  uniform float uSkyTexExposure;
+  uniform sampler2D uSkyTex;
   uniform vec3 uSunDir;
   uniform vec3 uSkyTop;
   uniform vec3 uSkyMid;
@@ -179,12 +182,43 @@ const SKY_DOME_FRAGMENT = /* glsl */ `
     return vec4(cloudCol, totalAlpha);
   }
 
+  // Photorealistic panoramic cloud sky dome sampling (zero zenith pinch, zero rear seam)
+  vec3 samplePhotorealSkyDome(vec3 dir) {
+    float az = atan(dir.x, -dir.z);
+    float el = asin(clamp(dir.y, -1.0, 1.0));
+    // Forward 128-deg wedge spans [0..1] cleanly; MirroredRepeatWrapping handles behind-camera seamlessly
+    float u = 0.5 + az / 2.25;
+    float v = clamp(el / 0.88 + 0.025, 0.008, 0.992);
+    vec3 col = texture2D(uSkyTex, vec2(u, v)).rgb;
+
+    // Smooth zenith blend near top pole to prevent any horizontal azimuth pinch
+    float zenithFade = smoothstep(0.68, 1.05, el);
+    if (zenithFade > 0.001) {
+      vec3 zenithCol = texture2D(uSkyTex, vec2(0.5, 0.985)).rgb;
+      col = mix(col, zenithCol, zenithFade);
+    }
+
+    // Gentle HDR highlight expansion so sunset clouds drive luminous AgX rolloff & stainless-steel PMREM IBL
+    col *= uSkyTexExposure;
+    col += max(col - vec3(0.42), vec3(0.0)) * 0.45 * (1.0 + uAudioBass * 0.08);
+
+    // Subtle below-horizon earth bounce for clean reflection continuity
+    if (dir.y < 0.0) {
+      vec3 horiz = texture2D(uSkyTex, vec2(u, 0.02)).rgb * uSkyTexExposure;
+      float sub = clamp(-dir.y * 3.8, 0.0, 1.0);
+      col = mix(horiz * 0.58, uSkyTop * 0.22, sub);
+    }
+    return col;
+  }
+
   void main() {
     vec3 dir = normalize(vWorldDir);
     vec3 sunDir = normalize(uSunDir);
     vec3 col;
 
-    if (uUseNishita > 0.5) {
+    if (uUseSkyTex > 0.5) {
+      col = samplePhotorealSkyDome(dir);
+    } else if (uUseNishita > 0.5) {
       col = computeNishitaSky(dir, sunDir);
       vec4 clouds = evaluateVolumetricClouds(dir, sunDir);
       col = mix(col, clouds.rgb, clouds.a);
@@ -220,22 +254,22 @@ const SKY_DOME_FRAGMENT = /* glsl */ `
 // Per-road sky & PMREM IBL profiles tailored to each of the 6 Night Drive worlds
 export const ROAD_SKY_PROFILES = {
   0: {
-    // OUTRUN PALMS: synthwave magenta/orange sunset glow + cyan/pink neon studio strips
+    // OUTRUN PALMS: cinematic California coastal twilight sky + warm sunset horizon glow
     useNishita: false,
-    sunDir: [0.0, 0.12, -1.0],
-    horizonGlow: '#ff5299',
-    cloudCoverage: 0.26,
-    cloudSpeed: 0.55,
-    cloudLitColor: '#ff6ba8',
-    cloudShadowColor: '#1b0738',
-    turbidity: 2.2,
-    airglowIntensity: 0.95,
-    envIntensity: 1.28,
+    sunDir: [0.0, 0.11, -1.0],
+    horizonGlow: '#ff7d56',
+    cloudCoverage: 0.34,
+    cloudSpeed: 0.48,
+    cloudLitColor: '#ff9672',
+    cloudShadowColor: '#190b34',
+    turbidity: 2.4,
+    airglowIntensity: 0.92,
+    envIntensity: 0.94,
     iblStrips: [
-      { color: '#ff7b3b', intensity: 4.5, pos: [0, 8, -28], scale: [34, 9, 1], rotX: 0 },
-      { color: '#ff2a85', intensity: 3.8, pos: [-16, 12, -4], scale: [2.2, 2.2, 46], rotX: 0 },
-      { color: '#00e5ff', intensity: 3.6, pos: [16, 12, -4], scale: [2.2, 2.2, 46], rotX: 0 },
-      { color: '#b44dff', intensity: 2.6, pos: [0, 22, 0], scale: [18, 1.4, 42], rotX: 0 }
+      { color: '#ff8a52', intensity: 3.1, pos: [0, 8, -28], scale: [34, 9, 1], rotX: 0 },
+      { color: '#ff5292', intensity: 2.3, pos: [-16, 12, -4], scale: [2.2, 2.2, 46], rotX: 0 },
+      { color: '#38d8ff', intensity: 2.4, pos: [16, 12, -4], scale: [2.2, 2.2, 46], rotX: 0 },
+      { color: '#9c5cff', intensity: 1.7, pos: [0, 22, 0], scale: [18, 1.4, 42], rotX: 0 }
     ]
   },
   1: {
@@ -249,12 +283,12 @@ export const ROAD_SKY_PROFILES = {
     cloudShadowColor: '#051412',
     turbidity: 2.8,
     airglowIntensity: 1.05,
-    envIntensity: 1.24,
+    envIntensity: 0.88,
     iblStrips: [
-      { color: '#33ffbb', intensity: 5.0, pos: [0, 10, -28], scale: [28, 12, 1], rotX: 0 },
-      { color: '#ffaa33', intensity: 3.2, pos: [-15, 11, -2], scale: [1.8, 1.8, 44], rotX: 0 },
-      { color: '#22ffaa', intensity: 3.2, pos: [15, 11, -2], scale: [1.8, 1.8, 44], rotX: 0 },
-      { color: '#66ffd8', intensity: 2.2, pos: [0, 21, -2], scale: [12, 1.2, 38], rotX: 0 }
+      { color: '#33ffbb', intensity: 3.4, pos: [0, 10, -28], scale: [28, 12, 1], rotX: 0 },
+      { color: '#ffaa33', intensity: 2.3, pos: [-15, 11, -2], scale: [1.8, 1.8, 44], rotX: 0 },
+      { color: '#22ffaa', intensity: 2.2, pos: [15, 11, -2], scale: [1.8, 1.8, 44], rotX: 0 },
+      { color: '#66ffd8', intensity: 1.6, pos: [0, 21, -2], scale: [12, 1.2, 38], rotX: 0 }
     ]
   },
   2: {
@@ -268,12 +302,12 @@ export const ROAD_SKY_PROFILES = {
     cloudShadowColor: '#07171c',
     turbidity: 2.6,
     airglowIntensity: 1.0,
-    envIntensity: 1.22,
+    envIntensity: 0.88,
     iblStrips: [
-      { color: '#66ffdd', intensity: 4.4, pos: [0, 12, -28], scale: [30, 12, 1], rotX: 0 },
-      { color: '#ff9e38', intensity: 3.6, pos: [-14, 10, 0], scale: [1.6, 1.6, 46], rotX: 0 },
-      { color: '#ff9e38', intensity: 3.6, pos: [14, 10, 0], scale: [1.6, 1.6, 46], rotX: 0 },
-      { color: '#00d698', intensity: 2.4, pos: [0, 20, -4], scale: [14, 1.2, 40], rotX: 0 }
+      { color: '#66ffdd', intensity: 3.0, pos: [0, 12, -28], scale: [30, 12, 1], rotX: 0 },
+      { color: '#ff9e38', intensity: 2.5, pos: [-14, 10, 0], scale: [1.6, 1.6, 46], rotX: 0 },
+      { color: '#ff9e38', intensity: 2.5, pos: [14, 10, 0], scale: [1.6, 1.6, 46], rotX: 0 },
+      { color: '#00d698', intensity: 1.7, pos: [0, 20, -4], scale: [14, 1.2, 40], rotX: 0 }
     ]
   },
   3: {
@@ -287,12 +321,12 @@ export const ROAD_SKY_PROFILES = {
     cloudShadowColor: '#361238',
     turbidity: 3.6,
     airglowIntensity: 1.0,
-    envIntensity: 1.38,
+    envIntensity: 0.94,
     iblStrips: [
-      { color: '#ff8a52', intensity: 5.5, pos: [0, 8, -28], scale: [38, 12, 1], rotX: 0 },
-      { color: '#ffb84d', intensity: 4.2, pos: [-13, 12, -2], scale: [2.4, 1.4, 48], rotX: 0 },
-      { color: '#ffb84d', intensity: 4.2, pos: [13, 12, -2], scale: [2.4, 1.4, 48], rotX: 0 },
-      { color: '#ff4884', intensity: 2.8, pos: [0, 20, 4], scale: [24, 1.2, 34], rotX: 0 }
+      { color: '#ff8a52', intensity: 3.6, pos: [0, 8, -28], scale: [38, 12, 1], rotX: 0 },
+      { color: '#ffb84d', intensity: 2.7, pos: [-13, 12, -2], scale: [2.4, 1.4, 48], rotX: 0 },
+      { color: '#ffb84d', intensity: 2.7, pos: [13, 12, -2], scale: [2.4, 1.4, 48], rotX: 0 },
+      { color: '#ff4884', intensity: 1.9, pos: [0, 20, 4], scale: [24, 1.2, 34], rotX: 0 }
     ]
   },
   4: {
@@ -306,12 +340,12 @@ export const ROAD_SKY_PROFILES = {
     cloudShadowColor: '#4a1414',
     turbidity: 4.2,
     airglowIntensity: 1.0,
-    envIntensity: 1.42,
+    envIntensity: 0.96,
     iblStrips: [
-      { color: '#ffaa38', intensity: 6.2, pos: [0, 8, -28], scale: [40, 14, 1], rotX: 0 },
-      { color: '#ff7028', intensity: 3.4, pos: [-18, 10, -4], scale: [2.2, 3.0, 44], rotX: 0 },
-      { color: '#ffca52', intensity: 3.4, pos: [18, 10, -4], scale: [2.2, 3.0, 44], rotX: 0 },
-      { color: '#ff5228', intensity: 2.6, pos: [0, 21, -2], scale: [26, 1.4, 36], rotX: 0 }
+      { color: '#ffaa38', intensity: 3.9, pos: [0, 8, -28], scale: [40, 14, 1], rotX: 0 },
+      { color: '#ff7028', intensity: 2.2, pos: [-18, 10, -4], scale: [2.2, 3.0, 44], rotX: 0 },
+      { color: '#ffca52', intensity: 2.2, pos: [18, 10, -4], scale: [2.2, 3.0, 44], rotX: 0 },
+      { color: '#ff5228', intensity: 1.7, pos: [0, 21, -2], scale: [26, 1.4, 36], rotX: 0 }
     ]
   },
   5: {
@@ -325,20 +359,23 @@ export const ROAD_SKY_PROFILES = {
     cloudShadowColor: '#020916',
     turbidity: 1.5,
     airglowIntensity: 1.15,
-    envIntensity: 1.48,
+    envIntensity: 0.90,
     iblStrips: [
-      { color: '#00e5ff', intensity: 5.8, pos: [0, 14, -26], scale: [22, 10, 1], rotX: 0 },
-      { color: '#00e5ff', intensity: 4.8, pos: [-11, 10, 0], scale: [1.6, 1.6, 52], rotX: 0 },
-      { color: '#ffaa24', intensity: 4.4, pos: [11, 10, 0], scale: [1.6, 1.6, 52], rotX: 0 },
-      { color: '#78f5ff', intensity: 4.2, pos: [0, 16, 0], scale: [6.0, 1.2, 52], rotX: 0 }
+      { color: '#00c8e8', intensity: 3.4, pos: [0, 14, -26], scale: [22, 10, 1], rotX: 0 },
+      { color: '#00c4e8', intensity: 2.8, pos: [-11, 10, 0], scale: [1.6, 1.6, 52], rotX: 0 },
+      { color: '#ff9e24', intensity: 3.1, pos: [11, 10, 0], scale: [1.6, 1.6, 52], rotX: 0 },
+      { color: '#58c8e8', intensity: 2.0, pos: [0, 16, 0], scale: [6.0, 1.2, 52], rotX: 0 }
     ]
   }
 };
 
-function createSkyUniforms(THREE) {
+function createSkyUniforms(THREE, fallbackTex) {
   return {
     uTime: { value: 0 },
     uUseNishita: { value: 0 },
+    uUseSkyTex: { value: 0 },
+    uSkyTexExposure: { value: 1.32 },
+    uSkyTex: { value: fallbackTex },
     uSunDir: { value: new THREE.Vector3(0, 0.12, -1).normalize() },
     uSkyTop: { value: new THREE.Color('#12062c') },
     uSkyMid: { value: new THREE.Color('#2a0c44') },
@@ -375,8 +412,15 @@ function applyProfileToUniforms(THREE, uniforms, mode, profile) {
  * 2) Dynamic Procedural PMREMGenerator IBL bound to scene.environment, re-baked per road world & subtly shimmer-updated
  */
 export function createSkyAndPMREMSystem({ THREE, renderer, scene }) {
+  const fallbackSkyTex = new THREE.DataTexture(new Uint8Array([24, 16, 48, 255]), 1, 1);
+  fallbackSkyTex.colorSpace = THREE.SRGBColorSpace;
+  fallbackSkyTex.needsUpdate = true;
+
+  // Photorealistic sky texture overrides per road mode (Mode 3: la_dusk_sky.webp, Mode 4: mojave_sunset_sky.webp)
+  const modeSkyTextures = new Map();
+
   // 1. Main Scene 3D Sky Dome (gives planar reflection camera true inverted horizon & clouds!)
-  const skyUniforms = createSkyUniforms(THREE);
+  const skyUniforms = createSkyUniforms(THREE, fallbackSkyTex);
   const skyMat = new THREE.ShaderMaterial({
     vertexShader: SKY_DOME_VERTEX,
     fragmentShader: SKY_DOME_FRAGMENT,
@@ -385,7 +429,7 @@ export function createSkyAndPMREMSystem({ THREE, renderer, scene }) {
     depthWrite: false,
     fog: false
   });
-  const skyDome = new THREE.Mesh(new THREE.SphereGeometry(520, 40, 24), skyMat);
+  const skyDome = new THREE.Mesh(new THREE.SphereGeometry(520, 48, 28), skyMat);
   skyDome.name = 'ProceduralSkyDome';
   skyDome.renderOrder = -20;
   skyDome.frustumCulled = false;
@@ -396,7 +440,7 @@ export function createSkyAndPMREMSystem({ THREE, renderer, scene }) {
   pmremGenerator.compileCubemapShader();
 
   const envScene = new THREE.Scene();
-  const envSkyUniforms = createSkyUniforms(THREE);
+  const envSkyUniforms = createSkyUniforms(THREE, fallbackSkyTex);
   const envSkyMat = new THREE.ShaderMaterial({
     vertexShader: SKY_DOME_VERTEX,
     fragmentShader: SKY_DOME_FRAGMENT,
@@ -465,6 +509,27 @@ export function createSkyAndPMREMSystem({ THREE, renderer, scene }) {
     lastRebakeTime = elapsed;
   }
 
+  function syncSkyTextureForMode(modeIdx) {
+    const tex = modeSkyTextures.get(modeIdx);
+    const hasImage = Boolean(tex && tex.image && tex.image.width > 1);
+    const exposure = modeIdx === 4 ? 1.38 : 1.32;
+    skyUniforms.uSkyTex.value = hasImage ? tex : fallbackSkyTex;
+    skyUniforms.uUseSkyTex.value = hasImage ? 1.0 : 0.0;
+    skyUniforms.uSkyTexExposure.value = exposure;
+    envSkyUniforms.uSkyTex.value = hasImage ? tex : fallbackSkyTex;
+    envSkyUniforms.uUseSkyTex.value = hasImage ? 1.0 : 0.0;
+    envSkyUniforms.uSkyTexExposure.value = exposure;
+  }
+
+  function setSkyTexture(modeIdx, tex) {
+    if (!tex) return;
+    modeSkyTextures.set(modeIdx, tex);
+    if (activeModeIdx === modeIdx) {
+      syncSkyTextureForMode(modeIdx);
+      bakePMREM(skyUniforms.uTime.value, 0);
+    }
+  }
+
   function applyRoadMode(modeIdx, mode) {
     activeModeIdx = modeIdx;
     const profile = ROAD_SKY_PROFILES[modeIdx] || ROAD_SKY_PROFILES[0];
@@ -472,6 +537,7 @@ export function createSkyAndPMREMSystem({ THREE, renderer, scene }) {
 
     applyProfileToUniforms(THREE, skyUniforms, mode, profile);
     applyProfileToUniforms(THREE, envSkyUniforms, mode, profile);
+    syncSkyTextureForMode(modeIdx);
 
     // Ground bounce tint
     envGroundMat.color.set(mode.roadColorHex || '#0a0814').multiplyScalar(1.35);
@@ -509,9 +575,9 @@ export function createSkyAndPMREMSystem({ THREE, renderer, scene }) {
       skyDome.position.set(camera.position.x, 0, camera.position.z);
     }
 
-    // Throttled live PMREM shimmer re-bake (~1.1s interval, or 0.65s inside Subsea Tunnel)
+    // Throttled live PMREM shimmer re-bake (gentle cadence to avoid frame hitches while preserving live steel sheen)
     pmremRebakeTimer += dt;
-    const interval = activeModeIdx === 5 ? 0.65 : 1.15;
+    const interval = activeModeIdx === 5 ? 2.4 : 3.6;
     if (pmremRebakeTimer >= interval && elapsed - lastRebakeTime >= interval * 0.9) {
       pmremRebakeTimer = 0;
       bakePMREM(elapsed, bass);
@@ -523,6 +589,7 @@ export function createSkyAndPMREMSystem({ THREE, renderer, scene }) {
       currentEnvRT.dispose();
       currentEnvRT = null;
     }
+    fallbackSkyTex.dispose();
     pmremGenerator.dispose();
     skyDome.geometry.dispose();
     skyMat.dispose();
@@ -536,6 +603,7 @@ export function createSkyAndPMREMSystem({ THREE, renderer, scene }) {
   return {
     skyDome,
     skyUniforms,
+    setSkyTexture,
     applyRoadMode,
     bakePMREM,
     update,

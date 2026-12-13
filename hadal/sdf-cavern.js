@@ -939,7 +939,7 @@ export function createSDFCavern(scene, options = {}) {
       targetFog.shallowColor.lerpColors(d.shallowColor, s.shallowColor, m);
       targetFog.ambientTint.lerpColors(d.ambientTint, s.ambientTint, m);
       targetFog.causticStrength = THREE.MathUtils.lerp(0.24, 1.52, m);
-      targetFog.bioStrength = THREE.MathUtils.lerp(0.55, 0.14, m);
+      targetFog.bioStrength = THREE.MathUtils.lerp(0.68, 0.22, m);
 
       uniforms.uExtinction.value.copy(targetFog.extinction);
       uniforms.uDeepFogColor.value.copy(targetFog.deepColor);
@@ -1237,14 +1237,28 @@ const ABYSSAL_POST_SHADER = {
 
     varying vec2 vUv;
 
-    // Fast ACES Filmic curve (Narkowicz 2015) — single tone-mapping pass
+    // Stephen Hill fitted ACES RRT+ODT Filmic Tone Mapping (clean highlight roll-off, rich abyssal blacks)
     vec3 acesFilmic(vec3 x) {
-      const float a = 2.51;
-      const float b = 0.03;
-      const float c = 2.43;
-      const float d = 0.59;
-      const float e = 0.14;
-      return clamp((x * (a * x + b)) / (x * (c * x + d) + e), 0.0, 1.0);
+      const mat3 ACESInputMat = mat3(
+        0.59719, 0.07600, 0.02840,
+        0.35458, 0.90834, 0.13383,
+        0.04823, 0.01566, 0.83777
+      );
+      const mat3 ACESOutputMat = mat3(
+         1.60475, -0.10208, -0.00327,
+        -0.53108,  1.10813, -0.07276,
+        -0.07367, -0.00605,  1.07602
+      );
+      vec3 v = ACESInputMat * max(x, vec3(0.0));
+      vec3 a = v * (v + 0.0245786) - 0.000090537;
+      vec3 b = v * (0.983729 * v + 0.4329510) + 0.238081;
+      return clamp(ACESOutputMat * (a / b), 0.0, 1.0);
+    }
+
+    vec3 linearToSRGB(vec3 c) {
+      vec3 lo = c * 12.92;
+      vec3 hi = 1.055 * pow(max(c, vec3(0.0)), vec3(1.0 / 2.4)) - 0.055;
+      return mix(lo, hi, step(vec3(0.0031308), c));
     }
 
     float hash12(vec2 p) {
@@ -1328,10 +1342,16 @@ const ABYSSAL_POST_SHADER = {
         col += vec3(1.15, 0.11, 0.06) * dmgRim * 0.78;
       }
 
-      // Single-pass ACES Filmic tone mapping + sRGB encode + anti-banding dither
-      col *= uExposure;
-      col = acesFilmic(col);
-      col = pow(col, vec3(1.0 / 2.2));
+      // Single-pass ACES Filmic tone mapping + Clamped Afterlight Unsharp Clarity + exact sRGB encode
+      vec3 mapped = acesFilmic(col * uExposure);
+      vec2 px = 1.0 / max(uResolution, vec2(1.0));
+      vec3 nL = acesFilmic(texture2D(tDiffuse, clamp(uv + vec2(-px.x, 0.0), 0.001, 0.999)).rgb * uExposure);
+      vec3 nR = acesFilmic(texture2D(tDiffuse, clamp(uv + vec2( px.x, 0.0), 0.001, 0.999)).rgb * uExposure);
+      vec3 nD = acesFilmic(texture2D(tDiffuse, clamp(uv + vec2(0.0, -px.y), 0.001, 0.999)).rgb * uExposure);
+      vec3 nU = acesFilmic(texture2D(tDiffuse, clamp(uv + vec2(0.0,  px.y), 0.001, 0.999)).rgb * uExposure);
+      vec3 blur = mapped * 0.44 + (nL + nR + nD + nU) * 0.14;
+      vec3 sharpDelta = clamp((mapped - blur) * 0.82, -0.18 * mapped, 0.24 * mapped);
+      col = linearToSRGB(clamp(mapped + sharpDelta, 0.0, 1.0));
 
       float dither = (hash12(gl_FragCoord.xy + fract(uTime * 13.7)) - 0.5) / 255.0;
       col += dither;
@@ -1343,9 +1363,9 @@ const ABYSSAL_POST_SHADER = {
 
 export function createAbyssalComposer(renderer, scene, camera, options = {}) {
   const {
-    bloomStrength = 0.28,
-    bloomRadius = 0.38,
-    bloomThreshold = 1.02,
+    bloomStrength = 0.22,
+    bloomRadius = 0.34,
+    bloomThreshold = 1.15,
     glassDistort = 0.085,
     condensation = 0.52,
   } = options;

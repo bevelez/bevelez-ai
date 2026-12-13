@@ -4,22 +4,22 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Archive — Brandon Edward Velez</title>
-  <meta name="description" content="Seventeen interactive 3D cassettes, four Neon 4 pure-shader labs, and curated frontier AI dispatches by Brandon Edward Velez — from Clair de Lune and Night Drive to Beaufort 12, Thermosphere, Solstice Vault, Black Asphalt, Hadal, Caldera 1200, Whitepine and Redline Underground." />
+  <meta name="description" content="Twenty interactive works on 3D cassette — led by three 4K 5-Bounce C++ Multi-Bounce Global Illumination and Blender 4.5 sculpted showcases (Temple of Time, Komorebi, Cosmodrome Bay 4) — plus four Neon 4 shader labs and curated frontier AI dispatches by Brandon Edward Velez." />
   <link rel="canonical" href="https://bevelez.ai/vault.html" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%23141413'/%3E%3Crect x='10' y='16' width='44' height='30' rx='6' fill='none' stroke='%23f4f3ef' stroke-width='3'/%3E%3Ccircle cx='23' cy='31' r='6' fill='none' stroke='%2362f2e0' stroke-width='3'/%3E%3Ccircle cx='41' cy='31' r='6' fill='none' stroke='%2362f2e0' stroke-width='3'/%3E%3Cpath d='M18 46 L22 40 H42 L46 46' fill='none' stroke='%23f4f3ef' stroke-width='3'/%3E%3C/svg%3E" />
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="bevelez.ai" />
   <meta property="og:title" content="Archive — Brandon Edward Velez" />
-  <meta property="og:description" content="Seventeen interactive works on 3D cassette, four Neon 4 zero-Blender shader labs, and curated external dispatches." />
+  <meta property="og:description" content="Twenty interactive works on 3D cassette — led by three 4K 5-Bounce C++ Multi-Bounce GI &amp; Blender 4.5 showcases — plus four Neon 4 shader labs and curated external dispatches." />
   <meta property="og:url" content="https://bevelez.ai/vault.html" />
   <meta property="og:image" content="https://bevelez.ai/assets/og-cover.jpg" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
-  <meta property="og:image:alt" content="The Archive at bevelez.ai — seventeen interactive 3D cassettes and four Neon 4 pure-shader labs" />
+  <meta property="og:image:alt" content="The Archive at bevelez.ai — twenty interactive works on 3D cassette led by three C++ Multi-Bounce GI &amp; Blender 4.5 showcases, plus four Neon 4 shader labs" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:site" content="@bevelez" />
   <meta name="twitter:title" content="Archive — Brandon Edward Velez" />
-  <meta name="twitter:description" content="Seventeen interactive works on 3D cassette, four Neon 4 zero-Blender shader labs, and curated external dispatches." />
+  <meta name="twitter:description" content="Twenty interactive works on 3D cassette — led by three 4K 5-Bounce C++ Multi-Bounce GI &amp; Blender 4.5 showcases — plus four Neon 4 shader labs and curated external dispatches." />
   <meta name="twitter:image" content="https://bevelez.ai/assets/og-cover.jpg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -38,6 +38,12 @@
       --ext-accent: #7a4b1f;
       --ext-accent-bg: rgba(122, 75, 31, 0.07);
       --ext-accent-border: rgba(122, 75, 31, 0.24);
+      --gi-accent: #945d12;
+      --gi-accent-warm: #b94022;
+      --gi-accent-bg: rgba(148, 93, 18, 0.075);
+      --gi-accent-border: rgba(148, 93, 18, 0.34);
+      --gi-rule: rgba(148, 93, 18, 0.28);
+      --gi-stage-glow: radial-gradient(ellipse 68% 58% at 50% 52%, rgba(196, 134, 44, 0.11) 0%, rgba(185, 64, 34, 0.04) 48%, transparent 74%);
     }
 
     html.theme-dark,
@@ -53,6 +59,12 @@
       --ext-accent: #f0be74;
       --ext-accent-bg: rgba(240, 190, 116, 0.09);
       --ext-accent-border: rgba(240, 190, 116, 0.28);
+      --gi-accent: #f3c873;
+      --gi-accent-warm: #f06d46;
+      --gi-accent-bg: rgba(243, 200, 115, 0.10);
+      --gi-accent-border: rgba(243, 200, 115, 0.36);
+      --gi-rule: rgba(243, 200, 115, 0.30);
+      --gi-stage-glow: radial-gradient(ellipse 68% 58% at 50% 52%, rgba(243, 200, 115, 0.11) 0%, rgba(240, 109, 70, 0.05) 48%, transparent 74%);
     }
 
     * {
@@ -251,6 +263,32 @@
       color: var(--bg);
     }
 
+    .filter-tab[data-filter="gi"] {
+      border-color: var(--gi-accent-border);
+      background: var(--gi-accent-bg);
+      color: var(--ink);
+    }
+
+    .filter-tab[data-filter="gi"]:hover {
+      border-color: var(--gi-accent);
+    }
+
+    .filter-tab[data-filter="gi"] .filter-spark-gi {
+      color: var(--gi-accent-warm);
+      font-size: 0.7rem;
+      line-height: 1;
+    }
+
+    .filter-tab[data-filter="gi"].active {
+      background: var(--ink);
+      border-color: var(--ink);
+      color: var(--bg);
+    }
+
+    .filter-tab[data-filter="gi"].active .filter-spark-gi {
+      color: var(--bg);
+    }
+
     .filter-tab[data-filter="neon4"] .filter-spark {
       color: var(--neon-accent);
       font-size: 0.7rem;
@@ -329,6 +367,75 @@
       cursor: default;
     }
 
+    /* Museum-Grade Editorial Spotlight for Flagship C++ Multi-Bounce GI Showcases */
+    .gi-flagship-ribbon {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 9px;
+      margin-bottom: -10px;
+      position: relative;
+      z-index: 2;
+      pointer-events: none;
+    }
+
+    .gi-ribbon-rule {
+      width: 24px;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, var(--gi-rule));
+    }
+
+    .gi-ribbon-rule.gi-ribbon-rule-right {
+      background: linear-gradient(90deg, var(--gi-rule), transparent);
+    }
+
+    .gi-ribbon-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.54rem;
+      font-weight: 500;
+      letter-spacing: 0.13em;
+      text-transform: uppercase;
+      color: var(--gi-accent);
+      background: var(--gi-accent-bg);
+      border: 1px solid var(--gi-accent-border);
+      padding: 2.5px 9px;
+      border-radius: 999px;
+      line-height: 1.3;
+    }
+
+    .gi-ribbon-spark {
+      color: var(--gi-accent-warm);
+      font-size: 0.6rem;
+      line-height: 1;
+    }
+
+    .tape-card.is-gi-showcase .tape-stage::before {
+      content: '';
+      position: absolute;
+      inset: 4px 8%;
+      background: var(--gi-stage-glow);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .tape-card.is-gi-showcase .tape-stage canvas {
+      position: relative;
+      z-index: 1;
+    }
+
+    .tape-card.is-gi-showcase .stack-badge {
+      border-color: var(--gi-accent-border);
+      color: var(--ink);
+      opacity: 0.78;
+    }
+
+    .tape-card.is-gi-showcase .open-work-btn {
+      box-shadow: 0 0 0 1px var(--gi-accent-border);
+    }
+
     /* Full unobstructed 3D Cassette stage bound directly inside its DOM slot */
     .tape-stage {
       width: 100%;
@@ -389,6 +496,16 @@
       background: var(--neon-accent-bg);
       border: 1px solid var(--neon-accent-border);
       line-height: 1.3;
+    }
+
+    .creator-pill-gi {
+      color: var(--gi-accent);
+      background: var(--gi-accent-bg);
+      border-color: var(--gi-accent-border);
+    }
+
+    .creator-pill-gi .creator-spark-gi {
+      color: var(--gi-accent-warm);
     }
 
     .creator-pill-ext {
@@ -582,16 +699,21 @@
       <div class="filter-strip" id="filter-strip" role="tablist" aria-label="Filter archive entries">
         <button class="filter-tab active" type="button" role="tab" aria-selected="true" data-filter="all">
           <span>All</span>
-          <span class="filter-count" data-count-for="all">25</span>
+          <span class="filter-count" data-count-for="all">28</span>
+        </button>
+        <button class="filter-tab" type="button" role="tab" aria-selected="false" data-filter="gi">
+          <span class="filter-spark filter-spark-gi" aria-hidden="true">✦</span>
+          <span>C++ GI</span>
+          <span class="filter-count" data-count-for="gi">3</span>
         </button>
         <button class="filter-tab" type="button" role="tab" aria-selected="false" data-filter="games">
           <span>Games</span>
-          <span class="filter-count" data-count-for="games">17</span>
+          <span class="filter-count" data-count-for="games">20</span>
         </button>
         <button class="filter-tab" type="button" role="tab" aria-selected="false" data-filter="neon4">
           <span class="filter-spark" aria-hidden="true">✦</span>
           <span>Neon 4</span>
-          <span class="filter-count" data-count-for="neon4">12</span>
+          <span class="filter-count" data-count-for="neon4">15</span>
         </button>
         <button class="filter-tab" type="button" role="tab" aria-selected="false" data-filter="labs">
           <span>Neon 4 Labs</span>
@@ -602,12 +724,12 @@
           <span class="filter-count" data-count-for="external">4</span>
         </button>
       </div>
-      <div class="filter-summary" id="filter-summary">Seventeen cassettes, four pure-shader labs &amp; curated dispatches</div>
+      <div class="filter-summary" id="filter-summary">Twenty cassettes — led by three 5-Bounce C++ GI &amp; Blender 4.5 showcases — four labs &amp; dispatches</div>
     </div>
 
     <main class="tape-grid" id="tape-grid" aria-label="Cassette Archive"></main>
   </div>
 
-  <script type="module" src="./vault.js?v=19"></script>
+  <script type="module" src="./vault.js?v=22"></script>
 </body>
 </html>

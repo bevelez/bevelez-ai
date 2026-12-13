@@ -2,6 +2,8 @@
 // Option 5 (ROAD_MODES[4], Key 5): WINDMILL SUNSET — Mojave / Pass Wind Farm
 // ============================================================================
 
+import { attachWeatheredPBRAndGIShader, mergeSimpleGeometries, makeStrutGeometry } from './gi-nightdrive.js';
+
 function createRadialGlowTexture(THREE, innerRgba, midRgba, outerRgba, size = 128) {
   if (typeof document === 'undefined') return null;
   const canvas = document.createElement('canvas');
@@ -133,7 +135,7 @@ function sampleProfileY(pointsXY, x) {
   return 0;
 }
 
-export function createRoadWorld({ THREE, scene, neonColor }) {
+export function createRoadWorld({ THREE, scene, neonColor, giSystem = null, nanoBanana = null, v2Assets = null }) {
   const group = new THREE.Group();
   group.name = 'WindmillSunsetWorld';
   group.visible = false;
@@ -165,38 +167,41 @@ export function createRoadWorld({ THREE, scene, neonColor }) {
   );
   const sunbeamTex = createSunbeamTexture(THREE);
 
-  // Layered desert pass ridge materials (fog: false prevents horizon washout)
+  // Layered atmospheric desert pass ridge materials (soft dusk haze matching mojave_sunset_sky.webp, ZERO hard neon rims!)
   const farCordilleraMat = new THREE.MeshBasicMaterial({
-    color: 0x4b1511,
-    fog: false,
-    side: THREE.DoubleSide
-  });
-  const farRimMat = new THREE.MeshBasicMaterial({
-    color: neonColor('#ff8e36', 1.02),
-    fog: false,
+    color: 0x5c363e,
     transparent: true,
-    opacity: 0.78,
+    opacity: 0.82,
+    fog: false,
     side: THREE.DoubleSide
   });
 
   const midMesaMat = new THREE.MeshStandardMaterial({
-    color: 0x2b0b08,
-    emissive: 0x1e0704,
-    roughness: 0.86,
-    metalness: 0.12,
+    color: 0x4b261e,
+    emissive: 0x26120e,
+    roughness: 0.92,
+    metalness: 0.04,
     fog: false,
     side: THREE.DoubleSide
   });
-  const midRimMat = new THREE.MeshBasicMaterial({
-    color: neonColor('#ff9d3b', 1.12),
-    fog: false,
-    transparent: true,
-    opacity: 0.85,
-    side: THREE.DoubleSide
-  });
+  if (nanoBanana) {
+    attachWeatheredPBRAndGIShader(midMesaMat, {
+      texUniform: nanoBanana.getUniform('rock'),
+      giUniforms: null,
+      scale: 0.045,
+      albedoBlend: 0.56,
+      sobelStrength: 0.52,
+      grimeStrength: 0.18,
+      wetSheen: 0.0,
+      giScale: 0.0,
+      useLocalTriplanar: false,
+      sampleWorldGI: false,
+      tag: 'mojave-mesa',
+    });
+  }
 
   const nearSpurMat = new THREE.MeshBasicMaterial({
-    color: 0x1a0605,
+    color: 0x2e1712,
     fog: false,
     side: THREE.DoubleSide
   });
@@ -213,33 +218,32 @@ export function createRoadWorld({ THREE, scene, neonColor }) {
   passSunKeyLight.position.set(0, 62, -210);
   horizonGroup.add(passSunKeyLight);
 
-  // Tier 1: Far Desert Cordillera (Z = -270, behind scrolling terrainChunks completely)
+  // Tier 1: Far Desert Cordillera (Z = -270, soft hazy distant mountain range spanning seamlessly off-screen)
   const farLeftProfile = [
-    [-210, 74], [-182, 68], [-156, 72], [-132, 61], [-108, 64],
-    [-86, 52], [-66, 46], [-48, 35], [-32, 26], [-19, 14], [-12.5, 1.2]
+    [-420, 62], [-320, 66], [-210, 62], [-182, 58], [-156, 61], [-132, 52], [-108, 55],
+    [-86, 45], [-66, 39], [-48, 30], [-32, 22], [-19, 12], [-12.5, 1.2]
   ];
   const farRightProfile = [
-    [12.5, 1.2], [20, 15], [34, 28], [52, 37], [70, 48],
-    [92, 55], [114, 65], [138, 60], [164, 71], [190, 67], [214, 75]
+    [12.5, 1.2], [20, 13], [34, 24], [52, 32], [70, 41],
+    [92, 47], [114, 56], [138, 52], [164, 60], [190, 57], [214, 63], [325, 65], [420, 60]
   ];
-  horizonGroup.add(buildMesaRibbon(THREE, farLeftProfile, -270, 10, -4, farCordilleraMat, farRimMat, 0.55));
-  horizonGroup.add(buildMesaRibbon(THREE, farRightProfile, -270, 10, -4, farCordilleraMat, farRimMat, 0.55));
+  horizonGroup.add(buildMesaRibbon(THREE, farLeftProfile, -270, 10, -4, farCordilleraMat, null));
+  horizonGroup.add(buildMesaRibbon(THREE, farRightProfile, -270, 10, -4, farCordilleraMat, null));
 
-  // Tier 2: Midground Flat-Topped Mojave Mesas & Monument Buttes (Z = -252)
-  // Carefully sculpted above the V-valley wireframe floor so every plateau & turbine reads crisply!
+  // Tier 2: Midground Flat-Topped Mojave Mesas & Monument Buttes (Z = -252, clean un-outlined stratified silhouettes)
   const midLeftMesaProfile = [
-    [-168, 58], [-142, 56], [-126, 49], [-112, 49], [-98, 43],
-    [-76, 43], [-66, 34], [-52, 34], [-44, 24.5], [-28, 24.5],
-    [-23.5, 17.5], [-16.2, 17.5], [-13.2, 4.5], [-11.4, -1.0]
+    [-390, 46], [-265, 48], [-168, 46], [-142, 44], [-126, 39], [-112, 39], [-98, 35],
+    [-76, 35], [-66, 28], [-52, 28], [-44, 21.5], [-28, 21.5],
+    [-23.5, 15.5], [-16.2, 15.5], [-13.2, 4.5], [-11.4, -1.0]
   ];
   const midRightMesaProfile = [
-    [11.4, -1.0], [13.4, 5.0], [16.5, 19.0], [24.2, 19.0],
-    [28.5, 13.5], [33.5, 28.5], [51.0, 28.5], [57.0, 37.5],
-    [78.0, 37.5], [86.0, 46.0], [110.0, 46.0], [124.0, 53.0],
-    [146.0, 53.0], [170.0, 59.0]
+    [11.4, -1.0], [13.4, 5.0], [16.5, 16.5], [24.2, 16.5],
+    [28.5, 12.5], [33.5, 24.5], [51.0, 24.5], [57.0, 31.5],
+    [78.0, 31.5], [86.0, 38.0], [110.0, 38.0], [124.0, 43.0],
+    [146.0, 43.0], [170.0, 47.0], [270, 48], [390, 45]
   ];
-  horizonGroup.add(buildMesaRibbon(THREE, midLeftMesaProfile, -252, 8, -4, midMesaMat, midRimMat, 0.42));
-  horizonGroup.add(buildMesaRibbon(THREE, midRightMesaProfile, -252, 8, -4, midMesaMat, midRimMat, 0.42));
+  horizonGroup.add(buildMesaRibbon(THREE, midLeftMesaProfile, -252, 8, -4, midMesaMat, null));
+  horizonGroup.add(buildMesaRibbon(THREE, midRightMesaProfile, -252, 8, -4, midMesaMat, null));
 
   // Tier 3: Foreground Pass Mouth Foothill Spurs (Z = -236)
   const nearLeftSpur = [
@@ -390,12 +394,27 @@ export function createRoadWorld({ THREE, scene, neonColor }) {
 
   // Stepped desert solar-field terrace plinth (Y = 0 .. 8.2m so heliostats clear terrain waves cleanly)
   const solarPlinthMat = new THREE.MeshStandardMaterial({
-    color: 0x260a07,
+    color: 0x36110b,
     emissive: 0x160503,
     roughness: 0.88,
     metalness: 0.12,
     fog: false
   });
+  if (nanoBanana) {
+    attachWeatheredPBRAndGIShader(solarPlinthMat, {
+      texUniform: nanoBanana.getUniform('rock'),
+      giUniforms: null,
+      scale: 0.09,
+      albedoBlend: 0.52,
+      sobelStrength: 0.44,
+      grimeStrength: 0.16,
+      wetSheen: 0.0,
+      giScale: 0.0,
+      useLocalTriplanar: false,
+      sampleWorldGI: false,
+      tag: 'mojave-plinth',
+    });
+  }
   const plinthMesh = new THREE.Mesh(
     new THREE.CylinderGeometry(14.5, 16.8, 8.8, 24),
     solarPlinthMat
@@ -554,111 +573,59 @@ export function createRoadWorld({ THREE, scene, neonColor }) {
   // 5. SUBTLE GOLDEN CREPUSCULAR SUNBEAM SHAFTS & DRIFTING POLLEN/DUST MOTES
   // ==========================================================================
   const sunbeams = [];
-  // Layered procedural volumetric Mojave sunset cloud deck glowing behind mesas & wind turbines
-  const mojaveCloudUniforms = {
-    uTime: { value: 0 },
-    uAudioBass: { value: 0 },
-    uBoostBlend: { value: 0 }
-  };
-  const mojaveCloudMat = new THREE.ShaderMaterial({
-    uniforms: mojaveCloudUniforms,
-    vertexShader: /* glsl */ `
-      varying vec2 vUv;
-      void main() {
-        vUv = uv;
-        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-      }
-    `,
-    fragmentShader: /* glsl */ `
-      precision highp float;
-      uniform float uTime;
-      uniform float uAudioBass;
-      uniform float uBoostBlend;
-      varying vec2 vUv;
+  // Photorealistic Mojave sunset sky is rendered natively on the 3D sky dome (mojave_sunset_sky.webp)
+  // — no procedural noise cloud plane needed!
 
-      float mcHash(vec2 p) {
-        vec3 p3 = fract(vec3(p.xyx) * 0.1031);
-        p3 += dot(p3, p3.yzx + 33.33);
-        return fract((p3.x + p3.y) * p3.z);
-      }
+  // Sculpted Smooth Undulating Mojave Desert Basin Floor (replaces dated wireframe polygon mountains!)
+  // Strictly periodic in Z (period = 144m) so two scrolling chunks tile seamlessly with ZERO wireframe!
+  function sampleMojaveGroundY(x, zWorld) {
+    const absX = Math.abs(x);
+    if (absX <= 9.4) return -0.14;
+    const d = absX - 9.4;
+    // Smooth gently-sloped desert shoulder in prop zone (|x| <= 30m) so every turbine, Joshua tree
+    // and sandstone boulder sits 100% flush with zero floating; rolling dunes open up beyond |x| > 26m!
+    const slope = Math.min(18.0, Math.pow(d / 32.0, 1.38) * 6.4);
+    const zPhase = (zWorld / 144.0) * Math.PI * 2.0;
+    const duneBlend = Math.min(1.0, Math.max(0.0, (absX - 24.0) / 16.0));
+    const dune1 = Math.sin(x * 0.055 + zPhase * 2.0) * 1.55;
+    const dune2 = Math.cos(x * 0.11 - zPhase * 3.0) * 0.72;
+    const fadeIn = Math.min(1.0, d / 7.5);
+    return -0.14 + (slope + (dune1 + dune2) * duneBlend * Math.min(1.8, 0.55 + d / 28.0)) * fadeIn;
+  }
 
-      float mcNoise(vec2 p) {
-        vec2 i = floor(p);
-        vec2 f = fract(p);
-        vec2 u = f * f * (3.0 - 2.0 * f);
-        return mix(
-          mix(mcHash(i), mcHash(i + vec2(1.0, 0.0)), u.x),
-          mix(mcHash(i + vec2(0.0, 1.0)), mcHash(i + vec2(1.0, 1.0)), u.x),
-          u.y
-        );
-      }
-
-      float mcFbm(vec2 p) {
-        float v = 0.0;
-        float a = 0.52;
-        mat2 rot = mat2(0.8, -0.6, 0.6, 0.8);
-        for (int i = 0; i < 5; i++) {
-          v += a * mcNoise(p);
-          p = rot * p * 2.05 + vec2(13.1, 7.9);
-          a *= 0.5;
-        }
-        return v;
-      }
-
-      void main() {
-        vec2 centered = vec2((vUv.x - 0.5) * 2.0, vUv.y);
-        float windDrift = uTime * 0.026;
-
-        // Sweeping wind-sheared desert sunset clouds racing across the Mojave pass
-        vec2 p1 = vec2(centered.x * 2.4 + windDrift, centered.y * 3.6);
-        float w1 = mcFbm(p1 * 0.8 + vec2(-3.1, 1.7));
-        float d1 = mcFbm(p1 + vec2(w1 * 0.62, -w1 * 0.25));
-        float c1 = smoothstep(0.39, 0.78, d1);
-
-        vec2 p2 = vec2(centered.x * 3.9 + windDrift * 1.45, centered.y * 5.0 + 3.1);
-        float d2 = mcFbm(p2);
-        float c2 = smoothstep(0.46, 0.82, d2);
-
-        // Directional Beer-Powder silver-lining toward the blazing Mojave sun
-        vec2 sunUv = vec2(0.5, 0.24);
-        vec2 toSun = normalize(sunUv - vUv);
-        float dSun = mcFbm(p1 + toSun * 0.15 + vec2(w1 * 0.62, -w1 * 0.25));
-        float optical = max(0.0, dSun - d1) * 4.5 + c1 * 0.55;
-        float beer = exp(-optical * 1.5);
-        float powder = 1.0 - exp(-c1 * 3.2);
-
-        float sunProx = exp(-length((vUv - sunUv) * vec2(2.4, 1.8)) * 2.1);
-
-        vec3 shadowCrimson = vec3(0.24, 0.05, 0.07);
-        vec3 warmOrange = vec3(1.02, 0.36, 0.14);
-        vec3 blazingGold = vec3(1.32, 0.86, 0.38);
-
-        vec3 lit1 = mix(shadowCrimson, warmOrange, clamp(beer * (0.42 + 0.65 * powder) + 0.18, 0.0, 1.0));
-        lit1 += blazingGold * beer * (0.42 + 0.96 * sunProx) * (1.0 + uAudioBass * 0.15);
-
-        vec3 lit2 = mix(vec3(0.32, 0.08, 0.10), vec3(1.12, 0.58, 0.22), 0.42 + 0.58 * sunProx);
-
-        float edgeX = smoothstep(0.0, 0.14, vUv.x) * smoothstep(1.0, 0.86, vUv.x);
-        float edgeY = smoothstep(0.02, 0.18, vUv.y) * smoothstep(1.0, 0.62, vUv.y);
-        float sunClear = 1.0 - 0.55 * exp(-length((vUv - sunUv) * vec2(6.5, 3.6)) * 2.8);
-
-        float a1 = c1 * 0.74 * edgeX * edgeY * sunClear;
-        float a2 = c2 * 0.44 * edgeX * smoothstep(0.14, 0.42, vUv.y) * smoothstep(1.0, 0.72, vUv.y);
-
-        vec3 finalCol = mix(lit2, lit1, clamp(a1 / max(a1 + a2 * 0.6, 0.001), 0.0, 1.0));
-        float finalAlpha = clamp(a1 + a2 * (1.0 - a1), 0.0, 0.80);
-        gl_FragColor = vec4(finalCol, finalAlpha);
-      }
-    `,
-    transparent: true,
-    depthWrite: false,
-    fog: false
+  const desertTerrainMat = new THREE.MeshStandardMaterial({
+    color: new THREE.Color('#7c5640'),
+    map: v2Assets?.textures?.desertFloor?.albedo || null,
+    normalMap: v2Assets?.textures?.desertFloor?.normal || null,
+    normalScale: new THREE.Vector2(1.05, 1.05),
+    roughnessMap: v2Assets?.textures?.desertFloor?.rough || null,
+    roughness: 0.95,
+    metalness: 0.0,
+    envMapIntensity: 0.18
   });
-  const mojaveCloudDeck = new THREE.Mesh(new THREE.PlaneGeometry(580, 170), mojaveCloudMat);
-  mojaveCloudDeck.name = 'MojaveVolumetricCloudDeck';
-  mojaveCloudDeck.position.set(0, 74, -302);
-  mojaveCloudDeck.renderOrder = -2;
-  horizonGroup.add(mojaveCloudDeck);
+
+  function createMojaveDesertFloorChunk(zCenter) {
+    const width = 340;
+    const length = 144;
+    const geo = new THREE.PlaneGeometry(width, length, 84, 36);
+    geo.rotateX(-Math.PI / 2);
+    const pos = geo.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i);
+      const z = pos.getZ(i);
+      pos.setY(i, sampleMojaveGroundY(x, z));
+    }
+    geo.computeVertexNormals();
+    const mesh = new THREE.Mesh(geo, desertTerrainMat);
+    mesh.position.set(0, 0, zCenter);
+    group.add(mesh);
+    return mesh;
+  }
+
+  const desertFloorChunks = [
+    createMojaveDesertFloorChunk(-48),
+    createMojaveDesertFloorChunk(-192)
+  ];
   if (sunbeamTex) {
     const beamConfigs = [
       { x: -16, y: 34, z: -286, w: 26, h: 92, rotZ: 0.34, baseOp: 0.040, phase: 0.2 },
@@ -736,23 +703,438 @@ export function createRoadWorld({ THREE, scene, neonColor }) {
   group.add(dustMotes);
 
   // ==========================================================================
+  // 5B. HIGH-FIDELITY MOJAVE PROCEDURAL ROADSIDE MODELS (24m TILE, z in [-12, +12])
+  //   - Weathered wooden utility poles + cross-arms + ceramic insulators + sagging catenary lines
+  //   - Corrugated steel W-beam highway guardrails on wooden posts + reflector delineators
+  //   - Layered desert sandstone rock outcrops + Mojave creosote/sagebrush scrub
+  //   - Multi-part turbine base access ladders, safety cages, service platforms & nacelle greebles
+  // ==========================================================================
+  function buildMojaveDetailTemplates() {
+    const giUniforms = giSystem?.uniforms || null;
+
+    // Shared matte-first desert PBR materials (all roughness 0.55-0.90, dielectric wood/rock/concrete)
+    const weatheredWoodMat = new THREE.MeshStandardMaterial({
+      color: 0x5c402c,
+      roughness: 0.88,
+      metalness: 0.04,
+      envMapIntensity: 0.28
+    });
+    const galvWBeamMat = new THREE.MeshStandardMaterial({
+      color: 0x8e8880,
+      roughness: 0.52,
+      metalness: 0.68,
+      envMapIntensity: 0.65
+    });
+    const darkWireMat = new THREE.MeshStandardMaterial({
+      color: 0x1b1514,
+      roughness: 0.65,
+      metalness: 0.45,
+      envMapIntensity: 0.35
+    });
+    const insulatorMat = new THREE.MeshStandardMaterial({
+      color: 0x3b4d52,
+      roughness: 0.36,
+      metalness: 0.18,
+      envMapIntensity: 0.55
+    });
+    const outcropRockMat = new THREE.MeshStandardMaterial({
+      color: 0x7c3e26,
+      roughness: 0.90,
+      metalness: 0.02,
+      envMapIntensity: 0.24
+    });
+    const desertScrubMat = new THREE.MeshStandardMaterial({
+      color: 0x4b4a2b,
+      roughness: 0.92,
+      metalness: 0.0,
+      envMapIntensity: 0.20,
+      side: THREE.DoubleSide
+    });
+    const turbineDetailSteelMat = new THREE.MeshStandardMaterial({
+      color: 0xb4a496,
+      roughness: 0.56,
+      metalness: 0.52,
+      envMapIntensity: 0.55
+    });
+    const delinReflectorMat = new THREE.MeshBasicMaterial({
+      color: neonColor('#ffba42', 1.32)
+    });
+
+    if (nanoBanana) {
+      attachWeatheredPBRAndGIShader(weatheredWoodMat, {
+        texUniform: nanoBanana.getUniform('rock'),
+        giUniforms,
+        scale: 0.48,
+        albedoBlend: 0.36,
+        sobelStrength: 0.48,
+        grimeStrength: 0.32,
+        wetSheen: 0.0,
+        giScale: 1.05,
+        useLocalTriplanar: true,
+        sampleWorldGI: Boolean(giUniforms),
+        tag: 'mojave-wood-pole'
+      });
+      attachWeatheredPBRAndGIShader(galvWBeamMat, {
+        texUniform: nanoBanana.getUniform('steel'),
+        giUniforms,
+        scale: 0.38,
+        albedoBlend: 0.38,
+        sobelStrength: 0.44,
+        grimeStrength: 0.22,
+        wetSheen: 0.0,
+        giScale: 1.12,
+        useLocalTriplanar: true,
+        sampleWorldGI: Boolean(giUniforms),
+        tag: 'mojave-wbeam-steel'
+      });
+      attachWeatheredPBRAndGIShader(outcropRockMat, {
+        texUniform: nanoBanana.getUniform('rock'),
+        giUniforms,
+        scale: 0.32,
+        albedoBlend: 0.62,
+        sobelStrength: 0.58,
+        grimeStrength: 0.24,
+        wetSheen: 0.0,
+        giScale: 1.10,
+        useLocalTriplanar: true,
+        sampleWorldGI: Boolean(giUniforms),
+        tag: 'mojave-outcrop-rock'
+      });
+    }
+
+    // Helper: Seamless half-catenary sagging power line across 24m tile (pole at z=0, lowest sag at z=+-12 with dy/dz=0!)
+    function makeCatenaryWireGeo(x, yPin, sag = 0.88, radius = 0.024) {
+      const pts = [];
+      const steps = 12;
+      for (let i = 0; i <= steps; i++) {
+        const z = -12.0 + (i / steps) * 24.0;
+        const u = Math.abs(z) / 12.0; // 0 at pole, 1 at tile seam
+        const y = yPin - sag * (2.0 * u - u * u);
+        pts.push(new THREE.Vector3(x, y, z));
+      }
+      const curve = new THREE.CatmullRomCurve3(pts);
+      return new THREE.TubeGeometry(curve, 16, radius, 5, false);
+    }
+
+    // Helper: Corrugated Steel W-Beam Guardrail Extrusion (z in [-12, +12], proper determinant +1!)
+    function makeWBeamGeo(side) {
+      const shape = new THREE.Shape();
+      // Road-facing corrugated W profile (2 raised lobes + recessed central valley, 0.34m tall)
+      shape.moveTo(0.0, 0.48);
+      shape.lineTo(0.07, 0.50);
+      shape.lineTo(0.01, 0.56);
+      shape.lineTo(0.01, 0.61);
+      shape.lineTo(0.07, 0.65); // central valley
+      shape.lineTo(0.01, 0.69);
+      shape.lineTo(0.01, 0.75);
+      shape.lineTo(0.07, 0.80);
+      shape.lineTo(0.0, 0.82);
+      shape.lineTo(-0.04, 0.80);
+      shape.lineTo(-0.04, 0.50);
+      shape.closePath();
+
+      const g = new THREE.ExtrudeGeometry(shape, { depth: 24.0, bevelEnabled: false });
+      g.translate(0, 0, -12.0);
+      if (side > 0) {
+        g.rotateY(Math.PI);
+      }
+      g.translate(side * 9.06, 0, 0);
+      g.computeVertexNormals();
+      return g;
+    }
+
+    function buildTileVariant(hasTransformer) {
+      const groupTile = new THREE.Group();
+      const woodGeos = [];
+      const steelGeos = [];
+      const wireGeos = [];
+      const insGeos = [];
+      const rockGeos = [];
+      const scrubGeos = [];
+      const turbGeos = [];
+      const reflGeos = [];
+
+      // 1. Weathered Wooden Roadside Utility Poles + Cross-Arms + Ceramic Insulators + Sagging Catenary Lines
+      // Left primary high-voltage roadside utility pole line (x = -11.05, z = 0)
+      {
+        const px = -11.05;
+        const poleH = 10.6;
+        const pole = new THREE.CylinderGeometry(0.145, 0.215, poleH, 8);
+        pole.translate(px, poleH * 0.5 - 0.15, 0);
+        woodGeos.push(pole);
+
+        // Upper & lower wooden cross-arms with steel V-braces & glazed ceramic insulators
+        const arms = [
+          { y: 9.75, w: 2.65, pins: [-1.18, 0.0, 1.18], sag: 0.92 },
+          { y: 8.65, w: 1.90, pins: [-0.82, 0.82], sag: 0.82 }
+        ];
+        for (const arm of arms) {
+          const beam = new THREE.BoxGeometry(arm.w, 0.16, 0.16);
+          beam.translate(px, arm.y, 0.16);
+          woodGeos.push(beam);
+
+          // Galvanized angled steel V-brace struts under cross-arm
+          const bL = makeStrutGeometry(THREE, px, arm.y - 0.82, 0.12, px - arm.w * 0.34, arm.y - 0.04, 0.16, 0.024, 0.024, 5);
+          const bR = makeStrutGeometry(THREE, px, arm.y - 0.82, 0.12, px + arm.w * 0.34, arm.y - 0.04, 0.16, 0.024, 0.024, 5);
+          if (bL) steelGeos.push(bL);
+          if (bR) steelGeos.push(bR);
+
+          for (const dx of arm.pins) {
+            const ix = px + dx;
+            // Ceramic bell insulator skirt + top crown
+            const bell1 = new THREE.CylinderGeometry(0.055, 0.09, 0.12, 7);
+            bell1.translate(ix, arm.y + 0.14, 0.16);
+            insGeos.push(bell1);
+            const bell2 = new THREE.CylinderGeometry(0.045, 0.075, 0.10, 7);
+            bell2.translate(ix, arm.y + 0.24, 0.16);
+            insGeos.push(bell2);
+
+            // Continuous sagging catenary power line across 24m tile
+            wireGeos.push(makeCatenaryWireGeo(ix, arm.y + 0.27, arm.sag, 0.025));
+          }
+        }
+
+        // Optional pole-mounted cylindrical distribution transformer drum on alternating poles
+        if (hasTransformer) {
+          const drum = new THREE.CylinderGeometry(0.28, 0.28, 0.88, 10);
+          drum.translate(px + 0.38, 7.55, -0.18);
+          steelGeos.push(drum);
+          const cap = new THREE.CylinderGeometry(0.31, 0.31, 0.06, 10);
+          cap.translate(px + 0.38, 8.01, -0.18);
+          steelGeos.push(cap);
+          for (const bx of [0.28, 0.48]) {
+            const bush = new THREE.CylinderGeometry(0.032, 0.042, 0.22, 6);
+            bush.translate(px + bx, 8.14, -0.18);
+            insGeos.push(bush);
+          }
+        }
+      }
+
+      // Right secondary desert roadside utility/telegraph pole line (x = +11.25, z = 0)
+      {
+        const rx = 11.25;
+        const rH = 8.4;
+        const rPole = new THREE.CylinderGeometry(0.13, 0.19, rH, 8);
+        rPole.translate(rx, rH * 0.5 - 0.15, 0);
+        woodGeos.push(rPole);
+
+        const rArm = new THREE.BoxGeometry(2.0, 0.14, 0.14);
+        rArm.translate(rx, 7.65, -0.14);
+        woodGeos.push(rArm);
+
+        const rbL = makeStrutGeometry(THREE, rx, 6.95, -0.10, rx - 0.68, 7.62, -0.14, 0.022, 0.022, 5);
+        const rbR = makeStrutGeometry(THREE, rx, 6.95, -0.10, rx + 0.68, 7.62, -0.14, 0.022, 0.022, 5);
+        if (rbL) steelGeos.push(rbL);
+        if (rbR) steelGeos.push(rbR);
+
+        for (const dx of [-0.84, 0.84]) {
+          const ix = rx + dx;
+          const bell = new THREE.CylinderGeometry(0.05, 0.08, 0.16, 7);
+          bell.translate(ix, 7.80, -0.14);
+          insGeos.push(bell);
+          wireGeos.push(makeCatenaryWireGeo(ix, 7.86, 0.78, 0.022));
+        }
+      }
+
+      // 2. Corrugated Steel W-Beam Highway Guardrails on Wooden Posts + Reflector Delineators
+      for (const side of [-1, 1]) {
+        steelGeos.push(makeWBeamGeo(side));
+
+        // Creosote timber guardrail posts & offset blocks every 3.0m
+        for (let gz = -10.5; gz <= 10.51; gz += 3.0) {
+          const post = new THREE.BoxGeometry(0.18, 0.96, 0.18);
+          post.translate(side * 9.24, 0.44, gz);
+          woodGeos.push(post);
+
+          const spacer = new THREE.BoxGeometry(0.14, 0.34, 0.16);
+          spacer.translate(side * 9.14, 0.65, gz);
+          woodGeos.push(spacer);
+        }
+
+        // Highway reflector delineator marker posts every 8m
+        for (const dz of [-8.0, 0.0, 8.0]) {
+          const dPost = new THREE.BoxGeometry(0.07, 1.18, 0.05);
+          dPost.translate(side * 9.48, 0.56, dz);
+          steelGeos.push(dPost);
+
+          const paddle = new THREE.BoxGeometry(0.09, 0.24, 0.06);
+          paddle.translate(side * 9.46, 1.04, dz);
+          reflGeos.push(paddle);
+        }
+      }
+
+      // (Old low-poly Dodecahedron rocks, cone scrub, and procedural turbine ladders removed:
+      //  replaced 100% by real Cycles-verified Headless Blender 4.5 wind_turbine_modern.glb,
+      //  mojave_joshua_tree.glb, and mojave_boulder_cluster.glb models!)
+
+      groupTile.add(new THREE.Mesh(mergeSimpleGeometries(THREE, woodGeos), weatheredWoodMat));
+      groupTile.add(new THREE.Mesh(mergeSimpleGeometries(THREE, steelGeos), galvWBeamMat));
+      groupTile.add(new THREE.Mesh(mergeSimpleGeometries(THREE, wireGeos), darkWireMat));
+      groupTile.add(new THREE.Mesh(mergeSimpleGeometries(THREE, insGeos), insulatorMat));
+      groupTile.add(new THREE.Mesh(mergeSimpleGeometries(THREE, reflGeos), delinReflectorMat));
+
+      return groupTile;
+    }
+
+    return {
+      withTransformer: buildTileVariant(true),
+      standard: buildTileVariant(false)
+    };
+  }
+
+  const mojaveDetails = buildMojaveDetailTemplates();
+
+  // ==========================================================================
+  // 5C. HEADLESS BLENDER 4.5 MOJAVE 24m SEGMENTS (Turbines + Joshua Trees + Boulders)
+  // ==========================================================================
+  let v2StaticVariants = null;
+  let v2TurbineModel = null;
+  let v2LoadPromise = null;
+
+  function buildV2MojavePrototypes(turbineModel, joshuaModel, boulderModel) {
+    v2TurbineModel = turbineModel;
+
+    // 3 organically varied 24m desert flora & stratified sandstone rock layouts (merged by material for 60 FPS!)
+    const staticLayouts = [
+      {
+        joshuas: [
+          { x: -13.6, z: -8.2, rotY: 0.45, scale: 0.92 },
+          { x: 14.0,  z: -2.4, rotY: 3.65, scale: 0.88 },
+          { x: -20.2, z: 6.0,  rotY: 2.30, scale: 1.04 }
+        ],
+        boulders: [
+          { x: -12.8, z: -3.0, rotY: 0.35, scale: 1.04 },
+          { x: 13.0,  z: 4.8,  rotY: 4.10, scale: 1.12 },
+          { x: 25.4,  z: -7.6, rotY: 2.75, scale: 1.38 }
+        ]
+      },
+      {
+        joshuas: [
+          { x: -14.4, z: 2.6,  rotY: 1.75, scale: 1.00 },
+          { x: 13.4,  z: 7.4,  rotY: 0.95, scale: 0.94 },
+          { x: 19.6,  z: -6.2, rotY: 2.85, scale: 1.06 }
+        ],
+        boulders: [
+          { x: -13.4, z: 8.4,  rotY: 2.40, scale: 0.98 },
+          { x: -23.6, z: -2.8, rotY: 5.20, scale: 1.32 },
+          { x: 13.8,  z: -8.6, rotY: 0.85, scale: 1.16 }
+        ]
+      },
+      {
+        joshuas: [
+          { x: -13.0, z: -4.8, rotY: 3.10, scale: 0.86 },
+          { x: 14.6,  z: -8.8, rotY: 1.35, scale: 0.98 },
+          { x: 22.0,  z: 3.8,  rotY: 4.50, scale: 0.92 }
+        ],
+        boulders: [
+          { x: -12.6, z: 2.2,  rotY: 4.60, scale: 1.06 },
+          { x: 12.8,  z: -1.4, rotY: 2.95, scale: 0.94 },
+          { x: -25.6, z: -7.4, rotY: 1.15, scale: 1.40 }
+        ]
+      }
+    ];
+
+    v2StaticVariants = staticLayouts.map((layout, vIdx) => {
+      const assembly = new THREE.Group();
+      for (const jt of layout.joshuas) {
+        const clone = joshuaModel.clone(true);
+        const gy = sampleMojaveGroundY(jt.x, 0) - 0.24;
+        clone.position.set(jt.x, gy, jt.z);
+        clone.rotation.y = jt.rotY;
+        clone.scale.setScalar(jt.scale);
+        assembly.add(clone);
+      }
+      for (const bc of layout.boulders) {
+        const clone = boulderModel.clone(true);
+        const gy = sampleMojaveGroundY(bc.x, 0) - 0.28;
+        clone.position.set(bc.x, gy, bc.z);
+        clone.rotation.y = bc.rotY;
+        clone.scale.setScalar(bc.scale);
+        assembly.add(clone);
+      }
+      return v2Assets.mergeGroupByMaterial(assembly, `MojaveV2FloraRock_${vIdx}`);
+    });
+  }
+
+  function ensureAssetsLoaded() {
+    if (v2StaticVariants && v2TurbineModel) return Promise.resolve(true);
+    if (!v2Assets) return Promise.resolve(false);
+    if (v2LoadPromise) return v2LoadPromise;
+    v2LoadPromise = v2Assets.loadModels([
+      'wind_turbine_modern',
+      'mojave_joshua_tree',
+      'mojave_boulder_cluster'
+    ]).then((models) => {
+      if (models.wind_turbine_modern && models.mojave_joshua_tree && models.mojave_boulder_cluster) {
+        buildV2MojavePrototypes(
+          models.wind_turbine_modern,
+          models.mojave_joshua_tree,
+          models.mojave_boulder_cluster
+        );
+        return true;
+      }
+      return false;
+    });
+    return v2LoadPromise;
+  }
+
+  function createSegment(index) {
+    if (!v2StaticVariants || !v2TurbineModel) return null;
+    const seg = new THREE.Group();
+    seg.name = `MojaveV2Segment_${index}`;
+
+    // 1. Utility poles, catenary power lines & corrugated galvanized W-beam guardrails
+    const utilityProto = (index % 2 === 0) ? mojaveDetails.withTransformer : mojaveDetails.standard;
+    seg.add(utilityProto.clone(true));
+
+    // 2. Sculpted Blender 4.5 Joshua Trees & Stratified Sandstone Boulder Clusters
+    seg.add(v2StaticVariants[index % v2StaticVariants.length].clone(true));
+
+    // 3. Real Headless Blender 4.5 Modern Utility Wind Turbines (w/ separate spinning RotorHub!)
+    const leftX = -25.2 - (index % 3) * 2.6;
+    const rightX = 25.8 + ((index + 1) % 3) * 2.8;
+    const farSide = index % 2 === 0 ? -1 : 1;
+    const farX = farSide * (50.0 + (index % 3) * 5.0);
+
+    const turbineSpecs = [
+      { x: leftX,  z: -6.2, yaw: 0.24,  scale: 0.92 + (index % 3) * 0.05, phase: index % 4 },
+      { x: rightX, z: 5.8,  yaw: -0.22, scale: 0.96 + ((index + 1) % 3) * 0.05, phase: (index + 2) % 4 }
+    ];
+    if (index % 2 === 0) {
+      turbineSpecs.push({ x: farX, z: 0.0, yaw: -farSide * 0.16, scale: 1.08, phase: (index + 1) % 4 });
+    }
+
+    turbineSpecs.forEach((ts, ti) => {
+      const turb = v2TurbineModel.clone(true);
+      const gy = sampleMojaveGroundY(ts.x, 0) - (ti === 2 ? 1.65 : 0.22);
+      turb.position.set(ts.x, gy, ts.z);
+      turb.rotation.y = ts.yaw;
+      turb.scale.setScalar(ts.scale);
+
+      const beaconMat = beaconPhaseMats[ts.phase % beaconPhaseMats.length];
+      turb.traverse((child) => {
+        if (child.name && /rotor/i.test(child.name)) {
+          child.rotation.z = -(index * 1.78 + ti * 1.05);
+        }
+        if (child.isMesh && child.material && (child.material.name || '').toLowerCase() === 'turbine_beacon') {
+          child.material = beaconMat;
+        }
+      });
+      seg.add(turb);
+    });
+
+    return seg;
+  }
+
+  // ==========================================================================
   // 6. SEGMENT HOOKS & REAL-TIME FRAME ANIMATION
   // ==========================================================================
   function onResetSegments() {
-    // Stateless per-clone rotor phase initialization handled cleanly in onCloneSegment
+    // Stateless per-segment RotorHub initialization handled cleanly in createSegment
   }
 
-  function onCloneSegment(clone, index) {
-    if (!clone) return;
-    // Desynchronize rotor roll angles across successive 24m highway segments
-    // so the wind-farm pass feels organically wind-driven while main.js spins rotation.z!
-    let localRotorIdx = 0;
-    clone.traverse((child) => {
-      if (child.name && /rotor/i.test(child.name)) {
-        child.rotation.z = -(index * 1.78 + localRotorIdx * 0.92);
-        localRotorIdx++;
-      }
-    });
+  function onCloneSegment() {
+    // Unused when usesV2Segments is true
   }
 
   function update({
@@ -806,10 +1188,14 @@ export function createRoadWorld({ THREE, scene, neonColor }) {
     heliostatMat.color.copy(neonColor('#ffbe55', helioGlint));
     heliostatMat.opacity = 0.68 + Math.sin(elapsed * 2.3) * 0.10 + bass * 0.12;
 
-    // 4. Subtle Crepuscular Sunbeam Breathing & Volumetric Mojave Sunset Cloud Deck
-    mojaveCloudUniforms.uTime.value = elapsed;
-    mojaveCloudUniforms.uAudioBass.value = bass;
-    mojaveCloudUniforms.uBoostBlend.value = boostBlend || 0;
+    // 4. Subtle Crepuscular Sunbeam Breathing & Seamless Mojave Desert Floor Scrolling
+    for (let i = 0; i < desertFloorChunks.length; i++) {
+      const ch = desertFloorChunks[i];
+      ch.position.z += baseSpeed * dt;
+      if (ch.position.z > 96) {
+        ch.position.z -= 288;
+      }
+    }
     for (let i = 0; i < sunbeams.length; i++) {
       const sb = sunbeams[i];
       sb.mesh.rotation.z = sb.rotZ + Math.sin(elapsed * 0.38 + sb.phase) * 0.025;
@@ -850,35 +1236,34 @@ export function createRoadWorld({ THREE, scene, neonColor }) {
 
   return {
     group,
+    usesV2Segments: true,
     modeOverrides: {
       segmentLength: 24,
-      showSun: true,
-      showTerrain: true,
-      terrainSolidHex: '#1c0906',
-      terrainWireHex: '#e86f38',
-      showStars: true,
+      showSun: false,      // Photorealistic mojave_sunset_sky.webp carries the true golden twilight sky!
+      showTerrain: false,  // Replaced dated wireframe polygon hills w/ sculpted sandstone desert floor!
+      showStars: false,
       showCity: false,
       showMidgarCity: false,
       showMakoReactor: false,
-      skyTopHex: '#240812',
-      skyMidHex: '#8f261c',
-      skyHorizonHex: '#ff7b29',
-      fogHex: '#5e1d16',
-      fogDensity: 0.0024,
-      roadColorHex: '#140d12',
-      roadRoughness: 0.34,
-      roadMetalness: 0.52,
-      laneDashes: ['#ffdd55', '#fff5dc'],
-      underglowHex: '#ff8833',
+      skyTopHex: '#1d2d52',
+      skyMidHex: '#7d3b32',
+      skyHorizonHex: '#e6883e',
+      fogHex: '#592922',
+      fogDensity: 0.0021,
+      roadColorHex: '#2f2520',
+      roadRoughness: 0.78,
+      roadMetalness: 0.02,
+      laneDashes: ['#e8c05c', '#efe5cf'],
+      underglowHex: '#c86828',
       cssCyan: '#ffcc44',
       cssMagenta: '#ff5533',
-      cssBgDeep: '#240812',
-      ambientLightHex: '#4a1c16',
-      ambientIntensity: 1.45,
-      horizonLightHex: '#ff7828',
-      horizonIntensity: 2.15,
-      cityRimHex: '#ffd266',
-      cityRimIntensity: 1.35
+      cssBgDeep: '#1d2236',
+      ambientLightHex: '#5c362c',
+      ambientIntensity: 1.85,
+      horizonLightHex: '#ff9640',
+      horizonIntensity: 1.40,
+      cityRimHex: '#ffd884',
+      cityRimIntensity: 1.15
     },
     sunConfig: {
       stops: [
@@ -886,8 +1271,10 @@ export function createRoadWorld({ THREE, scene, neonColor }) {
         { offset: 0.48, color: '#ffb636' },
         { offset: 1.0, color: '#e8481d' }
       ],
-      isSegmented: true
+      isSegmented: false
     },
+    ensureAssetsLoaded,
+    createSegment,
     onResetSegments,
     onCloneSegment,
     update

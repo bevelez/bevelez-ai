@@ -472,9 +472,14 @@ function resetMission(startPlaying = true) {
   extractBeamUniforms.uColor.value.setRGB(2.8, 1.6, 0.35);
   extractBeamUniforms.uActive.value = 0.45;
 
-  // Snap camera cleanly behind the 6x6 rig in dramatic low 3/4 framing
-  camPos.set(crawler.position.x + 5.8, crawler.position.y + 3.6, crawler.position.z + 8.6);
-  camLook.set(crawler.position.x, crawler.position.y + 1.4, crawler.position.z - 5.0);
+  // Snap camera cleanly at heroic low 3/4 front-right framing so rover sits in open right 62% of Frame 0!
+  if (startPlaying) {
+    camPos.set(crawler.position.x + 5.8, crawler.position.y + 3.6, crawler.position.z + 8.6);
+    camLook.set(crawler.position.x, crawler.position.y + 1.4, crawler.position.z - 5.0);
+  } else {
+    camPos.set(crawler.position.x + 9.4, crawler.position.y + 3.4, crawler.position.z - 10.2);
+    camLook.set(crawler.position.x + 2.6, crawler.position.y + 1.45, crawler.position.z + 1.2);
+  }
 
   if (startPlaying) {
     gameState = 'playing';
@@ -892,20 +897,20 @@ function updateCamera(dt) {
   rigRightScratch.set(rigFwdScratch.z, 0, -rigFwdScratch.x);
 
   if (gameState === 'attract') {
-    // Signature Frame-0 Low 3/4 Hero Tracking Shot showing ALL 6 articulating wheels, exo-rack, turret & caldera!
-    const sway = Math.sin(attractTime * 0.32) * 1.3;
+    // Signature Frame-0 Low 3/4 Hero Tracking Shot showing ALL 6 articulating titanium wheels, cab & caldera
+    // Offset look left in camera space so the entire 6x6 rover sits 100% unobstructed in the open right 62%!
+    const sway = Math.sin(attractTime * 0.32) * 0.9;
     desiredCamPos
       .copy(crawler.position)
-      .addScaledVector(rigFwdScratch, 8.2)
-      .addScaledVector(rigRightScratch, -7.8 + sway);
+      .addScaledVector(rigFwdScratch, 10.2)
+      .addScaledVector(rigRightScratch, -9.4 + sway);
     const camG = terrain.sampleTerrain(desiredCamPos.x, desiredCamPos.z).height;
-    desiredCamPos.y = Math.max(crawler.position.y + 3.0, camG + 1.8);
-    // Offset look slightly left so the entire 6x6 crawler sits unobstructed in the open right 62% of Frame 0!
+    desiredCamPos.y = Math.max(crawler.position.y + 3.35, camG + 1.85);
     desiredCamLook
       .copy(crawler.position)
-      .addScaledVector(rigFwdScratch, 0.2)
-      .addScaledVector(rigRightScratch, 2.2);
-    desiredCamLook.y = crawler.position.y + 1.35;
+      .addScaledVector(rigFwdScratch, -1.2)
+      .addScaledVector(rigRightScratch, -2.55);
+    desiredCamLook.y = crawler.position.y + 1.45;
 
     camPos.lerp(desiredCamPos, Math.min(1, dt * 4.5));
     camLook.lerp(desiredCamLook, Math.min(1, dt * 5.5));

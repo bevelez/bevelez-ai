@@ -19,8 +19,10 @@ const causticSlider = document.getElementById('caustic-slider');
 const causticValEl = document.getElementById('caustic-val');
 const moodButtons = Array.from(document.querySelectorAll('[data-mood]'));
 const btnHideHud = document.getElementById('btn-hide-hud');
+const btnGiToggle = document.getElementById('btn-gi');
 const btnRipple = document.getElementById('btn-ripple');
 const btnShowHudPill = document.getElementById('btn-show-hud');
+const elGiSplitLabels = document.getElementById('gi-split-labels');
 const statFpsEl = document.getElementById('stat-fps');
 const statDrawsEl = document.getElementById('stat-draws');
 
@@ -62,16 +64,17 @@ controls.update();
 // --- Shared Sanctum Temple, Planar Mirror Water & HalfFloat Composer ---
 const temple = createSanctumTemple(renderer, scene, {
   initialMood: 'golden',
-  causticIntensity: 1.32
+  causticIntensity: 0.25
 });
 const water = createPlanarWater(renderer, scene, temple);
 const post = createSanctumComposer(renderer, scene, camera, {
-  bloomStrength: 0.22,
-  bloomRadius: 0.36,
-  bloomThreshold: 1.08,
-  barrel: 0.024,
-  chroma: 0.001,
-  vignette: 0.26
+  bloomStrength: 0.15,
+  bloomRadius: 0.34,
+  bloomThreshold: 1.18,
+  sharpness: 0.86,
+  barrel: 0.020,
+  chroma: 0.0009,
+  vignette: 0.24
 });
 
 // --- Pointer Raycasting onto Mirror Water Plane (y = 0) ---
@@ -186,22 +189,41 @@ if (btnRipple) {
 }
 
 let hudHidden = false;
+function syncGiUI() {
+  const mode = temple.getGiMode();
+  post.setGiSplitX(mode.splitX);
+  if (btnGiToggle) btnGiToggle.textContent = mode.label;
+  if (elGiSplitLabels) {
+    elGiSplitLabels.classList.toggle('visible', mode.id === 'split' && !hudHidden);
+  }
+}
+
 function toggleHud(forceState) {
   hudHidden = typeof forceState === 'boolean' ? forceState : !hudHidden;
   hudRoot.classList.toggle('hud-hidden', hudHidden);
   if (btnShowHudPill) {
     btnShowHudPill.classList.toggle('visible', hudHidden);
   }
+  syncGiUI();
 }
 
 if (btnHideHud) btnHideHud.addEventListener('click', () => toggleHud(true));
 if (btnShowHudPill) btnShowHudPill.addEventListener('click', () => toggleHud(false));
+if (btnGiToggle) {
+  btnGiToggle.addEventListener('click', () => {
+    temple.cycleGiMode();
+    syncGiUI();
+  });
+}
 
 window.addEventListener('keydown', (e) => {
   if (e.repeat) return;
   const k = e.key.toLowerCase();
   if (k === 'h') {
     toggleHud();
+  } else if (k === 'g') {
+    temple.cycleGiMode();
+    syncGiUI();
   } else if (k === '1') {
     const res = temple.setMood('golden', false);
     syncMoodUI('golden', res.sunElevationDeg);
@@ -217,12 +239,27 @@ window.addEventListener('keydown', (e) => {
   }
 });
 
-// Sync initial slider values
+// Sync initial slider & GI values
 syncMoodUI('golden', LIGHTING_MOODS.golden.defaultElevation);
-if (causticSlider) causticSlider.value = '1.32';
-if (causticValEl) causticValEl.textContent = '132%';
+syncGiUI();
+if (causticSlider) causticSlider.value = '0.25';
+if (causticValEl) causticValEl.textContent = '25%';
+
+// Expose clean runtime handle for automated verification & inspection
+window.__sanctum = {
+  temple,
+  water,
+  camera,
+  controls,
+  post,
+  setUserInteracted(val) {
+    userInteracted = Boolean(val);
+  },
+  readyPromise: temple.assetsReadyPromise
+};
 
 // --- Resize Handling ---
+const _drawSize = new THREE.Vector2();
 function handleResize() {
   const w = window.innerWidth;
   const h = window.innerHeight;
@@ -230,6 +267,8 @@ function handleResize() {
   camera.updateProjectionMatrix();
   post.resize(w, h);
   water.resize();
+  renderer.getDrawingBufferSize(_drawSize);
+  temple.syncViewportWidth(_drawSize.x);
 }
 window.addEventListener('resize', handleResize);
 

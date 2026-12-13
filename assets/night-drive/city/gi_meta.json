@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "lmWidth": 256,
+  "lmHeight": 256,
+  "lmSamples": 96,
+  "maxBounces": 3,
+  "probeDims": [16, 8, 16],
+  "probeSamples": 128,
+  "probeMin": [-12, 0.12, -8],
+  "probeMax": [12, 12.5, 8],
+  "sunDir": [0.339779, 0.239844, -0.909409],
+  "sunRadiance": [8.2, 4.15, 2.35],
+  "skyZenith": [0.14, 0.05, 0.22],
+  "skyHorizon": [0.92, 0.34, 0.38],
+  "skyGround": [0.22, 0.1, 0.14],
+  "sunAngularRadius": 0.035,
+  "irradianceUnits": "linear_hdr_irradiance_divide_by_pi_for_lambertian",
+  "files": {
+    "irradiance": "lightmap_irradiance.rgbe.gz",
+    "direction": "lightmap_direction.rgba.gz",
+    "probes": "probes_sh.bin.gz"
+  },
+  "stats": {
+    "triCount": 38404,
+    "validTexels": 65536,
+    "coveragePct": 100,
+    "nudgedProbes": 0,
+    "filledProbes": 0,
+    "nanCount": 0,
+    "threads": 10,
+    "bakeSeconds": 0.732134,
+    "avgIrradiance": [2.16404, 0.952393, 0.873618],
+    "maxIrradiance": [7.22195, 3.79964, 1.42451],
+    "sizesBytes": {
+      "irradianceGz": 88307,
+      "directionGz": 86323,
+      "probesGz": 25645
+    }
+  }
+}

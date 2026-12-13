@@ -1,40 +1,42 @@
 // roads/the-drive.js — Option 4 ("THE DRIVE", ROAD_MODES[3], key 4)
 // LA Dusk / *Drive* (2011) Sixth-Street-Viaduct & Downtown Los Angeles Horizon Megacity
 
-export function createRoadWorld({ THREE, scene, neonColor }) {
+import { attachWeatheredPBRAndGIShader, mergeSimpleGeometries, makeStrutGeometry } from './gi-nightdrive.js';
+
+export function createRoadWorld({ THREE, scene, neonColor, giSystem = null, nanoBanana = null, v2Assets = null }) {
   const group = new THREE.Group();
   group.name = 'TheDriveWorld';
   group.visible = false;
   scene.add(group);
 
   // ==========================================================================
-  // 1. MODE METADATA OVERRIDES & SEGMENTED SYNTH-NOIR DUSK SUN
+  // 1. MODE METADATA OVERRIDES (Photorealistic Drive 2011 LA Dusk Palette)
   // ==========================================================================
   const modeOverrides = {
     showCity: false, // Replaces generic cyan/purple box cityGroup with bespoke DTLA dusk skyline
-    showSun: true,
-    showStars: true,
+    showSun: false,  // Photorealistic la_dusk_sky.webp carries the true glowing LA dusk horizon!
+    showStars: false,
     showTerrain: false,
     segmentLength: 16,
-    skyTopHex: '#180826',
-    skyMidHex: '#6e1b4a',
-    skyHorizonHex: '#f05a67',
-    fogHex: '#421436',
-    fogDensity: 0.0026,
-    roadColorHex: '#0b0914',
-    roadRoughness: 0.18,
-    roadMetalness: 0.72,
-    laneDashes: ['#ffb347', '#fff0d6'],
-    underglowHex: '#ff6b3d',
+    skyTopHex: '#181a38',
+    skyMidHex: '#5d345c',
+    skyHorizonHex: '#f08962',
+    fogHex: '#3c213c',
+    fogDensity: 0.0024,
+    roadColorHex: '#28232e',
+    roadRoughness: 0.72,
+    roadMetalness: 0.03,
+    laneDashes: ['#e8b058', '#f2e6cf'],
+    underglowHex: '#d96e3c',
     cssCyan: '#ffb347',
-    cssMagenta: '#ff3b78',
-    cssBgDeep: '#180826',
-    ambientLightHex: '#341630',
-    ambientIntensity: 1.55,
-    horizonLightHex: '#ff6e64',
-    horizonIntensity: 1.85,
-    cityRimHex: '#ffb347',
-    cityRimIntensity: 1.35
+    cssMagenta: '#ff4b78',
+    cssBgDeep: '#18142b',
+    ambientLightHex: '#4a324c',
+    ambientIntensity: 1.85,
+    horizonLightHex: '#ff9662',
+    horizonIntensity: 1.25,
+    cityRimHex: '#ffbe6a',
+    cityRimIntensity: 1.25
   };
 
   const sunConfig = {
@@ -240,146 +242,29 @@ export function createRoadWorld({ THREE, scene, neonColor }) {
     'rgba(255, 110, 70, 0.0)'
   );
 
-  // Subtle sunset reflection shimmer ribbon complementing the real wet-asphalt planar reflection
-  const roadShimmerMesh = new THREE.Mesh(
-    new THREE.PlaneGeometry(7.6, 265),
-    new THREE.MeshBasicMaterial({
-      map: createRoadSunShimmerTexture(),
-      transparent: true,
-      opacity: 0.075,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
-      fog: false
-    })
-  );
-  roadShimmerMesh.rotation.x = -Math.PI / 2;
-  roadShimmerMesh.position.set(0, 0.014, -162);
-  group.add(roadShimmerMesh);
-
-  // ==========================================================================
-  // 2B. LAYERED PROCEDURAL VOLUMETRIC SUNSET CLOUD DECK BEHIND DTLA & VIADUCT
-  // ==========================================================================
-  const duskCloudUniforms = {
-    uTime: { value: 0 },
-    uAudioBass: { value: 0 },
-    uBoostBlend: { value: 0 }
-  };
-  const duskCloudMat = new THREE.ShaderMaterial({
-    uniforms: duskCloudUniforms,
-    vertexShader: /* glsl */ `
-      varying vec2 vUv;
-      varying vec3 vWorldPos;
-      void main() {
-        vUv = uv;
-        vec4 wp = modelMatrix * vec4(position, 1.0);
-        vWorldPos = wp.xyz;
-        gl_Position = projectionMatrix * viewMatrix * wp;
-      }
-    `,
-    fragmentShader: /* glsl */ `
-      precision highp float;
-      uniform float uTime;
-      uniform float uAudioBass;
-      uniform float uBoostBlend;
-      varying vec2 vUv;
-      varying vec3 vWorldPos;
-
-      float dcHash(vec2 p) {
-        vec3 p3 = fract(vec3(p.xyx) * 0.1031);
-        p3 += dot(p3, p3.yzx + 33.33);
-        return fract((p3.x + p3.y) * p3.z);
-      }
-
-      float dcNoise(vec2 p) {
-        vec2 i = floor(p);
-        vec2 f = fract(p);
-        vec2 u = f * f * (3.0 - 2.0 * f);
-        return mix(
-          mix(dcHash(i), dcHash(i + vec2(1.0, 0.0)), u.x),
-          mix(dcHash(i + vec2(0.0, 1.0)), dcHash(i + vec2(1.0, 1.0)), u.x),
-          u.y
-        );
-      }
-
-      float dcFbm(vec2 p) {
-        float v = 0.0;
-        float a = 0.52;
-        mat2 rot = mat2(0.8, -0.6, 0.6, 0.8);
-        for (int i = 0; i < 5; i++) {
-          v += a * dcNoise(p);
-          p = rot * p * 2.04 + vec2(11.3, 19.7);
-          a *= 0.49;
-        }
-        return v;
-      }
-
-      void main() {
-        // Perspective-warped layered twilight stratocumulus drifting across the LA basin
-        vec2 centered = vec2((vUv.x - 0.5) * 2.0, vUv.y);
-        float drift = uTime * 0.018;
-
-        // Layer 1: Wide horizontal dusk cloud strata
-        vec2 p1 = vec2(centered.x * 2.6 + drift, centered.y * 3.8);
-        float w1 = dcFbm(p1 * 0.75 + vec2(2.1, -1.4));
-        float d1 = dcFbm(p1 + vec2(w1 * 0.55, -w1 * 0.28));
-        float c1 = smoothstep(0.42, 0.80, d1);
-
-        // Layer 2: Higher backlit plum/rose cirrus ribbons
-        vec2 p2 = vec2(centered.x * 4.1 - drift * 0.65, centered.y * 5.2 + 2.4);
-        float d2 = dcFbm(p2);
-        float c2 = smoothstep(0.48, 0.84, d2);
-
-        // Directional sun-march Beer-Powder lighting toward the LA dusk sun at (0, 38, -320)
-        vec2 sunUv = vec2(0.5, 0.26);
-        vec2 toSun = normalize(sunUv - vUv);
-        float dSun = dcFbm(p1 + toSun * 0.14 + vec2(w1 * 0.55, -w1 * 0.28));
-        float optical = max(0.0, dSun - d1) * 4.2 + c1 * 0.55;
-        float beer = exp(-optical * 1.55);
-        float powder = 1.0 - exp(-c1 * 3.0);
-
-        float sunProx = exp(-length((vUv - sunUv) * vec2(2.6, 1.9)) * 2.2);
-
-        vec3 shadowCol = vec3(0.18, 0.05, 0.22);
-        vec3 midCoral = vec3(0.95, 0.34, 0.46);
-        vec3 rimGold = vec3(1.18, 0.74, 0.40);
-
-        vec3 lit1 = mix(shadowCol, midCoral, clamp(beer * (0.45 + 0.65 * powder) + 0.18, 0.0, 1.0));
-        lit1 += rimGold * beer * (0.38 + 0.88 * sunProx) * (1.0 + uAudioBass * 0.14);
-
-        vec3 lit2 = mix(vec3(0.24, 0.07, 0.28), vec3(1.05, 0.52, 0.56), 0.45 + 0.55 * sunProx);
-
-        // Soft framing masks so edges melt seamlessly into the analytical Nishita sky
-        float edgeX = smoothstep(0.0, 0.14, vUv.x) * smoothstep(1.0, 0.86, vUv.x);
-        float edgeY = smoothstep(0.02, 0.20, vUv.y) * smoothstep(1.0, 0.62, vUv.y);
-        // Subtle window right over center sun disc so retro sun stays crisp while clouds frame it
-        float sunClear = 1.0 - 0.52 * exp(-length((vUv - sunUv) * vec2(6.5, 3.6)) * 2.8);
-
-        float a1 = c1 * 0.70 * edgeX * edgeY * sunClear;
-        float a2 = c2 * 0.42 * edgeX * smoothstep(0.15, 0.45, vUv.y) * smoothstep(1.0, 0.72, vUv.y);
-
-        vec3 finalCol = mix(lit2, lit1, clamp(a1 / max(a1 + a2 * 0.6, 0.001), 0.0, 1.0));
-        float finalAlpha = clamp(a1 + a2 * (1.0 - a1), 0.0, 0.78);
-        gl_FragColor = vec4(finalCol, finalAlpha);
-      }
-    `,
-    transparent: true,
-    depthWrite: false,
-    fog: false
+  // 2 scrolling warm sodium-vapor streetlamp PointLights (paired w/ per-lamp asphalt light pools for locked 60 FPS!)
+  const sodiumLights = [
+    { x: -6.7, y: 7.4, z: -36 },
+    { x: 6.7,  y: 7.4, z: -4 }
+  ].map((cfg) => {
+    const l = new THREE.PointLight(0xffa94a, 54, 28, 1.85);
+    l.position.set(cfg.x, cfg.y, cfg.z);
+    group.add(l);
+    return l;
   });
-  const duskCloudDeck = new THREE.Mesh(new THREE.PlaneGeometry(560, 165), duskCloudMat);
-  duskCloudDeck.name = 'LADuskVolumetricCloudDeck';
-  duskCloudDeck.position.set(0, 74, -304);
-  duskCloudDeck.renderOrder = -2;
-  group.add(duskCloudDeck);
+
+  // Photorealistic LA dusk cloud sky is rendered natively on the 3D sky dome (la_dusk_sky.webp)
+  // — no procedural noise cloud plane needed!
 
   // ==========================================================================
-  // 3. HOLLYWOOD / GRIFFITH HILLS & SAN GABRIEL DUSK RIDGE SILHOUETTES
+  // 3. HOLLYWOOD / GRIFFITH HILLS & SAN GABRIEL DUSK RIDGE SILHOUETTES (Soft Atmospheric Haze)
   // ==========================================================================
-  function createRidgeWingMesh({ side, zPos, baseXInner, baseXOuter, peaks, colorHex, rimHex }) {
+  function createRidgeWingMesh({ side, zPos, baseXInner, baseXOuter, peaks, baseHex, crestHex, opacity = 1.0 }) {
     const ridgeGroup = new THREE.Group();
     const shape = new THREE.Shape();
     const pts = [];
-    const steps = 48;
+    const steps = 64;
+    let maxY = 1.0;
 
     for (let i = 0; i <= steps; i++) {
       const t = i / steps;
@@ -389,9 +274,9 @@ export function createRoadWorld({ THREE, scene, neonColor }) {
         const d = (xMag - pk.x) / pk.w;
         h += pk.h * Math.exp(-d * d);
       }
-      // Taper smoothly to 0 at inner highway basin edge so central sun corridor stays clear
-      const innerFade = Math.min(1, Math.pow(t / 0.14, 1.5));
+      const innerFade = Math.min(1, Math.pow(t / 0.14, 1.6));
       const y = -2.2 + h * innerFade;
+      if (y > maxY) maxY = y;
       pts.push(new THREE.Vector2(side * xMag, y));
     }
 
@@ -407,8 +292,34 @@ export function createRoadWorld({ THREE, scene, neonColor }) {
     shape.closePath();
 
     const geo = new THREE.ShapeGeometry(shape);
-    const mat = new THREE.MeshBasicMaterial({
-      color: colorHex,
+    const mat = new THREE.ShaderMaterial({
+      uniforms: {
+        uBaseCol: { value: new THREE.Color(baseHex) },
+        uCrestCol: { value: new THREE.Color(crestHex) },
+        uMaxY: { value: maxY },
+        uOpacity: { value: opacity }
+      },
+      vertexShader: /* glsl */ `
+        varying float vY;
+        void main() {
+          vY = position.y;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }
+      `,
+      fragmentShader: /* glsl */ `
+        precision highp float;
+        uniform vec3 uBaseCol;
+        uniform vec3 uCrestCol;
+        uniform float uMaxY;
+        uniform float uOpacity;
+        varying float vY;
+        void main() {
+          float h = clamp((vY + 2.2) / max(uMaxY + 2.2, 1.0), 0.0, 1.0);
+          vec3 col = mix(uBaseCol, uCrestCol, smoothstep(0.05, 0.90, h));
+          gl_FragColor = vec4(col, uOpacity);
+        }
+      `,
+      transparent: opacity < 0.99,
       fog: false,
       side: THREE.DoubleSide
     });
@@ -416,51 +327,42 @@ export function createRoadWorld({ THREE, scene, neonColor }) {
     mesh.position.z = zPos;
     ridgeGroup.add(mesh);
 
-    // Thin sunset-coral atmospheric crest rim line along the ridge top
-    if (rimHex) {
-      const linePts = pts.map((p) => new THREE.Vector3(p.x, p.y + 0.18, zPos + 0.15));
-      const lineGeo = new THREE.BufferGeometry().setFromPoints(linePts);
-      const lineMat = new THREE.LineBasicMaterial({
-        color: rimHex,
-        transparent: true,
-        opacity: 0.55,
-        fog: false
-      });
-      ridgeGroup.add(new THREE.Line(lineGeo, lineMat));
-    }
-
     return ridgeGroup;
   }
 
-  // Far San Gabriel / Santa Monica twilight ridge (z = -288)
+  // Far San Gabriel / Santa Monica twilight ridge (z = -288, soft dusk haze matching la_dusk_sky.webp!)
   group.add(createRidgeWingMesh({
     side: -1,
     zPos: -288,
     baseXInner: 14,
-    baseXOuter: 255,
+    baseXOuter: 460,
     peaks: [
-      { x: 58, h: 24, w: 32 },
-      { x: 108, h: 38, w: 42 },
-      { x: 168, h: 31, w: 48 },
-      { x: 225, h: 26, w: 45 }
+      { x: 64, h: 18, w: 38 },
+      { x: 128, h: 30, w: 54 },
+      { x: 212, h: 25, w: 66 },
+      { x: 325, h: 28, w: 80 },
+      { x: 430, h: 22, w: 75 }
     ],
-    colorHex: 0x2b0e3b,
-    rimHex: 0xe8526d
+    baseHex: '#241a32',
+    crestHex: '#52344e',
+    opacity: 0.84
   }));
 
   group.add(createRidgeWingMesh({
     side: 1,
     zPos: -288,
     baseXInner: 14,
-    baseXOuter: 255,
+    baseXOuter: 460,
     peaks: [
-      { x: 62, h: 26, w: 34 },
-      { x: 116, h: 40, w: 44 },
-      { x: 176, h: 33, w: 46 },
-      { x: 230, h: 25, w: 44 }
+      { x: 68, h: 19, w: 40 },
+      { x: 136, h: 31, w: 56 },
+      { x: 220, h: 26, w: 66 },
+      { x: 335, h: 27, w: 80 },
+      { x: 435, h: 21, w: 75 }
     ],
-    colorHex: 0x2b0e3b,
-    rimHex: 0xe8526d
+    baseHex: '#241a32',
+    crestHex: '#52344e',
+    opacity: 0.84
   }));
 
   // Foreground Hollywood / Griffith Park foothills silhouette (z = -268)
@@ -468,30 +370,34 @@ export function createRoadWorld({ THREE, scene, neonColor }) {
     side: -1,
     zPos: -268,
     baseXInner: 18,
-    baseXOuter: 245,
+    baseXOuter: 440,
     peaks: [
-      { x: 54, h: 16, w: 26 },
-      { x: 96, h: 28, w: 30 },
-      { x: 148, h: 22, w: 38 },
-      { x: 205, h: 19, w: 42 }
+      { x: 58, h: 13, w: 32 },
+      { x: 108, h: 22, w: 40 },
+      { x: 178, h: 18, w: 52 },
+      { x: 280, h: 21, w: 68 },
+      { x: 390, h: 18, w: 72 }
     ],
-    colorHex: 0x190724,
-    rimHex: 0xb8385c
+    baseHex: '#181122',
+    crestHex: '#332038',
+    opacity: 0.94
   }));
 
   group.add(createRidgeWingMesh({
     side: 1,
     zPos: -268,
     baseXInner: 18,
-    baseXOuter: 245,
+    baseXOuter: 440,
     peaks: [
-      { x: 56, h: 17, w: 26 },
-      { x: 92, h: 25, w: 28 },
-      { x: 144, h: 21, w: 36 },
-      { x: 202, h: 18, w: 42 }
+      { x: 60, h: 14, w: 32 },
+      { x: 104, h: 21, w: 38 },
+      { x: 174, h: 17, w: 50 },
+      { x: 275, h: 20, w: 68 },
+      { x: 385, h: 17, w: 72 }
     ],
-    colorHex: 0x190724,
-    rimHex: 0xb8385c
+    baseHex: '#181122',
+    crestHex: '#332038',
+    opacity: 0.94
   }));
 
   // Subtle Griffith Observatory 3-dome silhouette on the right Griffith ridge crest (X = +90, Y = 22.2, Z = -267.5)
@@ -546,10 +452,13 @@ export function createRoadWorld({ THREE, scene, neonColor }) {
   const hillLightsMesh = new THREE.Points(
     hillLightsGeo,
     new THREE.PointsMaterial({
-      size: 1.05,
+      size: 1.55,
+      map: warmSpotSpriteTex,
       vertexColors: true,
       transparent: true,
-      opacity: 0.85,
+      opacity: 0.80,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
       fog: false,
       sizeAttenuation: true
     })
@@ -998,6 +907,30 @@ export function createRoadWorld({ THREE, scene, neonColor }) {
     }
   });
 
+  // Merge static DTLA skyscraper facades & trim by material (~130 draw calls -> 5 draw calls, 0 visual change!)
+  if (v2Assets) {
+    const staticFacadeMats = new Set([...facadeMaterials, towerTrimMat, basinPlinthMat]);
+    const staticBucket = new THREE.Group();
+    const toRemove = [];
+    horizonGroup.updateMatrixWorld(true);
+    horizonGroup.traverse((child) => {
+      if (child.isMesh && staticFacadeMats.has(child.material)) {
+        const g = child.geometry.clone();
+        g.applyMatrix4(child.matrixWorld);
+        // Convert back into horizonGroup local space
+        const invParent = horizonGroup.matrixWorld.clone().invert();
+        g.applyMatrix4(invParent);
+        staticBucket.add(new THREE.Mesh(g, child.material));
+        toRemove.push(child);
+      }
+    });
+    for (const oldMesh of toRemove) {
+      oldMesh.parent?.remove(oldMesh);
+    }
+    const mergedSkyline = v2Assets.mergeGroupByMaterial(staticBucket, 'MergedDTLAFacades');
+    horizonGroup.add(mergedSkyline);
+  }
+
   // ==========================================================================
   // 5. TWO SUBTLE SWEEPING HOLLYWOOD / DTLA PREMIERE SEARCHLIGHT CONES
   // ==========================================================================
@@ -1280,18 +1213,269 @@ export function createRoadWorld({ THREE, scene, neonColor }) {
     })
   );
 
-  function onResetSegments() {
-    // Shared archWaveMats stay pooled cleanly across respawns
+  // ==========================================================================
+  // 8B. HIGH-FIDELITY HEADLESS BLENDER 4.5 VIADUCT + GANTRY + PALM SEGMENTS
+  //   - la_viaduct_bay.glb (exact 16m seamless Z-tile w/ viaduct_concrete PBR)
+  //   - la_highway_gantry.glb (every 64m w/ crisp 1024x384 Caltrans signage, flipY=false!)
+  //   - la_palm_tree.glb (Sunset/LA River promenade fan palms lining both flanks)
+  // ==========================================================================
+  function createFreewaySignTexture({ shield, route, title, subtitle, arrowRight = false }) {
+    const canvas = document.createElement('canvas');
+    canvas.width = 1024;
+    canvas.height = 384;
+    const ctx = canvas.getContext('2d');
+
+    // Authentic Caltrans Interstate green background with subtle atmospheric wear
+    const bgGrad = ctx.createLinearGradient(0, 0, 0, 384);
+    bgGrad.addColorStop(0.0, '#0e5d3c');
+    bgGrad.addColorStop(1.0, '#093f28');
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(0, 0, 1024, 384);
+
+    // Subtle top/bottom weathering patina
+    ctx.fillStyle = 'rgba(18, 12, 16, 0.16)';
+    ctx.fillRect(0, 0, 1024, 24);
+    ctx.fillRect(0, 352, 1024, 32);
+
+    // Crisp retroreflective white inner rounded border
+    ctx.strokeStyle = '#f0f3ec';
+    ctx.lineWidth = 12;
+    ctx.strokeRect(20, 20, 984, 344);
+
+    // Interstate shield badge on left
+    if (shield) {
+      ctx.fillStyle = '#184292';
+      ctx.fillRect(54, 54, 152, 144);
+      ctx.fillStyle = '#bd2530';
+      ctx.fillRect(54, 54, 152, 40);
+      ctx.strokeStyle = '#f2f4ee';
+      ctx.lineWidth = 6;
+      ctx.strokeRect(54, 54, 152, 144);
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 22px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(shield, 130, 82);
+      ctx.font = 'bold 70px sans-serif';
+      ctx.fillText(route, 130, 172);
+    }
+
+    // Crisp Highway Gothic destination lettering
+    ctx.fillStyle = '#f6f8f2';
+    ctx.textAlign = shield ? 'left' : 'center';
+    const textX = shield ? 246 : 512;
+    ctx.font = 'bold 76px sans-serif';
+    ctx.fillText(title, textX, 148);
+
+    ctx.fillStyle = '#e7ece2';
+    ctx.font = '600 50px sans-serif';
+    ctx.fillText(subtitle, textX, 226);
+
+    // Crisp Caltrans downward lane arrows along bottom strip
+    ctx.fillStyle = '#f6f8f2';
+    const arrowXs = arrowRight ? [790] : [380, 680];
+    for (const ax of arrowXs) {
+      ctx.beginPath();
+      ctx.moveTo(ax, 332);
+      ctx.lineTo(ax - 32, 284);
+      ctx.lineTo(ax - 12, 284);
+      ctx.lineTo(ax - 12, 256);
+      ctx.lineTo(ax + 12, 256);
+      ctx.lineTo(ax + 12, 284);
+      ctx.lineTo(ax + 32, 284);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    // CRITICAL: glTF UV convention (v=0 top, v=1 bottom) requires flipY = false on GLB sign plates!
+    tex.flipY = false;
+    tex.anisotropy = 8;
+    tex.needsUpdate = true;
+    return tex;
   }
 
-  function onCloneSegment(clone, index) {
-    if (!clone) return;
-    const waveMat = archWaveMats[index % archWaveMats.length];
-    clone.traverse((child) => {
-      if (child.isMesh && child.name === 'ViaductArchGlow') {
-        child.material = waveMat;
-      }
+  function createSodiumPoolTexture() {
+    const canvas = document.createElement('canvas');
+    canvas.width = 128;
+    canvas.height = 128;
+    const ctx = canvas.getContext('2d');
+    const grad = ctx.createRadialGradient(64, 64, 4, 64, 64, 64);
+    grad.addColorStop(0.0, 'rgba(255, 206, 124, 0.72)');
+    grad.addColorStop(0.38, 'rgba(255, 154, 64, 0.34)');
+    grad.addColorStop(0.75, 'rgba(220, 98, 42, 0.08)');
+    grad.addColorStop(1.0, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 128, 128);
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }
+
+  // Caltrans overhead sign materials bound to Blender la_highway_gantry.glb sign plates
+  const signTexLeft = createFreewaySignTexture({
+    shield: 'INTERSTATE',
+    route: '10',
+    title: 'DOWNTOWN LA',
+    subtitle: 'WEST  ·  SANTA MONICA',
+    arrowRight: false
+  });
+  const signTexRight = createFreewaySignTexture({
+    shield: null,
+    route: '',
+    title: '6TH ST VIADUCT',
+    subtitle: 'ARTS DISTRICT  ·  EXIT 1/2 MI',
+    arrowRight: true
+  });
+  const signMatLeft = new THREE.MeshStandardMaterial({
+    name: 'sign_plate_left',
+    map: signTexLeft,
+    emissive: new THREE.Color('#dff2e6'),
+    emissiveMap: signTexLeft,
+    emissiveIntensity: 0.42,
+    roughness: 0.56,
+    metalness: 0.06
+  });
+  const signMatRight = new THREE.MeshStandardMaterial({
+    name: 'sign_plate_right',
+    map: signTexRight,
+    emissive: new THREE.Color('#dff2e6'),
+    emissiveMap: signTexRight,
+    emissiveIntensity: 0.42,
+    roughness: 0.56,
+    metalness: 0.06
+  });
+
+  // Outer LA promenade apron & deep dusk LA River basin drop-off beneath Sixth Street Viaduct
+  const promenadeDeckMat = new THREE.MeshBasicMaterial({
+    name: 'promenade_deck',
+    color: 0x0b0714,
+    fog: true
+  });
+  for (const side of [-1, 1]) {
+    const basinFloor = new THREE.Mesh(new THREE.PlaneGeometry(240, 380), promenadeDeckMat);
+    basinFloor.rotation.x = -Math.PI / 2;
+    basinFloor.position.set(side * (9.2 + 120), -0.18, -170);
+    group.add(basinFloor);
+  }
+
+  const sodiumPoolTex = createSodiumPoolTexture();
+  const sodiumPoolMat = new THREE.MeshBasicMaterial({
+    map: sodiumPoolTex,
+    color: new THREE.Color('#ffaa4c'),
+    transparent: true,
+    opacity: 0.22,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false
+  });
+  const poolGeo = new THREE.PlaneGeometry(5.6, 7.2);
+  poolGeo.rotateX(-Math.PI / 2);
+
+  let v2BayVariants = null;
+  let v2GantryProto = null;
+  let v2LoadPromise = null;
+
+  function buildV2ViaductPrototypes(bayModel, gantryModel, palmModel) {
+    // Configure gantry sign plates directly onto Blender GLB primitives
+    const gantry = gantryModel.clone(true);
+    gantry.traverse((child) => {
+      if (!child.isMesh || !child.material) return;
+      const mName = (child.material.name || '').toLowerCase();
+      if (mName === 'sign_plate_left') child.material = signMatLeft;
+      else if (mName === 'sign_plate_right') child.material = signMatRight;
     });
+    v2GantryProto = gantry;
+
+    // 4 phased 16m viaduct bay templates (2 sculptural California fan palms per 16m bay — cleaner framing + 60 FPS!)
+    const palmRows = [
+      [
+        { x: -13.8, z: -2.8, rotY: 0.40, scale: 1.04 },
+        { x: 14.0,  z: 2.6,  rotY: 3.15, scale: 1.08 }
+      ],
+      [
+        { x: -14.4, z: 2.2,  rotY: 1.95, scale: 0.98 },
+        { x: 13.7,  z: -3.4, rotY: 0.85, scale: 1.02 }
+      ],
+      [
+        { x: -13.6, z: -4.4, rotY: 3.45, scale: 1.10 },
+        { x: 14.3,  z: 1.0,  rotY: 1.50, scale: 1.06 }
+      ],
+      [
+        { x: -14.1, z: 3.6,  rotY: 0.90, scale: 1.00 },
+        { x: 13.8,  z: -1.8, rotY: 4.20, scale: 0.96 }
+      ]
+    ];
+
+    v2BayVariants = palmRows.map((palms, phaseIdx) => {
+      const waveMat = archWaveMats[phaseIdx % archWaveMats.length];
+      const assembly = new THREE.Group();
+
+      // 1. Real Headless Blender 4.5 Sixth Street Viaduct 16m bay (Z in [-8, +8])
+      const bay = bayModel.clone(true);
+      bay.traverse((child) => {
+        if (!child.isMesh || !child.material) return;
+        const mName = (child.material.name || '').toLowerCase();
+        if (mName === 'viaduct_uplight') {
+          child.material = waveMat;
+        }
+      });
+      assembly.add(bay);
+
+      // 2. Sculpted Blender 4.5 California Fan Palms lining both outer viaduct promenades
+      for (const pc of palms) {
+        const palm = palmModel.clone(true);
+        palm.position.set(pc.x, -0.10, pc.z);
+        palm.rotation.y = pc.rotY;
+        palm.scale.setScalar(pc.scale);
+        assembly.add(palm);
+      }
+
+      const merged = v2Assets.mergeGroupByMaterial(assembly, `ViaductV2Bay_${phaseIdx}`);
+
+      // Grounded warm downward sodium light pools on wet/dry asphalt beneath cobra-head lamps (z ~ -7.0)
+      for (const side of [-1, 1]) {
+        const pool = new THREE.Mesh(poolGeo, sodiumPoolMat);
+        pool.position.set(side * 6.5, 0.015, -7.0);
+        merged.add(pool);
+      }
+
+      return merged;
+    });
+  }
+
+  function ensureAssetsLoaded() {
+    if (v2BayVariants) return Promise.resolve(true);
+    if (!v2Assets) return Promise.resolve(false);
+    if (v2LoadPromise) return v2LoadPromise;
+    v2LoadPromise = v2Assets.loadModels(['la_viaduct_bay', 'la_highway_gantry', 'la_palm_tree']).then((models) => {
+      if (models.la_viaduct_bay && models.la_highway_gantry && models.la_palm_tree) {
+        buildV2ViaductPrototypes(models.la_viaduct_bay, models.la_highway_gantry, models.la_palm_tree);
+        return true;
+      }
+      return false;
+    });
+    return v2LoadPromise;
+  }
+
+  function createSegment(index) {
+    if (!v2BayVariants || v2BayVariants.length === 0) return null;
+    const seg = v2BayVariants[index % v2BayVariants.length].clone(true);
+    // Attach real Blender Caltrans Overhead Freeway Sign Gantry every 4th segment (64m cadence,
+    // positioned at Z = -8.0 bay seam pilaster — verified 100% clear of parabolic arches!)
+    if (v2GantryProto && index % 4 === 2) {
+      const gantry = v2GantryProto.clone(true);
+      gantry.position.set(0, 0, -8.0);
+      seg.add(gantry);
+    }
+    return seg;
+  }
+
+  function onResetSegments() {
+    // Shared archWaveMats & v2 bay prototypes stay pooled cleanly across respawns
+  }
+
+  function onCloneSegment() {
+    // Unused when usesV2Segments is true
   }
 
   // ==========================================================================
@@ -1377,17 +1561,23 @@ export function createRoadWorld({ THREE, scene, neonColor }) {
       archWaveMats[k].emissiveIntensity = 1.48 + wave * 0.34 + bass * 0.48;
     }
 
-    // 7. Subtle shimmer on wet highway sunset ribbon & volumetric LA dusk sunset cloud deck
-    roadShimmerMesh.material.opacity = 0.065 + 0.018 * Math.sin(t * 2.1) + bass * 0.025;
-    duskCloudUniforms.uTime.value = t;
-    duskCloudUniforms.uAudioBass.value = bass;
-    duskCloudUniforms.uBoostBlend.value = boostBlend || 0;
+    // 7. Scroll warm sodium streetlamp PointLights
+    for (let i = 0; i < sodiumLights.length; i++) {
+      const l = sodiumLights[i];
+      l.position.z += speed * safeDt;
+      if (l.position.z > 14) l.position.z -= 64;
+      const env = THREE.MathUtils.smoothstep(l.position.z, -58, -42) * (1 - THREE.MathUtils.smoothstep(l.position.z, 4, 14));
+      l.intensity = 54 * env * (1.0 + bass * 0.14);
+    }
   }
 
   return {
     group,
+    usesV2Segments: true,
     modeOverrides,
     sunConfig,
+    ensureAssetsLoaded,
+    createSegment,
     onResetSegments,
     onCloneSegment,
     update

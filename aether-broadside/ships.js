@@ -470,7 +470,7 @@ function createEdgeOverlay(THREE, geom, lineMat, thresholdAngle = 22) {
 // MAIN WORLD & FLEET FACTORY
 // ============================================================================
 
-export function createBroadsideWorld({ THREE, scene, renderer = null } = {}) {
+export function createBroadsideWorld({ THREE, scene, renderer = null, GLTFLoader = null } = {}) {
   if (!THREE) {
     throw new Error('createBroadsideWorld requires { THREE, scene }');
   }
@@ -481,10 +481,13 @@ export function createBroadsideWorld({ THREE, scene, renderer = null } = {}) {
     scene.add(group);
   }
 
-  const pbrUniforms = createProceduralPbrUniforms();
+  const pbrUniforms = createProceduralPbrUniforms(THREE, renderer);
   let viewMode = '3d'; // '3d' | 'cad'
   let cadTheme = 'dark'; // 'dark' | 'light'
   let internalElapsed = 0;
+  let userGiIntensity = 1.0;
+  let giBakeMeta = null;
+  let giBakeLoaded = false;
 
   // Dual-mode material registry for instant 3D <-> X-Ray CAD switching
   const hullDualRecords = [];
@@ -629,19 +632,57 @@ export function createBroadsideWorld({ THREE, scene, renderer = null } = {}) {
     }),
   };
 
-  // Procedural PBR onBeforeCompile shaders: triplanar weathered oak, riveted aged brass,
-  // hammered Krupp iron, woven sail canvas & wet columnar volcanic basalt!
-  enhanceShipMaterial(mats3d.mahogany, 'weathered_oak', pbrUniforms);
-  enhanceShipMaterial(mats3d.mahoganyDark, 'weathered_oak', pbrUniforms);
-  enhanceShipMaterial(mats3d.oakDeck, 'weathered_oak', pbrUniforms);
-  enhanceShipMaterial(mats3d.brass, 'riveted_brass', pbrUniforms);
-  enhanceShipMaterial(mats3d.brassBright, 'riveted_brass', pbrUniforms);
-  enhanceShipMaterial(mats3d.bronze, 'riveted_brass', pbrUniforms);
-  enhanceShipMaterial(mats3d.iron, 'armored_iron', pbrUniforms);
-  enhanceShipMaterial(mats3d.ironDark, 'armored_iron', pbrUniforms);
-  enhanceShipMaterial(mats3d.sail, 'canvas_sail', pbrUniforms);
-  enhanceShipMaterial(mats3d.basalt, 'storm_basalt', pbrUniforms);
-  enhanceShipMaterial(mats3d.basaltCap, 'storm_basalt', pbrUniforms);
+  // Nano Banana Oiled Oak & Riveted Brass PBR + Local Ship-Space C++ L1 SH 3-Bounce GI
+  // on H.M.A.S. Flying Dutchman (cleanly 0.0 in Isometric X-Ray CAD mode!)
+  enhanceShipMaterial(mats3d.mahogany, 'weathered_oak', pbrUniforms, { enableShipGI: true, tone: 'mahogany' });
+  enhanceShipMaterial(mats3d.mahoganyDark, 'weathered_oak', pbrUniforms, { enableShipGI: true, tone: 'mahoganyDark' });
+  enhanceShipMaterial(mats3d.oakDeck, 'weathered_oak', pbrUniforms, { enableShipGI: true, tone: 'oakDeck' });
+  enhanceShipMaterial(mats3d.brass, 'riveted_brass', pbrUniforms, { enableShipGI: true, tone: 'brass' });
+  enhanceShipMaterial(mats3d.brassBright, 'riveted_brass', pbrUniforms, { enableShipGI: true, tone: 'brassBright' });
+  enhanceShipMaterial(mats3d.bronze, 'riveted_brass', pbrUniforms, { enableShipGI: true, tone: 'bronze' });
+  enhanceShipMaterial(mats3d.iron, 'armored_iron', pbrUniforms, { enableShipGI: true });
+  enhanceShipMaterial(mats3d.ironDark, 'armored_iron', pbrUniforms, { enableShipGI: true });
+  enhanceShipMaterial(mats3d.sail, 'canvas_sail', pbrUniforms, { enableShipGI: true });
+  enhanceShipMaterial(mats3d.basalt, 'storm_basalt', pbrUniforms, { enableShipGI: false });
+  enhanceShipMaterial(mats3d.basaltCap, 'storm_basalt', pbrUniforms, { enableShipGI: false });
+
+  // Dedicated non-GI Nano Banana PBR materials for enemy vessels & sky-rock beacons
+  // so distant vessels never sample H.M.A.S. Flying Dutchman's local ship-space GI grid
+  const worldMats3d = {
+    mahoganyDark: new THREE.MeshStandardMaterial({
+      color: PALETTE.mode3d.mahoganyDark,
+      roughness: 0.68,
+      metalness: 0.14,
+      side: THREE.DoubleSide,
+    }),
+    brass: new THREE.MeshStandardMaterial({
+      color: PALETTE.mode3d.brass,
+      roughness: 0.28,
+      metalness: 0.84,
+    }),
+    brassBright: new THREE.MeshStandardMaterial({
+      color: PALETTE.mode3d.brassBright,
+      roughness: 0.22,
+      metalness: 0.88,
+      emissive: 0x3b2506,
+      emissiveIntensity: 0.25,
+    }),
+    bronze: new THREE.MeshStandardMaterial({
+      color: PALETTE.mode3d.bronze,
+      roughness: 0.38,
+      metalness: 0.76,
+    }),
+    iron: new THREE.MeshStandardMaterial({
+      color: PALETTE.mode3d.iron,
+      roughness: 0.48,
+      metalness: 0.68,
+    }),
+  };
+  enhanceShipMaterial(worldMats3d.mahoganyDark, 'weathered_oak', pbrUniforms, { enableShipGI: false, tone: 'mahoganyDark' });
+  enhanceShipMaterial(worldMats3d.brass, 'riveted_brass', pbrUniforms, { enableShipGI: false, tone: 'brass' });
+  enhanceShipMaterial(worldMats3d.brassBright, 'riveted_brass', pbrUniforms, { enableShipGI: false, tone: 'brassBright' });
+  enhanceShipMaterial(worldMats3d.bronze, 'riveted_brass', pbrUniforms, { enableShipGI: false, tone: 'bronze' });
+  enhanceShipMaterial(worldMats3d.iron, 'armored_iron', pbrUniforms, { enableShipGI: false });
 
   function addHullMesh(parent, geom, mat3d, edgeThreshold = 22) {
     const mesh = new THREE.Mesh(geom, mat3d);
@@ -896,13 +937,13 @@ export function createBroadsideWorld({ THREE, scene, renderer = null } = {}) {
       // Embedded emerald aether crystal shard + summit Admiralty Aether-Beacon Lantern
       const beaconY = height + 0.4;
       const towerGeom = new THREE.CylinderGeometry(0.65, 1.35, 4.6, 6);
-      const towerMesh = new THREE.Mesh(towerGeom, viewMode === 'cad' ? cadRockFillMat : mats3d.iron);
+      const towerMesh = new THREE.Mesh(towerGeom, viewMode === 'cad' ? cadRockFillMat : worldMats3d.iron);
       towerMesh.position.set(0, beaconY + 2.1, 0);
       const towerEdges = createEdgeOverlay(THREE, towerGeom, cadRockEdgeMat, 20);
       towerEdges.visible = viewMode === 'cad';
       towerMesh.add(towerEdges);
       rockRoot.add(towerMesh);
-      rockDualRecords.push({ mesh: towerMesh, mat3d: mats3d.iron, edges: towerEdges });
+      rockDualRecords.push({ mesh: towerMesh, mat3d: worldMats3d.iron, edges: towerEdges });
 
       const crystalGeom = typeof THREE.OctahedronGeometry === 'function'
         ? new THREE.OctahedronGeometry(1.35, 0)
@@ -912,7 +953,7 @@ export function createBroadsideWorld({ THREE, scene, renderer = null } = {}) {
       rockRoot.add(crystalMesh);
 
       const cageRingGeom = new THREE.TorusGeometry(2.0, 0.14, 6, 16);
-      const cageRing = new THREE.Mesh(cageRingGeom, mats3d.brass);
+      const cageRing = new THREE.Mesh(cageRingGeom, worldMats3d.brass);
       cageRing.position.set(0, beaconY + 5.4, 0);
       rockRoot.add(cageRing);
       beaconRotors.push({ crystal: crystalMesh, cage: cageRing, phase: idx * 1.3 });
@@ -1460,6 +1501,337 @@ export function createBroadsideWorld({ THREE, scene, renderer = null } = {}) {
     addPickProxy('propulsor', pg, 0, py, pz + 0.3, 3.8, 3.8, 4.2);
   }
 
+  // ==========================================================================
+  // 3D BLENDER 4.5 AETHER FRIGATE (.glb, 10.9K tris, -Z forward) + 2K WEBP PBR
+  // Replaces procedural player flagship & enemy airship frigates in 3D mode
+  // while keeping 100% of Isometric X-Ray CAD cutaways, raycasting & VFX intact!
+  // ==========================================================================
+  const glbPbrMaps = {
+    mahogany: { map: null, normalMap: null, roughnessMap: null },
+    brass: { map: null, normalMap: null, roughnessMap: null },
+  };
+  const glbMaterialRegistry = {
+    mahogany: [],
+    brass: [],
+  };
+  let aetherFrigateTemplate = null;
+  let playerGlbGroup = null;
+  let playerGlbReady = false;
+  let playerAetherAccents = null;
+
+  function loadGlbWebpMap(url, isSrgb, repeatX, repeatY, onReady) {
+    if (typeof Image === 'undefined') return;
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => {
+      const tex = new THREE.Texture(img);
+      if ('colorSpace' in tex) {
+        tex.colorSpace = isSrgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+      }
+      tex.flipY = false; // Strictly false for Blender glTF TEXCOORD_0 UVs!
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(repeatX, repeatY);
+      tex.minFilter = THREE.LinearMipmapLinearFilter;
+      tex.magFilter = THREE.LinearFilter;
+      tex.anisotropy = Math.min(8, renderer?.capabilities?.getMaxAnisotropy?.() || 4);
+      tex.generateMipmaps = true;
+      tex.needsUpdate = true;
+      onReady(tex);
+    };
+    img.src = url;
+  }
+
+  function applyMapsToRegistry(list, propName, tex) {
+    for (let i = 0; i < list.length; i++) {
+      const m = list[i];
+      if (!m) continue;
+      m[propName] = tex;
+      m.needsUpdate = true;
+    }
+  }
+
+  // Procedural stitched maritime canvas sailcloth texture for dirigible envelope (flipY = false for GLB UVs)
+  function createSailclothTextures() {
+    if (typeof document === 'undefined') return { map: null, bumpMap: null };
+    const sz = 256;
+    const cAlb = document.createElement('canvas');
+    cAlb.width = cAlb.height = sz;
+    const ctx = cAlb.getContext('2d');
+    ctx.fillStyle = '#ddd0b6';
+    ctx.fillRect(0, 0, sz, sz);
+    // Subtle aged panel shading & warm storm patina
+    const grad = ctx.createLinearGradient(0, 0, 0, sz);
+    grad.addColorStop(0, 'rgba(255,248,232,0.16)');
+    grad.addColorStop(0.5, 'rgba(180,158,128,0.08)');
+    grad.addColorStop(1, 'rgba(92,76,60,0.22)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, sz, sz);
+    // Fine woven linen warp/weft grain
+    for (let y = 0; y < sz; y += 2) {
+      ctx.fillStyle = (y % 4 === 0) ? 'rgba(80,66,50,0.09)' : 'rgba(255,250,240,0.05)';
+      ctx.fillRect(0, y, sz, 1);
+    }
+    for (let x = 0; x < sz; x += 2) {
+      ctx.fillStyle = (x % 4 === 0) ? 'rgba(72,58,44,0.08)' : 'rgba(255,248,236,0.04)';
+      ctx.fillRect(x, 0, 1, sz);
+    }
+    // Stitched canvas gore seams
+    ctx.strokeStyle = 'rgba(62,48,36,0.24)';
+    ctx.lineWidth = 1.5;
+    for (let s = 32; s < sz; s += 64) {
+      ctx.beginPath();
+      ctx.moveTo(s, 0);
+      ctx.lineTo(s, sz);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(0, s);
+      ctx.lineTo(sz, s);
+      ctx.stroke();
+    }
+    const map = new THREE.CanvasTexture(cAlb);
+    if ('colorSpace' in map) map.colorSpace = THREE.SRGBColorSpace;
+    map.flipY = false;
+    map.wrapS = THREE.RepeatWrapping;
+    map.wrapT = THREE.RepeatWrapping;
+    map.repeat.set(4, 3);
+    map.needsUpdate = true;
+
+    const bump = new THREE.CanvasTexture(cAlb);
+    bump.flipY = false;
+    bump.wrapS = THREE.RepeatWrapping;
+    bump.wrapT = THREE.RepeatWrapping;
+    bump.repeat.set(4, 3);
+    bump.needsUpdate = true;
+    return { map, bumpMap: bump };
+  }
+  const sailclothMaps = createSailclothTextures();
+
+  const GLB_FACTION_STYLES = {
+    player: {
+      scale: 1.62,
+      yOffset: -3.45,
+      zOffset: 0.4,
+      mahoganyColor: 0xe6c8b2,
+      mahoganyMetal: 0.08,
+      brassColor: 0xffe29e,
+      brassMetal: 0.90,
+      brassRough: 0.36,
+      canvasColor: 0xdccdb0,
+      ironColor: 0x262a30,
+      glowColor: 0xffd578,
+      glowEmissive: 0xff9f2e,
+      glowIntensity: 2.1,
+    },
+    cutter: {
+      scale: 1.06,
+      yOffset: -2.25,
+      zOffset: 0.2,
+      mahoganyColor: 0x7a3834,
+      mahoganyMetal: 0.14,
+      brassColor: 0xc27646,
+      brassMetal: 0.84,
+      brassRough: 0.44,
+      canvasColor: 0x5c3e48,
+      ironColor: 0x22262c,
+      glowColor: 0xff7844,
+      glowEmissive: 0xff3f1c,
+      glowIntensity: 2.2,
+    },
+    frigate: {
+      scale: 1.48,
+      yOffset: -3.10,
+      zOffset: 0.35,
+      mahoganyColor: 0x5c3034,
+      mahoganyMetal: 0.18,
+      brassColor: 0xcf9442,
+      brassMetal: 0.88,
+      brassRough: 0.40,
+      canvasColor: 0x802e38,
+      ironColor: 0x1e2228,
+      glowColor: 0xff6b38,
+      glowEmissive: 0xff3b1a,
+      glowIntensity: 2.2,
+    },
+    ironclad: {
+      scale: 2.16,
+      yOffset: -4.55,
+      zOffset: 0.5,
+      mahoganyColor: 0x485060,
+      mahoganyMetal: 0.36,
+      brassColor: 0xdfa23e,
+      brassMetal: 0.92,
+      brassRough: 0.36,
+      canvasColor: 0x3c2732,
+      ironColor: 0x1b1e24,
+      glowColor: 0xff4c2b,
+      glowEmissive: 0xff2814,
+      glowIntensity: 2.5,
+    },
+  };
+
+  function instantiateFrigateGlb(factionKey) {
+    if (!aetherFrigateTemplate) return null;
+    const style = GLB_FACTION_STYLES[factionKey] || GLB_FACTION_STYLES.frigate;
+    const holder = new THREE.Group();
+    holder.name = `AetherFrigateGLB_${factionKey}`;
+
+    const clone = aetherFrigateTemplate.clone(true);
+    clone.scale.setScalar(style.scale);
+    clone.position.set(0, style.yOffset, style.zOffset);
+
+    const MatCtor = typeof THREE.MeshPhysicalMaterial === 'function'
+      ? THREE.MeshPhysicalMaterial
+      : THREE.MeshStandardMaterial;
+
+    const matMahogany = new MatCtor({
+      name: `frigate_${factionKey}_mahogany`,
+      color: style.mahoganyColor,
+      metalness: style.mahoganyMetal,
+      roughness: 0.68,
+      clearcoat: factionKey === 'player' ? 0.48 : 0.28,
+      clearcoatRoughness: 0.18,
+      envMapIntensity: 1.32,
+      map: glbPbrMaps.mahogany.map,
+      normalMap: glbPbrMaps.mahogany.normalMap,
+      normalScale: new THREE.Vector2(1.25, 1.25),
+      roughnessMap: glbPbrMaps.mahogany.roughnessMap,
+    });
+    const matBrass = new THREE.MeshStandardMaterial({
+      name: `frigate_${factionKey}_brass`,
+      color: style.brassColor,
+      metalness: style.brassMetal,
+      roughness: style.brassRough,
+      envMapIntensity: 1.72,
+      map: glbPbrMaps.brass.map,
+      normalMap: glbPbrMaps.brass.normalMap,
+      normalScale: new THREE.Vector2(1.25, 1.25),
+      roughnessMap: glbPbrMaps.brass.roughnessMap,
+    });
+    const matCanvas = new THREE.MeshStandardMaterial({
+      name: `frigate_${factionKey}_canvas`,
+      color: style.canvasColor,
+      map: sailclothMaps.map,
+      bumpMap: sailclothMaps.bumpMap,
+      bumpScale: 0.04,
+      metalness: 0.02,
+      roughness: 0.88,
+      envMapIntensity: 0.78,
+    });
+    const matIron = new THREE.MeshStandardMaterial({
+      name: `frigate_${factionKey}_iron`,
+      color: style.ironColor,
+      metalness: 0.86,
+      roughness: 0.36,
+      envMapIntensity: 1.48,
+    });
+    const matGlow = new THREE.MeshStandardMaterial({
+      name: `frigate_${factionKey}_glow`,
+      color: style.glowColor,
+      emissive: style.glowEmissive,
+      emissiveIntensity: style.glowIntensity,
+      metalness: 0.0,
+      roughness: 0.14,
+    });
+
+    glbMaterialRegistry.mahogany.push(matMahogany);
+    glbMaterialRegistry.brass.push(matBrass);
+
+    const resolveMat = (srcMat) => {
+      const n = (srcMat?.name || '').toLowerCase();
+      if (n.includes('brass')) return matBrass;
+      if (n.includes('canvas') || n.includes('envelope')) return matCanvas;
+      if (n.includes('iron') || n.includes('cannon')) return matIron;
+      if (n.includes('glow') || n.includes('cabin')) return matGlow;
+      return matMahogany;
+    };
+
+    clone.traverse((child) => {
+      if (!child.isMesh) return;
+      child.castShadow = true;
+      child.receiveShadow = true;
+      child.raycast = () => {}; // Subsystem hit proxies stay authoritative for 3D damage-control clicks!
+      if (Array.isArray(child.material)) {
+        child.material = child.material.map(resolveMat);
+      } else {
+        child.material = resolveMat(child.material);
+      }
+    });
+
+    holder.add(clone);
+    return holder;
+  }
+
+  // Hydrate 2K WebP PBR maps (flipY = false for GLB UVs) + load aether_frigate.glb once
+  if (typeof GLTFLoader === 'function') {
+    loadGlbWebpMap('./assets/classics-v2/tex/airship_mahogany_planks.webp', true, 2, 2, (tex) => {
+      glbPbrMaps.mahogany.map = tex;
+      applyMapsToRegistry(glbMaterialRegistry.mahogany, 'map', tex);
+    });
+    loadGlbWebpMap('./assets/classics-v2/tex/airship_mahogany_planks-n.webp', false, 2, 2, (tex) => {
+      glbPbrMaps.mahogany.normalMap = tex;
+      applyMapsToRegistry(glbMaterialRegistry.mahogany, 'normalMap', tex);
+    });
+    loadGlbWebpMap('./assets/classics-v2/tex/airship_mahogany_planks-r.webp', false, 2, 2, (tex) => {
+      glbPbrMaps.mahogany.roughnessMap = tex;
+      applyMapsToRegistry(glbMaterialRegistry.mahogany, 'roughnessMap', tex);
+    });
+    loadGlbWebpMap('./assets/classics-v2/tex/airship_brass_riveted.webp', true, 2, 2, (tex) => {
+      glbPbrMaps.brass.map = tex;
+      applyMapsToRegistry(glbMaterialRegistry.brass, 'map', tex);
+    });
+    loadGlbWebpMap('./assets/classics-v2/tex/airship_brass_riveted-n.webp', false, 2, 2, (tex) => {
+      glbPbrMaps.brass.normalMap = tex;
+      applyMapsToRegistry(glbMaterialRegistry.brass, 'normalMap', tex);
+    });
+    loadGlbWebpMap('./assets/classics-v2/tex/airship_brass_riveted-r.webp', false, 2, 2, (tex) => {
+      glbPbrMaps.brass.roughnessMap = tex;
+      applyMapsToRegistry(glbMaterialRegistry.brass, 'roughnessMap', tex);
+    });
+
+    const gltfLoader = new GLTFLoader();
+    gltfLoader.load(
+      './assets/wave3-v2/models/aether_frigate.glb',
+      (gltf) => {
+        aetherFrigateTemplate = gltf.scene;
+        playerGlbGroup = instantiateFrigateGlb('player');
+        if (playerGlbGroup) {
+          // Precision emerald aether lift coils tucked cleanly beneath the frigate's twin propeller nacelles
+          playerAetherAccents = new THREE.Group();
+          const liftRingG = new THREE.TorusGeometry(1.18, 0.075, 8, 22);
+          for (const sx of [-4.57, 4.57]) {
+            const coilPivot = new THREE.Group();
+            coilPivot.position.set(sx, -0.32, 6.12);
+            const ring = new THREE.Mesh(liftRingG, mats3d.aetherCore);
+            ring.rotation.x = Math.PI * 0.5;
+            ring.raycast = () => {};
+            coilPivot.add(ring);
+            playerAetherAccents.add(coilPivot);
+            sponsonLiftRings.push(coilPivot);
+          }
+          playerGlbGroup.add(playerAetherAccents);
+          shipBody.add(playerGlbGroup);
+          playerGlbReady = true;
+        }
+        // Upgrade any already-spawned enemy airships immediately
+        for (const rec of activeEnemies.values()) {
+          if (!rec.glbGroup) {
+            rec.glbGroup = instantiateFrigateGlb(rec.kind);
+            if (rec.glbGroup) {
+              rec.body.add(rec.glbGroup);
+            }
+          }
+          applyEnemyMaterialMode(rec);
+        }
+        applySceneAtmosphere();
+      },
+      undefined,
+      () => {
+        // Keep procedural fallback seamlessly if offline
+      }
+    );
+  }
+
   // --- 3C. SUBSYSTEM AFFLICTION PLUMES (Fire, Steam Leak & Engineer Crew Repair Ring) ---
   const afflictionRigs = {};
   const sharedFireMat = new THREE.MeshBasicMaterial({
@@ -1599,10 +1971,10 @@ export function createBroadsideWorld({ THREE, scene, renderer = null } = {}) {
     }),
   };
 
-  enhanceShipMaterial(enemyMaterials3d.hullSlate, 'armored_iron', pbrUniforms);
-  enhanceShipMaterial(enemyMaterials3d.hullArmor, 'armored_iron', pbrUniforms);
-  enhanceShipMaterial(enemyMaterials3d.crimson, 'riveted_brass', pbrUniforms);
-  enhanceShipMaterial(enemyMaterials3d.sailDark, 'canvas_sail', pbrUniforms);
+  enhanceShipMaterial(enemyMaterials3d.hullSlate, 'armored_iron', pbrUniforms, { enableShipGI: false });
+  enhanceShipMaterial(enemyMaterials3d.hullArmor, 'armored_iron', pbrUniforms, { enableShipGI: false });
+  enhanceShipMaterial(enemyMaterials3d.crimson, 'riveted_brass', pbrUniforms, { enableShipGI: false, tone: 'bronze' });
+  enhanceShipMaterial(enemyMaterials3d.sailDark, 'canvas_sail', pbrUniforms, { enableShipGI: false });
 
   const enemyCadFillMat = new THREE.MeshBasicMaterial({
     color: PALETTE.cadDark.enemyFill,
@@ -1626,6 +1998,7 @@ export function createBroadsideWorld({ THREE, scene, renderer = null } = {}) {
     const body = new THREE.Group();
     root.add(body);
     const dualList = [];
+    const extraProcMeshes = [];
     const spinners = [];
 
     function addEnemyPart(parent, geom, mat3d, threshold = 22) {
@@ -1650,7 +2023,7 @@ export function createBroadsideWorld({ THREE, scene, renderer = null } = {}) {
       stripe.position.set(0, 0.75, 0);
 
       for (const mz of [-3.6, 3.2]) {
-        const mast = addEnemyPart(body, new THREE.CylinderGeometry(0.10, 0.22, 11.5, 8), mats3d.mahoganyDark);
+        const mast = addEnemyPart(body, new THREE.CylinderGeometry(0.10, 0.22, 11.5, 8), worldMats3d.mahoganyDark);
         mast.rotation.x = 0.09;
         mast.position.set(0, 6.6, mz);
         const sail = addEnemyPart(body, buildSquareSailGeometry(THREE, 6.2, 3.8, 0.85, 8, 5), enemyMaterials3d.sailDark, 32);
@@ -1658,18 +2031,19 @@ export function createBroadsideWorld({ THREE, scene, renderer = null } = {}) {
       }
       // Outrigger lift rotors
       for (const sx of [-3.2, 3.2]) {
-        const pod = addEnemyPart(body, new THREE.TorusGeometry(1.15, 0.12, 6, 16), mats3d.brass);
+        const pod = addEnemyPart(body, new THREE.TorusGeometry(1.15, 0.12, 6, 16), worldMats3d.brass);
         pod.rotation.x = Math.PI * 0.5;
         pod.position.set(sx, -0.6, 0.4);
         const core = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.85, 0.14, 10), enemyMaterials3d.hostileGlow);
         core.position.set(sx, -0.6, 0.4);
         body.add(core);
+        extraProcMeshes.push(core);
       }
       // 3 swivel guns per side
       const gunGeom = new THREE.CylinderGeometry(0.09, 0.14, 1.35, 8);
       for (const gz of [-2.4, 0, 2.4]) {
         for (const s of [-1, 1]) {
-          const g = addEnemyPart(body, gunGeom, mats3d.brass);
+          const g = addEnemyPart(body, gunGeom, worldMats3d.brass);
           g.rotation.z = -s * Math.PI * 0.5;
           g.position.set(s * 2.55, 0.95, gz);
         }
@@ -1684,9 +2058,9 @@ export function createBroadsideWorld({ THREE, scene, renderer = null } = {}) {
       belt.position.set(0, 0.35, 0.2);
 
       // Central Brass Bombard Mortar Dome
-      const dome = addEnemyPart(body, new THREE.SphereGeometry(1.85, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.5), mats3d.bronze);
+      const dome = addEnemyPart(body, new THREE.SphereGeometry(1.85, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.5), worldMats3d.bronze);
       dome.position.set(0, 1.35, -3.2);
-      const mortarTube = addEnemyPart(body, new THREE.CylinderGeometry(0.46, 0.62, 2.2, 10), mats3d.brass);
+      const mortarTube = addEnemyPart(body, new THREE.CylinderGeometry(0.46, 0.62, 2.2, 10), worldMats3d.brass);
       mortarTube.rotation.x = -0.58;
       mortarTube.position.set(0, 2.55, -3.7);
 
@@ -1702,7 +2076,7 @@ export function createBroadsideWorld({ THREE, scene, renderer = null } = {}) {
 
       // Fore & Mizzen masts
       for (const mz of [-7.2, 7.0]) {
-        const mast = addEnemyPart(body, new THREE.CylinderGeometry(0.12, 0.26, 13.8, 8), mats3d.mahoganyDark);
+        const mast = addEnemyPart(body, new THREE.CylinderGeometry(0.12, 0.26, 13.8, 8), worldMats3d.mahoganyDark);
         mast.position.set(0, 8.0, mz);
         const sail = addEnemyPart(body, buildSquareSailGeometry(THREE, 7.6, 4.1, 0.95, 8, 5), enemyMaterials3d.sailDark, 32);
         sail.position.set(0, 12.6, mz - 0.2);
@@ -1712,13 +2086,13 @@ export function createBroadsideWorld({ THREE, scene, renderer = null } = {}) {
       for (const s of [-1, 1]) {
         const wheel = new THREE.Group();
         wheel.position.set(s * 4.35, -0.1, 1.0);
-        const wRim = addEnemyPart(wheel, new THREE.TorusGeometry(1.65, 0.16, 6, 16), mats3d.iron);
+        const wRim = addEnemyPart(wheel, new THREE.TorusGeometry(1.65, 0.16, 6, 16), worldMats3d.iron);
         wRim.rotation.y = Math.PI * 0.5;
         body.add(wheel);
         spinners.push({ obj: wheel, axis: 'x', speed: 4.2 });
 
         for (let gi = -2; gi <= 2; gi++) {
-          const g = addEnemyPart(body, new THREE.CylinderGeometry(0.11, 0.18, 1.7, 8), mats3d.brass);
+          const g = addEnemyPart(body, new THREE.CylinderGeometry(0.11, 0.18, 1.7, 8), worldMats3d.brass);
           g.rotation.z = -s * Math.PI * 0.5;
           g.position.set(s * 3.55, 0.9, gi * 2.1);
         }
@@ -1741,6 +2115,7 @@ export function createBroadsideWorld({ THREE, scene, renderer = null } = {}) {
       const visor = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.36, 0.2), enemyMaterials3d.hostileGlow);
       visor.position.set(0, 5.2, -6.45);
       body.add(visor);
+      extraProcMeshes.push(visor);
 
       // Triple towering smokestacks with crimson Admiralty stripes
       for (const fz of [-1.8, 1.4, 4.6]) {
@@ -1755,19 +2130,19 @@ export function createBroadsideWorld({ THREE, scene, renderer = null } = {}) {
       // Quad heavy levitation turbine pods + 8 broadside cannon barrels per side
       for (const s of [-1, 1]) {
         for (const pz of [-6.8, 7.2]) {
-          const podRing = addEnemyPart(body, new THREE.TorusGeometry(2.1, 0.22, 8, 20), mats3d.brass);
+          const podRing = addEnemyPart(body, new THREE.TorusGeometry(2.1, 0.22, 8, 20), worldMats3d.brass);
           podRing.rotation.x = Math.PI * 0.5;
           podRing.position.set(s * 6.1, -1.2, pz);
           const rotor = new THREE.Group();
           rotor.position.set(s * 6.1, -1.2, pz);
-          const bar = addEnemyPart(rotor, new THREE.BoxGeometry(3.8, 0.16, 0.42), mats3d.brassBright);
+          const bar = addEnemyPart(rotor, new THREE.BoxGeometry(3.8, 0.16, 0.42), worldMats3d.brassBright);
           void bar;
           body.add(rotor);
           spinners.push({ obj: rotor, axis: 'y', speed: 7.5 * s });
         }
         for (let gi = 0; gi < 8; gi++) {
           const gz = -8.4 + gi * 2.4;
-          const g = addEnemyPart(body, new THREE.CylinderGeometry(0.14, 0.24, 2.25, 8), mats3d.brass);
+          const g = addEnemyPart(body, new THREE.CylinderGeometry(0.14, 0.24, 2.25, 8), worldMats3d.brass);
           g.rotation.z = -s * Math.PI * 0.5;
           g.position.set(s * 5.0, 2.1, gz);
         }
@@ -1793,8 +2168,8 @@ export function createBroadsideWorld({ THREE, scene, renderer = null } = {}) {
     crippleRing.visible = false;
     body.add(crippleRing);
 
-    // Crisp world-space HP bar above enemy masthead
-    const hpHeight = kind === 'ironclad' ? 14.5 : (kind === 'frigate' ? 16.5 : 14.0);
+    // Crisp world-space HP bar above enemy dirigible envelope
+    const hpHeight = kind === 'ironclad' ? 23.5 : (kind === 'frigate' ? 17.5 : 13.5);
     const hpWidth = kind === 'ironclad' ? 9.0 : 5.6;
     const hpBarGroup = new THREE.Group();
     hpBarGroup.position.set(0, hpHeight, 0);
@@ -1808,12 +2183,23 @@ export function createBroadsideWorld({ THREE, scene, renderer = null } = {}) {
     hpBarGroup.add(hpBg, hpFill);
     root.add(hpBarGroup);
 
+    // Attach cloned faction-tinted Blender 4.5 Aether Frigate GLB if already loaded
+    let glbGroup = null;
+    if (aetherFrigateTemplate) {
+      glbGroup = instantiateFrigateGlb(kind);
+      if (glbGroup) {
+        body.add(glbGroup);
+      }
+    }
+
     enemyFleetGroup.add(root);
-    return {
+    const rec = {
       kind,
       root,
       body,
+      glbGroup,
       dualList,
+      extraProcMeshes,
       spinners,
       fireRing,
       crippleRing,
@@ -1824,15 +2210,27 @@ export function createBroadsideWorld({ THREE, scene, renderer = null } = {}) {
       prevZ: NaN,
       lastYaw: 0,
     };
+    applyEnemyMaterialMode(rec);
+    return rec;
   }
 
   const activeEnemies = new Map(); // id -> enemyRecord
 
   function applyEnemyMaterialMode(rec) {
     const isCad = viewMode === 'cad';
+    const showGlb = !isCad && Boolean(rec.glbGroup);
+    if (rec.glbGroup) {
+      rec.glbGroup.visible = showGlb;
+    }
     for (const item of rec.dualList) {
+      item.mesh.visible = !showGlb;
       item.mesh.material = isCad ? enemyCadFillMat : item.mat3d;
       item.edges.visible = isCad;
+    }
+    if (rec.extraProcMeshes) {
+      for (const m of rec.extraProcMeshes) {
+        m.visible = !showGlb;
+      }
     }
   }
 
@@ -1885,7 +2283,7 @@ export function createBroadsideWorld({ THREE, scene, renderer = null } = {}) {
 
       const aetherNode = new THREE.Group();
       const aOrb = new THREE.Mesh(projSharedGeoms.aetherOrb, projMats.aetherCore);
-      const aRing = new THREE.Mesh(projSharedGeoms.aetherRing, mats3d.brassBright);
+      const aRing = new THREE.Mesh(projSharedGeoms.aetherRing, worldMats3d.brassBright);
       aetherNode.add(aOrb, aRing);
 
       const enemyNode = new THREE.Mesh(projSharedGeoms.ball, projMats.enemyCore);
@@ -2323,7 +2721,9 @@ export function createBroadsideWorld({ THREE, scene, renderer = null } = {}) {
         pair.fill.opacity = 0.56;
       }
 
+      const hideProceduralIn3d = !isCad && playerGlbReady;
       for (const rec of subsystemDualRecords[id]) {
+        rec.mesh.visible = !hideProceduralIn3d;
         if (isCad && !rec.keepGlowInCad) {
           rec.mesh.material = pair.fill;
         } else {
@@ -2355,6 +2755,10 @@ export function createBroadsideWorld({ THREE, scene, renderer = null } = {}) {
     cadGridGroup.visible = isCad;
     cadShipCompass.visible = isCad;
     sunLight.castShadow = !isCad;
+    // Strictly disable ship-space C++ GI (0.0) in Isometric X-Ray CAD mode so blueprint lines stay razor sharp!
+    if (pbrUniforms.uGiIntensity) {
+      pbrUniforms.uGiIntensity.value = isCad ? 0.0 : userGiIntensity;
+    }
 
     if (isCad) {
       cadGhostHullMat.color.setHex(pal.hullFill);
@@ -2382,9 +2786,24 @@ export function createBroadsideWorld({ THREE, scene, renderer = null } = {}) {
       stormRimLight.intensity = 1.1;
     }
 
+    const showPlayerGlb = !isCad && playerGlbReady;
+    if (playerGlbGroup) {
+      playerGlbGroup.visible = showPlayerGlb;
+    }
+    // Keep procedural hull & rigging rope hidden while museum-grade Blender frigate displays in 3D mode,
+    // and reveal crisp translucent CAD schematic meshes instantly when toggling to Isometric X-Ray CAD!
+    hullGroup.visible = !showPlayerGlb;
     for (const rec of hullDualRecords) {
       rec.mesh.material = isCad ? cadGhostHullMat : rec.mat3d;
       rec.edges.visible = isCad;
+    }
+    for (const child of subsystemGroups.rigging.children) {
+      if (child.isLineSegments) child.visible = !showPlayerGlb;
+    }
+    if (propulsorWakeCone) {
+      // Hide legacy procedural wake cone while sculpted Blender frigate GLB is active in 3D mode!
+      propulsorWakeCone.visible = !showPlayerGlb;
+      propulsorWakeCone.position.set(0, -1.25, 17.35);
     }
     for (const rec of rockDualRecords) {
       rec.mesh.material = isCad ? cadRockFillMat : rec.mat3d;
@@ -2658,6 +3077,14 @@ export function createBroadsideWorld({ THREE, scene, renderer = null } = {}) {
     playerShipGroup.rotation.set(0, playerYaw, 0);
     shipBody.rotation.set(pPitch, 0, pRoll);
 
+    // Sync local ship-space inverse transform matrix for C++ 3-bounce L1 SH probe & deck irradiance GI
+    if (pbrUniforms.uShipInvMatrix?.value && typeof shipBody.updateMatrixWorld === 'function') {
+      playerShipGroup.updateMatrixWorld(true);
+      if (shipBody.matrixWorld && typeof pbrUniforms.uShipInvMatrix.value.copy === 'function') {
+        pbrUniforms.uShipInvMatrix.value.copy(shipBody.matrixWorld).invert();
+      }
+    }
+
     // Keep CAD grid & range compass centered cleanly
     cadGridGroup.position.set(Math.round(px / 80) * 80, py - 3.6, Math.round(pz / 80) * 80);
     cadShipCompass.position.set(px, py - 3.55, pz);
@@ -2676,6 +3103,9 @@ export function createBroadsideWorld({ THREE, scene, renderer = null } = {}) {
       boilerCoreLight.color.setHex(overcharged ? PALETTE.mode3d.aetherHot : PALETTE.mode3d.aether);
       if (mats3d.aetherCore.emissiveIntensity !== undefined) {
         mats3d.aetherCore.emissiveIntensity = (overcharged ? 2.6 : 1.6) * pulse;
+      }
+      if (pbrUniforms.uBoilerPulse) {
+        pbrUniforms.uBoilerPulse.value = (overcharged ? 1.46 : 1.0) * (0.90 + 0.10 * Math.sin(t * (overcharged ? 14 : 4.5)));
       }
     }
 
@@ -3055,12 +3485,57 @@ export function createBroadsideWorld({ THREE, scene, renderer = null } = {}) {
     }
   }
 
+  function applyGIBake(gi) {
+    if (!gi || !gi.probes) return false;
+    if (gi.irradianceTexture) pbrUniforms.uGiIrradiance.value = gi.irradianceTexture;
+    if (gi.directionTexture) pbrUniforms.uGiDirection.value = gi.directionTexture;
+    if (gi.probes.sh0) pbrUniforms.uGiSh0.value = gi.probes.sh0;
+    if (gi.probes.shX) pbrUniforms.uGiShX.value = gi.probes.shX;
+    if (gi.probes.shY) pbrUniforms.uGiShY.value = gi.probes.shY;
+    if (gi.probes.shZ) pbrUniforms.uGiShZ.value = gi.probes.shZ;
+    if (gi.probes.probeMin && pbrUniforms.uGiProbeMin.value?.copy) {
+      pbrUniforms.uGiProbeMin.value.copy(gi.probes.probeMin);
+    }
+    if (gi.probes.probeMax && pbrUniforms.uGiProbeMax.value?.copy) {
+      pbrUniforms.uGiProbeMax.value.copy(gi.probes.probeMax);
+    }
+    pbrUniforms.uShipGiReady.value = 1.0;
+    pbrUniforms.uGiIntensity.value = viewMode === 'cad' ? 0.0 : userGiIntensity;
+    giBakeMeta = gi.meta ?? null;
+    giBakeLoaded = true;
+    return true;
+  }
+
+  function setGiIntensity(val) {
+    userGiIntensity = clamp(finiteOr(val, 1.0), 0.0, 2.0);
+    if (pbrUniforms.uGiIntensity) {
+      pbrUniforms.uGiIntensity.value = viewMode === 'cad' ? 0.0 : userGiIntensity;
+    }
+    return pbrUniforms.uGiIntensity?.value ?? 0;
+  }
+
+  function getGiState() {
+    return {
+      loaded: giBakeLoaded,
+      ready: pbrUniforms.uShipGiReady?.value ?? 0,
+      intensity: pbrUniforms.uGiIntensity?.value ?? 0,
+      oakTexReady: pbrUniforms.uOakMapReady?.value ?? 0,
+      brassTexReady: pbrUniforms.uBrassMapReady?.value ?? 0,
+      probeDims: giBakeMeta?.probeDims ?? null,
+      triCount: giBakeMeta?.stats?.triCount ?? null,
+      nanCount: giBakeMeta?.stats?.nanCount ?? null,
+    };
+  }
+
   return {
     group,
     playerShipGroup,
     subsystemGroups,
     atmosphere,
     getLightningIntensity: () => atmosphere.getLightningIntensity(),
+    applyGIBake,
+    setGiIntensity,
+    getGiState,
     setObstacles,
     setViewMode,
     getViewMode,

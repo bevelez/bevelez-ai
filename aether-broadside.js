@@ -2,16 +2,17 @@
 // Integrates ./aether-broadside/ships.js, ./aether-broadside/systems.js, and ./aether-broadside/audio.js
 
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
-import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 
 import { createBroadsideWorld } from './aether-broadside/ships.js';
 import { StormOpticsShader } from './aether-broadside/atmosphere.js';
 import { createBroadsideSimulation, computeSailTrimMultiplier } from './aether-broadside/systems.js';
 import { createBroadsideAudio } from './aether-broadside/audio.js';
+import { loadGIBake } from './tools/gi-baker/gi_loader.js';
 
 const SUBSYSTEM_IDS = Object.freeze(['boiler', 'sponsons', 'gunDeck', 'rigging', 'propulsor']);
 const BOILER_KEYS = Object.freeze(['propulsion', 'sponsons', 'ordnance']);
@@ -251,9 +252,13 @@ let renderer = null;
 let composer = null;
 let renderPass = null;
 let bloomPass = null;
-let outputPass = null;
 let stormOpticsPass = null;
 let stormOpticsIntensity = 1.0;
+let adaptedLuma = 0.96;
+let currentAutoExposure = 1.10;
+const tmpCamFwd = new THREE.Vector3();
+const tmpSunWorld = new THREE.Vector3();
+const tmpSunNdc = new THREE.Vector3();
 
 try {
   renderer = new THREE.WebGLRenderer({
@@ -268,11 +273,11 @@ try {
       renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     }
   }
-  if ('toneMapping' in renderer && THREE.ACESFilmicToneMapping !== undefined) {
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  if ('toneMapping' in renderer) {
+    renderer.toneMapping = THREE.AgXToneMapping ?? THREE.ACESFilmicToneMapping;
   }
   if ('toneMappingExposure' in renderer) {
-    renderer.toneMappingExposure = 1.02;
+    renderer.toneMappingExposure = 1.04;
   }
   if (ui.stage && renderer.domElement && typeof ui.stage.appendChild === 'function') {
     ui.stage.appendChild(renderer.domElement);
@@ -300,32 +305,55 @@ try {
     renderPass = new RenderPass(scene, camera);
     composer.addPass(renderPass);
 
-    // Selective UnrealBloomPass for HDR lightning bolts, cannon muzzle blasts & emerald Scotch boiler glow
-    bloomPass = new UnrealBloomPass(new THREE.Vector2(initVp.w, initVp.h), 0.34, 0.42, 1.05);
+    // Strictly restrained UnrealBloomPass (<= 0.22) for lightning, muzzle blasts & emerald boiler glow
+    bloomPass = new UnrealBloomPass(new THREE.Vector2(initVp.w, initVp.h), 0.20, 0.34, 1.18);
     composer.addPass(bloomPass);
 
-    outputPass = new OutputPass();
-    composer.addPass(outputPass);
-
-    // Merged Action-Cam Raindrop Lens Refraction & Atmospheric Storm Vignette Pass
-    // (cleanly dissolves to 0.0 / disabled in Isometric X-Ray CAD Damage Control mode!)
+    // Final Linear-HDR -> ACES Filmic Auto-Exposure + Clarity + Sun-Break Shafts + Rain Optics -> sRGB Pass
+    // (Cleanly outputs exact neutral Linear->sRGB at uIntensity = 0.0 in Isometric X-Ray CAD mode!)
     stormOpticsPass = new ShaderPass(StormOpticsShader);
     if (stormOpticsPass.uniforms?.uAspect) {
       stormOpticsPass.uniforms.uAspect.value = initVp.w / initVp.h;
     }
+    if (stormOpticsPass.uniforms?.uTexelSize) {
+      const pr = renderer.getPixelRatio ? renderer.getPixelRatio() : 1;
+      stormOpticsPass.uniforms.uTexelSize.value = new THREE.Vector2(
+        1 / Math.max(1, initVp.w * pr),
+        1 / Math.max(1, initVp.h * pr)
+      );
+    }
+    if (stormOpticsPass.uniforms?.uSunScreenPos) {
+      stormOpticsPass.uniforms.uSunScreenPos.value = new THREE.Vector2(0.22, 0.68);
+    }
     composer.addPass(stormOpticsPass);
+
+    // Disable renderer-level tone mapping while composer's AgX StormOpticsPass owns HDR->sRGB output
+    if ('toneMapping' in renderer && THREE.NoToneMapping !== undefined) {
+      renderer.toneMapping = THREE.NoToneMapping;
+    }
   }
 } catch (_) {
   composer = null;
 }
 
 // ---------------------------------------------------------------------------
-// 3. SUBSYSTEM INSTANTIATION (SIMULATION + 3D SHIPS + 1889 WEB AUDIO)
+// 3. SUBSYSTEM INSTANTIATION (SIMULATION + 3D SHIPS + C++ SHIP GI + 1889 AUDIO)
 // ---------------------------------------------------------------------------
 const sim = createBroadsideSimulation();
 const audio = createBroadsideAudio();
-const ships = createBroadsideWorld({ THREE, scene, renderer });
+const ships = createBroadsideWorld({ THREE, scene, renderer, GLTFLoader });
 ships.setObstacles(sim.getObstacles());
+
+// Hydrate pre-baked local ship-space C++ 3-bounce L1 SH probe volume (16x10x24) + deck irradiance
+if (typeof fetch === 'function') {
+  loadGIBake('./assets/aether-broadside', { THREE })
+    .then((gi) => {
+      ships.applyGIBake(gi);
+    })
+    .catch(() => {
+      // Graceful fallback if served offline without GI asset directory
+    });
+}
 
 // ---------------------------------------------------------------------------
 // 4. DIRECTOR STATE, DUAL CAMERA RIG & CAMPAIGN TELEMETRY
@@ -686,10 +714,10 @@ function computeDesiredCameraTargets(simState) {
 
   return {
     posX: px + Math.sin(azim) * horiz + rightX * camRig.recoilLateral + shakeX,
-    posY: py + 4.6 + vert + shakeY,
+    posY: py + 6.4 + vert + shakeY,
     posZ: pz + Math.cos(azim) * horiz + rightZ * camRig.recoilLateral,
     lookX: px - Math.sin(azim) * 7.2,
-    lookY: py + 3.2,
+    lookY: py + 5.2,
     lookZ: pz - Math.cos(azim) * 7.2,
     fov: 58,
     roll: clamp(swellRoll, -0.14, 0.14)
@@ -743,34 +771,81 @@ function syncBloomForMode() {
     bloomPass.strength = cadTheme === 'light' ? 0.0 : 0.14;
     bloomPass.threshold = 0.92;
   } else {
-    bloomPass.strength = 0.34;
-    bloomPass.threshold = 1.05;
+    bloomPass.strength = 0.20;
+    bloomPass.threshold = 1.18;
   }
 }
 
 function syncStormOpticsPass(simState, dt = 0, immediate = false) {
   if (!stormOpticsPass || !stormOpticsPass.uniforms) return;
   const target = viewMode === 'cad' ? 0.0 : 1.0;
+  const safeDt = clamp(finiteOr(dt, 1 / 60), 0, 0.12);
   if (immediate) {
     stormOpticsIntensity = target;
   } else {
     const rate = viewMode === 'cad' ? 9.5 : 5.5;
-    stormOpticsIntensity = lerp(stormOpticsIntensity, target, clamp(dt * rate, 0, 1));
+    stormOpticsIntensity = lerp(stormOpticsIntensity, target, clamp(safeDt * rate, 0, 1));
     if (Math.abs(stormOpticsIntensity - target) < 0.004) {
       stormOpticsIntensity = target;
     }
   }
 
-  stormOpticsPass.enabled = stormOpticsIntensity > 0.001;
+  // Always keep pass enabled as the final HDR -> AgX / CAD-sRGB output stage
+  stormOpticsPass.enabled = true;
   stormOpticsPass.uniforms.uIntensity.value = stormOpticsIntensity;
-  if (!stormOpticsPass.enabled) return;
+  if (stormOpticsIntensity <= 0.001) return;
 
   stormOpticsPass.uniforms.uTime.value = totalElapsed;
   const windAng = finiteOr(simState?.wind?.angle, 0.72);
   const shipHead = finiteOr(simState?.player?.heading, 0);
+  const lightning = clamp(finiteOr(ships.getLightningIntensity?.(), 0), 0, 1.5);
+  const recoil = clamp(camRig.shake, 0, 1);
+
   stormOpticsPass.uniforms.uWindX.value = Math.sin(windAng - shipHead);
-  stormOpticsPass.uniforms.uLightning.value = ships.getLightningIntensity?.() ?? 0;
-  stormOpticsPass.uniforms.uRecoil.value = clamp(camRig.shake, 0, 1);
+  stormOpticsPass.uniforms.uLightning.value = lightning;
+  stormOpticsPass.uniforms.uRecoil.value = recoil;
+
+  // Project Nishita storm sunset direction to screen space for volumetric sun-break shafts
+  let sunDot = 0.25;
+  const sunDir = ships.atmosphere?.sunDir;
+  if (sunDir && typeof camera.getWorldDirection === 'function') {
+    camera.getWorldDirection(tmpCamFwd);
+    sunDot = tmpCamFwd.dot(sunDir);
+    tmpSunWorld.copy(camera.position).addScaledVector(sunDir, 1200);
+    tmpSunNdc.copy(tmpSunWorld).project(camera);
+    if (Number.isFinite(tmpSunNdc.x) && Number.isFinite(tmpSunNdc.y)) {
+      const sx = tmpSunNdc.x * 0.5 + 0.5;
+      const sy = tmpSunNdc.y * 0.5 + 0.5;
+      if (stormOpticsPass.uniforms.uSunScreenPos?.value?.set) {
+        stormOpticsPass.uniforms.uSunScreenPos.value.set(sx, sy);
+      } else if (stormOpticsPass.uniforms.uSunScreenPos) {
+        stormOpticsPass.uniforms.uSunScreenPos.value = { x: sx, y: sy };
+      }
+    }
+  }
+  const sunVis = clamp((sunDot + 0.16) / 0.62, 0.0, 1.0);
+  if (stormOpticsPass.uniforms.uSunVisibility) {
+    stormOpticsPass.uniforms.uSunVisibility.value = sunVis;
+  }
+
+  // Smooth Eye-Adaptation Auto-Exposure (fast iris contraction on lightning/muzzle flash,
+  // natural retinal dilation in dark storm cloud troughs -> zero blowout, rich shadow detail!)
+  const stratum = simState?.stratum || 'mid';
+  const stratumBias = stratum === 'high' ? 0.09 : (stratum === 'low' ? -0.09 : 0.0);
+  const overBoost = simState?.boiler?.overcharged ? 0.08 : 0.0;
+  const sunGlare = Math.pow(Math.max(0, sunDot), 3.0) * 0.46;
+  const targetLuma = clamp(0.92 + stratumBias + overBoost + sunGlare + lightning * 1.22 + recoil * 0.28, 0.62, 2.45);
+
+  if (immediate) {
+    adaptedLuma = targetLuma;
+  } else {
+    const adaptRate = targetLuma > adaptedLuma ? 8.5 : 1.65;
+    adaptedLuma = lerp(adaptedLuma, targetLuma, clamp(1 - Math.exp(-adaptRate * safeDt), 0, 1));
+  }
+  currentAutoExposure = clamp(1.06 / Math.max(0.58, adaptedLuma), 0.66, 1.24);
+  if (stormOpticsPass.uniforms.uExposure) {
+    stormOpticsPass.uniforms.uExposure.value = currentAutoExposure;
+  }
 }
 
 function syncAudioMix(simState, force = false) {
@@ -1454,6 +1529,9 @@ function renderSceneFrame() {
       return;
     } catch (_) {
       composer = null;
+      if (renderer && 'toneMapping' in renderer) {
+        renderer.toneMapping = THREE.AgXToneMapping ?? THREE.ACESFilmicToneMapping;
+      }
     }
   }
   renderer?.render?.(scene, camera);
@@ -1836,6 +1914,10 @@ function bindUiControls() {
     if (stormOpticsPass?.uniforms?.uAspect) {
       stormOpticsPass.uniforms.uAspect.value = vp.w / vp.h;
     }
+    if (stormOpticsPass?.uniforms?.uTexelSize?.value?.set) {
+      const pr = renderer?.getPixelRatio ? renderer.getPixelRatio() : 1;
+      stormOpticsPass.uniforms.uTexelSize.value.set(1 / Math.max(1, vp.w * pr), 1 / Math.max(1, vp.h * pr));
+    }
     updateCadPinsAndLeaders(sim.getState());
   });
 }
@@ -1881,6 +1963,9 @@ const publicApi = {
   getState,
   assignCrew: handleAssignCrew,
   pickSubsystemAtNdc,
+  getGiState: () => ships.getGiState(),
+  setGiIntensity: (v) => ships.setGiIntensity(v),
+  getAutoExposure: () => ({ exposure: currentAutoExposure, adaptedLuma }),
   sim,
   world: ships,
   audio,

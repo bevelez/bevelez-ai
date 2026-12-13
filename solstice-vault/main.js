@@ -29,9 +29,11 @@ const btnLaunch = document.getElementById('btn-launch');
 const btnRestartLap = document.getElementById('btn-restart-lap');
 const btnModeToggle = document.getElementById('btn-mode');
 const btnCamToggle = document.getElementById('btn-cam');
+const btnGiToggle = document.getElementById('btn-gi');
 const btnMuteToggle = document.getElementById('btn-mute');
 const btnHideHud = document.getElementById('btn-hide-hud');
 const btnShowHud = document.getElementById('btn-show-hud');
+const elGiSplitLabels = document.getElementById('gi-split-labels');
 
 const elTimer = document.getElementById('hud-timer');
 const elBest = document.getElementById('hud-best');
@@ -77,22 +79,23 @@ const camera = new THREE.PerspectiveCamera(78, window.innerWidth / window.innerH
 // --- Temple, Planar Mirror Water, Gates & HalfFloat Action-Cam Composer ---
 const temple = createSanctumTemple(renderer, scene, {
   initialMood: 'golden',
-  causticIntensity: 1.32
+  causticIntensity: 0.25
 });
 const water = createPlanarWater(renderer, scene, temple);
-const circuit = createCircuitGateMeshes(scene);
+const circuit = createCircuitGateMeshes(scene, temple);
 const post = createSanctumComposer(renderer, scene, camera, {
-  bloomStrength: 0.24,
-  bloomRadius: 0.36,
-  bloomThreshold: 1.06,
+  bloomStrength: 0.16,
+  bloomRadius: 0.34,
+  bloomThreshold: 1.18,
+  sharpness: 0.84,
   barrel: 0.088,
   chroma: 0.0016,
-  vignette: 0.34
+  vignette: 0.30
 });
 
-// --- Player Micro-Drone, Iridescent Glass Ghost & Audio ---
+// --- Player Micro-Drone (Lit by Live C++ L1 SH Probes), Iridescent Glass Ghost & Audio ---
 const drone = createDroneController(temple.colliders);
-const playerDroneMesh = createMicroDroneMesh(false);
+const playerDroneMesh = createMicroDroneMesh(false, temple);
 scene.add(playerDroneMesh.group);
 
 const ghostDroneMesh = createMicroDroneMesh(true);
@@ -290,11 +293,21 @@ function completeLap() {
   if (finishOverlay) finishOverlay.classList.add('visible');
 }
 
+function syncGiUI() {
+  const mode = temple.getGiMode();
+  post.setGiSplitX(mode.splitX);
+  if (btnGiToggle) btnGiToggle.textContent = mode.label;
+  if (elGiSplitLabels) {
+    elGiSplitLabels.classList.toggle('visible', mode.id === 'split' && !hudHidden);
+  }
+}
+
 function toggleHud(forceState) {
   hudHidden = typeof forceState === 'boolean' ? forceState : !hudHidden;
   hudRoot.classList.toggle('hud-hidden', hudHidden);
   if (btnShowHud) btnShowHud.classList.toggle('visible', hudHidden);
   updateModeCameraUI();
+  syncGiUI();
 }
 
 // --- Input Wiring ---
@@ -330,6 +343,10 @@ window.addEventListener('keydown', (e) => {
     camMode = camMode === 'fpv' ? 'chase' : 'fpv';
     updateModeCameraUI();
     showSplitFlash(camMode === 'fpv' ? 'FPV ACTION LENS' : 'EXTERNAL CHASE CAM', true);
+  } else if (key === 'g') {
+    const nextGi = temple.cycleGiMode();
+    syncGiUI();
+    showSplitFlash(nextGi.short, nextGi.id !== 'direct');
   } else if (key === 'h') {
     toggleHud();
   } else if (key === 'n') {
@@ -403,6 +420,13 @@ if (btnCamToggle) {
   btnCamToggle.addEventListener('click', () => {
     camMode = camMode === 'fpv' ? 'chase' : 'fpv';
     updateModeCameraUI();
+  });
+}
+if (btnGiToggle) {
+  btnGiToggle.addEventListener('click', () => {
+    const nextGi = temple.cycleGiMode();
+    syncGiUI();
+    showSplitFlash(nextGi.short, nextGi.id !== 'direct');
   });
 }
 if (btnMuteToggle) {
@@ -484,6 +508,7 @@ function updateNextGateMarker() {
 }
 
 // --- Resize Handling ---
+const _drawSize = new THREE.Vector2();
 function handleResize() {
   const w = window.innerWidth;
   const h = window.innerHeight;
@@ -491,14 +516,37 @@ function handleResize() {
   camera.updateProjectionMatrix();
   post.resize(w, h);
   water.resize();
+  renderer.getDrawingBufferSize(_drawSize);
+  temple.syncViewportWidth(_drawSize.x);
 }
 window.addEventListener('resize', handleResize);
 
 // Init UI state
 updateBestDisplay();
 updateModeCameraUI();
+syncGiUI();
 ghostDroneMesh.group.visible = false;
 ghostTrailLine.visible = false;
+
+// Expose clean runtime handle for automated verification & inspection
+window.__solstice = {
+  temple,
+  water,
+  drone,
+  camera,
+  playerDroneMesh,
+  post,
+  startRun,
+  setCamMode(next) {
+    camMode = next === 'chase' ? 'chase' : 'fpv';
+    updateModeCameraUI();
+  },
+  readyPromise: Promise.all([
+    temple.assetsReadyPromise,
+    playerDroneMesh.readyPromise,
+    ghostDroneMesh.readyPromise
+  ])
+};
 
 // --- Main Animation Loop ---
 let prevTime = performance.now();
@@ -525,7 +573,7 @@ function animate(now) {
   // Sync player micro-drone 3D mesh
   playerDroneMesh.group.position.copy(drone.position);
   playerDroneMesh.group.quaternion.copy(drone.quaternion);
-  playerDroneMesh.updateVisuals(dt, drone.getThrottle(), elapsed, drone.isSkimming());
+  playerDroneMesh.updateVisuals(dt, drone.getThrottle(), elapsed, drone.isSkimming(), speed);
 
   // 2. Lap Timing, Gate Crossing, Ghost Recording & Ghost Playback
   if (phase === 'racing') {
@@ -637,7 +685,7 @@ function animate(now) {
       chaseCamPos.lerp(_targetPos, Math.min(1, dt * 5.0));
       chaseCamLook.set(0, 1.2, 16.0);
     } else {
-      _targetPos.copy(drone.position).addScaledVector(_fwd, -2.85).addScaledVector(_up, 0.88);
+      _targetPos.copy(drone.position).addScaledVector(_fwd, -2.32).addScaledVector(_up, 0.72);
       if (_targetPos.y < 0.36) _targetPos.y = 0.36;
       chaseCamPos.lerp(_targetPos, Math.min(1, dt * 11.5));
       _targetPos.copy(drone.position).addScaledVector(_fwd, 5.5);

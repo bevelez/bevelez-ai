@@ -1,13 +1,14 @@
 import * as THREE from 'three';
 import {
   getSnowHeight,
+  getTerrainInfo,
   getTrailCenterX,
   getTrailHalfWidth,
   getCreekInfo,
 } from './terrain.js';
 
 // -----------------------------------------------------------------------------
-// Deterministic PRNG for repeatable scenic forest layout
+// Deterministic PRNG for repeatable scenic alpine forest layout
 // -----------------------------------------------------------------------------
 
 function hash11(n) {
@@ -15,345 +16,87 @@ function hash11(n) {
   return x - Math.floor(x);
 }
 
-// -----------------------------------------------------------------------------
-// Procedural Bark Texture (Zero External Assets)
-// -----------------------------------------------------------------------------
-
-function createSpruceBarkTexture() {
-  const w = 128;
-  const h = 128;
-  const data = new Uint8Array(w * h * 4);
-  for (let y = 0; y < h; y++) {
-    for (let x = 0; x < w; x++) {
-      const idx = (y * w + x) * 4;
-      const u = x / w;
-      const v = y / h;
-      const ridge =
-        Math.sin(u * Math.PI * 16.0 + Math.sin(v * Math.PI * 6.0) * 1.4) * 0.5 +
-        0.5;
-      const grain = hash11(x * 13.7 + y * 57.3);
-      const fissure = Math.pow(ridge, 1.8) * 0.72 + grain * 0.28;
-      // Windward frost dusting along one side of the trunk
-      const frost = Math.max(0, Math.sin(u * Math.PI * 2.0)) * 0.28 * grain;
-
-      const r = Math.min(255, Math.round((46 + fissure * 44 + frost * 165)));
-      const g = Math.min(255, Math.round((33 + fissure * 34 + frost * 175)));
-      const b = Math.min(255, Math.round((27 + fissure * 28 + frost * 195)));
-      data[idx] = r;
-      data[idx + 1] = g;
-      data[idx + 2] = b;
-      data[idx + 3] = 255;
-    }
-  }
-  const tex = new THREE.DataTexture(data, w, h, THREE.RGBAFormat);
-  tex.wrapS = THREE.RepeatWrapping;
-  tex.wrapT = THREE.RepeatWrapping;
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.needsUpdate = true;
-  return tex;
-}
-
-function createPineNeedleTexture() {
-  const w = 128;
-  const h = 128;
-  const data = new Uint8Array(w * h * 4);
-  for (let y = 0; y < h; y++) {
-    for (let x = 0; x < w; x++) {
-      const idx = (y * w + x) * 4;
-      const u = x / w;
-      const v = y / h;
-      const needle =
-        Math.sin((u * 26.0 + v * 14.0) * Math.PI) * 0.5 +
-        Math.sin((u * 18.0 - v * 22.0) * Math.PI) * 0.5;
-      const grain = hash11(x * 19.3 + y * 41.7);
-      const shade = 0.72 + 0.24 * (needle * 0.5 + 0.5) + (grain - 0.5) * 0.22;
-      // Subtle frost specks caught on evergreen needles
-      const frost = grain > 0.91 && v > 0.35 ? 0.55 : 0.0;
-      data[idx] = Math.min(255, Math.round((shade * 195) + frost * 215));
-      data[idx + 1] = Math.min(255, Math.round((shade * 225) + frost * 225));
-      data[idx + 2] = Math.min(255, Math.round((shade * 205) + frost * 240));
-      data[idx + 3] = 255;
-    }
-  }
-  const tex = new THREE.DataTexture(data, w, h, THREE.RGBAFormat);
-  tex.wrapS = THREE.RepeatWrapping;
-  tex.wrapT = THREE.RepeatWrapping;
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.needsUpdate = true;
-  return tex;
-}
-
-function createSnowCrustTexture() {
-  const w = 128;
-  const h = 128;
-  const data = new Uint8Array(w * h * 4);
-  for (let y = 0; y < h; y++) {
-    for (let x = 0; x < w; x++) {
-      const idx = (y * w + x) * 4;
-      const u = x / w;
-      const v = y / h;
-      const billow =
-        Math.sin(u * Math.PI * 10.0) * Math.cos(v * Math.PI * 8.0) * 0.08 +
-        (hash11(x * 31.1 + y * 17.9) - 0.5) * 0.09;
-      const lum = Math.max(0.76, Math.min(0.98, 0.9 + billow));
-      data[idx] = Math.round(lum * 242);
-      data[idx + 1] = Math.round(lum * 247);
-      data[idx + 2] = Math.round(lum * 255);
-      data[idx + 3] = 255;
-    }
-  }
-  const tex = new THREE.DataTexture(data, w, h, THREE.RGBAFormat);
-  tex.wrapS = THREE.RepeatWrapping;
-  tex.wrapT = THREE.RepeatWrapping;
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.needsUpdate = true;
-  return tex;
-}
+// Native height of Blender 4.5 alpine_spruce_snow.glb (~11.05m, base Y=0)
+const SPRUCE_NATIVE_HEIGHT = 11.05;
 
 // -----------------------------------------------------------------------------
-// Geometry Merger Helper (Zero External Addons Required)
+// Remap each cupped bough card's UV into a random cell of the 2x2 spruce_bough_atlas.webp
+// Aligns every card's stem (v=1) -> atlas stem and tip (v=0) -> atlas needle tips!
 // -----------------------------------------------------------------------------
 
-function mergeIndexedGeometries(geos) {
-  let totalVerts = 0;
-  let totalIdx = 0;
-  for (const g of geos) {
-    totalVerts += g.attributes.position.count;
-    totalIdx += g.index ? g.index.count : g.attributes.position.count;
+function remapSpruceBoughAtlasUVs(geo) {
+  const posAttr = geo.attributes.position;
+  const uvAttr = geo.attributes.uv;
+  const idxAttr = geo.index;
+  if (!posAttr || !uvAttr || !idxAttr) return geo;
+
+  const vCount = posAttr.count;
+  const parent = new Int32Array(vCount);
+  for (let i = 0; i < vCount; i++) parent[i] = i;
+
+  const find = (a) => {
+    let r = a;
+    while (parent[r] !== r) r = parent[r];
+    while (parent[a] !== r) {
+      const n = parent[a];
+      parent[a] = r;
+      a = n;
+    }
+    return r;
+  };
+  const union = (a, b) => {
+    const ra = find(a);
+    const rb = find(b);
+    if (ra !== rb) parent[rb] = ra;
+  };
+
+  const idx = idxAttr.array;
+  for (let k = 0; k < idx.length; k += 3) {
+    union(idx[k], idx[k + 1]);
+    union(idx[k + 1], idx[k + 2]);
   }
 
-  const positions = new Float32Array(totalVerts * 3);
-  const normals = new Float32Array(totalVerts * 3);
-  const uvs = new Float32Array(totalVerts * 2);
-  const colors = new Float32Array(totalVerts * 3);
-  const indices = new Uint32Array(totalIdx);
-
-  let vOff = 0;
-  let iOff = 0;
-
-  for (const g of geos) {
-    const pos = g.attributes.position.array;
-    const norm = g.attributes.normal.array;
-    const uv = g.attributes.uv ? g.attributes.uv.array : null;
-    const col = g.attributes.color ? g.attributes.color.array : null;
-    const count = g.attributes.position.count;
-
-    positions.set(pos, vOff * 3);
-    normals.set(norm, vOff * 3);
-    if (uv) {
-      uvs.set(uv, vOff * 2);
+  // Assign a deterministic atlas quadrant + optional mirror per connected bough card
+  const compMeta = new Map();
+  let compCounter = 0;
+  for (let i = 0; i < vCount; i++) {
+    const root = find(i);
+    if (!compMeta.has(root)) {
+      const cIdx = compCounter++;
+      const cell = Math.floor(hash11(cIdx * 19.37 + 4.13) * 4.0) & 3;
+      const col = cell & 1; // col=0: horizontal bough (stem left), col=1: vertical bough (stem bottom)
+      const row = (cell >> 1) & 1;
+      const mirror = hash11(cIdx * 37.91 + 1.73) > 0.5;
+      compMeta.set(root, { col, row, mirror });
     }
-    if (col) {
-      colors.set(col, vOff * 3);
+  }
+
+  const pad = 0.014;
+  const span = 0.5 - pad * 2.0;
+
+  for (let i = 0; i < vCount; i++) {
+    const { col, row, mirror } = compMeta.get(find(i));
+    const ou = THREE.MathUtils.clamp(uvAttr.getX(i), 0.0, 1.0);
+    const ov = THREE.MathUtils.clamp(uvAttr.getY(i), 0.0, 1.0);
+    const mu = mirror ? 1.0 - ou : ou;
+
+    let lu, lv;
+    if (col === 1) {
+      // Right-column sprites (top-right, bottom-right): stem at bottom (lv=1), tip at top (lv=0)
+      // Matches card UV directly (ov=1 inner stem -> ov=0 outer tip)
+      lu = mu;
+      lv = ov;
     } else {
-      for (let k = 0; k < count * 3; k++) colors[vOff * 3 + k] = 1.0;
+      // Left-column sprites (top-left, bottom-left): stem at left (lu=0), tip at right (lu=1)
+      // Rotate 90deg so card stem (ov=1) maps to left stem (lu=0) and tip (ov=0) maps to right tip (lu=1)
+      lu = 1.0 - ov;
+      lv = mu;
     }
 
-    if (g.index) {
-      const idxArr = g.index.array;
-      for (let i = 0; i < idxArr.length; i++) {
-        indices[iOff + i] = idxArr[i] + vOff;
-      }
-      iOff += idxArr.length;
-    } else {
-      for (let i = 0; i < count; i++) {
-        indices[iOff + i] = vOff + i;
-      }
-      iOff += count;
-    }
-    vOff += count;
-    g.dispose();
+    uvAttr.setXY(i, col * 0.5 + pad + lu * span, row * 0.5 + pad + lv * span);
   }
-
-  const out = new THREE.BufferGeometry();
-  out.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-  out.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
-  out.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
-  out.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-  out.setIndex(new THREE.BufferAttribute(indices, 1));
-  return out;
-}
-
-// -----------------------------------------------------------------------------
-// Sculptural Shaggy Multi-Tier Snow-Laden Alpine Spruce/Pine Geometries
-// Normalized to height = 1.0 (base at y = 0, spire tip at y = 1.04)
-// -----------------------------------------------------------------------------
-
-function buildScallopedBoughWhorl({
-  yTop,
-  yBottom,
-  radius,
-  lobes,
-  phase,
-  droop,
-  isSnowCap,
-}) {
-  const radSegs = 28;
-  const rings = isSnowCap ? 3 : 4;
-  const positions = [];
-  const uvs = [];
-  const colors = [];
-  const indices = [];
-
-  const innerColor = isSnowCap
-    ? new THREE.Color(0xcbd9ec)
-    : new THREE.Color(0x0b1d14);
-  const midColor = isSnowCap
-    ? new THREE.Color(0xe1ebf6)
-    : new THREE.Color(0x183d29);
-  const tipColor = isSnowCap
-    ? new THREE.Color(0xb6cce4)
-    : new THREE.Color(0x25563b);
-  const underColor = isSnowCap
-    ? new THREE.Color(0x7d9cc2)
-    : new THREE.Color(0x08150f);
-
-  const tmpCol = new THREE.Color();
-
-  for (let r = 0; r <= rings; r++) {
-    const rt = r / rings;
-    for (let s = 0; s <= radSegs; s++) {
-      const st = s / radSegs;
-      const a = st * Math.PI * 2.0;
-
-      // Asymmetric shaggy alpine spruce branch fingers (breaks horizontal striping!)
-      const primaryLobe = Math.cos(a * lobes + phase);
-      const asymLobe = Math.sin(a * (lobes - 2) - phase * 1.7) * 0.55;
-      const frondSpray = Math.cos(a * (lobes * 2 + 1) + phase * 2.3) * 0.32;
-      const lobeWave = primaryLobe * 0.34 + asymLobe * 0.16 + frondSpray * 0.08;
-      const branchFactor = Math.max(0.46, 1.0 + lobeWave);
-
-      // Individual branch vertical sag + organic snow pocket breakup
-      const sag = droop * (0.45 + 0.72 * Math.max(0.0, primaryLobe * 0.65 + 0.35));
-      const snowPocket = THREE.MathUtils.clamp(0.76 + primaryLobe * 0.24 + asymLobe * 0.14, 0.42, 1.02);
-
-      let rad = 0;
-      let y = yTop;
-
-      if (isSnowCap) {
-        // Thick organic pillowed snow mounds hugging individual spruce branch sprays
-        if (r === 0) {
-          rad = radius * 0.035;
-          y = yTop + 0.024;
-          tmpCol.copy(innerColor);
-        } else if (r === 1) {
-          rad = radius * 0.54 * branchFactor * snowPocket;
-          y =
-            THREE.MathUtils.lerp(yTop + 0.016, yBottom + 0.05, 0.44) +
-            0.022 * Math.max(0, primaryLobe);
-          tmpCol.copy(midColor);
-        } else if (r === 2) {
-          rad = radius * 0.90 * branchFactor * snowPocket;
-          y = yBottom + 0.034 - sag * 0.95;
-          tmpCol.copy(tipColor);
-        } else {
-          rad = radius * 0.78 * branchFactor * snowPocket;
-          y = yBottom + 0.008 - sag * 1.02;
-          tmpCol.copy(underColor);
-        }
-      } else {
-        // Deep shaggy evergreen needle fronds projecting outward beneath the snow pillows
-        if (r === 0) {
-          rad = radius * 0.03;
-          y = yTop;
-          tmpCol.copy(innerColor);
-        } else if (r === 1) {
-          rad = radius * 0.58 * branchFactor;
-          y = THREE.MathUtils.lerp(yTop, yBottom + 0.022, 0.48);
-          tmpCol.copy(midColor);
-        } else if (r === 2) {
-          rad = radius * 1.07 * branchFactor;
-          y = yBottom - sag * 1.08 + frondSpray * 0.014;
-          tmpCol.copy(tipColor);
-        } else if (r === 3) {
-          rad = radius * 0.72 * branchFactor;
-          y = yBottom - sag * 0.55 - 0.018;
-          tmpCol.copy(underColor);
-        } else {
-          rad = radius * 0.14;
-          y = yBottom + 0.02;
-          tmpCol.copy(underColor);
-        }
-      }
-
-      positions.push(Math.cos(a) * rad, y, Math.sin(a) * rad);
-      uvs.push(st * 4.0, rt * 2.0);
-      colors.push(tmpCol.r, tmpCol.g, tmpCol.b);
-    }
-  }
-
-  const rowLen = radSegs + 1;
-  for (let r = 0; r < rings; r++) {
-    for (let s = 0; s < radSegs; s++) {
-      const a = r * rowLen + s;
-      const b = a + 1;
-      const c = a + rowLen;
-      const d = c + 1;
-      indices.push(a, b, c);
-      indices.push(b, d, c);
-    }
-  }
-
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
-  geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
-  geo.setIndex(indices);
-  geo.computeVertexNormals();
+  uvAttr.needsUpdate = true;
   return geo;
-}
-
-function buildAlpinePineGeometries() {
-  // 1) Tapered Spruce Trunk (sunk slightly below 0 so roots anchor cleanly on steep slopes)
-  const trunkGeo = new THREE.CylinderGeometry(0.018, 0.068, 0.96, 7, 5, false);
-  trunkGeo.translate(0, 0.42, 0);
-  const tPos = trunkGeo.attributes.position;
-  for (let i = 0; i < tPos.count; i++) {
-    const y = tPos.getY(i);
-    // Subtle organic trunk flare at base & slight alpine wind bend near crown
-    const flare = y < 0.08 ? 1.0 + (0.08 - y) * 3.8 : 1.0;
-    const lean = Math.max(0, y - 0.25) * 0.016;
-    tPos.setX(i, tPos.getX(i) * flare + lean);
-    tPos.setZ(i, tPos.getZ(i) * flare);
-  }
-  trunkGeo.computeVertexNormals();
-
-  // 2) 7 Multi-Tier Scalloped Boughs + Matching Draped Snow-Caps
-  const tiers = [
-    { yTop: 0.34, yBottom: 0.14, radius: 0.34, lobes: 9, phase: 0.2, droop: 0.048 },
-    { yTop: 0.47, yBottom: 0.26, radius: 0.30, lobes: 8, phase: 1.1, droop: 0.044 },
-    { yTop: 0.60, yBottom: 0.39, radius: 0.255, lobes: 8, phase: 2.3, droop: 0.040 },
-    { yTop: 0.72, yBottom: 0.52, radius: 0.21, lobes: 7, phase: 0.6, droop: 0.036 },
-    { yTop: 0.83, yBottom: 0.65, radius: 0.165, lobes: 7, phase: 1.9, droop: 0.030 },
-    { yTop: 0.93, yBottom: 0.77, radius: 0.118, lobes: 6, phase: 3.0, droop: 0.024 },
-    { yTop: 1.02, yBottom: 0.88, radius: 0.072, lobes: 5, phase: 0.9, droop: 0.018 },
-  ];
-
-  const boughParts = [];
-  const snowParts = [];
-
-  for (const t of tiers) {
-    boughParts.push(buildScallopedBoughWhorl({ ...t, isSnowCap: false }));
-    snowParts.push(buildScallopedBoughWhorl({ ...t, isSnowCap: true }));
-  }
-
-  // Sculptural snow spire crown cap
-  const crownGeo = new THREE.ConeGeometry(0.046, 0.11, 7, 1);
-  crownGeo.translate(0, 1.015, 0);
-  const crownColors = new Float32Array(crownGeo.attributes.position.count * 3);
-  for (let i = 0; i < crownGeo.attributes.position.count; i++) {
-    crownColors[i * 3] = 0.84;
-    crownColors[i * 3 + 1] = 0.89;
-    crownColors[i * 3 + 2] = 0.95;
-  }
-  crownGeo.setAttribute('color', new THREE.BufferAttribute(crownColors, 3));
-  crownGeo.computeVertexNormals();
-  snowParts.push(crownGeo);
-
-  const boughGeo = mergeIndexedGeometries(boughParts);
-  const snowCapGeo = mergeIndexedGeometries(snowParts);
-
-  return { trunkGeo, boughGeo, snowCapGeo };
 }
 
 // -----------------------------------------------------------------------------
@@ -361,33 +104,32 @@ function buildAlpinePineGeometries() {
 // -----------------------------------------------------------------------------
 
 function buildSnowGraniteBoulderGeo() {
-  const geo = new THREE.IcosahedronGeometry(1.0, 2);
+  const geo = new THREE.IcosahedronGeometry(1.0, 3);
   const pos = geo.attributes.position;
   const v = new THREE.Vector3();
 
   for (let i = 0; i < pos.count; i++) {
     v.fromBufferAttribute(pos, i);
-    // Faceted alpine granite displacement
     const d1 = Math.sin(v.x * 3.1 + v.z * 2.4) * Math.cos(v.y * 2.7);
     const d2 = Math.sin(v.y * 5.2 - v.x * 4.1) * 0.5;
-    const scale = 0.84 + d1 * 0.16 + d2 * 0.08;
+    const d3 = Math.cos(v.z * 7.8 + v.y * 6.3) * 0.22;
+    const scale = 0.84 + d1 * 0.14 + d2 * 0.07 + d3 * 0.04;
     v.multiplyScalar(scale);
-    v.y *= 0.68; // Naturally broad grounded boulder silhouette
+    v.y *= 0.62;
     pos.setXYZ(i, v.x, v.y, v.z);
   }
   geo.computeVertexNormals();
 
-  // Vertex-colored slope-based snow dusting over dark wet alpine granite
   const norm = geo.attributes.normal;
   const colors = new Float32Array(pos.count * 3);
-  const rockCol = new THREE.Color(0x2e3540);
-  const snowCol = new THREE.Color(0xd5e1ef);
+  const rockCol = new THREE.Color(0x4a5564);
+  const snowCol = new THREE.Color(0xdbe6f4);
   const tmp = new THREE.Color();
 
   for (let i = 0; i < pos.count; i++) {
     const ny = norm.getY(i);
     const py = pos.getY(i);
-    const snowMask = THREE.MathUtils.smoothstep(ny + py * 0.25, 0.26, 0.62);
+    const snowMask = THREE.MathUtils.smoothstep(ny + py * 0.22, 0.18, 0.54);
     tmp.lerpColors(rockCol, snowCol, snowMask);
     colors[i * 3] = tmp.r;
     colors[i * 3 + 1] = tmp.g;
@@ -398,27 +140,40 @@ function buildSnowGraniteBoulderGeo() {
 }
 
 function buildFallenSnowLogGeo() {
-  const geo = new THREE.CylinderGeometry(0.22, 0.34, 4.6, 8, 6);
+  // Organic snow-buried fallen spruce trunk with naturally tapered root/broken ends (no flat cylinder caps!)
+  const geo = new THREE.CylinderGeometry(0.18, 0.30, 4.4, 16, 12, false);
   geo.rotateZ(Math.PI / 2);
   const pos = geo.attributes.position;
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i);
     const y = pos.getY(i);
     const z = pos.getZ(i);
-    const bend = Math.sin(x * 0.7) * 0.08;
-    const snowPuff = y > 0.08 ? 0.065 * Math.min(1.0, y * 4.0) : 0.0;
-    pos.setXYZ(i, x, y + bend + snowPuff, z);
+    const t = Math.abs(x) / 2.2; // 0 at center, 1 at ends
+    // Taper & organically splinter both ends into the snowbank
+    const endPinch = t > 0.72 ? 1.0 - THREE.MathUtils.smoothstep(t, 0.72, 1.0) * 0.72 : 1.0;
+    const barkFlute = 1.0 + Math.sin(Math.atan2(z, y) * 5.0 + x * 1.8) * 0.07;
+    const bend = Math.sin(x * 0.65) * 0.07 - t * t * 0.16;
+    const ny = y * endPinch * barkFlute;
+    const nz = z * endPinch * barkFlute;
+    const snowPuff = ny > 0.04 ? 0.055 * Math.min(1.0, ny * 4.5) : 0.0;
+    pos.setXYZ(i, x, ny + bend + snowPuff, nz);
   }
   geo.computeVertexNormals();
 
+  const lUv = geo.attributes.uv;
+  for (let i = 0; i < lUv.count; i++) {
+    lUv.setXY(i, lUv.getX(i) * 1.6, lUv.getY(i) * 3.8);
+  }
+  lUv.needsUpdate = true;
+
   const norm = geo.attributes.normal;
   const colors = new Float32Array(pos.count * 3);
-  const barkCol = new THREE.Color(0x3a2a20);
-  const snowCol = new THREE.Color(0xd4e0ee);
+  const barkCol = new THREE.Color(0xefe9e2);
+  const snowCol = new THREE.Color(0xdde8f5);
   const tmp = new THREE.Color();
   for (let i = 0; i < pos.count; i++) {
     const ny = norm.getY(i);
-    const snowMask = THREE.MathUtils.smoothstep(ny, 0.32, 0.72);
+    const snowMask = THREE.MathUtils.smoothstep(ny, 0.30, 0.70);
     tmp.lerpColors(barkCol, snowCol, snowMask);
     colors[i * 3] = tmp.r;
     colors[i * 3 + 1] = tmp.g;
@@ -429,15 +184,43 @@ function buildFallenSnowLogGeo() {
 }
 
 // -----------------------------------------------------------------------------
-// Custom Vertex-Shader Gusting Blizzard Wind Sway + Localized Tree-Slalom Shake
+// Custom Vertex-Shader Blizzard Wind Sway + Localized Tree-Slalom Shake
+// Normalized to alpine_spruce_snow.glb's native 11.05m height!
 // -----------------------------------------------------------------------------
 
-function attachWindSwayShader(material, sharedUniforms, cacheKey) {
+function attachAlpineWindSway(
+  material,
+  sharedUniforms,
+  { cacheKey, isBough = false, isBark = false, barkUniforms = null }
+) {
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uTime = sharedUniforms.uTime;
     shader.uniforms.uWindStrength = sharedUniforms.uWindStrength;
     shader.uniforms.uWindDir = sharedUniforms.uWindDir;
     shader.uniforms.uShakeEvents = sharedUniforms.uShakeEvents;
+    if (barkUniforms) {
+      shader.uniforms.uFrostAmount = barkUniforms.uFrostAmount;
+    }
+
+    const extraVertVars = isBark
+      ? 'varying vec3 vWpWorldN;'
+      : isBough
+      ? 'varying float vBoughH;'
+      : '';
+
+    const extraVertAssign = isBark
+      ? `
+        {
+          vec3 wn = objectNormal;
+          #ifdef USE_INSTANCING
+            wn = mat3(instanceMatrix) * wn;
+          #endif
+          vWpWorldN = normalize(mat3(modelMatrix) * wn);
+        }
+      `
+      : isBough
+      ? 'vBoughH = clamp(position.y / 11.05, 0.0, 1.0);'
+      : '';
 
     shader.vertexShader = shader.vertexShader
       .replace(
@@ -448,6 +231,120 @@ function attachWindSwayShader(material, sharedUniforms, cacheKey) {
         uniform float uWindStrength;
         uniform vec2 uWindDir;
         uniform vec4 uShakeEvents[4];
+        ${extraVertVars}
+        `
+      )
+      .replace(
+        '#include <begin_vertex>',
+        /* glsl */ `
+        #include <begin_vertex>
+        ${extraVertAssign}
+        {
+          vec3 instOrigin = vec3(0.0);
+          #ifdef USE_INSTANCING
+            instOrigin = vec3(instanceMatrix[3][0], instanceMatrix[3][1], instanceMatrix[3][2]);
+          #endif
+
+          // Cantilever bend normalized cleanly to 11.05m GLB spruce height
+          float hNorm = clamp(transformed.y / ${SPRUCE_NATIVE_HEIGHT.toFixed(2)}, 0.0, 1.08);
+          float hFlex = pow(hNorm, 1.75);
+          float phase = instOrigin.x * 0.085 + instOrigin.z * 0.062;
+          float gust = sin(uTime * 1.72 + phase) * 0.65 +
+                       sin(uTime * 3.35 - instOrigin.x * 0.14 + instOrigin.z * 0.11) * 0.35;
+          float leanBias = 0.22 + 0.52 * uWindStrength;
+          float swayAmp = (leanBias + gust * (0.28 + 0.58 * uWindStrength)) * 0.58 * hFlex;
+
+          transformed.x += uWindDir.x * swayAmp;
+          transformed.z += uWindDir.y * swayAmp;
+
+          // Subtle bough-tip flutter on outer spruce needles
+          ${
+            isBough
+              ? `
+          float radial = length(transformed.xz);
+          float flutter = sin(uTime * 4.8 + phase * 3.1 + transformed.y * 1.7) * 0.045 * (0.35 + uWindStrength) * clamp(radial * 0.45, 0.0, 1.0);
+          transformed.y += flutter;
+          `
+              : ''
+          }
+
+          // Localized high-frequency Tree-Slalom recoil shake when the sled threads close!
+          for (int k = 0; k < 4; k++) {
+            float imp = uShakeEvents[k].w;
+            if (imp > 0.005) {
+              vec2 d = instOrigin.xz - uShakeEvents[k].xz;
+              if (dot(d, d) < 6.0) {
+                float shudder = sin(uTime * 28.0 + phase * 5.0) * imp * 0.56 * hFlex;
+                transformed.x += shudder;
+                transformed.z += cos(uTime * 24.0 + phase) * imp * 0.48 * hFlex;
+              }
+            }
+          }
+        }
+        `
+      );
+
+    if (isBark && barkUniforms) {
+      shader.fragmentShader = shader.fragmentShader
+        .replace(
+          '#include <common>',
+          /* glsl */ `
+          #include <common>
+          uniform float uFrostAmount;
+          varying vec3 vWpWorldN;
+          `
+        )
+        .replace(
+          '#include <map_fragment>',
+          /* glsl */ `
+          #include <map_fragment>
+          {
+            vec3 wn = normalize(vWpWorldN);
+            float windward = clamp(dot(wn, normalize(vec3(0.52, 0.62, 0.32))), 0.0, 1.0);
+            float rime = smoothstep(0.38, 0.92, windward) * (0.12 + 0.26 * uFrostAmount);
+            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.76, 0.84, 0.94), clamp(rime, 0.0, 0.38));
+          }
+          `
+        );
+    } else if (isBough) {
+      // Gentle vertical crown AO & subtle alpenglow needle subsurface bounce so boughs feel lush & 3D
+      shader.fragmentShader = shader.fragmentShader
+        .replace(
+          '#include <common>',
+          /* glsl */ `
+          #include <common>
+          varying float vBoughH;
+          `
+        )
+        .replace(
+          '#include <map_fragment>',
+          /* glsl */ `
+          #include <map_fragment>
+          {
+            // Keep lower understory subtly deeper & upper sunlit crown crisp
+            float crownAO = mix(0.84, 1.06, smoothstep(0.05, 0.82, vBoughH));
+            diffuseColor.rgb *= crownAO;
+          }
+          `
+        );
+    }
+  };
+  material.customProgramCacheKey = () => cacheKey;
+}
+
+// -----------------------------------------------------------------------------
+// Fallen Snow-Blanketed Timber Log Shader (Real Bark PBR + Deep Top Snow Pillow)
+// -----------------------------------------------------------------------------
+
+function attachFallenLogSnowShader(material, barkUniforms) {
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.uFrostAmount = barkUniforms.uFrostAmount;
+    shader.vertexShader = shader.vertexShader
+      .replace(
+        '#include <common>',
+        /* glsl */ `
+        #include <common>
+        varying vec3 vLogWorldN;
         `
       )
       .replace(
@@ -455,50 +352,62 @@ function attachWindSwayShader(material, sharedUniforms, cacheKey) {
         /* glsl */ `
         #include <begin_vertex>
         {
-          vec3 instOrigin = vec3(0.0);
+          vec3 wn = objectNormal;
           #ifdef USE_INSTANCING
-            instOrigin = vec3(instanceMatrix[3][0], instanceMatrix[3][1], instanceMatrix[3][2]);
+            wn = mat3(instanceMatrix) * wn;
           #endif
+          vLogWorldN = normalize(mat3(modelMatrix) * wn);
+        }
+        `
+      );
 
-          // Smooth quadratic cantilever tree bend from root (0) to crown (1)
-          float hFlex = pow(clamp(transformed.y, 0.0, 1.05), 1.78);
-          float phase = instOrigin.x * 0.085 + instOrigin.z * 0.062;
-          float gust = sin(uTime * 1.75 + phase) * 0.65 +
-                       sin(uTime * 3.45 - instOrigin.x * 0.14 + instOrigin.z * 0.11) * 0.35;
-          float leanBias = 0.25 + 0.55 * uWindStrength;
-          float swayAmp = (leanBias + gust * (0.28 + 0.58 * uWindStrength)) * 0.068 * hFlex;
-
-          transformed.x += uWindDir.x * swayAmp;
-          transformed.z += uWindDir.y * swayAmp;
-
-          // Localized high-frequency Tree-Slalom recoil shake when the sled threads close!
-          for (int k = 0; k < 4; k++) {
-            float imp = uShakeEvents[k].w;
-            if (imp > 0.005) {
-              vec2 d = instOrigin.xz - uShakeEvents[k].xz;
-              if (dot(d, d) < 5.5) {
-                float shudder = sin(uTime * 28.0 + phase * 5.0) * imp * 0.065 * hFlex;
-                transformed.x += shudder;
-                transformed.z += cos(uTime * 24.0 + phase) * imp * 0.055 * hFlex;
-              }
-            }
-          }
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        '#include <common>',
+        /* glsl */ `
+        #include <common>
+        uniform float uFrostAmount;
+        varying vec3 vLogWorldN;
+        `
+      )
+      .replace(
+        '#include <map_fragment>',
+        /* glsl */ `
+        #include <map_fragment>
+        {
+          vec3 wn = normalize(vLogWorldN);
+          float topSnow = smoothstep(0.32, 0.72, wn.y);
+          float rime = smoothstep(0.35, 0.90, clamp(dot(wn, normalize(vec3(0.55, 0.55, 0.35))), 0.0, 1.0)) * (0.14 + 0.22 * uFrostAmount);
+          vec3 snowCap = vec3(0.76, 0.83, 0.92);
+          diffuseColor.rgb = mix(diffuseColor.rgb * 1.10, snowCap, clamp(topSnow * 0.88 + rime * 0.45, 0.0, 0.92));
+        }
+        `
+      )
+      .replace(
+        '#include <roughnessmap_fragment>',
+        /* glsl */ `
+        #include <roughnessmap_fragment>
+        {
+          float topSnowR = smoothstep(0.32, 0.72, normalize(vLogWorldN).y);
+          roughnessFactor = mix(roughnessFactor, 0.54, topSnowR * 0.85);
         }
         `
       );
   };
-  material.customProgramCacheKey = () => cacheKey;
+  material.customProgramCacheKey = () => 'whitepine-log-pbr-snow-v2';
 }
 
 // -----------------------------------------------------------------------------
-// Streaming Alpine Pine Forest System (< 6 InstancedMesh Draw Calls Total!)
+// Streaming Sculpted Blender 4.5 Alpine Spruce Forest System
+// Only 3 InstancedMesh Draw Calls for 312 Full 8.8K-tri Snow-Laden Spruces!
 // -----------------------------------------------------------------------------
 
 export class AlpineForestSystem {
-  constructor(scene) {
+  constructor(scene, assets = null) {
     this.scene = scene;
+    this.assets = assets;
 
-    // Shared wind + near-miss shake uniforms across trunk, boughs & snow-caps
+    // Shared wind + near-miss shake uniforms across bark, bough cards & snow caps
     this.windUniforms = {
       uTime: { value: 0 },
       uWindStrength: { value: 0.45 },
@@ -514,94 +423,72 @@ export class AlpineForestSystem {
     };
     this._shakeCursor = 0;
 
-    // Build zero-Blender geometries
-    const { trunkGeo, boughGeo, snowCapGeo } = buildAlpinePineGeometries();
+    this.barkUniforms = {
+      uFrostAmount: { value: 0.45 },
+    };
+
+    // Slice streaming configuration: 52 slices * 4.8m = 250m rolling alpine forest corridor!
+    this.sliceStep = 4.8;
+    this.numSlices = 52;
+    this.treesPerSlice = 6;
+    this.bouldersPerSlice = 1;
+
+    this.maxTrees = this.numSlices * this.treesPerSlice; // 312 lush sculpted Blender spruces!
+    this.maxBoulders = this.numSlices * this.bouldersPerSlice; // 52 granite boulders
+    this.maxLogs = 26; // 1 fallen snow log every 2nd slice
+
+    // InstancedMesh handles for sculpted spruce parts (populated once alpine_spruce_snow.glb loads)
+    this.trunkMesh = null;
+    this.boughMesh = null;
+    this.snowCapMesh = null;
+    this._glbLoaded = false;
+
+    // Pre-stored instance matrices & per-instance tint colors (applied immediately & on GLB attach)
+    this._treeMatrices = new Array(this.maxTrees);
+    this._boughColors = new Array(this.maxTrees);
+    this._snowColors = new Array(this.maxTrees);
+    this._hiddenMat = new THREE.Matrix4().makeScale(0, 0, 0);
+    for (let i = 0; i < this.maxTrees; i++) {
+      this._treeMatrices[i] = this._hiddenMat.clone();
+      this._boughColors[i] = new THREE.Color(0xffffff);
+      this._snowColors[i] = new THREE.Color(0xffffff);
+    }
+
+    // Snow-Dusted Granite Boulders & Fallen Snow-Blanketed Timber Logs
     const boulderGeo = buildSnowGraniteBoulderGeo();
     const logGeo = buildFallenSnowLogGeo();
 
-    const barkTex = createSpruceBarkTexture();
-    const needleTex = createPineNeedleTexture();
-    const snowCrustTex = createSnowCrustTexture();
-
-    // Materials (calibrated below HDR bloom threshold so sunlit pine snow stays crisp & sculptural)
-    const trunkMat = new THREE.MeshStandardMaterial({
-      map: barkTex,
-      roughness: 0.92,
-      metalness: 0.02,
-      envMapIntensity: 0.4,
-    });
-    attachWindSwayShader(trunkMat, this.windUniforms, 'whitepine-trunk-sway-v1');
-
-    const boughMat = new THREE.MeshStandardMaterial({
-      map: needleTex,
-      vertexColors: true,
-      roughness: 0.88,
-      metalness: 0.01,
-      envMapIntensity: 0.35,
-    });
-    attachWindSwayShader(boughMat, this.windUniforms, 'whitepine-bough-sway-v1');
-
-    const snowCapMat = new THREE.MeshStandardMaterial({
-      map: snowCrustTex,
-      vertexColors: true,
-      roughness: 0.72,
-      metalness: 0.02,
-      envMapIntensity: 0.5,
-    });
-    attachWindSwayShader(snowCapMat, this.windUniforms, 'whitepine-snowcap-sway-v1');
-
     const boulderMat = new THREE.MeshStandardMaterial({
       vertexColors: true,
-      roughness: 0.84,
-      metalness: 0.05,
-      envMapIntensity: 0.48,
+      normalMap: assets?.textures?.snowCap?.normal || null,
+      normalScale: new THREE.Vector2(0.55, 0.55),
+      roughness: 0.82,
+      metalness: 0.04,
+      envMapIntensity: 0.52,
     });
 
     const logMat = new THREE.MeshStandardMaterial({
+      map: assets?.textures?.bark?.albedo || null,
+      normalMap: assets?.textures?.bark?.normal || null,
+      normalScale: new THREE.Vector2(1.15, 1.15),
+      roughnessMap: assets?.textures?.bark?.rough || null,
       vertexColors: true,
-      roughness: 0.88,
+      roughness: 0.90,
       metalness: 0.02,
-      envMapIntensity: 0.4,
+      envMapIntensity: 0.48,
     });
+    attachFallenLogSnowShader(logMat, this.barkUniforms);
 
-    // Slice streaming configuration: 58 slices * 4.4m = 255m rolling forest corridor!
-    this.sliceStep = 4.4;
-    this.numSlices = 58;
-    this.treesPerSlice = 8;
-    this.bouldersPerSlice = 1;
-
-    this.maxTrees = this.numSlices * this.treesPerSlice; // 464 dense alpine pines!
-    this.maxBoulders = this.numSlices * this.bouldersPerSlice; // 58 granite boulders
-    this.maxLogs = 29; // 1 fallen snow log every 2nd slice
-
-    this.trunkMesh = new THREE.InstancedMesh(trunkGeo, trunkMat, this.maxTrees);
-    this.boughMesh = new THREE.InstancedMesh(boughGeo, boughMat, this.maxTrees);
-    this.snowCapMesh = new THREE.InstancedMesh(snowCapGeo, snowCapMat, this.maxTrees);
     this.boulderMesh = new THREE.InstancedMesh(boulderGeo, boulderMat, this.maxBoulders);
     this.logMesh = new THREE.InstancedMesh(logGeo, logMat, this.maxLogs);
-
-    // Shadow setup: boughs & snow-caps cast crisp blue alpine forest shadows onto the snow!
-    this.trunkMesh.castShadow = true;
-    this.trunkMesh.receiveShadow = true;
-    this.boughMesh.castShadow = true;
-    this.boughMesh.receiveShadow = true;
-    this.snowCapMesh.castShadow = false; // bough already casts the full silhouette shadow
-    this.snowCapMesh.receiveShadow = true;
     this.boulderMesh.castShadow = true;
     this.boulderMesh.receiveShadow = true;
     this.logMesh.castShadow = true;
     this.logMesh.receiveShadow = true;
-
-    for (const m of [
-      this.trunkMesh,
-      this.boughMesh,
-      this.snowCapMesh,
-      this.boulderMesh,
-      this.logMesh,
-    ]) {
-      m.frustumCulled = false;
-      scene.add(m);
-    }
+    this.boulderMesh.frustumCulled = false;
+    this.logMesh.frustumCulled = false;
+    scene.add(this.boulderMesh);
+    scene.add(this.logMesh);
 
     // Active collision & slalom metadata
     this.trees = new Array(this.maxTrees);
@@ -611,8 +498,8 @@ export class AlpineForestSystem {
         x: 0,
         y: 0,
         z: 0,
-        trunkR: 0.45,
-        height: 11,
+        trunkR: 0.46,
+        height: 12,
         nearMissed: false,
         sliceKey: null,
       };
@@ -625,19 +512,165 @@ export class AlpineForestSystem {
 
     this._sliceKeys = new Array(this.numSlices).fill(null);
     this._dummy = new THREE.Object3D();
-    this._hiddenMat = new THREE.Matrix4().makeScale(0, 0, 0);
 
     this.populateAround(0);
+
+    // Load Blender 4.5 alpine_spruce_snow.glb and build 3 InstancedMeshes (bark, bough cards, snow caps)
+    if (assets?.models?.spruce) {
+      assets.models.spruce.then((gltf) => {
+        if (gltf?.scene) this._attachSpruceGLB(gltf.scene);
+      });
+    }
+  }
+
+  _attachSpruceGLB(gltfScene) {
+    gltfScene.updateMatrixWorld(true);
+    let barkGeo = null;
+    let boughGeo = null;
+    let snowCapGeo = null;
+
+    gltfScene.traverse((child) => {
+      if (!child.isMesh || !child.geometry) return;
+      const mName = (child.material?.name || '').toLowerCase();
+      const g = child.geometry.clone();
+      g.applyMatrix4(child.matrixWorld);
+      if (mName === 'spruce_bark') {
+        barkGeo = g;
+      } else if (mName === 'spruce_bough_cards') {
+        boughGeo = remapSpruceBoughAtlasUVs(g);
+      } else if (mName === 'snow_cap') {
+        snowCapGeo = g;
+      }
+    });
+
+    if (!barkGeo || !boughGeo || !snowCapGeo) {
+      console.warn('[Whitepine v2] alpine_spruce_snow.glb missing expected material primitives');
+      return;
+    }
+
+    const tex = this.assets.textures;
+
+    // 1) Sculpted Alpine Spruce Bark + Real Normal & Roughness PBR
+    const trunkMat = new THREE.MeshStandardMaterial({
+      name: 'spruce_bark',
+      map: tex.bark.albedo,
+      normalMap: tex.bark.normal,
+      normalScale: new THREE.Vector2(1.25, 1.25),
+      roughnessMap: tex.bark.rough,
+      color: new THREE.Color(0xe6dfd8),
+      roughness: 0.92,
+      metalness: 0.0,
+      envMapIntensity: 0.45,
+    });
+    attachAlpineWindSway(trunkMat, this.windUniforms, {
+      cacheKey: 'wp-v2-spruce-bark-sway',
+      isBark: true,
+      barkUniforms: this.barkUniforms,
+    });
+
+    // 2) 474 Cupped Bough Cards bound to 2x2 Halo-Free RGBA Cutout spruce_bough_atlas.webp!
+    const boughMat = new THREE.MeshStandardMaterial({
+      name: 'spruce_bough_cards',
+      map: tex.bough.albedo,
+      normalMap: tex.bough.normal,
+      normalScale: new THREE.Vector2(0.85, 0.85),
+      roughnessMap: tex.bough.rough,
+      color: new THREE.Color(0xf4faf6),
+      roughness: 0.70,
+      metalness: 0.0,
+      alphaTest: 0.35,
+      transparent: false,
+      side: THREE.DoubleSide,
+      envMapIntensity: 0.68,
+    });
+    attachAlpineWindSway(boughMat, this.windUniforms, {
+      cacheKey: 'wp-v2-spruce-bough-sway',
+      isBough: true,
+    });
+
+    // Matching alpha-tested swaying shadow depth material so pine boughs cast crisp feathery needle shadows!
+    const boughDepthMat = new THREE.MeshDepthMaterial({
+      depthPacking: THREE.RGBADepthPacking,
+      map: tex.bough.albedo,
+      alphaTest: 0.35,
+      side: THREE.DoubleSide,
+    });
+    attachAlpineWindSway(boughDepthMat, this.windUniforms, {
+      cacheKey: 'wp-v2-spruce-bough-depth-sway',
+      isBough: false,
+    });
+
+    // 3) Sculpted Heavy Snow Pillows draped over upper boughs (packed snow PBR!)
+    const snowCapMat = new THREE.MeshStandardMaterial({
+      name: 'snow_cap',
+      map: tex.snowCap.albedo,
+      normalMap: tex.snowCap.normal,
+      normalScale: new THREE.Vector2(0.70, 0.70),
+      roughnessMap: tex.snowCap.rough,
+      color: new THREE.Color(0xdce6f4),
+      roughness: 0.58,
+      metalness: 0.02,
+      envMapIntensity: 0.65,
+    });
+    attachAlpineWindSway(snowCapMat, this.windUniforms, {
+      cacheKey: 'wp-v2-spruce-snowcap-sway',
+    });
+
+    this.trunkMesh = new THREE.InstancedMesh(barkGeo, trunkMat, this.maxTrees);
+    this.boughMesh = new THREE.InstancedMesh(boughGeo, boughMat, this.maxTrees);
+    this.snowCapMesh = new THREE.InstancedMesh(snowCapGeo, snowCapMat, this.maxTrees);
+
+    this.trunkMesh.castShadow = true;
+    this.trunkMesh.receiveShadow = true;
+    this.boughMesh.castShadow = true;
+    this.boughMesh.receiveShadow = true;
+    this.boughMesh.customDepthMaterial = boughDepthMat;
+    this.snowCapMesh.castShadow = false; // bough + bark already cast complete spruce shadow silhouette
+    this.snowCapMesh.receiveShadow = true;
+
+    for (const m of [this.trunkMesh, this.boughMesh, this.snowCapMesh]) {
+      m.frustumCulled = false;
+      this.scene.add(m);
+    }
+
+    // Sync all pre-populated matrices & per-tree organic color tints immediately
+    for (let i = 0; i < this.maxTrees; i++) {
+      const mat = this._treeMatrices[i];
+      this.trunkMesh.setMatrixAt(i, mat);
+      this.boughMesh.setMatrixAt(i, mat);
+      this.snowCapMesh.setMatrixAt(i, mat);
+      this.boughMesh.setColorAt(i, this._boughColors[i]);
+      this.snowCapMesh.setColorAt(i, this._snowColors[i]);
+    }
+    this._markDirty();
+    this._glbLoaded = true;
+  }
+
+  isLoaded() {
+    return this._glbLoaded;
+  }
+
+  _setTreeInstance(idx, matrix, boughTint, snowTint) {
+    this._treeMatrices[idx].copy(matrix);
+    if (boughTint) this._boughColors[idx].copy(boughTint);
+    if (snowTint) this._snowColors[idx].copy(snowTint);
+
+    if (this.trunkMesh) {
+      this.trunkMesh.setMatrixAt(idx, matrix);
+      this.boughMesh.setMatrixAt(idx, matrix);
+      this.snowCapMesh.setMatrixAt(idx, matrix);
+      if (boughTint) this.boughMesh.setColorAt(idx, boughTint);
+      if (snowTint) this.snowCapMesh.setColorAt(idx, snowTint);
+    }
   }
 
   _populateSlice(slot, sliceIdx) {
     this._sliceKeys[slot] = sliceIdx;
     const baseZ = -sliceIdx * this.sliceStep;
-    const centerX = getTrailCenterX(baseZ);
-    const halfW = getTrailHalfWidth(baseZ);
-
     const treeBase = slot * this.treesPerSlice;
     const dummy = this._dummy;
+    const bTint = new THREE.Color();
+    const sTint = new THREE.Color();
 
     for (let j = 0; j < this.treesPerSlice; j++) {
       const idx = treeBase + j;
@@ -654,16 +687,16 @@ export class AlpineForestSystem {
       let side = j % 2 === 0 ? -1 : 1;
       let lateralOffset;
 
-      if (j === 0 && r4 > 0.62 && sliceIdx > 7) {
-        // Tempting Slalom Sentinel Spruce inside the outer glade shoulder (never blocks center launch!)
+      if (j === 0 && r4 > 0.58 && sliceIdx > 6) {
+        // Tempting Slalom Sentinel Spruce inside outer glade shoulder (never blocks center launch!)
         side = r2 > 0.5 ? 1 : -1;
-        lateralOffset = side * (7.6 + r3 * Math.max(3.5, hW - 10.5));
+        lateralOffset = side * (8.0 + r3 * Math.max(3.5, hW - 10.6));
       } else if (j < 4) {
-        // Dense framing alpine treeline hugging the snowbank ridge cleanly outside the riding lane
+        // Lush framing alpine treeline hugging both snowbank ridges cleanly outside the riding lane
         lateralOffset = side * (hW + 2.8 + r2 * 13.5);
       } else {
-        // Deep majestic alpine forest climbing the valley walls
-        lateralOffset = side * (hW + 13.5 + r2 * 44.0);
+        // Deep majestic alpine spruce forest climbing both snowy valley walls
+        lateralOffset = side * (hW + 14.5 + r2 * 38.0);
       }
 
       const x = cX + lateralOffset;
@@ -672,28 +705,38 @@ export class AlpineForestSystem {
       // Keep frozen alpine creek ice completely clear of tree trunks!
       if (creek.bankCarve > 0.32) {
         this.trees[idx].active = false;
-        this.trunkMesh.setMatrixAt(idx, this._hiddenMat);
-        this.boughMesh.setMatrixAt(idx, this._hiddenMat);
-        this.snowCapMesh.setMatrixAt(idx, this._hiddenMat);
+        this._setTreeInstance(idx, this._hiddenMat, null, null);
         continue;
       }
 
-      const y = getSnowHeight(x, z) - 0.28;
-      const height = 9.0 + r3 * 8.8; // Towering 9.0m - 17.8m slender alpine spruces!
-      const widthScale = height * (0.48 + r4 * 0.18); // Authentic slender snow-shedding alpine conifer proportions!
+      // Embed trunk root flare solidly into sloped valley snowbanks (zero exposed undersides on steep flanks!)
+      const tInfo = getTerrainInfo(x, z);
+      const slopeSink = (1.0 - tInfo.normal.y) * 2.4;
+      const y = tInfo.y - (0.68 + slopeSink);
+      const height = 9.8 + r3 * 7.8; // Towering 9.8m - 17.6m sculpted alpine spruces!
+      const scaleY = height / SPRUCE_NATIVE_HEIGHT;
+      const scaleXZ = scaleY * (0.86 + r4 * 0.24);
 
       dummy.position.set(x, y, z);
       dummy.rotation.set(
-        (r1 - 0.5) * 0.06,
+        (r1 - 0.5) * 0.055,
         r2 * Math.PI * 2.0,
-        (r4 - 0.5) * 0.06
+        (r4 - 0.5) * 0.055
       );
-      dummy.scale.set(widthScale, height, widthScale);
+      dummy.scale.set(scaleXZ, scaleY, scaleXZ);
       dummy.updateMatrix();
 
-      this.trunkMesh.setMatrixAt(idx, dummy.matrix);
-      this.boughMesh.setMatrixAt(idx, dummy.matrix);
-      this.snowCapMesh.setMatrixAt(idx, dummy.matrix);
+      // Subtle per-tree alpine conifer color variation (rich spruce green <-> frosty blue-spruce)
+      const lum = 0.88 + r1 * 0.22;
+      bTint.setRGB(
+        lum * (0.94 + r4 * 0.10),
+        lum * (0.98 + r2 * 0.06),
+        lum * (0.95 + (1.0 - r4) * 0.12)
+      );
+      const sLum = 0.92 + r3 * 0.12;
+      sTint.setRGB(sLum * 0.97, sLum * 0.99, sLum * 1.02);
+
+      this._setTreeInstance(idx, dummy.matrix, bTint, sTint);
 
       const rec = this.trees[idx];
       rec.active = true;
@@ -701,7 +744,7 @@ export class AlpineForestSystem {
       rec.y = y;
       rec.z = z;
       rec.height = height;
-      rec.trunkR = Math.max(0.38, widthScale * 0.062);
+      rec.trunkR = Math.max(0.42, scaleXZ * 0.46);
       rec.nearMissed = false;
       rec.sliceKey = sliceIdx;
     }
@@ -722,8 +765,8 @@ export class AlpineForestSystem {
       this.boulders[slot].active = false;
       this.boulderMesh.setMatrixAt(slot, this._hiddenMat);
     } else {
-      const by = getSnowHeight(bx, bz) - 0.25;
-      const bRad = 1.05 + br1 * 1.45;
+      const by = getSnowHeight(bx, bz) - 0.38;
+      const bRad = 1.0 + br1 * 1.35;
       dummy.position.set(bx, by, bz);
       dummy.rotation.set(br1 * 0.4, br2 * Math.PI * 2.0, br3 * 0.4);
       dummy.scale.set(bRad * 1.15, bRad * 0.85, bRad);
@@ -748,16 +791,26 @@ export class AlpineForestSystem {
       const lSide = lr2 > 0.5 ? 1 : -1;
       const lx =
         getTrailCenterX(lz) +
-        lSide * (getTrailHalfWidth(lz) + 0.8 + lr1 * 9.0);
+        lSide * (getTrailHalfWidth(lz) + 3.8 + lr1 * 11.0);
       const lCreek = getCreekInfo(lx, lz);
 
       if (lCreek.bankCarve > 0.35) {
         this.logMesh.setMatrixAt(logIdx, this._hiddenMat);
       } else {
-        const ly = getSnowHeight(lx, lz) + 0.14;
+        // Align fallen snow-buried timber cleanly to local snowbank slope (never hovers off steep banks!)
+        const lInfo = getTerrainInfo(lx, lz);
+        const ly = lInfo.y - 0.04;
+        const yaw = lr2 * Math.PI;
+        const logAxisX = Math.cos(yaw);
+        const logAxisZ = -Math.sin(yaw);
+        const slopeAlong = Math.atan2(
+          -(lInfo.normal.x * logAxisX + lInfo.normal.z * logAxisZ),
+          Math.max(0.25, lInfo.normal.y)
+        );
         dummy.position.set(lx, ly, lz);
-        dummy.rotation.set(0, lr2 * Math.PI, (lr1 - 0.5) * 0.12);
-        const lScale = 0.85 + lr1 * 0.65;
+        dummy.rotation.order = 'YXZ';
+        dummy.rotation.set(0, yaw, THREE.MathUtils.clamp(slopeAlong, -0.45, 0.45));
+        const lScale = 0.80 + lr1 * 0.55;
         dummy.scale.set(lScale, lScale, lScale);
         dummy.updateMatrix();
         this.logMesh.setMatrixAt(logIdx, dummy.matrix);
@@ -766,8 +819,7 @@ export class AlpineForestSystem {
   }
 
   populateAround(sledZ) {
-    // Slices span from behind sled (+34m) out to -220m ahead
-    const startSlice = Math.floor(-(sledZ + 34.0) / this.sliceStep);
+    const startSlice = Math.floor(-(sledZ + 30.0) / this.sliceStep);
     for (let i = 0; i < this.numSlices; i++) {
       const sliceIdx = startSlice + i;
       const slot = ((sliceIdx % this.numSlices) + this.numSlices) % this.numSlices;
@@ -777,9 +829,13 @@ export class AlpineForestSystem {
   }
 
   _markDirty() {
-    this.trunkMesh.instanceMatrix.needsUpdate = true;
-    this.boughMesh.instanceMatrix.needsUpdate = true;
-    this.snowCapMesh.instanceMatrix.needsUpdate = true;
+    if (this.trunkMesh) {
+      this.trunkMesh.instanceMatrix.needsUpdate = true;
+      this.boughMesh.instanceMatrix.needsUpdate = true;
+      this.snowCapMesh.instanceMatrix.needsUpdate = true;
+      if (this.boughMesh.instanceColor) this.boughMesh.instanceColor.needsUpdate = true;
+      if (this.snowCapMesh.instanceColor) this.snowCapMesh.instanceColor.needsUpdate = true;
+    }
     this.boulderMesh.instanceMatrix.needsUpdate = true;
     this.logMesh.instanceMatrix.needsUpdate = true;
   }
@@ -793,6 +849,7 @@ export class AlpineForestSystem {
   update(dt, elapsed, sledZ, windStrength) {
     this.windUniforms.uTime.value = elapsed;
     this.windUniforms.uWindStrength.value = windStrength;
+    this.barkUniforms.uFrostAmount.value = Math.min(1.0, 0.28 + windStrength * 0.58);
 
     // Decay any active tree-slalom recoil shakes
     const shakes = this.windUniforms.uShakeEvents.value;
@@ -803,7 +860,7 @@ export class AlpineForestSystem {
     }
 
     // Stream new forward slices ahead of the sled as it rockets downhill
-    const startSlice = Math.floor(-(sledZ + 34.0) / this.sliceStep);
+    const startSlice = Math.floor(-(sledZ + 30.0) / this.sliceStep);
     let dirty = false;
     for (let i = 0; i < this.numSlices; i++) {
       const sliceIdx = startSlice + i;
@@ -826,7 +883,6 @@ export class AlpineForestSystem {
     const sledRad = 0.85;
     const nearMissDist = 3.8;
 
-    // Only scan slices immediately overlapping sledZ (tiny subset of active array)
     for (let i = 0; i < this.maxTrees; i++) {
       const t = this.trees[i];
       if (!t.active) continue;
@@ -867,7 +923,6 @@ export class AlpineForestSystem {
       }
     }
 
-    // Check snow-dusted granite boulders (only when near ground)
     if (!collision) {
       for (let i = 0; i < this.maxBoulders; i++) {
         const b = this.boulders[i];
@@ -876,7 +931,7 @@ export class AlpineForestSystem {
         if (dz > 4.5 || dz < -4.5) continue;
         const dx = sledX - b.x;
         if (dx > 4.5 || dx < -4.5) continue;
-        if (sledY > b.y + b.radius + 0.9) continue; // Can jump cleanly over boulders!
+        if (sledY > b.y + b.radius + 0.9) continue;
 
         const distSq = dx * dx + dz * dz;
         const hitR = b.radius + sledRad * 0.85;
@@ -900,12 +955,12 @@ export class AlpineForestSystem {
   }
 
   /**
-   * Gently nudges Chase Camera XZ clear of nearby pine canopies so boughs never clip the lens!
+   * Gently nudges Chase Camera XZ clear of nearby spruce canopies so boughs never clip the lens!
    */
   nudgeCameraClear(camX, camZ) {
     let outX = camX;
     let outZ = camZ;
-    const minClear = 4.6;
+    const minClear = 4.8;
     for (let i = 0; i < this.maxTrees; i++) {
       const t = this.trees[i];
       if (!t.active) continue;
@@ -925,14 +980,14 @@ export class AlpineForestSystem {
   }
 
   /**
-   * Used by Frame-0 attract autopilot so it threads gracefully around sentinel pines!
+   * Used by Frame-0 attract autopilot so it threads gracefully around sentinel spruces!
    */
   getAutopilotAvoidance(sledX, sledZ) {
     let steerPush = 0;
     for (let i = 0; i < this.maxTrees; i++) {
       const t = this.trees[i];
       if (!t.active) continue;
-      const ahead = sledZ - t.z; // positive when tree is ahead (-Z)
+      const ahead = sledZ - t.z;
       if (ahead < 0.5 || ahead > 28.0) continue;
       const dx = sledX - t.x;
       if (Math.abs(dx) > 5.5) continue;

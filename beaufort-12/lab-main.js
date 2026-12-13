@@ -373,8 +373,8 @@ function animate(nowMs) {
   // Update 3D storm rain streaks
   rain.update(simTime, camera.position, skyState, labState.lensRainEnabled ? 0.32 : -0.15);
 
-  // Update Action-Cam HalfFloat Post-Processing (barrel, lens rain, wiper arc, ACESFilmic)
-  const exposure = THREE.MathUtils.lerp(1.38, 1.02, THREE.MathUtils.smoothstep(labState.sunElevationDeg, -6, 14));
+  // Update Action-Cam HalfFloat Post-Processing (Crepuscular God-Rays, GPU Eye-Adaptation AgX, Rain & Wiper!)
+  const exposure = THREE.MathUtils.lerp(1.34, 1.02, THREE.MathUtils.smoothstep(labState.sunElevationDeg, -6, 14));
   composer.update(dt, simTime, {
     exposure,
     barrelAmount: labState.lensRainEnabled ? 0.085 : 0.032,
@@ -382,7 +382,8 @@ function animate(nowMs) {
     lensRain: labState.lensRainBlend,
     wiperActive: labState.lensRainBlend > 0.08,
     wiperRate: 1.55 + labState.stormIntensity * 0.55,
-    lightningFlash: skyState.lightningFlash
+    lightningFlash: skyState.lightningFlash,
+    skyState
   });
 
   // Update ambient ocean/rain Web Audio if unmuted

@@ -1,6 +1,6 @@
-// SOLSTICE VAULT & CAUSTIC SANCTUM — Coplanar y = 0 Half-Res Planar Mirror Water
-// Schlick Fresnel, Beer-Lambert Emerald/Gold Absorption, Analytical Pillar-Base Contact Foam,
-// Refracted Submerged Voronoi Caustics, GGX Sun Glitter & 16 Interactive Expanding Ripples.
+// SOLSTICE VAULT & CAUSTIC SANCTUM — Calm Architectural Mineral-Water Basin (Half-Res Planar Reflection)
+// Physically Accurate Schlick Fresnel (F0 = 0.02), Deep Beer-Lambert Mineral Absorption, Shadow-Masked
+// Subtle Floor Shimmer, Crisp Waterline Contact AO & 16 Interactive Expanding Ripples.
 
 import * as THREE from 'three';
 import { MAX_RIPPLES } from './temple.js';
@@ -56,6 +56,9 @@ export function createPlanarWater(renderer, scene, temple) {
       uRainAmount: shared.uRainAmount,
       uWaterTint: shared.uWaterTint,
       uWaterDeepTint: shared.uWaterDeepTint,
+      uSunShadowMap: shared.uSunShadowMap,
+      uSunShadowMatrix: shared.uSunShadowMatrix,
+      uHasShadowMap: shared.uHasShadowMap,
       uFogColor: { value: scene.fog.color },
       uFogDensity: { value: scene.fog.density }
     },
@@ -72,7 +75,12 @@ export function createPlanarWater(renderer, scene, temple) {
       }
     `,
     fragmentShader: /* glsl */ `
+      #include <packing>
+
       uniform sampler2D tReflection;
+      uniform sampler2D uSunShadowMap;
+      uniform mat4 uSunShadowMatrix;
+      uniform float uHasShadowMap;
       uniform float uTime;
       uniform vec3 uSunDir;
       uniform vec3 uCausticColor;
@@ -87,6 +95,19 @@ export function createPlanarWater(renderer, scene, temple) {
 
       varying vec4 vProjUv;
       varying vec3 vWorldPos;
+
+      float sampleWaterSunShadow(vec3 wp) {
+        if (uHasShadowMap < 0.5) {
+          return 1.0 - smoothstep(10.0, 14.5, abs(wp.x));
+        }
+        vec4 sc = uSunShadowMatrix * vec4(wp, 1.0);
+        vec3 proj = sc.xyz / max(sc.w, 1e-5);
+        if (proj.x <= 0.002 || proj.x >= 0.998 || proj.y <= 0.002 || proj.y >= 0.998 || proj.z <= 0.0 || proj.z >= 1.0) {
+          return 1.0 - smoothstep(10.0, 14.5, abs(wp.x));
+        }
+        float mapDepth = unpackRGBAToDepth(texture2D(uSunShadowMap, proj.xy));
+        return smoothstep(proj.z - 0.0042, proj.z - 0.0006, mapDepth);
+      }
 
       float wHash21(vec2 p) {
         p = fract(p * vec2(127.1, 311.7));
@@ -111,7 +132,7 @@ export function createPlanarWater(renderer, scene, temple) {
         );
       }
 
-      // Dual-layer Voronoi ridge network for crisp submerged basin floor caustics
+      // Fine soft Voronoi shimmer for sunlit submerged basin floor patches
       float wVoronoiCaustic(vec2 uv, float t) {
         vec2 n = floor(uv);
         vec2 f = fract(uv);
@@ -121,7 +142,7 @@ export function createPlanarWater(renderer, scene, temple) {
           for (int i = -1; i <= 1; i++) {
             vec2 g = vec2(float(i), float(j));
             vec2 o = wHash22(n + g);
-            o = 0.5 + 0.42 * sin(t * 1.15 + 6.28318 * o);
+            o = 0.5 + 0.38 * sin(t * 1.05 + 6.28318 * o);
             vec2 r = g + o - f;
             float d = dot(r, r);
             if (d < md1) {
@@ -133,7 +154,7 @@ export function createPlanarWater(renderer, scene, temple) {
           }
         }
         float edge = sqrt(md2) - sqrt(md1);
-        return pow(clamp(1.0 - smoothstep(0.0, 0.27, edge), 0.0, 1.0), 2.5);
+        return pow(clamp(1.0 - smoothstep(0.0, 0.34, edge), 0.0, 1.0), 1.9);
       }
 
       // Hash-grid analytical raindrop ring normal perturbation for Storm Rain mood
@@ -157,28 +178,32 @@ export function createPlanarWater(renderer, scene, temple) {
         return grad;
       }
 
-      // Analytical architectural shoreline SDF (signed distance to piers, monolith, walls & portals)
+      // Analytical architectural shoreline SDF (signed distance to piers, walkways, monolith, walls & portals)
       float architecturalShoreSDF(vec2 xz) {
         float d = 100.0;
         vec2 axz = abs(xz);
 
-        // 1. Inner fluted colonnade piers at x = ±12.5, z = ±10, ±24, ±38, ±52
+        // 1. Inner fluted colonnade stepped plinths at x = ±12.5, z = ±10, ±24, ±38, ±52
         float zGrid = clamp(floor((axz.y - 3.0) / 14.0 + 0.5), 0.0, 3.0) * 14.0 + 10.0;
-        vec2 pierBox = abs(axz - vec2(12.5, zGrid)) - vec2(1.58, 1.58);
+        vec2 pierBox = abs(axz - vec2(12.5, zGrid)) - vec2(1.74, 1.74);
         float dPier = length(max(pierBox, 0.0)) + min(max(pierBox.x, pierBox.y), 0.0);
         d = min(d, dPier);
 
-        // 2. Central split-monolith blades at x = ±5.1, z = 0
-        vec2 monoBox = abs(axz - vec2(5.1, 0.0)) - vec2(1.75, 2.65);
+        // 1b. Stepped inner colonnade walkways at x = ±12.15, |z| in [8.3..53.8]
+        vec2 walkBox = abs(axz - vec2(12.15, 31.05)) - vec2(1.88, 22.75);
+        float dWalk = length(max(walkBox, 0.0)) + min(max(walkBox.x, walkBox.y), 0.0);
+        d = min(d, dWalk);
+
+        // 2. Central split-monolith stepped terrace plinths at x = ±5.25, z = 0
+        vec2 monoBox = abs(axz - vec2(5.25, 0.0)) - vec2(2.18, 3.20);
         float dMono = length(max(monoBox, 0.0)) + min(max(monoBox.x, monoBox.y), 0.0);
         d = min(d, dMono);
 
-        // 3. Outer slotted wall fins at x = ±23.6, z every 10m
+        // 3. Outer stepped side-aisle walkways & slotted perimeter walls at x = ±21.85..±23.6
         if (axz.y < 64.0) {
-          float zOuter = clamp(floor(axz.y / 10.0 + 0.5), 0.0, 6.0) * 10.0;
-          vec2 outBox = abs(axz - vec2(23.6, zOuter)) - vec2(1.25, 2.45);
-          float dOut = length(max(outBox, 0.0)) + min(max(outBox.x, outBox.y), 0.0);
-          d = min(d, dOut);
+          vec2 outWalk = abs(axz - vec2(22.4, 0.0)) - vec2(1.70, 61.0);
+          float dOutWalk = length(max(outWalk, 0.0)) + min(max(outWalk.x, outWalk.y), 0.0);
+          d = min(d, dOutWalk);
         }
 
         // 4. North/South triumphal portal abutments at z = ±64, x ∈ [6.2..12.2]
@@ -186,10 +211,19 @@ export function createPlanarWater(renderer, scene, temple) {
         float dPortal = length(max(portalBox, 0.0)) + min(max(portalBox.x, portalBox.y), 0.0);
         d = min(d, dPortal);
 
-        // 5. Apse obelisks at x = ±14.5, z = ±76.5
+        // 5. Apse columns at x = ±14.5, z = ±76.5
         vec2 obBox = abs(axz - vec2(14.5, 76.5)) - vec2(1.38, 1.38);
         float dOb = length(max(obBox, 0.0)) + min(max(obBox.x, obBox.y), 0.0);
         d = min(d, dOb);
+
+        // 6. Circular sanctuary broken Corinthian ruins, freestanding oracle pedestals & foreground ruins
+        float dSanctumRuins = length(axz - vec2(9.55, 7.4)) - 0.92;
+        d = min(d, dSanctumRuins);
+        float dSanctumStatues = length(vec2(axz.x - 8.35, xz.y - 4.4)) - 0.88;
+        d = min(d, dSanctumStatues);
+        float dFgRight = length(xz - vec2(9.55, 12.6)) - 0.85;
+        float dFgLeft = length(xz - vec2(-9.60, 21.8)) - 0.80;
+        d = min(d, min(dFgRight, dFgLeft));
 
         return d;
       }
@@ -198,18 +232,18 @@ export function createPlanarWater(renderer, scene, temple) {
         vec2 xz = vWorldPos.xz;
         float t = uTime;
 
-        // 1. Calm architectural capillary micro-waves (3 rotated drifting sine/noise octaves)
-        float calmAmp = mix(0.011, 0.024, uRainAmount);
+        // 1. Calm architectural capillary micro-ripples (subtle, fine organic water surface)
+        float calmAmp = mix(0.0125, 0.026, uRainAmount);
         vec2 grad = vec2(0.0);
-        grad.x += cos(xz.x * 0.65 + xz.y * 0.35 + t * 0.85) * 0.55 + cos(xz.x * 1.45 - xz.y * 1.15 - t * 1.25) * 0.32;
-        grad.y += sin(xz.y * 0.72 - xz.x * 0.42 + t * 0.78) * 0.55 + sin(xz.y * 1.60 + xz.x * 1.05 - t * 1.15) * 0.32;
+        grad.x += cos(xz.x * 0.72 + xz.y * 0.38 + t * 0.78) * 0.52 + cos(xz.x * 1.65 - xz.y * 1.25 - t * 1.15) * 0.32;
+        grad.y += sin(xz.y * 0.78 - xz.x * 0.45 + t * 0.72) * 0.52 + sin(xz.y * 1.75 + xz.x * 1.15 - t * 1.08) * 0.32;
         grad *= calmAmp;
 
-        // High-frequency fine shimmer
-        float n0 = wNoise2(xz * 1.2 + vec2(t * 0.25, -t * 0.18));
-        float nx = wNoise2((xz + vec2(0.08, 0.0)) * 1.2 + vec2(t * 0.25, -t * 0.18));
-        float nz = wNoise2((xz + vec2(0.0, 0.08)) * 1.2 + vec2(t * 0.25, -t * 0.18));
-        grad += vec2(n0 - nx, n0 - nz) * mix(0.045, 0.09, uRainAmount);
+        // High-frequency fine micro-ripple shimmer
+        float n0 = wNoise2(xz * 1.55 + vec2(t * 0.22, -t * 0.16));
+        float nx = wNoise2((xz + vec2(0.07, 0.0)) * 1.55 + vec2(t * 0.22, -t * 0.16));
+        float nz = wNoise2((xz + vec2(0.0, 0.07)) * 1.55 + vec2(t * 0.22, -t * 0.16));
+        grad += vec2(n0 - nx, n0 - nz) * mix(0.042, 0.082, uRainAmount);
 
         // 2. Interactive expanding concentric ripple impulses (pointer clicks + drone downwash!)
         float rippleFoam = 0.0;
@@ -226,8 +260,8 @@ export function createPlanarWater(renderer, scene, temple) {
               float env = exp(-pow((dist - radius) / bandWidth, 2.0)) * exp(-age * 0.58) * smoothstep(0.0, 0.07, age) * rp.w;
               float phase = (dist - radius) * 4.8;
               float dWave = cos(phase) * env;
-              grad += normalize(diff + vec2(0.0001)) * dWave * 0.21;
-              rippleFoam += max(0.0, sin(phase)) * env * 0.42;
+              grad += normalize(diff + vec2(0.0001)) * dWave * 0.19;
+              rippleFoam += max(0.0, sin(phase)) * env * 0.30;
             }
           }
         }
@@ -237,80 +271,87 @@ export function createPlanarWater(renderer, scene, temple) {
           grad += evalRainRipples(xz, t) * uRainAmount;
         }
 
-        // 4. Analytical shoreline distance & capillary meniscus waves hugging every pillar
+        // 4. Analytical shoreline distance & delicate capillary meniscus hugging piers & walkways
         float shoreDist = architecturalShoreSDF(xz);
-        float shoreWave = sin(shoreDist * 9.5 - t * 2.1) * exp(-max(shoreDist, 0.0) * 2.4) * 0.028;
+        float shoreWave = sin(shoreDist * 10.5 - t * 1.8) * exp(-max(shoreDist, 0.0) * 2.8) * 0.018;
         grad += vec2(shoreWave, shoreWave * 0.7);
 
         vec3 N = normalize(vec3(-grad.x, 1.0, -grad.y));
         vec3 V = normalize(cameraPosition - vWorldPos);
         vec3 L = normalize(uSunDir);
 
-        // 5. Distorted half-res planar mirror reflection
+        // 5. Calm half-res planar reflection (subtle micro-ripple distortion + soft-knee highlight compression)
         vec2 projUv = vProjUv.xy / max(vProjUv.w, 0.0001);
-        float distortScale = 0.062;
+        float distortScale = 0.044;
         vec2 reflUv = clamp(projUv + N.xz * distortScale, vec2(0.002), vec2(0.998));
         vec3 reflCol = texture2D(tReflection, reflUv).rgb;
+        // Soft-knee tame bright sky/oculus reflection hotspots so water NEVER blinds like chrome
+        vec3 calmRefl = reflCol / (1.0 + reflCol * 0.34);
 
-        // 6. Submerged tiled basin floor refraction + Beer-Lambert emerald/gold absorption + Voronoi caustics
+        // 6. Darker translucent architectural mineral-water refraction + Beer-Lambert extinction + shadow-masked subtle caustics
         vec3 refrDir = refract(-V, N, 0.75);
-        float basinDepth = mix(1.35, 0.72, 1.0 - smoothstep(6.0, 12.0, length(xz)));
+        float basinDepth = mix(1.38, 0.78, 1.0 - smoothstep(6.0, 12.0, length(xz)));
         vec2 floorXZ = xz + refrDir.xz * (basinDepth / max(-refrDir.y, 0.25));
 
-        // Subtle stone slab grid on submerged concrete floor
+        // Subtle stone slab grid on submerged mineral-darkened floor
         vec2 tile = fract(floorXZ / 4.0);
         float grout = smoothstep(0.0, 0.018, tile.x) * smoothstep(1.0, 0.982, tile.x)
                     * smoothstep(0.0, 0.018, tile.y) * smoothstep(1.0, 0.982, tile.y);
         float floorNoise = wNoise2(floorXZ * 0.45);
-        vec3 floorBase = mix(uWaterDeepTint, uWaterTint * 1.45, floorNoise * 0.65 + 0.25) * mix(0.7, 1.0, grout);
+        vec3 floorBase = mix(uWaterDeepTint, uWaterTint * 1.45, floorNoise * 0.55 + 0.28) * mix(0.66, 1.0, grout);
 
-        // Organic fluid-warped Voronoi floor caustics (brightest beneath the sunlit nave!)
-        vec2 fWarp = vec2(
-          sin(floorXZ.y * 0.48 + t * 0.78) * 0.42 + cos(floorXZ.x * 0.34 - t * 0.56) * 0.28,
-          cos(floorXZ.x * 0.50 - t * 0.72) * 0.42 + sin(floorXZ.y * 0.36 + t * 0.62) * 0.28
-        );
-        vec2 cA = (floorXZ + fWarp) * 0.56 + vec2(t * 0.13, -t * 0.09);
-        vec2 cB = ((floorXZ - fWarp * 0.65) * 0.84) * mat2(0.82, -0.57, 0.57, 0.82) + vec2(-t * 0.10, t * 0.14);
-        float cR = wVoronoiCaustic(cA + vec2(0.016, 0.0), t) * 0.62 + wVoronoiCaustic(cB + vec2(0.012, 0.0), t * 1.2) * 0.52;
-        float cG = wVoronoiCaustic(cA, t) * 0.62 + wVoronoiCaustic(cB, t * 1.2) * 0.52;
-        float cB2 = wVoronoiCaustic(cA - vec2(0.016, 0.0), t) * 0.62 + wVoronoiCaustic(cB - vec2(0.012, 0.0), t * 1.2) * 0.52;
-        float sunlitBasin = mix(0.28, 1.0, 1.0 - smoothstep(8.5, 22.0, abs(xz.x)));
-        vec3 floorCaustics = pow(max(vec3(cR, cG, cB2), vec3(0.0)), vec3(1.32)) * uCausticColor * uCausticIntensity * sunlitBasin * 0.82;
+        // Shadow-masked subtle submerged floor shimmer (strictly sunlit patches only!)
+        float sunFloorVis = sampleWaterSunShadow(vec3(floorXZ.x, 0.14, floorXZ.y));
+        vec3 floorCaustics = vec3(0.0);
+        if (sunFloorVis > 0.02 && uCausticIntensity > 0.001) {
+          vec2 fWarp = vec2(
+            sin(floorXZ.y * 0.54 + t * 0.68) * 0.30 + cos(floorXZ.x * 0.38 - t * 0.50) * 0.20,
+            cos(floorXZ.x * 0.56 - t * 0.64) * 0.30 + sin(floorXZ.y * 0.40 + t * 0.54) * 0.20
+          );
+          vec2 cA = (floorXZ + fWarp) * 0.84 + vec2(t * 0.10, -t * 0.08);
+          vec2 cB = ((floorXZ - fWarp * 0.60) * 1.26) * mat2(0.82, -0.57, 0.57, 0.82) + vec2(-t * 0.09, t * 0.11);
+          float cR = wVoronoiCaustic(cA + vec2(0.007, 0.0), t) * 0.56 + wVoronoiCaustic(cB + vec2(0.005, 0.0), t * 1.15) * 0.44;
+          float cG = wVoronoiCaustic(cA, t) * 0.56 + wVoronoiCaustic(cB, t * 1.15) * 0.44;
+          float cB2 = wVoronoiCaustic(cA - vec2(0.007, 0.0), t) * 0.56 + wVoronoiCaustic(cB - vec2(0.005, 0.0), t * 1.15) * 0.44;
+          floorCaustics = pow(max(vec3(cR, cG, cB2), vec3(0.0)), vec3(1.18)) * uCausticColor * uCausticIntensity * sunFloorVis * 0.56;
+        }
 
-        // Beer-Lambert optical extinction along underwater path
-        float opticalDist = basinDepth / max(abs(V.y), 0.22);
-        vec3 absorption = exp(-opticalDist * vec3(0.68, 0.32, 0.26));
-        vec3 refrCol = mix(uWaterDeepTint, (floorBase + floorCaustics) * absorption, 0.78);
+        // Deep architectural mineral-water Beer-Lambert extinction + subtle translucent body scatter
+        float surfSunVis = sampleWaterSunShadow(vec3(xz.x, 0.12, xz.y));
+        float opticalDist = min(basinDepth / max(abs(V.y), 0.28), 3.6);
+        vec3 absorption = exp(-opticalDist * vec3(0.88, 0.42, 0.38));
+        vec3 mineralScatter = mix(uWaterDeepTint * 1.35, uWaterTint * 1.55, 0.28 + 0.72 * surfSunVis);
+        vec3 refrCol = mix(mineralScatter, (floorBase + floorCaustics) * absorption, 0.74);
 
-        // 7. Schlick Fresnel blending mirror reflection & translucent emerald/gold basin
+        // 7. Physically accurate Schlick Fresnel (F0 = 0.02, IOR 1.333) — calm natural reflection, zero mirror glare!
         float ndv = max(dot(N, V), 0.0);
-        float F0 = 0.06;
-        float fresnel = F0 + (1.0 - F0) * pow(1.0 - ndv, 3.8);
-        // Architectural flooded sanctuary mirror clarity boost
-        float reflWeight = clamp(mix(0.36, 0.96, fresnel), 0.0, 0.97);
-        vec3 waterCol = mix(refrCol, reflCol, reflWeight);
+        float F0 = 0.02;
+        float fresnel = F0 + (1.0 - F0) * pow(1.0 - ndv, 5.0);
+        float reflWeight = clamp(fresnel * 0.78, 0.02, 0.62);
+        calmRefl *= mix(0.66, 0.80, fresnel);
+        vec3 waterCol = mix(refrCol, calmRefl, reflWeight);
 
-        // 8. Crisp GGX directional sun specular sparkle dancing across ripple crests
-        vec3 H = normalize(L + V);
-        float ndh = max(dot(N, H), 0.0);
-        float ndl = max(dot(N, L), 0.0);
-        float alpha = mix(0.022, 0.065, uRainAmount);
-        float a2 = alpha * alpha;
-        float denom = (ndh * ndh * (a2 - 1.0) + 1.0);
-        float D = a2 / max(3.14159265 * denom * denom, 0.0001);
-        float sunSpecMask = 1.0 - smoothstep(11.5, 22.0, abs(xz.x)); // Sun shines through nave oculi
-        vec3 specCol = uCausticColor * D * ndl * mix(0.05, 0.16, sunSpecMask) * clamp(0.4 + rippleFoam * 1.4, 0.4, 2.2);
-        waterCol += min(specCol, vec3(3.2));
+        // 8. Restrained shadow-masked GGX sun shimmer (zero blinding white specular sheet!)
+        if (surfSunVis > 0.02) {
+          vec3 H = normalize(L + V);
+          float ndh = max(dot(N, H), 0.0);
+          float ndl = max(dot(N, L), 0.0);
+          float alpha = mix(0.055, 0.095, uRainAmount);
+          float a2 = alpha * alpha;
+          float denom = (ndh * ndh * (a2 - 1.0) + 1.0);
+          float D = a2 / max(3.14159265 * denom * denom, 0.0001);
+          vec3 specCol = uCausticColor * D * ndl * surfSunVis * 0.048 * clamp(0.45 + rippleFoam * 1.1, 0.45, 1.55);
+          waterCol += min(specCol, vec3(0.42));
+        }
 
-        // 9. Pillar-base shoreline contact foam & delicate glistening meniscus ring
-        float foamNoise = wNoise2(xz * 3.8 + vec2(t * 0.2, -t * 0.16));
-        float meniscus = 1.0 - smoothstep(0.0, 0.46 + foamNoise * 0.22, max(shoreDist, 0.0));
-        float outerRing = smoothstep(0.18, 0.34, shoreDist) * (1.0 - smoothstep(0.34, 0.62, shoreDist)) * foamNoise;
-        float foamAlpha = clamp(meniscus * 0.52 + outerRing * 0.25 + rippleFoam * 0.34, 0.0, 0.85);
-        vec3 foamTint = mix(vec3(0.92, 0.88, 0.80), uCausticColor * 0.95 + vec3(0.35), 0.45);
-        // Tone down foam brightness slightly in Midnight mood
-        foamTint *= mix(1.0, 0.58, clamp(uMood - 1.0, 0.0, 1.0));
-        waterCol = mix(waterCol, foamTint, foamAlpha * 0.62);
+        // 9. Crisp architectural shoreline contact shadow + subtle ripple crest sheen (zero artificial grey border)
+        float shoreAO = mix(0.54, 1.0, smoothstep(0.0, 0.68, max(shoreDist, 0.0)));
+        waterCol *= shoreAO;
+
+        float foamAlpha = clamp(rippleFoam * 0.24, 0.0, 0.32);
+        vec3 foamTint = mix(vec3(0.48, 0.52, 0.48), uCausticColor * 0.58 + vec3(0.12), 0.35);
+        foamTint *= mix(1.0, 0.50, clamp(uMood - 1.0, 0.0, 1.0));
+        waterCol = mix(waterCol, foamTint, foamAlpha * 0.24);
 
         // 10. Exponential atmospheric horizon fog matching scene.fog seamlessly
         float camDist = length(cameraPosition - vWorldPos);
@@ -410,10 +451,17 @@ export function createPlanarWater(renderer, scene, temple) {
     }
 
     const prevRT = renderer.getRenderTarget();
+    const prevGiWidth = temple.giUniforms ? temple.giUniforms.uGiRenderWidth.value : 0;
+    if (temple.giUniforms) {
+      temple.giUniforms.uGiRenderWidth.value = reflectionRT.width;
+    }
     renderer.setRenderTarget(reflectionRT);
     renderer.clear();
     renderer.render(scene, virtualCamera);
     renderer.setRenderTarget(prevRT);
+    if (temple.giUniforms) {
+      temple.giUniforms.uGiRenderWidth.value = prevGiWidth;
+    }
 
     renderer.shadowMap.autoUpdate = prevShadowAuto;
     shared.uClipReflection.value = 0.0;

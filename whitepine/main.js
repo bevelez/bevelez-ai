@@ -1,6 +1,5 @@
 import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
-import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 
@@ -15,16 +14,296 @@ import { AlpineForestSystem } from './forest.js';
 import { MountainSled } from './sled.js';
 import { AlpineSnowFXSystem } from './snow-fx.js';
 import { AlpineAudioEngine } from './audio.js';
+import { createWhitepineV2Assets } from './v2-assets.js';
+
+// -----------------------------------------------------------------------------
+// Half-Res Volumetric Alpenglow Sun-Rays (Live Pine-Canopy Shadow-Map Ray-March +
+// Jittered Depth-Aware Radial Crepuscular Shafts — cleanly fades in Blizzard/Whiteout!)
+// -----------------------------------------------------------------------------
+
+const FULLSCREEN_QUAD_VERT = /* glsl */ `
+  varying vec2 vUv;
+  void main() {
+    vUv = uv;
+    gl_Position = vec4(position.xy, 0.0, 1.0);
+  }
+`;
+
+const AlpineVolumetricRaysShader = {
+  vertexShader: FULLSCREEN_QUAD_VERT,
+  fragmentShader: /* glsl */ `
+    precision highp float;
+    #include <packing>
+
+    uniform sampler2D tScene;
+    uniform sampler2D tDepth;
+    uniform sampler2D tSunShadowMap;
+    uniform mat4 uSunShadowMatrix;
+    uniform mat4 uInvViewProj;
+    uniform vec3 uCamPos;
+    uniform vec3 uSunDir;
+    uniform vec3 uSunColor;
+    uniform vec2 uSunScreenPos;
+    uniform float uSunInFront;
+    uniform float uShaftFade;
+    uniform float uHasShadowMap;
+    uniform float uTime;
+    uniform float uNear;
+    uniform float uFar;
+
+    varying vec2 vUv;
+
+    float ign(vec2 p) {
+      return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715))));
+    }
+
+    float hash31(vec3 p) {
+      p = fract(p * 0.1031);
+      p += dot(p, p.yzx + 33.33);
+      return fract((p.x + p.y) * p.z);
+    }
+
+    float noise3(vec3 x) {
+      vec3 i = floor(x);
+      vec3 f = fract(x);
+      f = f * f * (3.0 - 2.0 * f);
+      return mix(
+        mix(mix(hash31(i + vec3(0, 0, 0)), hash31(i + vec3(1, 0, 0)), f.x),
+            mix(hash31(i + vec3(0, 1, 0)), hash31(i + vec3(1, 1, 0)), f.x), f.y),
+        mix(mix(hash31(i + vec3(0, 0, 1)), hash31(i + vec3(1, 0, 1)), f.x),
+            mix(hash31(i + vec3(0, 1, 1)), hash31(i + vec3(1, 1, 1)), f.x), f.y),
+        f.z
+      );
+    }
+
+    float phaseHG(float cosTheta, float g) {
+      float g2 = g * g;
+      return (1.0 - g2) / (4.0 * 3.14159265 * pow(max(1.0 + g2 - 2.0 * g * cosTheta, 0.06), 1.5));
+    }
+
+    float linearizeDepth(float d) {
+      return (uNear * uFar) / max(uFar - d * (uFar - uNear), 1e-4);
+    }
+
+    vec3 worldFromDepth(vec2 uv, float depth) {
+      vec4 clip = vec4(uv * 2.0 - 1.0, depth * 2.0 - 1.0, 1.0);
+      vec4 wp = uInvViewProj * clip;
+      return wp.xyz / wp.w;
+    }
+
+    void main() {
+      float depth = texture2D(tDepth, vUv).r;
+      float linD = linearizeDepth(depth);
+      float packedLinD = clamp(linD / 140.0, 0.0, 1.0);
+
+      if (uShaftFade < 0.005) {
+        gl_FragColor = vec4(0.0, 0.0, 0.0, packedLinD);
+        return;
+      }
+
+      vec3 worldEnd = worldFromDepth(vUv, min(depth, 0.9996));
+      vec3 rayVec = worldEnd - uCamPos;
+      float sceneDist = length(rayVec);
+      vec3 rayDir = rayVec / max(sceneDist, 1e-4);
+
+      vec3 sunD = normalize(uSunDir);
+      float cosTheta = dot(rayDir, sunD);
+      float hg = mix(0.24, phaseHG(cosTheta, 0.64) * 1.55, 0.74);
+      float jitter = ign(gl_FragCoord.xy + fract(uTime * 0.73) * 13.0);
+
+      // 1) Real 3D Shadow-Map Volumetric Ray-March slicing diagonally through pine trunks & boughs!
+      vec3 shadowShaft = vec3(0.0);
+      if (uHasShadowMap > 0.5) {
+        float tNear = 2.2;
+        float tFar = min(sceneDist, 74.0);
+        if (tFar > tNear + 0.5) {
+          const int STEPS = 22;
+          float stepLen = (tFar - tNear) / float(STEPS);
+          float trans = 1.0;
+          vec3 drift = vec3(uTime * 1.4, -uTime * 0.35, uTime * 0.8);
+
+          for (int i = 0; i < STEPS; i++) {
+            float t = tNear + (float(i) + jitter) * stepLen;
+            vec3 p = uCamPos + rayDir * t;
+
+            vec4 sc = uSunShadowMatrix * vec4(p, 1.0);
+            vec3 proj = sc.xyz / sc.w;
+            float inBounds =
+              smoothstep(0.015, 0.11, proj.x) * (1.0 - smoothstep(0.89, 0.985, proj.x)) *
+              smoothstep(0.015, 0.11, proj.y) * (1.0 - smoothstep(0.89, 0.985, proj.y)) *
+              step(0.0, proj.z) * step(proj.z, 0.998);
+
+            if (inBounds > 0.01) {
+              float sd = unpackRGBAToDepth(texture2D(tSunShadowMap, proj.xy));
+              float lit = step(proj.z - 0.0024, sd);
+              // Subtle cold mountain snow-mist turbulence catching the diagonal alpenglow shafts
+              float mist = 0.58 + 0.42 * noise3(p * 0.095 + drift * 0.18);
+              float distWeight = smoothstep(2.2, 11.0, t) * (1.0 - smoothstep(50.0, 74.0, t));
+              float density = 0.0072 * mist * distWeight * inBounds;
+              if (lit > 0.5) {
+                shadowShaft += uSunColor * hg * density * stepLen * trans;
+              }
+              trans *= exp(-density * stepLen * 0.35);
+            }
+          }
+        }
+      }
+
+      // 2) Jittered Depth-Aware Radial Crepuscular Alpenglow Rays streaming through distant treetops!
+      vec3 radialShaft = vec3(0.0);
+      if (uSunInFront > 0.01) {
+        vec2 toSun = uSunScreenPos - vUv;
+        float distSun = length(toSun);
+        // Clamp march span so rays remain sleek & diagonal even when sun sits near/past viewport edge
+        vec2 marchVec = toSun * min(1.0, 0.62 / max(distSun, 1e-4));
+        const int RSTEPS = 16;
+        vec2 stepUv = marchVec / float(RSTEPS);
+
+        float decay = 1.0;
+        float accum = 0.0;
+        vec2 suv = vUv + stepUv * jitter;
+        for (int i = 0; i < RSTEPS; i++) {
+          if (suv.x < 0.002 || suv.x > 0.998 || suv.y < 0.002 || suv.y > 0.998) break;
+          float sDepth = texture2D(tDepth, suv).r;
+          // Only unobstructed alpenglow sky peeking through snow-laden pine silhouettes emits radial shafts!
+          float isSkyGap = smoothstep(0.9955, 0.9994, sDepth);
+          if (isSkyGap > 0.01) {
+            vec3 sCol = texture2D(tScene, suv).rgb;
+            float sLum = dot(sCol, vec3(0.2126, 0.7152, 0.0722));
+            float warmMask = smoothstep(0.22, 0.78, sLum);
+            accum += isSkyGap * warmMask * decay;
+          }
+          decay *= 0.895;
+          suv += stepUv;
+        }
+        float radialCone = pow(max(cosTheta, 0.0), 2.4) * smoothstep(1.35, 0.08, distSun);
+        // Favor upper canopy & valley vista so foreground powder stays crisp & high-contrast
+        float canopyMask = smoothstep(0.08, 0.75, vUv.y) * 0.65 + 0.35;
+        radialShaft = uSunColor * (accum / float(RSTEPS)) * radialCone * canopyMask * uSunInFront * 0.78;
+      }
+
+      // Warm golden-rose alpenglow shaft tint, strictly clamped below HDR bloom washout!
+      vec3 alpenglowTint = mix(uSunColor, vec3(1.0, 0.74, 0.50), 0.35);
+      vec3 totalVol = (shadowShaft * 1.45 + radialShaft) * alpenglowTint * uShaftFade;
+      totalVol = min(totalVol, vec3(0.46));
+
+      gl_FragColor = vec4(totalVol, packedLinD);
+    }
+  `,
+};
+
+// -----------------------------------------------------------------------------
+// Depth-Aware Bilateral Upsample + HDR Volumetric Composite Pass (feeds UnrealBloomPass)
+// -----------------------------------------------------------------------------
+
+const AlpineVolumetricCompositeShader = {
+  uniforms: {
+    tDiffuse: { value: null },
+    tScene: { value: null },
+    tDepth: { value: null },
+    tVolumetric: { value: null },
+    uHalfTexel: { value: new THREE.Vector2(1 / 640, 1 / 360) },
+    uNear: { value: 0.16 },
+    uFar: { value: 1900.0 },
+  },
+  vertexShader: /* glsl */ `
+    varying vec2 vUv;
+    void main() {
+      vUv = uv;
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+    }
+  `,
+  fragmentShader: /* glsl */ `
+    precision highp float;
+    uniform sampler2D tScene;
+    uniform sampler2D tDepth;
+    uniform sampler2D tVolumetric;
+    uniform vec2 uHalfTexel;
+    uniform float uNear;
+    uniform float uFar;
+    varying vec2 vUv;
+
+    float linearizeDepth(float d) {
+      return (uNear * uFar) / max(uFar - d * (uFar - uNear), 1e-4);
+    }
+
+    void main() {
+      vec3 hdr = texture2D(tScene, vUv).rgb;
+      float dC = clamp(linearizeDepth(texture2D(tDepth, vUv).r) / 140.0, 0.0, 1.0);
+
+      // 5-tap depth-aware bilateral upsample (zero halo bleed around dark pine boughs or sled!)
+      vec4 s0 = texture2D(tVolumetric, vUv);
+      vec4 s1 = texture2D(tVolumetric, vUv + vec2(uHalfTexel.x, 0.0));
+      vec4 s2 = texture2D(tVolumetric, vUv - vec2(uHalfTexel.x, 0.0));
+      vec4 s3 = texture2D(tVolumetric, vUv + vec2(0.0, uHalfTexel.y));
+      vec4 s4 = texture2D(tVolumetric, vUv - vec2(0.0, uHalfTexel.y));
+
+      float w0 = 1.0;
+      float w1 = exp(-abs(s1.a - dC) * 28.0) * 0.72;
+      float w2 = exp(-abs(s2.a - dC) * 28.0) * 0.72;
+      float w3 = exp(-abs(s3.a - dC) * 28.0) * 0.72;
+      float w4 = exp(-abs(s4.a - dC) * 28.0) * 0.72;
+      vec3 vol = (s0.rgb * w0 + s1.rgb * w1 + s2.rgb * w2 + s3.rgb * w3 + s4.rgb * w4) / (w0 + w1 + w2 + w3 + w4);
+
+      gl_FragColor = vec4(hdr + vol, 1.0);
+    }
+  `,
+};
+
+// -----------------------------------------------------------------------------
+// Real-Time 1x1 GPU Ping-Pong Eye-Adaptation Auto-Exposure Shader (Zero Readback Stall!)
+// -----------------------------------------------------------------------------
+
+const AlpineAutoExposureShader = {
+  vertexShader: FULLSCREEN_QUAD_VERT,
+  fragmentShader: /* glsl */ `
+    precision highp float;
+    uniform sampler2D tScene;
+    uniform sampler2D tPrevExp;
+    uniform float uDt;
+    uniform float uFirstFrame;
+    uniform float uKeyValue;
+    uniform float uWeatherBias;
+    varying vec2 vUv;
+
+    void main() {
+      float logSum = 0.0;
+      float wSum = 0.0;
+      // 8x8 center-weighted log-average luminance metering across snow ridges & pine canopy
+      for (int y = 0; y < 8; y++) {
+        for (int x = 0; x < 8; x++) {
+          vec2 uv = (vec2(float(x), float(y)) + 0.5) / 8.0;
+          vec3 c = texture2D(tScene, uv).rgb;
+          float lum = clamp(dot(c, vec3(0.2126, 0.7152, 0.0722)), 0.015, 3.5);
+          vec2 d = uv - vec2(0.5, 0.46);
+          float w = exp(-dot(d, d) * 2.2);
+          logSum += log(lum) * w;
+          wSum += w;
+        }
+      }
+      float avgLum = exp(logSum / max(wSum, 1e-4));
+      float targetExp = clamp((uKeyValue / max(avgLum, 0.05)) * uWeatherBias, 0.68, 1.44);
+      float prevExp = texture2D(tPrevExp, vec2(0.5)).r;
+      // Faster iris contraction onto bright sunlit snow ridges; smooth recovery entering pine shadow
+      float adaptSpeed = (targetExp < prevExp) ? 2.6 : 1.25;
+      float adapted = (uFirstFrame > 0.5 || prevExp <= 0.01)
+        ? targetExp
+        : mix(prevExp, targetExp, 1.0 - exp(-uDt * adaptSpeed));
+      gl_FragColor = vec4(adapted, avgLum, 0.0, 1.0);
+    }
+  `,
+};
 
 // -----------------------------------------------------------------------------
 // Merged Alpine Optics Final Pass:
-// ACESFilmic Tone Mapping + Linear->sRGB + Speed Vignette + Turbo CA +
-// Helmet/Windshield FPV Frost-Crystal & Snowflake Lens Rim + Anti-Banding Dither
+// GPU Eye-Adaptation + AgX Punchy Filmic Tone Mapping + Linear->sRGB + Speed Vignette +
+// Turbo CA + Helmet/Windshield FPV Frost-Crystal & Snowflake Lens Rim + Anti-Banding Dither
 // -----------------------------------------------------------------------------
 
 const AlpineOpticsShader = {
   uniforms: {
     tDiffuse: { value: null },
+    tExposure: { value: null },
     uExposure: { value: 1.04 },
     uSpeedNorm: { value: 0.0 },
     uTurbo: { value: 0.0 },
@@ -42,6 +321,7 @@ const AlpineOpticsShader = {
   `,
   fragmentShader: /* glsl */ `
     uniform sampler2D tDiffuse;
+    uniform sampler2D tExposure;
     uniform float uExposure;
     uniform float uSpeedNorm;
     uniform float uTurbo;
@@ -81,13 +361,34 @@ const AlpineOpticsShader = {
       return v;
     }
 
-    vec3 acesFilmic(vec3 x) {
-      const float a = 2.51;
-      const float b = 0.03;
-      const float c = 2.43;
-      const float d = 0.59;
-      const float e = 0.14;
-      return clamp((x * (a * x + b)) / (x * (c * x + d) + e), 0.0, 1.0);
+    // Stephen Hill Fitted ACES Filmic RRT+ODT Tone Mapping + Crisp Alpine Split-Tone
+    vec3 toneMapACESFilmic(vec3 x) {
+      const mat3 ACESInputMat = mat3(
+        0.59719, 0.07600, 0.02840,
+        0.35458, 0.90834, 0.13383,
+        0.04823, 0.01566, 0.83777
+      );
+      const mat3 ACESOutputMat = mat3(
+         1.60475, -0.10208, -0.00327,
+        -0.53108,  1.10813, -0.07276,
+        -0.07367, -0.00605,  1.07602
+      );
+      vec3 v = ACESInputMat * max(x, vec3(0.0));
+      vec3 a = v * (v + 0.0245786) - 0.000090537;
+      vec3 b = v * (0.983729 * v + 0.4329510) + 0.238081;
+      vec3 col = clamp(ACESOutputMat * (a / b), 0.0, 1.0);
+
+      // Subtle photographic alpine split-tone: sapphire-cool snow shadows, warm alpenglow highlights
+      float luma = dot(col, vec3(0.2126, 0.7152, 0.0722));
+      vec3 coolShadow = vec3(0.95, 0.98, 1.05);
+      vec3 warmHigh   = vec3(1.04, 1.005, 0.96);
+      vec3 splitTint  = mix(coolShadow, warmHigh, smoothstep(0.14, 0.82, luma));
+      col = mix(col, col * splitTint, 0.34);
+
+      // Clean saturation lift so alpine crimson sled cowl & rose-gold sky sing under ACES
+      float luma2 = dot(col, vec3(0.2126, 0.7152, 0.0722));
+      col = clamp(mix(vec3(luma2), col, 1.08), 0.0, 1.0);
+      return col;
     }
 
     vec3 linearToSRGB(vec3 c) {
@@ -151,12 +452,14 @@ const AlpineOpticsShader = {
         col *= (1.0 - goggleRim * 0.48);
       }
 
-      // Crisp ACESFilmic HDR tone mapping
-      col *= uExposure;
-      col = acesFilmic(col);
+      // Real-time GPU Eye-Adaptation + ACES Filmic HDR Tone Mapping (zero snow highlight clip!)
+      float adaptedExp = texture2D(tExposure, vec2(0.5)).r;
+      float activeExp = (adaptedExp > 0.05) ? adaptedExp : uExposure;
+      col *= activeExp;
+      col = toneMapACESFilmic(col);
 
       // Clean cinematic speed vignette
-      float vig = 1.0 - smoothstep(0.36, 0.95, length(centered * vec2(1.22, 1.32))) * (0.24 + uSpeedNorm * 0.14 + uTurbo * 0.12);
+      float vig = 1.0 - smoothstep(0.36, 0.95, length(centered * vec2(1.22, 1.32))) * (0.22 + uSpeedNorm * 0.14 + uTurbo * 0.12);
       col *= vig;
 
       // Linear -> sRGB + tiny anti-banding dither
@@ -165,6 +468,58 @@ const AlpineOpticsShader = {
       col = clamp(col + dither, 0.0, 1.0);
 
       gl_FragColor = vec4(col, 1.0);
+    }
+  `,
+};
+
+// -----------------------------------------------------------------------------
+// Final Output Pass: Afterlight Clamped Unsharp Mask (9-Tap Gaussian, -18%/+24% Clamp)
+// Keeps snow-laden spruce needles, sled bodywork & wind-rippled snow razor-sharp w/ zero halos!
+// -----------------------------------------------------------------------------
+
+const AlpineClampedUnsharpShader = {
+  uniforms: {
+    tDiffuse: { value: null },
+    uResolution: { value: new THREE.Vector2(1280, 720) },
+    uSharpness: { value: 0.76 },
+  },
+  vertexShader: /* glsl */ `
+    varying vec2 vUv;
+    void main() {
+      vUv = uv;
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+    }
+  `,
+  fragmentShader: /* glsl */ `
+    precision highp float;
+    uniform sampler2D tDiffuse;
+    uniform vec2 uResolution;
+    uniform float uSharpness;
+    varying vec2 vUv;
+
+    void main() {
+      vec2 px = 1.0 / max(uResolution, vec2(1.0));
+      vec3 c = texture2D(tDiffuse, vUv).rgb;
+
+      if (uSharpness > 0.001) {
+        vec3 blur =
+          c * 0.25 +
+          (texture2D(tDiffuse, vUv + vec2( px.x,  0.0)).rgb +
+           texture2D(tDiffuse, vUv + vec2(-px.x,  0.0)).rgb +
+           texture2D(tDiffuse, vUv + vec2( 0.0,  px.y)).rgb +
+           texture2D(tDiffuse, vUv + vec2( 0.0, -px.y)).rgb) * 0.125 +
+          (texture2D(tDiffuse, vUv + vec2( px.x,  px.y)).rgb +
+           texture2D(tDiffuse, vUv + vec2(-px.x,  px.y)).rgb +
+           texture2D(tDiffuse, vUv + vec2( px.x, -px.y)).rgb +
+           texture2D(tDiffuse, vUv + vec2(-px.x, -px.y)).rgb) * 0.0625;
+
+        vec3 detail = (c - blur) * uSharpness;
+        vec3 minDelta = -0.18 * c;
+        vec3 maxDelta =  0.24 * c;
+        c = clamp(c + clamp(detail, minDelta, maxDelta), 0.0, 1.0);
+      }
+
+      gl_FragColor = vec4(c, 1.0);
     }
   `,
 };
@@ -216,10 +571,109 @@ class WhitepinePowderRun {
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.container.appendChild(this.renderer.domElement);
 
+    // HalfFloat HDR Scene Target (with Hardware DepthTexture for Volumetric Alpenglow Shafts!)
+    const rtW = Math.max(2, Math.floor(window.innerWidth * this.renderer.getPixelRatio()));
+    const rtH = Math.max(2, Math.floor(window.innerHeight * this.renderer.getPixelRatio()));
+    const halfW = Math.max(2, Math.floor(rtW * 0.5));
+    const halfH = Math.max(2, Math.floor(rtH * 0.5));
+
+    this.sceneDepthTex = new THREE.DepthTexture(rtW, rtH);
+    this.sceneDepthTex.type = THREE.UnsignedIntType;
+    this.sceneDepthTex.minFilter = THREE.NearestFilter;
+    this.sceneDepthTex.magFilter = THREE.NearestFilter;
+
+    this.sceneRT = new THREE.WebGLRenderTarget(rtW, rtH, {
+      type: THREE.HalfFloatType,
+      minFilter: THREE.LinearFilter,
+      magFilter: THREE.LinearFilter,
+      depthBuffer: true,
+      stencilBuffer: false,
+      depthTexture: this.sceneDepthTex,
+    });
+
+    // Half-Res Volumetric Alpenglow Sun-Ray Target + 1x1 Ping-Pong GPU Eye-Adaptation Targets
+    this.volRT = new THREE.WebGLRenderTarget(halfW, halfH, {
+      type: THREE.HalfFloatType,
+      minFilter: THREE.LinearFilter,
+      magFilter: THREE.LinearFilter,
+      depthBuffer: false,
+      stencilBuffer: false,
+    });
+
+    this._expRTs = [
+      new THREE.WebGLRenderTarget(1, 1, {
+        type: THREE.HalfFloatType,
+        minFilter: THREE.NearestFilter,
+        magFilter: THREE.NearestFilter,
+        depthBuffer: false,
+        stencilBuffer: false,
+      }),
+      new THREE.WebGLRenderTarget(1, 1, {
+        type: THREE.HalfFloatType,
+        minFilter: THREE.NearestFilter,
+        magFilter: THREE.NearestFilter,
+        depthBuffer: false,
+        stencilBuffer: false,
+      }),
+    ];
+    this._expIdx = 0;
+    this._firstExpFrame = true;
+
+    this._dummyShadowTex = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1, THREE.RGBAFormat);
+    this._dummyShadowTex.needsUpdate = true;
+
+    this._fsScene = new THREE.Scene();
+    this._fsCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+    this._fsQuad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), null);
+    this._fsQuad.frustumCulled = false;
+    this._fsScene.add(this._fsQuad);
+
+    this.volMat = new THREE.ShaderMaterial({
+      vertexShader: AlpineVolumetricRaysShader.vertexShader,
+      fragmentShader: AlpineVolumetricRaysShader.fragmentShader,
+      depthTest: false,
+      depthWrite: false,
+      uniforms: {
+        tScene: { value: this.sceneRT.texture },
+        tDepth: { value: this.sceneDepthTex },
+        tSunShadowMap: { value: this._dummyShadowTex },
+        uSunShadowMatrix: { value: new THREE.Matrix4() },
+        uInvViewProj: { value: new THREE.Matrix4() },
+        uCamPos: { value: new THREE.Vector3() },
+        uSunDir: { value: new THREE.Vector3(-0.62, 0.21, -0.75).normalize() },
+        uSunColor: { value: new THREE.Color(0xffb580) },
+        uSunScreenPos: { value: new THREE.Vector2(0.25, 0.72) },
+        uSunInFront: { value: 1.0 },
+        uShaftFade: { value: 1.0 },
+        uHasShadowMap: { value: 0.0 },
+        uTime: { value: 0.0 },
+        uNear: { value: this.camera.near },
+        uFar: { value: this.camera.far },
+      },
+    });
+
+    this.expMat = new THREE.ShaderMaterial({
+      vertexShader: AlpineAutoExposureShader.vertexShader,
+      fragmentShader: AlpineAutoExposureShader.fragmentShader,
+      depthTest: false,
+      depthWrite: false,
+      uniforms: {
+        tScene: { value: this.sceneRT.texture },
+        tPrevExp: { value: this._expRTs[0].texture },
+        uDt: { value: 0.016 },
+        uFirstFrame: { value: 1.0 },
+        uKeyValue: { value: 0.34 },
+        uWeatherBias: { value: 1.0 },
+      },
+    });
+
+    this._viewProj = new THREE.Matrix4();
+    this._invViewProj = new THREE.Matrix4();
+    this._sunProjPos = new THREE.Vector3();
+    this._camForward = new THREE.Vector3();
+
     // HalfFloat Post-Processing Pipeline:
-    // RenderPass -> Strictly Calibrated Selective UnrealBloomPass -> AlpineOpticsShaderPass
-    const rtW = Math.floor(window.innerWidth * this.renderer.getPixelRatio());
-    const rtH = Math.floor(window.innerHeight * this.renderer.getPixelRatio());
+    // Depth-Aware Volumetric Composite -> Strictly Calibrated Selective UnrealBloomPass -> AgX Eye-Adapted Optics Pass
     const halfFloatRT = new THREE.WebGLRenderTarget(rtW, rtH, {
       type: THREE.HalfFloatType,
       minFilter: THREE.LinearFilter,
@@ -230,27 +684,42 @@ class WhitepinePowderRun {
     this.composer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
     this.composer.setSize(window.innerWidth, window.innerHeight);
 
-    this.renderPass = new RenderPass(this.scene, this.camera);
-    this.composer.addPass(this.renderPass);
+    this.volCompositePass = new ShaderPass(AlpineVolumetricCompositeShader);
+    this.volCompositePass.uniforms.tScene.value = this.sceneRT.texture;
+    this.volCompositePass.uniforms.tDepth.value = this.sceneDepthTex;
+    this.volCompositePass.uniforms.tVolumetric.value = this.volRT.texture;
+    this.volCompositePass.uniforms.uHalfTexel.value.set(1 / halfW, 1 / halfH);
+    this.volCompositePass.uniforms.uNear.value = this.camera.near;
+    this.volCompositePass.uniforms.uFar.value = this.camera.far;
+    this.composer.addPass(this.volCompositePass);
 
-    // Explicitly calibrated selective bloom: strength 0.27 (0.24-0.32), radius 0.30, threshold 1.09 (1.05-1.15)
-    // Bright sunlit snow stays crisp & high-contrast; only LED headlamps, brake bar, flare gates & diamond glints bloom!
+    // Strictly restrained selective alpine bloom (threshold >= 1.15, strength <= 0.20):
+    // Sunlit snow & falling flakes stay crisp; only warm LED headlamps, ruby brake bar & flare gates bloom!
     this.bloomPass = new UnrealBloomPass(
       new THREE.Vector2(window.innerWidth, window.innerHeight),
-      0.27,
-      0.30,
-      1.09
+      0.17,
+      0.28,
+      1.18
     );
     this.composer.addPass(this.bloomPass);
 
     this.opticsPass = new ShaderPass(AlpineOpticsShader);
+    this.opticsPass.uniforms.tExposure.value = this._expRTs[0].texture;
     this.opticsPass.uniforms.uAspect.value = window.innerWidth / window.innerHeight;
     this.composer.addPass(this.opticsPass);
 
+    this.sharpenPass = new ShaderPass(AlpineClampedUnsharpShader);
+    this.sharpenPass.uniforms.uResolution.value.set(rtW, rtH);
+    this.sharpenPass.uniforms.uSharpness.value = 0.76;
+    this.composer.addPass(this.sharpenPass);
+
+    // Blender 4.5 GLB + WebP PBR Asset Suite
+    this.v2Assets = createWhitepineV2Assets(this.renderer);
+
     // Core Alpine Systems
-    this.terrainSystem = new AlpineTerrainSystem(this.scene, this.renderer);
-    this.forestSystem = new AlpineForestSystem(this.scene);
-    this.sled = new MountainSled(this.scene);
+    this.terrainSystem = new AlpineTerrainSystem(this.scene, this.renderer, this.v2Assets);
+    this.forestSystem = new AlpineForestSystem(this.scene, this.v2Assets);
+    this.sled = new MountainSled(this.scene, this.v2Assets);
     this.snowFX = new AlpineSnowFXSystem(this.scene, this.sled);
     this.audio = new AlpineAudioEngine();
 
@@ -313,6 +782,8 @@ class WhitepinePowderRun {
     this._shakeAmt = 0;
     this._camPos = new THREE.Vector3();
     this._camLook = new THREE.Vector3();
+    this._cameraOverride = null;
+    this._paused = false;
     this._calloutTimer = 0;
     this._lastTime = performance.now();
     this._elapsed = 0;
@@ -338,16 +809,50 @@ class WhitepinePowderRun {
         gatesCleared: this.run.gatesCleared,
         treeSlaloms: this.run.treeSlaloms,
         iceFactor: +this.sledState.iceFactor.toFixed(2),
+        sledPos: {
+          x: +this.sledState.x.toFixed(2),
+          y: +this.sledState.y.toFixed(2),
+          z: +this.sledState.z.toFixed(2),
+          heading: +this.sledState.heading.toFixed(3),
+          steerAngle: +this.sledState.steerAngle.toFixed(3),
+        },
+        assetsReady: this.v2Assets.isReady(),
+        sledLoaded: this.sled.isLoaded(),
+        spruceLoaded: this.forestSystem.isLoaded(),
         bloom: {
           strength: this.bloomPass.strength,
           radius: this.bloomPass.radius,
           threshold: this.bloomPass.threshold,
         },
+        sharpness: this.sharpenPass.uniforms.uSharpness.value,
         fps: this._fps,
         hudHidden: this.hudHidden,
       }),
+      whenReady: () => this.v2Assets.whenReady(),
       dropIn: () => this.startRun(),
       setCameraMode: (m) => this.setCameraMode(m),
+      setCameraOverride: (pos, look, fov = 52) => {
+        this._cameraOverride = {
+          pos: new THREE.Vector3(pos[0], pos[1], pos[2]),
+          look: new THREE.Vector3(look[0], look[1], look[2]),
+          fov,
+        };
+      },
+      clearCameraOverride: () => {
+        this._cameraOverride = null;
+      },
+      setPaused: (v) => {
+        this._paused = !!v;
+      },
+      setSteer: (v) => {
+        this.sledState.steerAngle = THREE.MathUtils.clamp(v, -1, 1);
+        this.sled.updateVisuals(this.sledState, 0.016, this._elapsed);
+      },
+      getNearbyTrees: () =>
+        this.forestSystem.trees
+          .filter((t) => t.active && Math.abs(t.z - this.sledState.z) < 42)
+          .map((t) => ({ x: +t.x.toFixed(2), y: +t.y.toFixed(2), z: +t.z.toFixed(2), h: +t.height.toFixed(1) }))
+          .slice(0, 20),
       setWeather: (i) => {
         this.manualWeatherOverride = true;
         this.weatherIdx = i % WEATHER_PRESETS.length;
@@ -541,10 +1046,18 @@ class WhitepinePowderRun {
     this.camera.updateProjectionMatrix();
     this.renderer.setPixelRatio(dpr);
     this.renderer.setSize(w, h);
+    const rtW = Math.max(2, Math.floor(w * dpr));
+    const rtH = Math.max(2, Math.floor(h * dpr));
+    const halfW = Math.max(2, Math.floor(rtW * 0.5));
+    const halfH = Math.max(2, Math.floor(rtH * 0.5));
+    this.sceneRT.setSize(rtW, rtH);
+    this.volRT.setSize(halfW, halfH);
+    this.volCompositePass.uniforms.uHalfTexel.value.set(1 / halfW, 1 / halfH);
     this.composer.setPixelRatio(dpr);
     this.composer.setSize(w, h);
     this.bloomPass.setSize(w, h);
     this.opticsPass.uniforms.uAspect.value = w / h;
+    this.sharpenPass.uniforms.uResolution.value.set(rtW, rtH);
     this.snowFX.flakes.uniforms.uPixelRatio.value = dpr;
   }
 
@@ -1039,6 +1552,16 @@ class WhitepinePowderRun {
   }
 
   _updateCamera(dt, elapsed, anchors) {
+    if (this._cameraOverride) {
+      this.camera.position.copy(this._cameraOverride.pos);
+      this.camera.lookAt(this._cameraOverride.look);
+      if (Math.abs(this.camera.fov - this._cameraOverride.fov) > 0.05) {
+        this.camera.fov = this._cameraOverride.fov;
+        this.camera.updateProjectionMatrix();
+      }
+      return;
+    }
+
     const s = this.sledState;
     const targetFpv = this.cameraMode === 'fpv' ? 1.0 : 0.0;
     this.fpvBlend = THREE.MathUtils.lerp(this.fpvBlend, targetFpv, Math.min(1, dt * 9.0));
@@ -1204,8 +1727,10 @@ class WhitepinePowderRun {
     }
 
     // 1) Physics & Sled Articulation
-    this._stepPhysics(dt, this._elapsed);
-    this.sled.updateVisuals(this.sledState, dt, this._elapsed);
+    if (!this._paused) {
+      this._stepPhysics(dt, this._elapsed);
+    }
+    this.sled.updateVisuals(this.sledState, this._paused ? 0.0001 : dt, this._elapsed);
     const anchors = this.sled.getWorldAnchors();
 
     // 2) Camera Tracking (Low Powder Chase <-> Frost-Rim Helmet FPV)
@@ -1256,8 +1781,63 @@ class WhitepinePowderRun {
       this.mode === 'playing'
     );
 
-    // 7) Update Final Alpine Optics Shader Uniforms & Render HalfFloat Composer
+    // 7) Render HDR Scene + Half-Res Volumetric Alpenglow Sun-Rays + 1x1 GPU Eye-Adaptation + AgX Composer
+    this.camera.updateMatrixWorld();
+    this.renderer.setRenderTarget(this.sceneRT);
+    this.renderer.render(this.scene, this.camera);
+
+    // 7a) Half-Res Volumetric Pine-Canopy Sun-Rays (fades cleanly in Heavy Squall / Whiteout!)
+    const vu = this.volMat.uniforms;
+    this._viewProj.multiplyMatrices(this.camera.projectionMatrix, this.camera.matrixWorldInverse);
+    this._invViewProj.copy(this._viewProj).invert();
+    vu.uInvViewProj.value.copy(this._invViewProj);
+    vu.uCamPos.value.copy(this.camera.position);
+    vu.uSunDir.value.copy(weatherState.sunDir);
+    vu.uSunColor.value.copy(weatherState.sunColor);
+    vu.uTime.value = this._elapsed;
+
+    // Project distant alpenglow sun into screen UV for depth-aware radial canopy shafts
+    this.camera.getWorldDirection(this._camForward);
+    const sunDot = this._camForward.dot(weatherState.sunDir);
+    vu.uSunInFront.value = THREE.MathUtils.smoothstep(sunDot, 0.05, 0.46);
+    this._sunProjPos.copy(this.camera.position).addScaledVector(weatherState.sunDir, 600.0);
+    this._sunProjPos.project(this.camera);
+    vu.uSunScreenPos.value.set(this._sunProjPos.x * 0.5 + 0.5, this._sunProjPos.y * 0.5 + 0.5);
+
+    const cloudFade = 1.0 - THREE.MathUtils.smoothstep(weatherState.cloudCover, 0.28, 0.84);
+    const snowFade = 1.0 - THREE.MathUtils.smoothstep(weatherState.snowIntensity, 0.56, 0.94);
+    vu.uShaftFade.value = cloudFade * snowFade;
+
+    const shadowMap = this.terrainSystem.sunLight.shadow.map;
+    if (shadowMap && shadowMap.texture) {
+      vu.tSunShadowMap.value = shadowMap.texture;
+      vu.uSunShadowMatrix.value.copy(this.terrainSystem.sunLight.shadow.matrix);
+      vu.uHasShadowMap.value = 1.0;
+    }
+
+    this._fsQuad.material = this.volMat;
+    this.renderer.setRenderTarget(this.volRT);
+    this.renderer.render(this._fsScene, this._fsCam);
+
+    // 7b) Real-Time 1x1 Ping-Pong GPU Eye-Adaptation Auto-Exposure (Zero Readback Stall!)
+    const prevExpIdx = this._expIdx;
+    this._expIdx = 1 - this._expIdx;
+    const eu = this.expMat.uniforms;
+    eu.tPrevExp.value = this._expRTs[prevExpIdx].texture;
+    eu.uDt.value = dt;
+    eu.uFirstFrame.value = this._firstExpFrame ? 1.0 : 0.0;
+    eu.uWeatherBias.value = weatherState.exposure;
+    this._firstExpFrame = false;
+
+    this._fsQuad.material = this.expMat;
+    this.renderer.setRenderTarget(this._expRTs[this._expIdx]);
+    this.renderer.render(this._fsScene, this._fsCam);
+
+    this.renderer.setRenderTarget(null);
+
+    // 7c) Update Final Alpine Optics Shader Uniforms & Render HalfFloat AgX Composer
     const opt = this.opticsPass.uniforms;
+    opt.tExposure.value = this._expRTs[this._expIdx].texture;
     opt.uExposure.value = weatherState.exposure;
     opt.uSpeedNorm.value = THREE.MathUtils.clamp((this.sledState.speed - 14) / 36, 0, 1);
     opt.uTurbo.value = THREE.MathUtils.lerp(

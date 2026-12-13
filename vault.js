@@ -8,6 +8,68 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 //    the EXTERNAL DISPATCHES section below with `external: true`.
 // ============================================================================
 const TAPES = [
+  // ── FLAGSHIP C++ MULTI-BOUNCE GI + BLENDER SCULPTED SHOWCASES (NO. 20, 18, 19)
+  {
+    id: '20',
+    category: 'game',
+    creatorTag: 'C++ GI · NEON 4',
+    giShowcase: true,
+    indexMeta: 'No. 20 — 4K 5-Bounce C++ GI · Blender Sculpted Cathedral',
+    title: 'TEMPLE OF TIME',
+    desc: 'Step inside an overgrown Gothic stone sanctuary built with headless Blender sculpted hero models, 4K 5-bounce C++20 path-traced Global Illumination with directional irradiance gradients & vertex contact AO, analytic beveled masonry, stained-glass Triforce sunbeams, and a minimal 35mm Universal Camera.',
+    unlocked: true,
+    url: './temple-of-time.html',
+    ctaLabel: 'Enter The Temple',
+    stackBadges: ['4K 5-Bounce GI', 'Blender Sculpted', 'Universal Cam', 'WebGL2 PBR'],
+    shellColor: 0x1c3d73,
+    shellAttenuation: 0x07122b,
+    ribColor: 0x263559,
+    hubColor: 0xf7d678,
+    iridescenceAccent: 0xf7cf65,
+    sheenColor: 0x7cb4ff,
+    artStyle: 'temple'
+  },
+  {
+    id: '18',
+    category: 'game',
+    creatorTag: 'C++ GI · NEON 4',
+    giShowcase: true,
+    indexMeta: 'No. 18 — 4K 5-Bounce C++ GI · Blender Sculpted Kyoto Onsen',
+    title: 'KOMOREBI',
+    desc: 'Walk through a rain-cleared Kyoto cedar bathhouse and vermilion Torii courtyard built with headless Blender sculpted roofs, toro lanterns, and branching Japanese maples, lit by 4K 5-bounce C++20 path-traced GI, 6-face 3D ambient-cube probes, steaming planar-mirror water, and a 35mm Universal Camera.',
+    unlocked: true,
+    url: './komorebi.html',
+    ctaLabel: 'Walk The Courtyard',
+    stackBadges: ['4K 5-Bounce GI', 'Blender Sculpted', 'Universal Cam', 'WebGL2 PBR'],
+    shellColor: 0x7a2618,
+    shellAttenuation: 0x290a05,
+    ribColor: 0x4b1810,
+    hubColor: 0xf5c87a,
+    iridescenceAccent: 0xf06b42,
+    sheenColor: 0xf5ca7e,
+    artStyle: 'komorebi'
+  },
+  {
+    id: '19',
+    category: 'game',
+    creatorTag: 'C++ GI · NEON 4',
+    giShowcase: true,
+    indexMeta: 'No. 19 — 4K 5-Bounce C++ GI · Blender Sculpted Hangar',
+    title: 'COSMODROME BAY 4',
+    desc: 'Inspect a 48-meter derelict brutalist orbital booster hangar built with headless Blender sculpted 5-engine Buran-Energia rocket hardware, gantry crane, scissor lift, and cryo tanks, lit by 5-bounce C++20 path-traced GI, oily flooded flame-trench planar reflections, and a minimal 35mm Universal Camera.',
+    unlocked: true,
+    url: './cosmodrome.html',
+    ctaLabel: 'Inspect Bay 04',
+    stackBadges: ['4K 5-Bounce GI', 'Blender Sculpted', 'Universal Cam', 'WebGL2 PBR'],
+    shellColor: 0x363b45,
+    shellAttenuation: 0x101318,
+    ribColor: 0x242830,
+    hubColor: 0xf58a36,
+    iridescenceAccent: 0xffa047,
+    sheenColor: 0xa2bddb,
+    artStyle: 'cosmodrome'
+  },
+
   // ── ARCHIVE CLASSICS (NO. 01–09) ──────────────────────────────────────────
   {
     id: '01',
@@ -146,7 +208,7 @@ const TAPES = [
     artStyle: 'harmonic'
   },
 
-  // ── FLAGSHIP NEON 4 ZERO-BLENDER GAMES (NO. 10–17) ────────────────────────
+  // ── FLAGSHIP NEON 4 GAMES — BLENDER 4.5 + AFTERLIGHT PBR (NO. 10–17) ──────
   {
     id: '10',
     category: 'game',
@@ -157,7 +219,7 @@ const TAPES = [
     unlocked: true,
     url: './beaufort-12.html',
     ctaLabel: 'Launch SAR-12',
-    stackBadges: ['Zero-Blender', 'WebGL2', 'Gerstner', 'Volumetrics'],
+    stackBadges: ['Blender 4.5', 'WebGL2', 'Gerstner', 'Volumetrics'],
     secondaryLinks: [
       { label: 'Glass Tide Lab', url: './lab-glass-tide.html', title: 'Open the Glass Tide open-ocean shader lab', isLab: true }
     ],
@@ -178,7 +240,7 @@ const TAPES = [
     unlocked: true,
     url: './thermosphere.html',
     ctaLabel: 'Initiate Re-Entry',
-    stackBadges: ['Zero-Blender', 'WebGL2', 'Rayleigh/Mie', 'Mach-1'],
+    stackBadges: ['Blender 4.5', 'WebGL2', 'Rayleigh/Mie', 'Mach-1'],
     shellColor: 0x1a284e,
     shellAttenuation: 0x080f24,
     ribColor: 0x121d38,
@@ -196,7 +258,7 @@ const TAPES = [
     unlocked: true,
     url: './solstice-vault.html',
     ctaLabel: 'Enter the Sanctum',
-    stackBadges: ['Zero-Blender', 'Planar Mirror', 'Caustics', 'FPV'],
+    stackBadges: ['Blender 4.5', 'Planar Mirror', 'C++ GI', 'FPV'],
     secondaryLinks: [
       { label: 'Caustic Sanctum', url: './lab-caustic-sanctum.html', title: 'Open the Caustic Sanctum mirror water & caustics shader lab', isLab: true }
     ],
@@ -217,7 +279,7 @@ const TAPES = [
     unlocked: true,
     url: './black-asphalt.html',
     ctaLabel: 'Ignite Interceptor',
-    stackBadges: ['Zero-Blender', 'Planar Wet', 'Destruction', 'GLSL'],
+    stackBadges: ['Blender 4.5', 'Planar Wet', 'Destruction', 'C++ GI'],
     shellColor: 0x241016,
     shellAttenuation: 0x0b0406,
     ribColor: 0x18090e,
@@ -235,7 +297,7 @@ const TAPES = [
     unlocked: true,
     url: './hadal.html',
     ctaLabel: 'Descend 10,900m',
-    stackBadges: ['Zero-Blender', 'SDF Raymarch', 'Sonar', '6-DOF'],
+    stackBadges: ['Blender 4.5', 'SDF Raymarch', 'Sonar', '6-DOF'],
     secondaryLinks: [
       { label: 'Gyroid Abyss', url: './lab-gyroid-abyss.html', title: 'Open the Gyroid Abyss SDF cavern & sonar shader lab', isLab: true }
     ],
@@ -256,7 +318,7 @@ const TAPES = [
     unlocked: true,
     url: './caldera-1200.html',
     ctaLabel: 'Deploy 6×6 Rig',
-    stackBadges: ['Zero-Blender', 'Voronoi POM', 'Blackbody', '6×6'],
+    stackBadges: ['Blender 4.5', 'Voronoi POM', 'Blackbody', '6×6'],
     secondaryLinks: [
       { label: 'Magma Fracture', url: './lab-magma-fracture.html', title: 'Open the Magma Fracture blackbody & glacier shader lab', isLab: true }
     ],
@@ -278,7 +340,7 @@ const TAPES = [
     unlocked: true,
     url: './whitepine.html',
     ctaLabel: 'Drop Into Powder',
-    stackBadges: ['Zero-Blender', 'WebGL2', 'Snow Trails', 'Blizzard'],
+    stackBadges: ['Blender 4.5', 'WebGL2', 'Snow Trails', 'Blizzard'],
     shellColor: 0x5c90ba,
     shellAttenuation: 0x1b3f60,
     ribColor: 0x376285,
@@ -297,7 +359,7 @@ const TAPES = [
     unlocked: true,
     url: './redline-underground.html',
     ctaLabel: 'Hit The Streets',
-    stackBadges: ['Zero-Blender', 'WebGL2', 'Street Race', 'Underglow'],
+    stackBadges: ['Blender 4.5', 'WebGL2', 'Street Race', 'Underglow'],
     shellColor: 0x26164a,
     shellAttenuation: 0x0c0620,
     ribColor: 0x190e33,
@@ -3794,6 +3856,1479 @@ function drawRedlineUndergroundArtwork(ctx) {
   ctx.stroke();
 }
 
+// ── NO. 20 — TEMPLE OF TIME (C++ MULTI-BOUNCE GI + 35MM FILM CAM) ───────────
+function drawTempleOfTimeArtwork(ctx) {
+  // Deep cathedral twilight sapphire-obsidian backdrop
+  const bg = ctx.createLinearGradient(0, 0, 1024, 480);
+  bg.addColorStop(0, '#060a18');
+  bg.addColorStop(0.42, '#0e1b38');
+  bg.addColorStop(0.78, '#17284b');
+  bg.addColorStop(1, '#090f22');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, 1024, 480);
+
+  // Radiant golden rose-window aura & sapphire sanctuary bloom
+  const roseGlow = ctx.createRadialGradient(902, 114, 10, 902, 114, 195);
+  roseGlow.addColorStop(0, 'rgba(255, 224, 130, 0.56)');
+  roseGlow.addColorStop(0.38, 'rgba(244, 184, 76, 0.24)');
+  roseGlow.addColorStop(0.75, 'rgba(54, 112, 214, 0.12)');
+  roseGlow.addColorStop(1, 'rgba(6, 10, 24, 0)');
+  ctx.fillStyle = roseGlow;
+  ctx.fillRect(0, 0, 1024, 480);
+
+  const altarGlow = ctx.createRadialGradient(902, 314, 8, 902, 314, 145);
+  altarGlow.addColorStop(0, 'rgba(255, 218, 122, 0.38)');
+  altarGlow.addColorStop(0.48, 'rgba(92, 152, 255, 0.18)');
+  altarGlow.addColorStop(1, 'rgba(6, 10, 24, 0)');
+  ctx.fillStyle = altarGlow;
+  ctx.fillRect(0, 0, 1024, 480);
+
+  ctx.save();
+  // Upper panoramic Gothic cathedral ribbed vault bays & lancet windows (x=520..820, y=24..164)
+  const naveBays = [534, 610, 686, 762];
+  naveBays.forEach((bx, idx) => {
+    const bw = 64;
+    const archTop = 34 + idx * 3;
+    // Recessed limestone pointed Gothic lancet arch
+    ctx.fillStyle = '#0a1226';
+    ctx.strokeStyle = 'rgba(138, 162, 206, 0.34)';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(bx, 162);
+    ctx.lineTo(bx, archTop + 44);
+    ctx.quadraticCurveTo(bx, archTop + 10, bx + bw * 0.5, archTop);
+    ctx.quadraticCurveTo(bx + bw, archTop + 10, bx + bw, archTop + 44);
+    ctx.lineTo(bx + bw, 162);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Glowing stained-glass lancet jewel panes inside each bay
+    const paneColors = ['#2f73e0', '#e3b24c', '#299c7a', '#b63c54'];
+    const paneGrad = ctx.createLinearGradient(bx, archTop + 12, bx, 154);
+    paneGrad.addColorStop(0, paneColors[idx % paneColors.length]);
+    paneGrad.addColorStop(0.55, 'rgba(247, 204, 104, 0.42)');
+    paneGrad.addColorStop(1, 'rgba(26, 48, 96, 0.20)');
+    ctx.fillStyle = paneGrad;
+    ctx.beginPath();
+    ctx.moveTo(bx + 12, 152);
+    ctx.lineTo(bx + 12, archTop + 46);
+    ctx.quadraticCurveTo(bx + 12, archTop + 20, bx + bw * 0.5, archTop + 12);
+    ctx.quadraticCurveTo(bx + bw - 12, archTop + 20, bx + bw - 12, archTop + 46);
+    ctx.lineTo(bx + bw - 12, 152);
+    ctx.closePath();
+    ctx.fill();
+
+    // Diagonal Gothic stone vault rib lines
+    ctx.strokeStyle = 'rgba(247, 214, 128, 0.24)';
+    ctx.lineWidth = 1.3;
+    ctx.beginPath();
+    ctx.moveTo(bx, 160);
+    ctx.quadraticCurveTo(bx + bw * 0.5, archTop - 4, bx + bw, 160);
+    ctx.stroke();
+  });
+
+  // Flanking Gothic stone piers & pointed cathedral arch framing the right sanctuary (x=814..996)
+  ctx.fillStyle = '#151e34';
+  ctx.fillRect(814, 168, 16, 228);
+  ctx.fillRect(976, 168, 18, 228);
+  // Warm 3-bounce gilded stone highlight grazing the inner pier bevels
+  const pierLightL = ctx.createLinearGradient(824, 170, 832, 392);
+  pierLightL.addColorStop(0, 'rgba(255, 220, 128, 0.56)');
+  pierLightL.addColorStop(0.65, 'rgba(240, 182, 82, 0.28)');
+  pierLightL.addColorStop(1, 'rgba(104, 146, 214, 0.22)');
+  ctx.fillStyle = pierLightL;
+  ctx.fillRect(826, 172, 4, 222);
+  ctx.fillRect(976, 172, 4, 222);
+
+  // Pointed sanctuary rib arch spanning over the rose window & altar
+  ctx.strokeStyle = 'rgba(244, 206, 118, 0.52)';
+  ctx.lineWidth = 2.6;
+  ctx.beginPath();
+  ctx.moveTo(822, 392);
+  ctx.lineTo(822, 114);
+  ctx.quadraticCurveTo(824, 46, 902, 30);
+  ctx.quadraticCurveTo(980, 46, 982, 114);
+  ctx.lineTo(982, 392);
+  ctx.stroke();
+
+  // Volumetric golden god-ray beam descending from the Triforce rose window onto the Master Sword
+  const beamOuter = ctx.createLinearGradient(902, 110, 902, 366);
+  beamOuter.addColorStop(0, 'rgba(255, 232, 150, 0.44)');
+  beamOuter.addColorStop(0.55, 'rgba(255, 205, 102, 0.20)');
+  beamOuter.addColorStop(1, 'rgba(255, 198, 86, 0.04)');
+  ctx.fillStyle = beamOuter;
+  ctx.beginPath();
+  ctx.moveTo(868, 116);
+  ctx.lineTo(936, 116);
+  ctx.lineTo(966, 368);
+  ctx.lineTo(838, 368);
+  ctx.closePath();
+  ctx.fill();
+
+  const beamCore = ctx.createLinearGradient(902, 116, 902, 356);
+  beamCore.addColorStop(0, 'rgba(255, 246, 204, 0.48)');
+  beamCore.addColorStop(0.65, 'rgba(255, 224, 132, 0.22)');
+  beamCore.addColorStop(1, 'rgba(255, 214, 112, 0.05)');
+  ctx.fillStyle = beamCore;
+  ctx.beginPath();
+  ctx.moveTo(886, 120);
+  ctx.lineTo(918, 120);
+  ctx.lineTo(936, 358);
+  ctx.lineTo(868, 358);
+  ctx.closePath();
+  ctx.fill();
+
+  // Glowing Golden Triforce Stained-Glass Rose Window (cx=902, cy=114, R=56)
+  const rx = 902;
+  const ry = 114;
+  const roseR = 54;
+  ctx.fillStyle = '#0a1024';
+  ctx.beginPath();
+  ctx.arc(rx, ry, roseR + 5, 0, Math.PI * 2);
+  ctx.fill();
+
+  const petalPalette = [
+    '#2a6de0', '#f7ca56', '#7b4ad4', '#26a37c',
+    '#d64258', '#f7ca56', '#2a6de0', '#f4a242',
+    '#7b4ad4', '#f7ca56', '#26a37c', '#d64258'
+  ];
+  for (let p = 0; p < 12; p++) {
+    const a0 = (p / 12) * Math.PI * 2 - Math.PI / 2;
+    const a1 = ((p + 1) / 12) * Math.PI * 2 - Math.PI / 2;
+    ctx.fillStyle = petalPalette[p];
+    ctx.beginPath();
+    ctx.moveTo(rx, ry);
+    ctx.arc(rx, ry, roseR, a0, a1);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = '#12182b';
+    ctx.lineWidth = 2.0;
+    ctx.stroke();
+  }
+
+  // Concentric Gothic tracery rings
+  ctx.strokeStyle = '#f8d878';
+  ctx.lineWidth = 2.6;
+  ctx.beginPath();
+  ctx.arc(rx, ry, roseR, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.strokeStyle = '#141a2e';
+  ctx.lineWidth = 2.4;
+  ctx.beginPath();
+  ctx.arc(rx, ry, 36, 0, Math.PI * 2);
+  ctx.stroke();
+
+  // Inner luminous sanctuary medallion backing the Triforce
+  const coreDisk = ctx.createRadialGradient(rx, ry, 2, rx, ry, 34);
+  coreDisk.addColorStop(0, '#fff7d6');
+  coreDisk.addColorStop(0.55, '#f4c14e');
+  coreDisk.addColorStop(1, '#26448a');
+  ctx.fillStyle = coreDisk;
+  ctx.beginPath();
+  ctx.arc(rx, ry, 33, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Glowing Golden Triforce emblem centered in the rose window
+  function drawTriforceTriangle(cx, cy, size) {
+    const h = size * 0.866;
+    ctx.beginPath();
+    ctx.moveTo(cx, cy - h * 0.62);
+    ctx.lineTo(cx - size * 0.5, cy + h * 0.38);
+    ctx.lineTo(cx + size * 0.5, cy + h * 0.38);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  }
+  ctx.save();
+  ctx.shadowColor = '#ffe484';
+  ctx.shadowBlur = 12;
+  ctx.fillStyle = '#fff1b5';
+  ctx.strokeStyle = '#6e4a0c';
+  ctx.lineWidth = 1.6;
+  drawTriforceTriangle(rx, ry - 11, 20);
+  drawTriforceTriangle(rx - 10.5, ry + 7, 20);
+  drawTriforceTriangle(rx + 10.5, ry + 7, 20);
+  ctx.restore();
+
+  // Stepped Stone Pedestal of Time & Sanctuary Altar Floor (y=338..396)
+  const floorGrad = ctx.createLinearGradient(814, 346, 994, 396);
+  floorGrad.addColorStop(0, '#121a30');
+  floorGrad.addColorStop(0.5, '#2b334c');
+  floorGrad.addColorStop(1, '#101628');
+  ctx.fillStyle = floorGrad;
+  ctx.fillRect(814, 366, 180, 30);
+
+  // Lower & upper chamfered Pedestal of Time plinths
+  ctx.fillStyle = '#2d3752';
+  ctx.strokeStyle = 'rgba(247, 212, 124, 0.52)';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(848, 390);
+  ctx.lineTo(858, 366);
+  ctx.lineTo(946, 366);
+  ctx.lineTo(956, 390);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  const pedGrad = ctx.createLinearGradient(864, 336, 940, 368);
+  pedGrad.addColorStop(0, '#3a4666');
+  pedGrad.addColorStop(0.5, '#687394');
+  pedGrad.addColorStop(1, '#2a334c');
+  ctx.fillStyle = pedGrad;
+  ctx.beginPath();
+  ctx.moveTo(864, 368);
+  ctx.lineTo(874, 340);
+  ctx.lineTo(930, 340);
+  ctx.lineTo(940, 368);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Golden engraved Triforce crest on the stone Pedestal of Time
+  ctx.fillStyle = '#f7d26e';
+  ctx.strokeStyle = '#382a10';
+  ctx.lineWidth = 0.8;
+  drawTriforceTriangle(902, 351, 9);
+  drawTriforceTriangle(897, 359, 9);
+  drawTriforceTriangle(907, 359, 9);
+
+  // The Master Sword embedded upright in the Pedestal of Time (x=902, y=224..344)
+  ctx.save();
+  // Gleaming forged silver-steel blade
+  const bladeGrad = ctx.createLinearGradient(895, 276, 909, 276);
+  bladeGrad.addColorStop(0, '#8ba6cc');
+  bladeGrad.addColorStop(0.45, '#ffffff');
+  bladeGrad.addColorStop(0.55, '#d6e6ff');
+  bladeGrad.addColorStop(1, '#5d78a6');
+  ctx.fillStyle = bladeGrad;
+  ctx.beginPath();
+  ctx.moveTo(895, 278);
+  ctx.lineTo(909, 278);
+  ctx.lineTo(907, 341);
+  ctx.lineTo(897, 341);
+  ctx.closePath();
+  ctx.fill();
+  // Razor blade center ridge catchlight
+  ctx.strokeStyle = '#fff5cf';
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.moveTo(902, 280);
+  ctx.lineTo(902, 340);
+  ctx.stroke();
+
+  // Iconic winged royal-sapphire crossguard
+  ctx.fillStyle = '#2558c8';
+  ctx.strokeStyle = '#9cc4ff';
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.moveTo(902, 266);
+  ctx.lineTo(918, 268);
+  ctx.lineTo(936, 254);
+  ctx.lineTo(926, 278);
+  ctx.lineTo(910, 282);
+  ctx.lineTo(902, 286);
+  ctx.lineTo(894, 282);
+  ctx.lineTo(878, 278);
+  ctx.lineTo(868, 254);
+  ctx.lineTo(886, 268);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Central golden diamond hilt jewel
+  ctx.fillStyle = '#ffe27a';
+  ctx.shadowColor = '#ffd452';
+  ctx.shadowBlur = 10;
+  ctx.beginPath();
+  ctx.moveTo(902, 267);
+  ctx.lineTo(908, 275);
+  ctx.lineTo(902, 283);
+  ctx.lineTo(896, 275);
+  ctx.closePath();
+  ctx.fill();
+  ctx.shadowBlur = 0;
+
+  // Indigo-violet grip & gilded pommel
+  ctx.fillStyle = '#1b2b68';
+  ctx.fillRect(898, 238, 8, 28);
+  ctx.strokeStyle = '#6da4ff';
+  ctx.lineWidth = 1.2;
+  for (let gy = 243; gy <= 262; gy += 6) {
+    ctx.beginPath();
+    ctx.moveTo(898, gy);
+    ctx.lineTo(906, gy + 3);
+    ctx.stroke();
+  }
+  ctx.fillStyle = '#f5cb62';
+  ctx.beginPath();
+  ctx.moveTo(902, 224);
+  ctx.lineTo(909, 232);
+  ctx.lineTo(906, 239);
+  ctx.lineTo(898, 239);
+  ctx.lineTo(895, 232);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+
+  // Floating sunlit golden dust motes drifting through the cathedral god-ray
+  const motes = [
+    [878, 186, 1.9], [924, 198, 1.6], [892, 212, 2.2], [936, 228, 1.4],
+    [864, 238, 1.8], [918, 248, 2.0], [872, 294, 1.7], [932, 304, 2.1],
+    [886, 326, 1.5], [916, 330, 1.9], [848, 318, 1.4], [954, 276, 1.5],
+    [618, 84, 1.5], [704, 96, 1.8], [778, 72, 1.6]
+  ];
+  motes.forEach(([mx, my, mr]) => {
+    ctx.fillStyle = 'rgba(255, 238, 174, 0.86)';
+    ctx.beginPath();
+    ctx.arc(mx, my, mr, 0, Math.PI * 2);
+    ctx.fill();
+  });
+  ctx.restore();
+
+  // Lower Frieze: 3-Bounce C++ GI Radiance Ladder & 35mm Camera Strip
+  ctx.fillStyle = '#050814';
+  ctx.fillRect(16, 396, 992, 68);
+  ctx.strokeStyle = '#f7d06b';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(16, 396);
+  ctx.lineTo(1008, 396);
+  ctx.stroke();
+
+  const bounceBars = [
+    { x: 258, w: 146, col0: '#fff2be', col1: '#f7c54f', label: 'B1 · SUN SHAFT' },
+    { x: 416, w: 146, col0: '#f5b84e', col1: '#c87e28', label: 'B2 · GOLD STONE' },
+    { x: 574, w: 162, col0: '#5e9dff', col1: '#2854b8', label: 'B3 · ROSE GLASS' }
+  ];
+  bounceBars.forEach((b) => {
+    const g = ctx.createLinearGradient(b.x, 0, b.x + b.w, 0);
+    g.addColorStop(0, b.col0);
+    g.addColorStop(1, b.col1);
+    ctx.fillStyle = g;
+    ctx.fillRect(b.x, 415, b.w, 11);
+    ctx.fillStyle = 'rgba(246, 239, 224, 0.80)';
+    ctx.font = '500 10px "JetBrains Mono", monospace';
+    ctx.fillText(b.label, b.x, 445);
+  });
+
+  // Editorial Typography
+  ctx.fillStyle = '#f7d06b';
+  ctx.font = '500 16px "JetBrains Mono", monospace';
+  ctx.fillText('C++ MULTI-BOUNCE GI  ·  35MM FILM SANCTUARY', 56, 62);
+
+  ctx.fillStyle = '#fdf8ec';
+  ctx.font = 'italic 600 58px "Cormorant Garamond", "Georgia", serif';
+  ctx.fillText('Temple of Time', 54, 128);
+
+  ctx.fillStyle = '#f7d06b';
+  ctx.font = '500 15px "JetBrains Mono", monospace';
+  ctx.fillText('3-BOUNCE GI', 56, 242);
+  ctx.fillStyle = 'rgba(253, 248, 236, 0.82)';
+  ctx.font = '400 14px "JetBrains Mono", monospace';
+  ctx.fillText('L1 SH PROBES', 56, 268);
+  ctx.fillText('ROSE GOD-RAYS', 56, 292);
+  ctx.fillText('35MM CAMERA', 56, 316);
+
+  ctx.fillStyle = '#f7d06b';
+  ctx.font = '500 15px "JetBrains Mono", monospace';
+  ctx.fillText('NO. 20', 56, 436);
+  ctx.textAlign = 'right';
+  ctx.fillStyle = '#92beff';
+  ctx.fillText('C++ 3-BOUNCE GI · 35MM', 968, 436);
+  ctx.textAlign = 'left';
+
+  ctx.strokeStyle = 'rgba(247, 208, 107, 0.72)';
+  ctx.lineWidth = 3;
+  roundedRectPath(ctx, 26, 24, 972, 432, 20);
+  ctx.stroke();
+}
+
+// ── NO. 18 — KOMOREBI (C++ MULTI-BOUNCE GI + 35MM FILM CAM) ─────────────────
+function drawKomorebiArtwork(ctx) {
+  // Warm Kyoto dusk-cedar & deep lacquer shadow backdrop
+  const bg = ctx.createLinearGradient(0, 0, 1024, 480);
+  bg.addColorStop(0, '#0d0806');
+  bg.addColorStop(0.45, '#1d110b');
+  bg.addColorStop(0.78, '#2b160e');
+  bg.addColorStop(1, '#0e1111');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, 1024, 480);
+
+  // Golden afternoon komorebi sunlight & warm vermilion bounce radiance
+  const sunGlow = ctx.createRadialGradient(854, 108, 10, 854, 108, 210);
+  sunGlow.addColorStop(0, 'rgba(255, 224, 148, 0.52)');
+  sunGlow.addColorStop(0.42, 'rgba(245, 168, 86, 0.24)');
+  sunGlow.addColorStop(1, 'rgba(13, 8, 6, 0)');
+  ctx.fillStyle = sunGlow;
+  ctx.fillRect(0, 0, 1024, 480);
+
+  const vermilionGlow = ctx.createRadialGradient(904, 244, 12, 904, 244, 150);
+  vermilionGlow.addColorStop(0, 'rgba(235, 78, 46, 0.36)');
+  vermilionGlow.addColorStop(0.55, 'rgba(235, 78, 46, 0.12)');
+  vermilionGlow.addColorStop(1, 'rgba(13, 8, 6, 0)');
+  ctx.fillStyle = vermilionGlow;
+  ctx.fillRect(0, 0, 1024, 480);
+
+  ctx.save();
+  // Upper Panoramic Torn Shoji Screen & Cedar Lattice Shadows (x=520..816, y=28..162)
+  const shojiX = 524;
+  const shojiY = 30;
+  const shojiW = 286;
+  const shojiH = 128;
+
+  // Backlit warm washi paper panel
+  const washiGrad = ctx.createLinearGradient(shojiX, shojiY, shojiX + shojiW, shojiY + shojiH);
+  washiGrad.addColorStop(0, 'rgba(245, 226, 186, 0.18)');
+  washiGrad.addColorStop(0.65, 'rgba(255, 220, 152, 0.32)');
+  washiGrad.addColorStop(1, 'rgba(242, 162, 94, 0.20)');
+  ctx.fillStyle = washiGrad;
+  ctx.fillRect(shojiX, shojiY, shojiW, shojiH);
+
+  // Hand-torn dark openings in the aged shoji paper revealing sunset sky
+  const tears = [
+    [[576, 76], [608, 64], [626, 86], [612, 118], [582, 114], [568, 96]],
+    [[694, 52], [732, 44], [748, 74], [728, 100], [696, 88]],
+    [[758, 104], [790, 96], [802, 128], [776, 146], [752, 130]]
+  ];
+  tears.forEach((poly) => {
+    ctx.fillStyle = '#140c08';
+    ctx.beginPath();
+    poly.forEach(([px, py], i) => {
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    });
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255, 232, 182, 0.62)';
+    ctx.lineWidth = 1.4;
+    ctx.stroke();
+  });
+
+  // Aged cedar shoji kumiko lattice grid + crisp diagonal komorebi shadows
+  ctx.strokeStyle = '#3c2416';
+  ctx.lineWidth = 2.4;
+  ctx.strokeRect(shojiX, shojiY, shojiW, shojiH);
+  ctx.lineWidth = 1.5;
+  for (let gx = shojiX + 36; gx < shojiX + shojiW; gx += 36) {
+    ctx.beginPath();
+    ctx.moveTo(gx, shojiY);
+    ctx.lineTo(gx, shojiY + shojiH);
+    ctx.stroke();
+  }
+  for (let gy = shojiY + 32; gy < shojiY + shojiH; gy += 32) {
+    ctx.beginPath();
+    ctx.moveTo(shojiX, gy);
+    ctx.lineTo(shojiX + shojiW, gy);
+    ctx.stroke();
+  }
+
+  // Soft diagonal afternoon sun shafts slicing across the shoji & Torii courtyard
+  const beamG = ctx.createLinearGradient(796, 40, 966, 326);
+  beamG.addColorStop(0, 'rgba(255, 224, 142, 0.34)');
+  beamG.addColorStop(0.55, 'rgba(255, 194, 104, 0.16)');
+  beamG.addColorStop(1, 'rgba(255, 184, 96, 0.02)');
+  ctx.fillStyle = beamG;
+  ctx.beginPath();
+  ctx.moveTo(816, 48);
+  ctx.lineTo(876, 36);
+  ctx.lineTo(984, 320);
+  ctx.lineTo(884, 320);
+  ctx.closePath();
+  ctx.fill();
+
+  // Mirror Koi Pool (x=814..996, y=316..396)
+  const poolGrad = ctx.createLinearGradient(814, 316, 814, 396);
+  poolGrad.addColorStop(0, '#0a1717');
+  poolGrad.addColorStop(0.5, '#0e2221');
+  poolGrad.addColorStop(1, '#071010');
+  ctx.fillStyle = poolGrad;
+  ctx.fillRect(814, 316, 182, 80);
+
+  // Waterline shore stone edge
+  ctx.strokeStyle = 'rgba(136, 212, 194, 0.36)';
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.moveTo(814, 316);
+  ctx.lineTo(996, 316);
+  ctx.stroke();
+
+  // Inverted mirrored vermilion Torii pillars & warm gold sunlight shimmer in pond
+  ctx.fillStyle = 'rgba(218, 66, 38, 0.34)';
+  ctx.fillRect(850, 318, 14, 64);
+  ctx.fillRect(942, 318, 14, 64);
+  ctx.fillStyle = 'rgba(218, 66, 38, 0.24)';
+  ctx.fillRect(832, 356, 142, 10);
+  ctx.fillStyle = 'rgba(255, 216, 134, 0.24)';
+  for (let r = 0; r < 6; r++) {
+    const ry = 325 + r * 11;
+    const rw = 44 + (r % 3) * 20;
+    ctx.fillRect(880 - rw * 0.25 + r * 4, ry, rw, 2);
+  }
+
+  // Two luminous Nishikigoi koi fish gliding under concentric ripples
+  function drawKoi(kx, ky, angle, scale) {
+    ctx.save();
+    ctx.translate(kx, ky);
+    ctx.rotate(angle);
+    ctx.scale(scale, scale);
+    // Concentric celadon ripple ring
+    ctx.strokeStyle = 'rgba(132, 216, 198, 0.34)';
+    ctx.lineWidth = 1.1;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 26, 10, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    // Ivory body
+    ctx.fillStyle = '#fff3e0';
+    ctx.beginPath();
+    ctx.moveTo(14, 0);
+    ctx.quadraticCurveTo(4, -6, -12, -2);
+    ctx.lineTo(-20, -6);
+    ctx.lineTo(-17, 0);
+    ctx.lineTo(-20, 6);
+    ctx.lineTo(-12, 2);
+    ctx.quadraticCurveTo(4, 6, 14, 0);
+    ctx.closePath();
+    ctx.fill();
+    // Crimson Kohaku dorsal spot
+    ctx.fillStyle = '#e8482c';
+    ctx.beginPath();
+    ctx.ellipse(3, 0, 6.5, 3.2, 0.1, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+  drawKoi(886, 354, -0.22, 0.92);
+  drawKoi(938, 374, 2.75, 0.78);
+
+  // Hero Weathered Vermilion Kyoto Torii Gate (cx=904, y=132..318)
+  // Shadowed stone base sleeves (nemaki)
+  ctx.fillStyle = '#181414';
+  ctx.fillRect(846, 294, 22, 22);
+  ctx.fillRect(938, 294, 22, 22);
+
+  // Twin weathered vermilion hashira pillars
+  const pillarGradL = ctx.createLinearGradient(850, 166, 864, 166);
+  pillarGradL.addColorStop(0, '#ff8658');
+  pillarGradL.addColorStop(0.45, '#db4226');
+  pillarGradL.addColorStop(1, '#7a1c0e');
+  ctx.fillStyle = pillarGradL;
+  ctx.beginPath();
+  ctx.moveTo(852, 162);
+  ctx.lineTo(865, 162);
+  ctx.lineTo(863, 296);
+  ctx.lineTo(849, 296);
+  ctx.closePath();
+  ctx.fill();
+
+  const pillarGradR = ctx.createLinearGradient(940, 166, 956, 166);
+  pillarGradR.addColorStop(0, '#ff8658');
+  pillarGradR.addColorStop(0.45, '#db4226');
+  pillarGradR.addColorStop(1, '#7a1c0e');
+  ctx.fillStyle = pillarGradR;
+  ctx.beginPath();
+  ctx.moveTo(941, 162);
+  ctx.lineTo(954, 162);
+  ctx.lineTo(957, 296);
+  ctx.lineTo(943, 296);
+  ctx.closePath();
+  ctx.fill();
+
+  // Secondary vermilion nuki tie-beam & wedge blocks (kusabi)
+  ctx.fillStyle = '#d63e22';
+  ctx.fillRect(830, 194, 148, 12);
+  ctx.fillStyle = '#ff9266';
+  ctx.fillRect(830, 194, 148, 2.5);
+  ctx.fillStyle = '#1b1412';
+  ctx.fillRect(848, 191, 20, 4);
+  ctx.fillRect(938, 191, 20, 4);
+
+  // Central lacquered shrine tablet (gakuzuka) with gold trim
+  ctx.fillStyle = '#141010';
+  ctx.strokeStyle = '#f5c378';
+  ctx.lineWidth = 1.6;
+  ctx.fillRect(894, 165, 20, 34);
+  ctx.strokeRect(894, 165, 20, 34);
+  ctx.fillStyle = '#f5c378';
+  ctx.fillRect(903, 173, 2.5, 18);
+
+  // Curved upturned vermilion shimaki & black tiled kasagi roof lintel
+  ctx.fillStyle = '#df4427';
+  ctx.beginPath();
+  ctx.moveTo(818, 152);
+  ctx.quadraticCurveTo(904, 168, 990, 152);
+  ctx.lineTo(985, 166);
+  ctx.quadraticCurveTo(904, 178, 823, 166);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.fillStyle = '#171313';
+  ctx.beginPath();
+  ctx.moveTo(814, 144);
+  ctx.quadraticCurveTo(904, 162, 994, 144);
+  ctx.lineTo(990, 154);
+  ctx.quadraticCurveTo(904, 170, 818, 154);
+  ctx.closePath();
+  ctx.fill();
+
+  // Golden afternoon catchlight kissing the upturned Torii roof crest
+  ctx.strokeStyle = '#ffd98c';
+  ctx.lineWidth = 2.0;
+  ctx.beginPath();
+  ctx.moveTo(817, 145);
+  ctx.quadraticCurveTo(904, 162, 991, 145);
+  ctx.stroke();
+
+  // Drifting autumn maple leaves (Momiji) across sunbeams & koi pool
+  function drawMapleLeaf(lx, ly, r, rot, color) {
+    ctx.save();
+    ctx.translate(lx, ly);
+    ctx.rotate(rot);
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    for (let i = 0; i < 10; i++) {
+      const a = (i / 10) * Math.PI * 2;
+      const rad = i % 2 === 0 ? r : r * 0.42;
+      const px = Math.cos(a) * rad;
+      const py = Math.sin(a) * rad;
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+  const leaves = [
+    [556, 56, 7.5, 0.4, '#e6492d'], [648, 128, 6.5, -0.5, '#f29538'],
+    [742, 76, 7.0, 0.9, '#d63622'], [834, 108, 8.0, 0.2, '#f5a847'],
+    [886, 232, 6.2, -0.7, '#e84c2c'], [932, 268, 6.8, 0.6, '#f5b452'],
+    [836, 336, 6.0, 0.3, '#e04226'], [966, 344, 6.6, -0.4, '#f2983a'],
+    [914, 382, 5.8, 0.8, '#dc3c24']
+  ];
+  leaves.forEach(([lx, ly, lr, rot, col]) => drawMapleLeaf(lx, ly, lr, rot, col));
+  ctx.restore();
+
+  // Lower Frieze: Vermilion Color-Bleed Radiance & 35mm Film Telemetry
+  ctx.fillStyle = '#080504';
+  ctx.fillRect(16, 396, 992, 68);
+  ctx.strokeStyle = '#f06d46';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(16, 396);
+  ctx.lineTo(1008, 396);
+  ctx.stroke();
+
+  const bounceStrip = ctx.createLinearGradient(258, 0, 738, 0);
+  bounceStrip.addColorStop(0, '#ffe3a3');
+  bounceStrip.addColorStop(0.36, '#f06d46');
+  bounceStrip.addColorStop(0.68, '#b5301a');
+  bounceStrip.addColorStop(1, '#5ec4af');
+  ctx.fillStyle = bounceStrip;
+  ctx.fillRect(258, 415, 480, 11);
+  ctx.fillStyle = 'rgba(253, 244, 232, 0.82)';
+  ctx.font = '500 10px "JetBrains Mono", monospace';
+  ctx.fillText('KOMOREBI SUN · VERMILION BLEED', 258, 445);
+  ctx.textAlign = 'right';
+  ctx.fillText('KODAK GOLD 200 · KOI MIRROR', 738, 445);
+  ctx.textAlign = 'left';
+
+  // Editorial Typography
+  ctx.fillStyle = '#f06d46';
+  ctx.font = '500 16px "JetBrains Mono", monospace';
+  ctx.fillText('C++ MULTI-BOUNCE GI  ·  KYOTO BATHHOUSE & COURTYARD', 56, 62);
+
+  ctx.fillStyle = '#fdf6ea';
+  ctx.font = 'italic 600 62px "Cormorant Garamond", "Georgia", serif';
+  ctx.fillText('Komorebi', 54, 130);
+
+  ctx.fillStyle = '#f5c378';
+  ctx.font = '500 15px "JetBrains Mono", monospace';
+  ctx.fillText('3-BOUNCE GI', 56, 242);
+  ctx.fillStyle = 'rgba(253, 246, 234, 0.82)';
+  ctx.font = '400 14px "JetBrains Mono", monospace';
+  ctx.fillText('TORII BOUNCE', 56, 268);
+  ctx.fillText('SHOJI SHAFTS', 56, 292);
+  ctx.fillText('35MM CAMERA', 56, 316);
+
+  ctx.fillStyle = '#f5c378';
+  ctx.font = '500 15px "JetBrains Mono", monospace';
+  ctx.fillText('NO. 18', 56, 436);
+  ctx.textAlign = 'right';
+  ctx.fillStyle = '#f06d46';
+  ctx.fillText('C++ 3-BOUNCE GI · 35MM', 968, 436);
+  ctx.textAlign = 'left';
+
+  ctx.strokeStyle = 'rgba(240, 109, 70, 0.72)';
+  ctx.lineWidth = 3;
+  roundedRectPath(ctx, 26, 24, 972, 432, 20);
+  ctx.stroke();
+}
+
+// ── NO. 19 — COSMODROME BAY 4 (C++ MULTI-BOUNCE GI + 35MM FILM CAM) ─────────
+function drawCosmodromeArtwork(ctx) {
+  // Monumental brutalist aerospace hangar concrete-slate & smoked titanium backdrop
+  const bg = ctx.createLinearGradient(0, 0, 1024, 480);
+  bg.addColorStop(0, '#07080b');
+  bg.addColorStop(0.45, '#13161d');
+  bg.addColorStop(0.8, '#1d222b');
+  bg.addColorStop(1, '#090b10');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, 1024, 480);
+
+  // Overhead cathedral skylight sunbeam glow & safety-orange gantry radiance
+  const skylightGlow = ctx.createRadialGradient(866, 78, 12, 866, 78, 215);
+  skylightGlow.addColorStop(0, 'rgba(255, 238, 198, 0.50)');
+  skylightGlow.addColorStop(0.42, 'rgba(245, 178, 96, 0.22)');
+  skylightGlow.addColorStop(1, 'rgba(7, 8, 11, 0)');
+  ctx.fillStyle = skylightGlow;
+  ctx.fillRect(0, 0, 1024, 480);
+
+  const gantryGlow = ctx.createRadialGradient(946, 238, 8, 946, 238, 136);
+  gantryGlow.addColorStop(0, 'rgba(242, 104, 34, 0.34)');
+  gantryGlow.addColorStop(0.55, 'rgba(242, 104, 34, 0.10)');
+  gantryGlow.addColorStop(1, 'rgba(7, 8, 11, 0)');
+  ctx.fillStyle = gantryGlow;
+  ctx.fillRect(0, 0, 1024, 480);
+
+  ctx.save();
+  // Upper Panoramic Brutalist Concrete Roof Girders & Blazing Skylight Bays (x=520..996, y=24..164)
+  ctx.fillStyle = '#0c0e13';
+  ctx.fillRect(524, 28, 470, 56);
+  const skylightXs = [542, 622, 702, 782, 862, 932];
+  skylightXs.forEach((sx, idx) => {
+    const sw = idx < 4 ? 58 : 50;
+    const skyBar = ctx.createLinearGradient(sx, 34, sx, 74);
+    skyBar.addColorStop(0, '#fff9e6');
+    skyBar.addColorStop(0.6, '#ffcf84');
+    skyBar.addColorStop(1, 'rgba(245, 168, 82, 0.25)');
+    ctx.fillStyle = skyBar;
+    ctx.fillRect(sx, 36, sw, 32);
+
+    // Volumetric cathedral sunbeam descending diagonally from each skylight
+    const ray = ctx.createLinearGradient(sx + sw * 0.5, 68, sx + 56, idx >= 4 ? 336 : 168);
+    ray.addColorStop(0, 'rgba(255, 236, 188, 0.28)');
+    ray.addColorStop(0.65, 'rgba(245, 188, 112, 0.10)');
+    ray.addColorStop(1, 'rgba(245, 174, 92, 0)');
+    ctx.fillStyle = ray;
+    ctx.beginPath();
+    ctx.moveTo(sx + 4, 68);
+    ctx.lineTo(sx + sw - 4, 68);
+    ctx.lineTo(sx + sw + (idx >= 4 ? 48 : 34), idx >= 4 ? 336 : 164);
+    ctx.lineTo(sx + (idx >= 4 ? 14 : 10), idx >= 4 ? 336 : 164);
+    ctx.closePath();
+    ctx.fill();
+  });
+
+  // Heavy coffered concrete hangar roof ribs
+  ctx.strokeStyle = 'rgba(162, 178, 200, 0.28)';
+  ctx.lineWidth = 2.2;
+  for (let gx = 524; gx <= 994; gx += 80) {
+    ctx.beginPath();
+    ctx.moveTo(gx, 28);
+    ctx.lineTo(gx, 160);
+    ctx.stroke();
+  }
+  ctx.strokeStyle = 'rgba(255, 210, 146, 0.34)';
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.moveTo(524, 84);
+  ctx.lineTo(994, 84);
+  ctx.stroke();
+
+  // Flooded Concrete Flame Trench Planar Mirror Water (x=814..996, y=322..396)
+  const trenchGrad = ctx.createLinearGradient(814, 322, 814, 396);
+  trenchGrad.addColorStop(0, '#070a0f');
+  trenchGrad.addColorStop(0.5, '#101620');
+  trenchGrad.addColorStop(1, '#06080c');
+  ctx.fillStyle = trenchGrad;
+  ctx.fillRect(814, 322, 182, 74);
+
+  // Waterline concrete deck ledge
+  ctx.fillStyle = '#252a33';
+  ctx.fillRect(814, 316, 182, 8);
+  ctx.strokeStyle = 'rgba(255, 200, 128, 0.44)';
+  ctx.lineWidth = 1.4;
+  ctx.beginPath();
+  ctx.moveTo(814, 324);
+  ctx.lineTo(996, 324);
+  ctx.stroke();
+
+  // Crisp planar water mirror reflections of booster, skylights & safety-orange gantry
+  ctx.fillStyle = 'rgba(218, 224, 232, 0.24)';
+  ctx.fillRect(866, 326, 34, 62);
+  ctx.fillStyle = 'rgba(255, 220, 152, 0.24)';
+  ctx.fillRect(844, 326, 16, 56);
+  ctx.fillStyle = 'rgba(242, 104, 34, 0.38)';
+  ctx.fillRect(934, 326, 32, 62);
+  // Subtle dark horizontal water-ripple breaks across reflection
+  ctx.fillStyle = 'rgba(7, 10, 15, 0.52)';
+  for (let wy = 334; wy < 392; wy += 9) {
+    ctx.fillRect(816, wy, 178, 2.2);
+  }
+
+  // Colossal Derelict Orbital Booster Rocket (cx=882, y=102..318)
+  const rx = 882;
+  // Tapered fairing nosecone & main cylindrical core hull
+  const hullGrad = ctx.createLinearGradient(rx - 22, 0, rx + 22, 0);
+  hullGrad.addColorStop(0, '#f0e2c8');
+  hullGrad.addColorStop(0.32, '#c8ced6');
+  hullGrad.addColorStop(0.72, '#5c6472');
+  hullGrad.addColorStop(1, '#262b34');
+  ctx.fillStyle = hullGrad;
+  ctx.beginPath();
+  ctx.moveTo(rx, 102);
+  ctx.quadraticCurveTo(rx + 18, 128, rx + 18, 156);
+  ctx.lineTo(rx + 18, 294);
+  ctx.lineTo(rx - 18, 294);
+  ctx.lineTo(rx - 18, 156);
+  ctx.quadraticCurveTo(rx - 18, 128, rx, 102);
+  ctx.closePath();
+  ctx.fill();
+
+  // Twin side strap-on orbital boosters
+  [-24, 24].forEach((ox) => {
+    ctx.fillStyle = ox < 0 ? '#a8b0bc' : '#434a57';
+    ctx.beginPath();
+    ctx.moveTo(rx + ox, 198);
+    ctx.lineTo(rx + ox + 8, 218);
+    ctx.lineTo(rx + ox + 8, 296);
+    ctx.lineTo(rx + ox - 8, 296);
+    ctx.lineTo(rx + ox - 8, 218);
+    ctx.closePath();
+    ctx.fill();
+  });
+
+  // Aerospace interstage band rings & stenciled orange fuselage stripe
+  ctx.fillStyle = '#1b1f28';
+  ctx.fillRect(rx - 18, 174, 36, 9);
+  ctx.fillRect(rx - 18, 232, 36, 8);
+  ctx.fillStyle = '#f26822';
+  ctx.fillRect(rx - 18, 190, 36, 5);
+  // Crisp sunlit rim highlight along left hull flank
+  ctx.strokeStyle = 'rgba(255, 240, 206, 0.78)';
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.moveTo(rx, 103);
+  ctx.quadraticCurveTo(rx - 18, 128, rx - 18, 156);
+  ctx.lineTo(rx - 18, 294);
+  ctx.stroke();
+
+  // Scorched engine nozzle bells hovering above the flame trench
+  [-15, -5, 5, 15].forEach((nx) => {
+    ctx.fillStyle = '#1a1d24';
+    ctx.strokeStyle = '#ffae54';
+    ctx.lineWidth = 1.1;
+    ctx.beginPath();
+    ctx.moveTo(rx + nx - 4, 294);
+    ctx.lineTo(rx + nx + 4, 294);
+    ctx.lineTo(rx + nx + 6.5, 315);
+    ctx.lineTo(rx + nx - 6.5, 315);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  });
+
+  // Safety-Orange Steel Gantry Crane Tower & Cantilevered Service Arms (x=932..986, y=132..318)
+  const gx = 938;
+  const gw = 38;
+  ctx.strokeStyle = '#f26822';
+  ctx.lineWidth = 3.0;
+  ctx.beginPath();
+  ctx.moveTo(gx, 134);
+  ctx.lineTo(gx, 318);
+  ctx.moveTo(gx + gw, 134);
+  ctx.lineTo(gx + gw, 318);
+  ctx.stroke();
+
+  // Industrial X-bracing lattice bays on the gantry tower
+  ctx.strokeStyle = '#ff8a42';
+  ctx.lineWidth = 1.7;
+  for (let by = 140; by < 304; by += 28) {
+    ctx.beginPath();
+    ctx.moveTo(gx, by);
+    ctx.lineTo(gx + gw, by);
+    ctx.moveTo(gx, by);
+    ctx.lineTo(gx + gw, by + 28);
+    ctx.moveTo(gx + gw, by);
+    ctx.lineTo(gx, by + 28);
+    ctx.stroke();
+  }
+
+  // Twin cantilevered umbilical access arms embracing the booster
+  [168, 224].forEach((ay) => {
+    ctx.fillStyle = '#e05818';
+    ctx.fillRect(rx + 18, ay, gx - (rx + 18), 7);
+    ctx.fillStyle = '#ffba6b';
+    ctx.fillRect(rx + 18, ay, gx - (rx + 18), 2);
+  });
+
+  // Overhead yellow-orange hangar bridge crane beam & cable hook
+  ctx.fillStyle = '#f26822';
+  ctx.fillRect(820, 126, 166, 8);
+  ctx.fillStyle = '#ffca6b';
+  ctx.fillRect(820, 126, 166, 2.5);
+  ctx.strokeStyle = 'rgba(232, 236, 242, 0.62)';
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.moveTo(848, 134);
+  ctx.lineTo(848, 178);
+  ctx.stroke();
+  ctx.restore();
+
+  // Lower Frieze: 48M Hangar Bay Section & 35mm CineStill Telemetry
+  ctx.fillStyle = '#06070a';
+  ctx.fillRect(16, 396, 992, 68);
+  ctx.strokeStyle = '#f26822';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(16, 396);
+  ctx.lineTo(1008, 396);
+  ctx.stroke();
+
+  for (let rib = 0; rib < 16; rib++) {
+    const bx = 258 + rib * 30;
+    const isLit = rib >= 4 && rib <= 11;
+    ctx.fillStyle = isLit ? (rib % 2 === 0 ? '#ffae42' : '#f26822') : 'rgba(156, 170, 190, 0.34)';
+    ctx.fillRect(bx, 415, 18, isLit ? 12 : 8);
+  }
+  ctx.fillStyle = 'rgba(243, 239, 232, 0.82)';
+  ctx.font = '500 10px "JetBrains Mono", monospace';
+  ctx.fillText('48M HANGAR · SKYLIGHT SHAFTS', 258, 446);
+  ctx.textAlign = 'right';
+  ctx.fillText('CINESTILL 800T · FLOODED TRENCH', 730, 446);
+  ctx.textAlign = 'left';
+
+  // Editorial Typography
+  ctx.fillStyle = '#ffae42';
+  ctx.font = '500 16px "JetBrains Mono", monospace';
+  ctx.fillText('C++ MULTI-BOUNCE GI  ·  DERELICT ORBITAL HANGAR', 56, 62);
+
+  ctx.fillStyle = '#f5f2ec';
+  ctx.font = 'italic 600 58px "Cormorant Garamond", "Georgia", serif';
+  ctx.fillText('Cosmodrome', 54, 128);
+
+  ctx.fillStyle = '#f26822';
+  ctx.font = '500 15px "JetBrains Mono", monospace';
+  ctx.fillText('BAY 04 · 48M', 56, 242);
+  ctx.fillStyle = 'rgba(245, 242, 236, 0.82)';
+  ctx.font = '400 14px "JetBrains Mono", monospace';
+  ctx.fillText('3-BOUNCE GI', 56, 268);
+  ctx.fillText('FLOODED TRENCH', 56, 292);
+  ctx.fillText('35MM CAMERA', 56, 316);
+
+  ctx.fillStyle = '#ffae42';
+  ctx.font = '500 15px "JetBrains Mono", monospace';
+  ctx.fillText('NO. 19', 56, 436);
+  ctx.textAlign = 'right';
+  ctx.fillStyle = '#f26822';
+  ctx.fillText('C++ 3-BOUNCE GI · 35MM', 968, 436);
+  ctx.textAlign = 'left';
+
+  ctx.strokeStyle = 'rgba(242, 104, 34, 0.72)';
+  ctx.lineWidth = 3;
+  roundedRectPath(ctx, 26, 24, 972, 432, 20);
+  ctx.stroke();
+}
+
+// ── NO. 21 — ROUTE 66: LAST STOP (C++ MULTI-BOUNCE GI + 35MM FILM CAM) ──────
+function drawRoute66Artwork(ctx) {
+  // Deep Mojave nocturnal indigo twilight sky backdrop (CineStill 800T tungsten-teal grade)
+  const bg = ctx.createLinearGradient(0, 0, 1024, 480);
+  bg.addColorStop(0, '#050816');
+  bg.addColorStop(0.38, '#0c1534');
+  bg.addColorStop(0.72, '#18244a');
+  bg.addColorStop(1, '#091020');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, 1024, 480);
+
+  // Subtle desert twilight horizon band across the upper panorama (y=90..176)
+  const duskBand = ctx.createLinearGradient(0, 74, 0, 184);
+  duskBand.addColorStop(0, 'rgba(18, 28, 66, 0)');
+  duskBand.addColorStop(0.55, 'rgba(46, 56, 108, 0.34)');
+  duskBand.addColorStop(0.86, 'rgba(138, 72, 86, 0.24)');
+  duskBand.addColorStop(1, 'rgba(22, 26, 46, 0)');
+  ctx.fillStyle = duskBand;
+  ctx.fillRect(0, 74, 1024, 110);
+
+  // Warm fluorescent canopy radiance pooling under the station roof (cx=902, cy=252)
+  const canopyGlow = ctx.createRadialGradient(902, 246, 12, 902, 246, 168);
+  canopyGlow.addColorStop(0, 'rgba(255, 244, 198, 0.52)');
+  canopyGlow.addColorStop(0.38, 'rgba(255, 200, 114, 0.26)');
+  canopyGlow.addColorStop(0.72, 'rgba(66, 224, 212, 0.10)');
+  canopyGlow.addColorStop(1, 'rgba(5, 8, 22, 0)');
+  ctx.fillStyle = canopyGlow;
+  ctx.fillRect(0, 0, 1024, 480);
+
+  // CineStill 800T crimson halation halo behind the glowing LAST STOP neon pylon sign
+  const neonHalo = ctx.createRadialGradient(940, 88, 8, 940, 88, 124);
+  neonHalo.addColorStop(0, 'rgba(255, 72, 92, 0.46)');
+  neonHalo.addColorStop(0.45, 'rgba(255, 92, 76, 0.18)');
+  neonHalo.addColorStop(0.78, 'rgba(64, 228, 218, 0.10)');
+  neonHalo.addColorStop(1, 'rgba(5, 8, 22, 0)');
+  ctx.fillStyle = neonHalo;
+  ctx.fillRect(0, 0, 1024, 480);
+
+  ctx.save();
+  // Crisp Mojave desert twilight stars across the indigo upper sky (x=538..886, y=32..118)
+  const desertStars = [
+    [544, 42, 1.3], [586, 36, 1.0], [624, 52, 1.5], [660, 38, 1.1],
+    [698, 48, 1.6], [740, 34, 1.2], [780, 56, 1.4], [814, 40, 1.7],
+    [852, 48, 1.3], [876, 36, 1.1], [604, 82, 1.0], [724, 76, 1.2],
+    [796, 86, 1.1], [866, 98, 1.2]
+  ];
+  desertStars.forEach(([sx, sy, sr], idx) => {
+    ctx.fillStyle = idx % 3 === 0 ? 'rgba(176, 232, 255, 0.85)' : 'rgba(255, 240, 214, 0.78)';
+    ctx.beginPath();
+    ctx.arc(sx, sy, sr, 0, Math.PI * 2);
+    ctx.fill();
+  });
+
+  // Distant stepped Mojave flat-top mesas along the dusk horizon (x=518..996, y=132..174)
+  ctx.fillStyle = '#0e152c';
+  ctx.beginPath();
+  ctx.moveTo(518, 168);
+  ctx.lineTo(536, 148);
+  ctx.lineTo(590, 148);
+  ctx.lineTo(606, 158);
+  ctx.lineTo(644, 158);
+  ctx.lineTo(662, 138);
+  ctx.lineTo(728, 138);
+  ctx.lineTo(748, 154);
+  ctx.lineTo(798, 154);
+  ctx.lineTo(818, 144);
+  ctx.lineTo(886, 144);
+  ctx.lineTo(904, 160);
+  ctx.lineTo(996, 160);
+  ctx.lineTo(996, 174);
+  ctx.lineTo(518, 174);
+  ctx.closePath();
+  ctx.fill();
+
+  // Subtle violet-amber sunset rim tracing the desert mesa tops
+  ctx.strokeStyle = 'rgba(222, 132, 118, 0.28)';
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.moveTo(536, 148);
+  ctx.lineTo(590, 148);
+  ctx.moveTo(662, 138);
+  ctx.lineTo(728, 138);
+  ctx.moveTo(818, 144);
+  ctx.lineTo(886, 144);
+  ctx.stroke();
+
+  // Wooden Highway Utility Poles & Sagging Catenary Desert Power Lines (x=528..896)
+  const poles = [
+    { x: 566, topY: 66, baseY: 164, armW: 26, scale: 0.74 },
+    { x: 694, topY: 54, baseY: 164, armW: 32, scale: 0.86 },
+    { x: 834, topY: 42, baseY: 224, armW: 38, scale: 1.0 }
+  ];
+
+  // Sagging desert power lines spanning between utility poles & dropping to the station canopy
+  ctx.strokeStyle = 'rgba(176, 198, 232, 0.44)';
+  ctx.lineWidth = 1.2;
+  const wireOffsets = [
+    { yOff: 12, xSign: -0.44, sag: 17 },
+    { yOff: 12, xSign: 0.44, sag: 21 },
+    { yOff: 22, xSign: -0.36, sag: 19 },
+    { yOff: 22, xSign: 0.36, sag: 23 }
+  ];
+  wireOffsets.forEach((w) => {
+    ctx.beginPath();
+    // Lead-in span cleanly below the eyebrow strip into the first pole
+    const p0x = poles[0].x + poles[0].armW * w.xSign;
+    const p0y = poles[0].topY + w.yOff * poles[0].scale;
+    ctx.moveTo(524, p0y + 10);
+    ctx.quadraticCurveTo(545, p0y + w.sag * 0.75, p0x, p0y);
+
+    // Span Pole 0 -> Pole 1
+    const p1x = poles[1].x + poles[1].armW * w.xSign;
+    const p1y = poles[1].topY + w.yOff * poles[1].scale;
+    ctx.quadraticCurveTo((p0x + p1x) * 0.5, Math.max(p0y, p1y) + w.sag, p1x, p1y);
+
+    // Span Pole 1 -> Pole 2
+    const p2x = poles[2].x + poles[2].armW * w.xSign;
+    const p2y = poles[2].topY + w.yOff * poles[2].scale;
+    ctx.quadraticCurveTo((p1x + p2x) * 0.5, Math.max(p1y, p2y) + w.sag + 4, p2x, p2y);
+    ctx.stroke();
+
+    // Service drop cable sagging from Pole 2 into the gas station canopy fascia
+    ctx.beginPath();
+    ctx.moveTo(p2x, p2y);
+    ctx.quadraticCurveTo(862, p2y + 62, 878, 192);
+    ctx.stroke();
+  });
+
+  // Render the three weathered timber utility poles & ceramic insulators
+  poles.forEach((pole) => {
+    ctx.fillStyle = '#181c2e';
+    ctx.strokeStyle = 'rgba(130, 154, 198, 0.36)';
+    ctx.lineWidth = 1.0;
+    const pw = 4.2 * pole.scale;
+    ctx.fillRect(pole.x - pw * 0.5, pole.topY, pw, pole.baseY - pole.topY);
+
+    // Twin timber crossarms
+    const armY1 = pole.topY + 12 * pole.scale;
+    const armY2 = pole.topY + 22 * pole.scale;
+    ctx.fillStyle = '#21263d';
+    ctx.fillRect(pole.x - pole.armW * 0.5, armY1 - 1.8, pole.armW, 3.2 * pole.scale);
+    ctx.fillRect(pole.x - pole.armW * 0.42, armY2 - 1.5, pole.armW * 0.84, 2.8 * pole.scale);
+
+    // Diagonal steel crossarm braces & tiny glass insulators
+    ctx.strokeStyle = 'rgba(154, 178, 218, 0.34)';
+    ctx.beginPath();
+    ctx.moveTo(pole.x - pole.armW * 0.28, armY1);
+    ctx.lineTo(pole.x, armY1 + 10 * pole.scale);
+    ctx.lineTo(pole.x + pole.armW * 0.28, armY1);
+    ctx.stroke();
+
+    ctx.fillStyle = '#70d8d4';
+    [-0.44, 0.44].forEach((side) => {
+      ctx.fillRect(pole.x + pole.armW * side - 1.2, armY1 - 4.2, 2.4, 3.0);
+    });
+  });
+
+  // Towering Vintage Neon "LAST STOP" Pylon Sign (right skyline x=890..988, y=46..196)
+  // Steel pylon mast anchoring the sign behind the canopy
+  const mastGrad = ctx.createLinearGradient(935, 114, 945, 114);
+  mastGrad.addColorStop(0, '#5a6882');
+  mastGrad.addColorStop(0.5, '#252c3e');
+  mastGrad.addColorStop(1, '#121624');
+  ctx.fillStyle = mastGrad;
+  ctx.fillRect(936, 114, 9, 82);
+
+  // Scalloped retro enamel neon sign cabinet
+  ctx.save();
+  ctx.shadowColor = '#ff4358';
+  ctx.shadowBlur = 16;
+  ctx.fillStyle = '#121324';
+  roundedRectPath(ctx, 892, 50, 94, 62, 12);
+  ctx.fill();
+  ctx.strokeStyle = '#ff4b5e';
+  ctx.lineWidth = 3.0;
+  roundedRectPath(ctx, 892, 50, 94, 62, 12);
+  ctx.stroke();
+
+  // Inner electric CineStill teal neon raceway tube
+  ctx.shadowColor = '#3cf0e2';
+  ctx.shadowBlur = 10;
+  ctx.strokeStyle = '#6cf7ec';
+  ctx.lineWidth = 1.4;
+  roundedRectPath(ctx, 898, 56, 82, 50, 8);
+  ctx.stroke();
+
+  // Glowing Neon "LAST STOP" Typography
+  ctx.textAlign = 'center';
+  ctx.shadowColor = '#ff5268';
+  ctx.shadowBlur = 10;
+  ctx.fillStyle = '#fff2df';
+  ctx.font = '700 18px "JetBrains Mono", monospace';
+  ctx.fillText('LAST', 939, 77);
+  ctx.shadowColor = '#3cece0';
+  ctx.fillStyle = '#b4fff7';
+  ctx.font = '700 18px "JetBrains Mono", monospace';
+  ctx.fillText('STOP', 939, 98);
+
+  // Sub-cabinet miniature amber "RT 66 · GAS" badge mounted on the pylon mast
+  ctx.shadowColor = '#ffaa44';
+  ctx.shadowBlur = 8;
+  ctx.fillStyle = '#141522';
+  ctx.strokeStyle = '#ffbe62';
+  ctx.lineWidth = 1.6;
+  roundedRectPath(ctx, 908, 120, 62, 22, 5);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = '#ffe5ad';
+  ctx.font = '600 11px "JetBrains Mono", monospace';
+  ctx.fillText('RT 66 GAS', 939, 135);
+  ctx.textAlign = 'left';
+  ctx.restore();
+
+  // Matte-First Cracked Desert Asphalt Forecourt (x=814..996, y=322..396)
+  const asphaltGrad = ctx.createLinearGradient(814, 322, 814, 396);
+  asphaltGrad.addColorStop(0, '#131622');
+  asphaltGrad.addColorStop(0.45, '#1a1b24');
+  asphaltGrad.addColorStop(1, '#0c0e16');
+  ctx.fillStyle = asphaltGrad;
+  ctx.fillRect(814, 322, 182, 74);
+
+  // Warm multi-bounce fluorescent + neon GI pool diffused across matte desert tarmac
+  const tarmacPool = ctx.createRadialGradient(904, 344, 10, 904, 354, 96);
+  tarmacPool.addColorStop(0, 'rgba(255, 222, 148, 0.34)');
+  tarmacPool.addColorStop(0.5, 'rgba(255, 168, 86, 0.16)');
+  tarmacPool.addColorStop(0.82, 'rgba(66, 226, 214, 0.08)');
+  tarmacPool.addColorStop(1, 'rgba(12, 14, 22, 0)');
+  ctx.fillStyle = tarmacPool;
+  ctx.fillRect(814, 322, 182, 74);
+
+  // Subtle crimson neon bleed grazing the right asphalt shoulder
+  const redBleed = ctx.createRadialGradient(972, 342, 4, 972, 348, 56);
+  redBleed.addColorStop(0, 'rgba(255, 72, 88, 0.24)');
+  redBleed.addColorStop(1, 'rgba(12, 14, 22, 0)');
+  ctx.fillStyle = redBleed;
+  ctx.fillRect(814, 322, 182, 74);
+
+  // Faded ochre forecourt bay stripes & fine matte desert asphalt cracks
+  ctx.strokeStyle = 'rgba(232, 188, 98, 0.30)';
+  ctx.lineWidth = 2.0;
+  ctx.beginPath();
+  ctx.moveTo(824, 358);
+  ctx.lineTo(846, 336);
+  ctx.moveTo(984, 358);
+  ctx.lineTo(962, 336);
+  ctx.stroke();
+
+  ctx.strokeStyle = 'rgba(5, 7, 13, 0.65)';
+  ctx.lineWidth = 1.1;
+  ctx.beginPath();
+  ctx.moveTo(836, 376);
+  ctx.lineTo(858, 364);
+  ctx.lineTo(874, 372);
+  ctx.lineTo(898, 360);
+  ctx.moveTo(918, 382);
+  ctx.lineTo(942, 368);
+  ctx.lineTo(968, 378);
+  ctx.stroke();
+
+  // Recessed Desert Service Station Storefront Behind the Fuel Island (x=838..966, y=224..322)
+  ctx.fillStyle = '#1b1d28';
+  ctx.fillRect(840, 226, 126, 96);
+  // Warm interior tungsten-lit convenience store bay window
+  const shopWindow = ctx.createLinearGradient(854, 240, 854, 306);
+  shopWindow.addColorStop(0, '#ffe6a8');
+  shopWindow.addColorStop(0.55, '#f0a652');
+  shopWindow.addColorStop(1, '#7a4524');
+  ctx.fillStyle = shopWindow;
+  ctx.fillRect(854, 242, 98, 56);
+  // Window mullions & subtle backlit shelf silhouettes
+  ctx.fillStyle = 'rgba(24, 20, 26, 0.42)';
+  ctx.fillRect(854, 274, 98, 5);
+  ctx.fillRect(854, 288, 98, 10);
+  ctx.strokeStyle = '#252736';
+  ctx.lineWidth = 2.4;
+  ctx.strokeRect(854, 242, 98, 56);
+  ctx.beginPath();
+  ctx.moveTo(886, 242);
+  ctx.lineTo(886, 298);
+  ctx.moveTo(920, 242);
+  ctx.lineTo(920, 298);
+  ctx.stroke();
+
+  // Tiny glowing ruby "OPEN" neon sign inside the storefront window
+  ctx.save();
+  ctx.shadowColor = '#ff3d54';
+  ctx.shadowBlur = 7;
+  ctx.strokeStyle = '#ff5468';
+  ctx.lineWidth = 1.4;
+  ctx.strokeRect(892, 250, 22, 11);
+  ctx.fillStyle = '#ffeef0';
+  ctx.font = '700 6.5px "JetBrains Mono", monospace';
+  ctx.textAlign = 'center';
+  ctx.fillText('OPEN', 903, 258);
+  ctx.textAlign = 'left';
+  ctx.restore();
+
+  // Volumetric Warm Fluorescent Canopy Downlight Cone (y=212..330)
+  const fluorCone = ctx.createLinearGradient(902, 212, 902, 336);
+  fluorCone.addColorStop(0, 'rgba(255, 250, 214, 0.44)');
+  fluorCone.addColorStop(0.45, 'rgba(255, 226, 152, 0.18)');
+  fluorCone.addColorStop(1, 'rgba(255, 204, 120, 0.02)');
+  ctx.fillStyle = fluorCone;
+  ctx.beginPath();
+  ctx.moveTo(824, 212);
+  ctx.lineTo(982, 212);
+  ctx.lineTo(992, 336);
+  ctx.lineTo(814, 336);
+  ctx.closePath();
+  ctx.fill();
+
+  // Twin Steel Canopy Support Stanchion Columns (catching warm inward GI & cool outer moonlight)
+  [828, 970].forEach((cx) => {
+    const colGrad = ctx.createLinearGradient(cx, 0, cx + 10, 0);
+    if (cx < 900) {
+      colGrad.addColorStop(0, '#273452');
+      colGrad.addColorStop(0.55, '#596174');
+      colGrad.addColorStop(1, '#ffe2a6');
+    } else {
+      colGrad.addColorStop(0, '#ffe2a6');
+      colGrad.addColorStop(0.45, '#596174');
+      colGrad.addColorStop(1, '#273452');
+    }
+    ctx.fillStyle = colGrad;
+    ctx.fillRect(cx, 212, 10, 116);
+    // Concrete protective bollard footing
+    ctx.fillStyle = '#383b48';
+    ctx.fillRect(cx - 2, 316, 14, 14);
+  });
+
+  // Hero Mid-Century Gas Station Canopy Roof & Glowing Fluorescent Soffit (x=814..992, y=184..214)
+  // Upper weathered off-white enamel canopy fascia
+  ctx.fillStyle = '#dfd8c8';
+  ctx.fillRect(814, 186, 178, 22);
+  // Subtle indigo night-sky top overhang shadow
+  ctx.fillStyle = '#8b94ad';
+  ctx.fillRect(814, 186, 178, 4);
+  // Iconic Route 66 crimson mid-century racing band across the canopy fascia
+  ctx.fillStyle = '#d9362e';
+  ctx.fillRect(814, 195, 178, 7);
+  // Electric CineStill teal neon accent tube tracing the canopy lip
+  ctx.save();
+  ctx.shadowColor = '#38f0e2';
+  ctx.shadowBlur = 10;
+  ctx.fillStyle = '#7cfff5';
+  ctx.fillRect(814, 206, 178, 3);
+  ctx.restore();
+
+  // Glowing Warm Fluorescent Tube Banks recessed beneath the canopy soffit
+  ctx.save();
+  ctx.shadowColor = '#ffea9c';
+  ctx.shadowBlur = 14;
+  ctx.fillStyle = '#fffbe0';
+  ctx.fillRect(838, 210, 50, 5);
+  ctx.fillRect(916, 210, 50, 5);
+  ctx.restore();
+
+  // Raised Concrete Fuel Pump Island & Grounded Contact Shadow (x=848..958, y=318..332)
+  ctx.fillStyle = 'rgba(4, 6, 12, 0.72)';
+  ctx.fillRect(844, 330, 118, 6);
+  ctx.fillStyle = '#4e505c';
+  roundedRectPath(ctx, 848, 318, 110, 13, 5);
+  ctx.fill();
+  ctx.fillStyle = '#e5a93a';
+  ctx.fillRect(852, 326, 102, 4);
+
+  // Twin Vintage 1960s Red Fuel Pumps with Glowing Milk-Glass Globes & Draped Hoses
+  function drawVintageFuelPump(px) {
+    // Contact shadow on island
+    ctx.fillStyle = 'rgba(8, 8, 12, 0.55)';
+    ctx.fillRect(px - 14, 316, 28, 4);
+
+    // Vintage rounded-top red enamel pump cabinet
+    const pumpGrad = ctx.createLinearGradient(px - 12, 266, px + 12, 266);
+    pumpGrad.addColorStop(0, '#ff6d59');
+    pumpGrad.addColorStop(0.4, '#d92b24');
+    pumpGrad.addColorStop(1, '#6f1110');
+    ctx.fillStyle = pumpGrad;
+    roundedRectPath(ctx, px - 12, 264, 24, 54, 6);
+    ctx.fill();
+
+    // Brushed chrome upper & lower trim ribs
+    ctx.fillStyle = '#e2e6ef';
+    ctx.fillRect(px - 12, 294, 24, 2.5);
+    ctx.fillRect(px - 13, 313, 26, 5);
+
+    // Warm backlit cream analog price & gallon register dial
+    ctx.fillStyle = '#fff2cc';
+    ctx.fillRect(px - 8.5, 272, 17, 17);
+    ctx.fillStyle = '#242228';
+    ctx.fillRect(px - 6.5, 275, 13, 4);
+    ctx.fillRect(px - 6.5, 282, 13, 4);
+    ctx.fillStyle = '#ffe5a0';
+    ctx.fillRect(px - 5, 276, 3, 2);
+    ctx.fillRect(px - 1, 276, 3, 2);
+    ctx.fillRect(px + 3, 276, 2.5, 2);
+
+    // Illuminated vintage milk-glass globe perched atop the pump
+    ctx.save();
+    ctx.shadowColor = '#fff1be';
+    ctx.shadowBlur = 10;
+    ctx.fillStyle = '#fff9e6';
+    ctx.beginPath();
+    ctx.arc(px, 255, 7.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+    ctx.strokeStyle = '#d92b24';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.arc(px, 255, 7.2, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Draped black rubber fuel hose & chrome nozzle holster on pump flank
+    ctx.strokeStyle = '#0c0d14';
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.moveTo(px + 12, 276);
+    ctx.quadraticCurveTo(px + 20, 304, px + 12, 310);
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(255, 224, 162, 0.35)';
+    ctx.lineWidth = 0.8;
+    ctx.beginPath();
+    ctx.moveTo(px + 12, 276);
+    ctx.quadraticCurveTo(px + 18, 298, px + 12, 308);
+    ctx.stroke();
+  }
+  drawVintageFuelPump(876);
+  drawVintageFuelPump(926);
+  ctx.restore();
+
+  // Lower Frieze: CineStill 800T Practical GI Radiance Spectrum & 35mm Film Telemetry
+  ctx.fillStyle = '#05070f';
+  ctx.fillRect(16, 396, 992, 68);
+  ctx.strokeStyle = '#4ae3d6';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(16, 396);
+  ctx.lineTo(1008, 396);
+  ctx.stroke();
+
+  const giSpectrum = ctx.createLinearGradient(258, 0, 738, 0);
+  giSpectrum.addColorStop(0, '#fff4c4');
+  giSpectrum.addColorStop(0.28, '#ffad4d');
+  giSpectrum.addColorStop(0.56, '#ff485a');
+  giSpectrum.addColorStop(0.80, '#3ee6d8');
+  giSpectrum.addColorStop(1, '#264488');
+  ctx.fillStyle = giSpectrum;
+  ctx.fillRect(258, 415, 480, 11);
+
+  // Subtle 35mm film sprocket ticks framing the spectrum strip
+  ctx.fillStyle = 'rgba(248, 242, 232, 0.32)';
+  for (let fx = 264; fx <= 728; fx += 24) {
+    ctx.fillRect(fx, 408, 8, 3);
+  }
+
+  ctx.fillStyle = 'rgba(248, 242, 232, 0.84)';
+  ctx.font = '500 10px "JetBrains Mono", monospace';
+  ctx.fillText('FLUORESCENT CANOPY · NEON BLEED', 258, 446);
+  ctx.textAlign = 'right';
+  ctx.fillText('CINESTILL 800T · MOJAVE DUSK', 738, 446);
+  ctx.textAlign = 'left';
+
+  // Editorial Typography
+  ctx.fillStyle = '#ffbe62';
+  ctx.font = '500 16px "JetBrains Mono", monospace';
+  ctx.fillText('C++ MULTI-BOUNCE GI  ·  MOJAVE NOCTURNAL STATION', 56, 62);
+
+  ctx.fillStyle = '#fdf6eb';
+  ctx.font = 'italic 600 54px "Cormorant Garamond", "Georgia", serif';
+  ctx.fillText('Route 66: Last Stop', 54, 128);
+
+  ctx.fillStyle = '#4ae3d6';
+  ctx.font = '500 15px "JetBrains Mono", monospace';
+  ctx.fillText('3-BOUNCE GI', 56, 242);
+  ctx.fillStyle = 'rgba(253, 246, 235, 0.84)';
+  ctx.font = '400 14px "JetBrains Mono", monospace';
+  ctx.fillText('FLUORESCENT', 56, 268);
+  ctx.fillText('NEON BLEED', 56, 292);
+  ctx.fillText('CINESTILL 800T', 56, 316);
+
+  ctx.fillStyle = '#ffbe62';
+  ctx.font = '500 15px "JetBrains Mono", monospace';
+  ctx.fillText('NO. 21', 56, 436);
+  ctx.textAlign = 'right';
+  ctx.fillStyle = '#4ae3d6';
+  ctx.fillText('C++ 3-BOUNCE GI · 35MM', 968, 436);
+  ctx.textAlign = 'left';
+
+  // Dual-tone tungsten-to-teal archival cassette border frame
+  const borderGrad = ctx.createLinearGradient(26, 24, 998, 456);
+  borderGrad.addColorStop(0, 'rgba(255, 190, 98, 0.78)');
+  borderGrad.addColorStop(0.5, 'rgba(255, 88, 102, 0.72)');
+  borderGrad.addColorStop(1, 'rgba(74, 227, 214, 0.80)');
+  ctx.strokeStyle = borderGrad;
+  ctx.lineWidth = 3;
+  roundedRectPath(ctx, 26, 24, 972, 432, 20);
+  ctx.stroke();
+}
+
 // ── SHARED TECHNICAL LAB GRID HELPER FOR NEON 4 LABS ────────────────────────
 function drawLabGridBackdrop(ctx, c0, c1, c2, gridColor) {
   const bg = ctx.createLinearGradient(0, 0, 1024, 480);
@@ -4414,6 +5949,12 @@ function drawCassetteStickerToCanvas(canvas, tape) {
     drawWhitepineArtwork(ctx);
   } else if (tape.artStyle === 'underground') {
     drawRedlineUndergroundArtwork(ctx);
+  } else if (tape.artStyle === 'temple') {
+    drawTempleOfTimeArtwork(ctx);
+  } else if (tape.artStyle === 'komorebi') {
+    drawKomorebiArtwork(ctx);
+  } else if (tape.artStyle === 'cosmodrome') {
+    drawCosmodromeArtwork(ctx);
   } else if (tape.artStyle === 'lab-glass-tide') {
     drawLabGlassTideArtwork(ctx);
   } else if (tape.artStyle === 'lab-caustic-sanctum') {
@@ -4456,6 +5997,9 @@ function drawCassetteStickerToCanvas(canvas, tape) {
     caldera: '#ff8b38',
     whitepine: '#9ce6ff',
     underground: '#3ef5ff',
+    temple: '#f7d06b',
+    komorebi: '#f06d46',
+    cosmodrome: '#ff9d42',
     'lab-glass-tide': '#8ef9eb',
     'lab-caustic-sanctum': '#ffe4a8',
     'lab-gyroid-abyss': '#62f4ff',
@@ -4665,7 +6209,8 @@ function buildCassetteInstance(tape, stageEl) {
 
   itemScene.environment = sharedEnvTexture;
 
-  const isNeon4 = tape.creatorTag === 'NEON 4';
+  const isGiShowcase = Boolean(tape.giShowcase);
+  const isNeon4 = Boolean(tape.creatorTag && tape.creatorTag.includes('NEON 4'));
   const isLab = Boolean(tape.prismaticShell);
   const isFrosted = Boolean(tape.frostedShell);
   const accentHex = tape.iridescenceAccent || tape.hubColor || 0xffffff;
@@ -4673,7 +6218,7 @@ function buildCassetteInstance(tape, stageEl) {
 
   itemScene.add(new THREE.AmbientLight(0xffffff, 1.22));
 
-  const keyLight = new THREE.DirectionalLight(0xfffcf5, 2.55);
+  const keyLight = new THREE.DirectionalLight(0xfffcf5, isGiShowcase ? 2.7 : 2.55);
   keyLight.position.set(5, 8, 7);
   itemScene.add(keyLight);
 
@@ -4682,9 +6227,9 @@ function buildCassetteInstance(tape, stageEl) {
   itemScene.add(fillLight);
 
   const rimColor = isNeon4
-    ? new THREE.Color(0xffffff).lerp(new THREE.Color(accentHex), isLab ? 0.42 : 0.28)
+    ? new THREE.Color(0xffffff).lerp(new THREE.Color(accentHex), isLab ? 0.42 : (isGiShowcase ? 0.38 : 0.28))
     : new THREE.Color(0xffffff);
-  const rimLight = new THREE.DirectionalLight(rimColor, isNeon4 ? 2.15 : 1.9);
+  const rimLight = new THREE.DirectionalLight(rimColor, isGiShowcase ? 2.3 : (isNeon4 ? 2.15 : 1.9));
   rimLight.position.set(0, 5, -7);
   itemScene.add(rimLight);
 
@@ -4713,8 +6258,8 @@ function buildCassetteInstance(tape, stageEl) {
   const root = new THREE.Group();
   itemScene.add(root);
 
-  const baseIridescence = isLab ? 0.92 : (isFrosted ? 0.84 : (isNeon4 ? 0.72 : 0.28));
-  const baseEnvIntensity = isLab ? 1.48 : (isFrosted ? 1.38 : (isNeon4 ? 1.32 : 1.15));
+  const baseIridescence = isGiShowcase ? 0.90 : (isLab ? 0.92 : (isFrosted ? 0.84 : (isNeon4 ? 0.72 : 0.28)));
+  const baseEnvIntensity = isGiShowcase ? 1.50 : (isLab ? 1.48 : (isFrosted ? 1.38 : (isNeon4 ? 1.32 : 1.15)));
 
   const shellMat = new THREE.MeshPhysicalMaterial({
     color: tape.shellColor,
@@ -4722,42 +6267,42 @@ function buildCassetteInstance(tape, stageEl) {
     attenuationDistance: 0.85,
     transparent: true,
     opacity: 1.0,
-    transmission: isLab ? 0.90 : (isFrosted ? 0.88 : 0.86),
-    ior: isLab ? 1.54 : 1.5,
+    transmission: isGiShowcase ? 0.89 : (isLab ? 0.90 : (isFrosted ? 0.88 : 0.86)),
+    ior: isGiShowcase ? 1.53 : (isLab ? 1.54 : 1.5),
     thickness: 0.68,
-    roughness: isLab ? 0.05 : (isFrosted ? 0.095 : 0.065),
+    roughness: isGiShowcase ? 0.052 : (isLab ? 0.05 : (isFrosted ? 0.095 : 0.065)),
     metalness: 0.02,
     clearcoat: 1.0,
     clearcoatRoughness: isFrosted ? 0.055 : 0.04,
     iridescence: baseIridescence,
-    iridescenceIOR: isLab ? 1.46 : (isNeon4 ? 1.38 : 1.32),
-    iridescenceThicknessRange: isLab ? [180, 620] : (isFrosted ? [180, 560] : (isNeon4 ? [160, 520] : [140, 360])),
+    iridescenceIOR: isGiShowcase ? 1.44 : (isLab ? 1.46 : (isNeon4 ? 1.38 : 1.32)),
+    iridescenceThicknessRange: isGiShowcase ? [190, 600] : (isLab ? [180, 620] : (isFrosted ? [180, 560] : (isNeon4 ? [160, 520] : [140, 360]))),
     specularIntensity: 1.0,
     specularColor: new THREE.Color(isNeon4 ? accentHex : 0xffffff),
-    sheen: isFrosted ? 0.38 : (isNeon4 ? 0.32 : 0.10),
+    sheen: isGiShowcase ? 0.42 : (isFrosted ? 0.38 : (isNeon4 ? 0.32 : 0.10)),
     sheenRoughness: 0.26,
     sheenColor: new THREE.Color(sheenHex),
     envMapIntensity: baseEnvIntensity
   });
 
   if ('dispersion' in shellMat) {
-    shellMat.dispersion = isLab ? 0.65 : (isNeon4 ? 0.36 : 0.12);
+    shellMat.dispersion = isGiShowcase ? 0.56 : (isLab ? 0.65 : (isNeon4 ? 0.36 : 0.12));
   }
 
   const ribMat = new THREE.MeshPhysicalMaterial({
     color: tape.ribColor,
     transparent: true,
-    opacity: isLab ? 0.64 : 0.68,
-    transmission: isLab ? 0.62 : 0.55,
+    opacity: (isLab || isGiShowcase) ? 0.64 : 0.68,
+    transmission: (isLab || isGiShowcase) ? 0.60 : 0.55,
     ior: 1.48,
     roughness: 0.14,
     metalness: 0.08,
     clearcoat: 1.0,
     clearcoatRoughness: 0.08,
-    iridescence: isLab ? 0.62 : (isNeon4 ? 0.44 : 0.18),
+    iridescence: isGiShowcase ? 0.58 : (isLab ? 0.62 : (isNeon4 ? 0.44 : 0.18)),
     iridescenceIOR: 1.34,
     iridescenceThicknessRange: [150, 440],
-    envMapIntensity: isNeon4 ? 1.28 : 1.1
+    envMapIntensity: isGiShowcase ? 1.36 : (isNeon4 ? 1.28 : 1.1)
   });
 
   const hubMat = new THREE.MeshStandardMaterial({
@@ -4889,7 +6434,8 @@ function buildCassetteInstance(tape, stageEl) {
     rimLight,
     baseIridescence,
     baseEnvIntensity,
-    baseRimIntensity: isNeon4 ? 2.15 : 1.9,
+    baseRimIntensity: isGiShowcase ? 2.3 : (isNeon4 ? 2.15 : 1.9),
+    isGiShowcase,
     isNeon4,
     isLab,
     stageCanvas,
@@ -4923,28 +6469,36 @@ function escapeHtml(str) {
     .replace(/"/g, '&quot;');
 }
 
+function isNeon4Tape(tape) {
+  return Boolean(tape.creatorTag && tape.creatorTag.includes('NEON 4'));
+}
+
 function matchesFilter(tape, filterKey) {
+  if (filterKey === 'gi') return Boolean(tape.giShowcase);
   if (filterKey === 'games') return tape.category === 'game';
-  if (filterKey === 'neon4') return tape.creatorTag === 'NEON 4';
+  if (filterKey === 'neon4') return isNeon4Tape(tape);
   if (filterKey === 'labs') return tape.category === 'shader-demo';
   if (filterKey === 'external') return tape.category === 'external-link';
   return true;
 }
 
 const FILTER_SUMMARIES = {
-  all: 'Seventeen cassettes, four pure-shader labs & curated dispatches',
-  games: 'Cassettes No. 01–17 — playable interactive 3D works',
-  neon4: 'Zero-Blender pure-code 3D games & linkable GLSL shader labs',
-  labs: 'Zero-tutorial interactive GLSL studies engineered for Neon 4',
+  all: 'Twenty cassettes — led by three 5-Bounce C++ GI & Blender 4.5 showcases — four labs & dispatches',
+  gi: 'Flagship C++20 5-Bounce Path-Traced GI, Blender 4.5 & Universal Camera Showcases (No. 18–20)',
+  games: 'Cassettes No. 01–20 — led by C++ Multi-Bounce GI & Blender 4.5 playable 3D works',
+  neon4: 'C++ Multi-Bounce GI showcases, Blender 4.5 3D games & interactive GLSL shader labs',
+  labs: 'Interactive GLSL studies & material labs engineered for Neon 4',
   external: 'Curated frontier AI 3D showcases & WebGPU / Three.js benchmarks'
 };
 
 const tapeItems = TAPES.map((tape, idx) => {
   const cardEl = document.createElement('article');
-  cardEl.className = `tape-card ${tape.unlocked ? 'unlocked' : 'locked'}`;
+  const giClass = tape.giShowcase ? ' is-gi-showcase' : '';
+  cardEl.className = `tape-card ${tape.unlocked ? 'unlocked' : 'locked'}${giClass}`;
   cardEl.dataset.url = tape.url || '';
   cardEl.dataset.category = tape.category || 'game';
   if (tape.creatorTag) cardEl.dataset.creator = tape.creatorTag;
+  if (tape.giShowcase) cardEl.dataset.giShowcase = 'true';
   cardEl.setAttribute('role', tape.unlocked ? 'link' : 'region');
   if (tape.unlocked) {
     cardEl.tabIndex = 0;
@@ -4954,11 +6508,21 @@ const tapeItems = TAPES.map((tape, idx) => {
   }
 
   let creatorBadgeHtml = '';
-  if (tape.creatorTag) {
+  if (tape.giShowcase && tape.creatorTag) {
+    creatorBadgeHtml = `<span class="creator-pill creator-pill-gi"><span class="creator-spark-gi" aria-hidden="true">✦</span> ${escapeHtml(tape.creatorTag)}</span>`;
+  } else if (tape.creatorTag) {
     creatorBadgeHtml = `<span class="creator-pill">✦ ${escapeHtml(tape.creatorTag)}</span>`;
   } else if (tape.external) {
     creatorBadgeHtml = `<span class="creator-pill creator-pill-ext">DISPATCH ↗</span>`;
   }
+
+  const flagshipRibbonHtml = tape.giShowcase
+    ? `<div class="gi-flagship-ribbon" aria-label="Flagship C++ Multi-Bounce Global Illumination Showcase">
+        <span class="gi-ribbon-rule" aria-hidden="true"></span>
+        <span class="gi-ribbon-pill"><span class="gi-ribbon-spark" aria-hidden="true">✦</span> FLAGSHIP · C++ MULTI-BOUNCE GI</span>
+        <span class="gi-ribbon-rule gi-ribbon-rule-right" aria-hidden="true"></span>
+      </div>`
+    : '';
 
   const stackBadgesHtml = Array.isArray(tape.stackBadges) && tape.stackBadges.length > 0
     ? `<div class="stack-badges">${tape.stackBadges.map((b) => `<span class="stack-badge">${escapeHtml(b)}</span>`).join('')}</div>`
@@ -4983,6 +6547,7 @@ const tapeItems = TAPES.map((tape, idx) => {
   const primaryArrow = tape.external ? '↗' : '→';
 
   cardEl.innerHTML = `
+    ${flagshipRibbonHtml}
     <div class="tape-stage" id="tape-stage-${idx}"></div>
     <div class="tape-caption">
       <div class="work-meta-row">
@@ -5142,7 +6707,7 @@ const tapeItems = TAPES.map((tape, idx) => {
 });
 
 function updateFilterCounts() {
-  const keys = ['all', 'games', 'neon4', 'labs', 'external'];
+  const keys = ['all', 'gi', 'games', 'neon4', 'labs', 'external'];
   keys.forEach((key) => {
     const count = TAPES.filter((t) => matchesFilter(t, key)).length;
     const badge = document.querySelector(`[data-count-for="${key}"]`);
@@ -5152,6 +6717,7 @@ function updateFilterCounts() {
 
 function filterFromHash(hashStr) {
   const cleaned = String(hashStr || '').replace(/^#/, '').trim().toLowerCase();
+  if (cleaned === 'gi' || cleaned === 'cpp-gi' || cleaned === 'c++-gi' || cleaned === 'global-illumination') return 'gi';
   if (cleaned === 'neon4' || cleaned === 'neon-4') return 'neon4';
   if (cleaned === 'labs' || cleaned === 'neon4-labs' || cleaned === 'shader-labs') return 'labs';
   if (cleaned === 'games') return 'games';
@@ -5160,6 +6726,7 @@ function filterFromHash(hashStr) {
 }
 
 function hashForFilter(filterKey) {
+  if (filterKey === 'gi') return '#gi';
   if (filterKey === 'neon4') return '#neon4';
   if (filterKey === 'labs') return '#labs';
   if (filterKey === 'games') return '#games';
@@ -5168,7 +6735,7 @@ function hashForFilter(filterKey) {
 }
 
 function applyFilter(filterKey, { syncHash = false } = {}) {
-  const nextFilter = ['all', 'games', 'neon4', 'labs', 'external'].includes(filterKey) ? filterKey : 'all';
+  const nextFilter = ['all', 'gi', 'games', 'neon4', 'labs', 'external'].includes(filterKey) ? filterKey : 'all';
   activeFilter = nextFilter;
 
   const visibleItems = [];
@@ -5390,7 +6957,7 @@ function animate() {
     item.model.floorShadow.material.opacity = Math.max(0.25, baseShadowOpacity + item.hoverAmt * 0.10 - floatBob * 0.9);
 
     if (isDarkRoom && (item.model.isNeon4 || item.hoverAmt > 0.02)) {
-      const bounceBase = item.model.isLab ? 0.24 : (item.model.isNeon4 ? 0.17 : 0.0);
+      const bounceBase = item.model.isGiShowcase ? 0.26 : (item.model.isLab ? 0.24 : (item.model.isNeon4 ? 0.17 : 0.0));
       item.model.accentShadow.scale.x = profileScale * (0.95 + item.hoverAmt * 0.12);
       item.model.accentShadow.material.opacity = Math.min(0.45, bounceBase + item.hoverAmt * 0.16);
     } else {
