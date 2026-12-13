@@ -1433,6 +1433,162 @@
         padding: 16px 14px;
       }
     }
+
+    /* Folded Samsung Galaxy Z Fold 8 narrow cover screen (344px / 320px) */
+    @media (max-width: 460px) {
+      .hud-top-left {
+        top: max(6px, env(safe-area-inset-top));
+        left: 6px;
+        max-width: 108px;
+        gap: 3px;
+      }
+      .top-left-nav-row {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 3px;
+      }
+      .archive-pill {
+        padding: 3px 6px;
+        font-size: 0.56rem;
+        border-width: 2px;
+        box-shadow: 2px 2px 0 var(--ink);
+      }
+      .station-badge {
+        padding: 2px 6px;
+        gap: 4px;
+        border-width: 2px;
+        box-shadow: 2px 2px 0 var(--ink);
+      }
+      .onair-dot { width: 6px; height: 6px; }
+      .station-freq { font-size: 0.86rem; }
+
+      .hud-top-center {
+        top: max(6px, env(safe-area-inset-top));
+        left: 50%;
+        transform: translateX(-50%);
+      }
+      .timer-card {
+        min-width: 64px;
+        max-width: 78px;
+        padding: 2px 6px 3px;
+        border-width: 2px;
+        outline-width: 1.5px;
+        box-shadow: 3px 3px 0 var(--ink);
+      }
+      .timer-label {
+        font-size: 0.42rem;
+        letter-spacing: 0.04em;
+        max-width: 64px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .timer-digits {
+        font-size: 1.38rem;
+        -webkit-text-stroke: 1.5px var(--ink);
+      }
+
+      .hud-top-right {
+        top: max(6px, env(safe-area-inset-top));
+        right: 6px;
+        max-width: 116px;
+        gap: 3px;
+      }
+      .score-combo-row {
+        gap: 4px;
+      }
+      .score-box {
+        min-width: 56px;
+        padding: 2px 5px;
+        border-width: 2px;
+        outline-width: 1.5px;
+        box-shadow: 2px 2px 0 var(--ink);
+      }
+      .score-meta-row {
+        font-size: 0.44rem;
+        gap: 4px;
+      }
+      .score-digits {
+        font-size: 1.05rem;
+      }
+      .combo-badge {
+        min-width: 40px;
+        padding: 2px 4px;
+        border-width: 2px;
+        outline-width: 1.5px;
+        box-shadow: 2px 2px 0 var(--ink);
+      }
+      .combo-mult-text {
+        font-size: 1.05rem;
+        -webkit-text-stroke: 1px var(--ink);
+      }
+      .combo-tier-label {
+        display: none;
+      }
+      .telemetry-audio-row {
+        gap: 3px;
+      }
+      .hud-btn {
+        padding: 2px 5px;
+        font-size: 0.52rem;
+        min-height: 22px;
+        box-shadow: 2px 2px 0 var(--ink);
+      }
+
+      .hud-bottom-center {
+        width: calc(100vw - 12px);
+        max-width: calc(100vw - 12px);
+        gap: 5px;
+      }
+      .beat-sync-widget {
+        gap: 5px;
+        padding: 2px 8px;
+        max-width: calc(100vw - 14px);
+      }
+      .beat-metro-wing { width: 32px; height: 6px; }
+      .beat-ring-shell { width: 26px; height: 26px; }
+      .beat-hit-tag { font-size: 0.54rem; min-width: 60px; }
+      .dispatch-card {
+        max-width: 100%;
+        padding: 5px 7px;
+        gap: 6px;
+        border-width: 2px;
+      }
+      .dispatch-badge { font-size: 0.82rem; padding: 2px 5px; }
+      .dispatch-text { font-size: 0.66rem; }
+      .dispatch-sub { font-size: 0.52rem; }
+      .dispatch-distance { font-size: 1.1rem; }
+
+      .touch-controls {
+        padding: 0 8px;
+        bottom: max(8px, env(safe-area-inset-bottom));
+      }
+      .touch-steer-pad { width: 96px; height: 96px; }
+      .touch-steer-knob { width: 36px; height: 36px; }
+      .touch-action-cluster { grid-template-columns: repeat(2, 58px); gap: 5px; }
+      .touch-btn { height: 42px; font-size: 0.96rem; }
+      .touch-btn-trick { height: 44px; font-size: 1.1rem; }
+
+      .modal-overlay { padding: 10px; }
+      .zine-card {
+        width: calc(100vw - 20px);
+        padding: 14px 12px;
+        gap: 9px;
+      }
+      .zine-kicker { font-size: 0.55rem; padding: 3px 6px; }
+      .zine-freq-stamp { font-size: 1.05rem; }
+      .zine-title { font-size: clamp(2.05rem, 11vw, 2.65rem); }
+      .zine-subtitle { font-size: 0.78rem; line-height: 1.38; }
+      .zine-feature-pills { gap: 4px; }
+      .zine-feature-pill { font-size: 0.54rem; padding: 3px 6px; }
+      .boot-status-text { font-size: 0.60rem; }
+      .primary-arcade-btn { font-size: 1.32rem; padding: 9px 18px; }
+    }
+    @media (pointer: coarse) and (max-width: 460px) {
+      .hud-bottom-center {
+        bottom: 112px;
+      }
+    }
   </style>
 </head>
 <body>

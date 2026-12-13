@@ -1174,7 +1174,7 @@
       #hud-root {
         padding: max(10px, env(safe-area-inset-top)) 10px max(12px, env(safe-area-inset-bottom));
       }
-      .top-bar {
+      .top-telemetry {
         flex-wrap: wrap;
         gap: 6px;
       }
@@ -1188,8 +1188,13 @@
         padding: 6px 10px;
       }
       .bottom-deck {
-        grid-template-columns: 1fr;
+        grid-template-columns: minmax(0, 1fr);
         gap: 6px;
+      }
+      .deck-panel {
+        min-width: 0;
+        max-width: 100%;
+        width: 100%;
       }
       .controls-legend {
         display: none;
@@ -1207,6 +1212,109 @@
         overflow-y: auto;
         padding: 16px 14px;
       }
+    }
+
+    /* Folded Samsung Galaxy Z Fold 8 narrow cover screen (344px / 320px) */
+    @media (max-width: 400px) {
+      .cockpit-guides { inset: 6px; }
+      #hud-root {
+        padding: max(8px, env(safe-area-inset-top)) 8px max(10px, env(safe-area-inset-bottom));
+      }
+      .top-telemetry { gap: 4px; }
+      .top-left-cluster,
+      .top-right-cluster {
+        width: 100%;
+        gap: 4px;
+        justify-content: space-between;
+      }
+      .archive-pill {
+        padding: 5px 9px;
+        font-size: 0.60rem;
+      }
+      .area-indicator {
+        padding: 4px 8px;
+        gap: 3px;
+      }
+      .area-code, .area-name { font-size: 0.56rem; }
+      .metric-box {
+        padding: 3px 6px;
+        min-width: 0;
+        flex: 1 1 0;
+        align-items: flex-start;
+      }
+      .metric-label { font-size: 0.45rem; letter-spacing: 0.05em; white-space: nowrap; }
+      .metric-value { font-size: 0.72rem; }
+      .mult-pill, .rank-mini { font-size: 0.52rem; padding: 1px 4px; }
+      .audio-btn {
+        padding: 5px 7px;
+        font-size: 0.55rem;
+        gap: 4px;
+        white-space: nowrap;
+      }
+      .upper-center-stack {
+        top: 104px;
+        width: calc(100vw - 16px);
+      }
+      .bottom-deck {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 5px;
+      }
+      .deck-panel {
+        padding: 6px 8px;
+        gap: 5px;
+        min-width: 0;
+        width: 100%;
+        overflow: hidden;
+      }
+      .octet-strip-row {
+        gap: 3px;
+        justify-content: center;
+        width: 100%;
+        max-width: 100%;
+      }
+      .lock-slot-cell {
+        width: 17px;
+        height: 17px;
+        font-size: 0.50rem;
+        flex-shrink: 0;
+      }
+      #lock-octet-readout {
+        font-size: 0.50rem;
+        min-width: 0;
+        margin-left: 3px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .panel-kicker { font-size: 0.48rem; letter-spacing: 0.08em; }
+      #form-readout, #overdrive-status { font-size: 0.60rem; }
+      #shield-count-label, #evolution-label { font-size: 0.54rem; min-width: 0; }
+      .tactical-btn-row { gap: 5px; }
+      .tactical-btn {
+        padding: 6px 6px;
+        font-size: 0.51rem;
+        letter-spacing: 0.02em;
+        gap: 3px;
+        min-width: 0;
+      }
+      .btn-sub { font-size: 0.46rem; }
+      .overlay-backdrop { padding: 10px; }
+      .vector-modal-card {
+        width: calc(100vw - 20px);
+        max-height: calc(100dvh - 20px);
+        padding: 14px 12px;
+        gap: 10px;
+      }
+      .modal-kicker { font-size: 0.55rem; letter-spacing: 0.09em; }
+      .modal-hero-title { font-size: clamp(1.38rem, 7.6vw, 1.8rem); letter-spacing: 0.07em; }
+      .modal-lead { font-size: 0.78rem; line-height: 1.4; }
+      .briefing-grid { gap: 6px; }
+      .briefing-cell { padding: 7px 9px; gap: 2px; }
+      .briefing-num { font-size: 0.55rem; }
+      .briefing-head { font-size: 0.72rem; }
+      .briefing-desc { font-size: 0.66rem; line-height: 1.32; }
+      .modal-actions-row { gap: 8px; }
+      .primary-syn-btn { padding: 10px 16px; font-size: 0.70rem; letter-spacing: 0.1em; }
     }
   </style>
 

@@ -13,7 +13,54 @@ import { StormOpticsShader } from './aether-broadside/atmosphere.js';
 import { createBroadsideSimulation, computeSailTrimMultiplier } from './aether-broadside/systems.js';
 import { createBroadsideAudio } from './aether-broadside/audio.js';
 import { loadGIBake } from './tools/gi-baker/gi_loader.js';
-import { loadGLBQueued, loadTextureQueued } from './engine/afterlight/net-queue.js';
+import { loadGLBQueued, loadTextureQueued, getNetProgress, subscribeNetProgress } from './engine/afterlight/net-queue.js';
+import { createGracefulLoader } from './engine/afterlight/loader-ui.js';
+
+const loader = createGracefulLoader({
+  title: 'Aether Broadside',
+  subtitle: '1889 Admiralty Plate · 3D & CAD X-Ray',
+  accent: '#e0bc75',
+  bg: '#0b0b0c',
+  bgMid: '#191713',
+  maxWaitMs: 6500,
+});
+
+function finishLoaderWhenAssetsReady() {
+  let done = false;
+  let settleTimer = null;
+  let unsub = null;
+  const finish = () => {
+    if (done) return;
+    done = true;
+    if (settleTimer) clearTimeout(settleTimer);
+    if (unsub) { unsub(); unsub = null; }
+    loader.done();
+  };
+  const check = (snap) => {
+    if (done) return;
+    if (snap.total === 0 || (snap.completed >= snap.total && snap.active === 0 && snap.pending === 0)) {
+      if (settleTimer) clearTimeout(settleTimer);
+      settleTimer = setTimeout(() => {
+        const cur = getNetProgress();
+        if (cur.total === 0 || (cur.completed >= cur.total && cur.active === 0 && cur.pending === 0)) {
+          finish();
+        }
+      }, 140);
+    } else if (settleTimer) {
+      clearTimeout(settleTimer);
+      settleTimer = null;
+    }
+  };
+  if (typeof win.requestAnimationFrame === 'function') {
+    win.requestAnimationFrame(() => {
+      win.requestAnimationFrame(() => {
+        unsub = subscribeNetProgress(check);
+      });
+    });
+  } else {
+    finish();
+  }
+}
 
 const SUBSYSTEM_IDS = Object.freeze(['boiler', 'sponsons', 'gunDeck', 'rigging', 'propulsor']);
 const BOILER_KEYS = Object.freeze(['propulsion', 'sponsons', 'ordnance']);
@@ -1953,6 +2000,7 @@ function onAnimationFrame(nowMs) {
 if (typeof win.requestAnimationFrame === 'function') {
   win.requestAnimationFrame(onAnimationFrame);
 }
+finishLoaderWhenAssetsReady();
 
 const publicApi = {
   startCampaign,

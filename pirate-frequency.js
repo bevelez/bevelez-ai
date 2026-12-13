@@ -11,7 +11,54 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { createPirateWorld } from './pirate-frequency/world.js';
 import { createCourierPlayer } from './pirate-frequency/player.js';
 import { createPirateAudio } from './pirate-frequency/audio.js';
-import { loadTextureQueued } from './engine/afterlight/net-queue.js';
+import { loadTextureQueued, getNetProgress, subscribeNetProgress } from './engine/afterlight/net-queue.js';
+import { createGracefulLoader } from './engine/afterlight/loader-ui.js';
+
+const loader = createGracefulLoader({
+  title: 'Pirate Frequency',
+  subtitle: '107.7 FM · 118 BPM Hoverboard Courier',
+  accent: '#ffe042',
+  bg: '#09080f',
+  bgMid: '#1a1130',
+  maxWaitMs: 6500,
+});
+
+function finishLoaderWhenAssetsReady() {
+  let done = false;
+  let settleTimer = null;
+  let unsub = null;
+  const finish = () => {
+    if (done) return;
+    done = true;
+    if (settleTimer) clearTimeout(settleTimer);
+    if (unsub) { unsub(); unsub = null; }
+    loader.done();
+  };
+  const check = (snap) => {
+    if (done) return;
+    if (snap.total === 0 || (snap.completed >= snap.total && snap.active === 0 && snap.pending === 0)) {
+      if (settleTimer) clearTimeout(settleTimer);
+      settleTimer = setTimeout(() => {
+        const cur = getNetProgress();
+        if (cur.total === 0 || (cur.completed >= cur.total && cur.active === 0 && cur.pending === 0)) {
+          finish();
+        }
+      }, 140);
+    } else if (settleTimer) {
+      clearTimeout(settleTimer);
+      settleTimer = null;
+    }
+  };
+  if (typeof win.requestAnimationFrame === 'function') {
+    win.requestAnimationFrame(() => {
+      win.requestAnimationFrame(() => {
+        unsub = subscribeNetProgress(check);
+      });
+    });
+  } else {
+    finish();
+  }
+}
 
 const RUN_DURATION_SEC = 180.0;
 const ZONE_TRIGGER_RADIUS_M = 14.0;
@@ -1491,6 +1538,7 @@ async function bootPirateFrequency() {
       renderer,
       onProgress(pct, label) {
         const clampedPct = clamp(Math.round((Number(pct) || 0) * 100), 5, 100);
+        loader.setProgress(0.15 + (Number(pct) || 0) * 0.78, label);
         if (ui.bootBarFill && ui.bootBarFill.style) {
           ui.bootBarFill.style.width = `${clampedPct}%`;
         }
@@ -1537,3 +1585,4 @@ await pirateFrequencyApi.ready;
 if (typeof win.requestAnimationFrame === 'function') {
   win.requestAnimationFrame(animate);
 }
+finishLoaderWhenAssetsReady();

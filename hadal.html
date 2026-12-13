@@ -757,6 +757,78 @@
         padding: 18px 16px;
       }
     }
+
+    /* Folded Samsung Galaxy Z Fold 8 narrow cover screen (344px / 320px) */
+    @media (max-width: 390px) {
+      #hud-root {
+        padding: max(8px, env(safe-area-inset-top)) 8px max(10px, env(safe-area-inset-bottom));
+      }
+      .hud-top, .hud-bottom {
+        gap: 5px;
+      }
+      .top-left, .top-right {
+        gap: 4px;
+      }
+      .hud-pill {
+        padding: 4px 7px;
+        font-size: 0.54rem;
+        letter-spacing: 0.04em;
+      }
+      .mission-pod {
+        width: 100%;
+        max-width: calc(100vw - 16px);
+        padding: 5px 10px;
+        border-radius: 12px;
+      }
+      .mission-metrics { gap: 10px; }
+      #hud-depth { font-size: 1.12rem; }
+      #hud-timer, #hud-beacons { font-size: 0.76rem; }
+      .mission-sub { font-size: 0.52rem; letter-spacing: 0.08em; }
+      .vitals-pod {
+        width: 100%;
+        padding: 6px 10px;
+        gap: 10px;
+        border-radius: 10px;
+      }
+      .vital-col { min-width: 0; flex: 1; }
+      .systems-pod {
+        width: 100%;
+        justify-content: space-between;
+        padding: 6px 10px;
+        gap: 6px;
+        font-size: 0.52rem;
+        border-radius: 10px;
+        flex-wrap: wrap;
+      }
+      #launch-banner {
+        bottom: max(112px, calc(env(safe-area-inset-bottom) + 106px));
+        width: calc(100vw - 16px);
+        padding: 12px 13px;
+        gap: 7px;
+        border-radius: 14px;
+      }
+      .launch-eyebrow { font-size: 0.54rem; letter-spacing: 0.1em; }
+      .launch-title { font-size: 1.65rem; }
+      .launch-desc { font-size: 0.72rem; line-height: 1.42; }
+      .launch-actions { gap: 8px; }
+      .primary-btn { padding: 9px 18px; font-size: 0.65rem; letter-spacing: 0.1em; }
+      .launch-tip { font-size: 0.52rem; letter-spacing: 0.05em; }
+      #hud-threat-banner {
+        font-size: 0.54rem;
+        letter-spacing: 0.08em;
+        padding: 4px 10px;
+        max-width: calc(100vw - 16px);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .finish-card {
+        width: calc(100vw - 16px);
+        padding: 16px 14px;
+        gap: 12px;
+      }
+      .finish-actions { flex-wrap: wrap; }
+    }
   </style>
 </head>
 <body>

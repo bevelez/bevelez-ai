@@ -227,13 +227,43 @@ export function createKomorebiAudio() {
     });
   }
 
-  // Surface-aware procedural footsteps!
+  // Surface-aware procedural footsteps (wood, tatami, wet_stone, water, gravel, stone)!
   function playFootstep(surface = 'stone', intensity = 1.0) {
     if (!ctx || !noiseBuf || muted) return;
     const now = ctx.currentTime;
     const jitter = 0.90 + Math.random() * 0.22;
+    const gainScale = Math.max(0.25, Math.min(1.5, intensity));
 
-    if (surface === 'wood') {
+    if (surface === 'tatami') {
+      // Soft muffled woven-rush tatami mat pad + delicate straw brush rustle
+      const osc = ctx.createOscillator();
+      const og = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(92 * jitter, now);
+      osc.frequency.exponentialRampToValueAtTime(42, now + 0.085);
+      og.gain.setValueAtTime(0.0001, now);
+      og.gain.linearRampToValueAtTime(0.11 * gainScale, now + 0.010);
+      og.gain.exponentialRampToValueAtTime(0.0001, now + 0.095);
+      osc.connect(og);
+      og.connect(masterGain);
+      osc.start(now);
+      osc.stop(now + 0.11);
+
+      const ns = ctx.createBufferSource();
+      ns.buffer = noiseBuf;
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.value = 1750 * jitter;
+      bp.Q.value = 1.5;
+      const ng = ctx.createGain();
+      ng.gain.setValueAtTime(0.0001, now);
+      ng.gain.linearRampToValueAtTime(0.048 * gainScale, now + 0.012);
+      ng.gain.exponentialRampToValueAtTime(0.0001, now + 0.085);
+      ns.connect(bp);
+      bp.connect(ng);
+      ng.connect(masterGain);
+      ns.start(now, Math.random() * 1.5, 0.10);
+    } else if (surface === 'wood') {
       // Hollow resonant aged-cedar engawa plank thump + subtle dry floorboard creak!
       const osc = ctx.createOscillator();
       const og = ctx.createGain();
@@ -241,7 +271,7 @@ export function createKomorebiAudio() {
       osc.frequency.setValueAtTime(118 * jitter, now);
       osc.frequency.exponentialRampToValueAtTime(54, now + 0.095);
       og.gain.setValueAtTime(0.0001, now);
-      og.gain.linearRampToValueAtTime(0.18 * intensity, now + 0.006);
+      og.gain.linearRampToValueAtTime(0.18 * gainScale, now + 0.006);
       og.gain.exponentialRampToValueAtTime(0.0001, now + 0.13);
       osc.connect(og);
       og.connect(masterGain);
@@ -258,12 +288,44 @@ export function createKomorebiAudio() {
       bp.Q.value = 2.8;
       const ng = ctx.createGain();
       ng.gain.setValueAtTime(0.0001, now);
-      ng.gain.linearRampToValueAtTime(0.09 * intensity, now + 0.005);
+      ng.gain.linearRampToValueAtTime(0.09 * gainScale, now + 0.005);
       ng.gain.exponentialRampToValueAtTime(0.0001, now + 0.07);
       ns.connect(bp);
       bp.connect(ng);
       ng.connect(masterGain);
       ns.start(now, Math.random() * 1.5, 0.09);
+    } else if (surface === 'wet_stone') {
+      // Damp Kyoto basalt bathhouse deck slap + thin water-film shimmer + tiled room echo
+      const osc = ctx.createOscillator();
+      const og = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(145 * jitter, now);
+      osc.frequency.exponentialRampToValueAtTime(58, now + 0.055);
+      og.gain.setValueAtTime(0.0001, now);
+      og.gain.linearRampToValueAtTime(0.12 * gainScale, now + 0.004);
+      og.gain.exponentialRampToValueAtTime(0.0001, now + 0.068);
+      osc.connect(og);
+      og.connect(masterGain);
+      og.connect(reverbSend);
+      osc.start(now);
+      osc.stop(now + 0.075);
+
+      const ns = ctx.createBufferSource();
+      ns.buffer = noiseBuf;
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(1650 * jitter, now);
+      bp.frequency.exponentialRampToValueAtTime(2600 * jitter, now + 0.09);
+      bp.Q.value = 1.9;
+      const ng = ctx.createGain();
+      ng.gain.setValueAtTime(0.0001, now);
+      ng.gain.linearRampToValueAtTime(0.135 * gainScale, now + 0.007);
+      ng.gain.exponentialRampToValueAtTime(0.0001, now + 0.11);
+      ns.connect(bp);
+      bp.connect(ng);
+      ng.connect(masterGain);
+      ng.connect(reverbSend);
+      ns.start(now, Math.random() * 1.5, 0.13);
     } else if (surface === 'water') {
       // Shallow splashing wade + sparkling water droplets!
       const ns = ctx.createBufferSource();
@@ -275,14 +337,14 @@ export function createKomorebiAudio() {
       bp.Q.value = 1.6;
       const ng = ctx.createGain();
       ng.gain.setValueAtTime(0.0001, now);
-      ng.gain.linearRampToValueAtTime(0.16 * intensity, now + 0.014);
+      ng.gain.linearRampToValueAtTime(0.16 * gainScale, now + 0.014);
       ng.gain.exponentialRampToValueAtTime(0.0001, now + 0.24);
       ns.connect(bp);
       bp.connect(ng);
       ng.connect(masterGain);
       ng.connect(reverbSend);
       ns.start(now, Math.random() * 1.5, 0.28);
-      if (Math.random() > 0.35) playWaterDrip(0.75 * intensity);
+      if (Math.random() > 0.35) playWaterDrip(0.75 * gainScale);
     } else if (surface === 'gravel') {
       // Crunchy mossy garden gravel grains
       for (let gIdx = 0; gIdx < 3; gIdx++) {
@@ -295,7 +357,7 @@ export function createKomorebiAudio() {
         hp.Q.value = 2.0;
         const ng = ctx.createGain();
         ng.gain.setValueAtTime(0.0001, now + dt);
-        ng.gain.linearRampToValueAtTime(0.075 * intensity, now + dt + 0.006);
+        ng.gain.linearRampToValueAtTime(0.075 * gainScale, now + dt + 0.006);
         ng.gain.exponentialRampToValueAtTime(0.0001, now + dt + 0.055);
         ns.connect(hp);
         hp.connect(ng);
@@ -303,7 +365,20 @@ export function createKomorebiAudio() {
         ns.start(now + dt, Math.random() * 2.0, 0.07);
       }
     } else {
-      // Wet Kyoto granite stone tap with resonant tiled-bathhouse echo!
+      // Dry Kyoto granite stepping stone / courtyard flagstone tap
+      const osc = ctx.createOscillator();
+      const og = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(160 * jitter, now);
+      osc.frequency.exponentialRampToValueAtTime(64, now + 0.048);
+      og.gain.setValueAtTime(0.0001, now);
+      og.gain.linearRampToValueAtTime(0.095 * gainScale, now + 0.004);
+      og.gain.exponentialRampToValueAtTime(0.0001, now + 0.06);
+      osc.connect(og);
+      og.connect(masterGain);
+      osc.start(now);
+      osc.stop(now + 0.068);
+
       const ns = ctx.createBufferSource();
       ns.buffer = noiseBuf;
       const bp = ctx.createBiquadFilter();
@@ -312,7 +387,7 @@ export function createKomorebiAudio() {
       bp.Q.value = 2.2;
       const ng = ctx.createGain();
       ng.gain.setValueAtTime(0.0001, now);
-      ng.gain.linearRampToValueAtTime(0.12 * intensity, now + 0.004);
+      ng.gain.linearRampToValueAtTime(0.11 * gainScale, now + 0.004);
       ng.gain.exponentialRampToValueAtTime(0.0001, now + 0.068);
       ns.connect(bp);
       bp.connect(ng);

@@ -12,12 +12,14 @@ import { fetchJSONQueued } from '../engine/afterlight/net-queue.js';
 import { updateAfterlightMaterials } from '../engine/afterlight/afterlight-material.js';
 import { createAfterlightPost } from '../engine/afterlight/afterlight-post.js';
 import { createUniversalCameraUI } from '../engine/afterlight/universal-camera.js';
+import { createGracefulLoader } from '../engine/afterlight/loader-ui.js';
 
 import {
   SUN_DIR,
   TEMPLE_LAYOUT,
   TEMPLE_VIEWPOINTS,
   WALK_BOUNDS,
+  WET_PATCHES,
   CANDLE_LIGHT_POSITIONS,
 } from './layout.js';
 import { createTempleMaterials } from './materials.js';
@@ -160,46 +162,140 @@ function createCathedralLights(scene, isMobile = false) {
 }
 
 // ============================================================================
-// Floor Height & Simple Architectural Obstacle Constraint for Walking Mode
+// Ground Elevation, Puddle Detection & Architectural Collisions for Walking Mode
 // ============================================================================
+function inOctagon(x, z, cx, cz, rx, rz) {
+  const ax = Math.abs(x - cx) / rx;
+  const az = Math.abs(z - cz) / rz;
+  return Math.max(ax, az, (ax + az) * 0.70710678) <= 0.924;
+}
+
+function getTempleGroundHeight(x, z) {
+  const L = TEMPLE_LAYOUT;
+  let y = 0.0;
+
+  // Subtle carved stone runner curbs bordering the side aisles at X = ±5.6
+  if (z >= -11.4 && z <= 11.4 && Math.abs(Math.abs(x) - L.naveHalfWidth) <= 0.86) {
+    y = 0.06;
+  }
+
+  // Lower Chancel 3 broad marble steps (Y = 0 -> 0.14 -> 0.28 -> 0.42) + main terrace
+  if (Math.abs(x) <= 6.0 && z <= -10.80) {
+    if (z <= -11.94) y = Math.max(y, L.lowerChancelY);
+    else if (z <= -11.56 && Math.abs(x) <= 5.65) y = Math.max(y, 0.42);
+    else if (z <= -11.18 && Math.abs(x) <= 5.65) y = Math.max(y, 0.28);
+    else if (Math.abs(x) <= 5.65) y = Math.max(y, 0.14);
+  }
+
+  // Side aisle chancel returns (steps into north apse chapels at X = ±5.6..±9.4)
+  if (Math.abs(x) > 5.6 && z <= -12.60) {
+    if (z <= -13.58) y = Math.max(y, 0.42);
+    else y = Math.max(y, 0.21);
+  }
+
+  // Upper Sacred Octagonal Dais holding Master Sword Pedestal (3 risers: 0.42 -> 0.56 -> 0.70 -> 0.84)
+  if (z <= -12.8 && z >= -20.4 && Math.abs(x) <= 4.1) {
+    if (inOctagon(x, z, 0.0, -16.6, 3.05, 2.82)) {
+      y = Math.max(y, L.upperDaisY);
+    } else if (inOctagon(x, z, 0.0, -16.6, 3.45, 3.18)) {
+      y = Math.max(y, L.lowerChancelY + 0.28);
+    } else if (inOctagon(x, z, 0.0, -16.6, 3.85, 3.55)) {
+      y = Math.max(y, L.lowerChancelY + 0.14);
+    }
+  }
+
+  return y;
+}
+
+function isInsideWetPatch(x, z) {
+  for (let i = 0; i < WET_PATCHES.length; i++) {
+    const [cx, cz, rx, rz] = WET_PATCHES[i];
+    const nx = (x - cx) / rx;
+    const nz = (z - cz) / rz;
+    if (nx * nx + nz * nz <= 1.0) return true;
+  }
+  return false;
+}
+
+function pushOutAABB(pos, minX, maxX, minZ, maxZ) {
+  if (pos.x > minX && pos.x < maxX && pos.z > minZ && pos.z < maxZ) {
+    const dxL = pos.x - minX;
+    const dxR = maxX - pos.x;
+    const dzF = pos.z - minZ;
+    const dzB = maxZ - pos.z;
+    const m = Math.min(dxL, dxR, dzF, dzB);
+    if (m === dxL) pos.x = minX;
+    else if (m === dxR) pos.x = maxX;
+    else if (m === dzF) pos.z = minZ;
+    else pos.z = maxZ;
+  }
+}
+
+function pushOutCircle(pos, cx, cz, minR) {
+  const dx = pos.x - cx;
+  const dz = pos.z - cz;
+  const dist = Math.hypot(dx, dz);
+  if (dist < minR && dist > 1e-4) {
+    pos.x = cx + (dx / dist) * minR;
+    pos.z = cz + (dz / dist) * minR;
+  }
+}
+
+const PEW_COLLIDERS = [
+  // West cathedral oak pew rows
+  [-4.75, -1.75,  8.8], [-4.75, -1.75,  6.4], [-4.75, -1.75,  4.0], [-4.68, -1.68,  1.6],
+  [-4.75, -1.75, -0.8], [-4.75, -1.75, -3.2], [-4.75, -1.75, -5.6], [-4.75, -1.75, -8.0],
+  // East cathedral oak pew rows
+  [ 1.75,  4.75,  8.8], [ 1.75,  4.75,  6.4], [ 1.75,  4.75,  4.0], [ 1.65,  4.65,  1.6],
+  [ 1.95,  4.95, -1.1], [ 1.65,  4.65, -3.9], [ 2.02,  5.02, -6.4], [ 1.75,  4.75, -8.4],
+];
+
 function constrainWalkPosition(pos) {
   const L = TEMPLE_LAYOUT;
   pos.x = Math.max(WALK_BOUNDS.minX, Math.min(WALK_BOUNDS.maxX, pos.x));
   pos.z = Math.max(WALK_BOUNDS.minZ, Math.min(WALK_BOUNDS.maxZ, pos.z));
 
-  // Keep camera smoothly elevated over chancel steps & upper dais when walking on foot
-  let floorY = 0.0;
-  if (pos.z < -10.8 && Math.abs(pos.x) < 5.6) {
-    const tLower = Math.max(0, Math.min(1, (-10.8 - pos.z) / 1.15));
-    floorY = tLower * L.lowerChancelY;
+  // Narrow inside North Apse sanctuary walls behind chancel arch
+  if (pos.z < -13.9) {
+    pos.x = Math.max(-5.45, Math.min(5.45, pos.x));
   }
-  const dDais = Math.hypot(pos.x / 3.85, (pos.z + 16.6) / 3.55);
-  if (dDais < 1.0) {
-    const tUpper = Math.max(0, Math.min(1, (1.0 - dDais) / 0.22));
-    floorY = Math.max(floorY, L.lowerChancelY + tUpper * (L.upperDaisY - L.lowerChancelY));
-  }
-  const minEyeY = floorY + 1.15;
-  if (pos.y < minEyeY) pos.y = minEyeY;
-  if (pos.y > WALK_BOUNDS.maxY) pos.y = WALK_BOUNDS.maxY;
 
-  // Soft circular push-out around Master Sword Pedestal so player never clips inside the blade
-  const dx = pos.x - 0.0;
-  const dz = pos.z - (-16.6);
-  const dist = Math.hypot(dx, dz);
-  const minR = 1.85;
-  if (dist < minR && dist > 1e-4) {
-    pos.x = (dx / dist) * minR;
-    pos.z = -16.6 + (dz / dist) * minR;
+  // Soft circular push-out around Master Sword Pedestal
+  pushOutCircle(pos, 0.0, -16.6, 1.72);
+
+  // Monumental Goddess Statue plinths flanking chancel stairs
+  pushOutAABB(pos, -4.15 - 1.48, -4.15 + 1.48, -12.65 - 1.18, -12.65 + 1.18);
+  pushOutAABB(pos,  4.15 - 1.48,  4.15 + 1.48, -12.65 - 1.18, -12.65 + 1.18);
+
+  // Ten Gothic clustered nave piers
+  for (let i = 0; i < L.pierZs.length; i++) {
+    const pz = L.pierZs[i];
+    pushOutCircle(pos, -L.naveHalfWidth, pz, 0.92);
+    pushOutCircle(pos,  L.naveHalfWidth, pz, 0.92);
+  }
+
+  // Solid oak cathedral pew benches (leaves central nave mirror aisle & side aisles open!)
+  for (let i = 0; i < PEW_COLLIDERS.length; i++) {
+    const [x0, x1, pz] = PEW_COLLIDERS[i];
+    pushOutAABB(pos, x0, x1, pz - 0.44, pz + 0.44);
   }
 }
 
 // ============================================================================
 // Main Bootstrap
 // ============================================================================
+let activeLoader = null;
+
 async function init() {
   const canvas = document.getElementById('temple-canvas');
-  const loaderEl = document.getElementById('temple-loader');
-  const loaderText = document.getElementById('temple-loader-text');
+  activeLoader = createGracefulLoader({
+    title: 'Temple of Time',
+    subtitle: '5-Bounce C++ GI · Blender 4.5',
+    accent: '#f0c869',
+    bg: '#0c0b09',
+    bgMid: '#1a1611',
+  });
+  activeLoader.setStatus('Initializing cathedral renderer…');
 
   const isMobile = typeof window !== 'undefined' && (
     window.matchMedia?.('(pointer: coarse)')?.matches ||
@@ -228,16 +324,16 @@ async function init() {
   camera.position.set(vp0.position[0], vp0.position[1], vp0.position[2]);
   camera.lookAt(vp0.lookAt[0], vp0.lookAt[1], vp0.lookAt[2]);
 
-  // Unified live streaming progress tracker (textures + GI v2 + contact manifest + 16 GLBs)
+  // Unified live streaming progress tracker synced with Graceful Loading Curtain
   let giDone = 0, giTotal = 6;
   let glbDone = 0, glbTotal = 16;
   let texDone = 0, texTotal = 0;
   let manifestDone = 0;
   const updateLoaderText = () => {
-    if (!loaderText) return;
     const done = giDone + glbDone + texDone + manifestDone;
-    const total = giTotal + glbTotal + texTotal + 1;
-    loaderText.textContent = `Loading assets ${Math.min(done, total)}/${total}…`;
+    const total = Math.max(1, giTotal + glbTotal + texTotal + 1);
+    const ratio = 0.12 + (Math.min(done, total) / total) * 0.84;
+    activeLoader?.setProgress(ratio, `Streaming cathedral (${Math.min(done, total)}/${total})…`);
   };
 
   // 1. Initialize Afterlight PBR Materials, Sky Dome, IBL, Lighting, Volumetrics & Water Reflector
@@ -287,6 +383,7 @@ async function init() {
   let giIntensity = 1.0;
   let splitX = 0.0;
   let wetStrength = 1.0;
+  let lastFootstepSurface = 'stone';
 
   const ui = createUniversalCameraUI({
     canvas,
@@ -299,8 +396,9 @@ async function init() {
     archiveHref: './index.html',
     initialMode: 'entry',
     exploreFov: 52,
-    moveSpeed: 4.5,
-    flyMode: true,
+    moveSpeed: 3.7,
+    eyeHeight: 1.62,
+    flyMode: false,
     exposureEV: 0.42,
     sharpness: defaultSharpness,
     giEnabled: true,
@@ -310,7 +408,17 @@ async function init() {
     audioEnabled: false,
     viewpoints: TEMPLE_VIEWPOINTS,
     bounds: WALK_BOUNDS,
+    getGroundHeight: getTempleGroundHeight,
     constrainPosition: constrainWalkPosition,
+    onFootstep: (pos, info) => {
+      const gy = getTempleGroundHeight(pos.x, pos.z);
+      const surface = (gy < 0.08 && isInsideWetPatch(pos.x, pos.z))
+        ? 'wet_marble'
+        : (gy >= 0.14 ? 'marble_chancel' : 'stone');
+      lastFootstepSurface = surface;
+      const intensity = (info.land ? 1.25 : 1.0) * (info.sprint ? 1.18 : info.crouch ? 0.52 : 0.92);
+      audio.playFootstep(surface, intensity);
+    },
     onGiToggle: (enabled) => {
       giIntensity = enabled ? 1.0 : 0.0;
     },
@@ -384,13 +492,9 @@ async function init() {
   }
 
   // Render our crisp 4096x4096 PCFSoftShadowMap now that all architecture & 16 Blender GLBs are in place!
+  activeLoader.setProgress(0.98, 'Baking cathedral shadows…');
   scene.updateMatrixWorld(true);
   renderer.shadowMap.needsUpdate = true;
-
-  if (loaderEl) {
-    loaderEl.classList.add('fade-out');
-    setTimeout(() => loaderEl.remove(), 550);
-  }
 
   // Resize handler syncing drawing-buffer resolution into post, reflector & Afterlight materials
   const drawSize = new THREE.Vector2();
@@ -440,8 +544,9 @@ async function init() {
     const dt = Math.min(0.05, Math.max(0.001, clock.getDelta()));
     renderOneFrame(dt);
   }
-  // Force one immediate crisp first frame & shadow bake before starting loop
+  // Force one immediate crisp first frame & shadow bake before revealing live scene!
   renderOneFrame(0.016);
+  activeLoader.done();
   animate();
 
   // Clean verification & inspection handle
@@ -455,6 +560,8 @@ async function init() {
     giMeta: giBake.meta,
     contactBindStats,
     atlasStats: arch.atlasStats,
+    getGroundHeight: getTempleGroundHeight,
+    getLastFootstepSurface: () => lastFootstepSurface,
     setViewpoint: (idx) => { manualCameraOverride = false; ui.setViewpoint(idx); renderOneFrame(0.016); },
     setCamera: (pos, lookAt, fov = 52) => {
       manualCameraOverride = true;
@@ -465,7 +572,7 @@ async function init() {
       camera.updateMatrixWorld(true);
       renderOneFrame(0.016);
     },
-    releaseCamera: () => { manualCameraOverride = false; },
+    releaseCamera: () => { manualCameraOverride = false; ui.syncFootFromCamera(false); },
     setMode: (m) => { ui.setMode(m, false); renderOneFrame(0.016); },
     setSplitX: (x) => { ui.setSplitX(x); renderOneFrame(0.016); },
     setFocalLength: (mm) => { ui.setFocalLength(mm); renderOneFrame(0.016); },
@@ -478,6 +585,5 @@ async function init() {
 
 init().catch((err) => {
   console.error('[Temple of Time v2] Fatal initialization error:', err);
-  const el = document.getElementById('temple-loader-text');
-  if (el) el.textContent = `Init Error: ${err?.message ?? err}`;
+  activeLoader?.setError(`Init Error: ${err?.message ?? err}`);
 });

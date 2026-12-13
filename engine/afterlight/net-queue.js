@@ -12,6 +12,41 @@ let maxConcurrency = DEFAULT_MAX_CONCURRENCY;
 let activeCount = 0;
 const waitQueue = [];
 
+// Global asset progress tracking for graceful loading curtains
+let totalTracked = 0;
+let completedTracked = 0;
+const progressListeners = new Set();
+
+function emitNetProgress(lastUrl = '') {
+  const snapshot = {
+    total: totalTracked,
+    completed: completedTracked,
+    active: activeCount,
+    pending: waitQueue.length,
+    ratio: totalTracked > 0 ? Math.min(1, completedTracked / totalTracked) : 0,
+    lastUrl,
+  };
+  for (const fn of progressListeners) {
+    try { fn(snapshot); } catch (_) {}
+  }
+}
+
+export function getNetProgress() {
+  return {
+    total: totalTracked,
+    completed: completedTracked,
+    active: activeCount,
+    pending: waitQueue.length,
+    ratio: totalTracked > 0 ? Math.min(1, completedTracked / totalTracked) : 0,
+  };
+}
+
+export function subscribeNetProgress(listener) {
+  progressListeners.add(listener);
+  listener(getNetProgress());
+  return () => progressListeners.delete(listener);
+}
+
 // Deduplicate in-flight identical ArrayBuffer/Blob fetches
 const inFlightBuffers = new Map();
 const inFlightImages = new Map();
@@ -69,24 +104,31 @@ export async function fetchQueued(url, fetchOpts = {}, retryOpts = {}) {
   const retries = retryOpts.retries ?? DEFAULT_RETRIES;
   const baseDelayMs = retryOpts.baseDelayMs ?? 320;
   let lastError = null;
+  totalTracked++;
+  emitNetProgress(url);
 
-  for (let attempt = 0; attempt <= retries; attempt++) {
-    try {
-      const res = await runQueued(() => fetch(url, fetchOpts));
-      if (res.ok) return res;
-      if (!RETRYABLE_STATUS.has(res.status) || attempt === retries) {
-        return res;
+  try {
+    for (let attempt = 0; attempt <= retries; attempt++) {
+      try {
+        const res = await runQueued(() => fetch(url, fetchOpts));
+        if (res.ok) return res;
+        if (!RETRYABLE_STATUS.has(res.status) || attempt === retries) {
+          return res;
+        }
+        lastError = new Error(`HTTP ${res.status} for ${url}`);
+      } catch (err) {
+        lastError = err;
+        if (attempt === retries) throw err;
       }
-      lastError = new Error(`HTTP ${res.status} for ${url}`);
-    } catch (err) {
-      lastError = err;
-      if (attempt === retries) throw err;
+      const jitter = Math.random() * 180;
+      const delay = Math.min(4500, baseDelayMs * Math.pow(2, attempt) + jitter);
+      await sleep(delay);
     }
-    const jitter = Math.random() * 180;
-    const delay = Math.min(4500, baseDelayMs * Math.pow(2, attempt) + jitter);
-    await sleep(delay);
+    throw lastError ?? new Error(`Failed to fetch ${url}`);
+  } finally {
+    completedTracked++;
+    emitNetProgress(url);
   }
-  throw lastError ?? new Error(`Failed to fetch ${url}`);
 }
 
 /**

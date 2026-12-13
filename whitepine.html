@@ -743,6 +743,14 @@
       .t-val {
         font-size: 18px;
       }
+      #callout-box {
+        top: 196px;
+        max-width: calc(100vw - 24px);
+        padding: 6px 14px;
+      }
+      #callout-title {
+        font-size: 16px;
+      }
       #attract-overlay {
         padding: 12px 12px max(16px, env(safe-area-inset-bottom));
         justify-content: center;
@@ -778,9 +786,119 @@
         grid-template-columns: repeat(2, 1fr);
       }
     }
+
+    /* Folded Samsung Galaxy Z Fold 8 narrow cover-screen polish (390px, 344px & 320px) */
+    @media (max-width: 390px) {
+      #hud-root {
+        padding: max(8px, env(safe-area-inset-top)) 8px max(10px, env(safe-area-inset-bottom));
+      }
+      .hud-top {
+        gap: 5px;
+      }
+      .top-left,
+      .top-right {
+        gap: 4px;
+      }
+      .pill, .tape-tag, #surface-tag {
+        padding: 4px 7px;
+        font-size: 8.5px;
+        letter-spacing: 0.04em;
+      }
+      .telemetry-bar {
+        max-width: 100%;
+      }
+      .t-cell {
+        padding: 4px 8px;
+        min-width: 68px;
+      }
+      .t-label {
+        font-size: 8px;
+      }
+      .t-val {
+        font-size: 16px;
+      }
+      .gate-pill {
+        font-size: 9px;
+        padding: 3px 9px;
+        gap: 6px;
+      }
+      #attract-overlay {
+        padding: 10px 8px max(12px, env(safe-area-inset-bottom));
+      }
+      .attract-card {
+        width: calc(100vw - 16px);
+        padding: 12px 14px 13px;
+        border-radius: 12px;
+      }
+      .attract-kicker {
+        font-size: 8.5px;
+        letter-spacing: 0.09em;
+        line-height: 1.3;
+      }
+      .attract-title {
+        font-size: clamp(20px, 6.8vw, 26px);
+      }
+      .attract-sub {
+        font-size: 11px;
+        line-height: 1.4;
+      }
+      .cta-btn {
+        padding: 10px 24px;
+        font-size: 14px;
+      }
+      .hud-bottom {
+        margin-bottom: 62px;
+      }
+      .speedo-card {
+        padding: 7px 10px;
+        min-width: 132px;
+      }
+      #speed-val {
+        font-size: 24px;
+      }
+      .touch-controls {
+        left: 8px;
+        right: 8px;
+        bottom: max(10px, env(safe-area-inset-bottom));
+      }
+      .touch-group {
+        gap: 6px;
+      }
+      .touch-btn {
+        width: 46px;
+        height: 46px;
+        font-size: 9.5px;
+      }
+      .debrief-card {
+        padding: 15px 13px;
+      }
+      #debrief-score {
+        font-size: 36px;
+      }
+    }
+
+    @media (max-width: 350px) {
+      #hud-root {
+        padding: max(8px, env(safe-area-inset-top)) 6px max(8px, env(safe-area-inset-bottom));
+      }
+      .pill, .tape-tag, #surface-tag {
+        padding: 4px 6px;
+        font-size: 8px;
+      }
+      .attract-card {
+        width: calc(100vw - 12px);
+        padding: 11px 12px;
+      }
+      .touch-btn {
+        width: 42px;
+        height: 42px;
+        font-size: 9px;
+      }
+    }
   </style>
 </head>
 <body>
+  <div id="al-pre-loader" aria-hidden="true" style="position:fixed;inset:0;z-index:9999;background:radial-gradient(circle at 50% 42%,#1c2b42 0%,#0d1522 76%);pointer-events:none;"></div>
   <div id="stage"></div>
 
   <!-- Minimal Frosted-Glass Alpine HUD -->

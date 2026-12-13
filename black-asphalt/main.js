@@ -18,6 +18,16 @@ import { createFloodedAsphalt, ARENA_HALF } from './asphalt.js';
 import { createBrutalistArena } from './arena.js';
 import { createCombatSimulation } from './physics.js';
 import { createAsphaltAudio } from './audio.js';
+import { createGracefulLoader } from '../engine/afterlight/loader-ui.js';
+
+const asphaltLoader = createGracefulLoader({
+  title: 'Black Asphalt',
+  subtitle: 'Wreckage · Wet Viaduct Arena',
+  accent: '#ff8a3d',
+  bg: '#0b0809',
+  bgMid: '#1b1214',
+  maxWaitMs: 6500
+});
 
 // --- DOM Elements ---
 const container = document.getElementById('canvas-container');
@@ -100,13 +110,18 @@ const asphalt = createFloodedAsphalt(renderer, scene, giRuntime, arena.asphaltUv
 const audio = createAsphaltAudio();
 
 // Load Pre-Baked C++20 3-Bounce Sodium + Dusk GI Lightmaps & 24x10x24 3D L1 SH Probes
-giRuntime.loadFromAssets('./assets/black-asphalt')
+const giLoadPromise = giRuntime.loadFromAssets('./assets/black-asphalt')
   .then(() => {
     syncGIButtonUI();
   })
   .catch((err) => {
     console.error('[Black Asphalt] C++ GI bake load failed (retaining fallback):', err);
   });
+
+Promise.allSettled([v2Assets.readyPromise, giLoadPromise]).then(() => {
+  asphaltLoader.setProgress(0.96, 'Flooding wet viaduct arena…');
+  asphaltLoader.done();
+});
 
 // --- Post-Processing: HalfFloat EffectComposer ---
 function createHalfFloatRT() {
@@ -954,24 +969,7 @@ let lowFpsStrikes = 0;
 const _camPosScratch = new THREE.Vector3();
 
 function animate(now) {
-  // Lightweight diagnostic handle for live inspection & headless verification
-window.__asphaltV2 = {
-  sim,
-  scene,
-  camera,
-  arena,
-  asphalt,
-  v2Assets,
-  bloomPass,
-  launchCombat,
-  setHudHidden,
-  setCameraOverride(cfg) {
-    customCamOverride = cfg || null;
-  },
-  isReady: () => v2Assets.isReady()
-};
-
-requestAnimationFrame(animate);
+  requestAnimationFrame(animate);
   const rawDt = Math.min(0.05, Math.max(0.001, (now - prevTime) / 1000));
   prevTime = now;
 

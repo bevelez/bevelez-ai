@@ -117,6 +117,16 @@ import {
   synthesizeCrowdHypeSwell,
   scheduleBossTelegraphSfx
 } from './kronos-sfx.js?v=20261019g';
+import { createGracefulLoader } from './engine/afterlight/loader-ui.js';
+
+const kronosLoader = createGracefulLoader({
+  title: 'DJ Kronos',
+  subtitle: 'Boombox Battle · 92 BPM',
+  accent: '#ffe042',
+  bg: '#0a0912',
+  bgMid: '#1a152e',
+  maxWaitMs: 6500
+});
 
 const _bootTiming = { start: performance.now() };
 const _urlParams = new URLSearchParams(window.location.search);
@@ -1224,6 +1234,7 @@ const elResultsOverlay = document.getElementById('results-overlay');
 function setBootProgress(msg, pct = 100) {
   if (elStartBootStatus) elStartBootStatus.textContent = msg;
   if (elStartLoaderFill) elStartLoaderFill.style.width = `${pct}%`;
+  kronosLoader.setProgress(Math.min(0.98, Math.max(0.12, pct / 100)), msg);
 }
 
 setBootProgress('Building urban asphalt floor & rhythm dial…', 60);
@@ -4841,12 +4852,21 @@ if (elBtnStartCypher) {
   elBtnStartCypher.disabled = true;
   elBtnStartCypher.textContent = 'LOADING MOVES…';
   setBootProgress('Loading authored fight clips…', 92);
-  _clipPreloadPromise.then((clipCount) => preloadEnemyClips().then((enemyCounts) => {
+  const _kronosAssetsWait = Promise.race([
+    whenKronosV2AssetsReady().catch(() => {}),
+    new Promise((r) => setTimeout(r, 3200))
+  ]);
+  const _kronosClipsWait = _clipPreloadPromise
+    .then((clipCount) => preloadEnemyClips().then((enemyCounts) => ({ clipCount, enemyCounts })))
+    .catch(() => ({ clipCount: 0, enemyCounts: [] }));
+
+  Promise.all([_kronosClipsWait, _kronosAssetsWait]).then(([{ clipCount, enemyCounts }]) => {
     elBtnStartCypher.disabled = false;
     elBtnStartCypher.textContent = _startBtnText;
     const total = clipCount + (Array.isArray(enemyCounts) ? enemyCounts.reduce((a, b) => a + (b || 0), 0) : 0);
     setBootProgress(total > 0 ? `Arena Ready · ${total} fight clips · 92 BPM` : 'Arena Ready · 92 BPM Cypher Loaded', 100);
-  }));
+    kronosLoader.done();
+  });
   elBtnStartCypher.addEventListener('click', () => {
     enterCypherFromStartOverlay();
   });

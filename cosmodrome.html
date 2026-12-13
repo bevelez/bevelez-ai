@@ -57,53 +57,51 @@
     }
     #cosmodrome-canvas:active { cursor: grabbing; }
 
-    /* Minimal floating loading pill that vanishes on ready (ZERO opaque modal wall!) */
-    #cosmodrome-loader {
+    /* Instant inline pre-loader fallback (zero black flash before ES modules boot; swapped cleanly by loader-ui.js) */
+    #al-pre-loader {
       position: fixed;
-      left: 50%;
-      top: 50%;
-      transform: translate(-50%, -50%);
-      z-index: 80;
-      display: inline-flex;
+      inset: 0;
+      z-index: 9999;
+      display: flex;
+      flex-direction: column;
       align-items: center;
-      gap: 10px;
-      padding: 10px 18px;
-      border-radius: 999px;
-      background: rgba(10, 11, 13, 0.78);
-      border: 1px solid rgba(255, 236, 208, 0.18);
-      backdrop-filter: blur(18px);
-      -webkit-backdrop-filter: blur(18px);
-      font-family: 'JetBrains Mono', ui-monospace, monospace;
-      font-size: 11px;
-      letter-spacing: 0.08em;
-      color: rgba(248, 236, 212, 0.92);
-      box-shadow: 0 12px 36px rgba(0, 0, 0, 0.48);
-      transition: opacity 0.45s ease, transform 0.45s ease;
+      justify-content: center;
+      gap: 14px;
+      padding: 20px;
+      background: radial-gradient(circle at 50% 42%, #171b22 0%, #090b0e 76%);
+      color: #f4efe6;
+      text-align: center;
     }
-    #cosmodrome-loader.fade-out {
-      opacity: 0;
-      transform: translate(-50%, -44%);
-      pointer-events: none;
-    }
-    .loader-dot {
-      width: 7px;
-      height: 7px;
+    #al-pre-loader .pre-orb {
+      width: 44px;
+      height: 44px;
       border-radius: 50%;
-      background: #ee7d32;
-      box-shadow: 0 0 10px #ee7d32;
-      animation: pulse-dot 1.2s ease-in-out infinite;
+      border: 1.5px solid rgba(255, 246, 232, 0.12);
+      border-top-color: #f08a38;
+      animation: pre-spin 1.15s cubic-bezier(0.55, 0.18, 0.45, 0.85) infinite;
     }
-    @keyframes pulse-dot {
-      0%, 100% { opacity: 0.35; transform: scale(0.85); }
-      50% { opacity: 1.0; transform: scale(1.15); }
+    #al-pre-loader .pre-title {
+      font-family: 'Cormorant Garamond', Georgia, serif;
+      font-size: clamp(20px, 5.5vw, 26px);
+      font-weight: 500;
+      letter-spacing: 0.04em;
     }
+    #al-pre-loader .pre-sub {
+      font-family: 'JetBrains Mono', ui-monospace, monospace;
+      font-size: 10px;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: rgba(244, 239, 230, 0.54);
+    }
+    @keyframes pre-spin { to { transform: rotate(360deg); } }
   </style>
 </head>
 <body>
   <canvas id="cosmodrome-canvas"></canvas>
-  <div id="cosmodrome-loader">
-    <span class="loader-dot"></span>
-    <span id="cosmodrome-loader-text">Initializing Cosmodrome Bay 4…</span>
+  <div id="al-pre-loader" role="status" aria-live="polite">
+    <div class="pre-orb" aria-hidden="true"></div>
+    <div class="pre-title">Cosmodrome Bay 4</div>
+    <div class="pre-sub">Buran-Energia Hangar · 5-Bounce GI</div>
   </div>
   <script type="module" src="./cosmodrome/main.js"></script>
 </body>

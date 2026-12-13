@@ -12,6 +12,9 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" />
   <link rel="stylesheet" href="./mountain-view.css?v=4" />
   <style>
+    /* Superseded cleanly by engine/afterlight/loader-ui.js graceful curtain */
+    #loading { display: none !important; }
+
     @media (max-width: 768px) {
       .hud.top-left {
         top: max(8px, env(safe-area-inset-top));
@@ -90,6 +93,82 @@
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
+      }
+    }
+
+    /* Folded Samsung Galaxy Z Fold 8 narrow cover screen (344px / 320px) */
+    @media (max-width: 390px) {
+      .hud.top-left {
+        top: max(8px, env(safe-area-inset-top));
+        left: max(6px, env(safe-area-inset-left));
+        gap: 4px;
+      }
+      .hud.top-right {
+        top: max(8px, env(safe-area-inset-top));
+        right: max(6px, env(safe-area-inset-right));
+        gap: 4px;
+      }
+      .pill {
+        height: 28px;
+        font-size: 11px;
+      }
+      .pill svg {
+        width: 14px;
+        height: 14px;
+      }
+      .pill.icon,
+      .hud.top-left .pill:first-child,
+      .rain-btn,
+      .ride-btn {
+        width: 28px;
+        height: 28px;
+      }
+      .title {
+        padding: 0 8px;
+        font-size: 11px;
+        max-width: 106px;
+      }
+      .switch {
+        width: 52px;
+        height: 28px;
+      }
+      .switch .knob {
+        top: 2px;
+        left: 2px;
+        width: 22px;
+        height: 22px;
+      }
+      html[data-phase="night"] .switch .knob {
+        left: 26px;
+      }
+      .switch .sun,
+      .switch .moon {
+        top: 6px;
+        width: 14px;
+        height: 14px;
+      }
+      .switch .sun { left: 6px; }
+      .switch .moon { right: 6px; }
+      .switch .sun svg,
+      .switch .moon svg {
+        width: 14px;
+        height: 14px;
+      }
+      .hud.bottom {
+        left: 6px;
+        right: 6px;
+        bottom: max(8px, env(safe-area-inset-bottom));
+      }
+      .chips .pill {
+        height: 28px;
+        padding: 0 9px;
+        font-size: 11px;
+      }
+      .attrib {
+        left: 6px;
+        bottom: max(42px, calc(env(safe-area-inset-bottom) + 38px));
+        font-size: 8.5px;
+        max-width: calc(100vw - 12px);
       }
     }
   </style>

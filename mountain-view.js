@@ -13,7 +13,49 @@ import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { loadGLBQueued, loadTextureQueued, fetchJSONQueued } from './engine/afterlight/net-queue.js';
+import { loadGLBQueued, loadTextureQueued, fetchJSONQueued, getNetProgress, subscribeNetProgress } from './engine/afterlight/net-queue.js';
+import { createGracefulLoader } from './engine/afterlight/loader-ui.js';
+
+const loader = createGracefulLoader({
+  title: 'Mountain View 3D',
+  subtitle: 'OpenStreetMap · Day & Night WebGL2',
+  accent: '#3b82f6',
+  light: true,
+  maxWaitMs: 6500,
+});
+
+function finishLoaderWhenAssetsReady() {
+  let done = false;
+  let settleTimer = null;
+  let unsub = null;
+  const finish = () => {
+    if (done) return;
+    done = true;
+    if (settleTimer) clearTimeout(settleTimer);
+    if (unsub) { unsub(); unsub = null; }
+    loader.done();
+  };
+  const check = (snap) => {
+    if (done) return;
+    if (snap.total === 0 || (snap.completed >= snap.total && snap.active === 0 && snap.pending === 0)) {
+      if (settleTimer) clearTimeout(settleTimer);
+      settleTimer = setTimeout(() => {
+        const cur = getNetProgress();
+        if (cur.total === 0 || (cur.completed >= cur.total && cur.active === 0 && cur.pending === 0)) {
+          finish();
+        }
+      }, 140);
+    } else if (settleTimer) {
+      clearTimeout(settleTimer);
+      settleTimer = null;
+    }
+  };
+  requestAnimationFrame(() => {
+    requestAnimationFrame(() => {
+      unsub = subscribeNetProgress(check);
+    });
+  });
+}
 import {
   createNishitaSkySystem,
   createGerstnerWaterMaterial,
@@ -38,6 +80,7 @@ const elMap = document.getElementById('map');
 const elLabels = document.getElementById('labels');
 const elLoading = document.getElementById('loading');
 const elLoadingMsg = document.getElementById('loading-msg');
+if (elLoading) elLoading.classList.add('hidden');
 const elPhase = document.getElementById('phase');
 const elRain = document.getElementById('rain');
 const elClock = document.getElementById('clock');
@@ -409,7 +452,10 @@ const lamps = { mesh: null };
 const occupancy = { free: () => true };
 
 async function nextFrame(msg) {
-  if (msg) elLoadingMsg.textContent = msg;
+  if (msg) {
+    if (elLoadingMsg) elLoadingMsg.textContent = msg;
+    loader.setStatus(msg);
+  }
   // setTimeout, not requestAnimationFrame: a background tab must still finish building
   await new Promise(r => setTimeout(r, 0));
 }
@@ -1936,7 +1982,8 @@ elHome.addEventListener('click', () => flyTo('overview'));
     });
     animate();
     await nextFrame();
-    elLoading.classList.add('hidden');
+    if (elLoading) elLoading.classList.add('hidden');
+    finishLoaderWhenAssetsReady();
     // a short opening move into the city
     if (!reduceMotion) {
       const from = viewPose({ ...VIEWS.overview, dist: 7600, pitch: 62 });
@@ -1945,7 +1992,9 @@ elHome.addEventListener('click', () => flyTo('overview'));
     }
   } catch (err) {
     console.error(err);
-    elLoadingMsg.textContent = 'Could not load the map. ' + (err && err.message ? err.message : '');
+    const errText = 'Could not load the map. ' + (err && err.message ? err.message : '');
+    if (elLoadingMsg) elLoadingMsg.textContent = errText;
+    loader.setError(errText);
   }
 })();
 window.__mv3d = {

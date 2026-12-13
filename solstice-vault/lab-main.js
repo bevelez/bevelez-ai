@@ -10,6 +10,16 @@ import {
   LIGHTING_MOODS
 } from './temple.js';
 import { createPlanarWater } from './water.js';
+import { createGracefulLoader } from '../engine/afterlight/loader-ui.js';
+
+const sanctumLoader = createGracefulLoader({
+  title: 'Caustic Sanctum',
+  subtitle: 'Flooded Classical Sanctum · C++ GI',
+  accent: '#f4d28b',
+  bg: '#100e0b',
+  bgMid: '#211c15',
+  maxWaitMs: 6500
+});
 
 const container = document.getElementById('canvas-container');
 const hudRoot = document.getElementById('hud-root');
@@ -258,6 +268,11 @@ window.__sanctum = {
   },
   readyPromise: temple.assetsReadyPromise
 };
+
+Promise.resolve(temple.assetsReadyPromise).finally(() => {
+  sanctumLoader.setProgress(0.96, 'Aligning skylight caustics…');
+  sanctumLoader.done();
+});
 
 // --- Resize Handling ---
 const _drawSize = new THREE.Vector2();

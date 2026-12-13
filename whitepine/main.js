@@ -15,6 +15,16 @@ import { MountainSled } from './sled.js';
 import { AlpineSnowFXSystem } from './snow-fx.js';
 import { AlpineAudioEngine } from './audio.js';
 import { createWhitepineV2Assets } from './v2-assets.js';
+import { createGracefulLoader } from '../engine/afterlight/loader-ui.js';
+
+const whitepineLoader = createGracefulLoader({
+  title: 'Whitepine',
+  subtitle: 'Powder Run · Alpine Descent',
+  accent: '#ff8e47',
+  bg: '#0d1522',
+  bgMid: '#1c2b42',
+  maxWaitMs: 6500
+});
 
 // -----------------------------------------------------------------------------
 // Half-Res Volumetric Alpenglow Sun-Rays (Live Pine-Canopy Shadow-Map Ray-March +
@@ -725,6 +735,10 @@ class WhitepinePowderRun {
 
     // Blender 4.5 GLB + WebP PBR Asset Suite
     this.v2Assets = createWhitepineV2Assets(this.renderer);
+    this.v2Assets.whenReady().finally(() => {
+      whitepineLoader.setProgress(0.96, 'Sculpting alpine powder valley…');
+      whitepineLoader.done();
+    });
 
     // Core Alpine Systems
     this.terrainSystem = new AlpineTerrainSystem(this.scene, this.renderer, this.v2Assets);

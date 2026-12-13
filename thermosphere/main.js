@@ -15,6 +15,50 @@ import {
 import { AtmosphericSkySystem, VolumetricCloudPass } from './sky.js';
 import { SupersonicCraft } from './craft.js';
 import { ThermosphereAudio } from './audio.js';
+import { createGracefulLoader } from '../engine/afterlight/loader-ui.js';
+import { getNetProgress, subscribeNetProgress } from '../engine/afterlight/net-queue.js';
+
+const loader = createGracefulLoader({
+  title: 'Thermosphere',
+  subtitle: 'Orbital-to-Deck · Supersonic Canyon Slalom',
+  accent: '#ff9b4a',
+  bg: '#050812',
+  bgMid: '#161428',
+  maxWaitMs: 6500,
+});
+
+function finishLoaderWhenAssetsReady() {
+  let done = false;
+  let settleTimer = null;
+  let unsub = null;
+  const finish = () => {
+    if (done) return;
+    done = true;
+    if (settleTimer) clearTimeout(settleTimer);
+    if (unsub) { unsub(); unsub = null; }
+    loader.done();
+  };
+  const check = (snap) => {
+    if (done) return;
+    if (snap.total === 0 || (snap.completed >= snap.total && snap.active === 0 && snap.pending === 0)) {
+      if (settleTimer) clearTimeout(settleTimer);
+      settleTimer = setTimeout(() => {
+        const cur = getNetProgress();
+        if (cur.total === 0 || (cur.completed >= cur.total && cur.active === 0 && cur.pending === 0)) {
+          finish();
+        }
+      }, 140);
+    } else if (settleTimer) {
+      clearTimeout(settleTimer);
+      settleTimer = null;
+    }
+  };
+  requestAnimationFrame(() => {
+    requestAnimationFrame(() => {
+      unsub = subscribeNetProgress(check);
+    });
+  });
+}
 
 /**
  * THERMOSPHERE — Main Runtime, Merged Post-Processing, Flight Physics & 60s Arcade Loop
@@ -419,6 +463,7 @@ class ThermosphereGame {
     this._lastFrameTime = performance.now();
     this._loop = this._loop.bind(this);
     requestAnimationFrame(this._loop);
+    finishLoaderWhenAssetsReady();
   }
 
   _initRenderer() {

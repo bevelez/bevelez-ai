@@ -8,8 +8,18 @@ import {
 import { GLSL_SAMPLE_GI_LIGHTMAP } from './tools/gi-baker/gi_loader.js';
 import { createAfterlightPost } from './engine/afterlight/afterlight-post.js';
 import { loadGLBQueued, loadTextureQueued } from './engine/afterlight/net-queue.js';
+import { createGracefulLoader } from './engine/afterlight/loader-ui.js';
 import { applyRoundEdgeMargins } from './engine/afterlight/round-edge.js';
 import { createSimulatedBanner } from './engine/afterlight/scree-cloth.js';
+
+const clairLoader = createGracefulLoader({
+  title: 'Clair de Lune',
+  subtitle: 'Claude Debussy · Concert Grand',
+  accent: '#d8c598',
+  bg: '#080b14',
+  bgMid: '#131b2e',
+  maxWaitMs: 6500
+});
 
 // ============================================================================
 // 1. CLAUDE DEBUSSY — CLAIR DE LUNE (L. 75, III — D♭ MAJOR, 9/8)
@@ -1777,7 +1787,7 @@ for (let midi = FIRST_MIDI; midi <= LAST_MIDI; midi++) {
 const gltfLoader = new GLTFLoader();
 
 // A. Steinway Model D 9-Foot Concert Grand Piano (16.3K tris)
-loadGLBQueued(gltfLoader, `${ASSET_MODEL_BASE}concert_grand_piano.glb`)
+const pianoGlbPromise = loadGLBQueued(gltfLoader, `${ASSET_MODEL_BASE}concert_grand_piano.glb`)
   .then((gltf) => {
     const model = gltf.scene;
     model.name = 'concert_grand_piano_glb';
@@ -1807,7 +1817,7 @@ loadGLBQueued(gltfLoader, `${ASSET_MODEL_BASE}concert_grand_piano.glb`)
   .catch((err) => console.error('[Clair de Lune] Failed to load concert_grand_piano.glb:', err));
 
 // B. Sculpted Arched Parisian French Windows (5.1K tris each — 3 back + 2 left bays!)
-loadGLBQueued(gltfLoader, `${ASSET_MODEL_BASE}conservatory_arch_window.glb`)
+const windowsGlbPromise = loadGLBQueued(gltfLoader, `${ASSET_MODEL_BASE}conservatory_arch_window.glb`)
   .then((gltf) => {
     const template = gltf.scene;
 
@@ -1895,7 +1905,7 @@ loadGLBQueued(gltfLoader, `${ASSET_MODEL_BASE}conservatory_arch_window.glb`)
   .catch((err) => console.error('[Clair de Lune] Failed to load conservatory_arch_window.glb:', err));
 
 // C. Ornate 5-Branch Brass Candelabras (3.8K tris each) with flickering HDR flames & warm pools
-loadGLBQueued(gltfLoader, `${ASSET_MODEL_BASE}ornate_candelabra.glb`)
+const candelabraGlbPromise = loadGLBQueued(gltfLoader, `${ASSET_MODEL_BASE}ornate_candelabra.glb`)
   .then((gltf) => {
     const template = gltf.scene;
 
@@ -1986,6 +1996,11 @@ loadGLBQueued(gltfLoader, `${ASSET_MODEL_BASE}ornate_candelabra.glb`)
     loadTracker.modelsLoaded++;
   })
   .catch((err) => console.error('[Clair de Lune] Failed to load ornate_candelabra.glb:', err));
+
+Promise.allSettled([pianoGlbPromise, windowsGlbPromise, candelabraGlbPromise]).then(() => {
+  clairLoader.setProgress(0.96, 'Illuminating moonlit conservatory…');
+  clairLoader.done();
+});
 
 // ============================================================================
 // 12. FLOATING MOONLIT DUST MOTES & RISING HARMONIC NOTE PARTICLES

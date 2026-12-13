@@ -403,6 +403,30 @@
       .control-dock { width: calc(100vw - 20px); max-width: 390px; padding: 12px 13px; gap: 10px; }
       .preset-btn, .action-btn { font-size: 0.58rem; padding: 6px 5px; }
     }
+
+    /* Folded Samsung Galaxy Z Fold 8 narrow cover screen (344px / 320px) */
+    @media (max-width: 390px) {
+      #hud-root { padding: max(8px, env(safe-area-inset-top)) 8px max(10px, env(safe-area-inset-bottom)); }
+      .top-bar { gap: 5px; }
+      .top-left, .top-right { gap: 4px; }
+      .glass-pill { padding: 4px 7px; font-size: 0.54rem; letter-spacing: 0.04em; gap: 4px; }
+      .title-pill { padding: 4px 10px; }
+      .title-pill .lab-name { font-size: 0.92rem; }
+      .control-dock { width: calc(100vw - 16px); padding: 10px 11px; gap: 8px; border-radius: 14px; }
+      .dock-subtitle { font-size: 0.54rem; letter-spacing: 0.06em; line-height: 1.35; }
+      .slider-label { font-size: 0.58rem; letter-spacing: 0.04em; }
+      .preset-row { gap: 4px; }
+      .action-grid { gap: 5px; }
+      .preset-btn, .action-btn { font-size: 0.53rem; padding: 6px 4px; letter-spacing: 0.03em; }
+      #hud-toast {
+        max-width: calc(100vw - 20px);
+        font-size: 0.60rem;
+        padding: 6px 12px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+    }
   </style>
 </head>
 <body>

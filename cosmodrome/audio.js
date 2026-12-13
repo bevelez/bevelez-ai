@@ -163,23 +163,25 @@ export function createCosmodromeAudio() {
     mod.stop(now + 2.0);
   }
 
-  // Surface-aware echoing footsteps: concrete grit, splashing rainwater puddles, or hollow clanging steel catwalk!
-  function playFootstep(surface = 'concrete') {
+  // Surface-aware echoing industrial bootsteps: dusty concrete, rainwater puddles, or hollow clanging steel catwalk!
+  function playFootstep(surface = 'concrete', intensity = 1.0) {
     if (!ctx || muted) return;
     const now = ctx.currentTime;
+    const gainScale = Math.max(0.25, Math.min(1.6, typeof intensity === 'number' ? intensity : 1.0));
+    const jitter = 0.92 + Math.random() * 0.16;
 
     if (surface === 'puddle') {
-      // Wet rainwater splash burst + low heel slap
+      // Wet rainwater splash burst + heavy industrial boot heel slap
       const src = ctx.createBufferSource();
       src.buffer = noiseBuffer;
       const bp = ctx.createBiquadFilter();
       bp.type = 'bandpass';
-      bp.frequency.setValueAtTime(1450 + Math.random() * 500, now);
+      bp.frequency.setValueAtTime((1450 + Math.random() * 500) * jitter, now);
       bp.frequency.exponentialRampToValueAtTime(620, now + 0.16);
       bp.Q.value = 1.4;
       const g = ctx.createGain();
       g.gain.setValueAtTime(0.0001, now);
-      g.gain.linearRampToValueAtTime(0.22, now + 0.012);
+      g.gain.linearRampToValueAtTime(0.22 * gainScale, now + 0.012);
       g.gain.exponentialRampToValueAtTime(0.0001, now + 0.22);
       src.connect(bp);
       bp.connect(g);
@@ -187,56 +189,70 @@ export function createCosmodromeAudio() {
       g.connect(reverbNode);
       src.start(now);
       src.stop(now + 0.25);
+
+      const heel = ctx.createOscillator();
+      heel.type = 'sine';
+      heel.frequency.setValueAtTime(102 * jitter, now);
+      heel.frequency.exponentialRampToValueAtTime(38, now + 0.075);
+      const hg = ctx.createGain();
+      hg.gain.setValueAtTime(0.0001, now);
+      hg.gain.linearRampToValueAtTime(0.11 * gainScale, now + 0.005);
+      hg.gain.exponentialRampToValueAtTime(0.0001, now + 0.09);
+      heel.connect(hg);
+      hg.connect(masterGain);
+      hg.connect(reverbNode);
+      heel.start(now);
+      heel.stop(now + 0.10);
     } else if (surface === 'steel_catwalk') {
-      // Hollow metallic steel catwalk grate clang (resonant twin metallic partials + boot strike)
+      // Hollow metallic steel catwalk grate clang (resonant twin metallic partials + heavy boot strike)
       const freqs = [245 + Math.random() * 22, 610 + Math.random() * 48, 1280 + Math.random() * 90];
       for (let i = 0; i < freqs.length; i++) {
         const osc = ctx.createOscillator();
         osc.type = i === 0 ? 'triangle' : 'sine';
-        osc.frequency.value = freqs[i];
+        osc.frequency.value = freqs[i] * jitter;
         const g = ctx.createGain();
-        const amp = i === 0 ? 0.11 : i === 1 ? 0.06 : 0.03;
+        const amp = (i === 0 ? 0.12 : i === 1 ? 0.065 : 0.032) * gainScale;
         g.gain.setValueAtTime(0.0001, now);
         g.gain.linearRampToValueAtTime(amp, now + 0.004);
-        g.gain.exponentialRampToValueAtTime(0.0001, now + 0.24 - i * 0.04);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + 0.25 - i * 0.04);
         osc.connect(g);
         g.connect(masterGain);
         g.connect(reverbNode);
         osc.start(now);
-        osc.stop(now + 0.28);
+        osc.stop(now + 0.29);
       }
     } else {
-      // Gritty echoing concrete boot strike (low heel thud + sandy gravel scuff)
+      // Heavy echoing dusty concrete boot strike (low heel thud + gritty hangar dust scuff)
       const osc = ctx.createOscillator();
       osc.type = 'sine';
-      osc.frequency.setValueAtTime(115 + Math.random() * 25, now);
-      osc.frequency.exponentialRampToValueAtTime(42, now + 0.08);
+      osc.frequency.setValueAtTime((112 + Math.random() * 22) * jitter, now);
+      osc.frequency.exponentialRampToValueAtTime(40, now + 0.085);
       const og = ctx.createGain();
       og.gain.setValueAtTime(0.0001, now);
-      og.gain.linearRampToValueAtTime(0.16, now + 0.005);
-      og.gain.exponentialRampToValueAtTime(0.0001, now + 0.10);
+      og.gain.linearRampToValueAtTime(0.175 * gainScale, now + 0.005);
+      og.gain.exponentialRampToValueAtTime(0.0001, now + 0.11);
       osc.connect(og);
       og.connect(masterGain);
       og.connect(reverbNode);
       osc.start(now);
-      osc.stop(now + 0.12);
+      osc.stop(now + 0.125);
 
       const grit = ctx.createBufferSource();
       grit.buffer = noiseBuffer;
       const hp = ctx.createBiquadFilter();
       hp.type = 'bandpass';
-      hp.frequency.value = 2100 + Math.random() * 600;
-      hp.Q.value = 2.0;
+      hp.frequency.value = (2050 + Math.random() * 580) * jitter;
+      hp.Q.value = 1.9;
       const gg = ctx.createGain();
       gg.gain.setValueAtTime(0.0001, now);
-      gg.gain.linearRampToValueAtTime(0.075, now + 0.008);
-      gg.gain.exponentialRampToValueAtTime(0.0001, now + 0.075);
+      gg.gain.linearRampToValueAtTime(0.082 * gainScale, now + 0.008);
+      gg.gain.exponentialRampToValueAtTime(0.0001, now + 0.08);
       grit.connect(hp);
       hp.connect(gg);
       gg.connect(masterGain);
       gg.connect(reverbNode);
       grit.start(now);
-      grit.stop(now + 0.09);
+      grit.stop(now + 0.095);
     }
   }
 

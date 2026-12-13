@@ -1586,37 +1586,335 @@ body.is-steering .hero-wrapper {
   }
 }
 
-/* Extra-narrow phone polish (<= 400px e.g. iPhone 390px & SE 375px) */
+/* Extra-narrow phone polish (<= 400px e.g. iPhone 390px, SE 375px & Fold 8 344px) */
 @media (max-width: 400px) {
+  .ui-layer {
+    padding:
+      max(8px, env(safe-area-inset-top))
+      max(8px, env(safe-area-inset-right))
+      max(10px, env(safe-area-inset-bottom))
+      max(8px, env(safe-area-inset-left));
+    gap: 6px;
+  }
+
+  .top-bar {
+    gap: 4px;
+    min-height: 32px;
+    width: 100%;
+    min-width: 0;
+  }
+
   .brand-cluster {
+    flex-shrink: 0;
+    padding: 5px 7px;
+    font-size: 0.60rem;
+    gap: 5px;
+  }
+
+  .status-dot {
+    width: 6px;
+    height: 6px;
+  }
+
+  .audio-cluster {
+    flex: 1 1 auto;
+    min-width: 0;
+    justify-content: flex-end;
+    gap: 4px;
+  }
+
+  .cyber-btn {
+    padding: 5px 7px;
+    font-size: 0.58rem;
+    gap: 3px;
+    min-height: 30px;
+    flex-shrink: 0;
+  }
+
+  #btn-lyria-modal {
     padding: 5px 8px;
-    font-size: 0.64rem;
   }
 
   .radio-dial {
-    max-width: 98px;
+    flex: 0 1 auto;
+    min-width: 0;
+    min-height: 30px;
+    max-width: 94px;
     padding: 0 7px;
   }
 
   .dial-name {
-    max-width: 84px;
+    max-width: 100%;
+    min-width: 0;
+    font-size: 0.54rem;
+    letter-spacing: 0.03em;
+  }
+
+  .hero-card.collapsed {
+    padding: 6px 8px 6px 11px;
+  }
+
+  .hero-card.collapsed .title-row {
+    gap: 6px;
+  }
+
+  .hero-card.collapsed .hero-title {
+    gap: 5px;
+    min-width: 0;
+  }
+
+  .hero-card.collapsed .mobile-pill-label {
+    font-size: 0.66rem;
+    white-space: nowrap;
+  }
+
+  .hero-card.collapsed .mobile-pill-hint {
+    font-size: 0.54rem;
+    letter-spacing: 0.05em;
+    white-space: nowrap;
+  }
+
+  .hero-card.collapsed .card-collapse-btn {
+    width: 20px;
+    height: 20px;
+    font-size: 0.72rem;
+  }
+
+  .hero-card:not(.collapsed) {
+    max-height: min(68dvh, 530px);
+    padding: 12px 13px 13px;
+  }
+
+  .hero-card:not(.collapsed) .hero-title {
+    font-size: 0.94rem;
+    line-height: 1.15;
+    margin-bottom: 6px;
+  }
+
+  .hero-card:not(.collapsed) .hero-bio {
+    font-size: 0.80rem;
+    margin-bottom: 8px;
+  }
+
+  .hero-card:not(.collapsed) .role-value,
+  .hero-card:not(.collapsed) .tape-callout-title {
+    font-size: 0.75rem;
+  }
+
+  .hero-card:not(.collapsed) .neon4-pill {
+    padding: 6px 9px;
+    gap: 6px;
+    min-width: 0;
+    overflow: hidden;
+  }
+
+  .hero-card:not(.collapsed) .neon4-pill-label {
+    font-size: 0.60rem;
+    letter-spacing: 0.08em;
+  }
+
+  .hero-card:not(.collapsed) .neon4-pill-sub {
+    font-size: 0.68rem;
+    min-width: 0;
+    flex: 1 1 auto;
+  }
+
+  .hero-card:not(.collapsed) .gi-featured-dock {
+    padding: 7px 8px;
+    gap: 5px;
+    margin-bottom: 9px;
+  }
+
+  .hero-card:not(.collapsed) .gi-featured-label {
+    font-size: 0.52rem;
+    letter-spacing: 0.09em;
+  }
+
+  .hero-card:not(.collapsed) .gi-chip {
+    padding: 5px 6px;
     font-size: 0.56rem;
+    letter-spacing: 0.03em;
+  }
+
+  .hero-card:not(.collapsed) .social-link {
+    padding: 7px 8px;
+    font-size: 0.70rem;
+  }
+
+  .bottom-bar {
+    row-gap: 6px;
+    column-gap: 4px;
+    width: 100%;
+    min-width: 0;
   }
 
   .telemetry-group {
-    padding: 5px 9px;
+    padding: 4px 8px;
+    min-height: 32px;
+    flex-shrink: 0;
   }
 
   .speed-value {
-    font-size: 0.96rem;
+    font-size: 0.88rem;
+    min-width: 2.5ch;
+  }
+
+  .speed-unit {
+    font-size: 0.50rem;
+  }
+
+  .controls-group {
+    gap: 4px;
+    flex: 1 1 auto;
+    justify-content: flex-end;
+    min-width: 0;
   }
 
   .controls-group .cyber-btn-small {
-    padding: 5px 7px;
-    font-size: 0.56rem;
+    padding: 4px 6px;
+    font-size: 0.53rem;
+    letter-spacing: 0.02em;
+    min-height: 32px;
   }
 
   #btn-turbo {
-    padding: 5px 10px;
+    padding: 4px 8px;
+  }
+
+  .road-selector {
+    padding: 3px;
+    gap: 2px;
+  }
+
+  .road-nav-btn {
+    padding: 3px 5px;
+    min-width: 22px;
+    min-height: 28px;
+    font-size: 0.96rem;
+  }
+
+  .road-pills {
+    gap: 4px;
+  }
+
+  .road-pill {
+    padding: 6px 8px;
+    font-size: 0.62rem;
+    gap: 4px;
+    min-height: 28px;
+  }
+
+  .road-name {
+    font-size: 0.62rem;
+  }
+}
+
+/* Samsung Galaxy Z Fold 8 folded narrow cover-screen polish (344px & 320px) */
+@media (max-width: 350px) {
+  .ui-layer {
+    padding:
+      max(8px, env(safe-area-inset-top))
+      max(6px, env(safe-area-inset-right))
+      max(8px, env(safe-area-inset-bottom))
+      max(6px, env(safe-area-inset-left));
+    gap: 6px;
+  }
+
+  .brand-cluster {
+    padding: 4px 6px;
+    font-size: 0.55rem;
+    letter-spacing: 0.04em;
+    gap: 4px;
+  }
+
+  .audio-cluster {
+    gap: 3px;
+  }
+
+  .cyber-btn {
+    padding: 4px 6px;
+    font-size: 0.53rem;
+    min-height: 28px;
+  }
+
+  #btn-lyria-modal {
+    padding: 4px 7px;
+  }
+
+  .radio-dial {
+    max-width: 76px;
+    min-height: 28px;
+    padding: 0 6px;
+  }
+
+  .dial-name {
+    font-size: 0.50rem;
+    letter-spacing: 0.02em;
+  }
+
+  .hero-card.collapsed {
+    padding: 5px 7px 5px 10px;
+  }
+
+  .hero-card.collapsed .mobile-pill-label {
+    font-size: 0.61rem;
+  }
+
+  .hero-card.collapsed .mobile-pill-hint {
+    font-size: 0.50rem;
+    letter-spacing: 0.03em;
+  }
+
+  .hero-card:not(.collapsed) {
+    padding: 11px 11px 12px;
+  }
+
+  .hero-card:not(.collapsed) .hero-title {
+    font-size: 0.85rem;
+  }
+
+  .hero-card:not(.collapsed) .gi-chip {
+    padding: 4px 5px;
+    font-size: 0.52rem;
+    letter-spacing: 0.02em;
+  }
+
+  .telemetry-group {
+    padding: 4px 6px;
+    min-height: 30px;
+  }
+
+  .speed-value {
+    font-size: 0.82rem;
+  }
+
+  .speed-unit {
+    font-size: 0.48rem;
+  }
+
+  .controls-group {
+    gap: 3px;
+  }
+
+  .controls-group .cyber-btn-small {
+    padding: 4px 5px;
+    font-size: 0.49rem;
+    letter-spacing: 0.01em;
+    min-height: 30px;
+    gap: 2px;
+  }
+
+  #btn-turbo {
+    padding: 4px 6px;
+  }
+
+  .road-pill {
+    padding: 5px 7px;
+    font-size: 0.58rem;
+    min-height: 26px;
+  }
+
+  .road-name {
+    font-size: 0.58rem;
   }
 }

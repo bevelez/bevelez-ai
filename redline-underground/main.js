@@ -18,6 +18,16 @@ import { createUndergroundRoad } from './road.js';
 import { createMidnightCity } from './city.js';
 import { createUndergroundAudio } from './audio.js';
 import { createStreetRace, TOTAL_LAPS } from './race.js';
+import { createGracefulLoader } from '../engine/afterlight/loader-ui.js';
+
+const redlineLoader = createGracefulLoader({
+  title: 'Redline Underground',
+  subtitle: 'Midnight Street Circuit',
+  accent: '#3ef5ff',
+  bg: '#090714',
+  bgMid: '#1a1030',
+  maxWaitMs: 6500
+});
 
 // --- DOM References ---
 const container = document.getElementById('canvas-container');
@@ -1142,5 +1152,10 @@ window.__redlineDebug = {
   },
   toggleHud: () => toggleHudVisibility(),
 };
+
+v2Assets.allReadyPromise.finally(() => {
+  redlineLoader.setProgress(0.96, 'Warming wet-asphalt reflections…');
+  redlineLoader.done();
+});
 
 requestAnimationFrame(animate);

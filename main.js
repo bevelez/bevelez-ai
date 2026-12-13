@@ -16,6 +16,7 @@ import { createWetAsphaltRoadSystem } from './roads/wet-road-shader.js?v=5';
 import { createTrafficArcadeSystem } from './roads/traffic-arcade.js?v=2';
 import { createNightDriveV2Assets } from './roads/v2-assets.js?v=2';
 import { loadGLBQueued } from './engine/afterlight/net-queue.js';
+import { createGracefulLoader } from './engine/afterlight/loader-ui.js';
 import {
   createNanoBananaTextureSet,
   createNightDriveGISystem,
@@ -28,6 +29,18 @@ import {
   mergeSimpleGeometries,
   makeStrutGeometry
 } from './roads/gi-nightdrive.js?v=4';
+
+// ============================================================================
+// 0. GRACEFUL LOADING CURTAIN (hooked live to net-queue.js asset progress)
+// ============================================================================
+const nightDriveLoader = createGracefulLoader({
+  title: 'BEVELEZ.AI',
+  subtitle: 'Night Drive · Interactive Portfolio',
+  accent: '#00f3ff',
+  bg: '#0c051c',
+  bgMid: '#1c0c38',
+  maxWaitMs: 6500
+});
 
 // ============================================================================
 // 1. INITIALIZE SCENE, CAMERA, RENDERER & BLOOM POST-PROCESSING
@@ -219,6 +232,7 @@ const v2Assets = createNightDriveV2Assets({
 });
 skyPmrem.setSkyTexture(3, v2Assets.textures.skies.laDusk);
 skyPmrem.setSkyTexture(4, v2Assets.textures.skies.mojaveSunset);
+nightDriveLoader.setProgress(0.28, 'Building twilight coastal highway…');
 
 // ============================================================================
 // 3. SYNTHWAVE SEGMENTED SUN & STARFIELD AT HORIZON
@@ -2333,6 +2347,7 @@ let isSceneReady = false;
 function markSceneReady() {
   if (isSceneReady) return;
   isSceneReady = true;
+  nightDriveLoader.setProgress(0.95, 'Compiling shaders…');
   try {
     renderer.compile(scene, camera);
   } catch {
@@ -2341,9 +2356,10 @@ function markSceneReady() {
   if (container) {
     container.classList.add('scene-ready');
   }
+  nightDriveLoader.done();
 }
-// Safety fallback so the canvas always fades in within 550ms even on slow connections
-setTimeout(markSceneReady, 550);
+// Safety fallback so the scene always fades in cleanly even on slow connections
+setTimeout(markSceneReady, 2600);
 
 const dracoCarLoader = new DRACOLoader();
 dracoCarLoader.setDecoderPath('https://unpkg.com/three@0.160.0/examples/jsm/libs/draco/gltf/');

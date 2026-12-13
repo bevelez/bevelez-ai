@@ -18,7 +18,50 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { Reflector } from 'three/addons/objects/Reflector.js';
-import { loadTextureQueued } from './engine/afterlight/net-queue.js';
+import { loadTextureQueued, getNetProgress, subscribeNetProgress } from './engine/afterlight/net-queue.js';
+import { createGracefulLoader } from './engine/afterlight/loader-ui.js';
+
+const loader = createGracefulLoader({
+  title: 'Passacaglia',
+  subtitle: 'Handel HWV 432/6 · 3D Fourier Epicycles',
+  accent: '#e2c890',
+  bg: '#020716',
+  bgMid: '#091838',
+  maxWaitMs: 6500,
+});
+
+function finishLoaderWhenAssetsReady() {
+  let done = false;
+  let settleTimer = null;
+  let unsub = null;
+  const finish = () => {
+    if (done) return;
+    done = true;
+    if (settleTimer) clearTimeout(settleTimer);
+    if (unsub) { unsub(); unsub = null; }
+    loader.done();
+  };
+  const check = (snap) => {
+    if (done) return;
+    if (snap.total === 0 || (snap.completed >= snap.total && snap.active === 0 && snap.pending === 0)) {
+      if (settleTimer) clearTimeout(settleTimer);
+      settleTimer = setTimeout(() => {
+        const cur = getNetProgress();
+        if (cur.total === 0 || (cur.completed >= cur.total && cur.active === 0 && cur.pending === 0)) {
+          finish();
+        }
+      }, 140);
+    } else if (settleTimer) {
+      clearTimeout(settleTimer);
+      settleTimer = null;
+    }
+  };
+  requestAnimationFrame(() => {
+    requestAnimationFrame(() => {
+      unsub = subscribeNetProgress(check);
+    });
+  });
+}
 
 // ============================================================================
 // 1. STORY CHAPTERS TIMELINE (0:00 - 2:23.5, zero leading dead air)
@@ -2053,3 +2096,4 @@ window.addEventListener('resize', () => {
 });
 
 requestAnimationFrame(animate);
+finishLoaderWhenAssetsReady();

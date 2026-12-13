@@ -12,12 +12,14 @@ import { fetchJSONQueued } from '../engine/afterlight/net-queue.js';
 import { updateAfterlightMaterials } from '../engine/afterlight/afterlight-material.js';
 import { createAfterlightPost } from '../engine/afterlight/afterlight-post.js';
 import { createUniversalCameraUI } from '../engine/afterlight/universal-camera.js';
+import { createGracefulLoader } from '../engine/afterlight/loader-ui.js';
 
 import {
   SUN_DIR,
   COSMODROME_LAYOUT,
   COSMODROME_VIEWPOINTS,
   WALK_BOUNDS,
+  FLOOR_WET_PATCHES,
   HANGAR_ACCENT_LIGHTS,
 } from './layout.js';
 import { createCosmodromeMaterials } from './materials.js';
@@ -175,13 +177,100 @@ function createHangarLights(scene, isMobile = false) {
 }
 
 // ============================================================================
-// Hangar Walk / Fly Position Constraint (keeps player inside hangar & out of booster core)
+// Ground Elevation, Puddle Detection & Hangar Obstacle Constraints for Walking Mode
 // ============================================================================
+function getCosmodromeGroundHeight(x, z, curFootY = 0.0) {
+  const L = COSMODROME_LAYOUT;
+  const tw = L.trenchHalfW;   // 3.15
+  const cw = L.curbWidth;     // 0.42
+  const ch = L.curbHeight;    // 0.13
+  const tMinZ = L.trenchMinZ; // -20.8
+  const tMaxZ = L.trenchMaxZ; // +18.8
+
+  // Elevated West & intact East maintenance catwalk decks (Y = 7.10m) when walking upstairs
+  if (curFootY >= 5.0) {
+    if (x <= -8.7 && x >= -11.6 && z >= -23.5 && z <= 23.5) return 7.10;
+    if (x >= 8.7 && x <= 11.6 && z >= -23.5 && z <= 23.5 && (z < -8.0 || z > 0.2)) return 7.10;
+  }
+
+  // Raised Safety-Yellow Hazard Curbs framing the Flame Trench perimeter
+  const inCurbOuter = Math.abs(x) <= tw + cw && z >= tMinZ - cw && z <= tMaxZ + cw;
+  const inTrenchInner = Math.abs(x) < tw && z > tMinZ && z < tMaxZ;
+  if (inCurbOuter && !inTrenchInner) {
+    return ch;
+  }
+
+  // Flooded Flame Trench interior (boot-deep wading; <= 0.45m step up onto 0.13m curb!)
+  if (inTrenchInner) {
+    return -0.30;
+  }
+
+  // Twin riveted-steel booster transporter railway tracks flanking the trench (X = ±3.88m)
+  if (z >= -L.halfLength + 0.6 && z <= L.halfLength - 2.0 && Math.abs(Math.abs(x) - 3.88) <= 0.16) {
+    return 0.115;
+  }
+
+  // Main Bay 04 concrete hangar floor
+  return 0.0;
+}
+
+function isInsideFloorWetPatch(x, z) {
+  for (let i = 0; i < FLOOR_WET_PATCHES.length; i++) {
+    const [cx, cz, rx, rz] = FLOOR_WET_PATCHES[i];
+    const nx = (x - cx) / rx;
+    const nz = (z - cz) / rz;
+    if (nx * nx + nz * nz <= 1.0) return true;
+  }
+  return false;
+}
+
+function pushOutAABB(pos, minX, maxX, minZ, maxZ) {
+  if (pos.x > minX && pos.x < maxX && pos.z > minZ && pos.z < maxZ) {
+    const dxL = pos.x - minX;
+    const dxR = maxX - pos.x;
+    const dzF = pos.z - minZ;
+    const dzB = maxZ - pos.z;
+    const m = Math.min(dxL, dxR, dzF, dzB);
+    if (m === dxL) pos.x = minX;
+    else if (m === dxR) pos.x = maxX;
+    else if (m === dzF) pos.z = minZ;
+    else pos.z = maxZ;
+  }
+}
+
+function pushOutCircle(pos, cx, cz, minR) {
+  const dx = pos.x - cx;
+  const dz = pos.z - cz;
+  const dist = Math.hypot(dx, dz);
+  if (dist < minR && dist > 1e-4) {
+    pos.x = cx + (dx / dist) * minR;
+    pos.z = cz + (dz / dist) * minR;
+  }
+}
+
 function constrainWalkPosition(pos) {
   const L = COSMODROME_LAYOUT;
   pos.x = Math.max(WALK_BOUNDS.minX, Math.min(WALK_BOUNDS.maxX, pos.x));
-  pos.y = Math.max(WALK_BOUNDS.minY, Math.min(WALK_BOUNDS.maxY, pos.y));
   pos.z = Math.max(WALK_BOUNDS.minZ, Math.min(WALK_BOUNDS.maxZ, pos.z));
+
+  // Floor-level equipment & structural collision push-outs (ignored when walking high on catwalk!)
+  if (pos.y < 5.6) {
+    // Three heavy concrete booster assembly cradle piers straddling the flame trench
+    for (let i = 0; i < L.cradleZs.length; i++) {
+      const cz = L.cradleZs[i];
+      pushOutAABB(pos, -4.68, -3.02, cz - 1.02, cz + 1.02);
+      pushOutAABB(pos,  3.02,  4.68, cz - 1.02, cz + 1.02);
+    }
+
+    // Two elevated industrial scissor lift platforms
+    pushOutCircle(pos,  5.65, 3.6, 1.48);
+    pushOutCircle(pos, -6.15, 9.6, 1.48);
+
+    // Three heavy pressurized cryogenic LOX / LH2 tank manifold skids
+    pushOutAABB(pos,  8.95 - 1.38,  8.95 + 1.38, -13.2 - 2.25, -13.2 + 2.25);
+    pushOutAABB(pos, -9.15 - 1.38, -9.15 + 1.38,  -3.6 - 2.25,  -3.6 + 2.25);
+    pushOutAABB(pos, -9.15 - 1.38, -9.15 + 1.38, -13.5 - 2.25, -13.5 + 2.25);
+  }
 
   // Soft cylindrical push-out around the 24m orbital booster hull so player never clips inside it
   const bz = L.boosterPos[2];
@@ -192,7 +281,6 @@ function constrainWalkPosition(pos) {
     const minR = 2.65;
     if (r < minR && r > 1e-4) {
       pos.x = (dx / r) * minR;
-      pos.y = Math.max(WALK_BOUNDS.minY, 3.98 + (dy / r) * minR);
     }
   }
 }
@@ -200,10 +288,18 @@ function constrainWalkPosition(pos) {
 // ============================================================================
 // Main Bootstrap
 // ============================================================================
+let activeLoader = null;
+
 async function init() {
   const canvas = document.getElementById('cosmodrome-canvas');
-  const loaderEl = document.getElementById('cosmodrome-loader');
-  const loaderText = document.getElementById('cosmodrome-loader-text');
+  activeLoader = createGracefulLoader({
+    title: 'Cosmodrome Bay 4',
+    subtitle: 'Buran-Energia Hangar · 5-Bounce GI',
+    accent: '#f08a38',
+    bg: '#090b0e',
+    bgMid: '#171b22',
+  });
+  activeLoader.setStatus('Initializing hangar renderer…');
 
   const isMobile = typeof window !== 'undefined' && (
     window.matchMedia?.('(pointer: coarse)')?.matches ||
@@ -232,16 +328,16 @@ async function init() {
   camera.position.set(vp0.position[0], vp0.position[1], vp0.position[2]);
   camera.lookAt(vp0.lookAt[0], vp0.lookAt[1], vp0.lookAt[2]);
 
-  // Unified live streaming progress tracker
+  // Unified live streaming progress tracker synced with Graceful Loading Curtain
   let giDone = 0, giTotal = 6;
   let glbDone = 0, glbTotal = 11;
   let texDone = 0, texTotal = 0;
   let manifestDone = 0;
   const updateLoaderText = () => {
-    if (!loaderText) return;
     const done = giDone + glbDone + texDone + manifestDone;
-    const total = giTotal + glbTotal + texTotal + 1;
-    loaderText.textContent = `Loading assets ${Math.min(done, total)}/${total}…`;
+    const total = Math.max(1, giTotal + glbTotal + texTotal + 1);
+    const ratio = 0.12 + (Math.min(done, total) / total) * 0.84;
+    activeLoader?.setProgress(ratio, `Streaming Bay 04 (${Math.min(done, total)}/${total})…`);
   };
 
   // 1. Initialize Afterlight PBR Materials, Steppe Sky Dome, IBL, Lighting, Water & Volumetrics
@@ -293,6 +389,7 @@ async function init() {
   let splitX = 0.0;
   let wetStrength = 1.0;
   let audioActive = false;
+  let lastFootstepSurface = 'concrete';
 
   const ui = createUniversalCameraUI({
     canvas,
@@ -305,8 +402,10 @@ async function init() {
     archiveHref: './index.html',
     initialMode: 'entry',
     exploreFov: 52,
-    moveSpeed: 5.2,
-    flyMode: true,
+    moveSpeed: 3.9,
+    eyeHeight: 1.66,
+    crouchEyeHeight: 1.08,
+    flyMode: false,
     exposureEV: 0.56,
     sharpness: defaultSharpness,
     giEnabled: true,
@@ -316,7 +415,19 @@ async function init() {
     audioEnabled: false,
     viewpoints: COSMODROME_VIEWPOINTS,
     bounds: WALK_BOUNDS,
+    getGroundHeight: getCosmodromeGroundHeight,
     constrainPosition: constrainWalkPosition,
+    onFootstep: (pos, info) => {
+      const onCatwalk = pos.y > 5.0;
+      const inTrenchWater = pos.y < -0.05;
+      const onFloorPuddle = !onCatwalk && pos.y <= 0.04 && isInsideFloorWetPatch(pos.x, pos.z);
+      const surface = onCatwalk ? 'steel_catwalk' : (inTrenchWater || onFloorPuddle) ? 'puddle' : 'concrete';
+      lastFootstepSurface = surface;
+      if (audioActive) {
+        const intensity = (info.land ? 1.3 : 1.0) * (info.sprint ? 1.2 : info.crouch ? 0.52 : 0.94);
+        audio.playFootstep(surface, intensity);
+      }
+    },
     onGiToggle: (enabled) => {
       giIntensity = enabled ? 1.48 : 0.0;
     },
@@ -384,13 +495,9 @@ async function init() {
   }
 
   // Bake our crisp 4096x4096 PCFSoftShadowMap now that all architecture & Blender GLB props are loaded!
+  activeLoader.setProgress(0.98, 'Baking hangar shadows…');
   scene.updateMatrixWorld(true);
   renderer.shadowMap.needsUpdate = true;
-
-  if (loaderEl) {
-    loaderEl.classList.add('fade-out');
-    setTimeout(() => loaderEl.remove(), 550);
-  }
 
   // Resize handler syncing drawing-buffer resolution into post, water & Afterlight materials
   const drawSize = new THREE.Vector2();
@@ -407,8 +514,6 @@ async function init() {
   const clock = new THREE.Clock();
   let elapsed = 0;
   let manualCameraOverride = false;
-  const lastCamPos = camera.position.clone();
-  let stepAccum = 0;
 
   function renderOneFrame(dt) {
     elapsed += dt;
@@ -417,21 +522,6 @@ async function init() {
     props.update(elapsed, camera.position);
     volumetrics.update(elapsed);
     audio.update();
-
-    // Subtle surface-aware footsteps while exploring on foot (catwalk steel vs wet concrete)
-    if (audioActive && ui.getMode() === 'explore') {
-      const moved = camera.position.distanceTo(lastCamPos);
-      if (moved > 0.002 && moved < 2.5) {
-        stepAccum += moved;
-        if (stepAccum > 2.25) {
-          stepAccum = 0;
-          const onCatwalk = camera.position.y > 6.5 && Math.abs(camera.position.x) > 9.0;
-          const nearPuddle = camera.position.y < 2.8 && camera.position.x > 3.5 && Math.abs(camera.position.z) < 7.5;
-          audio.playFootstep(onCatwalk ? 'steel_catwalk' : nearPuddle ? 'puddle' : 'concrete');
-        }
-      }
-    }
-    lastCamPos.copy(camera.position);
 
     renderer.getDrawingBufferSize(drawSize);
     updateAfterlightMaterials(materials.afterlightMats, {
@@ -460,8 +550,9 @@ async function init() {
     renderOneFrame(dt);
   }
 
-  // Immediate crisp first frame & shadow bake before starting loop
+  // Immediate crisp first frame & shadow bake before revealing live hangar!
   renderOneFrame(0.016);
+  activeLoader.done();
   animate();
 
   // Clean verification & inspection handle
@@ -475,6 +566,8 @@ async function init() {
     giMeta: giBake.meta,
     contactBindStats,
     atlasStats: arch.atlasStats,
+    getGroundHeight: getCosmodromeGroundHeight,
+    getLastFootstepSurface: () => lastFootstepSurface,
     setViewpoint: (idx) => { manualCameraOverride = false; ui.setViewpoint(idx); renderOneFrame(0.016); },
     setCamera: (pos, lookAt, fov = 52) => {
       manualCameraOverride = true;
@@ -485,7 +578,7 @@ async function init() {
       camera.updateMatrixWorld(true);
       renderOneFrame(0.016);
     },
-    releaseCamera: () => { manualCameraOverride = false; },
+    releaseCamera: () => { manualCameraOverride = false; ui.syncFootFromCamera(false); },
     setMode: (m) => { ui.setMode(m, false); renderOneFrame(0.016); },
     setSplitX: (x) => { ui.setSplitX(x); renderOneFrame(0.016); },
     setFocalLength: (mm) => { ui.setFocalLength(mm); renderOneFrame(0.016); },
@@ -498,6 +591,5 @@ async function init() {
 
 init().catch((err) => {
   console.error('[Cosmodrome Bay 4 v2] Fatal initialization error:', err);
-  const el = document.getElementById('cosmodrome-loader-text');
-  if (el) el.textContent = `Init Error: ${err?.message ?? err}`;
+  activeLoader?.setError(`Init Error: ${err?.message ?? err}`);
 });

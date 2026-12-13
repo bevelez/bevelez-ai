@@ -58,51 +58,51 @@
       height: 100%;
       touch-action: none;
     }
-    #loading-pill {
+    /* Instant inline pre-loader fallback (zero black flash before ES modules boot; swapped cleanly by loader-ui.js) */
+    #al-pre-loader {
       position: fixed;
-      top: 20px;
-      left: 50%;
-      transform: translateX(-50%);
-      z-index: 50;
-      display: inline-flex;
+      inset: 0;
+      z-index: 9999;
+      display: flex;
+      flex-direction: column;
       align-items: center;
-      gap: 10px;
-      padding: 8px 16px;
-      border-radius: 999px;
-      background: rgba(12, 11, 9, 0.62);
-      backdrop-filter: blur(16px);
-      -webkit-backdrop-filter: blur(16px);
-      border: 1px solid rgba(255, 244, 224, 0.14);
-      font-size: 11px;
-      letter-spacing: 0.08em;
-      text-transform: uppercase;
-      color: rgba(246, 240, 228, 0.84);
-      pointer-events: none;
-      transition: opacity 0.55s ease, transform 0.55s ease;
+      justify-content: center;
+      gap: 14px;
+      padding: 20px;
+      background: radial-gradient(circle at 50% 42%, #1d1411 0%, #0d0908 76%);
+      color: #f4efe6;
+      text-align: center;
     }
-    #loading-pill.done {
-      opacity: 0;
-      transform: translate(-50%, -10px);
-    }
-    .load-dot {
-      width: 7px;
-      height: 7px;
+    #al-pre-loader .pre-orb {
+      width: 44px;
+      height: 44px;
       border-radius: 50%;
-      background: #f0b660;
-      box-shadow: 0 0 10px rgba(240, 182, 96, 0.85);
-      animation: pulse 1.2s ease-in-out infinite;
+      border: 1.5px solid rgba(255, 246, 232, 0.12);
+      border-top-color: #e86842;
+      animation: pre-spin 1.15s cubic-bezier(0.55, 0.18, 0.45, 0.85) infinite;
     }
-    @keyframes pulse {
-      0%, 100% { opacity: 0.45; transform: scale(0.85); }
-      50% { opacity: 1.0; transform: scale(1.15); }
+    #al-pre-loader .pre-title {
+      font-family: 'Cormorant Garamond', Georgia, serif;
+      font-size: clamp(20px, 5.5vw, 26px);
+      font-weight: 500;
+      letter-spacing: 0.04em;
     }
+    #al-pre-loader .pre-sub {
+      font-family: 'JetBrains Mono', ui-monospace, monospace;
+      font-size: 10px;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: rgba(244, 239, 230, 0.54);
+    }
+    @keyframes pre-spin { to { transform: rotate(360deg); } }
   </style>
 </head>
 <body>
   <div id="canvas-container"></div>
-  <div id="loading-pill" aria-live="polite">
-    <span class="load-dot"></span>
-    <span id="loading-status">Loading KOMOREBI…</span>
+  <div id="al-pre-loader" role="status" aria-live="polite">
+    <div class="pre-orb" aria-hidden="true"></div>
+    <div class="pre-title">Komorebi</div>
+    <div class="pre-sub">Kyoto Onsen · 5-Bounce C++ GI</div>
   </div>
 
   <script type="module" src="./komorebi/main.js"></script>

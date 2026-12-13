@@ -19,6 +19,16 @@ import {
   sampleGhostPose
 } from './drone.js';
 import { createSanctumAudio } from './audio.js';
+import { createGracefulLoader } from '../engine/afterlight/loader-ui.js';
+
+const solsticeLoader = createGracefulLoader({
+  title: 'Solstice Vault',
+  subtitle: 'Flooded Classical Sanctum · C++ GI',
+  accent: '#f4d28b',
+  bg: '#100e0b',
+  bgMid: '#211c15',
+  maxWaitMs: 6500
+});
 
 // --- DOM References ---
 const container = document.getElementById('canvas-container');
@@ -548,6 +558,15 @@ window.__solstice = {
     ghostDroneMesh.readyPromise
   ])
 };
+
+Promise.allSettled([
+  temple.assetsReadyPromise,
+  playerDroneMesh.readyPromise,
+  ghostDroneMesh.readyPromise
+]).then(() => {
+  solsticeLoader.setProgress(0.96, 'Calibrating sanctum caustics…');
+  solsticeLoader.done();
+});
 
 // --- Main Animation Loop ---
 let prevTime = performance.now();

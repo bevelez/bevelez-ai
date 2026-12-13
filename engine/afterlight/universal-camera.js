@@ -32,6 +32,9 @@ const CSS_TEXT = /* css */ `
   user-select: none;
   -webkit-font-smoothing: antialiased;
 }
+.al-ui-root, .al-ui-root * {
+  box-sizing: border-box;
+}
 .al-ui-root.al-capture-hide {
   opacity: 0 !important;
   visibility: hidden !important;
@@ -272,6 +275,9 @@ const CSS_TEXT = /* css */ `
   height: 18px;
   background: rgba(255, 246, 228, 0.15);
   flex-shrink: 0;
+}
+.al-cam-row-break {
+  display: none;
 }
 .al-cam-btn {
   background: transparent;
@@ -695,8 +701,8 @@ const CSS_TEXT = /* css */ `
   }
   .al-bracket.tl { top: max(14px, env(safe-area-inset-top)); left: 14px; }
   .al-bracket.tr { top: max(14px, env(safe-area-inset-top)); right: 14px; }
-  .al-bracket.bl { bottom: max(14px, env(safe-area-inset-bottom)); left: 14px; }
-  .al-bracket.br { bottom: max(14px, env(safe-area-inset-bottom)); right: 14px; }
+  .al-bracket.bl { bottom: max(106px, calc(env(safe-area-inset-bottom) + 100px)); left: 14px; }
+  .al-bracket.br { bottom: max(106px, calc(env(safe-area-inset-bottom) + 100px)); right: 14px; }
   .al-cam-pill {
     border-radius: 22px;
     width: calc(100vw - 20px);
@@ -710,6 +716,13 @@ const CSS_TEXT = /* css */ `
   }
   .al-cam-div {
     display: none;
+  }
+  .al-cam-row-break {
+    display: block;
+    flex-basis: 100%;
+    height: 0;
+    margin: 0;
+    padding: 0;
   }
   .al-cam-seg {
     background: rgba(255, 255, 255, 0.05);
@@ -731,6 +744,208 @@ const CSS_TEXT = /* css */ `
   .al-shutter-btn::after {
     width: 22px;
     height: 22px;
+  }
+}
+
+/* 7. Narrow Cover-Screen QC — Folded Samsung Galaxy Z Fold 8 (344x882 & 320x840) */
+@media (max-width: 390px) {
+  .al-entry-bar {
+    width: calc(100vw - 16px);
+    max-width: calc(100vw - 16px);
+    bottom: max(12px, env(safe-area-inset-bottom));
+    padding: 10px 12px;
+    gap: 8px;
+    border-radius: 18px;
+  }
+  .al-entry-head {
+    gap: 8px;
+  }
+  .al-entry-title {
+    font-size: clamp(15px, 4.8vw, 19px);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .al-entry-sub {
+    font-size: 8.5px;
+    letter-spacing: 0.08em;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .al-entry-cta {
+    gap: 6px;
+  }
+  .al-explore-btn {
+    padding: 7px 14px;
+    font-size: 11px;
+    letter-spacing: 0.05em;
+  }
+  .al-icon-btn {
+    width: 32px;
+    height: 32px;
+  }
+  .al-vp-group {
+    padding: 7px 14px 0 0;
+    gap: 4px;
+  }
+  .al-vp-btn {
+    font-size: 10.5px;
+    padding: 4px 8px;
+  }
+  .al-cam-pill {
+    width: calc(100vw - 16px);
+    max-width: calc(100vw - 16px);
+    bottom: max(12px, env(safe-area-inset-bottom));
+    padding: 8px 8px;
+    gap: 6px 4px;
+    border-radius: 18px;
+  }
+  .al-cam-seg {
+    gap: 1px;
+    padding: 2px;
+  }
+  .al-cam-btn {
+    font-size: 10px;
+    padding: 4px 5px;
+  }
+  .al-cam-btn[data-action="stock"] {
+    max-width: 76px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .al-ev-readout {
+    font-size: 10px;
+    min-width: 38px;
+  }
+  .al-shutter-btn {
+    width: 32px;
+    height: 32px;
+  }
+  .al-shutter-btn::after {
+    width: 20px;
+    height: 20px;
+  }
+  .al-ui-root.al-touch-device .al-mobile-pills {
+    top: max(12px, env(safe-area-inset-top));
+    right: max(10px, env(safe-area-inset-right));
+    gap: 6px;
+  }
+  .al-mob-pill-btn {
+    height: 36px;
+    min-width: 36px;
+    padding: 0 10px;
+    font-size: 10.5px;
+  }
+  .al-mob-pill-btn.icon-only {
+    width: 36px;
+  }
+  .al-ui-root.al-touch-device .al-vstick {
+    left: 58px;
+    bottom: max(70px, calc(env(safe-area-inset-bottom) + 56px));
+    width: 80px;
+    height: 80px;
+    margin-left: -40px;
+    margin-top: -40px;
+  }
+  .al-vstick-knob {
+    width: 28px;
+    height: 28px;
+  }
+  .al-hint {
+    left: 12px;
+    right: 12px;
+    bottom: max(12px, env(safe-area-inset-bottom));
+    font-size: 9.5px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .al-drawer {
+    right: 10px;
+    width: calc(100vw - 20px);
+    padding: 15px;
+    gap: 12px;
+  }
+}
+
+@media (max-width: 350px) {
+  .al-entry-bar {
+    width: calc(100vw - 14px);
+    max-width: calc(100vw - 14px);
+    padding: 9px 10px;
+    gap: 7px;
+  }
+  .al-entry-head {
+    gap: 6px;
+  }
+  .al-explore-btn {
+    padding: 6px 12px;
+    font-size: 10.5px;
+  }
+  .al-icon-btn {
+    width: 30px;
+    height: 30px;
+  }
+  .al-vp-btn {
+    font-size: 10px;
+    padding: 4px 7px;
+  }
+  .al-cam-pill {
+    width: calc(100vw - 14px);
+    max-width: calc(100vw - 14px);
+    padding: 7px 6px;
+    gap: 5px 3px;
+  }
+  .al-cam-btn {
+    font-size: 9.5px;
+    padding: 4px 4.5px;
+  }
+  .al-cam-btn[data-action="stock"] {
+    max-width: 68px;
+  }
+  .al-ev-readout {
+    font-size: 9.5px;
+    min-width: 34px;
+  }
+  .al-shutter-btn {
+    width: 30px;
+    height: 30px;
+  }
+  .al-shutter-btn::after {
+    width: 19px;
+    height: 19px;
+  }
+  .al-ui-root.al-touch-device .al-mobile-pills {
+    top: max(10px, env(safe-area-inset-top));
+    right: max(8px, env(safe-area-inset-right));
+    gap: 5px;
+  }
+  .al-mob-pill-btn {
+    height: 34px;
+    min-width: 34px;
+    padding: 0 9px;
+    font-size: 10px;
+  }
+  .al-mob-pill-btn.icon-only {
+    width: 34px;
+  }
+  .al-ui-root.al-touch-device .al-vstick {
+    left: 52px;
+    bottom: max(64px, calc(env(safe-area-inset-bottom) + 52px));
+    width: 76px;
+    height: 76px;
+    margin-left: -38px;
+    margin-top: -38px;
+  }
+  .al-vstick-knob {
+    width: 26px;
+    height: 26px;
+  }
+  .al-drawer {
+    right: 8px;
+    width: calc(100vw - 16px);
+    padding: 14px;
   }
 }
 
@@ -808,11 +1023,83 @@ export function createUniversalCameraUI(opts = {}) {
   let targetYaw = yaw;
   let targetPitch = pitch;
 
-  const moveSpeed = opts.moveSpeed ?? 4.2;
-  const sprintMult = opts.sprintMult ?? 1.85;
+  const moveSpeed = opts.moveSpeed ?? 3.8;
+  const sprintMult = opts.sprintMult ?? 1.58;
+  const crouchMult = opts.crouchMult ?? 0.56;
+  const accel = opts.accel ?? 13.5;
+  const decel = opts.decel ?? 11.5;
+  const gravity = opts.gravity ?? 14.0;
+  const maxStepUp = opts.maxStepUp ?? 0.45;
+  const eyeHeight = opts.eyeHeight ?? 1.62;
+  const crouchEyeHeight = opts.crouchEyeHeight ?? 1.08;
+  const baseStrideCadence = opts.strideCadence ?? 2.25;
+  const getGroundHeight = typeof opts.getGroundHeight === 'function' ? opts.getGroundHeight : null;
+  const onFootstep = typeof opts.onFootstep === 'function' ? opts.onFootstep : null;
   const flyMode = opts.flyMode ?? false;
   const lookSensitivity = opts.lookSensitivity ?? 0.0022;
   const keys = new Set();
+
+  // Separate grounded foot position from rendered camera position (zero bob/crouch drift!)
+  const footPos = new THREE.Vector3();
+  const constraintScratch = new THREE.Vector3();
+  let velX = 0, velY = 0, velZ = 0;
+  let grounded = true;
+  let crouching = false;
+  let crouchKeyDownAt = 0;
+  let curEyeHeight = eyeHeight;
+  let viewpointAnchored = true;
+  let anchoredEyeOffset = 0;
+  let stridePhase = 0;
+  let lastStepIndex = 0;
+  let gaitWeight = 0;
+  let idleTime = 0;
+  let landDip = 0;
+  let landDipVel = 0;
+  let smoothedBobY = 0;
+  let smoothedSwayX = 0;
+  let smoothedRoll = 0;
+  let smoothedPitchNod = 0;
+  let lastHorizSpeed = 0;
+  let footstepCount = 0;
+  let lastStepFoot = 'left';
+
+  function syncFootFromCamera(preserveViewpoint = true) {
+    if (!camera) return;
+    euler.setFromQuaternion(camera.quaternion, 'YXZ');
+    yaw = targetYaw = euler.y;
+    pitch = targetPitch = euler.x;
+    footPos.x = camera.position.x;
+    footPos.z = camera.position.z;
+    const approxFootY = camera.position.y - curEyeHeight;
+    const gY = getGroundHeight ? getGroundHeight(footPos.x, footPos.z, approxFootY) : approxFootY;
+    if (flyMode) {
+      footPos.y = approxFootY;
+      anchoredEyeOffset = 0;
+      viewpointAnchored = false;
+    } else if (preserveViewpoint) {
+      footPos.y = gY;
+      anchoredEyeOffset = camera.position.y - (gY + curEyeHeight);
+      viewpointAnchored = true;
+    } else {
+      footPos.y = gY;
+      anchoredEyeOffset = 0;
+      viewpointAnchored = false;
+    }
+    velX = 0;
+    velY = 0;
+    velZ = 0;
+    grounded = true;
+    gaitWeight = 0;
+    landDip = 0;
+    landDipVel = 0;
+    smoothedBobY = 0;
+    smoothedSwayX = 0;
+    smoothedRoll = 0;
+    smoothedPitchNod = 0;
+    lastHorizSpeed = 0;
+    lastStepIndex = Math.floor((stridePhase + Math.PI * 0.5) / Math.PI);
+  }
+  syncFootFromCamera(true);
 
   let isTouchDevice = typeof window !== 'undefined' && (
     window.matchMedia?.('(pointer: coarse)')?.matches ||
@@ -890,7 +1177,7 @@ export function createUniversalCameraUI(opts = {}) {
   }
 
   // 2. Explore fade-out keybind / touch hint & GI split wipe labels
-  const DESKTOP_HINT = 'WASD Move · Mouse Look · P Camera · G GI Wipe · Esc Settings';
+  const DESKTOP_HINT = 'WASD Move · Shift Sprint · C Crouch · P Camera · G GI Wipe · Esc Settings';
   const TOUCH_HINT = 'Left thumb: Move · Right thumb: Look';
   const hintEl = document.createElement('div');
   hintEl.className = 'al-hint al-hidden';
@@ -944,11 +1231,12 @@ export function createUniversalCameraUI(opts = {}) {
       <div class="al-cam-div"></div>
       <div class="al-cam-seg" data-group="aperture"></div>
       <div class="al-cam-div"></div>
+      <span class="al-cam-row-break" aria-hidden="true"></span>
       <button type="button" class="al-shutter-btn" title="Capture HUD-free PNG"></button>
       <div class="al-cam-div"></div>
       <button type="button" class="al-cam-btn active" data-action="af" title="Click scene to focus">AF</button>
       <div class="al-cam-div"></div>
-      <div class="al-cam-seg">
+      <div class="al-cam-seg" data-group="ev">
         <button type="button" class="al-cam-btn" data-action="ev-minus">−</button>
         <span class="al-ev-readout">0.0 EV</span>
         <button type="button" class="al-cam-btn" data-action="ev-plus">+</button>
@@ -1198,6 +1486,8 @@ export function createUniversalCameraUI(opts = {}) {
     vpBtns.forEach((b, i) => b.classList.toggle('active', i === index));
     drawerVpBtns.forEach((b, i) => b.classList.toggle('active', i === index));
     const vp = viewpoints[index];
+    crouching = false;
+    curEyeHeight = eyeHeight;
     if (camera && vp.position) {
       camera.position.set(vp.position[0], vp.position[1], vp.position[2]);
       if (vp.lookAt) {
@@ -1206,6 +1496,7 @@ export function createUniversalCameraUI(opts = {}) {
         yaw = targetYaw = euler.y;
         pitch = targetPitch = euler.x;
       }
+      syncFootFromCamera(true);
     }
     opts.onViewpointChange?.(index, vp);
   }
@@ -1230,6 +1521,9 @@ export function createUniversalCameraUI(opts = {}) {
     mobilePills.classList.toggle('visible', nextMode === 'explore');
 
     if (nextMode === 'settings' || nextMode === 'entry') {
+      keys.clear();
+      velX = 0;
+      velZ = 0;
       resetTouchControls();
     } else {
       updateVStickVisibility();
@@ -1501,7 +1795,11 @@ export function createUniversalCameraUI(opts = {}) {
     const code = e.code;
     keys.add(code);
 
-    if (code === 'KeyP') {
+    if (code === 'KeyC' && !flyMode && !e.repeat && (state.mode === 'explore' || state.mode === 'camera')) {
+      crouching = !crouching;
+      crouchKeyDownAt = performance.now();
+      viewpointAnchored = false;
+    } else if (code === 'KeyP') {
       e.preventDefault();
       setMode(state.mode === 'camera' ? 'explore' : 'camera');
     } else if (code === 'KeyG') {
@@ -1520,7 +1818,29 @@ export function createUniversalCameraUI(opts = {}) {
   };
 
   const onKeyUp = (e) => {
-    keys.delete(e.code);
+    const code = e.code;
+    keys.delete(code);
+    // Hybrid crouch: quick tap toggles crouch; holding KeyC (>= 320ms) and releasing stands back up
+    if (code === 'KeyC' && !flyMode && crouching && crouchKeyDownAt > 0) {
+      if (performance.now() - crouchKeyDownAt >= 320) {
+        crouching = false;
+      }
+      crouchKeyDownAt = 0;
+    }
+  };
+
+  const onWindowBlur = () => {
+    keys.clear();
+    resetTouchControls();
+  };
+
+  const onWindowResize = () => {
+    // Handle Fold / Unfold transitions (e.g. 344x882 cover screen <-> inner display) cleanly
+    if (stickPointerId !== null) {
+      resetTouchControls();
+    } else {
+      updateVStickVisibility();
+    }
   };
 
   if (canvas) {
@@ -1532,6 +1852,8 @@ export function createUniversalCameraUI(opts = {}) {
     window.addEventListener('pointercancel', onPointerUp);
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
+    window.addEventListener('blur', onWindowBlur);
+    window.addEventListener('resize', onWindowResize);
   }
 
   // Apply initial state
@@ -1542,18 +1864,47 @@ export function createUniversalCameraUI(opts = {}) {
   const up = new THREE.Vector3(0, 1, 0);
   const moveDelta = new THREE.Vector3();
 
+  function fireFootstep(land = false, intensity = 0.92, footOverride = null) {
+    footstepCount++;
+    const foot = footOverride ?? (lastStepFoot === 'left' ? 'right' : 'left');
+    lastStepFoot = foot;
+    if (onFootstep) {
+      const isSprintingNow = !crouching && (keys.has('ShiftLeft') || keys.has('ShiftRight'));
+      onFootstep(footPos, {
+        foot,
+        speed: lastHorizSpeed,
+        sprint: isSprintingNow,
+        crouch: crouching,
+        land,
+        intensity,
+      });
+    }
+  }
+
   function update(dt = 0.016) {
     if (!camera) return;
     const clampedDt = Math.min(0.1, Math.max(0.0001, dt));
+    idleTime += clampedDt;
 
     // Smooth look interpolation
-    const damp = 1 - Math.exp(-clampedDt * 18.0);
-    yaw += (targetYaw - yaw) * damp;
-    pitch += (targetPitch - pitch) * damp;
-    euler.set(pitch, yaw, 0, 'YXZ');
-    camera.quaternion.setFromEuler(euler);
+    const lookDamp = 1 - Math.exp(-clampedDt * 18.0);
+    yaw += (targetYaw - yaw) * lookDamp;
+    pitch += (targetPitch - pitch) * lookDamp;
 
-    if (state.mode === 'settings' || state.mode === 'entry') return;
+    if (state.mode === 'settings' || state.mode === 'entry') {
+      const relax = 1 - Math.exp(-clampedDt * 12.0);
+      smoothedRoll *= (1 - relax);
+      smoothedPitchNod *= (1 - relax);
+      euler.set(pitch + smoothedPitchNod, yaw, smoothedRoll, 'YXZ');
+      camera.quaternion.setFromEuler(euler);
+      return;
+    }
+
+    // Horizontal forward/right strictly from yaw (unaffected by pitch or head-roll!)
+    const sinY = Math.sin(yaw);
+    const cosY = Math.cos(yaw);
+    forward.set(-sinY, 0, -cosY);
+    right.set(cosY, 0, -sinY);
 
     // WASD / Arrow movement + Analog Left Virtual Thumbstick
     let fIn = stickInputY, rIn = stickInputX, uIn = 0;
@@ -1561,40 +1912,214 @@ export function createUniversalCameraUI(opts = {}) {
     if (keys.has('KeyS') || keys.has('ArrowDown')) fIn -= 1;
     if (keys.has('KeyD') || keys.has('ArrowRight')) rIn += 1;
     if (keys.has('KeyA') || keys.has('ArrowLeft')) rIn -= 1;
+
     if (flyMode) {
       if (keys.has('KeyE') || keys.has('Space')) uIn += 1;
       if (keys.has('KeyQ') || keys.has('KeyC')) uIn -= 1;
+      euler.set(pitch, yaw, 0, 'YXZ');
+      camera.quaternion.setFromEuler(euler);
+
+      if (Math.abs(fIn) > 1e-4 || Math.abs(rIn) > 1e-4 || uIn !== 0) {
+        camera.getWorldDirection(forward);
+        right.crossVectors(forward, up).normalize();
+        moveDelta.set(0, 0, 0);
+        moveDelta.addScaledVector(forward, fIn);
+        moveDelta.addScaledVector(right, rIn);
+        moveDelta.y += uIn;
+        const rawLen = moveDelta.length();
+        if (rawLen > 1e-6) moveDelta.multiplyScalar(Math.min(1.0, rawLen) / rawLen);
+        const spd = moveSpeed * (keys.has('ShiftLeft') || keys.has('ShiftRight') ? sprintMult : 1.0);
+        camera.position.addScaledVector(moveDelta, spd * clampedDt);
+        if (opts.bounds) {
+          const b = opts.bounds;
+          if (b.minX !== undefined) camera.position.x = Math.max(b.minX, Math.min(b.maxX, camera.position.x));
+          if (b.minY !== undefined) camera.position.y = Math.max(b.minY, Math.min(b.maxY, camera.position.y));
+          if (b.minZ !== undefined) camera.position.z = Math.max(b.minZ, Math.min(b.maxZ, camera.position.z));
+        }
+        opts.constrainPosition?.(camera.position);
+      }
+      return;
     }
 
-    if (Math.abs(fIn) > 1e-4 || Math.abs(rIn) > 1e-4 || uIn !== 0) {
-      camera.getWorldDirection(forward);
-      if (!flyMode) {
-        forward.y = 0;
-        if (forward.lengthSq() > 1e-6) forward.normalize();
-      }
-      right.crossVectors(forward, up).normalize();
-
-      moveDelta.set(0, 0, 0);
-      moveDelta.addScaledVector(forward, fIn);
-      moveDelta.addScaledVector(right, rIn);
-      if (flyMode) moveDelta.y += uIn;
-      const rawLen = moveDelta.length();
-      if (rawLen > 1e-6) {
-        // Preserve smooth analog thumbstick speed (<= 1.0) while capping diagonal WASD to 1.0
-        moveDelta.multiplyScalar(Math.min(1.0, rawLen) / rawLen);
-      }
-
-      const spd = moveSpeed * (keys.has('ShiftLeft') || keys.has('ShiftRight') ? sprintMult : 1.0);
-      camera.position.addScaledVector(moveDelta, spd * clampedDt);
-
-      if (opts.bounds) {
-        const b = opts.bounds;
-        if (b.minX !== undefined) camera.position.x = Math.max(b.minX, Math.min(b.maxX, camera.position.x));
-        if (b.minY !== undefined) camera.position.y = Math.max(b.minY, Math.min(b.maxY, camera.position.y));
-        if (b.minZ !== undefined) camera.position.z = Math.max(b.minZ, Math.min(b.maxZ, camera.position.z));
-      }
-      opts.constrainPosition?.(camera.position);
+    // 1. Grounded Horizontal Velocity with Heavy Acceleration & Foot-Plant Deceleration
+    const inMag = Math.hypot(fIn, rIn);
+    const isSprinting = !crouching && (keys.has('ShiftLeft') || keys.has('ShiftRight')) && inMag > 0.1;
+    let wishVelX = 0;
+    let wishVelZ = 0;
+    if (inMag > 1e-4) {
+      const clampedMag = Math.min(1.0, inMag);
+      const invMag = 1.0 / inMag;
+      const wishDirX = (forward.x * fIn + right.x * rIn) * invMag;
+      const wishDirZ = (forward.z * fIn + right.z * rIn) * invMag;
+      const speedMult = crouching ? crouchMult : (isSprinting ? sprintMult : 1.0);
+      const targetSpd = moveSpeed * speedMult * clampedMag;
+      wishVelX = wishDirX * targetSpd;
+      wishVelZ = wishDirZ * targetSpd;
     }
+
+    const velRate = inMag > 1e-4 ? accel : decel;
+    const velAlpha = 1 - Math.exp(-clampedDt * velRate);
+    velX += (wishVelX - velX) * velAlpha;
+    velZ += (wishVelZ - velZ) * velAlpha;
+    if (inMag <= 1e-4) {
+      // Crisp physical foot-plant static friction eliminates any residual icy tail
+      const curSpd = Math.hypot(velX, velZ);
+      const drop = 2.8 * clampedDt;
+      if (curSpd <= drop || curSpd < 0.02) {
+        velX = 0;
+        velZ = 0;
+      } else {
+        const keep = (curSpd - drop) / curSpd;
+        velX *= keep;
+        velZ *= keep;
+      }
+    }
+
+    // 2. Integrate footPos horizontally + enforce bounds & collision constraints
+    const prevFootX = footPos.x;
+    const prevFootZ = footPos.z;
+    footPos.x += velX * clampedDt;
+    footPos.z += velZ * clampedDt;
+
+    if (opts.bounds) {
+      const b = opts.bounds;
+      if (b.minX !== undefined) footPos.x = Math.max(b.minX, Math.min(b.maxX, footPos.x));
+      if (b.minZ !== undefined) footPos.z = Math.max(b.minZ, Math.min(b.maxZ, footPos.z));
+    }
+
+    if (opts.constrainPosition) {
+      constraintScratch.set(footPos.x, footPos.y + curEyeHeight, footPos.z);
+      opts.constrainPosition(constraintScratch);
+      footPos.x = constraintScratch.x;
+      footPos.z = constraintScratch.z;
+    }
+
+    // 3. Real Ground Elevation, Step-Climbing (<= maxStepUp) & Gravity (-14 m/s^2)
+    let groundY = getGroundHeight ? getGroundHeight(footPos.x, footPos.z, footPos.y) : footPos.y;
+    let deltaY = groundY - footPos.y;
+
+    // Prevent teleporting up steep vertical walls higher than maxStepUp
+    if (deltaY > maxStepUp) {
+      footPos.x = prevFootX;
+      footPos.z = prevFootZ;
+      velX = 0;
+      velZ = 0;
+      groundY = getGroundHeight ? getGroundHeight(footPos.x, footPos.z, footPos.y) : footPos.y;
+      deltaY = groundY - footPos.y;
+    }
+
+    // Realized horizontal speed after collision sliding
+    const actualDx = footPos.x - prevFootX;
+    const actualDz = footPos.z - prevFootZ;
+    const actualHorizSpeed = Math.hypot(actualDx, actualDz) / clampedDt;
+    lastHorizSpeed = actualHorizSpeed;
+    if (Math.hypot(velX, velZ) > 0.05 && actualHorizSpeed < Math.hypot(velX, velZ) * 0.85) {
+      velX = actualDx / clampedDt;
+      velZ = actualDz / clampedDt;
+    }
+
+    // Release editorial viewpoint height anchor the moment player starts walking
+    if (actualHorizSpeed > 0.05) {
+      viewpointAnchored = false;
+    }
+    if (!viewpointAnchored && Math.abs(anchoredEyeOffset) > 1e-4) {
+      anchoredEyeOffset *= Math.exp(-clampedDt * 5.2);
+      if (Math.abs(anchoredEyeOffset) < 0.001) anchoredEyeOffset = 0;
+    }
+
+    // Smooth crouch eye height transition (1.62m <-> 1.08m)
+    const targetEyeH = crouching ? crouchEyeHeight : eyeHeight;
+    curEyeHeight += (targetEyeH - curEyeHeight) * (1 - Math.exp(-clampedDt * 11.0));
+
+    // Vertical step-climbing & gravity physics
+    if (deltaY > 0.002 && deltaY <= maxStepUp) {
+      // Smooth spring-damped riser climb with subtle upward knee push
+      const climbAlpha = 1 - Math.exp(-clampedDt * 15.0);
+      footPos.y += deltaY * climbAlpha;
+      if (Math.abs(groundY - footPos.y) < 0.0015) footPos.y = groundY;
+      if (deltaY > 0.055 && grounded) {
+        landDipVel += Math.min(0.42, deltaY * 1.25);
+      }
+      velY = 0;
+      grounded = true;
+    } else if (deltaY < -0.03) {
+      // Stepping off a stair or ledge: real gravity down to groundY
+      grounded = false;
+      velY -= gravity * clampedDt;
+      footPos.y += velY * clampedDt;
+      if (footPos.y <= groundY) {
+        const impactSpeed = Math.abs(velY);
+        footPos.y = groundY;
+        velY = 0;
+        grounded = true;
+        if (impactSpeed > 0.55) {
+          landDipVel -= Math.min(1.65, impactSpeed * 0.44);
+          fireFootstep(true, Math.min(1.35, 0.58 + impactSpeed * 0.22));
+        }
+      }
+    } else {
+      footPos.y += deltaY * (1 - Math.exp(-clampedDt * 18.0));
+      velY = 0;
+      grounded = true;
+    }
+
+    // Tactile landing knee-dip damped spring
+    const springK = 115.0;
+    const springD = 19.5;
+    landDipVel += (-springK * landDip - springD * landDipVel) * clampedDt;
+    landDip = Math.max(-0.24, Math.min(0.06, landDip + landDipVel * clampedDt));
+
+    // 4. True Figure-8 Human Stride Gait, Heel-Strike Footsteps & Subtle Idle Breathing
+    const speedRatio = Math.min(1.0, actualHorizSpeed / Math.max(0.5, moveSpeed * 0.58));
+    const targetGaitWeight = (grounded && actualHorizSpeed > 0.08) ? speedRatio : 0.0;
+    gaitWeight += (targetGaitWeight - gaitWeight) * (1 - Math.exp(-clampedDt * 10.5));
+
+    if (grounded && actualHorizSpeed > 0.06) {
+      const cadence = baseStrideCadence * Math.pow(3.2 / Math.max(1.2, actualHorizSpeed), 0.24);
+      stridePhase += actualHorizSpeed * clampedDt * cadence;
+      const stepIndex = Math.floor((stridePhase + Math.PI * 0.5) / Math.PI);
+      if (stepIndex > lastStepIndex) {
+        lastStepIndex = stepIndex;
+        const foot = (stepIndex % 2 === 1) ? 'right' : 'left';
+        const stepIntensity = crouching ? 0.52 : (isSprinting ? 1.18 : 0.92);
+        fireFootstep(false, stepIntensity, foot);
+      }
+    }
+
+    // Attenuate head-bob cleanly to 25% while framing in Universal Camera [P] mode
+    const camAtten = state.mode === 'camera' ? 0.25 : 1.0;
+    const bobAmpY = (crouching ? 0.022 : (isSprinting ? 0.056 : 0.038)) * camAtten;
+    const swayAmpX = (crouching ? 0.009 : (isSprinting ? 0.020 : 0.015)) * camAtten;
+    const rollAmp = (crouching ? 0.0045 : (isSprinting ? 0.0115 : 0.0085)) * camAtten;
+    const pitchNodAmp = (crouching ? 0.0022 : (isSprinting ? 0.0055 : 0.004)) * camAtten;
+
+    const sinAbs = Math.abs(Math.sin(stridePhase));
+    const cosP = Math.cos(stridePhase);
+    // Asymmetric heel-strike dip + push-off lift
+    const rawBobY = (0.28 - Math.pow(sinAbs, 0.72)) * bobAmpY * gaitWeight;
+    const rawSwayX = cosP * swayAmpX * gaitWeight;
+    const rawRoll = cosP * rollAmp * gaitWeight;
+    const rawPitchNod = -sinAbs * pitchNodAmp * gaitWeight;
+
+    const gaitSmooth = 1 - Math.exp(-clampedDt * 24.0);
+    smoothedBobY += (rawBobY - smoothedBobY) * gaitSmooth;
+    smoothedSwayX += (rawSwayX - smoothedSwayX) * gaitSmooth;
+    smoothedRoll += (rawRoll - smoothedRoll) * gaitSmooth;
+    smoothedPitchNod += (rawPitchNod - smoothedPitchNod) * gaitSmooth;
+
+    // Subtle organic idle breathing when standing still
+    const idleScale = (1.0 - gaitWeight * 0.72) * camAtten;
+    const breathY = Math.sin(idleTime * 1.45) * 0.0045 * idleScale;
+    const breathPitch = Math.sin(idleTime * 1.45 - 0.35) * 0.0012 * idleScale;
+
+    // Compose rendered camera transform from independent footPos (zero cumulative height drift!)
+    camera.position.set(
+      footPos.x + right.x * smoothedSwayX,
+      footPos.y + curEyeHeight + anchoredEyeOffset + landDip + smoothedBobY + breathY,
+      footPos.z + right.z * smoothedSwayX
+    );
+    euler.set(pitch + smoothedPitchNod + breathPitch, yaw, smoothedRoll, 'YXZ');
+    camera.quaternion.setFromEuler(euler);
   }
 
   function dispose() {
@@ -1607,6 +2132,8 @@ export function createUniversalCameraUI(opts = {}) {
       window.removeEventListener('pointercancel', onPointerUp);
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
+      window.removeEventListener('blur', onWindowBlur);
+      window.removeEventListener('resize', onWindowResize);
     }
     root.remove();
     flashEl.remove();
@@ -1624,6 +2151,19 @@ export function createUniversalCameraUI(opts = {}) {
     setExposureEV,
     setSplitX,
     captureStill,
+    syncFootFromCamera,
+    getLocomotionState: () => ({
+      footPos: { x: footPos.x, y: footPos.y, z: footPos.z },
+      speed: lastHorizSpeed,
+      grounded,
+      crouching,
+      curEyeHeight,
+      stridePhase,
+      bobY: smoothedBobY,
+      roll: smoothedRoll,
+      landDip,
+      footstepCount,
+    }),
     dispose,
   };
 }

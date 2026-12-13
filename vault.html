@@ -705,6 +705,162 @@
         display: none;
       }
     }
+
+    /* Folded Samsung Galaxy Z Fold 8 narrow cover-screen polish (390px, 344px & 320px) */
+    @media (max-width: 390px) {
+      .page-shell {
+        padding: max(12px, env(safe-area-inset-top)) 12px max(48px, env(safe-area-inset-bottom));
+        gap: 8px;
+      }
+      .header {
+        flex-wrap: nowrap;
+        gap: 6px;
+        width: 100%;
+      }
+      .brand {
+        gap: 5px;
+        flex: 1 1 auto;
+        min-width: 0;
+      }
+      .brand-name {
+        font-size: 0.74rem;
+        white-space: nowrap;
+        flex-shrink: 0;
+      }
+      .brand-sep {
+        font-size: 0.68rem;
+        flex-shrink: 0;
+      }
+      .brand-section {
+        font-size: 0.54rem;
+        letter-spacing: 0.04em;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        min-width: 0;
+      }
+      .nav-right {
+        gap: 10px;
+        flex-shrink: 0;
+      }
+      .text-btn {
+        font-size: 0.68rem;
+        white-space: nowrap;
+      }
+      .archive-toolbar {
+        padding: 8px 0;
+        gap: 6px;
+      }
+      .filter-strip {
+        gap: 4px;
+      }
+      .filter-tab {
+        font-size: 0.53rem;
+        padding: 4px 8px;
+        gap: 4px;
+        letter-spacing: 0.04em;
+      }
+      .filter-count {
+        font-size: 0.52rem;
+        padding: 1px 4px;
+      }
+      .filter-summary {
+        font-size: 0.80rem;
+      }
+      .tape-grid {
+        row-gap: 28px;
+      }
+      .tape-stage {
+        height: 198px;
+      }
+      .gi-flagship-ribbon {
+        gap: 6px;
+        max-width: 100%;
+      }
+      .gi-ribbon-rule {
+        width: 10px;
+        flex-shrink: 0;
+      }
+      .gi-ribbon-pill {
+        font-size: 0.49rem;
+        letter-spacing: 0.08em;
+        padding: 2px 7px;
+      }
+      .work-meta-row {
+        gap: 5px;
+      }
+      .work-index {
+        font-size: 0.56rem;
+        letter-spacing: 0.07em;
+      }
+      .creator-pill {
+        font-size: 0.50rem;
+        padding: 2px 6px;
+        letter-spacing: 0.07em;
+      }
+      .work-title {
+        font-size: 1.44rem;
+      }
+      .stack-badges {
+        gap: 4px;
+      }
+      .stack-badge {
+        font-size: 0.50rem;
+        padding: 2px 6px;
+      }
+      .work-desc {
+        font-size: 0.72rem;
+      }
+      .tape-action-row {
+        gap: 6px;
+      }
+      .open-work-btn {
+        font-size: 0.68rem;
+        padding: 6px 13px;
+        gap: 6px;
+      }
+      .open-work-sub {
+        font-size: 0.56rem;
+        padding: 5px 10px;
+      }
+    }
+
+    @media (max-width: 350px) {
+      .page-shell {
+        padding: max(10px, env(safe-area-inset-top)) 10px max(44px, env(safe-area-inset-bottom));
+      }
+      .brand-name {
+        font-size: 0.70rem;
+      }
+      .brand-section {
+        font-size: 0.50rem;
+      }
+      .nav-right {
+        gap: 8px;
+      }
+      .text-btn {
+        font-size: 0.64rem;
+      }
+      .filter-tab {
+        font-size: 0.50rem;
+        padding: 4px 6.5px;
+        gap: 3px;
+      }
+      .tape-stage {
+        height: 186px;
+      }
+      .gi-ribbon-rule {
+        width: 8px;
+      }
+      .gi-ribbon-pill {
+        font-size: 0.46rem;
+        letter-spacing: 0.06em;
+        padding: 2px 6px;
+      }
+      .work-title {
+        font-size: 1.34rem;
+      }
+    }
   </style>
 
   <script type="importmap">
@@ -717,6 +873,8 @@
   </script>
 </head>
 <body>
+  <!-- Instant Zero-Flash Loading Curtain Placeholder (seamless handoff to engine/afterlight/loader-ui.js) -->
+  <div id="al-pre-loader" aria-hidden="true" style="position:fixed;inset:0;z-index:9999;background:radial-gradient(circle at 50% 42%,#f7f5ef 0%,#ebe8e0 76%);pointer-events:none;"></div>
   <div class="page-shell">
     <header class="header">
       <div class="brand">
@@ -780,6 +938,6 @@
     <main class="tape-grid" id="tape-grid" aria-label="Cassette Archive"></main>
   </div>
 
-  <script type="module" src="./vault.js?v=22"></script>
+  <script type="module" src="./vault.js?v=23"></script>
 </body>
 </html>

@@ -300,6 +300,88 @@
         width: 54px;
       }
     }
+
+    @media (max-width: 390px) {
+      .ui {
+        padding: max(10px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom));
+      }
+      .top-bar {
+        gap: 6px;
+      }
+      .piece-title {
+        font-size: 1.32rem;
+      }
+      .piece-sub {
+        font-size: 0.52rem;
+        letter-spacing: 0.05em;
+      }
+      .top-nav {
+        gap: 6px 10px;
+      }
+      .nav-link {
+        font-size: 0.66rem;
+      }
+      .whisper-text {
+        font-size: 1.04rem;
+        padding: 7px 15px;
+      }
+      .bottom-bar {
+        gap: 8px;
+        padding-top: 10px;
+      }
+      .left-status {
+        gap: 4px 10px;
+      }
+      .play-btn {
+        font-size: 0.62rem;
+        gap: 6px;
+      }
+      .harmonic-label {
+        font-size: 0.84rem;
+      }
+      .acoustics-group {
+        flex-wrap: nowrap;
+        gap: 6px;
+      }
+      .control-item {
+        font-size: 0.54rem;
+        letter-spacing: 0.05em;
+        gap: 5px;
+        min-width: 0;
+      }
+      .hairline-slider {
+        width: 46px;
+      }
+    }
+
+    @media (max-width: 350px) {
+      .ui {
+        padding: max(10px, env(safe-area-inset-top)) 10px max(10px, env(safe-area-inset-bottom));
+      }
+      .piece-title {
+        font-size: 1.22rem;
+      }
+      .piece-sub {
+        font-size: 0.49rem;
+        letter-spacing: 0.04em;
+      }
+      .top-nav {
+        gap: 5px 8px;
+      }
+      .nav-link {
+        font-size: 0.62rem;
+      }
+      .acoustics-group {
+        gap: 4px;
+      }
+      .control-item {
+        font-size: 0.50rem;
+        gap: 4px;
+      }
+      .hairline-slider {
+        width: 40px;
+      }
+    }
   </style>
 
   <script type="importmap">
@@ -312,6 +394,7 @@
   </script>
 </head>
 <body>
+  <div id="al-pre-loader" aria-hidden="true" style="position:fixed;inset:0;z-index:9999;background:radial-gradient(circle at 50% 42%,#131b2e 0%,#080b14 76%);pointer-events:none;"></div>
   <div id="canvas-container" aria-label="3D Steinway Concert Grand Piano in Moonlit Parisian Conservatory"></div>
   <div class="vignette" aria-hidden="true"></div>
 
@@ -368,6 +451,6 @@
     </footer>
   </div>
 
-  <script type="module" src="./clair-de-lune.js?v=9"></script>
+  <script type="module" src="./clair-de-lune.js?v=10"></script>
 </body>
 </html>

@@ -663,6 +663,49 @@
       }
       .keys-strip { display: none; }
     }
+
+    /* Folded Samsung Galaxy Z Fold 8 narrow cover screen (344px / 320px) */
+    @media (max-width: 390px) {
+      #hud-root { padding: max(8px, env(safe-area-inset-top)) 8px max(10px, env(safe-area-inset-bottom)); }
+      .hud-top { gap: 5px; }
+      .top-left, .top-right { gap: 4px; }
+      .pill { padding: 4px 7px; font-size: 0.54rem; letter-spacing: 0.04em; gap: 4px; }
+      .compass-bar { width: calc(100vw - 16px); height: 26px; padding: 0 10px; }
+      .compass-hdg, .compass-target { font-size: 0.55rem; }
+      .compass-target { padding: 1px 6px; }
+      .clock-strip { gap: 8px; padding: 4px 10px; font-size: 0.58rem; max-width: calc(100vw - 16px); }
+      .clock-val { font-size: 0.88rem; min-width: 38px; }
+      .obj-tag { font-size: 0.54rem; letter-spacing: 0.05em; }
+      .hud-bottom { gap: 6px; }
+      .thermal-cluster, .rig-panel { padding: 8px 9px; gap: 6px; border-radius: 12px; }
+      .core-slots { gap: 4px; }
+      .core-pip { width: 16px; height: 8px; }
+      .micro-label, .meter-head, .crust-alert { font-size: 0.50rem; letter-spacing: 0.04em; }
+      .temp-num { font-size: 0.94rem; }
+      .speed-num { font-size: 1.32rem; }
+      .speed-unit { font-size: 0.54rem; }
+      .diff-badge { font-size: 0.48rem; padding: 2px 5px; letter-spacing: 0.04em; }
+      #title-overlay {
+        padding: 10px 10px max(14px, env(safe-area-inset-bottom));
+        justify-content: center;
+      }
+      #debrief-overlay { padding: 10px; }
+      .hero-card, .debrief-card {
+        width: calc(100vw - 20px);
+        max-height: calc(100dvh - 20px);
+        padding: 15px 14px 14px;
+        gap: 10px;
+        border-radius: 16px;
+      }
+      .tape-kicker { font-size: 0.55rem; letter-spacing: 0.1em; }
+      .hero-title { font-size: clamp(1.85rem, 9.5vw, 2.25rem); }
+      .hero-title span { font-size: 0.64rem; letter-spacing: 0.18em; margin-top: 5px; }
+      .hero-copy { font-size: 0.78rem; line-height: 1.46; }
+      .primary-btn { padding: 10px 20px; font-size: 0.72rem; letter-spacing: 0.11em; }
+      .debrief-grid { gap: 7px; }
+      .db-cell { padding: 8px 9px; }
+      .db-cell .v { font-size: 0.92rem; }
+    }
   </style>
 </head>
 <body>

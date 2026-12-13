@@ -1,5 +1,16 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { createGracefulLoader } from './engine/afterlight/loader-ui.js';
+
+const vaultLoader = createGracefulLoader({
+  title: 'The Archive',
+  subtitle: '20 Interactive Works · 3D Cassette Deck',
+  light: true,
+  accent: '#0c5d63',
+  autoTrackNet: false,
+  maxWaitMs: 6500
+});
+vaultLoader.setProgress(0.24, 'Pressing 3D cassette shells…');
 
 // ============================================================================
 // 1. CURATED CASSETTE ARCHIVE — 2-ACROSS VERTICAL GRID OF 3D TAPES
@@ -6780,6 +6791,7 @@ function applyFilter(filterKey, { syncHash = false } = {}) {
 
 updateFilterCounts();
 applyFilter(filterFromHash(window.location.hash), { syncHash: false });
+vaultLoader.setProgress(0.78, 'Rendering cassette deck…');
 
 if (filterStripEl) {
   filterStripEl.querySelectorAll('.filter-tab').forEach((tab) => {
@@ -6895,6 +6907,8 @@ function renderStageToCanvas(item, width, height, cam) {
   item.needsRedraw = false;
 }
 
+let _vaultFirstFrameDone = false;
+
 function animate() {
   requestAnimationFrame(animate);
 
@@ -6975,6 +6989,17 @@ function animate() {
       renderStageToCanvas(item, width, height, cam);
     }
   });
+
+  if (!_vaultFirstFrameDone) {
+    _vaultFirstFrameDone = true;
+    vaultLoader.setProgress(0.96, 'Finalizing typography…');
+    const fontWait = (document.fonts && document.fonts.ready)
+      ? Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 380))])
+      : Promise.resolve();
+    fontWait.finally(() => {
+      vaultLoader.done();
+    });
+  }
 }
 
 animate();

@@ -5,10 +5,11 @@ import * as THREE from 'three';
 import { applyRoundEdgeMargins } from '../engine/afterlight/round-edge.js';
 import { createAfterlightPost } from '../engine/afterlight/afterlight-post.js';
 import { createUniversalCameraUI } from '../engine/afterlight/universal-camera.js';
+import { createGracefulLoader } from '../engine/afterlight/loader-ui.js';
 import { fetchJSONQueued } from '../engine/afterlight/net-queue.js';
 import { loadGIBakeV2 } from '../tools/gi-baker/gi_loader_v2.js';
 
-import { LAYOUT, VIEWPOINTS } from './config.js';
+import { LAYOUT, DECK_WET_PATCHES, VIEWPOINTS } from './config.js';
 import { buildKomorebiArchitecture } from './architecture.js';
 import { createKomorebiMaterials } from './materials.js';
 import { buildKomorebiProps } from './props.js';
@@ -17,8 +18,14 @@ import { createKomorebiAtmosphere } from './atmosphere.js';
 import { createKomorebiAudio } from './audio.js';
 
 const container = document.getElementById('canvas-container');
-const loadingPill = document.getElementById('loading-pill');
-const loadingStatus = document.getElementById('loading-status');
+const loader = createGracefulLoader({
+  title: 'Komorebi',
+  subtitle: 'Kyoto Onsen · 5-Bounce C++ GI',
+  accent: '#e86842',
+  bg: '#0d0908',
+  bgMid: '#1d1411',
+});
+loader.setStatus('Building Kyoto onsen architecture…');
 
 const isMobile = typeof window !== 'undefined' && (
   window.matchMedia?.('(pointer: coarse)')?.matches ||
@@ -46,16 +53,16 @@ const camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerH
 camera.position.set(...VIEWPOINTS[0].position);
 camera.lookAt(...VIEWPOINTS[0].lookAt);
 
-// Unified live streaming progress tracker
+// Unified live streaming progress tracker synced with Graceful Loading Curtain
 let giDone = 0, giTotal = 6;
 let glbDone = 0, glbTotal = 11;
 let texDone = 0, texTotal = 0;
 let manifestDone = 0;
 function updateLoadingStatus() {
-  if (!loadingStatus) return;
   const done = giDone + glbDone + texDone + manifestDone;
-  const total = giTotal + glbTotal + texTotal + 1;
-  loadingStatus.textContent = `Loading assets ${Math.min(done, total)}/${total}…`;
+  const total = Math.max(1, giTotal + glbTotal + texTotal + 1);
+  const ratio = 0.12 + (Math.min(done, total) / total) * 0.84;
+  loader.setProgress(ratio, `Streaming Kyoto onsen (${Math.min(done, total)}/${total})…`);
 }
 
 // 1. Build Materials, Architecture (+ analytic roundEdge bevels!), Water, Atmosphere & Audio
@@ -136,16 +143,75 @@ let giIntensity = 1.0;
 let splitX = 0.0;
 let propsSystem = null;
 let isReady = false;
-let stepDistAccum = 0;
-const prevCamPos = camera.position.clone();
+let lastFootstepSurface = 'wet_stone';
 const drawBufSize = new THREE.Vector2();
 
+function isInsideDeckWetPatch(x, z) {
+  for (let i = 0; i < DECK_WET_PATCHES.length; i++) {
+    const [cx, cz, rx, rz] = DECK_WET_PATCHES[i];
+    const nx = (x - cx) / rx;
+    const nz = (z - cz) / rz;
+    if (nx * nx + nz * nz <= 1.0) return true;
+  }
+  return false;
+}
+
+// Accurate ground elevation covering bath deck, cedar veranda step, raised tatami engawa,
+// soaking pool / koi pond stepping stones, and Torii shrine terrace steps!
+function getKomorebiGroundHeight(x, z) {
+  const { deckY, engawaY, courtyardY, sanctuaryY, pool } = LAYOUT;
+
+  if (z <= 2.2) {
+    // Raised East Tatami Engawa veranda
+    if (x >= 4.42 && z >= -8.85) return engawaY + 0.026;
+    // Intermediate hinoki cedar step up to engawa
+    if (x >= 4.06 && x < 4.42 && z >= -5.6 && z <= 1.4) return deckY + 0.16;
+    // Sunken interior onsen soaking pool (knee-deep wading floor; <= 0.45m step back onto deck!)
+    if (x > pool.minX && x < pool.maxX && z > pool.minZ && z < pool.maxZ) return -0.16;
+    return deckY;
+  }
+  // Wide beveled granite entry step from bathhouse deck to courtyard
+  if (z <= 2.66 && Math.abs(x) <= 3.6) return deckY - 0.01;
+  if (z <= 3.68) return courtyardY;
+  // Elevated inner sanctuary platform beneath Torii 3 + intermediate step
+  if (z >= 13.75 && Math.abs(x) <= 3.6) return 0.46;
+  if (z >= 13.32 && z < 13.75 && Math.abs(x) <= 2.2) return 0.40;
+  // Wide stone steps from pond stepping stones up onto Shrine Terrace
+  if (z >= 10.82 && z < 11.22 && Math.abs(x) <= 1.65) return sanctuaryY;
+  if (z >= 10.35 && z < 10.82 && Math.abs(x) <= 1.65) return 0.24;
+  if (z >= 10.6) return sanctuaryY;
+
+  // Stepping stones across courtyard mirror koi pond
+  for (let i = 0; i < archData.steppingStones.length; i++) {
+    const [sx, sz, rx, rz, , topY] = archData.steppingStones[i];
+    const dx = (x - sx) / (rx + 0.16);
+    const dz = (z - sz) / (rz + 0.16);
+    if (dx * dx + dz * dz <= 1.0) return topY;
+  }
+  const rawY = archData.sampleFloorY(x, z);
+  return rawY < 0.0 ? -0.14 : rawY;
+}
+
 function classifySurface(x, z) {
-  if (z <= 2.2 && x >= 4.35) return 'wood';
-  const fy = archData.sampleFloorY(x, z);
-  if (fy < 0.0) return 'water';
+  // Tatami mats on the raised East engawa veranda
+  if (x >= 4.72 && x <= 8.04 && z >= -7.95 && z <= 1.55) return 'tatami';
+  // Aged cedar engawa framing & intermediate wooden step
+  if (z <= 2.2 && x >= 4.06) return 'wood';
+  const gy = getKomorebiGroundHeight(x, z);
+  if (gy < 0.0) return 'water';
+  if (z <= 2.2 || isInsideDeckWetPatch(x, z)) return 'wet_stone';
   if (z > 2.2 && (Math.abs(x) > 3.2 && (z < 5.4 || z > 10.6))) return 'gravel';
   return 'stone';
+}
+
+function pushOutCircle(pos, cx, cz, minR) {
+  const dx = pos.x - cx;
+  const dz = pos.z - cz;
+  const dist = Math.hypot(dx, dz);
+  if (dist < minR && dist > 1e-4) {
+    pos.x = cx + (dx / dist) * minR;
+    pos.z = cz + (dz / dist) * minR;
+  }
 }
 
 function constrainPlayerPosition(pos) {
@@ -164,26 +230,11 @@ function constrainPlayerPosition(pos) {
       else pos.z = maxZ;
     }
   }
-
-  // Smooth eye height above bath deck / tatami engawa / stepping stones / shrine terrace
-  const fy = archData.sampleFloorY(pos.x, pos.z);
-  const eyeTarget = Math.max(0.0, fy) + 1.48;
-  pos.y += (eyeTarget - pos.y) * 0.22;
-
-  // Footsteps + water wading ripples
-  const moved = Math.hypot(pos.x - prevCamPos.x, pos.z - prevCamPos.z);
-  if (moved > 0.001 && moved < 2.0) {
-    stepDistAccum += moved;
-    if (stepDistAccum >= 0.72) {
-      stepDistAccum = 0;
-      const surf = classifySurface(pos.x, pos.z);
-      audio.playFootstep(surf, 0.85);
-      if (surf === 'water') {
-        water.addRipple(pos.x, pos.z, 0.72);
-      }
-    }
-  }
-  prevCamPos.copy(pos);
+  // Gentle push-out around tsukubai stone water basins & Kasuga stone lanterns
+  pushOutCircle(pos, -4.05,  2.75, 0.82);
+  pushOutCircle(pos, -3.65, -5.45, 0.72);
+  pushOutCircle(pos, -2.85, 11.45, 0.62);
+  pushOutCircle(pos,  2.85, 11.45, 0.62);
 }
 
 const hideForReflection = [
@@ -203,7 +254,10 @@ const ui = createUniversalCameraUI({
   post,
   viewpoints: VIEWPOINTS,
   exploreFov: 48,
-  moveSpeed: 3.8,
+  moveSpeed: 3.4,
+  eyeHeight: 1.56,
+  crouchEyeHeight: 1.04,
+  flyMode: false,
   bounds: LAYOUT.bounds,
   exposureEV: post.params.exposureEV,
   sharpness: post.params.sharpness,
@@ -213,7 +267,17 @@ const ui = createUniversalCameraUI({
   reflections: true,
   audioEnabled: false,
   archiveHref: './index.html',
+  getGroundHeight: getKomorebiGroundHeight,
   constrainPosition: constrainPlayerPosition,
+  onFootstep(pos, info) {
+    const surf = classifySurface(pos.x, pos.z);
+    lastFootstepSurface = surf;
+    const intensity = (info.land ? 1.24 : 1.0) * (info.sprint ? 1.15 : info.crouch ? 0.50 : 0.88);
+    audio.playFootstep(surf, intensity);
+    if (surf === 'water') {
+      water.addRipple(pos.x, pos.z, info.land ? 1.05 : 0.72);
+    }
+  },
   onGiToggle(enabled) {
     giIntensity = enabled ? 1.0 : 0.0;
   },
@@ -239,7 +303,6 @@ const ui = createUniversalCameraUI({
       ui.state.focusDist = vp.focusDist;
       post.setOptions({ focusDist: vp.focusDist });
     }
-    prevCamPos.copy(camera.position);
   },
   onCapture(filename) {
     water.renderReflection(camera, hideForReflection);
@@ -298,10 +361,8 @@ async function loadAssets() {
     atmosphere.attachLanternLights(props.lanternLights);
 
     isReady = true;
-    if (loadingPill) {
-      loadingPill.classList.add('done');
-      setTimeout(() => loadingPill.remove(), 650);
-    }
+    renderOneFrame(0.016);
+    loader.done();
 
     if (window.__KOMOREBI__) {
       window.__KOMOREBI__.ready = true;
@@ -313,7 +374,7 @@ async function loadAssets() {
     }
   } catch (err) {
     console.error('[KOMOREBI v2] Asset streaming failed:', err);
-    if (loadingStatus) loadingStatus.textContent = 'Asset load warning — check console';
+    loader.setError(`Asset load warning: ${err?.message ?? err}`);
   }
 }
 
@@ -366,6 +427,8 @@ window.__KOMOREBI__ = {
   post,
   camera,
   scene,
+  getGroundHeight: getKomorebiGroundHeight,
+  getLastFootstepSurface: () => lastFootstepSurface,
   setViewpoint(idx) {
     ui.setViewpoint(idx);
     renderOneFrame(0.016);

@@ -13,7 +13,54 @@ import { createHarmonicWorld } from './harmonic-lock/world.js';
 import { createHarmonicCombat } from './harmonic-lock/combat.js';
 import { createHarmonicAudio } from './harmonic-lock/audio.js';
 import { createOctetShockwaveShader, createAfterlightClarityShader } from './harmonic-lock/sdf-horizon.js';
-import { loadTextureQueued } from './engine/afterlight/net-queue.js';
+import { loadTextureQueued, getNetProgress, subscribeNetProgress } from './engine/afterlight/net-queue.js';
+import { createGracefulLoader } from './engine/afterlight/loader-ui.js';
+
+const loader = createGracefulLoader({
+  title: 'Harmonic Lock',
+  subtitle: '124 BPM Synesthetic Rail-Shooter',
+  accent: '#00f0ff',
+  bg: '#03050c',
+  bgMid: '#0b142c',
+  maxWaitMs: 6500,
+});
+
+function finishLoaderWhenAssetsReady() {
+  let done = false;
+  let settleTimer = null;
+  let unsub = null;
+  const finish = () => {
+    if (done) return;
+    done = true;
+    if (settleTimer) clearTimeout(settleTimer);
+    if (unsub) { unsub(); unsub = null; }
+    loader.done();
+  };
+  const check = (snap) => {
+    if (done) return;
+    if (snap.total === 0 || (snap.completed >= snap.total && snap.active === 0 && snap.pending === 0)) {
+      if (settleTimer) clearTimeout(settleTimer);
+      settleTimer = setTimeout(() => {
+        const cur = getNetProgress();
+        if (cur.total === 0 || (cur.completed >= cur.total && cur.active === 0 && cur.pending === 0)) {
+          finish();
+        }
+      }, 140);
+    } else if (settleTimer) {
+      clearTimeout(settleTimer);
+      settleTimer = null;
+    }
+  };
+  if (typeof win.requestAnimationFrame === 'function') {
+    win.requestAnimationFrame(() => {
+      win.requestAnimationFrame(() => {
+        unsub = subscribeNetProgress(check);
+      });
+    });
+  } else {
+    finish();
+  }
+}
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
@@ -1971,6 +2018,7 @@ function onAnimationFrame(nowMs) {
 if (typeof win.requestAnimationFrame === 'function') {
   win.requestAnimationFrame(onAnimationFrame);
 }
+finishLoaderWhenAssetsReady();
 
 const publicApi = {
   startRun,

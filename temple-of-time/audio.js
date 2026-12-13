@@ -128,53 +128,101 @@ export function createTempleAudio() {
     }
   }
 
-  // Play delicate echoing cathedral marble footstep or rainwater puddle splash!
-  function playFootstep(isPuddle, isSanctuary) {
+  // Play weighted echoing cathedral stone footstep, marble chancel tap, or rainwater puddle splash!
+  function playFootstep(surface = 'stone', intensity = 1.0) {
+    // Backwards compatibility if called with (isPuddleBool, isSanctuaryBool)
+    let surf = surface;
+    let gainScale = typeof intensity === 'number' ? Math.max(0.2, Math.min(1.6, intensity)) : 1.0;
+    if (typeof surface === 'boolean') {
+      surf = surface ? 'wet_marble' : (intensity ? 'marble_chancel' : 'stone');
+      gainScale = 1.0;
+    }
     if (!ensureUnlocked() || muted) return;
     const now = ctx.currentTime;
+    const jitter = 0.90 + Math.random() * 0.20;
 
-    if (isPuddle) {
-      // Filtered shallow water splash burst + crystalline water droplet ping
-      const len = Math.floor(ctx.sampleRate * 0.14);
+    if (surf === 'wet_marble' || surf === 'puddle') {
+      // Layered shallow rainwater puddle splash + wet marble sole slap + subtle droplet scatter
+      const len = Math.floor(ctx.sampleRate * 0.18);
       const buf = ctx.createBuffer(1, len, ctx.sampleRate);
       const data = buf.getChannelData(0);
       for (let i = 0; i < len; i++) {
-        data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (ctx.sampleRate * 0.032));
+        data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (ctx.sampleRate * 0.042));
       }
       const src = ctx.createBufferSource();
       src.buffer = buf;
 
       const bp = ctx.createBiquadFilter();
       bp.type = 'bandpass';
-      bp.frequency.setValueAtTime(1400 + Math.random() * 550, now);
-      bp.Q.value = 2.4;
+      bp.frequency.setValueAtTime((1250 + Math.random() * 480) * jitter, now);
+      bp.frequency.exponentialRampToValueAtTime(2200, now + 0.11);
+      bp.Q.value = 1.9;
 
       const g = ctx.createGain();
-      g.gain.setValueAtTime(0.16, now);
-      g.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+      g.gain.setValueAtTime(0.0001, now);
+      g.gain.linearRampToValueAtTime(0.18 * gainScale, now + 0.009);
+      g.gain.exponentialRampToValueAtTime(0.0008, now + 0.17);
 
       src.connect(bp);
       bp.connect(g);
       g.connect(masterGain);
       g.connect(reverbSend);
       src.start(now);
+
+      // Subtle stone heel impact beneath the rainwater film
+      const heel = ctx.createOscillator();
+      heel.type = 'triangle';
+      heel.frequency.setValueAtTime(128 * jitter, now);
+      heel.frequency.exponentialRampToValueAtTime(48, now + 0.05);
+      const hg = ctx.createGain();
+      hg.gain.setValueAtTime(0.095 * gainScale, now);
+      hg.gain.exponentialRampToValueAtTime(0.0008, now + 0.06);
+      heel.connect(hg);
+      hg.connect(masterGain);
+      hg.connect(reverbSend);
+      heel.start(now);
+      heel.stop(now + 0.07);
     } else {
-      // Crisp stone marble tap with hollow cathedral reverb tail
+      // Echoing dry Gothic stone or resonant marble chancel step
+      const isChancel = surf === 'marble_chancel' || surf === 'sanctuary';
       const osc = ctx.createOscillator();
       osc.type = 'triangle';
-      const baseF = isSanctuary ? 165 : 138;
-      osc.frequency.setValueAtTime(baseF + Math.random() * 22, now);
-      osc.frequency.exponentialRampToValueAtTime(52, now + 0.055);
+      const baseF = isChancel ? 168 : 132;
+      osc.frequency.setValueAtTime((baseF + Math.random() * 20) * jitter, now);
+      osc.frequency.exponentialRampToValueAtTime(isChancel ? 60 : 46, now + 0.062);
 
       const g = ctx.createGain();
-      g.gain.setValueAtTime(0.14, now);
-      g.gain.exponentialRampToValueAtTime(0.001, now + 0.065);
+      g.gain.setValueAtTime(0.0001, now);
+      g.gain.linearRampToValueAtTime((isChancel ? 0.15 : 0.165) * gainScale, now + 0.005);
+      g.gain.exponentialRampToValueAtTime(0.0008, now + 0.078);
 
       osc.connect(g);
       g.connect(masterGain);
       g.connect(reverbSend);
       osc.start(now);
-      osc.stop(now + 0.075);
+      osc.stop(now + 0.085);
+
+      // Crisp limestone grit / leather sole click echoing through the stone nave
+      const nLen = Math.floor(ctx.sampleRate * 0.065);
+      const nBuf = ctx.createBuffer(1, nLen, ctx.sampleRate);
+      const nData = nBuf.getChannelData(0);
+      for (let i = 0; i < nLen; i++) {
+        nData[i] = (Math.random() * 2 - 1) * Math.exp(-i / (ctx.sampleRate * 0.014));
+      }
+      const nSrc = ctx.createBufferSource();
+      nSrc.buffer = nBuf;
+      const nBp = ctx.createBiquadFilter();
+      nBp.type = 'bandpass';
+      nBp.frequency.value = (isChancel ? 1850 : 1280) * jitter;
+      nBp.Q.value = 2.1;
+      const ng = ctx.createGain();
+      ng.gain.setValueAtTime(0.072 * gainScale, now);
+      ng.gain.exponentialRampToValueAtTime(0.0008, now + 0.06);
+      nSrc.connect(nBp);
+      nBp.connect(ng);
+      ng.connect(masterGain);
+      ng.connect(reverbSend);
+      nSrc.start(now);
     }
   }
 

@@ -25,7 +25,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Orbitron:wght@500;700;900&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./style.css?v=18" />
+  <link rel="stylesheet" href="./style.css?v=19" />
 
   <script type="importmap">
     {
@@ -37,6 +37,9 @@
   </script>
 </head>
 <body>
+  <!-- Instant Zero-Flash Loading Curtain Placeholder (seamless handoff to engine/afterlight/loader-ui.js) -->
+  <div id="al-pre-loader" aria-hidden="true" style="position:fixed;inset:0;z-index:9999;background:radial-gradient(circle at 50% 42%,#1c0c38 0%,#0c051c 76%);pointer-events:none;"></div>
+
   <!-- 3D WebGL Canvas Container -->
   <div id="canvas-container" aria-hidden="true"></div>
 
@@ -290,6 +293,6 @@
     </div>
   </div>
 
-  <script type="module" src="./main.js?v=35"></script>
+  <script type="module" src="./main.js?v=36"></script>
 </body>
 </html>
