@@ -421,10 +421,12 @@ function addLancetGlassPane(builder, cx, yBase, cz, halfW, height, normalAxis, u
       const tu0 = uMin + u0 * (uMax - uMin);
       const tu1 = uMin + u1 * (uMax - uMin);
       // For standard flipY=true texture on procedural meshes, v=0 bottom, v=1 top
-      if (normalAxis === '+X') {
-        builder.addQuad(p10, p00, p01, p11, [tu1, v0], [tu0, v0], [tu0, v1], [tu1, v1]);
-      } else if (normalAxis === '-X') {
-        builder.addQuad(p10, p00, p01, p11, [tu0, v0], [tu1, v0], [tu1, v1], [tu0, v1]);
+      if (normalAxis === '+X' || normalAxis === '-X') {
+        // Side walls (+X West & -X East): uFrac 0..1 runs right-to-left when facing the wall from inside the nave.
+        // Reverse monotonically across the entire pane so left-to-right maps cleanly uMin -> uMax with zero strip shredding!
+        const fu0 = uMax - u0 * (uMax - uMin);
+        const fu1 = uMax - u1 * (uMax - uMin);
+        builder.addQuad(p10, p00, p01, p11, [fu1, v0], [fu0, v0], [fu0, v1], [fu1, v1]);
       } else {
         builder.addQuad(p00, p10, p11, p01, [tu0, v0], [tu1, v0], [tu1, v1], [tu0, v1]);
       }
@@ -585,9 +587,14 @@ export function generateTempleArchitectureData() {
       if (isShattered) return;
       const gx = xIn + side * 0.36;
       const glassB = side === 1 ? sideGlassEast : sideGlassWest;
-      const band = bIdx % 3;
-      const uMin = band / 3.0;
-      const uMax = (band + 1) / 3.0;
+      // Showcase ALL 3 side Sages across the 5 intact lancets (0=Darunia Fire, 1=Nabooru Spirit, 2=Impa Shadow)
+      // East North (bIdx=3, z=-8.1) stays Fire Sage Darunia beneath daruniaKey warm amber light!
+      const band = side === 1
+        ? (bIdx === 3 ? 0 : 1)
+        : (bIdx === 3 ? 2 : (bIdx === 2 ? 1 : 0));
+      const pad = 0.0025;
+      const uMin = band / 3.0 + pad;
+      const uMax = (band + 1) / 3.0 - pad;
       addLancetGlassPane(glassB, gx, winBotY + 0.05, bz, winHalfW - 0.04, winTopY - winBotY - 0.06, side < 0 ? '+X' : '-X', uMin, uMax);
     });
 
