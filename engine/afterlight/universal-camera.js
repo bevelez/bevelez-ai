@@ -40,7 +40,7 @@ const CSS_TEXT = /* css */ `
   visibility: hidden !important;
 }
 
-/* 1. Minimal Floating Entry Bar (Full Live Edge-to-Edge Canvas, ZERO Opaque Modal!) */
+/* 1. Minimal Architectural Gallery Dock (Full Live Edge-to-Edge Canvas, ZERO Opaque Modal!) */
 .al-entry-bar {
   position: absolute;
   left: 50%;
@@ -49,13 +49,12 @@ const CSS_TEXT = /* css */ `
   display: flex;
   align-items: center;
   gap: 18px;
-  padding: 10px 14px 10px 22px;
-  border-radius: 999px;
-  background: rgba(12, 11, 9, 0.56);
-  backdrop-filter: blur(18px) saturate(1.2);
-  -webkit-backdrop-filter: blur(18px) saturate(1.2);
+  padding: 10px 14px 10px 20px;
+  border-radius: 2px;
+  background: rgba(10, 10, 12, 0.88);
   border: 1px solid rgba(255, 244, 224, 0.14);
-  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.38);
+  border-top: 2px solid #d99622;
+  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.48);
   pointer-events: auto;
   transition: opacity 0.35s ease, transform 0.35s ease;
   max-width: calc(100vw - 32px);
@@ -112,7 +111,7 @@ const CSS_TEXT = /* css */ `
   font-size: 11px;
   font-weight: 500;
   padding: 5px 9px;
-  border-radius: 999px;
+  border-radius: 2px;
   cursor: pointer;
   transition: background 0.2s, color 0.2s;
   white-space: nowrap;
@@ -121,7 +120,7 @@ const CSS_TEXT = /* css */ `
 .al-vp-btn.active { color: #110f0c; background: rgba(246, 236, 214, 0.92); }
 .al-explore-btn {
   border: none;
-  border-radius: 999px;
+  border-radius: 2px;
   padding: 8px 20px;
   font-size: 12px;
   font-weight: 600;
@@ -137,7 +136,7 @@ const CSS_TEXT = /* css */ `
 .al-icon-btn {
   width: 34px;
   height: 34px;
-  border-radius: 50%;
+  border-radius: 2px;
   border: 1px solid rgba(255, 244, 224, 0.16);
   background: rgba(255, 255, 255, 0.04);
   color: rgba(246, 242, 234, 0.84);
@@ -617,7 +616,7 @@ const CSS_TEXT = /* css */ `
 /* 6. Mobile Portrait & Landscape Responsive Rules */
 @media (max-width: 768px) {
   .al-entry-bar {
-    border-radius: 20px;
+    border-radius: 2px;
     width: calc(100vw - 24px);
     max-width: 420px;
     bottom: max(14px, env(safe-area-inset-bottom));
@@ -755,7 +754,7 @@ const CSS_TEXT = /* css */ `
     bottom: max(12px, env(safe-area-inset-bottom));
     padding: 10px 12px;
     gap: 8px;
-    border-radius: 18px;
+    border-radius: 2px;
   }
   .al-entry-head {
     gap: 8px;

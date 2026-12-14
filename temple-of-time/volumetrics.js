@@ -99,7 +99,7 @@ const DUST_FRAG = /* glsl */ `
     float r2 = dot(d, d);
     if (r2 > 0.25) discard;
     float soft = exp(-r2 * 22.0);
-    vec3 col = vec3(1.18, 0.92, 0.50) * soft * vTwinkle * 0.34;
+    vec3 col = vec3(1.18, 0.92, 0.50) * soft * vTwinkle * 0.16;
     gl_FragColor = vec4(col, 1.0);
   }
 `;
@@ -165,41 +165,60 @@ export function createTempleVolumetrics(renderer) {
   // 2. Monumental Triforce Rose Window Golden Sanctuary Shaft!
   addShaft({
     origin: [0.0, 12.23, L.apseWallZ + 0.35],
-    topRadius: 2.75,
-    botRadius: 4.15,
-    length: 18.0,
-    color: 0xffd57e,
-    opacity: 0.145,
+    topRadius: 2.65,
+    botRadius: 4.10,
+    length: 18.2,
+    color: 0xffd778,
+    opacity: 0.185,
     seed: 8.1,
   });
 
-  // 3. Three Jewel-Tinted Sage Lancet Shafts streaming across the Master Sword Dais!
-  addShaft({
-    origin: [-3.10, 5.2, L.apseWallZ + 0.35],
-    topRadius: 0.88,
-    botRadius: 1.55,
-    length: 9.6,
-    color: 0x5ee89b, // Forest Emerald Sage shaft
-    opacity: 0.115,
-    seed: 11.2,
+  // 2B. Focused Oblique Sacred Master Sword & Pedestal Halo Sunbeam pouring directly from the upper-right Triforce Rose Window!
+  const swordBeamGeo = new THREE.CylinderGeometry(0.62, 2.05, 11.4, 28, 1, true);
+  swordBeamGeo.translate(0, -5.7, 0);
+  const swordBeamMat = new THREE.ShaderMaterial({
+    uniforms: {
+      uColor:   { value: new THREE.Color(0xffde84) },
+      uOpacity: { value: 0.165 },
+      uTime:    { value: 0 },
+      uSeed:    { value: 9.7 },
+    },
+    vertexShader: SHAFT_VERT,
+    fragmentShader: SHAFT_FRAG,
+    transparent: true,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    side: THREE.DoubleSide,
   });
-  addShaft({
-    origin: [0.00, 5.5, L.apseWallZ + 0.35],
-    topRadius: 1.02,
-    botRadius: 1.85,
-    length: 10.2,
-    color: 0xffda78, // Light Amber Sage shaft hitting Master Sword!
-    opacity: 0.145,
-    seed: 14.6,
-  });
-  addShaft({
-    origin: [3.10, 5.2, L.apseWallZ + 0.35],
-    topRadius: 0.88,
-    botRadius: 1.55,
-    length: 9.6,
-    color: 0x64a8ff, // Water Sapphire Sage shaft
-    opacity: 0.118,
-    seed: 18.4,
+  const swordBeam = new THREE.Mesh(swordBeamGeo, swordBeamMat);
+  swordBeam.position.set(2.35, 10.65, -18.85);
+  swordBeam.quaternion.setFromUnitVectors(
+    new THREE.Vector3(0, -1, 0),
+    new THREE.Vector3(-2.55, -9.25, 2.35).normalize()
+  );
+  swordBeam.renderOrder = 10;
+  swordBeam.frustumCulled = false;
+  group.add(swordBeam);
+  shaftMats.push(swordBeamMat);
+
+  // 3. Crisp Twin Narrow Volumetric Shafts per Wind Waker Sage Lancet (paired with real SpotLight.map projections!)
+  [
+    [-3.45, 5.4, 0x3ce882, 0.115, 11.2],
+    [-2.75, 5.1, 0x3ce882, 0.105, 12.1],
+    [-0.38, 5.7, 0xffd868, 0.135, 14.6],
+    [ 0.38, 5.5, 0xffd868, 0.135, 15.8],
+    [ 2.75, 5.4, 0x4ca4ff, 0.115, 18.4],
+    [ 3.45, 5.1, 0x4ca4ff, 0.105, 19.3],
+  ].forEach(([ox, oy, col, op, sd]) => {
+    addShaft({
+      origin: [ox, oy, L.apseWallZ + 0.35],
+      topRadius: 0.42,
+      botRadius: 0.96,
+      length: 9.8,
+      color: col,
+      opacity: op,
+      seed: sd,
+    });
   });
 
   // 4. Twin Sunlit East Clerestory & Shattered Side-Aisle Lancet Beams!
@@ -231,16 +250,16 @@ export function createTempleVolumetrics(renderer) {
     seed: 31.5,
   });
 
-  // 5. Delicate Golden Dust Motes floating strictly inside the sunlit shafts (never "snowy"!)
-  const MOTE_COUNT = 220;
+  // 5. Delicate Golden Dust Motes floating strictly inside the sunlit shafts (kept clean & clear of Zelda's window!)
+  const MOTE_COUNT = 105;
   const positions = new Float32Array(MOTE_COUNT * 3);
   const phases = new Float32Array(MOTE_COUNT);
   const sizes = new Float32Array(MOTE_COUNT);
 
   const moteZones = [
     { o: [3.6, 14.5, -5.3], r: 2.4, len: 15.5 }, // Collapsed vault breach shaft
-    { o: [0.0, 11.8, -19.5], r: 2.8, len: 13.5 }, // Rose window & Master Sword shaft
-    { o: [0.0,  5.2, -19.0], r: 3.4, len: 6.5 },  // Sage lancets & dais
+    { o: [0.0, 11.8, -16.8], r: 2.4, len: 10.5 }, // Rose window & upper sanctuary shaft
+    { o: [0.0,  4.8, -14.8], r: 2.6, len: 5.0 },  // Forward dais haze (clear of Apse stained glass!)
     { o: [8.4,  5.4,  0.0],  r: 2.8, len: 6.0 },  // Shattered east lancets
   ];
 

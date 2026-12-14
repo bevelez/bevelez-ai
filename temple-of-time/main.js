@@ -13,6 +13,7 @@ import { updateAfterlightMaterials } from '../engine/afterlight/afterlight-mater
 import { createAfterlightPost } from '../engine/afterlight/afterlight-post.js';
 import { createUniversalCameraUI } from '../engine/afterlight/universal-camera.js';
 import { createGracefulLoader } from '../engine/afterlight/loader-ui.js';
+import { createWireframeSweep } from '../engine/afterlight/wireframe-sweep.js';
 
 import {
   SUN_DIR,
@@ -92,11 +93,13 @@ function createSkyAndIBL(renderer, skyTexture) {
           vec3 d = normalize(vD);
           float h = clamp(d.y * 0.5 + 0.5, 0.0, 1.0);
           vec3 col = mix(vec3(0.06, 0.055, 0.05), vec3(0.18, 0.24, 0.36), smoothstep(0.35, 0.9, h));
-          // Warm cathedral apse window & golden breach highlights in specular IBL
+          // Warm cathedral apse window, golden breach & front-left silver specular studio bounce for Master Sword steel!
           float sunD = max(dot(d, normalize(uSunDir)), 0.0);
           col += vec3(1.8, 1.35, 0.72) * pow(sunD, 10.0);
           float roseD = max(dot(d, normalize(vec3(0.0, 0.35, -0.94))), 0.0);
           col += vec3(0.95, 0.72, 0.36) * pow(roseD, 14.0);
+          float steelFillD = max(dot(d, normalize(vec3(-0.46, 0.24, 0.85))), 0.0);
+          col += vec3(0.88, 0.96, 1.12) * pow(steelFillD, 6.0);
           gl_FragColor = vec4(col, 1.0);
         }
       `,
@@ -115,9 +118,9 @@ function createSkyAndIBL(renderer, skyTexture) {
 // ============================================================================
 // Lighting Setup (4096² PCFSoftShadowMap Sun aligned 1:1 with C++ GI + Candles)
 // ============================================================================
-function createCathedralLights(scene, isMobile = false) {
+function createCathedralLights(scene, renderer, isMobile = false) {
   // Primary Golden-Hour Afternoon Sun (exact match to C++ GI v2 SUN_DIR!)
-  const sunLight = new THREE.DirectionalLight(0xffd896, 5.65);
+  const sunLight = new THREE.DirectionalLight(0xffd68e, 7.15);
   sunLight.position.set(SUN_DIR[0] * 38, SUN_DIR[1] * 38, SUN_DIR[2] * 38 - 4.0);
   sunLight.target.position.set(0.0, 1.0, -4.0);
   sunLight.castShadow = true;
@@ -131,12 +134,129 @@ function createCathedralLights(scene, isMobile = false) {
   sunLight.shadow.camera.bottom = -20.0;
   sunLight.shadow.bias = -0.0005;
   sunLight.shadow.normalBias = 0.045;
-  sunLight.shadow.radius = 2.0;
+  sunLight.shadow.radius = 2.4;
   scene.add(sunLight);
   scene.add(sunLight.target);
 
-  // Ultra-restrained hemisphere fallback (only visible when GI is split-wiped OFF so Direct-vs-GI contrast shines!)
-  const hemiLight = new THREE.HemisphereLight(0x526b92, 0x261f18, 0.22);
+  // Dedicated High-Res 2048² Oblique Golden Sanctuary Key Light streaming from the upper-right Rose Window arch!
+  // Positioned at (3.45, 8.95, -17.65) -> (-0.15, 1.38, -16.40) so:
+  //   - Master Sword blade & winged crossguard drape a RAZOR-SHARP silhouette directly across the sunlit beveled altar top & cornice!
+  //   - Octagonal pedestal tiers & 3 Spiritual Stone columns cast deep grounded shadows down the front-left marble dais steps!
+  //   - Right & right-front marble bevels blaze warm golden while the left shadow facets fall into cool sapphire-violet shadow!
+  const swordSpot = new THREE.SpotLight(0xffdc8e, 162.0, 19.0, 0.36, 0.42, 1.40);
+  swordSpot.position.set(3.45, 8.95, -17.65);
+  swordSpot.target.position.set(-0.15, 1.38, -16.40);
+  swordSpot.castShadow = !isMobile;
+  if (swordSpot.castShadow) {
+    swordSpot.shadow.mapSize.set(2048, 2048);
+    swordSpot.shadow.camera.near = 2.4;
+    swordSpot.shadow.camera.far = 16.5;
+    swordSpot.shadow.bias = -0.00016;
+    swordSpot.shadow.normalBias = 0.006;
+    swordSpot.shadow.radius = 1.45;
+    swordSpot.shadow.camera.updateProjectionMatrix();
+  }
+  scene.add(swordSpot);
+  scene.add(swordSpot.target);
+
+  // Tight Forged-Steel Specular Rim & Upper-Blade Silver Glint (strictly scoped to sword Y>=2.4 so pedestal shadows stay deep!)
+  const bladeRimCool = new THREE.PointLight(0xa4d2ff, 5.4, 2.35, 2.0);
+  bladeRimCool.position.set(-0.78, 3.28, -16.05);
+  scene.add(bladeRimCool);
+  const bladeRimGold = new THREE.PointLight(0xffe29a, 4.8, 2.25, 2.0);
+  bladeRimGold.position.set(0.82, 3.34, -16.08);
+  scene.add(bladeRimGold);
+  const bladeSilverFill = new THREE.SpotLight(0xdcebff, 13.5, 3.8, 0.22, 0.60, 1.80);
+  bladeSilverFill.position.set(-1.28, 3.45, -15.30);
+  bladeSilverFill.target.position.set(0.0, 3.18, -16.6);
+  scene.add(bladeSilverFill);
+  scene.add(bladeSilverFill.target);
+
+  // Subtle localized apse window wall bounce (restrained so stone walls keep realistic masonry contrast!)
+  const sageLightL = new THREE.PointLight(0x36e682, 3.4, 5.8, 2.0);
+  sageLightL.position.set(-3.1, 4.4, -19.2);
+  scene.add(sageLightL);
+  const sageLightR = new THREE.PointLight(0x4298ff, 3.4, 5.8, 2.0);
+  sageLightR.position.set(3.1, 4.4, -19.2);
+  scene.add(sageLightR);
+
+  // Ultra-tight burnished-gold grazing catchlight strictly illuminating the 3D Pedestal Triforce bevels against the shadowed front face!
+  const triforceKey = new THREE.PointLight(0xffd778, 4.2, 2.05, 2.2);
+  triforceKey.position.set(0.76, 2.02, -15.44);
+  scene.add(triforceKey);
+
+  // Balanced warm grazing lights illuminating both Chancel & Far Nave Winged Triforce banners!
+  [-3.85, 3.85].forEach((bx) => {
+    const bUp = new THREE.PointLight(0xffcf78, 7.5, 9.5, 1.65);
+    bUp.position.set(bx, 5.45, -8.25);
+    scene.add(bUp);
+    const farBannerUp = new THREE.PointLight(0xffcf78, 7.2, 9.5, 1.65);
+    farBannerUp.position.set(bx, 5.80, 7.60);
+    scene.add(farBannerUp);
+  });
+  // Warm molten-amber accent highlighting Fire Sage Darunia's East lancet window!
+  const daruniaKey = new THREE.PointLight(0xff8e3c, 8.5, 7.5, 1.8);
+  daruniaKey.position.set(8.1, 4.4, -8.1);
+  scene.add(daruniaKey);
+
+  // Real Colored Wind Waker Stained-Glass SpotLight.map Projections onto the Marble Dais & Sanctuary Floor!
+  // NOTE: Three.js r170 requires castShadow=true on SpotLight for SpotLight.map projective texturing to execute!
+  let resolveProjectors;
+  const projectorsReady = new Promise((r) => { resolveProjectors = r; });
+  const glassProjImg = new Image();
+  glassProjImg.crossOrigin = 'anonymous';
+  glassProjImg.onload = () => {
+    const specs = [
+      { idx: 0, ox: -3.10, oy: 5.5, oz: -19.55, tx: -2.85, ty: 0.84, tz: -14.55, tint: 0x26f57e, int: 235 },
+      { idx: 1, ox:  0.00, oy: 5.8, oz: -19.55, tx:  0.00, ty: 0.72, tz: -13.95, tint: 0xffd25e, int: 205 },
+      { idx: 2, ox:  3.10, oy: 5.5, oz: -19.55, tx:  2.85, ty: 0.84, tz: -14.55, tint: 0x389cff, int: 245 },
+    ];
+    const pw = Math.floor(glassProjImg.width / 3);
+    const ph = glassProjImg.height;
+    specs.forEach((sp) => {
+      const cv = document.createElement('canvas');
+      cv.width = 256; cv.height = 256;
+      const ctx = cv.getContext('2d');
+      ctx.fillStyle = '#000000';
+      ctx.fillRect(0, 0, 256, 256);
+      // Pointed Gothic lancet mask inside circular spotlight cookie
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(58, 242);
+      ctx.lineTo(58, 102);
+      ctx.quadraticCurveTo(58, 32, 128, 14);
+      ctx.quadraticCurveTo(198, 32, 198, 102);
+      ctx.lineTo(198, 242);
+      ctx.closePath();
+      ctx.clip();
+      ctx.drawImage(glassProjImg, sp.idx * pw, 0, pw, ph, 56, 12, 144, 232);
+      ctx.restore();
+      const cookieTex = new THREE.CanvasTexture(cv);
+      cookieTex.colorSpace = THREE.SRGBColorSpace;
+      const proj = new THREE.SpotLight(sp.tint, sp.int, 19.0, 0.56, 0.36, 1.22);
+      proj.position.set(sp.ox, sp.oy, sp.oz);
+      proj.target.position.set(sp.tx, sp.ty, sp.tz);
+      proj.map = cookieTex;
+      proj.castShadow = !isMobile;
+      if (proj.castShadow) {
+        proj.shadow.mapSize.set(512, 512);
+        proj.shadow.bias = -0.00035;
+        proj.shadow.normalBias = 0.014;
+        proj.shadow.camera.near = 1.2;
+        proj.shadow.camera.far = 16.5;
+        proj.shadow.camera.updateProjectionMatrix();
+      }
+      scene.add(proj);
+      scene.add(proj.target);
+    });
+    if (renderer) renderer.shadowMap.needsUpdate = true;
+    resolveProjectors();
+  };
+  glassProjImg.onerror = () => resolveProjectors();
+  glassProjImg.src = './assets/temple-v2/tex/lancet_sage_glass.webp';
+
+  // Deep shadow-trough hemisphere fill -> bold chiaroscuro cathedral contrast!
+  const hemiLight = new THREE.HemisphereLight(0x3a4f70, 0x15110c, 0.06);
   scene.add(hemiLight);
 
   // Subtle localized candlelight PointLights on chandeliers & chancel candelabras
@@ -158,7 +278,7 @@ function createCathedralLights(scene, isMobile = false) {
     }
   }
 
-  return { sunLight, hemiLight, candleLights, update };
+  return { sunLight, hemiLight, candleLights, projectorsReady, update };
 }
 
 // ============================================================================
@@ -351,7 +471,7 @@ async function init() {
   scene.add(skyBundle.skyDome);
   scene.environment = skyBundle.envMap;
 
-  const lights = createCathedralLights(scene, isMobile);
+  const lights = createCathedralLights(scene, renderer, isMobile);
   const arch = buildTempleArchitecture(materials);
   scene.add(arch.group);
 
@@ -366,7 +486,7 @@ async function init() {
   // 2. HalfFloat RGBA16F HDR Post-Processing (ACES Filmic, Anti-Flicker Stable Exposure, Clamped Unsharp)
   const post = createAfterlightPost(renderer, scene, camera, {
     isMobile,
-    exposureEV: 0.42,
+    exposureEV: 0.34,
     autoExposure: false,
     bloomStrength: 0.17,
     bloomThreshold: 1.25,
@@ -399,7 +519,7 @@ async function init() {
     moveSpeed: 3.7,
     eyeHeight: 1.62,
     flyMode: false,
-    exposureEV: 0.42,
+    exposureEV: 0.34,
     sharpness: defaultSharpness,
     giEnabled: true,
     splitX: 0.0,
@@ -449,8 +569,22 @@ async function init() {
     },
   });
 
-  // Interactive [E] Song of Time Sacred Resonance near the Master Sword Pedestal!
+  // Interactive [E] Song of Time Sacred Resonance & [Shift+W] GPT-6.3 Astra Real-Time Wireframe Sweep!
+  let wireframeSweep = null;
+  const templeWireBtn = document.getElementById('btn-temple-wire');
+  if (templeWireBtn) {
+    templeWireBtn.addEventListener('click', () => {
+      wireframeSweep?.triggerSweep();
+      templeWireBtn.style.borderColor = 'rgba(240,200,110,0.95)';
+      setTimeout(() => { templeWireBtn.style.borderColor = 'rgba(240,200,110,0.34)'; }, 4800);
+    });
+  }
   window.addEventListener('keydown', (e) => {
+    if (e.shiftKey && e.code === 'KeyW') {
+      e.preventDefault();
+      wireframeSweep?.triggerSweep();
+      return;
+    }
     if (e.code === 'KeyE') {
       audio.playSongOfTimeResonance();
     }
@@ -481,10 +615,21 @@ async function init() {
       },
     }),
   ]);
-  await materials.texturesReady;
+  await Promise.all([materials.texturesReady, lights.projectorsReady]);
 
   scene.add(props.group);
   materials.bindGIBake(giBake);
+
+  // Zero-mutation real-time Lit <-> Glowing Hyrule Gold/Cyan Architectural Wireframe Sweep (Shift+W or setWireframeSweep)
+  skyBundle.skyDome.userData.skipWireframe = true;
+  volumetrics.group.userData.skipWireframe = true;
+  wireframeSweep = createWireframeSweep(renderer, scene, camera, {
+    accentHex: 0xf0c86e,
+    secondaryHex: 0x7ec8ff,
+    backdropHex: 0x06080d,
+    maxDist: 65.0,
+    skipObjects: [skyBundle.skyDome, volumetrics.group],
+  });
 
   let contactBindStats = { boundVerts: 0, boundPrims: 0 };
   if (giBake.contactAO && contactManifest) {
@@ -537,6 +682,12 @@ async function init() {
 
     // Final RGBA16F HDR MSAA + Bloom + Optional 35mm DoF + ACES Filmic + Clamped Unsharp Mask!
     post.render(dt, scene, camera);
+
+    // Zero-mutation GPT-6.3 Astra Lit <-> Wireframe inspect sweep (0 cost at 0.0 / 1.0!)
+    if (wireframeSweep) {
+      wireframeSweep.update(dt, elapsed);
+      wireframeSweep.render();
+    }
   }
 
   function animate() {
@@ -579,8 +730,16 @@ async function init() {
     setAperture: (f) => { ui.setAperture(f); renderOneFrame(0.016); },
     setFocusDist: (d) => { ui.state.focusDist = d; post.setOptions({ focusDist: d }); renderOneFrame(0.016); },
     setExposureEV: (ev) => { ui.setExposureEV(ev); renderOneFrame(0.016); },
+    setWireframeSweep: (progress) => {
+      const v = wireframeSweep ? wireframeSweep.setProgress(progress) : 0;
+      renderOneFrame(0.016);
+      return v;
+    },
+    triggerWireframeSweep: () => wireframeSweep?.triggerSweep(),
     renderNow: () => renderOneFrame(0.016),
   };
+  // Expose standard alias window.__TEMPLE_SCENE__ alongside window.__TEMPLE_V2__ for deterministic cinema capture!
+  window.__TEMPLE_SCENE__ = window.__TEMPLE_V2__;
 }
 
 init().catch((err) => {

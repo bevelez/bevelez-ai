@@ -1,3361 +1,4464 @@
+// main.js — v3: Open Moonlit Mythical Cliffside Overlook, Open-Air Ivy Side Street
+// with True 3D Bent-Glass TubeGeometry "GEMINI 4 NEON", Cascading Moon God Rays,
+// Lush Emerald Pines & Fireflies, and Open Moonlit Viaduct DeLorean Drive Mode for bevelez.ai.
+
 import * as THREE from 'three';
-import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
-import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
-import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
-import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
-import { Pass } from 'three/addons/postprocessing/Pass.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
-import { CyberAudioEngine } from './audio.js?v=11';
-import { createRoadWorld as createOutrunWorld } from './roads/outrun.js?v=2';
-import { createRoadWorld as createDriveWorld } from './roads/the-drive.js?v=6';
-import { createRoadWorld as createWindmillWorld } from './roads/windmill.js?v=6';
-import { createRoadWorld as createTunnelWorld } from './roads/tunnel.js?v=5';
-import { createSkyAndPMREMSystem } from './roads/sky-pmrem.js?v=4';
-import { createWetAsphaltRoadSystem } from './roads/wet-road-shader.js?v=5';
-import { createTrafficArcadeSystem } from './roads/traffic-arcade.js?v=2';
-import { createNightDriveV2Assets } from './roads/v2-assets.js?v=2';
-import { loadGLBQueued } from './engine/afterlight/net-queue.js';
+import { AtelierAudioEngine } from './audio.js?v=14';
 import { createGracefulLoader } from './engine/afterlight/loader-ui.js';
-import {
-  createNanoBananaTextureSet,
-  createNightDriveGISystem,
-  createVolumetricShaftsSystem,
-  attachCarGIProbeShader,
-  attachWeatheredPBRAndGIShader,
-  AgXNightGradeShader,
-  NightDriveClarityShader,
-  createEyeAdaptationPass,
-  mergeSimpleGeometries,
-  makeStrutGeometry
-} from './roads/gi-nightdrive.js?v=4';
+import { createWireframeSweep } from './engine/afterlight/wireframe-sweep.js';
+import { loadGLBQueued } from './engine/afterlight/net-queue.js';
 
-// ============================================================================
-// 0. GRACEFUL LOADING CURTAIN (hooked live to net-queue.js asset progress)
-// ============================================================================
-const nightDriveLoader = createGracefulLoader({
-  title: 'BEVELEZ.AI',
-  subtitle: 'Night Drive · Interactive Portfolio',
-  accent: '#00f3ff',
-  bg: '#0c051c',
-  bgMid: '#1c0c38',
-  maxWaitMs: 6500
+const IS_MOBILE =
+  /Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '') ||
+  (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) ||
+  window.innerWidth <= 900;
+
+const REDUCED_MOTION =
+  window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+const THEME_STORAGE_KEY = 'bevelez_theme_v2';
+const BEST_SCORE_KEY = 'bevelez_drive_best_score_v1';
+
+function getInitialTheme() {
+  try {
+    const saved = localStorage.getItem(THEME_STORAGE_KEY);
+    if (saved === 'light' || saved === 'dark') return saved;
+  } catch {
+    // ignore private mode
+  }
+  return document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark';
+}
+
+const initialTheme = getInitialTheme();
+document.documentElement.dataset.theme = initialTheme;
+const initialMetaTheme = document.getElementById('meta-theme-color');
+if (initialMetaTheme) {
+  initialMetaTheme.setAttribute('content', initialTheme === 'light' ? '#e7e3da' : '#0a0a0c');
+}
+
+const loader = createGracefulLoader({
+  title: 'bevelez.ai',
+  subtitle: 'BRANDON EDWARD VELEZ',
+  accent: '#d99622',
+  bg: initialTheme === 'light' ? '#e7e3da' : '#09101a',
+  bgMid: initialTheme === 'light' ? '#f3f1eb' : '#11222e',
+  light: initialTheme === 'light',
+  minShowMs: 110,
+  maxWaitMs: 1600,
+  trackNetwork: false
 });
+loader.setStatus('Opening horizon…', 0.35);
 
 // ============================================================================
-// 1. INITIALIZE SCENE, CAMERA, RENDERER & BLOOM POST-PROCESSING
+// 1. PROCEDURAL SMOOTHED MIPMAPPED PBR TEXTURES (Zero Specular Fireflies, <35ms)
 // ============================================================================
-const container = document.getElementById('canvas-container');
-const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x12062c);
-scene.fog = new THREE.FogExp2(0x240b3d, 0.0035);
-
-// Never size the renderer or its targets to 0x0 (a tab that has not been laid out yet):
-// the bloom mip chain halves the size five times, so keep a floor that survives that.
-function viewportSize() {
-  return {
-    width: Math.max(64, window.innerWidth),
-    height: Math.max(64, window.innerHeight)
+function mulberry32(seed) {
+  let a = seed >>> 0;
+  return function () {
+    a |= 0;
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
 
-const isCoarsePointer = window.matchMedia('(pointer: coarse)').matches;
-function isMobileViewport() {
-  return window.innerWidth <= 768 || isCoarsePointer;
+function buildSmoothNormalMap(heightBuf, size, strength = 1.55) {
+  const smooth = new Float32Array(size * size);
+  const s0 = (x, y) => heightBuf[(((y % size) + size) % size) * size + (((x % size) + size) % size)];
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      smooth[y * size + x] =
+        (s0(x - 1, y - 1) + 2 * s0(x, y - 1) + s0(x + 1, y - 1) +
+         2 * s0(x - 1, y) + 4 * s0(x, y) + 2 * s0(x + 1, y) +
+         s0(x - 1, y + 1) + 2 * s0(x, y + 1) + s0(x + 1, y + 1)) / 16;
+    }
+  }
+  const data = new Uint8Array(size * size * 4);
+  const sample = (x, y) => smooth[(((y % size) + size) % size) * size + (((x % size) + size) % size)];
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const tl = sample(x - 1, y - 1);
+      const t = sample(x, y - 1);
+      const tr = sample(x + 1, y - 1);
+      const l = sample(x - 1, y);
+      const r = sample(x + 1, y);
+      const bl = sample(x - 1, y + 1);
+      const b = sample(x, y + 1);
+      const br = sample(x + 1, y + 1);
+
+      const dx = (tr + 2 * r + br) - (tl + 2 * l + bl);
+      const dy = (bl + 2 * b + br) - (tl + 2 * t + tr);
+      let nx = -dx * strength;
+      let ny = -dy * strength;
+      let nz = 1.0;
+      const inv = 1.0 / Math.hypot(nx, ny, nz);
+      nx *= inv;
+      ny *= inv;
+      nz *= inv;
+
+      const idx = (y * size + x) * 4;
+      data[idx] = Math.round((nx * 0.5 + 0.5) * 255);
+      data[idx + 1] = Math.round((ny * 0.5 + 0.5) * 255);
+      data[idx + 2] = Math.round((nz * 0.5 + 0.5) * 255);
+      data[idx + 3] = 255;
+    }
+  }
+  const tex = new THREE.DataTexture(data, size, size, THREE.RGBAFormat);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.generateMipmaps = true;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.magFilter = THREE.LinearFilter;
+  tex.needsUpdate = true;
+  return tex;
 }
 
-// Raised near plane (0.40) and tuned far plane (480) yield 4x+ depth buffer precision on desktop & mobile!
+function createMossyCobblePBR(maxAniso, repeatX = 12, repeatY = 10) {
+  const size = IS_MOBILE ? 256 : 512;
+  const rng = mulberry32(7331);
+
+  const colorCanvas = document.createElement('canvas');
+  colorCanvas.width = size;
+  colorCanvas.height = size;
+  const ctx = colorCanvas.getContext('2d');
+
+  const roughCanvas = document.createElement('canvas');
+  roughCanvas.width = size;
+  roughCanvas.height = size;
+  const rctx = roughCanvas.getContext('2d');
+
+  // Damp mossy dark slate mortar crevices
+  ctx.fillStyle = '#0d1917';
+  ctx.fillRect(0, 0, size, size);
+  rctx.fillStyle = '#242424';
+  rctx.fillRect(0, 0, size, size);
+
+  const rows = 12;
+  const cols = 7;
+  const rh = size / rows;
+  const cw = size / cols;
+  const gap = Math.max(2, Math.round(size / 128));
+  const rad = Math.max(3, Math.round(size / 84));
+
+  for (let r = 0; r < rows; r++) {
+    const ox = (r % 2) * (cw * 0.48) + (rng() - 0.5) * (cw * 0.08);
+    for (let c = -1; c <= cols + 1; c++) {
+      const w = cw * (0.86 + rng() * 0.16) - gap * 2;
+      const h = rh - gap * 2;
+      const x = c * cw + ox + gap;
+      const y = r * rh + gap;
+
+      // Rain-wet cool granite/slate cobbles with subtle mossy mineral hues
+      const base = 30 + Math.floor(rng() * 18);
+      const mossTinge = rng() < 0.24 ? 8 : 0;
+      ctx.fillStyle = `rgb(${base}, ${base + 4 + mossTinge}, ${base + 9})`;
+      ctx.beginPath();
+      ctx.roundRect(x, y, w, h, rad);
+      ctx.fill();
+
+      const grad = ctx.createRadialGradient(x + w * 0.45, y + h * 0.42, 1, x + w * 0.5, y + h * 0.5, w * 0.65);
+      grad.addColorStop(0, 'rgba(225, 245, 245, 0.09)');
+      grad.addColorStop(1, 'rgba(0, 0, 0, 0.16)');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.roundRect(x, y, w, h, rad);
+      ctx.fill();
+
+      const rv = 46 + Math.floor(rng() * 64);
+      rctx.fillStyle = `rgb(${rv},${rv},${rv})`;
+      rctx.beginPath();
+      rctx.roundRect(x, y, w, h, rad);
+      rctx.fill();
+    }
+  }
+
+  // Subtle emerald moss cushions tucked along cobble seams
+  for (let m = 0; m < 18; m++) {
+    const mx = rng() * size;
+    const my = rng() * size;
+    const mr = size * (0.04 + rng() * 0.08);
+    const mg = ctx.createRadialGradient(mx, my, 0, mx, my, mr);
+    mg.addColorStop(0, 'rgba(34, 88, 62, 0.42)');
+    mg.addColorStop(1, 'rgba(22, 64, 46, 0)');
+    ctx.fillStyle = mg;
+    ctx.beginPath();
+    ctx.arc(mx, my, mr, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Mirror-wet rain puddle roughness sheen
+  for (let p = 0; p < 14; p++) {
+    const px = rng() * size;
+    const py = rng() * size;
+    const pr = size * (0.10 + rng() * 0.16);
+    const rg = rctx.createRadialGradient(px, py, pr * 0.15, px, py, pr);
+    rg.addColorStop(0, 'rgba(18, 18, 18, 0.90)');
+    rg.addColorStop(0.65, 'rgba(42, 42, 42, 0.50)');
+    rg.addColorStop(1, 'rgba(95, 95, 95, 0)');
+    rctx.fillStyle = rg;
+    rctx.beginPath();
+    rctx.arc(px, py, pr, 0, Math.PI * 2);
+    rctx.fill();
+  }
+
+  const cData = ctx.getImageData(0, 0, size, size).data;
+  const height = new Float32Array(size * size);
+  for (let i = 0; i < size * size; i++) {
+    height[i] = Math.min(1, (cData[i * 4 + 1] / 255) * 2.4);
+  }
+
+  const map = new THREE.CanvasTexture(colorCanvas);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.wrapS = map.wrapT = THREE.RepeatWrapping;
+  map.repeat.set(repeatX, repeatY);
+  map.anisotropy = maxAniso;
+
+  const roughnessMap = new THREE.CanvasTexture(roughCanvas);
+  roughnessMap.wrapS = roughnessMap.wrapT = THREE.RepeatWrapping;
+  roughnessMap.repeat.set(repeatX, repeatY);
+  roughnessMap.anisotropy = maxAniso;
+
+  const normalMap = buildSmoothNormalMap(height, size, 1.75);
+  normalMap.repeat.set(repeatX, repeatY);
+  normalMap.anisotropy = maxAniso;
+
+  return { map, roughnessMap, normalMap };
+}
+
+function createWeatheredStonePBR(maxAniso) {
+  const size = IS_MOBILE ? 256 : 512;
+  const rng = mulberry32(8217);
+
+  const colorCanvas = document.createElement('canvas');
+  colorCanvas.width = size;
+  colorCanvas.height = size;
+  const ctx = colorCanvas.getContext('2d');
+
+  const roughCanvas = document.createElement('canvas');
+  roughCanvas.width = size;
+  roughCanvas.height = size;
+  const rctx = roughCanvas.getContext('2d');
+
+  ctx.fillStyle = '#1d2428';
+  ctx.fillRect(0, 0, size, size);
+  rctx.fillStyle = '#a4a4a4';
+  rctx.fillRect(0, 0, size, size);
+
+  const courses = 6;
+  const ch = size / courses;
+  const gap = Math.max(2, Math.round(size / 170));
+
+  for (let r = 0; r < courses; r++) {
+    const blocks = 3;
+    const bw = size / blocks;
+    const ox = (r % 2) * (bw * 0.5);
+    for (let c = -1; c <= blocks; c++) {
+      const tone = 46 + Math.floor(rng() * 16);
+      ctx.fillStyle = `rgb(${tone}, ${tone + 4}, ${tone + 7})`;
+      ctx.fillRect(c * bw + ox + gap, r * ch + gap, bw - gap * 2, ch - gap * 2);
+
+      const rv = 136 + Math.floor(rng() * 54);
+      rctx.fillStyle = `rgb(${rv},${rv},${rv})`;
+      rctx.fillRect(c * bw + ox + gap, r * ch + gap, bw - gap * 2, ch - gap * 2);
+    }
+  }
+
+  // Soft mossy weathering near stone crevices (Ghibli / ancient sanctuary patina!)
+  for (let m = 0; m < 22; m++) {
+    const mx = rng() * size;
+    const my = rng() * size;
+    const mr = size * (0.06 + rng() * 0.14);
+    const mg = ctx.createRadialGradient(mx, my, 0, mx, my, mr);
+    mg.addColorStop(0, 'rgba(30, 82, 58, 0.34)');
+    mg.addColorStop(1, 'rgba(20, 56, 42, 0)');
+    ctx.fillStyle = mg;
+    ctx.beginPath();
+    ctx.arc(mx, my, mr, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  const cData = ctx.getImageData(0, 0, size, size).data;
+  const height = new Float32Array(size * size);
+  for (let i = 0; i < size * size; i++) {
+    height[i] = Math.min(1, (cData[i * 4 + 1] / 255) * 1.9);
+  }
+
+  const map = new THREE.CanvasTexture(colorCanvas);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.wrapS = map.wrapT = THREE.RepeatWrapping;
+  map.repeat.set(2, 2);
+  map.anisotropy = maxAniso;
+
+  const roughnessMap = new THREE.CanvasTexture(roughCanvas);
+  roughnessMap.wrapS = roughnessMap.wrapT = THREE.RepeatWrapping;
+  roughnessMap.repeat.set(2, 2);
+  roughnessMap.anisotropy = maxAniso;
+
+  const normalMap = buildSmoothNormalMap(height, size, 1.2);
+  normalMap.repeat.set(2, 2);
+  normalMap.anisotropy = maxAniso;
+
+  return { map, roughnessMap, normalMap };
+}
+
+function createBrushedMetalTex(maxAniso) {
+  const size = 256;
+  const rng = mulberry32(5513);
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#5a6066';
+  ctx.fillRect(0, 0, size, size);
+  for (let x = 0; x < size; x++) {
+    const v = 78 + Math.floor(rng() * 34);
+    ctx.fillStyle = `rgba(${v + 4}, ${v + 8}, ${v + 12}, 0.42)`;
+    ctx.fillRect(x, 0, 1, size);
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.anisotropy = maxAniso;
+  return tex;
+}
+
+function createSoftGlowSprite(r, g, b, opacity = 0.75, size = 128) {
+  const c = document.createElement('canvas');
+  c.width = size;
+  c.height = size;
+  const ctx = c.getContext('2d');
+  const grad = ctx.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
+  grad.addColorStop(0, `rgba(${r},${g},${b},0.94)`);
+  grad.addColorStop(0.28, `rgba(${r},${g},${b},0.38)`);
+  grad.addColorStop(0.68, `rgba(${r},${g},${b},0.08)`);
+  grad.addColorStop(1, `rgba(${r},${g},${b},0)`);
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, size, size);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return new THREE.Sprite(
+    new THREE.SpriteMaterial({
+      map: tex,
+      transparent: true,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      opacity
+    })
+  );
+}
+
+function createSoftRadialShadowTex(size = 128) {
+  // Crisp rounded superellipse contact shadow (|u|^4 + |v|^4)^0.25 tightly grounding DeLorean & JDM traffic onto wet stone!
+  const c = document.createElement('canvas');
+  c.width = size;
+  c.height = size;
+  const ctx = c.getContext('2d');
+  const id = ctx.createImageData(size, size);
+  const d = id.data;
+  for (let y = 0; y < size; y++) {
+    const v = ((y + 0.5) / size) * 2 - 1;
+    const v4 = Math.pow(Math.abs(v), 4);
+    for (let x = 0; x < size; x++) {
+      const u = ((x + 0.5) / size) * 2 - 1;
+      const dist = Math.pow(Math.pow(Math.abs(u), 4) + v4, 0.25);
+      const t = THREE.MathUtils.clamp((dist - 0.52) / 0.44, 0, 1);
+      const smooth = 1 - t * t * (3 - 2 * t);
+      const alpha = Math.round(smooth * 0.90 * 255);
+      const o = (y * size + x) * 4;
+      d[o] = 3;
+      d[o + 1] = 6;
+      d[o + 2] = 10;
+      d[o + 3] = alpha;
+    }
+  }
+  ctx.putImageData(id, 0, 0);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+// Painterly Baked Architectural Contact AO + Dappled Tree-Canopy Sunlight Shadow Map for Terrace Flagstones!
+function createDappledTerraceShadowTex(size = 512) {
+  const rng = mulberry32(4091);
+  const c = document.createElement('canvas');
+  c.width = size;
+  c.height = size;
+  const ctx = c.getContext('2d');
+
+  // Neutral white = no darkening in MultiplyBlending
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, size, size);
+
+  // 1. Soft architectural Contact AO along North balustrade (top), West balustrade (left) & Side Street facade (right)
+  const northAO = ctx.createLinearGradient(0, 0, 0, size * 0.24);
+  northAO.addColorStop(0, 'rgba(42, 58, 56, 0.68)');
+  northAO.addColorStop(0.5, 'rgba(54, 72, 68, 0.26)');
+  northAO.addColorStop(1, 'rgba(255, 255, 255, 0)');
+  ctx.fillStyle = northAO;
+  ctx.fillRect(0, 0, size, size * 0.26);
+
+  const westAO = ctx.createLinearGradient(0, 0, size * 0.42, 0);
+  westAO.addColorStop(0, 'rgba(32, 48, 46, 0.78)');
+  westAO.addColorStop(0.45, 'rgba(44, 64, 60, 0.42)');
+  westAO.addColorStop(1, 'rgba(255, 255, 255, 0)');
+  ctx.fillStyle = westAO;
+  ctx.fillRect(0, 0, size * 0.44, size);
+
+  const eastAO = ctx.createLinearGradient(size, 0, size * 0.56, 0);
+  eastAO.addColorStop(0, 'rgba(30, 44, 44, 0.74)');
+  eastAO.addColorStop(0.5, 'rgba(46, 62, 58, 0.34)');
+  eastAO.addColorStop(1, 'rgba(255, 255, 255, 0)');
+  ctx.fillStyle = eastAO;
+  ctx.fillRect(size * 0.54, 0, size * 0.46, size);
+
+  // Soft foreground vignette shadow pulling eye toward the DeLorean & sunlit mountain pass
+  const southAO = ctx.createLinearGradient(0, size, 0, size * 0.72);
+  southAO.addColorStop(0, 'rgba(36, 52, 50, 0.52)');
+  southAO.addColorStop(1, 'rgba(255, 255, 255, 0)');
+  ctx.fillStyle = southAO;
+  ctx.fillRect(0, size * 0.70, size, size * 0.30);
+
+  // 2. Organic dappled tree-canopy shadow clusters sweeping diagonally from West & East trees across flagstones!
+  const clusters = [
+    [0.14, 0.36, 0.24], [0.24, 0.50, 0.22], [0.18, 0.72, 0.25], [0.34, 0.62, 0.16],
+    [0.82, 0.30, 0.22], [0.76, 0.54, 0.24], [0.84, 0.76, 0.22], [0.64, 0.44, 0.16],
+    [0.44, 0.18, 0.14], [0.62, 0.20, 0.16]
+  ];
+  for (const [cx, cy, cr] of clusters) {
+    for (let k = 0; k < 14; k++) {
+      const ang = rng() * Math.PI * 2;
+      const dist = rng() * cr * 0.78;
+      const lx = (cx + Math.cos(ang) * dist) * size;
+      const ly = (cy + Math.sin(ang) * dist) * size;
+      const lr = size * (0.025 + rng() * 0.068);
+      const g = ctx.createRadialGradient(lx, ly, lr * 0.12, lx, ly, lr);
+      g.addColorStop(0, `rgba(28, 46, 42, ${0.14 + rng() * 0.16})`);
+      g.addColorStop(0.65, `rgba(38, 56, 52, ${0.07 + rng() * 0.08})`);
+      g.addColorStop(1, 'rgba(255, 255, 255, 0)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.ellipse(lx, ly, lr * 1.25, lr * 0.82, -0.45 + rng() * 0.4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  // 3. Delicate sunlit leaf-gap highlights piercing gently through the canopy shade
+  for (let s = 0; s < 22; s++) {
+    const sx = (0.10 + rng() * 0.80) * size;
+    const sy = (0.18 + rng() * 0.66) * size;
+    const sr = size * (0.018 + rng() * 0.032);
+    const sg = ctx.createRadialGradient(sx, sy, 0, sx, sy, sr);
+    sg.addColorStop(0, 'rgba(255, 250, 236, 0.34)');
+    sg.addColorStop(1, 'rgba(255, 250, 236, 0)');
+    ctx.fillStyle = sg;
+    ctx.beginPath();
+    ctx.arc(sx, sy, sr, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function createCrateredMoonTexture() {
+  const size = 512;
+  const rng = mulberry32(1985);
+  const c = document.createElement('canvas');
+  c.width = size;
+  c.height = size;
+  const ctx = c.getContext('2d');
+  const half = size / 2;
+  const rad = half * 0.88;
+
+  // Painterly neutral-silver lunar sphere base drawn smoothly to rad (feathered via destination-in below!)
+  const base = ctx.createRadialGradient(half * 0.88, half * 0.86, size * 0.05, half, half, rad);
+  base.addColorStop(0, '#f3f7fa');
+  base.addColorStop(0.58, '#dde5ec');
+  base.addColorStop(0.84, '#b8c6d2');
+  base.addColorStop(1, '#98aab8');
+  ctx.fillStyle = base;
+  ctx.beginPath();
+  ctx.arc(half, half, rad, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(half, half, rad, 0, Math.PI * 2);
+  ctx.clip();
+
+  // Iconic dark basalt lunar maria (Mare Imbrium, Mare Serenitatis, Mare Tranquillitatis, Oceanus Procellarum)
+  const maria = [
+    [-0.22, -0.18, 0.30, 0.24, 0.38],
+    [0.18, -0.16, 0.24, 0.20, 0.35],
+    [0.24, 0.06, 0.28, 0.22, 0.36],
+    [-0.30, 0.10, 0.26, 0.32, 0.32],
+    [0.02, 0.04, 0.22, 0.18, 0.26],
+    [0.36, 0.22, 0.16, 0.14, 0.30],
+    [-0.12, -0.38, 0.24, 0.12, 0.28]
+  ];
+  for (const [mx, my, rx, ry, alpha] of maria) {
+    const cx = half + mx * rad;
+    const cy = half + my * rad;
+    const r = Math.max(rx, ry) * rad;
+    const g = ctx.createRadialGradient(cx, cy, r * 0.12, cx, cy, r);
+    g.addColorStop(0, `rgba(74, 96, 118, ${alpha})`);
+    g.addColorStop(0.62, `rgba(88, 112, 134, ${alpha * 0.65})`);
+    g.addColorStop(1, 'rgba(90, 118, 140, 0)');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, rx * rad, ry * rad, rng() * Math.PI, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Fine impact craters with subtle highlight rims
+  for (let i = 0; i < 42; i++) {
+    const a = rng() * Math.PI * 2;
+    const dist = Math.sqrt(rng()) * rad * 0.85;
+    const x = half + Math.cos(a) * dist;
+    const y = half + Math.sin(a) * dist;
+    const r = rad * (0.022 + rng() * 0.075);
+    const g = ctx.createRadialGradient(x - r * 0.18, y - r * 0.18, r * 0.1, x, y, r);
+    g.addColorStop(0, `rgba(68, 88, 108, ${0.14 + rng() * 0.14})`);
+    g.addColorStop(0.72, `rgba(195, 215, 230, ${0.08 + rng() * 0.08})`);
+    g.addColorStop(1, 'rgba(130, 155, 175, 0)');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // Tycho southern highland bright ray system
+  const tx = half - rad * 0.12;
+  const ty = half + rad * 0.56;
+  const tg = ctx.createRadialGradient(tx, ty, 0, tx, ty, rad * 0.42);
+  tg.addColorStop(0, 'rgba(245, 250, 255, 0.52)');
+  tg.addColorStop(0.22, 'rgba(225, 238, 248, 0.18)');
+  tg.addColorStop(1, 'rgba(225, 238, 248, 0)');
+  ctx.fillStyle = tg;
+  ctx.beginPath();
+  ctx.arc(tx, ty, rad * 0.42, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Gentle shadow terminator along lower-right limb for realistic spherical depth
+  const limb = ctx.createRadialGradient(half - rad * 0.18, half - rad * 0.14, rad * 0.35, half, half, rad);
+  limb.addColorStop(0, 'rgba(0, 0, 0, 0)');
+  limb.addColorStop(0.75, 'rgba(16, 32, 48, 0.12)');
+  limb.addColorStop(1, 'rgba(10, 24, 38, 0.42)');
+  ctx.fillStyle = limb;
+  ctx.fillRect(0, 0, size, size);
+  ctx.restore();
+
+  // Smooth destination-in radial alpha feather (0.42 -> 0.49 canvas radius) eliminates ANY pale cyan outline ring!
+  ctx.save();
+  ctx.globalCompositeOperation = 'destination-in';
+  const feather = ctx.createRadialGradient(half, half, half * 0.72, half, half, half * 0.94);
+  feather.addColorStop(0.0, 'rgba(255, 255, 255, 1.0)');
+  feather.addColorStop(0.58, 'rgba(255, 255, 255, 0.94)');
+  feather.addColorStop(0.82, 'rgba(255, 255, 255, 0.38)');
+  feather.addColorStop(1.0, 'rgba(255, 255, 255, 0.0)');
+  ctx.fillStyle = feather;
+  ctx.fillRect(0, 0, size, size);
+  ctx.restore();
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+// Sprite-sheet UV remappers matching Blender 4.5 foliage cards (courtyard_tree, climbing_ivy, alpine_spruce)
+function remapFoliageCardUVs(geometry, cols, rows, seed = 919) {
+  const posAttr = geometry.attributes.position;
+  const uvAttr = geometry.attributes.uv;
+  if (!posAttr || !uvAttr) return geometry;
+  const vertCount = posAttr.count;
+  const idx = geometry.index ? geometry.index.array : null;
+  const triCount = Math.floor((idx ? idx.length : vertCount) / 3);
+  const parent = new Int32Array(vertCount);
+  for (let i = 0; i < vertCount; i++) parent[i] = i;
+  const find = (x) => { while (parent[x] !== x) { parent[x] = parent[parent[x]]; x = parent[x]; } return x; };
+  const unite = (a, b) => { const ra = find(a), rb = find(b); if (ra !== rb) parent[rb] = ra; };
+  for (let t = 0; t < triCount; t++) {
+    const i0 = idx ? idx[t * 3] : t * 3;
+    const i1 = idx ? idx[t * 3 + 1] : t * 3 + 1;
+    const i2 = idx ? idx[t * 3 + 2] : t * 3 + 2;
+    unite(i0, i1); unite(i1, i2);
+  }
+  const rngUv = mulberry32(seed);
+  const compCell = new Map();
+  const totalCells = cols * rows;
+  const newUv = new Float32Array(vertCount * 2);
+  const srcUv = uvAttr.array;
+  for (let i = 0; i < vertCount; i++) {
+    const root = find(i);
+    let cell = compCell.get(root);
+    if (cell === undefined) { cell = Math.floor(rngUv() * totalCells); compCell.set(root, cell); }
+    const c = cell % cols, r = Math.floor(cell / cols);
+    const u = Math.min(0.985, Math.max(0.015, srcUv[i * 2]));
+    const v = Math.min(0.985, Math.max(0.015, 1.0 - srcUv[i * 2 + 1]));
+    newUv[i * 2] = (c + u) / cols;
+    newUv[i * 2 + 1] = (r + v) / rows;
+  }
+  geometry.setAttribute('uv', new THREE.BufferAttribute(newUv, 2));
+  return geometry;
+}
+
+function remapSpruceBoughAtlasUVs(geo) {
+  const posAttr = geo.attributes.position;
+  const uvAttr = geo.attributes.uv;
+  const idxAttr = geo.index;
+  if (!posAttr || !uvAttr || !idxAttr) return geo;
+  const vCount = posAttr.count;
+  const parent = new Int32Array(vCount);
+  for (let i = 0; i < vCount; i++) parent[i] = i;
+  const find = (a) => { while (parent[a] !== a) { parent[a] = parent[parent[a]]; a = parent[a]; } return a; };
+  const union = (a, b) => { const ra = find(a), rb = find(b); if (ra !== rb) parent[rb] = ra; };
+  const idx = idxAttr.array;
+  for (let k = 0; k < idx.length; k += 3) { union(idx[k], idx[k + 1]); union(idx[k + 1], idx[k + 2]); }
+  const rng = mulberry32(4173);
+  const compMeta = new Map();
+  for (let i = 0; i < vCount; i++) {
+    const root = find(i);
+    if (!compMeta.has(root)) {
+      const cell = Math.floor(rng() * 4) & 3;
+      compMeta.set(root, { col: cell & 1, row: (cell >> 1) & 1, mirror: rng() > 0.5 });
+    }
+  }
+  const pad = 0.014;
+  const span = 0.5 - pad * 2.0;
+  for (let i = 0; i < vCount; i++) {
+    const { col, row, mirror } = compMeta.get(find(i));
+    const ou = THREE.MathUtils.clamp(uvAttr.getX(i), 0.0, 1.0);
+    const ov = THREE.MathUtils.clamp(uvAttr.getY(i), 0.0, 1.0);
+    const mu = mirror ? 1.0 - ou : ou;
+    const lu = col === 1 ? mu : (1.0 - ov);
+    const lv = col === 1 ? ov : mu;
+    uvAttr.setXY(i, col * 0.5 + pad + lu * span, row * 0.5 + pad + lv * span);
+  }
+  uvAttr.needsUpdate = true;
+  return geo;
+}
+
+// ============================================================================
+// 2. RENDERER, SCENE, CAMERA & LUMINOUS MOONLIT PALETTES
+// ============================================================================
+const container = document.getElementById('canvas-container');
+const scene = new THREE.Scene();
+
+const THEME_PALETTES = {
+  dark: {
+    bg: new THREE.Color('#09131f'),
+    fog: new THREE.Color('#132934'),
+    fogDensity: 0.0085, // Wide open atmospheric depth — lets mountains, spires & moon breathe!
+    skyTop: new THREE.Color('#060d1c'),
+    skyMid: new THREE.Color('#0f2838'),
+    skyHorizon: new THREE.Color('#27505c'),
+    auroraColor: new THREE.Color('#34b898'),
+    hemiSky: new THREE.Color('#8ec6e2'),
+    hemiGround: new THREE.Color('#142d26'),
+    hemiIntensity: 0.65,
+    moonLightColor: new THREE.Color('#cde9ff'),
+    moonLightIntensity: 2.35,
+    rimColor: new THREE.Color('#5dc0a4'),
+    rimIntensity: 0.88,
+    lampIntensity: 4.6,
+    alleyLantern: 5.5,
+    puddleDeep: new THREE.Color('#07121d'),
+    puddleSky: new THREE.Color('#325c70'),
+    puddleMoon: new THREE.Color('#b8e6ff'),
+    stoneTint: new THREE.Color('#889ea8'),
+    cobbleTint: new THREE.Color('#667b87'),
+    mistColor: new THREE.Color('#64a4b0'),
+    mistOpacity: 0.16,
+    godRayOpacity: 0.20,
+    rainOpacity: 0.22,
+    exposure: 1.06,
+    moonOpacity: 0.95,
+    moonHaloOpacity: 0.24,
+    starAlpha: 0.85
+  },
+  light: {
+    bg: new THREE.Color('#a8bcc5'),
+    fog: new THREE.Color('#aec2c9'),
+    fogDensity: 0.0064,
+    skyTop: new THREE.Color('#577a96'),
+    skyMid: new THREE.Color('#8daab9'),
+    skyHorizon: new THREE.Color('#d8d6c8'),
+    auroraColor: new THREE.Color('#8ec8b6'),
+    hemiSky: new THREE.Color('#b6cbd6'),
+    hemiGround: new THREE.Color('#22342e'),
+    hemiIntensity: 0.38,
+    moonLightColor: new THREE.Color('#ffe0ad'),
+    moonLightIntensity: 2.65,
+    rimColor: new THREE.Color('#7eb2a8'),
+    rimIntensity: 0.44,
+    lampIntensity: 1.2,
+    alleyLantern: 2.8,
+    puddleDeep: new THREE.Color('#1e303a'),
+    puddleSky: new THREE.Color('#9db2b8'),
+    puddleMoon: new THREE.Color('#ffe8c4'),
+    stoneTint: new THREE.Color('#6c7a74'),
+    cobbleTint: new THREE.Color('#3b4745'),
+    mistColor: new THREE.Color('#d2dcda'),
+    mistOpacity: 0.11,
+    godRayOpacity: 0.16,
+    rainOpacity: 0.13,
+    exposure: 0.81,
+    moonOpacity: 0.0,
+    moonHaloOpacity: 0.04,
+    starAlpha: 0.0
+  }
+};
+
+let activeTheme = initialTheme;
+let themeBlend = activeTheme === 'light' ? 1 : 0;
+let targetThemeBlend = themeBlend;
+
+const fog = new THREE.FogExp2(THEME_PALETTES[activeTheme].fog.getHex(), THEME_PALETTES[activeTheme].fogDensity);
+scene.fog = fog;
+scene.background = THEME_PALETTES[activeTheme].bg.clone();
+
 const camera = new THREE.PerspectiveCamera(
-  60,
-  viewportSize().width / viewportSize().height,
-  0.40,
-  480
+  46,
+  window.innerWidth / Math.max(1, window.innerHeight),
+  0.25,
+  340
 );
 
 const renderer = new THREE.WebGLRenderer({
   antialias: true,
-  powerPreference: 'high-performance'
+  powerPreference: 'high-performance',
+  alpha: false,
+  preserveDrawingBuffer: false
 });
-renderer.setSize(viewportSize().width, viewportSize().height);
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, isMobileViewport() ? 1.25 : 1.5));
-// Enable real soft PCF directional shadow maps (2048 desktop / 1024 mobile)
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, IS_MOBILE ? 1.6 : 1.5));
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = THEME_PALETTES[activeTheme].exposure;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-const SHADOW_MAP_SIZE = isMobileViewport() ? 1024 : 2048;
-// AgX filmic tone mapping + rock-steady per-mode exposure run once cleanly in gradePass
-renderer.toneMapping = THREE.NoToneMapping;
-renderer.toneMappingExposure = 1.0;
-container.appendChild(renderer.domElement);
+if (container) container.appendChild(renderer.domElement);
 
-// Neon surfaces are authored above 1.0 (HDR) so the bloom threshold only catches true emitters:
-// rails, lane dashes, pylon strips, tower crowns, the sun and the tail bar. Asphalt, car paint
-// and roadside architecture stay crisp instead of smearing into glow.
-const NEON_HDR = 1.38;
-function neonColor(hex, intensity = NEON_HDR) {
-  return new THREE.Color(hex).multiplyScalar(intensity);
+// Studio PMREM tailored to luminous silver-teal moonlit sky & emerald forest bounce (zero garish neon tint!)
+const pmrem = new THREE.PMREMGenerator(renderer);
+function buildEnvMap(lightMode) {
+  const envScene = new THREE.Scene();
+  envScene.background = new THREE.Color(lightMode ? '#9eb6be' : '#122432');
+  const addPanel = (w, h, x, y, z, hex) => {
+    const m = new THREE.Mesh(
+      new THREE.PlaneGeometry(w, h),
+      new THREE.MeshBasicMaterial({ color: hex, side: THREE.DoubleSide })
+    );
+    m.position.set(x, y, z);
+    m.lookAt(0, 1.5, 0);
+    envScene.add(m);
+    return m;
+  };
+  const meshes = [
+    addPanel(24, 8, -5, 14, -12, lightMode ? 0xdde5e2 : 0xb8e0f5), // soft overcast misty sky band (zero harsh whiteout!)
+    addPanel(16, 6, 12, 3, -4, lightMode ? 0xcad6cf : 0x4e7c84),   // symmetric cool moonlit side bounce
+    addPanel(16, 6, -12, 3.5, 4, lightMode ? 0x7e999e : 0x386274), // cool shaded alpine fill
+    addPanel(12, 5, 6, 2.5, -6, lightMode ? 0xd4ccb8 : 0x3b6476)   // balanced cool moonlit fill (kills right-lane orange wash!)
+  ];
+  const rt = pmrem.fromScene(envScene, 0.04);
+  meshes.forEach((m) => { m.geometry.dispose(); m.material.dispose(); });
+  return rt.texture;
 }
+const envDark = buildEnvMap(false);
+const envLight = buildEnvMap(true);
+pmrem.dispose();
+scene.environment = activeTheme === 'light' ? envLight : envDark;
 
-// Half-float, multisampled composer target: MSAA survives post-processing and bloom has real HDR headroom.
-const composerTarget = new THREE.WebGLRenderTarget(1, 1, {
-  type: THREE.HalfFloatType,
-  samples: isMobileViewport() ? 0 : 2
-});
+const maxAniso = Math.min(renderer.capabilities.getMaxAnisotropy(), IS_MOBILE ? 2 : 6);
+const streetCobblePBR = createMossyCobblePBR(maxAniso, 11, 10);
+const boulevardCobblePBR = createMossyCobblePBR(maxAniso, 5.5, 46);
+const stonePBR = createWeatheredStonePBR(maxAniso);
+const brushedMetalTex = createBrushedMetalTex(maxAniso);
 
-const renderScene = new RenderPass(scene, camera);
-// Clean restrained HDR bloom (catches true HDR lamps, sun & taillights without washing out shadow contrast)
-const bloomPass = new UnrealBloomPass(
-  new THREE.Vector2(viewportSize().width, viewportSize().height),
-  0.14, // strength
-  0.28, // radius
-  1.18  // threshold
-);
-
-// Upgraded HDR NightGradeShader: GPU Real-Time Eye-Adaptation Auto-Exposure + AgX Filmic Highlight Rolloff
-const gradePass = new ShaderPass(AgXNightGradeShader);
-gradePass.uniforms.uResolution.value = new THREE.Vector2(
-  viewportSize().width * renderer.getPixelRatio(),
-  viewportSize().height * renderer.getPixelRatio()
-);
-// Post-tonemap Clamped Unsharp Mask Clarity Pass (Afterlight-grade optical crispness, zero ringing!)
-const clarityPass = new ShaderPass(NightDriveClarityShader);
-clarityPass.uniforms.uResolution.value = new THREE.Vector2(
-  viewportSize().width * renderer.getPixelRatio(),
-  viewportSize().height * renderer.getPixelRatio()
-);
-const eyeAdaptPass = createEyeAdaptationPass({ THREE, Pass, gradePass });
-
-const composer = new EffectComposer(renderer, composerTarget);
-composer.setSize(viewportSize().width, viewportSize().height);
-composer.addPass(renderScene);
-composer.addPass(bloomPass);
-composer.addPass(eyeAdaptPass);
-composer.addPass(gradePass);
-composer.addPass(clarityPass);
-let boostBlend = 0;
-
-// Nano Banana Weathered PBR Textures, C++20 Multi-Bounce GI Volumes & Shadow-Aware Volumetric Shafts
-const nanoBanana = createNanoBananaTextureSet({ THREE, renderer });
-const giSystem = createNightDriveGISystem({ THREE });
-const volumetricShafts = createVolumetricShaftsSystem({ THREE, scene });
+loader.setStatus('Raising moonbeams & valley…', 0.62);
 
 // ============================================================================
-// 2. CLEAN CINEMATIC LIGHTING RIG + REAL DYNAMIC SHADOWS + SWEEPING GI POOLS
+// 3. MYTHICAL MOONLIT SKY DOME, GIANT FULL MOON & CASCADING VOLUMETRIC GOD RAYS
 // ============================================================================
-// Soft photographic HemisphereLight (sky twilight tint above, deep dark road bounce below — zero flat wash!)
-const hemiLight = new THREE.HemisphereLight(0x7e5596, 0x150c1e, 0.56);
-scene.add(hemiLight);
+const MOON_POS = new THREE.Vector3(-18, 44, -165);
 
-// Hero Shadow-Casting Sun/Key DirectionalLight positioned at a dramatic grazing angle per road mode
-const sunKeyLight = new THREE.DirectionalLight(0xff9a62, 2.35);
-sunKeyLight.castShadow = true;
-sunKeyLight.shadow.mapSize.set(SHADOW_MAP_SIZE, SHADOW_MAP_SIZE);
-sunKeyLight.shadow.camera.left = -26;
-sunKeyLight.shadow.camera.right = 26;
-sunKeyLight.shadow.camera.top = 36;
-sunKeyLight.shadow.camera.bottom = -42;
-sunKeyLight.shadow.camera.near = 2;
-sunKeyLight.shadow.camera.far = 140;
-sunKeyLight.shadow.bias = -0.0005;
-sunKeyLight.shadow.normalBias = 0.045;
-sunKeyLight.shadow.radius = 2.2;
-sunKeyLight.target.position.set(0, 0, -10);
-scene.add(sunKeyLight);
-scene.add(sunKeyLight.target);
-
-// Subtle opposite-side Rim Fill DirectionalLight (unshadowed, restrained so real shadow contrast stays crisp)
-const rimFillLight = new THREE.DirectionalLight(0x60b8f0, 0.40);
-rimFillLight.position.set(34, 18, 36);
-scene.add(rimFillLight);
-
-// Texel-snapping scratch vectors so shadow frustum NEVER swims or shimmers as the player steers
-const activeSunDir = new THREE.Vector3(-0.62, 0.42, -0.66).normalize();
-const _shadowRight = new THREE.Vector3();
-const _shadowUp = new THREE.Vector3();
-const _shadowFwd = new THREE.Vector3();
-const _shadowWorldUp = new THREE.Vector3(0, 1, 0);
-const _shadowTarget = new THREE.Vector3();
-const SHADOW_LIGHT_DIST = 62;
-
-function updateTexelSnappedShadowLight(carX = 0) {
-  _shadowFwd.copy(activeSunDir).negate().normalize();
-  _shadowRight.crossVectors(_shadowFwd, _shadowWorldUp);
-  if (_shadowRight.lengthSq() < 1e-5) {
-    _shadowRight.set(1, 0, 0);
-  } else {
-    _shadowRight.normalize();
-  }
-  _shadowUp.crossVectors(_shadowRight, _shadowFwd).normalize();
-
-  const cam = sunKeyLight.shadow.camera;
-  const texelW = (cam.right - cam.left) / SHADOW_MAP_SIZE;
-  const texelH = (cam.top - cam.bottom) / SHADOW_MAP_SIZE;
-
-  _shadowTarget.set(carX * 0.30, 0, -10);
-  const rx = Math.round(_shadowTarget.dot(_shadowRight) / texelW) * texelW;
-  const ry = Math.round(_shadowTarget.dot(_shadowUp) / texelH) * texelH;
-  const rz = _shadowTarget.dot(_shadowFwd);
-
-  sunKeyLight.target.position
-    .copy(_shadowRight).multiplyScalar(rx)
-    .addScaledVector(_shadowUp, ry)
-    .addScaledVector(_shadowFwd, rz);
-  sunKeyLight.position
-    .copy(sunKeyLight.target.position)
-    .addScaledVector(activeSunDir, SHADOW_LIGHT_DIST);
-  sunKeyLight.target.updateMatrixWorld();
-}
-updateTexelSnappedShadowLight(0);
-
-// 3 Phase-Locked Dynamic Sweeping Overhead GI PointLight Pools (2 on mobile, 3 on desktop)
-// Synchronized directly to the scrolling roadside lamp/viaduct/tunnel Z phase so real pools of dynamic light
-// glide continuously across the DeLorean's brushed stainless bodywork, louvers, and wet asphalt puddles!
-const SWEEP_LIGHT_COUNT = isMobileViewport() ? 2 : 3;
-const sweepingLampLights = Array.from({ length: SWEEP_LIGHT_COUNT }, () => {
-  const pl = new THREE.PointLight(0xffa462, 34, 26, 1.75);
-  pl.position.set(0, 6.5, -10);
-  scene.add(pl);
-  return pl;
-});
-const _lampColorA = new THREE.Color('#ffa462');
-const _lampColorB = new THREE.Color('#ffa462');
-
-// Dynamic Analytical + Photorealistic Painted Cloud Sky Dome & Procedural PMREM IBL
-const skyPmrem = createSkyAndPMREMSystem({ THREE, renderer, scene });
-
-// High-Fidelity Headless Blender 4.5 GLB + 18-Map WebP PBR Texture Suite (Night Drive v2)
-const v2Assets = createNightDriveV2Assets({
-  THREE,
-  renderer,
-  onSkyReady: (modeIdx, tex) => {
-    skyPmrem.setSkyTexture(modeIdx, tex);
-  }
-});
-skyPmrem.setSkyTexture(3, v2Assets.textures.skies.laDusk);
-skyPmrem.setSkyTexture(4, v2Assets.textures.skies.mojaveSunset);
-nightDriveLoader.setProgress(0.28, 'Building twilight coastal highway…');
-
-// ============================================================================
-// 3. SYNTHWAVE SEGMENTED SUN & STARFIELD AT HORIZON
-// ============================================================================
-function createSynthwaveSunTexture(stops, isSegmented = true) {
-  const canvas = document.createElement('canvas');
-  canvas.width = 512;
-  canvas.height = 512;
-  const ctx = canvas.getContext('2d');
-
-  const grad = ctx.createLinearGradient(0, 0, 0, 512);
-  for (const s of stops) {
-    grad.addColorStop(s.offset, s.color);
-  }
-
-  ctx.fillStyle = grad;
-  ctx.beginPath();
-  ctx.arc(256, 256, 240, 0, Math.PI * 2);
-  ctx.fill();
-
-  if (isSegmented) {
-    // Classic synthwave horizontal scanline cutouts in lower half
-    ctx.globalCompositeOperation = 'destination-out';
-    const stripes = [
-      { y: 275, h: 6 },
-      { y: 300, h: 9 },
-      { y: 330, h: 12 },
-      { y: 365, h: 16 },
-      { y: 405, h: 22 },
-      { y: 452, h: 28 }
-    ];
-    for (const s of stripes) {
-      ctx.fillRect(0, s.y, 512, s.h);
-    }
-  }
-
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
-}
-
-const sunTextures = [
-  // Mode 0: Outrun Palms (pastel yellow -> peach -> orchid segmented)
-  createSynthwaveSunTexture([
-    { offset: 0.0, color: '#fff078' },
-    { offset: 0.5, color: '#ffb347' },
-    { offset: 1.0, color: '#f264af' }
-  ], true),
-  // Mode 1: The Drive (soft cream-gold dusk sun)
-  createSynthwaveSunTexture([
-    { offset: 0.0, color: '#fff3b0' },
-    { offset: 1.0, color: '#ffb870' }
-  ], false),
-  // Mode 2: Windmill Sunset (pale-gold sunset sun)
-  createSynthwaveSunTexture([
-    { offset: 0.0, color: '#fff7c2' },
-    { offset: 1.0, color: '#ffaa3b' }
-  ], false)
-];
-
-function createSkyGradientTexture(topHex, midHex, horizonHex) {
-  const canvas = document.createElement('canvas');
-  canvas.width = 64;
-  canvas.height = 512;
-  const ctx = canvas.getContext('2d');
-  const grad = ctx.createLinearGradient(0, 0, 0, 512);
-  grad.addColorStop(0.0, topHex);
-  if (midHex) {
-    grad.addColorStop(0.5, midHex);
-  }
-  grad.addColorStop(1.0, horizonHex);
-  ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, 64, 512);
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  return texture;
-}
-
-const sunGroup = new THREE.Group();
-const sunGeo = new THREE.PlaneGeometry(116, 116);
-const sunMat = new THREE.MeshBasicMaterial({
-  map: sunTextures[0],
-  color: neonColor(0xffffff, 1.10),
-  transparent: true,
-  fog: false,
-  depthWrite: false
-});
-const sunMesh = new THREE.Mesh(sunGeo, sunMat);
-sunMesh.position.set(0, 31, -320);
-sunMesh.renderOrder = -6;
-sunGroup.add(sunMesh);
-scene.add(sunGroup);
-
-// Crisp soft-circle twilight starfield (eliminates square pixel confetti!)
-function createSoftStarTexture() {
-  const canvas = document.createElement('canvas');
-  canvas.width = 32;
-  canvas.height = 32;
-  const ctx = canvas.getContext('2d');
-  const g = ctx.createRadialGradient(16, 16, 0, 16, 16, 16);
-  g.addColorStop(0.0, 'rgba(255, 255, 255, 1.0)');
-  g.addColorStop(0.35, 'rgba(235, 240, 255, 0.72)');
-  g.addColorStop(1.0, 'rgba(255, 255, 255, 0.0)');
-  ctx.fillStyle = g;
-  ctx.fillRect(0, 0, 32, 32);
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
-}
-
-const starCount = 720;
-const starGeo = new THREE.BufferGeometry();
-const starPositions = new Float32Array(starCount * 3);
-const starColors = new Float32Array(starCount * 3);
-
-for (let i = 0; i < starCount; i++) {
-  starPositions[i * 3] = (Math.random() - 0.5) * 460;
-  starPositions[i * 3 + 1] = Math.random() * 145 + 16;
-  starPositions[i * 3 + 2] = -Math.random() * 320 - 30;
-
-  const r = Math.random();
-  const palette = r > 0.45 ? new THREE.Color(0xfff4e6) : (r > 0.18 ? new THREE.Color(0xc8ecff) : new THREE.Color(0xffb8d8));
-  starColors[i * 3] = palette.r;
-  starColors[i * 3 + 1] = palette.g;
-  starColors[i * 3 + 2] = palette.b;
-}
-starGeo.setAttribute('position', new THREE.BufferAttribute(starPositions, 3));
-starGeo.setAttribute('color', new THREE.BufferAttribute(starColors, 3));
-
-const starMat = new THREE.PointsMaterial({
-  size: 1.05,
-  map: createSoftStarTexture(),
-  vertexColors: true,
-  transparent: true,
-  opacity: 0.62,
-  blending: THREE.AdditiveBlending,
-  depthWrite: false,
-  fog: false,
-  sizeAttenuation: true
-});
-const starField = new THREE.Points(starGeo, starMat);
-scene.add(starField);
-
-// ============================================================================
-// 4. ENDLESS HIGHWAY, LANE MARKERS, NEON ARCHES & OUTRUN VALLEY TERRAIN
-// ============================================================================
-const ROAD_LENGTH = 340;
-const ROAD_WIDTH = 18;
-
-// Matte-first weathered asphalt highway surface (Nano Banana aggregate + tar cracks + localized damp sheen)
-const roadGeo = new THREE.PlaneGeometry(ROAD_WIDTH, ROAD_LENGTH);
-const roadMat = new THREE.MeshStandardMaterial({
-  color: 0x262032,
-  roughness: 0.68,
-  metalness: 0.04
-});
-const roadMesh = new THREE.Mesh(roadGeo, roadMat);
-roadMesh.rotation.x = -Math.PI / 2;
-roadMesh.position.set(0, 0, -ROAD_LENGTH / 2 + 25);
-roadMesh.receiveShadow = true;
-roadMesh.castShadow = false;
-scene.add(roadMesh);
-
-const wetRoad = createWetAsphaltRoadSystem({
-  THREE,
-  renderer,
-  scene,
-  camera,
-  roadMesh,
-  roadMat,
-  getViewportSize: viewportSize,
-  asphaltTexUniform: nanoBanana.getUniform('asphalt'),
-  v2AsphaltTextures: v2Assets.textures.asphalt,
-  giUniforms: giSystem.uniforms
-});
-
-// Continuous shoulder edge lines (MeshStandardMaterial + receiveShadow so real shadows fall cleanly across markings!
-// Lifted to Y=0.028 + polygonOffset + depthWrite:false -> ZERO road z-fighting!)
-const outerRailMat = new THREE.MeshStandardMaterial({
-  color: 0xff9429,
-  emissive: new THREE.Color(0xff9429),
-  emissiveIntensity: 0.42,
-  roughness: 0.72,
-  metalness: 0.04,
-  depthWrite: false,
-  polygonOffset: true,
-  polygonOffsetFactor: -3,
-  polygonOffsetUnits: -3
-});
-const innerRailMat = new THREE.MeshStandardMaterial({
-  color: 0xff55aa,
-  emissive: new THREE.Color(0xff55aa),
-  emissiveIntensity: 0.36,
-  roughness: 0.72,
-  metalness: 0.04,
-  depthWrite: false,
-  polygonOffset: true,
-  polygonOffsetFactor: -3,
-  polygonOffsetUnits: -3
-});
-
-function createGlowingRail(xPos, mat, width = 0.22) {
-  const geo = new THREE.PlaneGeometry(width, ROAD_LENGTH);
-  const mesh = new THREE.Mesh(geo, mat);
-  mesh.rotation.x = -Math.PI / 2;
-  mesh.position.set(xPos, 0.028, -ROAD_LENGTH / 2 + 25);
-  mesh.receiveShadow = true;
-  mesh.castShadow = false;
-  mesh.renderOrder = 2;
-  scene.add(mesh);
-  return mesh;
-}
-
-// Positioned at +-8.50 and +-8.12 so shoulder markings stay 100% clear of curbs, barriers & bollard baseplates
-const outerRails = [
-  createGlowingRail(-8.50, outerRailMat, 0.16),
-  createGlowingRail(8.50, outerRailMat, 0.16)
-];
-const innerRails = [
-  createGlowingRail(-8.12, innerRailMat, 0.08),
-  createGlowingRail(8.12, innerRailMat, 0.08)
-];
-
-// Scrolling Dashed Lane Dividers (3 lanes — MeshStandardMaterial + receiveShadow + polygonOffset -> realistic shadowed markings!)
-const dashObjects = [];
-const dashGeo = new THREE.PlaneGeometry(0.16, 4.2);
-const dashMatCyan = new THREE.MeshStandardMaterial({
-  color: 0x00f3ff,
-  emissive: new THREE.Color(0x00f3ff),
-  emissiveIntensity: 0.44,
-  roughness: 0.74,
-  metalness: 0.04,
-  depthWrite: false,
-  polygonOffset: true,
-  polygonOffsetFactor: -4,
-  polygonOffsetUnits: -4
-});
-const dashMatPink = new THREE.MeshStandardMaterial({
-  color: 0xff007f,
-  emissive: new THREE.Color(0xff007f),
-  emissiveIntensity: 0.44,
-  roughness: 0.74,
-  metalness: 0.04,
-  depthWrite: false,
-  polygonOffset: true,
-  polygonOffsetFactor: -4,
-  polygonOffsetUnits: -4
-});
-
-const laneXPositions = [-3.0, 0.0, 3.0];
-const numDashesPerLane = 28;
-const dashSpacing = 11;
-
-for (let l = 0; l < laneXPositions.length; l++) {
-  for (let i = 0; i < numDashesPerLane; i++) {
-    const mat = l === 1 ? dashMatPink : dashMatCyan;
-    const dash = new THREE.Mesh(dashGeo, mat);
-    dash.rotation.x = -Math.PI / 2;
-    dash.position.set(laneXPositions[l], 0.032, 20 - i * dashSpacing);
-    dash.receiveShadow = true;
-    dash.castShadow = false;
-    dash.renderOrder = 2;
-    scene.add(dash);
-    dashObjects.push(dash);
-  }
-}
-
-// ============================================================================
-// 4B. 5-ROAD INTERACTIVE SYSTEM METADATA & 3D PROP ENGINE
-// ============================================================================
-export const ROAD_MODES = [
-  {
-    index: 0,
-    id: 'outrun',
-    name: 'OUTRUN PALMS',
-    modelPath: 'assets/models/night-drive-outrun.glb',
-    skyTopHex: '#12062c',
-    skyMidHex: '#2a0c44',
-    skyHorizonHex: '#4a1568',
-    fogHex: '#240b3d',
-    fogDensity: 0.0035,
-    roadColorHex: '#252034',
-    roadRoughness: 0.68,
-    roadMetalness: 0.04,
-    laneDashes: ['#ff9429', '#ff55aa'],
-    terrainWireHex: '#a855f7',
-    underglowHex: '#ff0077',
-    cssCyan: '#00e5ff',
-    cssMagenta: '#ff2a85',
-    cssBgDeep: '#12062c',
-    showSun: true,
-    sunTexIndex: 0,
-    showTerrain: true,
-    showStars: true,
-    showCity: false,
-    segmentLength: 16,
-    hemiSkyHex: '#7e5596',
-    hemiGroundHex: '#150c1e',
-    hemiIntensity: 0.56,
-    sunKeyHex: '#ff9a62',
-    sunKeyIntensity: 2.35,
-    sunKeyDir: [-0.62, 0.42, -0.66],
-    rimHex: '#60b8f0',
-    rimIntensity: 0.40,
-    rimDir: [0.64, 0.34, 0.68],
-    lampPools: {
-      spacing: 8,
-      zPhaseOffset: 4.0,
-      color: '#ffa462',
-      intensity: 34,
-      distance: 24,
-      y: 6.4,
-      xAlternating: 5.8
-    }
-  },
-  {
-    index: 1,
-    id: 'reactor',
-    name: 'MAKO REACTOR',
-    modelPath: 'assets/models/night-drive-reactor.glb',
-    skyTopHex: '#040c0a',
-    skyMidHex: '#081814',
-    skyHorizonHex: '#0e2822',
-    fogHex: '#091f1a',
-    fogDensity: 0.0028,
-    roadColorHex: '#242e30',
-    roadRoughness: 0.68,
-    roadMetalness: 0.04,
-    laneDashes: ['#44ffcc', '#ffcc00'],
-    terrainWireHex: '#33ffbb',
-    underglowHex: '#00ffaa',
-    cssCyan: '#22ffaa',
-    cssMagenta: '#ffcc00',
-    cssBgDeep: '#040c0a',
-    showSun: false,
-    showTerrain: false,
-    showStars: false,
-    showCity: false,
-    showMidgarCity: false,
-    showMakoReactor: true,
-    segmentLength: 16,
-    hemiSkyHex: '#2f6e60',
-    hemiGroundHex: '#0a1414',
-    hemiIntensity: 0.54,
-    sunKeyHex: '#88ffd4',
-    sunKeyIntensity: 2.15,
-    sunKeyDir: [0.46, 0.62, -0.64],
-    rimHex: '#ffaa44',
-    rimIntensity: 0.44,
-    rimDir: [-0.55, 0.38, 0.74],
-    lampPools: {
-      spacing: 16,
-      zPhaseOffset: -2.0,
-      color: '#3effbe',
-      altColor: '#ffaa38',
-      intensity: 44,
-      distance: 26,
-      y: 5.8,
-      xAlternating: 5.6
-    }
-  },
-  {
-    index: 2,
-    id: 'midgar',
-    name: 'MIDGAR EXPRESSWAY',
-    modelPath: 'assets/models/night-drive-midgar.glb',
-    skyTopHex: '#050d10',
-    skyMidHex: '#0a191e',
-    skyHorizonHex: '#122c30',
-    fogHex: '#0c2226',
-    fogDensity: 0.0031,
-    roadColorHex: '#252f34',
-    roadRoughness: 0.70,
-    roadMetalness: 0.04,
-    laneDashes: ['#d8ece8', '#e6b830'],
-    terrainWireHex: '#88ffdd',
-    underglowHex: '#00e699',
-    cssCyan: '#00d68f',
-    cssMagenta: '#ff9933',
-    cssBgDeep: '#050d10',
-    showSun: false,
-    showTerrain: false,
-    showStars: false,
-    showCity: false,
-    showMidgarCity: true,
-    segmentLength: 16,
-    hemiSkyHex: '#35666e',
-    hemiGroundHex: '#0b1418',
-    hemiIntensity: 0.54,
-    sunKeyHex: '#a8f2e4',
-    sunKeyIntensity: 2.10,
-    sunKeyDir: [-0.48, 0.60, -0.64],
-    rimHex: '#ffad4c',
-    rimIntensity: 0.44,
-    rimDir: [0.56, 0.36, 0.74],
-    lampPools: {
-      spacing: 16,
-      zPhaseOffset: -2.0,
-      color: '#ffaa44',
-      altColor: '#48f0cc',
-      intensity: 42,
-      distance: 26,
-      y: 5.6,
-      xAlternating: 5.8
-    }
-  },
-  {
-    index: 3,
-    id: 'city',
-    name: 'THE DRIVE',
-    modelPath: 'assets/models/night-drive-city.glb',
-    skyTopHex: '#1f0a28',
-    skyMidHex: '#771e48',
-    skyHorizonHex: '#e84a6f',
-    fogHex: '#4a1638',
-    fogDensity: 0.0030,
-    roadColorHex: '#0a0a14',
-    roadRoughness: 0.22,
-    laneDashes: ['#ffaa33', '#ffffff'],
-    terrainWireHex: '#ff55aa',
-    underglowHex: '#ff7733',
-    cssCyan: '#ffaa33',
-    cssMagenta: '#ff3377',
-    cssBgDeep: '#1f0a28',
-    showSun: true,
-    sunTexIndex: 1,
-    showTerrain: false,
-    showStars: true,
-    showCity: true,
-    segmentLength: 16,
-    ambientLightHex: '#2a1424',
-    ambientIntensity: 1.5,
-    horizonLightHex: '#ff5c77',
-    horizonIntensity: 1.8,
-    cityRimHex: '#ffaa33',
-    cityRimIntensity: 1.3
-  },
-  {
-    index: 4,
-    id: 'windmill',
-    name: 'WINDMILL SUNSET',
-    modelPath: 'assets/models/night-drive-windmill.glb',
-    skyTopHex: '#28070e',
-    skyMidHex: '#882218',
-    skyHorizonHex: '#f26424',
-    fogHex: '#5c1818',
-    fogDensity: 0.0028,
-    roadColorHex: '#120c18',
-    roadRoughness: 0.40,
-    laneDashes: ['#ffdd55', '#ffffff'],
-    terrainWireHex: '#c85a32',
-    underglowHex: '#ff8833',
-    cssCyan: '#ffcc44',
-    cssMagenta: '#ff5533',
-    cssBgDeep: '#28070e',
-    showSun: true,
-    sunTexIndex: 2,
-    showTerrain: true,
-    showStars: true,
-    showCity: false,
-    segmentLength: 16,
-    ambientLightHex: '#36151a',
-    ambientIntensity: 1.3,
-    horizonLightHex: '#f25424',
-    horizonIntensity: 2.0,
-    cityRimHex: '#ffcc44',
-    cityRimIntensity: 1.0
-  },
-  {
-    index: 5,
-    id: 'tunnel',
-    name: 'AMBIENT TUNNEL',
-    modelPath: 'assets/models/night-drive-tunnel.glb',
-    skyTopHex: '#020408',
-    skyMidHex: '#03060c',
-    skyHorizonHex: '#040810',
-    fogHex: '#050a14',
-    fogDensity: 0.012,
-    roadColorHex: '#050810',
-    roadRoughness: 0.12,
-    laneDashes: ['#00ddff', '#ffaa22'],
-    terrainWireHex: '#0077ff',
-    underglowHex: '#0077ff',
-    cssCyan: '#00ddff',
-    cssMagenta: '#0055ff',
-    cssBgDeep: '#020408',
-    showSun: false,
-    showTerrain: false,
-    showStars: false,
-    showCity: false,
-    segmentLength: 12,
-    ambientLightHex: '#081428',
-    ambientIntensity: 1.2,
-    horizonLightHex: '#0077ff',
-    horizonIntensity: 0.8,
-    cityRimHex: '#00e65c',
-    cityRimIntensity: 1.1
-  }
-];
-
-// Instantiate bespoke Road World modules (Modes 0, 3, 4, 5) and merge metadata BEFORE skyTextures precompute
-const roadWorlds = {
-  0: createOutrunWorld({ THREE, scene, neonColor, v2Assets }),
-  3: createDriveWorld({ THREE, scene, neonColor, giSystem, nanoBanana, v2Assets }),
-  4: createWindmillWorld({ THREE, scene, neonColor, giSystem, nanoBanana, v2Assets }),
-  5: createTunnelWorld({ THREE, scene, neonColor, giSystem, nanoBanana })
+const skyUniforms = {
+  uTopColor: { value: THEME_PALETTES[activeTheme].skyTop.clone() },
+  uMidColor: { value: THEME_PALETTES[activeTheme].skyMid.clone() },
+  uHorizonColor: { value: THEME_PALETTES[activeTheme].skyHorizon.clone() },
+  uAuroraColor: { value: THEME_PALETTES[activeTheme].auroraColor.clone() },
+  uStarAlpha: { value: THEME_PALETTES[activeTheme].starAlpha },
+  uMoonDir: { value: MOON_POS.clone().normalize() },
+  uTime: { value: 0 }
 };
 
-for (const [idxStr, world] of Object.entries(roadWorlds)) {
-  const idx = Number(idxStr);
-  if (world?.modeOverrides && ROAD_MODES[idx]) {
-    Object.assign(ROAD_MODES[idx], world.modeOverrides);
-  }
-  if (world?.sunConfig?.stops && ROAD_MODES[idx]) {
-    const sunTex = createSynthwaveSunTexture(
-      world.sunConfig.stops,
-      Boolean(world.sunConfig.isSegmented)
-    );
-    sunTextures.push(sunTex);
-    ROAD_MODES[idx].sunTexIndex = sunTextures.length - 1;
-  }
-}
-
-// Precompute vertical sky gradient CanvasTextures for all 6 road modes
-const skyTextures = ROAD_MODES.map((m) =>
-  createSkyGradientTexture(m.skyTopHex, m.skyMidHex, m.skyHorizonHex)
-);
-
-const gltfLoader = new GLTFLoader();
-const loadedModelTemplates = {};
-const activeEnvPropGroups = [];
-let activeWindmillRotors = [];
-let envPropsSegmentSpacing = 16;
-let envPropsTotalSpan = 288;
-let currentRoadMode = 0;
-
-const pendingModelLoads = new Map();
-function loadModelTemplate(path) {
-  if (loadedModelTemplates[path]) {
-    return Promise.resolve(loadedModelTemplates[path]);
-  }
-  if (pendingModelLoads.has(path)) {
-    return pendingModelLoads.get(path);
-  }
-  const promise = loadGLBQueued(gltfLoader, path, { retries: 5, baseDelayMs: 280 })
-    .then((gltf) => {
-      pendingModelLoads.delete(path);
-      gltf.scene.traverse((child) => {
-        if (child.isMesh && child.material) {
-          // Preserve authored face culling (avoid forcing DoubleSide on closed walls which causes backface bleed/acne)
-          const isEmissiveOnly = child.material.isMeshBasicMaterial ||
-            (child.material.emissiveIntensity && child.material.emissiveIntensity > 1.5);
-          child.castShadow = !isEmissiveOnly;
-          child.receiveShadow = !isEmissiveOnly;
-        }
-      });
-      loadedModelTemplates[path] = gltf.scene;
-      try {
-        renderer.compile(gltf.scene, camera, scene);
-      } catch {
-        // ignore shader pre-warm notice
+const skyDome = new THREE.Mesh(
+  new THREE.SphereGeometry(260, 32, 22),
+  new THREE.ShaderMaterial({
+    side: THREE.BackSide,
+    depthWrite: false,
+    fog: false,
+    uniforms: skyUniforms,
+    vertexShader: /* glsl */ `
+      varying vec3 vDir;
+      void main() {
+        vDir = normalize(position);
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
       }
-      return gltf.scene;
-    })
-    .catch((err) => {
-      pendingModelLoads.delete(path);
-      console.warn(`[NightDrive] Model load notice for ${path}:`, err);
-      return null;
-    });
-  pendingModelLoads.set(path, promise);
-  return promise;
-}
+    `,
+    fragmentShader: /* glsl */ `
+      uniform vec3 uTopColor;
+      uniform vec3 uMidColor;
+      uniform vec3 uHorizonColor;
+      uniform vec3 uAuroraColor;
+      uniform float uStarAlpha;
+      uniform vec3 uMoonDir;
+      uniform float uTime;
+      varying vec3 vDir;
 
-function spawnEnvPropsForMode(modeIdx) {
-  const mode = ROAD_MODES[modeIdx];
-  for (const prop of activeEnvPropGroups) {
-    scene.remove(prop);
-  }
-  activeEnvPropGroups.length = 0;
-  activeWindmillRotors = [];
-  Object.values(roadWorlds).forEach((w) => w?.onResetSegments?.());
-
-  const spacing = mode.segmentLength || 16;
-  const world = roadWorlds[modeIdx];
-  const numSegments = world?.usesV2Segments
-    ? (spacing >= 24 ? 10 : 14)
-    : Math.round(288 / spacing);
-  envPropsSegmentSpacing = spacing;
-  envPropsTotalSpan = numSegments * spacing;
-
-  // High-Fidelity Headless Blender 4.5 v2 Segment Builder Path (Modes 0 Outrun, 3 The Drive, 4 Windmill)
-  if (world?.usesV2Segments) {
-    const firstSeg = world.createSegment(0);
-    if (!firstSeg) {
-      for (let i = 0; i < numSegments; i++) {
-        const placeholder = new THREE.Group();
-        placeholder.position.z = spacing - i * spacing;
-        if (mode.id === 'windmill') {
-          const rotorPlaceholder = new THREE.Group();
-          rotorPlaceholder.name = 'Rotor';
-          placeholder.add(rotorPlaceholder);
-          activeWindmillRotors.push(rotorPlaceholder);
-        }
-        scene.add(placeholder);
-        activeEnvPropGroups.push(placeholder);
+      float hash(vec3 p) {
+        p = fract(p * 0.3183099 + 0.1);
+        p *= 17.0;
+        return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
       }
-      if (window.NightDrive) {
-        window.NightDrive.activeWindmillRotors = activeWindmillRotors;
-      }
-      world.ensureAssetsLoaded().then((ok) => {
-        if (ok && currentRoadMode === modeIdx) {
-          spawnEnvPropsForMode(modeIdx);
-        }
-      });
-      return;
-    }
 
-    for (let i = 0; i < numSegments; i++) {
-      const seg = i === 0 ? firstSeg : world.createSegment(i);
-      const zPos = spacing - i * spacing;
-      seg.position.set(0, seg.userData?.yStagger || 0, zPos);
-      scene.add(seg);
-      activeEnvPropGroups.push(seg);
+      void main() {
+        float h = clamp(vDir.y, 0.0, 1.0);
+        vec3 col = mix(uHorizonColor, uMidColor, smoothstep(0.0, 0.28, h));
+        col = mix(col, uTopColor, smoothstep(0.24, 0.78, h));
 
-      if (mode.id === 'windmill') {
-        seg.traverse((child) => {
-          if (child.name && /rotor/i.test(child.name)) {
-            activeWindmillRotors.push(child);
+        // Ethereal emerald-teal lunar aurora shimmer high in the night sky
+        float band = exp(-pow((h - 0.32 - 0.05 * sin(vDir.x * 4.5 + uTime * 0.12)) * 8.5, 2.0));
+        float wave = 0.5 + 0.5 * sin(vDir.x * 11.0 + vDir.z * 5.0 - uTime * 0.22);
+        col += uAuroraColor * band * wave * 0.14 * uStarAlpha;
+
+        // Luminous atmospheric scatter around the giant full moon (soft in night, whisper-gentle in Mist!)
+        float md = max(0.0, dot(vDir, uMoonDir));
+        float nightMask = smoothstep(0.0, 0.4, uStarAlpha);
+        col += vec3(0.32, 0.56, 0.68) * pow(md, 10.0) * (0.09 + 0.28 * nightMask);
+        col += vec3(0.58, 0.78, 0.88) * pow(md, 48.0) * (0.06 + 0.16 * nightMask);
+
+        // Drifting moonlit cloud strata illuminated along their lower silver edges
+        float c1 = sin(vDir.x * 7.2 + uTime * 0.035) * cos(vDir.z * 5.4 - uTime * 0.02);
+        float c2 = cos(vDir.x * 13.0 - vDir.y * 8.0 + uTime * 0.05);
+        float cloud = smoothstep(0.15, 0.85, 0.5 + 0.35 * c1 + 0.22 * c2) * smoothstep(0.03, 0.22, h) * (1.0 - smoothstep(0.45, 0.82, h));
+        col += mix(vec3(0.08, 0.18, 0.22), vec3(0.28, 0.46, 0.54), pow(md, 2.5)) * cloud * (0.16 + 0.22 * nightMask);
+
+        // Razor-sharp circular pinpoint stars (ZERO blocky squares!)
+        if (uStarAlpha > 0.01 && h > 0.12) {
+          float az = atan(vDir.x, -vDir.z);
+          float el = asin(clamp(vDir.y, -1.0, 1.0));
+          vec2 uvS = vec2(az * 58.0, el * 58.0);
+          vec2 id = floor(uvS);
+          vec2 f = fract(uvS);
+          float r = hash(vec3(id, 3.7));
+          if (r > 0.945) {
+            vec2 center = vec2(
+              0.22 + 0.56 * hash(vec3(id, 11.3)),
+              0.22 + 0.56 * hash(vec3(id, 27.9))
+            );
+            float dist = length(f - center);
+            float starRad = 0.045 + 0.045 * fract(r * 97.3);
+            float disk = smoothstep(starRad, starRad * 0.15, dist);
+            float tw = 0.65 + 0.35 * sin(uTime * 1.8 + r * 90.0);
+            float moonClear = 1.0 - smoothstep(0.95, 0.992, md);
+            col += vec3(0.88, 0.96, 1.0) * disk * smoothstep(0.12, 0.34, h) * uStarAlpha * tw * moonClear * 0.88;
           }
-        });
-      }
-    }
-    if (window.NightDrive) {
-      window.NightDrive.activeWindmillRotors = activeWindmillRotors;
-    }
-    return;
-  }
-
-  const template = loadedModelTemplates[mode.modelPath];
-
-  if (!template) {
-    for (let i = 0; i < numSegments; i++) {
-      const placeholder = new THREE.Group();
-      placeholder.position.z = spacing - i * spacing;
-      if (mode.id === 'windmill') {
-        const rotorPlaceholder = new THREE.Group();
-        rotorPlaceholder.name = 'Rotor';
-        placeholder.add(rotorPlaceholder);
-        activeWindmillRotors.push(rotorPlaceholder);
-      }
-      scene.add(placeholder);
-      activeEnvPropGroups.push(placeholder);
-    }
-    if (window.NightDrive) {
-      window.NightDrive.activeWindmillRotors = activeWindmillRotors;
-    }
-    loadModelTemplate(mode.modelPath).then((loaded) => {
-      if (currentRoadMode === modeIdx && loaded) {
-        spawnEnvPropsForMode(modeIdx);
-      }
-    });
-    return;
-  }
-
-  for (let i = 0; i < numSegments; i++) {
-    const clone = template.clone(true);
-    const zPos = spacing - i * spacing;
-    // Alternating micro-stagger + tiny Z trim eliminates coplanar seam z-fighting on repeating GLB tiles
-    clone.position.set(0, (i % 2) * 0.005, zPos);
-    clone.scale.z = 0.9985;
-    scene.add(clone);
-    activeEnvPropGroups.push(clone);
-
-    roadWorlds[modeIdx]?.onCloneSegment?.(clone, i);
-
-    // Fuse Nano Banana weathered PBR + C++ 3-bounce L1 SH indirect GI onto Modes 0, 1, 2 repeating props
-    if (modeIdx === 0 || modeIdx === 1 || modeIdx === 2) {
-      clone.traverse((child) => {
-        if (!child.isMesh || !child.material || !child.material.isMeshStandardMaterial) return;
-        if (modeIdx === 1 || modeIdx === 2) {
-          attachWeatheredPBRAndGIShader(child.material, {
-            texUniform: nanoBanana.getUniform('steel'),
-            giUniforms: giSystem.uniforms,
-            scale: 0.28,
-            albedoBlend: 0.42,
-            sobelStrength: 0.48,
-            grimeStrength: 0.34,
-            wetSheen: 0.14,
-            giScale: modeIdx === 1 ? 1.22 : 1.12,
-            useLocalTriplanar: true,
-            sampleWorldGI: true,
-            tag: modeIdx === 1 ? 'mako-steel' : 'midgar-steel'
-          });
-        } else {
-          attachWeatheredPBRAndGIShader(child.material, {
-            texUniform: nanoBanana.getUniform('concrete'),
-            giUniforms: giSystem.uniforms,
-            scale: 0.24,
-            albedoBlend: 0.24,
-            sobelStrength: 0.32,
-            grimeStrength: 0.18,
-            wetSheen: 0.08,
-            giScale: 0.98,
-            useLocalTriplanar: true,
-            sampleWorldGI: true,
-            tag: 'outrun-arch'
-          });
         }
-      });
 
-      // Attach high-fidelity multi-part procedural roadside architecture per mode!
-      if (modeIdx === 0) {
-        clone.add(outrunRoadsideTemplate.clone(true));
-      } else if (modeIdx === 1) {
-        clone.add((i % 2 === 0 ? reactorRoadsideTemplates.withCross : reactorRoadsideTemplates.standard).clone(true));
-      } else if (modeIdx === 2) {
-        clone.add((i % 2 === 0 ? midgarRoadsideTemplates.withCross : midgarRoadsideTemplates.standard).clone(true));
+        float dither = (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) / 255.0;
+        gl_FragColor = vec4(col + dither, 1.0);
       }
-    }
+    `
+  })
+);
+scene.add(skyDome);
 
-    if (mode.id === 'windmill') {
-      clone.traverse((child) => {
-        if (child.name && /rotor/i.test(child.name)) {
-          activeWindmillRotors.push(child);
-        }
-      });
-    }
-  }
+// Giant Photorealistic Cratered Full Moon + Calibrated Atmospheric Corona (crisp craters, zero blowout!)
+const moonGroup = new THREE.Group();
+moonGroup.position.copy(MOON_POS);
+scene.add(moonGroup);
 
-  if (window.NightDrive) {
-    window.NightDrive.activeWindmillRotors = activeWindmillRotors;
-  }
-}
+const moonDiskMat = new THREE.SpriteMaterial({
+  map: createCrateredMoonTexture(),
+  color: 0xe0e9ef,
+  transparent: true,
+  depthWrite: false,
+  fog: false,
+  opacity: THEME_PALETTES[activeTheme].moonOpacity
+});
+const moonDisk = new THREE.Sprite(moonDiskMat);
+moonDisk.scale.set(18, 18, 1);
+moonGroup.add(moonDisk);
 
-// ============================================================================
-// 4C. HIGH-FIDELITY PROCEDURAL ROADSIDE MODELS FOR ROADS 1, 2 & 3 (16m TILE)
-//   - Road 1 (Outrun Palms): Boulevard lamp posts w/ concrete plinths, beveled
-//     sidewalk curbs & raised highway reflector studs
-//   - Road 2 & Road 3 (Mako Reactor & Midgar): Layered steel pipe bundles,
-//     structural I-beam cross-bracing, elevated maintenance catwalks w/ handrails,
-//     yellow/black hazard safety bollards & sagging overhead power conduits
-// ============================================================================
-function createHazardChevronTexture() {
-  const canvas = document.createElement('canvas');
-  canvas.width = 128;
-  canvas.height = 128;
-  const ctx = canvas.getContext('2d');
-  ctx.fillStyle = '#d49a16';
-  ctx.fillRect(0, 0, 128, 128);
-  ctx.fillStyle = '#18191e';
-  for (let i = -128; i < 256; i += 32) {
-    ctx.beginPath();
-    ctx.moveTo(i, 0);
-    ctx.lineTo(i + 16, 0);
-    ctx.lineTo(i - 48, 128);
-    ctx.lineTo(i - 64, 128);
-    ctx.closePath();
-    ctx.fill();
-  }
-  // Subtle industrial grime overlay
-  ctx.fillStyle = 'rgba(20, 22, 24, 0.16)';
-  ctx.fillRect(0, 96, 128, 32);
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.wrapS = THREE.RepeatWrapping;
-  tex.wrapT = THREE.RepeatWrapping;
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
-}
+const moonHaloInner = createSoftGlowSprite(168, 218, 236, THEME_PALETTES[activeTheme].moonHaloOpacity, 128);
+moonHaloInner.material.fog = false;
+moonHaloInner.scale.set(40, 40, 1);
+moonGroup.add(moonHaloInner);
 
-function createLampPoolTexture(innerRgba, midRgba) {
-  const canvas = document.createElement('canvas');
-  canvas.width = 128;
-  canvas.height = 128;
-  const ctx = canvas.getContext('2d');
-  const g = ctx.createRadialGradient(64, 64, 4, 64, 64, 64);
-  g.addColorStop(0.0, innerRgba);
-  g.addColorStop(0.42, midRgba);
-  g.addColorStop(1.0, 'rgba(0, 0, 0, 0)');
-  ctx.fillStyle = g;
-  ctx.fillRect(0, 0, 128, 128);
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
-}
+const moonHaloOuter = createSoftGlowSprite(58, 162, 180, THEME_PALETTES[activeTheme].moonHaloOpacity * 0.65, 128);
+moonHaloOuter.material.fog = false;
+moonHaloOuter.scale.set(86, 86, 1);
+moonGroup.add(moonHaloOuter);
 
-function buildOutrunRoadsideTemplate() {
-  const tpl = new THREE.Group();
-  tpl.name = 'OutrunRoadsideDetail';
-
-  const curbGeos = [];
-  const metalGeos = [];
-  const studBodyGeos = [];
-  const studAmberGeos = [];
-  const studCyanGeos = [];
-  const lanternGeos = [];
-
-  // Beveled concrete sidewalk curb profile extruded along Z in [-8, +8]
-  function makeCurbGeo(side) {
-    const sh = new THREE.Shape();
-    sh.moveTo(0.0, 0.0);
-    sh.lineTo(1.38, 0.0);
-    sh.lineTo(1.38, 0.28);
-    sh.lineTo(0.14, 0.28);
-    sh.lineTo(0.04, 0.20);
-    sh.lineTo(0.0, 0.04);
-    sh.closePath();
-    const g = new THREE.ExtrudeGeometry(sh, { depth: 15.96, bevelEnabled: false });
-    g.translate(0, 0, -7.98);
-    if (side < 0) g.rotateY(Math.PI);
-    g.translate(side * 8.95, 0, 0);
-    g.computeVertexNormals();
-    return g;
-  }
-
-  for (const side of [-1, 1]) {
-    curbGeos.push(makeCurbGeo(side));
-
-    // Concrete sidewalk expansion joint seams every 4m
-    for (const sz of [-6.0, -2.0, 2.0, 6.0]) {
-      const seam = new THREE.BoxGeometry(1.36, 0.03, 0.06);
-      seam.translate(side * 9.64, 0.285, sz);
-      metalGeos.push(seam);
-    }
-
-    // Detailed Multi-Part Boulevard Lamp Post with Stepped Concrete Plinth (staggered z = -6 left, +2 right)
-    const lz = side < 0 ? -6.0 : 2.0;
-    const lx = side * 9.65;
-
-    // 2-tier stepped octagonal concrete pedestal plinth
-    const plinthBot = new THREE.CylinderGeometry(0.36, 0.42, 0.46, 8);
-    plinthBot.translate(lx, 0.50, lz);
-    curbGeos.push(plinthBot);
-
-    const plinthTop = new THREE.CylinderGeometry(0.28, 0.34, 0.36, 8);
-    plinthTop.translate(lx, 0.90, lz);
-    curbGeos.push(plinthTop);
-
-    // Fluted dark-iron cast base collar & tapered shaft
-    const collar = new THREE.CylinderGeometry(0.18, 0.24, 0.34, 8);
-    collar.translate(lx, 1.24, lz);
-    metalGeos.push(collar);
-
-    const shaft = new THREE.CylinderGeometry(0.075, 0.12, 4.1, 8);
-    shaft.translate(lx, 3.42, lz);
-    metalGeos.push(shaft);
-
-    const midRing = new THREE.CylinderGeometry(0.135, 0.135, 0.14, 8);
-    midRing.translate(lx, 2.75, lz);
-    metalGeos.push(midRing);
-
-    // Curved Miami-boulevard gooseneck lamp arm + decorative diagonal scroll brace
-    const armCurve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(lx, 5.42, lz),
-      new THREE.Vector3(side * 9.25, 6.08, lz),
-      new THREE.Vector3(side * 8.30, 6.26, lz),
-      new THREE.Vector3(side * 7.56, 6.04, lz)
-    ]);
-    metalGeos.push(new THREE.TubeGeometry(armCurve, 10, 0.048, 6, false));
-
-    const scrollBrace = makeStrutGeometry(THREE, lx, 4.80, lz, side * 8.62, 6.04, lz, 0.025, 0.025, 5);
-    if (scrollBrace) metalGeos.push(scrollBrace);
-
-    // Multi-part hooded boulevard lantern fixture
-    const hood = new THREE.ConeGeometry(0.32, 0.22, 8);
-    hood.translate(side * 7.50, 6.06, lz);
-    metalGeos.push(hood);
-
-    const finial = new THREE.CylinderGeometry(0.02, 0.05, 0.20, 6);
-    finial.translate(side * 7.50, 6.24, lz);
-    metalGeos.push(finial);
-
-    const globe = new THREE.CylinderGeometry(0.19, 0.14, 0.26, 8);
-    globe.translate(side * 7.50, 5.84, lz);
-    lanternGeos.push(globe);
-  }
-
-  // Highway Reflector Studs ("Botts' Dots" / Cat-Eyes) along lane lines & shoulders every 4m
-  for (const sz of [-6.0, -2.0, 2.0, 6.0]) {
-    for (const sx of [-8.52, -3.0, 0.0, 3.0, 8.52]) {
-      const housing = new THREE.BoxGeometry(0.11, 0.024, 0.11);
-      housing.translate(sx, 0.014, sz);
-      studBodyGeos.push(housing);
-
-      const lens = new THREE.BoxGeometry(0.075, 0.018, 0.04);
-      lens.translate(sx, 0.022, sz + 0.045);
-      if (Math.abs(sx) > 7.0 || sx === 0.0) {
-        studAmberGeos.push(lens);
-      } else {
-        studCyanGeos.push(lens);
-      }
-    }
-  }
-
-  const curbMat = new THREE.MeshStandardMaterial({
-    color: 0x5c5368,
-    roughness: 0.84,
-    metalness: 0.04,
-    envMapIntensity: 0.30
-  });
-  const lampMetalMat = new THREE.MeshStandardMaterial({
-    color: 0x20192c,
-    roughness: 0.52,
-    metalness: 0.68,
-    envMapIntensity: 0.65
-  });
-  const studBodyMat = new THREE.MeshStandardMaterial({
-    color: 0x3b3844,
-    roughness: 0.45,
-    metalness: 0.72
-  });
-  const lanternMat = new THREE.MeshBasicMaterial({ color: neonColor('#ffbe6e', 1.38) });
-  const studAmberMat = new THREE.MeshBasicMaterial({ color: neonColor('#ff9d3b', 1.28) });
-  const studCyanMat = new THREE.MeshBasicMaterial({ color: neonColor('#28e8ff', 1.24) });
-
-  attachWeatheredPBRAndGIShader(curbMat, {
-    texUniform: nanoBanana.getUniform('concrete'),
-    giUniforms: giSystem.uniforms,
-    scale: 0.30,
-    albedoBlend: 0.50,
-    sobelStrength: 0.48,
-    grimeStrength: 0.30,
-    wetSheen: 0.08,
-    giScale: 1.12,
-    useLocalTriplanar: true,
-    sampleWorldGI: true,
-    tag: 'outrun-curb-concrete'
-  });
-
-  const curbMesh = new THREE.Mesh(mergeSimpleGeometries(THREE, curbGeos), curbMat);
-  curbMesh.castShadow = true;
-  curbMesh.receiveShadow = true;
-  tpl.add(curbMesh);
-
-  const metalMesh = new THREE.Mesh(mergeSimpleGeometries(THREE, metalGeos), lampMetalMat);
-  metalMesh.castShadow = true;
-  metalMesh.receiveShadow = true;
-  tpl.add(metalMesh);
-
-  tpl.add(new THREE.Mesh(mergeSimpleGeometries(THREE, studBodyGeos), studBodyMat));
-  tpl.add(new THREE.Mesh(mergeSimpleGeometries(THREE, lanternGeos), lanternMat));
-  tpl.add(new THREE.Mesh(mergeSimpleGeometries(THREE, studAmberGeos), studAmberMat));
-  tpl.add(new THREE.Mesh(mergeSimpleGeometries(THREE, studCyanGeos), studCyanMat));
-
-  // Subtle grounded warm pavement spill beneath each boulevard lamp
-  const poolTex = createLampPoolTexture('rgba(255, 186, 108, 0.56)', 'rgba(255, 118, 88, 0.22)');
-  const poolMat = new THREE.MeshBasicMaterial({
-    map: poolTex,
+// Softly feathered golden alpine morning glow visible ONLY in Mist (Daylight) mode (zero hard white inner disc!)
+const morningSunCanvas = document.createElement('canvas');
+morningSunCanvas.width = 256;
+morningSunCanvas.height = 256;
+const mSunCtx = morningSunCanvas.getContext('2d');
+const mSunGrad = mSunCtx.createRadialGradient(128, 128, 0, 128, 128, 128);
+mSunGrad.addColorStop(0.00, 'rgba(255, 236, 196, 0.72)');
+mSunGrad.addColorStop(0.24, 'rgba(255, 224, 172, 0.42)');
+mSunGrad.addColorStop(0.55, 'rgba(244, 214, 166, 0.14)');
+mSunGrad.addColorStop(0.84, 'rgba(226, 206, 174, 0.03)');
+mSunGrad.addColorStop(1.00, 'rgba(226, 206, 174, 0.0)');
+mSunCtx.fillStyle = mSunGrad;
+mSunCtx.fillRect(0, 0, 256, 256);
+const morningSunTex = new THREE.CanvasTexture(morningSunCanvas);
+morningSunTex.colorSpace = THREE.SRGBColorSpace;
+const morningSunGlow = new THREE.Sprite(
+  new THREE.SpriteMaterial({
+    map: morningSunTex,
     transparent: true,
-    opacity: 0.20,
     blending: THREE.AdditiveBlending,
     depthWrite: false,
+    fog: false,
+    opacity: activeTheme === 'light' ? 0.36 : 0.0
+  })
+);
+morningSunGlow.position.set(-42, 24, -148);
+morningSunGlow.scale.set(148, 148, 1);
+scene.add(morningSunGlow);
+
+// Cascading Diagonal Volumetric Moon God Rays slanting gracefully from the full moon across the emerald valley!
+const godRayUniforms = {
+  uTime: { value: 0 },
+  uColor: { value: new THREE.Color('#a8e4ea') },
+  uOpacity: { value: THEME_PALETTES[activeTheme].godRayOpacity }
+};
+
+const godRayMat = new THREE.ShaderMaterial({
+  uniforms: godRayUniforms,
+  transparent: true,
+  depthWrite: false,
+  fog: false,
+  side: THREE.DoubleSide,
+  blending: THREE.AdditiveBlending,
+  vertexShader: /* glsl */ `
+    varying vec2 vUv;
+    void main() {
+      vUv = uv;
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+    }
+  `,
+  fragmentShader: /* glsl */ `
+    uniform float uTime;
+    uniform vec3 uColor;
+    uniform float uOpacity;
+    varying vec2 vUv;
+    void main() {
+      float xSoft = pow(sin(vUv.x * 3.14159265), 2.2);
+      float ySoft = smoothstep(0.0, 0.36, vUv.y) * smoothstep(1.0, 0.10, vUv.y);
+      float s1 = 0.5 + 0.5 * sin(vUv.x * 16.0 + uTime * 0.24);
+      float s2 = 0.5 + 0.5 * sin(vUv.x * 29.0 - uTime * 0.16 + 1.4);
+      float s3 = 0.5 + 0.5 * sin(vUv.x * 9.0 + uTime * 0.11 + 2.6);
+      float rays = 0.30 + 0.34 * s1 + 0.20 * s2 + 0.16 * s3;
+      float alpha = xSoft * ySoft * rays * uOpacity;
+      gl_FragColor = vec4(uColor, alpha);
+    }
+  `
+});
+
+const godRayGroup = new THREE.Group();
+scene.add(godRayGroup);
+[
+  [-24, 18, -110, 32, 92, -0.44, 0.12],
+  [-8, 19, -86, 28, 84, -0.42, -0.04],
+  [9, 17, -74, 26, 78, -0.40, -0.16],
+  [24, 16, -68, 22, 74, -0.38, -0.22],
+  [-12, 15, -48, 20, 62, -0.40, 0.08],
+  [6, 14, -36, 18, 54, -0.38, -0.20],
+  [-1, 12, -20, 14, 40, -0.36, 0.04]
+].forEach(([rx, ry, rz, rw, rh, rotZ, rotY]) => {
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(rw, rh), godRayMat);
+  m.position.set(rx, ry, rz);
+  m.rotation.z = rotZ;
+  m.rotation.y = rotY;
+  godRayGroup.add(m);
+});
+
+// ============================================================================
+// 4. LIGHTING SYSTEM (Silvery Lunar Key + Emerald Bounce + Restrained Warm Accents)
+// ============================================================================
+const hemiLight = new THREE.HemisphereLight(
+  THEME_PALETTES[activeTheme].hemiSky,
+  THEME_PALETTES[activeTheme].hemiGround,
+  THEME_PALETTES[activeTheme].hemiIntensity
+);
+scene.add(hemiLight);
+
+const MOON_LIGHT_POS_DARK = new THREE.Vector3(-14, 24, -22);
+const MOON_LIGHT_POS_MIST = new THREE.Vector3(-22, 11.2, -9.5); // Low grazing alpine morning sun casting dramatic soft shadows!
+
+const moonLight = new THREE.DirectionalLight(
+  THEME_PALETTES[activeTheme].moonLightColor,
+  THEME_PALETTES[activeTheme].moonLightIntensity
+);
+moonLight.position.copy(activeTheme === 'light' ? MOON_LIGHT_POS_MIST : MOON_LIGHT_POS_DARK);
+moonLight.castShadow = true;
+const shadowRes = IS_MOBILE ? 1024 : 2048;
+moonLight.shadow.mapSize.set(shadowRes, shadowRes);
+moonLight.shadow.radius = 4.0;
+moonLight.shadow.camera.near = 2;
+moonLight.shadow.camera.far = 75;
+moonLight.shadow.camera.left = -22;
+moonLight.shadow.camera.right = 22;
+moonLight.shadow.camera.top = 22;
+moonLight.shadow.camera.bottom = -22;
+moonLight.shadow.bias = -0.00045;
+moonLight.shadow.normalBias = 0.03;
+scene.add(moonLight);
+
+const rimLight = new THREE.DirectionalLight(
+  THEME_PALETTES[activeTheme].rimColor,
+  THEME_PALETTES[activeTheme].rimIntensity
+);
+rimLight.position.set(16, 12, 14);
+scene.add(rimLight);
+
+// ============================================================================
+// 5. SHARED ARCHITECTURAL, NATURE & VOLUMETRIC MATERIALS
+// ============================================================================
+const streetCobbleMat = new THREE.MeshStandardMaterial({
+  color: THEME_PALETTES[activeTheme].cobbleTint.clone(),
+  map: streetCobblePBR.map,
+  roughnessMap: streetCobblePBR.roughnessMap,
+  normalMap: streetCobblePBR.normalMap,
+  normalScale: new THREE.Vector2(0.38, 0.38),
+  roughness: 0.44,
+  metalness: 0.12,
+  envMapIntensity: 1.02
+});
+
+const boulevardCobbleMat = new THREE.MeshStandardMaterial({
+  color: activeTheme === 'light' ? THEME_PALETTES.light.cobbleTint.clone() : new THREE.Color('#3b4e5e'),
+  map: boulevardCobblePBR.map,
+  roughnessMap: boulevardCobblePBR.roughnessMap,
+  normalMap: boulevardCobblePBR.normalMap,
+  normalScale: new THREE.Vector2(0.36, 0.36),
+  roughness: 0.44,
+  metalness: 0.12,
+  envMapIntensity: 0.56
+});
+
+const stoneMat = new THREE.MeshStandardMaterial({
+  color: THEME_PALETTES[activeTheme].stoneTint.clone(),
+  map: stonePBR.map,
+  roughnessMap: stonePBR.roughnessMap,
+  normalMap: stonePBR.normalMap,
+  normalScale: new THREE.Vector2(0.40, 0.40),
+  roughness: 0.78,
+  metalness: 0.05,
+  envMapIntensity: 0.72
+});
+
+const titaniumMat = new THREE.MeshStandardMaterial({
+  color: 0x3b4852,
+  roughnessMap: brushedMetalTex,
+  roughness: 0.32,
+  metalness: 0.86,
+  envMapIntensity: 1.32
+});
+
+const darkMonolithMat = new THREE.MeshStandardMaterial({
+  color: 0x162228,
+  roughness: 0.42,
+  metalness: 0.34,
+  envMapIntensity: 1.0
+});
+
+const brushedBrassMat = new THREE.MeshStandardMaterial({
+  color: 0xd9a857,
+  roughnessMap: brushedMetalTex,
+  roughness: 0.30,
+  metalness: 0.90,
+  envMapIntensity: 1.4
+});
+
+const agedBronzeMat = new THREE.MeshStandardMaterial({
+  color: 0x453b31,
+  roughnessMap: brushedMetalTex,
+  roughness: 0.44,
+  metalness: 0.78,
+  envMapIntensity: 1.05
+});
+
+const forgedIronMat = new THREE.MeshStandardMaterial({
+  color: 0x181c20,
+  roughness: 0.54,
+  metalness: 0.78
+});
+
+const rubberMat = new THREE.MeshStandardMaterial({
+  color: 0x0e1014,
+  roughness: 0.88,
+  metalness: 0.08
+});
+
+// Lush Emerald Nature Materials (Evergreen Pines, Ferns, Hanging Ivy, Moss!)
+const barkMat = new THREE.MeshStandardMaterial({ color: 0x26211c, roughness: 0.92, metalness: 0.02 });
+const pineDarkMat = new THREE.MeshStandardMaterial({ color: 0x11362a, roughness: 0.82, metalness: 0.04, envMapIntensity: 0.6 });
+const pineMidMat = new THREE.MeshStandardMaterial({ color: 0x1b4d3b, roughness: 0.78, metalness: 0.04, envMapIntensity: 0.65 });
+const pineBrightMat = new THREE.MeshStandardMaterial({ color: 0x26654c, roughness: 0.74, metalness: 0.05, envMapIntensity: 0.72 });
+const ivyMat = new THREE.MeshStandardMaterial({ color: 0x1d5840, roughness: 0.68, metalness: 0.06, envMapIntensity: 0.85, side: THREE.DoubleSide });
+const mossMat = new THREE.MeshStandardMaterial({ color: 0x21593f, roughness: 0.88, metalness: 0.02 });
+
+function createVolumetricBeamMaterial(hexColor, opacity = 0.14) {
+  return new THREE.ShaderMaterial({
+    uniforms: {
+      uColor: { value: new THREE.Color(hexColor) },
+      uOpacity: { value: opacity }
+    },
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    side: THREE.FrontSide,
+    vertexShader: /* glsl */ `
+      varying vec2 vUv;
+      varying vec3 vNormalView;
+      varying vec3 vViewPos;
+      void main() {
+        vUv = uv;
+        vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
+        vViewPos = -mvPos.xyz;
+        vNormalView = normalize(normalMatrix * normal);
+        gl_Position = projectionMatrix * mvPos;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform vec3 uColor;
+      uniform float uOpacity;
+      varying vec2 vUv;
+      varying vec3 vNormalView;
+      varying vec3 vViewPos;
+      void main() {
+        float facing = abs(dot(normalize(vNormalView), normalize(vViewPos)));
+        float edgeSoft = pow(facing, 2.5);
+        float lenFade = smoothstep(0.0, 0.62, vUv.y) * smoothstep(1.0, 0.88, vUv.y);
+        gl_FragColor = vec4(uColor, edgeSoft * lenFade * uOpacity);
+      }
+    `
+  });
+}
+
+const swayingFoliage = [];
+
+// Async Nano Banana Photorealistic PBR Map Upgrades (seamlessly enhance instant procedural base maps!)
+const texLoader = new THREE.TextureLoader();
+function loadRepeatTex(url, isColor, repeatX, repeatY, flipY = true) {
+  return new Promise((resolve, reject) => {
+    texLoader.load(
+      url,
+      (t) => {
+        t.wrapS = t.wrapT = THREE.RepeatWrapping;
+        t.flipY = flipY;
+        if (repeatX !== null) t.repeat.set(repeatX, repeatY);
+        t.anisotropy = maxAniso;
+        if (isColor) t.colorSpace = THREE.SRGBColorSpace;
+        t.needsUpdate = true;
+        resolve(t);
+      },
+      undefined,
+      reject
+    );
+  });
+}
+
+// Stream Nano Banana mossy stone masonry & wet mossy paver PBR maps onto terrace, viaduct & Side Street!
+Promise.all([
+  loadRepeatTex('assets/classics-v2/tex/solstice_moss_pavers.webp', true, 7, 6.5),
+  loadRepeatTex('assets/classics-v2/tex/solstice_moss_pavers-n.webp', false, 7, 6.5),
+  loadRepeatTex('assets/classics-v2/tex/solstice_moss_pavers-r.webp', false, 7, 6.5)
+]).then(([m, n, r]) => {
+  streetCobbleMat.map = m;
+  streetCobbleMat.normalMap = n;
+  streetCobbleMat.roughnessMap = r;
+  streetCobbleMat.normalScale.set(0.62, 0.62);
+  streetCobbleMat.roughness = 0.42;
+  streetCobbleMat.needsUpdate = true;
+
+  // Clone cleanly for highway-scale scrolling viaduct cobbles (2.2x finer repeat!)
+  const bm = m.clone(); bm.repeat.set(7.0, 62); bm.needsUpdate = true;
+  const bn = n.clone(); bn.repeat.set(7.0, 62); bn.needsUpdate = true;
+  const br = r.clone(); br.repeat.set(7.0, 62); br.needsUpdate = true;
+  boulevardCobbleMat.map = bm;
+  boulevardCobbleMat.normalMap = bn;
+  boulevardCobbleMat.roughnessMap = br;
+  boulevardCobbleMat.normalScale.set(0.58, 0.58);
+  boulevardCobbleMat.needsUpdate = true;
+  boulevardCobblePBR.map = bm;
+  boulevardCobblePBR.normalMap = bn;
+  boulevardCobblePBR.roughnessMap = br;
+
+  // Tailored bridge-scale flagstone mortar texture for the sweeping curved cliffside viaduct deck!
+  const vm = m.clone(); vm.repeat.set(2.2, 3.2); vm.needsUpdate = true;
+  const vn = n.clone(); vn.repeat.set(2.2, 3.2); vn.needsUpdate = true;
+  const vr = r.clone(); vr.repeat.set(2.2, 3.2); vr.needsUpdate = true;
+  viaductDeckMat.map = vm;
+  viaductDeckMat.normalMap = vn;
+  viaductDeckMat.roughnessMap = vr;
+  viaductDeckMat.normalScale.set(0.68, 0.68);
+  viaductDeckMat.roughness = 0.46;
+  viaductDeckMat.needsUpdate = true;
+}).catch(() => {});
+
+const viaductDeckMat = streetCobbleMat.clone();
+const pilasterStoneMat = stoneMat.clone();
+
+Promise.all([
+  loadRepeatTex('assets/temple-v2/tex/mossy_stone_trim.webp', true, 2.2, 1.8),
+  loadRepeatTex('assets/temple-v2/tex/mossy_stone_trim-n.webp', false, 2.2, 1.8),
+  loadRepeatTex('assets/temple-v2/tex/mossy_stone_trim-r.webp', false, 2.2, 1.8)
+]).then(([m, n, r]) => {
+  stoneMat.map = m;
+  stoneMat.normalMap = n;
+  stoneMat.roughnessMap = r;
+  stoneMat.normalScale.set(0.75, 0.75);
+  stoneMat.roughness = 0.84;
+  stoneMat.needsUpdate = true;
+
+  // Unstretched vertical ashlar UV repeat for tall corner pilasters!
+  const pm = m.clone(); pm.repeat.set(0.55, 2.4); pm.needsUpdate = true;
+  const pn = n.clone(); pn.repeat.set(0.55, 2.4); pn.needsUpdate = true;
+  const pr = r.clone(); pr.repeat.set(0.55, 2.4); pr.needsUpdate = true;
+  pilasterStoneMat.map = pm;
+  pilasterStoneMat.normalMap = pn;
+  pilasterStoneMat.roughnessMap = pr;
+  pilasterStoneMat.normalScale.set(0.75, 0.75);
+  pilasterStoneMat.roughness = 0.84;
+  pilasterStoneMat.needsUpdate = true;
+}).catch(() => {});
+
+// ============================================================================
+// 6. EXPANDING RAINDROP RIPPLE PUDDLE SHADER + MOONLIT VALLEY LAKE SHADER
+// ============================================================================
+const puddleUniforms = {
+  uTime: { value: 0 },
+  uDeepColor: { value: THEME_PALETTES[activeTheme].puddleDeep.clone() },
+  uSkyColor: { value: THEME_PALETTES[activeTheme].puddleSky.clone() },
+  uMoonColor: { value: THEME_PALETTES[activeTheme].puddleMoon.clone() }
+};
+
+function createRainPuddleMaterial() {
+  return new THREE.ShaderMaterial({
+    uniforms: puddleUniforms,
+    transparent: true,
+    depthWrite: false,
     polygonOffset: true,
-    polygonOffsetFactor: -2,
-    polygonOffsetUnits: -2
-  });
-  const poolGeo = new THREE.PlaneGeometry(4.4, 5.6);
-  poolGeo.rotateX(-Math.PI / 2);
-  for (const side of [-1, 1]) {
-    const p = new THREE.Mesh(poolGeo, poolMat);
-    p.position.set(side * 6.3, 0.024, side < 0 ? -6.0 : 2.0);
-    p.renderOrder = 1;
-    tpl.add(p);
-  }
+    polygonOffsetFactor: -1,
+    polygonOffsetUnits: -1,
+    vertexShader: /* glsl */ `
+      varying vec3 vWorldPos;
+      varying vec2 vUv;
+      void main() {
+        vUv = uv;
+        vec4 wp = modelMatrix * vec4(position, 1.0);
+        vWorldPos = wp.xyz;
+        gl_Position = projectionMatrix * viewMatrix * wp;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform float uTime;
+      uniform vec3 uDeepColor;
+      uniform vec3 uSkyColor;
+      uniform vec3 uMoonColor;
+      varying vec3 vWorldPos;
+      varying vec2 vUv;
 
-  return tpl;
+      float hash21(vec2 p) {
+        p = fract(p * vec2(123.34, 456.21));
+        p += dot(p, p + 45.32);
+        return fract(p.x * p.y);
+      }
+
+      vec2 rainRipples(vec2 p, float t) {
+        vec2 cell = floor(p);
+        vec2 f = fract(p);
+        vec2 grad = vec2(0.0);
+        for (int y = -1; y <= 1; y++) {
+          for (int x = -1; x <= 1; x++) {
+            vec2 o = vec2(float(x), float(y));
+            vec2 id = cell + o;
+            float h = hash21(id);
+            float phase = fract(t * (0.52 + h * 0.42) + h * 7.13);
+            vec2 center = o + vec2(0.2 + 0.6 * hash21(id + 13.7), 0.2 + 0.6 * hash21(id + 29.3));
+            vec2 d = f - center;
+            float dist = length(d);
+            float rad = phase * 0.72;
+            float ring = exp(-pow((dist - rad) * 16.0, 2.0)) * (1.0 - phase) * (1.0 - phase);
+            float wave = sin((dist - rad) * 32.0) * ring;
+            grad += (d / max(0.001, dist)) * wave;
+          }
+        }
+        return grad;
+      }
+
+      void main() {
+        vec2 c = vUv * 2.0 - 1.0;
+        float ang = atan(c.y, c.x);
+        float wobble = 0.14 * sin(ang * 3.0 + 0.8) + 0.08 * cos(ang * 5.0 - 1.4);
+        float mask = 1.0 - smoothstep(0.60, 0.98, length(c) + wobble);
+        if (mask < 0.01) discard;
+
+        vec2 p = vWorldPos.xz;
+        vec2 rip = rainRipples(p * 1.15, uTime) + rainRipples(p * 1.95 + 11.4, uTime * 1.18) * 0.55;
+        vec3 N = normalize(vec3(rip.x * 0.24, 1.0, rip.y * 0.24));
+        vec3 V = normalize(cameraPosition - vWorldPos);
+        float fresnel = pow(1.0 - max(0.0, dot(N, V)), 2.8);
+
+        vec3 col = mix(uDeepColor, uSkyColor, 0.34 + fresnel * 0.62);
+
+        // Luminous silver-cyan moon reflection shimmering across puddle
+        vec3 L = normalize(vec3(-0.18, 0.65, -0.74));
+        float spec = pow(max(0.0, dot(N, normalize(L + V))), 44.0);
+        col += uMoonColor * (spec * 0.65 + length(rip) * 0.24);
+
+        // Warm DeLorean headlight & taillight glimmer
+        float carRefl = exp(-pow((p.x + 1.2) * 0.36, 2.0)) * exp(-pow((p.y + 1.4) * 0.32, 2.0));
+        col += vec3(0.96, 0.82, 0.62) * carRefl * 0.34;
+
+        gl_FragColor = vec4(col, mask * (0.62 + fresnel * 0.28));
+      }
+    `
+  });
 }
 
-function buildIndustrialCausewayTemplates(variant = 'reactor') {
-  const isReactor = variant === 'reactor';
-  const catwalkY = isReactor ? 4.35 : 3.90;
-  const hazTex = createHazardChevronTexture();
+// ============================================================================
+// 7. VAST INFINITE OPEN-WORLD LANDSCAPE (SHARED BY OVERLOOK, SIDE STREET & DRIVE!)
+// ============================================================================
+const vistaGroup = new THREE.Group();
+scene.add(vistaGroup);
 
-  const steelMat = new THREE.MeshStandardMaterial({
-    color: isReactor ? 0x263536 : 0x2c343c,
-    roughness: 0.62,
-    metalness: 0.58,
-    envMapIntensity: 0.60
-  });
-  const pipeMat = new THREE.MeshStandardMaterial({
-    color: isReactor ? 0x364a48 : 0x3e4950,
-    roughness: 0.52,
-    metalness: 0.66,
-    envMapIntensity: 0.68
-  });
-  const catwalkMat = new THREE.MeshStandardMaterial({
-    color: 0x333c42,
-    roughness: 0.68,
-    metalness: 0.52,
-    envMapIntensity: 0.52
-  });
-  const hazardMat = new THREE.MeshStandardMaterial({
-    map: hazTex,
-    roughness: 0.58,
-    metalness: 0.24,
-    envMapIntensity: 0.45
-  });
-  const conduitMat = new THREE.MeshStandardMaterial({
-    color: 0x1a2024,
-    roughness: 0.64,
-    metalness: 0.42,
-    envMapIntensity: 0.45
-  });
-  const beaconMat = new THREE.MeshBasicMaterial({
-    color: neonColor(isReactor ? '#38ffbe' : '#ffaa38', 1.32)
-  });
-
-  attachWeatheredPBRAndGIShader(steelMat, {
-    texUniform: nanoBanana.getUniform('steel'),
-    giUniforms: giSystem.uniforms,
-    scale: 0.34,
-    albedoBlend: 0.44,
-    sobelStrength: 0.50,
-    grimeStrength: 0.36,
-    wetSheen: 0.14,
-    giScale: 1.24,
-    useLocalTriplanar: true,
-    sampleWorldGI: true,
-    tag: `${variant}-ibeam-steel`
-  });
-  attachWeatheredPBRAndGIShader(pipeMat, {
-    texUniform: nanoBanana.getUniform('steel'),
-    giUniforms: giSystem.uniforms,
-    scale: 0.40,
-    albedoBlend: 0.38,
-    sobelStrength: 0.44,
-    grimeStrength: 0.30,
-    wetSheen: 0.16,
-    giScale: 1.28,
-    useLocalTriplanar: true,
-    sampleWorldGI: true,
-    tag: `${variant}-pipe-steel`
-  });
-  attachWeatheredPBRAndGIShader(catwalkMat, {
-    texUniform: nanoBanana.getUniform('steel'),
-    giUniforms: giSystem.uniforms,
-    scale: 0.48,
-    albedoBlend: 0.40,
-    sobelStrength: 0.42,
-    grimeStrength: 0.32,
-    wetSheen: 0.12,
-    giScale: 1.20,
-    useLocalTriplanar: true,
-    sampleWorldGI: true,
-    tag: `${variant}-catwalk-steel`
-  });
-
-  function buildTile(hasOverheadCross) {
-    const tpl = new THREE.Group();
-    const steelGeos = [];
-    const pipeGeos = [];
-    const catGeos = [];
-    const bollardGeos = [];
-    const conduitGeos = [];
-    const lampGeos = [];
-
-    for (const side of [-1, 1]) {
-      // 1. Structural Flanged I-Beam Columns & Diagonal X-Bracing Bays (z = -8, 0, +8)
-      const colX = side * 9.75;
-      for (const cz of [-7.85, 0.0]) {
-        // I-beam web + twin outer/inner flange plates (y = 0..8.6m)
-        const web = new THREE.BoxGeometry(0.36, 8.6, 0.10);
-        web.translate(colX, 4.3, cz);
-        steelGeos.push(web);
-        for (const fx of [-0.18, 0.18]) {
-          const fl = new THREE.BoxGeometry(0.08, 8.6, 0.34);
-          fl.translate(colX + fx, 4.3, cz);
-          steelGeos.push(fl);
-        }
-        // Gusset base pedestal
-        const base = new THREE.BoxGeometry(0.58, 0.45, 0.58);
-        base.translate(colX, 0.225, cz);
-        steelGeos.push(base);
+// 7A. Shimmering Moonlit Valley Lake far below in the canyon (y = -13m)
+const valleyLakeUniforms = {
+  uTime: { value: 0 },
+  uDeep: { value: new THREE.Color('#091923') },
+  uMoonGlint: { value: new THREE.Color('#b6eaf5') }
+};
+const valleyLake = new THREE.Mesh(
+  new THREE.PlaneGeometry(340, 260),
+  new THREE.ShaderMaterial({
+    uniforms: valleyLakeUniforms,
+    vertexShader: /* glsl */ `
+      varying vec3 vWorldPos;
+      void main() {
+        vec4 wp = modelMatrix * vec4(position, 1.0);
+        vWorldPos = wp.xyz;
+        gl_Position = projectionMatrix * viewMatrix * wp;
       }
-
-      // Diagonal structural steel X-bracing between bay stanchions (y = 1.6..7.6m)
-      for (const [zA, zB] of [[-7.85, 0.0], [0.0, 7.85]]) {
-        const d1 = makeStrutGeometry(THREE, colX, 4.6, zA, colX, 7.9, zB, 0.048, 0.048, 5);
-        const d2 = makeStrutGeometry(THREE, colX, 7.9, zA, colX, 4.6, zB, 0.048, 0.048, 5);
-        if (d1) steelGeos.push(d1);
-        if (d2) steelGeos.push(d2);
-        // Horizontal longitudinal top tie-beam
-        const topTie = new THREE.BoxGeometry(0.24, 0.28, 7.85);
-        topTie.translate(colX, 8.2, (zA + zB) * 0.5);
-        steelGeos.push(topTie);
+    `,
+    fragmentShader: /* glsl */ `
+      uniform float uTime;
+      uniform vec3 uDeep;
+      uniform vec3 uMoonGlint;
+      varying vec3 vWorldPos;
+      void main() {
+        vec2 p = vWorldPos.xz;
+        float w = sin(p.x * 0.35 + uTime * 0.8) * cos(p.y * 0.28 - uTime * 0.6);
+        // Long silver-teal moon reflection path stretching across the misty canyon lake!
+        float moonTrack = exp(-pow((p.x + 12.0 + w * 2.5) * 0.055, 2.0)) * smoothstep(-10.0, -90.0, p.y);
+        float shimmer = 0.55 + 0.45 * sin(p.y * 1.4 - uTime * 2.2 + p.x * 0.5);
+        vec3 col = mix(uDeep, vec3(0.14, 0.30, 0.38), smoothstep(-20.0, -140.0, p.y));
+        col += uMoonGlint * moonTrack * shimmer * 0.58;
+        gl_FragColor = vec4(col, 1.0);
       }
+    `
+  })
+);
+valleyLake.rotation.x = -Math.PI * 0.5;
+valleyLake.position.set(0, -13.5, -110);
+vistaGroup.add(valleyLake);
 
-      // 2. Layered Industrial Steel Pipe Bundles (3 parallel pressure conduits + bolted flange rings!)
-      const pipeSpecs = [
-        { x: side * 9.40, y: 1.72, r: 0.24 },
-        { x: side * 9.52, y: 2.38, r: 0.165 },
-        { x: side * 9.56, y: 2.88, r: 0.115 }
-      ];
-      for (const ps of pipeSpecs) {
-        const p = new THREE.CylinderGeometry(ps.r, ps.r, 15.94, 9);
-        p.rotateX(Math.PI / 2);
-        p.translate(ps.x, ps.y, 0);
-        pipeGeos.push(p);
+// 7B. 4 Layered Multi-Ridge Glacial Alpine Mountain Ranges (Hyrule / Pacific Northwest Horizon Panorama!)
+const alpineRangeUniforms = {
+  uMistColor: { value: THEME_PALETTES[activeTheme].fog.clone() },
+  uMoonDir: { value: MOON_POS.clone().normalize() },
+  uRimColor: { value: new THREE.Color('#86d2de') },
+  uMistRimColor: { value: new THREE.Color('#f7dfb4') },
+  uThemeBlend: { value: themeBlend }
+};
 
-        // Bolted circular pipe flange collars every 4m
-        for (const fz of [-6.0, -2.0, 2.0, 6.0]) {
-          const flange = new THREE.CylinderGeometry(ps.r + 0.065, ps.r + 0.065, 0.12, 9);
-          flange.rotateX(Math.PI / 2);
-          flange.translate(ps.x, ps.y, fz);
-          steelGeos.push(flange);
-        }
-      }
-      // Industrial handwheel pressure valve on lower main conduit
-      const valveStem = new THREE.CylinderGeometry(0.032, 0.032, 0.34, 6);
-      valveStem.rotateZ(Math.PI / 2);
-      valveStem.translate(side * 9.08, 1.72, 2.0);
-      steelGeos.push(valveStem);
-      const valveWheel = new THREE.TorusGeometry(0.18, 0.025, 6, 10);
-      valveWheel.rotateY(Math.PI / 2);
-      valveWheel.translate(side * 8.92, 1.72, 2.0);
-      steelGeos.push(valveWheel);
-
-      // 3. Elevated Cantilevered Maintenance Catwalks with Knee-Braces & Twin Tubular Handrails
-      const cwX = side * 9.12;
-      // Catwalk grated deck & toe kickplate (15.94m avoids tile seam coplanar z-fighting)
-      const deck = new THREE.BoxGeometry(1.16, 0.12, 15.94);
-      deck.translate(cwX, catwalkY, 0);
-      catGeos.push(deck);
-      const kick = new THREE.BoxGeometry(0.06, 0.18, 15.94);
-      kick.translate(side * 8.58, catwalkY + 0.14, 0);
-      catGeos.push(kick);
-
-      // Angled triangular steel knee-braces supporting catwalk every 4m
-      for (const kz of [-6.0, -2.0, 2.0, 6.0]) {
-        const brace = makeStrutGeometry(THREE, side * 9.70, catwalkY - 1.05, kz, side * 8.64, catwalkY - 0.04, kz, 0.045, 0.045, 5);
-        if (brace) steelGeos.push(brace);
-      }
-
-      // Twin continuous tubular safety handrails + vertical stanchion posts every 2m
-      for (const ry of [catwalkY + 0.56, catwalkY + 1.06]) {
-        const rail = new THREE.CylinderGeometry(0.028, 0.028, 15.94, 6);
-        rail.rotateX(Math.PI / 2);
-        rail.translate(side * 8.60, ry, 0);
-        catGeos.push(rail);
-      }
-      for (let pz = -7.0; pz <= 7.01; pz += 2.0) {
-        const post = new THREE.CylinderGeometry(0.03, 0.032, 1.12, 6);
-        post.translate(side * 8.60, catwalkY + 0.56, pz);
-        catGeos.push(post);
-      }
-
-      // Under-catwalk industrial work-lamp marker
-      const lamp = new THREE.BoxGeometry(0.18, 0.09, 0.52);
-      lamp.translate(side * 8.78, catwalkY - 0.10, -2.0);
-      lampGeos.push(lamp);
-
-      // 4. Yellow/Black Hazard-Striped Safety Bollards along both highway shoulders (every 4m, clear of shoulder rails!)
-      for (const bz of [-6.0, -2.0, 2.0, 6.0]) {
-        const basePlate = new THREE.BoxGeometry(0.36, 0.05, 0.36);
-        basePlate.translate(side * 8.96, 0.025, bz);
-        steelGeos.push(basePlate);
-
-        const body = new THREE.CylinderGeometry(0.125, 0.135, 0.98, 10);
-        body.translate(side * 8.96, 0.52, bz);
-        bollardGeos.push(body);
-
-        const dome = new THREE.SphereGeometry(0.125, 8, 6, 0, Math.PI * 2, 0, Math.PI * 0.5);
-        dome.translate(side * 8.96, 1.01, bz);
-        steelGeos.push(dome);
-      }
-
-      // 5. Longitudinal Sagging Overhead Power Conduits draped seamlessly across 16m bays
-      for (const [cxOff, cyTop, sag] of [[0.78, 7.95, 0.58], [1.22, 7.62, 0.72]]) {
-        const pts = [];
-        for (let s = 0; s <= 10; s++) {
-          const z = -8.0 + (s / 10) * 16.0;
-          const u = Math.abs(z) / 8.0; // 0 at z=0 pole bracket, 1 at tile seam z=+-8
-          const y = cyTop - sag * (2.0 * u - u * u);
-          pts.push(new THREE.Vector3(side * (9.75 - cxOff), y, z));
-        }
-        conduitGeos.push(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 12, 0.044, 5, false));
-      }
-      // Outrigger insulator arm holding longitudinal overhead conduits at z = 0
-      const arm = new THREE.BoxGeometry(1.45, 0.12, 0.14);
-      arm.translate(side * 9.02, 7.95, 0);
-      steelGeos.push(arm);
-    }
-
-    // 6. Alternating Overhead Industrial I-Beam Bridge & Cross-Road Sagging Power Conduits (every 32m!)
-    if (hasOverheadCross) {
-      // Overhead steel truss beam spanning x in [-9.8, +9.8] at y = 8.4..9.15m
-      for (const cy of [8.45, 9.15]) {
-        const chord = new THREE.BoxGeometry(19.8, 0.16, 0.22);
-        chord.translate(0, cy, 0);
-        steelGeos.push(chord);
-      }
-      for (let x = -9.0; x < 8.9; x += 1.8) {
-        const d1 = makeStrutGeometry(THREE, x, 8.45, 0, x + 1.8, 9.15, 0, 0.042, 0.042, 5);
-        const d2 = makeStrutGeometry(THREE, x + 1.8, 8.45, 0, x, 9.15, 0, 0.042, 0.042, 5);
-        if (d1) steelGeos.push(d1);
-        if (d2) steelGeos.push(d2);
-      }
-      // Twin heavy armored sagging power conduits arcing across the expressway!
-      for (const [zOff, sagY] of [[-1.6, 0.95], [1.6, 1.25]]) {
-        const crossCurve = new THREE.CatmullRomCurve3([
-          new THREE.Vector3(-9.4, 8.25, zOff),
-          new THREE.Vector3(-4.5, 8.25 - sagY * 0.72, zOff),
-          new THREE.Vector3(0.0,  8.25 - sagY, zOff),
-          new THREE.Vector3(4.5,  8.25 - sagY * 0.72, zOff),
-          new THREE.Vector3(9.4,  8.25, zOff)
-        ]);
-        conduitGeos.push(new THREE.TubeGeometry(crossCurve, 14, 0.052, 5, false));
-      }
-    }
-
-    const steelMesh = new THREE.Mesh(mergeSimpleGeometries(THREE, steelGeos), steelMat);
-    steelMesh.castShadow = true;
-    steelMesh.receiveShadow = true;
-    tpl.add(steelMesh);
-
-    const pipeMesh = new THREE.Mesh(mergeSimpleGeometries(THREE, pipeGeos), pipeMat);
-    pipeMesh.castShadow = true;
-    pipeMesh.receiveShadow = true;
-    tpl.add(pipeMesh);
-
-    const catMesh = new THREE.Mesh(mergeSimpleGeometries(THREE, catGeos), catwalkMat);
-    catMesh.castShadow = true;
-    catMesh.receiveShadow = true;
-    tpl.add(catMesh);
-
-    const bollardMesh = new THREE.Mesh(mergeSimpleGeometries(THREE, bollardGeos), hazardMat);
-    bollardMesh.castShadow = true;
-    bollardMesh.receiveShadow = true;
-    tpl.add(bollardMesh);
-
-    const conduitMesh = new THREE.Mesh(mergeSimpleGeometries(THREE, conduitGeos), conduitMat);
-    conduitMesh.castShadow = true;
-    conduitMesh.receiveShadow = false;
-    tpl.add(conduitMesh);
-
-    tpl.add(new THREE.Mesh(mergeSimpleGeometries(THREE, lampGeos), beaconMat));
-    return tpl;
+function smoothFbm(x, z, seed) {
+  // Domain-warped smooth multi-octave glacial mountain massif (ZERO sharp geometric triangle spikes!)
+  const wx = x + 0.55 * Math.sin(z * 0.72 + seed * 1.1) + 0.28 * Math.cos(x * 0.54 - seed * 0.7);
+  const wz = z + 0.45 * Math.cos(x * 0.66 - seed * 0.9);
+  let sum = 0, amp = 0.52, freq = 1.0;
+  for (let o = 0; o < 5; o++) {
+    const s = seed * 1.43 + o * 17.7;
+    const waveA = Math.sin(wx * freq + s) * Math.cos(wz * freq * 0.82 - s * 0.55);
+    const waveB = Math.sin((wx * 0.78 + wz * 0.62) * freq * 1.37 + s * 1.7);
+    const smoothBand = 0.5 + 0.5 * (waveA * 0.62 + waveB * 0.38);
+    // Gentle rounded glacial ridge crest (soft power curve — never a razor needle cone!)
+    const roundedRidge = Math.pow(smoothBand, 1.35) * 0.72 + (1.0 - Math.pow(Math.abs(waveA), 1.45)) * 0.28;
+    sum += roundedRidge * amp;
+    freq *= 1.96;
+    amp *= 0.46;
   }
-
-  return {
-    standard: buildTile(false),
-    withCross: buildTile(true)
-  };
+  return sum;
 }
 
-const outrunRoadsideTemplate = buildOutrunRoadsideTemplate();
-const reactorRoadsideTemplates = buildIndustrialCausewayTemplates('reactor');
-const midgarRoadsideTemplates = buildIndustrialCausewayTemplates('midgar');
-
-// highwayProps alias for backwards compatibility
-const highwayProps = activeEnvPropGroups;
-
-// Sequentially preload all 6 road environment packages in background (v2 Blender GLBs for 0/3/4, legacy GLBs for 1/2/5)
-(async () => {
-  for (const m of ROAD_MODES) {
-    const world = roadWorlds[m.index];
-    if (world?.usesV2Segments) {
-      const ok = await world.ensureAssetsLoaded();
-      if (currentRoadMode === m.index && ok) {
-        spawnEnvPropsForMode(m.index);
-      }
-    } else {
-      const template = await loadModelTemplate(m.modelPath);
-      if (currentRoadMode === m.index && template) {
-        spawnEnvPropsForMode(m.index);
-      }
-    }
-  }
-})();
-
-// Scrolling Outrun Wireframe Canyon / Mountains flanking the highway
-function createTerrainChunk(zOffset) {
-  const width = 220;
-  const length = 140;
-  const segW = 44;
-  const segL = 28;
-
-  const geo = new THREE.PlaneGeometry(width, length, segW, segL);
-  geo.rotateX(-Math.PI / 2);
-
+function buildAlpineRange(zPos, width, depth, maxH, baseHex, peakHex, mistStrength, seed, yBase = -15.8) {
+  const segsX = IS_MOBILE ? 104 : 180;
+  const segsZ = IS_MOBILE ? 20 : 32;
+  const geo = new THREE.PlaneGeometry(width, depth, segsX, segsZ);
+  geo.rotateX(-Math.PI * 0.5);
   const pos = geo.attributes.position;
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i);
     const z = pos.getZ(i);
-    const distFromRoad = Math.abs(x) - (ROAD_WIDTH / 2 + 2.5);
-
-    if (distFromRoad > 0) {
-      // Smoothly rise into synthwave mountains on both sides of the highway
-      const factor = Math.min(distFromRoad / 42, 1.8);
-      const wave1 = Math.sin(x * 0.08) * Math.cos(z * 0.089) * 8.5;
-      const wave2 = Math.sin(x * 0.19 + z * 0.13) * 3.8;
-      const ridge = Math.pow(factor, 1.55) * 16 + Math.abs(wave1 + wave2) * factor;
-      pos.setY(i, ridge);
-    } else {
-      pos.setY(i, -0.15);
-    }
+    const nx = x / (width * 0.5);
+    const nz = Math.max(0, 1.0 - Math.abs(z) / (depth * 0.5));
+    // Broad glacial valley saddle directly framing the full moon, god rays & curved stone viaduct!
+    const valleyNotch = 1.0 - 0.58 * Math.exp(-Math.pow((nx + 0.06) * 2.55, 2.0));
+    // Natural rolling mountain massifs rising symmetrically toward both canyon flanks without solitary needle cones
+    const flankLift = 0.44 + 0.56 * Math.sin(Math.min(1.0, Math.abs(nx)) * Math.PI * 0.68);
+    const massif = smoothFbm(x * 0.017, z * 0.024, seed);
+    const detail = smoothFbm(x * 0.044, z * 0.048, seed + 13.5) * 0.18;
+    const edgeTaper = Math.pow(nz, 0.78);
+    const h = Math.max(0, (massif * 0.88 + detail) * maxH * valleyNotch * flankLift * edgeTaper);
+    pos.setY(i, yBase + h);
   }
   geo.computeVertexNormals();
 
-  const chunkGroup = new THREE.Group();
-
-  const solidMat = new THREE.MeshStandardMaterial({
-    color: 0x060212,
-    roughness: 0.85,
-    metalness: 0.2,
-    polygonOffset: true,
-    polygonOffsetFactor: 1,
-    polygonOffsetUnits: 1
-  });
-  attachWeatheredPBRAndGIShader(solidMat, {
-    texUniform: nanoBanana.getUniform('rock'),
-    giUniforms: null,
-    scale: 0.085,
-    albedoBlend: 0.48,
-    sobelStrength: 0.44,
-    grimeStrength: 0.16,
-    wetSheen: 0.0,
-    giScale: 0.0,
-    useLocalTriplanar: true,
-    sampleWorldGI: false,
-    tag: 'terrain-rock'
-  });
-  const solidMesh = new THREE.Mesh(geo, solidMat);
-  chunkGroup.add(solidMesh);
-
-  const wireMat = new THREE.MeshBasicMaterial({
-    color: 0x9d00ff,
-    wireframe: true,
-    transparent: true,
-    opacity: 0.42
-  });
-  const wireMesh = new THREE.Mesh(geo, wireMat);
-  chunkGroup.add(wireMesh);
-
-  chunkGroup.position.z = zOffset;
-  scene.add(chunkGroup);
-  return { group: chunkGroup, solidMat, wireMat, length };
-}
-
-const terrainChunks = [
-  createTerrainChunk(-30),
-  createTerrainChunk(-170)
-];
-
-// ============================================================================
-// 5. CYBERPUNK MEGACITY SKYLINE AT THE HORIZON
-// ============================================================================
-function createBuildingWindowTexture(accentColor) {
-  const canvas = document.createElement('canvas');
-  canvas.width = 128;
-  canvas.height = 256;
-  const ctx = canvas.getContext('2d');
-
-  ctx.fillStyle = '#05020f';
-  ctx.fillRect(0, 0, 128, 256);
-
-  const cols = 8;
-  const rows = 24;
-  const padX = 4;
-  const padY = 4;
-  const w = (128 - padX * (cols + 1)) / cols;
-  const h = (256 - padY * (rows + 1)) / rows;
-
-  for (let r = 0; r < rows; r++) {
-    const floorLitProbability = Math.random() * 0.65;
-    for (let c = 0; c < cols; c++) {
-      if (Math.random() < floorLitProbability) {
-        ctx.fillStyle = Math.random() > 0.25 ? accentColor : '#ffffff';
-        ctx.globalAlpha = 0.55 + Math.random() * 0.45;
-        ctx.fillRect(padX + c * (w + padX), padY + r * (h + padY), w, h);
+  const mat = new THREE.ShaderMaterial({
+    uniforms: {
+      uBaseColor: { value: new THREE.Color(baseHex) },
+      uPeakColor: { value: new THREE.Color(peakHex) },
+      uMistColor: alpineRangeUniforms.uMistColor,
+      uMoonDir: alpineRangeUniforms.uMoonDir,
+      uRimColor: alpineRangeUniforms.uRimColor,
+      uMistRimColor: alpineRangeUniforms.uMistRimColor,
+      uThemeBlend: alpineRangeUniforms.uThemeBlend,
+      uMistStrength: { value: mistStrength },
+      uYBase: { value: yBase },
+      uMaxH: { value: maxH }
+    },
+    vertexShader: /* glsl */ `
+      varying vec3 vWorldPos;
+      varying vec3 vWorldNormal;
+      void main() {
+        vec4 wp = modelMatrix * vec4(position, 1.0);
+        vWorldPos = wp.xyz;
+        vWorldNormal = normalize(mat3(modelMatrix) * normal);
+        gl_Position = projectionMatrix * viewMatrix * wp;
       }
-    }
-  }
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.wrapS = THREE.RepeatWrapping;
-  tex.wrapT = THREE.RepeatWrapping;
-  return tex;
-}
+    `,
+    fragmentShader: /* glsl */ `
+      uniform vec3 uBaseColor;
+      uniform vec3 uPeakColor;
+      uniform vec3 uMistColor;
+      uniform vec3 uMoonDir;
+      uniform vec3 uRimColor;
+      uniform vec3 uMistRimColor;
+      uniform float uThemeBlend;
+      uniform float uMistStrength;
+      uniform float uYBase;
+      uniform float uMaxH;
+      varying vec3 vWorldPos;
+      varying vec3 vWorldNormal;
+      void main() {
+        vec3 N = normalize(vWorldNormal);
+        vec3 V = normalize(cameraPosition - vWorldPos);
+        vec3 L = normalize(uMoonDir);
+        float hNorm = clamp((vWorldPos.y - uYBase) / max(1.0, uMaxH), 0.0, 1.0);
+        float slope = clamp(N.y, 0.0, 1.0);
 
-const windowTextures = [
-  createBuildingWindowTexture('#00f3ff'),
-  createBuildingWindowTexture('#ff007f'),
-  createBuildingWindowTexture('#ffae00'),
-  createBuildingWindowTexture('#9d4edd')
-];
+        // Deep Pacific Northwest forested alpine lower slopes -> rugged granite flanks -> moon-silvered high crests!
+        vec3 nightCol = mix(uBaseColor, uPeakColor, smoothstep(0.16, 0.80, hNorm));
+        float snowCrest = smoothstep(0.62, 0.94, hNorm) * smoothstep(0.55, 0.92, slope);
+        nightCol = mix(nightCol, vec3(0.46, 0.64, 0.72), snowCrest * 0.42);
 
-const cityGroup = new THREE.Group();
-cityGroup.position.z = -245;
-scene.add(cityGroup);
+        vec3 mistCol = mix(vec3(0.28, 0.40, 0.42), vec3(0.60, 0.68, 0.70), smoothstep(0.12, 0.86, hNorm));
+        mistCol = mix(mistCol, vec3(0.86, 0.87, 0.84), snowCrest * 0.45);
+        vec3 col = mix(nightCol, mistCol, uThemeBlend * 0.82);
 
-const reactiveCityCaps = [];
-const NUM_BUILDINGS = 74;
+        // Sculpted lunar / golden-hour directional ridge relief + atmospheric blue-gold rim glow!
+        float ndl = max(0.0, dot(N, L));
+        float fres = pow(1.0 - max(0.0, dot(N, V)), 2.8);
+        col *= (0.46 + 0.82 * ndl);
+        vec3 activeRim = mix(uRimColor, uMistRimColor, uThemeBlend);
+        col += activeRim * fres * (0.24 + 0.56 * hNorm) * mix(1.0, 0.78, uThemeBlend);
 
-for (let i = 0; i < NUM_BUILDINGS; i++) {
-  // Leave a narrow gap right down the center highway corridor so the road leads into the city core
-  const angleSpread = (i / NUM_BUILDINGS - 0.5) * 240;
-  let x = angleSpread + (Math.random() - 0.5) * 8;
-  if (Math.abs(x) < 9) {
-    x += (x < 0 ? -1 : 1) * 9;
-  }
-
-  const zDepth = -Math.random() * 55;
-  const distCenter = Math.abs(x);
-  const maxHeight = Math.max(18, 78 - distCenter * 0.48);
-  const height = 14 + Math.random() * maxHeight;
-  const width = 4.2 + Math.random() * 6.5;
-  const depth = 4.2 + Math.random() * 6.5;
-
-  const tex = windowTextures[i % windowTextures.length];
-  const bldgGeo = new THREE.BoxGeometry(width, height, depth);
-  const bldgMat = new THREE.MeshStandardMaterial({
-    color: 0x090418,
-    emissive: 0xffffff,
-    emissiveMap: tex,
-    emissiveIntensity: 1.15,
-    roughness: 0.4,
-    metalness: 0.6
-  });
-
-  const bldg = new THREE.Mesh(bldgGeo, bldgMat);
-  bldg.position.set(x, height / 2 - 1, zDepth);
-  cityGroup.add(bldg);
-
-  // Glowing neon crown / spire on tall towers
-  if (height > 28) {
-    const capColor = i % 2 === 0 ? 0x00f3ff : 0xff007f;
-    const capGeo = new THREE.BoxGeometry(width * 1.03, 0.55, depth * 1.03);
-    const capMat = new THREE.MeshBasicMaterial({ color: neonColor(capColor, 1.3) });
-    const cap = new THREE.Mesh(capGeo, capMat);
-    cap.position.set(x, height - 0.8, zDepth);
-    cityGroup.add(cap);
-
-    reactiveCityCaps.push({
-      mesh: cap,
-      baseY: height - 0.8,
-      band: i % 16
-    });
-
-    if (Math.random() > 0.45) {
-      const spireH = 5 + Math.random() * 10;
-      const spireGeo = new THREE.CylinderGeometry(0.08, 0.18, spireH, 6);
-      const spire = new THREE.Mesh(spireGeo, capMat);
-      spire.position.set(x, height + spireH / 2 - 0.8, zDepth);
-      cityGroup.add(spire);
-    }
-  }
-}
-
-// ============================================================================
-// 5B. FF7 REMAKE MIDGAR METROPOLIS 3D HORIZON SKYLINE (ROAD 5)
-// ============================================================================
-const midgarCityGroup = new THREE.Group();
-midgarCityGroup.position.set(0, 0, 0);
-scene.add(midgarCityGroup);
-
-const midgarSearchlights = [];
-const midgarMakoCores = [];
-
-// Shared Materials for Midgar Horizon Megastructure (fog: false prevents haze washout)
-const shinraHullMat = new THREE.MeshStandardMaterial({
-  color: 0x1e242c,
-  roughness: 0.50,
-  metalness: 0.40,
-  fog: false
-});
-const shinraExoMat = new THREE.MeshStandardMaterial({
-  color: 0x2e353f,
-  roughness: 0.40,
-  metalness: 0.65,
-  fog: false
-});
-const windowCyanMat = new THREE.MeshBasicMaterial({ color: 0x88ffdd, fog: false });
-const windowGoldMat = new THREE.MeshBasicMaterial({ color: 0xffdf9e, fog: false });
-const makoCoreMat = new THREE.MeshBasicMaterial({ color: 0x00e699, fog: false });
-const reactorHullMat = new THREE.MeshStandardMaterial({
-  color: 0x222830,
-  roughness: 0.50,
-  metalness: 0.50,
-  fog: false
-});
-const stackGlowMat = new THREE.MeshBasicMaterial({ color: 0xffaa33, fog: false });
-const beaconRedMat = new THREE.MeshBasicMaterial({ color: 0xff2222, fog: false });
-const plateMat = new THREE.MeshStandardMaterial({
-  color: 0x1c2128,
-  roughness: 0.55,
-  metalness: 0.45,
-  fog: false
-});
-const searchlightMat = new THREE.MeshBasicMaterial({
-  color: 0x88ffdd,
-  transparent: true,
-  opacity: 0.32,
-  blending: THREE.AdditiveBlending,
-  side: THREE.DoubleSide,
-  fog: false
-});
-const coolingRingMat = new THREE.MeshBasicMaterial({ color: 0xc8ffe8, fog: false });
-const craneSteelMat = new THREE.MeshStandardMaterial({
-  color: 0x2a323c,
-  roughness: 0.45,
-  metalness: 0.55,
-  fog: false
-});
-[shinraHullMat, shinraExoMat, reactorHullMat, plateMat, craneSteelMat].forEach((m, i) => {
-  attachWeatheredPBRAndGIShader(m, {
-    texUniform: nanoBanana.getUniform('steel'),
-    giUniforms: null,
-    scale: 0.16,
-    albedoBlend: 0.38,
-    sobelStrength: 0.42,
-    grimeStrength: 0.28,
-    wetSheen: 0.22,
-    giScale: 0.0,
-    useLocalTriplanar: false,
-    sampleWorldGI: false,
-    tag: `midgar-landmark-${i}`
-  });
-});
-const craneWarnMat = new THREE.MeshStandardMaterial({
-  color: 0xd4a017,
-  roughness: 0.40,
-  metalness: 0.40,
-  fog: false
-});
-
-// Horizon Skyline Group at z = -238m, y = -3.0m so entire 6-tier Shinra Tower (0..140m) frames cleanly below top HUD bar
-const midgarHorizonGroup = new THREE.Group();
-midgarHorizonGroup.position.set(0, -3.0, -238);
-midgarCityGroup.add(midgarHorizonGroup);
-
-// Dedicated Mako architectural illumination for the sculpted 3D Shinra Building (3/4 Side Profile) & Reactors
-const shinraApronLight = new THREE.PointLight(0x44ffcc, 2200, 200, 1.4);
-shinraApronLight.position.set(-28, 36, 56);
-midgarHorizonGroup.add(shinraApronLight);
-
-const shinraDrumKeyLight = new THREE.PointLight(0x66ffe0, 2900, 250, 1.4);
-shinraDrumKeyLight.position.set(28, 68, 62);
-midgarHorizonGroup.add(shinraDrumKeyLight);
-
-const shinraSpireRimLight = new THREE.PointLight(0xffe0a8, 2400, 250, 1.4);
-shinraSpireRimLight.position.set(-36, 108, 48);
-midgarHorizonGroup.add(shinraSpireRimLight);
-
-// ----------------------------------------------------------------------------
-// A. Authentic Sculpted 3D Midgar City & Shinra Building (assets/models/night-drive-midgar-city.glb)
-// ----------------------------------------------------------------------------
-let midgarCityModel = null;
-loadGLBQueued(gltfLoader, 'assets/models/night-drive-midgar-city.glb', { retries: 5, baseDelayMs: 280 })
-  .then((gltf) => {
-    midgarCityModel = gltf.scene;
-    midgarCityModel.scale.set(0.84, 0.84, 0.84);
-    midgarCityModel.traverse((child) => {
-      if (child.isMesh && child.material) {
-        child.material.fog = false;
-        if (child.material.isMeshStandardMaterial) {
-          child.material.roughness = 0.36;
-          child.material.metalness = 0.58;
-          child.material.emissiveIntensity = 1.35;
-          attachWeatheredPBRAndGIShader(child.material, {
-            texUniform: nanoBanana.getUniform('steel'),
-            giUniforms: null,
-            scale: 0.08,
-            albedoBlend: 0.34,
-            sobelStrength: 0.36,
-            grimeStrength: 0.24,
-            wetSheen: 0.18,
-            giScale: 0.0,
-            useLocalTriplanar: true,
-            sampleWorldGI: false,
-            tag: 'midgar-horizon-glb'
-          });
-        }
+        // Layered valley canyon mist + aerial blue-gold depth perspective separating every ridge!
+        float valleyMist = smoothstep(0.38, -0.04, hNorm) * 0.82;
+        float dist = length(cameraPosition - vWorldPos);
+        float aerial = clamp(1.0 - exp(-dist * 0.0062 * uMistStrength), 0.0, 0.84);
+        vec3 horizonFog = mix(uMistColor, mix(uMistColor, activeRim, 0.24), smoothstep(0.42, 0.95, hNorm));
+        col = mix(col, horizonFog, clamp(max(valleyMist, aerial), 0.0, 0.88));
+        gl_FragColor = vec4(col, 1.0);
       }
-    });
-    midgarCityModel.position.set(0, 0, 0);
-    midgarHorizonGroup.add(midgarCityModel);
-    try {
-      renderer.compile(midgarCityModel, camera, scene);
-    } catch {
-      // ignore shader pre-warm notice
-    }
-    console.log('[NightDrive] Loaded authentic 3D Midgar City & Shinra HQ Tower GLB');
-  })
-  .catch((err) => {
-    console.warn('[NightDrive] Failed to load night-drive-midgar-city.glb:', err);
+    `
   });
-
-// Subtle atmospheric searchlight beams (kept low-opacity so the sculpted rooftop spire & red aviation beacon stay crisp)
-searchlightMat.opacity = 0.015;
-const beamGeo = new THREE.CylinderGeometry(0.4, 6.0, 90, 16, 1, true);
-beamGeo.translate(0, 45, 0);
-
-const searchlight1 = new THREE.Mesh(beamGeo, searchlightMat);
-searchlight1.position.set(-7.2, 106, 2.0);
-searchlight1.rotation.x = 0.25;
-searchlight1.rotation.z = -0.28;
-midgarHorizonGroup.add(searchlight1);
-midgarSearchlights.push({ mesh: searchlight1, baseRotZ: -0.28, phase: 0.0, speed: 0.65 });
-
-const searchlight2 = new THREE.Mesh(beamGeo, searchlightMat);
-searchlight2.position.set(7.2, 106, -2.0);
-searchlight2.rotation.x = -0.25;
-searchlight2.rotation.z = 0.28;
-midgarHorizonGroup.add(searchlight2);
-midgarSearchlights.push({ mesh: searchlight2, baseRotZ: 0.28, phase: 1.8, speed: 0.55 });
-
-// ----------------------------------------------------------------------------
-// D. Midground Discrete Landmarks (Cooling Towers & Cranes)
-// ----------------------------------------------------------------------------
-function createMidgarCoolingTower(height, rBase, rTop, ringHeights) {
-  const g = new THREE.Group();
-  // Hyperboloid tapered industrial cooling tower hull
-  const hullGeo = new THREE.CylinderGeometry(rTop, rBase, height, 24);
-  const hull = new THREE.Mesh(hullGeo, reactorHullMat);
-  hull.position.y = height / 2;
-  g.add(hull);
-
-  // Flared top rim collar
-  const rimGeo = new THREE.CylinderGeometry(rTop + 0.35, rTop, 1.2, 24);
-  const rim = new THREE.Mesh(rimGeo, shinraExoMat);
-  rim.position.y = height + 0.6;
-  g.add(rim);
-
-  // Heavy foundation plinth
-  const plinthGeo = new THREE.CylinderGeometry(rBase + 0.8, rBase + 1.2, 2.5, 20);
-  const plinth = new THREE.Mesh(plinthGeo, plateMat);
-  plinth.position.y = 1.25;
-  g.add(plinth);
-
-  // 4 Illuminated Mako containment rings
-  ringHeights.forEach((ry) => {
-    const ringT = ry / height;
-    const rAtY = rBase + (rTop - rBase) * ringT;
-    const ringGeo = new THREE.CylinderGeometry(rAtY + 0.16, rAtY + 0.16, 0.55, 24, 1, true);
-    const ring = new THREE.Mesh(ringGeo, coolingRingMat);
-    ring.position.y = ry;
-    g.add(ring);
-  });
-
-  // Vertical structural buttresses
-  for (let a = 0; a < Math.PI * 2; a += Math.PI / 4) {
-    const buttress = new THREE.Mesh(new THREE.BoxGeometry(0.35, height, 0.45), shinraExoMat);
-    const midR = (rBase + rTop) * 0.5 + 0.1;
-    buttress.position.set(Math.cos(a) * midR, height / 2, Math.sin(a) * midR);
-    buttress.rotation.y = -a;
-    g.add(buttress);
-  }
-  return g;
-}
-
-// Hero 4-Ring Cooling Tower (far right flank, keeping central Shinra Tower & Mako Reactors 100% clear)
-const heroCoolingTower = createMidgarCoolingTower(26, 4.2, 3.0, [6.5, 12.0, 17.5, 23.0]);
-heroCoolingTower.position.set(52.0, 0, -95.0);
-midgarCityGroup.add(heroCoolingTower);
-
-// Secondary Cooling Tower (far left flank)
-const secondaryCoolingTower = createMidgarCoolingTower(30, 4.6, 3.4, [8.0, 15.0, 22.0, 28.0]);
-secondaryCoolingTower.position.set(-54.0, 0, -115.0);
-midgarCityGroup.add(secondaryCoolingTower);
-
-// Construction Lattice Tower Cranes with flashing beacons
-function createMidgarCrane(mastHeight, jibLength, jibRotY) {
-  const g = new THREE.Group();
-  const mastGeo = new THREE.BoxGeometry(1.6, mastHeight, 1.6);
-  const mastMesh = new THREE.Mesh(mastGeo, craneSteelMat);
-  mastMesh.position.y = mastHeight / 2;
-  g.add(mastMesh);
-
-  const cabinGeo = new THREE.BoxGeometry(2.4, 2.2, 3.2);
-  const cabin = new THREE.Mesh(cabinGeo, craneWarnMat);
-  cabin.position.set(0, mastHeight + 1.1, 0);
-  cabin.rotation.y = jibRotY;
-  g.add(cabin);
-
-  const apexGeo = new THREE.ConeGeometry(0.8, 6.0, 4);
-  const apex = new THREE.Mesh(apexGeo, craneSteelMat);
-  apex.position.set(0, mastHeight + 5.2, 0);
-  g.add(apex);
-
-  const beacon = new THREE.Mesh(new THREE.BoxGeometry(0.7, 1.2, 0.7), beaconRedMat);
-  beacon.position.set(0, mastHeight + 8.6, 0);
-  g.add(beacon);
-
-  const jibGeo = new THREE.BoxGeometry(jibLength, 1.2, 1.2);
-  jibGeo.translate(jibLength / 2, 0, 0);
-  const jib = new THREE.Mesh(jibGeo, craneWarnMat);
-  jib.position.set(0, mastHeight + 1.8, 0);
-  jib.rotation.y = jibRotY;
-  g.add(jib);
-
-  const cJibLen = jibLength * 0.35;
-  const cJibGeo = new THREE.BoxGeometry(cJibLen, 1.0, 1.0);
-  cJibGeo.translate(-cJibLen / 2, 0, 0);
-  const cJib = new THREE.Mesh(cJibGeo, craneSteelMat);
-  cJib.position.set(0, mastHeight + 1.8, 0);
-  cJib.rotation.y = jibRotY;
-  g.add(cJib);
-
-  const counterweight = new THREE.Mesh(new THREE.BoxGeometry(2.2, 2.0, 2.4), plateMat);
-  counterweight.position.set(
-    -Math.cos(jibRotY) * (cJibLen - 0.8),
-    mastHeight + 1.4,
-    Math.sin(jibRotY) * (cJibLen - 0.8)
-  );
-  g.add(counterweight);
-
-  return g;
-}
-
-// Crane 1 (Far left outer flank, jib angled outward away from central vista)
-const midgarCrane1 = createMidgarCrane(38.0, 18.0, 2.65);
-midgarCrane1.position.set(-46.0, 0, -90.0);
-midgarCityGroup.add(midgarCrane1);
-
-// Crane 2 (Far right outer flank, jib angled outward away from central vista)
-const midgarCrane2 = createMidgarCrane(42.0, 20.0, -0.45);
-midgarCrane2.position.set(48.0, 0, -130.0);
-midgarCityGroup.add(midgarCrane2);
-
-// Initial visibility synchronized to active road mode
-midgarCityGroup.visible = Boolean(ROAD_MODES[currentRoadMode]?.showMidgarCity);
-
-// ============================================================================
-// 5C. ROAD 6 MAKO REACTOR 01 (FF7 REMAKE SECTOR 1 REACTOR MEGASTRUCTURE)
-// ============================================================================
-const makoReactorGroup = new THREE.Group();
-scene.add(makoReactorGroup);
-
-const makoReactorHorizonGroup = new THREE.Group();
-makoReactorHorizonGroup.position.set(0, -2.5, -190);
-makoReactorGroup.add(makoReactorHorizonGroup);
-
-// Dedicated point lights to sculpt the Mako Reactor 01 armor ribs, 壱/01 chest, and crown dome
-const reactorPortalLight = new THREE.PointLight(0x44ffcc, 1200, 140, 1.4);
-reactorPortalLight.position.set(0, 14, 48);
-makoReactorHorizonGroup.add(reactorPortalLight);
-
-const reactorChestLight = new THREE.PointLight(0x88ffdd, 1600, 180, 1.4);
-reactorChestLight.position.set(0, 52, 54);
-makoReactorHorizonGroup.add(reactorChestLight);
-
-const reactorCrownLight = new THREE.PointLight(0xff4433, 900, 140, 1.4);
-reactorCrownLight.position.set(0, 92, 42);
-makoReactorHorizonGroup.add(reactorCrownLight);
-
-const gltfMakoReactorLoader = new GLTFLoader();
-loadGLBQueued(gltfMakoReactorLoader, 'assets/models/night-drive-mako-reactor.glb', { retries: 5, baseDelayMs: 280 })
-  .then((gltf) => {
-    const model = gltf.scene;
-    model.position.set(0, 0, 0);
-    model.scale.set(0.88, 0.88, 0.88);
-    model.traverse((child) => {
-      if (child.isMesh && child.material) {
-        child.material.fog = false;
-        child.material.roughness = 0.78;
-        child.material.metalness = 0.20;
-        if ('emissiveIntensity' in child.material) {
-          child.material.emissiveIntensity = 1.28;
-        }
-        if (child.material.isMeshStandardMaterial) {
-          attachWeatheredPBRAndGIShader(child.material, {
-            texUniform: nanoBanana.getUniform('steel'),
-            giUniforms: null,
-            scale: 0.08,
-            albedoBlend: 0.38,
-            sobelStrength: 0.42,
-            grimeStrength: 0.28,
-            wetSheen: 0.20,
-            giScale: 0.0,
-            useLocalTriplanar: true,
-            sampleWorldGI: false,
-            tag: 'mako-reactor-glb'
-          });
-        }
-        child.material.needsUpdate = true;
-      }
-    });
-    makoReactorHorizonGroup.add(model);
-    try {
-      renderer.compile(model, camera, scene);
-    } catch {
-      // ignore shader pre-warm notice
-    }
-  })
-  .catch((err) => {
-    console.warn('[NightDrive] Mako Reactor 01 GLB load notice:', err);
-  });
-
-// Flanking industrial Sector 1 cranes along the outer causeway flanks
-const reactorCrane1 = createMidgarCrane(40.0, 19.0, 2.55);
-reactorCrane1.position.set(-44.0, 0, -95.0);
-makoReactorGroup.add(reactorCrane1);
-
-const reactorCrane2 = createMidgarCrane(44.0, 21.0, -0.50);
-reactorCrane2.position.set(46.0, 0, -135.0);
-makoReactorGroup.add(reactorCrane2);
-
-// Initial visibility synchronized to active road mode
-makoReactorGroup.visible = Boolean(ROAD_MODES[currentRoadMode]?.showMakoReactor);
-
-// ============================================================================
-// 6. HERO CYBERPUNK SPORTS CAR (1985 DELOREAN DMC-12 TIME MACHINE)
-// ============================================================================
-const carGroup = new THREE.Group();
-carGroup.position.set(0, 0.388, 6.5);
-scene.add(carGroup);
-
-// Crisp Soft Dark Underbody Contact AO & 4-Tire Grounding Shadow Plane (tracks car X/yaw flush on asphalt)
-function createCarContactShadowMesh() {
-  const canvas = document.createElement('canvas');
-  canvas.width = 512;
-  canvas.height = 512;
-  const ctx = canvas.getContext('2d');
-  ctx.clearRect(0, 0, 512, 512);
-
-  // 1. Broad soft ambient occlusion chassis penumbra
-  ctx.save();
-  ctx.translate(256, 256);
-  ctx.scale(0.84, 1.0);
-  const outerGrad = ctx.createRadialGradient(0, 0, 36, 0, 0, 236);
-  outerGrad.addColorStop(0.0, 'rgba(2, 2, 5, 0.90)');
-  outerGrad.addColorStop(0.55, 'rgba(3, 3, 7, 0.68)');
-  outerGrad.addColorStop(0.82, 'rgba(4, 4, 8, 0.24)');
-  outerGrad.addColorStop(1.0, 'rgba(0, 0, 0, 0.0)');
-  ctx.fillStyle = outerGrad;
-  ctx.beginPath();
-  ctx.arc(0, 0, 236, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.restore();
-
-  // 2. Deep underbody floorpan shadow core (rounded rectangle matching 2.0m x 4.4m DMC-12 body)
-  ctx.save();
-  ctx.filter = 'blur(16px)';
-  ctx.fillStyle = 'rgba(0, 0, 2, 0.94)';
-  ctx.beginPath();
-  ctx.roundRect(142, 68, 228, 376, 44);
-  ctx.fill();
-  ctx.restore();
-
-  // 3. Four crisp dark tire contact-patch shadows matching exact Goodyear Eagle GT wheel offsets
-  // Plane spans 3.15m in X, 5.55m in Z -> px/m: xScale = 512/3.15 = 162.5, zScale = 512/5.55 = 92.25
-  const tirePatches = [
-    { x: -0.76, z: -1.24, rx: 32, rz: 44 },
-    { x: 0.76,  z: -1.24, rx: 32, rz: 44 },
-    { x: -0.75, z: 1.19,  rx: 35, rz: 48 },
-    { x: 0.75,  z: 1.19,  rx: 35, rz: 48 }
-  ];
-  for (const tp of tirePatches) {
-    const cx = 256 + tp.x * (512 / 3.15);
-    const cy = 256 + tp.z * (512 / 5.55);
-    ctx.save();
-    ctx.translate(cx, cy);
-    ctx.scale(tp.rx / tp.rz, 1.0);
-    const tg = ctx.createRadialGradient(0, 0, 4, 0, 0, tp.rz);
-    tg.addColorStop(0.0, 'rgba(0, 0, 0, 0.98)');
-    tg.addColorStop(0.55, 'rgba(0, 0, 0, 0.78)');
-    tg.addColorStop(1.0, 'rgba(0, 0, 0, 0.0)');
-    ctx.fillStyle = tg;
-    ctx.beginPath();
-    ctx.arc(0, 0, tp.rz, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
-  }
-
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  const mat = new THREE.MeshBasicMaterial({
-    map: tex,
-    transparent: true,
-    opacity: 0.92,
-    depthWrite: false,
-    polygonOffset: true,
-    polygonOffsetFactor: -2,
-    polygonOffsetUnits: -2
-  });
-  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(3.15, 5.55), mat);
-  mesh.name = 'DeLoreanContactShadow';
-  mesh.rotation.x = -Math.PI / 2;
-  mesh.position.set(0, 0.022, 6.5);
-  mesh.renderOrder = 3;
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.position.set(0, 0, zPos);
+  vistaGroup.add(mesh);
   return mesh;
 }
 
-const carContactShadow = createCarContactShadowMesh();
-scene.add(carContactShadow);
+buildAlpineRange(-54,  230, 44,  24, '#081e1a', '#163834', 0.65, 11, -15.8); // Near forested emerald gorge ridge
+buildAlpineRange(-96,  320, 58,  46, '#0e2930', '#25525d', 0.90, 29, -15.8); // Mid rolling misty conifer ridge
+buildAlpineRange(-148, 420, 74,  84, '#163848', '#3e6e82', 1.12, 47, -15.8); // High alpine granite sierra
+buildAlpineRange(-214, 540, 88, 114, '#1f475c', '#5a8c9e', 1.35, 71, -15.8); // Distant towering glacial peaks!
 
-const fallbackCarBodyGroup = new THREE.Group();
-// Keep low-poly procedural fallback hidden unless the high-res BTTF DeLorean GLB fails to load
-fallbackCarBodyGroup.visible = false;
-carGroup.add(fallbackCarBodyGroup);
-
-const bodyPaintMat = new THREE.MeshStandardMaterial({
-  color: 0x858b99,
-  metalness: 0.78,
-  roughness: 0.31,
-  envMapIntensity: 0.85
-});
-attachCarGIProbeShader(bodyPaintMat, giSystem.uniforms);
-
-const darkTrimMat = new THREE.MeshStandardMaterial({
-  color: 0x14121d,
-  metalness: 0.10,
-  roughness: 0.85
+// Subtle distant highland lantern lights nestled along the misty valley ridges (depth & scale without primitive sticks!)
+[
+  [-36, 1.2, -52], [-31, 0.6, -54], [26, 2.8, -60], [32, 1.5, -56], [42, 4.2, -74], [-46, 3.6, -72]
+].forEach(([lx, ly, lz]) => {
+  const sp = createSoftGlowSprite(244, 198, 120, 0.44, 64);
+  sp.position.set(lx, ly, lz);
+  sp.scale.set(2.4, 2.4, 1);
+  vistaGroup.add(sp);
 });
 
-const glassMat = new THREE.MeshStandardMaterial({
-  color: 0x051824,
-  metalness: 0.92,
-  roughness: 0.10,
-  emissive: 0x00384d,
-  emissiveIntensity: 0.28,
-  envMapIntensity: 1.05
-});
-attachCarGIProbeShader(glassMat, giSystem.uniforms);
+// ============================================================================
+// 8. FOREGROUND: OPEN CLIFFSIDE OVERLOOK TERRACE & SWEEPING VIADUCT (COURTYARD)
+// ============================================================================
+const courtyardGroup = new THREE.Group();
+scene.add(courtyardGroup);
 
-// Lower wide aerodynamic wedge chassis
-const chassisGeo = new THREE.BoxGeometry(2.25, 0.44, 4.65);
-const chassisMesh = new THREE.Mesh(chassisGeo, bodyPaintMat);
-chassisMesh.position.y = 0.22;
-fallbackCarBodyGroup.add(chassisMesh);
-
-// Sloped front nose hood
-const hoodGeo = new THREE.BoxGeometry(2.12, 0.28, 1.55);
-const hoodMesh = new THREE.Mesh(hoodGeo, bodyPaintMat);
-hoodMesh.position.set(0, 0.34, -1.62);
-hoodMesh.rotation.x = 0.14;
-fallbackCarBodyGroup.add(hoodMesh);
-
-// Wide rear fenders / haunches
-[-0.98, 0.98].forEach((xSide) => {
-  const fenderGeo = new THREE.BoxGeometry(0.38, 0.48, 2.1);
-  const fender = new THREE.Mesh(fenderGeo, bodyPaintMat);
-  fender.position.set(xSide, 0.28, 0.95);
-  fallbackCarBodyGroup.add(fender);
-
-  // Glowing cyan side skirt laser strip
-  const skirtGlowGeo = new THREE.BoxGeometry(0.05, 0.05, 3.8);
-  const skirtGlowMat = new THREE.MeshBasicMaterial({ color: neonColor(0x00f3ff) });
-  const skirtGlow = new THREE.Mesh(skirtGlowGeo, skirtGlowMat);
-  skirtGlow.position.set(xSide * 1.15, 0.06, 0.0);
-  fallbackCarBodyGroup.add(skirtGlow);
-});
-
-// Sleek angled cabin canopy
-const cabinGeo = new THREE.BoxGeometry(1.72, 0.42, 2.05);
-const cabinMesh = new THREE.Mesh(cabinGeo, glassMat);
-cabinMesh.position.set(0, 0.6, -0.15);
-fallbackCarBodyGroup.add(cabinMesh);
-
-// Synthwave rear window louvers
-for (let i = 0; i < 5; i++) {
-  const louverGeo = new THREE.BoxGeometry(1.48, 0.04, 0.18);
-  const louver = new THREE.Mesh(louverGeo, darkTrimMat);
-  louver.position.set(0, 0.78 - i * 0.065, 0.62 + i * 0.26);
-  louver.rotation.x = -0.25;
-  fallbackCarBodyGroup.add(louver);
+function addBox(parent, w, h, d, x, y, z, mat, receive = true, cast = false) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+  m.position.set(x, y, z);
+  m.receiveShadow = receive;
+  m.castShadow = cast;
+  parent.add(m);
+  return m;
 }
 
-// Aggressive Rear Spoiler Wing with Neon Tips
-const spoilerWingGeo = new THREE.BoxGeometry(2.32, 0.06, 0.38);
-const spoilerWing = new THREE.Mesh(spoilerWingGeo, bodyPaintMat);
-spoilerWing.position.set(0, 0.76, 2.12);
-spoilerWing.rotation.x = 0.12;
-fallbackCarBodyGroup.add(spoilerWing);
+// Wet mossy cobblestone cliffside terrace cantilevered out over the canyon (ZERO BACK WALL!)
+const terraceFloor = new THREE.Mesh(new THREE.PlaneGeometry(24, 22), streetCobbleMat);
+terraceFloor.rotation.x = -Math.PI * 0.5;
+terraceFloor.position.set(1.2, 0, -1.2);
+terraceFloor.receiveShadow = true;
+courtyardGroup.add(terraceFloor);
 
-[-0.85, 0.85].forEach((xStrut) => {
-  const strutGeo = new THREE.BoxGeometry(0.08, 0.28, 0.3);
-  const strut = new THREE.Mesh(strutGeo, darkTrimMat);
-  strut.position.set(xStrut, 0.6, 2.08);
-  fallbackCarBodyGroup.add(strut);
+// Baked Dappled Canopy Sunlight + Architectural Contact AO Shadow Overlay (gives Mist mode deep, painterly tree shade!)
+const dappledShadowMat = new THREE.MeshBasicMaterial({
+  map: createDappledTerraceShadowTex(512),
+  transparent: true,
+  opacity: activeTheme === 'light' ? 0.72 : 0.24,
+  blending: THREE.MultiplyBlending,
+  depthWrite: false,
+  polygonOffset: true,
+  polygonOffsetFactor: -1,
+  polygonOffsetUnits: -1
 });
+const dappledShadowPlane = new THREE.Mesh(new THREE.PlaneGeometry(24, 22), dappledShadowMat);
+dappledShadowPlane.rotation.x = -Math.PI * 0.5;
+dappledShadowPlane.position.set(1.2, 0.011, -1.2);
+courtyardGroup.add(dappledShadowPlane);
 
-// Iconic Full-Width Glowing Cyberpunk Tail Light Bar
-const tailLightBarGeo = new THREE.BoxGeometry(2.14, 0.14, 0.08);
-const tailLightMat = new THREE.MeshBasicMaterial({ color: neonColor(0xe82c38, 1.45) });
-const tailLightBar = new THREE.Mesh(tailLightBarGeo, tailLightMat);
-tailLightBar.position.set(0, 0.36, 2.34);
-fallbackCarBodyGroup.add(tailLightBar);
+// Massive cliff stone foundation dropping straight down beneath the terrace into the mist
+addBox(courtyardGroup, 24.4, 14, 22.4, 1.2, -7.05, -1.2, stoneMat, false, false);
 
-// Secondary lower diffuser light strip
-const lowerTailGeo = new THREE.BoxGeometry(1.9, 0.05, 0.08);
-const lowerTailMat = new THREE.MeshBasicMaterial({ color: neonColor(0xff7733, 1.15) });
-const lowerTail = new THREE.Mesh(lowerTailGeo, lowerTailMat);
-lowerTail.position.set(0, 0.18, 2.34);
-fallbackCarBodyGroup.add(lowerTail);
+// Sweeping Multi-Arch Carved Stone Viaduct with flagstone mortar paving & warm edge-lantern glow!
+const viaductGroup = new THREE.Group();
+courtyardGroup.add(viaductGroup);
+const viaductLanternMat = new THREE.MeshBasicMaterial({ color: 0xffd280 });
+const viaductPoolCanvas = document.createElement('canvas');
+viaductPoolCanvas.width = 64;
+viaductPoolCanvas.height = 64;
+const vpCtx = viaductPoolCanvas.getContext('2d');
+const vpGrad = vpCtx.createRadialGradient(32, 32, 2, 32, 32, 30);
+vpGrad.addColorStop(0.0, 'rgba(255, 206, 118, 0.48)');
+vpGrad.addColorStop(0.5, 'rgba(244, 178, 76, 0.16)');
+vpGrad.addColorStop(1.0, 'rgba(220, 150, 58, 0.0)');
+vpCtx.fillStyle = vpGrad;
+vpCtx.fillRect(0, 0, 64, 64);
+const viaductPoolTex = new THREE.CanvasTexture(viaductPoolCanvas);
+viaductPoolTex.colorSpace = THREE.SRGBColorSpace;
+const viaductPoolMat = new THREE.MeshBasicMaterial({
+  map: viaductPoolTex,
+  transparent: true,
+  blending: THREE.AdditiveBlending,
+  depthWrite: false,
+  opacity: 0.78
+});
+for (let i = 0; i < 9; i++) {
+  const t = i / 8;
+  const vz = -15.0 - i * 8.4;
+  const vx = -3.8 - Math.pow(t, 1.38) * 14.5;
+  const yaw = 0.15 + t * 0.28;
 
-// Dual Plasma Afterburner Exhaust Thrusters (tucked subtle warm ruby/amber cruising)
-function createHaloTexture() {
-  const canvas = document.createElement('canvas');
-  canvas.width = 128;
-  canvas.height = 128;
-  const ctx = canvas.getContext('2d');
-  const grad = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
-  grad.addColorStop(0, 'rgba(255,255,255,1)');
-  grad.addColorStop(0.25, 'rgba(255,180,90,0.8)');
-  grad.addColorStop(0.6, 'rgba(255,60,20,0.3)');
-  grad.addColorStop(1, 'rgba(255,40,10,0)');
-  ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, 128, 128);
-  return new THREE.CanvasTexture(canvas);
+  const seg = new THREE.Group();
+  seg.position.set(vx, -0.25 - t * 1.5, vz);
+  seg.rotation.y = yaw;
+
+  // Paved mossy flagstone road deck + carved stone parapets with coping ledges + viaduct piers!
+  addBox(seg, 5.6, 0.55, 8.8, 0, 0, 0, viaductDeckMat, true, false);
+  addBox(seg, 0.34, 0.74, 8.8, -2.65, 0.58, 0, stoneMat, false, false);
+  addBox(seg, 0.34, 0.74, 8.8,  2.65, 0.58, 0, stoneMat, false, false);
+  addBox(seg, 0.42, 0.09, 8.8, -2.65, 0.96, 0, titaniumMat, false, false);
+  addBox(seg, 0.42, 0.09, 8.8,  2.65, 0.96, 0, titaniumMat, false, false);
+  addBox(seg, 1.35, 14.5, 1.55, 0, -7.4, -4.1, stoneMat, false, false);
+
+  // Slim carved stone edge-lantern pedestals & deck light pools guiding the eye gracefully into the mountain pass!
+  if (i % 2 === 0) {
+    [-2.65, 2.65].forEach((bx) => {
+      addBox(seg, 0.22, 0.16, 0.22, bx, 1.08, 0, stoneMat, false, false);
+      const lens = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.18, 0.15), viaductLanternMat);
+      lens.position.set(bx, 1.25, 0);
+      seg.add(lens);
+      addBox(seg, 0.26, 0.05, 0.26, bx, 1.37, 0, stoneMat, false, false);
+      const bGlow = createSoftGlowSprite(250, 206, 126, 0.54, 64);
+      bGlow.position.set(bx, 1.26, 0);
+      bGlow.scale.set(1.85, 1.85, 1);
+      seg.add(bGlow);
+      const deckPool = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 3.6), viaductPoolMat);
+      deckPool.rotation.x = -Math.PI * 0.5;
+      deckPool.position.set(bx > 0 ? 1.55 : -1.55, 0.295, 0);
+      seg.add(deckPool);
+    });
+  }
+  viaductGroup.add(seg);
 }
-const thrusterHaloTexture = createHaloTexture();
-const exhaustFlames = [];
-[-0.55, 0.55].forEach((xEx) => {
-  const pipeGeo = new THREE.CylinderGeometry(0.12, 0.14, 0.25, 12);
-  pipeGeo.rotateX(Math.PI / 2);
-  const pipe = new THREE.Mesh(pipeGeo, darkTrimMat);
-  pipe.position.set(xEx, 0.12, 2.32);
-  fallbackCarBodyGroup.add(pipe);
 
-  const flameGeo = new THREE.ConeGeometry(0.16, 1.6, 14);
-  flameGeo.rotateX(Math.PI / 2);
-  const flameMat = new THREE.MeshBasicMaterial({
-    color: neonColor(0xff3311, 1.8),
-    transparent: true,
-    opacity: 0.95
-  });
-  const flame = new THREE.Mesh(flameGeo, flameMat);
-  flame.position.set(xEx, 0.12, 2.34);
-  flame.visible = false;
-  carGroup.add(flame);
+// Low Waist-High Open Stone Balustrade along the North & West Cliff Edges (100% OPEN SIGHTLINES!)
+function addOpenBalustrade(parent, x1, z1, x2, z2) {
+  const len = Math.hypot(x2 - x1, z2 - z1);
+  const cx = (x1 + x2) * 0.5;
+  const cz = (z1 + z2) * 0.5;
+  const ang = Math.atan2(x2 - x1, z2 - z1);
+  const g = new THREE.Group();
+  g.position.set(cx, 0, cz);
+  g.rotation.y = ang;
 
-  // Warm gold / amber core inside the plume
-  const coreGeo = new THREE.ConeGeometry(0.07, 1.15, 10);
-  coreGeo.rotateX(Math.PI / 2);
-  const coreMat = new THREE.MeshBasicMaterial({
-    color: neonColor(0xff8833, 3.2),
-    transparent: true,
-    opacity: 0.95,
-    depthWrite: false,
-    blending: THREE.AdditiveBlending
-  });
-  const core = new THREE.Mesh(coreGeo, coreMat);
-  core.position.set(xEx, 0.12, 2.34);
-  core.visible = false;
-  carGroup.add(core);
+  // Low stone plinth + open top coping rail (waist height = 0.84m -> sky & valley totally unobstructed!)
+  addBox(g, 0.42, 0.24, len, 0, 0.12, 0, stoneMat, true, true);
+  addBox(g, 0.46, 0.11, len, 0, 0.82, 0, stoneMat, true, true);
+  addBox(g, 0.06, 0.04, len, -0.22, 0.86, 0, titaniumMat, false, false); // quiet-future titanium edge trim
 
-  // Hot glow at the nozzle mouth (tucked)
-  const halo = new THREE.Sprite(new THREE.SpriteMaterial({
-    map: thrusterHaloTexture,
-    color: neonColor(0xff5522, 1.8),
-    transparent: true,
-    opacity: 0.6,
-    depthWrite: false,
-    blending: THREE.AdditiveBlending
-  }));
-  halo.position.set(xEx, 0.12, 2.34);
-  halo.scale.set(0.18, 0.18, 1);
-  halo.visible = false;
-  carGroup.add(halo);
+  const postCount = Math.max(2, Math.floor(len / 1.45));
+  for (let i = 0; i <= postCount; i++) {
+    const pz = (i / postCount - 0.5) * (len - 0.3);
+    const isMajor = i === 0 || i === postCount || i % 3 === 0;
+    addBox(g, isMajor ? 0.36 : 0.14, 0.56, isMajor ? 0.36 : 0.14, 0, 0.50, pz, stoneMat, true, true);
+  }
+  parent.add(g);
+}
 
-  exhaustFlames.push({ flame, core, halo, phase: Math.random() * Math.PI * 2 });
+// Open North cliff overlook rail (gap at x = -6.5..-1.5 where the DeLorean aims out toward the sweeping viaduct!)
+addOpenBalustrade(courtyardGroup, -10.4, -11.6, -6.4, -11.6);
+addOpenBalustrade(courtyardGroup, -1.2, -11.6, 5.2, -11.6);
+// Open West cliff edge balustrade
+addOpenBalustrade(courtyardGroup, -10.4, 6.5, -10.4, -11.6);
+
+// Subtle brushed-titanium guide strips inlaid flush in wet cobbles pointing toward the open viaduct
+[-3.2, -0.6].forEach((rx) => {
+  const rail = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.014, 18), titaniumMat);
+  rail.position.set(rx, 0.007, -3.0);
+  courtyardGroup.add(rail);
 });
 
-// Plasma light the thrusters throw onto the road behind the car
-const thrusterLight = new THREE.PointLight(0xff4411, 0, 8);
-thrusterLight.position.set(0, 0.2, 2.8);
-carGroup.add(thrusterLight);
+// Live Raindrop-Splash Reflecting Puddles (catching moonlight, emerald pines & DeLorean headlights!)
+const puddleMat = createRainPuddleMaterial();
+[
+  [-0.2, 0.016, 0.6, 7.6, 5.4, 0.12],
+  [4.8, 0.016, -4.2, 4.6, 5.2, -0.15],
+  [-4.6, 0.016, -3.5, 4.4, 4.2, 0.3]
+].forEach(([x, y, z, w, d, rot]) => {
+  const p = new THREE.Mesh(new THREE.PlaneGeometry(w, d), puddleMat);
+  p.userData.skipWireframe = true;
+  p.rotation.x = -Math.PI * 0.5;
+  p.rotation.z = rot;
+  p.position.set(x, y, z);
+  courtyardGroup.add(p);
+});
 
-// 4 Spinning Wheels with Brushed Silver Rims
-const carWheels = [];
-const wheelGeo = new THREE.CylinderGeometry(0.38, 0.38, 0.34, 20);
-wheelGeo.rotateZ(Math.PI / 2);
-const tireMat = new THREE.MeshStandardMaterial({ color: 0x050508, roughness: 0.85 });
+// Quiet-Future Brushed-Titanium Bollards with soft moonlight-warm slits flanking the overlook drive mouth
+const bollardGlowMat = new THREE.MeshBasicMaterial({ color: 0xe6be6a });
+[
+  [-6.2, -11.2],
+  [-1.3, -11.2],
+  [-6.8, -4.5],
+  [4.6, -2.5]
+].forEach(([bx, bz]) => {
+  const b = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.09, 0.86, 12), titaniumMat);
+  b.position.set(bx, 0.43, bz);
+  b.castShadow = true;
+  courtyardGroup.add(b);
+  const slit = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.24, 0.17), bollardGlowMat);
+  slit.position.set(bx, 0.62, bz);
+  courtyardGroup.add(slit);
+});
 
-const rimGeo = new THREE.TorusGeometry(0.24, 0.032, 8, 20);
-rimGeo.rotateY(Math.PI / 2);
-const rimMat = new THREE.MeshStandardMaterial({ color: 0x9aa0b4, metalness: 0.75, roughness: 0.28 });
-
-const wheelPositions = [
-  { x: -1.12, y: -0.04, z: -1.38 },
-  { x: 1.12, y: -0.04, z: -1.38 },
-  { x: -1.16, y: -0.02, z: 1.38 },
-  { x: 1.16, y: -0.02, z: 1.38 }
+// Blender 4.5 Hero Vegetation & Lantern Placement Anchors (ZERO low-poly geometric cones or blobs!)
+// Overlook cliffside Alpine Spruce placements: [x, y, z, scale, rotY]
+const OVERLOOK_SPRUCE_PLACEMENTS = [
+  [-11.8, -2.6, -5.0, 0.90, 0.4],
+  [-13.4, -4.4, -12.2, 1.08, 1.8],
+  [-10.2, -5.8, -16.8, 0.96, 3.1],
+  [-15.2, -3.2, 1.4, 1.00, 2.2],
+  [-14.6, -5.2, -18.8, 1.12, 0.7],
+  [-12.2, -2.2, -1.8, 0.88, 3.9],
+  [2.2, -7.2, -16.2, 0.92, 0.9],
+  [5.4, -6.4, -18.5, 1.02, 4.1],
+  [7.4, -5.8, -15.6, 0.94, 2.5],
+  [-6.8, -7.6, -20.5, 1.06, 5.2],
+  [-0.8, -8.0, -21.5, 0.92, 1.6],
+  [14.4, -2.2, -4.2, 0.98, 1.3],
+  [13.6, -3.8, -14.0, 1.08, 2.9],
+  [15.8, -2.8, -9.2, 1.04, 4.8],
+  [9.2, -6.2, -18.2, 0.96, 0.5],
+  [11.6, -5.2, -19.8, 1.06, 3.4]
 ];
 
-wheelPositions.forEach((wp) => {
-  const wGroup = new THREE.Group();
-  wGroup.position.set(wp.x, wp.y, wp.z);
-  wGroup.visible = false; // Hidden unless BTTF DeLorean GLB fails to load
+// Overlook gnarled framing courtyard tree anchors: [x, y, z, scale, rotY]
+const OVERLOOK_OAK_PLACEMENTS = [
+  [-10.6, -1.0, -9.8, 0.64, 0.9],
+  [-11.2, -0.8, -3.6, 0.58, 4.2],
+  [-13.0, -2.2, -15.4, 0.70, 2.4],
+  [-8.6, -2.8, -14.8, 0.56, 1.5],
+  [3.6, -3.4, -14.6, 0.54, 3.1],
+  [6.8, -2.6, -13.4, 0.60, 0.4],
+  [8.4, -3.4, -17.2, 0.68, -0.8],
+  [13.2, -0.8, -12.6, 0.64, -1.4]
+];
 
-  const tire = new THREE.Mesh(wheelGeo, tireMat);
-  wGroup.add(tire);
+// Overlook Japanese Maple accents overhanging terrace flanks (cast lush dappled canopy shadows!): [x, y, z, scale, rotY]
+const OVERLOOK_MAPLE_PLACEMENTS = [
+  [-9.8, -0.35, -7.4, 0.92, 0.6],
+  [9.4, -0.25, -2.4, 0.88, -1.8],
+  [5.8, -1.4, -13.0, 0.84, 2.2]
+];
 
-  const rim = new THREE.Mesh(rimGeo, rimMat);
-  rim.position.x = wp.x < 0 ? -0.17 : 0.17;
-  wGroup.add(rim);
+// Overlook & Side Street Carved Mossy Kasuga Stone Lantern placements: [x, y, z, scale, rotY]
+const KASUGA_LANTERN_PLACEMENTS = [
+  [-6.65, 0.0, -10.85, 0.92, 0.4],
+  [9.65, 0.0, -5.85, 0.96, -0.45]
+];
 
-  carGroup.add(wGroup);
-  carWheels.push(wGroup);
+const blenderNatureGroup = new THREE.Group();
+courtyardGroup.add(blenderNatureGroup);
+
+// Restrained Warm Architectural Overlook Lamp (Left flank only — keeps moonlight palette cool emerald-silver!)
+const streetLampLights = [];
+const lampCones = [];
+function addOverlookLamp(x, z, armDirX = 1) {
+  const g = new THREE.Group();
+  g.position.set(x, 0, z);
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.08, 4.9, 10), forgedIronMat);
+  pole.position.y = 2.45;
+  pole.castShadow = true;
+  g.add(pole);
+  const arm = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.055, 0.055), titaniumMat);
+  arm.position.set(armDirX * 0.52, 4.85, 0);
+  g.add(arm);
+  const bulb = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.32, 0.14),
+    new THREE.MeshBasicMaterial({ color: 0xfbe8be, side: THREE.DoubleSide })
+  );
+  bulb.rotation.x = Math.PI * 0.5;
+  bulb.position.set(armDirX * 0.98, 4.80, 0);
+  g.add(bulb);
+  const halo = createSoftGlowSprite(240, 210, 148, 0.48);
+  halo.position.set(armDirX * 0.98, 4.74, 0);
+  halo.scale.set(2.1, 2.1, 1);
+  g.add(halo);
+
+  const coneMat = createVolumetricBeamMaterial(0xdbe8df, 0.11);
+  const cone = new THREE.Mesh(new THREE.ConeGeometry(2.2, 4.7, 24, 1, true), coneMat);
+  cone.position.set(armDirX * 0.98, 2.4, 0);
+  g.add(cone);
+  lampCones.push(coneMat);
+
+  const pl = new THREE.PointLight(0xe5c88c, THEME_PALETTES[activeTheme].lampIntensity, 14.5, 1.6);
+  pl.position.set(x + armDirX * 0.98, 4.5, z);
+  courtyardGroup.add(pl);
+  streetLampLights.push(pl);
+  courtyardGroup.add(g);
+}
+addOverlookLamp(-9.6, -6.2, 1);
+
+// ============================================================================
+// 9. OPEN-AIR CLIFFSIDE SIDE STREET ("02 SIDE STREET" / data-view="alley")
+// LEFT SIDE = 100% OPEN TO MOONLIT EMERALD VALLEY, PINES & GOD RAYS!
+// RIGHT SIDE = IVY-DRAPED STONE FACADE, BRONZE DOOR & 3D "GEMINI 4 NEON" TUBES!
+// ============================================================================
+const sideStreetGroup = new THREE.Group();
+courtyardGroup.add(sideStreetGroup);
+
+// Right-flank architectural stone gallery facade (x = 11.4, running z = -4.0 to -12.6, FACING WEST onto open cliff!)
+// Corner stone pier at z = -4.0 cleanly shields the 3D "GEMINI 4 NEON" glass tubes from the Overlook camera!
+addBox(sideStreetGroup, 1.2, 6.4, 9.0, 11.45, 3.2, -8.3, stoneMat, true, true);
+// Stone cornice overhang + subtle brushed brass drip trim
+addBox(sideStreetGroup, 2.0, 0.44, 9.4, 11.10, 6.2, -8.3, stoneMat, true, true);
+addBox(sideStreetGroup, 0.08, 0.07, 9.4, 10.12, 5.98, -8.3, brushedBrassMat, false, false);
+// Substantial mossy stone corner wing at South end (unstretched vertical stone UV!)
+addBox(sideStreetGroup, 1.45, 6.2, 0.92, 10.75, 3.1, -3.95, pilasterStoneMat, true, true);
+addBox(sideStreetGroup, 0.78, 6.2, 0.78, 10.75, 3.1, -12.55, pilasterStoneMat, true, true);
+
+// Blender 4.5 Climbing Ivy anchor container (draped organically over cornice & door stone!)
+const sideStreetIvyAnchor = new THREE.Group();
+sideStreetGroup.add(sideStreetIvyAnchor);
+
+// Architectural Paneled Weathered-Bronze Speakeasy Door (facing WEST onto the open moonlit promenade!)
+const doorCenterZ = -8.6;
+const doorFaceX = 10.84;
+
+const doorBronzeMat = new THREE.MeshStandardMaterial({
+  color: 0x5c4734,
+  roughnessMap: brushedMetalTex,
+  roughness: 0.34,
+  metalness: 0.82,
+  envMapIntensity: 1.35
+});
+const doorPanelInsetMat = new THREE.MeshStandardMaterial({
+  color: 0x35291e,
+  roughnessMap: brushedMetalTex,
+  roughness: 0.44,
+  metalness: 0.74,
+  envMapIntensity: 1.1
+});
+const doorMoldingMat = new THREE.MeshStandardMaterial({
+  color: 0x8d714e,
+  roughnessMap: brushedMetalTex,
+  roughness: 0.34,
+  metalness: 0.84,
+  envMapIntensity: 1.35
+});
+const doorKickplateMat = new THREE.MeshStandardMaterial({
+  color: 0x6e563b,
+  roughnessMap: brushedMetalTex,
+  roughness: 0.54, // Satin weathered patina prevents harsh specular orb glare near the floor light!
+  metalness: 0.72,
+  envMapIntensity: 0.85
 });
 
-// Car Neon Underglow & Rear Tail Light PointLight
-const underglowLight = new THREE.PointLight(0xff0077, 2.5, 9);
-underglowLight.position.set(0, -0.1, 0);
-carGroup.add(underglowLight);
+// Stone threshold step
+addBox(sideStreetGroup, 0.72, 0.14, 1.96, 10.50, 0.07, doorCenterZ, stoneMat, true, false);
+// Forged-iron outer doorframe + slim brushed-brass inner reveal trim
+addBox(sideStreetGroup, 0.28, 0.15, 1.72, doorFaceX - 0.04, 2.66, doorCenterZ, forgedIronMat, true, false);
+addBox(sideStreetGroup, 0.28, 2.60, 0.15, doorFaceX - 0.04, 1.36, doorCenterZ - 0.78, forgedIronMat, true, false);
+addBox(sideStreetGroup, 0.28, 2.60, 0.15, doorFaceX - 0.04, 1.36, doorCenterZ + 0.78, forgedIronMat, true, false);
+addBox(sideStreetGroup, 0.05, 0.04, 1.46, doorFaceX - 0.15, 2.57, doorCenterZ, brushedBrassMat, false, false);
+addBox(sideStreetGroup, 0.05, 2.46, 0.04, doorFaceX - 0.15, 1.35, doorCenterZ - 0.70, brushedBrassMat, false, false);
+addBox(sideStreetGroup, 0.05, 2.46, 0.04, doorFaceX - 0.15, 1.35, doorCenterZ + 0.70, brushedBrassMat, false, false);
 
-// Authentic lateral DeLorean taillight clusters + soft rear-overhead rim light
-const leftTailLight = new THREE.PointLight(0xe82c38, 0.60, 6);
-leftTailLight.position.set(-0.62, 0.40, 2.65);
-carGroup.add(leftTailLight);
+// Heavy architectural bronze door slab + cleanly staggered upper/lower panels (ZERO coplanar rail z-fighting!)
+addBox(sideStreetGroup, 0.12, 2.46, 1.38, doorFaceX - 0.01, 1.36, doorCenterZ, doorBronzeMat, true, true);
+[
+  [1.88, 0.82, 0.96],
+  [0.85, 0.72, 0.96]
+].forEach(([py, ph, pw]) => {
+  // Raised molding frame sits strictly proud of door slab (west face = doorFaceX - 0.094)
+  addBox(sideStreetGroup, 0.024, ph + 0.07, pw + 0.07, doorFaceX - 0.082, py, doorCenterZ, doorMoldingMat, false, false);
+  // Dark bronze inset panel sits cleanly 8mm in front of molding outer lip with zero shared edges
+  addBox(sideStreetGroup, 0.012, ph - 0.03, pw - 0.03, doorFaceX - 0.096, py, doorCenterZ, doorPanelInsetMat, false, false);
+});
+// Satin-patina brushed bronze kickplate along door bottom
+addBox(sideStreetGroup, 0.018, 0.20, 1.28, doorFaceX - 0.080, 0.25, doorCenterZ, doorKickplateMat, false, false);
 
-const rightTailLight = new THREE.PointLight(0xe82c38, 0.60, 6);
-rightTailLight.position.set(0.62, 0.40, 2.65);
-carGroup.add(rightTailLight);
+// Sliding brass peep-slit + hammered handle + crisp 2cm full-width amber door-bottom slit + soft floor light-fan decal!
+addBox(sideStreetGroup, 0.036, 0.10, 0.32, doorFaceX - 0.108, 1.94, doorCenterZ, brushedBrassMat, false, false);
+const peepGlowMat = new THREE.MeshBasicMaterial({ color: 0xf7ca72 });
+const peepSlit = new THREE.Mesh(new THREE.PlaneGeometry(0.23, 0.040), peepGlowMat);
+peepSlit.rotation.y = -Math.PI * 0.5;
+peepSlit.position.set(doorFaceX - 0.128, 1.94, doorCenterZ);
+sideStreetGroup.add(peepSlit);
 
-const rearOverheadLight = new THREE.PointLight(0xd6deef, 2.25, 12);
-rearOverheadLight.position.set(0, 2.6, 4.6);
-carGroup.add(rearOverheadLight);
+addBox(sideStreetGroup, 0.028, 0.28, 0.075, doorFaceX - 0.088, 1.24, doorCenterZ + 0.50, brushedBrassMat, false, false);
+const handleGrip = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.19, 10), brushedBrassMat);
+handleGrip.position.set(doorFaceX - 0.148, 1.24, doorCenterZ + 0.50);
+sideStreetGroup.add(handleGrip);
 
-// Load Authentic 1985 DeLorean DMC-12 Time Machine (BTTF) GLB with Draco decoder & smooth scene fade-in
-let isSceneReady = false;
-function markSceneReady() {
-  if (isSceneReady) return;
-  isSceneReady = true;
-  nightDriveLoader.setProgress(0.95, 'Compiling shaders…');
-  try {
-    renderer.compile(scene, camera);
-  } catch {
-    // ignore
-  }
-  if (container) {
-    container.classList.add('scene-ready');
-  }
-  nightDriveLoader.done();
-}
-// Safety fallback so the scene always fades in cleanly even on slow connections
-setTimeout(markSceneReady, 2600);
+// Crisp 2cm warm amber emissive slit running cleanly across the full bottom edge of the speakeasy door!
+const doorThresholdGlow = new THREE.Mesh(
+  new THREE.PlaneGeometry(1.34, 0.022),
+  new THREE.MeshBasicMaterial({ color: 0xffc660 })
+);
+doorThresholdGlow.rotation.y = -Math.PI * 0.5;
+doorThresholdGlow.position.set(doorFaceX - 0.092, 0.151, doorCenterZ);
+sideStreetGroup.add(doorThresholdGlow);
 
-const dracoCarLoader = new DRACOLoader();
-dracoCarLoader.setDecoderPath('https://unpkg.com/three@0.160.0/examples/jsm/libs/draco/gltf/');
-const gltfCarLoader = new GLTFLoader();
-gltfCarLoader.setDRACOLoader(dracoCarLoader);
-loadGLBQueued(gltfCarLoader, 'assets/models/night-drive-car.glb', { retries: 5, baseDelayMs: 250 })
-  .then((gltf) => {
-    const carModel = gltf.scene;
-    carModel.position.set(0, 0, 0);
-    // Hide fallback cylinder wheels and replace with the 4 real BTTF Goodyear Eagle GT wheels
-    carWheels.forEach((w) => {
-      w.visible = false;
+// Wide soft horizontal warm-amber floor light-fan decal spilling seamlessly across the stone step & wet flagstones!
+const doorFanCanvas = document.createElement('canvas');
+doorFanCanvas.width = 256;
+doorFanCanvas.height = 256;
+const dfCtx = doorFanCanvas.getContext('2d');
+const dfGrad = dfCtx.createRadialGradient(236, 128, 8, 192, 128, 175);
+dfGrad.addColorStop(0.00, 'rgba(255, 198, 92, 0.58)');
+dfGrad.addColorStop(0.26, 'rgba(248, 174, 68, 0.30)');
+dfGrad.addColorStop(0.62, 'rgba(232, 146, 46, 0.10)');
+dfGrad.addColorStop(1.00, 'rgba(220, 124, 34, 0.0)');
+dfCtx.fillStyle = dfGrad;
+dfCtx.fillRect(0, 0, 256, 256);
+const doorFanTex = new THREE.CanvasTexture(doorFanCanvas);
+doorFanTex.colorSpace = THREE.SRGBColorSpace;
+const doorFanMat = new THREE.MeshBasicMaterial({
+  map: doorFanTex,
+  transparent: true,
+  blending: THREE.AdditiveBlending,
+  depthWrite: false,
+  opacity: 0.85
+});
+const doorStepFan = new THREE.Mesh(new THREE.PlaneGeometry(0.66, 1.72), doorFanMat);
+doorStepFan.rotation.x = -Math.PI * 0.5;
+doorStepFan.position.set(10.48, 0.144, doorCenterZ);
+sideStreetGroup.add(doorStepFan);
+
+const doorFlagstoneFan = new THREE.Mesh(new THREE.PlaneGeometry(2.15, 2.35), doorFanMat);
+doorFlagstoneFan.rotation.x = -Math.PI * 0.5;
+doorFlagstoneFan.position.set(9.18, 0.025, doorCenterZ);
+sideStreetGroup.add(doorFlagstoneFan);
+
+const doorSpillLight = new THREE.PointLight(0xf0a83e, 1.35, 4.2, 1.85);
+doorSpillLight.position.set(doorFaceX - 0.92, 0.24, doorCenterZ);
+sideStreetGroup.add(doorSpillLight);
+
+// Warm Promenade Lantern Light & Soft Glow centered at the Carved Mossy Kasuga Stone Lantern!
+const lanternHalo = createSoftGlowSprite(244, 198, 114, 0.72);
+lanternHalo.position.set(9.65, 1.48, -5.85);
+lanternHalo.scale.set(1.9, 1.9, 1);
+sideStreetGroup.add(lanternHalo);
+
+const alleyLanternLight = new THREE.PointLight(0xebb556, THEME_PALETTES[activeTheme].alleyLantern, 12.0, 1.6);
+alleyLanternLight.position.set(9.55, 1.56, -5.85);
+sideStreetGroup.add(alleyLanternLight);
+
+// Subtle warm candlelight glow on the West Overlook Kasuga Stone Lantern too
+const westLanternHalo = createSoftGlowSprite(242, 194, 112, 0.56);
+westLanternHalo.position.set(-6.65, 1.42, -10.85);
+westLanternHalo.scale.set(1.6, 1.6, 1);
+courtyardGroup.add(westLanternHalo);
+const westLanternLight = new THREE.PointLight(0xeab458, 2.4, 8.5, 1.7);
+westLanternLight.position.set(-6.65, 1.48, -10.85);
+courtyardGroup.add(westLanternLight);
+
+// ----------------------------------------------------------------------------
+// 9B. TRUE 3D BENT-GLASS TUBEGEOMETRY "GEMINI 4 NEON" LETTERS ON IVY-CLAD STONE!
+// Mounted directly on the West-facing stone facade above the bronze door (NO BOX!)
+// ----------------------------------------------------------------------------
+const NEON_GLYPHS = {
+  G: { w: 0.74, strokes: [[[0.70, 0.80], [0.56, 0.96], [0.34, 1.0], [0.12, 0.88], [0.02, 0.56], [0.04, 0.24], [0.22, 0.04], [0.50, 0.02], [0.70, 0.16], [0.72, 0.46], [0.42, 0.46]]] },
+  E: { w: 0.62, strokes: [[[0.60, 0.98], [0.06, 0.98], [0.06, 0.02], [0.62, 0.02]], [[0.08, 0.50], [0.50, 0.50]]] },
+  M: { w: 0.84, strokes: [[[0.04, 0.02], [0.04, 0.98], [0.42, 0.28], [0.80, 0.98], [0.80, 0.02]]] },
+  I: { w: 0.22, strokes: [[[0.11, 0.02], [0.11, 0.98]]] },
+  N: { w: 0.70, strokes: [[[0.05, 0.02], [0.05, 0.98], [0.65, 0.02], [0.65, 0.98]]] },
+  '4': { w: 0.68, strokes: [[[0.52, 0.02], [0.52, 0.98], [0.04, 0.34], [0.66, 0.34]]] },
+  O: { w: 0.74, strokes: [[[0.37, 1.0], [0.14, 0.92], [0.03, 0.64], [0.03, 0.34], [0.15, 0.08], [0.37, 0.0], [0.60, 0.08], [0.71, 0.34], [0.71, 0.64], [0.59, 0.92], [0.37, 1.0]]] }
+};
+
+const neonTubeGroup = new THREE.Group();
+// Mounted directly on the ivy-clad West-facing stone facade above the bronze door!
+neonTubeGroup.position.set(doorFaceX - 0.02, 3.12, doorCenterZ);
+neonTubeGroup.rotation.y = -Math.PI * 0.5;
+sideStreetGroup.add(neonTubeGroup);
+
+const neonCoreSteadyMat = new THREE.MeshBasicMaterial({ color: 0xeef9ff });
+const neonGlowSteadyMat = new THREE.MeshBasicMaterial({ color: 0x189cff, transparent: true, opacity: 0.44, blending: THREE.AdditiveBlending, depthWrite: false });
+const neonHaloSteadyMat = new THREE.MeshBasicMaterial({ color: 0x0077ff, transparent: true, opacity: 0.18, blending: THREE.AdditiveBlending, depthWrite: false });
+
+const neonCoreFlickMat = new THREE.MeshBasicMaterial({ color: 0xeef9ff });
+const neonGlowFlickMat = new THREE.MeshBasicMaterial({ color: 0x189cff, transparent: true, opacity: 0.46, blending: THREE.AdditiveBlending, depthWrite: false });
+const neonHaloFlickMat = new THREE.MeshBasicMaterial({ color: 0x0077ff, transparent: true, opacity: 0.20, blending: THREE.AdditiveBlending, depthWrite: false });
+
+const neonSteadySprites = [];
+const neonFlickSprites = [];
+
+function build3DNeonTubes() {
+  const tokens = [
+    { ch: 'G', flick: false }, { ch: 'E', flick: false }, { ch: 'M', flick: false },
+    { ch: 'I', flick: false }, { ch: 'N', flick: false }, { ch: 'I', flick: false },
+    { ch: ' ', flick: false, gap: 0.34 }, { ch: '4', flick: false },
+    { ch: ' ', flick: false, gap: 0.56 },
+    { ch: 'N', flick: true }, { ch: 'E', flick: true }, { ch: 'O', flick: true }, { ch: 'N', flick: true }
+  ];
+
+  const letterH = 0.23;
+  const letterGap = 0.16;
+  const tubeZ = 0.072;
+
+  let totalUnitW = 0;
+  tokens.forEach((tk, idx) => {
+    if (tk.ch === ' ') totalUnitW += tk.gap;
+    else {
+      totalUnitW += NEON_GLYPHS[tk.ch].w;
+      if (idx < tokens.length - 1 && tokens[idx + 1].ch !== ' ') totalUnitW += letterGap;
+    }
+  });
+  const totalWorldW = totalUnitW * letterH;
+  let cursorX = -totalWorldW * 0.5;
+
+  // Letters pin directly into the weathered mossy stone via recessed endpoint standoff pins (zero dark crossbar dash!)
+  let prevEnd = null;
+  tokens.forEach((tk, idx) => {
+    if (tk.ch === ' ') {
+      cursorX += tk.gap * letterH;
+      prevEnd = null;
+      return;
+    }
+    const glyph = NEON_GLYPHS[tk.ch];
+    const coreMat = tk.flick ? neonCoreFlickMat : neonCoreSteadyMat;
+    const glowMat = tk.flick ? neonGlowFlickMat : neonGlowSteadyMat;
+    const haloMat = tk.flick ? neonHaloFlickMat : neonHaloSteadyMat;
+
+    glyph.strokes.forEach((pts) => {
+      const worldPts = pts.map(([px, py]) => new THREE.Vector3(
+        cursorX + px * letterH,
+        (py - 0.5) * letterH,
+        tubeZ
+      ));
+      let curve;
+      if (pts.length >= 6) {
+        curve = new THREE.CatmullRomCurve3(worldPts, false, 'catmullrom', 0.42);
+      } else {
+        const cp = new THREE.CurvePath();
+        for (let i = 0; i < worldPts.length - 1; i++) cp.add(new THREE.LineCurve3(worldPts[i], worldPts[i + 1]));
+        curve = cp;
+      }
+      const segs = Math.max(12, worldPts.length * 7);
+      const coreMesh = new THREE.Mesh(new THREE.TubeGeometry(curve, segs, 0.009, 8, false), coreMat);
+      const glowMesh = new THREE.Mesh(new THREE.TubeGeometry(curve, segs, 0.022, 8, false), glowMat);
+      const haloMesh = new THREE.Mesh(new THREE.TubeGeometry(curve, Math.max(10, Math.floor(segs * 0.6)), 0.045, 6, false), haloMat);
+      coreMesh.castShadow = glowMesh.castShadow = haloMesh.castShadow = false;
+      neonTubeGroup.add(coreMesh, glowMesh, haloMesh);
+
+      // Ultra-slim translucent slate glass-standoff pins tucked behind letter endpoints (ZERO dark rubber dashes!)
+      [worldPts[0], worldPts[worldPts.length - 1]].forEach((ep) => {
+        const pin = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.0026, 0.0032, 0.068, 6),
+          new THREE.MeshBasicMaterial({ color: 0x2a455a, transparent: true, opacity: 0.48 })
+        );
+        pin.rotation.x = Math.PI * 0.5;
+        pin.position.set(ep.x, ep.y, 0.034);
+        pin.castShadow = false;
+        neonTubeGroup.add(pin);
+      });
+      prevEnd = worldPts[worldPts.length - 1];
     });
-    carModel.traverse((child) => {
+
+    const sp = createSoftGlowSprite(34, 158, 255, tk.flick ? 0.36 : 0.32, 64);
+    sp.position.set(cursorX + glyph.w * letterH * 0.5, 0, 0.04);
+    sp.scale.set(0.45, 0.45, 1);
+    neonTubeGroup.add(sp);
+    if (tk.flick) neonFlickSprites.push(sp);
+    else neonSteadySprites.push(sp);
+
+    cursorX += glyph.w * letterH;
+    if (idx < tokens.length - 1 && tokens[idx + 1].ch !== ' ') cursorX += letterGap * letterH;
+  });
+}
+build3DNeonTubes();
+
+// Localized kyber-sapphire bounce light illuminating the dark emerald ivy & top bronze doorframe!
+const neonAlleyLight = new THREE.PointLight(0x28a8ff, 2.4, 5.8, 1.75);
+neonAlleyLight.position.set(doorFaceX - 0.55, 3.08, doorCenterZ);
+sideStreetGroup.add(neonAlleyLight);
+
+// Generous invisible Raycaster hitbox over the Side Street promenade, lantern & bronze door
+const alleyHitbox = new THREE.Mesh(
+  new THREE.BoxGeometry(3.8, 4.8, 7.0),
+  new THREE.MeshBasicMaterial({ visible: false })
+);
+alleyHitbox.position.set(9.8, 2.2, -8.2);
+sideStreetGroup.add(alleyHitbox);
+
+// ============================================================================
+// 10. ICONIC BRUSHED-STEEL DELOREAN (PARKED POISED FOR ADVENTURE + DRIVEABLE!)
+// ============================================================================
+const carGroup = new THREE.Group();
+scene.add(carGroup);
+
+// Parked on the wet mossy cliffside terrace, angled outward toward the sweeping stone viaduct & moonlit valley!
+const PARKED_CAR_POS = new THREE.Vector3(-1.85, 0.01, -3.55);
+const PARKED_CAR_ROT_Y = 0.24; // nose aimed gracefully toward the sweeping viaduct & moonlit mountain pass!
+
+const fallbackCarGroup = new THREE.Group();
+const fbBody = new THREE.Mesh(new THREE.BoxGeometry(1.88, 0.56, 4.25), titaniumMat);
+fbBody.position.set(0, 0.54, 0);
+fbBody.castShadow = true;
+fallbackCarGroup.add(fbBody);
+const fbCabin = new THREE.Mesh(new THREE.BoxGeometry(1.52, 0.42, 1.95), darkMonolithMat);
+fbCabin.position.set(0, 0.96, 0.15);
+fbCabin.castShadow = true;
+fallbackCarGroup.add(fbCabin);
+carGroup.add(fallbackCarGroup);
+
+const headLightL = new THREE.SpotLight(0xfff4dd, 5.8, 28, 0.50, 0.68, 1.35);
+headLightL.position.set(-0.68, 0.72, -2.05);
+headLightL.target.position.set(-1.05, 0.0, -13.0);
+carGroup.add(headLightL);
+carGroup.add(headLightL.target);
+
+const headLightR = new THREE.SpotLight(0xfff4dd, 5.8, 28, 0.50, 0.68, 1.35);
+headLightR.position.set(0.68, 0.72, -2.05);
+headLightR.target.position.set(1.05, 0.0, -13.0);
+carGroup.add(headLightR);
+carGroup.add(headLightR.target);
+
+const headConeMat = createVolumetricBeamMaterial(0xf5eedb, 0.16);
+[-0.66, 0.66].forEach((hx) => {
+  const c = new THREE.Mesh(new THREE.ConeGeometry(1.45, 8.8, 20, 1, true), headConeMat);
+  c.rotation.x = Math.PI * 0.5 + 0.04;
+  c.position.set(hx, 0.58, -6.4);
+  carGroup.add(c);
+
+  const flare = createSoftGlowSprite(255, 242, 214, 0.58, 64);
+  flare.position.set(hx, 0.72, -2.14);
+  flare.scale.set(0.82, 0.60, 1);
+  carGroup.add(flare);
+});
+
+const tailGlowLight = new THREE.PointLight(0xe63628, 2.5, 6.8, 1.75);
+tailGlowLight.position.set(0, 0.74, 2.35);
+carGroup.add(tailGlowLight);
+
+// Tri-Color Wet Road Bounce Decals: crisp white headlight cone ahead + rich crimson taillight road glow behind!
+function createRoadBounceDecal(r, g, b, innerA, midA, power = 1.0) {
+  const c = document.createElement('canvas');
+  c.width = 128;
+  c.height = 128;
+  const ctx = c.getContext('2d');
+  const gr = ctx.createRadialGradient(64, 64, 3, 64, 64, 62);
+  gr.addColorStop(0.0, `rgba(${r},${g},${b},${innerA})`);
+  gr.addColorStop(0.42, `rgba(${r},${g},${b},${midA})`);
+  gr.addColorStop(1.0, `rgba(${r},${g},${b},0)`);
+  ctx.fillStyle = gr;
+  ctx.fillRect(0, 0, 128, 128);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return new THREE.MeshBasicMaterial({
+    map: tex,
+    transparent: true,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    opacity: power
+  });
+}
+
+const headRoadBounceMat = createRoadBounceDecal(246, 240, 224, 0.44, 0.18, 0.82);
+const headRoadBounce = new THREE.Mesh(new THREE.PlaneGeometry(4.8, 11.5), headRoadBounceMat);
+headRoadBounce.rotation.x = -Math.PI * 0.5;
+headRoadBounce.position.set(0, 0.024, -7.2);
+carGroup.add(headRoadBounce);
+
+const tailRoadBounceMat = createRoadBounceDecal(248, 42, 34, 0.62, 0.24, 0.88);
+const tailRoadBounce = new THREE.Mesh(new THREE.PlaneGeometry(3.3, 3.6), tailRoadBounceMat);
+tailRoadBounce.rotation.x = -Math.PI * 0.5;
+tailRoadBounce.position.set(0, 0.025, 2.95);
+carGroup.add(tailRoadBounce);
+
+// Twin Electric-Blue / Cyan Rear-Vent Boost Plumes + Live Electric-Blue Road Reflection Pool!
+const boostPlumeUniforms = {
+  uTime: { value: 0 },
+  uIntensity: { value: 0 }
+};
+const boostOuterMat = new THREE.ShaderMaterial({
+  uniforms: boostPlumeUniforms,
+  transparent: true,
+  depthWrite: false,
+  side: THREE.DoubleSide,
+  blending: THREE.AdditiveBlending,
+  vertexShader: /* glsl */ `
+    varying vec2 vUv;
+    varying vec3 vNormal;
+    varying vec3 vView;
+    void main() {
+      vUv = uv;
+      vec4 mv = modelViewMatrix * vec4(position, 1.0);
+      vNormal = normalize(normalMatrix * normal);
+      vView = normalize(-mv.xyz);
+      gl_Position = projectionMatrix * mv;
+    }
+  `,
+  fragmentShader: /* glsl */ `
+    uniform float uTime;
+    uniform float uIntensity;
+    varying vec2 vUv;
+    varying vec3 vNormal;
+    varying vec3 vView;
+    void main() {
+      // Cone tip is vUv.y = 1, vent base is vUv.y = 0 (rotated +Z so flame shoots rearward)
+      float along = clamp(vUv.y, 0.0, 1.0);
+      float pulse = 0.84 + 0.16 * sin(uTime * 52.0 - along * 14.0) * cos(uTime * 31.0 + along * 9.0);
+      float lenFade = smoothstep(0.0, 0.14, along) * pow(1.0 - along, 1.55);
+      float fres = pow(abs(dot(normalize(vNormal), normalize(vView))), 0.65);
+      vec3 col = mix(vec3(0.45, 0.90, 1.0), vec3(0.06, 0.44, 1.0), along);
+      float a = lenFade * fres * pulse * uIntensity * 0.95;
+      gl_FragColor = vec4(col * 1.45, a);
+    }
+  `
+});
+const boostCoreMat = new THREE.ShaderMaterial({
+  uniforms: boostPlumeUniforms,
+  transparent: true,
+  depthWrite: false,
+  side: THREE.DoubleSide,
+  blending: THREE.AdditiveBlending,
+  vertexShader: boostOuterMat.vertexShader,
+  fragmentShader: /* glsl */ `
+    uniform float uTime;
+    uniform float uIntensity;
+    varying vec2 vUv;
+    varying vec3 vNormal;
+    varying vec3 vView;
+    void main() {
+      float along = clamp(vUv.y, 0.0, 1.0);
+      float pulse = 0.88 + 0.12 * sin(uTime * 68.0 - along * 18.0);
+      float lenFade = smoothstep(0.0, 0.10, along) * pow(1.0 - along, 2.0);
+      vec3 col = mix(vec3(0.95, 0.99, 1.0), vec3(0.32, 0.86, 1.0), along);
+      gl_FragColor = vec4(col * 1.75, lenFade * pulse * uIntensity);
+    }
+  `
+});
+
+const boostPlumeGroup = new THREE.Group();
+boostPlumeGroup.visible = false;
+carGroup.add(boostPlumeGroup);
+const boostOuterCones = [];
+const boostCoreCones = [];
+[-0.46, 0.46].forEach((vx) => {
+  const outerGeo = new THREE.ConeGeometry(0.19, 2.45, 16, 1, true);
+  outerGeo.translate(0, 1.225, 0);
+  outerGeo.rotateX(Math.PI * 0.5);
+  const outer = new THREE.Mesh(outerGeo, boostOuterMat);
+  outer.position.set(vx, 0.64, 2.10);
+  boostPlumeGroup.add(outer);
+  boostOuterCones.push(outer);
+
+  const coreGeo = new THREE.ConeGeometry(0.085, 1.38, 12, 1, true);
+  coreGeo.translate(0, 0.69, 0);
+  coreGeo.rotateX(Math.PI * 0.5);
+  const core = new THREE.Mesh(coreGeo, boostCoreMat);
+  core.position.set(vx, 0.64, 2.12);
+  boostPlumeGroup.add(core);
+  boostCoreCones.push(core);
+
+  const ventFlare = createSoftGlowSprite(96, 214, 255, 0.92, 64);
+  ventFlare.position.set(vx, 0.64, 2.16);
+  ventFlare.scale.set(0.82, 0.72, 1);
+  boostPlumeGroup.add(ventFlare);
+});
+const boostRoadBounceMat = createRoadBounceDecal(48, 184, 255, 0.72, 0.30, 0.0);
+const boostRoadBounce = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 5.2), boostRoadBounceMat);
+boostRoadBounce.rotation.x = -Math.PI * 0.5;
+boostRoadBounce.position.set(0, 0.026, 3.65);
+carGroup.add(boostRoadBounce);
+
+const boostRoadLight = new THREE.PointLight(0x36b8ff, 0.0, 9.5, 1.65);
+boostRoadLight.position.set(0, 0.68, 3.10);
+carGroup.add(boostRoadLight);
+
+// Subtle wispy idle exhaust vapor rising gently behind the DeLorean when parked on Overlook (0 MPH -> fades out in Drive!)
+const idleVaporGroup = new THREE.Group();
+carGroup.add(idleVaporGroup);
+const vaporPuffTex = (() => {
+  const c = document.createElement('canvas');
+  c.width = 64; c.height = 64;
+  const ctx = c.getContext('2d');
+  const g = ctx.createRadialGradient(32, 32, 3, 32, 32, 30);
+  g.addColorStop(0.0, 'rgba(208, 228, 240, 0.34)');
+  g.addColorStop(0.55, 'rgba(180, 206, 224, 0.14)');
+  g.addColorStop(1.0, 'rgba(160, 190, 210, 0.0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 64, 64);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+})();
+const idleVaporPuffs = [];
+for (let i = 0; i < 12; i++) {
+  const sp = new THREE.Sprite(
+    new THREE.SpriteMaterial({
+      map: vaporPuffTex,
+      transparent: true,
+      depthWrite: false,
+      opacity: 0.22
+    })
+  );
+  const side = i % 2 === 0 ? -0.44 : 0.44;
+  idleVaporGroup.add(sp);
+  idleVaporPuffs.push({ sprite: sp, side, phase: i / 12 });
+}
+
+const carContactShadow = new THREE.Mesh(
+  new THREE.PlaneGeometry(2.68, 5.15),
+  new THREE.MeshBasicMaterial({
+    map: createSoftRadialShadowTex(128),
+    transparent: true,
+    opacity: 0.86,
+    depthWrite: false
+  })
+);
+carContactShadow.rotation.x = -Math.PI * 0.5;
+carContactShadow.position.set(0, 0.028, 0.02);
+carGroup.add(carContactShadow);
+
+const carHitbox = new THREE.Mesh(
+  new THREE.BoxGeometry(2.5, 1.7, 4.8),
+  new THREE.MeshBasicMaterial({ visible: false })
+);
+carHitbox.position.set(0, 0.80, 0);
+carGroup.add(carHitbox);
+
+carGroup.position.copy(PARKED_CAR_POS);
+carGroup.rotation.y = PARKED_CAR_ROT_Y;
+
+const carWheels = [];
+let carModelLoaded = false;
+
+const dracoLoader = new DRACOLoader();
+dracoLoader.setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/libs/draco/gltf/');
+const gltfLoader = new GLTFLoader();
+gltfLoader.setDRACOLoader(dracoLoader);
+
+loadGLBQueued(gltfLoader, 'assets/models/night-drive-car.glb', { retries: 4, baseDelayMs: 250 })
+  .then((gltf) => {
+    const model = gltf.scene;
+    model.position.set(0, 0, 0);
+    model.updateMatrixWorld(true);
+    const carBox = new THREE.Box3().setFromObject(model);
+    if (Number.isFinite(carBox.min.y)) {
+      model.position.y = -carBox.min.y;
+    }
+    model.traverse((child) => {
       if (child.isMesh && child.material) {
-        // DeLorean casts a crisp dynamic shadow onto the asphalt AND receives sweeping arch/palm/turbine shadows!
         child.castShadow = true;
         child.receiveShadow = true;
-        if ('emissiveIntensity' in child.material && child.material.emissiveIntensity > 0) {
-          child.material.emissiveIntensity = Math.max(child.material.emissiveIntensity, 1.45);
-        }
-        if (child.material.isMeshStandardMaterial) {
-          const mName = (child.material.name || '').toLowerCase();
-          const isGlass = mName.includes('window') || mName.includes('glas');
-          const isTireOrMatte = mName.includes('wheel') || mName.includes('grille') || mName.includes('engine') || mName.includes('calliper');
-          if (isGlass) {
-            child.material.roughness = THREE.MathUtils.clamp(child.material.roughness ?? 0.10, 0.08, 0.16);
-            child.material.envMapIntensity = 0.92;
-          } else if (isTireOrMatte || child.material.metalness <= 0.35) {
-            child.material.roughness = Math.max(child.material.roughness ?? 0.62, 0.54);
-            child.material.envMapIntensity = 0.48;
+        const m = child.material;
+        const name = (m.name || child.name || '').toLowerCase();
+        if (m.emissive && (m.emissive.r + m.emissive.g + m.emissive.b) > 0.05) {
+          if (m.emissive.b > m.emissive.r * 1.4 && m.emissive.g > 0.4) {
+            m.emissive.setHex(0x45b8ff);
+            m.emissiveIntensity = 0.88;
           } else {
-            // Authentic brushed 304 stainless steel DMC-12 bodywork (catches grazing sunset highlights & crisp overhead shadows!)
-            child.material.roughness = THREE.MathUtils.clamp(child.material.roughness ?? 0.31, 0.28, 0.34);
-            child.material.metalness = THREE.MathUtils.clamp(child.material.metalness ?? 0.80, 0.74, 0.84);
-            child.material.envMapIntensity = 0.78;
+            m.emissiveIntensity = Math.min(m.emissiveIntensity || 1.1, 1.35);
           }
-          attachCarGIProbeShader(child.material, giSystem.uniforms);
         }
-        child.material.needsUpdate = true;
+        if (m.isMeshStandardMaterial) {
+          if (name.includes('window') || name.includes('glas')) {
+            m.roughness = 0.10;
+            m.envMapIntensity = 1.12;
+          } else if (name.includes('wheel') || name.includes('tire') || name.includes('grille') || name.includes('engine')) {
+            m.roughness = Math.max(m.roughness ?? 0.62, 0.56);
+            m.envMapIntensity = 0.55;
+          } else {
+            m.roughness = 0.24;
+            m.metalness = 0.90;
+            m.envMapIntensity = 1.48;
+            // Subtle brushed-stainless Fresnel rim sheen & realistic lower-sill ground darkening!
+            m.onBeforeCompile = (shader) => {
+              shader.vertexShader = shader.vertexShader
+                .replace('#include <common>', '#include <common>\nvarying vec3 vCarWorldPos;')
+                .replace('#include <begin_vertex>', '#include <begin_vertex>\nvCarWorldPos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+              shader.fragmentShader = shader.fragmentShader
+                .replace('#include <common>', '#include <common>\nvarying vec3 vCarWorldPos;')
+                .replace(
+                  '#include <dithering_fragment>',
+                  `float sillAO = mix(0.68, 1.0, smoothstep(0.08, 0.58, vCarWorldPos.y));
+                   float rimPop = pow(1.0 - max(0.0, abs(dot(normalize(vNormal), normalize(vViewPosition)))), 3.4);
+                   gl_FragColor.rgb = gl_FragColor.rgb * sillAO + vec3(0.55, 0.74, 0.88) * rimPop * 0.14;
+                   #include <dithering_fragment>`
+                );
+            };
+            m.customProgramCacheKey = () => 'delorean_stainless_rim_v1';
+          }
+        }
       }
       if (child.name && child.name.startsWith('BTTF_Wheel_')) {
         carWheels.push(child);
       }
     });
-    if (fallbackCarBodyGroup) fallbackCarBodyGroup.visible = false;
-    carGroup.add(carModel);
-    markSceneReady();
+    fallbackCarGroup.visible = false;
+    carGroup.add(model);
+    carModelLoaded = true;
   })
-  .catch((err) => {
-    console.warn('[NightDrive] Hero car GLB load notice:', err);
-    if (fallbackCarBodyGroup) {
-      fallbackCarBodyGroup.visible = true;
-      fallbackCarBodyGroup.traverse((c) => {
-        if (c.isMesh) {
-          c.castShadow = true;
-          c.receiveShadow = true;
-        }
+  .catch(() => {});
+
+// ============================================================================
+// 11. OPEN-AIR MOONLIT ELEVATED COBBLESTONE VIADUCT (DRIVE MODE — NO TUNNEL!)
+// ============================================================================
+const boulevardGroup = new THREE.Group();
+boulevardGroup.visible = false;
+scene.add(boulevardGroup);
+
+const roadLength = 190;
+const blvdRoad = new THREE.Mesh(new THREE.PlaneGeometry(14.0, roadLength), boulevardCobbleMat);
+blvdRoad.rotation.x = -Math.PI * 0.5;
+blvdRoad.position.set(0, 0, -72);
+blvdRoad.receiveShadow = true;
+boulevardGroup.add(blvdRoad);
+
+// Live Planar Mirrored Wet-Road Reflections + Scrolling Puddle Noise (Active ONLY in Drive Mode — 60 FPS locked!)
+const driveReflectW = IS_MOBILE ? 256 : 384;
+const driveReflectH = IS_MOBILE ? 144 : 216;
+const driveReflectRT = new THREE.WebGLRenderTarget(driveReflectW, driveReflectH, {
+  minFilter: THREE.LinearFilter,
+  magFilter: THREE.LinearFilter,
+  depthBuffer: true
+});
+driveReflectRT.texture.colorSpace = THREE.SRGBColorSpace;
+const driveReflectCam = new THREE.PerspectiveCamera(50, window.innerWidth / Math.max(1, window.innerHeight), 0.3, 320);
+
+const driveReflectUniforms = {
+  uReflectTex: { value: driveReflectRT.texture },
+  uReflectMatrix: { value: new THREE.Matrix4() },
+  uScrollZ: { value: 0 },
+  uTime: { value: 0 },
+  uThemeBlend: { value: themeBlend }
+};
+const driveReflectMat = new THREE.ShaderMaterial({
+  uniforms: driveReflectUniforms,
+  transparent: true,
+  depthWrite: false,
+  vertexShader: /* glsl */ `
+    uniform mat4 uReflectMatrix;
+    varying vec4 vReflClip;
+    varying vec3 vWorldPos;
+    void main() {
+      vec4 wp = modelMatrix * vec4(position, 1.0);
+      vWorldPos = wp.xyz;
+      vReflClip = uReflectMatrix * wp;
+      gl_Position = projectionMatrix * viewMatrix * wp;
+    }
+  `,
+  fragmentShader: /* glsl */ `
+    uniform sampler2D uReflectTex;
+    uniform float uScrollZ;
+    uniform float uTime;
+    uniform float uThemeBlend;
+    varying vec4 vReflClip;
+    varying vec3 vWorldPos;
+
+    float h21(vec2 p) {
+      p = fract(p * vec2(127.1, 311.7));
+      p += dot(p, p + 34.5);
+      return fract(p.x * p.y);
+    }
+    float vnoise(vec2 p) {
+      vec2 i = floor(p);
+      vec2 f = fract(p);
+      f = f * f * (3.0 - 2.0 * f);
+      return mix(
+        mix(h21(i), h21(i + vec2(1.0, 0.0)), f.x),
+        mix(h21(i + vec2(0.0, 1.0)), h21(i + vec2(1.0, 1.0)), f.x),
+        f.y
+      );
+    }
+    void main() {
+      vec2 ruv = (vReflClip.xy / max(0.0001, vReflClip.w)) * 0.5 + 0.5;
+      if (ruv.x < 0.0 || ruv.x > 1.0 || ruv.y < 0.0 || ruv.y > 1.0) discard;
+
+      // Scrolling wet-cobble puddle mask + subtle micro-ripple distortion aligned 1:1 with viaduct speed!
+      vec2 roadUv = vec2(vWorldPos.x * 0.36, (vWorldPos.z - uScrollZ) * 0.17);
+      float p1 = vnoise(roadUv);
+      float p2 = vnoise(roadUv * 2.4 + vec2(5.1, 2.7));
+      float puddleMask = smoothstep(0.18, 0.78, p1 * 0.65 + p2 * 0.35);
+
+      // Fine cobblestone mortar normal ripple softening reflections into realistic wet asphalt/stone streaks
+      float ripX = (vnoise(vec2(vWorldPos.x * 4.2, (vWorldPos.z - uScrollZ) * 1.9)) - 0.5) * 0.011;
+      float ripY = (vnoise(vec2(vWorldPos.x * 2.8, (vWorldPos.z - uScrollZ) * 4.5 + uTime * 0.6)) - 0.5) * 0.018;
+      vec2 sUv = clamp(ruv + vec2(ripX, ripY), vec2(0.003), vec2(0.997));
+
+      // 3-tap soft vertical anisotropic wet-road reflection streak!
+      vec3 c0 = texture2D(uReflectTex, sUv).rgb;
+      vec3 c1 = texture2D(uReflectTex, clamp(sUv + vec2(0.0, 0.013), vec2(0.003), vec2(0.997))).rgb;
+      vec3 c2 = texture2D(uReflectTex, clamp(sUv - vec2(0.0, 0.013), vec2(0.003), vec2(0.997))).rgb;
+      vec3 refl = c0 * 0.48 + (c1 + c2) * 0.26;
+
+      vec3 V = normalize(cameraPosition - vWorldPos);
+      float fresnel = pow(1.0 - max(0.0, V.y), 2.6);
+      float distFade = smoothstep(138.0, 14.0, length(cameraPosition - vWorldPos));
+      float edgeFade = smoothstep(7.0, 5.9, abs(vWorldPos.x));
+      float reflLum = max(refl.r, max(refl.g, refl.b));
+      // Gate night reflection alpha by luminance so dark matte gantry housings never smudge wet stone,
+      // while moonlit sky, taillights, electric-blue plumes, sodium lamps & backlit BEVELEZ.AI gleam cleanly!
+      float lumGate = mix(smoothstep(0.24, 0.46, reflLum), 1.0, uThemeBlend);
+      float alpha = clamp((0.16 + 0.54 * fresnel) * (0.42 + 0.58 * puddleMask) * distFade * edgeFade * mix(1.0, 0.62, uThemeBlend) * lumGate, 0.0, 0.76);
+      alpha = clamp(alpha + smoothstep(0.45, 1.0, reflLum) * 0.22 * distFade, 0.0, 0.84);
+      gl_FragColor = vec4(refl * 1.18, alpha);
+    }
+  `
+});
+const driveReflectOverlay = new THREE.Mesh(new THREE.PlaneGeometry(13.8, roadLength), driveReflectMat);
+driveReflectOverlay.rotation.x = -Math.PI * 0.5;
+driveReflectOverlay.position.set(0, 0.014, -72);
+boulevardGroup.add(driveReflectOverlay);
+
+// Low open carved stone viaduct balustrades on BOTH sides (100% open to the giant moon, god rays & emerald pines!)
+[-7.25, 7.25].forEach((sx) => {
+  addBox(boulevardGroup, 0.52, 0.82, roadLength, sx, 0.41, -72, stoneMat, true, false);
+  addBox(boulevardGroup, 0.10, 0.08, roadLength, sx > 0 ? 6.98 : -6.98, 0.84, -72, titaniumMat, false, false);
+});
+
+const laneStripeMat = new THREE.MeshBasicMaterial({ color: 0x9cb4b8, transparent: true, opacity: 0.36 });
+// High-contrast discrete sodium-gold streetlight pools (4.4m x 7.2m) that flash rhythmically against deep blue road shadow!
+const roadPoolCanvas = document.createElement('canvas');
+roadPoolCanvas.width = 128;
+roadPoolCanvas.height = 128;
+const rpCtx = roadPoolCanvas.getContext('2d');
+const rpGrad = rpCtx.createRadialGradient(64, 64, 2, 64, 64, 60);
+rpGrad.addColorStop(0.00, 'rgba(255, 212, 122, 0.84)');
+rpGrad.addColorStop(0.28, 'rgba(248, 184, 82, 0.44)');
+rpGrad.addColorStop(0.60, 'rgba(224, 148, 52, 0.12)');
+rpGrad.addColorStop(0.86, 'rgba(196, 122, 38, 0.02)');
+rpGrad.addColorStop(1.00, 'rgba(180, 110, 32, 0.0)');
+rpCtx.fillStyle = rpGrad;
+rpCtx.fillRect(0, 0, 128, 128);
+const roadPoolTex = new THREE.CanvasTexture(roadPoolCanvas);
+roadPoolTex.colorSpace = THREE.SRGBColorSpace;
+const roadPoolMat = new THREE.MeshBasicMaterial({
+  map: roadPoolTex,
+  transparent: true,
+  blending: THREE.AdditiveBlending,
+  depthWrite: false,
+  opacity: 0.94
+});
+const roadPoolGeo = new THREE.PlaneGeometry(4.4, 6.8);
+const blvdBays = [];
+const BAY_COUNT = 10;
+const BAY_SPACING = 18.0;
+
+const blvdTreeAnchors = [];
+const reflectorAmberMat = new THREE.MeshBasicMaterial({ color: 0xffb84d });
+const reflectorSilverMat = new THREE.MeshBasicMaterial({ color: 0xdaf0ff });
+const reflectorPostGeo = new THREE.BoxGeometry(0.10, 0.54, 0.08);
+const reflectorBeadGeo = new THREE.BoxGeometry(0.09, 0.05, 0.06);
+
+// Refined Swiss-Industrial Backlit Diegetic Highway Gantry Sign ("BEVELEZ.AI  ·  88 MPH")
+function createGantrySignTex() {
+  const c = document.createElement('canvas');
+  c.width = 1024;
+  c.height = 160;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#0c1118';
+  ctx.fillRect(0, 0, 1024, 160);
+  // Subtle Swiss hairline border & top brass architectural accent rule
+  ctx.strokeStyle = 'rgba(214, 172, 92, 0.65)';
+  ctx.lineWidth = 4;
+  ctx.strokeRect(10, 10, 1004, 140);
+  ctx.fillStyle = '#d8a248';
+  ctx.fillRect(10, 10, 1004, 6);
+
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.font = '600 54px "Space Grotesk", "Inter", -apple-system, sans-serif';
+  ctx.fillStyle = '#f3f1ea';
+  ctx.fillText('BEVELEZ.AI   ·   88 MPH', 512, 82);
+
+  // Subtle corner status ticks
+  ctx.font = '500 18px "JetBrains Mono", monospace';
+  ctx.fillStyle = 'rgba(162, 206, 228, 0.78)';
+  ctx.textAlign = 'left';
+  ctx.fillText('VIADUCT 03', 38, 128);
+  ctx.textAlign = 'right';
+  ctx.fillText('GEMINI 4 NEON', 986, 128);
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = maxAniso;
+  return tex;
+}
+const gantrySignTex = createGantrySignTex();
+const gantrySignMat = new THREE.MeshStandardMaterial({
+  map: gantrySignTex,
+  emissive: new THREE.Color(0xffffff),
+  emissiveMap: gantrySignTex,
+  emissiveIntensity: 1.08,
+  roughness: 0.34,
+  metalness: 0.25
+});
+let bevelezGantryBay = null;
+
+for (let i = 0; i < BAY_COUNT; i++) {
+  const bay = new THREE.Group();
+  bay.position.z = 16 - i * BAY_SPACING;
+
+  // Flanking Blender 4.5 Emerald Alpine Spruce anchor points rising dramatically past the open viaduct edge!
+  const slotL = new THREE.Group();
+  slotL.position.set(-11.4 - (i % 2) * 1.8, -3.6, 0);
+  slotL.scale.setScalar(0.84 + (i % 3) * 0.12);
+  slotL.rotation.y = i * 1.7;
+  bay.add(slotL);
+  blvdTreeAnchors.push(slotL);
+
+  const slotR = new THREE.Group();
+  slotR.position.set(11.4 + ((i + 1) % 2) * 1.8, -3.6, -4.5);
+  slotR.scale.setScalar(0.84 + ((i + 1) % 3) * 0.12);
+  slotR.rotation.y = i * 2.3 + 0.9;
+  bay.add(slotR);
+  blvdTreeAnchors.push(slotR);
+
+  // High-cadence low-profile amber/silver roadside reflector posts every 9m along both viaduct curbs!
+  [0, -9.0].forEach((rz, rIdx) => {
+    [-6.90, 6.90].forEach((rx) => {
+      const post = new THREE.Mesh(reflectorPostGeo, forgedIronMat);
+      post.position.set(rx, 0.27, rz);
+      bay.add(post);
+      const bead = new THREE.Mesh(reflectorBeadGeo, rIdx === 0 ? reflectorAmberMat : reflectorSilverMat);
+      bead.position.set(rx + (rx < 0 ? 0.04 : -0.04), 0.48, rz + 0.02);
+      bay.add(bead);
+    });
+  });
+
+  // Subtle elegant open viaduct lamp posts (sky stays 100% open overhead!)
+  [-7.25, 7.25].forEach((lx) => {
+    const dir = lx < 0 ? 1 : -1;
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.075, 4.9, 6), forgedIronMat);
+    pole.position.set(lx, 2.45, 0);
+    bay.add(pole);
+    const arm = new THREE.Mesh(new THREE.BoxGeometry(1.25, 0.05, 0.05), titaniumMat);
+    arm.position.set(lx + dir * 0.62, 4.85, 0);
+    bay.add(arm);
+    const halo = createSoftGlowSprite(238, 204, 132, 0.56, 64);
+    halo.position.set(lx + dir * 1.18, 4.76, 0);
+    halo.scale.set(2.5, 2.5, 1);
+    bay.add(halo);
+    // Discrete high-contrast golden streetlight ellipse pool cleanly falling to 0 well before halfway between poles!
+    const pool = new THREE.Mesh(roadPoolGeo, roadPoolMat);
+    pool.rotation.x = -Math.PI * 0.5;
+    pool.position.set(lx + dir * 2.15, 0.026, 0);
+    bay.add(pool);
+  });
+
+  // Architectural Swiss-industrial overhead highway gantry ("BEVELEZ.AI · 88 MPH") scrolling periodically!
+  if (i === 3) {
+    bevelezGantryBay = bay;
+    const gantry = new THREE.Group();
+    gantry.position.set(0, 0, -4.5);
+    // Twin stone plinth bases + brushed-titanium tapered vertical truss columns
+    [-7.35, 7.35].forEach((gx) => {
+      addBox(gantry, 0.92, 1.35, 1.05, gx, 0.68, 0, stoneMat, false, false);
+      addBox(gantry, 0.34, 5.45, 0.42, gx, 3.85, 0, titaniumMat, false, false);
+      addBox(gantry, 0.42, 0.14, 0.52, gx, 6.45, 0, forgedIronMat, false, false);
+    });
+    // Sleek overhead twin titanium horizontal truss chords + vertical architectural struts
+    addBox(gantry, 15.1, 0.16, 0.34, 0, 6.45, 0, titaniumMat, false, false);
+    addBox(gantry, 15.1, 0.14, 0.34, 0, 5.55, 0, titaniumMat, false, false);
+    for (let sx = -6.0; sx <= 6.0; sx += 2.0) {
+      addBox(gantry, 0.08, 0.88, 0.24, sx, 6.00, 0, forgedIronMat, false, false);
+    }
+    // Centered diegetic backlit Swiss-industrial sign panel + crisp downward linear light bar
+    addBox(gantry, 7.75, 1.24, 0.18, 0, 5.95, 0.20, forgedIronMat, false, false);
+    const signFace = new THREE.Mesh(new THREE.PlaneGeometry(7.55, 1.12), gantrySignMat);
+    signFace.position.set(0, 5.95, 0.31);
+    gantry.add(signFace);
+    const gantryStrip = new THREE.Mesh(
+      new THREE.PlaneGeometry(7.35, 0.055),
+      new THREE.MeshBasicMaterial({ color: 0xf6e6c4 })
+    );
+    gantryStrip.rotation.x = Math.PI * 0.5;
+    gantryStrip.position.set(0, 5.31, 0.22);
+    gantry.add(gantryStrip);
+    bay.add(gantry);
+  }
+
+  // Subtle dashed lane markers
+  [-2.3, 2.3].forEach((dx) => {
+    const dash = new THREE.Mesh(new THREE.PlaneGeometry(0.09, 3.6), laneStripeMat);
+    dash.rotation.x = -Math.PI * 0.5;
+    dash.position.set(dx, 0.02, 0);
+    bay.add(dash);
+  });
+
+  boulevardGroup.add(bay);
+  blvdBays.push(bay);
+}
+
+const blvdSweepLights = [
+  new THREE.PointLight(0x98c2d6, 1.35, 16, 1.8),
+  new THREE.PointLight(0x98c2d6, 1.35, 16, 1.8)
+];
+blvdSweepLights.forEach((l) => {
+  l.position.set(0, 5.2, -10);
+  boulevardGroup.add(l);
+});
+
+// Sculpted Blender 4.5 JDM Sports Coupes for Drive Mode Near-Miss streaks (ZERO boxy blocks!)
+const TRAFFIC_LANES = [-3.9, 0.0, 3.9];
+const trafficCars = [];
+const trafficBodyMat = new THREE.MeshStandardMaterial({ color: 0x16202a, roughness: 0.24, metalness: 0.82, envMapIntensity: 1.3 });
+const trafficGlassMat = new THREE.MeshStandardMaterial({ color: 0x091017, roughness: 0.10, metalness: 0.92 });
+const trafficTailMat = new THREE.MeshBasicMaterial({ color: 0xf0382e });
+const trafficHeadMat = new THREE.MeshBasicMaterial({ color: 0xfff0cc });
+
+function createNoirTrafficCar() {
+  const g = new THREE.Group();
+  const fallback = new THREE.Group();
+  const body = new THREE.Mesh(new THREE.BoxGeometry(1.82, 0.44, 4.25), trafficBodyMat);
+  body.position.y = 0.46;
+  fallback.add(body);
+  const roof = new THREE.Mesh(new THREE.BoxGeometry(1.38, 0.34, 1.85), trafficGlassMat);
+  roof.position.set(0, 0.82, 0.18);
+  fallback.add(roof);
+  g.add(fallback);
+
+  const tailBar = new THREE.Mesh(new THREE.BoxGeometry(1.56, 0.075, 0.05), trafficTailMat);
+  tailBar.position.set(0, 0.68, 2.22);
+  fallback.add(tailBar);
+  const tailHalo = createSoftGlowSprite(242, 58, 48, 0.48, 64);
+  tailHalo.position.set(0, 0.72, 2.26);
+  tailHalo.scale.set(2.2, 0.85, 1);
+  g.add(tailHalo);
+
+  const shadow = new THREE.Mesh(
+    new THREE.PlaneGeometry(2.38, 4.75),
+    new THREE.MeshBasicMaterial({ map: createSoftRadialShadowTex(128), transparent: true, opacity: 0.84, depthWrite: false })
+  );
+  shadow.rotation.x = -Math.PI * 0.5;
+  shadow.position.y = 0.028;
+  shadow.userData.skipWireframe = true;
+  g.add(shadow);
+
+  [-0.64, 0.64].forEach((hx) => {
+    const hl = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.08, 0.05), trafficHeadMat);
+    hl.position.set(hx, 0.56, -2.18);
+    fallback.add(hl);
+  });
+  boulevardGroup.add(g);
+  return { mesh: g, fallback, lane: 0, speed: 18, passed: false, hit: false };
+}
+
+for (let i = 0; i < 6; i++) {
+  const tc = createNoirTrafficCar();
+  tc.lane = i % 3;
+  tc.speed = 15 + (i % 3) * 3.5;
+  tc.mesh.position.set(TRAFFIC_LANES[tc.lane], 0, -28 - i * 24);
+  trafficCars.push(tc);
+}
+
+// ============================================================================
+// 11B. BLENDER 4.5 AAA HERO ASSETS STREAMER (Emerald Spruces, Ivy, Lanterns, Coupes!)
+// ============================================================================
+let heroAssetsLoaded = 0;
+const HERO_ASSETS_TOTAL = 6;
+
+function loadGlbTex(url, isColor) {
+  return loadRepeatTex(url, isColor, null, null, false);
+}
+
+// 1. Cycles-Verified Blender 4.5 Alpine Spruce (5,830-vert sculpted bough volume + 3,376 needle cards -> lush PNW evergreens!)
+Promise.all([
+  loadGLBQueued(gltfLoader, 'assets/vehicles-v2/models/alpine_spruce_snow.glb', { retries: 3, baseDelayMs: 250 }),
+  loadGlbTex('assets/wave1-v2/tex/alpine_spruce_bark.webp', true),
+  loadGlbTex('assets/wave1-v2/tex/alpine_spruce_bark-n.webp', false),
+  loadGlbTex('assets/wave1-v2/tex/spruce_bough_atlas.webp', true),
+  loadGlbTex('assets/wave1-v2/tex/spruce_bough_atlas-n.webp', false)
+]).then(([gltf, barkAlbedo, barkNorm, boughAlbedo, boughNorm]) => {
+  gltf.scene.updateMatrixWorld(true);
+  let barkGeo = null;
+  let boughGeo = null;
+  let whorlGeo = null;
+  gltf.scene.traverse((child) => {
+    if (!child.isMesh || !child.geometry) return;
+    const mn = (child.material?.name || '').toLowerCase();
+    const g = child.geometry.clone();
+    g.applyMatrix4(child.matrixWorld);
+    if (mn === 'spruce_bark') barkGeo = g;
+    else if (mn === 'spruce_bough_cards') boughGeo = remapSpruceBoughAtlasUVs(g);
+    else if (mn === 'snow_cap') whorlGeo = g; // Repurpose Blender's 5,830-vert drooping bough whorls as dense pine canopy!
+  });
+  if (barkGeo && boughGeo) {
+    // Paint sculpted bough whorls with radial inner-shadow (#102016) -> rich outer pine-tip (#274834) vertex colors!
+    let sWhorlMat = null;
+    if (whorlGeo) {
+      const pos = whorlGeo.attributes.position;
+      const nrm = whorlGeo.attributes.normal;
+      const cols = new Float32Array(pos.count * 3);
+      const cInner = new THREE.Color('#102016');
+      const cOuter = new THREE.Color('#284b36');
+      const cTmp = new THREE.Color();
+      for (let i = 0; i < pos.count; i++) {
+        const vx = pos.getX(i), vy = pos.getY(i), vz = pos.getZ(i);
+        const hNorm = THREE.MathUtils.clamp((vy - 1.0) / 9.8, 0, 1);
+        const maxR = Math.max(0.28, (1.0 - hNorm * 0.85) * 2.25);
+        const radT = THREE.MathUtils.clamp(Math.hypot(vx, vz) / maxR, 0, 1);
+        const upBias = nrm ? THREE.MathUtils.clamp(nrm.getY(i) * 0.5 + 0.5, 0.25, 1.0) : 0.7;
+        cTmp.copy(cInner).lerp(cOuter, THREE.MathUtils.clamp(radT * 0.78 + hNorm * 0.24, 0, 1));
+        cTmp.multiplyScalar(0.72 + 0.38 * upBias);
+        cols[i * 3] = cTmp.r;
+        cols[i * 3 + 1] = cTmp.g;
+        cols[i * 3 + 2] = cTmp.b;
+      }
+      whorlGeo.setAttribute('color', new THREE.BufferAttribute(cols, 3));
+      sWhorlMat = new THREE.MeshStandardMaterial({
+        vertexColors: true,
+        normalMap: boughNorm,
+        normalScale: new THREE.Vector2(1.1, 1.1),
+        roughness: 0.90,
+        metalness: 0.0,
+        envMapIntensity: 0.34
       });
     }
-    carWheels.forEach((w) => {
-      w.visible = true;
+
+    const sBarkMat = new THREE.MeshStandardMaterial({
+      map: barkAlbedo,
+      normalMap: barkNorm,
+      normalScale: new THREE.Vector2(1.1, 1.1),
+      color: 0x8a7f74,
+      roughness: 0.92,
+      metalness: 0.0,
+      envMapIntensity: 0.45
     });
-    markSceneReady();
-  });
+    const sBoughMat = new THREE.MeshStandardMaterial({
+      map: boughAlbedo,
+      normalMap: boughNorm,
+      normalScale: new THREE.Vector2(0.85, 0.85),
+      color: 0x5aa67c, // Rich deep Pacific Northwest emerald needle tips!
+      roughness: 0.82,
+      metalness: 0.0,
+      alphaTest: 0.18,
+      alphaToCoverage: true,
+      side: THREE.DoubleSide,
+      envMapIntensity: 0.48
+    });
 
-// ============================================================================
-// 6B. ROAD MODE SWITCHER ENGINE & RUNTIME EXPORTS
-// ============================================================================
-const audioEngine = new CyberAudioEngine();
-let roadSwitchFadeTimer = null;
+    const makeSpruce = () => {
+      const grp = new THREE.Group();
+      const tb = new THREE.Mesh(barkGeo, sBarkMat);
+      tb.castShadow = true;
+      tb.receiveShadow = true;
+      grp.add(tb);
 
-function setRoadMode(newIndex) {
-  const nextMode = (newIndex % ROAD_MODES.length + ROAD_MODES.length) % ROAD_MODES.length;
-  const isChangingRoad = isSceneReady && nextMode !== currentRoadMode;
-  currentRoadMode = nextMode;
-  if (window.NightDrive) {
-    window.NightDrive.roadMode = currentRoadMode;
-  }
+      // Dense sculpted multi-whorl inner evergreen volume (eliminates "fishbone" gaps completely!)
+      if (whorlGeo && sWhorlMat) {
+        const wUpper = new THREE.Mesh(whorlGeo, sWhorlMat);
+        wUpper.scale.set(1.24, 1.02, 1.24);
+        wUpper.castShadow = true;
+        wUpper.receiveShadow = true;
 
-  if (isChangingRoad && container) {
-    container.classList.add('road-switching');
-    if (roadSwitchFadeTimer) clearTimeout(roadSwitchFadeTimer);
-    roadSwitchFadeTimer = setTimeout(() => {
-      container.classList.remove('road-switching');
-    }, 95);
-  }
+        const wMid = new THREE.Mesh(whorlGeo, sWhorlMat);
+        wMid.scale.set(1.42, 0.86, 1.42);
+        wMid.position.y = -0.32;
+        wMid.rotation.y = 1.18;
+        wMid.receiveShadow = true;
 
-  const mode = ROAD_MODES[currentRoadMode];
-
-  // 1. Update UI active pills and aria-selected state (auto-center active pill on scrollable mobile strip)
-  document.querySelectorAll('.road-pill').forEach((pill) => {
-    const pIdx = parseInt(pill.getAttribute('data-road'), 10);
-    const isActive = pIdx === currentRoadMode;
-    pill.classList.toggle('active', isActive);
-    pill.setAttribute('aria-selected', isActive ? 'true' : 'false');
-    if (isActive && isChangingRoad && window.innerWidth <= 768) {
-      pill.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
-    }
-  });
-
-  // 2. Update CSS root custom properties
-  const root = document.documentElement;
-  root.style.setProperty('--neon-cyan', mode.cssCyan);
-  root.style.setProperty('--neon-magenta', mode.cssMagenta);
-  root.style.setProperty('--bg-deep', mode.cssBgDeep);
-
-  // 3. Update 3D Analytical Sky Dome, Dynamic Procedural PMREM IBL & Exponential Fog
-  scene.background = new THREE.Color(mode.skyTopHex);
-  if (skyPmrem) {
-    skyPmrem.applyRoadMode(currentRoadMode, mode);
-  }
-  if (wetRoad) {
-    wetRoad.applyRoadMode(currentRoadMode);
-  }
-  if (giSystem) {
-    giSystem.applyRoadMode(currentRoadMode);
-  }
-  if (volumetricShafts) {
-    volumetricShafts.applyRoadMode(currentRoadMode);
-  }
-  if (eyeAdaptPass) {
-    eyeAdaptPass.applyRoadMode(currentRoadMode);
-  }
-
-  if (scene.fog) {
-    scene.fog.color = new THREE.Color(mode.fogHex);
-    scene.fog.density = mode.fogDensity;
-  }
-
-  // Update per-mode sun texture
-  if (sunMat && mode.sunTexIndex !== undefined && sunTextures && sunTextures[mode.sunTexIndex]) {
-    sunMat.map = sunTextures[mode.sunTexIndex];
-    sunMat.needsUpdate = true;
-  }
-
-  // 4. Update Clean Cinematic Lighting Rig (Soft HemisphereLight + Shadow-Casting Grazing Sun Key + Subtle Rim + Sweeping Lamp Pools)
-  if (hemiLight) {
-    hemiLight.color.set(mode.hemiSkyHex || mode.ambientLightHex || '#7e5596');
-    hemiLight.groundColor.set(mode.hemiGroundHex || '#140c1c');
-    hemiLight.intensity = mode.hemiIntensity ?? 0.56;
-  }
-  if (sunKeyLight) {
-    sunKeyLight.color.set(mode.sunKeyHex || mode.horizonLightHex || '#ff9a62');
-    sunKeyLight.intensity = mode.sunKeyIntensity ?? 2.35;
-    const dirArr = mode.sunKeyDir || [-0.62, 0.42, -0.66];
-    activeSunDir.set(dirArr[0], dirArr[1], dirArr[2]).normalize();
-    updateTexelSnappedShadowLight(carGroup ? carGroup.position.x : 0);
-  }
-  if (rimFillLight) {
-    rimFillLight.color.set(mode.rimHex || mode.cityRimHex || '#60b8f0');
-    rimFillLight.intensity = mode.rimIntensity ?? 0.38;
-    const rimDir = mode.rimDir || [0.64, 0.34, 0.68];
-    rimFillLight.position.set(rimDir[0] * 55, rimDir[1] * 55, rimDir[2] * 55);
-  }
-  const lpCfg = mode.lampPools || { color: '#ffa462', distance: 26 };
-  _lampColorA.set(lpCfg.color || '#ffa462');
-  _lampColorB.set(lpCfg.altColor || lpCfg.color || '#ffa462');
-  for (let i = 0; i < sweepingLampLights.length; i++) {
-    sweepingLampLights[i].distance = lpCfg.distance ?? 26;
-    sweepingLampLights[i].color.copy(i % 2 === 0 ? _lampColorA : _lampColorB);
-  }
-
-  // 5. Update Road Surface PBR Material (matte-first dielectric asphalt across all 6 worlds)
-  if (roadMat) {
-    roadMat.color.set(mode.roadColorHex);
-    roadMat.roughness = mode.roadRoughness ?? 0.70;
-    roadMat.metalness = mode.roadMetalness ?? 0.04;
-  }
-
-  // 6. Update Lane Divider Colors & Shoulder Rails (matte shadow-receiving paint on photographic roads, subtle glow on cyber roads)
-  const isDryPhotoRoad = currentRoadMode === 3 || currentRoadMode === 4;
-  const dashEmissive = isDryPhotoRoad ? 0.08 : 0.42;
-  const railEmissive = isDryPhotoRoad ? 0.06 : 0.36;
-  if (dashMatCyan && mode.laneDashes[0]) {
-    dashMatCyan.color.set(mode.laneDashes[0]);
-    dashMatCyan.emissive.set(mode.laneDashes[0]);
-    dashMatCyan.emissiveIntensity = dashEmissive;
-  }
-  if (dashMatPink && mode.laneDashes[1]) {
-    dashMatPink.color.set(mode.laneDashes[1]);
-    dashMatPink.emissive.set(mode.laneDashes[1]);
-    dashMatPink.emissiveIntensity = dashEmissive;
-  }
-  if (outerRailMat && mode.laneDashes[0]) {
-    outerRailMat.color.set(mode.laneDashes[0]);
-    outerRailMat.emissive.set(mode.laneDashes[0]);
-    outerRailMat.emissiveIntensity = railEmissive;
-  }
-  if (innerRailMat && mode.laneDashes[1]) {
-    innerRailMat.color.set(mode.laneDashes[1]);
-    innerRailMat.emissive.set(mode.laneDashes[1]);
-    innerRailMat.emissiveIntensity = railEmissive;
-  }
-  // Keep outer shoulder markings well inside the tunnel's +-8.33 concrete curbs so zero curb overlap ever happens!
-  const isTunnelMode = currentRoadMode === 5;
-  const railX = isTunnelMode ? 7.82 : 8.50;
-  outerRails[0].position.x = -railX;
-  outerRails[1].position.x = railX;
-  innerRails.forEach((r) => {
-    r.visible = !isDryPhotoRoad && !isTunnelMode;
-  });
-
-  // 7. Update Car Underglow (restrained on dry photographic roads so grounded contact shadow reads crisply)
-  if (underglowLight && mode.underglowHex) {
-    underglowLight.color.set(mode.underglowHex);
-    underglowLight.intensity = isDryPhotoRoad ? 0.38 : 1.15;
-  }
-
-  // 8. Toggle Celestial, Terrain & City Skyline Visibility
-  if (sunGroup) sunGroup.visible = Boolean(mode.showSun);
-  if (terrainChunks) {
-    terrainChunks.forEach((chunk) => {
-      chunk.group.visible = Boolean(mode.showTerrain);
-      if (chunk.solidMat) {
-        chunk.solidMat.color.set(mode.terrainSolidHex || '#060212');
+        const wSkirt = new THREE.Mesh(whorlGeo, sWhorlMat);
+        wSkirt.scale.set(1.68, 0.58, 1.68);
+        wSkirt.position.y = -0.45;
+        wSkirt.rotation.y = -0.96;
+        wSkirt.receiveShadow = true;
+        grp.add(wUpper, wMid, wSkirt);
       }
-      if (mode.terrainWireHex) {
-        chunk.wireMat.color.set(mode.terrainWireHex);
-      }
+
+      // Feathery outer Blender needle sprigs framing the full silhouette!
+      const tf1 = new THREE.Mesh(boughGeo, sBoughMat);
+      tf1.scale.set(1.46, 1.02, 1.46);
+      tf1.castShadow = true;
+      tf1.receiveShadow = true;
+
+      const tf2 = new THREE.Mesh(boughGeo, sBoughMat);
+      tf2.scale.set(1.56, 0.84, 1.56);
+      tf2.position.y = -0.42;
+      tf2.rotation.y = 1.32;
+      tf2.receiveShadow = true;
+
+      grp.add(tf1, tf2);
+      return grp;
+    };
+
+    OVERLOOK_SPRUCE_PLACEMENTS.forEach(([x, y, z, sc, ry], idx) => {
+      const sp = makeSpruce();
+      sp.position.set(x, y, z);
+      sp.scale.setScalar(sc);
+      sp.rotation.y = ry;
+      blenderNatureGroup.add(sp);
+      swayingFoliage.push({ obj: sp, phase: idx * 1.17, amp: 0.011 });
+    });
+
+    blvdTreeAnchors.forEach((slot) => {
+      slot.add(makeSpruce());
     });
   }
-  if (starField) starField.visible = Boolean(mode.showStars);
-  if (cityGroup) cityGroup.visible = Boolean(mode.showCity);
-  if (midgarCityGroup) midgarCityGroup.visible = Boolean(mode.showMidgarCity);
-  if (makoReactorGroup) makoReactorGroup.visible = Boolean(mode.showMakoReactor);
-  if (roadWorlds[0]?.group) roadWorlds[0].group.visible = (currentRoadMode === 0);
-  if (roadWorlds[3]?.group) roadWorlds[3].group.visible = (currentRoadMode === 3);
-  if (roadWorlds[4]?.group) roadWorlds[4].group.visible = (currentRoadMode === 4);
-  if (roadWorlds[5]?.group) roadWorlds[5].group.visible = (currentRoadMode === 5);
+  heroAssetsLoaded++;
+}).catch(() => { heroAssetsLoaded++; });
 
-  // 9. Swap 3D Roadside Environment Props Pool
-  spawnEnvPropsForMode(currentRoadMode);
-
-  // 10. Sync Radio Station to match Road Mode (0–3 Outrun/Neon/Sunset/Chrome, 4 SHINRA INC., 5 BOMBING MISSION)
-  if (audioEngine) {
-    audioEngine.setStation(currentRoadMode);
-  }
-}
-
-// Camera presets
-const CAMERA_MODES = [
-  { name: 'CHASE', offset: new THREE.Vector3(0, 2.05, 12.4), lookZ: -48 },
-  { name: 'LOW RETRO', offset: new THREE.Vector3(0, 1.38, 11.2), lookZ: -45 },
-  { name: 'COCKPIT HOOD', offset: new THREE.Vector3(0, 1.48, 5.2), lookZ: -80 },
-  { name: 'HELI WIDE', offset: new THREE.Vector3(0, 4.8, 17.0), lookZ: -38 }
-];
-let currentCameraIdx = 0; // CHASE by default
-
-// Opt-In "Near-Miss Traffic Combo" Arcade Mode (OFF by default on boot to preserve zen cruise)
-const trafficHudEl = document.getElementById('traffic-hud');
-const trafficComboEl = document.getElementById('traffic-combo');
-const trafficScoreEl = document.getElementById('traffic-score');
-const trafficBestEl = document.getElementById('traffic-best');
-const trafficComboBarEl = document.getElementById('traffic-combo-bar');
-const trafficCalloutEl = document.getElementById('traffic-callout');
-const btnTraffic = document.getElementById('btn-traffic');
-const trafficLabel = document.getElementById('traffic-label');
-
-function renderTrafficHud(state) {
-  if (!trafficHudEl) return;
-  trafficHudEl.classList.toggle('hidden', !state.enabled);
-  if (trafficComboEl) trafficComboEl.textContent = `×${state.combo}`;
-  if (trafficScoreEl) trafficScoreEl.textContent = state.score.toLocaleString();
-  if (trafficBestEl) trafficBestEl.textContent = `×${state.bestStreak}`;
-  if (trafficComboBarEl) {
-    trafficComboBarEl.style.width = `${Math.round(state.comboTimerFrac * 100)}%`;
-  }
-  if (trafficCalloutEl) {
-    if (state.callout) {
-      trafficCalloutEl.textContent = state.callout;
-      trafficCalloutEl.className = `traffic-callout${state.calloutKind ? ` kind-${state.calloutKind}` : ''}`;
+// 2. Cycles-Verified Blender 4.5 Gnarled Courtyard Tree framing the left & right cliff edges!
+Promise.all([
+  loadGLBQueued(gltfLoader, 'assets/temple-v2/models/courtyard_tree.glb', { retries: 3, baseDelayMs: 250 }),
+  loadGlbTex('assets/temple-v2/tex/courtyard_tree_foliage.webp', true),
+  loadGlbTex('assets/temple-v2/tex/courtyard_tree_foliage-n.webp', false)
+]).then(([gltf, leafAlbedo, leafNorm]) => {
+  const leafMat = new THREE.MeshStandardMaterial({
+    map: leafAlbedo,
+    normalMap: leafNorm,
+    color: 0x8ad0a8,
+    roughness: 0.72,
+    metalness: 0.02,
+    alphaTest: 0.44,
+    alphaToCoverage: true,
+    side: THREE.DoubleSide,
+    envMapIntensity: 0.75
+  });
+  const oakBarkMat = new THREE.MeshStandardMaterial({ color: 0x3b342d, roughness: 0.92, metalness: 0.02 });
+  gltf.scene.traverse((obj) => {
+    if (!obj.isMesh || !obj.geometry) return;
+    const mn = (obj.material?.name || '').toLowerCase();
+    if (mn === 'foliage_tree_cards') {
+      remapFoliageCardUVs(obj.geometry, 2, 2, 919);
+      obj.material = leafMat;
     } else {
-      trafficCalloutEl.className = 'traffic-callout hidden';
+      obj.material = oakBarkMat;
     }
+    obj.castShadow = true;
+    obj.receiveShadow = true;
+  });
+  OVERLOOK_OAK_PLACEMENTS.forEach(([x, y, z, sc, ry], idx) => {
+    const clone = gltf.scene.clone(true);
+    clone.position.set(x, y, z);
+    clone.scale.setScalar(sc);
+    clone.rotation.y = ry;
+    blenderNatureGroup.add(clone);
+    swayingFoliage.push({ obj: clone, phase: idx * 2.1 + 0.7, amp: 0.009 });
+  });
+  heroAssetsLoaded++;
+}).catch(() => { heroAssetsLoaded++; });
+
+// 2B. Cycles-Verified Blender 4.5 Mountain Maples overhanging left & right terrace edges (casts rich dappled morning shadows!)
+Promise.all([
+  loadGLBQueued(gltfLoader, 'assets/komorebi-v2/models/japanese_maple_tree.glb', { retries: 3, baseDelayMs: 250 }),
+  loadGlbTex('assets/komorebi-v2/tex/maple_leaf_atlas.webp', true),
+  loadGlbTex('assets/komorebi-v2/tex/maple_leaf_atlas-n.webp', false)
+]).then(([gltf, mapleAlbedo, mapleNorm]) => {
+  // Pre-bleed deep crimson-umber (#3d1410) into all low-alpha maple texels so mipmapping NEVER creates pink-white fringe noise!
+  let cleanMapleMap = mapleAlbedo;
+  if (mapleAlbedo?.image) {
+    const img = mapleAlbedo.image;
+    const mc = document.createElement('canvas');
+    mc.width = img.width || 1024;
+    mc.height = img.height || 1024;
+    const mctx = mc.getContext('2d');
+    mctx.drawImage(img, 0, 0, mc.width, mc.height);
+    const id = mctx.getImageData(0, 0, mc.width, mc.height);
+    const data = id.data;
+    for (let p = 0; p < data.length; p += 4) {
+      const a = data[p + 3];
+      if (a < 165) {
+        const blend = a / 165;
+        data[p]     = Math.round(61 * (1 - blend) + data[p] * blend);
+        data[p + 1] = Math.round(20 * (1 - blend) + data[p + 1] * blend);
+        data[p + 2] = Math.round(16 * (1 - blend) + data[p + 2] * blend);
+      }
+    }
+    mctx.putImageData(id, 0, 0);
+    cleanMapleMap = new THREE.CanvasTexture(mc);
+    cleanMapleMap.colorSpace = THREE.SRGBColorSpace;
+    cleanMapleMap.flipY = false;
+    cleanMapleMap.wrapS = cleanMapleMap.wrapT = THREE.ClampToEdgeWrapping;
+    cleanMapleMap.anisotropy = maxAniso;
+    cleanMapleMap.needsUpdate = true;
   }
-  if (btnTraffic) btnTraffic.classList.toggle('active', state.enabled);
-  if (trafficLabel) trafficLabel.textContent = state.enabled ? 'TRAFFIC: ON' : 'TRAFFIC: OFF';
-  if (window.NightDrive) window.NightDrive.trafficEnabled = state.enabled;
-}
 
-const trafficArcade = createTrafficArcadeSystem({
-  THREE,
-  scene,
-  neonColor,
-  audioEngine,
-  onHudUpdate: renderTrafficHud
-});
+  const mapleLeafMat = new THREE.MeshStandardMaterial({
+    map: cleanMapleMap,
+    normalMap: mapleNorm,
+    vertexColors: true, // Painterly per-cluster shaded crimson -> burnt copper -> warm amber canopy depth!
+    color: 0xffffff,
+    roughness: 0.88,
+    metalness: 0.0,
+    alphaTest: 0.52,
+    side: THREE.DoubleSide,
+    envMapIntensity: 0.28
+  });
+  const mapleBarkMat = new THREE.MeshStandardMaterial({ color: 0x352e29, roughness: 0.92, metalness: 0.02 });
+  gltf.scene.traverse((obj) => {
+    if (!obj.isMesh || !obj.geometry) return;
+    const mn = (obj.material?.name || '').toLowerCase();
+    if (mn === 'maple_foliage_cards') {
+      remapFoliageCardUVs(obj.geometry, 3, 2, 709);
+      // Painterly 3D canopy value gradient: shaded underside russet -> warm copper -> muted sunlit amber tips (±12% jitter!)
+      const g = obj.geometry;
+      g.computeBoundingBox();
+      const bb = g.boundingBox;
+      const pos = g.attributes.position;
+      const idxArr = g.index ? g.index.array : null;
+      const vc = pos.count;
+      const parent = new Int32Array(vc);
+      for (let i = 0; i < vc; i++) parent[i] = i;
+      const find = (x) => { while (parent[x] !== x) { parent[x] = parent[parent[x]]; x = parent[x]; } return x; };
+      const triN = Math.floor((idxArr ? idxArr.length : vc) / 3);
+      for (let t = 0; t < triN; t++) {
+        const a = idxArr ? idxArr[t * 3] : t * 3;
+        const b = idxArr ? idxArr[t * 3 + 1] : t * 3 + 1;
+        const c = idxArr ? idxArr[t * 3 + 2] : t * 3 + 2;
+        const ra = find(a);
+        parent[find(b)] = ra;
+        parent[find(c)] = ra;
+      }
+      const rngC = mulberry32(4317);
+      const compCol = new Map();
+      const cShade = new THREE.Color('#661c14');
+      const cMid   = new THREE.Color('#a83c22');
+      const cWarm  = new THREE.Color('#d46f34');
+      const cAmber = new THREE.Color('#c8823c');
+      const cOut = new THREE.Color();
+      const cols = new Float32Array(vc * 3);
+      const yMin = bb.min.y, ySpan = Math.max(0.5, bb.max.y - bb.min.y);
+      const maxRad = Math.max(0.8, Math.hypot(bb.max.x - bb.min.x, bb.max.z - bb.min.z) * 0.5);
+      for (let i = 0; i < vc; i++) {
+        const root = find(i);
+        let col = compCol.get(root);
+        if (!col) {
+          const vy = pos.getY(i), vx = pos.getX(i), vz = pos.getZ(i);
+          const hT = THREE.MathUtils.clamp((vy - yMin) / ySpan, 0, 1);
+          const rT = THREE.MathUtils.clamp(Math.hypot(vx, vz) / maxRad, 0, 1);
+          const lit = THREE.MathUtils.clamp(hT * 0.68 + rT * 0.36 + (rngC() - 0.5) * 0.24, 0, 1);
+          if (lit < 0.45) cOut.copy(cShade).lerp(cMid, lit / 0.45);
+          else if (lit < 0.80) cOut.copy(cMid).lerp(cWarm, (lit - 0.45) / 0.35);
+          else cOut.copy(cWarm).lerp(cAmber, (lit - 0.80) / 0.20);
+          cOut.multiplyScalar(0.88 + rngC() * 0.24);
+          col = cOut.clone();
+          compCol.set(root, col);
+        }
+        cols[i * 3] = col.r;
+        cols[i * 3 + 1] = col.g;
+        cols[i * 3 + 2] = col.b;
+      }
+      g.setAttribute('color', new THREE.BufferAttribute(cols, 3));
+      obj.material = mapleLeafMat;
+    } else {
+      obj.material = mapleBarkMat;
+    }
+    obj.castShadow = true;
+    obj.receiveShadow = true;
+  });
+  OVERLOOK_MAPLE_PLACEMENTS.forEach(([x, y, z, sc, ry], idx) => {
+    const clone = gltf.scene.clone(true);
+    clone.position.set(x, y, z);
+    clone.scale.setScalar(sc);
+    clone.rotation.y = ry;
+    blenderNatureGroup.add(clone);
+    swayingFoliage.push({ obj: clone, phase: idx * 1.9 + 1.1, amp: 0.011 });
+  });
+  heroAssetsLoaded++;
+}).catch(() => { heroAssetsLoaded++; });
 
-// Global NightDrive API Contract
-  window.NightDrive = {
-  THREE: THREE,
-  renderer: renderer,
-  roadMode: 0,
-  ROAD_MODES: ROAD_MODES,
-  roadWorlds: roadWorlds,
-  setRoadMode: setRoadMode,
-  audioEngine: audioEngine,
-  activeWindmillRotors: activeWindmillRotors,
-  midgarCityGroup: midgarCityGroup,
-  makoReactorGroup: makoReactorGroup,
-  camera: camera,
-  carGroup: carGroup,
-  hemiLight: hemiLight,
-  sunKeyLight: sunKeyLight,
-  rimFillLight: rimFillLight,
-  sweepingLampLights: sweepingLampLights,
-  roadMat: roadMat,
-  wetRoad: wetRoad,
-  skyPmrem: skyPmrem,
-  giSystem: giSystem,
-  nanoBanana: nanoBanana,
-  v2Assets: v2Assets,
-  volumetricShafts: volumetricShafts,
-  eyeAdaptPass: eyeAdaptPass,
-  trafficArcade: trafficArcade,
-  trafficEnabled: false,
-  setTrafficMode: (flag) => trafficArcade.setEnabled(flag),
-  getTrafficStats: () => trafficArcade.getStats(),
-  getGIStats: () => giSystem.getStats(),
-  CAMERA_MODES: CAMERA_MODES,
-  getCameraPreset: () => CAMERA_MODES[currentCameraIdx],
-  getEnvironmentMetrics: () => ({
-    modeIndex: currentRoadMode,
-    modeName: ROAD_MODES[currentRoadMode].name,
-    skyTopHex: ROAD_MODES[currentRoadMode].skyTopHex,
-    skyHorizonHex: ROAD_MODES[currentRoadMode].skyHorizonHex,
-    fogHex: ROAD_MODES[currentRoadMode].fogHex,
-    fogDensity: scene.fog ? scene.fog.density : 0,
-    roadRoughness: roadMat ? roadMat.roughness : 0.3,
-    roadMetalness: roadMat ? roadMat.metalness : 0.68,
-    underglowHex: ROAD_MODES[currentRoadMode].underglowHex,
-    sunVisible: sunGroup ? sunGroup.visible : true,
-    supported: true
-  }),
-  getCarMetrics: () => ({
-    width: 2.29,
-    length: 4.68,
-    height: 1.07,
-    wheelsCount: carWheels.length,
-    underglowHex: ROAD_MODES[currentRoadMode].underglowHex,
-    supported: true
+// 3. Cycles-Verified Blender 4.5 Botanical Climbing Ivy draped over Side Street stone & parapet!
+Promise.all([
+  loadGLBQueued(gltfLoader, 'assets/temple-v2/models/climbing_ivy_cluster.glb', { retries: 3, baseDelayMs: 250 }),
+  loadGlbTex('assets/temple-v2/tex/ivy_foliage_atlas.webp', true),
+  loadGlbTex('assets/temple-v2/tex/ivy_foliage_atlas-n.webp', false)
+]).then(([gltf, ivyAlbedo, ivyNorm]) => {
+  const ivyCardMat = new THREE.MeshStandardMaterial({
+    map: ivyAlbedo,
+    normalMap: ivyNorm,
+    color: 0x88d4a6,
+    roughness: 0.66,
+    metalness: 0.04,
+    alphaTest: 0.34,
+    alphaToCoverage: true,
+    side: THREE.DoubleSide,
+    envMapIntensity: 0.85
+  });
+  const vineMat = new THREE.MeshStandardMaterial({ color: 0x264430, roughness: 0.88, metalness: 0.02 });
+  gltf.scene.traverse((obj) => {
+    if (!obj.isMesh || !obj.geometry) return;
+    const mn = (obj.material?.name || '').toLowerCase();
+    if (mn === 'foliage_ivy_cards') {
+      remapFoliageCardUVs(obj.geometry, 3, 2, 701);
+      obj.material = ivyCardMat;
+    } else {
+      obj.material = vineMat;
+    }
+  });
+  // Drape organically along the West-facing Side Street facade (above & beside the bronze door + corner wing!)
+  [
+    [10.82, 0.25, -10.85, 0.96, -Math.PI * 0.5],
+    [10.82, 1.85, -9.95, 0.78, -Math.PI * 0.5],
+    [10.82, 2.35, -7.25, 0.74, -Math.PI * 0.5],
+    [10.82, 0.25, -6.10, 0.92, -Math.PI * 0.5],
+    [10.02, 0.15, -4.15, 0.86, 0.0], // Corner wing peeking gracefully onto the Overlook!
+    [-10.25, -0.3, -11.35, 0.65, 0.25] // Parapet edge moss-ivy drape
+  ].forEach(([ix, iy, iz, sc, ry]) => {
+    const iv = gltf.scene.clone(true);
+    iv.position.set(ix, iy, iz);
+    iv.scale.setScalar(sc);
+    iv.rotation.y = ry;
+    sideStreetIvyAnchor.add(iv);
+  });
+  heroAssetsLoaded++;
+}).catch(() => { heroAssetsLoaded++; });
+
+// 4. Cycles-Verified Blender 4.5 Mossy Carved Granite Kasuga Lanterns (Overlook Corner + Side Street Door!)
+Promise.all([
+  loadGLBQueued(gltfLoader, 'assets/komorebi-v2/models/stone_lantern_kasuga.glb', { retries: 3, baseDelayMs: 250 }),
+  loadGlbTex('assets/komorebi-v2/tex/granite_moss_lantern.webp', true),
+  loadGlbTex('assets/komorebi-v2/tex/granite_moss_lantern-n.webp', false)
+]).then(([gltf, granAlbedo, granNorm]) => {
+  const kasugaStoneMat = new THREE.MeshStandardMaterial({
+    map: granAlbedo,
+    normalMap: granNorm,
+    color: 0xc2cbc4,
+    roughness: 0.86,
+    metalness: 0.04,
+    envMapIntensity: 0.72
+  });
+  const flameCoreMat = new THREE.MeshBasicMaterial({ color: 0xffe4a0 });
+  gltf.scene.traverse((obj) => {
+    if (!obj.isMesh) return;
+    const mn = (obj.material?.name || '').toLowerCase();
+    obj.material = mn.includes('flame') || mn.includes('paper') || mn.includes('glow') ? flameCoreMat : kasugaStoneMat;
+    obj.castShadow = !IS_MOBILE;
+    obj.receiveShadow = true;
+  });
+  gltf.scene.updateMatrixWorld(true);
+  const kBox = new THREE.Box3().setFromObject(gltf.scene);
+  const yLift = Number.isFinite(kBox.min.y) ? -kBox.min.y : 0;
+
+  KASUGA_LANTERN_PLACEMENTS.forEach(([x, y, z, sc, ry]) => {
+    const lan = gltf.scene.clone(true);
+    lan.position.set(x, y + yLift * sc, z);
+    lan.scale.setScalar(sc);
+    lan.rotation.y = ry;
+    blenderNatureGroup.add(lan);
+  });
+  heroAssetsLoaded++;
+}).catch(() => { heroAssetsLoaded++; });
+
+// 5. Cycles-Verified Blender 4.5 Widebody JDM Sports Coupes for Drive Mode Traffic!
+loadGLBQueued(gltfLoader, 'assets/vehicles-v2/models/jdm_tuner_coupe.glb', { retries: 3, baseDelayMs: 250 })
+  .then((gltf) => {
+    const paints = [0x1c2836, 0x2b242c, 0x1a3034, 0x2c2d32, 0x1e2b3c, 0x26262a];
+    gltf.scene.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(gltf.scene);
+    const yOff = Number.isFinite(box.min.y) ? -box.min.y : 0;
+
+    trafficCars.forEach((tc, idx) => {
+      const carClone = gltf.scene.clone(true);
+      carClone.position.y = yOff;
+      const bodyPaint = new THREE.MeshStandardMaterial({
+        color: paints[idx % paints.length],
+        roughness: 0.24,
+        metalness: 0.82,
+        envMapIntensity: 1.35
+      });
+      const darkTrim = new THREE.MeshStandardMaterial({ color: 0x12161c, roughness: 0.65, metalness: 0.25 });
+      const glassM = new THREE.MeshStandardMaterial({ color: 0x0a1018, roughness: 0.08, metalness: 0.92, envMapIntensity: 1.4 });
+      const wheelM = new THREE.MeshStandardMaterial({ color: 0x525a64, roughness: 0.34, metalness: 0.85 });
+      carClone.traverse((ch) => {
+        if (!ch.isMesh) return;
+        const mn = (ch.material?.name || ch.name || '').toLowerCase();
+        if (mn.includes('tail') || mn.includes('brake')) ch.material = trafficTailMat;
+        else if (mn.includes('head') || mn.includes('light') || mn.includes('drl')) ch.material = trafficHeadMat;
+        else if (mn.includes('glass') || mn.includes('wind') || mn.includes('cabin')) ch.material = glassM;
+        else if (mn.includes('tire') || mn.includes('rubber') || mn.includes('carbon') || mn.includes('diffuser') || mn.includes('trim') || mn.includes('vent')) ch.material = darkTrim;
+        else if (mn.includes('rim') || mn.includes('wheel') || mn.includes('caliper') || mn.includes('exhaust')) ch.material = wheelM;
+        else ch.material = bodyPaint;
+      });
+      tc.fallback.visible = false;
+      tc.mesh.add(carClone);
+    });
+    heroAssetsLoaded++;
   })
+  .catch(() => { heroAssetsLoaded++; });
+
+// ============================================================================
+// 12. LIGHT SHIMMERING RAIN, LAYERED VALLEY MIST & GLOWING EMERALD FIREFLIES!
+// ============================================================================
+const RAIN_COUNT = IS_MOBILE ? 380 : 760;
+const rainPos = new Float32Array(RAIN_COUNT * 6);
+const rainDrops = [];
+const rainRng = mulberry32(9021);
+for (let i = 0; i < RAIN_COUNT; i++) {
+  const x = (rainRng() - 0.5) * 36;
+  const y = rainRng() * 14;
+  const z = -22 + rainRng() * 34;
+  const spd = 13 + rainRng() * 7;
+  const len = 0.36 + rainRng() * 0.30;
+  rainDrops.push({ x, y, z, spd, len });
+  const o = i * 6;
+  rainPos[o] = x; rainPos[o + 1] = y; rainPos[o + 2] = z;
+  rainPos[o + 3] = x - 0.05; rainPos[o + 4] = y - len; rainPos[o + 5] = z;
+}
+const rainGeo = new THREE.BufferGeometry();
+rainGeo.setAttribute('position', new THREE.BufferAttribute(rainPos, 3));
+const rainMat = new THREE.LineBasicMaterial({
+  color: 0xcde6f5,
+  transparent: true,
+  opacity: THEME_PALETTES[activeTheme].rainOpacity,
+  depthWrite: false
+});
+scene.add(new THREE.LineSegments(rainGeo, rainMat));
+
+// Glowing Emerald-Gold Mythical Fireflies & Floating Luminous Spores!
+const FIREFLY_COUNT = IS_MOBILE ? 85 : 175;
+const ffPos = new Float32Array(FIREFLY_COUNT * 3);
+const ffColors = new Float32Array(FIREFLY_COUNT * 3);
+const ffData = [];
+const ffRng = mulberry32(4417);
+const cEmerald = new THREE.Color('#6effc8');
+const cGold = new THREE.Color('#ffe08c');
+const cAqua = new THREE.Color('#8ceeff');
+for (let i = 0; i < FIREFLY_COUNT; i++) {
+  const x = (ffRng() - 0.45) * 32;
+  const y = 0.35 + ffRng() * 7.2;
+  const z = -24 + ffRng() * 32;
+  ffData.push({ x, y, z, phase: ffRng() * Math.PI * 2, spd: 0.4 + ffRng() * 0.8 });
+  ffPos[i * 3] = x; ffPos[i * 3 + 1] = y; ffPos[i * 3 + 2] = z;
+  const pick = i % 3 === 0 ? cEmerald : i % 3 === 1 ? cGold : cAqua;
+  ffColors[i * 3] = pick.r; ffColors[i * 3 + 1] = pick.g; ffColors[i * 3 + 2] = pick.b;
+}
+const ffGeo = new THREE.BufferGeometry();
+ffGeo.setAttribute('position', new THREE.BufferAttribute(ffPos, 3));
+ffGeo.setAttribute('color', new THREE.BufferAttribute(ffColors, 3));
+
+const ffSpriteCanvas = document.createElement('canvas');
+ffSpriteCanvas.width = 32; ffSpriteCanvas.height = 32;
+const ffCtx = ffSpriteCanvas.getContext('2d');
+const ffg = ffCtx.createRadialGradient(16, 16, 0, 16, 16, 16);
+ffg.addColorStop(0, 'rgba(255,255,255,1)');
+ffg.addColorStop(0.35, 'rgba(255,255,255,0.55)');
+ffg.addColorStop(1, 'rgba(255,255,255,0)');
+ffCtx.fillStyle = ffg;
+ffCtx.fillRect(0, 0, 32, 32);
+const ffTex = new THREE.CanvasTexture(ffSpriteCanvas);
+
+const fireflyMat = new THREE.PointsMaterial({
+  size: IS_MOBILE ? 0.24 : 0.22,
+  map: ffTex,
+  vertexColors: true,
+  transparent: true,
+  opacity: 0.82,
+  depthWrite: false,
+  blending: THREE.AdditiveBlending
+});
+const fireflies = new THREE.Points(ffGeo, fireflyMat);
+courtyardGroup.add(fireflies);
+
+// Multi-layer drifting canyon mist & valley clouds
+const mistUniforms = {
+  uTime: { value: 0 },
+  uColor: { value: THEME_PALETTES[activeTheme].mistColor.clone() },
+  uOpacity: { value: THEME_PALETTES[activeTheme].mistOpacity }
 };
-window.__NIGHT_DRIVE_SCENE__ = scene;
-
-// Initialize Mode 0 (OUTRUN PALMS) & preload all 6 C++ Multi-Bounce GI volumes
-setRoadMode(0);
-giSystem.preloadAll();
-
-// ============================================================================
-// 7. INTERACTIVE CONTROLS (STEERING, OVERDRIVE BOOST, CAMERA MODES)
-// ============================================================================
-let targetCarX = 0;
-const keysPressed = { left: false, right: false, boost: false };
-let overdriveLocked = false;
-
-// Start on the chase preset instead of lerping in from the origin: the first frames (and any
-// crawler / share-preview capture) show the highway, not the road plane edge-on from ground level.
-camera.position.copy(CAMERA_MODES[currentCameraIdx].offset);
-camera.lookAt(0, 1.8, CAMERA_MODES[currentCameraIdx].lookZ);
-
-window.addEventListener('mousemove', (e) => {
-  if (isCoarsePointer) return;
-  const normX = (e.clientX / window.innerWidth) * 2 - 1;
-  targetCarX = normX * 5.6;
+const mistMat = new THREE.ShaderMaterial({
+  uniforms: mistUniforms,
+  transparent: true,
+  depthWrite: false,
+  side: THREE.DoubleSide,
+  blending: THREE.AdditiveBlending,
+  vertexShader: /* glsl */ `
+    varying vec2 vUv;
+    void main() {
+      vUv = uv;
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+    }
+  `,
+  fragmentShader: /* glsl */ `
+    uniform float uTime;
+    uniform vec3 uColor;
+    uniform float uOpacity;
+    varying vec2 vUv;
+    void main() {
+      float xFade = smoothstep(0.0, 0.34, vUv.x) * smoothstep(1.0, 0.66, vUv.x);
+      float yFade = smoothstep(0.0, 0.28, vUv.y) * smoothstep(1.0, 0.16, vUv.y);
+      float w1 = 0.5 + 0.5 * sin(vUv.x * 5.8 - uTime * 0.26 + sin(vUv.y * 3.8 - uTime * 0.32) * 1.3);
+      float w2 = 0.5 + 0.5 * cos(vUv.x * 3.9 + uTime * 0.18 + vUv.y * 5.2);
+      gl_FragColor = vec4(uColor, xFade * yFade * (w1 * 0.55 + w2 * 0.45) * uOpacity);
+    }
+  `
 });
 
-// Intuitive Mobile Touch Driving: smooth relative horizontal drag anywhere on the road canvas steers the DeLorean!
-let touchSteerActive = false;
-let touchStartX = 0;
-let touchSteerOriginCarX = 0;
+// Soft drifting canyon mist layers floating across the vast valley below the overlook!
+[
+  [-6, -2.5, -24, 42, 8.5, 0],
+  [8, -3.5, -42, 58, 11.0, 0.08],
+  [-14, -1.5, -62, 74, 14.0, -0.05]
+].forEach(([mx, my, mz, mw, mh, mrot]) => {
+  const mp = new THREE.Mesh(new THREE.PlaneGeometry(mw, mh), mistMat);
+  mp.userData.skipWireframe = true;
+  mp.position.set(mx, my, mz);
+  mp.rotation.y = mrot;
+  vistaGroup.add(mp);
+});
 
-function isInteractiveUiTarget(target) {
-  return Boolean(
-    target &&
-    target.closest &&
-    target.closest('button, a, input, textarea, select, .modal-panel, .top-bar, .bottom-bar, .hero-card')
-  );
+// ============================================================================
+// 13. CAMERA PRESETS, STATE MACHINE & DRIVE MODE PHYSICS
+// ============================================================================
+function getCameraPreset(viewName) {
+  const aspect = window.innerWidth / Math.max(1, window.innerHeight);
+  const portrait = aspect < 0.85;
+  const ultraNarrow = window.innerWidth <= 375;
+
+  if (viewName === 'alley') {
+    // OPEN-AIR CLIFFSIDE SIDE STREET:
+    // On mobile/Fold-8, the drawer does NOT auto-open, so 100% of the vertical viewport is pure cinema:
+    // frame open moonlit valley on left + climbing ivy + glowing 3D "GEMINI 4 NEON" + bronze door + Kasuga lantern!
+    // On desktop, keep the entire facade cleanly in the left 64% viewport clear of the 430px right drawer!
+    if (portrait) {
+      return {
+        pos: new THREE.Vector3(3.15, 2.02, -1.65),
+        target: new THREE.Vector3(10.35, 1.95, -8.55),
+        fov: ultraNarrow ? 58 : 54
+      };
+    }
+    return {
+      pos: new THREE.Vector3(3.85, 2.05, -2.20),
+      target: new THREE.Vector3(11.35, 2.22, -7.45),
+      fov: 46
+    };
+  }
+  if (viewName === 'drive') {
+    if (portrait) {
+      return {
+        pos: new THREE.Vector3(driveCamLagX * 0.92, 2.30, ultraNarrow ? 9.0 : 8.5),
+        target: new THREE.Vector3(driveCarX * 0.88 + driveVelX * 0.03, 1.18, -18.0),
+        fov: ultraNarrow ? 60 : 56
+      };
+    }
+    return {
+      pos: new THREE.Vector3(driveCamLagX * 0.72, 1.95, 6.8),
+      target: new THREE.Vector3(driveCarX * 0.50 + driveVelX * 0.06, 1.18, -18.0),
+      fov: 47
+    };
+  }
+  // Default 'courtyard' (THE OPEN OVERLOOK):
+  // Zero GEMINI 4 NEON leak! Pure DeLorean, wet mossy cobbles, Blender emerald spruces, Kasuga lanterns,
+  // sweeping arched viaduct, high-res alpine mountains, crisp cratered full moon & diagonal moon god rays!
+  if (portrait) {
+    return {
+      pos: new THREE.Vector3(ultraNarrow ? 0.55 : 0.35, 2.22, ultraNarrow ? 8.6 : 7.8),
+      target: new THREE.Vector3(-2.35, 2.85, -18.0),
+      fov: ultraNarrow ? 56 : 53
+    };
+  }
+  return {
+    pos: new THREE.Vector3(1.15, 2.15, 6.45),
+    target: new THREE.Vector3(-2.75, 3.15, -24.0),
+    fov: 45
+  };
 }
 
-window.addEventListener('touchstart', (e) => {
-  if (e.touches.length === 0) return;
-  if (isInteractiveUiTarget(e.target)) return;
+let currentView = 'courtyard';
+let alleyOpen = false;
+let isDriving = false;
+let alleyHovered = false;
+let carHovered = false;
+let uiHidden = false;
 
-  // Tapping the road canvas while the mobile bio sheet is expanded collapses it cleanly back to its floating pill
-  if (window.innerWidth <= 768 && heroCard && !heroCard.classList.contains('collapsed')) {
-    setCardCollapsed(true);
-    return;
+let driveCarX = 0;
+let driveTargetX = 0;
+let driveVelX = 0;
+let driveCamLagX = 0;
+let driveCamBank = 0;
+let driveSpeed = 72;
+let driveBoostTimer = 0;
+let boostVisualBlend = 0;
+let driveElapsedSec = 0;
+let driveStartWallMs = 0;
+let driveStreak = 0;
+let driveScore = 0;
+let driveBest = 0;
+let driveCalloutTimer = 0;
+let driveBumpShake = 0;
+let roadScrollZ = 0;
+
+try {
+  const sb = parseInt(localStorage.getItem(BEST_SCORE_KEY), 10);
+  if (Number.isFinite(sb) && sb > 0) driveBest = sb;
+} catch {}
+
+const driveKeys = { left: false, right: false };
+
+const initPreset = getCameraPreset('courtyard');
+const camPosCurrent = initPreset.pos.clone();
+const camTargetCurrent = initPreset.target.clone();
+let camFovCurrent = initPreset.fov;
+
+camera.position.copy(camPosCurrent);
+camera.fov = camFovCurrent;
+camera.lookAt(camTargetCurrent);
+camera.updateProjectionMatrix();
+
+const pointerNDC = new THREE.Vector2(0, 0);
+const parallaxOffset = new THREE.Vector2(0, 0);
+const dragOrbit = new THREE.Vector2(0, 0);
+const targetDragOrbit = new THREE.Vector2(0, 0);
+const raycaster = new THREE.Raycaster();
+const audio = new AtelierAudioEngine();
+
+// ============================================================================
+// 14. DOM BINDINGS & LOCKED UI A CONTRACT (100% Identical IDs)
+// ============================================================================
+const dom = {
+  brandHome: document.getElementById('brand-home'),
+  audioBtn: document.getElementById('btn-audio-toggle'),
+  audioIcon: document.getElementById('audio-icon'),
+  audioLabel: document.getElementById('audio-label'),
+  visualizer: document.getElementById('audio-visualizer'),
+  soundscapeBtn: document.getElementById('btn-soundscape-next'),
+  soundscapeName: document.getElementById('soundscape-name'),
+  themeBtn: document.getElementById('btn-theme-toggle'),
+  wireBtn: document.getElementById('btn-wireframe-toggle'),
+  metaTheme: document.getElementById('meta-theme-color'),
+  hideUiBtn: document.getElementById('btn-hide-ui'),
+  hideUiLabel: document.getElementById('hide-ui-label'),
+  workDrawer: document.getElementById('work-drawer'),
+  workBackdrop: document.getElementById('work-backdrop'),
+  workBtn: document.getElementById('btn-work-drawer'),
+  alleyBtn: document.getElementById('btn-alleyway'),
+  alleyDrawer: document.getElementById('alleyway-drawer'),
+  alleyCloseBtn: document.getElementById('btn-alleyway-close'),
+  alleyEnterBtn: document.getElementById('btn-alleyway-enter'),
+  sideStreetPrompt: document.getElementById('sidestreet-prompt'),
+  driveBtn: document.getElementById('btn-drive-mode'),
+  driveHud: document.getElementById('drive-hud'),
+  driveSpeed: document.getElementById('drive-speed'),
+  driveStreak: document.getElementById('drive-streak'),
+  driveScore: document.getElementById('drive-score'),
+  driveBest: document.getElementById('drive-best'),
+  driveCallout: document.getElementById('drive-callout'),
+  driveHint: document.querySelector('.drive-hint'),
+  driveBoostBtn: document.getElementById('btn-drive-boost'),
+  driveExitBtn: document.getElementById('btn-drive-exit'),
+  viewButtons: Array.from(document.querySelectorAll('[data-view]'))
+};
+
+const visCtx = dom.visualizer ? dom.visualizer.getContext('2d') : null;
+
+function syncAudioUI() {
+  if (dom.audioIcon) dom.audioIcon.textContent = audio.isPlaying ? '❚❚' : '▶';
+  if (dom.audioLabel) dom.audioLabel.textContent = audio.isPlaying ? 'Playing' : 'Sound';
+  if (dom.audioBtn) {
+    dom.audioBtn.classList.toggle('is-playing', audio.isPlaying);
+    dom.audioBtn.classList.toggle('is-active', audio.isPlaying);
+    dom.audioBtn.setAttribute('aria-pressed', String(audio.isPlaying));
+  }
+  if (dom.soundscapeName) dom.soundscapeName.textContent = audio.currentName;
+}
+
+function isCompactMobile() {
+  return window.innerWidth <= 680;
+}
+
+function syncViewUI() {
+  dom.viewButtons.forEach((btn) => {
+    const active = btn.getAttribute('data-view') === currentView;
+    btn.classList.toggle('is-active', active);
+    btn.classList.toggle('active', active);
+    btn.setAttribute('aria-selected', String(active));
+  });
+  const inSideStreet = currentView === 'alley';
+  document.body.classList.toggle('in-sidestreet', inSideStreet && !alleyOpen);
+  if (dom.sideStreetPrompt) {
+    dom.sideStreetPrompt.setAttribute('aria-hidden', String(!(inSideStreet && !alleyOpen)));
+  }
+  if (dom.alleyBtn) dom.alleyBtn.setAttribute('aria-expanded', String(alleyOpen));
+  if (dom.alleyDrawer) {
+    dom.alleyDrawer.classList.toggle('is-open', alleyOpen);
+    dom.alleyDrawer.setAttribute('aria-hidden', String(!alleyOpen));
+  }
+  document.body.classList.toggle('is-driving', isDriving);
+  if (dom.driveHud) {
+    dom.driveHud.classList.toggle('is-active', isDriving);
+    dom.driveHud.setAttribute('aria-hidden', String(!isDriving));
+  }
+}
+
+function showDriveCallout(text) {
+  if (!dom.driveCallout) return;
+  dom.driveCallout.textContent = text;
+  dom.driveCallout.classList.add('is-visible');
+  driveCalloutTimer = 1.35;
+}
+
+function updateDriveHudNumbers() {
+  if (dom.driveSpeed) dom.driveSpeed.textContent = String(Math.round(driveSpeed));
+  if (dom.driveStreak) dom.driveStreak.textContent = `x${driveStreak}`;
+  if (dom.driveScore) dom.driveScore.textContent = Math.round(driveScore).toLocaleString();
+  if (dom.driveBest) dom.driveBest.textContent = Math.round(driveBest).toLocaleString();
+}
+
+function resetDriveRun() {
+  driveCarX = 0;
+  driveTargetX = 0;
+  driveVelX = 0;
+  driveCamLagX = 0;
+  driveCamBank = 0;
+  driveSpeed = 74;
+  driveBoostTimer = 0;
+  boostVisualBlend = 0;
+  driveElapsedSec = 0;
+  driveStartWallMs = performance.now();
+  driveStreak = 0;
+  driveScore = 0;
+  driveBumpShake = 0;
+  if (dom.driveHint) dom.driveHint.classList.remove('is-faded');
+  // Stage viaduct gantry cleanly ahead for dramatic approach & boost pass!
+  for (let i = 0; i < blvdBays.length; i++) {
+    blvdBays[i].position.z = 16 - i * BAY_SPACING;
+  }
+  trafficCars.forEach((tc, idx) => {
+    tc.lane = idx % 3;
+    tc.speed = 15 + (idx % 3) * 3.5;
+    tc.passed = false;
+    tc.hit = false;
+    tc.mesh.position.set(TRAFFIC_LANES[tc.lane], 0, -34 - idx * 24);
+  });
+  updateDriveHudNumbers();
+}
+
+function focusView(viewName, opts = {}) {
+  const valid = viewName === 'alley' || viewName === 'drive' ? viewName : 'courtyard';
+  const prevView = currentView;
+  const prevAlley = alleyOpen;
+  const prevDrive = isDriving;
+
+  currentView = valid;
+  // On compact mobile / Fold-8 (<= 680px), switching to 02 Side Street keeps 100% of the 3D scene
+  // open & unobstructed; tapping the 3D bronze door or #btn-alleyway-enter opens #alleyway-drawer!
+  if (valid === 'alley') {
+    alleyOpen = typeof opts.openDrawer === 'boolean' ? opts.openDrawer : !isCompactMobile();
+  } else {
+    alleyOpen = false;
+  }
+  isDriving = valid === 'drive';
+  targetDragOrbit.set(0, 0);
+
+  courtyardGroup.visible = !isDriving;
+  boulevardGroup.visible = isDriving;
+
+  if (isDriving && !prevDrive) {
+    resetDriveRun();
+    if (dom.workDrawer && dom.workDrawer.classList.contains('is-open')) {
+      dom.workDrawer.classList.remove('is-open');
+      dom.workDrawer.setAttribute('aria-hidden', 'true');
+      if (dom.workBackdrop) dom.workBackdrop.classList.remove('is-open');
+      if (dom.workBtn) {
+        dom.workBtn.classList.remove('is-active');
+        dom.workBtn.setAttribute('aria-expanded', 'false');
+      }
+    }
+    carGroup.position.set(0, 0.01, 0);
+    carGroup.rotation.set(0, 0, 0);
+    showDriveCallout(IS_MOBILE ? 'DRAG TO STEER · TAP BOOST' : 'A / D TO STEER · SHIFT TO BOOST');
+  } else if (!isDriving) {
+    carGroup.position.copy(PARKED_CAR_POS);
+    carGroup.rotation.set(0, PARKED_CAR_ROT_Y, 0);
+    if (dom.driveCallout) dom.driveCallout.classList.remove('is-visible');
   }
 
-  touchSteerActive = true;
-  touchStartX = e.touches[0].clientX;
-  touchSteerOriginCarX = targetCarX;
-  document.body.classList.add('is-steering');
-}, { passive: true });
+  audio.setAlleyProximity(valid === 'alley' ? 1 : 0);
+  audio.setDriveState(isDriving, 0.45, false);
 
-window.addEventListener('touchmove', (e) => {
-  if (!touchSteerActive || e.touches.length === 0) return;
-  const dx = e.touches[0].clientX - touchStartX;
-  const laneDelta = (dx / Math.max(window.innerWidth, 240)) * 14.5;
-  targetCarX = THREE.MathUtils.clamp(touchSteerOriginCarX + laneDelta, -5.6, 5.6);
-}, { passive: true });
+  if (!opts.silent) {
+    if (alleyOpen && !prevAlley) audio.playAlleyLatch();
+    else if (isDriving && !prevDrive) audio.playBoost();
+    else if (valid !== prevView || prevAlley !== alleyOpen) audio.playViewShift();
+  }
 
-function endTouchSteer() {
-  if (!touchSteerActive) return;
-  touchSteerActive = false;
-  document.body.classList.remove('is-steering');
+  syncViewUI();
+
+  if (prevAlley !== alleyOpen || opts.forceAlleyEvent) {
+    window.dispatchEvent(new CustomEvent('bevelez:alleyway', { detail: { open: alleyOpen } }));
+  }
+  return currentView;
 }
-window.addEventListener('touchend', endTouchSteer, { passive: true });
-window.addEventListener('touchcancel', endTouchSteer, { passive: true });
+
+function toggleAlleyway(force, opts = {}) {
+  if (typeof force === 'boolean') {
+    if (force) {
+      focusView('alley', { openDrawer: typeof opts.openDrawer === 'boolean' ? opts.openDrawer : true, forceAlleyEvent: true });
+    } else if (isCompactMobile() && currentView === 'alley' && alleyOpen && !opts.exitView) {
+      // Closing the mobile door sheet keeps the user in the unobstructed 3D Side Street!
+      focusView('alley', { openDrawer: false, forceAlleyEvent: true });
+    } else {
+      focusView('courtyard', { forceAlleyEvent: true });
+    }
+    return alleyOpen;
+  }
+  const entering = currentView !== 'alley';
+  focusView(entering ? 'alley' : 'courtyard', {
+    openDrawer: entering ? !isCompactMobile() : false,
+    forceAlleyEvent: true
+  });
+  return alleyOpen;
+}
+
+function toggleDrive(force) {
+  const next = typeof force === 'boolean' ? force : !isDriving;
+  focusView(next ? 'drive' : 'courtyard');
+  return isDriving;
+}
+
+function triggerBoost() {
+  if (!isDriving) focusView('drive');
+  driveBoostTimer = 2.6;
+  audio.playBoost();
+  showDriveCallout('OVERDRIVE SURGE');
+  return true;
+}
+
+function setTheme(mode) {
+  const normalized = mode === 'light' ? 'light' : 'dark';
+  activeTheme = normalized;
+  targetThemeBlend = normalized === 'light' ? 1 : 0;
+  scene.environment = normalized === 'light' ? envLight : envDark;
+  if (document.documentElement.dataset.theme !== normalized) {
+    document.documentElement.dataset.theme = normalized;
+  }
+  if (dom.metaTheme) {
+    dom.metaTheme.setAttribute('content', normalized === 'light' ? '#e7e3da' : '#0a0a0c');
+  }
+  try { localStorage.setItem(THEME_STORAGE_KEY, normalized); } catch {}
+  return activeTheme;
+}
+
+function setUiHidden(hidden) {
+  uiHidden = Boolean(hidden);
+  document.body.classList.toggle('ui-hidden', uiHidden);
+  if (dom.hideUiBtn) {
+    dom.hideUiBtn.classList.toggle('is-active', uiHidden);
+    dom.hideUiBtn.setAttribute('aria-pressed', String(uiHidden));
+  }
+  if (dom.hideUiLabel) dom.hideUiLabel.textContent = uiHidden ? 'Show' : 'Hide';
+}
+
+audio.onStateChange = syncAudioUI;
+audio.onSoundscapeChange = syncAudioUI;
+syncAudioUI();
+syncViewUI();
+updateDriveHudNumbers();
+
+if (dom.brandHome) {
+  dom.brandHome.addEventListener('click', (e) => {
+    e.preventDefault();
+    if (uiHidden) setUiHidden(false);
+    focusView('courtyard');
+  });
+}
+if (dom.audioBtn) dom.audioBtn.addEventListener('click', () => audio.toggle());
+if (dom.soundscapeBtn) {
+  dom.soundscapeBtn.addEventListener('click', () => {
+    audio.nextSoundscape();
+    if (!audio.isPlaying) audio.start();
+  });
+}
+if (dom.themeBtn) {
+  dom.themeBtn.addEventListener('click', () => {
+    audio.playClick();
+    setTheme(activeTheme === 'light' ? 'dark' : 'light');
+  });
+}
+if (dom.hideUiBtn) {
+  dom.hideUiBtn.addEventListener('click', () => {
+    audio.playClick();
+    setUiHidden(!uiHidden);
+  });
+}
+
+dom.viewButtons.forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const v = btn.getAttribute('data-view');
+    if (v === 'alley') toggleAlleyway();
+    else if (v === 'drive') toggleDrive();
+    else if (v) focusView(v);
+  });
+});
+
+if (dom.alleyBtn && !dom.alleyBtn.hasAttribute('data-view')) dom.alleyBtn.addEventListener('click', () => toggleAlleyway());
+if (dom.alleyEnterBtn) dom.alleyEnterBtn.addEventListener('click', () => toggleAlleyway(true, { openDrawer: true }));
+if (dom.driveBtn && !dom.driveBtn.hasAttribute('data-view')) dom.driveBtn.addEventListener('click', () => toggleDrive());
+if (dom.alleyCloseBtn) dom.alleyCloseBtn.addEventListener('click', () => toggleAlleyway(false));
+if (dom.alleyDrawer) {
+  dom.alleyDrawer.addEventListener('click', (e) => {
+    if (e.target === dom.alleyDrawer && alleyOpen) toggleAlleyway(false);
+  });
+}
+if (dom.driveBoostBtn) dom.driveBoostBtn.addEventListener('click', () => triggerBoost());
+if (dom.driveExitBtn) dom.driveExitBtn.addEventListener('click', () => focusView('courtyard'));
+if (dom.wireBtn) {
+  dom.wireBtn.addEventListener('click', () => {
+    wireframeSweep.triggerSweep();
+    dom.wireBtn.setAttribute('aria-pressed', 'true');
+    setTimeout(() => dom.wireBtn?.setAttribute('aria-pressed', 'false'), 4800);
+  });
+}
 
 window.addEventListener('keydown', (e) => {
-  if (e.target && e.target.matches && e.target.matches('input, textarea, select, [contenteditable]')) return;
-  if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
-
-  if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') keysPressed.left = true;
-  if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') keysPressed.right = true;
-  if (e.key === 'Shift') keysPressed.boost = true;
-
-  // Road mode shortcuts 1-6, Key R sequential cycling, Key C camera preset, Key T traffic arcade toggle
-  if (e.key === '1') setRoadMode(0);
-  else if (e.key === '2') setRoadMode(1);
-  else if (e.key === '3') setRoadMode(2);
-  else if (e.key === '4') setRoadMode(3);
-  else if (e.key === '5') setRoadMode(4);
-  else if (e.key === '6') setRoadMode(5);
-  else if (e.key === 'r' || e.key === 'R') setRoadMode(currentRoadMode + 1);
-  else if (e.key === 'c' || e.key === 'C') {
-    currentCameraIdx = (currentCameraIdx + 1) % CAMERA_MODES.length;
-    if (cameraLabel) cameraLabel.textContent = `CAM: ${CAMERA_MODES[currentCameraIdx].name}`;
-  } else if (e.key === 't' || e.key === 'T') {
-    trafficArcade.toggle();
-  } else if (e.key === 'h' || e.key === 'H') {
-    if (heroWrapper && cinemaLabel) {
-      const hidden = heroWrapper.classList.toggle('hud-hidden');
-      cinemaLabel.textContent = hidden ? 'SHOW HUD' : 'HIDE HUD';
-    }
+  if (e.target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) return;
+  if (e.shiftKey && e.code === 'KeyW') {
+    e.preventDefault();
+    wireframeSweep.triggerSweep();
+    return;
   }
+  if (e.key === 'Escape') {
+    if (isDriving) focusView('courtyard');
+    else if (alleyOpen) toggleAlleyway(false);
+    else if (uiHidden) setUiHidden(false);
+    return;
+  }
+  if (isDriving) {
+    if (e.code === 'ArrowLeft' || e.code === 'KeyA') driveKeys.left = true;
+    if (e.code === 'ArrowRight' || e.code === 'KeyD') driveKeys.right = true;
+    if (e.code === 'ShiftLeft' || e.code === 'ShiftRight' || e.code === 'Space') {
+      e.preventDefault();
+      if (driveBoostTimer <= 0.3) triggerBoost();
+    }
+    return;
+  }
+  if (e.key === '1') focusView('courtyard');
+  else if (e.key === '2') focusView('alley');
+  else if (e.key === '3') focusView('drive');
 });
 
 window.addEventListener('keyup', (e) => {
-  if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') keysPressed.left = false;
-  if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') keysPressed.right = false;
-  if (e.key === 'Shift') keysPressed.boost = false;
+  if (e.code === 'ArrowLeft' || e.code === 'KeyA') driveKeys.left = false;
+  if (e.code === 'ArrowRight' || e.code === 'KeyD') driveKeys.right = false;
 });
 
-// ============================================================================
-// 8. UI WIRING & LYRIA 3.5 AUDIO STUDIO
-// ============================================================================
-// Road Selector HUD Navigation & Pill Click Wiring
-const btnRoadPrev = document.getElementById('btn-road-prev');
-const btnRoadNext = document.getElementById('btn-road-next');
-if (btnRoadPrev) {
-  btnRoadPrev.addEventListener('click', () => {
-    setRoadMode(currentRoadMode - 1);
-  });
-}
-if (btnRoadNext) {
-  btnRoadNext.addEventListener('click', () => {
-    setRoadMode(currentRoadMode + 1);
-  });
-}
-
-document.querySelectorAll('.road-pill').forEach((pill) => {
-  pill.addEventListener('click', () => {
-    const roadIdx = parseInt(pill.getAttribute('data-road'), 10);
-    if (!isNaN(roadIdx)) {
-      setRoadMode(roadIdx);
-    }
-  });
+const themeObserver = new MutationObserver(() => {
+  const next = document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark';
+  if (next !== activeTheme) setTheme(next);
 });
+themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
 
-const btnAudioToggle = document.getElementById('btn-audio-toggle');
-const audioIcon = document.getElementById('audio-icon');
-const audioLabel = document.getElementById('audio-label');
-const audioSourcePill = document.getElementById('audio-source-pill');
-const visCanvas = document.getElementById('audio-visualizer');
-const visCtx = visCanvas.getContext('2d');
+// ============================================================================
+// 15. POINTER / TOUCH INTERACTION: ORBIT, RAYCAST SIDE STREET/DELOREAN & STEER
+// ============================================================================
+let dragActive = false;
+let dragMoved = false;
+let dragStartX = 0;
+let dragStartY = 0;
+let dragLastX = 0;
+let dragLastY = 0;
+let activePointerId = null;
 
-const btnCinema = document.getElementById('btn-cinema');
-const cinemaLabel = document.getElementById('cinema-label');
-const heroWrapper = document.getElementById('hero-wrapper');
-const heroCard = document.getElementById('hero-card');
-const btnCardCollapse = document.getElementById('btn-card-collapse');
-const collapseIcon = document.getElementById('collapse-icon');
-const heroTitleBar = document.getElementById('hero-title-bar');
-
-const btnTurbo = document.getElementById('btn-turbo');
-const btnCamera = document.getElementById('btn-camera');
-const cameraLabel = document.getElementById('camera-label');
-const speedValueEl = document.getElementById('speed-value');
-
-// Modal elements
-const btnLyriaModal = document.getElementById('btn-lyria-modal');
-const lyriaModal = document.getElementById('lyria-modal');
-const btnCloseModal = document.getElementById('btn-close-modal');
-const btnGenerateLyria = document.getElementById('btn-generate-lyria');
-const btnDownloadLyria = document.getElementById('btn-download-lyria');
-const btnUseSynth = document.getElementById('btn-use-synth');
-const lyriaApiKeyInput = document.getElementById('lyria-api-key');
-const lyriaModelSelect = document.getElementById('lyria-model-select');
-const lyriaPromptInput = document.getElementById('lyria-prompt');
-const lyriaStatus = document.getElementById('lyria-status');
-
-// Restore saved API key if present
-const savedKey = localStorage.getItem('bevelez_gemini_api_key');
-if (savedKey) {
-  lyriaApiKeyInput.value = savedKey;
-}
-
-audioEngine.onStatusChange = (statusText, isPlaying) => {
-  if (audioSourcePill) audioSourcePill.textContent = statusText;
-  if (isPlaying) {
-    audioIcon.textContent = '⏸';
-    audioLabel.textContent = 'PLAYING';
-    btnAudioToggle.classList.add('active');
-  } else {
-    audioIcon.textContent = '▶';
-    audioLabel.textContent = 'AUDIO';
-    btnAudioToggle.classList.remove('active');
+function isCanvasEvent(e) {
+  const target = e.target;
+  if (!target) return false;
+  if (target === renderer.domElement) return true;
+  if (target.closest && target.closest('a, button, input, header, footer, aside, nav, [role="dialog"], .editorial-sheet, .sheet-backdrop, .work-drawer, .alleyway-drawer, .drive-hud')) {
+    return false;
   }
+  return true;
+}
+
+function updateOverlookHover(clientX, clientY) {
+  if (isDriving) return { alley: false, car: false };
+  pointerNDC.x = (clientX / Math.max(1, window.innerWidth)) * 2 - 1;
+  pointerNDC.y = -(clientY / Math.max(1, window.innerHeight)) * 2 + 1;
+  raycaster.setFromCamera(pointerNDC, camera);
+
+  const hitAlley = raycaster.intersectObject(alleyHitbox, false).length > 0;
+  const hitCar = !alleyOpen && raycaster.intersectObject(carHitbox, false).length > 0;
+
+  if (hitAlley !== alleyHovered || hitCar !== carHovered) {
+    alleyHovered = hitAlley;
+    carHovered = hitCar;
+    renderer.domElement.style.cursor = (hitAlley || hitCar) ? 'pointer' : '';
+    if ((hitAlley || hitCar) && audio.isPlaying) audio.playHover();
+  }
+  return { alley: hitAlley, car: hitCar };
+}
+
+window.addEventListener('pointermove', (e) => {
+  if (e.pointerType === 'mouse' && !dragActive && !isDriving) {
+    if (isCanvasEvent(e)) updateOverlookHover(e.clientX, e.clientY);
+    else if (alleyHovered || carHovered) {
+      alleyHovered = false; carHovered = false;
+      renderer.domElement.style.cursor = '';
+    }
+  }
+  if (dragActive && e.pointerId === activePointerId) {
+    const dx = e.clientX - dragLastX;
+    const dy = e.clientY - dragLastY;
+    dragLastX = e.clientX;
+    dragLastY = e.clientY;
+    if (Math.hypot(e.clientX - dragStartX, e.clientY - dragStartY) > 7) dragMoved = true;
+    if (isDriving) {
+      const steerSens = IS_MOBILE ? 0.036 : 0.022;
+      driveTargetX = THREE.MathUtils.clamp(driveTargetX + dx * steerSens, -4.6, 4.6);
+    } else {
+      targetDragOrbit.x = THREE.MathUtils.clamp(targetDragOrbit.x - dx * 0.0044, -1.8, 1.8);
+      targetDragOrbit.y = THREE.MathUtils.clamp(targetDragOrbit.y + dy * 0.0032, -0.5, 0.75);
+    }
+  }
+}, { passive: true });
+
+window.addEventListener('pointerdown', (e) => {
+  if (!isCanvasEvent(e)) return;
+  if (e.button !== undefined && e.button !== 0 && e.pointerType === 'mouse') return;
+  dragActive = true;
+  dragMoved = false;
+  activePointerId = e.pointerId;
+  dragStartX = dragLastX = e.clientX;
+  dragStartY = dragLastY = e.clientY;
+}, { passive: true });
+
+window.addEventListener('pointerup', (e) => {
+  if (!dragActive || e.pointerId !== activePointerId) return;
+  dragActive = false;
+  activePointerId = null;
+
+  if (!dragMoved && !isDriving && isCanvasEvent(e)) {
+    const hit = updateOverlookHover(e.clientX, e.clientY);
+    if (hit.alley) toggleAlleyway(true, { openDrawer: true });
+    else if (hit.car) focusView('drive');
+    else if (alleyOpen) toggleAlleyway(false);
+  }
+}, { passive: true });
+
+window.addEventListener('pointercancel', () => {
+  dragActive = false;
+  activePointerId = null;
+}, { passive: true });
+
+function handleResize() {
+  const w = Math.max(1, window.innerWidth);
+  const h = Math.max(1, window.innerHeight);
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, IS_MOBILE ? 1.6 : 1.5));
+  renderer.setSize(w, h);
+}
+window.addEventListener('resize', handleResize);
+window.addEventListener('orientationchange', () => setTimeout(handleResize, 120));
+
+let cinemaCamOverride = null;
+let driveAutopilot = false;
+
+// Zero-Mutation GPT-6.3 Astra Real-Time Lit <-> Wireframe Inspect Sweep (Shift+W or setWireframeSweep(0..1))
+skyDome.userData.skipWireframe = true;
+moonGroup.userData.skipWireframe = true;
+morningSunGlow.userData.skipWireframe = true;
+godRayGroup.userData.skipWireframe = true;
+driveReflectOverlay.userData.skipWireframe = true;
+carContactShadow.userData.skipWireframe = true;
+dappledShadowPlane.userData.skipWireframe = true;
+idleVaporGroup.userData.skipWireframe = true;
+const wireframeSweep = createWireframeSweep(renderer, scene, camera, {
+  accentHex: 0x7ec8ff,
+  secondaryHex: 0xf0c86e,
+  backdropHex: 0x050a12,
+  maxDist: 165.0
+});
+
+// Lightweight Edge-Weighted Radial Speed-Streak Vignette (Active ONLY during high-speed Drive / Boost — center DeLorean stays razor-sharp!)
+const speedOverlayScene = new THREE.Scene();
+const speedOverlayCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+const speedStreakUniforms = {
+  uTime: { value: 0 },
+  uIntensity: { value: 0 },
+  uBoost: { value: 0 },
+  uAspect: { value: window.innerWidth / Math.max(1, window.innerHeight) }
+};
+const speedStreakMat = new THREE.ShaderMaterial({
+  uniforms: speedStreakUniforms,
+  transparent: true,
+  depthTest: false,
+  depthWrite: false,
+  vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`,
+  fragmentShader: /* glsl */ `
+    precision highp float;
+    uniform float uTime;
+    uniform float uIntensity;
+    uniform float uBoost;
+    uniform float uAspect;
+    varying vec2 vUv;
+
+    float hash1(float n) { return fract(sin(n * 127.1) * 43758.5453); }
+    void main() {
+      if (uIntensity < 0.01) discard;
+      vec2 p = (vUv - vec2(0.5, 0.46)) * vec2(uAspect, 1.0);
+      float r = length(p);
+      // Keep center DeLorean & wet reflections 100% razor-sharp!
+      float edgeMask = smoothstep(0.46, 0.98, r);
+      if (edgeMask < 0.005) discard;
+
+      // Razor-fine high-frequency optical speed needles along the outer perimeter (zero chunky ovals!)
+      float ang = atan(p.y, p.x);
+      float sector = floor(ang * 140.0);
+      float f = fract(ang * 140.0);
+      float seed = hash1(sector + 19.3);
+      float rayWidth = smoothstep(0.42, 0.04, abs(f - 0.5));
+      float wave = pow(max(0.0, sin(r * 12.0 - uTime * (22.0 + uBoost * 24.0) + seed * 6.283)), 6.0);
+      float streak = rayWidth * wave * step(0.58, seed) * edgeMask * uIntensity;
+
+      vec3 streakCol = mix(vec3(0.68, 0.86, 0.96), vec3(0.38, 0.88, 1.0), uBoost);
+      float vigAlpha = edgeMask * edgeMask * (0.12 + 0.14 * uBoost) * uIntensity;
+      vec3 col = mix(vec3(0.02, 0.05, 0.09), streakCol, clamp(streak * 2.4, 0.0, 1.0));
+      float alpha = clamp(vigAlpha + streak * (0.18 + 0.24 * uBoost), 0.0, 0.44);
+      gl_FragColor = vec4(col, alpha);
+    }
+  `
+});
+const speedStreakQuad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), speedStreakMat);
+speedOverlayScene.add(speedStreakQuad);
+
+window.__BEVELEZ_SCENE__ = {
+  focusView: (name) => focusView(name),
+  toggleDrive: (force) => toggleDrive(force),
+  toggleAlleyway: (force) => toggleAlleyway(force),
+  setTheme: (mode) => setTheme(mode),
+  toggleAudio: () => audio.toggle(),
+  nextSoundscape: () => {
+    const sc = audio.nextSoundscape();
+    if (!audio.isPlaying) audio.start();
+    return sc.name;
+  },
+  triggerBoost: () => triggerBoost(),
+  playClick: () => audio.playClick(),
+  setDriveAutopilot: (on) => { driveAutopilot = Boolean(on); },
+  setWireframeSweep: (progress) => {
+    const val = wireframeSweep.setProgress(progress);
+    renderer.render(scene, camera);
+    wireframeSweep.render();
+    return val;
+  },
+  triggerWireframeSweep: () => wireframeSweep.triggerSweep(),
+  setCinemaCamera: (posArr, targetArr, fovVal = 45) => {
+    cinemaCamOverride = {
+      pos: new THREE.Vector3(...posArr),
+      target: new THREE.Vector3(...targetArr),
+      fov: fovVal
+    };
+  },
+  clearCinemaCamera: () => { cinemaCamOverride = null; },
+  getState: () => ({
+    view: currentView,
+    alleyOpen,
+    isDriving,
+    theme: activeTheme,
+    audioPlaying: audio.isPlaying,
+    soundscape: audio.currentName,
+    uiHidden,
+    carLoaded: carModelLoaded,
+    assetsReady: carModelLoaded && heroAssetsLoaded >= HERO_ASSETS_TOTAL,
+    heroAssetsLoaded,
+    driveSpeed: Math.round(driveSpeed),
+    driveStreak,
+    driveScore: Math.round(driveScore),
+    wireframeSweep: wireframeSweep.progress,
+    fps: Math.round(smoothedFps),
+    drawCalls: renderer.info.render.calls
+  })
 };
 
-btnAudioToggle.addEventListener('click', () => {
-  audioEngine.toggle();
-});
+// ============================================================================
+// 16. MAIN ANIMATION LOOP
+// ============================================================================
+let lastTime = performance.now();
+let elapsed = 0;
+let frameCount = 0;
+let smoothedFps = 60;
+let loaderDismissed = false;
 
-// Outrun Radio dial: ‹ › change station; the name starts the radio, or skips when already playing
-const btnStationPrev = document.getElementById('btn-station-prev');
-const btnStationNext = document.getElementById('btn-station-next');
-const btnStationName = document.getElementById('btn-station-name');
-function renderStation(station) {
-  if (btnStationName) btnStationName.textContent = station.name;
-}
-renderStation(audioEngine.station);
-audioEngine.onStationChange = renderStation;
-if (btnStationPrev) btnStationPrev.addEventListener('click', () => audioEngine.prevStation());
-if (btnStationNext) btnStationNext.addEventListener('click', () => audioEngine.nextStation());
-if (btnStationName) {
-  btnStationName.addEventListener('click', () => {
-    if (audioEngine.isPlaying) audioEngine.nextStation();
-    else audioEngine.toggle();
-  });
-}
+const _tmpColor = new THREE.Color();
+const _targetPos = new THREE.Vector3();
+const _targetLook = new THREE.Vector3();
+const _blueCore = new THREE.Color(0xeef9ff);
+const _blueDim = new THREE.Color(0x285680);
 
-function syncCollapseButtonVisual(collapsed) {
-  if (!collapseIcon || !btnCardCollapse) return;
-  const compactMobile = window.innerWidth <= 768;
-  collapseIcon.textContent = collapsed ? (compactMobile ? '▾' : '+') : (compactMobile ? '✕' : '−');
-  btnCardCollapse.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
-  if (heroCard) heroCard.setAttribute('data-collapsed', collapsed ? 'true' : 'false');
-}
+const _godRayDark = new THREE.Color('#a8e4ea');
+const _godRayMist = new THREE.Color('#fff0d6');
 
-function setCardCollapsed(collapsed) {
-  if (!heroCard) return;
-  heroCard.classList.toggle('collapsed', collapsed);
-  syncCollapseButtonVisual(collapsed);
-}
+function applyThemeBlend(t) {
+  const d = THEME_PALETTES.dark;
+  const l = THEME_PALETTES.light;
 
-function toggleCardCollapse() {
-  if (!heroCard) return;
-  setCardCollapsed(!heroCard.classList.contains('collapsed'));
-}
+  scene.background.copy(d.bg).lerp(l.bg, t);
+  fog.color.copy(d.fog).lerp(l.fog, t);
+  fog.density = THREE.MathUtils.lerp(d.fogDensity, l.fogDensity, t);
 
-// On mobile viewports (<= 768px), start cleanly collapsed to a sleek floating pill so the DeLorean & highway shine!
-if (window.innerWidth <= 768) {
-  setCardCollapsed(true);
-} else {
-  syncCollapseButtonVisual(false);
-}
+  skyUniforms.uTopColor.value.copy(d.skyTop).lerp(l.skyTop, t);
+  skyUniforms.uMidColor.value.copy(d.skyMid).lerp(l.skyMid, t);
+  skyUniforms.uHorizonColor.value.copy(d.skyHorizon).lerp(l.skyHorizon, t);
+  skyUniforms.uAuroraColor.value.copy(d.auroraColor).lerp(l.auroraColor, t);
+  skyUniforms.uStarAlpha.value = THREE.MathUtils.lerp(d.starAlpha, l.starAlpha, t);
 
-btnCardCollapse.addEventListener('click', toggleCardCollapse);
-heroTitleBar.addEventListener('click', toggleCardCollapse);
+  hemiLight.color.copy(d.hemiSky).lerp(l.hemiSky, t);
+  hemiLight.groundColor.copy(d.hemiGround).lerp(l.hemiGround, t);
+  hemiLight.intensity = THREE.MathUtils.lerp(d.hemiIntensity, l.hemiIntensity, t);
 
-btnCinema.addEventListener('click', () => {
-  const hidden = heroWrapper.classList.toggle('hud-hidden');
-  cinemaLabel.textContent = hidden ? 'SHOW HUD' : 'HIDE HUD';
-});
+  moonLight.position.copy(MOON_LIGHT_POS_DARK).lerp(MOON_LIGHT_POS_MIST, t);
+  moonLight.color.copy(d.moonLightColor).lerp(l.moonLightColor, t);
+  moonLight.intensity = THREE.MathUtils.lerp(d.moonLightIntensity, l.moonLightIntensity, t);
+  rimLight.color.copy(d.rimColor).lerp(l.rimColor, t);
+  rimLight.intensity = THREE.MathUtils.lerp(d.rimIntensity, l.rimIntensity, t);
 
-btnTurbo.addEventListener('click', () => {
-  overdriveLocked = !overdriveLocked;
-  btnTurbo.classList.toggle('active', overdriveLocked);
-  btnTurbo.querySelector('span').textContent = overdriveLocked
-    ? '⚡ BOOST: ON'
-    : '⚡ BOOST';
-});
+  const lInt = THREE.MathUtils.lerp(d.lampIntensity, l.lampIntensity, t);
+  for (let i = 0; i < streetLampLights.length; i++) streetLampLights[i].intensity = lInt;
+  const coneOp = THREE.MathUtils.lerp(0.11, 0.03, t);
+  for (let i = 0; i < lampCones.length; i++) lampCones[i].uniforms.uOpacity.value = coneOp;
 
-if (btnTraffic) {
-  btnTraffic.addEventListener('click', () => {
-    trafficArcade.toggle();
-  });
-}
+  puddleUniforms.uDeepColor.value.copy(d.puddleDeep).lerp(l.puddleDeep, t);
+  puddleUniforms.uSkyColor.value.copy(d.puddleSky).lerp(l.puddleSky, t);
+  puddleUniforms.uMoonColor.value.copy(d.puddleMoon).lerp(l.puddleMoon, t);
 
-btnCamera.addEventListener('click', () => {
-  currentCameraIdx = (currentCameraIdx + 1) % CAMERA_MODES.length;
-  cameraLabel.textContent = `CAM: ${CAMERA_MODES[currentCameraIdx].name}`;
-});
+  stoneMat.color.copy(d.stoneTint).lerp(l.stoneTint, t);
+  streetCobbleMat.color.copy(d.cobbleTint).lerp(l.cobbleTint, t);
+  viaductDeckMat.color.copy(d.cobbleTint).lerp(l.cobbleTint, t);
+  // Deeper moonlit blue-slate wet cobbles in Drive Mode so golden streetlight pools pop rhythmically!
+  boulevardCobbleMat.color.set('#3b4e5e').lerp(l.cobbleTint, t);
+  viaductPoolMat.opacity = THREE.MathUtils.lerp(0.78, 0.22, t);
+  roadPoolMat.opacity = THREE.MathUtils.lerp(0.94, 0.26, t);
+  streetCobbleMat.envMapIntensity = THREE.MathUtils.lerp(1.02, 0.52, t);
+  dappledShadowMat.opacity = THREE.MathUtils.lerp(0.24, 0.80, t);
 
-// Cyber-Cassette Vault & Neon 4 Labs Overdrive Warp Transition
-function attachVaultWarpTransition(el, targetHref) {
-  if (!el) return;
-  el.addEventListener('click', (e) => {
-    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-    e.preventDefault();
-    overdriveLocked = true;
-    speedValueEl.textContent = '999';
-    document.body.classList.add('warping-to-vault');
-
-    // Quick cassette-insert chime
-    try {
-      const AudioCtx = window.AudioContext || window.webkitAudioContext;
-      const ctx = audioEngine.ctx || new AudioCtx();
-      const now = ctx.currentTime;
-      [554.37, 659.25, 830.61, 1108.73].forEach((freq, idx) => {
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        osc.type = 'triangle';
-        osc.frequency.setValueAtTime(freq, now + idx * 0.055);
-        gain.gain.setValueAtTime(0.12, now + idx * 0.055);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.055 + 0.28);
-        osc.connect(gain);
-        gain.connect(ctx.destination);
-        osc.start(now + idx * 0.055);
-        osc.stop(now + idx * 0.055 + 0.3);
-      });
-    } catch {
-      // Ignore audio errors if blocked
-    }
-
-    setTimeout(() => {
-      window.location.href = targetHref;
-    }, 340);
-  });
+  mistUniforms.uColor.value.copy(d.mistColor).lerp(l.mistColor, t);
+  mistUniforms.uOpacity.value = THREE.MathUtils.lerp(d.mistOpacity, l.mistOpacity, t);
+  godRayUniforms.uColor.value.copy(_godRayDark).lerp(_godRayMist, t);
+  godRayUniforms.uOpacity.value = THREE.MathUtils.lerp(d.godRayOpacity, l.godRayOpacity, t);
+  rainMat.opacity = THREE.MathUtils.lerp(d.rainOpacity, l.rainOpacity, t);
+  headConeMat.uniforms.uOpacity.value = THREE.MathUtils.lerp(0.16, 0.045, t);
+  moonDiskMat.opacity = THREE.MathUtils.lerp(d.moonOpacity, l.moonOpacity, t);
+  const haloOp = THREE.MathUtils.lerp(d.moonHaloOpacity, l.moonHaloOpacity, t);
+  moonHaloInner.material.opacity = haloOp;
+  moonHaloOuter.material.opacity = haloOp * 0.65;
+  morningSunGlow.material.opacity = THREE.MathUtils.lerp(0.0, 0.36, t);
+  alpineRangeUniforms.uMistColor.value.copy(d.fog).lerp(l.fog, t);
+  alpineRangeUniforms.uThemeBlend.value = t;
+  fireflyMat.opacity = THREE.MathUtils.lerp(0.84, 0.22, t);
+  renderer.toneMappingExposure = THREE.MathUtils.lerp(d.exposure, l.exposure, t);
 }
 
-attachVaultWarpTransition(document.getElementById('btn-secret-vault'), './vault.html');
-attachVaultWarpTransition(document.getElementById('btn-neon4-labs'), './vault.html#neon4');
-attachVaultWarpTransition(document.getElementById('btn-gi-temple'), './temple-of-time.html');
-attachVaultWarpTransition(document.getElementById('btn-gi-komorebi'), './komorebi.html');
-attachVaultWarpTransition(document.getElementById('btn-gi-cosmodrome'), './cosmodrome.html');
+function drawAudioVisualizer(nowSec) {
+  if (!visCtx || !dom.visualizer) return;
+  const w = dom.visualizer.width;
+  const h = dom.visualizer.height;
+  visCtx.clearRect(0, 0, w, h);
 
-// Lyria 3.5 Modal Controls
-btnLyriaModal.addEventListener('click', () => {
-  lyriaModal.classList.remove('hidden');
-});
-
-btnCloseModal.addEventListener('click', () => {
-  lyriaModal.classList.add('hidden');
-});
-
-lyriaModal.addEventListener('click', (e) => {
-  if (e.target === lyriaModal) lyriaModal.classList.add('hidden');
-});
-
-btnUseSynth.addEventListener('click', () => {
-  audioEngine.startSynth();
-  lyriaStatus.innerHTML = `Back on the Outrun Radio: <strong>${audioEngine.station.name}</strong> (${audioEngine.station.bpm} BPM).`;
-});
-
-btnGenerateLyria.addEventListener('click', async () => {
-  const apiKey = lyriaApiKeyInput.value.trim();
-  const model = lyriaModelSelect.value;
-  const prompt = lyriaPromptInput.value.trim();
-
-  if (!apiKey) {
-    lyriaStatus.innerHTML = 'Please enter a valid <code>GEMINI_API_KEY</code> to call Google\'s <code>lyria-3.5</code> API, or click "Switch to WebAudio Synth" for instant procedural synthwave.';
-    return;
-  }
-
-  localStorage.setItem('bevelez_gemini_api_key', apiKey);
-  btnGenerateLyria.disabled = true;
-  btnGenerateLyria.querySelector('span').textContent = '⏳ Generating with Lyria 3.5...';
-  lyriaStatus.innerHTML = `Contacting Gemini Interactions API (<code>${model}</code>)... Generating 44.1 kHz stereo audio (this takes ~15–30s)...`;
-
-  try {
-    const blobUrl = await audioEngine.generateWithLyria({ apiKey, model, prompt });
-    btnDownloadLyria.href = blobUrl;
-    btnDownloadLyria.classList.remove('hidden');
-    lyriaStatus.innerHTML = `✦ <strong>Success!</strong> Streaming newly generated <code>${model}</code> cyberpunk soundtrack. Click <strong>Save MP3 to Disk</strong> to save it as <code>assets/lyria-cyberpunk.mp3</code>.`;
-  } catch (err) {
-    lyriaStatus.innerHTML = `<span style="color:#ff6b9d">Error calling Lyria API: ${err.message}</span><br/>Falling back to the Outrun Radio.`;
-    audioEngine.startSynth();
-  } finally {
-    btnGenerateLyria.disabled = false;
-    btnGenerateLyria.querySelector('span').textContent = '✦ Generate with Lyria 3.5';
-  }
-});
-
-// Draw Top-Bar Audio Spectrum Visualizer
-function renderAudioVisualizer(metrics) {
-  visCtx.clearRect(0, 0, visCanvas.width, visCanvas.height);
-  const bars = 12;
-  const barW = 4;
-  const gap = 2;
+  const bars = 8;
+  const barW = 2;
+  const gap = (w - bars * barW) / (bars + 1);
+  const data = audio.getFrequencyData();
+  const isLight = activeTheme === 'light';
 
   for (let i = 0; i < bars; i++) {
-    const val = audioEngine.isPlaying
-      ? metrics.spectrum[i * 2] / 255
-      : 0.12 + Math.sin(performance.now() * 0.004 + i * 0.5) * 0.06;
-    const barH = Math.max(3, val * (visCanvas.height - 4));
-    const x = i * (barW + gap) + 3;
-    const y = visCanvas.height - barH - 2;
-
-    visCtx.fillStyle = i % 2 === 0 ? '#00f3ff' : '#ff007f';
-    visCtx.fillRect(x, y, barW, barH);
+    let amp;
+    if (audio.isPlaying) {
+      const bin = Math.min(data.length - 1, 2 + i * 3);
+      amp = Math.max(0.16, (data[bin] / 255) * 0.92 + 0.08 * Math.sin(nowSec * 3.1 + i));
+    } else {
+      amp = 0.14 + 0.04 * Math.sin(nowSec * 1.1 + i * 0.6);
+    }
+    const bh = Math.max(2, Math.round(amp * (h - 2)));
+    const x = Math.round(gap + i * (barW + gap));
+    const y = Math.round((h - bh) * 0.5);
+    visCtx.fillStyle = audio.isPlaying
+      ? (i % 3 === 0 ? '#d99622' : (isLight ? '#18181c' : '#f5f4f0'))
+      : (isLight ? 'rgba(20,20,24,0.28)' : 'rgba(245,244,240,0.28)');
+    visCtx.fillRect(x, y, barW, bh);
   }
 }
 
-// ============================================================================
-// 9. ANIMATION LOOP
-// ============================================================================
-const clock = new THREE.Clock();
-let displayedMph = 142;
-
-function animate() {
-  requestAnimationFrame(animate);
-
-  const dt = Math.min(clock.getDelta(), 0.1);
-  const elapsed = clock.getElapsedTime();
-
-  const isBoosting = keysPressed.boost || overdriveLocked;
-  const baseSpeed = isBoosting ? 92 : 48;
-
-  // Opt-in Near-Miss Traffic Combo Arcade update (zero cost when OFF)
-  const trafficState = trafficArcade.update({
-    dt,
-    elapsed,
-    baseSpeed,
-    isBoosting,
-    carGroup
-  });
-  if (trafficState.nudgeX !== 0) {
-    targetCarX = THREE.MathUtils.clamp(targetCarX + trafficState.nudgeX, -5.8, 5.8);
+function updateDriveSimulation(dt) {
+  driveElapsedSec += dt;
+  const wallDriveSec = driveStartWallMs > 0 ? (performance.now() - driveStartWallMs) * 0.001 : driveElapsedSec;
+  if (dom.driveHint && !dom.driveHint.classList.contains('is-faded') && (driveElapsedSec > 3.2 || wallDriveSec > 3.2)) {
+    dom.driveHint.classList.add('is-faded');
   }
-  const simDt = dt * trafficState.timeScale;
+  if (driveBoostTimer > 0) driveBoostTimer = Math.max(0, driveBoostTimer - dt);
+  const boosting = driveBoostTimer > 0;
+  const targetSpd = boosting ? 138 : 76;
+  driveSpeed += (targetSpd - driveSpeed) * Math.min(1, dt * (boosting ? 3.8 : 2.1));
 
-  const targetMph = isBoosting ? 248 : 142;
-  displayedMph = THREE.MathUtils.lerp(displayedMph, targetMph + Math.sin(elapsed * 3) * 1.5, dt * 4);
-  speedValueEl.textContent = Math.round(displayedMph);
-
-  // Audio Reactivity Metrics
-  const metrics = audioEngine.getMetrics();
-  renderAudioVisualizer(metrics);
-
-  // Keyboard steering override
-  if (keysPressed.left) targetCarX = Math.max(-5.8, targetCarX - 10 * dt);
-  if (keysPressed.right) targetCarX = Math.min(5.8, targetCarX + 10 * dt);
-
-  // Smooth Car Lateral Movement, Bank Roll & Suspension Bob
-  const prevX = carGroup.position.x;
-  carGroup.position.x = THREE.MathUtils.lerp(carGroup.position.x, targetCarX, dt * 6.5);
-  const lateralVel = (carGroup.position.x - prevX) / Math.max(dt, 0.001);
-
-  carGroup.rotation.z = THREE.MathUtils.lerp(carGroup.rotation.z, -lateralVel * 0.028, dt * 8);
-  carGroup.rotation.y = THREE.MathUtils.lerp(carGroup.rotation.y, -lateralVel * 0.018, dt * 8);
-  carGroup.position.y = 0.388 + Math.sin(elapsed * 18) * 0.004 + metrics.bass * 0.012;
-
-  // Keep grounded underbody AO & 4-tire contact shadow flush on the asphalt tracking car X & yaw
-  carContactShadow.position.set(carGroup.position.x, 0.022, carGroup.position.z);
-  carContactShadow.rotation.y = carGroup.rotation.y;
-
-  // Texel-snap the hero directional shadow frustum around the DeLorean corridor (zero shadow swimming!)
-  updateTexelSnappedShadowLight(carGroup.position.x);
-
-  // Spin wheels
-  carWheels.forEach((w) => {
-    w.rotation.x -= baseSpeed * simDt * 0.45;
-  });
-
-  // Thrusters: completely hidden during cruising, only igniting when BOOST (isBoosting) is active
-  if (!isBoosting) {
-    exhaustFlames.forEach(({ flame, core, halo }) => {
-      flame.visible = false;
-      core.visible = false;
-      halo.visible = false;
-    });
-    thrusterLight.intensity = 0;
-  } else {
-    const flameBase = 2.2 + metrics.bass * 0.8;
-    let thrusterFlicker = 0;
-    exhaustFlames.forEach(({ flame, core, halo, phase }) => {
-      flame.visible = true;
-      core.visible = true;
-      halo.visible = true;
-      const flicker = 0.78 + 0.22 * Math.sin(elapsed * 45 + phase) + (Math.random() - 0.5) * 0.18;
-      const scaleZ = flameBase * flicker;
-      flame.scale.set(
-        1 + metrics.bass * 0.3,
-        1 + metrics.bass * 0.3,
-        scaleZ
-      );
-      flame.position.z = 2.34 + scaleZ * 0.4;
-      flame.material.opacity = 0.8 + 0.2 * flicker;
-      core.scale.set(1, 1, scaleZ * 0.9);
-      core.position.z = 2.32 + scaleZ * 0.26;
-      core.material.opacity = 0.7 + 0.3 * flicker;
-      const haloSize = (0.45 + boostBlend * 0.3 + metrics.bass * 0.2) * (0.9 + 0.2 * flicker);
-      halo.scale.set(haloSize, haloSize, 1);
-      halo.position.z = 2.34;
-      halo.material.opacity = 0.45 + 0.3 * flicker;
-      thrusterFlicker += flicker;
-    });
-    thrusterLight.intensity = (2.0 + boostBlend * 1.5 + metrics.bass * 1.0) * (thrusterFlicker / exhaustFlames.length);
-    thrusterLight.color.setHex(0xff6622);
+  // Smooth electric-blue twin thruster plume & road bounce blend
+  const boostTarget = boosting ? 1.0 : 0.0;
+  boostVisualBlend += (boostTarget - boostVisualBlend) * (1 - Math.exp(-dt * (boosting ? 9.5 : 4.2)));
+  boostPlumeGroup.visible = boostVisualBlend > 0.015;
+  boostPlumeUniforms.uTime.value = elapsed;
+  boostPlumeUniforms.uIntensity.value = boostVisualBlend;
+  const stretchZ = 0.55 + 0.65 * boostVisualBlend + Math.sin(elapsed * 48) * 0.06 * boostVisualBlend;
+  for (let i = 0; i < boostOuterCones.length; i++) {
+    boostOuterCones[i].scale.set(0.85 + 0.25 * boostVisualBlend, 0.85 + 0.25 * boostVisualBlend, stretchZ);
+    boostCoreCones[i].scale.set(0.85 + 0.20 * boostVisualBlend, 0.85 + 0.20 * boostVisualBlend, stretchZ * 0.92);
   }
+  boostRoadBounceMat.opacity = boostVisualBlend * 0.88;
+  boostRoadLight.intensity = boostVisualBlend * 6.5;
 
-  // Authentic lateral taillights & soft overhead rim light without bleaching center license plate
-  const tailBase = 0.56 + metrics.bass * 0.10;
-  leftTailLight.intensity = tailBase;
-  rightTailLight.intensity = tailBase;
-  rearOverheadLight.intensity = 1.05 + metrics.bass * 0.08;
-
-  // Post grade: crisp low-aberration optics (widens on boost/near-miss), restrained classy bloom
-  boostBlend = THREE.MathUtils.lerp(boostBlend, isBoosting ? 1 : 0, dt * 3);
-  gradePass.uniforms.uTime.value = elapsed;
-  gradePass.uniforms.uAberration.value =
-    0.00035 + metrics.bass * 0.0007 + boostBlend * 0.0020 + (trafficState.aberrationKick || 0);
-  bloomPass.strength = 0.14 + metrics.bass * 0.035 + boostBlend * 0.04;
-  eyeAdaptPass.setDelta(dt);
-
-  // Scroll Highway Lane Dashes
-  const totalDashSpan = numDashesPerLane * dashSpacing;
-  for (const dash of dashObjects) {
-    dash.position.z += baseSpeed * simDt;
-    if (dash.position.z > 24) {
-      dash.position.z -= totalDashSpan;
-    }
-  }
-
-  // Scroll Highway Environment Props
-  const envWrapZ = Math.max(24, envPropsSegmentSpacing * 1.5);
-  for (const prop of activeEnvPropGroups) {
-    prop.position.z += baseSpeed * simDt;
-    if (prop.position.z > envWrapZ) {
-      prop.position.z -= envPropsTotalSpan;
-    }
-  }
-
-  // Synchronize the 2-3 dynamic sweeping overhead GI PointLight pools directly to the passing lamp/arch Z-scroll phase!
-  {
-    const mode = ROAD_MODES[currentRoadMode];
-    const lp = mode?.lampPools || { spacing: 16, zPhaseOffset: 0, intensity: 34, y: 6.5, xAlternating: 5.5 };
-    const lampSpacing = Math.max(6, lp.spacing || 16);
-    const refSegZ = activeEnvPropGroups.length > 0 ? activeEnvPropGroups[0].position.z : 0;
-    // Compute exact nearest lamp Z behind/ahead of the car zone (z = 16 .. -24) locked to real 3D lamp fixtures
-    const rawPhase = ((refSegZ + (lp.zPhaseOffset || 0)) % lampSpacing + lampSpacing) % lampSpacing;
-    const leadZ = 16.0 - ((16.0 - rawPhase) % lampSpacing + lampSpacing) % lampSpacing;
-    const baseInt = (lp.intensity || 34) * (1.0 + metrics.bass * 0.12);
-    const spanBack = lampSpacing * sweepingLampLights.length;
-
-    for (let i = 0; i < sweepingLampLights.length; i++) {
-      const pl = sweepingLampLights[i];
-      const zPos = leadZ - i * lampSpacing;
-      // Deterministic alternating left/right lamp index stable across wraps
-      const lampIdx = Math.round((zPos - (refSegZ + (lp.zPhaseOffset || 0))) / lampSpacing);
-      const sideSign = (lampIdx & 1) === 0 ? -1 : 1;
-      pl.position.set(sideSign * (lp.xAlternating || 5.5), lp.y || 6.5, zPos);
-      if (lp.altColor) {
-        pl.color.copy((lampIdx & 1) === 0 ? _lampColorA : _lampColorB);
+  const worldMPS = driveSpeed * 0.447;
+  const isNarrowPortrait = (window.innerWidth / Math.max(1, window.innerHeight)) < 0.65;
+  const steerInput = (driveKeys.right ? 1 : 0) - (driveKeys.left ? 1 : 0);
+  if (driveAutopilot) {
+    // Choreographed silky zero-collision S-curve weave showcase + automatic boost under BEVELEZ.AI gantry!
+    const sWave = Math.sin(driveElapsedSec * 1.15) * (isNarrowPortrait ? 1.45 : 3.1);
+    let bestLaneX = driveTargetX;
+    let bestScore = -1e9;
+    const candidateXs = isNarrowPortrait ? [-1.8, -0.9, 0.0, 0.9, 1.8] : [-3.8, -1.9, 0.0, 1.9, 3.8];
+    for (let li = 0; li < candidateXs.length; li++) {
+      const lx = candidateXs[li];
+      let minClear = 120;
+      let blocked = false;
+      for (let ti = 0; ti < trafficCars.length; ti++) {
+        const tc = trafficCars[ti];
+        const tz = tc.mesh.position.z;
+        if (Math.abs(tc.mesh.position.x - lx) < 2.25 && tz < 6.0 && tz > -68.0) {
+          minClear = Math.min(minClear, Math.abs(tz));
+          if (Math.abs(tz) < 24.0) blocked = true;
+        }
       }
-      // Silky smooth envelope so lights fade in ahead & fade out behind camera with ZERO pop!
-      const frontFade = THREE.MathUtils.smoothstep(zPos, 16.0 - spanBack, 16.0 - spanBack + lampSpacing * 0.75);
-      const rearFade = 1.0 - THREE.MathUtils.smoothstep(zPos, 9.0, 16.0);
-      pl.intensity = baseInt * frontFade * rearFade;
+      // Graceful S-curve preference when lanes are clear, strict avoidance around traffic!
+      const laneScore = (blocked ? -200 : minClear) - Math.abs(lx - sWave) * 4.5 - Math.abs(lx - driveCarX) * 0.65;
+      if (laneScore > bestScore) {
+        bestScore = laneScore;
+        bestLaneX = lx;
+      }
+    }
+    driveTargetX += (bestLaneX - driveTargetX) * (1 - Math.exp(-dt * 4.2));
+    // Auto-fire overdrive boost right as the DeLorean sweeps toward the BEVELEZ.AI · 88 MPH gantry!
+    if (bevelezGantryBay && !boosting && driveElapsedSec > 0.65) {
+      const gz = bevelezGantryBay.position.z - 4.5;
+      if (gz > -52 && gz < -16) {
+        triggerBoost();
+      }
+    }
+  } else if (steerInput !== 0) {
+    const maxSteerX = isNarrowPortrait ? 2.2 : 4.6;
+    driveTargetX = THREE.MathUtils.clamp(driveTargetX + steerInput * dt * 11.5, -maxSteerX, maxSteerX);
+  }
+  if (isNarrowPortrait) {
+    driveTargetX = THREE.MathUtils.clamp(driveTargetX, -2.2, 2.2);
+  }
+
+  const prevX = driveCarX;
+  driveCarX += (driveTargetX - driveCarX) * (1 - Math.exp(-dt * 7.8));
+  driveVelX = (driveCarX - prevX) / Math.max(0.001, dt);
+  // Damped chase-cam exponential spring lag reveals gleaming brushed-stainless 3/4 flank on widescreen,
+  // and tracks tightly on narrow Fold-8 cover screens so the DeLorean stays 100% framed!
+  driveCamLagX += (driveCarX - driveCamLagX) * (1 - Math.exp(-dt * (isNarrowPortrait ? 7.2 : 3.4)));
+  driveCamBank += (THREE.MathUtils.clamp(-driveVelX * 0.0095, -0.045, 0.045) - driveCamBank) * (1 - Math.exp(-dt * 5.2));
+
+  carGroup.position.x = driveCarX;
+  carGroup.position.y = 0.01 + Math.sin(elapsed * 22) * 0.004;
+  carGroup.position.z = 0;
+  carGroup.rotation.y = THREE.MathUtils.clamp(-driveVelX * 0.032, -0.24, 0.24);
+  carGroup.rotation.z = THREE.MathUtils.clamp(-driveVelX * 0.020, -0.10, 0.10);
+  carGroup.rotation.x = 0.024 * boostVisualBlend;
+
+  for (let i = 0; i < carWheels.length; i++) {
+    carWheels[i].rotation.x -= worldMPS * dt * 2.8;
+  }
+
+  roadScrollZ += worldMPS * dt;
+  boulevardCobblePBR.map.offset.y = (roadScrollZ * 0.22) % 1;
+  boulevardCobblePBR.normalMap.offset.y = boulevardCobblePBR.map.offset.y;
+  boulevardCobblePBR.roughnessMap.offset.y = boulevardCobblePBR.map.offset.y;
+
+  const span = BAY_COUNT * BAY_SPACING;
+  for (let i = 0; i < blvdBays.length; i++) {
+    blvdBays[i].position.z += worldMPS * dt;
+    if (blvdBays[i].position.z > 22) blvdBays[i].position.z -= span;
+  }
+
+  for (let i = 0; i < blvdSweepLights.length; i++) {
+    const phase = ((roadScrollZ + i * BAY_SPACING) % (BAY_SPACING * 2)) - BAY_SPACING;
+    blvdSweepLights[i].position.z = phase;
+  }
+
+  driveScore += worldMPS * dt * (1 + driveStreak * 0.35);
+  for (let i = 0; i < trafficCars.length; i++) {
+    const tc = trafficCars[i];
+    tc.mesh.position.z += (worldMPS - tc.speed) * dt;
+    const dz = tc.mesh.position.z - carGroup.position.z;
+    const dx = Math.abs(tc.mesh.position.x - driveCarX);
+
+    if (!tc.hit && Math.abs(dz) < 3.4 && dx < 1.55) {
+      tc.hit = true;
+      tc.passed = true;
+      driveBumpShake = 0.45;
+      if (driveStreak > 0) {
+        driveStreak = 0;
+        showDriveCallout('CLIPPED · STREAK RESET');
+      }
+      audio.playBump();
+    } else if (!tc.passed && !tc.hit && dz > 1.5 && dz < 4.5) {
+      tc.passed = true;
+      if (dx < 3.15) {
+        driveStreak++;
+        const pts = Math.round(150 * driveStreak * (boosting ? 1.5 : 1));
+        driveScore += pts;
+        audio.playNearMiss(driveStreak);
+        showDriveCallout(`NEAR MISS ×${driveStreak}  +${pts}`);
+      }
+    }
+
+    // Recycle traffic cleanly behind the DeLorean before it can brush the chase camera lens / foreground corner!
+    const nearCamCullZ = Math.max(2.1, camera.position.z - 4.6);
+    if (tc.mesh.position.z > nearCamCullZ) {
+      tc.passed = false;
+      tc.hit = false;
+      tc.lane = Math.floor(Math.random() * 3);
+      tc.speed = 13 + Math.random() * 9;
+      let farthestZ = -90;
+      for (let j = 0; j < trafficCars.length; j++) {
+        if (trafficCars[j].mesh.position.z < farthestZ) farthestZ = trafficCars[j].mesh.position.z;
+      }
+      tc.mesh.position.set(TRAFFIC_LANES[tc.lane], 0, farthestZ - 22 - Math.random() * 14);
     }
   }
 
-  // Continuous real-time rotation of Windmill Rotor child nodes in Mode 2
-  if (activeWindmillRotors.length > 0) {
-    const rotorSpeed = (baseSpeed * 0.05 + 1.2) * simDt;
-    for (const rotor of activeWindmillRotors) {
-      rotor.rotation.z -= rotorSpeed;
-    }
+  const roundedScore = Math.round(driveScore);
+  if (roundedScore > driveBest) {
+    driveBest = roundedScore;
+    try { localStorage.setItem(BEST_SCORE_KEY, String(driveBest)); } catch {}
   }
 
-  // Scroll Outrun Wireframe Mountain Terrain Chunks
-  for (const chunk of terrainChunks) {
-    chunk.group.position.z += baseSpeed * simDt;
-    if (chunk.group.position.z > 90) {
-      chunk.group.position.z -= chunk.length * 2;
-    }
-    chunk.wireMat.opacity = 0.36 + metrics.bass * 0.35;
+  if (driveBumpShake > 0) driveBumpShake = Math.max(0, driveBumpShake - dt * 1.8);
+  if (driveCalloutTimer > 0) {
+    driveCalloutTimer -= dt;
+    if (driveCalloutTimer <= 0 && dom.driveCallout) dom.driveCallout.classList.remove('is-visible');
   }
+  audio.setDriveState(true, THREE.MathUtils.clamp((driveSpeed - 65) / 80, 0, 1), boosting);
+  updateDriveHudNumbers();
+}
 
-  // Scroll Starfield / Neon Rain Particles
-  const posAttr = starGeo.attributes.position;
-  for (let i = 0; i < starCount; i++) {
-    let z = posAttr.getZ(i) + baseSpeed * simDt * 0.85;
-    if (z > 25) z -= 340;
-    posAttr.setZ(i, z);
+function updateRainAndFireflies(dt) {
+  const posAttr = rainGeo.getAttribute('position');
+  const arr = posAttr.array;
+  const forwardVel = isDriving ? driveSpeed * 0.34 : 0.4;
+  const windX = isDriving ? -driveVelX * 0.22 : -0.9;
+
+  for (let i = 0; i < RAIN_COUNT; i++) {
+    const d = rainDrops[i];
+    d.y -= d.spd * dt;
+    d.x += windX * dt;
+    d.z += forwardVel * dt;
+    if (d.y < 0.05 || d.z > 14) {
+      d.y = 11.5 + Math.random() * 3.5;
+      d.x = (Math.random() - 0.5) * 32 + (isDriving ? driveCarX : 0);
+      d.z = isDriving ? (-28 + Math.random() * 36) : (-16 + Math.random() * 28);
+    }
+    const o = i * 6;
+    arr[o] = d.x; arr[o + 1] = d.y; arr[o + 2] = d.z;
+    arr[o + 3] = d.x + windX * 0.032; arr[o + 4] = d.y - d.len; arr[o + 5] = d.z + forwardVel * (isDriving ? 0.048 : 0.01);
   }
   posAttr.needsUpdate = true;
 
-  // Audio-Reactive Megacity Towers & Synthwave Sun Pulse
-  const sunScale = 1.0 + metrics.bass * 0.08;
-  sunMesh.scale.set(sunScale, sunScale, 1);
-
-  for (const cap of reactiveCityCaps) {
-    const bandEnergy = metrics.spectrum[cap.band] / 255;
-    cap.mesh.position.y = cap.baseY + bandEnergy * 2.5;
-    cap.mesh.scale.y = 1 + bandEnergy * 4.0;
-  }
-
-  // Midgar Horizon Searchlight Sweeping & Mako Core Energy Pulse
-  if (midgarCityGroup && midgarCityGroup.visible) {
-    for (const sl of midgarSearchlights) {
-      sl.mesh.rotation.z = sl.baseRotZ + Math.sin(elapsed * sl.speed + sl.phase) * 0.32;
-      sl.mesh.rotation.x = Math.cos(elapsed * sl.speed * 0.8 + sl.phase) * 0.18;
+  if (!isDriving) {
+    const fAttr = ffGeo.getAttribute('position');
+    for (let i = 0; i < FIREFLY_COUNT; i++) {
+      const f = ffData[i];
+      const fx = f.x + Math.sin(elapsed * f.spd + f.phase) * 0.65;
+      const fy = f.y + Math.cos(elapsed * f.spd * 0.8 + f.phase) * 0.42;
+      const fz = f.z + Math.sin(elapsed * f.spd * 0.6 + f.phase * 1.3) * 0.55;
+      fAttr.setXYZ(i, fx, fy, fz);
     }
-    const makoPulse = 0.88 + 0.12 * Math.sin(elapsed * 4.0) + metrics.bass * 0.20;
-    makoCoreMat.color.setRGB(0, 0.90 * makoPulse, 0.60 * makoPulse);
-    coolingRingMat.color.setRGB(0.78 * makoPulse, 1.0 * makoPulse, 0.91 * makoPulse);
+    fAttr.needsUpdate = true;
   }
-
-  // Smooth Camera Follow & Adaptive Framing for Folded/Unfolded Screens
-  const camPreset = CAMERA_MODES[currentCameraIdx];
-  const isNarrowOrSquare = camera.aspect < 1.15;
-  const aspectFactor = isNarrowOrSquare ? Math.max(0, (1.15 - camera.aspect) * 14) : 0;
-  const targetFov = (isBoosting ? 72 : 60) + aspectFactor;
-  if (Math.abs(camera.fov - targetFov) > 0.05) {
-    camera.fov = THREE.MathUtils.lerp(camera.fov, targetFov, dt * 5);
-    camera.updateProjectionMatrix();
-  }
-
-  const desiredCamX = carGroup.position.x * 0.55 + camPreset.offset.x;
-  const desiredCamY = camPreset.offset.y + Math.sin(elapsed * 2.2) * 0.06;
-  const desiredCamZ = camPreset.offset.z + (isNarrowOrSquare ? (1.15 - camera.aspect) * 2.6 : 0);
-
-  camera.position.x = THREE.MathUtils.lerp(camera.position.x, desiredCamX, dt * 5);
-  camera.position.y = THREE.MathUtils.lerp(camera.position.y, desiredCamY, dt * 5);
-  camera.position.z = THREE.MathUtils.lerp(camera.position.z, desiredCamZ, dt * 5);
-  camera.lookAt(carGroup.position.x * 0.25, 1.8, camPreset.lookZ);
-
-  // Update 3D Analytical Sky Dome, C++ GI Repeating-Tile Scroll & Shadow-Aware Volumetric Shafts
-  skyPmrem.update({ dt: simDt, elapsed, camera, metrics });
-  giSystem.update({ dt: simDt, baseSpeed });
-  volumetricShafts.update({ dt: simDt, elapsed, baseSpeed, boostBlend, metrics });
-
-  roadWorlds[currentRoadMode]?.update?.({
-    dt: simDt,
-    elapsed,
-    baseSpeed,
-    isBoosting,
-    boostBlend,
-    metrics,
-    carGroup,
-    camera
-  });
-
-  // Render WESTLINE puddle reflections (30Hz cadence, skipped on dry Mojave) & update PBR asphalt shader
-  wetRoad.update({
-    dt: simDt,
-    elapsed,
-    baseSpeed,
-    boostBlend,
-    metrics,
-    carGroup,
-    excludeMeshes: [carContactShadow, volumetricShafts.group, starField]
-  });
-
-  composer.render();
 }
 
-animate();
-
-// ============================================================================
-// 10. RESPONSIVE RESIZE HANDLER
-// ============================================================================
-window.addEventListener('resize', () => {
-  const { width, height } = viewportSize();
-  camera.aspect = width / height;
-  camera.updateProjectionMatrix();
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, isMobileViewport() ? 1.25 : 1.5));
-  renderer.setSize(width, height);
-  composer.setSize(width, height);
-  wetRoad.resize();
-  if (heroCard) {
-    syncCollapseButtonVisual(heroCard.classList.contains('collapsed'));
+function animate(now) {
+  requestAnimationFrame(animate);
+  if (document.hidden) {
+    lastTime = now;
+    return;
   }
-  gradePass.uniforms.uResolution.value.set(
-    width * renderer.getPixelRatio(),
-    height * renderer.getPixelRatio()
-  );
-  clarityPass.uniforms.uResolution.value.set(
-    width * renderer.getPixelRatio(),
-    height * renderer.getPixelRatio()
-  );
-});
 
-window.__NIGHT_DRIVE__ = {
-  getState: () => ({
-    carX: +carGroup.position.x.toFixed(3),
-    targetCarX: +targetCarX.toFixed(3),
-    speed: Math.round(displayedMph),
-    roadMode: currentRoadMode,
-    boosting: Boolean(keysPressed.boost || overdriveLocked),
-  }),
-};
+  const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) * 0.001));
+  lastTime = now;
+  elapsed += REDUCED_MOTION ? dt * 0.2 : dt;
+  smoothedFps = smoothedFps * 0.92 + (1 / dt) * 0.08;
+
+  if (Math.abs(targetThemeBlend - themeBlend) > 0.0005) {
+    themeBlend += (targetThemeBlend - themeBlend) * Math.min(1, dt * 4.5);
+    applyThemeBlend(themeBlend);
+  }
+
+  skyUniforms.uTime.value = elapsed;
+  puddleUniforms.uTime.value = elapsed;
+  mistUniforms.uTime.value = elapsed;
+  godRayUniforms.uTime.value = elapsed;
+  valleyLakeUniforms.uTime.value = elapsed;
+
+  if (!REDUCED_MOTION) {
+    updateRainAndFireflies(dt);
+    // Gentle breeze swaying emerald pines & cliffside ferns
+    for (let i = 0; i < swayingFoliage.length; i++) {
+      const sf = swayingFoliage[i];
+      sf.obj.rotation.z = Math.sin(elapsed * 0.95 + sf.phase) * sf.amp;
+    }
+  }
+
+  if (isDriving) {
+    idleVaporGroup.visible = false;
+    updateDriveSimulation(dt);
+  } else {
+    boostPlumeGroup.visible = false;
+    boostRoadBounceMat.opacity = 0;
+    boostRoadLight.intensity = 0;
+    // Gentle rising wispy idle exhaust vapor behind parked DeLorean (0 MPH on Moonlit Overlook!)
+    idleVaporGroup.visible = !REDUCED_MOTION;
+    if (!REDUCED_MOTION) {
+      const vaporTheme = THREE.MathUtils.lerp(1.0, 0.42, themeBlend);
+      for (let i = 0; i < idleVaporPuffs.length; i++) {
+        const vp = idleVaporPuffs[i];
+        const age = (elapsed * 0.34 + vp.phase) % 1.0;
+        const driftX = vp.side + Math.sin(elapsed * 1.1 + i * 1.7) * 0.14 * age - 0.10 * age;
+        const riseY = 0.28 + age * 0.92;
+        const driftZ = 2.22 + age * 0.58;
+        vp.sprite.position.set(driftX, riseY, driftZ);
+        const sc = 0.26 + age * 0.82;
+        vp.sprite.scale.set(sc, sc * 0.85, 1);
+        vp.sprite.material.opacity = Math.sin(age * Math.PI) * 0.24 * vaporTheme;
+      }
+    }
+    const headBase = THREE.MathUtils.lerp(5.8, 2.5, themeBlend) * (carHovered ? 1.35 : 1.0);
+    headLightL.intensity = headBase;
+    headLightR.intensity = headBase;
+  }
+
+  // Promenade lantern gentle warmth
+  const lanternPulse = 1.0 + Math.sin(elapsed * 2.4) * 0.04 + Math.sin(elapsed * 5.8) * 0.02;
+  const alleyBoost = alleyOpen ? 1.35 : alleyHovered ? 1.25 : 1.0;
+  const baseLantern = THREE.MathUtils.lerp(THEME_PALETTES.dark.alleyLantern, THEME_PALETTES.light.alleyLantern, themeBlend);
+  alleyLanternLight.intensity = baseLantern * lanternPulse * alleyBoost;
+  lanternHalo.material.opacity = THREE.MathUtils.lerp(0.68, 0.28, themeBlend) * alleyBoost * lanternPulse;
+
+  _tmpColor.setHex(alleyOpen || alleyHovered ? 0xffd98a : 0xd9a042);
+  peepGlowMat.color.copy(_tmpColor);
+
+  // True 3D Bent-Glass TubeGeometry "GEMINI 4 NEON" faint organic lightsaber-blue flicker!
+  let steadyLevel = 0.95;
+  let flickLevel = 0.96;
+  if (!REDUCED_MOTION) {
+    steadyLevel = 0.93 + 0.03 * Math.sin(elapsed * 9.2) + 0.015 * Math.sin(elapsed * 22.5);
+    const cyc = elapsed % 4.6;
+    let dip = 1.0;
+    if (cyc > 3.72 && cyc < 3.81) dip = 0.28;
+    else if (cyc > 3.85 && cyc < 3.92) dip = 0.54;
+    else if (cyc > 3.96 && cyc < 4.01) dip = 0.18;
+    else if (cyc > 4.01 && cyc < 4.26) {
+      const rt = (cyc - 4.01) / 0.25;
+      dip = 0.38 + 0.62 * (1 - Math.pow(1 - rt, 2));
+    } else {
+      const micro = Math.sin(elapsed * 18.7) * Math.sin(elapsed * 43.1);
+      dip = micro > 0.93 ? 0.72 : 0.96 + 0.03 * Math.sin(elapsed * 5.8);
+    }
+    flickLevel = dip;
+  }
+  const signThemeDim = THREE.MathUtils.lerp(1.0, 0.80, themeBlend);
+  neonCoreSteadyMat.color.copy(_blueDim).lerp(_blueCore, steadyLevel);
+  neonGlowSteadyMat.opacity = 0.44 * steadyLevel * signThemeDim;
+  neonHaloSteadyMat.opacity = 0.18 * steadyLevel * signThemeDim;
+
+  neonCoreFlickMat.color.copy(_blueDim).lerp(_blueCore, flickLevel);
+  neonGlowFlickMat.opacity = 0.48 * flickLevel * signThemeDim;
+  neonHaloFlickMat.opacity = 0.20 * flickLevel * signThemeDim;
+
+  for (let i = 0; i < neonSteadySprites.length; i++) neonSteadySprites[i].material.opacity = 0.32 * steadyLevel * signThemeDim;
+  for (let i = 0; i < neonFlickSprites.length; i++) neonFlickSprites[i].material.opacity = 0.36 * flickLevel * signThemeDim;
+  neonAlleyLight.intensity = (1.1 + 1.15 * flickLevel) * signThemeDim * (alleyOpen ? 1.25 : 0.92);
+
+  // Camera spring interpolation
+  const preset = getCameraPreset(currentView);
+  const lerpK = 1 - Math.exp(-dt * (isDriving ? 6.5 : 3.6));
+
+  if (!IS_MOBILE && !isDriving) {
+    parallaxOffset.x += (pointerNDC.x * 0.48 - parallaxOffset.x) * Math.min(1, dt * 2.8);
+    parallaxOffset.y += (pointerNDC.y * 0.24 - parallaxOffset.y) * Math.min(1, dt * 2.8);
+  }
+  dragOrbit.x += (targetDragOrbit.x - dragOrbit.x) * Math.min(1, dt * 4.5);
+  dragOrbit.y += (targetDragOrbit.y - dragOrbit.y) * Math.min(1, dt * 4.5);
+
+  _targetPos.copy(preset.pos);
+  _targetLook.copy(preset.target);
+
+  if (isDriving) {
+    const shakeX = driveBumpShake > 0 ? Math.sin(elapsed * 65) * driveBumpShake * 0.35 : 0;
+    const shakeY = driveBumpShake > 0 ? Math.cos(elapsed * 52) * driveBumpShake * 0.22 : 0;
+    _targetPos.x += shakeX;
+    _targetPos.y += shakeY;
+    const boostFov = 8.5 * boostVisualBlend;
+    camFovCurrent += (preset.fov + boostFov - camFovCurrent) * (1 - Math.exp(-dt * 4.8));
+  } else {
+    driveCamBank *= Math.exp(-dt * 6.0);
+    const oScale = currentView === 'alley' ? 0.32 : 0.78;
+    _targetPos.x += (parallaxOffset.x + dragOrbit.x) * oScale;
+    _targetPos.y += (parallaxOffset.y + dragOrbit.y) * oScale * 0.55;
+    _targetLook.x += dragOrbit.x * oScale * 0.5;
+    camFovCurrent += (preset.fov - camFovCurrent) * lerpK;
+  }
+
+  if (cinemaCamOverride) {
+    camPosCurrent.copy(cinemaCamOverride.pos);
+    camTargetCurrent.copy(cinemaCamOverride.target);
+    camFovCurrent = cinemaCamOverride.fov;
+  } else {
+    camPosCurrent.lerp(_targetPos, lerpK);
+    camTargetCurrent.lerp(_targetLook, lerpK);
+  }
+
+  camera.position.copy(camPosCurrent);
+  if (Math.abs(camera.fov - camFovCurrent) > 0.02) {
+    camera.fov = camFovCurrent;
+    camera.updateProjectionMatrix();
+  }
+  camera.up.set(Math.sin(driveCamBank), Math.cos(driveCamBank), 0);
+  camera.lookAt(camTargetCurrent);
+
+  // Render live planar mirrored wet-road reflection pass ONLY while driving (zero Overlook/Side Street overhead!)
+  if (isDriving) {
+    driveReflectCam.fov = camera.fov;
+    driveReflectCam.aspect = camera.aspect;
+    driveReflectCam.near = camera.near;
+    driveReflectCam.far = camera.far;
+    driveReflectCam.updateProjectionMatrix();
+    driveReflectCam.position.set(camera.position.x, -camera.position.y, camera.position.z);
+    driveReflectCam.up.set(-camera.up.x, camera.up.y, 0);
+    driveReflectCam.lookAt(camTargetCurrent.x, -camTargetCurrent.y, camTargetCurrent.z);
+    driveReflectCam.updateMatrixWorld(true);
+    driveReflectUniforms.uReflectMatrix.value.multiplyMatrices(driveReflectCam.projectionMatrix, driveReflectCam.matrixWorldInverse);
+    driveReflectUniforms.uScrollZ.value = roadScrollZ;
+    driveReflectUniforms.uTime.value = elapsed;
+    driveReflectUniforms.uThemeBlend.value = themeBlend;
+
+    blvdRoad.visible = false;
+    driveReflectOverlay.visible = false;
+    carContactShadow.visible = false;
+    headRoadBounce.visible = false;
+    tailRoadBounce.visible = false;
+    boostRoadBounce.visible = false;
+    const prevShadows = renderer.shadowMap.enabled;
+    renderer.shadowMap.enabled = false;
+    renderer.setRenderTarget(driveReflectRT);
+    renderer.clear();
+    renderer.render(scene, driveReflectCam);
+    renderer.setRenderTarget(null);
+    renderer.shadowMap.enabled = prevShadows;
+    blvdRoad.visible = true;
+    driveReflectOverlay.visible = true;
+    carContactShadow.visible = true;
+    headRoadBounce.visible = true;
+    tailRoadBounce.visible = true;
+    boostRoadBounce.visible = true;
+  }
+
+  renderer.render(scene, camera);
+
+  // Edge-weighted radial speed-streak vignette during high-speed Drive / Boost (center DeLorean razor-sharp!)
+  if (isDriving) {
+    const spdNorm = THREE.MathUtils.clamp((driveSpeed - 78) / 60, 0, 1);
+    const streakAmt = Math.max(spdNorm * 0.45, boostVisualBlend * 0.95);
+    if (streakAmt > 0.015) {
+      speedStreakUniforms.uTime.value = elapsed;
+      speedStreakUniforms.uIntensity.value = streakAmt;
+      speedStreakUniforms.uBoost.value = boostVisualBlend;
+      speedStreakUniforms.uAspect.value = camera.aspect;
+      const prevAC = renderer.autoClear;
+      renderer.autoClear = false;
+      renderer.render(speedOverlayScene, speedOverlayCam);
+      renderer.autoClear = prevAC;
+    }
+  }
+
+  // Zero-mutation GPT-6.3 Astra real-time Lit <-> Wireframe inspect sweep (0 cost when idle!)
+  wireframeSweep.update(dt, elapsed);
+  wireframeSweep.render();
+
+  drawAudioVisualizer(elapsed);
+
+  frameCount++;
+  if (!loaderDismissed && frameCount >= 2) {
+    loaderDismissed = true;
+    document.body.classList.add('scene-ready');
+    loader.setStatus('Ready', 1.0);
+    loader.done();
+  }
+}
+
+requestAnimationFrame(animate);

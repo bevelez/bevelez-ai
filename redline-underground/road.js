@@ -303,8 +303,8 @@ function createWetAsphaltMaterial(startDist, totalLength, giRuntime, v2Assets = 
       uHeadPos: { value: new THREE.Vector3(0, 1, 0) },
       uHeadDir: { value: new THREE.Vector3(0, 0, -1) },
       uHeadRight: { value: new THREE.Vector3(1, 0, 0) },
-      uFogColor: { value: new THREE.Color(0x060a16) },
-      uFogDensity: { value: 0.00235 },
+      uFogColor: { value: new THREE.Color(0x0a1426) },
+      uFogDensity: { value: 0.0038 },
       uNitroBoost: { value: 0.0 },
       uAsphaltMap: v2Assets?.asphalt?.albedoUniform ?? giU.uAsphaltMap ?? { value: null },
       uAsphaltNormalMap: v2Assets?.asphalt?.normalUniform ?? { value: fallbackNormal },
@@ -424,16 +424,20 @@ function createWetAsphaltMaterial(startDist, totalLength, giRuntime, v2Assets = 
         return grad;
       }
 
-      // Panoramic midnight sky reflection lookup for standing puddles
+      // Subtle moody midnight-twilight sky reflection lookup (strictly dark navy/sapphire, NEVER milky cyan!)
       vec3 sampleSkyReflection(vec3 dir) {
-        vec3 fallback = mix(vec3(0.014, 0.026, 0.058), vec3(0.042, 0.068, 0.135), smoothstep(0.55, 0.02, max(dir.y, 0.0)));
-        if (uHasSkyMap < 0.5) return fallback;
+        float h = clamp(max(dir.y, 0.0), 0.0, 1.0);
+        vec3 baseTwilight = mix(vec3(0.052, 0.088, 0.155), vec3(0.012, 0.022, 0.048), smoothstep(0.0, 0.55, h));
+        if (uHasSkyMap < 0.5) return baseTwilight;
         float az = atan(dir.x, abs(dir.z) < 1e-5 && abs(dir.x) < 1e-5 ? 1e-5 : -dir.z);
         float el = asin(clamp(max(dir.y, 0.01), 0.0, 1.0));
         float u = 0.5 + az / 2.25;
         float v = clamp(el / 0.88 + 0.02, 0.008, 0.992);
         vec3 tex = texture(uSkyMap, vec2(u, v)).rgb;
-        return tex * 0.95 + fallback * 0.24;
+        // Desaturate and deepen storm sky so wet tarmac stays rich obsidian-navy instead of cyan paint
+        float tLum = rlLuma(tex);
+        vec3 moodyTex = mix(vec3(tLum), tex, 0.45) * vec3(0.32, 0.42, 0.62);
+        return moodyTex * 0.55 + baseTwilight * 0.72;
       }
 
       void main() {
@@ -444,8 +448,8 @@ function createWetAsphaltMaterial(startDist, totalLength, giRuntime, v2Assets = 
         float detailFade = smoothstep(175.0, 14.0, viewDist);
 
         // --- High-Res WebP Wet Asphalt PBR Maps (Dual-Scale Anti-Tile Blend) ---
-        vec2 uvFine  = vec2(x * 3.85, s * 0.245);
-        vec2 uvMacro = vec2(x * 1.65, s * 0.105) + vec2(0.37, 0.21);
+        vec2 uvFine  = vec2(x * 4.4, s * 0.28);
+        vec2 uvMacro = vec2(x * 1.85, s * 0.12) + vec2(0.37, 0.21);
         vec3 texFine = texture(uAsphaltMap, uvFine).rgb;
         vec3 texMacro = texture(uAsphaltMap, uvMacro).rgb;
         vec3 asphaltTex = mix(texFine, texMacro, 0.30);
@@ -455,108 +459,118 @@ function createWetAsphaltMaterial(startDist, totalLength, giRuntime, v2Assets = 
         float roughMacro = texture(uAsphaltRoughMap, uvMacro).r;
         float roughMapVal = mix(roughFine, roughMacro, 0.34);
 
-        // Subtle aggregate porosity & dark micro-crack crevices
+        // Subtle aggregate porosity, dark tar crevices & polished rain-slicked tire channels
         float crackMask = smoothstep(0.065, 0.022, texLum);
-        float wheelTracks = exp(-pow((absX - 0.24) * 5.2, 2.0)) + exp(-pow((absX - 0.68) * 5.2, 2.0));
-        float curbGutter = smoothstep(0.66, 0.94, absX);
+        float wheelTracks = exp(-pow((absX - 0.24) * 5.0, 2.0)) + exp(-pow((absX - 0.68) * 5.0, 2.0));
+        float curbGutter = smoothstep(0.76, 0.94, absX);
 
-        // --- WESTLINE-Style Organic Spatially-Varying Rain Puddle Mask (underground_puddle_mask.webp) ---
+        // --- High-Frequency PBR Wet-Roughness Micro-Puddles (Obsidian Rain Film, Zero Blobby Cyan Patches!) ---
         vec2 pWarp = vec2(
-          vnoise(vec2(x * 2.1, s * 0.028) + vec2(1.7, 4.3)) - 0.5,
-          vnoise(vec2(x * 2.1, s * 0.028) + vec2(9.1, 2.7)) - 0.5
-        ) * 0.13;
-        vec2 pUv1 = vec2(x * 0.85, s * 0.021) + pWarp;
-        vec2 pUv2 = vec2(x * 0.50, s * 0.013) + vec2(0.37, 0.51) - pWarp * 0.60;
-        float pTex1 = texture(uPuddleMaskMap, pUv1).r;
-        float pTex2 = texture(uPuddleMaskMap, pUv2).r;
-        float macroDry = vnoise(vec2(x * 0.95, s * 0.011) + vec2(5.2, 1.9));
-        // Stone grit micro-height feathers organic puddle shorelines naturally (never sticker-like!)
-        float gritBreak = (clamp(texLum * 2.4, 0.0, 1.0) - 0.5) * 0.22;
+          vnoise(vec2(x * 3.8, s * 0.055) + vec2(1.7, 4.3)) - 0.5,
+          vnoise(vec2(x * 3.8, s * 0.055) + vec2(9.1, 2.7)) - 0.5
+        ) * 0.16;
+        float pTex = texture(uPuddleMaskMap, vec2(x * 1.45, s * 0.038) + pWarp).r;
+        float microWet1 = vnoise(vec2(x * 4.6, s * 0.095) + pWarp * 1.5);
+        float microWet2 = vnoise(vec2(x * 11.0, s * 0.22) + vec2(4.2, 7.8));
+        float gritBreak = (clamp(texLum * 2.6, 0.0, 1.0) - 0.5) * 0.24;
 
-        float puddleField = clamp(
-          mix(pTex1, pTex2, 0.34)
-            + wheelTracks * 0.14
-            + curbGutter * 0.17
-            + crackMask * 0.08
-            - (1.0 - macroDry) * 0.25
+        // Smooth continuous moisture field: entire tarmac is rain-dampened with crisp high-freq micro-puddles
+        float wetField = clamp(
+          0.34
+            + (pTex - 0.48) * 0.30
+            + (microWet1 - 0.45) * 0.38
+            + (microWet2 - 0.50) * 0.22
+            + wheelTracks * 0.18
+            + curbGutter * 0.16
+            + crackMask * 0.09
             + gritBreak
-            - vTunnel * 0.28,
+            - vTunnel * 0.26,
           0.0, 1.0
         );
 
-        // Smooth physical progression: dry gritty stone -> darkened damp porous ring -> mirror-smooth standing puddle
-        float dampMask = smoothstep(0.20, 0.60, puddleField) * mix(1.0, 0.72, vTunnel);
-        float puddle = smoothstep(0.47, 0.80, puddleField) * mix(1.0, 0.55, vTunnel);
+        float dampMask = smoothstep(0.10, 0.56, wetField) * mix(1.0, 0.75, vTunnel);
+        float puddle = smoothstep(0.50, 0.86, wetField) * mix(1.0, 0.48, vTunnel);
 
-        // Spatially-varying WESTLINE roughness: dry matte aggregate (0.64-0.90), damp ring (~0.40), standing puddle (0.07)
-        float dryRough = clamp(mix(0.64, 0.90, roughMapVal) - wheelTracks * 0.06, 0.58, 0.92);
-        float dampRough = mix(dryRough, 0.40, dampMask * 0.78);
-        float roughness = mix(dampRough, 0.07, puddle);
+        // Physically grounded wet-asphalt roughness: rain-damp stone (0.28..0.52), micro-puddle sheen (0.06..0.14)
+        float baseRough = clamp(mix(0.36, 0.58, roughMapVal) - wheelTracks * 0.10, 0.24, 0.62);
+        float dampRough = mix(baseRough, 0.22, dampMask * 0.72);
+        float roughness = mix(dampRough, 0.065, puddle);
 
-        // Base charcoal-slate weathered asphalt albedo: visible crisp dry aggregate stone, darkened in damp/puddle pools
-        vec3 dryAlbedo = asphaltTex * vec3(0.42, 0.45, 0.52) + vec3(0.008, 0.010, 0.014);
-        dryAlbedo *= mix(1.0, 0.84, wheelTracks * 0.45);
-        vec3 baseCol = dryAlbedo * mix(1.0, 0.56, dampMask) * mix(1.0, 0.68, puddle);
+        // Deep obsidian rain-soaked midnight asphalt albedo (lets specular reflections shine cleanly!)
+        vec3 dryAlbedo = asphaltTex * vec3(0.24, 0.27, 0.33) + vec3(0.005, 0.007, 0.011);
+        dryAlbedo *= mix(1.0, 0.76, wheelTracks * 0.52);
+        vec3 baseCol = dryAlbedo * mix(1.0, 0.58, dampMask) * mix(1.0, 0.74, puddle);
 
-        // --- Crisp Weathered Street Markings ---
-        float centerDouble = smoothstep(0.017, 0.008, abs(absX - 0.024));
-        vec3 paintCol = vec3(0.95, 0.62, 0.14);
-        float paintMask = centerDouble * 0.88;
+        // --- Refined Weathered Midnight Highway Markings (Subtle Wet Thermoplastics) ---
+        float centerDouble = smoothstep(0.015, 0.007, abs(absX - 0.024));
+        vec3 paintCol = vec3(0.76, 0.48, 0.14); // grounded warm highway amber
+        float paintMask = centerDouble * 0.76;
 
-        float dashPattern = step(0.48, fract(s * 0.085));
-        float laneDash = smoothstep(0.015, 0.007, abs(absX - 0.48)) * dashPattern;
-        paintCol = mix(paintCol, vec3(0.86, 0.91, 0.98), laneDash);
-        paintMask = max(paintMask, laneDash * 0.78);
+        float dashPattern = step(0.50, fract(s * 0.082));
+        float laneDash = smoothstep(0.013, 0.006, abs(absX - 0.48)) * dashPattern;
+        paintCol = mix(paintCol, vec3(0.64, 0.70, 0.78), laneDash);
+        paintMask = max(paintMask, laneDash * 0.62);
 
-        float edgeLine = smoothstep(0.018, 0.008, abs(absX - 0.91));
-        paintCol = mix(paintCol, vec3(0.88, 0.93, 1.0), edgeLine);
-        paintMask = max(paintMask, edgeLine * 0.86);
+        float edgeLine = smoothstep(0.015, 0.007, abs(absX - 0.905));
+        paintCol = mix(paintCol, vec3(0.66, 0.72, 0.80), edgeLine);
+        paintMask = max(paintMask, edgeLine * 0.68);
 
-        float sharpCurve = smoothstep(0.0042, 0.0095, abs(vCurvature));
-        float onCurb = smoothstep(0.94, 0.97, absX);
-        float curbStripe = step(0.5, fract(s * 0.28));
-        vec3 curbCol = mix(vec3(0.92, 0.12, 0.26), vec3(0.92, 0.95, 1.0), curbStripe);
-        float apexAccent = onCurb * sharpCurve;
-        baseCol = mix(baseCol, curbCol * 0.72, onCurb * (0.45 + 0.55 * sharpCurve));
+        // --- Sleek Matte Carbon-Slate Curbs + Recessed Warm-Amber / Deep-Crimson LED Cat's-Eye Markers ---
+        // (Zero screaming pink-and-white arcade candy-cane stripes!)
+        float sharpCurve = smoothstep(0.0040, 0.0092, abs(vCurvature));
+        float onCurb = smoothstep(0.925, 0.955, absX);
+        float curbJoint = smoothstep(0.06, 0.0, abs(fract(s * 0.36) - 0.5));
+        vec3 curbSlate = (vec3(0.042, 0.048, 0.062) + asphaltTex * 0.045) * (1.0 - curbJoint * 0.42);
+        baseCol = mix(baseCol, curbSlate, onCurb * 0.92);
+        roughness = mix(roughness, 0.44, onCurb * 0.75);
 
-        // Start / Finish checkered grid band
+        // Recessed highway cat's-eye LED edge markers every 7.5m along both curb lips!
+        float studPhase = abs(fract(s / 7.5) - 0.5) * 7.5;
+        float studLong = exp(-studPhase * studPhase * 5.2);
+        float studLat  = exp(-pow((absX - 0.935) / 0.014, 2.0));
+        float studCore = studLong * studLat;
+        float studGlow = exp(-studPhase * studPhase * 0.85) * exp(-pow((absX - 0.92) / 0.055, 2.0));
+        vec3 studTint = mix(vec3(1.12, 0.52, 0.10), vec3(1.20, 0.11, 0.16), sharpCurve);
+
+        // Start / Finish subtle weathered racing line (narrow 2-row dark slate checks — ZERO white flash spike!)
         float dStart = abs(mod(s - uStartDist + uTotalLength * 0.5, uTotalLength) - uTotalLength * 0.5);
-        if (dStart < 3.4 && absX < 0.90) {
-          float cx = floor((x + 1.0) * 10.0);
-          float cz = floor((s - uStartDist) * 1.15);
+        if (dStart < 1.45 && absX < 0.89) {
+          float cx = floor((x + 1.0) * 11.0);
+          float cz = floor((s - uStartDist) * 1.38);
           float chk = mod(cx + cz, 2.0);
-          vec3 chkCol = mix(vec3(0.03), vec3(0.92, 0.96, 1.0), chk);
-          baseCol = mix(baseCol, chkCol * 0.76, smoothstep(3.4, 2.8, dStart));
+          vec3 chkCol = mix(vec3(0.012, 0.015, 0.022), vec3(0.058, 0.068, 0.088), chk);
+          float chkWear = clamp(0.45 + texLum * 3.0, 0.35, 0.72);
+          baseCol = mix(baseCol, chkCol, smoothstep(1.45, 1.05, dStart) * chkWear * 0.72);
         }
-        float startLaser = smoothstep(0.24, 0.03, dStart) * step(absX, 0.92);
+        float startLaser = smoothstep(0.11, 0.02, dStart) * step(absX, 0.89);
 
         // Weathered road paint (aggregate grit chips cleanly through paint!)
-        float paintWear = clamp(0.62 + texLum * 3.8, 0.52, 1.0) * (1.0 - crackMask * 0.45);
-        baseCol = mix(baseCol, paintCol * 0.64, paintMask * paintWear);
+        float paintWear = clamp(0.56 + texLum * 3.4, 0.46, 0.92) * (1.0 - crackMask * 0.45);
+        baseCol = mix(baseCol, paintCol * 0.54, paintMask * paintWear);
 
         // --- Grounded Contact Ambient Occlusion Beneath All 4 Racers (Zero Floating Cars!) ---
         float carShadow = 1.0;
         for (int i = 0; i < MAX_CARS; i++) {
           vec3 dCar = vWorldPos - uCarPos[i];
           if (abs(dCar.y) > 2.2) continue;
-          float cLat = dot(dCar, uCarRight[i]) / 1.06;
-          float cFwd = dot(dCar, uCarFwd[i]) / 2.34;
+          float cLat = dot(dCar, uCarRight[i]) / 1.12;
+          float cFwd = dot(dCar, uCarFwd[i]) / 2.42;
           float cDist2 = cLat * cLat + cFwd * cFwd;
-          carShadow *= 1.0 - 0.84 * exp(-cDist2 * 1.95);
+          carShadow *= 1.0 - 0.88 * exp(-cDist2 * 1.85);
         }
         baseCol *= carShadow;
 
-        // --- Real Tangent-Space PBR Normal Map (underground_wet_asphalt-n.webp) + Puddle Flattening & Ripples ---
+        // --- Real Tangent-Space PBR Normal Map + Micro-Puddle Flattening & Raindrop Ripples ---
         vec3 N0 = normalize(vWorldNormal);
         vec3 R_axis = normalize(vRoadRight);
         vec3 T_axis = normalize(vRoadTan);
 
         vec3 nFine = texture(uAsphaltNormalMap, uvFine).xyz * 2.0 - 1.0;
         vec3 nMacro = texture(uAsphaltNormalMap, uvMacro).xyz * 2.0 - 1.0;
-        vec2 nXY = nFine.xy * 0.78 + nMacro.xy * 0.44;
-        // Flatten stone aggregate normals cleanly inside standing puddles so puddles act as smooth water mirrors!
-        float stoneBump = (1.0 - puddle * 0.94) * (1.0 - dampMask * 0.16) * detailFade * 1.15;
-        vec2 ripGrad = rainRipples(vWorldPos.xz * 0.76, uTime) * puddle * (1.0 - vTunnel) * detailFade;
+        vec2 nXY = nFine.xy * 0.72 + nMacro.xy * 0.36;
+        // Preserve crisp stone micro-grain on wet film, flatten smoothly inside micro-puddles with fine ripples
+        float stoneBump = mix(1.0, 0.22, puddle) * (1.0 - dampMask * 0.14) * detailFade * 1.05;
+        vec2 ripGrad = rainRipples(vWorldPos.xz * 0.85, uTime) * (0.28 * dampMask + 0.72 * puddle) * (1.0 - vTunnel) * detailFade;
         vec3 N = normalize(
           N0
           + R_axis * (nXY.x * stoneBump + ripGrad.x)
@@ -566,61 +580,90 @@ function createWetAsphaltMaterial(startDist, totalLength, giRuntime, v2Assets = 
         vec3 V = normalize(cameraPosition - vWorldPos);
         float NdotV = clamp(dot(N, V), 0.001, 0.9999);
         // Physical Schlick water Fresnel (F0 = 0.02) — strictly positive base for Metal/WebGL2 pow()!
-        float fresnel = 0.02 + 0.98 * pow(max(1.0 - NdotV, 0.0001), 4.6);
+        float fresnel = 0.02 + 0.98 * pow(max(1.0 - NdotV, 0.0001), 4.8);
 
-        // --- C++ 3-Bounce Modular 3D L1 SH Volumetric Neon-City & Tunnel GI ---
+        // --- C++ 3-Bounce Modular 3D L1 SH Volumetric Neon-City & Tunnel GI (Tastefully Calibrated!) ---
         vec3 canonN = normalize(vec3(
           dot(N, R_axis),
           max(dot(N, N0), 0.15),
           dot(N, T_axis)
         ));
         float roadLatM = x * ${ROAD_HALF_WIDTH.toFixed(2)};
-        vec3 giIrrad = sampleRedlineSH(roadLatM, 0.28, s, vTunnel, canonN);
+        vec3 giIrradRaw = sampleRedlineSH(roadLatM, 0.28, s, vTunnel, canonN);
+        // Desaturate extreme magenta/cyan spikes slightly so tarmac keeps cohesive midnight cinema tone
+        vec3 giIrrad = mix(vec3(rlLuma(giIrradRaw)), giIrradRaw, 0.58);
         vec3 reflDirW = reflect(-V, N);
         vec3 reflCanon = normalize(vec3(
           dot(reflDirW, R_axis),
           max(dot(reflDirW, N0), 0.08),
           dot(reflDirW, T_axis)
         ));
-        vec3 giRefl = sampleRedlineSH(roadLatM, 0.65, s, vTunnel, reflCanon);
+        vec3 giReflRaw = sampleRedlineSH(roadLatM, 0.65, s, vTunnel, reflCanon);
+        vec3 giRefl = mix(vec3(rlLuma(giReflRaw)), giReflRaw, 0.52);
 
-        // --- Spatially-Varying Puddle & Damp-Ring Reflections (Dry Stone = Matte, Puddles = Luminous Neon/Sky Mirror!) ---
+        // --- True Physical Wet-Asphalt Specular Reflections of Overhead Warm-Sodium & Cool-Sapphire Streetlamps ---
+        // Evaluate BOTH bracketing streetlamp pairs (k0, k0+1) with smooth Gaussian rolloff -> ZERO midpoint seam!
         vec3 skyRefl = sampleSkyReflection(reflDirW);
 
-        float lampPhase = fract(s / 34.0);
-        float lampDist = abs(lampPhase - 0.5) * 34.0;
-        float lampPool = exp(-lampDist * lampDist * 0.018);
-        float lampSpec = exp(-lampDist * lampDist * 0.055);
-        float sideBias = smoothstep(0.16, 0.94, absX);
+        float lampGrid = s / 34.0 - 0.5;
+        float k0 = floor(lampGrid);
+        vec3 colWarmSodium = vec3(1.18, 0.64, 0.22);
+        vec3 colCoolSapphire = vec3(0.28, 0.72, 1.18);
+        float specPow = mix(28.0, 210.0, (1.0 - roughness) * (1.0 - roughness));
+        float sheenPow = mix(10.0, 38.0, 1.0 - roughness);
 
-        float blockId = floor(s / 34.0);
-        float neonPick = hash21(vec2(blockId, sign(x) * 3.1 + 7.0));
-        vec3 cityNeonCol = neonPick < 0.42
-          ? vec3(0.08, 0.72, 1.05)
-          : (neonPick < 0.78
-            ? vec3(1.05, 0.48, 0.14)
-            : vec3(0.98, 0.14, 0.62));
+        vec3 lampDiffuseTint = vec3(0.0);
+        vec3 lampSpecAccum = vec3(0.0);
+        for (int li = 0; li < 2; li++) {
+          float k = k0 + float(li);
+          float lampDz = (k + 0.5) * 34.0 - s;
+          float pairFade = exp(-lampDz * lampDz * 0.0038);
 
-        float streakNoise = vnoise(vec2(x * 8.5, s * 0.032 + vWorldPos.x * 0.008));
-        // Dry road gets ZERO mirror; damp margin gets subtle grazing sheen; puddles reflect via true Schlick Fresnel!
-        float dampRefl = dampMask * fresnel * 0.24;
-        float puddleRefl = puddle * (0.08 + 0.92 * fresnel);
-        float wetMirror = max(dampRefl, puddleRefl) * mix(0.14, 1.0, carShadow);
+          vec3 lampOffsetL = R_axis * (-9.9 - roadLatM) + T_axis * lampDz + N0 * 9.35;
+          vec3 lampOffsetR = R_axis * ( 9.9 - roadLatM) + T_axis * lampDz + N0 * 9.35;
+          vec3 lampDirL = normalize(lampOffsetL);
+          vec3 lampDirR = normalize(lampOffsetR);
+          float lampAttL = pairFade / (1.0 + dot(lampOffsetL, lampOffsetL) * 0.0044);
+          float lampAttR = pairFade / (1.0 + dot(lampOffsetR, lampOffsetR) * 0.0044);
 
-        // Diffuse lighting: gritty dry stone illuminated by overhead lamps & C++ 3-bounce GI
-        vec3 col = baseCol * (0.38 + 0.44 * lampPool * (1.0 - vTunnel)) + (baseCol / 3.14159265) * giIrrad * 0.62;
+          vec3 hL = normalize(lampDirL + V);
+          vec3 hR = normalize(lampDirR + V);
+          float specL = pow(max(dot(N, hL), 0.0001), specPow) * lampAttL;
+          float specR = pow(max(dot(N, hR), 0.0001), specPow) * lampAttR;
+          float sheenL = pow(max(dot(N, hL), 0.0001), sheenPow) * lampAttL;
+          float sheenR = pow(max(dot(N, hR), 0.0001), sheenPow) * lampAttR;
 
-        // Crisp dry/damp aggregate micro-specular sparkle catching overhead streetlamps
-        float specExp = mix(18.0, 96.0, 1.0 - roughness);
-        vec3 microH = normalize(V + vec3(0.0, 0.85, 0.0001));
-        float microGlint = pow(max(dot(N, microH), 0.0001), specExp) * (1.0 - puddle * 0.72);
-        col += giIrrad * microGlint * 0.024 * carShadow;
+          float isAmberL = step(0.5, fract((k + 0.0) * 0.5));
+          float isAmberR = step(0.5, fract((k + 1.0) * 0.5));
+          vec3 lampColL = mix(colCoolSapphire, colWarmSodium, isAmberL);
+          vec3 lampColR = mix(colCoolSapphire, colWarmSodium, isAmberR);
 
-        // Organic rain-puddle reflections: deep moody storm sky + C++ 3-bounce neon bounce + crisp city neon streaks!
-        col += skyRefl * wetMirror * 0.28 * (1.0 - vTunnel * 0.88);
-        col += giRefl * wetMirror * (0.048 + 0.092 * puddle);
-        col += cityNeonCol * sideBias * lampSpec * wetMirror * 0.68 * (1.0 - vTunnel);
-        col += cityNeonCol * (0.12 + 0.42 * streakNoise) * sideBias * puddleRefl * 0.28 * (1.0 - vTunnel);
+          lampDiffuseTint += lampColL * lampAttL + lampColR * lampAttR;
+          lampSpecAccum += lampColL * (specL * 1.38 + sheenL * 0.22) + lampColR * (specR * 1.38 + sheenR * 0.22);
+        }
+
+        // Wet mirror modulation: continuous dark wet sheen + crisp micro-puddle specular boost
+        float wetSheen = (0.14 + 0.34 * dampMask + 0.52 * puddle) * fresnel * mix(0.16, 1.0, carShadow);
+        float puddleSpecBoost = (0.45 + 0.55 * dampMask + 0.85 * puddle) * mix(0.18, 1.0, carShadow);
+
+        // Diffuse lighting: deep wet obsidian tarmac illuminated by overhead pools & subtle C++ 3-bounce GI
+        vec3 col = baseCol * (0.28 + lampDiffuseTint * 1.08 * (1.0 - vTunnel))
+          + (baseCol / 3.14159265) * giIrrad * 0.36;
+
+        // Crisp wet-asphalt Fresnel reflections: deep twilight sky + overhead sodium/sapphire lamp ribbons!
+        col += skyRefl * wetSheen * 0.34 * (1.0 - vTunnel * 0.88);
+        col += giRefl * wetSheen * (0.022 + 0.044 * puddle);
+        col += lampSpecAccum * puddleSpecBoost * (0.28 + 0.72 * fresnel) * (1.0 - vTunnel);
+
+        // Subtle high-frequency distant skyline signage reflection shimmer strictly along outer wet lanes
+        float lampIdx = floor(s / 34.0);
+        float sideBias = smoothstep(0.28, 0.92, absX);
+        float signStreak = vnoise(vec2(x * 14.0, s * 0.055 + vWorldPos.x * 0.01));
+        float neonPick = hash21(vec2(lampIdx, sign(x) * 3.1 + 7.0));
+        vec3 skylineCol = neonPick < 0.45
+          ? vec3(0.22, 0.62, 1.02)
+          : (neonPick < 0.82 ? vec3(1.02, 0.52, 0.16) : vec3(0.92, 0.16, 0.28));
+        col += skylineCol * sideBias * signStreak * puddle * fresnel * 0.18 * (1.0 - vTunnel) * carShadow;
 
         // Overhead tunnel strip reflections inside Sub-Harbor Tunnel
         if (vTunnel > 0.01) {
@@ -629,55 +672,81 @@ function createWetAsphaltMaterial(startDist, totalLength, giRuntime, v2Assets = 
           float stripGlow = exp(-stripD * stripD * 42.0);
           float centerRefl = exp(-pow(x * 1.45, 2.0));
           float sideRefl = exp(-pow((absX - 0.82) * 5.0, 2.0));
-          vec3 tunLight = mix(vec3(0.55, 0.88, 1.05), vec3(1.05, 0.62, 0.22), step(0.5, fract(floor(s / 14.0) * 0.5)));
-          col += tunLight * stripGlow * (0.20 + 0.80 * wetMirror) * (centerRefl * 0.48 + sideRefl * 0.34) * vTunnel;
+          vec3 tunLight = mix(vec3(0.36, 0.78, 1.12), vec3(1.12, 0.58, 0.18), step(0.5, fract(floor(s / 14.0) * 0.5)));
+          col += tunLight * stripGlow * (0.18 + 0.82 * wetSheen) * (centerRefl * 0.46 + sideRefl * 0.30) * vTunnel;
         }
 
-        // Start/finish laser accent & subtle apex curb sheen
-        col += vec3(0.15, 0.95, 1.25) * startLaser * 0.78;
-        col += vec3(0.45, 0.08, 0.18) * apexAccent * 0.22;
+        // Start/finish subtle sapphire laser line + refined recessed amber/crimson cat's-eye curb markers
+        col += vec3(0.16, 0.52, 0.86) * startLaser * 0.20;
+        col += studTint * studCore * 1.05;
+        col += studTint * studGlow * (0.10 + 0.22 * wetSheen) * 0.45;
 
-        // --- Real-Time Dual Headlight Beam Projection on Dry Aggregate & Wet Puddles ---
+        // --- Real-Time Dual Xenon Headlight Beam Projection Sweeping the Wet Road Ahead ---
         vec3 toFrag = vWorldPos - uHeadPos;
         float fwd = dot(toFrag, uHeadDir);
-        if (fwd > 0.5 && fwd < 96.0) {
+        if (fwd > 0.5 && fwd < 110.0) {
           float lat = dot(toFrag, uHeadRight);
-          float spread = 2.6 + fwd * 0.25;
-          float beamL = exp(-pow((lat + 0.68) / (spread * 0.52), 2.0));
-          float beamR = exp(-pow((lat - 0.68) / (spread * 0.52), 2.0));
-          float beam = clamp(beamL + beamR, 0.0, 1.32);
-          float atten = smoothstep(96.0, 8.0, fwd) * smoothstep(0.5, 4.0, fwd);
-          vec3 headLightCol = vec3(0.86, 0.94, 1.08);
-          vec3 headL = normalize(uHeadPos + vec3(0.0, 0.75, 0.0) - vWorldPos);
+          float spread = 2.35 + fwd * 0.22;
+          float beamL = exp(-pow((lat + 0.68) / (spread * 0.50), 2.0));
+          float beamR = exp(-pow((lat - 0.68) / (spread * 0.50), 2.0));
+          float beam = clamp(beamL + beamR, 0.0, 1.48);
+          float atten = smoothstep(110.0, 6.0, fwd) * smoothstep(0.5, 2.6, fwd);
+          vec3 headLightCol = vec3(0.96, 0.98, 1.08);
+          vec3 headL = normalize(uHeadPos + vec3(0.0, 0.62, 0.0) - vWorldPos);
           vec3 headSum = headL + V;
           vec3 headH = dot(headSum, headSum) > 1e-5 ? normalize(headSum) : N0;
-          float headSpec = pow(max(dot(N, headH), 0.0001), mix(24.0, 128.0, puddle));
-          col += (baseCol * 3.1 + vec3(0.07, 0.09, 0.12) * dampMask + vec3(0.24) * headSpec * (0.35 + 0.65 * puddle))
-            * headLightCol * beam * atten * 0.92;
-          col += paintCol * paintMask * beam * atten * 0.80;
+          float headSpec = pow(max(dot(N, headH), 0.0001), mix(26.0, 145.0, 0.45 + 0.55 * puddle));
+          float curbTame = 1.0 - onCurb * 0.62;
+          col += (baseCol * 4.4 + vec3(0.048, 0.062, 0.086) * (0.45 + 0.55 * dampMask)
+            + vec3(0.42) * headSpec * (0.42 + 0.58 * puddle))
+            * headLightCol * beam * atten * curbTame * 1.24;
+          col += paintCol * paintMask * beam * atten * 0.82;
         }
 
-        // --- Real-Time Crimson Taillight Streak Reflections on Rain Puddles Behind Every Racer! ---
+        // --- Real-Time Crisp Ruby-Crimson Taillight Reflection Streaks Behind Every Racer (Zero Pink Wash!) ---
         for (int i = 0; i < MAX_CARS; i++) {
           vec4 tp = uTailPos[i];
           if (tp.w <= 0.01) continue;
           vec3 td = vWorldPos - tp.xyz;
-          if (abs(td.y) > 2.6) continue;
+          if (abs(td.y) > 2.4) continue;
           float behind = dot(td, -uTailDir[i]);
-          if (behind > -0.6 && behind < 15.0) {
+          if (behind > -0.35 && behind < 10.5) {
             vec3 tCross = cross(uTailDir[i], N0);
             vec3 tRight = dot(tCross, tCross) > 1e-5 ? normalize(tCross) : R_axis;
             float lat = dot(td, tRight);
-            float spread = 0.28 + max(behind, 0.0) * 0.065;
-            float twinL = exp(-pow((lat + 0.56) / spread, 2.0));
-            float twinR = exp(-pow((lat - 0.56) / spread, 2.0));
-            float longFade = exp(-max(behind, 0.0) * 0.22) * smoothstep(-0.6, 0.4, behind);
-            float tailWet = dampMask * 0.18 + puddle * (0.32 + 0.68 * fresnel) * 0.96;
-            col += vec3(1.25, 0.08, 0.12) * tp.w * (twinL + twinR) * longFade * tailWet * 0.84;
+            float spread = 0.17 + max(behind, 0.0) * 0.036;
+            float twinL = exp(-pow((lat + 0.60) / spread, 2.0));
+            float twinR = exp(-pow((lat - 0.60) / spread, 2.0));
+            float longFade = exp(-max(behind, 0.0) * 0.34) * smoothstep(-0.35, 0.30, behind);
+            float tailWet = 0.16 + dampMask * 0.28 + puddle * (0.38 + 0.62 * fresnel) * 0.82;
+            // Suppress red center wash when hero N2O electric-cyan jet is active directly behind exhausts!
+            float n2oClear = (i == 0) ? (1.0 - uNitroBoost * 0.52 * exp(-pow(lat / 0.85, 2.0))) : 1.0;
+            col += vec3(1.38, 0.035, 0.045) * tp.w * (twinL + twinR) * longFade * tailWet * n2oClear * 0.72;
           }
         }
 
-        // --- Real-Time Racer Subtle Neon Underglow Puddle Pools ---
+        // --- Crisp Focused Electric-Cyan / Sapphire N2O Exhaust Wet-Road Reflection Behind Hero Car ---
+        if (uNitroBoost > 0.015) {
+          vec4 tp0 = uTailPos[0];
+          vec3 td = vWorldPos - tp0.xyz;
+          if (abs(td.y) < 2.2) {
+            float behind = dot(td, -uTailDir[0]);
+            if (behind > -0.15 && behind < 8.5) {
+              vec3 tCross = cross(uTailDir[0], N0);
+              vec3 tRight = dot(tCross, tCross) > 1e-5 ? normalize(tCross) : R_axis;
+              float lat = dot(td, tRight);
+              float spread = 0.22 + max(behind, 0.0) * 0.048;
+              float jetL = exp(-pow((lat + 0.58) / spread, 2.0));
+              float jetR = exp(-pow((lat - 0.58) / spread, 2.0));
+              float fade = exp(-max(behind, 0.0) * 0.42) * smoothstep(-0.15, 0.35, behind);
+              float wetJet = 0.22 + dampMask * 0.28 + puddle * (0.42 + 0.58 * fresnel) * 0.88;
+              vec3 n2oCol = mix(vec3(0.28, 0.88, 1.45), vec3(0.08, 0.44, 1.32), smoothstep(0.6, 5.2, behind));
+              col += n2oCol * uNitroBoost * (jetL + jetR) * fade * wetJet * 0.68;
+            }
+          }
+        }
+
+        // --- Subtle Understated Chassis Underglow Reflection (Soft Wet Sheen, Zero Bright Sticker Halo!) ---
         for (int i = 0; i < MAX_GLOWS; i++) {
           vec4 gc = uGlowColor[i];
           if (gc.a <= 0.001) continue;
@@ -685,18 +754,16 @@ function createWetAsphaltMaterial(startDist, totalLength, giRuntime, v2Assets = 
           vec3 delta = vWorldPos - gp.xyz;
           float d2 = delta.x * delta.x + delta.z * delta.z + delta.y * delta.y * 6.0;
           float rad2 = max(gp.w * gp.w, 1.0);
-          float core = exp(-d2 / (rad2 * 0.34));
-          float halo = exp(-d2 / (rad2 * 1.35));
-          float wetMirrorGlow = 0.22 + 0.28 * dampMask + 0.68 * puddle * (0.45 + 0.55 * fresnel);
-          col += gc.rgb * gc.a * (core * 0.72 + halo * 0.24 * wetMirrorGlow);
+          float core = exp(-d2 / (rad2 * 0.28));
+          float halo = exp(-d2 / (rad2 * 1.15));
+          float wetMirrorGlow = 0.16 + 0.24 * dampMask + 0.52 * puddle * (0.42 + 0.58 * fresnel);
+          col += gc.rgb * gc.a * (core * 0.38 + halo * 0.15 * wetMirrorGlow);
         }
 
-        // Slight cool cyan energy sheen during N2O surge
-        col += vec3(0.02, 0.055, 0.095) * uNitroBoost * fresnel * (0.35 * dampMask + 0.65 * puddle);
-
-        // Exponential Midnight Urban Fog
+        // Cohesive Atmospheric Midnight Mist Fog (blends far road seamlessly into twilight skyline haze!)
         float fogFactor = 1.0 - exp(-pow(viewDist * uFogDensity, 2.0));
-        col = mix(col, uFogColor, clamp(fogFactor, 0.0, 1.0));
+        vec3 mistColor = uFogColor * vec3(1.0, 1.08, 1.24);
+        col = mix(col, mistColor, clamp(fogFactor, 0.0, 1.0));
         col = clamp(col, vec3(0.0), vec3(24.0));
 
         fragColor = vec4(col, 1.0);
@@ -849,20 +916,23 @@ function buildRoadMeshes(track, asphaltMat, v2Assets = null) {
 
   const concreteRoad = v2Assets?.concreteRoad;
   const railMat = new THREE.MeshStandardMaterial({
-    color: 0x525d70,
+    color: 0x262e3c,
     map: concreteRoad?.map || null,
     normalMap: concreteRoad?.normalMap || null,
-    normalScale: new THREE.Vector2(0.85, 0.85),
+    normalScale: new THREE.Vector2(0.95, 0.95),
     roughnessMap: concreteRoad?.roughnessMap || null,
-    roughness: 0.78,
-    metalness: 0.14
+    roughness: 0.72,
+    metalness: 0.18,
+    envMapIntensity: 0.95
   });
   const railMesh = new THREE.Mesh(railGeo, railMat);
   railMesh.frustumCulled = false;
   group.add(railMesh);
 
-  // Subtle glowing safety reflector strip along both barriers
+  // Sleek recessed dark-steel channel + intermittent warm-amber / deep-crimson LED edge markers along Jersey barriers!
   const stripPos = [];
+  const stripUv = [];
+  const stripCurv = [];
   const stripIdx = [];
   let sVert = 0;
   function addSafetyStrip(sideSign) {
@@ -870,13 +940,16 @@ function buildRoadMeshes(track, asphaltMat, v2Assets = null) {
     const lat = sideSign * (railOffset - 0.04);
     for (let i = 0; i <= N; i++) {
       const s = track.samples[i % N];
+      const dist = i === N ? track.totalLength : s.dist;
       for (let k = 0; k < 2; k++) {
-        const h = k === 0 ? 0.58 : 0.70;
+        const h = k === 0 ? 0.54 : 0.72;
         stripPos.push(
           s.pos.x + s.right.x * lat + s.up.x * h,
           s.pos.y + s.right.y * lat + s.up.y * h,
           s.pos.z + s.right.z * lat + s.up.z * h
         );
+        stripUv.push(dist, k);
+        stripCurv.push(Math.abs(s.curvature));
         sVert++;
       }
     }
@@ -894,15 +967,57 @@ function buildRoadMeshes(track, asphaltMat, v2Assets = null) {
   addSafetyStrip(1);
   const stripGeo = new THREE.BufferGeometry();
   stripGeo.setAttribute('position', new THREE.Float32BufferAttribute(stripPos, 3));
+  stripGeo.setAttribute('uv', new THREE.Float32BufferAttribute(stripUv, 2));
+  stripGeo.setAttribute('aCurv', new THREE.Float32BufferAttribute(stripCurv, 1));
   stripGeo.setIndex(stripIdx);
-  const stripMat = new THREE.MeshBasicMaterial({
-    color: new THREE.Color(0.32, 0.72, 1.05),
+  const stripMat = new THREE.ShaderMaterial({
     side: THREE.DoubleSide,
     polygonOffset: true,
     polygonOffsetFactor: -2,
-    polygonOffsetUnits: -2
+    polygonOffsetUnits: -2,
+    uniforms: {
+      uFogColor: { value: new THREE.Color(0x0a1426) },
+      uFogDensity: { value: 0.0038 }
+    },
+    vertexShader: /* glsl */ `
+      attribute float aCurv;
+      varying vec2 vUv;
+      varying float vCurv;
+      varying float vDist;
+      void main() {
+        vUv = uv;
+        vCurv = aCurv;
+        vec4 mv = modelViewMatrix * vec4(position, 1.0);
+        vDist = -mv.z;
+        gl_Position = projectionMatrix * mv;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      precision highp float;
+      uniform vec3 uFogColor;
+      uniform float uFogDensity;
+      varying vec2 vUv;
+      varying float vCurv;
+      varying float vDist;
+      void main() {
+        // Dark anodized steel guardrail channel with discrete recessed warm-amber / deep-crimson LED markers every 9m
+        float phase = fract(vUv.x / 9.0);
+        float ledX = smoothstep(0.025, 0.045, phase) * smoothstep(0.145, 0.125, phase);
+        float ledY = smoothstep(0.24, 0.36, vUv.y) * smoothstep(0.76, 0.64, vUv.y);
+        float led = ledX * ledY;
+        float sharp = smoothstep(0.0042, 0.0092, vCurv);
+        vec3 railDark = vec3(0.032, 0.042, 0.058) + vec3(0.022, 0.028, 0.038) * smoothstep(0.70, 0.98, vUv.y);
+        vec3 ledCol = mix(vec3(1.16, 0.56, 0.12), vec3(1.22, 0.12, 0.18), sharp);
+        vec3 col = mix(railDark, ledCol, led);
+        float fogF = 1.0 - exp(-pow(vDist * uFogDensity, 2.0));
+        col = mix(col, uFogColor * vec3(1.0, 1.08, 1.24), clamp(fogF, 0.0, 1.0));
+        gl_FragColor = vec4(col, 1.0);
+      }
+    `
   });
-  group.add(new THREE.Mesh(stripGeo, stripMat));
+  const stripMesh = new THREE.Mesh(stripGeo, stripMat);
+  stripMesh.frustumCulled = false;
+  group.add(stripMesh);
 
   // Elevated Overpass Concrete Deck Slab Underside (so overpass looks thick & architectural)
   const deckW = railOffset + railThick;
@@ -955,17 +1070,18 @@ function buildRoadMeshes(track, asphaltMat, v2Assets = null) {
   return group;
 }
 
-// --- Glowing Animated Neon Chevron Turn-Barrier Walls (Classic NFS Underground Signature!) ---
+// --- Grounded Metallic Midnight Highway Curve Turn-Boards w/ Moody Backlit Amber/Crimson Chevrons ---
 function buildNeonChevronBarriers(track) {
   const N = track.samples.length;
   const positions = [];
+  const normals = [];
   const uvs = [];
   const colors = [];
   const indices = [];
   let vCount = 0;
 
   // Identify continuous corner runs where |curvature| exceeds threshold
-  const curvThresh = 0.0044;
+  const curvThresh = 0.0046;
   let i = 0;
   let runIdx = 0;
   while (i < N) {
@@ -977,18 +1093,16 @@ function buildNeonChevronBarriers(track) {
         j++;
       }
       if (j - i >= 6) {
-        // Place glowing holographic chevron wall on the OUTSIDE of the corner
+        // Place sleek grounded metallic highway chevron turn-board neatly atop the outer Jersey barrier
         const outsideSide = -sign;
-        const lat = outsideSide * (track.halfWidth + 0.72);
-        const h0 = 0.92;
-        const h1 = 3.65;
-        // Alternate iconic NFS Underground Cyan & Warm Amber/Magenta per corner
-        const palette = [
-          new THREE.Color(0.06, 0.95, 1.38),  // Electric Cyan
-          new THREE.Color(1.38, 0.56, 0.08),  // Street Amber
-          new THREE.Color(1.32, 0.14, 0.78),  // Hot Magenta
-        ];
-        const col = palette[runIdx % palette.length];
+        const lat = outsideSide * (track.halfWidth + 0.96);
+        const h0 = 1.02;
+        const h1 = 2.06; // refined 1.04m tall highway board (never dominates or blows out the frame!)
+        // Grounded Tokyo Wangan palette: moody backlit warm sodium-amber & subtle crimson-amber on hairpins
+        const isHairpin = Math.abs(track.samples[Math.floor((i + j) * 0.5)].curvature) > 0.0072;
+        const col = isHairpin
+          ? new THREE.Color(1.06, 0.24, 0.14)  // Hairpin deep crimson-amber
+          : new THREE.Color(1.05, 0.52, 0.10); // Highway backlit warm amber
         runIdx++;
 
         const startV = vCount;
@@ -998,8 +1112,8 @@ function buildNeonChevronBarriers(track) {
           if (k > i) {
             runDist += sm.pos.distanceTo(track.samples[(k - 1) % N].pos);
           }
-          // UV.x runs along the barrier in direction of turn arrow
-          const uCoord = runDist * 0.24 * (sign > 0 ? 1.0 : -1.0);
+          // UV.x in meters along the barrier (signed for turn direction)
+          const uCoord = runDist * 0.34 * (sign > 0 ? 1.0 : -1.0);
           const p0x = sm.pos.x + sm.right.x * lat + sm.up.x * h0;
           const p0y = sm.pos.y + sm.right.y * lat + sm.up.y * h0;
           const p0z = sm.pos.z + sm.right.z * lat + sm.up.z * h0;
@@ -1008,7 +1122,13 @@ function buildNeonChevronBarriers(track) {
           const p1y = sm.pos.y + sm.right.y * lat + sm.up.y * h1;
           const p1z = sm.pos.z + sm.right.z * lat + sm.up.z * h1;
 
+          // Inward-facing normal toward the track
+          const nx = -outsideSide * sm.right.x;
+          const ny = -outsideSide * sm.right.y;
+          const nz = -outsideSide * sm.right.z;
+
           positions.push(p0x, p0y, p0z, p1x, p1y, p1z);
+          normals.push(nx, ny, nz, nx, ny, nz);
           uvs.push(uCoord, 0, uCoord, 1);
           colors.push(col.r, col.g, col.b, col.r, col.g, col.b);
           vCount += 2;
@@ -1029,29 +1149,34 @@ function buildNeonChevronBarriers(track) {
 
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
   geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
   geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
   geo.setIndex(indices);
 
   const mat = new THREE.ShaderMaterial({
-    transparent: true,
-    depthWrite: false,
+    transparent: false,
+    depthWrite: true,
     side: THREE.DoubleSide,
-    blending: THREE.AdditiveBlending,
     uniforms: {
       uTime: { value: 0 },
-      uFogColor: { value: new THREE.Color(0x060a16) },
-      uFogDensity: { value: 0.00245 }
+      uFogColor: { value: new THREE.Color(0x0a1426) },
+      uFogDensity: { value: 0.0038 }
     },
     vertexShader: /* glsl */ `
       attribute vec3 color;
       varying vec2 vUv;
       varying vec3 vColor;
+      varying vec3 vWorldPos;
+      varying vec3 vWorldNormal;
       varying float vDist;
       void main() {
         vUv = uv;
         vColor = color;
-        vec4 mv = modelViewMatrix * vec4(position, 1.0);
+        vec4 wp = modelMatrix * vec4(position, 1.0);
+        vWorldPos = wp.xyz;
+        vWorldNormal = normalize(mat3(modelMatrix) * normal);
+        vec4 mv = viewMatrix * wp;
         vDist = -mv.z;
         gl_Position = projectionMatrix * mv;
       }
@@ -1059,40 +1184,50 @@ function buildNeonChevronBarriers(track) {
     fragmentShader: /* glsl */ `
       precision highp float;
       uniform float uTime;
+      uniform vec3 uFogColor;
       uniform float uFogDensity;
       varying vec2 vUv;
       varying vec3 vColor;
+      varying vec3 vWorldPos;
+      varying vec3 vWorldNormal;
       varying float vDist;
 
       void main() {
-        // Scrolling crisp >>> chevron arrows!
-        float dir = sign(vUv.x == 0.0 ? 1.0 : vUv.x);
-        float scrollU = abs(vUv.x) - uTime * 2.4;
-        float yCenter = abs(vUv.y - 0.5) * 2.0; // 0 at center, 1 at top/bottom
+        // Modular dark brushed-steel highway turn-board panels with crisp vertical seams
+        float uAbs = abs(vUv.x);
+        float panelIdx = floor(uAbs);
+        float cellU = fract(uAbs);
+        float seamMask = smoothstep(0.03, 0.08, cellU) * smoothstep(0.97, 0.92, cellU);
+        float frameY = smoothstep(0.06, 0.14, vUv.y) * smoothstep(0.94, 0.86, vUv.y);
+        float innerPanel = seamMask * frameY;
 
-        // Chevron triangle wave
-        float chevCoord = fract(scrollU - yCenter * 0.42);
-        float arrow = smoothstep(0.16, 0.24, chevCoord) * smoothstep(0.60, 0.52, chevCoord);
-        // Secondary thinner trailing arrow
-        float trailCoord = fract(scrollU - yCenter * 0.42 + 0.26);
-        float arrow2 = smoothstep(0.18, 0.24, trailCoord) * smoothstep(0.36, 0.30, trailCoord) * 0.52;
+        // Grounded dark anodized steel housing + subtle wet specular Fresnel rim light
+        vec3 N = normalize(vWorldNormal);
+        vec3 V = normalize(cameraPosition - vWorldPos);
+        float fres = pow(max(1.0 - abs(dot(N, V)), 0.0001), 3.2);
+        float topRim = smoothstep(0.84, 0.99, vUv.y);
+        vec3 metalBase = vec3(0.022, 0.028, 0.040) * (0.72 + 0.28 * innerPanel);
+        vec3 wetSpec = vec3(0.11, 0.18, 0.28) * (fres * 0.65 + topRim * 0.45);
 
-        // Horizontal crisp top & bottom neon rail borders
-        float topBar = smoothstep(0.88, 0.96, vUv.y);
-        float botBar = smoothstep(0.12, 0.04, vUv.y);
-        float scan = 0.85 + 0.15 * sin(vUv.y * 65.0 - uTime * 8.0);
+        // Moody backlit amber chevron tucked cleanly inside each steel board module (gentle traveling pulse!)
+        float yCenter = abs(vUv.y - 0.5) * 2.0; // 0 at center, 1 at edges
+        float chevCoord = cellU - yCenter * 0.34;
+        float arrow = smoothstep(0.24, 0.30, chevCoord) * smoothstep(0.50, 0.44, chevCoord) * innerPanel;
+        // Subtle fine LED matrix grid texture inside the backlit chevron
+        float ledDot = 0.80 + 0.20 * sin(cellU * 75.0) * sin(vUv.y * 42.0);
+        // Gentle directional chase pulse across consecutive highway sign modules (low-key, never flashy!)
+        float wave = 0.62 + 0.38 * (0.5 + 0.5 * sin(panelIdx * 0.85 - uTime * 3.8));
+        // Soft backlit diffuser halo around the arrow on the dark wet steel face
+        float halo = smoothstep(0.14, 0.32, chevCoord) * smoothstep(0.62, 0.42, chevCoord) * innerPanel * 0.12;
 
-        // Distance fade so distant turns stay subtle and never create clutter
-        float distFade = exp(-pow(vDist * uFogDensity * 1.15, 2.0));
-        float verticalMask = smoothstep(1.0, 0.88, yCenter);
+        // Calibrated luminance (~0.62..0.95) so chevrons guide corners clearly without EVER blowing out the frame!
+        vec3 col = metalBase + wetSpec
+          + vColor * (arrow * 0.78 * ledDot * wave + halo * wave);
 
-        float alpha = (arrow * 0.78 + arrow2 + (topBar + botBar) * 0.55) * scan * distFade;
-        // Subtle holographic backing fill
-        alpha += 0.09 * verticalMask * distFade;
-
-        // Keep HDR intensity calibrated cleanly (~1.15-1.35) so selective bloom is razor crisp
-        vec3 col = vColor * (0.72 + arrow * 0.42 + (topBar + botBar) * 0.32);
-        gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.92));
+        // Blend seamlessly into cohesive midnight atmospheric mist
+        float fogF = 1.0 - exp(-pow(vDist * uFogDensity, 2.0));
+        col = mix(col, uFogColor * vec3(1.0, 1.08, 1.24), clamp(fogF, 0.0, 1.0));
+        gl_FragColor = vec4(col, 1.0);
       }
     `
   });
@@ -1172,8 +1307,8 @@ function buildSteelRibbedTunnel(track, giRuntime, v2Assets = null) {
     glslVersion: THREE.GLSL3,
     side: THREE.DoubleSide,
     uniforms: {
-      uFogColor: { value: new THREE.Color(0x060a16) },
-      uFogDensity: { value: 0.00245 },
+      uFogColor: { value: new THREE.Color(0x0a1426) },
+      uFogDensity: { value: 0.0038 },
       uBrickMap: giU.uBrickMap ?? { value: null },
       uGiIrradiance: giU.uGiIrradiance ?? { value: null },
       uGiDirection: giU.uGiDirection ?? { value: null },
@@ -1501,17 +1636,17 @@ function buildStartFinishGantry(track, v2Assets = null) {
   ctx.fillStyle = '#070b14';
   ctx.fillRect(0, 0, c.width, c.height);
 
-  // Neon cyan/magenta edge trim
+  // Refined Tokyo Wangan warm-amber / sapphire edge trim on sleek obsidian gantry board
   const grad = ctx.createLinearGradient(0, 0, c.width, 0);
-  grad.addColorStop(0, '#00e5ff');
-  grad.addColorStop(0.5, '#ff2a8a');
-  grad.addColorStop(1, '#00e5ff');
+  grad.addColorStop(0, '#38b6ff');
+  grad.addColorStop(0.5, '#f09a38');
+  grad.addColorStop(1, '#38b6ff');
   ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, c.width, 12);
-  ctx.fillRect(0, c.height - 12, c.width, 12);
+  ctx.fillRect(0, 0, c.width, 8);
+  ctx.fillRect(0, c.height - 8, c.width, 8);
 
-  // Diagonal racing stripes
-  ctx.fillStyle = 'rgba(0, 229, 255, 0.14)';
+  // Subtle architectural speed dashes
+  ctx.fillStyle = 'rgba(56, 182, 255, 0.14)';
   for (let x = 24; x < 160; x += 26) {
     ctx.beginPath();
     ctx.moveTo(x, c.height - 18);
@@ -1520,7 +1655,7 @@ function buildStartFinishGantry(track, v2Assets = null) {
     ctx.lineTo(x + 28, 18);
     ctx.fill();
   }
-  ctx.fillStyle = 'rgba(255, 42, 138, 0.16)';
+  ctx.fillStyle = 'rgba(240, 154, 56, 0.16)';
   for (let x = c.width - 170; x < c.width - 34; x += 26) {
     ctx.beginPath();
     ctx.moveTo(x, c.height - 18);
@@ -1530,10 +1665,10 @@ function buildStartFinishGantry(track, v2Assets = null) {
     ctx.fill();
   }
 
-  ctx.font = '700 84px "Chakra Petch", sans-serif';
+  ctx.font = '700 80px "Chakra Petch", sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillStyle = '#e8f6ff';
+  ctx.fillStyle = '#dcebfa';
   ctx.fillText('REDLINE // UNDERGROUND', c.width * 0.5, c.height * 0.52);
 
   const bannerTex = new THREE.CanvasTexture(c);
@@ -1541,7 +1676,7 @@ function buildStartFinishGantry(track, v2Assets = null) {
   bannerTex.anisotropy = 4;
   const bannerMat = new THREE.MeshBasicMaterial({
     map: bannerTex,
-    color: new THREE.Color(1.05, 1.08, 1.15)
+    color: new THREE.Color(0.92, 0.95, 1.02)
   });
 
   // Front (+Z facing oncoming drivers) and back (-Z) sign faces

@@ -503,14 +503,20 @@ export function buildKomorebiArchitecture() {
   // Wainscoting left & right of alcove
   yakisugiTimber.addBox(-8.65, deckY, -9.02, -2.40, wainscotTop, -8.82);
   yakisugiTimber.addBox( 2.40, deckY, -9.02,  8.65, wainscotTop, -8.82);
-  // Beveled cedar chair rail
-  yakisugiTimber.addBox(-8.65, wainscotTop, -9.04, -2.36, wainscotTop + 0.10, -8.76);
+  // Beveled cedar chair rail (trim west corner flush with west wall rail post-atlas -> ZERO z-fighting!)
+  yakisugiTimber.recordPostOp(
+    () => yakisugiTimber.addBox(-8.65, wainscotTop, -9.04, -2.36, wainscotTop + 0.10, -8.76),
+    (pos, p) => { if (pos[p] < -8.54) pos[p] = -8.54; }
+  );
   yakisugiTimber.addBox( 2.36, wainscotTop, -9.04,  8.65, wainscotTop + 0.10, -8.76);
   // Upper Shikkui plaster walls (left, right, and header above alcove clerestory)
   shikkuiPlaster.addBox(-8.65, wainscotTop + 0.10, -9.08, -2.40, wallTop, -8.86);
   shikkuiPlaster.addBox( 2.40, wainscotTop + 0.10, -9.08,  8.65, wallTop, -8.86);
   // Recessed Tokonoma Sanctuary Niche (Z = -9.55..-8.86, X = -2.4..+2.4)
-  graniteCoping.addBox(-2.45, deckY, -9.58, 2.45, deckY + 0.24, -8.82); // stone tokonoma dais
+  graniteCoping.recordPostOp(
+    () => graniteCoping.addBox(-2.45, deckY, -9.58, 2.45, deckY + 0.24, -8.82), // stone tokonoma dais
+    (pos, p) => { if (pos[p + 2] > -8.85) pos[p + 2] = -8.805; }
+  );
   shikkuiPlaster.addBox(-2.45, deckY + 0.24, -9.72, 2.45, 3.88, -9.54); // recessed back plaster wall
   shikkuiPlaster.recordPostOp(
     () => {
@@ -520,7 +526,10 @@ export function buildKomorebiArchitecture() {
     (pos, p) => { if (pos[p + 2] > -8.868) pos[p + 2] = -8.868; }
   );
   // Subtle northern transom clerestory opening at Y = 3.88..4.55 with vertical cedar lattice mullions!
-  shikkuiPlaster.addBox(-2.45, 4.55, -9.08, 2.45, wallTop, -8.86);
+  shikkuiPlaster.recordPostOp(
+    () => shikkuiPlaster.addBox(-2.45, 4.55, -9.08, 2.45, wallTop, -8.86),
+    (pos, p) => { pos[p] = Math.max(-2.40, Math.min(2.40, pos[p])); }
+  );
   yakisugiTimber.addBox(-2.48, 3.84, -9.08, 2.48, 3.94, -8.80);
   yakisugiTimber.addBox(-2.48, 4.50, -9.08, 2.48, 4.60, -8.80);
   for (let mx = -1.92; mx <= 1.95; mx += 0.64) {
@@ -557,7 +566,10 @@ export function buildKomorebiArchitecture() {
       yakisugiTimber.addBox(-8.65, 3.55, -8.90, -2.40, 3.70, -8.76);
       yakisugiTimber.addBox( 2.40, 3.55, -8.90,  8.65, 3.70, -8.76);
     },
-    (pos, p) => { if (pos[p + 2] > -8.77) pos[p + 2] = -8.756; }
+    (pos, p) => {
+      if (pos[p + 2] > -8.77) pos[p + 2] = -8.756;
+      if (pos[p] < -8.536) pos[p] = -8.536;
+    }
   );
 
   // --- East Wall Upper Plaster Header & Flanking Solid Bays around the 3 Backlit Shoji Screens ---
@@ -593,12 +605,18 @@ export function buildKomorebiArchitecture() {
   // Heavy mortised longitudinal beams (along Z) & transverse tie-beams (along X)
   // Front eave header lintel beam (Z = 1.95, Y = 4.10..4.48)
   yakisugiTimber.addBox(-8.85, 4.08, 1.76, 8.85, 4.46, 2.14);
-  // Mid-hall dramatic cathedral tie-beams (Z = -4.40, Z = -8.65)
-  yakisugiTimber.addBox(-8.65, 4.88, -4.56, 8.65, 5.26, -4.24);
+  // Mid-hall dramatic cathedral tie-beams (Z = -4.40, Z = -8.65; proud +/-12mm of columns post-atlas -> ZERO z-fighting!)
+  yakisugiTimber.recordPostOp(
+    () => yakisugiTimber.addBox(-8.65, 4.88, -4.56, 8.65, 5.26, -4.24),
+    (pos, p) => { pos[p + 2] += pos[p + 2] < -4.40 ? -0.012 : 0.012; }
+  );
   yakisugiTimber.addBox(-8.65, 4.88, -8.80, 8.65, 5.26, -8.48);
-  // Longitudinal purlin tie-beams at X = -8.35, -4.35, +4.35, +8.35
+  // Longitudinal purlin tie-beams at X = -8.35, -4.35, +4.35, +8.35 (proud +/-6mm of pilasters post-atlas -> ZERO z-fighting!)
   for (const bx of [-8.35, -4.35, 4.35, 8.35]) {
-    yakisugiTimber.addBox(bx - 0.14, 4.34, -8.85, bx + 0.14, 4.66, 2.10);
+    yakisugiTimber.recordPostOp(
+      () => yakisugiTimber.addBox(bx - 0.14, 4.34, -8.85, bx + 0.14, 4.66, 2.10),
+      (pos, p) => { pos[p] += pos[p] < bx ? -0.006 : 0.006; }
+    );
   }
   // Traditional diagonal timber knee-braces (hijiki) at colonnade junctions
   for (const bx of [-4.35, 4.35]) {
@@ -782,19 +800,46 @@ export function buildKomorebiArchitecture() {
   graniteCoping.addBox(-11.25, -0.30, 16.92, 11.25, 1.05, 17.52, { skipFaces: 8 });
   shikkuiPlaster.addBox(-11.20, 1.05, 17.02, 11.20, 3.22, 17.45);
   // Recessed dark yakisugi Shinto Sanctuary Shrine Portal Doors centered behind Torii 3 (X: -2.1..+2.1)
-  yakisugiTimber.addBox(-2.25, 0.46, 16.82, -1.95, 3.18, 17.08);
-  yakisugiTimber.addBox( 1.95, 0.46, 16.82,  2.25, 3.18, 17.08);
+  // Post-atlas Z separation guarantees ZERO coplanar z-fighting against the granite wall plinth (Z=16.92):
+  //   lintel front Z=16.780 -> jamb front Z=16.820 -> battens Z=16.835..16.905 -> door front Z=16.875 -> granite Z=16.920 -> plaster Z=17.020!
+  yakisugiTimber.recordPostOp(
+    () => {
+      yakisugiTimber.addBox(-2.25, 0.46, 16.82, -1.95, 3.18, 17.08);
+      yakisugiTimber.addBox( 1.95, 0.46, 16.82,  2.25, 3.18, 17.08);
+    },
+    (pos, p) => { if (pos[p + 1] > 2.88) pos[p + 1] = 2.87; }
+  );
   yakisugiTimber.addBox(-2.45, 2.86, 16.78,  2.45, 3.18, 17.10);
-  yakisugiTimber.addBox(-1.96, 0.46, 16.92,  1.96, 2.86, 17.06); // closed carved sanctuary doors
-  // Vertical cedar battens on sanctuary doors for sculptural relief
-  for (let sx = -1.60; sx <= 1.65; sx += 0.40) {
-    yakisugiTimber.addBox(sx - 0.035, 0.50, 16.87, sx + 0.035, 2.84, 16.94);
-  }
+  yakisugiTimber.recordPostOp(
+    () => yakisugiTimber.addBox(-1.96, 0.46, 16.92,  1.96, 2.86, 17.06), // closed carved sanctuary doors
+    (pos, p) => { if (pos[p + 2] < 16.95) pos[p + 2] = 16.875; }
+  );
+  // Vertical cedar battens on sanctuary doors for sculptural relief (40mm proud of door panel, 15mm inside jambs)
+  yakisugiTimber.recordPostOp(
+    () => {
+      for (let sx = -1.60; sx <= 1.65; sx += 0.40) {
+        yakisugiTimber.addBox(sx - 0.035, 0.50, 16.87, sx + 0.035, 2.84, 16.94);
+      }
+    },
+    (pos, p) => { pos[p + 2] -= 0.035; }
+  );
   // Courtyard wall return wings connecting Bathhouse walls (X = ±8.7) cleanly to Courtyard walls (X = ±11.0) at Z = 2.0
-  graniteCoping.addBox(-11.20, -0.30, 1.85, -8.50, 0.84, 2.35, { skipFaces: 8 });
-  shikkuiPlaster.addBox(-11.15, 0.84, 1.92, -8.55, 2.80, 2.28);
-  graniteCoping.addBox(  8.50, -0.30, 1.85, 11.20, 0.84, 2.35, { skipFaces: 8 });
-  shikkuiPlaster.addBox(  8.55, 0.84, 1.92, 11.15, 2.80, 2.28);
+  graniteCoping.recordPostOp(
+    () => graniteCoping.addBox(-11.20, -0.30, 1.85, -8.50, 0.84, 2.35, { skipFaces: 8 }),
+    (pos, p) => { if (pos[p] < -10.72) pos[p] = -10.72; }
+  );
+  shikkuiPlaster.recordPostOp(
+    () => shikkuiPlaster.addBox(-11.15, 0.84, 1.92, -8.55, 2.80, 2.28),
+    (pos, p) => { if (pos[p] < -10.80) pos[p] = -10.80; }
+  );
+  graniteCoping.recordPostOp(
+    () => graniteCoping.addBox(  8.50, -0.30, 1.85, 11.20, 0.84, 2.35, { skipFaces: 8 }),
+    (pos, p) => { if (pos[p] > 10.72) pos[p] = 10.72; }
+  );
+  shikkuiPlaster.recordPostOp(
+    () => shikkuiPlaster.addBox(  8.55, 0.84, 1.92, 11.15, 2.80, 2.28),
+    (pos, p) => { if (pos[p] > 10.80) pos[p] = 10.80; }
+  );
 
   // =========================================================================
   // G. ORGANIC MOSSY POND SHORELINE BOULDERS (Volume-lit + GI shadow casters!)

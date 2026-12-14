@@ -99,85 +99,169 @@ function attachRedlineSHProbes(mat, giRuntime, carFrame, strength = 1.0) {
             dot(rlReflW, uCarTrackTan)
           ));
           vec3 rlReflIrr = sampleRedlineSH(rlLat, rlH + 0.35, rlS, uCarTunnel, rlReflCanon) * uCarGiStrength;
-          float rlFres = pow(clamp(1.0 - clamp(dot(rlN, rlV), 0.0, 1.0), 0.0001, 1.0), 3.2);
-          vec3 rlSpecTint = mix(vec3(0.06), diffuseColor.rgb * 0.78 + vec3(0.22), metalnessFactor);
-          reflectedLight.indirectSpecular += rlSpecTint * rlReflIrr * (0.026 + 0.11 * rlFres) * (1.0 - roughnessFactor * 0.56);
+          float rlFres = pow(clamp(1.0 - clamp(dot(rlN, rlV), 0.0, 1.0), 0.0001, 1.0), 3.0);
+          vec3 rlSpecTint = mix(vec3(0.08), diffuseColor.rgb * 0.78 + vec3(0.24), metalnessFactor);
+          // Crisp nocturnal clearcoat rim highlight so widebody fenders read sharply against wet obsidian tarmac!
+          vec3 rlMoonRim = vec3(0.14, 0.22, 0.34) * pow(clamp(1.0 - clamp(dot(rlN, rlV), 0.0, 1.0), 0.0001, 1.0), 3.6) * smoothstep(-0.2, 0.65, rlN.y);
+          reflectedLight.indirectSpecular += rlSpecTint * rlReflIrr * (0.032 + 0.145 * rlFres) * (1.0 - roughnessFactor * 0.56)
+            + rlMoonRim * (1.0 - roughnessFactor * 0.45);
         }`
       );
   };
 }
 
 export const UNDERGLOW_PRESETS = [
-  { name: 'TEAL',    hex: '#00e5dc', color: new THREE.Color(0.04, 0.84, 0.96), intensity: 0.78 },
-  { name: 'MAGENTA', hex: '#ff2498', color: new THREE.Color(1.05, 0.12, 0.58), intensity: 0.78 },
-  { name: 'LIME',    hex: '#42ff6e', color: new THREE.Color(0.22, 1.02, 0.36), intensity: 0.74 },
-  { name: 'AMBER',   hex: '#ff8e1c', color: new THREE.Color(1.06, 0.46, 0.08), intensity: 0.78 },
-  { name: 'ICE',     hex: '#d8f4ff', color: new THREE.Color(0.76, 0.88, 1.02), intensity: 0.72 },
-  { name: 'OFF',     hex: '#3b4658', color: new THREE.Color(0.0,  0.0,  0.0),  intensity: 0.0  }
+  { name: 'SAPPHIRE', hex: '#28b8ff', color: new THREE.Color(0.06, 0.54, 0.96), intensity: 0.42 },
+  { name: 'CRIMSON',  hex: '#ff2848', color: new THREE.Color(0.96, 0.10, 0.22), intensity: 0.42 },
+  { name: 'AMBER',    hex: '#ff8e1c', color: new THREE.Color(0.98, 0.46, 0.10), intensity: 0.42 },
+  { name: 'VIOLET',   hex: '#7c4dff', color: new THREE.Color(0.44, 0.24, 0.98), intensity: 0.42 },
+  { name: 'ICE',      hex: '#c8e6ff', color: new THREE.Color(0.68, 0.82, 0.98), intensity: 0.38 },
+  { name: 'OFF',      hex: '#3b4658', color: new THREE.Color(0.0,  0.0,  0.0),  intensity: 0.0  }
 ];
 
 export const RACER_SPECS = [
   {
     id: 'player',
-    name: 'YOU // SAPPHIRE',
-    paintColor: 0x0b5280,     // Metallic Midnight-Sapphire / Electric-Teal Pearlescent Clearcoat
-    metalness: 0.86,
-    roughness: 0.15,
-    iridescence: 0.72,
+    modelKey: 'tiara',
+    name: 'YOU // TIARA GT \'83',
+    paintColor: 0x0e4d8a,     // Deep Midnight-Sapphire Cobalt Pearlescent Clearcoat
+    metalness: 0.90,
+    roughness: 0.10,
+    iridescence: 0.62,
     iridescenceIOR: 1.38,
     iridescenceRange: [190, 420],
-    accentColor: 0x00e5dc,
-    caliperColor: 0x00e5ff,
+    accentColor: 0x32b8ff,
+    caliperColor: 0x24c6ff,
     rimColor: 0xe6effa,
     underglowIdx: 0,
     isPlayer: true
   },
   {
     id: 'rival-1',
-    name: 'KAZE // CRIMSON',
-    paintColor: 0xb01128,     // Deep Metallic Crimson Clearcoat
-    metalness: 0.84,
-    roughness: 0.16,
-    iridescence: 0.25,
+    modelKey: 'rx7',
+    name: 'KAZE // RX-7 FD',
+    paintColor: 0xa41224,     // Deep Candy Wine-Crimson Metallic Clearcoat
+    metalness: 0.86,
+    roughness: 0.12,
+    iridescence: 0.24,
     iridescenceIOR: 1.32,
     iridescenceRange: [140, 310],
     accentColor: 0xff3b5c,
     caliperColor: 0xffc024,
-    rimColor: 0xdac692,       // Forged bronze-gold rims
+    rimColor: 0xdcc694,       // Forged bronze-gold rims
     underglowIdx: 1,
     isPlayer: false
   },
   {
     id: 'rival-2',
-    name: 'YUKI // PEARL',
-    paintColor: 0xdce4ef,     // Luminous Metallic Pearl White
-    metalness: 0.46,
-    roughness: 0.13,
-    iridescence: 0.48,
+    modelKey: 'porsche',
+    name: 'BLACKBIRD // 930 TURBO',
+    paintColor: 0x1a2334,     // Wangan Midnight Blackbird Obsidian-Steel Metallic Clearcoat
+    metalness: 0.88,
+    roughness: 0.10,
+    iridescence: 0.30,
     iridescenceIOR: 1.35,
     iridescenceRange: [180, 380],
-    accentColor: 0x38d8ff,
+    accentColor: 0x70b8ff,
     caliperColor: 0xe81e36,
-    rimColor: 0x262d3a,       // Forged dark gunmetal rims
-    underglowIdx: 0,
+    rimColor: 0xe4ecf8,       // Polished Fuchs alloy lips
+    underglowIdx: 4,
     isPlayer: false
   },
   {
     id: 'rival-3',
-    name: 'VENOM // LIME',
-    paintColor: 0x5ec214,     // Metallic Acid Lime Clearcoat
-    metalness: 0.80,
-    roughness: 0.16,
-    iridescence: 0.30,
-    iridescenceIOR: 1.34,
-    iridescenceRange: [160, 360],
-    accentColor: 0x7cff32,
-    caliperColor: 0xff5e14,
-    rimColor: 0x202630,       // Matte forged obsidian-gunmetal rims
+    modelKey: 'tiara',
+    name: 'YUKI // TIARA SILVER',
+    paintColor: 0xc8d4e4,     // Liquid Titanium-Silver Clearcoat
+    metalness: 0.82,
+    roughness: 0.12,
+    iridescence: 0.36,
+    iridescenceIOR: 1.35,
+    iridescenceRange: [180, 380],
+    accentColor: 0x38c0ff,
+    caliperColor: 0xe81e36,
+    rimColor: 0x222834,       // Forged dark gunmetal rims
     underglowIdx: 2,
     isPlayer: false
   }
 ];
+
+// Vertex-verified orientation, grounding & wheel-node calibration for all 3 CC BY 4.0 Sketchfab GLBs
+// Guarantees: strict forward = -Z, right = +X, up = +Y, tire bottoms flush on y = 0.000, realistic scale (~4.34–4.50m).
+const SKETCHFAB_CAR_CONFIGS = {
+  tiara: {
+    promiseKey: 'tiaraPromise',
+    centerX: 0.0,
+    minY: 0.0506,
+    centerZ: 0.0,
+    rotY: Math.PI * 0.5,      // Native +X nose -> game -Z forward; native +Z right -> game +X right
+    scale: 1.08,              // 4.50m L x 1.875m W x 1.314m H
+    wheelRadius: 0.298,
+    exhaustXs: [-0.48, 0.48],
+    exhaustY: 0.23,
+    exhaustZ: 2.12,
+    headXs: [-0.56, 0.56],
+    headY: 0.59,
+    headZ: -2.10,
+    rearBumperZ: 2.24,
+    rearAxleZ: 1.20,
+    rearTrackHalf: 0.70,
+    wheels: [
+      { name: 'TiaraGT83_WheelTuner_FL', front: true,  caliper: 'TiaraGT83_CaliperTuner_FL' },
+      { name: 'TiaraGT83_WheelTuner_FR', front: true,  caliper: 'TiaraGT83_CaliperTuner_FR' },
+      { name: 'TiaraGT83_WheelTuner_RL', front: false, caliper: 'TiaraGT83_CaliperTuner_RL' },
+      { name: 'TiaraGT83_WheelTuner_RR', front: false, caliper: 'TiaraGT83_CaliperTuner_RR' }
+    ]
+  },
+  rx7: {
+    promiseKey: 'rx7Promise',
+    centerX: 1.6227,
+    minY: -1.1597,
+    centerZ: 0.8377,
+    rotY: Math.PI,            // Native +Z nose -> game -Z forward
+    scale: 1.5315,            // 4.42m L x 1.91m W x 1.307m H
+    wheelRadius: 0.336,
+    exhaustXs: [-0.50, 0.50],
+    exhaustY: 0.27,
+    exhaustZ: 2.12,
+    headXs: [-0.62, 0.62],
+    headY: 0.56,
+    headZ: -2.02,
+    rearBumperZ: 2.21,
+    rearAxleZ: 1.17,
+    rearTrackHalf: 0.75,
+    wheels: [
+      { name: 'Circle.008_5', front: true },
+      { name: 'Circle.009_6', front: true },
+      { name: 'Circle.010_7', front: false },
+      { name: 'Circle.011_8', front: false }
+    ]
+  },
+  porsche: {
+    promiseKey: 'porschePromise',
+    centerX: -1.0930,
+    minY: -1.5667,
+    centerZ: 0.1152,
+    rotY: Math.PI,            // Native +Z nose -> game -Z forward
+    scale: 1.2783,            // 4.34m L x 1.785m W x 1.296m H
+    wheelRadius: 0.3215,
+    exhaustXs: [-0.44, 0.44],
+    exhaustY: 0.25,
+    exhaustZ: 2.12,
+    headXs: [-0.60, 0.60],
+    headY: 0.62,
+    headZ: -1.96,
+    rearBumperZ: 2.17,
+    rearAxleZ: 1.07,
+    rearTrackHalf: 0.72,
+    wheels: [
+      { name: 'Circle.002_12', front: true },
+      { name: 'Circle.001_16', front: true },
+      { name: 'Circle.004_14', front: false },
+      { name: 'Circle.003_13', front: false }
+    ]
+  }
+};
 
 // Shared procedural twill carbon-fiber weave texture (generated once)
 let _carbonTex = null;
@@ -207,8 +291,173 @@ function getCarbonTexture() {
   return tex;
 }
 
-// Custom GLSL animated Mach-diamond plasma N2O exhaust flame shader
-function createFlameMaterial() {
+// Soft radial wet-road bounce decal helper (Meridian Drive tri-color optical standard!)
+function createRoadBounceDecal(r, g, b, innerA, midA, opacity = 1.0) {
+  const c = document.createElement('canvas');
+  c.width = 128;
+  c.height = 128;
+  const ctx = c.getContext('2d');
+  const gr = ctx.createRadialGradient(64, 64, 3, 64, 64, 62);
+  gr.addColorStop(0.0, `rgba(${r},${g},${b},${innerA})`);
+  gr.addColorStop(0.42, `rgba(${r},${g},${b},${midA})`);
+  gr.addColorStop(1.0, `rgba(${r},${g},${b},0)`);
+  ctx.fillStyle = gr;
+  ctx.fillRect(0, 0, 128, 128);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return new THREE.MeshBasicMaterial({
+    map: tex,
+    transparent: true,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    opacity
+  });
+}
+
+// Soft exhaust-tip plasma flare sprite helper
+function createSoftFlareSprite(r, g, b, opacity = 0.82) {
+  const c = document.createElement('canvas');
+  c.width = 64;
+  c.height = 64;
+  const ctx = c.getContext('2d');
+  const gr = ctx.createRadialGradient(32, 32, 1, 32, 32, 31);
+  gr.addColorStop(0.0, `rgba(240,250,255,${opacity})`);
+  gr.addColorStop(0.32, `rgba(${r},${g},${b},${opacity * 0.65})`);
+  gr.addColorStop(1.0, `rgba(${r},${g},${b},0)`);
+  ctx.fillStyle = gr;
+  ctx.fillRect(0, 0, 64, 64);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return new THREE.Sprite(new THREE.SpriteMaterial({
+    map: tex,
+    transparent: true,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false
+  }));
+}
+
+// Volumetric White Xenon Headlight Beam Cone Shader (feathered Fresnel + fine rain mist shimmer, zero hard edges!)
+function createHeadlightBeamMaterial() {
+  return new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    side: THREE.DoubleSide,
+    uniforms: {
+      uTime: { value: 0 },
+      uOpacity: { value: 0.28 }
+    },
+    vertexShader: /* glsl */ `
+      varying vec2 vUv;
+      varying vec3 vNormal;
+      varying vec3 vView;
+      void main() {
+        vUv = uv;
+        vec4 mv = modelViewMatrix * vec4(position, 1.0);
+        vNormal = normalize(normalMatrix * normal);
+        vView = normalize(-mv.xyz);
+        gl_Position = projectionMatrix * mv;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      precision highp float;
+      uniform float uTime;
+      uniform float uOpacity;
+      varying vec2 vUv;
+      varying vec3 vNormal;
+      varying vec3 vView;
+
+      float h21(vec2 p) {
+        p = fract(p * vec2(127.1, 311.7));
+        p += dot(p, p + 34.5);
+        return fract(p.x * p.y);
+      }
+      float n2(vec2 p) {
+        vec2 i = floor(p);
+        vec2 f = fract(p);
+        vec2 u = f * f * (3.0 - 2.0 * f);
+        return mix(
+          mix(h21(i), h21(i + vec2(1.0, 0.0)), u.x),
+          mix(h21(i + vec2(0.0, 1.0)), h21(i + vec2(1.0, 1.0)), u.x),
+          u.y
+        );
+      }
+
+      void main() {
+        // vUv.y = 1 at headlight lens apex, 0 at far spread end
+        float fromLens = 1.0 - clamp(vUv.y, 0.0, 1.0);
+        float lenFade = smoothstep(0.0, 0.07, fromLens) * pow(max(1.0 - fromLens, 0.0001), 1.85);
+        float fres = pow(max(abs(dot(normalize(vNormal), normalize(vView))), 0.0001), 1.55);
+        float rainHaze = 0.82 + 0.18 * n2(vec2(vUv.x * 14.0, fromLens * 7.0 - uTime * 3.8));
+        vec3 col = mix(vec3(0.95, 0.98, 1.08), vec3(0.68, 0.84, 1.05), fromLens);
+        float a = lenFade * fres * rainHaze * uOpacity;
+        if (a < 0.002) discard;
+        gl_FragColor = vec4(col, a);
+      }
+    `
+  });
+}
+
+// Dual-Layer Coaxial Meridian-Drive N2O Exhaust Plume Shaders (electric-blue/violet outer sheath + ice-white Mach-diamond core!)
+function createFlameOuterMaterial() {
+  return new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    side: THREE.DoubleSide,
+    uniforms: {
+      uTime: { value: 0 },
+      uIntensity: { value: 0 },
+      uBackfire: { value: 0 }
+    },
+    vertexShader: /* glsl */ `
+      varying vec2 vUv;
+      varying vec3 vNormal;
+      varying vec3 vView;
+      void main() {
+        vUv = uv;
+        vec4 mv = modelViewMatrix * vec4(position, 1.0);
+        vNormal = normalize(normalMatrix * normal);
+        vView = normalize(-mv.xyz);
+        gl_Position = projectionMatrix * mv;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      precision highp float;
+      uniform float uTime;
+      uniform float uIntensity;
+      uniform float uBackfire;
+      varying vec2 vUv;
+      varying vec3 vNormal;
+      varying vec3 vView;
+
+      void main() {
+        // vUv.y = 0 at exhaust tip, 1 at trailing plasma cone point
+        float along = clamp(vUv.y, 0.0, 1.0);
+        float pulse = 0.84 + 0.16 * sin(uTime * 54.0 - along * 16.0) * cos(uTime * 33.0 + along * 10.0);
+        float lenFade = smoothstep(0.0, 0.11, along) * pow(max(1.0 - along, 0.0001), 1.65);
+        float fres = pow(max(abs(dot(normalize(vNormal), normalize(vView))), 0.0001), 0.72);
+
+        // Sleek Meridian-Drive electric-cyan -> cobalt-sapphire -> deep electric-blue/violet N2O sheath!
+        vec3 n2oSheath = mix(
+          vec3(0.45, 0.94, 1.48),
+          mix(vec3(0.14, 0.56, 1.44), vec3(0.28, 0.24, 1.32), smoothstep(0.45, 0.95, along)),
+          smoothstep(0.06, 0.54, along)
+        );
+        vec3 popSheath = mix(vec3(1.38, 0.88, 0.28), vec3(1.26, 0.26, 0.12), smoothstep(0.10, 0.72, along));
+        float mixPop = clamp(uBackfire / max(uIntensity + uBackfire, 0.001), 0.0, 1.0);
+        vec3 col = mix(n2oSheath, popSheath, mixPop * 0.72);
+
+        float total = clamp(uIntensity + uBackfire * 1.05, 0.0, 1.15);
+        float alpha = lenFade * fres * pulse * total * 0.92;
+        if (alpha < 0.008) discard;
+        gl_FragColor = vec4(col, alpha);
+      }
+    `
+  });
+}
+
+function createFlameCoreMaterial() {
   return new THREE.ShaderMaterial({
     transparent: true,
     depthWrite: false,
@@ -234,19 +483,18 @@ function createFlameMaterial() {
       varying vec2 vUv;
 
       void main() {
-        float along = vUv.y;
-        float flicker = 0.82 + 0.18 * sin(uTime * 68.0 + along * 24.0);
-        float diamonds = 0.72 + 0.28 * sin(along * 26.0 - uTime * 55.0);
-        float edge = smoothstep(0.0, 0.12, along) * smoothstep(1.0, 0.15, along);
+        float along = clamp(vUv.y, 0.0, 1.0);
+        float diamonds = 0.76 + 0.24 * sin(along * 28.0 - uTime * 68.0);
+        float lenFade = smoothstep(0.0, 0.08, along) * pow(max(1.0 - along, 0.0001), 2.05);
 
-        vec3 n2oCore = mix(vec3(0.95, 1.32, 1.62), vec3(0.10, 0.62, 1.50), smoothstep(0.08, 0.65, along));
-        vec3 popCore = mix(vec3(1.48, 1.08, 0.42), vec3(1.38, 0.34, 0.12), smoothstep(0.1, 0.72, along));
+        vec3 n2oCore = mix(vec3(1.32, 1.44, 1.56), vec3(0.36, 0.82, 1.48), smoothstep(0.08, 0.74, along)) * diamonds;
+        vec3 popCore = mix(vec3(1.46, 1.24, 0.68), vec3(1.36, 0.44, 0.14), smoothstep(0.10, 0.75, along)) * diamonds;
         float mixPop = clamp(uBackfire / max(uIntensity + uBackfire, 0.001), 0.0, 1.0);
-        vec3 col = mix(n2oCore, popCore, mixPop * 0.75) * diamonds;
+        vec3 col = mix(n2oCore, popCore, mixPop * 0.72);
 
-        float total = clamp(uIntensity + uBackfire * 1.15, 0.0, 1.30);
-        float alpha = edge * flicker * total * 0.90;
-        if (alpha < 0.01) discard;
+        float total = clamp(uIntensity + uBackfire * 1.1, 0.0, 1.15);
+        float alpha = lenFade * total * 0.94;
+        if (alpha < 0.008) discard;
         gl_FragColor = vec4(col, alpha);
       }
     `
@@ -259,16 +507,16 @@ function createCoupeMaterialSet(spec, giRuntime, carGIFrame, isTraffic = false) 
 
   const paintMat = new THREE.MeshPhysicalMaterial({
     color: spec.paintColor,
-    metalness: spec.metalness ?? (isTraffic ? 0.74 : 0.84),
-    roughness: spec.roughness ?? (isTraffic ? 0.22 : 0.16),
-    clearcoat: isTraffic ? 0.88 : 1.0,
-    clearcoatRoughness: isTraffic ? 0.09 : 0.04,
+    metalness: spec.metalness ?? (isTraffic ? 0.76 : 0.88),
+    roughness: spec.roughness ?? (isTraffic ? 0.20 : 0.12),
+    clearcoat: isTraffic ? 0.92 : 1.0,
+    clearcoatRoughness: isTraffic ? 0.07 : 0.025,
     iridescence: spec.iridescence ?? 0.0,
     iridescenceIOR: spec.iridescenceIOR ?? 1.35,
     iridescenceThicknessRange: spec.iridescenceRange ?? [180, 380],
-    envMapIntensity: isTraffic ? 1.40 : 1.92
+    envMapIntensity: isTraffic ? 1.55 : 2.35
   });
-  attachRedlineSHProbes(paintMat, giRuntime, carGIFrame, isTraffic ? 0.85 : 1.0);
+  attachRedlineSHProbes(paintMat, giRuntime, carGIFrame, isTraffic ? 0.80 : 1.0);
 
   const carbonMat = new THREE.MeshPhysicalMaterial({
     color: 0x222836,
@@ -450,6 +698,414 @@ function mountSculptedCoupeGLB(gltf, root, chassis, mats) {
   return { bodyGroup: clone, frontPivots, spinWheels };
 }
 
+// Mounts a CC BY 4.0 Sketchfab vehicle GLB (`tiara_gt_83`, `mazda_rx7_fd`, `porsche_930_turbo`)
+// in an isolated identity stage so orientation, grounding (y=0.000), scale, and game-space
+// wheel steer/spin pivots are 100% mathematically exact regardless of live track position!
+function mountSketchfabCarGLB(gltf, modelKey, spec, root, chassis, mats, giRuntime, carGIFrame) {
+  const cfg = SKETCHFAB_CAR_CONFIGS[modelKey];
+  const clone = gltf.scene.clone(true);
+
+  // Build normalized car in an isolated identity stage at world origin (0,0,0)
+  const stage = new THREE.Group();
+  const stageBody = new THREE.Group();
+  const stageWheels = new THREE.Group();
+  stage.add(stageBody, stageWheels);
+
+  const normRoot = new THREE.Group();
+  normRoot.scale.setScalar(cfg.scale);
+  normRoot.rotation.y = cfg.rotY;
+
+  const innerOffset = new THREE.Group();
+  innerOffset.position.set(-cfg.centerX, -cfg.minY, -cfg.centerZ);
+  innerOffset.add(clone);
+  normRoot.add(innerOffset);
+  stageBody.add(normRoot);
+  stage.updateMatrixWorld(true);
+
+  const brakeMats = [];
+
+  // Shared midnight automotive glass & clear headlight lens presets (zero transmission pass -> locked 60 FPS!)
+  const darkGlassMat = new THREE.MeshPhysicalMaterial({
+    color: 0x060b16,
+    roughness: 0.04,
+    metalness: 0.14,
+    clearcoat: 1.0,
+    clearcoatRoughness: 0.02,
+    transparent: true,
+    opacity: 0.72,
+    depthWrite: false,
+    envMapIntensity: 2.25
+  });
+  attachRedlineSHProbes(darkGlassMat, giRuntime, carGIFrame, 0.80);
+
+  const clearLensMat = new THREE.MeshPhysicalMaterial({
+    color: 0xd8ecff,
+    roughness: 0.05,
+    metalness: 0.05,
+    clearcoat: 1.0,
+    clearcoatRoughness: 0.02,
+    transparent: true,
+    opacity: 0.24,
+    depthWrite: false,
+    envMapIntensity: 1.85
+  });
+
+  // Upgrade every mesh material per Sketchfab vehicle while preserving native baked textures & UV detail
+  clone.traverse((child) => {
+    if (!child.isMesh) return;
+    child.castShadow = false;
+    child.receiveShadow = false;
+
+    const meshName = child.name || '';
+    const parentName = child.parent?.name || '';
+    const nodeTag = `${parentName} ${meshName}`;
+    const origMat = child.material;
+    const matName = origMat?.name || '';
+
+    if (modelKey === 'tiara') {
+      if (matName === 'TiaraGT83_Bodymat') {
+        child.material = mats.car_paint;
+        return;
+      }
+      if (nodeTag.includes('Brakelights')) {
+        const m = origMat.clone();
+        m.roughness = 0.06;
+        m.metalness = 0.05;
+        m.emissive = new THREE.Color(2.45, 0.05, 0.08);
+        if (m.map) m.emissiveMap = m.map;
+        m.emissiveIntensity = 1.75;
+        m.toneMapped = true;
+        child.material = m;
+        brakeMats.push({
+          mat: m,
+          base: new THREE.Color(2.45, 0.05, 0.08),
+          boost: new THREE.Color(3.65, 0.10, 0.14)
+        });
+        return;
+      }
+      if (nodeTag.includes('Headlights') && !nodeTag.includes('Headlight_Glass')) {
+        const m = origMat.clone();
+        m.roughness = 0.06;
+        m.metalness = 0.05;
+        m.emissive = new THREE.Color(1.55, 1.72, 1.98);
+        if (m.map) m.emissiveMap = m.map;
+        m.emissiveIntensity = 1.35;
+        child.material = m;
+        return;
+      }
+      if (nodeTag.includes('Headlight_Glass')) {
+        child.material = clearLensMat;
+        child.renderOrder = 2;
+        return;
+      }
+      if (matName === 'UCB_Lights_and_Glass_Transperent') {
+        child.material = darkGlassMat;
+        child.renderOrder = 2;
+        return;
+      }
+      if (nodeTag.includes('Blinkers')) {
+        const m = origMat.clone();
+        m.roughness = 0.12;
+        m.emissive = new THREE.Color(0.85, 0.34, 0.04);
+        if (m.map) m.emissiveMap = m.map;
+        m.emissiveIntensity = 0.85;
+        child.material = m;
+        return;
+      }
+      if (nodeTag.includes('Reverselights')) {
+        const m = origMat.clone();
+        m.roughness = 0.12;
+        m.emissive = new THREE.Color(0.35, 0.38, 0.42);
+        if (m.map) m.emissiveMap = m.map;
+        m.emissiveIntensity = 0.5;
+        child.material = m;
+        return;
+      }
+      // Preserve authentic baked textures on UCB_BOTTOM, RB1c_Tire_1k, UCB_Interiors_2, badges & plates!
+      const m = origMat.clone();
+      if ('transmission' in m) m.transmission = 0;
+      if (matName === 'UCB_BOTTOM') {
+        m.envMapIntensity = 1.25;
+        m.roughness = Math.min(m.roughness ?? 0.55, 0.48);
+        attachRedlineSHProbes(m, giRuntime, carGIFrame, 0.72);
+      } else if (matName === 'RB1c_Tire_1k') {
+        m.envMapIntensity = 1.45;
+      } else if (matName === 'Numberplates_Misk_U' || matName === 'Carbadges_misc_U') {
+        m.envMapIntensity = 1.1;
+        m.depthWrite = false;
+        child.renderOrder = 1;
+      }
+      child.material = m;
+      return;
+    }
+
+    if (modelKey === 'rx7') {
+      if (matName === 'Material.007') {
+        child.material = mats.car_paint;
+        return;
+      }
+      if (matName === 'Material.017') {
+        const m = new THREE.MeshStandardMaterial({
+          color: 0x2a0408,
+          roughness: 0.08,
+          metalness: 0.05,
+          emissive: new THREE.Color(1.65, 0.06, 0.09),
+          emissiveIntensity: 1.25
+        });
+        child.material = m;
+        brakeMats.push({
+          mat: m,
+          base: new THREE.Color(1.65, 0.06, 0.09),
+          boost: new THREE.Color(2.70, 0.11, 0.14)
+        });
+        return;
+      }
+      if (matName === 'Material.018') {
+        const m = new THREE.MeshStandardMaterial({
+          color: 0x301004,
+          roughness: 0.14,
+          metalness: 0.05,
+          emissive: new THREE.Color(1.05, 0.36, 0.04),
+          emissiveIntensity: 0.95
+        });
+        child.material = m;
+        return;
+      }
+      if (matName === 'Material.016') {
+        // Smoked taillight cover lens (transparent, no transmission pass)
+        const m = new THREE.MeshPhysicalMaterial({
+          color: 0x1a0306,
+          roughness: 0.06,
+          metalness: 0.08,
+          clearcoat: 1.0,
+          transparent: true,
+          opacity: 0.38,
+          depthWrite: false,
+          envMapIntensity: 1.9
+        });
+        child.material = m;
+        child.renderOrder = 2;
+        return;
+      }
+      if (matName === 'Material.002' || matName === 'Material.008') {
+        // Front headlight projector lenses
+        const m = new THREE.MeshStandardMaterial({
+          color: 0xdceeff,
+          roughness: 0.05,
+          metalness: 0.08,
+          emissive: new THREE.Color(1.38, 1.52, 1.72),
+          emissiveIntensity: 1.15,
+          transparent: true,
+          opacity: 0.85
+        });
+        child.material = m;
+        return;
+      }
+      if (matName === 'Material.003') {
+        child.material = darkGlassMat;
+        child.renderOrder = 2;
+        return;
+      }
+      if (matName === 'Material.014') {
+        child.material = mats.wheel_rim;
+        return;
+      }
+      const m = origMat.clone();
+      if ('transmission' in m) m.transmission = 0;
+      if (matName === 'Material.011') {
+        m.roughness = 0.82;
+        m.metalness = 0.06;
+      } else if (matName === 'Material.009' || matName === 'Material.006') {
+        m.roughness = 0.32;
+        m.metalness = 0.55;
+        m.envMapIntensity = 1.4;
+      }
+      child.material = m;
+      return;
+    }
+
+    if (modelKey === 'porsche') {
+      if (matName === 'Material.001') {
+        child.material = mats.car_paint;
+        return;
+      }
+      if (matName === 'Material.006') {
+        // Iconic full-width Porsche 930 Turbo crimson tail reflector bar!
+        const m = new THREE.MeshPhysicalMaterial({
+          color: 0x66060b,
+          roughness: 0.08,
+          metalness: 0.06,
+          clearcoat: 1.0,
+          emissive: new THREE.Color(1.58, 0.05, 0.08),
+          emissiveIntensity: 1.18
+        });
+        child.material = m;
+        brakeMats.push({
+          mat: m,
+          base: new THREE.Color(1.58, 0.05, 0.08),
+          boost: new THREE.Color(2.65, 0.10, 0.13)
+        });
+        return;
+      }
+      if (matName === 'Material.011') {
+        const m = new THREE.MeshStandardMaterial({
+          color: 0x3b1804,
+          roughness: 0.14,
+          emissive: new THREE.Color(0.85, 0.32, 0.03),
+          emissiveIntensity: 0.85
+        });
+        child.material = m;
+        return;
+      }
+      if (matName === 'Material.012') {
+        const m = new THREE.MeshStandardMaterial({
+          color: 0x8e9aa8,
+          roughness: 0.15,
+          emissive: new THREE.Color(0.32, 0.36, 0.42),
+          emissiveIntensity: 0.55
+        });
+        child.material = m;
+        return;
+      }
+      if (matName === 'Material.013') {
+        // Classic round 911 Turbo headlamps (warm xenon glow)
+        const m = new THREE.MeshStandardMaterial({
+          color: 0xfff5e2,
+          roughness: 0.06,
+          metalness: 0.05,
+          emissive: new THREE.Color(1.48, 1.42, 1.24),
+          emissiveIntensity: 1.18
+        });
+        child.material = m;
+        return;
+      }
+      if (matName === 'Material.010') {
+        const m = new THREE.MeshStandardMaterial({
+          color: 0xffa628,
+          roughness: 0.10,
+          emissive: new THREE.Color(1.02, 0.48, 0.06),
+          emissiveIntensity: 0.90
+        });
+        child.material = m;
+        return;
+      }
+      if (matName === 'Material.014') {
+        child.material = darkGlassMat;
+        child.renderOrder = 2;
+        return;
+      }
+      if (matName === 'Material.005') {
+        child.material = mats.wheel_rim;
+        return;
+      }
+      if (matName === 'Material.008') {
+        child.material = mats.tire_rubber;
+        return;
+      }
+      const m = origMat.clone();
+      if ('transmission' in m) m.transmission = 0;
+      if (matName === 'Material.007') {
+        m.roughness = 0.16;
+        m.metalness = 0.88;
+        m.envMapIntensity = 1.75;
+      } else if (matName === 'Material.002') {
+        m.color.setHex(0x141820);
+        m.roughness = 0.36;
+        m.metalness = 0.48;
+        m.envMapIntensity = 1.25;
+      }
+      child.material = m;
+    }
+  });
+
+  // Extract all 4 wheels into game-space aligned steerPivot -> spinHub groups!
+  const frontPivots = [];
+  const spinWheels = [];
+  const rotorGlowMat = new THREE.MeshBasicMaterial({
+    color: new THREE.Color(1.65, 0.46, 0.08),
+    transparent: true,
+    opacity: 0.0,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    side: THREE.DoubleSide
+  });
+
+  const wheelBox = new THREE.Box3();
+  const wheelCenter = new THREE.Vector3();
+  let measuredRadiusSum = 0;
+  let measuredWheelCount = 0;
+  let minTireY = Infinity;
+
+  stage.updateMatrixWorld(true);
+
+  for (let i = 0; i < cfg.wheels.length; i++) {
+    const info = cfg.wheels[i];
+    const wheelNode = clone.getObjectByName(info.name);
+    if (!wheelNode) continue;
+
+    wheelBox.setFromObject(wheelNode);
+    if (wheelBox.isEmpty()) continue;
+
+    wheelBox.getCenter(wheelCenter);
+    const radius = (wheelBox.max.y - wheelBox.min.y) * 0.5;
+    if (radius > 0.12 && radius < 0.65) {
+      measuredRadiusSum += radius;
+      measuredWheelCount++;
+    }
+    if (wheelBox.min.y < minTireY) minTireY = wheelBox.min.y;
+
+    const steerPivot = new THREE.Group();
+    steerPivot.name = `${modelKey}_${info.name}_SteerPivot`;
+    steerPivot.position.copy(wheelCenter);
+    stageWheels.add(steerPivot);
+
+    const spinHub = new THREE.Group();
+    spinHub.name = `${modelKey}_${info.name}_SpinHub`;
+    steerPivot.add(spinHub);
+
+    stage.updateMatrixWorld(true);
+    spinHub.attach(wheelNode);
+
+    // Attach matching brake caliper to steerPivot (steers with wheel, does NOT spin!)
+    if (info.caliper) {
+      const calNode = clone.getObjectByName(info.caliper);
+      if (calNode) steerPivot.attach(calNode);
+    }
+
+    // Subtle recessed glowing brake-rotor thermal ring inside wheel hub (flares orange-white on hard braking/drifts!)
+    const rOuter = (radius || cfg.wheelRadius) * 0.58;
+    const rInner = (radius || cfg.wheelRadius) * 0.28;
+    const rotorRing = new THREE.Mesh(new THREE.RingGeometry(rInner, rOuter, 20), rotorGlowMat);
+    rotorRing.rotation.y = Math.PI * 0.5;
+    rotorRing.position.x = wheelCenter.x >= 0 ? -0.025 : 0.025;
+    rotorRing.renderOrder = 2;
+    steerPivot.add(rotorRing);
+
+    if (info.front) frontPivots.push(steerPivot);
+    spinWheels.push(spinHub);
+  }
+
+  // Sub-millimeter grounding pass: ensure tire bottoms sit strictly flush at y = 0.000!
+  if (Number.isFinite(minTireY) && Math.abs(minTireY) > 0.001) {
+    stageBody.position.y -= minTireY;
+    stageWheels.position.y -= minTireY;
+  }
+
+  // Reparent finalized normalized body & ground-planted wheel pivots onto live car root/chassis
+  chassis.add(stageBody);
+  root.add(stageWheels);
+
+  const wheelRadius = measuredWheelCount > 0 ? (measuredRadiusSum / measuredWheelCount) : cfg.wheelRadius;
+  return {
+    bodyGroup: stageBody,
+    frontPivots,
+    spinWheels,
+    wheelRadius,
+    brakeMats,
+    rotorGlowMat
+  };
+}
+
 // Lightweight instant placeholder while GLB fetches (<80ms locally) so Frame 0 never renders empty
 function buildPlaceholderShell(mats) {
   const placeholder = new THREE.Group();
@@ -461,135 +1117,265 @@ function buildPlaceholderShell(mats) {
   return placeholder;
 }
 
-// --- Build Widebody JDM Tuner Coupe (Player & AI Street-Racing Rivals) ---
+// --- Build Widebody Street-Racing Tuner (Hero Tiara GT '83 + Sketchfab RX-7 FD & Porsche 930 Rivals) ---
 export function createWidebodyTunerCar(spec = RACER_SPECS[0], giRuntime = null, v2Assets = null) {
   const root = new THREE.Group();    // World transform root (wheels planted at y=0, forward = -Z)
   const chassis = new THREE.Group(); // Dynamic body roll / pitch / squat suspension group
   root.add(chassis);
 
+  const modelKey = spec.modelKey || 'tiara';
+  const cfg = SKETCHFAB_CAR_CONFIGS[modelKey] || SKETCHFAB_CAR_CONFIGS.tiara;
+
   const carGIFrame = createCarGIFrame();
   const mats = createCoupeMaterialSet(spec, giRuntime, carGIFrame, false);
 
-  // Instant placeholder swapped seamlessly as soon as `jdm_tuner_coupe.glb` resolves
+  // Instant placeholder swapped seamlessly as soon as the Sketchfab GLB resolves
   let placeholder = buildPlaceholderShell(mats);
   chassis.add(placeholder);
 
   let frontPivots = [];
   let spinWheels = [];
-  let wheelRadius = 0.338;
+  let brakeMats = [];
+  let rotorGlowMat = null;
+  let wheelRadius = cfg.wheelRadius;
   let glbMounted = false;
 
-  if (v2Assets?.models?.coupePromise) {
-    v2Assets.models.coupePromise.then((gltf) => {
+  const modelPromise = v2Assets?.models?.[cfg.promiseKey] || v2Assets?.models?.coupePromise;
+  if (modelPromise) {
+    modelPromise.then((gltf) => {
       if (!gltf) return;
       if (placeholder) {
         chassis.remove(placeholder);
         placeholder = null;
       }
-      const mounted = mountSculptedCoupeGLB(gltf, root, chassis, mats);
-      frontPivots = mounted.frontPivots;
-      spinWheels = mounted.spinWheels;
+      if (v2Assets?.models?.[cfg.promiseKey]) {
+        const mounted = mountSketchfabCarGLB(gltf, modelKey, spec, root, chassis, mats, giRuntime, carGIFrame);
+        frontPivots = mounted.frontPivots;
+        spinWheels = mounted.spinWheels;
+        wheelRadius = mounted.wheelRadius;
+        brakeMats = mounted.brakeMats;
+        rotorGlowMat = mounted.rotorGlowMat;
+      } else {
+        const mounted = mountSculptedCoupeGLB(gltf, root, chassis, mats);
+        frontPivots = mounted.frontPivots;
+        spinWheels = mounted.spinWheels;
+      }
       glbMounted = true;
     });
   }
 
-  // Animated Mach-Diamond N2O Plasma Flame Cones aligned to exact GLB twin exhaust tips!
-  // Verified from `jdm_tuner_coupe.glb`: left_rear avg=(-0.584, 0.234), right_rear avg=(+0.578, 0.234), maxZ=2.301
-  const flameMat = createFlameMaterial();
-  const flameCones = [];
-  const exhaustXs = [-0.582, 0.580];
+  // Dual-Layer Coaxial Electric-Blue/Violet N2O Exhaust Boost Plumes aligned cleanly to each car's rear valence!
+  const flameOuterMat = createFlameOuterMaterial();
+  const flameCoreMat = createFlameCoreMaterial();
+  const flameOuterCones = [];
+  const flameCoreCones = [];
+  const exhaustFlares = [];
+  const exhaustXs = cfg.exhaustXs;
   for (let i = 0; i < exhaustXs.length; i++) {
-    const coneGeo = new THREE.ConeGeometry(0.105, 1.05, 10, 1, true);
-    coneGeo.rotateX(Math.PI * 0.5); // tip extends toward +Z
-    coneGeo.translate(0, 0, 0.52);
-    const flame = new THREE.Mesh(coneGeo, flameMat);
-    flame.position.set(exhaustXs[i], 0.234, 2.28);
-    flame.visible = false;
-    chassis.add(flame);
-    flameCones.push(flame);
+    // Outer sleek elongated electric-cyan/blue-violet N2O boost plume
+    const outerGeo = new THREE.ConeGeometry(0.155, 2.65, 16, 1, true);
+    outerGeo.translate(0, 1.325, 0);
+    outerGeo.rotateX(Math.PI * 0.5);
+    const outerFlame = new THREE.Mesh(outerGeo, flameOuterMat);
+    outerFlame.position.set(exhaustXs[i], cfg.exhaustY, cfg.exhaustZ);
+    outerFlame.visible = false;
+    outerFlame.renderOrder = 3;
+    chassis.add(outerFlame);
+    flameOuterCones.push(outerFlame);
+
+    // Inner incandescent ice-white/cyan supersonic Mach-diamond core
+    const coreGeo = new THREE.ConeGeometry(0.072, 1.50, 12, 1, true);
+    coreGeo.translate(0, 0.75, 0);
+    coreGeo.rotateX(Math.PI * 0.5);
+    const coreFlame = new THREE.Mesh(coreGeo, flameCoreMat);
+    coreFlame.position.set(exhaustXs[i], cfg.exhaustY, cfg.exhaustZ + 0.02);
+    coreFlame.visible = false;
+    coreFlame.renderOrder = 4;
+    chassis.add(coreFlame);
+    flameCoreCones.push(coreFlame);
+
+    // Crisp exhaust-tip plasma flare
+    const flare = createSoftFlareSprite(96, 206, 255, 0.86);
+    flare.position.set(exhaustXs[i], cfg.exhaustY + 0.01, cfg.exhaustZ + 0.08);
+    flare.scale.set(0.54, 0.46, 1);
+    flare.visible = false;
+    chassis.add(flare);
+    exhaustFlares.push(flare);
   }
 
-  // Subtle Neon Underglow Rocker Strips tucked cleanly beneath the sculpted floor pan
+  // Tight grounded ruby-crimson taillight wet-road reflection bounce directly behind rear bumper
+  const tailRoadBounceMat = createRoadBounceDecal(240, 18, 24, 0.48, 0.17, spec.isPlayer ? 0.64 : 0.52);
+  const tailRoadBounce = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 2.6), tailRoadBounceMat);
+  tailRoadBounce.rotation.x = -Math.PI * 0.5;
+  tailRoadBounce.position.set(0, 0.028, cfg.rearBumperZ + 0.48);
+  tailRoadBounce.renderOrder = 2;
+  root.add(tailRoadBounce);
+
+  // Hero-exclusive Volumetric White Xenon Headlight Beams, Headlight Road Fan, N2O Road Bounce & Automotive Rim Lights!
+  let headBeamMat = null;
+  let boostRoadBounceMat = null;
+  let boostRoadLight = null;
+  let tailGlowLight = null;
+  if (spec.isPlayer) {
+    headBeamMat = createHeadlightBeamMaterial();
+    cfg.headXs.forEach((hx) => {
+      // Cone apex at headlight projector lens, opening forward (-Z) onto the rain-slicked tarmac!
+      const beamGeo = new THREE.ConeGeometry(2.35, 20.0, 18, 1, true);
+      beamGeo.translate(0, -10.0, 0);     // apex at y=0, open base at y=-20.0
+      beamGeo.rotateX(Math.PI * 0.5);     // open base now extends toward -Z (forward)!
+      const beam = new THREE.Mesh(beamGeo, headBeamMat);
+      beam.position.set(hx, cfg.headY, cfg.headZ);
+      beam.rotation.x = -0.026;           // skim gracefully right above the wet obsidian road all the way out!
+      beam.rotation.y = hx < 0 ? 0.065 : -0.065;
+      beam.renderOrder = 3;
+      chassis.add(beam);
+    });
+
+    // Crisp white-xenon headlight wet-road bounce fan sweeping ahead of the nose
+    const headRoadBounceMat = createRoadBounceDecal(242, 246, 255, 0.44, 0.18, 0.88);
+    const headRoadBounce = new THREE.Mesh(new THREE.PlaneGeometry(6.4, 17.5), headRoadBounceMat);
+    headRoadBounce.rotation.x = -Math.PI * 0.5;
+    headRoadBounce.position.set(0, 0.026, -10.2);
+    headRoadBounce.renderOrder = 2;
+    root.add(headRoadBounce);
+
+    // Focused electric-cyan/blue N2O exhaust wet-road bounce pool directly behind rear diffuser
+    boostRoadBounceMat = createRoadBounceDecal(56, 186, 255, 0.62, 0.24, 0.0);
+    const boostRoadBounce = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 4.6), boostRoadBounceMat);
+    boostRoadBounce.rotation.x = -Math.PI * 0.5;
+    boostRoadBounce.position.set(0, 0.030, cfg.rearBumperZ + 1.55);
+    boostRoadBounce.renderOrder = 2;
+    root.add(boostRoadBounce);
+
+    // Hero automotive cinema lights: cool top-rim key, rich crimson taillight glow, live N2O boost light
+    const heroRimLight = new THREE.PointLight(0xb2d8ff, 1.75, 8.6, 1.7);
+    heroRimLight.position.set(0.35, 2.75, -0.35);
+    root.add(heroRimLight);
+
+    tailGlowLight = new THREE.PointLight(0xff1c2b, 1.85, 7.6, 1.75);
+    tailGlowLight.position.set(0, 0.36, cfg.rearBumperZ + 0.65);
+    root.add(tailGlowLight);
+
+    boostRoadLight = new THREE.PointLight(0x4a8aff, 0.0, 10.5, 1.65);
+    boostRoadLight.position.set(0, 0.56, cfg.rearBumperZ + 0.90);
+    root.add(boostRoadLight);
+  }
+
+  // Subtle Understated Neon Underglow Rocker Strips tucked cleanly beneath the sculpted floor pan
   const underglowMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(0, 0, 0) });
-  const ugLeft = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.022, 1.72), underglowMat);
-  ugLeft.position.set(-0.68, 0.178, 0.0);
-  const ugRight = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.022, 1.72), underglowMat);
-  ugRight.position.set(0.68, 0.178, 0.0);
-  const ugFront = new THREE.Mesh(new THREE.BoxGeometry(1.12, 0.022, 0.036), underglowMat);
-  ugFront.position.set(0, 0.178, -1.62);
-  const ugRear = new THREE.Mesh(new THREE.BoxGeometry(1.12, 0.022, 0.036), underglowMat);
-  ugRear.position.set(0, 0.178, 1.62);
+  const ugLeft = new THREE.Mesh(new THREE.BoxGeometry(0.030, 0.016, 1.58), underglowMat);
+  ugLeft.position.set(-0.62, 0.148, 0.0);
+  const ugRight = new THREE.Mesh(new THREE.BoxGeometry(0.030, 0.016, 1.58), underglowMat);
+  ugRight.position.set(0.62, 0.148, 0.0);
+  const ugFront = new THREE.Mesh(new THREE.BoxGeometry(1.04, 0.016, 0.030), underglowMat);
+  ugFront.position.set(0, 0.148, -1.56);
+  const ugRear = new THREE.Mesh(new THREE.BoxGeometry(1.04, 0.016, 0.030), underglowMat);
+  ugRear.position.set(0, 0.148, 1.56);
   chassis.add(ugLeft, ugRight, ugFront, ugRear);
 
   let underglowLight = null;
   if (spec.isPlayer) {
-    underglowLight = new THREE.PointLight(0x00e5dc, 1.35, 10.5, 1.8);
-    underglowLight.position.set(0, 0.36, 0.1);
+    underglowLight = new THREE.PointLight(0x28b8ff, 0.72, 7.5, 1.9);
+    underglowLight.position.set(0, 0.34, 0.1);
     root.add(underglowLight);
   }
 
   let currentGlowIdx = spec.underglowIdx ?? 0;
   const activeGlowColor = new THREE.Color();
-  let activeGlowIntensity = 0.78;
+  let activeGlowIntensity = 0.42;
 
   function setUnderglowIndex(idx) {
     currentGlowIdx = ((idx % UNDERGLOW_PRESETS.length) + UNDERGLOW_PRESETS.length) % UNDERGLOW_PRESETS.length;
     const preset = UNDERGLOW_PRESETS[currentGlowIdx];
     activeGlowColor.copy(preset.color);
-    activeGlowIntensity = preset.intensity;
-    underglowMat.color.copy(preset.color).multiplyScalar(preset.intensity > 0 ? 1.04 : 0.0);
+    activeGlowIntensity = spec.isPlayer ? preset.intensity : preset.intensity * 0.58;
+    underglowMat.color.copy(preset.color).multiplyScalar(preset.intensity > 0 ? 0.76 : 0.0);
     ugLeft.visible = ugRight.visible = ugFront.visible = ugRear.visible = preset.intensity > 0;
     if (underglowLight) {
       underglowLight.color.set(preset.hex);
-      underglowLight.intensity = preset.intensity > 0 ? 1.45 : 0.0;
+      underglowLight.intensity = preset.intensity > 0 ? 0.74 : 0.0;
     }
     return preset;
   }
   setUnderglowIndex(currentGlowIdx);
 
-  // --- Per-Frame Visual Animation (4-wheel spin, front steer, suspension roll/pitch, brake glow, N2O flames) ---
+  // --- Per-Frame Visual Animation (4-wheel spin, real front counter-steer, damped suspension roll/pitch/heave, brake rotor glow, N2O plumes) ---
   let wheelAngle = 0;
   let lastBraking = 0;
+  const _emTmp = new THREE.Color();
+
   function updateVisuals(dt, time, state) {
     const speed = state.speed || 0;
-    wheelAngle -= (speed * dt) / wheelRadius;
+    wheelAngle -= (speed * dt) / Math.max(0.22, wheelRadius);
     for (let i = 0; i < spinWheels.length; i++) {
       spinWheels[i].rotation.x = wheelAngle;
     }
-    const steer = THREE.MathUtils.clamp(state.steerAngle || 0, -0.48, 0.48);
+
+    // Real front wheel kingpin steering & counter-steering (positive rotation.y = turn LEFT, negative = turn RIGHT)
+    const steer = THREE.MathUtils.clamp(state.steerAngle || 0, -0.54, 0.54);
     for (let i = 0; i < frontPivots.length; i++) {
       frontPivots[i].rotation.y = steer;
     }
 
-    // Refined suspension body roll, acceleration squat & braking dive (keeps calipers aligned cleanly inside rims)
-    const targetRoll = THREE.MathUtils.clamp((state.roll || 0) * 0.65, -0.058, 0.058);
-    const targetPitch = THREE.MathUtils.clamp((state.pitch || 0) * 0.72, -0.038, 0.038);
-    chassis.rotation.z = THREE.MathUtils.lerp(chassis.rotation.z, targetRoll, Math.min(1, dt * 11));
-    chassis.rotation.x = THREE.MathUtils.lerp(chassis.rotation.x, targetPitch, Math.min(1, dt * 11));
+    // Direct physical 2nd-order damped suspension roll, pitch & subtle compression heave (solved in race.js!)
+    const rollRad = THREE.MathUtils.clamp(state.roll || 0, -0.088, 0.088);
+    const pitchRad = THREE.MathUtils.clamp(state.pitch || 0, -0.052, 0.048);
+    const heave = THREE.MathUtils.clamp(state.heave || 0, -0.045, 0.025);
+    chassis.rotation.z = rollRad;
+    chassis.rotation.x = pitchRad;
+    chassis.position.y = heave;
 
-    // Braking intensifies sculpted LED taillights + subtle warm brake rotor glow
-    const brk = state.brake ? 1.0 : 0.0;
+    // Braking intensifies Sketchfab ruby-crimson taillights + wet-road crimson bounce + warm orange-white brake rotor glow
+    const brk = typeof state.brake === 'number' ? THREE.MathUtils.clamp(state.brake, 0, 1) : (state.brake ? 1.0 : 0.0);
+    const brakeHeat = THREE.MathUtils.clamp(state.brakeHeat ?? brk * Math.min(1, Math.abs(speed) / 34), 0, 1);
     lastBraking = brk;
-    mats._tailMat.color.setRGB(1.36 + brk * 0.56, 0.07 + brk * 0.06, 0.11 + brk * 0.04);
-    mats._rotorMat.emissive.setRGB(brk * 0.72 * Math.min(1, Math.abs(speed) / 32), brk * 0.16, 0.0);
 
-    // N2O Mach-diamond plasma flames & upshift backfire pops
+    mats._tailMat.color.setRGB(1.42 + brk * 0.65, 0.07 + brk * 0.05, 0.11 + brk * 0.04);
+    mats._rotorMat.emissive.setRGB(brakeHeat * 1.15, brakeHeat * 0.30, brakeHeat * 0.04);
+    for (let i = 0; i < brakeMats.length; i++) {
+      const bm = brakeMats[i];
+      _emTmp.copy(bm.base).lerp(bm.boost, brk);
+      bm.mat.emissive.copy(_emTmp);
+    }
+    if (rotorGlowMat) {
+      rotorGlowMat.opacity = brakeHeat * 0.72;
+    }
+
+    tailRoadBounceMat.opacity = ((spec.isPlayer ? 0.62 : 0.48) + brk * 0.34) * (1.0 - (state.nitro || 0) * 0.35);
+    if (tailGlowLight) tailGlowLight.intensity = 1.85 + brk * 1.45;
+    if (headBeamMat) headBeamMat.uniforms.uTime.value = time;
+
+    // Dual-layer electric-blue/violet N2O Mach-diamond plasma plumes & upshift backfire pops
     const nitro = state.nitro || 0;
     const backfire = state.backfire || 0;
-    const activeFlame = nitro > 0.04 || backfire > 0.04;
-    flameMat.uniforms.uTime.value = time;
-    flameMat.uniforms.uIntensity.value = nitro;
-    flameMat.uniforms.uBackfire.value = backfire;
+    const activeFlame = nitro > 0.03 || backfire > 0.03;
+    const totalPower = Math.min(1.0, nitro + backfire * 0.85);
+    flameOuterMat.uniforms.uTime.value = time;
+    flameOuterMat.uniforms.uIntensity.value = nitro;
+    flameOuterMat.uniforms.uBackfire.value = backfire;
+    flameCoreMat.uniforms.uTime.value = time;
+    flameCoreMat.uniforms.uIntensity.value = nitro;
+    flameCoreMat.uniforms.uBackfire.value = backfire;
 
-    for (let i = 0; i < flameCones.length; i++) {
-      const f = flameCones[i];
-      f.visible = activeFlame;
+    for (let i = 0; i < flameOuterCones.length; i++) {
+      const outer = flameOuterCones[i];
+      const core = flameCoreCones[i];
+      const flare = exhaustFlares[i];
+      outer.visible = activeFlame;
+      core.visible = activeFlame;
+      flare.visible = activeFlame;
       if (activeFlame) {
-        const len = 0.52 + nitro * 1.45 + backfire * 0.82 + Math.sin(time * 52 + i * 2.1) * 0.15;
-        const rad = 0.82 + nitro * 0.48 + backfire * 0.35;
-        f.scale.set(rad, rad, len);
+        const flutter = Math.sin(time * 52 + i * 2.1) * 0.09;
+        const lenOuter = 0.54 + nitro * 0.92 + backfire * 0.52 + flutter;
+        const radOuter = 0.78 + nitro * 0.32 + backfire * 0.24;
+        outer.scale.set(radOuter, radOuter, lenOuter);
+        core.scale.set(radOuter * 0.92, radOuter * 0.92, lenOuter * 0.90);
+        const fScale = 0.36 + totalPower * 0.34 + flutter * 0.25;
+        flare.scale.set(fScale * 1.15, fScale * 0.92, 1);
       }
     }
+    if (boostRoadBounceMat) boostRoadBounceMat.opacity = nitro * 0.78 + backfire * 0.28;
+    if (boostRoadLight) boostRoadLight.intensity = nitro * 5.2 + backfire * 2.2;
   }
 
   function setTrackGI(worldPos, trackRight, trackUp, trackTan, dist, lat, tunnelMix) {
@@ -606,8 +1392,15 @@ export function createWidebodyTunerCar(spec = RACER_SPECS[0], giRuntime = null, 
     root,
     chassis,
     spec,
+    modelKey,
+    getMetrics: () => ({
+      rearAxleZ: cfg.rearAxleZ,
+      rearTrackHalf: cfg.rearTrackHalf,
+      rearBumperZ: cfg.rearBumperZ,
+      wheelRadius
+    }),
     isGLBMounted: () => glbMounted,
-    isBraking: () => lastBraking > 0.5,
+    isBraking: () => lastBraking > 0.35,
     getUnderglowData: () => ({
       color: activeGlowColor,
       intensity: activeGlowIntensity,
@@ -679,8 +1472,8 @@ export function createTrafficCar(colorHex = 0x3b4454, giRuntime = null, v2Assets
 
 // --- Particle VFX: Wet Drift Tire Smoke Plumes & Metallic Guardrail / Exhaust Sparks ---
 export function createCarEffects(scene) {
-  // 1. Wet Tire Drift Smoke & Rain Spray (Point-sprite radial soft puffs)
-  const SMOKE_MAX = 260;
+  // 1. Grounded Wet-Asphalt Tire Drift Mist & Rain Rooster-Tail Spray (Soft translucent puffs)
+  const SMOKE_MAX = 360;
   const smokePos = new Float32Array(SMOKE_MAX * 3);
   const smokeLife = new Float32Array(SMOKE_MAX);
   const smokeSize = new Float32Array(SMOKE_MAX);
@@ -712,11 +1505,13 @@ export function createCarEffects(scene) {
       uniform float uPixelRatio;
       varying float vLife;
       varying vec3 vColor;
+      varying float vCamFade;
       void main() {
         vLife = aLife;
         vColor = aColor;
         vec4 mv = modelViewMatrix * vec4(position, 1.0);
-        gl_PointSize = clamp(aSize * uPixelRatio * (210.0 / max(-mv.z, 2.2)), 1.0, 68.0);
+        vCamFade = smoothstep(2.2, 6.2, -mv.z);
+        gl_PointSize = clamp(aSize * uPixelRatio * (255.0 / max(-mv.z, 2.4)), 1.0, 96.0);
         gl_Position = projectionMatrix * mv;
       }
     `,
@@ -724,6 +1519,7 @@ export function createCarEffects(scene) {
       precision highp float;
       varying float vLife;
       varying vec3 vColor;
+      varying float vCamFade;
       float hash(vec2 p) {
         return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
       }
@@ -738,13 +1534,13 @@ export function createCarEffects(scene) {
         );
       }
       void main() {
-        if (vLife <= 0.01) discard;
+        if (vLife <= 0.01 || vCamFade <= 0.01) discard;
         vec2 d = gl_PointCoord - 0.5;
         float r2 = dot(d, d);
         if (r2 > 0.25) discard;
         float wisp = 0.55 + 0.45 * n2(gl_PointCoord * 5.5 + vec2(vLife * 2.7, vLife * 1.9));
-        float soft = exp(-r2 * 18.0) * wisp;
-        float a = soft * vLife * 0.20;
+        float soft = exp(-r2 * 13.5) * wisp;
+        float a = soft * vLife * vCamFade * 0.17;
         gl_FragColor = vec4(vColor, a);
       }
     `

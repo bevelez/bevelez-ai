@@ -115,16 +115,16 @@ const TAPES = [
   {
     id: '03',
     category: 'game',
-    indexMeta: 'No. 03 — Interactive Audio Cruiser',
-    title: 'Night Drive',
-    desc: 'Endless midnight highway cruiser with procedural synthwave and Gemini Lyria 3.5 soundtrack generation.',
+    indexMeta: 'No. 03 — Architectural Twilight Courtyard',
+    title: 'Obsidian Courtyard',
+    desc: 'Monolithic basalt reflecting basin, kinetic brass astrolabe, procedural felt-piano & rain soundscapes, and a quiet lantern-lit back alley.',
     unlocked: true,
     url: './index.html',
-    ctaLabel: 'Enter Night Drive',
-    shellColor: 0x9e1b3e,
-    shellAttenuation: 0x59091e,
-    ribColor: 0x7d1230,
-    hubColor: 0xf4f1ea,
+    ctaLabel: 'Enter the Courtyard',
+    shellColor: 0x1b1c22,
+    shellAttenuation: 0x0b0c10,
+    ribColor: 0x14151a,
+    hubColor: 0xd99622,
     artStyle: 'drive'
   },
   {
@@ -1030,62 +1030,64 @@ function drawPassacagliaArtwork(ctx) {
 
 function drawNightDriveArtwork(ctx) {
   const bg = ctx.createLinearGradient(0, 0, 1024, 480);
-  bg.addColorStop(0, '#140b1c');
-  bg.addColorStop(0.55, '#3b1234');
-  bg.addColorStop(1, '#9e1946');
+  bg.addColorStop(0, '#0c0c10');
+  bg.addColorStop(0.58, '#171922');
+  bg.addColorStop(1, '#261f18');
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, 1024, 480);
 
-  const sunGrad = ctx.createLinearGradient(820, 70, 820, 200);
-  sunGrad.addColorStop(0, '#ffbe76');
-  sunGrad.addColorStop(1, '#eb4d4b');
-  ctx.fillStyle = sunGrad;
+  // Subtle architectural brass astrolabe rings & warm alleyway lantern glow
+  const glow = ctx.createRadialGradient(825, 165, 12, 825, 165, 120);
+  glow.addColorStop(0, 'rgba(217, 150, 34, 0.48)');
+  glow.addColorStop(0.55, 'rgba(217, 150, 34, 0.12)');
+  glow.addColorStop(1, 'rgba(217, 150, 34, 0)');
+  ctx.fillStyle = glow;
+  ctx.fillRect(680, 30, 300, 290);
+
+  ctx.strokeStyle = 'rgba(217, 150, 34, 0.78)';
+  ctx.lineWidth = 2.4;
   ctx.beginPath();
-  ctx.arc(825, 135, 56, 0, Math.PI * 2);
-  ctx.fill();
+  ctx.arc(825, 165, 62, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.strokeStyle = 'rgba(245, 244, 240, 0.35)';
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.ellipse(825, 165, 78, 28, -0.32, 0, Math.PI * 2);
+  ctx.stroke();
 
-  ctx.fillStyle = '#3b1234';
-  for (let s = 0; s < 4; s++) {
-    ctx.fillRect(760, 152 + s * 11, 130, 4 + s);
-  }
-
-  ctx.fillStyle = '#0e0714';
+  // Reflecting basin band at base
+  ctx.fillStyle = '#090a0e';
   ctx.fillRect(16, 396, 992, 68);
-
-  ctx.strokeStyle = 'rgba(255, 190, 118, 0.55)';
-  ctx.lineWidth = 2;
+  ctx.strokeStyle = 'rgba(217, 150, 34, 0.45)';
+  ctx.lineWidth = 1.5;
   ctx.beginPath();
   ctx.moveTo(16, 396);
   ctx.lineTo(1008, 396);
-  for (let i = -4; i <= 4; i++) {
-    ctx.moveTo(512 + i * 35, 396);
-    ctx.lineTo(512 + i * 110, 464);
-  }
   ctx.stroke();
 
-  ctx.fillStyle = '#ffbe76';
+  ctx.fillStyle = '#d99622';
   ctx.font = '500 17px "JetBrains Mono", monospace';
-  ctx.fillText('HORIZON STUDY  ·  SYNTHESIS & LYRIA 3.5', 56, 62);
+  ctx.fillText('ARCHITECTURAL STUDY  ·  TWILIGHT BASIN & ALLEYWAY', 56, 62);
 
-  ctx.fillStyle = '#ffffff';
-  ctx.font = 'italic 600 68px "Cormorant Garamond", "Georgia", serif';
-  ctx.fillText('Night Drive', 54, 132);
+  ctx.fillStyle = '#f5f4f0';
+  ctx.font = 'italic 600 66px "Cormorant Garamond", "Georgia", serif';
+  ctx.fillText('Obsidian Courtyard', 54, 132);
 
-  ctx.fillStyle = '#ffbe76';
+  ctx.fillStyle = '#d99622';
   ctx.font = '500 16px "JetBrains Mono", monospace';
   ctx.fillText('SIDE A', 56, 245);
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.7)';
+  ctx.fillStyle = 'rgba(245, 244, 240, 0.68)';
   ctx.font = '400 15px "JetBrains Mono", monospace';
-  ctx.fillText('92 BPM', 56, 270);
-  ctx.fillText('STEREO', 56, 294);
+  ctx.fillText('FELT PIANO & RAIN', 56, 270);
+  ctx.fillText('THREE.JS PBR', 56, 294);
 
-  ctx.fillStyle = '#ffbe76';
+  ctx.fillStyle = '#d99622';
   ctx.fillText('NO. 03', 56, 436);
   ctx.textAlign = 'right';
-  ctx.fillText('TYPE IV · 120 MIN', 968, 436);
+  ctx.fillText('MATTE OBSIDIAN · 60 FPS', 968, 436);
   ctx.textAlign = 'left';
 
-  ctx.strokeStyle = 'rgba(255, 190, 118, 0.5)';
+  ctx.strokeStyle = 'rgba(217, 150, 34, 0.46)';
   ctx.lineWidth = 3;
   roundedRectPath(ctx, 26, 24, 972, 432, 20);
   ctx.stroke();

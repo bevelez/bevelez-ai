@@ -257,8 +257,8 @@ vec3 starField(vec3 d) {
     stars += vec3(0.85, 0.92, 1.0) * bright * 1.1;
   }
 
-  // Subtle diagonal galactic band in deep orbit
-  float band = exp(-pow(abs(dot(d, normalize(vec3(0.45, 0.52, -0.72)))), 1.4) * 9.0);
+  // Subtle diagonal galactic band in deep orbit (Metal NaN-safe pow)
+  float band = exp(-pow(max(abs(dot(d, normalize(vec3(0.45, 0.52, -0.72)))), 0.0001), 1.4) * 9.0);
   stars += vec3(0.032, 0.048, 0.095) * band;
   return stars;
 }
@@ -275,25 +275,28 @@ void main() {
   float elev = rd.y - (horizonDip + curveArc);
 
   // --- Low-Altitude Golden-Hour Rayleigh + Mie Single-Scattering ---
-  float zenithT = clamp(elev, 0.0, 1.0);
+  float zenithT = clamp(elev, 0.0001, 1.0);
   float opticalMass = 1.0 / (zenithT + 0.085);
 
-  // Physical Rayleigh wavelength falloff (blue scatters strongly aloft, gold/red near horizon)
-  vec3 rayleighZenith = vec3(0.055, 0.165, 0.44);
-  vec3 rayleighMid = vec3(0.18, 0.42, 0.72);
-  vec3 goldenHorizon = vec3(1.18, 0.56, 0.25);
+  // Physical Rayleigh wavelength falloff (deep jewel sapphire-cerulean zenith -> luminous golden-amber horizon)
+  vec3 rayleighZenith = vec3(0.028, 0.115, 0.40);
+  vec3 rayleighMid = vec3(0.13, 0.34, 0.68);
+  vec3 goldenHorizon = vec3(1.42, 0.64, 0.24);
+  vec3 antiSolarHorizon = vec3(0.42, 0.34, 0.46);
+  float sunAzimuthMix = smoothstep(-0.35, 0.75, cosTheta);
+  vec3 horizonBand = mix(antiSolarHorizon, goldenHorizon, 0.35 + 0.65 * sunAzimuthMix);
 
-  vec3 lowSky = mix(goldenHorizon, rayleighMid, pow(zenithT, 0.36));
-  lowSky = mix(lowSky, rayleighZenith, pow(zenithT, 0.78));
+  vec3 lowSky = mix(horizonBand, rayleighMid, pow(zenithT, 0.34));
+  lowSky = mix(lowSky, rayleighZenith, pow(zenithT, 0.74));
 
-  // Dual-lobe Henyey-Greenstein Mie solar aureole
-  float g1 = 0.78;
+  // Dual-lobe Henyey-Greenstein Mie solar aureole & backlit horizon sun-shaft glow
+  float g1 = 0.76;
   float mieWide = (1.0 - g1 * g1) / pow(max(0.05, 1.0 + g1 * g1 - 2.0 * g1 * cosTheta), 1.5);
   float g2 = 0.965;
   float mieCore = (1.0 - g2 * g2) / pow(max(0.02, 1.0 + g2 * g2 - 2.0 * g2 * cosTheta), 1.5);
 
-  float horizonBoost = exp(-max(0.0, elev) * 4.5);
-  vec3 mieColor = vec3(1.45, 0.78, 0.36) * (0.045 * mieWide * (0.6 + 1.2 * horizonBoost) + 0.012 * mieCore);
+  float horizonBoost = exp(-max(0.0, elev) * 4.2);
+  vec3 mieColor = vec3(1.65, 0.86, 0.36) * (0.058 * mieWide * (0.55 + 1.35 * horizonBoost) + 0.015 * mieCore);
   lowSky += mieColor * smoothstep(-0.18, 0.06, elev);
 
   // --- High-Altitude Orbital Thermosphere & Curved Blue Atmospheric Limb ---
@@ -313,7 +316,7 @@ void main() {
                + vec3(0.18, 0.66, 1.52) * limbThinGlow * 0.95
                + vec3(0.04, 0.16, 0.56) * ozoneBand * 0.72;
   // Sunlit golden-amber scatter along the sunward side of the curved atmospheric limb
-  float sunLimb = pow(max(cosTheta, 0.0), 4.0);
+  float sunLimb = pow(max(cosTheta, 0.0001), 4.0);
   limbCol += vec3(1.45, 0.64, 0.22) * limbThinGlow * sunLimb * 1.15;
   orbitalSky += limbCol;
 
@@ -328,7 +331,7 @@ void main() {
     vec3 lowGround = mix(vec3(0.76, 0.36, 0.16), vec3(0.28, 0.11, 0.05), belowT);
     // From orbit: deep sapphire-hazed desert planet transitioning to terracotta
     vec3 orbitalPlanet = mix(vec3(0.24, 0.52, 1.05), vec3(0.46, 0.22, 0.12), smoothstep(0.0, 0.55, belowT));
-    orbitalPlanet += vec3(0.72, 0.40, 0.18) * pow(max(cosTheta, 0.0), 4.0) * 0.52;
+    orbitalPlanet += vec3(0.72, 0.40, 0.18) * pow(max(cosTheta, 0.0001), 4.0) * 0.52;
     vec3 belowCol = mix(lowGround, orbitalPlanet, orbitBlend);
     if (uIsPmrem > 0.5) {
       belowCol *= 1.15;
@@ -338,11 +341,11 @@ void main() {
 
   // Crisp HDR Solar Disk (triggers tight selective UnrealBloom without washing out canyon walls or orbit)
   float sunDisk = smoothstep(0.9992, 0.9998, cosTheta) * smoothstep(-0.04, 0.02, elev);
-  float sunCorona = pow(max(cosTheta, 0.0), 340.0) * smoothstep(-0.08, 0.04, elev);
+  float sunCorona = pow(max(cosTheta, 0.0001), 340.0) * smoothstep(-0.08, 0.04, elev);
   vec3 sunTint = mix(vec3(3.2, 1.95, 0.92), vec3(3.6, 3.25, 2.85), orbitBlend);
   sky += sunTint * (sunDisk * 1.15 + sunCorona * 0.24);
 
-  gl_FragColor = vec4(sky, 1.0);
+  gl_FragColor = vec4(max(sky, vec3(0.0)), 1.0);
 }
 `;
 
@@ -418,11 +421,11 @@ float sampleUpperDeck(vec3 p) {
   float crossBridge = smoothstep(0.32, 0.86, sin(p.z * 0.00145 + p.x * 0.00038) * 0.5 + 0.5);
   float coverage = mix(0.42 + crossBridge * 0.38, 0.80, corridorOpen);
 
-  float base = n1.r * 0.58 + n1.g * 0.26 + n2.r * 0.16;
-  float density = smoothstep(1.0 - coverage, 1.0 - coverage + 0.36, base);
-  // Crisp Worley cauliflower edge erosion
-  density = max(0.0, density - (1.0 - n2.g) * 0.32 - (1.0 - n3.b) * 0.12);
-  return density * heightProfile * 0.044;
+  float base = n1.r * 0.56 + n1.g * 0.28 + n2.r * 0.16;
+  float density = smoothstep(1.0 - coverage, 1.0 - coverage + 0.30, base);
+  // Crisp Worley cauliflower cumulus edge erosion
+  density = max(0.0, density - (1.0 - n2.g) * 0.38 - (1.0 - n3.b) * 0.16);
+  return density * heightProfile * 0.050;
 }
 
 // Sample Canyon Valley Cloud River density (y in [26, 152])
@@ -494,43 +497,43 @@ void marchSlab(
   float stepLen = span / float(steps);
   float t = tStart + stepLen * jitter;
 
-  vec3 sunColor = mix(vec3(2.85, 1.48, 0.62), vec3(2.35, 1.82, 1.28), uAltitude * 0.62);
-  vec3 ambientTop = mix(vec3(0.32, 0.44, 0.72), vec3(0.18, 0.38, 0.82), uAltitude);
-  vec3 ambientBot = isUpper ? vec3(0.24, 0.16, 0.22) : vec3(0.36, 0.18, 0.12);
+  vec3 sunColor = mix(vec3(3.15, 1.62, 0.66), vec3(2.45, 1.92, 1.36), uAltitude * 0.62);
+  vec3 ambientTop = mix(vec3(0.24, 0.38, 0.72), vec3(0.16, 0.36, 0.80), uAltitude);
+  vec3 ambientBot = isUpper ? vec3(0.15, 0.13, 0.26) : vec3(0.46, 0.21, 0.11);
 
-  for (int i = 0; i < 18; i++) {
+  for (int i = 0; i < 20; i++) {
     if (i >= steps || transmittance < 0.025) break;
     vec3 p = ro + rd * t;
     float d = isUpper ? sampleUpperDeck(p) : sampleCanyonRiver(p);
 
     if (d > 0.0002) {
-      // Soft feathering where clouds meet solid canyon rock or delta-wing craft
-      float edgeSoft = smoothstep(0.0, 26.0, sceneDist - t);
+      // Soft feathering where clouds meet solid canyon rock or capsule (zero harsh intersection!)
+      float edgeSoft = smoothstep(0.0, 38.0, sceneDist - t);
       d *= edgeSoft;
 
-      // 4-step sun-march for genuine Beer-Powder self-shadowing & silver lining
+      // 4-step sun-march for genuine Beer-Powder self-shadowing & golden silver-lining
       float sunOD = 0.0;
-      float sStep = isUpper ? 65.0 : 28.0;
+      float sStep = isUpper ? 62.0 : 28.0;
       for (int j = 1; j <= 4; j++) {
         vec3 sp = p + sunDir * (sStep * float(j));
         sunOD += (isUpper ? sampleUpperDeck(sp) : sampleCanyonRiver(sp)) * sStep;
       }
 
-      // Beer-Powder attenuation + dual-lobe HG silver lining
-      float beer = exp(-sunOD * 1.65);
-      float powder = 1.0 - 0.68 * exp(-sunOD * 2.8);
-      float multiScatter = exp(-sunOD * 0.32) * 0.28;
-      float lightEnergy = beer * powder * (0.42 + phase * 3.4) + multiScatter;
+      // Beer-Powder attenuation + dual-lobe HG golden silver lining
+      float beer = exp(-sunOD * 1.68);
+      float powder = 1.0 - 0.70 * exp(-sunOD * 2.9);
+      float multiScatter = exp(-sunOD * 0.30) * 0.30;
+      float lightEnergy = beer * powder * (0.44 + phase * 3.8) + multiScatter;
 
       float hNorm = isUpper
         ? clamp((p.y - 560.0) / 320.0, 0.0, 1.0)
         : clamp((p.y - 26.0) / 126.0, 0.0, 1.0);
-      vec3 amb = mix(ambientBot, ambientTop, hNorm) * (0.38 + 0.62 * beer);
+      vec3 amb = mix(ambientBot, ambientTop, hNorm) * (0.34 + 0.66 * beer);
 
       vec3 stepCol = sunColor * lightEnergy + amb;
 
-      // Distance aerial haze fade so far clouds dissolve smoothly into sky horizon
-      float distFade = exp(-t * (isUpper ? 0.00018 : 0.00042));
+      // Distance aerial haze fade so far clouds dissolve smoothly into backlit horizon
+      float distFade = exp(-t * (isUpper ? 0.00017 : 0.00038));
       float stepTrans = exp(-d * stepLen);
       vec3 integ = (stepCol - stepCol * stepTrans);
       accumLight += transmittance * integ * distFade;
@@ -573,17 +576,17 @@ void main() {
   bool upperFirst = (ro.y >= 360.0) || (upperHit.x < riverHit.x);
   if (upperFirst) {
     if (upperHit.y > upperHit.x) {
-      marchSlab(ro, rd, upperHit.x, upperHit.y, sceneDist, 18, true, sunDir, phase, jitter, accumLight, transmittance);
+      marchSlab(ro, rd, upperHit.x, upperHit.y, sceneDist, 20, true, sunDir, phase, jitter, accumLight, transmittance);
     }
     if (riverHit.y > riverHit.x) {
-      marchSlab(ro, rd, riverHit.x, riverHit.y, sceneDist, 12, false, sunDir, phase, jitter, accumLight, transmittance);
+      marchSlab(ro, rd, riverHit.x, riverHit.y, sceneDist, 14, false, sunDir, phase, jitter, accumLight, transmittance);
     }
   } else {
     if (riverHit.y > riverHit.x) {
-      marchSlab(ro, rd, riverHit.x, riverHit.y, sceneDist, 12, false, sunDir, phase, jitter, accumLight, transmittance);
+      marchSlab(ro, rd, riverHit.x, riverHit.y, sceneDist, 14, false, sunDir, phase, jitter, accumLight, transmittance);
     }
     if (upperHit.y > upperHit.x) {
-      marchSlab(ro, rd, upperHit.x, upperHit.y, sceneDist, 14, true, sunDir, phase, jitter, accumLight, transmittance);
+      marchSlab(ro, rd, upperHit.x, upperHit.y, sceneDist, 16, true, sunDir, phase, jitter, accumLight, transmittance);
     }
   }
 
@@ -591,7 +594,7 @@ void main() {
 }
 `;
 
-// Full-res premultiplied volumetric cloud composite pass
+// Full-res premultiplied volumetric cloud composite pass with depth-aware bilateral de-stipple
 const CLOUD_COMPOSITE_VERT = /* glsl */ `
 varying vec2 vUv;
 void main() {
@@ -605,22 +608,50 @@ precision highp float;
 
 uniform sampler2D tDiffuse;
 uniform sampler2D uCloudBuffer;
+uniform sampler2D uDepthTex;
+uniform vec2 uCloudTexel;
 varying vec2 vUv;
 
 void main() {
   vec4 sceneCol = texture2D(tDiffuse, vUv);
-  vec4 cloud = texture2D(uCloudBuffer, vUv);
+  float dCenter = texture2D(uDepthTex, vUv).r;
+  bool centerIsSky = dCenter > 0.9997;
+
+  // Tight 5-tap depth-preserving bilateral filter removes IGN raymarch stipple while keeping crisp cumulus edges!
+  vec4 c0 = texture2D(uCloudBuffer, vUv);
+  vec2 dTap = uCloudTexel * 0.72;
+  vec2 o1 = vec2( dTap.x,  dTap.y);
+  vec2 o2 = vec2(-dTap.x,  dTap.y);
+  vec2 o3 = vec2( dTap.x, -dTap.y);
+  vec2 o4 = vec2(-dTap.x, -dTap.y);
+
+  vec4 acc = c0 * 2.4;
+  float wSum = 2.4;
+
+  vec2 offs[4];
+  offs[0] = o1; offs[1] = o2; offs[2] = o3; offs[3] = o4;
+  for (int i = 0; i < 4; i++) {
+    vec2 suv = clamp(vUv + offs[i], 0.001, 0.999);
+    float dS = texture2D(uDepthTex, suv).r;
+    bool sIsSky = dS > 0.9997;
+    float w = (sIsSky == centerIsSky) ? 1.0 : 0.05;
+    acc += texture2D(uCloudBuffer, suv) * w;
+    wSum += w;
+  }
+
+  vec4 cloud = acc / wSum;
   vec3 blended = sceneCol.rgb * (1.0 - cloud.a) + cloud.rgb;
   gl_FragColor = vec4(blended, 1.0);
 }
 `;
 
 /**
- * EffectComposer Pass that raymarches volumetric clouds at 0.4x resolution using
- * readBuffer.depthTexture (zero depth-feedback loops!) and composites over readBuffer.
+ * EffectComposer Pass that raymarches volumetric clouds at 0.5x resolution using
+ * readBuffer.depthTexture (zero depth-feedback loops!) and composites over readBuffer
+ * with depth-aware bilateral filtering.
  */
 export class VolumetricCloudPass extends Pass {
-  constructor(camera, cloudNoiseTex, sunDir, width, height, scale = 0.4) {
+  constructor(camera, cloudNoiseTex, sunDir, width, height, scale = 0.5) {
     super();
     this.camera = camera;
     this.scale = scale;
@@ -662,6 +693,8 @@ export class VolumetricCloudPass extends Pass {
       uniforms: {
         tDiffuse: { value: null },
         uCloudBuffer: { value: this.cloudRT.texture },
+        uDepthTex: { value: null },
+        uCloudTexel: { value: new THREE.Vector2(1.0 / cw, 1.0 / ch) },
       },
       depthTest: false,
       depthWrite: false,
@@ -687,6 +720,7 @@ export class VolumetricCloudPass extends Pass {
     const cw = Math.max(1, Math.floor(width * this.scale));
     const ch = Math.max(1, Math.floor(height * this.scale));
     this.cloudRT.setSize(cw, ch);
+    this.compositeMat.uniforms.uCloudTexel.value.set(1.0 / cw, 1.0 / ch);
   }
 
   render(renderer, writeBuffer, readBuffer) {
@@ -696,12 +730,13 @@ export class VolumetricCloudPass extends Pass {
     this.raymarchMat.uniforms.uCamMatrixWorld.value.copy(this.camera.matrixWorld);
     this.raymarchMat.uniforms.uCameraPos.value.copy(this.camera.position);
 
-    // Step 1: Raymarch volumetric clouds at 0.4x resolution into cloudRT
+    // Step 1: Raymarch volumetric clouds at 0.5x resolution into cloudRT
     renderer.setRenderTarget(this.cloudRT);
     this.raymarchQuad.render(renderer);
 
-    // Step 2: Composite cloudRT onto full-res scene into writeBuffer
+    // Step 2: Depth-aware bilateral composite cloudRT onto full-res scene into writeBuffer
     this.compositeMat.uniforms.tDiffuse.value = readBuffer.texture;
+    this.compositeMat.uniforms.uDepthTex.value = this.lastDepthTexture;
     if (this.renderToScreen) {
       renderer.setRenderTarget(null);
     } else {

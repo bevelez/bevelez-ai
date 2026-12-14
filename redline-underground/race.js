@@ -70,11 +70,21 @@ export function createStreetRace(scene, road, audio, callbacks = {}, giRuntime =
       spec,
       visual,
       isPlayer: spec.isPlayer,
-      // Curvilinear track state
+      // Curvilinear track state & 2nd-order bicycle/drift vehicle dynamics
       dist: track.wrapDist(track.startDist - 12 - idx * 9.5),
       lateral: (idx % 2 === 0 ? -3.4 : 3.4),
       headingOffset: 0,
+      yawRate: 0,
       slipAngle: 0,
+      slipVel: 0,
+      latAccel: 0,
+      rollAngle: 0,
+      rollVel: 0,
+      pitchAngle: 0,
+      pitchVel: 0,
+      frontWheelSteer: 0,
+      brakeHeat: 0,
+      brakeSmoothed: 0,
       speed: 0,
       gear: 1,
       rpm: 1400,
@@ -92,9 +102,11 @@ export function createStreetRace(scene, road, audio, callbacks = {}, giRuntime =
       progressUnwrapped: 0,
       finished: false,
       finishTime: 0,
-      // AI parameters
+      // Smooth continuous racing-line AI parameters (zero random lane teleports!)
       aiBaseSpeed: 64.5 + idx * 1.45,
       aiTargetLane: (idx % 2 === 0 ? -3.6 : 3.6),
+      aiSmoothedLane: (idx % 2 === 0 ? -3.6 : 3.6),
+      aiPhase: idx * 1.73 + 0.4,
       aiLaneTimer: 1.5 + idx * 0.9,
       aiNitroTimer: 0,
       // Cached world transform
@@ -187,13 +199,15 @@ export function createStreetRace(scene, road, audio, callbacks = {}, giRuntime =
     r.worldRight.set(1, 0, 0).applyQuaternion(r.visual.root.quaternion).normalize();
     r.worldUp.copy(s.up);
 
-    // Velocity points along headingOffset (actual travel vector, distinct from drifted nose!)
+    // True 3D ground velocity vector (travel direction including subtle outer drift wash — distinct from drifted nose!)
     const cosH = Math.cos(r.headingOffset);
     const sinH = Math.sin(r.headingOffset);
+    const vLon = cosH * r.speed;
+    const vLat = sinH * r.speed - Math.sin(r.slipAngle) * Math.abs(r.speed) * 0.075;
     r.worldVel
       .copy(s.tangent)
-      .multiplyScalar(cosH * r.speed)
-      .addScaledVector(s.right, sinH * r.speed);
+      .multiplyScalar(vLon)
+      .addScaledVector(s.right, vLat);
   }
 
   function syncTrafficTransform(tc) {
@@ -219,26 +233,44 @@ export function createStreetRace(scene, road, audio, callbacks = {}, giRuntime =
     raceTime = 0;
     road.setCountdownState('idle');
 
-    // Start rolling down the bright neon Downtown Boulevard approaching Turn 1!
-    const baseDist = track.wrapDist(track.startDist - 55);
+    // Start rolling just behind the Start/Finish gantry down the volumetric-lit Downtown Boulevard toward Turn 1!
+    // Place all 3 rivals CLEANLY AHEAD of the hero car so the player chases glowing crimson taillights
+    // through the midnight rain canyon and ZERO rival car ever rear-ends the chase camera!
+    const baseDist = track.wrapDist(track.startDist - 24);
+    const attractOffsets = [0, 22, 42, 64]; // Player at +0m, Rivals staged +22m / +42m / +64m ahead!
+    const attractLanes = [-2.6, 3.2, -3.6, 2.8];
     racers.forEach((r, i) => {
-      r.dist = track.wrapDist(baseDist + (3 - i) * 14);
-      r.lateral = [-3.6, 3.2, -2.4, 4.2][i];
+      r.dist = track.wrapDist(baseDist + attractOffsets[i]);
+      r.lateral = attractLanes[i];
+      r.aiSmoothedLane = attractLanes[i];
       r.headingOffset = 0;
+      r.yawRate = 0;
       r.slipAngle = 0;
-      r.speed = 54 + i * 2.2; // ~125 MPH rolling start!
+      r.slipVel = 0;
+      r.latAccel = 0;
+      r.rollAngle = 0;
+      r.rollVel = 0;
+      r.pitchAngle = 0;
+      r.pitchVel = 0;
+      r.frontWheelSteer = 0;
+      r.brakeHeat = 0;
+      r.brakeSmoothed = 0;
+      r.steerSmoothed = 0;
+      r.speed = i === 0 ? 58.0 : 57.5 + i * 0.8; // ~130 MPH rolling midnight cruise!
       r.gear = 4;
-      r.rpm = 5600;
-      r.nitro = 82;
+      r.rpm = 5900;
+      r.nitro = 88;
       r.nitroActive = 0;
       r.lap = 1;
-      r.progressUnwrapped = 0;
+      r.progressUnwrapped = attractOffsets[i];
       r.finished = false;
+      r.visual.root.visible = true;
       syncRacerTransform(r);
     });
 
     traffic.forEach((tc, i) => {
-      tc.dist = track.wrapDist(track.startDist + 160 + (i / TRAFFIC_COUNT) * (track.totalLength - 220));
+      tc.dist = track.wrapDist(baseDist + 135 + (i / TRAFFIC_COUNT) * (track.totalLength - 240));
+      tc.visual.root.visible = true;
       syncTrafficTransform(tc);
     });
   }
@@ -280,8 +312,20 @@ export function createStreetRace(scene, road, audio, callbacks = {}, giRuntime =
       const g = gridOffsets[i];
       r.dist = track.wrapDist(track.startDist - g.back);
       r.lateral = g.lat;
+      r.aiSmoothedLane = g.lat;
       r.headingOffset = 0;
+      r.yawRate = 0;
       r.slipAngle = 0;
+      r.slipVel = 0;
+      r.latAccel = 0;
+      r.rollAngle = 0;
+      r.rollVel = 0;
+      r.pitchAngle = 0;
+      r.pitchVel = 0;
+      r.frontWheelSteer = 0;
+      r.brakeHeat = 0;
+      r.brakeSmoothed = 0;
+      r.steerSmoothed = 0;
       r.speed = 0;
       r.gear = 1;
       r.rpm = 1600;
@@ -309,94 +353,139 @@ export function createStreetRace(scene, road, audio, callbacks = {}, giRuntime =
     road.setCountdownState('3');
   }
 
-  // --- Compute AI Driving Controls (used by Rivals & Attract-Mode Player Autopilot) ---
-  const _lookSample = {};
+  // --- Continuous Racing-Line & Smooth Apex-Carving AI Controls (Zero lane snaps or zigzags!) ---
+  const _lookNear = {};
+  const _lookMid = {};
+  const _lookFar = {};
+  const BASE_CRUISE_LANES = [-1.8, 3.0, -3.4, 2.4];
+
   function computeAIControls(r, dt, isAttractPlayer = false) {
-    // Look ahead 42m and 82m for corner anticipation
+    // Multi-horizon track curvature lookahead for smooth outside-in-outside apex anticipation
     const sNow = track.sampleAtDist(r.dist, r.sample);
-    const sAhead1 = track.sampleAtDist(r.dist + 42, _lookSample);
+    const sNear = track.sampleAtDist(r.dist + 26, _lookNear);
+    const sMid = track.sampleAtDist(r.dist + 56, _lookMid);
+    const sFar = track.sampleAtDist(r.dist + 92, _lookFar);
+
     const curvNow = sNow.curvature;
-    const curvAhead = sAhead1.curvature;
-    const maxAbsCurv = Math.max(Math.abs(curvNow), Math.abs(curvAhead));
+    const curvNear = sNear.curvature;
+    const curvMid = sMid.curvature;
+    const curvFar = sFar.curvature;
+    const curvBlend = curvNow * 0.45 + curvNear * 0.35 + curvMid * 0.20;
+    const absCurvBlend = Math.abs(curvBlend);
+    const maxAbsCurv = Math.max(Math.abs(curvNow), Math.abs(curvNear), Math.abs(curvMid));
 
-    // Periodic lane preference variation + corner apex hugging
-    r.aiLaneTimer -= dt;
-    if (r.aiLaneTimer <= 0) {
-      r.aiLaneTimer = 2.0 + Math.random() * 2.8;
-      r.aiTargetLane = (Math.random() - 0.5) * 10.5;
-    }
+    // Smooth continuous racing line (gentle cruise wave on straights -> outside setup -> inside apex -> smooth exit!)
+    const baseLane = BASE_CRUISE_LANES[r.idx] ?? 0;
+    const cruiseLane = baseLane + Math.sin(r.dist * 0.0052 + r.aiPhase) * 1.15;
 
-    // Hug inside apex on sharp corners!
-    let desiredLane = r.aiTargetLane;
-    if (maxAbsCurv > 0.0045) {
-      desiredLane = Math.sign(curvAhead || curvNow) * (track.halfWidth - 4.2);
-    }
+    // Outside turn-in setup just before major bends
+    const setupFactor = THREE.MathUtils.smoothstep(Math.abs(curvFar), 0.0042, 0.0085) *
+      (1.0 - THREE.MathUtils.smoothstep(Math.abs(curvNow), 0.0022, 0.0052));
+    const setupLane = -Math.sign(curvFar || 1) * (track.halfWidth - 4.4);
 
-    // Dodge upcoming civilian traffic smoothly!
+    // Inside apex hug proportional to smooth corner curvature
+    const apexFactor = THREE.MathUtils.smoothstep(absCurvBlend, 0.0020, 0.0068);
+    const apexLane = Math.sign(curvBlend || curvNear || 1) * (track.halfWidth - 4.1);
+
+    let desiredLane = THREE.MathUtils.lerp(cruiseLane, setupLane, setupFactor * 0.65);
+    desiredLane = THREE.MathUtils.lerp(desiredLane, apexLane, apexFactor * 0.86);
+
+    // Smooth repulsive deflection around upcoming civilian traffic (no sudden step jumps!)
+    let hasObstacle = false;
     for (let i = 0; i < traffic.length; i++) {
       const tc = traffic[i];
       let dAhead = tc.dist - r.dist;
       if (dAhead < -track.totalLength * 0.5) dAhead += track.totalLength;
       if (dAhead > track.totalLength * 0.5) dAhead -= track.totalLength;
-      if (dAhead > 4 && dAhead < 56) {
+      if (dAhead > 4 && dAhead < 68) {
         const latDiff = desiredLane - tc.lateral;
-        if (Math.abs(latDiff) < 3.4) {
-          desiredLane = tc.lateral > 0 ? Math.max(-track.halfWidth + 2.6, tc.lateral - 4.6) : Math.min(track.halfWidth - 2.6, tc.lateral + 4.6);
+        if (Math.abs(latDiff) < 3.8) {
+          hasObstacle = true;
+          const prox = THREE.MathUtils.smoothstep(dAhead, 68, 16);
+          const passTarget = tc.lateral > 0
+            ? Math.max(-track.halfWidth + 2.7, tc.lateral - 4.6)
+            : Math.min(track.halfWidth - 2.7, tc.lateral + 4.6);
+          desiredLane = THREE.MathUtils.lerp(desiredLane, passTarget, prox);
         }
       }
     }
 
-    // Avoid side-swiping fellow racers
+    // Gentle side-by-side spacing from fellow racers
     for (let i = 0; i < racers.length; i++) {
       const other = racers[i];
       if (other === r) continue;
       let dAhead = other.dist - r.dist;
       if (dAhead < -track.totalLength * 0.5) dAhead += track.totalLength;
       if (dAhead > track.totalLength * 0.5) dAhead -= track.totalLength;
-      if (Math.abs(dAhead) < 14 && Math.abs(r.lateral - other.lateral) < 2.9) {
-        desiredLane += r.lateral >= other.lateral ? 2.4 : -2.4;
+      if (Math.abs(dAhead) < 16 && Math.abs(r.lateral - other.lateral) < 3.2) {
+        const pushDir = r.lateral >= other.lateral ? 1 : -1;
+        desiredLane += pushDir * (3.2 - Math.abs(r.lateral - other.lateral)) * 0.72;
       }
     }
 
-    desiredLane = THREE.MathUtils.clamp(desiredLane, -track.halfWidth + 2.4, track.halfWidth - 2.4);
+    desiredLane = THREE.MathUtils.clamp(desiredLane, -track.halfWidth + 2.5, track.halfWidth - 2.5);
 
-    // Steering PD controller toward desired lane + curve tangent
-    const latErr = desiredLane - r.lateral;
-    const targetHeading = THREE.MathUtils.clamp(latErr * 0.068, -0.36, 0.36);
+    // Critically smoothed target lane so AI glides smoothly across the asphalt without snapping
+    const laneFilterRate = hasObstacle ? 3.6 : 2.1;
+    r.aiSmoothedLane = THREE.MathUtils.lerp(r.aiSmoothedLane, desiredLane, 1 - Math.exp(-dt * laneFilterRate));
+
+    // Analytical bicycle-model curvature feedforward + drift-wash compensation + smooth lateral PD controller
+    const latErr = r.aiSmoothedLane - r.lateral;
+    const driftWashComp = Math.sin(r.slipAngle) * 0.068;
+    const targetHeading = THREE.MathUtils.clamp(latErr * 0.056 + driftWashComp, -0.30, 0.30);
     const headErr = targetHeading - r.headingOffset;
-    const steer = THREE.MathUtils.clamp(headErr * 2.9 + curvNow * 42.0, -1, 1);
+    const speedForFF = Math.max(22.0, r.speed);
+    const highSpdDampEst = 1.0 - THREE.MathUtils.smoothstep(speedForFF, 48.0, 96.0) * 0.28;
+    const yawAuth = Math.max(0.75, 1.44 * highSpdDampEst);
+    const curvFF = ((curvNow * 0.72 + curvNear * 0.28) * speedForFF) / yawAuth;
+    const steer = THREE.MathUtils.clamp(curvFF + headErr * 2.05, -1, 1);
 
-    // Fair competitive rubber-banding for rivals during active race
-    let targetSpeed = isAttractPlayer ? 67.5 : r.aiBaseSpeed;
-    if (!isAttractPlayer && mode === 'racing') {
-      const gap = player.progressUnwrapped - r.progressUnwrapped; // positive = player is ahead
-      // Smooth rubber-band: catch up moderately if far behind, ease slightly if way ahead
+    // Fair competitive rubber-banding during active race + cinematic forward pack pacing in attract mode!
+    let targetSpeed = isAttractPlayer ? 63.5 : r.aiBaseSpeed;
+    if (!isAttractPlayer && (mode === 'attract' || mode === 'finished')) {
+      // Keep rivals smoothly racing in a dramatic cinematic pack +18m..+66m AHEAD of the hero car
+      let dAhead = r.dist - player.dist;
+      if (dAhead < -track.totalLength * 0.5) dAhead += track.totalLength;
+      if (dAhead > track.totalLength * 0.5) dAhead -= track.totalLength;
+      const desiredLead = 18.0 + r.idx * 15.0; // rival-1: +33m, rival-2: +48m, rival-3: +63m
+      const paceAdjust = THREE.MathUtils.clamp((desiredLead - dAhead) * 0.55, -7.5, 12.5);
+      targetSpeed = Math.max(46.0, player.speed + paceAdjust);
+    } else if (!isAttractPlayer && mode === 'racing') {
+      const gap = player.progressUnwrapped - r.progressUnwrapped;
       const rubber = THREE.MathUtils.clamp(gap * 0.055, -7.0, 9.5);
       targetSpeed += rubber;
     }
 
-    // Slow smoothly for sharp hairpins so AI carves clean drifts!
-    if (maxAbsCurv > 0.0055) {
-      targetSpeed = Math.min(targetSpeed, 46.0 + (0.011 - Math.min(0.011, maxAbsCurv)) * 2200);
+    // Smooth realistic cornering speed curve (fast enough to build graceful 12-20 deg wet-asphalt drifts!)
+    if (maxAbsCurv > 0.0046) {
+      const cornerCap = 46.5 + (0.0108 - Math.min(0.0108, maxAbsCurv)) * 2450;
+      targetSpeed = Math.min(targetSpeed, cornerCap);
     }
 
-    const throttle = r.speed < targetSpeed ? 1.0 : 0.15;
-    const brake = r.speed > targetSpeed + 9.0 ? 0.85 : 0.0;
-    const handbrake = maxAbsCurv > 0.0068 && r.speed > 44 && Math.abs(steer) > 0.45;
+    // Smooth analog throttle & corner-entry trail-braking (zero abrupt on/off jerks!)
+    const speedErr = targetSpeed - r.speed;
+    const throttle = THREE.MathUtils.clamp(0.35 + speedErr * 0.14, 0.08, 1.0);
+    const brake = THREE.MathUtils.clamp((-speedErr - 3.5) / 11.0, 0.0, 0.85);
+    // Gentle progressive drift assist strictly in deep corners (natural wet-road lateral G does most of the work!)
+    const handbrake = maxAbsCurv > 0.0074 && r.speed > 44 && absCurvBlend > 0.0052;
 
-    // Opportunistic straightaway N2O bursts!
+    // Choreographed smooth N2O surge in attract mode (showcases twin electric-blue/violet plumes cleanly!)
     let nitro = false;
-    if (r.aiNitroTimer > 0) {
+    if (isAttractPlayer) {
+      r.nitro = Math.max(r.nitro, 68);
+      const cycle = (r._attractTime || 0) % 5.8;
+      nitro = cycle > 1.15 && cycle < 3.65 && maxAbsCurv < 0.0058;
+    } else if (r.aiNitroTimer > 0) {
       r.aiNitroTimer -= dt;
-      nitro = r.nitro > 8 && maxAbsCurv < 0.005;
-    } else if (maxAbsCurv < 0.0028 && r.speed > 42 && r.nitro > 45 && Math.random() < dt * (isAttractPlayer ? 0.55 : 0.32)) {
+      nitro = r.nitro > 8 && maxAbsCurv < 0.0048;
+    } else if (mode === 'racing' && maxAbsCurv < 0.0028 && r.speed > 42 && r.nitro > 45 && Math.random() < dt * 0.32) {
       r.aiNitroTimer = 1.6 + Math.random() * 1.4;
     }
 
-    return { throttle, brake, steer, handbrake, nitro };
+    return { throttle, brake, steer, handbrake, nitro, isAI: true };
   }
 
-  // --- Core Physics Step for Any Widebody Racer ---
+  // --- Core Physics Step: Bicycle-Model + 2nd-Order Spring-Damper Slip-Angle Drift & Suspension Dynamics ---
   function stepRacerPhysics(r, ctrl, dt, time) {
     const s = track.sampleAtDist(r.dist, r.sample);
     const prevGear = r.gear;
@@ -406,19 +495,17 @@ export function createStreetRace(scene, road, audio, callbacks = {}, giRuntime =
     const wantsNitro = ctrl.nitro && r.nitro > 1.5 && ctrl.throttle > 0.15 && mode !== 'countdown';
     if (wantsNitro) {
       r.nitro = Math.max(0, r.nitro - dt * 23.5);
-      r.nitroActive = THREE.MathUtils.lerp(r.nitroActive, 1.0, Math.min(1, dt * 10));
+      r.nitroActive = THREE.MathUtils.lerp(r.nitroActive, 1.0, 1 - Math.exp(-dt * 9.5));
     } else {
-      // Gentle clean-speed passive trickle so Nitrous never permanently runs dry
       const regen = r.speed > 35 && !r.drifting ? dt * 2.1 : dt * 0.8;
       r.nitro = Math.min(100, r.nitro + regen);
-      r.nitroActive = THREE.MathUtils.lerp(r.nitroActive, 0.0, Math.min(1, dt * 8));
+      r.nitroActive = THREE.MathUtils.lerp(r.nitroActive, 0.0, 1 - Math.exp(-dt * 7.5));
     }
 
     // 2. Acceleration, Drag, Braking & Reverse
     const baseTopSpeed = r.isPlayer ? 80.5 : 79.0; // ~180 MPH normal
     const maxSpeed = baseTopSpeed + r.nitroActive * 18.5; // ~221 MPH on full N2O!
 
-    // Punchy low-end torque curve + N2O surge + subtle slipstream boost
     let slipBonus = 0;
     if (r.isPlayer && mode === 'racing') {
       for (let i = 1; i < racers.length; i++) {
@@ -442,14 +529,13 @@ export function createStreetRace(scene, road, audio, callbacks = {}, giRuntime =
     const engineAccel = (26.5 * (1.0 - speedRatio * 0.68) + r.nitroActive * 17.5 + slipBonus) * ctrl.throttle;
     const brakeDecel = ctrl.brake * (r.speed > 0.5 ? 46.0 : 12.0);
     const aeroDrag = 0.0029 * r.speed * Math.abs(r.speed) + 1.45;
-    const driftDrag = r.drifting ? Math.abs(r.slipAngle) * 8.5 : 0;
+    const driftDrag = Math.abs(r.slipAngle) * 7.2 * Math.min(1, Math.abs(r.speed) / 30);
 
     if (mode === 'countdown') {
-      // Allow turbo engine revving on the starting grid!
       r.speed = 0;
       const targetRpm = 1450 + ctrl.throttle * 5900 + Math.sin(time * 32) * ctrl.throttle * 260;
-      r.rpm = THREE.MathUtils.lerp(r.rpm, targetRpm, Math.min(1, dt * 11));
-      r.turboBoost = THREE.MathUtils.lerp(r.turboBoost, ctrl.throttle * 0.85, Math.min(1, dt * 6));
+      r.rpm = THREE.MathUtils.lerp(r.rpm, targetRpm, 1 - Math.exp(-dt * 11));
+      r.turboBoost = THREE.MathUtils.lerp(r.turboBoost, ctrl.throttle * 0.85, 1 - Math.exp(-dt * 6));
       if (r.isPlayer && r.prevThrottle > 0.6 && ctrl.throttle < 0.2 && r.turboBoost > 0.4) {
         audio.triggerTurboBOV(r.turboBoost);
         r.backfireTimer = 0.22;
@@ -459,11 +545,10 @@ export function createStreetRace(scene, road, audio, callbacks = {}, giRuntime =
     }
 
     let accel = engineAccel - aeroDrag - driftDrag;
-    if (ctrl.brake > 0.05) {
+    if (ctrl.brake > 0.04) {
       if (r.speed > 1.2) {
         accel -= brakeDecel;
       } else {
-        // Gentle reverse gear if holding S/Down while stopped
         accel = -14.0 * ctrl.brake;
       }
     }
@@ -472,47 +557,79 @@ export function createStreetRace(scene, road, audio, callbacks = {}, giRuntime =
     if (Math.abs(r.speed) < 0.25 && ctrl.throttle < 0.05 && ctrl.brake < 0.05) {
       r.speed = 0;
     }
-    r.braking = ctrl.brake > 0.2 && r.speed > 2.0;
+    const rawBrake = ctrl.brake > 0.08 && r.speed > 2.0 ? ctrl.brake : 0.0;
+    r.brakeSmoothed = THREE.MathUtils.lerp(r.brakeSmoothed, rawBrake, 1 - Math.exp(-dt * 14));
+    r.braking = r.brakeSmoothed > 0.16;
 
-    // 3. Steering & Glorious Controllable Handbrake Drift
-    r.steerSmoothed = THREE.MathUtils.lerp(r.steerSmoothed, ctrl.steer, Math.min(1, dt * 12));
+    // 3. Realistic Bicycle-Model Steering + 2nd-Order Spring-Damper Slip-Angle Drift Dynamics!
+    const steerRackRate = ctrl.isAI ? 6.8 : 9.2;
+    r.steerSmoothed = THREE.MathUtils.lerp(r.steerSmoothed, ctrl.steer, 1 - Math.exp(-dt * steerRackRate));
     const absSpd = Math.abs(r.speed);
     const speedAuthority = THREE.MathUtils.smoothstep(absSpd, 0.5, 14.0);
-    const highSpeedDamp = 1.0 - THREE.MathUtils.smoothstep(absSpd, 48.0, 96.0) * 0.32;
-
-    const wantsDrift = (ctrl.handbrake && absSpd > 16.0 && Math.abs(r.steerSmoothed) > 0.14) ||
-      (r.drifting && absSpd > 15.0 && Math.abs(r.steerSmoothed) > 0.22 && Math.abs(r.slipAngle) > 0.16);
-    r.drifting = wantsDrift;
-
-    const driftBonusYaw = r.drifting ? 1.38 : 1.0;
+    const highSpeedDamp = 1.0 - THREE.MathUtils.smoothstep(absSpd, 48.0, 96.0) * 0.28;
     const steerSign = r.speed >= -0.1 ? 1 : -1;
-    const yawRate = r.steerSmoothed * steerSign * 1.48 * speedAuthority * highSpeedDamp * driftBonusYaw;
 
-    // Smooth drift tail-out slip angle (authentic NFS Underground powerslide!)
-    const targetSlip = r.drifting
-      ? THREE.MathUtils.clamp(r.steerSmoothed * 0.54 + Math.sign(r.steerSmoothed) * 0.10, -0.60, 0.60)
-      : THREE.MathUtils.clamp(r.steerSmoothed * Math.min(1, absSpd / 65) * 0.095, -0.14, 0.14);
-    r.slipAngle = THREE.MathUtils.lerp(r.slipAngle, targetSlip, Math.min(1, dt * (r.drifting ? 6.8 : 8.5)));
+    // Path yaw rate with smooth chassis rotational inertia
+    const driftYawAuthority = 1.0 + Math.min(0.28, Math.abs(r.slipAngle) * 0.85) + (ctrl.handbrake ? 0.14 : 0.0);
+    const targetYawRate = r.steerSmoothed * steerSign * 1.44 * speedAuthority * highSpeedDamp * driftYawAuthority;
+    r.yawRate = THREE.MathUtils.lerp(r.yawRate, targetYawRate, 1 - Math.exp(-dt * 9.5));
 
-    // Exact curvilinear kinematics along banked/curved 3D spline!
+    // Exact curvilinear kinematics along banked/curved 3D spline
     const vAlong = r.speed * Math.cos(r.headingOffset);
     const curveScale = Math.max(0.45, 1.0 - r.lateral * s.curvature);
     const ds = (vAlong / curveScale) * dt;
 
-    // World-inertia heading update relative to curving road tangent
-    r.headingOffset += (yawRate - s.curvature * (vAlong / curveScale)) * dt;
+    // True centripetal lateral acceleration a_lat = v * omega_world (combines steering yaw rate + track curvature centripetal load
+    // so sweeping bends hold butter-smooth continuous drift G-load all the way through the apex with ZERO mid-corner dip!)
+    const curveOmega = s.curvature * (vAlong / curveScale);
+    const effOmega = ctrl.isAI
+      ? (r.yawRate * 0.45 + curveOmega * 0.55)
+      : (r.yawRate * 0.78 + curveOmega * 0.22);
+    const rawLatAccel = THREE.MathUtils.clamp(r.speed * effOmega, -28.0, 28.0);
+    r.latAccel = THREE.MathUtils.lerp(r.latAccel, rawLatAccel, 1 - Math.exp(-dt * 6.5));
+
+    // Natural wet-asphalt Pacejka-inspired rear tire slip breakaway + handbrake initiation (ZERO binary snaps!)
+    const absLat = Math.abs(r.latAccel);
+    const effectiveGrip = ctrl.handbrake
+      ? 4.0
+      : (9.4 - ctrl.throttle * 1.4 - r.brakeSmoothed * 1.1);
+    const latOverload = Math.max(0.0, absLat - effectiveGrip);
+
+    // Smooth saturating rear-end slip angle: ~4-9 deg on sweepers, ~14-20 deg held cleanly through Chinatown & Hairpins!
+    const naturalSlipMag = 0.345 * Math.tanh(latOverload / 11.8);
+    const handbrakeBonus = (ctrl.handbrake && absSpd > 16.0)
+      ? Math.min(0.18, Math.abs(r.steerSmoothed) * 0.22)
+      : 0.0;
+    const slipDir = absLat > 1.2 ? Math.sign(r.latAccel) : Math.sign(r.steerSmoothed);
+    const targetSlip = THREE.MathUtils.clamp(
+      slipDir * Math.min(0.37, naturalSlipMag + handbrakeBonus) * speedAuthority,
+      -0.37,
+      0.37
+    );
+
+    // Second-order spring-damper integration for rear slip angle (weighty, C1-smooth build, hold & exit!)
+    const omegaSlip = ctrl.handbrake ? 5.0 : 4.6;
+    const zetaSlip = 0.86;
+    const slipAcc = omegaSlip * omegaSlip * (targetSlip - r.slipAngle) - 2.0 * zetaSlip * omegaSlip * r.slipVel;
+    r.slipVel += slipAcc * dt;
+    r.slipAngle = THREE.MathUtils.clamp(r.slipAngle + r.slipVel * dt, -0.40, 0.40);
+
+    r.drifting = Math.abs(r.slipAngle) > 0.115 && absSpd > 16.0;
+
+    // World-inertia velocity heading update relative to curving road tangent
+    r.headingOffset += (r.yawRate - s.curvature * (vAlong / curveScale)) * dt;
     // Gentle self-aligning stability so players never frustratingly spin 180 backwards
-    const alignRate = r.drifting ? 0.55 : 1.75;
+    const alignRate = r.drifting ? 0.52 : 1.75;
     r.headingOffset *= Math.max(0, 1.0 - alignRate * dt * (1.0 - Math.abs(r.steerSmoothed) * 0.55));
-    r.headingOffset = THREE.MathUtils.clamp(r.headingOffset, -0.82, 0.82);
+    r.headingOffset = THREE.MathUtils.clamp(r.headingOffset, -0.78, 0.78);
 
     // Advance longitudinal & lateral coordinates
     const prevDist = r.dist;
     r.dist = track.wrapDist(r.dist + ds);
     r.progressUnwrapped += ds;
 
-    // Lateral velocity + subtle drift outer slide push
-    const latStep = (r.speed * Math.sin(r.headingOffset) - Math.sin(r.slipAngle) * absSpd * 0.16) * dt;
+    // Lateral velocity + subtle authentic outer drift wash
+    const latStep = (r.speed * Math.sin(r.headingOffset) - Math.sin(r.slipAngle) * absSpd * 0.075) * dt;
     r.lateral += latStep;
 
     // 4. Clean Guardrail Containment + Metallic Spark Shower!
@@ -521,12 +638,12 @@ export function createStreetRace(scene, road, audio, callbacks = {}, giRuntime =
     if (Math.abs(r.lateral) > maxLat) {
       const side = Math.sign(r.lateral);
       r.lateral = side * maxLat;
-      // Redirect nose smoothly along wall & scrub mild speed
       if (Math.sign(r.headingOffset) === side) {
         r.headingOffset *= -0.22;
       }
       r.speed *= 0.945;
       r.slipAngle *= 0.65;
+      r.slipVel *= 0.35;
 
       // Cancel active clean apex / drift on hard wall slam
       if (r.isPlayer && mode === 'racing') {
@@ -684,39 +801,87 @@ export function createStreetRace(scene, road, audio, callbacks = {}, giRuntime =
       }
     }
 
-    // 8. Sync 3D Transform, Body Roll/Pitch & Rear Tire Wet Drift Smoke
+    // 8. Sync 3D Transform, 2nd-Order Suspension Roll/Pitch, Front Counter-Steer, Brake Heat & Wet Drift Mist
     syncRacerTransform(r);
 
-    const accelG = (r.speed - prevSpeed) / Math.max(dt, 0.008);
-    const bodyPitch = THREE.MathUtils.clamp(-accelG * 0.0024 - r.nitroActive * 0.032, -0.055, 0.052);
-    const bodyRoll = THREE.MathUtils.clamp(-r.steerSmoothed * Math.min(1, absSpd / 55) * 0.068 - r.slipAngle * 0.08, -0.095, 0.095);
+    // Real front-wheel counter-steering:
+    // - On grip entry: front tires turn cleanly INTO the corner (+frontWheelSteer = right)
+    // - During drift: front tires sweep smoothly into OPPOSITE-LOCK counter-steer pointing down the travel arc!
+    const slipAbs = Math.abs(r.slipAngle);
+    const gripWheel = r.steerSmoothed * 0.36;
+    const counterWheel = THREE.MathUtils.clamp(-r.slipAngle * 1.18 + r.steerSmoothed * 0.08, -0.50, 0.50);
+    const counterBlend = THREE.MathUtils.smoothstep(slipAbs, 0.055, 0.185);
+    const targetFrontWheel = THREE.MathUtils.lerp(gripWheel, counterWheel, counterBlend);
+    r.frontWheelSteer = THREE.MathUtils.lerp(r.frontWheelSteer, targetFrontWheel, 1 - Math.exp(-dt * 11.5));
+
+    // Real 2nd-order damped suspension body roll (leans OUTWARD onto outside tires: right turn -> +Z drops left side!)
+    const targetRoll = THREE.MathUtils.clamp(
+      (r.latAccel / 22.0) * 0.068 + r.slipAngle * 0.042,
+      -0.078,
+      0.078
+    );
+    const omegaR = 10.2;
+    const zetaR = 0.68;
+    const rollAcc = omegaR * omegaR * (targetRoll - r.rollAngle) - 2.0 * zetaR * omegaR * r.rollVel;
+    r.rollVel += rollAcc * dt;
+    r.rollAngle = THREE.MathUtils.clamp(r.rollAngle + r.rollVel * dt, -0.084, 0.084);
+
+    // Real 2nd-order damped suspension pitch (+X = rear squats & nose lifts under accel/N2O; -X = nose dives under braking!)
+    const accelG = THREE.MathUtils.clamp((r.speed - prevSpeed) / Math.max(dt, 0.008), -32, 32);
+    const targetPitch = THREE.MathUtils.clamp(
+      accelG * 0.0014 + r.nitroActive * 0.025 - r.brakeSmoothed * 0.026,
+      -0.042,
+      0.038
+    );
+    const omegaP = 11.0;
+    const zetaP = 0.72;
+    const pitchAcc = omegaP * omegaP * (targetPitch - r.pitchAngle) - 2.0 * zetaP * omegaP * r.pitchVel;
+    r.pitchVel += pitchAcc * dt;
+    r.pitchAngle = THREE.MathUtils.clamp(r.pitchAngle + r.pitchVel * dt, -0.046, 0.042);
+
+    // Subtle suspension vertical shock compression under corner G-load & boost squat
+    const bodyHeave = -Math.abs(r.rollAngle) * 0.22 - Math.max(0, r.pitchAngle) * 0.16;
+
+    // Brake rotor heat builds under high-speed braking & hard corner drift, cools naturally
+    const heatInput = (r.brakeSmoothed * 1.15 + (slipAbs > 0.15 ? 0.32 : 0.0)) * Math.min(1, absSpd / 32);
+    r.brakeHeat = THREE.MathUtils.lerp(r.brakeHeat, Math.min(1, heatInput), 1 - Math.exp(-dt * (heatInput > r.brakeHeat ? 4.2 : 1.1)));
 
     r.visual.updateVisuals(dt, time, {
       speed: r.speed,
-      steerAngle: -r.steerSmoothed * 0.42,
-      brake: r.braking,
+      steerAngle: -r.frontWheelSteer, // +frontWheelSteer (right) -> -Y rotation; counter-steer left -> +Y rotation!
+      brake: r.brakeSmoothed,
+      brakeHeat: r.brakeHeat,
       nitro: r.nitroActive,
       backfire: Math.min(1, r.backfireTimer * 5.0),
-      roll: bodyRoll,
-      pitch: bodyPitch
+      roll: r.rollAngle,
+      pitch: r.pitchAngle,
+      heave: bodyHeave
     });
 
-    // Emit wet tire drift smoke & high-speed rain rooster-tail spray from rear tires!
-    const slipAbs = Math.abs(r.slipAngle);
-    if ((slipAbs > 0.16 && absSpd > 16) || (absSpd > 48 && !r.inTunnel && Math.random() < 0.35)) {
+    // Grounded rear-tire wet-asphalt drift mist & rain spray emitted cleanly from exact rear contact patches!
+    const metrics = r.visual.getMetrics ? r.visual.getMetrics() : { rearAxleZ: 1.20, rearTrackHalf: 0.72 };
+    const isDriftMist = slipAbs > 0.105 && absSpd > 16;
+    if (isDriftMist || (absSpd > 48 && !r.inTunnel && Math.random() < 0.35)) {
       const ug = r.visual.getUnderglowData();
-      const isDriftSmoke = slipAbs > 0.16 && absSpd > 16;
-      const count = isDriftSmoke ? 2 : 1;
+      const slipNorm = THREE.MathUtils.clamp((slipAbs - 0.10) / 0.22, 0, 1);
+      const count = isDriftMist ? 4 : 1;
       for (let t = 0; t < count; t++) {
-        const side = t === 0 ? -0.95 : 0.95;
+        const isLeft = count > 1 ? (t % 2 === 0) : (Math.random() < 0.5);
+        const side = (isLeft ? -1 : 1) * metrics.rearTrackHalf;
+        const jitterAlong = isDriftMist ? (Math.random() - 0.5) * 0.38 : 0;
         _tmpVec.copy(r.worldPos)
-          .addScaledVector(r.worldForward, -1.35)
-          .addScaledVector(r.worldRight, side)
-          .addScaledVector(r.worldUp, 0.14);
-        _tmpVel.copy(r.worldVel).multiplyScalar(0.22)
-          .addScaledVector(r.worldUp, isDriftSmoke ? 1.3 : 0.9)
-          .addScaledVector(r.worldRight, (Math.random() - 0.5) * 1.8);
-        fx.spawnSmoke(_tmpVec, _tmpVel, isDriftSmoke ? 1.15 : 0.65, ug.intensity > 0 ? ug.color : null);
+          .addScaledVector(r.worldForward, -metrics.rearAxleZ + jitterAlong)
+          .addScaledVector(r.worldRight, side + (Math.random() - 0.5) * 0.14)
+          .addScaledVector(r.worldUp, 0.10 + Math.random() * 0.08);
+        _tmpVel.copy(r.worldVel).multiplyScalar(0.28)
+          .addScaledVector(r.worldUp, isDriftMist ? (0.85 + slipNorm * 0.70) : 0.75)
+          .addScaledVector(r.worldRight, -Math.sin(r.slipAngle) * 2.8 + (Math.random() - 0.5) * 1.2);
+        fx.spawnSmoke(
+          _tmpVec,
+          _tmpVel,
+          isDriftMist ? (1.35 + slipNorm * 0.75) : 0.65,
+          ug.intensity > 0 ? ug.color : null
+        );
       }
     }
   }
@@ -877,6 +1042,7 @@ export function createStreetRace(scene, road, audio, callbacks = {}, giRuntime =
     // Update All 4 Widebody Racers
     for (let i = 0; i < racers.length; i++) {
       const r = racers[i];
+      r._attractTime = time;
       let ctrl;
       if (r.isPlayer) {
         if (mode === 'attract' || mode === 'finished') {
@@ -909,22 +1075,27 @@ export function createStreetRace(scene, road, audio, callbacks = {}, giRuntime =
     // Pack real-time ground underglow pools, taillight puddle streaks & chassis contact AO for Wet Asphalt!
     for (let i = 0; i < racers.length; i++) {
       const r = racers[i];
+      const vis = r.visual.root.visible !== false;
       const ug = r.visual.getUnderglowData();
       const pkt = underglowPacket[i];
       pkt.pos.copy(r.worldPos);
       pkt.color.copy(ug.color);
-      pkt.radius = r.isPlayer ? 2.35 : 2.05;
-      pkt.intensity = ug.intensity * 0.86;
+      pkt.radius = r.isPlayer ? 2.15 : 1.85;
+      pkt.intensity = vis ? ug.intensity * 0.72 : 0.0;
 
       // Tail reflection emitter behind each coupe (+Z rear bumper -> -worldForward)
       const tp = taillightPacket[i];
       tp.pos.copy(r.worldPos).addScaledVector(r.worldForward, -2.25);
       tp.dir.copy(r.worldForward);
-      tp.intensity = r.braking ? 1.55 : 0.95;
+      tp.intensity = vis ? (r.braking ? 1.65 : 1.08) : 0.0;
 
       // Grounded chassis + 4-tire contact shadow packet
       const cp = carContactPacket[i];
-      cp.pos.copy(r.worldPos);
+      if (vis) {
+        cp.pos.copy(r.worldPos);
+      } else {
+        cp.pos.set(0, -100, 0);
+      }
       cp.forward.copy(r.worldForward);
       cp.right.copy(r.worldRight);
     }
@@ -973,6 +1144,55 @@ export function createStreetRace(scene, road, audio, callbacks = {}, giRuntime =
     };
   }
 
+  // --- Meridian-Drive-Style Near-Camera Separation & Cull Guard (ZERO car lens clipping!) ---
+  const _camDiff = new THREE.Vector3();
+  function enforceNearCameraGuard(camPos) {
+    const isAttract = mode === 'attract' || mode === 'finished';
+
+    // 1. Guard all 3 AI Rivals against ever intruding into the chase camera lens!
+    for (let i = 1; i < racers.length; i++) {
+      const r = racers[i];
+      let dLong = r.dist - player.dist;
+      if (dLong < -track.totalLength * 0.5) dLong += track.totalLength;
+      if (dLong > track.totalLength * 0.5) dLong -= track.totalLength;
+
+      if (isAttract && dLong < 7.0 && dLong > -32.0) {
+        // Relocate seamlessly far ahead in the midnight pack before it can enter the camera-to-player gap!
+        r.dist = track.wrapDist(player.dist + 52.0 + i * 16.0);
+        r.speed = Math.max(player.speed + 2.0, 58.0);
+        syncRacerTransform(r);
+      }
+
+      const distToCam = _camDiff.subVectors(r.worldPos, camPos).length();
+      const minCamClear = isAttract ? 10.5 : 4.2;
+      const hidden = distToCam < minCamClear;
+      r.visual.root.visible = !hidden;
+      if (hidden) {
+        underglowPacket[i].intensity = 0;
+        taillightPacket[i].intensity = 0;
+        carContactPacket[i].pos.set(0, -100, 0);
+      }
+    }
+
+    // 2. Guard all 8 Civilian Traffic Coupes (recycle cleanly ahead in attract mode, cull if brushing camera lens!)
+    for (let i = 0; i < traffic.length; i++) {
+      const tc = traffic[i];
+      let dLong = tc.dist - player.dist;
+      if (dLong < -track.totalLength * 0.5) dLong += track.totalLength;
+      if (dLong > track.totalLength * 0.5) dLong -= track.totalLength;
+
+      // Once traffic passes behind the player near the chase camera corridor, recycle smoothly far ahead!
+      if (isAttract && dLong < 2.5 && dLong > -28.0) {
+        tc.dist = track.wrapDist(player.dist + 145.0 + i * 24.0);
+        syncTrafficTransform(tc);
+      }
+
+      const distToCam = _camDiff.subVectors(tc.worldPos, camPos).length();
+      const minCamClear = isAttract ? 10.5 : 4.2;
+      tc.visual.root.visible = distToCam >= minCamClear;
+    }
+  }
+
   initAttractMode();
 
   return {
@@ -981,6 +1201,7 @@ export function createStreetRace(scene, road, audio, callbacks = {}, giRuntime =
     traffic,
     startRace,
     initAttractMode,
+    enforceNearCameraGuard,
     cycleUnderglow: () => {
       const preset = player.visual.cycleUnderglow();
       audio.triggerChime('rep');

@@ -133,11 +133,11 @@ scene.add(camera);
 const envRT = createAbyssalPMREM(renderer, 0x0e5c72);
 scene.environment = envRT.texture;
 
-// Subtle directional skylight + ambient for external probe, beacons & extraction bell PBR
-const sunLight = new THREE.DirectionalLight(0x6de8f5, 1.45);
-sunLight.position.set(12, 60, 14);
+// Balanced cool-daylight skylight + abyssal hemisphere fill so yellow-ochre hull, titanium & beacons gleam cleanly
+const sunLight = new THREE.DirectionalLight(0xc2eff6, 1.85);
+sunLight.position.set(14, 58, 18);
 scene.add(sunLight);
-const hemiLight = new THREE.HemisphereLight(0x2d859c, 0x040b12, 0.65);
+const hemiLight = new THREE.HemisphereLight(0x429eb8, 0x05101e, 0.85);
 scene.add(hemiLight);
 
 // World Subsystems
@@ -154,8 +154,8 @@ const floodCones = createFloodlightCones(subLightRig, {
   spread: 0.92,
   yOffset: -0.34,
   zOffset: -0.52,
-  length: 34.0,
-  tipRadius: 4.5,
+  length: 38.0,
+  tipRadius: 4.8,
 });
 
 const beacons = createSalvageBeacons(scene);
@@ -164,11 +164,11 @@ const buoys = createBreadcrumbBuoys(scene, 24);
 const leviathans = createLeviathans(scene);
 
 const post = createAbyssalComposer(renderer, scene, camera, {
-  bloomStrength: 0.22,
-  bloomRadius: 0.34,
-  bloomThreshold: 1.15,
-  glassDistort: 0.088,
-  condensation: 0.52,
+  bloomStrength: 0.30,
+  bloomRadius: 0.42,
+  bloomThreshold: 1.02,
+  glassDistort: 0.085,
+  condensation: 0.50,
 });
 
 const audio = createHadalAudio();
@@ -233,7 +233,7 @@ let damageFlash = 0.0;
 let screenShake = 0.0;
 let totalPings = 0;
 let hitsTaken = 0;
-let attractSonarTimer = 0.65;
+let attractSonarTimer = 0.15;
 let scrapeCooldown = 0.0;
 
 let toastTimeout = null;
@@ -307,8 +307,8 @@ function setCameraMode(mode) {
   } else {
     floodCones.setEmitterOffsets(0.54, 0.56, -1.32);
   }
-  post.opticsPass.uniforms.uGlassDistort.value = isCockpit ? 0.088 : 0.022;
-  post.opticsPass.uniforms.uCondensation.value = isCockpit ? 0.52 : 0.12;
+  post.opticsPass.uniforms.uGlassDistort.value = isCockpit ? 0.085 : 0.0;
+  post.opticsPass.uniforms.uCondensation.value = isCockpit ? 0.50 : 0.0;
   if (reticleEl) reticleEl.style.opacity = isCockpit ? '1' : '0.45';
   syncToolbarLabels();
 }
@@ -761,22 +761,22 @@ function animate(now) {
   let threatLevel = 0;
 
   if (gameState === 'attract') {
-    // Live Frame-0 cinematic hover inside the open sunlit cathedral chasm looking down into the gyroid abyss!
+    // Live Frame-0 cinematic hover inside the open sunlit cathedral chasm looking deep into the sculpted gyroid abyss!
     subPos.set(
-      Math.sin(elapsed * 0.22) * 1.8,
-      10.8 - Math.sin(elapsed * 0.16) * 2.2,
-      3.8 - Math.cos(elapsed * 0.18) * 1.6
+      -1.5 + Math.sin(elapsed * 0.19) * 1.1,
+      10.1 - Math.sin(elapsed * 0.15) * 1.35,
+      4.1 - Math.cos(elapsed * 0.17) * 1.05
     );
-    subYaw = 0.42 + Math.sin(elapsed * 0.19) * 0.18;
-    subPitch = -0.26 + Math.cos(elapsed * 0.17) * 0.06;
-    subEuler.set(subPitch, subYaw, Math.sin(elapsed * 0.22) * 0.03, 'YXZ');
+    subYaw = -0.10 + Math.sin(elapsed * 0.16) * 0.13;
+    subPitch = -0.25 + Math.cos(elapsed * 0.14) * 0.045;
+    subEuler.set(subPitch, subYaw, Math.sin(elapsed * 0.20) * 0.028, 'YXZ');
     subQuat.setFromEuler(subEuler);
 
-    // Automatic periodic sonar contour pulses on Frame 0 so the cavern silhouette shines immediately
+    // Periodic active sonar contour waves illuminating the cathedral arches & fluted monoliths continuously
     attractSonarTimer -= dt;
     if (attractSonarTimer <= 0) {
       triggerActiveSonar(false, true);
-      attractSonarTimer = 5.4;
+      attractSonarTimer = 4.6;
     }
   } else if (gameState === 'playing') {
     diveTime += dt;
@@ -960,7 +960,7 @@ function animate(now) {
   floodCones.setIntensity(floodIntensitySmooth);
   floodCones.update(elapsed);
 
-  const speedNorm = THREE.MathUtils.clamp(subVel.length() / 12.0, 0, 1);
+  const speedNorm = gameState === 'attract' ? 0.36 : THREE.MathUtils.clamp(subVel.length() / 12.0, 0, 1);
   probe.update(dt, subPos, subQuat, speedNorm, floodIntensitySmooth);
 
   // Camera placement: Cockpit View vs External Probe Chase Cam (with SDF wall clearance!)
@@ -977,11 +977,14 @@ function animate(now) {
     // volumetric LED floodlights cutting across the abyss, cleanly ABOVE the lower launch banner!)
     const isAttractProbe = gameState === 'attract';
     if (isAttractProbe) {
+      // Heroic 3/4 starboard-bow cinema framing: full tail fin + cavitation wake bubbles + brushed ochre hull +
+      // glowing warm amber front acrylic dome cleanly inside left-third, twin volumetric searchlights slicing
+      // diagonally across the deep abyssal chasm & fluted monoliths!
       tmpChasePos
         .copy(subPos)
-        .addScaledVector(tmpForward, 1.35)
-        .addScaledVector(tmpRight, 5.25)
-        .addScaledVector(tmpUp, 1.05);
+        .addScaledVector(tmpForward, 0.95)
+        .addScaledVector(tmpRight, 5.55)
+        .addScaledVector(tmpUp, 0.82);
     } else {
       tmpChasePos
         .copy(subPos)
@@ -1000,8 +1003,8 @@ function animate(now) {
     if (isAttractProbe) {
       chaseLookTarget
         .copy(subPos)
-        .addScaledVector(tmpForward, 2.85)
-        .addScaledVector(tmpUp, -0.75);
+        .addScaledVector(tmpForward, 2.35)
+        .addScaledVector(tmpUp, -0.52);
     } else {
       chaseLookTarget.copy(subPos).addScaledVector(tmpForward, 8.0);
     }
@@ -1128,8 +1131,8 @@ window.__HADAL__ = {
 setCameraMode('probe');
 setFloodLevel(2, false);
 syncToolbarLabels();
-// Initialize camera cleanly on Frame 0 at the 3/4 side-bow cathedral chasm pose
-camera.position.set(SPAWN_POS.x + 5.2, SPAWN_POS.y + 0.6, SPAWN_POS.z - 2.2);
-camera.lookAt(SPAWN_POS.x - 1.2, SPAWN_POS.y - 1.5, SPAWN_POS.z - 6.0);
+// Initialize camera cleanly on Frame 0 at the 3/4 starboard-bow abyssal cinema pose
+camera.position.set(4.1, 10.7, 2.8);
+camera.lookAt(-1.2, 9.0, 0.8);
 requestAnimationFrame(animate);
 finishLoaderWhenAssetsReady();

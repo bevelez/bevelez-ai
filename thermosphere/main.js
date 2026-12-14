@@ -103,16 +103,16 @@ const AutoExposureShader = {
       float avgLum = exp(logSum / max(wSum, 1e-4));
       // Account for cloud-deck penetration flash so iris contracts smoothly as you pierce sunlit clouds
       float effectiveLum = avgLum + uCloudFlash * 0.42;
-      // Calibrated middle-grey key: deep obsidian orbital space (0.18) -> sunlit canyon carving (0.25)
+      // Calibrated middle-grey key: deep obsidian orbital space (0.18) -> rich high-contrast golden canyon (0.24)
       float orbitT = smoothstep(0.30, 0.90, uAltitude);
-      float targetKey = mix(0.25, 0.18, orbitT);
-      float maxExp = mix(1.14, 1.04, orbitT);
-      float desiredExp = clamp(targetKey / max(effectiveLum, 0.095), 0.78, maxExp);
+      float targetKey = mix(0.24, 0.18, orbitT);
+      float maxExp = mix(1.12, 1.04, orbitT);
+      float desiredExp = clamp(targetKey / max(effectiveLum, 0.088), 0.76, maxExp);
 
       float prevExp = texture2D(tPrevExp, vec2(0.5)).r;
       if (!(prevExp > 0.1 && prevExp < 5.0)) prevExp = desiredExp;
-      // Smooth flicker-free adaptation (never pumps during fast canyon turns!)
-      float adaptSpeed = (desiredExp < prevExp) ? 1.65 : 0.90;
+      // Silky flicker-free adaptation (never pumps during fast canyon turns!)
+      float adaptSpeed = (desiredExp < prevExp) ? 1.15 : 0.65;
       float adapted = (uInit > 0.5)
         ? desiredExp
         : mix(prevExp, desiredExp, clamp(1.0 - exp(-uDt * adaptSpeed), 0.0, 1.0));
@@ -216,21 +216,24 @@ const ScreenFXShader = {
       // Subtle GoPro barrel distortion active only in Cockpit Cam
       vec2 uv = mix(vUv, barrelWarp(vUv, 0.068), uCockpit);
 
-      // Cloud-penetration lens moisture micro-droplet refraction around viewport periphery
+      // Organic randomized visor moisture micro-refraction (Cockpit Cam visor periphery ONLY — zero chase polka-dot grid!)
       vec2 centerVec = uv - 0.5;
       float rad = length(centerVec * vec2(uAspect, 1.0));
       float dropMask = 0.0;
-      if (uMoisture > 0.01) {
-        vec2 grid = uv * vec2(26.0 * uAspect, 26.0);
-        grid.y += uTime * 2.4;
+      if (uMoisture > 0.02 && uCockpit > 0.5) {
+        vec2 grid = uv * vec2(18.0 * uAspect, 18.0);
+        grid.y += uTime * 1.6;
         vec2 cell = floor(grid);
-        vec2 f = fract(grid) - 0.5;
+        vec2 rndOff = vec2(hash12(cell + 1.7), hash12(cell + 29.3)) - 0.5;
+        vec2 f = fract(grid) - 0.5 - rndOff * 0.62;
         float h = hash12(cell);
-        if (h > 0.72) {
+        if (h > 0.80) {
+          float dropRad = 0.07 + 0.09 * hash12(cell + 7.1);
           float dropR = length(f);
-          float bead = (1.0 - smoothstep(0.08, 0.28, dropR)) * smoothstep(0.28, 0.75, rad);
-          uv += f * bead * 0.022 * uMoisture;
-          dropMask = bead * uMoisture;
+          float edgeOnly = smoothstep(0.56, 1.04, rad);
+          float bead = (1.0 - smoothstep(dropRad * 0.45, dropRad, dropR)) * edgeOnly;
+          uv += f * bead * 0.032 * uMoisture;
+          dropMask = pow(bead, 2.0) * uMoisture * 0.35;
         }
       }
 
@@ -280,11 +283,11 @@ const ScreenFXShader = {
           illumDecay *= 0.875;
         }
         float sunDist = length((safeUv - uSunScreenPos) * vec2(uAspect, 1.0));
-        float radialFade = exp(-sunDist * 1.55);
+        float radialFade = exp(-sunDist * 1.38);
         // Strong golden atmospheric shafts in low canyon air, restrained in thin orbital vacuum
-        float canyonAtmo = mix(1.0, 0.16, smoothstep(0.18, 0.82, uAltitude));
-        vec3 godRay = rayAccum * (0.018 * uSunVisible * radialFade * canyonAtmo) * vec3(1.18, 0.84, 0.48);
-        col += min(godRay, vec3(0.38, 0.25, 0.12));
+        float canyonAtmo = mix(1.0, 0.14, smoothstep(0.18, 0.82, uAltitude));
+        vec3 godRay = rayAccum * (0.024 * uSunVisible * radialFade * canyonAtmo) * vec3(1.25, 0.84, 0.44);
+        col += min(godRay, vec3(0.46, 0.28, 0.13));
       }
 
       // Scratched-Canopy GoPro Glint (Cockpit Cam only — silky optical radial micro-scratches, zero grid tiling)
@@ -334,7 +337,8 @@ const ScreenFXShader = {
       float vig = 1.0 - smoothstep(0.58, 1.32, rad) * 0.24;
       col *= vig;
 
-      // Exact linear -> sRGB transfer & subtle anti-banding dithering
+      // Safe NaN-proof linear -> sRGB transfer
+      col = max(col, vec3(0.0));
       col = linearToSRGB(col);
       float dither = (hash12(gl_FragCoord.xy + fract(uTime * 13.7)) - 0.5) / 255.0;
       col = clamp(col + dither, 0.0, 1.0);
@@ -449,7 +453,8 @@ function getDisplayAltitude(worldY) {
 class ThermosphereGame {
   constructor() {
     this.container = document.getElementById('viewport');
-    this.sunDir = new THREE.Vector3(0.32, 0.24, -0.915).normalize();
+    // Dramatic oblique golden-hour sun raking across canyon walls (sunlit left wall + golden floor edge vs indigo right cliff!)
+    this.sunDir = new THREE.Vector3(0.39, 0.38, -0.84).normalize();
 
     this._initRenderer();
     this._initScene();
@@ -488,16 +493,16 @@ class ThermosphereGame {
     this.camera = new THREE.PerspectiveCamera(
       68,
       window.innerWidth / window.innerHeight,
-      0.7,
+      1.0,
       22000
     );
 
-    // Direct golden-hour sunlight + dynamic altitude-synced hemisphere fill
-    this.sunLight = new THREE.DirectionalLight(0xffcb96, 3.2);
+    // High-contrast golden-hour raking key light + cool twilight cerulean-to-terracotta hemisphere fill
+    this.sunLight = new THREE.DirectionalLight(0xffc482, 3.85);
     this.sunLight.position.copy(this.sunDir).multiplyScalar(2000);
     this.scene.add(this.sunLight);
 
-    this.hemiLight = new THREE.HemisphereLight(0x5288d8, 0x8f4321, 0.85);
+    this.hemiLight = new THREE.HemisphereLight(0x4678d0, 0x7d3616, 0.62);
     this.scene.add(this.hemiLight);
 
     // Core procedural subsystems
@@ -544,16 +549,16 @@ class ThermosphereGame {
       this.sunDir,
       w,
       h,
-      0.4
+      0.55
     );
     this.composer.addPass(this.cloudPass);
 
-    // Restrained selective HDR Bloom: keeps orbital capsule tiles, plasma & canyon detail razor-sharp
+    // Selective cinematic HDR Bloom: golden sun-rims, plasma bow shock & blue-white Mach plumes glow crisply
     this.bloomPass = new UnrealBloomPass(
       new THREE.Vector2(Math.max(1, Math.floor(w * 0.5)), Math.max(1, Math.floor(h * 0.5))),
-      0.21,
-      0.30,
-      1.38
+      0.24,
+      0.34,
+      1.28
     );
     this.composer.addPass(this.bloomPass);
 
@@ -1011,6 +1016,10 @@ class ThermosphereGame {
     this.craft.root.position.copy(this.pos);
     this.craft.root.quaternion.setFromEuler(this._euler);
     this.craft.resetTrails();
+    // Snap chase camera cleanly on attract loop reset so there is zero 1-frame warp smear
+    this._forward.set(0, 0, -1).applyQuaternion(this.craft.root.quaternion);
+    this._up.set(0, 1, 0).applyQuaternion(this.craft.root.quaternion);
+    this.camera.position.copy(this.pos).addScaledVector(this._forward, -14.0).addScaledVector(this._up, 3.0);
     this.sky.bakeEnvironment(1.0, this.time);
   }
 
@@ -1096,7 +1105,7 @@ class ThermosphereGame {
   }
 
   _updateAttract(dt) {
-    // 22-second looping cinematic orbital dive -> cloud deck penetration -> 14m canyon slalom
+    // 22-second looping cinematic orbital dive -> cloud deck burst -> 18m visceral canyon slalom
     this.attractTime += dt;
     const cycle = 22.0;
     if (this.attractTime >= cycle) {
@@ -1106,69 +1115,68 @@ class ThermosphereGame {
     const t = this.attractTime;
     let targetZ, targetY, pitchTarget, rollTarget, speedVal, burnerVal;
 
-    if (t < 6.5) {
-      // Phase 1 (0..6.5s): Blazing high-altitude orbital plasma dive framing blue curved limb + clouds + canyon
-      const u = t / 6.5;
+    if (t < 3.4) {
+      // Phase 1 (0..3.4s): Blazing high-altitude orbital plasma dive framing blue curved limb + sunlit clouds
+      const u = t / 3.4;
       const ease = u * u;
-      targetZ = THREE.MathUtils.lerp(140, -1450, u);
-      targetY = THREE.MathUtils.lerp(2220, 720, ease);
-      pitchTarget = THREE.MathUtils.lerp(-0.28, -0.44, u);
-      rollTarget = Math.sin(t * 0.7) * 0.24;
-      speedVal = 485;
-      burnerVal = 0.45;
-      // Moisture burst right as attract craft pierces upper clouds
+      targetZ = THREE.MathUtils.lerp(140, -1120, u);
+      targetY = THREE.MathUtils.lerp(2220, 660, ease);
+      pitchTarget = THREE.MathUtils.lerp(-0.24, -0.34, u);
+      rollTarget = Math.sin(t * 0.85) * 0.20;
+      speedVal = 490;
+      burnerVal = 0.48;
       if (targetY < 880 && targetY > 560) {
-        this.cloudFlash = Math.min(0.65, this.cloudFlash + dt * 1.4);
-        this.moisture = Math.min(0.85, this.moisture + dt * 2.0);
+        this.cloudFlash = Math.min(0.45, this.cloudFlash + dt * 1.1);
+        this.moisture = Math.min(0.75, this.moisture + dt * 1.8);
       }
-    } else if (t < 8.8) {
-      // Phase 2 (6.5..8.8s): Burst below golden clouds and flare down into Red Mesa Gorge
-      const u = (t - 6.5) / 2.3;
-      const ease = 1 - Math.pow(1 - u, 2.2);
-      targetZ = THREE.MathUtils.lerp(-1450, -2100, u);
+    } else if (t < 4.9) {
+      // Phase 2 (3.4..4.9s): Burst below golden clouds and flare smoothly down inside Red Mesa Gorge
+      const u = (t - 3.4) / 1.5;
+      const ease = 1 - Math.pow(1 - u, 2.35);
+      targetZ = THREE.MathUtils.lerp(-1120, -1680, u);
       const floorH = getTerrainHeight(getCanyonCenter(targetZ).x, targetZ);
-      targetY = THREE.MathUtils.lerp(720, floorH + 20, ease);
-      pitchTarget = THREE.MathUtils.lerp(-0.42, -0.02, ease);
-      rollTarget = Math.sin(u * Math.PI) * -0.52;
-      speedVal = 315;
-      burnerVal = 0.45;
+      targetY = THREE.MathUtils.lerp(660, floorH + 26, ease);
+      pitchTarget = THREE.MathUtils.lerp(-0.26, 0.01, ease);
+      rollTarget = Math.sin(u * Math.PI) * -0.44;
+      speedVal = 330;
+      burnerVal = 0.55;
     } else {
-      // Phase 3 (8.8..22s): Supersonic Mach-1 low-deck canyon carving through beacons & arches
-      const u = (t - 8.8) / 13.2;
-      targetZ = THREE.MathUtils.lerp(-2100, -5900, u);
+      // Phase 3 (4.9..22s): Visceral supersonic Mach-1 low-deck canyon carving through towering cliffs & arches!
+      const u = (t - 4.9) / 17.1;
+      targetZ = THREE.MathUtils.lerp(-1680, -7150, u);
       const c = getCanyonCenter(targetZ);
-      const slalom = Math.sin(t * 0.95) * (c.halfWidth * 0.32);
+      const slalom = Math.sin((t - 4.9) * 0.72) * (c.halfWidth * 0.24);
       const tx = c.x + slalom;
       const floorH = getTerrainHeight(tx, targetZ);
-      targetY = floorH + 14.0 + Math.sin(t * 1.3) * 7.0;
-      pitchTarget = Math.cos(t * 1.3) * 0.08;
-      rollTarget = -Math.cos(t * 0.95) * 0.68 - c.dxdz * 0.6;
-      speedVal = 355;
-      burnerVal = t > 11.0 && t < 17.0 ? 0.95 : 0.35;
+      targetY = floorH + 25.0 + Math.sin((t - 4.9) * 0.95) * 6.0;
+      pitchTarget = Math.cos((t - 4.9) * 0.95) * 0.045;
+      rollTarget = -Math.cos((t - 4.9) * 0.72) * 0.44 - c.dxdz * 0.42;
+      speedVal = 352 + Math.sin((t - 4.9) * 0.65) * 24;
+      burnerVal = ((t - 4.9) % 8.0) < 4.5 ? 0.88 : 0.42;
     }
 
     const cNow = getCanyonCenter(targetZ);
     const desiredX =
-      t < 8.6 ? cNow.x : cNow.x + Math.sin(t * 0.95) * (cNow.halfWidth * 0.32);
+      t < 4.8 ? cNow.x : cNow.x + Math.sin((t - 4.9) * 0.72) * (cNow.halfWidth * 0.24);
 
     const prevX = this.pos.x;
     const prevZ = this.pos.z;
-    this.pos.x = THREE.MathUtils.lerp(this.pos.x, desiredX, Math.min(1, dt * 4.5));
-    this.pos.y = THREE.MathUtils.lerp(this.pos.y, targetY, Math.min(1, dt * 5.0));
+    this.pos.x = THREE.MathUtils.lerp(this.pos.x, desiredX, Math.min(1, dt * 4.8));
+    this.pos.y = THREE.MathUtils.lerp(this.pos.y, targetY, Math.min(1, dt * 5.2));
     this.pos.z = targetZ;
 
     const dx = this.pos.x - prevX;
     const dz = this.pos.z - prevZ;
     const headingYaw = Math.abs(dz) > 0.01 ? Math.atan2(-dx, -dz) : Math.atan2(cNow.dxdz, 1.0);
     this.yaw = THREE.MathUtils.lerp(this.yaw, headingYaw, Math.min(1, dt * 5.0));
-    this.pitch = THREE.MathUtils.lerp(this.pitch, pitchTarget, Math.min(1, dt * 4.0));
+    this.pitch = THREE.MathUtils.lerp(this.pitch, pitchTarget, Math.min(1, dt * 4.2));
     this.roll = THREE.MathUtils.lerp(this.roll, rollTarget, Math.min(1, dt * 4.0));
 
     this.speed = speedVal;
     this.mach = speedVal / 332.0;
     this.afterburner = burnerVal;
     this.plasmaIntensity = THREE.MathUtils.smoothstep(this.pos.y, 1260, 1680);
-    this.gLoad = 1.0 + Math.abs(this.roll) * 2.2;
+    this.gLoad = 1.0 + Math.abs(this.roll) * 2.1;
 
     this._euler.set(this.pitch, this.yaw, this.roll, 'YXZ');
     this.craft.root.position.copy(this.pos);
@@ -1498,20 +1506,29 @@ class ThermosphereGame {
       this.camera.up.copy(this._up);
       this.camera.lookAt(this._camLookAt);
     } else {
-      if (this.camera.near !== 0.7) {
-        this.camera.near = 0.7;
+      // Dynamic near plane (1.0m in canyon -> 2.4m in orbit) maximizes 24-bit depth precision!
+      const altT = THREE.MathUtils.clamp((this.pos.y - 160) / 1600, 0, 1);
+      const desiredNear = THREE.MathUtils.lerp(1.0, 2.4, altT);
+      if (Math.abs(this.camera.near - desiredNear) > 0.05) {
+        this.camera.near = desiredNear;
       }
-      // Dynamic Supersonic Chase Cam (cinematic orbital framing aloft -> tight low-deck carving below!)
-      const isOrbitAttract = this.mode === 'attract' && this.pos.y > 1050;
-      const pullBack = isOrbitAttract ? 14.2 : 13.8 + this.afterburner * 2.2;
-      const liftUp = isOrbitAttract ? 3.2 : 2.9;
+
+      // Visceral Cinema Supersonic Chase Cam: low hero framing so towering canyon walls & golden sun fill the frame!
+      const isOrbitAttract = this.mode === 'attract' && this.pos.y > 950;
+      const inCanyonAttract = this.mode === 'attract' && this.pos.y <= 320;
+      const pullBack = isOrbitAttract
+        ? 13.8
+        : inCanyonAttract
+          ? 11.4 + this.afterburner * 1.6
+          : 12.6 + this.afterburner * 2.0;
+      const liftUp = isOrbitAttract ? 3.0 : inCanyonAttract ? 1.85 : 2.35;
 
       this._camTargetPos
         .copy(this.pos)
         .addScaledVector(this._forward, -pullBack)
         .addScaledVector(this._up, liftUp)
-        .addScaledVector(this._right, shakeX * 0.55);
-      this._camTargetPos.y += shakeY * 0.45;
+        .addScaledVector(this._right, shakeX * 0.45);
+      this._camTargetPos.y += shakeY * 0.35;
 
       // Prevent chase camera from ever clipping beneath canyon rock
       const camGround = getTerrainHeight(this._camTargetPos.x, this._camTargetPos.z) + 3.2;
@@ -1519,13 +1536,14 @@ class ThermosphereGame {
 
       this.camera.position.lerp(this._camTargetPos, Math.min(1, dt * 11.5));
 
+      const lookUp = isOrbitAttract ? 3.4 : inCanyonAttract ? 3.6 : 1.6;
       this._camLookAt
         .copy(this.pos)
-        .addScaledVector(this._forward, 42)
-        .addScaledVector(this._up, isOrbitAttract ? 3.4 : 0.8);
+        .addScaledVector(this._forward, 48)
+        .addScaledVector(this._up, lookUp);
 
-      // Gentle damped roll follow so banking feels thrilling yet readable
-      this._up.lerp(this._worldUp, 0.58).normalize();
+      // Gentle damped roll follow so horizon feels monumental while banking stays visceral
+      this._up.lerp(this._worldUp, 0.78).normalize();
       this.camera.up.copy(this._up);
       this.camera.lookAt(this._camLookAt);
     }
@@ -1666,13 +1684,14 @@ class ThermosphereGame {
     const altitudeNorm = THREE.MathUtils.clamp((this.pos.y - 120) / 1950, 0, 1);
     const sector3Blend = getCanyonCenter(this.pos.z).s3;
 
-    // Shift sunlight & hemisphere color seamlessly from crisp white-blue orbital light -> golden canyon
+    // Shift sunlight & hemisphere color seamlessly from crisp white-blue orbital light -> dramatic golden-hour canyon
     this.sunLight.color.setRGB(
       1.0,
-      THREE.MathUtils.lerp(0.76, 0.94, altitudeNorm),
-      THREE.MathUtils.lerp(0.54, 0.92, altitudeNorm)
+      THREE.MathUtils.lerp(0.72, 0.94, altitudeNorm),
+      THREE.MathUtils.lerp(0.46, 0.92, altitudeNorm)
     );
-    this.hemiLight.intensity = THREE.MathUtils.lerp(0.95, 0.42, altitudeNorm);
+    this.sunLight.intensity = THREE.MathUtils.lerp(3.95, 3.25, altitudeNorm);
+    this.hemiLight.intensity = THREE.MathUtils.lerp(0.62, 0.38, altitudeNorm);
 
     // Update sky dome, throttled PMREM reflections, clipmap terrain, volumetric clouds & craft FX
     this.sky.update(this.camera.position, altitudeNorm, this.time, this.sunDir);

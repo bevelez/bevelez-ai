@@ -383,10 +383,11 @@ loadAssets();
 // 5. Main 60 FPS HDR Render Loop
 let elapsed = 0;
 let lastNow = performance.now();
+let manualCamOverride = false;
 
 function renderOneFrame(dt) {
   elapsed += dt;
-  ui.update(dt);
+  if (!manualCamOverride) ui.update(dt);
 
   renderer.getDrawingBufferSize(drawBufSize);
   const frameState = {
@@ -441,10 +442,17 @@ window.__KOMOREBI__ = {
     ui.setSplitX(val);
     renderOneFrame(0.016);
   },
-  setCamera(pos, lookAt) {
+  setCamera(pos, lookAt, fov = 48) {
+    manualCamOverride = true;
+    camera.fov = fov;
+    camera.updateProjectionMatrix();
     camera.position.set(pos[0], pos[1], pos[2]);
     camera.lookAt(lookAt[0], lookAt[1], lookAt[2]);
+    camera.updateMatrixWorld(true);
     renderOneFrame(0.016);
+  },
+  releaseCamera() {
+    manualCamOverride = false;
   },
   setChromeVisible(vis) {
     ui.root.classList.toggle('al-capture-hide', !vis);

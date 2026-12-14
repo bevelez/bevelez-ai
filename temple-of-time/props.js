@@ -162,14 +162,433 @@ function createCandleFlameTexture() {
   return tex;
 }
 
-// Build 6 Pre-Simulated Verlet Royal Hyrule Banners hanging from the triforium arches
+// Build a crisp 3D beveled solid-gold Triforce crest (3 equilateral triangles!)
+function buildBeveledTriforce(totalWidth, depth, mat, bevel = 0.006) {
+  const grp = new THREE.Group();
+  const s = totalWidth * 0.485; // Slight 3% hairline groove between the 3 triangles so every piece gleams!
+  const h = s * Math.sqrt(3) * 0.5;
+  const fullH = totalWidth * Math.sqrt(3) * 0.5;
+
+  const makeTri = (cx, cy) => {
+    const sh = new THREE.Shape();
+    sh.moveTo(cx, cy + h * 0.5);
+    sh.lineTo(cx - s * 0.5, cy - h * 0.5);
+    sh.lineTo(cx + s * 0.5, cy - h * 0.5);
+    sh.closePath();
+    const geo = new THREE.ExtrudeGeometry(sh, {
+      depth,
+      bevelEnabled: true,
+      bevelThickness: bevel,
+      bevelSize: bevel * 0.85,
+      bevelSegments: 2,
+    });
+    geo.translate(0, 0, -depth * 0.5);
+    const m = new THREE.Mesh(geo, mat);
+    m.castShadow = true;
+    m.receiveShadow = true;
+    return m;
+  };
+
+  // Top piece (Power), Bottom-Left (Wisdom), Bottom-Right (Courage)
+  grp.add(makeTri(0, fullH * 0.25));
+  grp.add(makeTri(-totalWidth * 0.25, -fullH * 0.25));
+  grp.add(makeTri( totalWidth * 0.25, -fullH * 0.25));
+  return grp;
+}
+
+// Criss-cross forest-green Hylian diamond leather-wrap texture for the Master Sword hilt grip!
+function createMasterSwordGripTexture() {
+  const w = 256, h = 512;
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#145437';
+  ctx.fillRect(0, 0, w, h);
+
+  // Diagonal overlapping dark-emerald leather straps creating canonical diamond wrap pattern
+  ctx.lineWidth = 10;
+  for (let i = -h; i < w + h; i += 32) {
+    ctx.strokeStyle = '#0b3220';
+    ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i + h * 0.55, h); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i - h * 0.55, h); ctx.stroke();
+
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = '#298a5b';
+    ctx.beginPath(); ctx.moveTo(i + 5, 0); ctx.lineTo(i + 5 + h * 0.55, h); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(i - 5, 0); ctx.lineTo(i - 5 - h * 0.55, h); ctx.stroke();
+    ctx.lineWidth = 10;
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(2, 2);
+  return tex;
+}
+
+// Museum-Grade Canonical Master Sword + Bold 3D Pedestal Triforce Crest!
+// Mounted cleanly onto master_sword_pedestal.glb (replacing old upward U-horn sword primitives!)
+function buildCanonicalMasterSwordAndTriforce(materials) {
+  const root = new THREE.Group();
+  root.name = 'CanonicalMasterSwordAndTriforce';
+
+  const steelMat = new THREE.MeshStandardMaterial({
+    color: 0xf4f9ff,
+    metalness: 0.96,
+    roughness: 0.09,
+    emissive: new THREE.Color(0x182538),
+    emissiveIntensity: 0.20,
+    envMapIntensity: 2.35,
+  });
+
+  const wingBlueMat = new THREE.MeshStandardMaterial({
+    color: 0x3644b8, // Iconic Ocarina / Wind Waker / BotW royal violet-indigo enameled steel!
+    metalness: 0.78,
+    roughness: 0.19,
+    emissive: new THREE.Color(0x0d144a),
+    emissiveIntensity: 0.34,
+    envMapIntensity: 2.15,
+  });
+
+  const wingAccentMat = new THREE.MeshStandardMaterial({
+    color: 0x4b5cd6, // Lighter metallic cobalt-indigo beveled inner wing rib catching cathedral light!
+    metalness: 0.82,
+    roughness: 0.16,
+    emissive: new THREE.Color(0x121d5e),
+    emissiveIntensity: 0.36,
+    envMapIntensity: 2.35,
+  });
+
+  const goldMat = new THREE.MeshStandardMaterial({
+    color: 0xf7cb56,
+    metalness: 0.96,
+    roughness: 0.17,
+    emissive: new THREE.Color(0x3a2203),
+    emissiveIntensity: 0.07, // Deep burnished metallic gold bevel contrast instead of flat yellow!
+    envMapIntensity: 2.65,
+  });
+
+  const antiqueBronzeMat = new THREE.MeshStandardMaterial({
+    color: 0x705834,
+    metalness: 0.86,
+    roughness: 0.36,
+    envMapIntensity: 1.55,
+  });
+
+  const darkPlaqueMat = new THREE.MeshStandardMaterial({
+    color: 0x131317,
+    roughness: 0.88,
+    metalness: 0.14,
+    envMapIntensity: 0.24,
+  });
+
+  const jewelMat = new THREE.MeshStandardMaterial({
+    color: 0xffe478,
+    metalness: 0.86,
+    roughness: 0.10,
+    emissive: new THREE.Color(0xb8760a),
+    emissiveIntensity: 0.72,
+    envMapIntensity: 2.5,
+  });
+
+  const gripTex = createMasterSwordGripTexture();
+  const gripMat = new THREE.MeshStandardMaterial({
+    map: gripTex,
+    bumpMap: gripTex,
+    bumpScale: 0.014,
+    color: 0xffffff,
+    roughness: 0.56,
+    metalness: 0.08,
+    envMapIntensity: 0.75,
+  });
+
+  // -------------------------------------------------------------------------
+  // 1. BOLD 3D BEVELED GOLDEN TRIFORCE IN RECESSED BRONZE-FRAMED NICHE ON FRONT OCTAGONAL FACE!
+  //    Stepped 14mm proud of pedestal panel relief molding so ZERO stone z-clipping occurs!
+  // -------------------------------------------------------------------------
+  const frontPlaque = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.38, 0.026), darkPlaqueMat);
+  frontPlaque.position.set(0.0, 0.745, 0.692);
+  frontPlaque.castShadow = true;
+  frontPlaque.receiveShadow = true;
+  root.add(frontPlaque);
+
+  // Sculpted 4-sided antique-bronze bevel frame catching grazing key light & casting micro-shadow into niche!
+  const frameBars = [
+    [0.49, 0.024, 0.036,  0.000, 0.942, 0.700], // top lip
+    [0.49, 0.024, 0.036,  0.000, 0.548, 0.700], // bottom sill
+    [0.024, 0.418, 0.036, -0.233, 0.745, 0.700], // left stile
+    [0.024, 0.418, 0.036,  0.233, 0.745, 0.700], // right stile
+  ];
+  for (const [fw, fh, fd, fx, fy, fz] of frameBars) {
+    const bar = new THREE.Mesh(new THREE.BoxGeometry(fw, fh, fd), antiqueBronzeMat);
+    bar.position.set(fx, fy, fz);
+    bar.castShadow = true;
+    bar.receiveShadow = true;
+    root.add(bar);
+  }
+
+  const frontTriforce = buildBeveledTriforce(0.40, 0.048, goldMat, 0.009);
+  frontTriforce.position.set(0.0, 0.752, 0.722);
+  root.add(frontTriforce);
+
+  const rearTriforce = buildBeveledTriforce(0.36, 0.034, goldMat, 0.006);
+  rearTriforce.position.set(0.0, 0.78, -0.668);
+  rearTriforce.rotation.y = Math.PI;
+  root.add(rearTriforce);
+
+  // Sculpted 2-tier recessed bronze-and-gold blade socket collar cradling the Master Sword in the stone altar!
+  const socketPlinth = new THREE.Mesh(new THREE.BoxGeometry(0.29, 0.032, 0.165), antiqueBronzeMat);
+  socketPlinth.position.set(0.0, 1.258, 0.0);
+  socketPlinth.castShadow = true;
+  socketPlinth.receiveShadow = true;
+  root.add(socketPlinth);
+
+  const socketCollar = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.030, 0.115), goldMat);
+  socketCollar.position.set(0.0, 1.278, 0.0);
+  socketCollar.castShadow = true;
+  socketCollar.receiveShadow = true;
+  root.add(socketCollar);
+
+  const socketSlot = new THREE.Mesh(new THREE.BoxGeometry(0.155, 0.014, 0.056), darkPlaqueMat);
+  socketSlot.position.set(0.0, 1.288, 0.0);
+  socketSlot.receiveShadow = true;
+  root.add(socketSlot);
+
+  // Three sculpted solid-gold offering bowls cradling Kokiri's Emerald, Goron's Ruby & Zora's Sapphire (zero floating gems!)
+  const bowlProfile = [
+    new THREE.Vector2(0.055, 0.000),
+    new THREE.Vector2(0.145, 0.008),
+    new THREE.Vector2(0.185, 0.036),
+    new THREE.Vector2(0.215, 0.072),
+    new THREE.Vector2(0.198, 0.078),
+    new THREE.Vector2(0.150, 0.044),
+    new THREE.Vector2(0.055, 0.028),
+  ];
+  const bowlGeo = new THREE.LatheGeometry(bowlProfile, 24);
+  [
+    [-1.14, 0.742, 0.82],
+    [ 0.00, 0.298, 1.52], // Lowered & stepped forward cleanly below the Pedestal Triforce plaque!
+    [ 1.14, 0.742, 0.82],
+  ].forEach(([bx, by, bz]) => {
+    const bowl = new THREE.Mesh(bowlGeo, goldMat);
+    bowl.position.set(bx, by, bz);
+    bowl.castShadow = true;
+    bowl.receiveShadow = true;
+    root.add(bowl);
+  });
+
+  // Wrap procedural sword cleanly in a named child group so Yogensia's ZBrush Master Sword GLB can swap in 1:1!
+  const proceduralSwordGroup = new THREE.Group();
+  proceduralSwordGroup.name = 'ProceduralMasterSwordFallback';
+  root.add(proceduralSwordGroup);
+
+  // -------------------------------------------------------------------------
+  // 2. LONG HEXAGONAL DOUBLE-EDGED MIRROR-STEEL BLADE + FLARED RICASSO (y = 1.12..2.22)
+  // -------------------------------------------------------------------------
+  const stations = [
+    [1.12, 0.056, 0.017],
+    [1.38, 0.060, 0.018],
+    [1.66, 0.064, 0.019],
+    [1.86, 0.066, 0.020],
+    // Iconic Master Sword flared triangular ricasso & twin crisp angular shoulder notches!
+    [1.90, 0.088, 0.021],
+    [1.95, 0.086, 0.022],
+    [1.97, 0.064, 0.022],
+    [2.02, 0.064, 0.023],
+    [2.06, 0.094, 0.024],
+    [2.15, 0.090, 0.025],
+    [2.22, 0.070, 0.026],
+  ];
+  const ringPts = (y, hw, th) => [
+    [ hw,        y,  0.0],
+    [ hw * 0.40, y,  th * 0.72],
+    [ 0.0,       y,  th * 1.18], // Crisp prominent central diamond spine catching specular split!
+    [-hw * 0.40, y,  th * 0.72],
+    [-hw,        y,  0.0],
+    [-hw * 0.40, y, -th * 0.72],
+    [ 0.0,       y, -th * 1.18],
+    [ hw * 0.40, y, -th * 0.72],
+  ];
+  const bladePos = [];
+  for (let i = 0; i < stations.length - 1; i++) {
+    const r0 = ringPts(...stations[i]);
+    const r1 = ringPts(...stations[i + 1]);
+    for (let k = 0; k < 8; k++) {
+      const kn = (k + 1) % 8;
+      const a = r0[k], b = r0[kn], c = r1[kn], d = r1[k];
+      // Flat-faceted triangles per bevel plane give razor-sharp cathedral specular glints!
+      bladePos.push(...a, ...b, ...c, ...a, ...c, ...d);
+    }
+  }
+  const bladeGeo = new THREE.BufferGeometry();
+  bladeGeo.setAttribute('position', new THREE.Float32BufferAttribute(bladePos, 3));
+  bladeGeo.computeVertexNormals();
+  const bladeMesh = new THREE.Mesh(bladeGeo, steelMat);
+  bladeMesh.castShadow = true;
+  bladeMesh.receiveShadow = true;
+  proceduralSwordGroup.add(bladeMesh);
+
+  // Crisp Etched Golden Triforce clearly visible BELOW the crossguard on BOTH faces of the blade ricasso!
+  const bladeTriF = buildBeveledTriforce(0.086, 0.006, goldMat, 0.002);
+  bladeTriF.position.set(0.0, 2.09, 0.0275);
+  proceduralSwordGroup.add(bladeTriF);
+  const bladeTriB = buildBeveledTriforce(0.086, 0.006, goldMat, 0.002);
+  bladeTriB.position.set(0.0, 2.09, -0.0275);
+  bladeTriB.rotation.y = Math.PI;
+  proceduralSwordGroup.add(bladeTriB);
+
+  // -------------------------------------------------------------------------
+  // 3. ICONIC CANONICAL MASTER SWORD SWEPT-WING CROSSGUARD (Ocarina / Wind Waker / BotW!)
+  //    Slender, sleek angular royal violet-indigo Loftwing wings sweeping OUTWARD & UPWARD
+  //    at a graceful ~22° angle with sharp lower feathered step & pointed V-shield hub!
+  // -------------------------------------------------------------------------
+  const wingShape = new THREE.Shape();
+  wingShape.moveTo( 0.000, 2.410); // Center top hilt-collar arch
+  wingShape.lineTo( 0.068, 2.385);
+  wingShape.lineTo( 0.135, 2.338); // Sleek inner wing waist
+  wingShape.lineTo( 0.255, 2.352); // Upper wing brow
+  wingShape.lineTo( 0.355, 2.398); // Sweeping outward-upward wing crest
+  wingShape.lineTo( 0.445, 2.478); // RAZOR-SHARP CANONICAL SWEPT-UP WINGTIP!
+  wingShape.lineTo( 0.398, 2.355); // Sleek outer trailing edge
+  wingShape.lineTo( 0.325, 2.292); // Mid outer feather edge
+  wingShape.lineTo( 0.278, 2.295); // Subtle canonical inner feather step
+  wingShape.lineTo( 0.242, 2.248); // Lower feather point
+  wingShape.lineTo( 0.140, 2.238); // Sleek slender lower guard arm
+  wingShape.lineTo( 0.072, 2.195); // Lower shield shoulder
+  wingShape.lineTo( 0.000, 2.155); // Crisp central V-point hugging the blade ricasso!
+  wingShape.lineTo(-0.072, 2.195);
+  wingShape.lineTo(-0.140, 2.238);
+  wingShape.lineTo(-0.242, 2.248);
+  wingShape.lineTo(-0.278, 2.295);
+  wingShape.lineTo(-0.325, 2.292);
+  wingShape.lineTo(-0.398, 2.355);
+  wingShape.lineTo(-0.445, 2.478); // Left canonical swept-up wingtip!
+  wingShape.lineTo(-0.355, 2.398);
+  wingShape.lineTo(-0.255, 2.352);
+  wingShape.lineTo(-0.135, 2.338);
+  wingShape.lineTo(-0.068, 2.385);
+  wingShape.closePath();
+
+  const wingGeo = new THREE.ExtrudeGeometry(wingShape, {
+    depth: 0.038,
+    bevelEnabled: true,
+    bevelThickness: 0.015,
+    bevelSize: 0.011,
+    bevelSegments: 2,
+  });
+  wingGeo.translate(0, 0, -0.019);
+  const wingMesh = new THREE.Mesh(wingGeo, wingBlueMat);
+  wingMesh.castShadow = true;
+  wingMesh.receiveShadow = true;
+  proceduralSwordGroup.add(wingMesh);
+
+  // Sculpted Raised Inner Wing-Rib & Diamond Shield Relief (catches crisp two-tone cobalt highlights!)
+  const ribShape = new THREE.Shape();
+  ribShape.moveTo( 0.000, 2.392);
+  ribShape.lineTo( 0.088, 2.335);
+  ribShape.lineTo( 0.245, 2.326);
+  ribShape.lineTo( 0.365, 2.395);
+  ribShape.lineTo( 0.265, 2.298);
+  ribShape.lineTo( 0.088, 2.235);
+  ribShape.lineTo( 0.000, 2.185);
+  ribShape.lineTo(-0.088, 2.235);
+  ribShape.lineTo(-0.265, 2.298);
+  ribShape.lineTo(-0.365, 2.395);
+  ribShape.lineTo(-0.245, 2.326);
+  ribShape.lineTo(-0.088, 2.335);
+  ribShape.closePath();
+  const ribGeo = new THREE.ExtrudeGeometry(ribShape, {
+    depth: 0.056,
+    bevelEnabled: true,
+    bevelThickness: 0.010,
+    bevelSize: 0.008,
+    bevelSegments: 2,
+  });
+  ribGeo.translate(0, 0, -0.028);
+  const ribMesh = new THREE.Mesh(ribGeo, wingAccentMat);
+  ribMesh.castShadow = true;
+  proceduralSwordGroup.add(ribMesh);
+
+  // Central Faceted GOLDEN DIAMOND JEWEL + Beveled Gold Bezel on BOTH front & back!
+  for (const sgn of [1, -1]) {
+    const bezel = new THREE.Mesh(new THREE.OctahedronGeometry(0.044, 0), goldMat);
+    bezel.scale.set(0.84, 1.42, 0.34);
+    bezel.position.set(0.0, 2.290, sgn * 0.041);
+    proceduralSwordGroup.add(bezel);
+
+    const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.034, 0), jewelMat);
+    gem.scale.set(0.78, 1.36, 0.42);
+    gem.position.set(0.0, 2.290, sgn * 0.048);
+    proceduralSwordGroup.add(gem);
+  }
+
+  // -------------------------------------------------------------------------
+  // 4. FOREST-GREEN DIAMOND-WRAPPED GRIP + GOLDEN COLLARS + FLARED INDIGO POMMEL
+  // -------------------------------------------------------------------------
+  const lowerCollar = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.046, 0.045, 12), goldMat);
+  lowerCollar.position.set(0.0, 2.425, 0.0);
+  lowerCollar.scale.set(1.18, 1.0, 0.84);
+  proceduralSwordGroup.add(lowerCollar);
+
+  const gripMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.034, 0.44, 16, 1), gripMat);
+  gripMesh.position.set(0.0, 2.665, 0.0);
+  gripMesh.scale.set(1.15, 1.0, 0.85);
+  gripMesh.castShadow = true;
+  proceduralSwordGroup.add(gripMesh);
+
+  const upperCollar = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.030, 0.038, 12), goldMat);
+  upperCollar.position.set(0.0, 2.895, 0.0);
+  upperCollar.scale.set(1.14, 1.0, 0.88);
+  proceduralSwordGroup.add(upperCollar);
+
+  // Iconic Flared Royal-Indigo Hexagonal Pommel + Golden Cap
+  const pommelFlare = new THREE.Mesh(new THREE.CylinderGeometry(0.056, 0.032, 0.13, 6), wingBlueMat);
+  pommelFlare.position.set(0.0, 2.975, 0.0);
+  pommelFlare.scale.set(1.12, 1.0, 0.88);
+  pommelFlare.castShadow = true;
+  proceduralSwordGroup.add(pommelFlare);
+
+  const pommelCap = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.054, 0.055, 6), goldMat);
+  pommelCap.position.set(0.0, 3.065, 0.0);
+  pommelCap.scale.set(1.12, 1.0, 0.88);
+  proceduralSwordGroup.add(pommelCap);
+
+  return root;
+}
+
+// Keep outer Gothic pointed stone arch frame/jambs/sill 100% intact while stripping ONLY interior
+// vertical mullion, transom & Y-tracery triangles so Wind Waker Sage portraits & Triforce are UNOBSTRUCTED!
+function buildUnobstructedLancetIndex(srcGeo) {
+  const pos = srcGeo.attributes.position;
+  const srcIdx = srcGeo.index;
+  if (!pos || !srcIdx) return srcIdx;
+  const arr = srcIdx.array;
+  const kept = [];
+  for (let i = 0; i < arr.length; i += 3) {
+    const i0 = arr[i], i1 = arr[i + 1], i2 = arr[i + 2];
+    const cx = (pos.getX(i0) + pos.getX(i1) + pos.getX(i2)) / 3.0;
+    const cy = (pos.getY(i0) + pos.getY(i1) + pos.getY(i2)) / 3.0;
+    let insideAperture = false;
+    if (cy > 0.27 && cy < 5.36) {
+      let clearHalfW = 0.82;
+      if (cy > 3.82) {
+        const t = Math.min(1.0, (cy - 3.82) / 1.56);
+        clearHalfW = 0.80 * Math.sqrt(Math.max(0.0, 1.0 - Math.pow(t, 1.52)));
+      }
+      if (Math.abs(cx) < clearHalfW) insideAperture = true;
+    }
+    if (!insideAperture) kept.push(i0, i1, i2);
+  }
+  return new THREE.Uint32BufferAttribute(kept, 1);
+}
+
+// Build 8 Pre-Simulated Verlet Royal Hyrule Banners hanging prominently with living cloth sway!
 function buildHyruleBanners(materials) {
   const group = new THREE.Group();
   group.name = 'HyruleBanners';
   const banners = [];
-  const rodGeo = new THREE.CylinderGeometry(0.032, 0.032, 1.72, 10);
+  const rodGeo = new THREE.CylinderGeometry(0.032, 0.032, 1.88, 10);
   rodGeo.rotateZ(Math.PI * 0.5);
-  const finialGeo = new THREE.SphereGeometry(0.055, 10, 8);
+  const finialGeo = new THREE.SphereGeometry(0.058, 10, 8);
   const ironMat = materials.arch.wroughtIron;
 
   for (const b of BANNER_PLACEMENTS) {
@@ -178,26 +597,25 @@ function buildHyruleBanners(materials) {
     holder.position.set(b.position[0], b.position[1], b.position[2]);
     holder.rotation.y = b.rotY;
 
-    // Forged wrought-iron crossbar & finials anchoring the banner to the triforium arch
+    // Forged wrought-iron crossbar & gold finials anchoring the banner to the nave/chancel arch
     const rod = new THREE.Mesh(rodGeo, ironMat);
     rod.position.set(0, 0.03, 0);
     rod.castShadow = true;
     holder.add(rod);
 
-    for (const side of [-0.88, 0.88]) {
+    for (const side of [-0.96, 0.96]) {
       const fin = new THREE.Mesh(finialGeo, materials.glb.brazier_gold);
       fin.position.set(side, 0.03, 0);
       holder.add(fin);
     }
 
     // Offline Verlet drapery with real hyrule_banner_cloth.webp RGBA frayed tattered hem!
-    // tearDepth: 0.0 preserves the full texture's authentic photorealistic frayed bottom threads!
     const cloth = createSimulatedBanner({
       name: `${b.key}_cloth`,
       width: b.width,
       height: b.height,
       segX: 20,
-      segY: 38,
+      segY: 36,
       pinMode: 'rings',
       sag: 0.05,
       tearDepth: 0.0,
@@ -208,9 +626,18 @@ function buildHyruleBanners(materials) {
       castShadow: true,
       receiveShadow: true,
     });
+    // Snapshot Verlet rest positions & vertical pin weights for living real-time cloth billowing!
+    const posAttr = cloth.geometry.attributes.position;
+    const uvAttr = cloth.geometry.attributes.uv;
+    const basePos = new Float32Array(posAttr.array);
+    const weights = new Float32Array(posAttr.count);
+    for (let vi = 0; vi < posAttr.count; vi++) {
+      const vNorm = uvAttr ? Math.max(0, 1.0 - uvAttr.getY(vi)) : 0.0;
+      weights[vi] = Math.pow(vNorm, 1.48);
+    }
     holder.add(cloth);
     group.add(holder);
-    banners.push({ mesh: cloth, seed: b.seed, baseRotX: 0 });
+    banners.push({ mesh: cloth, basePos, weights, seed: b.seed, height: b.height });
   }
 
   return { group, banners };
@@ -372,8 +799,36 @@ export async function loadTempleProps(materials, opts = {}) {
   const loadedTemplates = new Map();
   let loadedModels = 0;
 
-  await Promise.all(
-    uniqueModels.map(async (filename) => {
+  // Load Yogensia's #1 Sketchfab Master Sword (ZBrush + Substance Painter PBR, CC BY-NC-SA 4.0) in parallel!
+  let yogensiaSwordScene = null;
+  const yogensiaPromise = loadGLBQueued(gltfLoader, `${MODELS_BASE}/master_sword_yogensia.glb`, { retries: 3 })
+    .then((gltf) => {
+      yogensiaSwordScene = gltf.scene;
+      yogensiaSwordScene.traverse((obj) => {
+        if (!obj.isMesh) return;
+        obj.castShadow = true;
+        obj.receiveShadow = true;
+        const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+        for (const m of mats) {
+          if (!m || !m.isMeshStandardMaterial) continue;
+          const mname = `${m.name || ''} ${obj.name || ''}`.toLowerCase();
+          m.envMapIntensity = 2.45;
+          m.roughness = Math.max(0.08, (m.roughness ?? 0.35) * 0.72);
+          if (mname.includes('blade') || mname.includes('steel') || mname.includes('metal') || (m.metalness ?? 0) > 0.5) {
+            m.envMapIntensity = 2.95;
+            m.roughness = Math.max(0.07, (m.roughness ?? 0.28) * 0.62);
+          }
+          m.needsUpdate = true;
+        }
+      });
+    })
+    .catch((err) => {
+      console.warn('[TempleProps] master_sword_yogensia.glb load fallback:', err);
+    });
+
+  await Promise.all([
+    yogensiaPromise,
+    ...uniqueModels.map(async (filename) => {
       const gltf = await loadGLBQueued(gltfLoader, `${MODELS_BASE}/${filename}`);
       const root = gltf.scene;
 
@@ -407,7 +862,7 @@ export async function loadTempleProps(materials, opts = {}) {
       loadedModels++;
       onProgress?.(loadedModels, uniqueModels.length, filename);
     })
-  );
+  ]);
 
   // Flame sprite pool for chandeliers & standing candelabras
   const flameTex = createCandleFlameTexture();
@@ -449,13 +904,106 @@ export async function loadTempleProps(materials, opts = {}) {
 
       const mesh = new THREE.Mesh(geo, srcMesh.material);
       mesh.name = `${p.key}_prim_${i}`;
-      const isFoliage = srcMesh.userData.origMatName?.includes('foliage');
+      const origMat = srcMesh.userData.origMatName || '';
+      const isFoliage = origMat.includes('foliage');
       mesh.castShadow = !isFoliage || p.model === 'courtyard_tree.glb';
       mesh.receiveShadow = p.model !== 'courtyard_tree.glb';
-      mesh.userData.origMatName = srcMesh.userData.origMatName;
+      mesh.userData.origMatName = origMat;
+
+      // Replace the old U-horn sword sub-meshes on master_sword_pedestal.glb with our Canonical Master Sword
+      // while keeping the Blender pedestal stone + glowing Spiritual Stones + baked Contact AO 100% intact!
+      if (p.key === 'master_sword_pedestal') {
+        if (origMat.startsWith('sword_')) {
+          mesh.visible = false;
+          mesh.castShadow = false;
+        } else if (origMat === 'pedestal_stone') {
+          // Lower & step forward ONLY the front Goron Ruby stone column so the 3D Pedestal Triforce is 100% unobstructed!
+          const srcPos = srcMesh.geometry.attributes.position;
+          const clonedArr = new Float32Array(srcPos.array);
+          for (let vi = 0; vi < srcPos.count; vi++) {
+            const vx = clonedArr[vi * 3];
+            const vy = clonedArr[vi * 3 + 1];
+            const vz = clonedArr[vi * 3 + 2];
+            if (Math.abs(vx) < 0.36 && vz > 1.02) {
+              clonedArr[vi * 3 + 1] = vy * 0.52;
+              clonedArr[vi * 3 + 2] = vz + 0.18;
+            }
+          }
+          geo.setAttribute('position', new THREE.BufferAttribute(clonedArr, 3));
+          geo.computeBoundingBox();
+          geo.computeBoundingSphere();
+        } else if (origMat === 'stone_ruby') {
+          const srcPos = srcMesh.geometry.attributes.position;
+          const clonedArr = new Float32Array(srcPos.array);
+          for (let vi = 0; vi < srcPos.count; vi++) {
+            clonedArr[vi * 3 + 1] -= 0.335;
+            clonedArr[vi * 3 + 2] += 0.18;
+          }
+          geo.setAttribute('position', new THREE.BufferAttribute(clonedArr, 3));
+          geo.computeBoundingBox();
+          geo.computeBoundingSphere();
+        } else if (origMat === 'stone_emerald' || origMat === 'stone_sapphire') {
+          // Nestle Emerald & Sapphire snugly inside their sculpted golden offering bowls (zero floating gap!)
+          const srcPos = srcMesh.geometry.attributes.position;
+          const clonedArr = new Float32Array(srcPos.array);
+          for (let vi = 0; vi < srcPos.count; vi++) {
+            clonedArr[vi * 3 + 1] -= 0.072;
+          }
+          geo.setAttribute('position', new THREE.BufferAttribute(clonedArr, 3));
+          geo.computeBoundingBox();
+          geo.computeBoundingSphere();
+        }
+      }
+
+      // Unblock Wind Waker stained glass portraits on ALL lancets: keep outer carved Gothic arch frame/sill,
+      // remove ONLY interior center mullion/transom/Y-tracery & lead saddle-bars (preserving vertex count for Contact AO!)
+      if (p.model === 'lancet_tracery.glb') {
+        if (origMat === 'tracery_lead') {
+          mesh.visible = false;
+          mesh.castShadow = false;
+        } else if (origMat === 'tracery_stone') {
+          if (!srcMesh.userData._unobstructedIndex) {
+            srcMesh.userData._unobstructedIndex = buildUnobstructedLancetIndex(srcMesh.geometry);
+          }
+          geo.setIndex(srcMesh.userData._unobstructedIndex);
+        }
+      }
 
       instRoot.add(mesh);
       instPrims.push(mesh);
+    }
+
+    // Place ONE slim wrought-iron hem-height saddle bar strictly flush (7mm) against the recessed apse stained glass
+    // (glass plane sits at apseWallZ - 0.10 = -20.60, lancet_tracery sits at apseWallZ + 0.24 -> local z = -0.333!)
+    // Width strictly trimmed inside stone jambs so ZERO bar ends ever overhang or double!
+    if (p.key.startsWith('lancet_apse_')) {
+      const isCenter = p.key === 'lancet_apse_amber';
+      const barW = isCenter ? 1.56 : 1.48;
+      const barY = isCenter ? 1.06 : 1.02; // ~17-18% up from sill (strictly at hem height, below Zelda's hands & Ruto's chest!)
+      const bar = new THREE.Mesh(new THREE.BoxGeometry(barW, 0.022, 0.012), materials.glb.tracery_lead);
+      bar.position.set(0.0, barY, -0.333);
+      bar.castShadow = false;
+      bar.receiveShadow = false;
+      instRoot.add(bar);
+    }
+
+    if (p.key === 'master_sword_pedestal') {
+      const heroSwordRig = buildCanonicalMasterSwordAndTriforce(materials);
+      if (yogensiaSwordScene) {
+        const fb = heroSwordRig.getObjectByName('ProceduralMasterSwordFallback');
+        if (fb) fb.visible = false;
+        const ySword = yogensiaSwordScene.clone(true);
+        ySword.name = 'YogensiaMasterSword';
+        ySword.position.set(0.0, 1.24, 0.0);
+        ySword.traverse((o) => {
+          if (o.isMesh) {
+            o.castShadow = true;
+            o.receiveShadow = true;
+          }
+        });
+        heroSwordRig.add(ySword);
+      }
+      instRoot.add(heroSwordRig);
     }
 
     // Attach shimmering candle flame sprites to every extracted candle wick!
@@ -520,7 +1068,10 @@ export async function loadTempleProps(materials, opts = {}) {
     return { boundVerts, boundPrims };
   }
 
+  let bannerFrameCounter = 0;
+
   function update(time, cameraPos) {
+    bannerFrameCounter++;
     // Organic candle flame flicker
     for (let i = 0; i < flameSprites.length; i++) {
       const f = flameSprites[i];
@@ -531,10 +1082,30 @@ export async function loadTempleProps(materials, opts = {}) {
       f.sprite.position.y = f.baseY + (flick - 1.0) * 0.015;
     }
 
-    // Subtle cathedral draft sway on hanging Royal Hyrule banners
+    // Living multi-harmonic cathedral draft wave + subtle torsion billowing through all 8 Royal Triforce banners!
+    const recomputeNormals = (bannerFrameCounter % 2) === 0;
     for (let i = 0; i < banners.length; i++) {
       const b = banners[i];
-      b.mesh.rotation.x = Math.sin(time * 0.85 + b.seed) * 0.024 + Math.cos(time * 1.55 + b.seed * 0.5) * 0.010;
+      const posAttr = b.mesh.geometry.attributes.position;
+      const arr = posAttr.array;
+      const base = b.basePos;
+      const wts = b.weights;
+      const sd = b.seed * 0.17;
+      for (let vi = 0; vi < wts.length; vi++) {
+        const w = wts[vi];
+        if (w < 0.001) continue;
+        const o = vi * 3;
+        const bx = base[o], by = base[o + 1], bz = base[o + 2];
+        const wave1 = Math.sin(time * 1.55 - by * 1.18 + sd) * 0.21;
+        const wave2 = Math.cos(time * 2.45 + bx * 2.05 - by * 0.72 + sd * 1.7) * 0.075;
+        const torsion = bx * Math.sin(time * 1.12 + sd * 1.3) * 0.14;
+        const swayX = Math.sin(time * 0.96 + sd * 0.8) * 0.085;
+        arr[o]     = bx + swayX * w;
+        arr[o + 1] = by;
+        arr[o + 2] = bz + (wave1 + wave2 + torsion) * w;
+      }
+      posAttr.needsUpdate = true;
+      if (recomputeNormals) b.mesh.geometry.computeVertexNormals();
     }
 
     // Distance-cull micro-debris scree layers

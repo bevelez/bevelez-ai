@@ -8,6 +8,7 @@ import { loadGLBQueued, loadTextureQueued } from '../engine/afterlight/net-queue
 
 const V2_TEX_BASE = './assets/wave1-v2/tex/';
 const V2_MODEL_BASE = './assets/vehicles-v2/models/';
+const SKETCHFAB_MODEL_BASE = './assets/redline-sketchfab/';
 
 function makePlaceholder1x1(rgba, isSRGB = false) {
   const tex = new THREE.DataTexture(new Uint8Array(rgba), 1, 1, THREE.RGBAFormat);
@@ -28,12 +29,16 @@ export function createRedlineV2Assets(renderer) {
     texturesLoaded: 0,
     texturesTotal: 0,
     modelsLoaded: 0,
-    modelsTotal: 3,
+    modelsTotal: 7,
     skyLoaded: false,
     asphaltLoaded: false,
     coupeLoaded: false,
     pillarLoaded: false,
     containerLoaded: false,
+    tiaraLoaded: false,
+    rx7Loaded: false,
+    porscheLoaded: false,
+    streetLightLoaded: false,
   };
 
   // Creates a THREE.Texture safe for MeshStandardMaterial / MeshPhysicalMaterial
@@ -201,9 +206,9 @@ export function createRedlineV2Assets(renderer) {
     }),
   };
 
-  // --- 4. Blender 4.5 GLB Models (via global queued 503-retry pipeline) ---
-  function loadGLB(filename, flagKey) {
-    const p = loadGLBQueued(gltfLoader, V2_MODEL_BASE + filename)
+  // --- 4. Blender 4.5 & CC BY 4.0 Sketchfab GLB Models (via global queued 503-retry pipeline) ---
+  function loadGLB(baseUrl, filename, flagKey) {
+    const p = loadGLBQueued(gltfLoader, baseUrl + filename)
       .then((gltf) => {
         status.modelsLoaded++;
         status[flagKey] = true;
@@ -217,9 +222,15 @@ export function createRedlineV2Assets(renderer) {
     return p;
   }
 
-  const coupePromise = loadGLB('jdm_tuner_coupe.glb', 'coupeLoaded');
-  const pillarPromise = loadGLB('street_overpass_pillar.glb', 'pillarLoaded');
-  const containerPromise = loadGLB('shipping_container.glb', 'containerLoaded');
+  const coupePromise = loadGLB(V2_MODEL_BASE, 'jdm_tuner_coupe.glb', 'coupeLoaded');
+  const pillarPromise = loadGLB(V2_MODEL_BASE, 'street_overpass_pillar.glb', 'pillarLoaded');
+  const containerPromise = loadGLB(V2_MODEL_BASE, 'shipping_container.glb', 'containerLoaded');
+
+  // Museum-grade CC BY 4.0 Sketchfab vehicles & urban highway street light pole
+  const tiaraPromise = loadGLB(SKETCHFAB_MODEL_BASE, 'tiara_gt_83.glb', 'tiaraLoaded');
+  const rx7Promise = loadGLB(SKETCHFAB_MODEL_BASE, 'mazda_rx7_fd.glb', 'rx7Loaded');
+  const porschePromise = loadGLB(SKETCHFAB_MODEL_BASE, 'porsche_930_turbo.glb', 'porscheLoaded');
+  const streetLightPromise = loadGLB(SKETCHFAB_MODEL_BASE, 'street_light_pole.glb', 'streetLightLoaded');
 
   const allReadyPromise = Promise.all(readyPromises);
 
@@ -250,6 +261,10 @@ export function createRedlineV2Assets(renderer) {
       coupePromise,
       pillarPromise,
       containerPromise,
+      tiaraPromise,
+      rx7Promise,
+      porschePromise,
+      streetLightPromise,
     },
     allReadyPromise,
     getStatus: () => ({

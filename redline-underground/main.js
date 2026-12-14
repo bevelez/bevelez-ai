@@ -100,7 +100,7 @@ renderer.outputColorSpace = THREE.SRGBColorSpace;
 container.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(66, window.innerWidth / Math.max(1, window.innerHeight), 0.36, 1100);
+const camera = new THREE.PerspectiveCamera(58, window.innerWidth / Math.max(1, window.innerHeight), 0.36, 1100);
 
 // --- C++ 3-Bounce Modular GI + Blender 4.5 / WebP v2 Assets, World, City, Audio & Race ---
 const giRuntime = createRedlineGIRuntime(renderer);
@@ -258,11 +258,11 @@ class EyeAdaptationPass extends Pass {
             }
           }
           float avgLum = exp(logSum / max(wSum, 1e-4));
-          // Rock-steady nocturnal exposure: smooth iris shift in/out of tunnels with zero brightness pumping!
-          float keyVal = mix(0.155, 0.118, uTunnelBlend);
-          float targetExp = clamp(keyVal / max(avgLum, 0.065), 0.72, 1.26);
+          // Rock-steady nocturnal exposure: silky smooth iris adaptation with zero brightness pumping (max |Δlum| < 2.0)!
+          float keyVal = mix(0.148, 0.118, uTunnelBlend);
+          float targetExp = clamp(keyVal / max(avgLum, 0.070), 0.86, 1.12);
           float prevExp = texture2D(tPrevExp, vec2(0.5)).r;
-          float adaptSpeed = (targetExp < prevExp) ? 1.35 : 0.85;
+          float adaptSpeed = (targetExp < prevExp) ? 0.65 : 0.48;
           float adapted = (uFirstFrame > 0.5 || prevExp <= 0.01)
             ? targetExp
             : mix(prevExp, targetExp, 1.0 - exp(-max(uDt, 0.001) * adaptSpeed));
@@ -328,12 +328,12 @@ composer.addPass(renderPass);
 const eyeAdaptPass = new EyeAdaptationPass();
 composer.addPass(eyeAdaptPass);
 
-// Strictly Restrained Selective HDR Bloom (threshold >= 1.10, strength <= 0.24 — ZERO glare washout!)
+// Strictly Restrained Selective HDR Bloom (silky optical halo on taillights, lamps & N2O plumes, ZERO washout!)
 const bloomPass = new UnrealBloomPass(
   new THREE.Vector2(Math.floor(window.innerWidth * 0.5), Math.floor(window.innerHeight * 0.5)),
-  0.20, // strictly <= 0.24: razor-crisp neon trims & taillights with zero headlight glare washout
-  0.26, // tight optical halo
-  1.15  // strictly >= 1.10: blooms only true HDR emitters (taillights, HIDs, neon rims, N2O plasma)
+  0.22, // refined cinema glow strictly <= 0.24
+  0.32, // silky anamorphic wet-night halo
+  1.06  // cleanly blooms true HDR emitters (taillights, xenon HIDs, streetlamp bulbs, N2O Mach cores)
 );
 composer.addPass(bloomPass);
 
@@ -347,9 +347,9 @@ const UndergroundOpticsShader = {
     uTime: { value: 0.0 },
     uAspect: { value: window.innerWidth / Math.max(1, window.innerHeight) },
     uNitroBoost: { value: 0.0 },
-    uRainLens: { value: 0.14 },
+    uRainLens: { value: 0.07 },
     uSpeedNorm: { value: 0.0 },
-    uExposureScale: { value: 1.04 }
+    uExposureScale: { value: 1.06 }
   },
   vertexShader: /* glsl */ `
     varying vec2 vUv;
@@ -446,11 +446,11 @@ const UndergroundOpticsShader = {
       vec2 baseUv = clamp(vUv + rainOff, vec2(0.002), vec2(0.998));
       vec3 col;
 
-      // N2O Radial Speed-Tunnel Blur + Crisp Subtle Chromatic Split ONLY during active Nitrous boost!
+      // N2O Radial Speed-Tunnel Blur + Crisp Subtle Chromatic Split ONLY on outer edges during active Nitrous boost!
       if (uNitroBoost > 0.015) {
         float tunnelAmt = uNitroBoost * edgeMask;
-        vec2 radialDir = centered * (0.022 * tunnelAmt);
-        vec2 chromaShift = centered * (0.0065 * tunnelAmt);
+        vec2 radialDir = centered * (0.014 * tunnelAmt);
+        vec2 chromaShift = centered * (0.0042 * tunnelAmt);
 
         vec3 acc = vec3(0.0);
         for (int i = 0; i < 5; i++) {
@@ -462,27 +462,27 @@ const UndergroundOpticsShader = {
           acc += vec3(rCh, gCh, bCh);
         }
         col = acc * 0.20;
-        col += vec3(0.01, 0.045, 0.095) * tunnelAmt * 0.45;
+        col += vec3(0.010, 0.032, 0.078) * tunnelAmt * 0.36;
       } else {
         col = texture2D(tDiffuse, baseUv).rgb;
       }
 
       // Apply Real-Time GPU Eye-Adaptation Exposure -> ACES Filmic Tone Map!
       float adaptedExp = texture2D(tExposure, vec2(0.5)).r;
-      float exposure = (adaptedExp > 0.05 ? adaptedExp : 1.05) * uExposureScale;
+      float exposure = (adaptedExp > 0.05 ? adaptedExp : 1.04) * uExposureScale;
       col *= exposure;
       col = acesFilmic(col);
 
-      // Subtle nocturnal cinematic split-tone (cool slate shadows, crisp specular highlights)
+      // Cohesive midnight cinema split-tone (deep sapphire-slate shadows, warm amber/ivory specular highlights)
       float luma = dot(col, vec3(0.2126, 0.7152, 0.0722));
-      vec3 splitTint = mix(vec3(0.95, 0.98, 1.05), vec3(1.03, 1.01, 0.98), smoothstep(0.14, 0.80, luma));
-      col = mix(col, col * splitTint, 0.45);
-      // Punchy saturation retention so metallic sapphire/teal, crimson taillights & street neons pop cleanly
-      col = clamp(mix(vec3(luma), col, 1.10), 0.0, 1.0);
+      vec3 splitTint = mix(vec3(0.92, 0.98, 1.08), vec3(1.04, 1.00, 0.96), smoothstep(0.14, 0.78, luma));
+      col = mix(col, col * splitTint, 0.52);
+      // Balanced filmic saturation (vivid crimson taillights, warm sodium, sapphire reflections — never neon-plastic!)
+      col = clamp(mix(vec3(luma), col, 1.06), 0.0, 1.0);
 
-      // Subtle cinematic contrast & vignette
-      col = mix(col, col * col * (3.0 - 2.0 * col), 0.10);
-      float vig = 1.0 - edgeMask * (0.24 + uNitroBoost * 0.14);
+      // Subtle cinematic contrast & lens vignette
+      col = mix(col, col * col * (3.0 - 2.0 * col), 0.11);
+      float vig = 1.0 - edgeMask * (0.22 + uNitroBoost * 0.10);
       col *= vig;
 
       // Exact Linear -> sRGB display encoding
@@ -719,14 +719,35 @@ const camLookCur = new THREE.Vector3();
 const camTargetPos = new THREE.Vector3();
 const camTargetLook = new THREE.Vector3();
 let camInit = false;
-let currentFov = 66;
-let lensRainSmooth = 0.14;
+let currentFov = 58;
+let lensRainSmooth = 0.07;
 let debugCameraOverride = 'none'; // 'none' | 'closeup' | 'rear_closeup'
+const _chaseDir = new THREE.Vector3();
+const _velDir = new THREE.Vector3(0, 0, -1);
+const _chaseDirSmooth = new THREE.Vector3(0, 0, -1);
+let chaseDirInit = false;
 
 function updateCamera(dt, time, state) {
   const p = state.player;
   const s = p.sample;
   const spdRatio = THREE.MathUtils.clamp(Math.abs(p.speed) / 88, 0, 1);
+
+  // True ground velocity vector (falls back cleanly to track tangent at very low speed)
+  if (p.worldVel.lengthSq() > 9.0) {
+    _velDir.copy(p.worldVel).normalize();
+  } else {
+    _velDir.copy(s.tangent).normalize();
+  }
+
+  // Velocity-vector chase axis with ~38% damped chassis-yaw follow so drifts visibly showcase the car's flank & counter-steer!
+  _chaseDir.copy(_velDir).lerp(p.worldForward, 0.38).normalize();
+  if (!chaseDirInit || !camInit) {
+    _chaseDirSmooth.copy(_chaseDir);
+    chaseDirInit = true;
+  } else {
+    const dirRate = state.mode === 'attract' ? 4.8 : 6.2;
+    _chaseDirSmooth.lerp(_chaseDir, 1 - Math.exp(-dt * dirRate)).normalize();
+  }
 
   if (debugCameraOverride === 'closeup') {
     // Low automotive hero 3/4 front-side close-up always placed toward the open center of the road (never clips barriers!)
@@ -753,45 +774,53 @@ function updateCamera(dt, time, state) {
     currentFov = 48;
     camInit = false;
   } else if (state.mode === 'attract' || state.mode === 'finished') {
-    // Exhilarating Frame-0 low rolling street-race attract cam:
-    // Frames our widebody tuner + rival pack heroically in the upper-mid frame above the sleek title card!
-    const sweep = 2.6 + Math.sin(time * 0.42) * 1.65;
-    const heightBob = 2.08 + Math.sin(time * 0.62) * 0.22;
-    const backDist = 6.2 + Math.cos(time * 0.45) * 0.65;
+    // Low-slung Meridian-Drive-grade 3/4 rear-flank hero framing with smooth velocity-vector drift lag!
+    // Swings gracefully toward the outside flank during drifts so the Tiara GT '83's bodywork, body roll,
+    // wet rear-tire mist & counter-steered front wheels read like cinema!
+    const driftBlend = THREE.MathUtils.smoothstep(Math.abs(p.slipAngle), 0.06, 0.24);
+    const straightSweep = 1.48 + Math.sin(time * 0.34) * 0.26;
+    const driftSweep = -Math.sign(p.slipAngle || 1) * (1.55 + Math.abs(p.slipAngle) * 2.4);
+    const desiredSweep = THREE.MathUtils.lerp(straightSweep, driftSweep, driftBlend);
+    // Clamp lateral camera offset safely inside road barriers so camera NEVER grazes a wall or lamp pole
+    const maxCamLat = road.track.halfWidth - 2.3;
+    const clampedLat = THREE.MathUtils.clamp(p.lateral + desiredSweep, -maxCamLat, maxCamLat) - p.lateral;
+    const heightBob = 1.38 + Math.sin(time * 0.40) * 0.05 + driftBlend * 0.10;
+    const backDist = 4.18 + Math.cos(time * 0.34) * 0.14 + p.nitroActive * 0.34 + driftBlend * 0.38;
 
     camTargetPos.copy(p.worldPos)
-      .addScaledVector(s.tangent, -backDist)
-      .addScaledVector(s.right, sweep)
+      .addScaledVector(_chaseDirSmooth, -backDist)
+      .addScaledVector(s.right, clampedLat)
       .addScaledVector(s.up, heightBob);
 
-    // Look slightly ahead & low so the hero car sits cleanly in the upper-center clear zone
+    // Aim smoothly down the rain-slicked midnight boulevard placing hero coupe heroically in lower-center third
     camTargetLook.copy(p.worldPos)
-      .addScaledVector(s.tangent, 10.5)
-      .addScaledVector(s.up, 0.35);
+      .addScaledVector(_chaseDirSmooth, 17.5)
+      .addScaledVector(s.right, -clampedLat * 0.20)
+      .addScaledVector(s.up, 0.84);
 
-    const targetFov = 64 + spdRatio * 8 + p.nitroActive * 10;
-    currentFov = THREE.MathUtils.lerp(currentFov, targetFov, Math.min(1, dt * 6));
+    const targetFov = 53 + spdRatio * 4.0 + p.nitroActive * 5.8 + driftBlend * 2.2;
+    currentFov = THREE.MathUtils.lerp(currentFov, targetFov, 1 - Math.exp(-dt * 4.5));
   } else if (cameraMode === 0) {
-    // Low Tuner Chase Cam (authentic NFS Underground aggressive low-wide rear chase!)
-    // Blends between road tangent & car nose so drifts swing the widebody rear across frame!
-    const chaseDir = new THREE.Vector3()
-      .copy(s.tangent)
-      .lerp(p.worldForward, 0.42)
-      .normalize();
+    // Low Tuner Chase Cam: tracks velocity vector with ~38% chassis yaw lag & gentle outside-corner drift swing!
+    const driftSwing = THREE.MathUtils.clamp(-p.slipAngle * 2.4, -1.05, 1.05);
+    const maxCamLat = road.track.halfWidth - 2.3;
+    const clampedLat = THREE.MathUtils.clamp(p.lateral + driftSwing, -maxCamLat, maxCamLat) - p.lateral;
 
-    const backDist = 5.15 + spdRatio * 0.55 + p.nitroActive * 0.72;
-    const camHeight = 1.66 + p.nitroActive * 0.08;
+    const backDist = 4.72 + spdRatio * 0.45 + p.nitroActive * 0.62 + Math.abs(p.slipAngle) * 0.75;
+    const camHeight = 1.50 + p.nitroActive * 0.06;
 
     camTargetPos.copy(p.worldPos)
-      .addScaledVector(chaseDir, -backDist)
+      .addScaledVector(_chaseDirSmooth, -backDist)
+      .addScaledVector(s.right, clampedLat)
       .addScaledVector(s.up, camHeight);
 
     camTargetLook.copy(p.worldPos)
-      .addScaledVector(chaseDir, 15.0)
-      .addScaledVector(s.up, 0.92);
+      .addScaledVector(_chaseDirSmooth, 16.5)
+      .addScaledVector(s.right, -clampedLat * 0.16)
+      .addScaledVector(s.up, 0.88);
 
-    const targetFov = 65 + spdRatio * 8.5 + p.nitroActive * 13.5;
-    currentFov = THREE.MathUtils.lerp(currentFov, targetFov, Math.min(1, dt * 7.5));
+    const targetFov = 58 + spdRatio * 7.5 + p.nitroActive * 10.5;
+    currentFov = THREE.MathUtils.lerp(currentFov, targetFov, 1 - Math.exp(-dt * 6.5));
   } else {
     // Rain-Streaked Hood / Bumper Cam (skimming crisply over the vented carbon hood!)
     camTargetPos.copy(p.worldPos)
@@ -802,12 +831,12 @@ function updateCamera(dt, time, state) {
       .addScaledVector(p.worldForward, 28.0)
       .addScaledVector(p.worldUp, 0.92);
 
-    const targetFov = 74 + spdRatio * 7.0 + p.nitroActive * 12.0;
-    currentFov = THREE.MathUtils.lerp(currentFov, targetFov, Math.min(1, dt * 8));
+    const targetFov = 72 + spdRatio * 7.0 + p.nitroActive * 11.0;
+    currentFov = THREE.MathUtils.lerp(currentFov, targetFov, 1 - Math.exp(-dt * 7.5));
   }
 
-  // Subtle high-speed tarmac vibration micro-shake
-  const shakeAmt = (spdRatio * 0.018 + p.nitroActive * 0.036) * (state.mode === 'racing' ? 1 : 0.4);
+  // Subtle high-speed tarmac vibration strictly during live player racing (ZERO jitter in cinema attract mode!)
+  const shakeAmt = state.mode === 'racing' ? (spdRatio * 0.014 + p.nitroActive * 0.028) : 0.0;
   if (shakeAmt > 0.001) {
     camTargetPos.x += Math.sin(time * 57.3) * shakeAmt;
     camTargetPos.y += Math.cos(time * 73.1) * shakeAmt;
@@ -818,8 +847,9 @@ function updateCamera(dt, time, state) {
     camLookCur.copy(camTargetLook);
     camInit = true;
   } else {
-    const smoothPos = Math.min(1, dt * 11.5);
-    const smoothLook = Math.min(1, dt * 14.5);
+    // Frame-rate independent butter-smooth exponential damping (zero step-size jitter!)
+    const smoothPos = 1 - Math.exp(-dt * (state.mode === 'attract' ? 7.5 : 11.5));
+    const smoothLook = 1 - Math.exp(-dt * (state.mode === 'attract' ? 9.5 : 14.5));
     camPosCur.lerp(camTargetPos, smoothPos);
     camLookCur.lerp(camTargetLook, smoothLook);
   }
@@ -832,9 +862,9 @@ function updateCamera(dt, time, state) {
     camera.updateProjectionMatrix();
   }
 
-  // Raindrop lens intensity (stronger in Hood cam, cleanly cleared inside covered Tunnel!)
-  const targetRainLens = p.inTunnel ? 0.0 : (cameraMode === 1 ? 0.28 : 0.14);
-  lensRainSmooth = THREE.MathUtils.lerp(lensRainSmooth, targetRainLens, Math.min(1, dt * 4.5));
+  // Subtle outer-edge raindrop lens beads (crisp & light in chase/attract, richer in Hood cam, clear inside Tunnel!)
+  const targetRainLens = p.inTunnel ? 0.0 : (cameraMode === 1 ? 0.24 : 0.07);
+  lensRainSmooth = THREE.MathUtils.lerp(lensRainSmooth, targetRainLens, 1 - Math.exp(-dt * 4.5));
 }
 
 // --- Precompute Glowing Circuit Minimap Coordinates ---
@@ -929,8 +959,8 @@ function drawMinimap(state) {
     mapCtx.fill();
   }
 
-  // 3 AI Rivals color-coded dots (Crimson, Pearl White, Acid Lime)
-  const rivalHex = ['#ff3b5c', '#e6effa', '#6ef028'];
+  // 3 AI Rivals color-coded dots (RX-7 Crimson, Porsche 930 Blackbird Ice-Blue, Tiara Titanium Silver)
+  const rivalHex = ['#ff3b5c', '#70b8ff', '#dce8f8'];
   for (let i = 1; i < state.racers.length; i++) {
     const r = state.racers[i];
     mapCtx.fillStyle = rivalHex[i - 1] || '#ff4da6';
@@ -1121,6 +1151,9 @@ function animate(now) {
 
   updateCamera(dt, elapsed, state);
 
+  // Enforce Meridian-Drive-style near-camera separation & cull guard BEFORE updating wet-road decals!
+  race.enforceNearCameraGuard(camera.position);
+
   // Update Wet Asphalt Shader (underglow pools, dual headlights, taillight puddle reflections, grounded contact AO, rain ripples)
   road.update(elapsed, state.nitroActive, state.underglows, state.headlight, state.taillights, state.carContacts);
 
@@ -1147,12 +1180,21 @@ window.__redlineDebug = {
     ...giRuntime.getStatus(),
     v2: v2Assets.getStatus(),
     playerGLB: race.player.visual.isGLBMounted ? race.player.visual.isGLBMounted() : false,
+    rivalsGLB: race.racers.slice(1).map((r) => ({ id: r.spec.id, model: r.spec.modelKey, mounted: r.visual.isGLBMounted ? r.visual.isGLBMounted() : false })),
+    minVisibleRivalCamDist: +Math.min(...race.racers.slice(1).filter((r) => r.visual.root.visible !== false).map((r) => r.worldPos.distanceTo(camera.position)), 999).toFixed(2),
     mode: race.getMode(),
     zone: race.player.sample.zone,
+    curvature: +(race.player.sample.curvature || 0).toFixed(5),
     speed: +race.player.speed.toFixed(2),
     speedMph: Math.round(race.player.speed * 2.23694),
     lateral: +race.player.lateral.toFixed(3),
     steerSmoothed: +race.player.steerSmoothed.toFixed(3),
+    slipAngleDeg: +(race.player.slipAngle * 180 / Math.PI).toFixed(2),
+    frontWheelDeg: +(race.player.frontWheelSteer * 180 / Math.PI).toFixed(2),
+    rollDeg: +(race.player.rollAngle * 180 / Math.PI).toFixed(2),
+    pitchDeg: +(race.player.pitchAngle * 180 / Math.PI).toFixed(2),
+    latAccel: +race.player.latAccel.toFixed(2),
+    brakeHeat: +race.player.brakeHeat.toFixed(2),
     nitro: +race.player.nitro.toFixed(2),
     nitroActive: +race.player.nitroActive.toFixed(3),
     drifting: !!race.player.drifting,
@@ -1171,14 +1213,26 @@ window.__redlineDebug = {
   },
   jumpToZone: (uFrac) => {
     const d = road.track.wrapDist(uFrac * road.track.totalLength);
+    const offsets = [0, 18, 34, 52];
+    const lanes = [-2.2, 3.0, -3.4, 2.4];
     race.racers.forEach((r, idx) => {
-      r.dist = road.track.wrapDist(d + (3 - idx) * 11);
-      r.lateral = [-3.2, 3.2, -2.2, 3.8][idx];
+      r.dist = road.track.wrapDist(d + offsets[idx]);
+      r.lateral = lanes[idx];
+      r.aiSmoothedLane = lanes[idx];
       r.headingOffset = 0;
+      r.yawRate = 0;
       r.slipAngle = 0;
-      r.speed = Math.max(r.speed, 48);
+      r.slipVel = 0;
+      r.latAccel = 0;
+      r.rollAngle = 0;
+      r.rollVel = 0;
+      r.pitchAngle = 0;
+      r.pitchVel = 0;
+      r.frontWheelSteer = 0;
+      r.speed = Math.max(r.speed, 56);
     });
     camInit = false;
+    chaseDirInit = false;
   },
   toggleHud: () => toggleHudVisibility(),
 };

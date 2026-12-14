@@ -50,7 +50,7 @@ void main() {
   vLocalPos = position;
   vec4 mv = modelViewMatrix * vec4(position, 1.0);
   vViewPos = -mv.xyz;
-  vNormalView = normalize(normalMatrix * normal);
+  vNormalView = normalMatrix * normal;
   gl_Position = projectionMatrix * mv;
 }
 `;
@@ -59,6 +59,7 @@ const FLOOD_CONE_FRAG = /* glsl */ `
 uniform float uTime;
 uniform float uIntensity;
 uniform vec3 uBeamColor;
+uniform float uCoreBoost;
 
 varying vec3 vLocalPos;
 varying vec3 vNormalView;
@@ -68,35 +69,74 @@ varying vec2 vUv;
 void main() {
   if (uIntensity <= 0.005) discard;
 
-  // Axial coordinate 0 at lamp emitter -> 1 at 34m tip
+  // Axial coordinate 0 at xenon lamp emitter -> 1 at 38m far tip
   float axial = clamp(1.0 - vUv.y, 0.0, 1.0);
-  float nearFade = smoothstep(0.0, 0.06, axial);
-  float farFade = pow(1.0 - axial, 1.85);
+  float nearFade = smoothstep(0.0, 0.035, axial);
+  float invA = max(1.0 - axial, 1e-4);
+  float farFade = pow(invA, mix(1.28, 1.55, uCoreBoost)) * smoothstep(1.0, 0.82, axial);
 
-  // Soft view-angle Fresnel edge fade so cone reads crisply from both chase & 3/4 side angles without hard seams
-  vec3 N = normalize(vNormalView);
-  vec3 V = normalize(vViewPos);
-  float edge = pow(abs(dot(N, V)), 1.25);
+  // Silky-smooth NaN-proof Fresnel edge fade so cone NEVER shows hard polygon borders
+  float nLen2 = dot(vNormalView, vNormalView);
+  float vLen2 = dot(vViewPos, vViewPos);
+  vec3 N = nLen2 > 1e-8 ? vNormalView * inversesqrt(nLen2) : vec3(0.0, 0.0, 1.0);
+  vec3 V = vLen2 > 1e-8 ? vViewPos * inversesqrt(vLen2) : vec3(0.0, 0.0, 1.0);
+  float ndv = clamp(abs(dot(N, V)), 0.0, 1.0);
+  float edge = pow(max(ndv, 1e-4), mix(1.95, 2.45, uCoreBoost));
 
-  // Subtle drifting turbidity & caustic beam striations
-  float swirl1 = sin(vUv.x * 18.8495 + uTime * 0.65 - axial * 6.0) * 0.5 + 0.5;
-  float swirl2 = cos(vUv.x * 31.4159 - uTime * 0.42 + axial * 9.5) * 0.5 + 0.5;
-  float turbidity = 0.72 + 0.28 * (swirl1 * 0.6 + swirl2 * 0.4);
+  // Delicate drifting Tyndall turbidity & fine particulate beam striations
+  float swirl1 = sin(vUv.x * 18.8495 + uTime * 0.55 - axial * 5.2) * 0.5 + 0.5;
+  float swirl2 = cos(vUv.x * 31.4159 - uTime * 0.38 + axial * 8.4) * 0.5 + 0.5;
+  float dustDrift = sin(axial * 24.0 - uTime * 1.45 + vUv.x * 6.2831) * 0.5 + 0.5;
+  float turbidity = 0.78 + 0.14 * (swirl1 * 0.55 + swirl2 * 0.45) + 0.08 * dustDrift;
 
-  float alpha = nearFade * farFade * edge * turbidity * uIntensity * 0.34;
-  vec3 col = mix(vec3(1.24, 1.14, 0.96), uBeamColor, smoothstep(0.05, 0.65, axial));
-  gl_FragColor = vec4(col * alpha, alpha);
+  // Hot xenon emitter boost right near the lamp lens
+  float emitterHot = exp(-axial * 8.0) * (0.40 + 0.55 * uCoreBoost);
+  float alpha = nearFade * farFade * edge * turbidity * uIntensity * mix(0.32, 0.44, uCoreBoost);
+  alpha = clamp(alpha + emitterHot * edge * uIntensity * 0.24, 0.0, 0.82);
+
+  // Physical underwater Beer-Lambert spectral shift: warm incandescent xenon core -> luminous aquamarine beam
+  vec3 hotXenon = vec3(1.48, 1.38, 1.16);
+  vec3 col = mix(hotXenon, uBeamColor, smoothstep(0.05, 0.46, axial));
+  gl_FragColor = vec4(clamp(col * alpha, vec3(0.0), vec3(3.4)), alpha);
+}
+`;
+
+const EMITTER_GLOW_VERT = /* glsl */ `
+varying vec2 vUv;
+void main() {
+  vUv = uv;
+  vec4 mvCenter = modelViewMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+  mvCenter.xy += position.xy;
+  gl_Position = projectionMatrix * mvCenter;
+}
+`;
+
+const EMITTER_GLOW_FRAG = /* glsl */ `
+uniform float uIntensity;
+varying vec2 vUv;
+void main() {
+  if (uIntensity <= 0.01) discard;
+  vec2 p = vUv * 2.0 - 1.0;
+  float r2 = dot(p, p);
+  if (r2 >= 0.999) discard;
+  float core = exp(-r2 * 10.5);
+  float halo = exp(-r2 * 3.2) * 0.38;
+  // Subtle horizontal anamorphic xenon streak
+  float streak = exp(-p.y * p.y * 42.0) * exp(-p.x * p.x * 2.8) * 0.32;
+  float a = clamp((core + halo + streak) * uIntensity * 0.65, 0.0, 1.0);
+  vec3 col = mix(vec3(0.45, 0.95, 1.12), vec3(1.55, 1.44, 1.20), clamp(core * 1.4, 0.0, 1.0));
+  gl_FragColor = vec4(clamp(col * a, vec3(0.0), vec3(3.5)), a);
 }
 `;
 
 export function createFloodlightCones(parent, options = {}) {
-  const { spread = 0.95, yOffset = -0.34, zOffset = -0.38, length = 34.0, tipRadius = 4.6 } = options;
+  const { spread = 0.95, yOffset = -0.34, zOffset = -0.38, length = 36.0, tipRadius = 5.1 } = options;
 
   const group = new THREE.Group();
   parent.add(group);
 
-  // Open-ended tapered cone along -Z
-  const geo = new THREE.CylinderGeometry(0.14, tipRadius, length, 28, 1, true);
+  // Open-ended tapered volumetric outer cone along -Z
+  const geo = new THREE.CylinderGeometry(0.15, tipRadius, length, 32, 1, true);
   geo.rotateX(Math.PI * 0.5);
   geo.translate(0, 0, -length * 0.5);
 
@@ -106,7 +146,8 @@ export function createFloodlightCones(parent, options = {}) {
     uniforms: {
       uTime: { value: 0 },
       uIntensity: { value: 1.0 },
-      uBeamColor: { value: new THREE.Color(0x42cfe0) },
+      uBeamColor: { value: new THREE.Color(0x28b8d6) },
+      uCoreBoost: { value: 0.0 },
     },
     transparent: true,
     depthTest: true,
@@ -129,16 +170,17 @@ export function createFloodlightCones(parent, options = {}) {
   rightCone.frustumCulled = false;
   rightPivot.add(rightCone);
 
-  // Inner hot core cones for volumetric realism
-  const coreGeo = new THREE.CylinderGeometry(0.07, tipRadius * 0.42, length * 0.72, 20, 1, true);
+  // Inner silky xenon core cones for authentic dual-density Tyndall volumetric realism
+  const coreGeo = new THREE.CylinderGeometry(0.075, tipRadius * 0.36, length * 0.78, 24, 1, true);
   coreGeo.rotateX(Math.PI * 0.5);
-  coreGeo.translate(0, 0, -length * 0.36);
+  coreGeo.translate(0, 0, -length * 0.39);
 
   const coreMat = mat.clone();
   coreMat.uniforms = {
     uTime: mat.uniforms.uTime,
     uIntensity: mat.uniforms.uIntensity,
-    uBeamColor: { value: new THREE.Color(0xdcf6ff) },
+    uBeamColor: { value: new THREE.Color(0x9beeff) },
+    uCoreBoost: { value: 1.0 },
   };
 
   const leftCore = new THREE.Mesh(coreGeo, coreMat);
@@ -150,6 +192,30 @@ export function createFloodlightCones(parent, options = {}) {
   rightCore.renderOrder = 16;
   rightCore.frustumCulled = false;
   rightPivot.add(rightCore);
+
+  // Subtle xenon emitter lens-flare sprites anchored at each lamp housing
+  const flareGeo = new THREE.PlaneGeometry(0.95, 0.95);
+  const flareMat = new THREE.ShaderMaterial({
+    vertexShader: EMITTER_GLOW_VERT,
+    fragmentShader: EMITTER_GLOW_FRAG,
+    uniforms: {
+      uIntensity: mat.uniforms.uIntensity,
+    },
+    transparent: true,
+    depthTest: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+  });
+
+  const leftFlare = new THREE.Mesh(flareGeo, flareMat);
+  leftFlare.position.set(0, 0, -0.05);
+  leftFlare.renderOrder = 17;
+  leftPivot.add(leftFlare);
+
+  const rightFlare = new THREE.Mesh(flareGeo, flareMat);
+  rightFlare.position.set(0, 0, -0.05);
+  rightFlare.renderOrder = 17;
+  rightPivot.add(rightFlare);
 
   group.add(leftPivot, rightPivot);
 
@@ -179,8 +245,10 @@ export function createFloodlightCones(parent, options = {}) {
       parent.remove(group);
       geo.dispose();
       coreGeo.dispose();
+      flareGeo.dispose();
       mat.dispose();
       coreMat.dispose();
+      flareMat.dispose();
     },
   };
 }
@@ -613,45 +681,49 @@ export function createExternalProbe(scene) {
           const mat = mats[i];
           const name = mat.name || '';
           if (name === 'sub_titanium_yellow') {
-            mat.color.setHex(0xf5aa18);
-            mat.metalness = 0.16;
-            mat.roughness = 0.42;
-            mat.normalMap = glbPBR.normalMap;
-            mat.normalScale = new THREE.Vector2(0.26, 0.26);
-            mat.roughnessMap = glbPBR.roughnessMap;
-            mat.envMapIntensity = 1.65;
-          } else if (name === 'sub_dark_frame') {
-            mat.color.setHex(0x465868);
-            mat.map = glbPBR.map;
-            mat.normalMap = glbPBR.normalMap;
-            mat.normalScale = new THREE.Vector2(0.78, 0.78);
-            mat.roughnessMap = glbPBR.roughnessMap;
-            mat.metalness = 0.84;
-            mat.roughness = 0.54;
-            mat.envMapIntensity = 1.9;
-          } else if (name === 'arm_steel') {
-            mat.color.setHex(0xc8d4de);
-            mat.map = glbPBR.map;
-            mat.normalMap = glbPBR.normalMap;
-            mat.normalScale = new THREE.Vector2(0.68, 0.68);
-            mat.roughnessMap = glbPBR.roughnessMap;
-            mat.metalness = 0.92;
+            // Industrial deep-sea brushed ochre-gold titanium coating (rich warm metallic sheen)
+            mat.color.setHex(0xf29f18);
+            mat.metalness = 0.38;
             mat.roughness = 0.36;
-            mat.envMapIntensity = 2.1;
+            mat.normalMap = glbPBR.normalMap;
+            mat.normalScale = new THREE.Vector2(0.42, 0.42);
+            mat.roughnessMap = glbPBR.roughnessMap;
+            mat.envMapIntensity = 1.75;
+          } else if (name === 'sub_dark_frame') {
+            // Brushed titanium-slate structural skids, thrusters & pressure frame
+            mat.color.setHex(0x748ea3);
+            mat.map = glbPBR.map;
+            mat.normalMap = glbPBR.normalMap;
+            mat.normalScale = new THREE.Vector2(0.66, 0.66);
+            mat.roughnessMap = glbPBR.roughnessMap;
+            mat.metalness = 0.78;
+            mat.roughness = 0.32;
+            mat.envMapIntensity = 2.45;
+          } else if (name === 'arm_steel') {
+            // Machined stainless-titanium hydraulic manipulator arms & claws
+            mat.color.setHex(0xdce8f2);
+            mat.map = glbPBR.map;
+            mat.normalMap = glbPBR.normalMap;
+            mat.normalScale = new THREE.Vector2(0.58, 0.58);
+            mat.roughnessMap = glbPBR.roughnessMap;
+            mat.metalness = 0.90;
+            mat.roughness = 0.26;
+            mat.envMapIntensity = 2.55;
           } else if (name === 'viewport_acrylic') {
-            mat.color.setHex(0x166480);
-            mat.metalness = 0.14;
+            // Curved optical acrylic hemisphere illuminated from within by warm amber pilot-cabin console glow!
+            mat.color.setHex(0x2a4e5e);
+            mat.metalness = 0.12;
             mat.roughness = 0.04;
-            mat.emissive = new THREE.Color(0x1a8ba6);
-            mat.emissiveIntensity = 0.42;
-            mat.envMapIntensity = 2.25;
+            mat.emissive = new THREE.Color(0xff9830);
+            mat.emissiveIntensity = 1.15;
+            mat.envMapIntensity = 2.65;
             viewportMat = mat;
           } else if (name === 'led_lens') {
-            mat.color.setHex(0xeefaff);
+            mat.color.setHex(0xfff6e2);
             mat.metalness = 0.0;
-            mat.roughness = 0.08;
-            mat.emissive = new THREE.Color(0xcff6ff);
-            mat.emissiveIntensity = 2.2;
+            mat.roughness = 0.06;
+            mat.emissive = new THREE.Color(0xffe9c2);
+            mat.emissiveIntensity = 2.6;
             ledLensMat = mat;
           }
           mat.needsUpdate = true;
@@ -664,13 +736,38 @@ export function createExternalProbe(scene) {
       console.error('[Hadal] Failed to load hadal_bathyscaphe.glb:', err);
     });
 
+  // Subtle glowing amber pilot-cabin halo nested slightly forward of the acrylic sphere for realistic dome spill
+  const cabinHaloGeo = new THREE.PlaneGeometry(1.45, 1.45);
+  const cabinHaloMat = new THREE.ShaderMaterial({
+    vertexShader: EMITTER_GLOW_VERT,
+    fragmentShader: `
+      varying vec2 vUv;
+      void main() {
+        vec2 p = vUv * 2.0 - 1.0;
+        float r2 = dot(p, p);
+        if (r2 >= 0.999) discard;
+        float glow = exp(-r2 * 4.2) * 0.42 + exp(-r2 * 12.0) * 0.35;
+        vec3 col = mix(vec3(1.15, 0.54, 0.12), vec3(1.55, 1.08, 0.48), clamp(glow * 1.4, 0.0, 1.0));
+        gl_FragColor = vec4(col * glow * 0.55, glow * 0.55);
+      }
+    `,
+    transparent: true,
+    depthTest: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+  });
+  const cabinHalo = new THREE.Mesh(cabinHaloGeo, cabinHaloMat);
+  cabinHalo.position.set(0, -0.02, -1.48);
+  cabinHalo.renderOrder = 14;
+  root.add(cabinHalo);
+
   // Subtle hydrodynamic cavitation glow rings centered strictly inside GLB twin thruster ducts
   // Measured GLB duct centers: cx = +-1.351, cy = 1.459, z = 1.74 -> *0.78 & y-1.11 = (+-1.054, +0.028, +1.35)
-  const cavGeo = new THREE.RingGeometry(0.05, 0.145, 18);
+  const cavGeo = new THREE.RingGeometry(0.06, 0.16, 20);
   const cavMat = new THREE.MeshBasicMaterial({
-    color: 0x52f2ff,
+    color: 0x62f4ff,
     transparent: true,
-    opacity: 0.32,
+    opacity: 0.42,
     side: THREE.DoubleSide,
     blending: THREE.AdditiveBlending,
     depthWrite: false,
@@ -684,17 +781,100 @@ export function createExternalProbe(scene) {
     cavRings.push(cav);
   }
 
-  // Sculptural key & rim fill lights mounted in sub-local space so titanium & yellow hull read crisply in deep abyss
-  const hullKeyLight = new THREE.PointLight(0x6de8fa, 3.0, 12.0, 1.35);
-  hullKeyLight.position.set(1.6, 2.4, -2.6);
+  // Crisp GPU-instanced Translucent Fresnel Hydrodynamic Thruster Wake Bubbles streaming aft from both ducts!
+  const WAKE_COUNT = 112;
+  const wakeGeo = new THREE.SphereGeometry(0.052, 10, 8);
+  const wakeMat = new THREE.ShaderMaterial({
+    vertexShader: `
+      varying vec3 vNormalView;
+      varying vec3 vViewPos;
+      void main() {
+        #ifdef USE_INSTANCING
+          vec4 mv = modelViewMatrix * instanceMatrix * vec4(position, 1.0);
+          vNormalView = normalMatrix * mat3(instanceMatrix) * normal;
+        #else
+          vec4 mv = modelViewMatrix * vec4(position, 1.0);
+          vNormalView = normalMatrix * normal;
+        #endif
+        vViewPos = -mv.xyz;
+        gl_Position = projectionMatrix * mv;
+      }
+    `,
+    fragmentShader: `
+      varying vec3 vNormalView;
+      varying vec3 vViewPos;
+      void main() {
+        float nLen2 = dot(vNormalView, vNormalView);
+        float vLen2 = dot(vViewPos, vViewPos);
+        vec3 N = nLen2 > 1e-8 ? vNormalView * inversesqrt(nLen2) : vec3(0.0, 0.0, 1.0);
+        vec3 V = vLen2 > 1e-8 ? vViewPos * inversesqrt(vLen2) : vec3(0.0, 0.0, 1.0);
+        // Realistic hollow underwater air bubble: luminous Fresnel rim + specular top glint + sheer center!
+        float rim = clamp(1.0 - abs(dot(N, V)), 0.0, 1.0);
+        float rimGlow = pow(max(rim, 1e-4), 1.85);
+        vec3 L = normalize(vec3(0.35, 0.85, 0.42));
+        vec3 HV = L + V;
+        float hLen2 = dot(HV, HV);
+        vec3 H = hLen2 > 1e-8 ? HV * inversesqrt(hLen2) : vec3(0.0, 1.0, 0.0);
+        float spec = pow(max(dot(N, H), 1e-4), 28.0);
+        float a = clamp(0.10 + rimGlow * 0.62 + spec * 0.85, 0.0, 0.92);
+        vec3 col = mix(vec3(0.32, 0.88, 1.05), vec3(1.18, 1.28, 1.32), clamp(spec * 1.4, 0.0, 1.0));
+        gl_FragColor = vec4(clamp(col * a, vec3(0.0), vec3(2.5)), a);
+      }
+    `,
+    transparent: true,
+    blending: THREE.AdditiveBlending,
+    depthTest: true,
+    depthWrite: false,
+  });
+  const wakeMesh = new THREE.InstancedMesh(wakeGeo, wakeMat, WAKE_COUNT);
+  wakeMesh.frustumCulled = false;
+  wakeMesh.renderOrder = 18;
+  root.add(wakeMesh);
+
+  const wakeSeeds = [];
+  let wSeed = 918273;
+  const wRand = () => {
+    wSeed = (wSeed * 1664525 + 1013904223) >>> 0;
+    return wSeed / 4294967296;
+  };
+  for (let i = 0; i < WAKE_COUNT; i++) {
+    wakeSeeds.push({
+      side: i % 2 === 0 ? -1 : 1,
+      phase: i / WAKE_COUNT + wRand() * 0.08,
+      radial: 0.02 + wRand() * 0.11,
+      angle: wRand() * Math.PI * 2.0,
+      size: 0.28 + Math.pow(wRand(), 2.1) * 0.82,
+      buoyancy: 0.18 + wRand() * 0.34,
+      speed: 0.72 + wRand() * 0.56,
+    });
+  }
+  const wakeDummy = new THREE.Object3D();
+  let wakeClock = 0;
+
+  // Cinema 3-Point Abyssal Submersible Lighting Rig (mounted in sub-local space):
+  // 1. Controlled warm-neutral key so industrial golden-ochre hull reads sculptural without clipping highlights
+  const hullKeyLight = new THREE.PointLight(0xffeed0, 3.4, 15.0, 1.35);
+  hullKeyLight.position.set(2.8, 2.3, 1.5);
   root.add(hullKeyLight);
 
-  const hullRimLight = new THREE.PointLight(0xffb85c, 1.15, 9.0, 1.5);
-  hullRimLight.position.set(-2.0, 1.2, 2.2);
-  root.add(hullRimLight);
+  // 2. Crisp overhead turquoise Snell's-window rim separating dorsal fin, spine & titanium roll-cage from abyss
+  const hullTealRim = new THREE.PointLight(0x26e6ff, 5.8, 14.0, 1.3);
+  hullTealRim.position.set(-1.2, 3.4, -1.2);
+  root.add(hullTealRim);
 
-  const bowSpillLight = new THREE.PointLight(0xc2f2ff, 2.4, 10.0, 1.4);
-  bowSpillLight.position.set(0, 0.65, -2.35);
+  // 3. Lower-aft cyan metallic bounce so titanium skids, thruster shrouds & wake bubbles catch sleek bevel reflections
+  const hullUnderRim = new THREE.PointLight(0x38c8e8, 2.6, 11.0, 1.45);
+  hullUnderRim.position.set(2.2, -1.6, 1.9);
+  root.add(hullUnderRim);
+
+  // 4. Warm amber interior cockpit spill warming the curved front acrylic sphere, titanium bezel & manipulator arms
+  const cockpitAmberSpill = new THREE.PointLight(0xff982e, 5.2, 8.5, 1.4);
+  cockpitAmberSpill.position.set(0.55, -0.05, -1.85);
+  root.add(cockpitAmberSpill);
+
+  // 5. Subtle cool-white xenon bow bounce light illuminating the lightbar & front claws
+  const bowSpillLight = new THREE.PointLight(0xdaf6ff, 2.4, 11.0, 1.4);
+  bowSpillLight.position.set(0, 0.72, -2.55);
   root.add(bowSpillLight);
 
   return {
@@ -705,26 +885,51 @@ export function createExternalProbe(scene) {
     update(dt, pos, quat, speedNorm, floodIntensity) {
       root.position.copy(pos);
       root.quaternion.copy(quat);
+      wakeClock += dt;
 
-      const s = 0.76 + speedNorm * 0.42;
+      const s = 0.80 + speedNorm * 0.42;
       for (let i = 0; i < cavRings.length; i++) {
         cavRings[i].scale.setScalar(s);
-        cavRings[i].rotation.z += (4.0 + speedNorm * 16.0) * dt * (i === 0 ? 1 : -1);
+        cavRings[i].rotation.z += (4.8 + speedNorm * 16.0) * dt * (i === 0 ? 1 : -1);
       }
-      cavMat.opacity = 0.12 + speedNorm * 0.46;
+      cavMat.opacity = 0.24 + speedNorm * 0.46;
+
+      // Animate streaming cavitation wake micro-bubbles trailing aft & gently rising from both thruster ducts
+      const wakeFlow = 0.78 + speedNorm * 1.45;
+      const wakeLen = 2.6 + speedNorm * 2.4;
+      for (let i = 0; i < WAKE_COUNT; i++) {
+        const ws = wakeSeeds[i];
+        const age = (ws.phase + wakeClock * ws.speed * 0.52 * wakeFlow) % 1.0;
+        const spreadR = ws.radial + age * 0.44;
+        const swirl = ws.angle + age * 5.2 * ws.side;
+        const bx = ws.side * 1.05 + Math.cos(swirl) * spreadR;
+        const by = 0.03 + Math.sin(swirl) * spreadR * 0.8 + age * age * ws.buoyancy * 1.15;
+        const bz = 1.42 + age * wakeLen;
+        const env = Math.sin(age * Math.PI);
+        const sc = ws.size * env * (0.65 + 0.55 * (1.0 - age));
+        wakeDummy.position.set(bx, by, bz);
+        wakeDummy.scale.setScalar(Math.max(0.001, sc));
+        wakeDummy.updateMatrix();
+        wakeMesh.setMatrixAt(i, wakeDummy.matrix);
+      }
+      wakeMesh.instanceMatrix.needsUpdate = true;
 
       if (ledLensMat) {
-        ledLensMat.emissiveIntensity = 0.22 + floodIntensity * 2.45;
+        ledLensMat.emissiveIntensity = 0.28 + floodIntensity * 2.55;
       }
       if (viewportMat) {
-        viewportMat.emissiveIntensity = 0.34 + floodIntensity * 0.16;
+        viewportMat.emissiveIntensity = 1.08 + 0.12 * Math.sin(wakeClock * 1.8);
       }
-      bowSpillLight.intensity = 0.45 + floodIntensity * 2.5;
+      bowSpillLight.intensity = 0.55 + floodIntensity * 2.45;
     },
     dispose() {
       scene.remove(root);
       cavGeo.dispose();
       cavMat.dispose();
+      cabinHaloGeo.dispose();
+      cabinHaloMat.dispose();
+      wakeGeo.dispose();
+      wakeMat.dispose();
       glbPBR.dispose();
     },
   };
@@ -1014,18 +1219,57 @@ export function createExtractionBell(scene) {
   dockRing.position.y = -1.6;
   group.add(dockRing);
 
-  // Downward translucent docking guide beam
-  const beamGeo = new THREE.CylinderGeometry(2.1, 4.2, 11.0, 24, 1, true);
-  const beamMat = new THREE.MeshBasicMaterial({
-    color: 0x35e8c8,
+  // Silky Fresnel-feathered volumetric docking guide shaft beneath the extraction bell
+  // (Eliminates the razor-sharp hard diagonal cone silhouette seam from flat MeshBasicMaterial!)
+  const beamGeo = new THREE.CylinderGeometry(1.9, 3.6, 9.5, 32, 1, true);
+  const beamMat = new THREE.ShaderMaterial({
+    uniforms: {
+      uTime: { value: 0 },
+      uColor: { value: new THREE.Color(0x28b8cc) },
+      uOpacity: { value: 0.06 },
+    },
+    vertexShader: `
+      varying vec2 vUv;
+      varying vec3 vNormalView;
+      varying vec3 vViewPos;
+      void main() {
+        vUv = uv;
+        vec4 mv = modelViewMatrix * vec4(position, 1.0);
+        vViewPos = -mv.xyz;
+        vNormalView = normalMatrix * normal;
+        gl_Position = projectionMatrix * mv;
+      }
+    `,
+    fragmentShader: `
+      uniform float uTime;
+      uniform vec3 uColor;
+      uniform float uOpacity;
+      varying vec2 vUv;
+      varying vec3 vNormalView;
+      varying vec3 vViewPos;
+      void main() {
+        if (uOpacity <= 0.002) discard;
+        float nLen2 = dot(vNormalView, vNormalView);
+        float vLen2 = dot(vViewPos, vViewPos);
+        vec3 N = nLen2 > 1e-8 ? vNormalView * inversesqrt(nLen2) : vec3(0.0, 0.0, 1.0);
+        vec3 V = vLen2 > 1e-8 ? vViewPos * inversesqrt(vLen2) : vec3(0.0, 0.0, 1.0);
+        // Strong Fresnel silhouette feathering so cylinder edges dissolve seamlessly into water
+        float edge = pow(max(abs(dot(N, V)), 1e-4), 2.5);
+        // Smooth top & bottom vertical feathering (zero hard circular rim cutoffs!)
+        float vFade = smoothstep(0.0, 0.36, vUv.y) * smoothstep(1.0, 0.72, vUv.y);
+        float curtain = 0.75 + 0.25 * sin(vUv.x * 18.8495 + uTime * 0.9 - vUv.y * 5.0);
+        float a = clamp(edge * vFade * curtain * uOpacity, 0.0, 0.65);
+        gl_FragColor = vec4(uColor * a, a);
+      }
+    `,
     transparent: true,
-    opacity: 0.07,
     side: THREE.DoubleSide,
     blending: THREE.AdditiveBlending,
+    depthTest: true,
     depthWrite: false,
   });
   const beam = new THREE.Mesh(beamGeo, beamMat);
-  beam.position.y = -6.5;
+  beam.position.y = -5.8;
   group.add(beam);
 
   return {
@@ -1034,18 +1278,19 @@ export function createExtractionBell(scene) {
       group.position.y = EXTRACTION_BELL_POS.y + Math.sin(elapsed * 0.85) * 0.35;
       group.rotation.y = Math.sin(elapsed * 0.28) * 0.12;
       const pulse = 0.65 + 0.35 * Math.sin(elapsed * (extractionReady ? 5.2 : 1.6));
+      beamMat.uniforms.uTime.value = elapsed;
       if (extractionReady) {
         dockRingMat.color.setRGB(0.32 * pulse, 2.0 * pulse, 1.35 * pulse);
         dockRingMat.opacity = 0.95;
         dockRing.scale.setScalar(1.0 + 0.12 * Math.sin(elapsed * 4.0));
-        beamMat.color.setHex(0x3affb0);
-        beamMat.opacity = 0.14 + 0.08 * pulse;
+        beamMat.uniforms.uColor.value.setHex(0x3affb0);
+        beamMat.uniforms.uOpacity.value = 0.26 + 0.12 * pulse;
       } else {
         dockRingMat.color.setRGB(0.25, 0.82, 0.95);
         dockRingMat.opacity = 0.35;
         dockRing.scale.setScalar(1.0);
-        beamMat.color.setHex(0x28b8cc);
-        beamMat.opacity = 0.045;
+        beamMat.uniforms.uColor.value.setHex(0x28b8cc);
+        beamMat.uniforms.uOpacity.value = 0.065;
       }
     },
     dispose() {
@@ -1217,13 +1462,18 @@ varying vec3 vNormal;
 varying vec3 vViewPos;
 
 void main() {
-  vec3 N = normalize(vNormal);
-  vec3 V = normalize(vViewPos);
-  float rim = pow(1.0 - max(0.0, abs(dot(N, V))), 2.4);
+  float nLen2 = dot(vNormal, vNormal);
+  float vLen2 = dot(vViewPos, vViewPos);
+  vec3 N = nLen2 > 1e-8 ? vNormal * inversesqrt(nLen2) : vec3(0.0, 1.0, 0.0);
+  vec3 V = vLen2 > 1e-8 ? vViewPos * inversesqrt(vLen2) : vec3(0.0, 0.0, 1.0);
+  float rimTerm = clamp(1.0 - abs(dot(N, V)), 0.0, 1.0);
+  float rim = pow(max(rimTerm, 1e-4), 2.4);
 
   // Dark obsidian abyssal flesh with eerie bioluminescent nerve pulses running along length
   vec3 baseCol = vec3(0.018, 0.024, 0.032);
-  float pulse = pow(0.5 + 0.5 * sin(vUv.x * 24.0 - uTime * (4.0 + uAlert * 5.0) + uPhase), 5.0);
+  float pSin = clamp(0.5 + 0.5 * sin(vUv.x * 24.0 - uTime * (4.0 + uAlert * 5.0) + uPhase), 0.0, 1.0);
+  float p2 = pSin * pSin;
+  float pulse = p2 * p2 * pSin;
   float nodeBand = smoothstep(0.45, 0.92, pulse) * (1.0 - vUv.x * 0.35);
 
   vec3 calmGlow = vec3(0.10, 0.82, 0.98);
@@ -1231,7 +1481,7 @@ void main() {
   vec3 glowCol = mix(calmGlow, huntGlow, uAlert);
 
   vec3 col = baseCol + glowCol * (rim * (0.45 + uAlert * 0.85) + nodeBand * (0.35 + uAlert * 0.95));
-  gl_FragColor = vec4(col, 1.0);
+  gl_FragColor = vec4(clamp(col, vec3(0.0), vec3(6.0)), 1.0);
 }
 `;
 

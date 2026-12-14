@@ -56,14 +56,17 @@ export const WET_PATCHES = [
   [6.85,  -2.8,  1.45, 2.30], // Rain blown in through East shattered lancet bay Z=-2.7
 ];
 
-// 6 Pre-Simulated Verlet Royal Hyrule Banners draped into the main nave sightline!
+// 8 Pre-Simulated Verlet Royal Hyrule Banners draped prominently into the main nave & chancel sightlines!
 export const BANNER_PLACEMENTS = [
-  { key: 'banner_w1', position: [-4.72, 9.65,  8.1], rotY:  Math.PI * 0.5, width: 1.56, height: 4.55, seed: 101, wind: [ 0.42, 0.0, 0.18] },
-  { key: 'banner_w2', position: [-4.72, 9.65,  2.7], rotY:  Math.PI * 0.5, width: 1.56, height: 4.65, seed: 207, wind: [ 0.55, 0.0, 0.28] },
-  { key: 'banner_w3', position: [-4.72, 9.65, -8.1], rotY:  Math.PI * 0.5, width: 1.58, height: 4.70, seed: 313, wind: [ 0.36, 0.0, 0.15] },
-  { key: 'banner_e1', position: [ 4.72, 9.65,  8.1], rotY: -Math.PI * 0.5, width: 1.56, height: 4.55, seed: 419, wind: [-0.46, 0.0, 0.22] },
-  { key: 'banner_e2', position: [ 4.72, 9.65,  2.7], rotY: -Math.PI * 0.5, width: 1.56, height: 4.60, seed: 523, wind: [-0.68, 0.0, 0.34] },
-  { key: 'banner_e3', position: [ 4.72, 9.65, -8.1], rotY: -Math.PI * 0.5, width: 1.58, height: 4.70, seed: 631, wind: [-0.42, 0.0, 0.20] },
+  { key: 'banner_w1', position: [-4.68, 8.65,  8.1], rotY:  Math.PI * 0.5, width: 1.66, height: 5.10, seed: 101, wind: [ 0.52, 0.0, 0.24] },
+  { key: 'banner_w2', position: [-4.68, 8.65,  2.7], rotY:  Math.PI * 0.5, width: 1.66, height: 5.20, seed: 207, wind: [ 0.68, 0.0, 0.34] },
+  { key: 'banner_w3', position: [-4.68, 8.65, -2.7], rotY:  Math.PI * 0.5, width: 1.68, height: 5.25, seed: 313, wind: [ 0.58, 0.0, 0.26] },
+  { key: 'banner_e1', position: [ 4.68, 8.65,  8.1], rotY: -Math.PI * 0.5, width: 1.66, height: 5.10, seed: 419, wind: [-0.56, 0.0, 0.26] },
+  { key: 'banner_e2', position: [ 4.68, 8.65,  2.7], rotY: -Math.PI * 0.5, width: 1.66, height: 5.18, seed: 523, wind: [-0.78, 0.0, 0.38] },
+  { key: 'banner_e3', position: [ 4.68, 8.65, -2.7], rotY: -Math.PI * 0.5, width: 1.68, height: 5.25, seed: 631, wind: [-0.62, 0.0, 0.28] },
+  // Twin Hero Chancel Triforce Banners angled toward the viewer framing the Master Sword sanctuary!
+  { key: 'banner_chancel_w', position: [-4.55, 7.85, -9.8], rotY:  0.46, width: 1.72, height: 5.05, seed: 743, wind: [ 0.44, 0.0, 0.52] },
+  { key: 'banner_chancel_e', position: [ 4.55, 7.85, -9.8], rotY: -0.46, width: 1.72, height: 5.05, seed: 857, wind: [-0.48, 0.0, 0.52] },
 ];
 
 // Helper to build exact deterministic placement records for ALL 16 Blender 4.5 .glb hero models.
@@ -360,9 +363,9 @@ export function buildHeroPlacements() {
     { key: 'ivy_pier_w2',  pos: [-4.95,  0.0, -5.4], rot: [0,  Math.PI * 0.5, 0], sc: [0.90, 1.35, 1.10] },
     { key: 'ivy_pier_w3',  pos: [-4.95,  0.0, -10.8], rot: [0,  Math.PI * 0.5, 0], sc: [0.95, 1.40, 1.15] },
     { key: 'ivy_pier_w0',  pos: [-4.95,  0.0,  5.4], rot: [0,  Math.PI * 0.5, 0], sc: [0.85, 1.15, 1.05] },
-    // Creeping in through shattered East lancet walls!
-    { key: 'ivy_wall_e1',  pos: [ 9.25,  1.2,  1.2], rot: [0, -Math.PI * 0.5, 0], sc: [1.15, 1.35, 1.25] },
-    { key: 'ivy_wall_e2',  pos: [ 9.25,  1.4, -4.1], rot: [0, -Math.PI * 0.5, 0], sc: [1.20, 1.45, 1.25] },
+    // Creeping in through shattered East lancet walls (kept clear of Darunia Fire Sage lancet!)
+    { key: 'ivy_wall_e1',  pos: [ 9.25,  1.2,  0.4], rot: [0, -Math.PI * 0.5, 0], sc: [0.95, 1.22, 1.00] },
+    { key: 'ivy_wall_e2',  pos: [ 9.25,  1.4, -5.2], rot: [0, -Math.PI * 0.5, 0], sc: [0.85, 1.15, 0.90] },
     // Framing the sacred Apse side pilasters flanking the Goddess Statues & Master Sword!
     { key: 'ivy_apse_w',   pos: [-5.35,  0.42, -16.8], rot: [0,  Math.PI * 0.5, 0], sc: [1.15, 1.45, 1.15] },
     { key: 'ivy_apse_e',   pos: [ 5.35,  0.42, -16.8], rot: [0, -Math.PI * 0.5, 0], sc: [1.15, 1.45, 1.15] },
@@ -388,8 +391,8 @@ export function buildHeroPlacements() {
   //     AND cast organic dappled canopy shadows without blocking the primary breach sunbeam!
   // -------------------------------------------------------------------------
   const treeSpecs = [
-    { key: 'tree_east_0', pos: [ 13.6, -0.15,  4.4], rotY: 0.45, sc: [1.28, 1.32, 1.28] },
-    { key: 'tree_east_1', pos: [ 14.2, -0.15, -4.6], rotY: 2.15, sc: [1.35, 1.38, 1.35] },
+    { key: 'tree_east_0', pos: [ 15.8, -0.15,  7.4], rotY: 0.45, sc: [1.22, 1.26, 1.22] },
+    { key: 'tree_east_1', pos: [ 14.8, -0.15, -4.8], rotY: 2.15, sc: [1.32, 1.35, 1.32] },
     { key: 'tree_east_2', pos: [ 14.8, -0.15, 10.2], rotY: 1.20, sc: [1.20, 1.22, 1.20] },
     { key: 'tree_west_0', pos: [-13.4, -0.15,  3.2], rotY: 0.90, sc: [1.30, 1.34, 1.30] },
     { key: 'tree_west_1', pos: [-14.0, -0.15, -5.8], rotY: 2.75, sc: [1.25, 1.28, 1.25] },
@@ -415,13 +418,13 @@ export function buildHeroPlacements() {
 export const TEMPLE_VIEWPOINTS = [
   {
     label: 'Grand Nave',
-    position: [0.0, 2.05, 11.2],
-    lookAt: [0.0, 4.65, -16.8],
+    position: [0.0, 2.25, 10.6],
+    lookAt: [0.0, 4.45, -16.8],
   },
   {
     label: 'Master Sword & Pedestal',
-    position: [2.15, 2.42, -12.35],
-    lookAt: [0.0, 2.38, -16.6],
+    position: [1.55, 2.38, -11.45],
+    lookAt: [0.0, 2.32, -16.6],
   },
   {
     label: 'Flooded Chancel',
@@ -455,11 +458,9 @@ export const CANDLE_LIGHT_POSITIONS = [
   { pos: [ 0.0, 9.25,  6.8], color: 0xffb866, intensity: 11.0, distance: 15.0 },
   { pos: [ 0.0, 10.35, 0.6], color: 0xffb866, intensity: 11.5, distance: 15.5 },
   { pos: [ 0.0, 10.95,-8.6], color: 0xffb866, intensity: 12.0, distance: 16.0 },
-  // Chancel candelabra braziers warming the Goddess Statues & Master Sword pedestal
+  // Chancel candelabra braziers warming the Goddess Statues & flickering amber rim-fill on the Master Sword pedestal
   { pos: [-2.85, 2.35, -12.15], color: 0xffb662, intensity: 7.5, distance: 10.0 },
   { pos: [ 2.85, 2.35, -12.15], color: 0xffb662, intensity: 7.5, distance: 10.0 },
-  { pos: [-2.55, 2.75, -15.85], color: 0xffc676, intensity: 8.5, distance: 10.5 },
-  { pos: [ 2.55, 2.75, -15.85], color: 0xffc676, intensity: 8.5, distance: 10.5 },
-  // Focused golden Rose-Window sanctuary key highlight gleaming on the Master Sword hilt & blade!
-  { pos: [ 0.55, 3.65, -14.85], color: 0xffe2a8, intensity: 7.0, distance: 8.5 },
+  { pos: [-2.55, 2.55, -15.85], color: 0xffa042, intensity: 4.3, distance: 4.8 },
+  { pos: [ 2.55, 2.55, -15.85], color: 0xffa64a, intensity: 4.0, distance: 5.0 },
 ];
