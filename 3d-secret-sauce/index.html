@@ -3,46 +3,42 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>Real-Time 3D Pipeline Guide — Open-Source Graphics Education · bevelez.ai</title>
-  <meta name="description" content="Curious how real-time 3D worlds run at 60 FPS inside a web browser? Explore an open-source, beginner-friendly guide to lighting, PBR materials, GPU frame budgets, and visual debugging — built 100% with Google." />
+  <title>How Browser 3D Works — Visual Guide · bevelez.ai</title>
+  <meta name="description" content="A visual, scannable guide to how real-time 60 FPS browser 3D works — watch quick Gemini Notebook videos, scan visual lighting & PBR breakdowns, and press X inside 12 live worlds." />
   <link rel="canonical" href="https://bevelez.ai/3d-secret-sauce/" />
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%2307080b'/%3E%3Cpolygon points='32,10 54,22 54,42 32,54 10,42 10,22' fill='none' stroke='%23f4ca78' stroke-width='2.6'/%3E%3Cline x1='32' y1='10' x2='32' y2='54' stroke='%2368f0df' stroke-width='1.8' opacity='0.8'/%3E%3Cline x1='10' y1='22' x2='54' y2='42' stroke='%2368f0df' stroke-width='1.4' opacity='0.55'/%3E%3C/svg%3E" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%2307080b'/%3E%3Cpolygon points='32,10 54,22 54,42 32,54 10,42 10,22' fill='none' stroke='%23f4ca78' stroke-width='2.6'/%3E%3Cline x1='32' y1='10' x2='32' y2='54' stroke='%2368f0df' stroke-width='1.8' opacity='0.8'/%3E%3C/svg%3E" />
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="bevelez.ai" />
-  <meta property="og:title" content="The Real-Time 3D Pipeline Guide — Open-Source Graphics Education" />
-  <meta property="og:description" content="Curious how real-time 3D works inside a browser? Explore the 16.6ms WebGL2 pipeline, light physics, PBR materials, visual debugging, and 12 live wireframe sandboxes." />
+  <meta property="og:title" content="How Browser 3D Works — Visual 3D Pipeline Guide" />
+  <meta property="og:description" content="Watch quick Gemini Notebook videos, explore visual lighting, PBR & bug-fix breakdowns, and inspect 12 live 60 FPS WebGL2 worlds with X." />
   <meta property="og:url" content="https://bevelez.ai/3d-secret-sauce/" />
-  <meta property="og:image" content="https://bevelez.ai/assets/og-cover.jpg" />
+  <meta property="og:image" content="https://bevelez.ai/assets/readme/hero_banner.jpg" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:site" content="@bevelez" />
-  <meta name="twitter:title" content="How Real-Time Browser 3D Actually Works — Open-Source Pipeline Guide" />
-  <meta name="twitter:description" content="Curious how real-time 3D runs at 60 FPS in your browser? Open-source interactive guide to the 3D pipeline, light physics, PBR materials, and 12 live wireframe sandboxes." />
+  <meta name="twitter:title" content="How Browser 3D Works — Visual Guide" />
+  <meta name="twitter:description" content="Visual-first guide to real-time 60 FPS browser 3D with Gemini Notebook videos, visual diagrams, and 12 live wireframe worlds." />
+  <meta name="twitter:image" content="https://bevelez.ai/assets/readme/hero_banner.jpg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400&family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
 
   <style>
     :root {
       --bg: #07080b;
       --surface: #0d1017;
-      --surface-elev: #121620;
-      --border: rgba(212, 222, 240, 0.12);
-      --border-warm: rgba(244, 202, 120, 0.34);
-      --border-cool: rgba(104, 240, 223, 0.30);
-      --ink: #f3f0e8;
-      --ink-muted: #a1a6b0;
-      --ink-dim: #737782;
+      --surface-elev: #131824;
+      --border: rgba(212, 222, 240, 0.13);
+      --border-warm: rgba(244, 202, 120, 0.36);
+      --border-cool: rgba(104, 240, 223, 0.34);
+      --ink: #f4f1ea;
+      --ink-muted: #9fa5b2;
       --warm: #f4ca78;
-      --warm-deep: #e88b52;
       --cool: #68f0df;
-      --cool-blue: #7ab3ff;
       --good: #6be8b1;
-      --bad: #f28482;
-      --radius: 14px;
+      --radius: 16px;
     }
 
     * { box-sizing: border-box; margin: 0; padding: 0; }
-
     html {
       scroll-behavior: smooth;
       background: var(--bg);
@@ -50,512 +46,237 @@
       font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
       -webkit-font-smoothing: antialiased;
     }
-
     body {
       min-height: 100vh;
       overflow-x: hidden;
       background:
-        radial-gradient(ellipse 75% 32% at 50% -4%, rgba(244, 202, 120, 0.13) 0%, rgba(122, 179, 255, 0.04) 48%, transparent 72%),
-        radial-gradient(circle at 12% 24%, rgba(232, 139, 82, 0.06) 0%, transparent 40%),
-        radial-gradient(circle at 88% 36%, rgba(104, 240, 223, 0.055) 0%, transparent 44%),
+        radial-gradient(ellipse 75% 28% at 50% -2%, rgba(244, 202, 120, 0.12) 0%, transparent 70%),
+        radial-gradient(circle at 86% 24%, rgba(104, 240, 223, 0.06) 0%, transparent 40%),
         #07080b;
-      line-height: 1.62;
+      line-height: 1.5;
     }
-
     a { color: inherit; text-decoration: none; }
-    code {
-      font-family: 'JetBrains Mono', monospace;
-      font-size: 0.84em;
-      color: #d8e5ff;
-      background: rgba(255, 255, 255, 0.05);
-      padding: 1px 5px;
-      border-radius: 5px;
-    }
+    img { display: block; max-width: 100%; height: auto; }
 
-    .wrap {
-      width: 100%;
-      max-width: 1120px;
-      margin: 0 auto;
-      padding: 0 24px;
-    }
+    .wrap { width: 100%; max-width: 1160px; margin: 0 auto; padding: 0 22px; }
 
-    /* Top Bar */
+    /* Top Nav */
     .topbar {
-      position: sticky;
-      top: 0;
-      z-index: 40;
-      backdrop-filter: blur(16px);
-      -webkit-backdrop-filter: blur(16px);
-      background: rgba(7, 8, 11, 0.80);
-      border-bottom: 1px solid var(--border);
+      position: sticky; top: 0; z-index: 40;
+      backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+      background: rgba(7, 8, 11, 0.82); border-bottom: 1px solid var(--border);
     }
-
     .topbar-inner {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      padding: 14px 24px;
-      max-width: 1120px;
-      margin: 0 auto;
+      max-width: 1160px; margin: 0 auto; padding: 13px 22px;
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
     }
-
     .brand { display: flex; align-items: center; gap: 8px; min-width: 0; }
-    .brand-home {
-      font-family: 'JetBrains Mono', monospace;
-      font-size: 0.82rem;
-      letter-spacing: 0.03em;
-      color: var(--ink);
-      white-space: nowrap;
-    }
-    .brand-sep { color: var(--ink-dim); font-size: 0.8rem; }
-    .brand-sub {
-      font-family: 'JetBrains Mono', monospace;
-      font-size: 0.72rem;
-      letter-spacing: 0.09em;
-      text-transform: uppercase;
-      color: var(--warm);
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-
+    .brand-home { font-family: 'JetBrains Mono', monospace; font-size: 0.82rem; color: var(--ink); white-space: nowrap; }
+    .brand-sep { color: #5f6572; }
+    .brand-sub { font-family: 'JetBrains Mono', monospace; font-size: 0.72rem; letter-spacing: 0.09em; text-transform: uppercase; color: var(--warm); white-space: nowrap; }
     .nav-links { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
     .nav-pill {
-      font-family: 'JetBrains Mono', monospace;
-      font-size: 0.72rem;
-      letter-spacing: 0.04em;
-      padding: 6px 11px;
-      border-radius: 999px;
-      border: 1px solid var(--border);
-      color: var(--ink-muted);
-      transition: all 0.18s ease;
-      white-space: nowrap;
+      font-family: 'JetBrains Mono', monospace; font-size: 0.72rem; padding: 6px 12px;
+      border-radius: 999px; border: 1px solid var(--border); color: var(--ink-muted);
+      transition: all 0.16s ease; white-space: nowrap;
     }
-    .nav-pill:hover { border-color: var(--border-warm); color: var(--ink); background: rgba(244, 202, 120, 0.07); }
-    .nav-pill.accent { border-color: var(--border-cool); color: var(--cool); background: rgba(104, 240, 223, 0.07); }
-    .nav-pill.accent:hover { background: rgba(104, 240, 223, 0.15); }
+    .nav-pill:hover { border-color: var(--border-warm); color: var(--ink); }
+    .nav-pill.accent { border-color: var(--border-cool); color: var(--cool); background: rgba(104, 240, 223, 0.08); }
+    .nav-pill.accent:hover { background: rgba(104, 240, 223, 0.16); }
 
-    /* Hero */
-    .hero { padding: 66px 0 42px; }
+    /* Compact Visual Hero */
+    .hero { padding: 48px 0 32px; text-align: center; }
     .eyebrow {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      font-family: 'JetBrains Mono', monospace;
-      font-size: 0.72rem;
-      letter-spacing: 0.12em;
-      text-transform: uppercase;
-      color: var(--warm);
-      background: rgba(244, 202, 120, 0.08);
-      border: 1px solid rgba(244, 202, 120, 0.28);
-      padding: 6px 13px;
-      border-radius: 999px;
-      margin-bottom: 22px;
+      display: inline-flex; align-items: center; gap: 8px;
+      font-family: 'JetBrains Mono', monospace; font-size: 0.71rem; letter-spacing: 0.12em; text-transform: uppercase;
+      color: var(--warm); background: rgba(244, 202, 120, 0.08); border: 1px solid rgba(244, 202, 120, 0.28);
+      padding: 6px 14px; border-radius: 999px; margin-bottom: 18px;
     }
-    .eyebrow .dot {
-      width: 6px;
-      height: 6px;
-      border-radius: 50%;
-      background: var(--cool);
-      box-shadow: 0 0 10px var(--cool);
-    }
-
+    .eyebrow .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--cool); box-shadow: 0 0 10px var(--cool); }
     h1 {
-      font-family: 'Cormorant Garamond', Georgia, serif;
-      font-weight: 500;
-      font-size: clamp(2.55rem, 5.8vw, 4.4rem);
-      line-height: 1.03;
-      letter-spacing: -0.015em;
-      color: var(--ink);
-      margin-bottom: 18px;
-      max-width: 860px;
+      font-family: 'Cormorant Garamond', Georgia, serif; font-weight: 500;
+      font-size: clamp(2.5rem, 5.6vw, 4.2rem); line-height: 1.03; margin-bottom: 12px;
     }
     h1 em {
       font-style: italic;
       background: linear-gradient(120deg, var(--warm) 0%, #ffe6b3 48%, var(--cool) 100%);
-      -webkit-background-clip: text;
-      background-clip: text;
-      color: transparent;
+      -webkit-background-clip: text; background-clip: text; color: transparent;
     }
-
-    .hero-lead {
-      font-size: clamp(1rem, 1.8vw, 1.16rem);
-      color: var(--ink-muted);
-      max-width: 750px;
-      margin-bottom: 28px;
-      font-weight: 300;
-    }
-    .hero-lead strong { color: var(--ink); font-weight: 500; }
-
-    .hero-cta-row {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 12px;
-      align-items: center;
-      margin-bottom: 26px;
-    }
-
-    .btn {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 8px;
-      padding: 12px 20px;
-      border-radius: 999px;
-      font-size: 0.88rem;
-      font-weight: 500;
-      cursor: pointer;
-      border: 1px solid var(--border);
-      background: var(--surface-elev);
-      color: var(--ink);
-      transition: transform 0.16s ease, border-color 0.16s ease, background 0.16s ease, box-shadow 0.16s ease;
-    }
-    .btn:hover { transform: translateY(-1px); border-color: var(--border-warm); }
-    .btn-primary {
-      background: linear-gradient(135deg, #f4ca78 0%, #e59f56 100%);
-      color: #0b0c10;
-      border-color: transparent;
-      font-weight: 600;
-      box-shadow: 0 10px 30px rgba(244, 202, 120, 0.20);
-    }
-    .btn-primary:hover { box-shadow: 0 14px 36px rgba(244, 202, 120, 0.32); border-color: transparent; }
-    .btn-cool { border-color: var(--border-cool); background: rgba(104, 240, 223, 0.08); color: var(--cool); }
-    .btn-cool:hover { background: rgba(104, 240, 223, 0.15); border-color: var(--cool); }
-
-    .wireframe-banner {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 10px 14px;
-      padding: 14px 18px;
-      border-radius: 12px;
-      background: linear-gradient(90deg, rgba(104, 240, 223, 0.08), rgba(244, 202, 120, 0.05));
-      border: 1px solid rgba(104, 240, 223, 0.24);
-      font-size: 0.89rem;
-      color: var(--ink-muted);
+    .hero-sub {
+      color: var(--ink-muted); font-size: clamp(0.98rem, 1.7vw, 1.12rem);
+      max-width: 680px; margin: 0 auto 26px;
     }
 
     .kbd {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      min-width: 24px;
-      padding: 2px 7px;
-      border-radius: 6px;
-      font-family: 'JetBrains Mono', monospace;
-      font-size: 0.76rem;
-      font-weight: 600;
+      display: inline-flex; align-items: center; justify-content: center;
+      padding: 1px 7px; border-radius: 6px; font-family: 'JetBrains Mono', monospace;
+      font-size: 0.78rem; font-weight: 600; color: var(--cool);
+      background: rgba(104, 240, 223, 0.12); border: 1px solid rgba(104, 240, 223, 0.42);
+    }
+
+    /* Section Header */
+    section { padding: 34px 0; border-top: 1px solid rgba(212, 222, 240, 0.08); }
+    .sec-head {
+      display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between;
+      gap: 8px 16px; margin-bottom: 18px;
+    }
+    .sec-kicker { font-family: 'JetBrains Mono', monospace; font-size: 0.70rem; letter-spacing: 0.13em; text-transform: uppercase; color: var(--warm); }
+    .sec-title { font-family: 'Cormorant Garamond', Georgia, serif; font-weight: 500; font-size: clamp(1.75rem, 3.2vw, 2.35rem); line-height: 1.1; }
+    .sec-note { font-size: 0.88rem; color: var(--ink-muted); }
+
+    /* 3 Visual Video Poster Cards (Gemini Notebook) */
+    .video-grid {
+      display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px;
+    }
+    .video-card {
+      position: relative; border-radius: var(--radius); overflow: hidden;
+      border: 1px solid var(--border); background: var(--surface);
+      display: flex; flex-direction: column;
+      transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+    }
+    .video-card:hover { transform: translateY(-3px); border-color: var(--border-warm); box-shadow: 0 20px 44px rgba(0, 0, 0, 0.5); }
+    .video-card.featured { border-color: var(--border-warm); }
+    .video-thumb { position: relative; aspect-ratio: 16 / 9; overflow: hidden; background: #090b10; }
+    .video-thumb img { width: 100%; height: 100%; object-fit: cover; transition: transform 0.35s ease; }
+    .video-card:hover .video-thumb img { transform: scale(1.04); }
+    .video-scrim {
+      position: absolute; inset: 0;
+      background: linear-gradient(180deg, rgba(7,8,11,0.12) 0%, rgba(7,8,11,0.58) 100%);
+      display: flex; align-items: center; justify-content: center;
+    }
+    .play-orb {
+      width: 54px; height: 54px; border-radius: 50%;
+      background: rgba(7, 8, 11, 0.78); backdrop-filter: blur(8px);
+      border: 1.5px solid var(--warm); color: var(--warm);
+      display: flex; align-items: center; justify-content: center; font-size: 1.15rem; padding-left: 3px;
+      box-shadow: 0 8px 28px rgba(0, 0, 0, 0.55); transition: transform 0.18s ease, background 0.18s ease;
+    }
+    .video-card:hover .play-orb { transform: scale(1.08); background: var(--warm); color: #07080b; }
+    .dur-pill {
+      position: absolute; top: 10px; right: 10px;
+      font-family: 'JetBrains Mono', monospace; font-size: 0.70rem; font-weight: 600;
+      padding: 4px 9px; border-radius: 999px; background: rgba(7, 8, 11, 0.82);
+      border: 1px solid rgba(255, 255, 255, 0.18); color: var(--ink);
+    }
+    .tag-pill {
+      position: absolute; top: 10px; left: 10px;
+      font-family: 'JetBrains Mono', monospace; font-size: 0.65rem; letter-spacing: 0.08em; text-transform: uppercase;
+      padding: 4px 9px; border-radius: 999px; background: rgba(244, 202, 120, 0.16);
+      border: 1px solid rgba(244, 202, 120, 0.48); color: var(--warm);
+    }
+    .video-meta { padding: 14px 16px 16px; display: flex; flex-direction: column; gap: 4px; text-align: left; }
+    .video-meta strong { font-size: 0.98rem; color: var(--ink); }
+    .video-meta span { font-size: 0.82rem; color: var(--ink-muted); }
+
+    .notebook-bar {
+      margin-top: 14px; padding: 14px 18px; border-radius: 12px;
+      background: linear-gradient(90deg, rgba(244, 202, 120, 0.09), rgba(104, 240, 223, 0.07));
+      border: 1px solid var(--border-cool);
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
+      font-size: 0.88rem;
+    }
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+      padding: 9px 16px; border-radius: 999px; font-size: 0.84rem; font-weight: 600;
+      border: 1px solid var(--border); background: var(--surface-elev); color: var(--ink);
+      cursor: pointer; transition: all 0.16s ease; white-space: nowrap;
+    }
+    .btn:hover { transform: translateY(-1px); border-color: var(--border-warm); }
+    .btn-primary { background: linear-gradient(135deg, #f4ca78 0%, #e59f56 100%); color: #090a0e; border-color: transparent; }
+    .btn-cool { border-color: var(--border-cool); background: rgba(104, 240, 223, 0.10); color: var(--cool); }
+
+    /* Visual Lesson Plates (Show, Don't Tell!) */
+    .visual-stack { display: flex; flex-direction: column; gap: 22px; }
+    .plate {
+      border-radius: var(--radius); overflow: hidden;
+      border: 1px solid var(--border); background: var(--surface);
+      box-shadow: 0 22px 54px rgba(0, 0, 0, 0.44);
+    }
+    .plate img { width: 100%; display: block; }
+    .plate-cap {
+      padding: 13px 18px; border-top: 1px solid var(--border);
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px;
+      font-size: 0.86rem; color: var(--ink-muted);
+    }
+    .plate-cap strong { color: var(--ink); font-weight: 600; }
+    .plate-tag {
+      font-family: 'JetBrains Mono', monospace; font-size: 0.68rem; letter-spacing: 0.08em; text-transform: uppercase;
       color: var(--cool);
-      background: rgba(104, 240, 223, 0.12);
-      border: 1px solid rgba(104, 240, 223, 0.42);
     }
 
-    /* Section Headings */
-    section {
-      padding: 48px 0;
-      border-top: 1px solid rgba(212, 222, 240, 0.08);
-    }
-    .sec-kicker {
-      font-family: 'JetBrains Mono', monospace;
-      font-size: 0.72rem;
-      letter-spacing: 0.14em;
-      text-transform: uppercase;
-      color: var(--warm);
-      margin-bottom: 8px;
-    }
-    .sec-title {
-      font-family: 'Cormorant Garamond', Georgia, serif;
-      font-weight: 500;
-      font-size: clamp(1.9rem, 3.6vw, 2.75rem);
-      line-height: 1.1;
-      margin-bottom: 10px;
-    }
-    .sec-sub {
-      color: var(--ink-muted);
-      max-width: 720px;
-      font-size: 0.96rem;
-      margin-bottom: 28px;
-    }
-
-    /* Interactive 16.6ms Rendering Pipeline Strip */
-    .pipe-grid {
-      display: grid;
-      grid-template-columns: repeat(6, minmax(0, 1fr));
-      gap: 10px;
-      margin-bottom: 18px;
-    }
-    .pipe-step {
-      text-align: left;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 14px 13px;
-      cursor: pointer;
-      color: var(--ink);
-      transition: all 0.16s ease;
-      display: flex;
-      flex-direction: column;
-      gap: 5px;
-    }
-    .pipe-step:hover { border-color: var(--border-warm); transform: translateY(-2px); }
-    .pipe-step.active {
-      background: linear-gradient(180deg, rgba(244, 202, 120, 0.13), rgba(104, 240, 223, 0.05));
-      border-color: var(--warm);
-      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.35);
-    }
-    .pipe-num {
-      font-family: 'JetBrains Mono', monospace;
-      font-size: 0.68rem;
-      color: var(--warm);
-      letter-spacing: 0.08em;
-    }
-    .pipe-name { font-size: 0.86rem; font-weight: 600; line-height: 1.25; }
-    .pipe-ms {
-      font-family: 'JetBrains Mono', monospace;
-      font-size: 0.66rem;
-      color: var(--cool);
-      margin-top: auto;
-    }
-
-    .pipe-detail {
-      background: linear-gradient(180deg, rgba(18, 22, 32, 0.95), rgba(10, 12, 18, 0.98));
-      border: 1px solid var(--border-warm);
-      border-radius: var(--radius);
-      padding: 24px 26px;
-      display: grid;
-      grid-template-columns: 1.35fr 1fr;
-      gap: 22px;
-      align-items: start;
-    }
-    .pipe-detail h3 {
-      font-family: 'Cormorant Garamond', Georgia, serif;
-      font-size: 1.7rem;
-      font-weight: 500;
-      margin-bottom: 8px;
-      color: var(--ink);
-    }
-    .pipe-detail p { font-size: 0.92rem; color: var(--ink-muted); margin-bottom: 12px; }
-    .pipe-side {
-      background: rgba(255, 255, 255, 0.025);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 15px 16px;
-      font-size: 0.83rem;
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-    }
-    .pipe-side-label {
-      font-family: 'JetBrains Mono', monospace;
-      font-size: 0.68rem;
-      letter-spacing: 0.1em;
-      text-transform: uppercase;
-      color: var(--cool);
-      margin-bottom: 2px;
-    }
-
-    /* Pillars / Deep Principles Grid */
-    .laws-grid {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 16px;
-    }
-    .law-card {
-      background: linear-gradient(180deg, rgba(20, 24, 34, 0.92), rgba(11, 13, 19, 0.95));
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 22px;
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-      transition: border-color 0.2s ease, transform 0.2s ease;
-    }
-    .law-card:hover { border-color: var(--border-warm); transform: translateY(-2px); }
-    .law-top { display: flex; align-items: baseline; gap: 10px; }
-    .law-num { font-family: 'JetBrains Mono', monospace; font-size: 0.78rem; color: var(--warm); letter-spacing: 0.08em; flex-shrink: 0; }
-    .law-title { font-size: 1.06rem; font-weight: 600; color: var(--ink); line-height: 1.3; }
-    .law-desc { font-size: 0.89rem; color: var(--ink-muted); line-height: 1.56; }
-
-    .do-dont {
-      display: grid;
-      grid-template-columns: 1fr;
-      gap: 6px;
-      margin-top: auto;
-      padding-top: 10px;
-      border-top: 1px solid rgba(255, 255, 255, 0.06);
-      font-size: 0.80rem;
-    }
-    .chip-do, .chip-dont { display: flex; align-items: flex-start; gap: 8px; line-height: 1.45; }
-    .tag-do, .tag-dont {
-      font-family: 'JetBrains Mono', monospace;
-      font-size: 0.65rem;
-      font-weight: 600;
-      padding: 2px 6px;
-      border-radius: 5px;
-      flex-shrink: 0;
-      margin-top: 1px;
-    }
-    .tag-do { color: var(--good); background: rgba(107, 232, 177, 0.12); border: 1px solid rgba(107, 232, 177, 0.28); }
-    .tag-dont { color: var(--bad); background: rgba(242, 132, 130, 0.11); border: 1px solid rgba(242, 132, 130, 0.28); }
-
-    /* Visual Bug Field Guide (Receipts) */
-    .bug-grid {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 14px;
-    }
-    .bug-card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 20px;
-      display: flex;
-      flex-direction: column;
-      gap: 9px;
-    }
-    .bug-badge {
-      display: inline-flex;
-      width: fit-content;
-      font-family: 'JetBrains Mono', monospace;
-      font-size: 0.67rem;
-      letter-spacing: 0.08em;
-      text-transform: uppercase;
-      color: var(--bad);
-      background: rgba(242, 132, 130, 0.10);
-      border: 1px solid rgba(242, 132, 130, 0.26);
-      padding: 3px 8px;
-      border-radius: 999px;
-    }
-    .bug-card h3 { font-size: 1rem; font-weight: 600; color: var(--ink); }
-    .bug-card p { font-size: 0.85rem; color: var(--ink-muted); }
-    .bug-fix {
-      font-size: 0.82rem;
-      color: var(--good);
-      background: rgba(107, 232, 177, 0.06);
-      border: 1px solid rgba(107, 232, 177, 0.20);
-      border-radius: 8px;
-      padding: 9px 11px;
-      margin-top: auto;
-    }
-
-    /* Full Google Stack */
-    .stack-grid {
-      display: grid;
-      grid-template-columns: repeat(5, minmax(0, 1fr));
-      gap: 12px;
-    }
-    .stack-card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 18px 16px;
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-      transition: border-color 0.2s ease;
-    }
-    .stack-card:hover { border-color: var(--border-cool); }
-    .stack-role { font-family: 'JetBrains Mono', monospace; font-size: 0.66rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--cool); }
-    .stack-name { font-size: 1rem; font-weight: 600; color: var(--ink); }
-    .stack-body { font-size: 0.82rem; color: var(--ink-muted); line-height: 1.5; }
-
-    /* Interactive 100-Point Scorecard */
-    .rubric-box { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 24px; }
-    .score-header {
-      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px;
-      margin-bottom: 18px; padding-bottom: 18px; border-bottom: 1px solid var(--border);
-    }
-    .score-readout { display: flex; align-items: baseline; gap: 12px; }
-    .score-num { font-family: 'JetBrains Mono', monospace; font-size: 2.2rem; font-weight: 600; color: var(--warm); line-height: 1; }
-    .score-tier {
-      font-family: 'JetBrains Mono', monospace; font-size: 0.76rem; letter-spacing: 0.08em; text-transform: uppercase;
-      padding: 5px 10px; border-radius: 999px; background: rgba(244, 202, 120, 0.12); border: 1px solid var(--border-warm); color: var(--warm);
-    }
-    .score-bar-track { width: 100%; height: 8px; border-radius: 999px; background: rgba(255, 255, 255, 0.06); overflow: hidden; margin-bottom: 18px; }
-    .score-bar-fill { height: 100%; width: 0%; background: linear-gradient(90deg, var(--warm-deep), var(--warm), var(--cool)); transition: width 0.25s ease; }
-    .check-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-    .check-item {
-      display: flex; align-items: flex-start; gap: 10px; padding: 12px 14px; border-radius: 10px;
-      background: rgba(255, 255, 255, 0.02); border: 1px solid var(--border); cursor: pointer;
-      transition: border-color 0.15s ease, background 0.15s ease; user-select: none;
-    }
-    .check-item:hover { border-color: var(--border-warm); }
-    .check-item.checked { border-color: rgba(107, 232, 177, 0.36); background: rgba(107, 232, 177, 0.06); }
-    .check-item input { accent-color: var(--cool); width: 16px; height: 16px; margin-top: 2px; flex-shrink: 0; cursor: pointer; }
-    .check-text strong { display: block; font-size: 0.86rem; color: var(--ink); margin-bottom: 2px; }
-    .check-text span { display: block; font-size: 0.78rem; color: var(--ink-muted); line-height: 1.4; }
-
-    /* Live 12 Worlds Wireframe Lab */
-    .worlds-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+    /* 12-World Visual Thumbnail Grid */
+    .worlds-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
     .world-card {
-      background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 16px 18px;
-      display: flex; flex-direction: column; gap: 6px; transition: transform 0.16s ease, border-color 0.16s ease, background 0.16s ease;
+      border-radius: 13px; overflow: hidden; border: 1px solid var(--border); background: var(--surface);
+      display: flex; flex-direction: column;
+      transition: transform 0.16s ease, border-color 0.16s ease;
     }
-    .world-card:hover { transform: translateY(-2px); border-color: var(--border-cool); background: var(--surface-elev); }
-    .world-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-    .world-name { font-size: 0.96rem; font-weight: 600; color: var(--ink); }
-    .world-arrow { font-family: 'JetBrains Mono', monospace; color: var(--cool); font-size: 0.85rem; }
-    .world-tech { font-size: 0.80rem; color: var(--ink-muted); line-height: 1.45; }
+    .world-card:hover { transform: translateY(-2px); border-color: var(--border-cool); }
+    .world-card img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; }
+    .world-info {
+      padding: 11px 14px 13px; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    }
+    .world-name { font-size: 0.92rem; font-weight: 600; color: var(--ink); display: block; }
+    .world-tag { font-family: 'JetBrains Mono', monospace; font-size: 0.68rem; color: var(--ink-muted); display: block; margin-top: 2px; }
+    .world-arrow { font-family: 'JetBrains Mono', monospace; color: var(--cool); font-size: 0.9rem; flex-shrink: 0; }
 
-    /* Optional Starter Prompts Drawer (Secondary Bonus) */
-    .prompt-shell { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
-    .prompt-head {
-      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
-      padding: 12px 16px; background: rgba(255, 255, 255, 0.025); border-bottom: 1px solid var(--border);
+    /* Collapsed Extras (Zero Visual Clutter) */
+    .extras-stack { display: flex; flex-direction: column; gap: 10px; }
+    details {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 12px; overflow: hidden;
     }
-    .prompt-tabs { display: flex; flex-wrap: wrap; gap: 6px; }
-    .ptab {
-      font-family: 'JetBrains Mono', monospace; font-size: 0.74rem; padding: 7px 12px; border-radius: 8px;
-      background: transparent; color: var(--ink-muted); border: 1px solid transparent; cursor: pointer; transition: all 0.15s ease;
+    summary {
+      list-style: none; cursor: pointer; padding: 15px 18px;
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      font-weight: 500; font-size: 0.94rem; color: var(--ink);
     }
-    .ptab.active { color: var(--ink); background: rgba(244, 202, 120, 0.11); border-color: var(--border-warm); }
-    .copy-btn {
-      font-family: 'JetBrains Mono', monospace; font-size: 0.75rem; padding: 7px 14px; border-radius: 8px;
-      background: rgba(104, 240, 223, 0.12); border: 1px solid var(--border-cool); color: var(--cool);
-      cursor: pointer; font-weight: 500; transition: all 0.15s ease;
+    summary::-webkit-details-marker { display: none; }
+    summary span.sub-hint { font-family: 'JetBrains Mono', monospace; font-size: 0.72rem; color: var(--warm); }
+    .details-body { padding: 0 18px 18px; border-top: 1px solid var(--border); padding-top: 16px; }
+
+    /* Mini Scorecard Inside Details */
+    .score-bar-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+    .score-num { font-family: 'JetBrains Mono', monospace; font-size: 1.4rem; font-weight: 600; color: var(--warm); }
+    .check-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+    .check-item {
+      display: flex; align-items: center; gap: 9px; padding: 10px 12px; border-radius: 9px;
+      border: 1px solid var(--border); background: rgba(255,255,255,0.02); cursor: pointer; font-size: 0.83rem;
     }
-    .copy-btn:hover { background: rgba(104, 240, 223, 0.22); }
-    .copy-btn.copied { background: rgba(107, 232, 177, 0.2); border-color: var(--good); color: var(--good); }
+    .check-item.checked { border-color: rgba(107, 232, 177, 0.36); background: rgba(107, 232, 177, 0.06); }
+    .check-item input { accent-color: var(--cool); width: 15px; height: 15px; }
+
     .prompt-pre {
-      padding: 18px 20px; font-family: 'JetBrains Mono', monospace; font-size: 0.79rem; line-height: 1.6;
-      color: #d7dde8; white-space: pre-wrap; word-break: break-word; max-height: 360px; overflow-y: auto; background: #0a0c12;
+      padding: 14px 16px; border-radius: 10px; background: #090b10; border: 1px solid var(--border);
+      font-family: 'JetBrains Mono', monospace; font-size: 0.76rem; color: #d7dde8;
+      white-space: pre-wrap; word-break: break-word; max-height: 280px; overflow-y: auto; margin-top: 10px;
     }
+    .chap-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+    .chap-link {
+      padding: 10px 12px; border-radius: 9px; border: 1px solid var(--border);
+      font-size: 0.84rem; color: var(--ink-muted); display: flex; justify-content: space-between; gap: 8px;
+    }
+    .chap-link:hover { border-color: var(--border-cool); color: var(--ink); }
 
-    footer { padding: 40px 0 64px; border-top: 1px solid var(--border); color: var(--ink-muted); font-size: 0.85rem; }
-    .footer-inner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; }
-    .footer-links { display: flex; flex-wrap: wrap; gap: 16px; font-family: 'JetBrains Mono', monospace; font-size: 0.76rem; }
+    footer { padding: 34px 0 56px; border-top: 1px solid var(--border); color: var(--ink-muted); font-size: 0.84rem; }
+    .footer-inner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; }
+    .footer-links { display: flex; flex-wrap: wrap; gap: 14px; font-family: 'JetBrains Mono', monospace; font-size: 0.75rem; }
     .footer-links a:hover { color: var(--warm); }
 
-    @media (max-width: 960px) {
-      .pipe-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-      .pipe-detail { grid-template-columns: 1fr; }
-      .stack-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-      .worlds-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    @media (max-width: 900px) {
+      .video-grid, .worlds-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     }
-
-    @media (max-width: 720px) {
-      .wrap { padding: 0 16px; }
-      .topbar-inner { padding: 12px 16px; }
-      .pipe-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-      .laws-grid, .bug-grid, .check-grid, .worlds-grid, .stack-grid { grid-template-columns: 1fr; }
-      .hero { padding: 44px 0 28px; }
+    @media (max-width: 680px) {
+      .wrap { padding: 0 15px; }
+      .topbar-inner { padding: 11px 15px; }
+      .video-grid, .worlds-grid, .check-grid, .chap-list { grid-template-columns: 1fr; }
+      .hero { padding: 34px 0 22px; text-align: left; }
+      .hero-sub { margin-left: 0; }
       .nav-pill.hide-sm { display: none; }
     }
-
     @media (max-width: 420px) {
       .brand-sep, .brand-sub { display: none; }
-    }
-
-    @media (max-width: 390px) {
-      .wrap { padding: 0 13px; }
-      .topbar-inner { padding: 10px 13px; gap: 6px; }
-      .brand-home { font-size: 0.74rem; }
-      .brand-sub { font-size: 0.62rem; }
-      .nav-pill { font-size: 0.64rem; padding: 5px 8px; }
-      .btn { width: 100%; font-size: 0.84rem; padding: 11px 16px; }
-      .pipe-detail { padding: 18px 16px; }
-      .prompt-pre { font-size: 0.72rem; padding: 14px; }
+      .nav-pill { font-size: 0.65rem; padding: 5px 9px; }
+      .btn { width: 100%; }
     }
   </style>
 </head>
@@ -565,12 +286,12 @@
       <div class="brand">
         <a href="../index.html" class="brand-home">bevelez.ai</a>
         <span class="brand-sep">/</span>
-        <span class="brand-sub">3D Pipeline Guide</span>
+        <span class="brand-sub">Visual 3D Guide</span>
       </div>
-      <nav class="nav-links" aria-label="Playbook navigation">
+      <nav class="nav-links" aria-label="Guide navigation">
         <a href="../vault.html" class="nav-pill">12 Worlds</a>
         <a href="https://github.com/bevelez/bevelez-ai" target="_blank" rel="noopener noreferrer" class="nav-pill hide-sm">GitHub</a>
-        <a id="nav-notebook-link" href="https://notebook.google.com/notebook/dab92462-08b1-4a42-aeb9-a021a3f63d20" target="_blank" rel="noopener noreferrer" class="nav-pill accent">Gemini Notebook</a>
+        <a href="https://notebook.google.com/notebook/dab92462-08b1-4a42-aeb9-a021a3f63d20" target="_blank" rel="noopener noreferrer" class="nav-pill accent">Gemini Notebook</a>
       </nav>
     </div>
   </header>
@@ -580,338 +301,206 @@
     <div class="hero">
       <div class="eyebrow">
         <span class="dot" aria-hidden="true"></span>
-        <span>Open-Source 3D Guide · Learn How It Works · Built 100% with Google</span>
+        <span>Visual 3D Guide · Free &amp; Open Source · Built 100% with Google</span>
       </div>
-      <h1>Curious how browser 3D works? Let's <em>open the hood</em>.</h1>
-      <p class="hero-lead">
-        Seeing everyone build wild 3D worlds in the browser right now is so much fun — and if you've ever wondered <strong>what's actually happening under the hood</strong>, this guide is for you.
-        Explore how light physics, PBR materials, asset pipelines, GPU frame budgets, and visual debugging fit together so you can understand what's going on and build even cooler worlds with any tool or model.
+      <h1>How Browser 3D Works, <em>Visually</em>.</h1>
+      <p class="hero-sub">
+        Watch a quick overview in Gemini Notebook, scan the visual breakdowns below, or open any of the 12 worlds and press <span class="kbd">X</span> to see the live wireframe.
       </p>
-
-      <div class="hero-cta-row">
-        <a id="hero-video-btn" href="https://notebook.google.com/notebook/dab92462-08b1-4a42-aeb9-a021a3f63d20/artifact/c965deb4-e7c5-4c2e-a1a5-43d646e6eb7a" target="_blank" rel="noopener noreferrer" class="btn btn-primary">Watch 5:28 Cinematic Overview (Gemini Notebook) &nearr;</a>
-        <a id="hero-notebook-btn" href="https://notebook.google.com/notebook/dab92462-08b1-4a42-aeb9-a021a3f63d20" target="_blank" rel="noopener noreferrer" class="btn btn-cool">Open 5-Chapter Course &nearr;</a>
-        <a href="https://github.com/bevelez/bevelez-ai" target="_blank" rel="noopener noreferrer" class="btn">Open-Source GitHub</a>
-        <a href="#pipeline" class="btn">Explore 16.6ms Pipeline</a>
-      </div>
-
-      <div class="wireframe-banner">
-        <span class="kbd">X</span>
-        <span>
-          <strong>See under the hood live:</strong> Open any world on <a href="../vault.html" style="color:var(--warm);text-decoration:underline;">bevelez.ai</a> and press <strong>X</strong> on desktop — or tap <strong>Wire</strong> (homepage) / the bottom-right <strong>sliders icon &rarr; Wireframe Sweep</strong> on mobile — to inspect real meshes, topology, and lighting in real time.
-        </span>
-      </div>
-
-      <figure style="margin-top:20px;border-radius:14px;overflow:hidden;border:1px solid var(--border-cool);background:#07080b;box-shadow:0 24px 60px rgba(0,0,0,0.48);">
-        <img src="../assets/readme/wireframe_sweep_demo.jpg" alt="Real-time Lit to Wireframe Sweep in Temple of Time and Moonlit Overlook" style="width:100%;height:auto;display:block;" loading="lazy" />
-      </figure>
     </div>
 
-    <!-- 01: Interactive 16.6ms 3D Rendering Pipeline -->
-    <section id="pipeline">
-      <p class="sec-kicker">01 / Anatomy of a 60 FPS Frame (16.6 Milliseconds)</p>
-      <h2 class="sec-title">How your browser turns math into a living 3D world</h2>
-      <p class="sec-sub">
-        To run at a silky <strong>60 frames per second</strong>, your GPU has exactly <strong>16.6 milliseconds</strong> to build every single image from scratch. Tap any stage of the pipeline below to see what happens, why naive scenes break, and what to look for.
-      </p>
-
-      <div class="pipe-grid" id="pipe-grid" role="tablist" aria-label="3D rendering pipeline stages"></div>
-      <div class="pipe-detail" id="pipe-detail" aria-live="polite"></div>
-
-      <figure style="margin-top:22px;border-radius:14px;overflow:hidden;border:1px solid var(--border);background:#07080b;">
-        <img src="../assets/readme/pipeline_16ms_visual.jpg" alt="Inside One 16.6 Millisecond Frame — 6-Stage Real-Time WebGL2 Pipeline and Built 100% With Google Stack" style="width:100%;height:auto;display:block;" loading="lazy" />
-      </figure>
-    </section>
-
-    <!-- 02: Gemini Notebook Interactive Course Hub -->
-    <section id="notebook-section">
-      <p class="sec-kicker">02 / Learn At Your Own Pace — Free Gemini Notebook Curriculum</p>
-      <h2 class="sec-title">Turn this entire 3D pipeline into your personal interactive tutor</h2>
-      <p class="sec-sub">
-        Don't want to read a textbook? Open the companion <strong>Real-Time 3D Pipeline &amp; Visual Craft</strong> notebook in <strong>Gemini Notebook</strong> — loaded with all 5 open-source technical chapters, a short <strong>Video Overview</strong> explaining why most AI 3D looks flat and how to fix it, Audio Overview, Flashcards, and live Q&amp;A grounded in real working code.
-      </p>
-
-      <div class="wireframe-banner" style="justify-content:space-between;padding:22px 24px;border-color:var(--border-warm);background:linear-gradient(120deg,rgba(244,202,120,0.09),rgba(104,240,223,0.06));gap:16px;">
-        <div style="max-width:600px;">
-          <div style="font-size:1.08rem;font-weight:600;color:var(--ink);margin-bottom:5px;">The Real-Time 3D Pipeline — Interactive Gemini Notebook</div>
-          <div style="font-size:0.89rem;color:var(--ink-muted);">5 open-source chapters + Mind Map + Video Overviews covering the 16.6ms frame pipeline, multi-bounce GI light physics, PBR roughness &amp; SSS, Blender vs. procedural routing, visual bug receipts, and 60 FPS GPU budgets.</div>
+    <!-- 01: Watch in Gemini Notebook -->
+    <section id="watch">
+      <div class="sec-head">
+        <div>
+          <div class="sec-kicker">01 / Watch First — Powered by Gemini Notebook</div>
+          <h2 class="sec-title">Pick your pace (1 min, 5 min, or 10 min)</h2>
         </div>
-        <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;">
-          <a id="cinematic-video-cta" href="https://notebook.google.com/notebook/dab92462-08b1-4a42-aeb9-a021a3f63d20/artifact/c965deb4-e7c5-4c2e-a1a5-43d646e6eb7a" target="_blank" rel="noopener noreferrer" class="btn btn-primary">Watch 5:28 Cinematic &nearr;</a>
-          <a id="short-video-cta" href="https://notebook.google.com/notebook/dab92462-08b1-4a42-aeb9-a021a3f63d20/artifact/34729843-9f83-45c6-8201-c3f31169045a" target="_blank" rel="noopener noreferrer" class="btn btn-cool">1:28 Short &nearr;</a>
-          <a id="explainer-video-cta" href="https://notebook.google.com/notebook/dab92462-08b1-4a42-aeb9-a021a3f63d20/artifact/792f93eb-2f77-4e07-a469-8a0d2d98e330" target="_blank" rel="noopener noreferrer" class="btn btn-cool">10:10 Explainer &nearr;</a>
-          <a id="main-notebook-cta" href="https://notebook.google.com/notebook/dab92462-08b1-4a42-aeb9-a021a3f63d20" target="_blank" rel="noopener noreferrer" class="btn">Full Notebook &nearr;</a>
-        </div>
+        <a href="https://github.com/bevelez/bevelez-ai" target="_blank" rel="noopener noreferrer" class="btn">Read Source on GitHub &nearr;</a>
+      </div>
+
+      <div class="video-grid">
+        <a class="video-card" href="https://notebook.google.com/notebook/dab92462-08b1-4a42-aeb9-a021a3f63d20/artifact/34729843-9f83-45c6-8201-c3f31169045a" target="_blank" rel="noopener noreferrer">
+          <div class="video-thumb">
+            <img src="../assets/readme/world_01_overlook.jpg" alt="1:28 Short Video Overview" />
+            <div class="video-scrim"><div class="play-orb">&#9654;</div></div>
+            <span class="tag-pill">Quick Intro</span>
+            <span class="dur-pill">1:28</span>
+          </div>
+          <div class="video-meta">
+            <strong>Short Video Overview</strong>
+            <span>Fast 90-second tour of how a 60 FPS 3D frame works.</span>
+          </div>
+        </a>
+
+        <a class="video-card featured" href="https://notebook.google.com/notebook/dab92462-08b1-4a42-aeb9-a021a3f63d20/artifact/c965deb4-e7c5-4c2e-a1a5-43d646e6eb7a" target="_blank" rel="noopener noreferrer">
+          <div class="video-thumb">
+            <img src="../assets/readme/world_02_temple.jpg" alt="5:28 Cinematic Video Overview" />
+            <div class="video-scrim"><div class="play-orb">&#9654;</div></div>
+            <span class="tag-pill">Cinematic Film</span>
+            <span class="dur-pill">5:28</span>
+          </div>
+          <div class="video-meta">
+            <strong>Inside the 16.6ms Frame</strong>
+            <span>Visual cinematic breakdown of lighting, GI &amp; live wireframes.</span>
+          </div>
+        </a>
+
+        <a class="video-card" href="https://notebook.google.com/notebook/dab92462-08b1-4a42-aeb9-a021a3f63d20/artifact/792f93eb-2f77-4e07-a469-8a0d2d98e330" target="_blank" rel="noopener noreferrer">
+          <div class="video-thumb">
+            <img src="../assets/readme/world_06_whitepine.jpg" alt="10:10 Full Explainer Video Overview" />
+            <div class="video-scrim"><div class="play-orb">&#9654;</div></div>
+            <span class="tag-pill">Full Deep Dive</span>
+            <span class="dur-pill">10:10</span>
+          </div>
+          <div class="video-meta">
+            <strong>Complete 3D Pipeline Explainer</strong>
+            <span>Step-by-step lesson on PBR, UV bugs, physics &amp; 60 FPS budgets.</span>
+          </div>
+        </a>
+      </div>
+
+      <div class="notebook-bar">
+        <span><strong>Want to ask questions or explore the interactive Mind Map?</strong> All 5 chapters + 3 videos live in one free Gemini Notebook.</span>
+        <a href="https://notebook.google.com/notebook/dab92462-08b1-4a42-aeb9-a021a3f63d20" target="_blank" rel="noopener noreferrer" class="btn btn-primary">Open Full Gemini Notebook &nearr;</a>
       </div>
     </section>
 
-    <!-- 03: Timeless Principles -->
-    <section id="fundamentals">
-      <p class="sec-kicker">03 / Timeless Computer Graphics Fundamentals</p>
-      <h2 class="sec-title">What actually separates flat 3D from cinema-grade worlds</h2>
-      <p class="sec-sub">
-        No matter which AI model or game engine exists five years from now, human eyes still judge 3D images by these eight physical laws of light, materials, motion, and GPU discipline.
-      </p>
+    <!-- 02: Visual Lessons (Show, Don't Tell!) -->
+    <section id="visuals">
+      <div class="sec-head">
+        <div>
+          <div class="sec-kicker">02 / Learn Visually — 5 Pictures Worth 5,000 Words</div>
+          <h2 class="sec-title">See every 3D concept in seconds</h2>
+        </div>
+        <span class="sec-note">Diagrams crafted with Nano Banana &amp; live WebGL2 captures</span>
+      </div>
 
-      <div class="laws-grid">
-        <article class="law-card">
-          <div class="law-top"><span class="law-num">01</span><h3 class="law-title">Dual-Temperature Chiaroscuro (Light Carves Form)</h3></div>
-          <p class="law-desc">Lighting drives roughly 80% of perceived realism. Pair a directional warm key light (2600K–3400K golden sun, firelight, molten core) against deep cool shadow troughs (6500K–9500K sky/indigo) using ACES Filmic tone mapping.</p>
-          <div class="do-dont">
-            <div class="chip-do"><span class="tag-do">PRINCIPLE</span><span>Keep ambient fill low (0.12–0.28) so silhouettes, normals, and rim highlights read clearly in depth.</span></div>
-            <div class="chip-dont"><span class="tag-dont">TRAP</span><span>Cranking flat white AmbientLight to 0.8 erases shadows and makes every mesh look like dull plastic.</span></div>
-          </div>
-        </article>
+      <div class="visual-stack">
+        <figure class="plate" style="border-color:var(--border-cool);">
+          <img src="../assets/readme/wireframe_sweep_demo.jpg" alt="Real-Time Lit to Wireframe Sweep in Temple of Time and Moonlit Overlook" />
+          <figcaption class="plate-cap">
+            <span><strong>01 · Live X-Ray Wireframe:</strong> Press <span class="kbd">X</span> on desktop (or tap <strong>Wire</strong> / bottom-right sliders on mobile) in any world to peel back the lighting live.</span>
+            <span class="plate-tag">Live Metal WebGL2</span>
+          </figcaption>
+        </figure>
 
-        <article class="law-card">
-          <div class="law-top"><span class="law-num">02</span><h3 class="law-title">Direct vs. Indirect Bounce (Global Illumination)</h3></div>
-          <p class="law-desc">Real light never stops on the first surface it hits — sunlight hitting a blue floor bounces cyan light onto a shaded stone wall. Bake static multi-bounce GI offline, reserve live GPU lights for moving flames/headlights, and verify real bounce with the <strong>Blue&rarr;Red Isolation Test</strong>.</p>
-          <div class="do-dont">
-            <div class="chip-do"><span class="tag-do">PRINCIPLE</span><span>Freeze camera &amp; exposure on a shaded wall only; swap sunlit floor blue &rarr; red and watch the wall tint shift.</span></div>
-            <div class="chip-dont"><span class="tag-dont">TRAP</span><span>Glowing lava cracks, braziers, or N2O jets with emissive materials that cast zero colored bounce light.</span></div>
-          </div>
-        </article>
+        <figure class="plate">
+          <img src="../assets/readme/pipeline_16ms_visual.jpg" alt="Inside One 16.6 Millisecond Frame — 6-Stage Real-Time WebGL2 Pipeline and Built 100% With Google" loading="lazy" />
+          <figcaption class="plate-cap">
+            <span><strong>02 · The 16.6ms 60 FPS Frame:</strong> Every 60 FPS browser frame runs these 6 stages from scratch — built end-to-end with the full Google stack.</span>
+            <span class="plate-tag">6-Stage Pipeline</span>
+          </figcaption>
+        </figure>
 
-        <article class="law-card">
-          <div class="law-top"><span class="law-num">03</span><h3 class="law-title">PBR Roughness Contrast &amp; Contact AO</h3></div>
-          <p class="law-desc">Physically Based Rendering (PBR) relies on microfacet roughness contrast more than raw triangle count. Place matte weathered stone or snow (<code>roughness 0.80–0.94</code>) directly beside wet puddles, glass, or clearcoat paint (<code>0.04–0.14</code>), and anchor every prop base with contact AO.</p>
-          <div class="do-dont">
-            <div class="chip-do"><span class="tag-do">PRINCIPLE</span><span>Vary roughness + normal maps at micro scale (snow corduroy, stone grit, brushed asphalt) + base AO shadows.</span></div>
-            <div class="chip-dont"><span class="tag-dont">TRAP</span><span>Uniform 0.5 roughness across the entire scene with props floating 2 cm over the floor.</span></div>
-          </div>
-        </article>
+        <figure class="plate">
+          <img src="../assets/readme/teach_lighting_gi.jpg" alt="Why Lighting Makes 3D Feel Real — Flat Ambient vs Warm-Cool Key vs Multi-Bounce GI" loading="lazy" />
+          <figcaption class="plate-cap">
+            <span><strong>03 · Lighting Is 80% of Realism:</strong> Same stone room, three lighting setups — warm-vs-cool contrast + real multi-bounce GI changes everything.</span>
+            <span class="plate-tag">Lighting &amp; GI</span>
+          </figcaption>
+        </figure>
 
-        <article class="law-card">
-          <div class="law-top"><span class="law-num">04</span><h3 class="law-title">Subsurface Scattering &amp; Soft Intersections</h3></div>
-          <p class="law-desc">Translucent materials — thin ocean wave crests, snow cornices, autumn foliage, shoji paper — scatter light internally when backlit. Meanwhile, real-world boundaries (shorelines, road shoulders) blend organically rather than intersecting like razor-sharp planes.</p>
-          <div class="do-dont">
-            <div class="chip-do"><span class="tag-do">PRINCIPLE</span><span>Add backlit emerald/amber SSS, anisotropic glitter paths, and displaced berms or depth-faded foam.</span></div>
-            <div class="chip-dont"><span class="tag-dont">TRAP</span><span>Flat water planes slicing straight through terrain or hulls with hard polygon seams.</span></div>
-          </div>
-        </article>
+        <figure class="plate">
+          <img src="../assets/readme/teach_pbr_materials.jpg" alt="How PBR Materials Fool Your Eye — Roughness Contrast, Contact Shadow AO, and Backlit Subsurface Scattering" loading="lazy" />
+          <figcaption class="plate-cap">
+            <span><strong>04 · PBR Material Physics:</strong> Matte vs. wet roughness contrast, grounded Contact AO shadows, and backlit Subsurface Scattering (SSS).</span>
+            <span class="plate-tag">Materials &amp; Optics</span>
+          </figcaption>
+        </figure>
 
-        <article class="law-card">
-          <div class="law-top"><span class="law-num">05</span><h3 class="law-title">Route-by-Object Asset Pipeline &amp; 360&deg; Conviction</h3></div>
-          <p class="law-desc">Match the modeling tool to the subject: exact procedural math for arches, bridges, roads, and terrain heightfields; sculpted Blender 4.5 or cleanly attributed <code>.glb</code> meshes for cars, statues, and landmarks. Master ONE enclosed room from 360&deg; (including looking straight down) before scaling up.</p>
-          <div class="do-dont">
-            <div class="chip-do"><span class="tag-do">PRINCIPLE</span><span>Inspect oblique close-ups and reverse 180&deg; views to catch UV inversions, seams, and hollow backsides.</span></div>
-            <div class="chip-dont"><span class="tag-dont">TRAP</span><span>Stacking untextured primitive boxes and cylinders for hero vehicles or foreground landmarks.</span></div>
-          </div>
-        </article>
-
-        <article class="law-card">
-          <div class="law-top"><span class="law-num">06</span><h3 class="law-title">Temporal HDR Eye Adaptation &amp; Restrained Optics</h3></div>
-          <p class="law-desc">Human pupils constrict when staring into stained-glass sunbeams and dilate when turning into dark stone alcoves. Temporal auto-exposure mimics that physical sensation — paired with subtle, high-threshold bloom (<code>0.85–1.05</code>) that never turns the frame milky.</p>
-          <div class="do-dont">
-            <div class="chip-do"><span class="tag-do">PRINCIPLE</span><span>Smoothly adapt exposure over ~1.2 seconds and keep bloom subtle (strength 0.25–0.50).</span></div>
-            <div class="chip-dont"><span class="tag-dont">TRAP</span><span>Cranking bloom over 1.0 until bright specular highlights smear across the whole screen.</span></div>
-          </div>
-        </article>
-
-        <article class="law-card">
-          <div class="law-top"><span class="law-num">07</span><h3 class="law-title">Continuous Physics &amp; Over-Damped Cameras</h3></div>
-          <p class="law-desc">Great interactive 3D feels weighty. Discontinuous functions like <code>Math.sign()</code> flip steering direction instantaneously across zero (causing violent car whipping); continuous <code>Math.tanh()</code> slip curves, over-damped springs (<code>&zeta; &approx; 1.1</code>), and tangential barrier deflection make motion feel cinematic.</p>
-          <div class="do-dont">
-            <div class="chip-do"><span class="tag-do">PRINCIPLE</span><span>Tie subtle chase-cam roll and FOV to acceleration and lateral G-force with smooth damping.</span></div>
-            <div class="chip-dont"><span class="tag-dont">TRAP</span><span>Pinball velocity inversion off walls or instant bang-bang steering snaps.</span></div>
-          </div>
-        </article>
-
-        <article class="law-card">
-          <div class="law-top"><span class="law-num">08</span><h3 class="law-title">60 FPS GPU Budgets, Minimalist UI &amp; Studio Audio</h3></div>
-          <p class="law-desc">Respect the GPU: cap default DPR at <code>1.5</code>, MSAA at <code>2x</code> (<code>4x</code> on Ultra), and NEVER enable <code>castShadow</code> across thousands of instanced trees. Give 95–100% of the viewport to the art (one collapsible corner drawer) and score scenes with loudness-matched stereo music (equal-power 3.0s crossfades + lazy decode).</p>
-          <div class="do-dont">
-            <div class="chip-do"><span class="tag-do">PRINCIPLE</span><span>Always run a separate Visual Critic pass on real GPU screenshots logging &le; 5 numeric fixes per round.</span></div>
-            <div class="chip-dont"><span class="tag-dont">TRAP</span><span>Shipping center-screen modal clutter, 3 FPS shadow-map blowups, or raw oscillator beeps.</span></div>
-          </div>
-        </article>
+        <figure class="plate">
+          <img src="../assets/readme/teach_visual_bugs.jpg" alt="Spot the 3D Bug — Z-Fighting, Inverted UVs, Shadow-Map 3 to 60 FPS Trap, and Smooth Drift Physics" loading="lazy" />
+          <figcaption class="plate-cap">
+            <span><strong>05 · Spot &amp; Fix Common 3D Bugs:</strong> Four real issues we spotted and solved on <code>bevelez.ai</code> — Z-fighting, UV flips, 3 FPS shadow maps, and drift whip.</span>
+            <span class="plate-tag">Visual Debugging</span>
+          </figcaption>
+        </figure>
       </div>
     </section>
 
-    <!-- 04: Real-World Visual Debugging Field Guide -->
-    <section id="debugging">
-      <p class="sec-kicker">04 / Show The Receipts — Visual Debugging Field Guide</p>
-      <h2 class="sec-title">Four real bugs we caught and fixed on bevelez.ai</h2>
-      <p class="sec-sub">
-        The fastest way to level up in 3D development is training your eyes to recognize <em>why</em> a frame looks wrong. Every bug below actually happened while building this site — here is how to spot and solve each class forever.
-      </p>
-
-      <div class="bug-grid">
-        <div class="bug-card">
-          <span class="bug-badge">UV Orientation Bug · Temple of Time</span>
-          <h3>Split &amp; Mirrored Stained-Glass Window</h3>
-          <p><strong>What it looked like:</strong> On the east wall, a single stained-glass character split down the center facing outward with a severed hand. <strong>Root cause:</strong> Per-strip UV coordinates flipped backward when the wall normal faced <code>-X</code>, and modular indexing duplicated one panel 4&times;.</p>
-          <div class="bug-fix"><strong>Pipeline Fix:</strong> Compute monotonic pane-wide UVs in local wall tangent space + add <code>0.0025</code> atlas bleed padding so adjacent tiles never sample across seams.</div>
-        </div>
-
-        <div class="bug-card">
-          <span class="bug-badge">GPU Frame-Time Blowup · Mountain View</span>
-          <h3>3.7 FPS Slide Show on Apple M4</h3>
-          <p><strong>What it looked like:</strong> Beautiful city skyline running at an unusable 3.7 FPS. <strong>Root cause:</strong> Thousands of instanced buildings and trees had real-time <code>castShadow = true</code> active every frame, exploding shadow-map vertex passes.</p>
-          <div class="bug-fix"><strong>Pipeline Fix:</strong> Bake radial ground contact AO under distant geometry, limit real-time shadow casters to close hero subjects, cap DPR &le; 1.5 &rarr; jumped straight to <strong>60.0 FPS</strong>.</div>
-        </div>
-
-        <div class="bug-card">
-          <span class="bug-badge">Physics Discontinuity · Redline Underground</span>
-          <h3>Violent Steering Whip &amp; Wall Pinball</h3>
-          <p><strong>What it looked like:</strong> The sports car jittered left-right through turns and bounced backward off guardrails. <strong>Root cause:</strong> Slip direction used discontinuous <code>Math.sign(latAccel)</code> (flipping instantly across zero) and collision code inverted heading angle.</p>
-          <div class="bug-fix"><strong>Pipeline Fix:</strong> Replace <code>Math.sign</code> with continuous <code>Math.tanh()</code>, over-damp slip &amp; chase camera (<code>&zeta; = 1.15</code>), and project wall collisions tangentially along the spline.</div>
-        </div>
-
-        <div class="bug-card">
-          <span class="bug-badge">Depth Precision · Komorebi &amp; Thermosphere</span>
-          <h3>Flickering Coplanar Z-Fighting &amp; Tree Clipping</h3>
-          <p><strong>What it looked like:</strong> Shimmering stripes on sliding shoji doors, and an alpine snowmobile clipping a trailside spruce. <strong>Root cause:</strong> Two coplanar meshes shared the exact same depth coordinate (fighting the 24-bit Z-buffer), and tree scattering ignored the trail's berm width.</p>
-          <div class="bug-fix"><strong>Pipeline Fix:</strong> Separate coplanar layers by explicit geometric offsets (<code>&ge; 0.015m</code>) or <code>polygonOffset</code>, and enforce explicit clearance envelopes relative to the spline half-width.</div>
-        </div>
-      </div>
-    </section>
-
-    <!-- 05: Built 100% with Google -->
-    <section id="google-stack">
-      <p class="sec-kicker">05 / Full-Stack Receipts — Built 100% With Google</p>
-      <h2 class="sec-title">How the Google Creative &amp; AI Stack Fits Together</h2>
-      <p class="sec-sub">
-        I'm a Technical Program Manager on <strong>Gemini Notebook</strong> at Google Labs, and I genuinely admire what my fellow Googlers build. Every single world, shader, soundtrack, texture, and study guide here was created end-to-end using Google products so you can see the complete pipeline in action.
-      </p>
-
-      <div class="stack-grid">
-        <div class="stack-card">
-          <span class="stack-role">01 · Graphics &amp; Code</span>
-          <h3 class="stack-name">Gemini 4</h3>
-          <p class="stack-body">Authored the WebGL2 pipelines, custom GLSL ocean/snow/volumetric shaders, 5-bounce C++ GI baker, vehicle dynamics, and visual audits.</p>
-        </div>
-        <div class="stack-card">
-          <span class="stack-role">02 · Agentic IDE</span>
-          <h3 class="stack-name">Antigravity</h3>
-          <p class="stack-body">Orchestrated parallel engineering workflows, headless Apple Metal GPU screenshot captures, FPS telemetry, and Builder-vs-Critic verification loops.</p>
-        </div>
-        <div class="stack-card">
-          <span class="stack-role">03 · Studio Soundtracks</span>
-          <h3 class="stack-name">Google Flow Music (Lyria 3.5)</h3>
-          <p class="stack-body">Composed all 12 custom stereo instrumental scores — Kyoto koto, cathedral organ, alpine acoustics, Tokyo synthwave — looped via <code>lyria-audio.js</code>.</p>
-        </div>
-        <div class="stack-card">
-          <span class="stack-role">04 · Texture Craft</span>
-          <h3 class="stack-name">Nano Banana</h3>
-          <p class="stack-body">Crafted bespoke high-resolution stained-glass plates, art-direction texture sheets, and editorial visuals without muddy placeholders.</p>
-        </div>
-        <div class="stack-card">
-          <span class="stack-role">05 · Deep Learning Hub</span>
-          <h3 class="stack-name">Gemini Notebook</h3>
-          <p class="stack-body">Transforms this entire 3D pipeline curriculum into a short Video Overview, Audio Overview, Flashcards, and interactive study companion.</p>
-        </div>
-      </div>
-    </section>
-
-    <!-- 06: Interactive 100-Point Visual Critic Scorecard -->
-    <section id="scorecard">
-      <p class="sec-kicker">06 / Train Your Eye — Interactive 100-Point Graphics Audit</p>
-      <h2 class="sec-title">Audit Any 3D Scene Like a Graphics Director</h2>
-      <p class="sec-sub">
-        Whether you wrote the code by hand or collaborated with AI, take a live screenshot of your 3D world and score it against these ten timeless engineering bars. Aim for <strong>90+</strong> at <strong>55–60 FPS</strong>.
-      </p>
-
-      <div class="rubric-box">
-        <div class="score-header">
-          <div class="score-readout">
-            <span id="score-val" class="score-num">0 / 100</span>
-            <span id="score-tier" class="score-tier">Ready to Audit</span>
-          </div>
-          <button id="score-reset" class="copy-btn" type="button" style="background:transparent;border-color:var(--border);color:var(--ink-muted);">Reset Audit</button>
-        </div>
-        <div class="score-bar-track"><div id="score-fill" class="score-bar-fill"></div></div>
-        <div class="check-grid" id="rubric-checks"></div>
-      </div>
-    </section>
-
-    <!-- 07: Live Wireframe Sandboxes -->
+    <!-- 03: Play All 12 Live Worlds -->
     <section id="live-labs">
-      <p class="sec-kicker">07 / Interactive Classroom — 12 Live Wireframe Sandboxes</p>
-      <h2 class="sec-title">Study every shader &amp; mesh live. Press <span class="kbd">X</span> anywhere.</h2>
-      <p class="sec-sub">
-        Every pipeline concept above is running live right now in pure browser code. Open any world below, press <strong>X</strong> (or tap the bottom-right sliders icon &rarr; <strong>Wireframe Sweep</strong> on mobile), and examine the geometry, lighting layers, and source code firsthand.
-      </p>
+      <div class="sec-head">
+        <div>
+          <div class="sec-kicker">03 / Try It Live — 12 Interactive 60 FPS Sandboxes</div>
+          <h2 class="sec-title">Click any world &amp; press <span class="kbd">X</span> to inspect</h2>
+        </div>
+        <a href="../vault.html" class="btn btn-cool">Open All 24 in Vault &nearr;</a>
+      </div>
 
       <div class="worlds-grid">
-        <a class="world-card" href="../index.html">
-          <div class="world-top"><span class="world-name">01 · Moonlit Overlook</span><span class="world-arrow">&nearr;</span></div>
-          <span class="world-tech">Study: Pacejka slip-angle viaduct driving (`03 DRIVE`), Side Street neon bounce, Lyria 3.5 score.</span>
-        </a>
-        <a class="world-card" href="../temple-of-time.html">
-          <div class="world-top"><span class="world-name">02 · Temple of Time</span><span class="world-arrow">&nearr;</span></div>
-          <span class="world-tech">Study: 5-bounce C++ Baked GI, 360&deg; cathedral room, volumetric light shafts &amp; temporal HDR.</span>
-        </a>
-        <a class="world-card" href="../komorebi.html">
-          <div class="world-top"><span class="world-name">03 · Komorebi</span><span class="world-arrow">&nearr;</span></div>
-          <span class="world-tech">Study: Baked GI Kyoto pavilion, warm shoji paper transmittance, lantern bounce &amp; brook foley.</span>
-        </a>
-        <a class="world-card" href="../cosmodrome.html">
-          <div class="world-top"><span class="world-name">04 · Cosmodrome Bay 4</span><span class="world-arrow">&nearr;</span></div>
-          <span class="world-tech">Study: Brutalist concrete roughness contrast, cryo-vapor particles &amp; warm/cyan bay chiaroscuro.</span>
-        </a>
-        <a class="world-card" href="../redline-underground.html">
-          <div class="world-top"><span class="world-name">05 · Redline Underground</span><span class="world-arrow">&nearr;</span></div>
-          <span class="world-tech">Study: Wet-asphalt specular roughness, twin cyan N2O &amp; ruby brake bounce, smooth `tanh` drift.</span>
-        </a>
-        <a class="world-card" href="../whitepine.html">
-          <div class="world-top"><span class="world-name">06 · Whitepine Ridge</span><span class="world-arrow">&nearr;</span></div>
-          <span class="world-tech">Study: Groomed corduroy snow micro-normals, alpine valley mist, moving ski chairlift anchor.</span>
-        </a>
-        <a class="world-card" href="../caldera-1200.html">
-          <div class="world-top"><span class="world-name">07 · Caldera 1200</span><span class="world-arrow">&nearr;</span></div>
-          <span class="world-tech">Study: Emissive magma fissures paired with real 1200&deg;C dynamic PointLight rock underglow.</span>
-        </a>
-        <a class="world-card" href="../beaufort-12.html">
-          <div class="world-top"><span class="world-name">08 · Beaufort 12</span><span class="world-arrow">&nearr;</span></div>
-          <span class="world-tech">Study: Multi-octave Gerstner ocean waves, backlit emerald SSS crests &amp; maritime spar beacons.</span>
-        </a>
-        <a class="world-card" href="../hadal.html">
-          <div class="world-top"><span class="world-name">09 · Hadal Trench</span><span class="world-arrow">&nearr;</span></div>
-          <span class="world-tech">Study: Deep-sea exponential fog attenuation, volumetric shafts &amp; Fresnel bioluminescence.</span>
-        </a>
-        <a class="world-card" href="../flying-dutchman.html">
-          <div class="world-top"><span class="world-name">10 · The Flying Dutchman</span><span class="world-arrow">&nearr;</span></div>
-          <span class="world-tech">Study: Exploding CAD assembly hierarchy, emerald stern-lantern bounce &amp; soft hull wake.</span>
-        </a>
-        <a class="world-card" href="../solstice-vault.html">
-          <div class="world-top"><span class="world-name">11 · Solstice Vault</span><span class="world-arrow">&nearr;</span></div>
-          <span class="world-tech">Study: Subterranean chiaroscuro, four warm bronze braziers &amp; living water-pool reflections.</span>
-        </a>
-        <a class="world-card" href="../clair-de-lune.html">
-          <div class="world-top"><span class="world-name">12 · Clair de Lune</span><span class="world-arrow">&nearr;</span></div>
-          <span class="world-tech">Study: Clearcoat piano lacquer reflections, warm candlelight falloff &amp; interactive audio mapping.</span>
-        </a>
+        <a class="world-card" href="../index.html"><img src="../assets/readme/world_01_overlook.jpg" alt="Moonlit Overlook" loading="lazy" /><div class="world-info"><div><span class="world-name">01 · Moonlit Overlook</span><span class="world-tag">03 DRIVE · Wet Viaduct · Lyria 3.5</span></div><span class="world-arrow">&nearr;</span></div></a>
+        <a class="world-card" href="../temple-of-time.html"><img src="../assets/readme/world_02_temple.jpg" alt="Temple of Time" loading="lazy" /><div class="world-info"><div><span class="world-name">02 · Temple of Time</span><span class="world-tag">5-Bounce C++ GI · Light Shafts</span></div><span class="world-arrow">&nearr;</span></div></a>
+        <a class="world-card" href="../komorebi.html"><img src="../assets/readme/world_03_komorebi.jpg" alt="Komorebi" loading="lazy" /><div class="world-info"><div><span class="world-name">03 · Komorebi</span><span class="world-tag">Baked GI · Shoji Glow · Lanterns</span></div><span class="world-arrow">&nearr;</span></div></a>
+        <a class="world-card" href="../cosmodrome.html"><img src="../assets/readme/world_04_cosmodrome.jpg" alt="Cosmodrome Bay 4" loading="lazy" /><div class="world-info"><div><span class="world-name">04 · Cosmodrome Bay 4</span><span class="world-tag">Concrete Roughness · Cryo Vapor</span></div><span class="world-arrow">&nearr;</span></div></a>
+        <a class="world-card" href="../redline-underground.html"><img src="../assets/readme/world_05_redline.jpg" alt="Redline Underground" loading="lazy" /><div class="world-info"><div><span class="world-name">05 · Redline Underground</span><span class="world-tag">Wet Neon Bounce · Smooth Drift</span></div><span class="world-arrow">&nearr;</span></div></a>
+        <a class="world-card" href="../whitepine.html"><img src="../assets/readme/world_06_whitepine.jpg" alt="Whitepine Ridge" loading="lazy" /><div class="world-info"><div><span class="world-name">06 · Whitepine Ridge</span><span class="world-tag">Corduroy Snow · Moving Chairlift</span></div><span class="world-arrow">&nearr;</span></div></a>
+        <a class="world-card" href="../caldera-1200.html"><img src="../assets/readme/world_07_caldera.jpg" alt="Caldera 1200" loading="lazy" /><div class="world-info"><div><span class="world-name">07 · Caldera 1200</span><span class="world-tag">1200°C Magma Underglow · Basalt</span></div><span class="world-arrow">&nearr;</span></div></a>
+        <a class="world-card" href="../beaufort-12.html"><img src="../assets/readme/world_08_beaufort.jpg" alt="Beaufort 12" loading="lazy" /><div class="world-info"><div><span class="world-name">08 · Beaufort 12</span><span class="world-tag">Gerstner Swells · Emerald SSS</span></div><span class="world-arrow">&nearr;</span></div></a>
+        <a class="world-card" href="../hadal.html"><img src="../assets/readme/world_09_hadal.jpg" alt="Hadal Trench" loading="lazy" /><div class="world-info"><div><span class="world-name">09 · Hadal Trench</span><span class="world-tag">Abyssal God-Rays · Fresnel Glow</span></div><span class="world-arrow">&nearr;</span></div></a>
+        <a class="world-card" href="../flying-dutchman.html"><img src="../assets/readme/world_10_dutchman.jpg" alt="The Flying Dutchman" loading="lazy" /><div class="world-info"><div><span class="world-name">10 · The Flying Dutchman</span><span class="world-tag">Exploding 3D CAD · Lantern Glow</span></div><span class="world-arrow">&nearr;</span></div></a>
+        <a class="world-card" href="../solstice-vault.html"><img src="../assets/readme/world_11_solstice.jpg" alt="Solstice Vault" loading="lazy" /><div class="world-info"><div><span class="world-name">11 · Solstice Vault</span><span class="world-tag">Bronze Braziers · Water Ripples</span></div><span class="world-arrow">&nearr;</span></div></a>
+        <a class="world-card" href="../clair-de-lune.html"><img src="../assets/readme/world_12_clair.jpg" alt="Clair de Lune" loading="lazy" /><div class="world-info"><div><span class="world-name">12 · Clair de Lune</span><span class="world-tag">Piano Lacquer · Candle Reflections</span></div><span class="world-arrow">&nearr;</span></div></a>
       </div>
     </section>
 
-    <!-- 08: Optional Bonus Starter Prompts (Tucked Cleanly at Bottom) -->
-    <section id="starter-kit">
-      <p class="sec-kicker">08 / Optional Bonus — Architecture Brief &amp; Critic Templates</p>
-      <h2 class="sec-title">Want a quick starting brief for your AI coding session?</h2>
-      <p class="sec-sub">
-        Understanding the core 3D pipeline helps with every model and engine — now and in the future. If you also want a helpful starting brief while you experiment with your own scene, grab one of these templates (or download the full reference <a href="./3D_SECRET_SAUCE_SKILL.md" download style="color:var(--cool);text-decoration:underline;">3D_SECRET_SAUCE_SKILL.md</a>).
-      </p>
-
-      <div class="prompt-shell">
-        <div class="prompt-head">
-          <div class="prompt-tabs" role="tablist">
-            <button class="ptab active" type="button" data-tab="brief" role="tab" aria-selected="true">3D Pipeline Architecture Brief</button>
-            <button class="ptab" type="button" data-tab="critic" role="tab" aria-selected="false">Visual Critic Audit Template</button>
-            <button class="ptab" type="button" data-tab="gi" role="tab" aria-selected="false">GI Bounce Verification Lab</button>
-          </div>
-          <button id="copy-active-prompt" class="copy-btn" type="button">Copy Template</button>
+    <!-- 04: Optional Expandable Resources (Zero Wall-of-Text!) -->
+    <section id="extras">
+      <div class="sec-head">
+        <div>
+          <div class="sec-kicker">04 / Optional Deep-Dive Tools</div>
+          <h2 class="sec-title">Expand if you want checklists, reading, or templates</h2>
         </div>
-        <pre id="prompt-code" class="prompt-pre"></pre>
+      </div>
+
+      <div class="extras-stack">
+        <details>
+          <summary><span>Interactive 100-Point Scene Checklist</span><span class="sub-hint">Tap to audit your scene +</span></summary>
+          <div class="details-body">
+            <div class="score-bar-row">
+              <span id="score-val" class="score-num">0 / 100</span>
+              <button id="score-reset" class="btn" type="button" style="padding:6px 12px;font-size:0.76rem;">Reset</button>
+            </div>
+            <div class="check-grid" id="rubric-checks"></div>
+          </div>
+        </details>
+
+        <details>
+          <summary><span>Read All 5 Open-Source Course Chapters (Markdown)</span><span class="sub-hint">5 Chapters +</span></summary>
+          <div class="details-body">
+            <div class="chap-list">
+              <a class="chap-link" href="./curriculum/01_The_16ms_Real_Time_3D_Pipeline.md" target="_blank"><span>Ch 01 · The 16.6ms 3D Pipeline</span><span>&nearr;</span></a>
+              <a class="chap-link" href="./curriculum/02_Physics_of_Light_Chiaroscuro_and_Global_Illumination.md" target="_blank"><span>Ch 02 · Light, Chiaroscuro &amp; GI</span><span>&nearr;</span></a>
+              <a class="chap-link" href="./curriculum/03_PBR_Materials_Roughness_and_Optical_Phenomena.md" target="_blank"><span>Ch 03 · PBR Roughness, AO &amp; SSS</span><span>&nearr;</span></a>
+              <a class="chap-link" href="./curriculum/04_Asset_Pipelines_UVs_and_Visual_Debugging_Receipts.md" target="_blank"><span>Ch 04 · Assets, UVs &amp; Bug Fixes</span><span>&nearr;</span></a>
+              <a class="chap-link" href="./curriculum/05_60FPS_GPU_Budgets_Simulation_Feel_and_Google_Stack.md" target="_blank"><span>Ch 05 · 60 FPS GPU &amp; Google Stack</span><span>&nearr;</span></a>
+              <a class="chap-link" href="https://notebook.google.com/notebook/dab92462-08b1-4a42-aeb9-a021a3f63d20" target="_blank" style="border-color:var(--border-cool);color:var(--cool);"><span>Open Interactive Gemini Notebook</span><span>&nearr;</span></a>
+            </div>
+          </div>
+        </details>
+
+        <details>
+          <summary><span>Optional AI Architecture Brief &amp; SKILL.md</span><span class="sub-hint">Copy or Download +</span></summary>
+          <div class="details-body">
+            <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;">
+              <button id="copy-brief" class="btn btn-cool" type="button" style="padding:7px 14px;font-size:0.78rem;">Copy Architecture Brief</button>
+              <a href="./3D_SECRET_SAUCE_SKILL.md" download class="btn" style="padding:7px 14px;font-size:0.78rem;">Download SKILL.md</a>
+            </div>
+            <pre id="brief-pre" class="prompt-pre">Build a real-time 60 FPS WebGL2 / Three.js scene:
+- Lighting: Warm key (2800K-3400K) vs cool shadows (7000K-9000K), ACESFilmicToneMapping, low ambient (<= 0.24), height mist, and colored PointLights on every flame/lamp/VFX source.
+- Materials: Contrast matte surfaces (roughness 0.85+) next to wet/glossy accents (0.06), micro-normal relief, grounded Contact AO under every prop base, backlit SSS on water/snow/cloth.
+- Geometry & Physics: Parametric math for architecture/roads, clean meshes for heroes, zero z-fighting, smooth tanh slip curves, over-damped camera springs (zeta ~ 1.1).
+- 60 FPS & Minimal UI: Default DPR <= 1.5, Balanced 2x / Ultra 4x MSAA, no castShadow on thousands of instanced background meshes, 95%+ pure canvas + KeyX live wireframe sweep + equal-power stereo audio.</pre>
+          </div>
+        </details>
       </div>
     </section>
   </main>
 
   <footer>
     <div class="wrap footer-inner">
-      <div>
-        <strong>Project by @bevelez</strong> · Free &amp; Open-Source 3D Education · Built 100% with Google (Gemini 4, Antigravity, Google Flow Music / Lyria 3.5, Nano Banana &amp; Gemini Notebook).
-      </div>
+      <div><strong>Project by @bevelez</strong> · Free &amp; Open-Source Visual 3D Guide · Built 100% with Google.</div>
       <div class="footer-links">
         <a href="../index.html">bevelez.ai</a>
         <a href="../vault.html">Vault (24)</a>
@@ -922,205 +511,46 @@
   </footer>
 
   <script>
-    const PIPELINE_STAGES = [
-      {
-        num: 'STAGE 01',
-        name: 'Geometry & Topology',
-        ms: '~1.5 ms',
-        title: '01 · Geometry, Coordinate Spaces & Asset Routing',
-        body: 'Every 3D scene begins as vertices connected into triangles inside local model space, transformed into World Space, Camera Space, and finally Screen Space. Great pipelines route each object to the right authoring method: exact parametric math for architecture, splines, and terrain heightfields — and sculpted Blender or .glb meshes for hero vehicles, statues, and organic silhouettes.',
-        why: 'Press X in any world on bevelez.ai to view this exact stage naked: notice clean architectural edge loops and zero floating gaps where props meet floors.',
-        debug: 'Watch for inside-out face winding, floating bases lacking ground contact, or raw primitive boxes masquerading as hero assets.'
-      },
-      {
-        num: 'STAGE 02',
-        name: 'UVs & Normals',
-        ms: '~1.0 ms',
-        title: '02 · UV Unwrapping, Normals & Micro-Relief',
-        body: 'A flat triangle only looks like carved stone, corduroy snow, or stained glass once you wrap 2D coordinates (U, V) across it and perturb its surface normals per pixel. Normal maps bend how incoming light reflects without adding a single extra triangle.',
-        why: 'Consistent texel density and micro-normal detail make a 2,000-triangle cathedral wall look richer than a smooth 200,000-triangle untextured mesh.',
-        debug: 'Inspect oblique close-ups! Mirrored UVs split artwork down the middle (like our Darunia East-wall fix in Temple of Time), and missing atlas padding causes color bleed.'
-      },
-      {
-        num: 'STAGE 03',
-        name: 'PBR Materials',
-        ms: '~3.0 ms',
-        title: '03 · Physically Based Shading (Albedo, Roughness, Metalness & SSS)',
-        body: 'Modern fragment shaders simulate how light interacts with microscopic surface facets using Physically Based Rendering (PBR). Energy conservation means surfaces never reflect more light than they receive. Roughness controls whether highlights spread into soft matte stone (0.88) or sharpen into mirror-wet puddles (0.06).',
-        why: 'High-contrast roughness breakup right next to dark contact Ambient Occlusion (AO) is the #1 material shortcut to photorealism.',
-        debug: 'If a scene looks like plastic toys, your roughness values are probably uniform (~0.5) and missing grime, wetness breakup, or backlit subsurface scattering (SSS).'
-      },
-      {
-        num: 'STAGE 04',
-        name: 'Direct & GI Light',
-        ms: '~4.5 ms',
-        title: '04 · Direct Shadows vs. Multi-Bounce Global Illumination (GI)',
-        body: 'Direct lights (sun, lanterns, brake lamps) illuminate only what they see in a straight line. Global Illumination (GI) captures light bouncing off walls, floors, and stained glass 3–5 times into shadowed corners. Smart 60 FPS pipelines bake static multi-bounce GI ahead of time and save dynamic GPU lights for moving VFX.',
-        why: 'Warm key light (2800K) against cool shadows (8000K) creates immediate cinematic depth — while dynamic VFX bounce lights tie flames and exhaust jets physically to the world.',
-        debug: 'Run the Blue→Red GI Bounce Test on a shaded wall only, and NEVER turn castShadow = true on 8,000 instanced trees (that single mistake drops 60 FPS to 3 FPS).'
-      },
-      {
-        num: 'STAGE 05',
-        name: 'Depth & Atmosphere',
-        ms: '~2.5 ms',
-        title: '05 · Rasterization, Z-Buffer, Fog & Soft Intersections',
-        body: 'The GPU rasterizes triangles into pixels and resolves visibility using a finite-precision Depth Buffer (Z-buffer). Then atmospheric distance fog, layered valley mist bands, and volumetric light shafts separate foreground, midground, and horizon into readable spatial planes.',
-        why: 'Aerial perspective makes worlds feel vast instead of cramped inside a black box, and softened depth intersections erase hard water-meets-rock lines.',
-        debug: 'When two coplanar faces sit at the exact same Z coordinate (like sliding doors), the Z-buffer flickers ("z-fighting"). Separate surfaces geometrically or apply polygonOffset.'
-      },
-      {
-        num: 'STAGE 06',
-        name: 'HDR & Post-FX',
-        ms: '~2.8 ms',
-        title: '06 · HDR Tone Mapping, Temporal Eye Adaptation & MSAA',
-        body: 'Real scenes span massive brightness ranges (a blazing sunbeam next to a dark stone crypt). Rendering in High Dynamic Range (HDR) and mapping down to screen RGB via ACES Filmic preserves rich highlight roll-off without harsh clipping. Temporal auto-exposure mimics your eye adapting over ~1.2 seconds.',
-        why: 'Restrained bloom (threshold ~0.95, strength ~0.35), capped DPR (1.5 default), and Balanced 2x / Ultra 4x MSAA keep frames crisp at 60 FPS.',
-        debug: 'If highlights look blown-out chalky white or the entire image looks blurry/foggy, check tone mapping exposure and dial back aggressive bloom.'
-      }
+    const CHECKS = [
+      'Warm vs. cool chiaroscuro lighting (low ambient)',
+      'Live colored bounce light on flames, lamps & VFX',
+      'Matte (0.85+) vs. wet/glossy (0.06) roughness contrast',
+      'Grounded Contact AO shadows (zero floating props)',
+      'Backlit SSS + soft shoreline / road seams',
+      'Zero z-fighting & clean oblique UVs',
+      'Smooth tanh physics & over-damped chase camera',
+      '95%+ pure canvas UI & 0px mobile overflow',
+      'Locked 55-60 FPS (no shadow-casting tree traps)',
+      'Studio stereo audio + KeyX live wireframe sweep'
     ];
-
-    const pipeGrid = document.getElementById('pipe-grid');
-    const pipeDetail = document.getElementById('pipe-detail');
-
-    function renderPipe(idx) {
-      const s = PIPELINE_STAGES[idx];
-      pipeGrid.querySelectorAll('.pipe-step').forEach((btn, i) => {
-        const on = i === idx;
-        btn.classList.toggle('active', on);
-        btn.setAttribute('aria-selected', String(on));
-      });
-      pipeDetail.innerHTML = `
-        <div>
-          <h3>${s.title}</h3>
-          <p>${s.body}</p>
-        </div>
-        <div class="pipe-side">
-          <div>
-            <div class="pipe-side-label">Why It Matters Visually</div>
-            <div style="color:var(--ink);">${s.why}</div>
-          </div>
-          <div>
-            <div class="pipe-side-label" style="color:var(--warm);">What To Inspect / Debug</div>
-            <div style="color:var(--ink-muted);">${s.debug}</div>
-          </div>
-        </div>
-      `;
-    }
-
-    PIPELINE_STAGES.forEach((s, idx) => {
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'pipe-step';
-      btn.setAttribute('role', 'tab');
-      btn.innerHTML = `<span class="pipe-num">${s.num}</span><span class="pipe-name">${s.name}</span><span class="pipe-ms">${s.ms}</span>`;
-      btn.addEventListener('click', () => renderPipe(idx));
-      pipeGrid.appendChild(btn);
-    });
-    renderPipe(0);
-
-    // Interactive 100-Point Graphics Audit
-    const RUBRIC_ITEMS = [
-      ['Dual-Temp Chiaroscuro', 'Warm directional key vs deep cool shadow troughs; low ambient fill (<= 0.25), ACES Filmic.'],
-      ['Dynamic VFX Bounce', 'Flames, lanterns, brake lamps & exhaust jets cast real colored bounce onto nearby surfaces.'],
-      ['PBR Roughness & Contact AO', 'Matte stone/snow (0.85+) contrasted with wet/glossy (0.08) + dark contact AO under props.'],
-      ['Clean Topology & UVs', 'No floating bases, no coplanar z-fighting, no mirrored or stretched UV seams.'],
-      ['SSS & Atmospheric Depth', 'Backlit water/snow/paper transmittance, layered horizon mist & soft intersection blends.'],
-      ['360° Spatial Conviction', 'Looking down at feet or turning 180° looks just as intentional as the hero opening angle.'],
-      ['Continuous Physics & Springs', 'Smooth tanh lateral slip (zero sign-flip whip), over-damped chase cam (ζ ≈ 1.1), tangential slide.'],
-      ['Minimalist Viewport UI', '95%+ pure canvas, zero center modals, collapsible corner drawer, 0px mobile overflow.'],
-      ['60 FPS Frame Discipline', '55-60 FPS default, DPR <= 1.5, Balanced/Ultra MSAA toggle, zero shadow-casting tree traps.'],
-      ['Studio Audio + Live Wireframe', 'Loudness-matched stereo music w/ equal-power crossfade, lazy decode & X-key wireframe lab.']
-    ];
-
-    const checksWrap = document.getElementById('rubric-checks');
+    const wrap = document.getElementById('rubric-checks');
     const scoreVal = document.getElementById('score-val');
-    const scoreTier = document.getElementById('score-tier');
-    const scoreFill = document.getElementById('score-fill');
-
-    function updateScore() {
-      const boxes = checksWrap.querySelectorAll('input[type="checkbox"]');
+    function update() {
       let pts = 0;
-      boxes.forEach(cb => {
+      wrap.querySelectorAll('input').forEach(cb => {
         cb.closest('.check-item').classList.toggle('checked', cb.checked);
         if (cb.checked) pts += 10;
       });
       scoreVal.textContent = `${pts} / 100`;
-      scoreFill.style.width = `${pts}%`;
-      if (pts === 0) scoreTier.textContent = 'Ready to Audit';
-      else if (pts < 50) scoreTier.textContent = 'Early Prototype';
-      else if (pts < 80) scoreTier.textContent = 'Solid Real-Time 3D';
-      else if (pts < 90) scoreTier.textContent = 'Showcase Grade';
-      else scoreTier.textContent = 'Cinema 60 FPS ✦';
     }
-
-    RUBRIC_ITEMS.forEach(([title, desc], idx) => {
-      const label = document.createElement('label');
-      label.className = 'check-item';
-      label.innerHTML = `<input type="checkbox" data-idx="${idx}" /><div class="check-text"><strong>${String(idx + 1).padStart(2, '0')} · ${title} (+10)</strong><span>${desc}</span></div>`;
-      label.querySelector('input').addEventListener('change', updateScore);
-      checksWrap.appendChild(label);
+    CHECKS.forEach((label, i) => {
+      const el = document.createElement('label');
+      el.className = 'check-item';
+      el.innerHTML = `<input type="checkbox" /><span><strong>${String(i+1).padStart(2,'0')}.</strong> ${label}</span>`;
+      el.querySelector('input').addEventListener('change', update);
+      wrap.appendChild(el);
     });
-
     document.getElementById('score-reset').addEventListener('click', () => {
-      checksWrap.querySelectorAll('input').forEach(cb => { cb.checked = false; });
-      updateScore();
+      wrap.querySelectorAll('input').forEach(cb => { cb.checked = false; });
+      update();
     });
-
-    // Optional Architecture Brief Templates
-    const PROMPTS = {
-      brief: `Architecture & Rendering Pipeline Specification (60 FPS WebGL2 / Three.js):
-- Lighting Pipeline: Dual-temperature chiaroscuro (warm directional key 2800K-3400K vs cool shadow troughs 7000K-9000K), ACESFilmicToneMapping, low ambient fill (<= 0.24), height-mist fog, and live colored PointLight bounce coupled to every hero emissive/VFX source.
-- Material Pipeline: High-contrast PBR roughness breakup (matte weathered 0.80-0.94 next to wet/glossy 0.04-0.14), procedural micro-normal relief, grounded contact AO under every prop base, and backlit SSS on translucent surfaces.
-- Asset Routing: Parametric math for architecture/roads/splines; sculpted GLB/clean silhouettes for hero subjects. Zero coplanar z-fighting and verified UV winding on oblique close-ups.
-- Simulation Feel: Progressive steering, continuous Math.tanh() lateral slip, over-damped camera/suspension springs (zeta ~ 1.1), and tangential barrier deflection.
-- 16.6ms Frame Budget & UI: Default DPR <= 1.5, Balanced 2x / Ultra 4x MSAA toggle, zero shadow-casting on thousands of instanced background meshes, 95%+ pure canvas with one collapsible corner drawer + KeyX live wireframe inspect.
-- Audio Pipeline: Stereo instrumental bed with equal-power 3.0s crossfade looping and lazy user-gesture decode (0 cold-load network errors).`,
-
-      critic: `Act as a Principal Graphics Engineer performing an independent visual pipeline audit on these rendered WebGL2 screenshots (desktop + mobile + oblique hero close-up).
-Grade 0-10 on each pipeline dimension: Lighting Chiaroscuro, Dynamic VFX Bounce, PBR Roughness & Contact AO, Geometry/UVs/Z-Buffer, SSS & Atmosphere, 360-Degree Conviction, Physics/Camera Weight, Minimalist Viewport UI, 60 FPS GPU Budget, and Audio Pipeline.
-Output the exact score out of 100 followed by AT MOST 5 concrete, numeric engineering fixes referencing specific lighting, shader, UV, or frame-budget parameters.`,
-
-      gi: `Scientific Global Illumination (GI) Bounce Verification Lab:
-1. Build one enclosed hero room first and validate full 360-degree walk-up fidelity (including looking straight down at the floor and turning 180 degrees behind the opening camera).
-2. Partition static multi-bounce GI + AO (baked ahead of time) from dynamic real-time GPU lights (reserved for kinetic props/VFX).
-3. Freeze camera transform and HDR exposure. Frame ONLY a shaded interior wall with the sunlit floor completely out of frame.
-4. Swap the sunlit floor albedo from blue (#1e4ed8) to red (#dc2626) and re-bake GI. Compare side-by-side renders to verify true multi-bounce color bleeding rather than flat ambient tinting.`
-    };
-
-    let activeTab = 'brief';
-    const promptEl = document.getElementById('prompt-code');
-    const copyBtn = document.getElementById('copy-active-prompt');
-
-    function renderPrompt(key) {
-      activeTab = key;
-      promptEl.textContent = PROMPTS[key];
-      document.querySelectorAll('.ptab').forEach(btn => {
-        const on = btn.dataset.tab === key;
-        btn.classList.toggle('active', on);
-        btn.setAttribute('aria-selected', String(on));
-      });
-    }
-
-    document.querySelectorAll('.ptab').forEach(btn => {
-      btn.addEventListener('click', () => renderPrompt(btn.dataset.tab));
-    });
-
+    const copyBtn = document.getElementById('copy-brief');
     copyBtn.addEventListener('click', async () => {
-      try { await navigator.clipboard.writeText(PROMPTS[activeTab]); }
-      catch {
-        const ta = document.createElement('textarea');
-        ta.value = PROMPTS[activeTab];
-        document.body.appendChild(ta);
-        ta.select();
-        document.execCommand('copy');
-        ta.remove();
-      }
+      const txt = document.getElementById('brief-pre').textContent;
+      try { await navigator.clipboard.writeText(txt); } catch {}
       copyBtn.textContent = 'Copied ✓';
-      copyBtn.classList.add('copied');
-      setTimeout(() => { copyBtn.textContent = 'Copy Template'; copyBtn.classList.remove('copied'); }, 2000);
+      setTimeout(() => { copyBtn.textContent = 'Copy Architecture Brief'; }, 1800);
     });
-
-    renderPrompt('brief');
   </script>
 </body>
 </html>
