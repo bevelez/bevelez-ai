@@ -124,42 +124,52 @@
     .sec-title { font-family: 'Cormorant Garamond', Georgia, serif; font-weight: 500; font-size: clamp(1.75rem, 3.2vw, 2.35rem); line-height: 1.1; }
     .sec-note { font-size: 0.88rem; color: var(--ink-muted); }
 
-    /* 3 Visual Video Poster Cards (Gemini Notebook) */
+    /* 3 Embedded Native Video Players (Zero Sign-In Required!) */
     .video-grid {
-      display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px;
+      display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px;
     }
     .video-card {
       position: relative; border-radius: var(--radius); overflow: hidden;
       border: 1px solid var(--border); background: var(--surface);
       display: flex; flex-direction: column;
-      transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+      transition: border-color 0.18s ease, box-shadow 0.18s ease;
     }
-    .video-card:hover { transform: translateY(-3px); border-color: var(--border-warm); box-shadow: 0 20px 44px rgba(0, 0, 0, 0.5); }
+    .video-card:hover { border-color: var(--border-warm); box-shadow: 0 20px 44px rgba(0, 0, 0, 0.5); }
     .video-card.featured { border-color: var(--border-warm); }
-    .video-thumb { position: relative; aspect-ratio: 16 / 9; overflow: hidden; background: #090b10; }
-    .video-thumb img { width: 100%; height: 100%; object-fit: cover; transition: transform 0.35s ease; }
-    .video-card:hover .video-thumb img { transform: scale(1.04); }
+    .video-stage {
+      position: relative; aspect-ratio: 16 / 9; overflow: hidden; background: #050608;
+    }
+    .video-stage video {
+      width: 100%; height: 100%; object-fit: contain; background: #050608; display: block;
+    }
+    .video-play-cover {
+      position: absolute; inset: 0; border: 0; padding: 0; margin: 0; width: 100%; height: 100%;
+      cursor: pointer; background: none; display: block; z-index: 2;
+    }
+    .video-play-cover.is-playing { display: none; }
+    .video-play-cover img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform 0.35s ease; }
+    .video-card:hover .video-play-cover img { transform: scale(1.04); }
     .video-scrim {
       position: absolute; inset: 0;
       background: linear-gradient(180deg, rgba(7,8,11,0.12) 0%, rgba(7,8,11,0.58) 100%);
       display: flex; align-items: center; justify-content: center;
     }
     .play-orb {
-      width: 54px; height: 54px; border-radius: 50%;
-      background: rgba(7, 8, 11, 0.78); backdrop-filter: blur(8px);
+      width: 56px; height: 56px; border-radius: 50%;
+      background: rgba(7, 8, 11, 0.80); backdrop-filter: blur(8px);
       border: 1.5px solid var(--warm); color: var(--warm);
-      display: flex; align-items: center; justify-content: center; font-size: 1.15rem; padding-left: 3px;
-      box-shadow: 0 8px 28px rgba(0, 0, 0, 0.55); transition: transform 0.18s ease, background 0.18s ease;
+      display: flex; align-items: center; justify-content: center; font-size: 1.2rem; padding-left: 3px;
+      box-shadow: 0 8px 28px rgba(0, 0, 0, 0.6); transition: transform 0.18s ease, background 0.18s ease;
     }
     .video-card:hover .play-orb { transform: scale(1.08); background: var(--warm); color: #07080b; }
     .dur-pill {
-      position: absolute; top: 10px; right: 10px;
+      position: absolute; top: 10px; right: 10px; pointer-events: none;
       font-family: 'JetBrains Mono', monospace; font-size: 0.70rem; font-weight: 600;
-      padding: 4px 9px; border-radius: 999px; background: rgba(7, 8, 11, 0.82);
+      padding: 4px 9px; border-radius: 999px; background: rgba(7, 8, 11, 0.84);
       border: 1px solid rgba(255, 255, 255, 0.18); color: var(--ink);
     }
     .tag-pill {
-      position: absolute; top: 10px; left: 10px;
+      position: absolute; top: 10px; left: 10px; pointer-events: none;
       font-family: 'JetBrains Mono', monospace; font-size: 0.65rem; letter-spacing: 0.08em; text-transform: uppercase;
       padding: 4px 9px; border-radius: 999px; background: rgba(244, 202, 120, 0.16);
       border: 1px solid rgba(244, 202, 120, 0.48); color: var(--warm);
@@ -309,60 +319,78 @@
       </p>
     </div>
 
-    <!-- 01: Watch in Gemini Notebook -->
+    <!-- 01: Watch Right Here (Native Embedded Players — Zero Sign-In!) -->
     <section id="watch">
       <div class="sec-head">
         <div>
-          <div class="sec-kicker">01 / Watch First — Powered by Gemini Notebook</div>
+          <div class="sec-kicker">01 / Watch Right Here — Generated in Gemini Notebook (Plays Inline, Zero Sign-In)</div>
           <h2 class="sec-title">Pick your pace (1 min, 5 min, or 10 min)</h2>
         </div>
         <a href="https://github.com/bevelez/bevelez-ai" target="_blank" rel="noopener noreferrer" class="btn">Read Source on GitHub &nearr;</a>
       </div>
 
       <div class="video-grid">
-        <a class="video-card" href="https://notebook.google.com/notebook/dab92462-08b1-4a42-aeb9-a021a3f63d20/artifact/34729843-9f83-45c6-8201-c3f31169045a" target="_blank" rel="noopener noreferrer">
-          <div class="video-thumb">
-            <img src="../assets/readme/world_01_overlook.jpg" alt="1:28 Short Video Overview" />
-            <div class="video-scrim"><div class="play-orb">&#9654;</div></div>
-            <span class="tag-pill">Quick Intro</span>
-            <span class="dur-pill">1:28</span>
+        <div class="video-card" id="watch-short">
+          <div class="video-stage">
+            <video controls playsinline webkit-playsinline preload="metadata" poster="../assets/readme/world_01_overlook.jpg">
+              <source src="../assets/video/3d_pipeline_short_1m28.mp4" type="video/mp4" />
+            </video>
+            <button type="button" class="video-play-cover" aria-label="Play 1:28 Short Video Overview">
+              <img src="../assets/readme/world_01_overlook.jpg" alt="1:28 Short Video Overview" />
+              <span class="video-scrim"><span class="play-orb">&#9654;</span></span>
+              <span class="tag-pill">Quick Intro</span>
+              <span class="dur-pill">1:28</span>
+            </button>
           </div>
           <div class="video-meta">
             <strong>Short Video Overview</strong>
             <span>Fast 90-second tour of how a 60 FPS 3D frame works.</span>
           </div>
-        </a>
+        </div>
 
-        <a class="video-card featured" href="https://notebook.google.com/notebook/dab92462-08b1-4a42-aeb9-a021a3f63d20/artifact/c965deb4-e7c5-4c2e-a1a5-43d646e6eb7a" target="_blank" rel="noopener noreferrer">
-          <div class="video-thumb">
-            <img src="../assets/readme/world_02_temple.jpg" alt="5:28 Cinematic Video Overview" />
-            <div class="video-scrim"><div class="play-orb">&#9654;</div></div>
-            <span class="tag-pill">Cinematic Film</span>
-            <span class="dur-pill">5:28</span>
+        <div class="video-card featured" id="watch-cinematic">
+          <div class="video-stage">
+            <video controls playsinline webkit-playsinline preload="metadata" poster="../assets/readme/world_02_temple.jpg">
+              <source src="../assets/video/3d_pipeline_cinematic_5m28.mp4" type="video/mp4" />
+            </video>
+            <button type="button" class="video-play-cover" aria-label="Play 5:28 Cinematic Video Overview">
+              <img src="../assets/readme/world_02_temple.jpg" alt="5:28 Cinematic Video Overview" />
+              <span class="video-scrim"><span class="play-orb">&#9654;</span></span>
+              <span class="tag-pill">Cinematic Film</span>
+              <span class="dur-pill">5:28</span>
+            </button>
           </div>
           <div class="video-meta">
             <strong>Inside the 16.6ms Frame</strong>
             <span>Visual cinematic breakdown of lighting, GI &amp; live wireframes.</span>
           </div>
-        </a>
+        </div>
 
-        <a class="video-card" href="https://notebook.google.com/notebook/dab92462-08b1-4a42-aeb9-a021a3f63d20/artifact/792f93eb-2f77-4e07-a469-8a0d2d98e330" target="_blank" rel="noopener noreferrer">
-          <div class="video-thumb">
-            <img src="../assets/readme/world_06_whitepine.jpg" alt="10:10 Full Explainer Video Overview" />
-            <div class="video-scrim"><div class="play-orb">&#9654;</div></div>
-            <span class="tag-pill">Full Deep Dive</span>
-            <span class="dur-pill">10:10</span>
+        <div class="video-card" id="watch-explainer">
+          <div class="video-stage">
+            <video controls playsinline webkit-playsinline preload="metadata" poster="../assets/readme/world_06_whitepine.jpg">
+              <source src="../assets/video/3d_pipeline_explainer_10m10.mp4" type="video/mp4" />
+            </video>
+            <button type="button" class="video-play-cover" aria-label="Play 10:10 Complete 3D Pipeline Explainer">
+              <img src="../assets/readme/world_06_whitepine.jpg" alt="10:10 Full Explainer Video Overview" />
+              <span class="video-scrim"><span class="play-orb">&#9654;</span></span>
+              <span class="tag-pill">Full Deep Dive</span>
+              <span class="dur-pill">10:10</span>
+            </button>
           </div>
           <div class="video-meta">
             <strong>Complete 3D Pipeline Explainer</strong>
             <span>Step-by-step lesson on PBR, UV bugs, physics &amp; 60 FPS budgets.</span>
           </div>
-        </a>
+        </div>
       </div>
 
       <div class="notebook-bar">
-        <span><strong>Want to ask questions or explore the interactive Mind Map?</strong> All 5 chapters + 3 videos live in one free Gemini Notebook.</span>
-        <a href="https://notebook.google.com/notebook/dab92462-08b1-4a42-aeb9-a021a3f63d20" target="_blank" rel="noopener noreferrer" class="btn btn-primary">Open Full Gemini Notebook &nearr;</a>
+        <span><strong>Want interactive Q&amp;A + the Mind Map?</strong> Open the full 5-chapter Gemini Notebook <em style="color:var(--ink-muted);font-style:normal;">(best opened in Safari/Chrome if inside X's browser)</em>.</span>
+        <div style="display:flex;flex-wrap:wrap;gap:8px;">
+          <button id="copy-nb-link" type="button" class="btn btn-cool">Copy Notebook Link</button>
+          <a href="https://notebook.google.com/notebook/dab92462-08b1-4a42-aeb9-a021a3f63d20" target="_blank" rel="noopener noreferrer" class="btn btn-primary">Open Gemini Notebook &nearr;</a>
+        </div>
       </div>
     </section>
 
@@ -511,6 +539,33 @@
   </footer>
 
   <script>
+    // Native inline video cover playback (zero sign-in, auto-pauses sibling players!)
+    const allVideos = Array.from(document.querySelectorAll('.video-stage video'));
+    document.querySelectorAll('.video-stage').forEach(stage => {
+      const vid = stage.querySelector('video');
+      const cover = stage.querySelector('.video-play-cover');
+      if (!vid || !cover) return;
+      cover.addEventListener('click', () => {
+        allVideos.forEach(other => { if (other !== vid && !other.paused) other.pause(); });
+        cover.classList.add('is-playing');
+        vid.play().catch(() => {});
+      });
+      vid.addEventListener('play', () => {
+        cover.classList.add('is-playing');
+        allVideos.forEach(other => { if (other !== vid && !other.paused) other.pause(); });
+      });
+    });
+
+    const copyNbBtn = document.getElementById('copy-nb-link');
+    if (copyNbBtn) {
+      copyNbBtn.addEventListener('click', async () => {
+        const nbUrl = 'https://notebook.google.com/notebook/dab92462-08b1-4a42-aeb9-a021a3f63d20';
+        try { await navigator.clipboard.writeText(nbUrl); } catch {}
+        copyNbBtn.textContent = 'Link Copied ✓';
+        setTimeout(() => { copyNbBtn.textContent = 'Copy Notebook Link'; }, 1800);
+      });
+    }
+
     const CHECKS = [
       'Warm vs. cool chiaroscuro lighting (low ambient)',
       'Live colored bounce light on flames, lamps & VFX',

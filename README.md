@@ -13,11 +13,11 @@
   <a href="https://bevelez.ai/3d-secret-sauce/">
     <img src="https://img.shields.io/badge/⚙_Visual_3D_Guide-bevelez.ai-f4ca78?style=for-the-badge&labelColor=0d1017" alt="Visual 3D Guide" />
   </a>
-  <a href="https://notebook.google.com/notebook/dab92462-08b1-4a42-aeb9-a021a3f63d20/artifact/c965deb4-e7c5-4c2e-a1a5-43d646e6eb7a">
-    <img src="https://img.shields.io/badge/▶_5:28_Cinematic_Video-Gemini_Notebook-68f0df?style=for-the-badge&labelColor=0d1017" alt="Watch 5:28 Cinematic Video" />
+  <a href="https://bevelez.ai/3d-secret-sauce/#watch-cinematic">
+    <img src="https://img.shields.io/badge/▶_5:28_Cinematic_Video-Watch_Now-68f0df?style=for-the-badge&labelColor=0d1017" alt="Watch 5:28 Cinematic Video" />
   </a>
-  <a href="https://notebook.google.com/notebook/dab92462-08b1-4a42-aeb9-a021a3f63d20/artifact/34729843-9f83-45c6-8201-c3f31169045a">
-    <img src="https://img.shields.io/badge/▶_1:28_Quick_Short-Gemini_Notebook-7ab3ff?style=for-the-badge&labelColor=0d1017" alt="Watch 1:28 Short Video" />
+  <a href="https://bevelez.ai/3d-secret-sauce/#watch-short">
+    <img src="https://img.shields.io/badge/▶_1:28_Quick_Short-Watch_Now-7ab3ff?style=for-the-badge&labelColor=0d1017" alt="Watch 1:28 Short Video" />
   </a>
   <a href="https://notebook.google.com/notebook/dab92462-08b1-4a42-aeb9-a021a3f63d20">
     <img src="https://img.shields.io/badge/📘_Full_3D_Course-Gemini_Notebook-6be8b1?style=for-the-badge&labelColor=0d1017" alt="Full 3D Course in Gemini Notebook" />
@@ -33,25 +33,25 @@
 <table>
   <tr>
     <td width="33.3%" align="center" valign="top">
-      <a href="https://notebook.google.com/notebook/dab92462-08b1-4a42-aeb9-a021a3f63d20/artifact/34729843-9f83-45c6-8201-c3f31169045a">
+      <a href="https://bevelez.ai/3d-secret-sauce/#watch-short">
         <img src="./assets/readme/world_01_overlook.jpg" alt="1:28 Quick Short Video" width="100%" /><br />
         <strong>▶ 1:28 Quick Short</strong>
       </a><br />
-      <sub>Fast intro to how a 60 FPS 3D frame works</sub>
+      <sub>Plays inline on bevelez.ai (zero sign-in)</sub>
     </td>
     <td width="33.3%" align="center" valign="top">
-      <a href="https://notebook.google.com/notebook/dab92462-08b1-4a42-aeb9-a021a3f63d20/artifact/c965deb4-e7c5-4c2e-a1a5-43d646e6eb7a">
+      <a href="https://bevelez.ai/3d-secret-sauce/#watch-cinematic">
         <img src="./assets/readme/world_02_temple.jpg" alt="5:28 Cinematic Film" width="100%" /><br />
         <strong>▶ 5:28 Cinematic Overview</strong>
       </a><br />
-      <sub><em>Inside the 16.6 Millisecond Frame</em></sub>
+      <sub><em>Inside the 16.6 Millisecond Frame</em> (plays inline)</sub>
     </td>
     <td width="33.3%" align="center" valign="top">
-      <a href="https://notebook.google.com/notebook/dab92462-08b1-4a42-aeb9-a021a3f63d20/artifact/792f93eb-2f77-4e07-a469-8a0d2d98e330">
+      <a href="https://bevelez.ai/3d-secret-sauce/#watch-explainer">
         <img src="./assets/readme/world_06_whitepine.jpg" alt="10:10 Full Explainer" width="100%" /><br />
         <strong>▶ 10:10 Full Explainer</strong>
       </a><br />
-      <sub>Deep dive: GI, PBR, UVs, physics &amp; GPU budgets</sub>
+      <sub>Deep dive: GI, PBR, UVs &amp; GPU budgets (plays inline)</sub>
     </td>
   </tr>
 </table>
