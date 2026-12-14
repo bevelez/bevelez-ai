@@ -104,32 +104,33 @@ function remapSpruceBoughAtlasUVs(geo) {
 // -----------------------------------------------------------------------------
 
 function buildSnowGraniteBoulderGeo() {
-  const geo = new THREE.IcosahedronGeometry(1.0, 3);
+  // Smooth high-subdivision weathered alpine granite boulder (zero flat faceted icosahedron look!)
+  const geo = new THREE.IcosahedronGeometry(1.0, 4);
   const pos = geo.attributes.position;
   const v = new THREE.Vector3();
 
   for (let i = 0; i < pos.count; i++) {
     v.fromBufferAttribute(pos, i);
-    const d1 = Math.sin(v.x * 3.1 + v.z * 2.4) * Math.cos(v.y * 2.7);
-    const d2 = Math.sin(v.y * 5.2 - v.x * 4.1) * 0.5;
-    const d3 = Math.cos(v.z * 7.8 + v.y * 6.3) * 0.22;
-    const scale = 0.84 + d1 * 0.14 + d2 * 0.07 + d3 * 0.04;
+    const d1 = Math.sin(v.x * 2.4 + v.z * 2.1) * Math.cos(v.y * 2.2);
+    const d2 = Math.sin(v.y * 4.5 - v.x * 3.6 + v.z * 1.7) * 0.45;
+    const d3 = Math.cos(v.z * 7.2 + v.y * 5.8 - v.x * 4.3) * 0.18;
+    const scale = 0.86 + d1 * 0.12 + d2 * 0.06 + d3 * 0.03;
     v.multiplyScalar(scale);
-    v.y *= 0.62;
+    v.y *= 0.56;
     pos.setXYZ(i, v.x, v.y, v.z);
   }
   geo.computeVertexNormals();
 
   const norm = geo.attributes.normal;
   const colors = new Float32Array(pos.count * 3);
-  const rockCol = new THREE.Color(0x4a5564);
-  const snowCol = new THREE.Color(0xdbe6f4);
+  const rockCol = new THREE.Color(0x36404e);
+  const snowCol = new THREE.Color(0xdde8f6);
   const tmp = new THREE.Color();
 
   for (let i = 0; i < pos.count; i++) {
     const ny = norm.getY(i);
     const py = pos.getY(i);
-    const snowMask = THREE.MathUtils.smoothstep(ny + py * 0.22, 0.18, 0.54);
+    const snowMask = THREE.MathUtils.smoothstep(ny + py * 0.28, 0.14, 0.46);
     tmp.lerpColors(rockCol, snowCol, snowMask);
     colors[i * 3] = tmp.r;
     colors[i * 3 + 1] = tmp.g;
@@ -184,6 +185,154 @@ function buildFallenSnowLogGeo() {
 }
 
 // -----------------------------------------------------------------------------
+// Smooth & Round Low-Poly Spruce Snow-Cap Prisms (1-Pass Midpoint Subdiv + Weld)
+// Eliminates sharp flat 6-tri origami wedges at 1:1 1080p if legacy spruce loads;
+// preserves smooth high-poly Blender v3 snow cushions cleanly!
+// -----------------------------------------------------------------------------
+
+function smoothSpruceSnowCapGeometry(geo) {
+  const posAttr = geo.attributes.position;
+  if (!posAttr) return geo;
+
+  const idxAttr = geo.index;
+  const triCount = idxAttr ? idxAttr.count / 3 : posAttr.count / 3;
+  // Already smoothly subdivided high-poly Blender v3 snow cushions -> just ensure smooth normals
+  if (triCount > 7500) {
+    geo.computeVertexNormals();
+    return geo;
+  }
+
+  // 1) Weld coincident vertices within 2mm so disconnected flat triangles share smooth corners
+  const uvAttr = geo.attributes.uv;
+  const srcIdx = idxAttr ? idxAttr.array : null;
+  const map = new Map();
+  const wPos = [];
+  const wUv = [];
+  const newIndices = new Uint32Array(triCount * 3);
+
+  for (let t = 0; t < triCount; t++) {
+    for (let c = 0; c < 3; c++) {
+      const oi = srcIdx ? srcIdx[t * 3 + c] : t * 3 + c;
+      const x = posAttr.getX(oi);
+      const y = posAttr.getY(oi);
+      const z = posAttr.getZ(oi);
+      const key = `${Math.round(x * 500)},${Math.round(y * 500)},${Math.round(z * 500)}`;
+      let wi = map.get(key);
+      if (wi === undefined) {
+        wi = wPos.length / 3;
+        map.set(key, wi);
+        wPos.push(x, y, z);
+        if (uvAttr) wUv.push(uvAttr.getX(oi), uvAttr.getY(oi));
+      }
+      newIndices[t * 3 + c] = wi;
+    }
+  }
+
+  // 2) Compute per-vertex smooth normal & 1-ring neighbor average for organic snow-pillow rounding
+  const vCount = wPos.length / 3;
+  const nAcc = new Float32Array(vCount * 3);
+  const nbSum = new Float32Array(vCount * 3);
+  const nbCnt = new Uint16Array(vCount);
+
+  for (let t = 0; t < triCount; t++) {
+    const a = newIndices[t * 3];
+    const b = newIndices[t * 3 + 1];
+    const c = newIndices[t * 3 + 2];
+    const ax = wPos[a * 3], ay = wPos[a * 3 + 1], az = wPos[a * 3 + 2];
+    const bx = wPos[b * 3], by = wPos[b * 3 + 1], bz = wPos[b * 3 + 2];
+    const cx = wPos[c * 3], cy = wPos[c * 3 + 1], cz = wPos[c * 3 + 2];
+    const ex1 = bx - ax, ey1 = by - ay, ez1 = bz - az;
+    const ex2 = cx - ax, ey2 = cy - ay, ez2 = cz - az;
+    const nx = ey1 * ez2 - ez1 * ey2;
+    const ny = ez1 * ex2 - ex1 * ez2;
+    const nz = ex1 * ey2 - ey1 * ex2;
+    for (const v of [a, b, c]) {
+      nAcc[v * 3] += nx;
+      nAcc[v * 3 + 1] += ny;
+      nAcc[v * 3 + 2] += nz;
+    }
+    const pairs = [[a, b], [b, c], [c, a]];
+    for (const [u, v] of pairs) {
+      nbSum[u * 3] += wPos[v * 3]; nbSum[u * 3 + 1] += wPos[v * 3 + 1]; nbSum[u * 3 + 2] += wPos[v * 3 + 2]; nbCnt[u]++;
+      nbSum[v * 3] += wPos[u * 3]; nbSum[v * 3 + 1] += wPos[u * 3 + 1]; nbSum[v * 3 + 2] += wPos[u * 3 + 2]; nbCnt[v]++;
+    }
+  }
+
+  for (let i = 0; i < vCount; i++) {
+    const l = Math.hypot(nAcc[i * 3], nAcc[i * 3 + 1], nAcc[i * 3 + 2]) || 1;
+    nAcc[i * 3] /= l; nAcc[i * 3 + 1] /= l; nAcc[i * 3 + 2] /= l;
+  }
+
+  // Gently round sharp corners inward toward neighbor centroid + plump top snow crown
+  const rPos = new Float32Array(wPos.length);
+  for (let i = 0; i < vCount; i++) {
+    const cnt = Math.max(1, nbCnt[i]);
+    const avgX = nbSum[i * 3] / cnt;
+    const avgY = nbSum[i * 3 + 1] / cnt;
+    const avgZ = nbSum[i * 3 + 2] / cnt;
+    const relax = 0.28;
+    const puff = Math.max(0, nAcc[i * 3 + 1]) * 0.032;
+    const droop = nAcc[i * 3 + 1] < 0.25 ? -0.025 : 0.0;
+    rPos[i * 3] = wPos[i * 3] * (1 - relax) + avgX * relax;
+    rPos[i * 3 + 1] = wPos[i * 3 + 1] * (1 - relax) + avgY * relax + puff + droop;
+    rPos[i * 3 + 2] = wPos[i * 3 + 2] * (1 - relax) + avgZ * relax;
+  }
+
+  // 3) 1-pass curved midpoint subdivision (4x triangles -> smooth billowing snow cushions!)
+  const sPos = Array.from(rPos);
+  const sUv = uvAttr ? Array.from(wUv) : null;
+  const edgeMid = new Map();
+  const getMid = (u, v) => {
+    const lo = u < v ? u : v;
+    const hi = u < v ? v : u;
+    const key = lo * 100000 + hi;
+    let m = edgeMid.get(key);
+    if (m !== undefined) return m;
+    m = sPos.length / 3;
+    edgeMid.set(key, m);
+    const ux = rPos[u * 3], uy = rPos[u * 3 + 1], uz = rPos[u * 3 + 2];
+    const vx = rPos[v * 3], vy = rPos[v * 3 + 1], vz = rPos[v * 3 + 2];
+    const edgeLen = Math.hypot(vx - ux, vy - uy, vz - uz);
+    // Outward normal dome bulge proportional to edge length turns flat faces into plump cushions!
+    const nx = (nAcc[u * 3] + nAcc[v * 3]) * 0.5;
+    const ny = (nAcc[u * 3 + 1] + nAcc[v * 3 + 1]) * 0.5;
+    const nz = (nAcc[u * 3 + 2] + nAcc[v * 3 + 2]) * 0.5;
+    const bulge = Math.min(0.055, edgeLen * 0.14);
+    sPos.push(
+      (ux + vx) * 0.5 + nx * bulge,
+      (uy + vy) * 0.5 + ny * bulge,
+      (uz + vz) * 0.5 + nz * bulge
+    );
+    if (sUv) {
+      sUv.push((wUv[u * 2] + wUv[v * 2]) * 0.5, (wUv[u * 2 + 1] + wUv[v * 2 + 1]) * 0.5);
+    }
+    return m;
+  };
+
+  const sIdx = new Uint32Array(triCount * 12);
+  let out = 0;
+  for (let t = 0; t < triCount; t++) {
+    const a = newIndices[t * 3];
+    const b = newIndices[t * 3 + 1];
+    const c = newIndices[t * 3 + 2];
+    const ab = getMid(a, b);
+    const bc = getMid(b, c);
+    const ca = getMid(c, a);
+    sIdx[out++] = a;  sIdx[out++] = ab; sIdx[out++] = ca;
+    sIdx[out++] = ab; sIdx[out++] = b;  sIdx[out++] = bc;
+    sIdx[out++] = ca; sIdx[out++] = bc; sIdx[out++] = c;
+    sIdx[out++] = ab; sIdx[out++] = bc; sIdx[out++] = ca;
+  }
+
+  const smoothGeo = new THREE.BufferGeometry();
+  smoothGeo.setAttribute('position', new THREE.Float32BufferAttribute(sPos, 3));
+  if (sUv) smoothGeo.setAttribute('uv', new THREE.Float32BufferAttribute(sUv, 2));
+  smoothGeo.setIndex(new THREE.BufferAttribute(sIdx, 1));
+  smoothGeo.computeVertexNormals();
+  return smoothGeo;
+}
+
+// -----------------------------------------------------------------------------
 // Custom Vertex-Shader Blizzard Wind Sway + Localized Tree-Slalom Shake
 // Normalized to alpine_spruce_snow.glb's native 11.05m height!
 // -----------------------------------------------------------------------------
@@ -191,7 +340,7 @@ function buildFallenSnowLogGeo() {
 function attachAlpineWindSway(
   material,
   sharedUniforms,
-  { cacheKey, isBough = false, isBark = false, barkUniforms = null }
+  { cacheKey, isBough = false, isBark = false, isSnowCap = false, barkUniforms = null }
 ) {
   material.onBeforeCompile = (shader) => {
     shader.uniforms.uTime = sharedUniforms.uTime;
@@ -204,6 +353,8 @@ function attachAlpineWindSway(
 
     const extraVertVars = isBark
       ? 'varying vec3 vWpWorldN;'
+      : isSnowCap
+      ? 'varying vec3 vSnowWorldPos; varying vec3 vSnowWorldN;'
       : isBough
       ? 'varying float vBoughH;'
       : '';
@@ -216,6 +367,19 @@ function attachAlpineWindSway(
             wn = mat3(instanceMatrix) * wn;
           #endif
           vWpWorldN = normalize(mat3(modelMatrix) * wn);
+        }
+      `
+      : isSnowCap
+      ? `
+        {
+          vec3 wn = objectNormal;
+          vec4 wp = vec4(position, 1.0);
+          #ifdef USE_INSTANCING
+            wn = mat3(instanceMatrix) * wn;
+            wp = instanceMatrix * wp;
+          #endif
+          vSnowWorldN = normalize(mat3(modelMatrix) * wn);
+          vSnowWorldPos = (modelMatrix * wp).xyz;
         }
       `
       : isBough
@@ -303,6 +467,59 @@ function attachAlpineWindSway(
             float windward = clamp(dot(wn, normalize(vec3(0.52, 0.62, 0.32))), 0.0, 1.0);
             float rime = smoothstep(0.38, 0.92, windward) * (0.12 + 0.26 * uFrostAmount);
             diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.76, 0.84, 0.94), clamp(rime, 0.0, 0.38));
+          }
+          `
+        );
+    } else if (isSnowCap) {
+      // Soft powder subsurface wrap + velvet grazing rim + snow-crystal sparkle on bough snow pillows!
+      shader.fragmentShader = shader.fragmentShader
+        .replace(
+          '#include <common>',
+          /* glsl */ `
+          #include <common>
+          varying vec3 vSnowWorldPos;
+          varying vec3 vSnowWorldN;
+          float wpCapHash(vec2 p) {
+            p = fract(p * vec2(127.1, 311.7));
+            p += dot(p, p + 34.12);
+            return fract(p.x * p.y);
+          }
+          `
+        )
+        .replace(
+          '#include <map_fragment>',
+          /* glsl */ `
+          #include <map_fragment>
+          {
+            vec3 wn = normalize(vSnowWorldN);
+            vec3 Vw = normalize(cameraPosition - vSnowWorldPos);
+            // Soft pillowy normal wrap: bright winter powder crown + alpine blue-shadowed underside + warm alpenglow grazing rim
+            float topMask = smoothstep(-0.30, 0.72, wn.y);
+            vec3 underCol = vec3(0.50, 0.64, 0.86);
+            vec3 crownCol = vec3(1.06, 1.03, 1.04);
+            diffuseColor.rgb *= mix(underCol, crownCol, topMask);
+            float velvetRim = pow(1.0 - clamp(dot(wn, Vw), 0.0, 1.0), 2.4);
+            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.0, 0.92, 0.88), velvetRim * 0.28);
+          }
+          `
+        )
+        .replace(
+          '#include <emissivemap_fragment>',
+          /* glsl */ `
+          #include <emissivemap_fragment>
+          {
+            // True pinpoint circular micro-crystal sparkles (ZERO hard-edged square quad stickers!)
+            float dCam = length(cameraPosition - vSnowWorldPos);
+            float sparkFade = 1.0 - smoothstep(5.0, 26.0, dCam);
+            if (sparkFade > 0.01) {
+              vec2 gScaled = vSnowWorldPos.xz * 48.0 + vec2(vSnowWorldPos.y * 31.0, -vSnowWorldPos.y * 23.0);
+              vec2 gCell = floor(gScaled);
+              vec2 gFrac = fract(gScaled);
+              vec2 rnd = vec2(wpCapHash(gCell), wpCapHash(gCell + vec2(17.3, 41.7)));
+              float pin = smoothstep(0.18, 0.025, length(gFrac - (0.24 + rnd * 0.52)));
+              float spark = pin * step(0.84, wpCapHash(gCell + 9.1)) * smoothstep(0.20, 0.82, normalize(vSnowWorldN).y);
+              totalEmissiveRadiance += vec3(1.0, 0.94, 0.88) * spark * 1.15 * sparkFade;
+            }
           }
           `
         );
@@ -539,7 +756,7 @@ export class AlpineForestSystem {
       } else if (mName === 'spruce_bough_cards') {
         boughGeo = remapSpruceBoughAtlasUVs(g);
       } else if (mName === 'snow_cap') {
-        snowCapGeo = g;
+        snowCapGeo = smoothSpruceSnowCapGeometry(g);
       }
     });
 
@@ -600,20 +817,21 @@ export class AlpineForestSystem {
       isBough: false,
     });
 
-    // 3) Sculpted Heavy Snow Pillows draped over upper boughs (packed snow PBR!)
+    // 3) Plump Softly-Rounded Snow Cushions draped over upper boughs (packed snow PBR + velvet subsurface sparkle!)
     const snowCapMat = new THREE.MeshStandardMaterial({
       name: 'snow_cap',
       map: tex.snowCap.albedo,
       normalMap: tex.snowCap.normal,
-      normalScale: new THREE.Vector2(0.70, 0.70),
+      normalScale: new THREE.Vector2(0.42, 0.42),
       roughnessMap: tex.snowCap.rough,
-      color: new THREE.Color(0xdce6f4),
-      roughness: 0.58,
-      metalness: 0.02,
-      envMapIntensity: 0.65,
+      color: new THREE.Color(0xeaf0fa),
+      roughness: 0.64,
+      metalness: 0.01,
+      envMapIntensity: 0.58,
     });
     attachAlpineWindSway(snowCapMat, this.windUniforms, {
-      cacheKey: 'wp-v2-spruce-snowcap-sway',
+      cacheKey: 'wp-v3-spruce-snowcap-velvet-sway',
+      isSnowCap: true,
     });
 
     this.trunkMesh = new THREE.InstancedMesh(barkGeo, trunkMat, this.maxTrees);
@@ -709,10 +927,17 @@ export class AlpineForestSystem {
         continue;
       }
 
-      // Embed trunk root flare solidly into sloped valley snowbanks (zero exposed undersides on steep flanks!)
+      // 5-point minimum snow height + deep -1.45m root burial so NO spruce trunk EVER floats above steep valley slopes!
       const tInfo = getTerrainInfo(x, z);
-      const slopeSink = (1.0 - tInfo.normal.y) * 2.4;
-      const y = tInfo.y - (0.68 + slopeSink);
+      const minFootY = Math.min(
+        tInfo.y,
+        getSnowHeight(x - 1.25, z),
+        getSnowHeight(x + 1.25, z),
+        getSnowHeight(x, z - 1.25),
+        getSnowHeight(x, z + 1.25)
+      );
+      const slopeSink = (1.0 - tInfo.normal.y) * 2.2;
+      const y = minFootY - (1.45 + slopeSink);
       const height = 9.8 + r3 * 7.8; // Towering 9.8m - 17.6m sculpted alpine spruces!
       const scaleY = height / SPRUCE_NATIVE_HEIGHT;
       const scaleXZ = scaleY * (0.86 + r4 * 0.24);
@@ -765,8 +990,16 @@ export class AlpineForestSystem {
       this.boulders[slot].active = false;
       this.boulderMesh.setMatrixAt(slot, this._hiddenMat);
     } else {
-      const by = getSnowHeight(bx, bz) - 0.38;
+      // 5-point minimum height + deep -0.85m burial so granite boulders sit deeply bedded in snowpack (ZERO floating shards!)
       const bRad = 1.0 + br1 * 1.35;
+      const minBY = Math.min(
+        getSnowHeight(bx, bz),
+        getSnowHeight(bx - bRad, bz),
+        getSnowHeight(bx + bRad, bz),
+        getSnowHeight(bx, bz - bRad),
+        getSnowHeight(bx, bz + bRad)
+      );
+      const by = minBY - 0.82;
       dummy.position.set(bx, by, bz);
       dummy.rotation.set(br1 * 0.4, br2 * Math.PI * 2.0, br3 * 0.4);
       dummy.scale.set(bRad * 1.15, bRad * 0.85, bRad);
@@ -797,20 +1030,20 @@ export class AlpineForestSystem {
       if (lCreek.bankCarve > 0.35) {
         this.logMesh.setMatrixAt(logIdx, this._hiddenMat);
       } else {
-        // Align fallen snow-buried timber cleanly to local snowbank slope (never hovers off steep banks!)
+        // Sample BOTH ends of fallen log + embed -0.52m into snowbank so zero splintered ends hover above slopes!
         const lInfo = getTerrainInfo(lx, lz);
-        const ly = lInfo.y - 0.04;
         const yaw = lr2 * Math.PI;
         const logAxisX = Math.cos(yaw);
         const logAxisZ = -Math.sin(yaw);
-        const slopeAlong = Math.atan2(
-          -(lInfo.normal.x * logAxisX + lInfo.normal.z * logAxisZ),
-          Math.max(0.25, lInfo.normal.y)
-        );
+        const lScale = 0.80 + lr1 * 0.55;
+        const halfLen = 2.0 * lScale;
+        const yEndA = getSnowHeight(lx - logAxisX * halfLen, lz - logAxisZ * halfLen);
+        const yEndB = getSnowHeight(lx + logAxisX * halfLen, lz + logAxisZ * halfLen);
+        const ly = Math.min(lInfo.y, (yEndA + yEndB) * 0.5) - 0.48;
+        const slopeAlong = Math.atan2(yEndB - yEndA, Math.max(0.5, halfLen * 2.0));
         dummy.position.set(lx, ly, lz);
         dummy.rotation.order = 'YXZ';
-        dummy.rotation.set(0, yaw, THREE.MathUtils.clamp(slopeAlong, -0.45, 0.45));
-        const lScale = 0.80 + lr1 * 0.55;
+        dummy.rotation.set(0, yaw, THREE.MathUtils.clamp(slopeAlong, -0.42, 0.42));
         dummy.scale.set(lScale, lScale, lScale);
         dummy.updateMatrix();
         this.logMesh.setMatrixAt(logIdx, dummy.matrix);

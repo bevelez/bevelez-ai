@@ -237,8 +237,8 @@ export function createStreetRace(scene, road, audio, callbacks = {}, giRuntime =
     // Place all 3 rivals CLEANLY AHEAD of the hero car so the player chases glowing crimson taillights
     // through the midnight rain canyon and ZERO rival car ever rear-ends the chase camera!
     const baseDist = track.wrapDist(track.startDist - 24);
-    const attractOffsets = [0, 22, 42, 64]; // Player at +0m, Rivals staged +22m / +42m / +64m ahead!
-    const attractLanes = [-2.6, 3.2, -3.6, 2.8];
+    const attractOffsets = [0, 32, 68, 108]; // Player at +0m, Rivals cleanly staggered +32m / +68m / +108m ahead!
+    const attractLanes = [-2.6, 3.6, -4.0, 3.2];
     racers.forEach((r, i) => {
       r.dist = track.wrapDist(baseDist + attractOffsets[i]);
       r.lateral = attractLanes[i];
@@ -410,16 +410,16 @@ export function createStreetRace(scene, road, audio, callbacks = {}, giRuntime =
       }
     }
 
-    // Gentle side-by-side spacing from fellow racers
+    // Generous side-by-side spacing from fellow racers (eliminates rival pack clumping!)
     for (let i = 0; i < racers.length; i++) {
       const other = racers[i];
       if (other === r) continue;
       let dAhead = other.dist - r.dist;
       if (dAhead < -track.totalLength * 0.5) dAhead += track.totalLength;
       if (dAhead > track.totalLength * 0.5) dAhead -= track.totalLength;
-      if (Math.abs(dAhead) < 16 && Math.abs(r.lateral - other.lateral) < 3.2) {
+      if (Math.abs(dAhead) < 26 && Math.abs(r.lateral - other.lateral) < 4.5) {
         const pushDir = r.lateral >= other.lateral ? 1 : -1;
-        desiredLane += pushDir * (3.2 - Math.abs(r.lateral - other.lateral)) * 0.72;
+        desiredLane += pushDir * (4.5 - Math.abs(r.lateral - other.lateral)) * 0.85;
       }
     }
 
@@ -443,11 +443,11 @@ export function createStreetRace(scene, road, audio, callbacks = {}, giRuntime =
     // Fair competitive rubber-banding during active race + cinematic forward pack pacing in attract mode!
     let targetSpeed = isAttractPlayer ? 63.5 : r.aiBaseSpeed;
     if (!isAttractPlayer && (mode === 'attract' || mode === 'finished')) {
-      // Keep rivals smoothly racing in a dramatic cinematic pack +18m..+66m AHEAD of the hero car
+      // Keep rivals cleanly spaced +28m..+112m AHEAD of the hero car (zero bunching!)
       let dAhead = r.dist - player.dist;
       if (dAhead < -track.totalLength * 0.5) dAhead += track.totalLength;
       if (dAhead > track.totalLength * 0.5) dAhead -= track.totalLength;
-      const desiredLead = 18.0 + r.idx * 15.0; // rival-1: +33m, rival-2: +48m, rival-3: +63m
+      const desiredLead = 26.0 + r.idx * 28.0; // rival-1: +54m, rival-2: +82m, rival-3: +110m
       const paceAdjust = THREE.MathUtils.clamp((desiredLead - dAhead) * 0.55, -7.5, 12.5);
       targetSpeed = Math.max(46.0, player.speed + paceAdjust);
     } else if (!isAttractPlayer && mode === 'racing') {
@@ -469,12 +469,12 @@ export function createStreetRace(scene, road, audio, callbacks = {}, giRuntime =
     // Gentle progressive drift assist strictly in deep corners (natural wet-road lateral G does most of the work!)
     const handbrake = maxAbsCurv > 0.0074 && r.speed > 44 && absCurvBlend > 0.0052;
 
-    // Choreographed smooth N2O surge in attract mode (showcases twin electric-blue/violet plumes cleanly!)
+    // Brief tastefully paced N2O burst strictly on straightaways in attract mode (keeps macro drifts spotless!)
     let nitro = false;
     if (isAttractPlayer) {
       r.nitro = Math.max(r.nitro, 68);
-      const cycle = (r._attractTime || 0) % 5.8;
-      nitro = cycle > 1.15 && cycle < 3.65 && maxAbsCurv < 0.0058;
+      const cycle = (r._attractTime || 0) % 11.5;
+      nitro = cycle > 6.8 && cycle < 8.4 && maxAbsCurv < 0.0032;
     } else if (r.aiNitroTimer > 0) {
       r.aiNitroTimer -= dt;
       nitro = r.nitro > 8 && maxAbsCurv < 0.0048;
@@ -632,18 +632,21 @@ export function createStreetRace(scene, road, audio, callbacks = {}, giRuntime =
     const latStep = (r.speed * Math.sin(r.headingOffset) - Math.sin(r.slipAngle) * absSpd * 0.075) * dt;
     r.lateral += latStep;
 
-    // 4. Clean Guardrail Containment + Metallic Spark Shower!
-    const maxLat = track.halfWidth - 1.18;
+    // 4. Yaw-Aware OBB Guardrail Containment + Metallic Spark Shower on Actual Wall Scrape!
+    // Projects the car's full 4.50m x 1.92m footprint across totalYaw so drifted bumpers NEVER clip into barriers!
+    const totalYawOBB = r.headingOffset + r.slipAngle;
+    const effHalfW = 0.96 * Math.abs(Math.cos(totalYawOBB)) + 2.28 * Math.abs(Math.sin(totalYawOBB));
+    const maxLat = Math.max(4.0, track.halfWidth - effHalfW - 0.14);
     if (r.scrapeCooldown > 0) r.scrapeCooldown -= dt;
     if (Math.abs(r.lateral) > maxLat) {
       const side = Math.sign(r.lateral);
       r.lateral = side * maxLat;
       if (Math.sign(r.headingOffset) === side) {
-        r.headingOffset *= -0.22;
+        r.headingOffset *= -0.28;
       }
-      r.speed *= 0.945;
-      r.slipAngle *= 0.65;
-      r.slipVel *= 0.35;
+      r.speed *= 0.94;
+      r.slipAngle *= 0.55;
+      r.slipVel *= 0.30;
 
       // Cancel active clean apex / drift on hard wall slam
       if (r.isPlayer && mode === 'racing') {
@@ -842,9 +845,10 @@ export function createStreetRace(scene, road, audio, callbacks = {}, giRuntime =
     // Subtle suspension vertical shock compression under corner G-load & boost squat
     const bodyHeave = -Math.abs(r.rollAngle) * 0.22 - Math.max(0, r.pitchAngle) * 0.16;
 
-    // Brake rotor heat builds under high-speed braking & hard corner drift, cools naturally
-    const heatInput = (r.brakeSmoothed * 1.15 + (slipAbs > 0.15 ? 0.32 : 0.0)) * Math.min(1, absSpd / 32);
-    r.brakeHeat = THREE.MathUtils.lerp(r.brakeHeat, Math.min(1, heatInput), 1 - Math.exp(-dt * (heatInput > r.brakeHeat ? 4.2 : 1.1)));
+    // Brake rotor heat builds under high-speed braking & hard corner drift, glows vividly on macro drift shots!
+    const driftHeat = slipAbs > 0.10 ? Math.min(0.92, 0.44 + (slipAbs - 0.10) * 3.2) : 0.0;
+    const heatInput = Math.max(r.brakeSmoothed * 1.25, driftHeat) * Math.min(1, absSpd / 28);
+    r.brakeHeat = THREE.MathUtils.lerp(r.brakeHeat, Math.min(1, heatInput), 1 - Math.exp(-dt * (heatInput > r.brakeHeat ? 5.2 : 1.0)));
 
     r.visual.updateVisuals(dt, time, {
       speed: r.speed,
@@ -858,28 +862,31 @@ export function createStreetRace(scene, road, audio, callbacks = {}, giRuntime =
       heave: bodyHeave
     });
 
-    // Grounded rear-tire wet-asphalt drift mist & rain spray emitted cleanly from exact rear contact patches!
+    // Continuous Backlit Wet-Tarmac Tire Water-Mist Plumes Outdoors (strictly OFF inside dry Sub-Harbor Tunnel!)
     const metrics = r.visual.getMetrics ? r.visual.getMetrics() : { rearAxleZ: 1.20, rearTrackHalf: 0.72 };
+    const isOutdoorWet = (r.tunnelBlend ?? (r.inTunnel ? 1.0 : 0.0)) < 0.15;
     const isDriftMist = slipAbs > 0.105 && absSpd > 16;
-    if (isDriftMist || (absSpd > 48 && !r.inTunnel && Math.random() < 0.35)) {
+    const wetRoost = isOutdoorWet && absSpd > 24;
+    if (wetRoost) {
       const ug = r.visual.getUnderglowData();
       const slipNorm = THREE.MathUtils.clamp((slipAbs - 0.10) / 0.22, 0, 1);
-      const count = isDriftMist ? 4 : 1;
+      const spdNorm = THREE.MathUtils.clamp((absSpd - 24) / 48, 0, 1);
+      const count = isOutdoorWet ? (isDriftMist ? 6 : 4) : 2;
       for (let t = 0; t < count; t++) {
-        const isLeft = count > 1 ? (t % 2 === 0) : (Math.random() < 0.5);
+        const isLeft = t % 2 === 0;
         const side = (isLeft ? -1 : 1) * metrics.rearTrackHalf;
-        const jitterAlong = isDriftMist ? (Math.random() - 0.5) * 0.38 : 0;
+        const trailStep = (t / count) * 1.45;
         _tmpVec.copy(r.worldPos)
-          .addScaledVector(r.worldForward, -metrics.rearAxleZ + jitterAlong)
-          .addScaledVector(r.worldRight, side + (Math.random() - 0.5) * 0.14)
-          .addScaledVector(r.worldUp, 0.10 + Math.random() * 0.08);
-        _tmpVel.copy(r.worldVel).multiplyScalar(0.28)
-          .addScaledVector(r.worldUp, isDriftMist ? (0.85 + slipNorm * 0.70) : 0.75)
-          .addScaledVector(r.worldRight, -Math.sin(r.slipAngle) * 2.8 + (Math.random() - 0.5) * 1.2);
+          .addScaledVector(r.worldForward, -metrics.rearAxleZ - 0.25 - trailStep)
+          .addScaledVector(r.worldRight, side + (Math.random() - 0.5) * 0.22)
+          .addScaledVector(r.worldUp, 0.14 + Math.random() * 0.22);
+        _tmpVel.copy(r.worldVel).multiplyScalar(0.18)
+          .addScaledVector(r.worldUp, (0.75 + spdNorm * 0.95 + slipNorm * 0.75))
+          .addScaledVector(r.worldRight, -Math.sin(r.slipAngle) * 2.4 + (isLeft ? -0.45 : 0.45) + (Math.random() - 0.5) * 0.8);
         fx.spawnSmoke(
           _tmpVec,
           _tmpVel,
-          isDriftMist ? (1.35 + slipNorm * 0.75) : 0.65,
+          isOutdoorWet ? (1.15 + spdNorm * 0.75 + slipNorm * 0.65) : 0.95,
           ug.intensity > 0 ? ug.color : null
         );
       }

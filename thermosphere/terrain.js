@@ -2,11 +2,17 @@ import * as THREE from 'three';
 import { loadTextureQueued } from '../engine/afterlight/net-queue.js';
 
 /**
- * THERMOSPHERE — Deterministic Stratified Red-Rock Canyon & Clipmap Terrain
+ * THERMOSPHERE — Deterministic Stratified Red-Rock Canyon & Watertight 7-Ring Clipmap Terrain
  *
- * Exports shared JS/GLSL terrain math (`getTerrainHeight`, `getCanyonCenter`,
- * `getSectorInfo`, `getCloudRiverFactor`) so proximity sensing, ground-effect
- * lift, beacon placement, and collision match the GPU clipmap millimeter-for-millimeter.
+ * - Exports exact bit-consistent JS/GLSL terrain math (`getTerrainHeight`, `getCanyonCenter`,
+ *   `getSectorInfo`, `getCloudRiverFactor`) matching the GPU 7-ring Losasso & Hoppe clipmap
+ *   millimeter-for-millimeter with ZERO z-fighting and ZERO T-junction cracks.
+ * - Upgraded fragment shading: stochastic anti-tiled Navajo sandstone bedding strata,
+ *   vertical desert varnish streaks, rock crevice AO, micro-normal sandstone grain, braided
+ *   wash sand & talus scree, sunlit canyon rim glow, deep violet-indigo shadow bounce,
+ *   and crisp cloud-river mist.
+ * - Monumental fully-grounded natural sandstone cathedral arches & aerospace telemetry pylons.
+ * - Dedicated vertex-displaced clipmap wireframe sweep pass synced to `wireframe-sweep.js`.
  */
 
 export const SECTORS = [
@@ -36,7 +42,7 @@ export const SECTORS = [
   },
 ];
 
-// --- Pure Deterministic Math (Bit-Consistent Across JS & GLSL) ---
+// --- Pure Deterministic Math (Bit-Consistent Across JS & GLSL — DO NOT ALTER HEIGHT FORMULA!) ---
 
 function fract(x) {
   return x - Math.floor(x);
@@ -92,7 +98,6 @@ function ridgedFbm(px, py) {
     let r = 1.0 - Math.abs(n * 2.0 - 1.0);
     r = r * r;
     sum += r * amp;
-    // Domain rotation to break axis alignment
     const nx = x * 1.62 - y * 1.18 + 17.3;
     const ny = x * 1.18 + y * 1.62 + 9.1;
     x = nx;
@@ -102,29 +107,21 @@ function ridgedFbm(px, py) {
   return sum;
 }
 
-/**
- * Returns canyon spine & sector blend weights at world coordinate z.
- * Flight runs along -Z, so forward distance is progress = max(0, -z).
- */
 export function getCanyonCenter(z) {
   const progress = Math.max(0.0, -z);
-  // Smooth winding S-curves flyable at supersonic Mach 0.6 - 1.4
   const x =
-    Math.sin(z * 0.00052) * 320.0 +
-    Math.sin(z * 0.00132 + 1.15) * 138.0 +
-    Math.cos(z * 0.00024) * 165.0;
+    Math.sin(z * 0.00072) * 380.0 +
+    Math.sin(z * 0.00178 + 1.15) * 165.0 +
+    Math.cos(z * 0.00034) * 190.0;
 
-  // Analytical tangent dx/dz for aligning beacons and flight assist
   const dxdz =
-    Math.cos(z * 0.00052) * 320.0 * 0.00052 +
-    Math.cos(z * 0.00132 + 1.15) * 138.0 * 0.00132 -
-    Math.sin(z * 0.00024) * 165.0 * 0.00024;
+    Math.cos(z * 0.00072) * 380.0 * 0.00072 +
+    Math.cos(z * 0.00178 + 1.15) * 165.0 * 0.00178 -
+    Math.sin(z * 0.00034) * 190.0 * 0.00034;
 
-  // Sector smooth blend factors (cycles gracefully beyond 14km for endless speedruns)
   const s2 = smoothstep(3800.0, 4600.0, progress);
   const s3 = smoothstep(8400.0, 9200.0, progress);
 
-  // Canyon width tightens dramatically in Sector 2 (Obsidian Spire Rift)
   const halfWidth = mix(mix(132.0, 96.0, s2), 118.0, s3) + Math.sin(z * 0.0021) * 16.0;
   const floorBase = 10.0 + Math.sin(z * 0.0009) * 4.5 + s3 * 12.0;
 
@@ -151,14 +148,10 @@ export function getSectorInfo(z) {
   return SECTORS[0];
 }
 
-/**
- * Evaluates cloud-river mist density [0..1] in lower canyon gorges for thermal slipstream boost.
- */
 export function getCloudRiverFactor(x, y, z) {
   const c = getCanyonCenter(z);
   const lateral = Math.abs(x - c.x);
   const inChannel = 1.0 - smoothstep(c.halfWidth * 0.75, c.halfWidth * 1.45, lateral);
-  // Pockets of canyon mist in Sectors 1 & 2, thick continuous cloud sea in Sector 3
   const pocket = smoothstep(0.32, 0.78, 0.5 + 0.5 * Math.sin(z * 0.0019 + 0.7) * Math.cos(z * 0.0007));
   const riverStrength = mix(pocket * 0.65, 1.0, c.s3);
   const ceiling = mix(92.0, 142.0, c.s3);
@@ -166,75 +159,93 @@ export function getCloudRiverFactor(x, y, z) {
   return clamp(inChannel * riverStrength * altBand, 0.0, 1.0);
 }
 
-/**
- * Exact deterministic heightfield shared with GLSL vertex/fragment shaders.
- */
 export function getTerrainHeight(x, z) {
   const progress = Math.max(0.0, -z);
   const centerX =
-    Math.sin(z * 0.00052) * 320.0 +
-    Math.sin(z * 0.00132 + 1.15) * 138.0 +
-    Math.cos(z * 0.00024) * 165.0;
+    Math.sin(z * 0.00072) * 380.0 +
+    Math.sin(z * 0.00178 + 1.15) * 165.0 +
+    Math.cos(z * 0.00034) * 190.0;
 
-  const s2 = smoothstep(3800.0, 4600.0, progress);
-  const s3 = smoothstep(8400.0, 9200.0, progress);
-  const halfWidth = mix(mix(132.0, 96.0, s2), 118.0, s3) + Math.sin(z * 0.0021) * 16.0;
+  const s2 = smoothstep(4500.0, 5400.0, progress);
+  const s3 = smoothstep(8600.0, 9500.0, progress);
+  const halfWidth = mix(mix(132.0, 98.0, s2), 118.0, s3) + Math.sin(z * 0.0021) * 16.0;
   const floorBase = 10.0 + Math.sin(z * 0.0009) * 4.5 + s3 * 12.0;
 
-  // Lateral offset from canyon centerline, modulated by gentle meandering edge noise
-  const edgeNoise = (vnoise2(x * 0.0042 + 3.1, z * 0.0042) - 0.5) * 42.0;
+  // Multi-scale cliff promontories, box-canyon alcoves & bold vertical sandstone buttress ribs!
+  const edgeMacro = (vnoise2(x * 0.0036 + 3.1, z * 0.0036) - 0.5) * 58.0;
+  const edgeSpur = (vnoise2(x * 0.0095 - 7.4, z * 0.0095 + 1.9) - 0.5) * 28.0;
   const dx = x - centerX;
-  const absDx = Math.abs(dx + edgeNoise * 0.55);
+  const ribN1 = vnoise2(x * 0.011 + 5.7, z * 0.022 - 3.1);
+  const ribN2 = vnoise2(x * 0.026 - 9.2, z * 0.048 + 4.3);
+  const ribRidge = (1.0 - Math.abs(ribN1 * 2.0 - 1.0)) * 0.65 + (1.0 - Math.abs(ribN2 * 2.0 - 1.0)) * 0.35;
+  const ribMask = smoothstep(halfWidth * 0.50, halfWidth * 0.82, Math.abs(dx));
+  const ribOffset = (ribRidge - 0.48) * 36.0 * ribMask;
+  const absDx = Math.abs(dx + edgeMacro * 0.58 + edgeSpur * 0.42) + ribOffset;
 
-  // Normalized wall factor: 0 on canyon wash floor, 1 atop mesas
-  const wallT = smoothstep(halfWidth * 0.42, halfWidth * 1.48, absDx);
+  // Raw lateral cliff progression (central flight corridor < 0.42*halfWidth stays 100% open & safe!)
+  const wallLin = clamp((absDx - halfWidth * 0.42) / Math.max(1.0, halfWidth * 1.18), 0.0, 1.0);
+  const wallT = wallLin * wallLin * (3.0 - 2.0 * wallLin);
 
-  // Ridged multifractal geological uplift
+  // Crisp 3-tier Zion / Grand Canyon stepped mesa profile with smooth concave alluvial talus scree apron:
+  // concave scree ramp (0 slope at sand floor!) -> bench -> sheer ribbed sandstone cliff -> mid bench -> upper wall!
+  const talusT = clamp(wallLin / 0.22, 0.0, 1.0);
+  const lowerTalus = talusT * talusT * 0.16;
+  const lowerBench = smoothstep(0.20, 0.30, wallLin) * 0.04;
+  const lowerCliff = smoothstep(0.26, 0.44, wallLin) * 0.36;
+  const midBench = smoothstep(0.45, 0.60, wallLin) * 0.06;
+  const upperCliff = smoothstep(0.58, 0.78, wallLin) * 0.33;
+  const rimCap = smoothstep(0.80, 1.0, wallLin) * 0.05;
+  const tieredWall = lowerTalus + lowerBench + lowerCliff + midBench + upperCliff + rimCap;
+
   const ridgeMacro = ridgedFbm(x * 0.00115, z * 0.00115);
   const ridgeDetail = ridgedFbm(x * 0.0041 + 11.7, z * 0.0041 - 6.3);
 
-  // Floor ripples (subtle desert wash dunes, fair for 10m ground-effect skimming)
+  const floorRippleFade = 1.0 - smoothstep(0.0, 0.22, wallLin);
   const floorRipples =
-    Math.sin(x * 0.045 + z * 0.022) * 1.8 +
-    (ridgeDetail - 0.4) * 6.5 * (1.0 - wallT);
+    (Math.sin(x * 0.045 + z * 0.022) * 1.15 + (ridgeDetail - 0.42) * 4.4) * floorRippleFade;
 
-  // Towering sandstone mesas & obsidian caldera walls
-  const wallScale = mix(mix(255.0, 315.0, s2), 345.0, s3);
-  let mesaHeight = wallT * (145.0 + ridgeMacro * wallScale + ridgeDetail * 42.0);
+  const wallScale = mix(mix(245.0, 295.0, s2), 330.0, s3);
+  let mesaHeight = tieredWall * (155.0 + ridgeMacro * wallScale + ridgeDetail * 48.0);
 
-  // Flat-topped Monument Valley mesa cap (soft clamp in Sector 1, sharper jagged peaks in Sectors 2-3)
-  const capHeight = mix(330.0, 440.0, s2);
+  // Branching diagonal side-canyon tributary gorges carved across the outer red-rock plateau (Orbital Dive!)
+  const outerPlateau = smoothstep(halfWidth * 1.02, halfWidth * 1.72, absDx);
+  if (outerPlateau > 0.001) {
+    const tribA = Math.abs(vnoise2((x * 0.54 + z * 0.84) * 0.00125 + 4.2, (x * 0.84 - z * 0.54) * 0.00038) * 2.0 - 1.0);
+    const tribB = Math.abs(vnoise2((x * 0.62 - z * 0.78) * 0.00155 - 8.1, (x * 0.78 + z * 0.62) * 0.00046) * 2.0 - 1.0);
+    const tribCarve = Math.max(1.0 - smoothstep(0.0, 0.17, tribA), (1.0 - smoothstep(0.0, 0.14, tribB)) * 0.82);
+    mesaHeight *= 1.0 - tribCarve * outerPlateau * 0.72;
+  }
+
+  const capHeight = mix(325.0, 415.0, s2);
   const capped = capHeight * Math.tanh(mesaHeight / capHeight);
-  mesaHeight = mix(capped, mesaHeight, s2 * 0.42);
+  mesaHeight = mix(capped, mesaHeight, s2 * 0.35);
 
-  // Geological sandstone strata bench terracing
-  const terraceAmp = mix(5.8, 3.6, s2);
+  // Sharp stepped Navajo sandstone sedimentary bedding ledges across the cliff faces
+  const terraceAmp = mix(8.6, 5.4, s2);
   const strataSteps =
     Math.sin(mesaHeight * 0.145) * terraceAmp +
-    Math.sin(mesaHeight * 0.34) * (terraceAmp * 0.38);
-  mesaHeight += strataSteps * wallT * smoothstep(20.0, 90.0, mesaHeight);
+    Math.sin(mesaHeight * 0.33) * (terraceAmp * 0.44);
+  mesaHeight += strataSteps * wallT * smoothstep(18.0, 82.0, mesaHeight);
 
-  // Sector 2 & 3 dramatic off-center obsidian rock spires rising from canyon edges
+  // Sector 2: Broad plateau-capped volcanic basalt buttes (NEVER a 1-vertex equilateral triangle spike!)
   const spireActivity = s2 * (1.0 - s3 * 0.35);
   let spireH = 0.0;
   if (spireActivity > 0.001) {
-    const cellLen = 520.0;
+    const cellLen = 580.0;
     const cellIdx = Math.floor(z / cellLen);
     const localZ = z - (cellIdx + 0.5) * cellLen;
     const side = (Math.abs(cellIdx) % 2 === 0 ? 1.0 : -1.0);
-    const spireCenterX = centerX + side * (halfWidth * 0.56);
+    const spireCenterX = centerX + side * (halfWidth * 0.68);
     const sdx = x - spireCenterX;
     const distSq = sdx * sdx + localZ * localZ;
-    const spireProfile = Math.exp(-distSq / (34.0 * 34.0));
-    spireH = spireProfile * (185.0 + ridgeDetail * 55.0) * spireActivity;
+    const rawProf = Math.exp(-distSq / (64.0 * 64.0));
+    const plateauProf = Math.tanh(rawProf * 1.75) / Math.tanh(1.75);
+    spireH = plateauProf * (118.0 + ridgeDetail * 36.0) * spireActivity;
   }
 
   return floorBase + floorRipples + mesaHeight + spireH;
 }
 
-/**
- * Central-difference analytical normal on CPU for beacon grounding & bounce physics.
- */
 export function getTerrainNormal(x, z, out = new THREE.Vector3()) {
   const e = 2.0;
   const hL = getTerrainHeight(x - e, z);
@@ -282,56 +293,82 @@ float evalTerrainHeight(vec2 xz, out float outS2, out float outS3, out float out
   float z = xz.y;
   float progress = max(0.0, -z);
   float centerX =
-    sin(z * 0.00052) * 320.0 +
-    sin(z * 0.00132 + 1.15) * 138.0 +
-    cos(z * 0.00024) * 165.0;
+    sin(z * 0.00072) * 380.0 +
+    sin(z * 0.00178 + 1.15) * 165.0 +
+    cos(z * 0.00034) * 190.0;
 
-  float s2 = smoothstep(3800.0, 4600.0, progress);
-  float s3 = smoothstep(8400.0, 9200.0, progress);
+  float s2 = smoothstep(4500.0, 5400.0, progress);
+  float s3 = smoothstep(8600.0, 9500.0, progress);
   outS2 = s2;
   outS3 = s3;
 
-  float halfWidth = mix(mix(132.0, 96.0, s2), 118.0, s3) + sin(z * 0.0021) * 16.0;
+  float halfWidth = mix(mix(132.0, 98.0, s2), 118.0, s3) + sin(z * 0.0021) * 16.0;
   float floorBase = 10.0 + sin(z * 0.0009) * 4.5 + s3 * 12.0;
 
-  float edgeNoise = (tVnoise2(vec2(x * 0.0042 + 3.1, z * 0.0042)) - 0.5) * 42.0;
-  float absDx = abs((x - centerX) + edgeNoise * 0.55);
+  float edgeMacro = (tVnoise2(vec2(x * 0.0036 + 3.1, z * 0.0036)) - 0.5) * 58.0;
+  float edgeSpur = (tVnoise2(vec2(x * 0.0095 - 7.4, z * 0.0095 + 1.9)) - 0.5) * 28.0;
+  float dx = x - centerX;
+  float ribN1 = tVnoise2(vec2(x * 0.011 + 5.7, z * 0.022 - 3.1));
+  float ribN2 = tVnoise2(vec2(x * 0.026 - 9.2, z * 0.048 + 4.3));
+  float ribRidge = (1.0 - abs(ribN1 * 2.0 - 1.0)) * 0.65 + (1.0 - abs(ribN2 * 2.0 - 1.0)) * 0.35;
+  float ribMask = smoothstep(halfWidth * 0.50, halfWidth * 0.82, abs(dx));
+  float ribOffset = (ribRidge - 0.48) * 36.0 * ribMask;
+  float absDx = abs(dx + edgeMacro * 0.58 + edgeSpur * 0.42) + ribOffset;
 
-  float wallT = smoothstep(halfWidth * 0.42, halfWidth * 1.48, absDx);
+  float wallLin = clamp((absDx - halfWidth * 0.42) / max(1.0, halfWidth * 1.18), 0.0, 1.0);
+  float wallT = wallLin * wallLin * (3.0 - 2.0 * wallLin);
   outWallT = wallT;
+
+  float talusT = clamp(wallLin / 0.22, 0.0, 1.0);
+  float lowerTalus = talusT * talusT * 0.16;
+  float lowerBench = smoothstep(0.20, 0.30, wallLin) * 0.04;
+  float lowerCliff = smoothstep(0.26, 0.44, wallLin) * 0.36;
+  float midBench = smoothstep(0.45, 0.60, wallLin) * 0.06;
+  float upperCliff = smoothstep(0.58, 0.78, wallLin) * 0.33;
+  float rimCap = smoothstep(0.80, 1.0, wallLin) * 0.05;
+  float tieredWall = lowerTalus + lowerBench + lowerCliff + midBench + upperCliff + rimCap;
 
   float ridgeMacro = tRidgedFbm(xz * 0.00115);
   float ridgeDetail = tRidgedFbm(xz * 0.0041 + vec2(11.7, -6.3));
 
+  float floorRippleFade = 1.0 - smoothstep(0.0, 0.22, wallLin);
   float floorRipples =
-    sin(x * 0.045 + z * 0.022) * 1.8 +
-    (ridgeDetail - 0.4) * 6.5 * (1.0 - wallT);
+    (sin(x * 0.045 + z * 0.022) * 1.15 + (ridgeDetail - 0.42) * 4.4) * floorRippleFade;
 
-  float wallScale = mix(mix(255.0, 315.0, s2), 345.0, s3);
-  float mesaHeight = wallT * (145.0 + ridgeMacro * wallScale + ridgeDetail * 42.0);
+  float wallScale = mix(mix(245.0, 295.0, s2), 330.0, s3);
+  float mesaHeight = tieredWall * (155.0 + ridgeMacro * wallScale + ridgeDetail * 48.0);
 
-  float capHeight = mix(330.0, 440.0, s2);
+  float outerPlateau = smoothstep(halfWidth * 1.02, halfWidth * 1.72, absDx);
+  if (outerPlateau > 0.001) {
+    float tribA = abs(tVnoise2(vec2((x * 0.54 + z * 0.84) * 0.00125 + 4.2, (x * 0.84 - z * 0.54) * 0.00038)) * 2.0 - 1.0);
+    float tribB = abs(tVnoise2(vec2((x * 0.62 - z * 0.78) * 0.00155 - 8.1, (x * 0.78 + z * 0.62) * 0.00046)) * 2.0 - 1.0);
+    float tribCarve = max(1.0 - smoothstep(0.0, 0.17, tribA), (1.0 - smoothstep(0.0, 0.14, tribB)) * 0.82);
+    mesaHeight *= 1.0 - tribCarve * outerPlateau * 0.72;
+  }
+
+  float capHeight = mix(325.0, 415.0, s2);
   float capped = capHeight * tanh(mesaHeight / capHeight);
-  mesaHeight = mix(capped, mesaHeight, s2 * 0.42);
+  mesaHeight = mix(capped, mesaHeight, s2 * 0.35);
 
-  float terraceAmp = mix(5.8, 3.6, s2);
+  float terraceAmp = mix(8.6, 5.4, s2);
   float strataSteps =
     sin(mesaHeight * 0.145) * terraceAmp +
-    sin(mesaHeight * 0.34) * (terraceAmp * 0.38);
-  mesaHeight += strataSteps * wallT * smoothstep(20.0, 90.0, mesaHeight);
+    sin(mesaHeight * 0.33) * (terraceAmp * 0.44);
+  mesaHeight += strataSteps * wallT * smoothstep(18.0, 82.0, mesaHeight);
 
   float spireActivity = s2 * (1.0 - s3 * 0.35);
   float spireH = 0.0;
   if (spireActivity > 0.001) {
-    float cellLen = 520.0;
+    float cellLen = 580.0;
     float cellIdx = floor(z / cellLen);
     float localZ = z - (cellIdx + 0.5) * cellLen;
     float side = (mod(abs(cellIdx), 2.0) < 0.5) ? 1.0 : -1.0;
-    float spireCenterX = centerX + side * (halfWidth * 0.56);
+    float spireCenterX = centerX + side * (halfWidth * 0.68);
     float sdx = x - spireCenterX;
     float distSq = sdx * sdx + localZ * localZ;
-    float spireProfile = exp(-distSq / (34.0 * 34.0));
-    spireH = spireProfile * (185.0 + ridgeDetail * 55.0) * spireActivity;
+    float rawProf = exp(-distSq / (64.0 * 64.0));
+    float plateauProf = tanh(rawProf * 1.75) / 0.9413755;
+    spireH = plateauProf * (118.0 + ridgeDetail * 36.0) * spireActivity;
   }
   outSpire = spireH;
 
@@ -339,15 +376,9 @@ float evalTerrainHeight(vec2 xz, out float outS2, out float outS3, out float out
 }
 `;
 
-/**
- * Builds a single concentric hollow-ring (or filled center) grid geometry in local XZ.
- * Uses exact power-of-2 Losasso & Hoppe clipmap layout:
- * - Outer boundary odd vertices carry morph flags (uv.x / uv.y) to lock watertight onto
- *   the coarser 2x parent ring with ZERO T-junction cracks.
- * - Inner hole is (half + 1) coarse cells wide ([-holeMin, holeMax)) so the child ring
- *   plus a 1-cell L-shaped trim strip partition the hole with ZERO overlap and ZERO gaps!
- */
-function buildClipmapRingGeometry(gridCells, cellSize, holeMin, holeMax, isOutermost = false) {
+// --- Exact Watertight Losasso & Hoppe 7-Ring Clipmap Builders (+ Zero-Crack Vertical Seam Skirts!) ---
+
+function buildClipmapRingGeometry(gridCells, cellSize, holeMin, holeMax, isOutermost = false, addSkirts = false) {
   const half = gridCells / 2;
   const positions = [];
   const uvs = [];
@@ -391,6 +422,58 @@ function buildClipmapRingGeometry(gridCells, cellSize, holeMin, holeMax, isOuter
     }
   }
 
+  // Watertight downward flange skirts along outer & inner-hole seams eliminate 100% of 1px GPU crack hairlines!
+  if (addSkirts) {
+    const addSkirtLoop = (edgeVerts) => {
+      for (let i = 0; i < edgeVerts.length - 1; i++) {
+        const topA = edgeVerts[i];
+        const topB = edgeVerts[i + 1];
+        const botA = positions.length / 3;
+        positions.push(positions[topA * 3], -1.0, positions[topA * 3 + 2]);
+        uvs.push(uvs[topA * 2], uvs[topA * 2 + 1]);
+        const botB = positions.length / 3;
+        positions.push(positions[topB * 3], -1.0, positions[topB * 3 + 2]);
+        uvs.push(uvs[topB * 2], uvs[topB * 2 + 1]);
+        // Double-wound thin vertical curtain hanging directly behind seam -> ZERO visible white sky cracks!
+        indices.push(topA, botA, topB, topB, botA, botB);
+        indices.push(topA, topB, botA, topB, botB, botA);
+      }
+    };
+
+    if (!isOutermost) {
+      const topRow = [];
+      const botRow = [];
+      const leftCol = [];
+      const rightCol = [];
+      for (let k = -half; k <= half; k++) {
+        topRow.push(getVert(k, -half));
+        botRow.push(getVert(k, half));
+        leftCol.push(getVert(-half, k));
+        rightCol.push(getVert(half, k));
+      }
+      addSkirtLoop(topRow);
+      addSkirtLoop(botRow);
+      addSkirtLoop(leftCol);
+      addSkirtLoop(rightCol);
+    }
+    if (hasHole) {
+      const hTop = [];
+      const hBot = [];
+      const hLeft = [];
+      const hRight = [];
+      for (let k = holeMin; k <= holeMax; k++) {
+        hTop.push(getVert(k, holeMin));
+        hBot.push(getVert(k, holeMax));
+        hLeft.push(getVert(holeMin, k));
+        hRight.push(getVert(holeMax, k));
+      }
+      addSkirtLoop(hTop);
+      addSkirtLoop(hBot);
+      addSkirtLoop(hLeft);
+      addSkirtLoop(hRight);
+    }
+  }
+
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
   geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
@@ -398,11 +481,7 @@ function buildClipmapRingGeometry(gridCells, cellSize, holeMin, holeMax, isOuter
   return geo;
 }
 
-/**
- * Builds an exact watertight rectangular trim strip [x0..x1) x [z0..z1) in coarse cell units.
- * Used as the X-strip and Z-strip of the Losasso & Hoppe L-trim filling the ±1 cell shift.
- */
-function buildClipmapStripGeometry(x0, x1, z0, z1, cellSize) {
+function buildClipmapStripGeometry(x0, x1, z0, z1, cellSize, addSkirts = false) {
   const nx = x1 - x0;
   const nz = z1 - z0;
   const positions = [];
@@ -426,6 +505,39 @@ function buildClipmapStripGeometry(x0, x1, z0, z1, cellSize) {
       indices.push(a, d, b);
       indices.push(b, d, c);
     }
+  }
+
+  if (addSkirts) {
+    const addEdge = (arr) => {
+      for (let i = 0; i < arr.length - 1; i++) {
+        const topA = arr[i];
+        const topB = arr[i + 1];
+        const botA = positions.length / 3;
+        positions.push(positions[topA * 3], -1.0, positions[topA * 3 + 2]);
+        uvs.push(0.0, 0.0);
+        const botB = positions.length / 3;
+        positions.push(positions[topB * 3], -1.0, positions[topB * 3 + 2]);
+        uvs.push(0.0, 0.0);
+        indices.push(topA, botA, topB, topB, botA, botB);
+        indices.push(topA, topB, botA, topB, botB, botA);
+      }
+    };
+    const rTop = [];
+    const rBot = [];
+    for (let i = 0; i <= nx; i++) {
+      rTop.push(i);
+      rBot.push(nz * stride + i);
+    }
+    const cLeft = [];
+    const cRight = [];
+    for (let j = 0; j <= nz; j++) {
+      cLeft.push(j * stride);
+      cRight.push(j * stride + nx);
+    }
+    addEdge(rTop);
+    addEdge(rBot);
+    addEdge(cLeft);
+    addEdge(cRight);
   }
 
   const geo = new THREE.BufferGeometry();
@@ -468,8 +580,7 @@ void main() {
   float eps = max(1.8, uCellSize * 0.55);
   vec3 n;
 
-  // Watertight T-junction morph: snap odd outer-ring boundary vertices (both height AND normal)
-  // to the exact linear midpoint of the two adjacent even parent-ring vertices!
+  // Watertight T-junction morph locking odd outer-ring vertices onto parent ring
   if (uv.x > 0.5 || uv.y > 0.5) {
     vec2 stepDir = uv.x > 0.5 ? vec2(uCellSize, 0.0) : vec2(0.0, uCellSize);
     float dA, dB, dC, dD;
@@ -480,6 +591,11 @@ void main() {
     n = normalize(evalTerrainNormal(worldXZ - stepDir, parentEps) + evalTerrainNormal(worldXZ + stepDir, parentEps));
   } else {
     n = evalTerrainNormal(worldXZ, eps);
+  }
+
+  // Watertight seam-sealing vertical skirt vertices (position.y < -0.5) hang directly behind ring edges
+  if (position.y < -0.5) {
+    h -= max(6.5, uCellSize * 0.75);
   }
 
   vec3 wp = vec3(worldXZ.x, h, worldXZ.y);
@@ -504,6 +620,9 @@ uniform float uAltitude;
 uniform float uTime;
 uniform sampler2D uSandstoneTex;
 uniform float uHasSandstoneTex;
+uniform vec3 uSunCol;
+uniform vec3 uHazeSolar;
+uniform vec3 uHazeAnti;
 
 varying vec3 vWorldPos;
 varying vec3 vNormal;
@@ -513,7 +632,6 @@ varying float vWallT;
 varying float vSpire;
 varying float vDist;
 
-// Lightweight triplanar procedural rock noise
 float fHash(vec2 p) {
   vec3 p3 = fract(vec3(p.xyx) * 0.1031);
   p3 += dot(p3, p3.yzx + 33.33);
@@ -531,24 +649,43 @@ float fNoise(vec2 p) {
   );
 }
 
+float fFbm3(vec2 p) {
+  const mat2 rot = mat2(0.80, -0.60, 0.60, 0.80);
+  float v = fNoise(p) * 0.56;
+  p = rot * p * 2.08 + vec2(13.1, -7.4);
+  v += fNoise(p) * 0.28;
+  p = rot * p * 2.11 + vec2(-9.7, 19.3);
+  v += fNoise(p) * 0.16;
+  return v;
+}
+
 // Fast macro canyon-wall heightfield for analytical golden-hour self-shadowing
 float evalMacroShadowHeight(vec2 xz) {
   float x = xz.x;
   float z = xz.y;
   float progress = max(0.0, -z);
   float centerX =
-    sin(z * 0.00052) * 320.0 +
-    sin(z * 0.00132 + 1.15) * 138.0 +
-    cos(z * 0.00024) * 165.0;
+    sin(z * 0.00072) * 380.0 +
+    sin(z * 0.00178 + 1.15) * 165.0 +
+    cos(z * 0.00034) * 190.0;
 
-  float s2 = smoothstep(3800.0, 4600.0, progress);
-  float s3 = smoothstep(8400.0, 9200.0, progress);
-  float halfWidth = mix(mix(132.0, 96.0, s2), 118.0, s3) + sin(z * 0.0021) * 16.0;
+  float s2 = smoothstep(4500.0, 5400.0, progress);
+  float s3 = smoothstep(8600.0, 9500.0, progress);
+  float halfWidth = mix(mix(132.0, 98.0, s2), 118.0, s3) + sin(z * 0.0021) * 16.0;
   float floorBase = 10.0 + sin(z * 0.0009) * 4.5 + s3 * 12.0;
 
-  float edgeNoise = (fNoise(vec2(x * 0.0042 + 3.1, z * 0.0042)) - 0.5) * 42.0;
-  float absDx = abs((x - centerX) + edgeNoise * 0.55);
-  float wallT = smoothstep(halfWidth * 0.42, halfWidth * 1.48, absDx);
+  float edgeMacro = (fNoise(vec2(x * 0.0036 + 3.1, z * 0.0036)) - 0.5) * 58.0;
+  float edgeSpur = (fNoise(vec2(x * 0.0095 - 7.4, z * 0.0095 + 1.9)) - 0.5) * 28.0;
+  float absDx = abs((x - centerX) + edgeMacro * 0.58 + edgeSpur * 0.42);
+  float wallLin = clamp((absDx - halfWidth * 0.42) / max(1.0, halfWidth * 1.18), 0.0, 1.0);
+  float talusT = clamp(wallLin / 0.22, 0.0, 1.0);
+  float tieredWall =
+    talusT * talusT * 0.16 +
+    smoothstep(0.20, 0.30, wallLin) * 0.04 +
+    smoothstep(0.26, 0.44, wallLin) * 0.36 +
+    smoothstep(0.45, 0.60, wallLin) * 0.06 +
+    smoothstep(0.58, 0.78, wallLin) * 0.33 +
+    smoothstep(0.80, 1.0, wallLin) * 0.05;
 
   vec2 p = xz * 0.00115;
   float r0 = 1.0 - abs(fNoise(p) * 2.0 - 1.0);
@@ -558,50 +695,51 @@ float evalMacroShadowHeight(vec2 xz) {
   r1 *= r1;
   float ridgeMacro = r0 * 0.54 + r1 * 0.26 + 0.14;
 
-  float wallScale = mix(mix(255.0, 315.0, s2), 345.0, s3);
-  float mesaHeight = wallT * (145.0 + ridgeMacro * wallScale + 18.0);
-  float capHeight = mix(330.0, 440.0, s2);
+  float wallScale = mix(mix(245.0, 295.0, s2), 330.0, s3);
+  float mesaHeight = tieredWall * (155.0 + ridgeMacro * wallScale + 20.0);
+  float capHeight = mix(325.0, 415.0, s2);
   float capped = capHeight * tanh(mesaHeight / capHeight);
-  mesaHeight = mix(capped, mesaHeight, s2 * 0.42);
+  mesaHeight = mix(capped, mesaHeight, s2 * 0.35);
   return floorBase + mesaHeight;
 }
 
-// 6-tap soft-penumbra analytical terrain self-shadow march toward the golden-hour sun
+// 6-tap soft-penumbra analytical terrain self-shadow march toward the sun
 float computeCanyonShadow(vec3 wp, vec3 L, float dist) {
-  if (dist > 4400.0 || wp.y > 360.0) return 1.0;
+  if (dist > 4600.0 || wp.y > 370.0) return 1.0;
   float sh = 1.0;
-  float t = 34.0;
+  float t = 32.0;
   for (int i = 0; i < 6; i++) {
     vec3 sp = wp + L * t;
     float h = evalMacroShadowHeight(sp.xz);
     float diff = sp.y - h;
-    float penumbra = 14.0 + t * 0.085;
+    float penumbra = 13.0 + t * 0.082;
     sh = min(sh, smoothstep(-penumbra, penumbra, diff));
     t = t * 1.68 + 16.0;
   }
-  float distFade = smoothstep(4400.0, 2600.0, dist);
+  float distFade = smoothstep(4600.0, 2700.0, dist);
   return mix(1.0, sh, distFade);
 }
 
-float triplanarRock(vec3 p, vec3 w) {
-  float nx = fNoise(p.zy * 0.11) * 0.6 + fNoise(p.zy * 0.34) * 0.4;
-  float ny = fNoise(p.xz * 0.09) * 0.6 + fNoise(p.xz * 0.28) * 0.4;
-  float nz = fNoise(p.xy * 0.11) * 0.6 + fNoise(p.xy * 0.34) * 0.4;
-  return nx * w.x + ny * w.y + nz * w.z;
-}
-
-// World-space triplanar Navajo sandstone sampler (horizontal strata locked to elevation Y on cliff faces!)
+// Continuous zero-mush 3-axis world-space triplanar Navajo sandstone sampler (100% smooth UVs -> crisp 16x aniso!)
 vec3 sampleSandstoneTriplanar(vec3 p, vec3 w, float scale, float warp) {
-  vec2 uvX = vec2(p.z, p.y) * scale + vec2(warp * 0.14, warp * 0.05);
-  vec2 uvY = p.xz * scale * 0.85 + vec2(warp * 0.12, -warp * 0.12);
-  vec2 uvZ = vec2(p.x, p.y) * scale + vec2(-warp * 0.14, warp * 0.05);
+  float smoothShift = sin(p.y * 0.018 + p.z * 0.004) * 0.14;
+  float strataUndul = warp * 0.032;
+  vec2 uvX = vec2(p.z * scale * 0.56 + smoothShift, p.y * scale * 1.24 + strataUndul);
+  vec2 uvY = vec2(p.x * scale * 0.72 + smoothShift * 0.5, p.z * scale * 0.72 - smoothShift * 0.5);
+  vec2 uvZ = vec2(p.x * scale * 0.56 - smoothShift, p.y * scale * 1.24 + strataUndul);
   vec3 cx = texture2D(uSandstoneTex, uvX).rgb;
   vec3 cy = texture2D(uSandstoneTex, uvY).rgb;
   vec3 cz = texture2D(uSandstoneTex, uvZ).rgb;
   return cx * w.x + cy * w.y + cz * w.z;
 }
 
-// 4-tap perceptual Sobel luminance gradient for crisp sandstone micro-normals
+float triplanarRock(vec3 p, vec3 w) {
+  float nx = fFbm3(p.zy * 0.085);
+  float ny = fFbm3(p.xz * 0.075);
+  float nz = fFbm3(p.xy * 0.085);
+  return nx * w.x + ny * w.y + nz * w.z;
+}
+
 vec2 sampleSandstoneSobel(vec2 uv) {
   float eps = 1.0 / 512.0;
   float lL = dot(texture2D(uSandstoneTex, uv + vec2(-eps, 0.0)).rgb, vec3(0.299, 0.587, 0.114));
@@ -611,30 +749,40 @@ vec2 sampleSandstoneSobel(vec2 uv) {
   return vec2(lL - lR, lD - lU);
 }
 
-vec3 strataColor(float h, float rockGrain, float s2, float s3) {
-  float band1 = sin(h * 0.145 + rockGrain * 1.4) * 0.5 + 0.5;
-  float band2 = sin(h * 0.41 - rockGrain * 2.2) * 0.5 + 0.5;
-  float fineBand = sin(h * 1.18 + rockGrain * 3.0) * 0.5 + 0.5;
+// Sharp multi-bed Navajo sandstone sedimentary strata (Zion / Monument Valley geological palette)
+vec3 strataColor(float h, float rockGrain, float s2, float s3, out float outCrevice) {
+  // Cross-bedded undulating sedimentary elevation
+  float bedH = h + rockGrain * 5.2 + sin(h * 0.065) * 2.4;
+  float majorBand = sin(bedH * 0.145) * 0.5 + 0.5;
+  float midBand = sin(bedH * 0.39 + rockGrain * 1.6) * 0.5 + 0.5;
+  float sharpLedge = fract(bedH * 0.058);
+  float fineBand = sin(bedH * 1.24 - rockGrain * 2.4) * 0.5 + 0.5;
 
-  // Saturated Monument Valley / Zion Navajo sandstone strata
-  vec3 terracotta = vec3(0.48, 0.13, 0.055);
-  vec3 ochre = vec3(0.76, 0.30, 0.11);
-  vec3 creamBand = vec3(0.84, 0.56, 0.34);
-  vec3 crimsonVein = vec3(0.24, 0.052, 0.042);
+  // Sharp horizontal bedding seam crevice right under overhanging sandstone beds
+  float seam1 = 1.0 - smoothstep(0.0, 0.11, sharpLedge) * (1.0 - smoothstep(0.89, 1.0, sharpLedge));
+  float seam2 = smoothstep(0.82, 0.98, sin(bedH * 0.72 + rockGrain * 2.0) * 0.5 + 0.5);
+  outCrevice = clamp(seam1 * 0.65 + seam2 * 0.35, 0.0, 1.0);
 
-  vec3 redRock = mix(terracotta, ochre, band1);
-  redRock = mix(redRock, creamBand, smoothstep(0.74, 0.95, band2) * 0.62);
-  redRock = mix(redRock, crimsonVein, smoothstep(0.70, 0.94, fineBand) * 0.38);
+  vec3 terracotta = vec3(0.46, 0.125, 0.052);
+  vec3 ochre = vec3(0.78, 0.31, 0.105);
+  vec3 sandstoneBuff = vec3(0.86, 0.57, 0.33);
+  vec3 hematiteDark = vec3(0.20, 0.042, 0.036);
 
-  // Dark volcanic basalt veins (dominant in Sector 2 Obsidian Spire Rift)
-  vec3 basalt = vec3(0.068, 0.068, 0.095);
-  vec3 obsidianEdge = vec3(0.16, 0.115, 0.135);
-  vec3 darkRock = mix(basalt, obsidianEdge, band1 * 0.7 + fineBand * 0.3);
+  vec3 redRock = mix(terracotta, ochre, smoothstep(0.18, 0.82, majorBand));
+  redRock = mix(redRock, sandstoneBuff, smoothstep(0.68, 0.94, midBand) * 0.64);
+  redRock = mix(redRock, hematiteDark, smoothstep(0.66, 0.92, fineBand) * 0.44);
+  // Crisp iron-stained thin dark bedding lines
+  redRock = mix(redRock, vec3(0.11, 0.032, 0.028), outCrevice * 0.52);
 
-  // Sector 3 Caldera scorched red-slate
-  vec3 calderaSlate = mix(vec3(0.13, 0.08, 0.09), vec3(0.44, 0.15, 0.08), band1 * 0.65);
+  // Sector 2: dark volcanic basalt & obsidian veins
+  vec3 basalt = vec3(0.062, 0.064, 0.092);
+  vec3 obsidianEdge = vec3(0.17, 0.115, 0.135);
+  vec3 darkRock = mix(basalt, obsidianEdge, majorBand * 0.65 + fineBand * 0.35);
 
-  vec3 col = mix(redRock, darkRock, s2 * 0.74);
+  // Sector 3: caldera scorched red-slate
+  vec3 calderaSlate = mix(vec3(0.12, 0.075, 0.09), vec3(0.45, 0.145, 0.078), majorBand * 0.68);
+
+  vec3 col = mix(redRock, darkRock, s2 * 0.76);
   col = mix(col, calderaSlate, s3 * 0.68);
   return col;
 }
@@ -645,22 +793,31 @@ void main() {
   vec3 V = normalize(uCameraPos - vWorldPos);
   vec3 L = normalize(uSunDir);
 
-  // Triplanar projection weights locked to geometric normal (zero sliding)
   vec3 triW = abs(Ngeo);
-  triW = pow(triW, vec3(4.0));
+  triW *= triW;
+  triW *= triW;
   triW /= max(dot(triW, vec3(1.0)), 0.0001);
 
-  // Fade micro-bump gracefully at orbital distances to eliminate shimmering
-  float detailFade = 1.0 - smoothstep(180.0, 2200.0, vDist);
+  float detailFade = 1.0 - smoothstep(240.0, 2600.0, vDist);
+  float closeFade = 1.0 - smoothstep(42.0, 420.0, vDist);
   float rockGrain = triplanarRock(vWorldPos, triW);
+  float slopeUp = smoothstep(0.58, 0.90, Ngeo.y);
+  float floorRef = 10.0 + sin(vWorldPos.z * 0.0009) * 4.5 + vS3 * 12.0;
+  float hAboveFloor = max(0.0, vWorldPos.y - floorRef);
+  // Pure flat canyon sand floor mask: cleanly 0 on talus scree & cliff toes -> ZERO hairy wall-base fringe!
+  float floorPureMask = smoothstep(0.84, 0.96, Ngeo.y) * (1.0 - smoothstep(0.02, 0.20, vWallT));
 
-  // Dual-scale anti-tiled Nano Banana Navajo sandstone triplanar fusion
+  // 3-scale continuous world-space triplanar photographic Navajo sandstone (ZERO mip-seam mush, crisp 16x aniso!)
   vec3 texSRGB = vec3(0.55, 0.32, 0.20);
   if (uHasSandstoneTex > 0.5) {
-    vec3 macroTex = sampleSandstoneTriplanar(vWorldPos, triW, 0.0095, rockGrain);
+    vec3 macroTex = sampleSandstoneTriplanar(vWorldPos, triW, 0.0074, rockGrain);
     if (detailFade > 0.02) {
-      vec3 detailTex = sampleSandstoneTriplanar(vWorldPos, triW, 0.034, rockGrain * 0.65);
-      texSRGB = mix(macroTex, macroTex * 0.52 + detailTex * 0.48, detailFade);
+      vec3 detailTex = sampleSandstoneTriplanar(vWorldPos, triW, 0.032, rockGrain * 0.65);
+      texSRGB = mix(macroTex, macroTex * 0.45 + detailTex * 0.55, detailFade);
+      if (closeFade > 0.02) {
+        vec3 microTex = sampleSandstoneTriplanar(vWorldPos, triW, 0.115, rockGrain * 0.35);
+        texSRGB = mix(texSRGB, texSRGB * (0.64 + 0.72 * microTex), closeFade * 0.52);
+      }
     } else {
       texSRGB = macroTex;
     }
@@ -668,152 +825,284 @@ void main() {
   vec3 texLinear = pow(max(texSRGB, vec3(0.001)), vec3(2.2));
   float texLum = dot(texSRGB, vec3(0.299, 0.587, 0.114));
 
-  // Perturb normal analytically with crisp horizontal cliff strata shelves + Navajo Sobel micro-normals
-  float strataGrad = cos(vWorldPos.y * 0.44 + rockGrain * 2.6) * 0.28;
-  float microX = fNoise(vWorldPos.xz * 0.24 + vec2(3.1, 0.0)) - 0.5;
-  float microZ = fNoise(vWorldPos.xz * 0.24 + vec2(0.0, 3.1)) - 0.5;
-  vec3 bump = vec3(microX * 0.34, strataGrad, microZ * 0.34) * detailFade * (0.45 + 0.55 * (1.0 - Ngeo.y));
+  // Crisp stepped horizontal strata shelves + vertical cliff fractures + <5m mineral grain micro-normals
+  float cliffMask = 1.0 - slopeUp;
+  float bedPhase = vWorldPos.y * 0.48 + rockGrain * 2.4;
+  float strataGrad = (cos(bedPhase) * 0.32 + cos(bedPhase * 2.35) * 0.16) * cliffMask;
+  float crackNoise = fNoise(vec2((vWorldPos.x + vWorldPos.z) * 0.16, vWorldPos.y * 0.036));
+  float verticalCrack = smoothstep(0.78, 0.93, 1.0 - abs(crackNoise * 2.0 - 1.0)) * cliffMask;
+  float fineGrainA = fNoise(vec2((vWorldPos.x + vWorldPos.z) * 1.45, vWorldPos.y * 1.85)) - 0.5;
+  float fineGrainB = fNoise(vec2((vWorldPos.x - vWorldPos.z) * 3.10, vWorldPos.y * 3.40)) - 0.5;
+  vec3 cliffBump = vec3(
+    (fineGrainA * 0.24 + fineGrainB * 0.14) * closeFade,
+    strataGrad * detailFade + fineGrainA * 0.16 * closeFade,
+    (fineGrainB * 0.24 - fineGrainA * 0.14) * closeFade
+  ) * cliffMask;
+
+  // Smooth talus-apron scree fade (eliminates diagonal texture stretch across the concave wall-to-floor curve!)
+  float talusScreeMask = smoothstep(0.01, 0.14, vWallT) * (1.0 - smoothstep(0.24, 0.48, vWallT));
+  float talusDustBand = (1.0 - smoothstep(1.2, 18.0, hAboveFloor)) * smoothstep(0.22, 0.88, Ngeo.y);
+  float cliffReliefMask = 1.0 - talusDustBand * 0.82;
 
   vec3 sobelBump = vec3(0.0);
   if (uHasSandstoneTex > 0.5 && detailFade > 0.02) {
-    float dScale = 0.034;
-    float wOff = rockGrain * 0.65;
+    float dScale = 0.032;
+    float sShift = sin(vWorldPos.y * 0.018 + vWorldPos.z * 0.004) * 0.14;
+    float sUndul = rockGrain * 0.65 * 0.032;
     if (triW.x > 0.08) {
-      vec2 gX = sampleSandstoneSobel(vec2(vWorldPos.z, vWorldPos.y) * dScale + vec2(wOff * 0.14, wOff * 0.05));
+      vec2 gX = sampleSandstoneSobel(vec2(vWorldPos.z * dScale * 0.56 + sShift, vWorldPos.y * dScale * 1.24 + sUndul));
+      if (closeFade > 0.02) {
+        vec2 gX2 = sampleSandstoneSobel(vec2(vWorldPos.z * 0.115 * 0.56 + sShift, vWorldPos.y * 0.115 * 1.24 + sUndul * 0.5));
+        gX = mix(gX, gX * 0.62 + gX2 * 0.55, closeFade);
+      }
       sobelBump += vec3(0.0, gX.y, gX.x) * triW.x;
     }
-    if (triW.y > 0.08) {
-      vec2 gY = sampleSandstoneSobel(vWorldPos.xz * dScale * 0.85 + vec2(wOff * 0.12, -wOff * 0.12));
-      sobelBump += vec3(gY.x, 0.0, gY.y) * triW.y;
+    if (triW.y > 0.08 && floorPureMask < 0.95) {
+      vec2 gY = sampleSandstoneSobel(vec2(vWorldPos.x * dScale * 0.72 + sShift * 0.5, vWorldPos.z * dScale * 0.72 - sShift * 0.5));
+      sobelBump += vec3(gY.x, 0.0, gY.y) * triW.y * (1.0 - floorPureMask);
     }
     if (triW.z > 0.08) {
-      vec2 gZ = sampleSandstoneSobel(vec2(vWorldPos.x, vWorldPos.y) * dScale + vec2(-wOff * 0.14, wOff * 0.05));
+      vec2 gZ = sampleSandstoneSobel(vec2(vWorldPos.x * dScale * 0.56 - sShift, vWorldPos.y * dScale * 1.24 + sUndul));
+      if (closeFade > 0.02) {
+        vec2 gZ2 = sampleSandstoneSobel(vec2(vWorldPos.x * 0.115 * 0.56 - sShift, vWorldPos.y * 0.115 * 1.24 + sUndul * 0.5));
+        gZ = mix(gZ, gZ * 0.62 + gZ2 * 0.55, closeFade);
+      }
       sobelBump += vec3(gZ.x, gZ.y, 0.0) * triW.z;
     }
     sobelBump -= Ngeo * dot(sobelBump, Ngeo);
   }
-  float slopeUp = smoothstep(0.74, 0.94, Ngeo.y);
-  N = normalize(Ngeo + bump + sobelBump * (1.95 * detailFade * uHasSandstoneTex * mix(1.0, 0.52, slopeUp)));
+  N = normalize(Ngeo + cliffBump * cliffReliefMask + sobelBump * (2.55 * detailFade * uHasSandstoneTex * mix(1.0, 0.32, slopeUp) * cliffReliefMask));
 
-  // Slope-based sediment blending: deep Utah red-earth on mesa caps, warm river-bed sand on canyon floor
-  float sandRipples = sin(vWorldPos.x * 0.55 + vWorldPos.z * 0.32 + rockGrain * 2.5) * 0.04 * detailFade;
-  vec3 washSand = mix(vec3(0.56, 0.30, 0.15), vec3(0.18, 0.15, 0.17), vS2 * 0.62) + sandRipples;
-  vec3 mesaCapRock = mix(vec3(0.46, 0.15, 0.065), vec3(0.13, 0.10, 0.13), vS2 * 0.68);
-  vec3 flatSurface = mix(washSand, mesaCapRock, smoothstep(0.15, 0.72, vWallT));
+  // Organic domain-warped Mojave/Utah desert sand floor, localized wind-ripple patches & fine sand grain (ZERO corduroy!)
+  float duneFlow = fFbm3(vec2(vWorldPos.x * 0.022, vWorldPos.z * 0.0095));
+  float washDrift = fFbm3(vec2(vWorldPos.x * 0.048 + duneFlow * 1.1, vWorldPos.z * 0.018));
+  float sandFine = fNoise(vWorldPos.xz * 2.4) * 0.56 + fNoise(vWorldPos.xz * 6.4) * 0.44;
+  float ripplePatch = smoothstep(0.28, 0.76, fFbm3(vWorldPos.xz * 0.032 + vec2(4.7, -3.1)));
+  float rippleWarp = fFbm3(vWorldPos.xz * 0.055) * 7.4 + sin(vWorldPos.z * 0.030 - vWorldPos.x * 0.018) * 3.0;
+  float ripplePhase1 = vWorldPos.x * 1.18 + vWorldPos.z * 0.42 + rippleWarp;
+  float rippleWave = (sin(ripplePhase1) + 0.25 * sin(ripplePhase1 * 2.0 - 0.55)) * ripplePatch;
+  float rippleDeriv = (cos(ripplePhase1) + 0.50 * cos(ripplePhase1 * 2.0 - 0.55)) * ripplePatch;
+  float ripplePhase2 = vWorldPos.x * 2.75 - vWorldPos.z * 1.05 + rippleWarp * 1.35;
+  float rippleDeriv2 = cos(ripplePhase2) * (0.45 + 0.55 * ripplePatch);
 
-  // Exposed stratified sandstone cliffs & basalt spires
-  vec3 cliffCol = strataColor(vWorldPos.y + rockGrain * 6.0, rockGrain, vS2, vS3);
+  // Delicate eolian sand-ripple patches + crisp close-up mineral sand/talus-scree grain (ZERO wall-base fringe!)
+  float grainNx = fNoise(vWorldPos.xz * 3.6 + vec2(2.3, 0.0)) - 0.5;
+  float grainNz = fNoise(vWorldPos.xz * 3.6 + vec2(0.0, 2.3)) - 0.5;
+  float screeNx = fNoise(vWorldPos.xz * 1.45 + vec2(5.1, 0.0)) - 0.5;
+  float screeNz = fNoise(vWorldPos.xz * 1.45 + vec2(0.0, 5.1)) - 0.5;
+  vec3 sandRippleN =
+    vec3(0.94, 0.0, 0.34) * (rippleDeriv * 0.072 * detailFade) +
+    vec3(0.93, 0.0, -0.36) * (rippleDeriv2 * 0.042 * closeFade) +
+    vec3(grainNx, 0.0, grainNz) * (0.28 * closeFade);
+  vec3 talusGrainN = vec3(grainNx * 0.22 + screeNx * 0.18, 0.0, grainNz * 0.22 + screeNz * 0.18) * closeFade * talusDustBand;
+  N = normalize(N + sandRippleN * floorPureMask + talusGrainN * (1.0 - floorPureMask));
 
-  // Darken spires into sleek volcanic obsidian
+  // Warm Utah desert floor sandbar & dry-wash palette (clean ochre/terracotta/buff — ZERO dark muddy cow-spots!)
+  vec3 sandBase = vec3(0.66, 0.355, 0.185);
+  vec3 sandBuffDrift = vec3(0.77, 0.495, 0.285);
+  vec3 dryWashSilt = vec3(0.49, 0.225, 0.112);
+  vec3 desertSand = mix(sandBase, dryWashSilt, smoothstep(0.32, 0.78, duneFlow) * 0.48);
+  desertSand = mix(desertSand, sandBuffDrift, smoothstep(0.44, 0.80, washDrift) * 0.52);
+  desertSand *= 0.93 + 0.14 * sandFine * closeFade + rippleWave * 0.026 * detailFade * floorPureMask;
+
+  // Dusty terracotta alluvial scree along the concave lower talus apron (0..18m above floor)
+  vec3 talusDustCol = mix(vec3(0.55, 0.245, 0.120), vec3(0.66, 0.36, 0.185), 0.45 + 0.35 * sandFine);
+  desertSand = mix(desertSand, talusDustCol, talusScreeMask * 0.55);
+
+  vec3 washSand = mix(desertSand, vec3(0.18, 0.15, 0.17), vS2 * 0.62);
+  vec3 mesaCapRock = mix(vec3(0.47, 0.155, 0.068), vec3(0.13, 0.10, 0.13), vS2 * 0.68);
+  vec3 flatSurface = mix(washSand, mesaCapRock, smoothstep(0.22, 0.72, vWallT));
+
+  // Exposed stratified Navajo sandstone cliffs + subtle vertical desert-varnish manganese streaks
+  float strataCrevice = 0.0;
+  vec3 cliffCol = strataColor(vWorldPos.y, rockGrain, vS2, vS3, strataCrevice);
+
   float spireMask = smoothstep(14.0, 75.0, vSpire);
   cliffCol = mix(cliffCol, vec3(0.05, 0.055, 0.08), spireMask * 0.84);
 
-  // Dark iron-oxide / basalt mineral streaks lacing cliff faces
-  float vein = smoothstep(0.72, 0.88, fNoise(vec2(vWorldPos.y * 0.075, (vWorldPos.x + vWorldPos.z) * 0.028)));
-  cliffCol = mix(cliffCol, vec3(0.07, 0.045, 0.06), vein * 0.48);
+  // Subtle crisp vertical rain-carved manganese "desert varnish" streaks down sheer upper canyon walls
+  float varnishStreak = smoothstep(0.64, 0.88, fNoise(vec2((vWorldPos.x + vWorldPos.z) * 0.092, vWorldPos.y * 0.008)))
+                      * smoothstep(0.40, 0.86, fNoise(vec2((vWorldPos.x - vWorldPos.z) * 0.028, 4.7)))
+                      * smoothstep(12.0, 48.0, hAboveFloor);
+  cliffCol = mix(cliffCol, vec3(0.085, 0.052, 0.072), varnishStreak * cliffMask * 0.38);
 
-  // Fuse photographic Navajo sandstone strata while keeping Sector 2 Obsidian & Sector 3 Caldera authentic
+  // Fuse photographic Navajo sandstone strata cleanly on cliffs & mesa caprock (keep floor pure eolian desert sand!)
   if (uHasSandstoneTex > 0.5) {
     float redRockWeight = (1.0 - vS2 * 0.78) * (1.0 - vS3 * 0.58) * (1.0 - spireMask * 0.85);
-    float grainContrast = mix(0.64, 1.44, texLum);
-    vec3 photoSandstone = mix(cliffCol * grainContrast, texLinear * mix(0.88, 1.42, rockGrain), 0.58);
+    float grainContrast = mix(0.62, 1.44, texLum);
+    vec3 photoSandstone = mix(cliffCol * grainContrast, texLinear * mix(0.86, 1.40, rockGrain), 0.54);
     cliffCol = mix(cliffCol * grainContrast, photoSandstone, redRockWeight);
+    float capTexWeight = smoothstep(0.22, 0.72, vWallT);
     flatSurface = mix(
-      flatSurface * mix(0.76, 1.28, texLum),
-      mix(flatSurface, texLinear * 1.14, smoothstep(0.15, 0.72, vWallT) * 0.52 + 0.16),
-      redRockWeight
+      flatSurface,
+      mix(flatSurface * mix(0.76, 1.28, texLum), texLinear * 1.10, 0.42),
+      redRockWeight * capTexWeight
     );
   }
 
   vec3 albedo = mix(cliffCol, flatSurface, slopeUp * (1.0 - spireMask * 0.75));
-  albedo *= 0.82 + 0.36 * rockGrain;
+  // Smooth wind-drifted sand-and-scree talus apron transition right at the cliff toe (eliminates razor seam!)
+  albedo = mix(albedo, mix(talusDustCol, vec3(0.18, 0.15, 0.17), vS2 * 0.62), talusDustBand * (1.0 - slopeUp) * 0.62 * (1.0 - spireMask));
+  albedo *= mix(0.84 + 0.32 * rockGrain, 0.94 + 0.12 * sandFine, floorPureMask);
 
-  // Deep canyon gorge ambient occlusion (dramatic tonal depth down into the carved chasm!)
-  float canyonAO = mix(0.40, 1.0, smoothstep(6.0, 190.0, vWorldPos.y));
-  float cliffAO = mix(0.68, 1.0, N.y * 0.5 + 0.5);
-  float strataAO = 0.84 + 0.16 * sin(vWorldPos.y * 0.44 + rockGrain * 2.6);
-  float microAO = mix(1.0, 0.76 + 0.30 * smoothstep(0.14, 0.68, texLum), uHasSandstoneTex * detailFade);
-  float ao = canyonAO * cliffAO * strataAO * microAO;
+  // Multi-layer Rock Crevice, Gorge Depth, Strata Undercut & Grounded Wall-Base Contact Ambient Occlusion
+  float canyonAO = mix(0.42, 1.0, smoothstep(4.0, 185.0, vWorldPos.y));
+  float cliffAO = mix(0.66, 1.0, N.y * 0.5 + 0.5);
+  float strataAO = 1.0 - (strataCrevice * 0.44 + verticalCrack * 0.34 * detailFade) * (1.0 - floorPureMask);
+  float microAO = mix(1.0, 0.74 + 0.32 * smoothstep(0.12, 0.68, texLum), uHasSandstoneTex * detailFade * (1.0 - floorPureMask));
+  // Soft grounded wall-to-floor contact AO shadow band along the concave talus toe (0..14m above floor)
+  float toeAO = 1.0 - 0.30 * talusScreeMask * (1.0 - smoothstep(0.0, 15.0, hAboveFloor));
+  float ao = clamp(canyonAO * cliffAO * strataAO * microAO * toeAO, 0.18, 1.0);
 
-  // Analytical 6-tap heightfield self-shadowing: sunlit terracotta-gold vs deep indigo-plum shadow!
+  // Analytical 6-tap canyon self-shadowing
   float NdotL = max(dot(N, L), 0.0);
   float rawShadow = (NdotL > 0.005) ? computeCanyonShadow(vWorldPos, L, vDist) : 0.0;
-  float sunVis = mix(0.03, 1.0, rawShadow);
+  float sunVis = mix(0.025, 1.0, rawShadow);
 
-  // Opposing sunlit cliff radiosity bounce (warm amber-terracotta bounce into shaded opposing faces!)
-  float wallBounceDir = max(dot(N, normalize(vec3(-L.x, 0.16, -L.z))), 0.0);
-  float inGorgeMask = 1.0 - smoothstep(45.0, 260.0, vWorldPos.y);
+  // Warm opposing sunlit cliff radiosity bounce + deep velvety violet-indigo canyon shadow fill!
+  float wallBounceDir = max(dot(N, normalize(vec3(-L.x, 0.18, -L.z))), 0.0);
+  float inGorgeMask = 1.0 - smoothstep(42.0, 260.0, vWorldPos.y);
 
-  // High-contrast Astra golden-hour key vs velvety deep indigo-plum twilight shadow fill
-  vec3 sunColor = mix(vec3(3.45, 1.66, 0.62), vec3(2.25, 1.85, 1.42), uAltitude);
-  vec3 skyShadow = mix(vec3(0.16, 0.24, 0.58), vec3(0.08, 0.16, 0.38), uAltitude);
-  vec3 plumFill = mix(vec3(0.18, 0.11, 0.30), vec3(0.05, 0.06, 0.15), uAltitude);
-  vec3 skyFill = mix(plumFill, skyShadow, clamp(N.y * 0.65 + 0.35, 0.0, 1.0));
-  vec3 warmBounce = mix(vec3(0.32, 0.10, 0.045), vec3(0.10, 0.07, 0.11), vS2 * 0.68);
+  vec3 sunColor = mix(uSunCol, vec3(2.25, 1.85, 1.42), uAltitude);
+  vec3 skyShadow = mix(vec3(0.15, 0.22, 0.58), vec3(0.08, 0.16, 0.38), uAltitude);
+  vec3 violetFloorFill = mix(vec3(0.20, 0.11, 0.36), vec3(0.05, 0.06, 0.16), uAltitude);
+  vec3 skyFill = mix(violetFloorFill, skyShadow, clamp(N.y * 0.62 + 0.38, 0.0, 1.0));
+  vec3 warmBounce = mix(vec3(0.36, 0.115, 0.048), vec3(0.11, 0.075, 0.12), vS2 * 0.68);
 
-  // Specular highlights (silky sunlit mineral glint on cliff strata + glossy sheen on obsidian spires)
-  float texRoughMod = mix(0.0, (0.52 - texLum) * 0.24, uHasSandstoneTex);
-  float roughness = clamp(mix(mix(0.68, 0.88, slopeUp), 0.26, spireMask) + texRoughMod, 0.20, 0.95);
+  // Matte dry Navajo sandstone & desert sand roughness (reserve glossy specular strictly for Sector 2 obsidian spires!)
+  float texRoughMod = mix(0.0, (0.52 - texLum) * 0.18, uHasSandstoneTex * (1.0 - floorPureMask));
+  float roughness = clamp(mix(mix(0.76, 0.92, slopeUp), 0.24, spireMask) + texRoughMod, 0.22, 0.96);
   vec3 H = normalize(L + V);
   float NdotH = max(dot(N, H), 0.0);
-  float specPow = mix(14.0, 72.0, 1.0 - roughness);
-  float spec = pow(max(NdotH, 0.0001), specPow) * mix(0.18, 0.68, spireMask) * sunVis;
+  float specPow = mix(10.0, 84.0, 1.0 - roughness);
+  float spec = pow(max(NdotH, 0.0001), specPow) * mix(0.09, 0.78, spireMask) * sunVis;
 
-  // Blazing golden rim highlight catching sunlit sandstone crests + cool indigo-sky Fresnel reflection in shadows!
-  float fresnel = pow(max(1.0 - max(dot(N, V), 0.0), 0.0001), 3.4);
-  float sunRim = fresnel * smoothstep(-0.15, 0.85, dot(-V, L)) * (0.30 + 0.42 * spireMask) * sunVis;
-  // Crisp stratified micro-contrast in shadowed canyon wash & cliffs
-  float washGrain = fNoise(vWorldPos.xz * 0.36) * 0.65 + fNoise(vWorldPos.xz * 1.15) * 0.35;
-  vec3 shadowSkySheen = mix(vec3(0.13, 0.11, 0.28), vec3(0.16, 0.27, 0.58), clamp(N.y * 0.6 + 0.4, 0.0, 1.0))
-    * (0.12 + 0.38 * fresnel) * (1.0 - sunVis * 0.78) * (0.45 + 0.55 * ao) * (0.82 + 0.36 * washGrain) * (1.0 - uAltitude * 0.75);
+  // Blazing sunlit canyon rim crest highlight + cool violet-indigo sky Fresnel in canyon shadows
+  float fresnel = pow(max(1.0 - max(dot(N, V), 0.0), 0.0001), 3.2);
+  float rimHeight = smoothstep(85.0, 275.0, vWorldPos.y);
+  float sunRim = fresnel * smoothstep(-0.12, 0.86, dot(-V, L)) * (0.16 + 0.38 * rimHeight + 0.42 * spireMask) * sunVis;
+  vec3 shadowSkySheen = mix(vec3(0.15, 0.11, 0.34), vec3(0.18, 0.28, 0.62), clamp(N.y * 0.6 + 0.4, 0.0, 1.0))
+    * (0.10 + 0.32 * fresnel) * (1.0 - sunVis * 0.76) * (0.42 + 0.58 * ao) * (1.0 - uAltitude * 0.75);
 
   vec3 directLight = sunColor * NdotL * sunVis;
   vec3 ambientLight =
-    skyFill * (0.50 + 0.50 * max(N.y, 0.0)) * ao +
-    warmBounce * wallBounceDir * (0.28 + 0.72 * inGorgeMask) * (0.35 + 0.65 * ao);
+    skyFill * (0.52 + 0.48 * max(N.y, 0.0)) * ao +
+    warmBounce * wallBounceDir * (0.30 + 0.70 * inGorgeMask) * (0.35 + 0.65 * ao);
 
   vec3 color = albedo * (directLight + ambientLight)
     + shadowSkySheen
-    + sunColor * (spec + sunRim) * (0.30 + 0.70 * NdotL);
+    + sunColor * (spec + sunRim) * (0.32 + 0.68 * NdotL);
 
-  // Subtle glowing thermal ember seams along Caldera floor fissures (Sector 3)
   if (vS3 > 0.05) {
     float fissure = smoothstep(0.84, 0.95, fNoise(vWorldPos.xz * 0.032)) * (1.0 - vWallT) * vS3;
     color += vec3(2.4, 0.68, 0.12) * fissure * 0.62;
   }
 
-  // --- Layered Golden-Amber Canyon Valley Mist + Sun-Shaft Atmospheric Aerial Perspective ---
+  // --- Layered Canyon Valley Mist + Sunlit Aerial Perspective ---
   float sunScatter = pow(max(dot(-V, L), 0.0001), 4.5);
   float sunWide = pow(max(dot(-V, L), 0.0001), 1.6);
 
-  // 1. Luminous golden-amber mist pooling deep in the canyon gorge floor (pure smooth analytical volume!)
-  float valleyBand = exp(-max(0.0, vWorldPos.y - 10.0) * 0.011) * (1.0 - uAltitude * 0.88);
-  float valleyDist = 1.0 - exp(-vDist * 0.00075);
-  float valleyMistAmt = clamp(valleyBand * valleyDist * 0.58, 0.0, 0.60);
-  vec3 valleyMistCol = mix(vec3(0.24, 0.20, 0.36), vec3(1.58, 0.80, 0.34), 0.32 + 0.68 * sunWide);
-  valleyMistCol += vec3(1.90, 1.08, 0.44) * sunScatter * 0.60;
+  float valleyBand = exp(-max(0.0, vWorldPos.y - 10.0) * 0.0115) * (1.0 - uAltitude * 0.88);
+  float valleyDist = 1.0 - exp(-vDist * 0.00082);
+  float valleyMistAmt = clamp(valleyBand * valleyDist * 0.56, 0.0, 0.58);
+  vec3 valleyMistCol = mix(uHazeAnti * 1.05, uHazeSolar, 0.30 + 0.70 * sunWide);
+  valleyMistCol += uHazeSolar * sunScatter * 0.62;
   color = mix(color, valleyMistCol, valleyMistAmt);
 
-  // 2. Physically inspired distance aerial perspective (cool indigo-sapphire anti-solar -> blazing amber solar)
-  vec3 antiSunHaze = vec3(0.22, 0.24, 0.46);
-  vec3 solarHaze = vec3(1.52, 0.80, 0.34);
-  vec3 lowHaze = mix(antiSunHaze, solarHaze, clamp(sunWide * 0.60 + sunScatter * 0.60, 0.0, 1.0));
+  vec3 lowHaze = mix(uHazeAnti, uHazeSolar, clamp(sunWide * 0.58 + sunScatter * 0.58, 0.0, 1.0));
   vec3 highAtmo = mix(vec3(0.10, 0.26, 0.62), vec3(0.68, 0.44, 0.26), sunScatter * 0.6);
   vec3 fogColor = mix(lowHaze, highAtmo, uAltitude);
 
-  float fogDensity = mix(0.000145, 0.000046, uAltitude);
+  float fogDensity = mix(0.000155, 0.000046, uAltitude);
   float heightFactor = exp(-max(0.0, vWorldPos.y - 24.0) * 0.0022);
-  float fogAmt = 1.0 - exp(-vDist * fogDensity * (0.52 + 0.58 * heightFactor));
-  // Smooth far-clip horizon melt so outermost 20km clipmap edge is invisible even from orbit
+  float fogAmt = 1.0 - exp(-vDist * fogDensity * (0.50 + 0.60 * heightFactor));
   fogAmt = clamp(max(fogAmt, smoothstep(6400.0, 9800.0, vDist)), 0.0, 0.96);
 
   color = mix(color, fogColor, fogAmt);
 
-  gl_FragColor = vec4(max(color, vec3(0.0)), 1.0);
+  gl_FragColor = vec4(clamp(max(color, vec3(0.0)), vec3(0.0), vec3(22.0)), 1.0);
 }
 `;
 
-// --- Matched Navajo Sandstone Shader for Natural Canyon Arches (100% identical sunlight, canyon shadows & haze!) ---
+// --- Matched Clipmap Wireframe Sweep Shaders (exact TERRAIN_VERT displacement + WIPE_GLSL!) ---
+
+const CLIPMAP_WIPE_GLSL = /* glsl */ `
+  bool inWireRegion(vec2 uv, float progress) {
+    float w = uv.x * 0.88 + (1.0 - uv.y) * 0.12;
+    if (progress <= 0.5) {
+      float edge = progress * 2.0;
+      return w <= edge;
+    } else {
+      float edge = (progress - 0.5) * 2.0;
+      return w >= edge;
+    }
+  }
+`;
+
+const TERRAIN_WIRE_SOLID_FRAG = /* glsl */ `
+precision highp float;
+uniform float uProgress;
+uniform vec2 uResolution;
+uniform vec3 uBackdrop;
+uniform vec3 uAccent;
+varying vec3 vWorldPos;
+varying vec3 vNormal;
+varying float vDist;
+${CLIPMAP_WIPE_GLSL}
+void main() {
+  vec2 uv = gl_FragCoord.xy / max(vec2(1.0), uResolution);
+  if (!inWireRegion(uv, uProgress)) discard;
+  float ndv = clamp(abs(normalize(vNormal).y * 0.65 + 0.35), 0.0, 1.0);
+  float distFade = clamp(1.0 - vDist / 4500.0, 0.12, 1.0);
+  vec3 col = uBackdrop * (0.72 + 0.45 * ndv) + uAccent * 0.04 * distFade;
+  gl_FragColor = vec4(col, 1.0);
+}
+`;
+
+const TERRAIN_WIRE_LINE_FRAG = /* glsl */ `
+precision highp float;
+uniform float uProgress;
+uniform vec2 uResolution;
+uniform vec3 uAccent;
+uniform vec3 uSecondary;
+varying vec3 vWorldPos;
+varying vec3 vNormal;
+varying float vDist;
+${CLIPMAP_WIPE_GLSL}
+void main() {
+  vec2 uv = gl_FragCoord.xy / max(vec2(1.0), uResolution);
+  if (!inWireRegion(uv, uProgress)) discard;
+  float distAtten = smoothstep(5200.0, 120.0, vDist);
+  float heightGrad = clamp((vWorldPos.y - 12.0) / 280.0, 0.0, 1.0);
+  float ridge = 1.0 - clamp(abs(normalize(vNormal).y), 0.0, 1.0);
+  vec3 col = mix(uAccent, uSecondary, clamp(heightGrad * 0.72 + ridge * 0.25, 0.0, 1.0));
+  float alpha = (0.28 + 0.46 * ridge) * (0.20 + 0.80 * distAtten);
+  gl_FragColor = vec4(col * 1.15, clamp(alpha, 0.12, 0.82));
+}
+`;
+
+const TERRAIN_WIRE_LASER_FRAG = /* glsl */ `
+precision highp float;
+uniform float uProgress;
+uniform vec3 uAccent;
+uniform vec3 uSecondary;
+varying vec2 vUv;
+void main() {
+  if (uProgress <= 0.004 || uProgress >= 0.996 || abs(uProgress - 0.5) < 0.008) discard;
+  float w = vUv.x * 0.88 + (1.0 - vUv.y) * 0.12;
+  float edge = uProgress <= 0.5 ? (uProgress * 2.0) : ((uProgress - 0.5) * 2.0);
+  float d = abs(w - edge);
+  float core = exp(-d * d * 42000.0);
+  float halo = exp(-d * 42.0) * 0.42;
+  vec3 col = mix(uAccent, vec3(1.0), core * 0.78) * (core * 1.45 + halo);
+  col += uSecondary * exp(-d * 18.0) * 0.14;
+  float alpha = clamp(core + halo, 0.0, 1.0);
+  if (alpha < 0.003) discard;
+  gl_FragColor = vec4(col, alpha);
+}
+`;
+
+// --- Matched Navajo Sandstone Shader for Grounded Natural Canyon Arches ---
 
 const ARCH_VERT = /* glsl */ `
 varying vec3 vWorldPos;
@@ -823,9 +1112,14 @@ varying float vDist;
 uniform vec3 uCameraPos;
 
 void main() {
-  vec4 wp = modelMatrix * vec4(position, 1.0);
+  #ifdef USE_INSTANCING
+    vec4 wp = modelMatrix * instanceMatrix * vec4(position, 1.0);
+    vNormal = normalize(mat3(modelMatrix) * mat3(instanceMatrix) * normal);
+  #else
+    vec4 wp = modelMatrix * vec4(position, 1.0);
+    vNormal = normalize(mat3(modelMatrix) * normal);
+  #endif
   vWorldPos = wp.xyz;
-  vNormal = normalize(mat3(modelMatrix) * normal);
   vDist = length(wp.xyz - uCameraPos);
   gl_Position = projectionMatrix * viewMatrix * wp;
 }
@@ -839,6 +1133,9 @@ uniform vec3 uCameraPos;
 uniform float uAltitude;
 uniform sampler2D uSandstoneTex;
 uniform float uHasSandstoneTex;
+uniform vec3 uSunCol;
+uniform vec3 uHazeSolar;
+uniform vec3 uHazeAnti;
 
 varying vec3 vWorldPos;
 varying vec3 vNormal;
@@ -866,16 +1163,25 @@ float evalArchMacroShadowHeight(vec2 xz) {
   float z = xz.y;
   float progress = max(0.0, -z);
   float centerX =
-    sin(z * 0.00052) * 320.0 +
-    sin(z * 0.00132 + 1.15) * 138.0 +
-    cos(z * 0.00024) * 165.0;
-  float s2 = smoothstep(3800.0, 4600.0, progress);
-  float s3 = smoothstep(8400.0, 9200.0, progress);
-  float halfWidth = mix(mix(132.0, 96.0, s2), 118.0, s3) + sin(z * 0.0021) * 16.0;
+    sin(z * 0.00072) * 380.0 +
+    sin(z * 0.00178 + 1.15) * 165.0 +
+    cos(z * 0.00034) * 190.0;
+  float s2 = smoothstep(4500.0, 5400.0, progress);
+  float s3 = smoothstep(8600.0, 9500.0, progress);
+  float halfWidth = mix(mix(132.0, 98.0, s2), 118.0, s3) + sin(z * 0.0021) * 16.0;
   float floorBase = 10.0 + sin(z * 0.0009) * 4.5 + s3 * 12.0;
-  float edgeNoise = (aNoise(vec2(x * 0.0042 + 3.1, z * 0.0042)) - 0.5) * 42.0;
-  float absDx = abs((x - centerX) + edgeNoise * 0.55);
-  float wallT = smoothstep(halfWidth * 0.42, halfWidth * 1.48, absDx);
+  float edgeMacro = (aNoise(vec2(x * 0.0036 + 3.1, z * 0.0036)) - 0.5) * 58.0;
+  float edgeSpur = (aNoise(vec2(x * 0.0095 - 7.4, z * 0.0095 + 1.9)) - 0.5) * 28.0;
+  float absDx = abs((x - centerX) + edgeMacro * 0.58 + edgeSpur * 0.42);
+  float wallLin = clamp((absDx - halfWidth * 0.42) / max(1.0, halfWidth * 1.18), 0.0, 1.0);
+  float talusT = clamp(wallLin / 0.22, 0.0, 1.0);
+  float tieredWall =
+    talusT * talusT * 0.16 +
+    smoothstep(0.20, 0.30, wallLin) * 0.04 +
+    smoothstep(0.26, 0.44, wallLin) * 0.36 +
+    smoothstep(0.45, 0.60, wallLin) * 0.06 +
+    smoothstep(0.58, 0.78, wallLin) * 0.33 +
+    smoothstep(0.80, 1.0, wallLin) * 0.05;
   vec2 p = xz * 0.00115;
   float r0 = 1.0 - abs(aNoise(p) * 2.0 - 1.0);
   r0 *= r0;
@@ -883,11 +1189,11 @@ float evalArchMacroShadowHeight(vec2 xz) {
   float r1 = 1.0 - abs(aNoise(p1) * 2.0 - 1.0);
   r1 *= r1;
   float ridgeMacro = r0 * 0.54 + r1 * 0.26 + 0.14;
-  float wallScale = mix(mix(255.0, 315.0, s2), 345.0, s3);
-  float mesaHeight = wallT * (145.0 + ridgeMacro * wallScale + 18.0);
-  float capHeight = mix(330.0, 440.0, s2);
+  float wallScale = mix(mix(245.0, 295.0, s2), 330.0, s3);
+  float mesaHeight = tieredWall * (155.0 + ridgeMacro * wallScale + 20.0);
+  float capHeight = mix(325.0, 415.0, s2);
   float capped = capHeight * tanh(mesaHeight / capHeight);
-  mesaHeight = mix(capped, mesaHeight, s2 * 0.42);
+  mesaHeight = mix(capped, mesaHeight, s2 * 0.35);
   return floorBase + mesaHeight;
 }
 
@@ -906,11 +1212,54 @@ float computeArchCanyonShadow(vec3 wp, vec3 L, float dist) {
   return mix(1.0, sh, smoothstep(4400.0, 2600.0, dist));
 }
 
-vec3 sampleArchTriplanar(vec3 p, vec3 w, float scale) {
-  vec3 cx = texture2D(uSandstoneTex, vec2(p.z, p.y) * scale).rgb;
-  vec3 cy = texture2D(uSandstoneTex, p.xz * scale * 0.85).rgb;
-  vec3 cz = texture2D(uSandstoneTex, vec2(p.x, p.y) * scale).rgb;
+vec3 sampleArchTriplanar(vec3 p, vec3 w, float scale, float warp) {
+  float sShift = sin(p.y * 0.018 + p.z * 0.004) * 0.14;
+  float sUndul = warp * 0.032;
+  vec3 cx = texture2D(uSandstoneTex, vec2(p.z * scale * 0.56 + sShift, p.y * scale * 1.24 + sUndul)).rgb;
+  vec3 cy = texture2D(uSandstoneTex, vec2(p.x * scale * 0.72 + sShift * 0.5, p.z * scale * 0.72 - sShift * 0.5)).rgb;
+  vec3 cz = texture2D(uSandstoneTex, vec2(p.x * scale * 0.56 - sShift, p.y * scale * 1.24 + sUndul)).rgb;
   return cx * w.x + cy * w.y + cz * w.z;
+}
+
+vec2 sampleArchSobel(vec2 uv) {
+  float eps = 1.0 / 512.0;
+  float lL = dot(texture2D(uSandstoneTex, uv + vec2(-eps, 0.0)).rgb, vec3(0.299, 0.587, 0.114));
+  float lR = dot(texture2D(uSandstoneTex, uv + vec2( eps, 0.0)).rgb, vec3(0.299, 0.587, 0.114));
+  float lD = dot(texture2D(uSandstoneTex, uv + vec2(0.0, -eps)).rgb, vec3(0.299, 0.587, 0.114));
+  float lU = dot(texture2D(uSandstoneTex, uv + vec2(0.0,  eps)).rgb, vec3(0.299, 0.587, 0.114));
+  return vec2(lL - lR, lD - lU);
+}
+
+// EXACT SAME geological strataColor palette as TERRAIN_FRAG -> seamless wall-to-arch & wall-to-boulder strata parity!
+vec3 archStrataColor(float h, float rockGrain, float s2, float s3, out float outCrevice) {
+  float bedH = h + rockGrain * 5.2 + sin(h * 0.065) * 2.4;
+  float majorBand = sin(bedH * 0.145) * 0.5 + 0.5;
+  float midBand = sin(bedH * 0.39 + rockGrain * 1.6) * 0.5 + 0.5;
+  float sharpLedge = fract(bedH * 0.058);
+  float fineBand = sin(bedH * 1.24 - rockGrain * 2.4) * 0.5 + 0.5;
+
+  float seam1 = 1.0 - smoothstep(0.0, 0.11, sharpLedge) * (1.0 - smoothstep(0.89, 1.0, sharpLedge));
+  float seam2 = smoothstep(0.82, 0.98, sin(bedH * 0.72 + rockGrain * 2.0) * 0.5 + 0.5);
+  outCrevice = clamp(seam1 * 0.65 + seam2 * 0.35, 0.0, 1.0);
+
+  vec3 terracotta = vec3(0.46, 0.125, 0.052);
+  vec3 ochre = vec3(0.78, 0.31, 0.105);
+  vec3 sandstoneBuff = vec3(0.86, 0.57, 0.33);
+  vec3 hematiteDark = vec3(0.20, 0.042, 0.036);
+
+  vec3 redRock = mix(terracotta, ochre, smoothstep(0.18, 0.82, majorBand));
+  redRock = mix(redRock, sandstoneBuff, smoothstep(0.68, 0.94, midBand) * 0.64);
+  redRock = mix(redRock, hematiteDark, smoothstep(0.66, 0.92, fineBand) * 0.44);
+  redRock = mix(redRock, vec3(0.11, 0.032, 0.028), outCrevice * 0.52);
+
+  vec3 basalt = vec3(0.062, 0.064, 0.092);
+  vec3 obsidianEdge = vec3(0.17, 0.115, 0.135);
+  vec3 darkRock = mix(basalt, obsidianEdge, majorBand * 0.65 + fineBand * 0.35);
+  vec3 calderaSlate = mix(vec3(0.12, 0.075, 0.09), vec3(0.45, 0.145, 0.078), majorBand * 0.68);
+
+  vec3 col = mix(redRock, darkRock, s2 * 0.76);
+  col = mix(col, calderaSlate, s3 * 0.68);
+  return col;
 }
 
 void main() {
@@ -918,68 +1267,149 @@ void main() {
   vec3 V = normalize(uCameraPos - vWorldPos);
   vec3 L = normalize(uSunDir);
 
-  vec3 triW = pow(abs(Ngeo), vec3(4.0));
+  vec3 triW = abs(Ngeo);
+  triW *= triW;
+  triW *= triW;
   triW /= max(dot(triW, vec3(1.0)), 0.0001);
 
-  float grain = aNoise(vWorldPos.xz * 0.08) * 0.6 + aNoise(vWorldPos.xy * 0.16) * 0.4;
-  vec3 texSRGB = uHasSandstoneTex > 0.5
-    ? sampleArchTriplanar(vWorldPos, triW, 0.022)
-    : vec3(0.58, 0.28, 0.15);
+  float progress = max(0.0, -vWorldPos.z);
+  float s2 = smoothstep(4500.0, 5400.0, progress);
+  float s3 = smoothstep(8600.0, 9500.0, progress);
+  float floorRef = 10.0 + sin(vWorldPos.z * 0.0009) * 4.5 + s3 * 12.0;
+  float hAboveFloor = max(0.0, vWorldPos.y - floorRef);
+
+  float detailFade = 1.0 - smoothstep(240.0, 2500.0, vDist);
+  float closeFade = 1.0 - smoothstep(42.0, 420.0, vDist);
+  float grain = aNoise(vWorldPos.xz * 0.085) * 0.55 + aNoise(vWorldPos.xy * 0.19) * 0.45;
+  float microGrain = aNoise(vWorldPos.xz * 1.45 + vWorldPos.y * 1.15);
+
+  vec3 texSRGB = vec3(0.56, 0.31, 0.19);
+  if (uHasSandstoneTex > 0.5) {
+    vec3 macroT = sampleArchTriplanar(vWorldPos, triW, 0.0074, grain);
+    if (detailFade > 0.02) {
+      vec3 detailT = sampleArchTriplanar(vWorldPos, triW, 0.032, grain * 0.65);
+      texSRGB = mix(macroT, macroT * 0.45 + detailT * 0.55, detailFade);
+      if (closeFade > 0.02) {
+        vec3 microT = sampleArchTriplanar(vWorldPos, triW, 0.115, grain * 0.35);
+        texSRGB = mix(texSRGB, texSRGB * (0.66 + 0.68 * microT), closeFade * 0.50);
+      }
+    } else {
+      texSRGB = macroT;
+    }
+  }
   vec3 texLin = pow(max(texSRGB, vec3(0.001)), vec3(2.2));
+  float texLum = dot(texSRGB, vec3(0.299, 0.587, 0.114));
 
-  float band = sin(vWorldPos.y * 0.145 + grain * 1.6) * 0.5 + 0.5;
-  vec3 baseRock = mix(vec3(0.48, 0.13, 0.055), vec3(0.76, 0.30, 0.11), band);
-  vec3 albedo = mix(baseRock, texLin * 1.15, uHasSandstoneTex * 0.62) * (0.84 + 0.32 * grain);
+  // World-space elevation-locked Navajo sandstone strata carrying seamlessly from canyon walls into arches & boulders!
+  float fineCrevice = 0.0;
+  vec3 baseRock = archStrataColor(vWorldPos.y, grain, s2, s3, fineCrevice);
+  float crackN = aNoise(vec2((vWorldPos.x + vWorldPos.z) * 0.16, vWorldPos.y * 0.036));
+  float vertCrack = smoothstep(0.78, 0.93, 1.0 - abs(crackN * 2.0 - 1.0)) * (1.0 - abs(Ngeo.y));
+  float varnish = smoothstep(0.64, 0.88, aNoise(vec2((vWorldPos.x - vWorldPos.z) * 0.088, vWorldPos.y * 0.009)))
+                * (1.0 - abs(Ngeo.y)) * smoothstep(14.0, 48.0, hAboveFloor);
+  baseRock = mix(baseRock, vec3(0.085, 0.052, 0.072), varnish * 0.36);
 
-  float sGrad = cos(vWorldPos.y * 0.44 + grain * 2.5) * 0.24;
-  vec3 N = normalize(Ngeo + vec3(0.0, sGrad, 0.0));
+  // Fuse photographic Navajo sandstone identically to TERRAIN_FRAG -> ZERO dark muddy boulder mismatch!
+  vec3 albedo = baseRock;
+  if (uHasSandstoneTex > 0.5) {
+    float redRockWeight = (1.0 - s2 * 0.78) * (1.0 - s3 * 0.58);
+    float grainContrast = mix(0.62, 1.44, texLum);
+    vec3 photoSandstone = mix(baseRock * grainContrast, texLin * mix(0.86, 1.40, grain), 0.54);
+    albedo = mix(baseRock * grainContrast, photoSandstone, redRockWeight);
+  }
+  albedo *= 0.84 + 0.32 * grain;
 
-  // Identical analytical canyon self-shadowing so right pier falls into deep indigo shadow matching right wall!
+  // Warm wind-drifted desert sand dust & grounded contact blend along buried boulder / pier bases (0..5.5m above floor)
+  float sandDust = (1.0 - smoothstep(0.4, 5.5, hAboveFloor)) * smoothstep(-0.15, 0.65, Ngeo.y);
+  vec3 sandTint = mix(vec3(0.66, 0.355, 0.185), vec3(0.18, 0.15, 0.17), s2 * 0.62);
+  albedo = mix(albedo, sandTint, sandDust * 0.44);
+
+  // Crisp 3-axis photographic Sobel micro-normal relief + horizontal bedding ledge micro-bump (matte cleaved rock!)
+  float bedH = vWorldPos.y * 0.48 + grain * 2.4;
+  float sGrad = (cos(bedH) * 0.32 + cos(bedH * 2.35) * 0.16) * (1.0 - abs(Ngeo.y) * 0.75);
+  vec3 sobelBump = vec3(0.0);
+  if (uHasSandstoneTex > 0.5 && detailFade > 0.02) {
+    float ds = 0.032;
+    float sShift = sin(vWorldPos.y * 0.018 + vWorldPos.z * 0.004) * 0.14;
+    float sUndul = grain * 0.65 * 0.032;
+    if (triW.x > 0.08) {
+      vec2 gX = sampleArchSobel(vec2(vWorldPos.z * ds * 0.56 + sShift, vWorldPos.y * ds * 1.24 + sUndul));
+      if (closeFade > 0.02) {
+        vec2 gX2 = sampleArchSobel(vec2(vWorldPos.z * 0.115 * 0.56 + sShift, vWorldPos.y * 0.115 * 1.24 + sUndul * 0.5));
+        gX = mix(gX, gX * 0.62 + gX2 * 0.55, closeFade);
+      }
+      sobelBump += vec3(0.0, gX.y, gX.x) * triW.x;
+    }
+    if (triW.y > 0.08) {
+      vec2 gY = sampleArchSobel(vec2(vWorldPos.x * ds * 0.72 + sShift * 0.5, vWorldPos.z * ds * 0.72 - sShift * 0.5));
+      sobelBump += vec3(gY.x, 0.0, gY.y) * triW.y;
+    }
+    if (triW.z > 0.08) {
+      vec2 gZ = sampleArchSobel(vec2(vWorldPos.x * ds * 0.56 - sShift, vWorldPos.y * ds * 1.24 + sUndul));
+      if (closeFade > 0.02) {
+        vec2 gZ2 = sampleArchSobel(vec2(vWorldPos.x * 0.115 * 0.56 - sShift, vWorldPos.y * 0.115 * 1.24 + sUndul * 0.5));
+        gZ = mix(gZ, gZ * 0.62 + gZ2 * 0.55, closeFade);
+      }
+      sobelBump += vec3(gZ.x, gZ.y, 0.0) * triW.z;
+    }
+    sobelBump -= Ngeo * dot(sobelBump, Ngeo);
+  }
+  vec3 rockMicro = vec3(
+    (microGrain - 0.5) * 0.24 * closeFade,
+    sGrad * detailFade,
+    (aNoise(vWorldPos.zy * 1.55) - 0.5) * 0.24 * closeFade
+  );
+  vec3 N = normalize(Ngeo + rockMicro + sobelBump * (2.55 * detailFade * uHasSandstoneTex));
+
   float NdotL = max(dot(N, L), 0.0);
   float rawShadow = computeArchCanyonShadow(vWorldPos, L, vDist);
-  float sunVis = mix(0.03, 1.0, rawShadow);
-  float underAO = smoothstep(-0.75, 0.55, N.y);
-  float canyonAO = mix(0.42, 1.0, smoothstep(6.0, 175.0, vWorldPos.y));
-  float ao = canyonAO * (0.58 + 0.42 * underAO);
+  float sunVis = mix(0.025, 1.0, rawShadow);
+  float underAO = smoothstep(-0.78, 0.55, N.y);
+  float canyonAO = mix(0.42, 1.0, smoothstep(4.0, 185.0, vWorldPos.y));
+  float microAO = mix(1.0, 0.74 + 0.32 * smoothstep(0.12, 0.68, texLum), uHasSandstoneTex * detailFade);
+  // Subtle grounded sand-contact AO band right where boulders & piers emerge from the desert floor
+  float baseContactAO = mix(0.68, 1.0, smoothstep(0.0, 3.8, hAboveFloor));
+  float ao = clamp(canyonAO * (0.52 + 0.48 * underAO) * (1.0 - fineCrevice * 0.42 - vertCrack * 0.34 * detailFade) * microAO * baseContactAO, 0.18, 1.0);
 
-  vec3 sunColor = mix(vec3(3.45, 1.66, 0.62), vec3(2.25, 1.85, 1.42), uAltitude);
-  vec3 skyShadow = mix(vec3(0.16, 0.24, 0.58), vec3(0.08, 0.16, 0.38), uAltitude);
-  vec3 plumFill = mix(vec3(0.18, 0.11, 0.30), vec3(0.05, 0.06, 0.15), uAltitude);
-  vec3 skyFill = mix(plumFill, skyShadow, clamp(N.y * 0.65 + 0.35, 0.0, 1.0));
-  float wallBounceDir = max(dot(N, normalize(vec3(-L.x, 0.16, -L.z))), 0.0);
-  vec3 warmBounce = vec3(0.32, 0.10, 0.045) * wallBounceDir * 0.65;
+  vec3 sunColor = mix(uSunCol, vec3(2.25, 1.85, 1.42), uAltitude);
+  vec3 skyShadow = mix(vec3(0.15, 0.22, 0.58), vec3(0.08, 0.16, 0.38), uAltitude);
+  vec3 plumFill = mix(vec3(0.20, 0.11, 0.36), vec3(0.05, 0.06, 0.16), uAltitude);
+  vec3 skyFill = mix(plumFill, skyShadow, clamp(N.y * 0.62 + 0.38, 0.0, 1.0));
+  float wallBounceDir = max(dot(N, normalize(vec3(-L.x, 0.18, -L.z))), 0.0);
+  vec3 warmBounce = mix(vec3(0.36, 0.115, 0.048), vec3(0.11, 0.075, 0.12), s2 * 0.68) * wallBounceDir * 0.72;
 
-  float fresnel = pow(max(1.0 - max(dot(N, V), 0.0), 0.0001), 3.2);
-  float rim = fresnel * smoothstep(-0.1, 0.85, dot(-V, L)) * (0.30 + 0.50 * NdotL) * sunVis;
-  vec3 shadowSkySheen = mix(vec3(0.13, 0.11, 0.28), vec3(0.16, 0.27, 0.58), clamp(N.y * 0.6 + 0.4, 0.0, 1.0))
-    * (0.12 + 0.38 * fresnel) * (1.0 - sunVis * 0.78) * (0.45 + 0.55 * ao) * (1.0 - uAltitude * 0.75);
+  // Matte Navajo sandstone finish (minimal dry mineral rim — zero glossy sheen!)
+  float fresnel = pow(max(1.0 - max(dot(N, V), 0.0), 0.0001), 3.4);
+  float rim = fresnel * smoothstep(-0.1, 0.85, dot(-V, L)) * (0.18 + 0.32 * NdotL) * sunVis;
+  vec3 shadowSkySheen = mix(vec3(0.15, 0.11, 0.34), vec3(0.18, 0.28, 0.62), clamp(N.y * 0.6 + 0.4, 0.0, 1.0))
+    * (0.10 + 0.30 * fresnel) * (1.0 - sunVis * 0.76) * (0.45 + 0.55 * ao) * (1.0 - uAltitude * 0.75);
 
-  vec3 color = albedo * (sunColor * NdotL * sunVis + skyFill * (0.50 + 0.50 * max(N.y, 0.0)) * ao + warmBounce * ao)
+  vec3 color = albedo * (sunColor * NdotL * sunVis + skyFill * (0.52 + 0.48 * max(N.y, 0.0)) * ao + warmBounce * ao)
     + shadowSkySheen
-    + sunColor * rim * 0.55;
+    + sunColor * rim * 0.42;
 
-  // Match exact valley mist & atmospheric aerial perspective of terrain
   float sunScatter = pow(max(dot(-V, L), 0.0001), 4.5);
   float sunWide = pow(max(dot(-V, L), 0.0001), 1.6);
-  float valleyBand = exp(-max(0.0, vWorldPos.y - 10.0) * 0.011) * (1.0 - uAltitude * 0.88);
-  float valleyDist = 1.0 - exp(-vDist * 0.00075);
-  vec3 valleyMistCol = mix(vec3(0.24, 0.20, 0.36), vec3(1.58, 0.80, 0.34), 0.32 + 0.68 * sunWide)
-    + vec3(1.90, 1.08, 0.44) * sunScatter * 0.60;
-  color = mix(color, valleyMistCol, clamp(valleyBand * valleyDist * 0.58, 0.0, 0.60));
+  float valleyBand = exp(-max(0.0, vWorldPos.y - 10.0) * 0.0115) * (1.0 - uAltitude * 0.88);
+  float valleyDist = 1.0 - exp(-vDist * 0.00082);
+  vec3 valleyMistCol = mix(uHazeAnti * 1.05, uHazeSolar, 0.30 + 0.70 * sunWide)
+    + uHazeSolar * sunScatter * 0.62;
+  color = mix(color, valleyMistCol, clamp(valleyBand * valleyDist * 0.56, 0.0, 0.58));
 
-  vec3 antiSunHaze = vec3(0.22, 0.24, 0.46);
-  vec3 solarHaze = vec3(1.52, 0.80, 0.34);
-  vec3 fogColor = mix(mix(antiSunHaze, solarHaze, clamp(sunWide * 0.60 + sunScatter * 0.60, 0.0, 1.0)),
-    mix(vec3(0.10, 0.26, 0.62), vec3(0.68, 0.44, 0.26), sunScatter * 0.6), uAltitude);
-  float fogDensity = mix(0.000145, 0.000046, uAltitude);
+  vec3 fogColor = mix(
+    mix(uHazeAnti, uHazeSolar, clamp(sunWide * 0.58 + sunScatter * 0.58, 0.0, 1.0)),
+    mix(vec3(0.10, 0.26, 0.62), vec3(0.68, 0.44, 0.26), sunScatter * 0.6),
+    uAltitude
+  );
+  float fogDensity = mix(0.000155, 0.000046, uAltitude);
   float fogAmt = clamp(1.0 - exp(-vDist * fogDensity), 0.0, 0.94);
   color = mix(color, fogColor, fogAmt);
 
-  gl_FragColor = vec4(max(color, vec3(0.0)), 1.0);
+  gl_FragColor = vec4(clamp(max(color, vec3(0.0)), vec3(0.0), vec3(22.0)), 1.0);
 }
 `;
 
-// --- Procedural Cliff Beacon Monoliths + Vertical Golden Thermal Flares ---
+// --- Vertical Golden Thermal Slipstream Flare Shader ---
 
 const FLARE_VERT = /* glsl */ `
 varying vec2 vUv;
@@ -1024,126 +1454,433 @@ float noise(vec2 p) {
 
 void main() {
   vec3 V = normalize(uCameraPos - vWorldPos);
-  // Soft cylindrical beam edge falloff (Metal NaN-safe pow)
-  float edge = pow(max(abs(dot(normalize(vNormal), V)), 0.0001), 1.35);
-  // Rising turbulent desert dust / thermal convection streaks
+  float edge = pow(max(abs(dot(normalize(vNormal), V)), 0.0001), 1.45);
   float n1 = noise(vec2(vUv.x * 8.0, vUv.y * 5.0 - uTime * 1.4));
   float n2 = noise(vec2(vUv.x * 16.0 + 3.0, vUv.y * 12.0 - uTime * 2.8));
-  float wisps = 0.45 + 0.55 * (n1 * 0.65 + n2 * 0.35);
+  float wisps = 0.42 + 0.58 * (n1 * 0.65 + n2 * 0.35);
 
-  float verticalFade = smoothstep(0.0, 0.08, vUv.y) * pow(max(1.0 - vUv.y, 0.0001), 1.65);
-  float distFade = smoothstep(18.0, 75.0, length(uCameraPos - vWorldPos));
+  float verticalFade = smoothstep(0.0, 0.10, vUv.y) * pow(max(1.0 - vUv.y, 0.0001), 1.8);
+  float distFade = smoothstep(20.0, 85.0, length(uCameraPos - vWorldPos));
 
   vec3 baseCol = mix(uColor, vec3(0.45, 2.2, 2.6), uCleared);
-  float intensity = edge * wisps * verticalFade * (0.35 + 0.65 * distFade);
-  gl_FragColor = vec4(baseCol * intensity * 1.65, intensity * 0.85);
+  float intensity = edge * wisps * verticalFade * (0.28 + 0.72 * distFade);
+  gl_FragColor = vec4(clamp(baseCol * intensity * 1.45, vec3(0.0), vec3(8.0)), clamp(intensity * 0.72, 0.0, 0.85));
 }
 `;
 
 /**
- * Creates a sleek beveled basalt-titanium monolith pylon with a deep 36m bedrock foundation skirt
- * so its base NEVER floats even on steep canyon cliff slopes.
+ * Builds shared geometries for a weathered riveted aerospace Open-Lattice Telemetry Tower
+ * (Edwards AFB / Top-Gun Mach test-range gantry — replaces plain 6-sided obelisk wedges!).
  */
-function createMonolithGeometry() {
-  const shape = new THREE.Shape();
-  shape.moveTo(-3.4, -36);
-  shape.lineTo(3.4, -36);
-  shape.lineTo(3.1, 0);
-  shape.lineTo(1.9, 48);
-  shape.lineTo(0.0, 56);
-  shape.lineTo(-1.9, 48);
-  shape.lineTo(-3.1, 0);
-  shape.closePath();
+function createTelemetryTowerParts() {
+  const parts = {
+    legGeo: null,
+    ringGeos: [],
+    braceGeo: null,
+    mastGeo: null,
+    collarGeo: null,
+    finGeo: null,
+    lampGeo: null,
+    strobeGeo: null,
+  };
 
-  const geo = new THREE.ExtrudeGeometry(shape, {
-    depth: 3.4,
+  // Corner steel girder strut (tilted along tower taper in builder)
+  parts.legGeo = new THREE.BoxGeometry(0.48, 56.0, 0.48);
+  parts.braceGeo = new THREE.BoxGeometry(0.24, 1.0, 0.24);
+  parts.mastGeo = new THREE.CylinderGeometry(0.55, 1.15, 58.0, 10);
+  parts.mastGeo.translate(0, 18.0, 0);
+
+  // Heavy anchored steel-and-concrete octagonal foundation collar + deep bedrock footing (-46m)
+  parts.collarGeo = new THREE.CylinderGeometry(4.8, 9.6, 48.0, 8);
+  parts.collarGeo.translate(0, -21.5, 0);
+
+  // Upper canted telemetry wing fins / radar blades
+  const finShape = new THREE.Shape();
+  finShape.moveTo(0, 0);
+  finShape.lineTo(3.4, 2.2);
+  finShape.lineTo(3.4, 6.8);
+  finShape.lineTo(0.4, 9.4);
+  finShape.lineTo(0, 9.4);
+  finShape.closePath();
+  parts.finGeo = new THREE.ExtrudeGeometry(finShape, {
+    depth: 0.32,
     bevelEnabled: true,
-    bevelThickness: 0.7,
-    bevelSize: 0.65,
-    bevelSegments: 2,
+    bevelThickness: 0.08,
+    bevelSize: 0.08,
+    bevelSegments: 1,
   });
-  geo.translate(0, 0, -1.7);
+  parts.finGeo.translate(0, 0, -0.16);
+
+  // Horizontal ring bay frames at 6 elevations
+  const bayHeights = [2.5, 10.0, 18.0, 26.0, 34.0, 42.0];
+  for (const by of bayHeights) {
+    const t = clamp(by / 44.0, 0, 1);
+    const half = mix(3.4, 1.45, t);
+    const ringGeo = new THREE.TorusGeometry(half * 1.28, 0.24, 6, 4);
+    ringGeo.rotateX(Math.PI / 2);
+    ringGeo.rotateY(Math.PI / 4);
+    ringGeo.translate(0, by, 0);
+    parts.ringGeos.push(ringGeo);
+  }
+
+  // Twin recessed vertical warm-amber flight-corridor beacon light strips
+  parts.lampGeo = new THREE.BoxGeometry(0.42, 16.0, 0.42);
+  parts.strobeGeo = new THREE.SphereGeometry(0.68, 10, 10);
+  return parts;
+}
+
+function buildTelemetryTowerInstance(parts, steelMat, darkSteelMat, plinthMat, lampMat, strobeMat) {
+  const tower = new THREE.Group();
+
+  // Grounded octagonal foundation footing embedded deeply into canyon rock
+  const collar = new THREE.Mesh(parts.collarGeo, plinthMat);
+  tower.add(collar);
+
+  // Central riveted titanium telemetry conduit spine
+  const mast = new THREE.Mesh(parts.mastGeo, darkSteelMat);
+  tower.add(mast);
+
+  // 4 tapered corner steel I-beam legs + diagonal X-brace struts between bays
+  const legAngles = [Math.PI * 0.25, Math.PI * 0.75, Math.PI * 1.25, Math.PI * 1.75];
+  const baseR = 4.0;
+  const topR = 1.65;
+  const yBot = -10.0;
+  const yTop = 44.5;
+  const legLen = Math.hypot(baseR - topR, yTop - yBot);
+
+  for (const ang of legAngles) {
+    const leg = new THREE.Mesh(parts.legGeo, steelMat);
+    const midR = (baseR + topR) * 0.5;
+    leg.position.set(Math.cos(ang) * midR, (yBot + yTop) * 0.5, Math.sin(ang) * midR);
+    leg.scale.y = legLen / 56.0;
+    leg.lookAt(Math.cos(ang) * topR, yTop, Math.sin(ang) * topR);
+    leg.rotateX(Math.PI / 2);
+    tower.add(leg);
+  }
+
+  // Horizontal steel truss collar rings
+  for (const rGeo of parts.ringGeos) {
+    tower.add(new THREE.Mesh(rGeo, steelMat));
+  }
+
+  // Diagonal X-bracing on 4 tower faces across 3 primary mid bays
+  const bays = [[2.5, 10.0], [10.0, 18.0], [18.0, 26.0], [26.0, 34.0]];
+  const pA = new THREE.Vector3();
+  const pB = new THREE.Vector3();
+  const mid = new THREE.Vector3();
+  const upAxis = new THREE.Vector3(0, 1, 0);
+  const dir = new THREE.Vector3();
+  for (const [y0, y1] of bays) {
+    const r0 = mix(baseR, topR, clamp((y0 - yBot) / (yTop - yBot), 0, 1));
+    const r1 = mix(baseR, topR, clamp((y1 - yBot) / (yTop - yBot), 0, 1));
+    for (let s = 0; s < 4; s++) {
+      const a0 = legAngles[s];
+      const a1 = legAngles[(s + 1) % 4];
+      pA.set(Math.cos(a0) * r0, y0, Math.sin(a0) * r0);
+      pB.set(Math.cos(a1) * r1, y1, Math.sin(a1) * r1);
+      mid.addVectors(pA, pB).multiplyScalar(0.5);
+      dir.subVectors(pB, pA);
+      const len = dir.length();
+      const strut = new THREE.Mesh(parts.braceGeo, darkSteelMat);
+      strut.position.copy(mid);
+      strut.scale.y = len;
+      strut.quaternion.setFromUnitVectors(upAxis, dir.normalize());
+      tower.add(strut);
+    }
+  }
+
+  // Upper canted aerospace telemetry radar blades
+  const finL = new THREE.Mesh(parts.finGeo, steelMat);
+  finL.position.set(1.2, 34.0, 0);
+  tower.add(finL);
+  const finR = new THREE.Mesh(parts.finGeo, steelMat);
+  finR.position.set(-1.2, 34.0, 0);
+  finR.rotation.y = Math.PI;
+  tower.add(finR);
+
+  // Twin vertical warm-amber approach guide light bars + crown aviation strobe
+  const lampA = new THREE.Mesh(parts.lampGeo, lampMat);
+  lampA.position.set(0, 24.0, 2.35);
+  tower.add(lampA);
+  const lampB = new THREE.Mesh(parts.lampGeo, lampMat);
+  lampB.position.set(0, 24.0, -2.35);
+  tower.add(lampB);
+
+  const strobe = new THREE.Mesh(parts.strobeGeo, strobeMat);
+  strobe.position.set(0, 47.6, 0);
+  strobe.userData.skipWireframe = true;
+  tower.add(strobe);
+
+  return tower;
+}
+
+/**
+ * Sculpts angular, sharp-edged, flat-cleavage fractured Navajo sandstone boulders & fallen slabs
+ * using exact convex half-space geological cleavage planes (L^16 inverse-radius smooth-max ->
+ * dead-flat planar fracture faces with crisp 4% beveled sandstone edges, ZERO waist pinch or crumpled blobs!)
+ * plus a deep buried bedrock anchor skirt so half-buried boulders never gap above sand.
+ */
+function createJaggedSandstoneRockGeo(seed = 1, archetype = 0) {
+  const geo = new THREE.IcosahedronGeometry(1.0, 3);
+  const pos = geo.attributes.position;
+  const rng = (s) => fract(Math.sin(s * 127.1 + seed * 311.7 + archetype * 73.9) * 43758.5453);
+
+  // Build 10 deterministic geological cleavage planes: flat/tilted bedding cap + stepped shoulder + 7 fracture faces
+  const planes = [];
+  const addPlane = (nx, ny, nz, d) => {
+    const len = Math.hypot(nx, ny, nz) || 1.0;
+    planes.push([nx / len, ny / len, nz / len, d]);
+  };
+
+  // 1. Flat horizontal/gently-tilted sedimentary bedding caprock top plane
+  const capTiltX = (rng(1.1) - 0.5) * 0.16;
+  const capTiltZ = (rng(2.3) - 0.5) * 0.16;
+  const capHeight = archetype === 0 ? 0.58 : archetype === 1 ? 0.78 : 0.68;
+  addPlane(capTiltX, 1.0, capTiltZ, capHeight);
+
+  // 2. Stepped secondary split-bedding shelf slicing one upper shoulder at a sharp geological fracture angle
+  const stepAng = rng(3.7) * Math.PI * 2.0;
+  addPlane(Math.cos(stepAng) * 0.58, 0.82, Math.sin(stepAng) * 0.58, capHeight * 1.12);
+
+  // 3. Secondary upper bevel plane opposite the stepped shelf
+  const bevAng = stepAng + 2.1 + rng(4.9) * 1.4;
+  addPlane(Math.cos(bevAng) * 0.72, 0.68, Math.sin(bevAng) * 0.72, 0.86);
+
+  // 4. 6 irregular vertical/outward-battered planar fracture faces (wide stable base, ZERO pinched waist!)
+  const sideCount = archetype === 2 ? 5 : 6;
+  let angCursor = rng(6.1) * Math.PI * 2.0;
+  for (let k = 0; k < sideCount; k++) {
+    angCursor += (Math.PI * 2.0) / sideCount + (rng(10.0 + k * 3.7) - 0.5) * 0.34;
+    // Slight upward normal component (+0.12..0.28) ensures stable pyramidal outward flare toward buried sand base!
+    const batter = 0.12 + rng(20.0 + k * 5.1) * 0.18;
+    const dist = 0.76 + rng(30.0 + k * 7.3) * 0.24;
+    addPlane(Math.cos(angCursor), batter, Math.sin(angCursor), dist);
+  }
+
+  // 5. Flat bottom limit plane (keeps lower half solid before underground anchor skirt extrusion)
+  addPlane(0.0, -1.0, 0.0, 0.92);
+
+  const scaleX = archetype === 0 ? 1.32 : archetype === 1 ? 1.10 : 1.24;
+  const scaleY = archetype === 0 ? 0.82 : archetype === 1 ? 1.02 : 0.90;
+  const scaleZ = archetype === 0 ? 1.02 : archetype === 1 ? 0.96 : 0.90;
+  const pExp = 16.0;
+
+  for (let i = 0; i < pos.count; i++) {
+    const ux = pos.getX(i);
+    const uy = pos.getY(i);
+    const uz = pos.getZ(i);
+
+    let sumP = 0.0;
+    for (let j = 0; j < planes.length; j++) {
+      const pl = planes[j];
+      const dot = ux * pl[0] + uy * pl[1] + uz * pl[2];
+      if (dot > 0.0) {
+        const a = dot / pl[3];
+        sumP += Math.pow(a, pExp);
+      }
+    }
+    const rho = Math.max(0.25, Math.pow(Math.max(sumP, 1e-12), 1.0 / pExp));
+    let r = 1.0 / rho;
+
+    // Subtle crisp natural sandstone micro-chipping along fracture faces (keeps faces genuinely flat & angular!)
+    const chip = (vnoise2(ux * 3.2 + seed * 7.1, uz * 3.2 - uy * 2.6 + seed * 3.3) - 0.5) * 0.045;
+    r *= 1.0 + chip;
+
+    let x = ux * r * scaleX;
+    let y = uy * r * scaleY;
+    let z = uz * r * scaleZ;
+
+    // Extend bottom cleanly downward into buried bedrock skirt so half-buried slabs NEVER gap on sloped talus!
+    if (uy < -0.32) {
+      const skirtT = clamp((-uy - 0.32) / 0.68, 0.0, 1.0);
+      y -= skirtT * skirtT * 1.45;
+      x *= 1.0 + skirtT * 0.16;
+      z *= 1.0 + skirtT * 0.16;
+    }
+    pos.setXYZ(i, x, y, z);
+  }
+  geo.computeVertexNormals();
   return geo;
 }
 
 /**
- * Creates a grand Rainbow-Bridge style natural Navajo sandstone cathedral arch whose visible
- * semicircular vault curves gracefully down into massive flared rock piers buried deep inside
- * BOTH canyon cliff bases (100% anchored, zero floating ends!).
+ * Monumental Tapered Rainbow-Bridge / Corona-Arch Natural Navajo Sandstone Bridge:
+ * Sweeps from massive wide stepped canyon-wall buttress haunches (~38m thick plunging -38m underground)
+ * tapering dramatically (3.8:1) to a SLIM, FLAT-BEDDED horizontal sandstone lintel crown (~9.2m high x 14.5m deep)
+ * with flat stratified horizontal bedding on BOTH top caprock and vaulted flat soffit underside!
  */
-function createCanyonArchMesh(z, material) {
+function createCanyonArchMesh(z, material, talusGeos) {
   const c = getCanyonCenter(z);
   const floorY = getTerrainHeight(c.x, z);
-  const crownY = floorY + 124;
-  // Plant tall vertical sandstone piers right along the inner canyon floor-to-cliff transition (~0.52*halfWidth)
-  // so BOTH sculpted columns visibly stand all the way down into the canyon bedrock (zero floating eyebrow!)
-  const pierHalf = c.halfWidth * 0.52;
+  const crownY = floorY + 152;
 
   const yaw = Math.atan2(c.dxdz, 1.0);
   const perpX = Math.cos(yaw);
   const perpZ = -Math.sin(yaw);
+  const fwdX = -Math.sin(yaw);
+  const fwdZ = -Math.cos(yaw);
 
-  const pts = [];
-  const samples = 28;
-  for (let i = 0; i <= samples; i++) {
-    const t = i / samples; // 0 .. 1
-    let lateral, py;
-    // Bottom 25% on each end = tall vertical sandstone piers descending straight into the canyon floor talus!
-    // Middle 50% = sweeping semicircular natural sandstone vault soaring cleanly overhead!
-    if (t < 0.25) {
-      const u = t / 0.25; // 0 (bedrock) -> 1 (springing line)
-      lateral = -pierHalf * (1.16 - 0.16 * u);
-      py = mix(floorY - 22, floorY + 62, u);
-    } else if (t > 0.75) {
-      const u = (1.0 - t) / 0.25; // 0 (bedrock) -> 1 (springing line)
-      lateral = pierHalf * (1.16 - 0.16 * u);
-      py = mix(floorY - 22, floorY + 62, u);
-    } else {
-      const u = (t - 0.25) / 0.5; // 0 (left spring) -> 1 (right spring)
-      const theta = Math.PI * (1.0 - u); // PI -> 0
-      lateral = Math.cos(theta) * pierHalf;
-      py = floorY + 62 + Math.sin(theta) * (crownY - (floorY + 62));
+  const archGroup = new THREE.Group();
+  // Anchor piers firmly inside BOTH flanking canyon walls -> ZERO sky sliver & ZERO protruding ear-fin!
+  const footLat = c.halfWidth * 0.72;
+  const seed = Math.abs(z * 0.013);
+
+  // Crisp architectural flat-bedded sandstone beam cross-section:
+  // Flat eroded mesa caprock top + stepped horizontal side ledges + FLAT vaulted sedimentary soffit underside!
+  // [pN (+outward/top / -inner soffit), pF (+fwd / -aft)]
+  const slabProfile = [
+    [ 0.96,  0.00], // flat eroded caprock top center
+    [ 0.96,  0.48], // flat top caprock front
+    [ 0.92,  0.80], // crisp caprock cornice lip
+    [ 0.62,  0.93], // upper horizontal bedding step
+    [ 0.24,  1.00], // upper vertical sandstone face
+    [-0.08,  0.94], // mid sedimentary recessed seam
+    [-0.46,  0.98], // lower vertical sandstone slab
+    [-0.84,  0.74], // crisp soffit-front bedding corner
+    [-0.88,  0.38], // flat horizontal vaulted soffit front
+    [-0.88,  0.00], // flat horizontal vaulted soffit center
+    [-0.88, -0.38], // flat horizontal vaulted soffit aft
+    [-0.84, -0.74], // crisp soffit-aft bedding corner
+    [-0.46, -0.98], // lower aft vertical sandstone slab
+    [-0.08, -0.94], // mid aft sedimentary recessed seam
+    [ 0.24, -1.00], // upper aft vertical sandstone face
+    [ 0.62, -0.93], // upper aft horizontal bedding step
+    [ 0.92, -0.80], // crisp aft caprock cornice lip
+    [ 0.96, -0.48], // flat top caprock aft
+  ];
+  const segs = slabProfile.length;
+  const rings = 84;
+  const positions = [];
+  const indices = [];
+
+  // Exact dual-curve Rainbow Bridge / Corona Arch profile:
+  // Broad flat-topped outer caprock (sinA^0.44) + high vaulted inner soffit (sinA^0.78) ->
+  // AUTOMATIC 4:1 organic taper from slim 11.5m flat-bedded crown to massive 42m buttressed haunches
+  // with ZERO artificial step-corners or square wing-shelves!
+  const evalCurves = (u) => {
+    const a = Math.PI * (1.0 - u);
+    const sA = Math.max(0.0, Math.sin(a));
+    const cA = Math.cos(a);
+    const lat = cA * footLat;
+    const baseBot = floorY - 40.0;
+    const yTop = baseBot + Math.pow(sA, 0.44) * (crownY - baseBot);
+    const yBot = baseBot + Math.pow(sA, 0.78) * (crownY - 11.5 - baseBot);
+    return { sA, cA, lat, yTop, yBot, yMid: 0.5 * (yTop + yBot), halfH: Math.max(5.5, 0.5 * (yTop - yBot)) };
+  };
+
+  for (let i = 0; i <= rings; i++) {
+    const t = i / rings;
+    const cur = evalCurves(t);
+    const nxt = evalCurves(Math.min(1.0, t + 0.004));
+    const prv = evalCurves(Math.max(0.0, t - 0.004));
+
+    let tangLat = nxt.lat - prv.lat;
+    let tangY = nxt.yMid - prv.yMid;
+    const tLen = Math.hypot(tangLat, tangY) || 1.0;
+    tangLat /= tLen;
+    tangY /= tLen;
+
+    const normLat = -tangY;
+    const normY = tangLat;
+
+    const legT = 1.0 - cur.sA;
+    const footFlare = Math.pow(legT, 1.48);
+    // Natural thickness from dual-curve difference + solid buttress flare near canyon wall springings
+    const thickN = cur.halfH + footFlare * 12.5;
+    const thickF = 13.5 + footFlare * 26.0;
+
+    // Gentle lower-haunch buttress flare (no mid-height horizontal fin/ear!) embedding piers seamlessly into canyon walls
+    const wallWeld = Math.pow(legT, 2.35) * 34.0;
+
+    const cx = c.x + perpX * cur.lat;
+    const cz = z + perpZ * cur.lat;
+
+    for (let s = 0; s <= segs; s++) {
+      const [pN, pF] = slabProfile[s % segs];
+      const outMask = pN > 0.0 ? Math.pow(pN, 1.35) : 0.0;
+      const localN = pN * thickN + outMask * wallWeld;
+      const localF = pF * thickF;
+
+      let vx = cx + perpX * (normLat * localN) + fwdX * localF;
+      let vy = cur.yMid + normY * (pN * thickN);
+      let vz = cz + perpZ * (normLat * localN) + fwdZ * localF;
+
+      // Gently tuck outer buttress top strictly if it ever pokes high above the outer canyon rim (ZERO sharp 90° flat shelf!)
+      if (outMask > 0.15 && legT > 0.34) {
+        const wallY = getTerrainHeight(vx, vz);
+        if (vy > wallY + 14.0) {
+          const tuck = Math.pow(outMask, 1.6) * smoothstep(0.34, 0.88, legT);
+          vy = mix(vy, wallY + 14.0, tuck);
+        }
+      }
+
+      // Crisp horizontal sedimentary bedding shelves + restrained angular rock carving (ZERO blobby tube!)
+      const crownCalm = 0.32 + 0.68 * legT;
+      const c1 = (vnoise2(vx * 0.052, vz * 0.052 + vy * 0.062) - 0.5) * 1.95 * crownCalm;
+      const c2 = (vnoise2(vx * 0.14 + seed, vz * 0.14 - vy * 0.10) - 0.5) * 1.10 * crownCalm;
+      const strata = (Math.sin(vy * 0.34) * 1.35 + Math.sin(vy * 0.78) * 0.42) * (0.40 + 0.60 * legT);
+      vx += c1 * 0.46 + c2 * 0.26 + perpX * (strata * 0.44);
+      vy += c1 * 0.12 + c2 * 0.08; // keep horizontal caprock & soffit bedding cleanly level!
+      vz += c1 * 0.46 + c2 * 0.26 + perpZ * (strata * 0.44);
+
+      positions.push(vx, vy, vz);
     }
-    const px = c.x + perpX * lateral;
-    const pz = z + perpZ * lateral;
-    pts.push(new THREE.Vector3(px, py, pz));
   }
 
-  const curve = new THREE.CatmullRomCurve3(pts);
-  const tubeGeo = new THREE.TubeGeometry(curve, 64, 10.5, 14, false);
-  const pos = tubeGeo.attributes.position;
-  for (let i = 0; i < pos.count; i++) {
-    const vx = pos.getX(i);
-    const vy = pos.getY(i);
-    const vz = pos.getZ(i);
-    const dx = vx - c.x;
-    const dz = vz - z;
-    const signedLat = dx * perpX + dz * perpZ;
-    const lowT = 1.0 - clamp((vy - floorY) / (crownY - floorY), 0.0, 1.0);
-
-    // Massive terraced buttresses at the base flaring outward ONLY into the lower cliffs,
-    // slim graceful eroded natural bridge across the soaring crown!
-    const crag1 = (vnoise2(vx * 0.046, vz * 0.046 + vy * 0.055) - 0.5) * 8.2;
-    const crag2 = (vnoise2(vx * 0.115 + 7.1, vz * 0.115 - vy * 0.08) - 0.5) * 3.4;
-    const strata = Math.sin(vy * 0.34) * 2.4 + Math.sin(vy * 0.78) * 0.85;
-
-    const baseFlare = lowT * lowT * 1.45;
-    const alongN = dx * -perpZ + dz * perpX;
-    const extraDepth = alongN * baseFlare;
-    const outwardSide = Math.max(0.0, Math.abs(signedLat) - pierHalf * 0.92);
-    const wallMerge = Math.sign(signedLat) * (baseFlare * 14.0 + outwardSide * 0.65);
-
-    pos.setXYZ(
-      i,
-      vx + (-perpZ) * extraDepth + perpX * wallMerge + crag1 * 0.28 + crag2 * 0.18,
-      vy + crag1 * 0.28 + strata + crag2 * 0.18,
-      vz + perpX * extraDepth + perpZ * wallMerge + crag1 * 0.30 + crag2 * 0.18
-    );
+  const stride = segs + 1;
+  for (let i = 0; i < rings; i++) {
+    for (let s = 0; s < segs; s++) {
+      const a = i * stride + s;
+      const b = a + 1;
+      const cIdx = (i + 1) * stride + s;
+      const d = cIdx + 1;
+      indices.push(a, cIdx, b);
+      indices.push(b, cIdx, d);
+    }
   }
-  tubeGeo.computeVertexNormals();
-  const mesh = new THREE.Mesh(tubeGeo, material);
-  mesh.frustumCulled = true;
-  return mesh;
+
+  const archGeo = new THREE.BufferGeometry();
+  archGeo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  archGeo.setIndex(indices);
+  archGeo.computeVertexNormals();
+
+  const archMesh = new THREE.Mesh(archGeo, material);
+  archMesh.frustumCulled = true;
+  archGroup.add(archMesh);
+
+  // Angular half-buried flat-cleavage Navajo sandstone talus slabs around BOTH arch haunch piers!
+  if (talusGeos && talusGeos.length >= 2) {
+    for (const side of [-1, 1]) {
+      const bx = c.x + perpX * (side * (footLat - 4.0));
+      const bz = z + perpZ * (side * (footLat - 4.0));
+      const talusOffsets = [
+        { lat: -14.0, fwd:  19.0, sx: 11.8, sy: 7.4, sz: 10.8, k: 0 },
+        { lat: -13.0, fwd: -19.0, sx: 11.2, sy: 7.0, sz: 11.2, k: 1 },
+        { lat: -21.0, fwd:   6.5, sx:  8.6, sy: 5.2, sz:  8.4, k: 2 % talusGeos.length },
+        { lat: -19.5, fwd:  -8.5, sx:  7.8, sy: 4.8, sz:  7.6, k: 0 },
+        { lat:  -6.0, fwd:  27.0, sx:  9.4, sy: 5.8, sz:  9.0, k: 1 },
+        { lat:  -6.0, fwd: -27.0, sx:  9.0, sy: 5.4, sz:  9.2, k: 2 % talusGeos.length },
+      ];
+      for (let tIdx = 0; tIdx < talusOffsets.length; tIdx++) {
+        const to = talusOffsets[tIdx];
+        const rx = bx + perpX * (side * to.lat) + fwdX * to.fwd;
+        const rz = bz + perpZ * (side * to.lat) + fwdZ * to.fwd;
+        const ry = Math.min(
+          getTerrainHeight(rx, rz),
+          getTerrainHeight(rx - 6, rz),
+          getTerrainHeight(rx + 6, rz)
+        );
+        const rock = new THREE.Mesh(talusGeos[to.k], material);
+        // Half-buried 42% deep into wind-drifted sand around the buttress toe!
+        rock.position.set(rx, ry - to.sy * 0.42, rz);
+        rock.scale.set(to.sx, to.sy, to.sz);
+        rock.rotation.set(0.03, (seed + tIdx * 1.9) * side, -0.04 * side);
+        archGroup.add(rock);
+      }
+    }
+  }
+
+  return archGroup;
 }
 
 function makeFallbackTex(r, g, b) {
@@ -1155,55 +1892,6 @@ function makeFallbackTex(r, g, b) {
   return tex;
 }
 
-function buildSobelNormalTexture(img, strength = 2.4) {
-  const w = Math.min(512, img.naturalWidth || img.width || 512);
-  const h = Math.min(512, img.naturalHeight || img.height || 512);
-  const canvas = document.createElement('canvas');
-  canvas.width = w;
-  canvas.height = h;
-  const ctx = canvas.getContext('2d');
-  ctx.drawImage(img, 0, 0, w, h);
-  const src = ctx.getImageData(0, 0, w, h).data;
-  const lum = new Float32Array(w * h);
-  for (let i = 0; i < w * h; i++) {
-    const o = i * 4;
-    lum[i] = (src[o] * 0.299 + src[o + 1] * 0.587 + src[o + 2] * 0.114) / 255.0;
-  }
-  const out = new Uint8Array(w * h * 4);
-  for (let y = 0; y < h; y++) {
-    const ym = (y - 1 + h) % h;
-    const yp = (y + 1) % h;
-    for (let x = 0; x < w; x++) {
-      const xm = (x - 1 + w) % w;
-      const xp = (x + 1) % w;
-      const gx =
-        (lum[ym * w + xm] + 2.0 * lum[y * w + xm] + lum[yp * w + xm]) -
-        (lum[ym * w + xp] + 2.0 * lum[y * w + xp] + lum[yp * w + xp]);
-      const gy =
-        (lum[ym * w + xm] + 2.0 * lum[ym * w + x] + lum[ym * w + xp]) -
-        (lum[yp * w + xm] + 2.0 * lum[yp * w + x] + lum[yp * w + xp]);
-      const nx = gx * strength;
-      const ny = gy * strength;
-      const nz = 1.0;
-      const inv = 1.0 / Math.sqrt(nx * nx + ny * ny + nz * nz);
-      const o = (y * w + x) * 4;
-      out[o + 0] = Math.round((nx * inv * 0.5 + 0.5) * 255);
-      out[o + 1] = Math.round((ny * inv * 0.5 + 0.5) * 255);
-      out[o + 2] = Math.round((nz * inv * 0.5 + 0.5) * 255);
-      out[o + 3] = 255;
-    }
-  }
-  const nTex = new THREE.DataTexture(out, w, h, THREE.RGBAFormat);
-  nTex.wrapS = THREE.RepeatWrapping;
-  nTex.wrapT = THREE.RepeatWrapping;
-  nTex.colorSpace = THREE.NoColorSpace;
-  nTex.generateMipmaps = true;
-  nTex.minFilter = THREE.LinearMipmapLinearFilter;
-  nTex.magFilter = THREE.LinearFilter;
-  nTex.needsUpdate = true;
-  return nTex;
-}
-
 export class CanyonTerrainSystem {
   constructor(scene, sunDir) {
     this.scene = scene;
@@ -1212,24 +1900,50 @@ export class CanyonTerrainSystem {
 
     this.sandstoneFallback = makeFallbackTex(154, 86, 52);
     this.sandstoneTex = null;
-    this.archColorTex = null;
-    this.archNormalTex = null;
 
     this.uniforms = {
       uSunDir: { value: sunDir.clone().normalize() },
       uCameraPos: { value: new THREE.Vector3() },
-      uAltitude: { value: 1.0 },
+      uAltitude: { value: 0.0 },
       uTime: { value: 0.0 },
       uSandstoneTex: { value: this.sandstoneFallback },
       uHasSandstoneTex: { value: 0.0 },
+      uSunCol: { value: new THREE.Color(3.55, 1.68, 0.62) },
+      uHazeSolar: { value: new THREE.Color(1.52, 0.78, 0.32) },
+      uHazeAnti: { value: new THREE.Color(0.22, 0.22, 0.44) },
     };
 
-    // 7 exact power-of-2 Losasso & Hoppe clipmap rings (20.5km x 20.5km):
-    // ZERO gaps, ZERO overlap/Z-fighting, ZERO T-junction cracks, ZERO vertex swimming!
-    const N = 80;
-    const holeMin = -20;
-    const holeMax = 21; // 41x41 coarse hole -> child ring (40x40 coarse) + exact 1-cell L-trim!
-    const ringCellSizes = [4.0, 8.0, 16.0, 32.0, 64.0, 128.0, 256.0];
+    // Wireframe sweep uniforms & dedicated scene for vertex-displaced 7-ring clipmap!
+    this.wireUniforms = {
+      uProgress: { value: 0.0 },
+      uResolution: { value: new THREE.Vector2(1920, 1080) },
+      uBackdrop: { value: new THREE.Color(0x060b13) },
+      uAccent: { value: new THREE.Color(0x72dcff) },
+      uSecondary: { value: new THREE.Color(0xffb352) },
+    };
+    this.wireSolidScene = new THREE.Scene();
+    this.wireLineScene = new THREE.Scene();
+    this.wireLaserScene = new THREE.Scene();
+    this.wireOrthoCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+    const laserQuadGeo = new THREE.PlaneGeometry(2, 2);
+    this.wireLaserMat = new THREE.ShaderMaterial({
+      uniforms: this.wireUniforms,
+      vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`,
+      fragmentShader: TERRAIN_WIRE_LASER_FRAG,
+      transparent: true,
+      blending: THREE.AdditiveBlending,
+      depthTest: false,
+      depthWrite: false,
+    });
+    this.wireLaserMesh = new THREE.Mesh(laserQuadGeo, this.wireLaserMat);
+    this.wireLaserScene.add(this.wireLaserMesh);
+
+    // 7 higher-density power-of-2 Losasso & Hoppe clipmap rings (17.9km x 17.9km):
+    // 2.5m inner cell resolution + watertight seam skirts -> ZERO white hairline cracks, ZERO T-junction gaps!
+    const N = 112;
+    const holeMin = -28;
+    const holeMax = 29;
+    const ringCellSizes = [2.5, 5.0, 10.0, 20.0, 40.0, 80.0, 160.0];
 
     const makeTerrainMat = (offsetVec, cellSize) =>
       new THREE.ShaderMaterial({
@@ -1242,74 +1956,156 @@ export class CanyonTerrainSystem {
         },
       });
 
+    const makeWireSolidMat = (offsetVec, cellSize) =>
+      new THREE.ShaderMaterial({
+        vertexShader: TERRAIN_VERT,
+        fragmentShader: TERRAIN_WIRE_SOLID_FRAG,
+        uniforms: {
+          uCameraPos: this.uniforms.uCameraPos,
+          uRingOffset: { value: offsetVec },
+          uCellSize: { value: cellSize },
+          ...this.wireUniforms,
+        },
+        depthTest: true,
+        depthWrite: true,
+        polygonOffset: true,
+        polygonOffsetFactor: 1,
+        polygonOffsetUnits: 1,
+      });
+
+    const makeWireLineMat = (offsetVec, cellSize) =>
+      new THREE.ShaderMaterial({
+        vertexShader: TERRAIN_VERT,
+        fragmentShader: TERRAIN_WIRE_LINE_FRAG,
+        uniforms: {
+          uCameraPos: this.uniforms.uCameraPos,
+          uRingOffset: { value: offsetVec },
+          uCellSize: { value: cellSize },
+          ...this.wireUniforms,
+        },
+        wireframe: true,
+        transparent: true,
+        blending: THREE.NormalBlending,
+        depthTest: true,
+        depthWrite: false,
+      });
+
+    this.wireMaterials = [];
+
+    const registerClipmapMesh = (litGeo, wireGeo, offsetVec, cellSize) => {
+      const mat = makeTerrainMat(offsetVec, cellSize);
+      const mesh = new THREE.Mesh(litGeo, mat);
+      mesh.frustumCulled = false;
+      mesh.userData.skipWireframe = true; // Rendered via our displaced clipmap wireframe pass!
+      this.group.add(mesh);
+
+      const wsMat = makeWireSolidMat(offsetVec, cellSize);
+      const wsMesh = new THREE.Mesh(litGeo, wsMat);
+      wsMesh.frustumCulled = false;
+      this.wireSolidScene.add(wsMesh);
+
+      const wlMat = makeWireLineMat(offsetVec, cellSize);
+      const wlMesh = new THREE.Mesh(wireGeo, wlMat);
+      wlMesh.frustumCulled = false;
+      this.wireLineScene.add(wlMesh);
+
+      this.wireMaterials.push(wsMat, wlMat);
+      return { mesh, wireGeo };
+    };
+
     this.rings = ringCellSizes.map((cellSize, idx) => {
       const isInner = idx === 0;
       const isOutermost = idx === ringCellSizes.length - 1;
-      const geo = buildClipmapRingGeometry(
+      const litGeo = buildClipmapRingGeometry(
         N,
         cellSize,
         isInner ? 0 : holeMin,
         isInner ? 0 : holeMax,
-        isOutermost
+        isOutermost,
+        true
+      );
+      const wireGeo = buildClipmapRingGeometry(
+        N,
+        cellSize,
+        isInner ? 0 : holeMin,
+        isInner ? 0 : holeMax,
+        isOutermost,
+        false
       );
       const ringOffset = new THREE.Vector2(0, 0);
-      const mat = makeTerrainMat(ringOffset, cellSize);
-      const mesh = new THREE.Mesh(geo, mat);
-      mesh.frustumCulled = false;
-      this.group.add(mesh);
+      const reg = registerClipmapMesh(litGeo, wireGeo, ringOffset, cellSize);
 
       let trimX = null;
       let trimZ = null;
       if (!isInner) {
-        // Exact 1x41 X-strip and 40x1 Z-strip filling the (dx, dz) in {0,1}x{0,1} child shift
         const trimXOffset = new THREE.Vector2(0, 0);
-        const trimXGeo = buildClipmapStripGeometry(0, 1, holeMin, holeMax, cellSize);
-        const trimXMat = makeTerrainMat(trimXOffset, cellSize);
-        const trimXMesh = new THREE.Mesh(trimXGeo, trimXMat);
-        trimXMesh.frustumCulled = false;
-        this.group.add(trimXMesh);
-        trimX = { mesh: trimXMesh, offset: trimXOffset };
+        const trimXLitGeo = buildClipmapStripGeometry(0, 1, holeMin, holeMax, cellSize, true);
+        const trimXWireGeo = buildClipmapStripGeometry(0, 1, holeMin, holeMax, cellSize, false);
+        const regX = registerClipmapMesh(trimXLitGeo, trimXWireGeo, trimXOffset, cellSize);
+        trimX = { mesh: regX.mesh, wireGeo: regX.wireGeo, offset: trimXOffset };
 
         const trimZOffset = new THREE.Vector2(0, 0);
-        const trimZGeo = buildClipmapStripGeometry(-20, 20, 0, 1, cellSize);
-        const trimZMat = makeTerrainMat(trimZOffset, cellSize);
-        const trimZMesh = new THREE.Mesh(trimZGeo, trimZMat);
-        trimZMesh.frustumCulled = false;
-        this.group.add(trimZMesh);
-        trimZ = { mesh: trimZMesh, offset: trimZOffset };
+        const trimZLitGeo = buildClipmapStripGeometry(holeMin, holeMax - 1, 0, 1, cellSize, true);
+        const trimZWireGeo = buildClipmapStripGeometry(holeMin, holeMax - 1, 0, 1, cellSize, false);
+        const regZ = registerClipmapMesh(trimZLitGeo, trimZWireGeo, trimZOffset, cellSize);
+        trimZ = { mesh: regZ.mesh, wireGeo: regZ.wireGeo, offset: trimZOffset };
       }
 
-      return { mesh, spec: { cells: N, cellSize }, ringOffset, trimX, trimZ };
+      return { mesh: reg.mesh, wireGeo: reg.wireGeo, spec: { cells: N, cellSize }, ringOffset, trimX, trimZ };
     });
 
-    // Procedural cliff beacon monoliths & slalom gates (sunlit titanium-bronze finish, never harsh black slabs!)
-    this.monolithGeo = createMonolithGeometry();
-    this.monolithMat = new THREE.MeshStandardMaterial({
-      color: 0x5c5358,
-      metalness: 0.64,
-      roughness: 0.36,
-      envMapIntensity: 1.55,
+    // Riveted open-frame aerospace telemetry truss towers (replaces plain 6-sided obelisks!)
+    this.towerParts = createTelemetryTowerParts();
+    const steelA = loadTextureQueued('./assets/classics-v2/tex/kronos_brushed_metal.webp', {
+      srgb: true, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, anisotropy: 4,
+    });
+    const steelN = loadTextureQueued('./assets/classics-v2/tex/kronos_brushed_metal-n.webp', {
+      srgb: false, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, anisotropy: 4,
+    });
+    steelA.repeat.set(2, 6);
+    steelN.repeat.set(2, 6);
+    this.towerTextures = [steelA, steelN];
+
+    this.towerSteelMat = new THREE.MeshStandardMaterial({
+      color: 0x9aa0a8,
+      map: steelA,
+      normalMap: steelN,
+      normalScale: new THREE.Vector2(0.55, 0.55),
+      metalness: 0.78,
+      roughness: 0.42,
+      envMapIntensity: 1.65,
+    });
+    this.towerDarkSteelMat = new THREE.MeshStandardMaterial({
+      color: 0x454b54,
+      map: steelA,
+      normalMap: steelN,
+      normalScale: new THREE.Vector2(0.45, 0.45),
+      metalness: 0.82,
+      roughness: 0.48,
+      envMapIntensity: 1.4,
+    });
+    this.plinthMat = new THREE.MeshStandardMaterial({
+      color: 0x5c3626,
+      metalness: 0.18,
+      roughness: 0.86,
+      envMapIntensity: 0.85,
     });
     this.monolithEmissiveMat = new THREE.MeshStandardMaterial({
-      color: 0xffc870,
+      color: 0xffd284,
       emissive: 0xff9228,
-      emissiveIntensity: 2.2,
+      emissiveIntensity: 2.3,
       roughness: 0.2,
       metalness: 0.1,
     });
+    this.strobeMat = new THREE.MeshBasicMaterial({ color: 0xff4632 });
 
-    this.flareGeo = new THREE.CylinderGeometry(1.5, 4.4, 210, 12, 1, true);
-    this.flareGeo.translate(0, 105, 0);
-
-    // Sleek vertical glowing transponder bar mounted cleanly proud of pylon face (zero Z-fighting!)
-    this.coreGeo = new THREE.BoxGeometry(0.78, 38, 0.78);
-    this.coreGeo.translate(0, 23, 2.45);
+    this.flareGeo = new THREE.CylinderGeometry(1.3, 3.8, 195, 12, 1, true);
+    this.flareGeo.translate(0, 98, 0);
 
     this.beacons = [];
     this.beaconGroup = new THREE.Group();
     this.group.add(this.beaconGroup);
 
-    // Natural Navajo sandstone canyon arches using matched golden-hour & aerial-perspective shader
     this.archMat = new THREE.ShaderMaterial({
       vertexShader: ARCH_VERT,
       fragmentShader: ARCH_FRAG,
@@ -1319,12 +2115,20 @@ export class CanyonTerrainSystem {
     this.archGroup = new THREE.Group();
     this.group.add(this.archGroup);
 
-    // Stream Nano Banana Navajo Sandstone PBR texture asynchronously via 503-proof queue (zero boot stall!)
+    // GPU-instanced angular flat-cleavage Navajo sandstone talus slabs & blocks along canyon wall toes
+    this.talusMeshes = [];
+    this.talusGeos = [
+      createJaggedSandstoneRockGeo(1, 0),
+      createJaggedSandstoneRockGeo(2, 1),
+      createJaggedSandstoneRockGeo(3, 2),
+    ];
+
+    // Stream Navajo Sandstone PBR texture asynchronously with 16x anisotropic filtering for razor-sharp grazing walls!
     loadTextureQueued('./assets/thermosphere/tex/navajo_sandstone.jpg', {
-      srgb: false, // Exact manual pow(2.2) decode in custom GLSL
+      srgb: false,
       wrapS: THREE.RepeatWrapping,
       wrapT: THREE.RepeatWrapping,
-      anisotropy: 8,
+      anisotropy: 16,
       generateMipmaps: true,
       minFilter: THREE.LinearMipmapLinearFilter,
       magFilter: THREE.LinearFilter,
@@ -1338,50 +2142,98 @@ export class CanyonTerrainSystem {
     this._buildCourse();
   }
 
+  setAtmosphere(preset) {
+    if (!preset) return;
+    this.uniforms.uSunDir.value.copy(preset.sunDir);
+    this.uniforms.uSunCol.value.copy(preset.cloudSun).multiplyScalar(1.06);
+    this.uniforms.uHazeSolar.value.copy(preset.hazeSolar);
+    this.uniforms.uHazeAnti.value.copy(preset.hazeAnti);
+    this.wireUniforms.uAccent.value.set(preset.wireAccent ?? 0x72dcff);
+    this.wireUniforms.uSecondary.value.set(preset.wireSecondary ?? 0xffb352);
+  }
+
+  renderClipmapWireframe(renderer, camera, progress, drawSize) {
+    if (progress <= 0.0005 || progress >= 0.9995) return;
+
+    this.wireUniforms.uProgress.value = progress;
+    this.wireUniforms.uResolution.value.copy(drawSize);
+
+    const prevAutoClear = renderer.autoClear;
+    const prevTarget = renderer.getRenderTarget();
+    renderer.setRenderTarget(null);
+    renderer.autoClear = false;
+
+    // 1. Displaced terrain obsidian depth mask (respects craft/arch depth already written by wireframe-sweep.js!)
+    renderer.render(this.wireSolidScene, camera);
+    // 2. Crisp glowing holographic canyon mesh wireframe edges
+    renderer.render(this.wireLineScene, camera);
+    // 3. Re-accent diagonal laser scanline cleanly across terrain + craft seam
+    renderer.render(this.wireLaserScene, this.wireOrthoCam);
+
+    renderer.autoClear = prevAutoClear;
+    renderer.setRenderTarget(prevTarget);
+  }
+
   _buildCourse() {
-    // Place 28 slalom beacon monolith gates every 480m from z = -1450m down to z = -15000m
     const gateCount = 28;
     for (let i = 0; i < gateCount; i++) {
       const z = -1450 - i * 480;
       const c = getCanyonCenter(z);
       const yaw = Math.atan2(c.dxdz, 1.0);
-      // Wide dramatic cliff-shoulder framing (never slams silhouettes across camera lens!)
-      const gateHalf = Math.min(68, c.halfWidth * 0.62);
-      // Slight rhythmic slalom offset inside the canyon
-      const slalomShift = Math.sin(i * 1.45) * (c.halfWidth * 0.12);
+      // Plant telemetry towers strictly on flat canyon floor clear of jutting vertical cliff ribs!
+      const gateHalf = Math.min(44, c.halfWidth * 0.34);
+      const slalomShift = Math.sin(i * 1.45) * (c.halfWidth * 0.05);
       const gateX = c.x + slalomShift;
-
-      const leftX = gateX - gateHalf;
-      const rightX = gateX + gateHalf;
-      const leftY = getTerrainHeight(leftX, z);
-      const rightY = getTerrainHeight(rightX, z);
       const centerFloorY = getTerrainHeight(gateX, z);
+
+      const clampToFloorX = (startX) => {
+        let tx = startX;
+        for (let step = 0; step < 8; step++) {
+          if (getTerrainHeight(tx, z) <= centerFloorY + 11.0) break;
+          tx = mix(tx, c.x, 0.22);
+        }
+        return tx;
+      };
+
+      const leftX = clampToFloorX(gateX - gateHalf);
+      const rightX = clampToFloorX(gateX + gateHalf);
+      const minFootY = (tx) =>
+        Math.min(
+          getTerrainHeight(tx, z),
+          getTerrainHeight(tx - 6.5, z),
+          getTerrainHeight(tx + 6.5, z),
+          getTerrainHeight(tx, z - 6.5),
+          getTerrainHeight(tx, z + 6.5)
+        );
+      const leftY = minFootY(leftX);
+      const rightY = minFootY(rightX);
 
       const gateObj = new THREE.Group();
 
-      // Left & right beveled monolith pylons
-      const leftPylon = new THREE.Mesh(this.monolithGeo, this.monolithMat);
-      leftPylon.position.set(leftX, leftY, z);
-      leftPylon.rotation.y = yaw + 0.12;
-      gateObj.add(leftPylon);
+      const leftTower = buildTelemetryTowerInstance(
+        this.towerParts,
+        this.towerSteelMat,
+        this.towerDarkSteelMat,
+        this.plinthMat,
+        this.monolithEmissiveMat,
+        this.strobeMat
+      );
+      leftTower.position.set(leftX, leftY - 2.8, z);
+      leftTower.rotation.y = yaw + 0.12;
+      gateObj.add(leftTower);
 
-      const rightPylon = new THREE.Mesh(this.monolithGeo, this.monolithMat);
-      rightPylon.position.set(rightX, rightY, z);
-      rightPylon.rotation.y = yaw - 0.12;
-      gateObj.add(rightPylon);
+      const rightTower = buildTelemetryTowerInstance(
+        this.towerParts,
+        this.towerSteelMat,
+        this.towerDarkSteelMat,
+        this.plinthMat,
+        this.monolithEmissiveMat,
+        this.strobeMat
+      );
+      rightTower.position.set(rightX, rightY - 2.8, z);
+      rightTower.rotation.y = yaw - 0.12;
+      gateObj.add(rightTower);
 
-      // Thermal emitter bars mounted cleanly on the approach-facing facet of each monolith
-      const leftCore = new THREE.Mesh(this.coreGeo, this.monolithEmissiveMat);
-      leftCore.position.set(leftX, leftY, z);
-      leftCore.rotation.y = yaw + 0.12;
-      gateObj.add(leftCore);
-
-      const rightCore = new THREE.Mesh(this.coreGeo, this.monolithEmissiveMat);
-      rightCore.position.set(rightX, rightY, z);
-      rightCore.rotation.y = yaw - 0.12;
-      gateObj.add(rightCore);
-
-      // Vertical golden dust/thermal flare columns rising 230m into the golden sky
       const sectorCol =
         c.sectorIndex === 0
           ? new THREE.Color(1.22, 0.64, 0.24)
@@ -1406,10 +2258,12 @@ export class CanyonTerrainSystem {
 
       const leftFlare = new THREE.Mesh(this.flareGeo, flareMat);
       leftFlare.position.set(leftX, leftY + 14, z);
+      leftFlare.userData.skipWireframe = true;
       gateObj.add(leftFlare);
 
       const rightFlare = new THREE.Mesh(this.flareGeo, flareMat);
       rightFlare.position.set(rightX, rightY + 14, z);
+      rightFlare.userData.skipWireframe = true;
       gateObj.add(rightFlare);
 
       this.beaconGroup.add(gateObj);
@@ -1427,12 +2281,88 @@ export class CanyonTerrainSystem {
       });
     }
 
-    // Place 6 colossal sandstone canyon arches at iconic visual beats
-    const archZs = [-2380, -3850, -5500, -7300, -9600, -11800];
+    // Place all 6 cathedral arches cleanly 240m MIDWAY between telemetry gates (-1450 - i*480) -> ZERO tower-in-pier clipping!
+    const archZs = [-2170, -3610, -5530, -7450, -9370, -11770];
     for (const az of archZs) {
-      const arch = createCanyonArchMesh(az, this.archMat);
+      const arch = createCanyonArchMesh(az, this.archMat, this.talusGeos);
+      arch.userData.archZ = az;
       this.archGroup.add(arch);
       this.arches.push(arch);
+    }
+
+    this._buildTalusOutcrops();
+  }
+
+  _buildTalusOutcrops() {
+    // Rugged multi-scale angular Navajo sandstone cliff-toe talus boulder clusters:
+    // Replaces flat hexagonal floor pancakes with organic 2-to-3 boulder talus piles hugging the wall toes
+    // (strictly slope-checked & anchored to min-corner terrain height + deep underground skirt -> 0 floating rocks!).
+    const dummy = new THREE.Object3D();
+    const nTmp = new THREE.Vector3();
+    const matrices = [[], [], []];
+    const rng = (s) => fract(Math.sin(s * 127.1 + 311.7) * 43758.5453);
+
+    const clusterCount = 210;
+    for (let i = 0; i < clusterCount; i++) {
+      const zBase = -1140 - (i / clusterCount) * 11200 + (rng(i * 3.1) - 0.5) * 36;
+      const c = getCanyonCenter(zBase);
+      const floorCenterY = getTerrainHeight(c.x, zBase);
+      const side = i % 2 === 0 ? -1 : 1;
+      // Hug the concave canyon wall-to-floor talus shoulder (0.39..0.52 * halfWidth), breaking the cliff toe naturally!
+      const latFrac = 0.39 + rng(i * 7.3) * 0.13;
+      const xBase = c.x + side * (c.halfWidth * latFrac);
+      const groundBaseY = getTerrainHeight(xBase, zBase);
+      getTerrainNormal(xBase, zBase, nTmp);
+
+      if (nTmp.y < 0.72 || groundBaseY > floorCenterY + 24.0) continue;
+
+      // Build an organic 2-to-3 boulder interlocked half-buried talus slab cluster at each wall-toe site
+      const pileSize = rng(i * 9.7) > 0.35 ? 3 : 2;
+      for (let b = 0; b < pileSize; b++) {
+        const isHero = b === 0;
+        const ox = isHero ? 0.0 : (rng(i * 19.3 + b * 7.1) - 0.5) * 15.0;
+        const oz = isHero ? 0.0 : (rng(i * 23.7 + b * 11.3) - 0.5) * 18.0;
+        const x = xBase + ox;
+        const z = zBase + oz;
+        const gY = getTerrainHeight(x, z);
+        getTerrainNormal(x, z, nTmp);
+        if (nTmp.y < 0.68 || gY > floorCenterY + 28.0) continue;
+
+        const kind = (i + b) % 3;
+        const sx = (isHero ? 7.6 : 4.2) + rng(i * 11.7 + b * 4.3) * (isHero ? 6.4 : 4.0);
+        const sy = (isHero ? 5.2 : 3.2) + rng(i * 17.9 + b * 5.9) * (isHero ? 4.4 : 3.0);
+        const sz = (isHero ? 7.0 : 4.0) + rng(i * 23.3 + b * 8.1) * (isHero ? 6.0 : 3.8);
+
+        const minCornerY = Math.min(
+          gY,
+          getTerrainHeight(x - sx * 0.85, z),
+          getTerrainHeight(x + sx * 0.85, z),
+          getTerrainHeight(x, z - sz * 0.85),
+          getTerrainHeight(x, z + sz * 0.85)
+        );
+
+        // Sink fallen sandstone slabs 42% deep into wind-drifted desert sand (ZERO perched or floating blocks!)
+        dummy.position.set(x, minCornerY - sy * 0.42, z);
+        dummy.rotation.set(
+          (rng(i * 5.3 + b) - 0.5) * 0.09,
+          rng(i * 13.1 + b * 2.7) * Math.PI * 2,
+          (rng(i * 19.7 + b) - 0.5) * 0.09
+        );
+        dummy.scale.set(sx, sy, sz);
+        dummy.updateMatrix();
+        matrices[kind].push(dummy.matrix.clone());
+      }
+    }
+
+    for (let k = 0; k < this.talusGeos.length; k++) {
+      const list = matrices[k];
+      if (!list.length) continue;
+      const im = new THREE.InstancedMesh(this.talusGeos[k], this.archMat, list.length);
+      for (let i = 0; i < list.length; i++) im.setMatrixAt(i, list[i]);
+      im.instanceMatrix.needsUpdate = true;
+      im.frustumCulled = false;
+      this.group.add(im);
+      this.talusMeshes.push(im);
     }
   }
 
@@ -1454,8 +2384,6 @@ export class CanyonTerrainSystem {
     this.uniforms.uTime.value = time;
     if (sunDir) this.uniforms.uSunDir.value.copy(sunDir);
 
-    // Snap each clipmap ring via exact Math.floor(cam / (2*cellSize)) * (2*cellSize)
-    // and lock each parent ring's L-trim strip to the exact (dx, dz) in {0,1}x{0,1} child shift!
     for (let i = 0; i < this.rings.length; i++) {
       const ring = this.rings[i];
       const c = ring.spec.cellSize;
@@ -1466,18 +2394,31 @@ export class CanyonTerrainSystem {
 
       if (i > 0 && ring.trimX && ring.trimZ) {
         const childOff = this.rings[i - 1].ringOffset;
-        const dx = Math.round((childOff.x - sx) / c); // strictly 0 or 1
-        const dz = Math.round((childOff.y - sz) / c); // strictly 0 or 1
-        ring.trimX.offset.set(sx + (dx === 0 ? 20 : -20) * c, sz);
-        ring.trimZ.offset.set(sx + dx * c, sz + (dz === 0 ? 20 : -20) * c);
+        const dx = Math.round((childOff.x - sx) / c);
+        const dz = Math.round((childOff.y - sz) / c);
+        const trimHalf = ring.spec.cells / 4; // 28 for N=112
+        ring.trimX.offset.set(sx + (dx === 0 ? trimHalf : -trimHalf) * c, sz);
+        ring.trimZ.offset.set(sx + dx * c, sz + (dz === 0 ? trimHalf : -trimHalf) * c);
       }
     }
 
-    // Cull distant beacons softly to keep draw calls lean (< 45 total)
+    // Hide distant telemetry towers & ground boulders during high-altitude Orbital Dive (>800m) -> ZERO horizon specks!
+    const showNearDetail = altitudeNorm < 0.35;
     for (let i = 0; i < this.beacons.length; i++) {
       const b = this.beacons[i];
-      const dz = cameraPos.z - b.z; // positive when beacon is ahead along -Z
-      b.group.visible = dz > -280 && dz < 4200;
+      const dz = cameraPos.z - b.z;
+      b.group.visible = showNearDetail && dz > -280 && dz < 3200;
+    }
+    for (let i = 0; i < this.talusMeshes.length; i++) {
+      this.talusMeshes[i].visible = showNearDetail;
+    }
+
+    // Distance-cull arches cleanly inside terrain fog horizon so no arch ever floats past the far Orbital horizon!
+    const archMaxZ = showNearDetail ? 5600 : 4400;
+    for (let i = 0; i < this.arches.length; i++) {
+      const a = this.arches[i];
+      const dz = cameraPos.z - (a.userData.archZ ?? -2170);
+      a.visible = dz > -350 && dz < archMaxZ;
     }
   }
 
@@ -1485,30 +2426,43 @@ export class CanyonTerrainSystem {
     for (const r of this.rings) {
       r.mesh.geometry.dispose();
       r.mesh.material.dispose();
+      if (r.wireGeo) r.wireGeo.dispose();
       if (r.trimX) {
         r.trimX.mesh.geometry.dispose();
         r.trimX.mesh.material.dispose();
+        if (r.trimX.wireGeo) r.trimX.wireGeo.dispose();
       }
       if (r.trimZ) {
         r.trimZ.mesh.geometry.dispose();
         r.trimZ.mesh.material.dispose();
+        if (r.trimZ.wireGeo) r.trimZ.wireGeo.dispose();
       }
     }
-    this.monolithGeo.dispose();
-    this.monolithMat.dispose();
+    for (const m of this.wireMaterials) m.dispose();
+    this.wireLaserMesh.geometry.dispose();
+    this.wireLaserMat.dispose();
+    this.towerParts.legGeo.dispose();
+    this.towerParts.braceGeo.dispose();
+    this.towerParts.mastGeo.dispose();
+    this.towerParts.collarGeo.dispose();
+    this.towerParts.finGeo.dispose();
+    this.towerParts.lampGeo.dispose();
+    this.towerParts.strobeGeo.dispose();
+    for (const rg of this.towerParts.ringGeos) rg.dispose();
+    this.towerSteelMat.dispose();
+    this.towerDarkSteelMat.dispose();
+    this.plinthMat.dispose();
     this.monolithEmissiveMat.dispose();
+    this.strobeMat.dispose();
+    for (const t of this.towerTextures) t.dispose();
     this.flareGeo.dispose();
-    this.coreGeo.dispose();
-    for (const b of this.beacons) {
-      b.flareMat.dispose();
-    }
+    for (const b of this.beacons) b.flareMat.dispose();
     for (const a of this.arches) {
-      a.geometry.dispose();
+      a.traverse((ch) => { if (ch.isMesh && ch.geometry) ch.geometry.dispose(); });
     }
+    for (const g of this.talusGeos) g.dispose();
     this.archMat.dispose();
     this.sandstoneFallback.dispose();
     if (this.sandstoneTex) this.sandstoneTex.dispose();
-    if (this.archColorTex) this.archColorTex.dispose();
-    if (this.archNormalTex) this.archNormalTex.dispose();
   }
 }

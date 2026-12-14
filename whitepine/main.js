@@ -16,6 +16,7 @@ import { AlpineSnowFXSystem } from './snow-fx.js';
 import { AlpineAudioEngine } from './audio.js';
 import { createWhitepineV2Assets } from './v2-assets.js';
 import { createGracefulLoader } from '../engine/afterlight/loader-ui.js';
+import { createWireframeSweep } from '../engine/afterlight/wireframe-sweep.js';
 
 const whitepineLoader = createGracefulLoader({
   title: 'Whitepine',
@@ -321,6 +322,7 @@ const AlpineOpticsShader = {
   uniforms: {
     tDiffuse: { value: null },
     tExposure: { value: null },
+    tDepth: { value: null },
     uExposure: { value: 1.04 },
     uSpeedNorm: { value: 0.0 },
     uTurbo: { value: 0.0 },
@@ -328,6 +330,10 @@ const AlpineOpticsShader = {
     uBlizzard: { value: 0.45 },
     uTime: { value: 0.0 },
     uAspect: { value: 16 / 9 },
+    uResolution: { value: new THREE.Vector2(1280, 720) },
+    uBokehStrength: { value: 0.0 },
+    uBokehFocusUv: { value: new THREE.Vector2(0.5, 0.48) },
+    uFocusDist: { value: 6.5 },
   },
   vertexShader: /* glsl */ `
     varying vec2 vUv;
@@ -339,6 +345,7 @@ const AlpineOpticsShader = {
   fragmentShader: /* glsl */ `
     uniform sampler2D tDiffuse;
     uniform sampler2D tExposure;
+    uniform sampler2D tDepth;
     uniform float uExposure;
     uniform float uSpeedNorm;
     uniform float uTurbo;
@@ -346,8 +353,17 @@ const AlpineOpticsShader = {
     uniform float uBlizzard;
     uniform float uTime;
     uniform float uAspect;
+    uniform vec2 uResolution;
+    uniform float uBokehStrength;
+    uniform vec2 uBokehFocusUv;
+    uniform float uFocusDist;
 
     varying vec2 vUv;
+
+    vec3 safeHDR(vec3 c) {
+      vec3 clean = mix(c, vec3(0.0), step(vec3(1e5), abs(c)));
+      return clamp(max(clean, vec3(0.0)), vec3(0.0), vec3(24.0));
+    }
 
     float hash21(vec2 p) {
       p = fract(p * vec2(127.1, 311.7));
@@ -443,6 +459,46 @@ const AlpineOpticsShader = {
       col.r = texture2D(tDiffuse, clamp(uv + caOff, 0.001, 0.999)).r;
       col.g = texture2D(tDiffuse, clamp(uv, 0.001, 0.999)).g;
       col.b = texture2D(tDiffuse, clamp(uv - caOff, 0.001, 0.999)).b;
+      col = safeHDR(col);
+
+      // Halo-Free Depth-Gated 19-Tap Concentric Circular Bokeh DoF (zero dark sled bleed onto snow!)
+      if (uBokehStrength > 0.01 && uFpv < 0.25) {
+        float dHere = texture2D(tDepth, clamp(uv, 0.001, 0.999)).r;
+        float linHere = (0.36 * 1650.0) / max(1650.0 - dHere * 1649.64, 0.01);
+        float linFocus = max(uFocusDist, 2.2);
+        // Wide focus deadzone around the full sled chassis (nose-to-tail 100% tack-sharp!)
+        float focusSpan = max(linFocus * 0.44, 2.8);
+        float depthDelta = max(abs(linHere - linFocus) - 1.65, 0.0);
+        float depthCoc = clamp(depthDelta / focusSpan, 0.0, 1.0);
+        float coc = depthCoc * uBokehStrength * (1.0 - uFpv);
+        if (coc > 0.03) {
+          vec2 texel = (1.0 / max(uResolution, vec2(1.0))) * (1.2 + coc * 6.8);
+          vec3 acc = col * 1.4;
+          float wSum = 1.4;
+          for (int ring = 1; ring <= 2; ring++) {
+            float rFrac = float(ring) * 0.5;
+            int nTaps = (ring == 1) ? 6 : 12;
+            float angStep = 6.2831853 / float(nTaps);
+            float baseAng = (ring == 1) ? 0.0 : 0.261799;
+            for (int k = 0; k < 12; k++) {
+              if (k >= nTaps) break;
+              float ang = baseAng + float(k) * angStep;
+              vec2 sUv = clamp(uv + vec2(cos(ang), sin(ang)) * rFrac * texel, 0.002, 0.998);
+              float dS = texture2D(tDepth, sUv).r;
+              float linS = (0.36 * 1650.0) / max(1650.0 - dS * 1649.64, 0.01);
+              float sCoc = clamp(max(abs(linS - linFocus) - 1.65, 0.0) / focusSpan, 0.0, 1.0) * uBokehStrength;
+              // Strictly reject foreground in-focus sled pixels from bleeding onto background snow!
+              if (linS < linHere - 0.55 && sCoc < coc * 0.65) continue;
+              vec3 s = safeHDR(texture2D(tDiffuse, sUv).rgb);
+              float lumaS = dot(s, vec3(0.2126, 0.7152, 0.0722));
+              float w = (1.0 + smoothstep(0.85, 2.8, lumaS) * 1.15) * (ring == 1 ? 1.0 : 0.78);
+              acc += s * w;
+              wSum += w;
+            }
+          }
+          col = mix(col, acc / wSum, smoothstep(0.03, 0.42, coc));
+        }
+      }
 
       // Crisp frost-crystal & randomly jittered backlit micro-snowflakes along the outer FPV visor rim
       if (uFpv > 0.01) {
@@ -471,18 +527,19 @@ const AlpineOpticsShader = {
 
       // Real-time GPU Eye-Adaptation + ACES Filmic HDR Tone Mapping (zero snow highlight clip!)
       float adaptedExp = texture2D(tExposure, vec2(0.5)).r;
-      float activeExp = (adaptedExp > 0.05) ? adaptedExp : uExposure;
-      col *= activeExp;
+      float activeExp = (adaptedExp > 0.05 && adaptedExp < 4.0) ? adaptedExp : uExposure;
+      col = safeHDR(col) * activeExp;
       col = toneMapACESFilmic(col);
 
       // Clean cinematic speed vignette
       float vig = 1.0 - smoothstep(0.36, 0.95, length(centered * vec2(1.22, 1.32))) * (0.22 + uSpeedNorm * 0.14 + uTurbo * 0.12);
       col *= vig;
 
-      // Linear -> sRGB + tiny anti-banding dither
+      // Linear -> sRGB + subtle 35mm organic film grain & anti-banding dither
       col = linearToSRGB(col);
+      float grain = (hash21(gl_FragCoord.xy + fract(uTime * 19.3) * 100.0) - 0.5) * 0.011;
       float dither = (hash21(gl_FragCoord.xy + fract(uTime * 17.0)) - 0.5) / 255.0;
-      col = clamp(col + dither, 0.0, 1.0);
+      col = clamp(col + grain + dither, 0.0, 1.0);
 
       gl_FragColor = vec4(col, 1.0);
     }
@@ -725,13 +782,38 @@ class WhitepinePowderRun {
 
     this.opticsPass = new ShaderPass(AlpineOpticsShader);
     this.opticsPass.uniforms.tExposure.value = this._expRTs[0].texture;
+    this.opticsPass.uniforms.tDepth.value = this.sceneDepthTex;
     this.opticsPass.uniforms.uAspect.value = window.innerWidth / window.innerHeight;
+    this.opticsPass.uniforms.uResolution.value.set(rtW, rtH);
     this.composer.addPass(this.opticsPass);
 
     this.sharpenPass = new ShaderPass(AlpineClampedUnsharpShader);
     this.sharpenPass.uniforms.uResolution.value.set(rtW, rtH);
     this.sharpenPass.uniforms.uSharpness.value = 0.76;
     this.composer.addPass(this.sharpenPass);
+
+    // Live Diagonal Wireframe Sweep (`Shift+W` / mobile `WIRE`) — glacial cyan + alpenglow amber laser line!
+    this.wireframeSweep = createWireframeSweep(this.renderer, this.scene, this.camera, {
+      color: 0x7ad4ff,
+      lineColor: 0xff9a52,
+      lineWidth: 0.012,
+      duration: 2.35,
+      autoBindKey: false,
+      exclude: (obj) => !!(obj.userData && obj.userData.skipWireframe),
+    });
+
+    // Curated Director Auto-Tour Views (Attract Showcase)
+    this.directorViews = [
+      { id: 'chase', label: 'POWDER CHASE', bokeh: 0.14 },
+      { id: 'macro', label: 'MACRO SLED', bokeh: 0.88 },
+      { id: 'crest', label: 'ALPENGLOW CREST', bokeh: 0.24 },
+      { id: 'fpv', label: 'HELMET FPV', bokeh: 0.0 },
+    ];
+    this.autoTourActive = true;
+    this.directorViewIdx = 0;
+    this.autoTourTimer = 0;
+    this._bokehSmooth = 0.14;
+    this._focusProj = new THREE.Vector3();
 
     // Blender 4.5 GLB + WebP PBR Asset Suite
     this.v2Assets = createWhitepineV2Assets(this.renderer);
@@ -916,6 +998,10 @@ class WhitepinePowderRun {
       audioBtn: document.getElementById('audio-btn'),
       hudBtn: document.getElementById('hud-btn'),
       showHudBtn: document.getElementById('btn-show-hud'),
+      autoTourBtn: document.getElementById('btn-auto-tour'),
+      viewPresetBtn: document.getElementById('btn-view-preset'),
+      atmosPresetBtn: document.getElementById('btn-atmos-preset'),
+      wireSweepBtn: document.getElementById('btn-wire-sweep'),
 
       timerVal: document.getElementById('timer-val'),
       scoreVal: document.getElementById('score-val'),
@@ -963,6 +1049,15 @@ class WhitepinePowderRun {
 
       this.audio.unlock();
 
+      if (e.shiftKey && e.code === 'KeyW') {
+        e.preventDefault();
+        this.toggleWireframeSweep();
+        return;
+      }
+      if (e.code === 'KeyT' && this.mode === 'attract') {
+        this.toggleAutoTour();
+        return;
+      }
       if (e.code === 'KeyC') {
         this.toggleCameraMode();
         return;
@@ -984,6 +1079,10 @@ class WhitepinePowderRun {
         return;
       }
 
+      if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') {
+        if (this.mode === 'playing') this.keys.turbo = true;
+        return;
+      }
       const action = keyMap[e.code];
       if (action) {
         e.preventDefault();
@@ -1044,6 +1143,22 @@ class WhitepinePowderRun {
     this.ui.showHudBtn?.addEventListener('click', () => {
       this.toggleHud();
     });
+    this.ui.autoTourBtn?.addEventListener('click', () => {
+      this.audio.unlock();
+      this.toggleAutoTour();
+    });
+    this.ui.viewPresetBtn?.addEventListener('click', () => {
+      this.audio.unlock();
+      this.cycleDirectorView();
+    });
+    this.ui.atmosPresetBtn?.addEventListener('click', () => {
+      this.audio.unlock();
+      this.cycleWeather();
+    });
+    this.ui.wireSweepBtn?.addEventListener('click', () => {
+      this.toggleWireframeSweep();
+    });
+    this._syncDirectorDock();
 
     // Multi-touch Mobile Controls (Pointer Events + pointer capture)
     const touchBindings = [
@@ -1109,9 +1224,52 @@ class WhitepinePowderRun {
     this.composer.setSize(w, h);
     this.bloomPass.setSize(w, h);
     this.opticsPass.uniforms.uAspect.value = w / h;
+    this.opticsPass.uniforms.uResolution.value.set(rtW, rtH);
     this.sharpenPass.uniforms.uResolution.value.set(rtW, rtH);
     this.snowFX.flakes.uniforms.uPixelRatio.value = dpr;
     this._syncToolbarLabels();
+    this._syncDirectorDock();
+  }
+
+  _syncDirectorDock() {
+    if (this.ui.autoTourBtn) {
+      this.ui.autoTourBtn.classList.toggle('active', this.autoTourActive);
+      this.ui.autoTourBtn.innerHTML = `<span class="dot"></span>${this.autoTourActive ? 'AUTO TOUR' : 'TOUR OFF'}`;
+    }
+    if (this.ui.viewPresetBtn) {
+      const v = this.directorViews[this.directorViewIdx] || this.directorViews[0];
+      this.ui.viewPresetBtn.textContent = v.label;
+    }
+    if (this.ui.atmosPresetBtn) {
+      const lbl = this.terrainSystem?.activeState?.label || 'ALPENGLOW';
+      this.ui.atmosPresetBtn.textContent = lbl;
+    }
+    if (this.ui.wireSweepBtn) {
+      this.ui.wireSweepBtn.classList.toggle('active', !!this.wireframeSweep?.active);
+    }
+  }
+
+  toggleAutoTour() {
+    this.autoTourActive = !this.autoTourActive;
+    this.autoTourTimer = 0;
+    this._syncDirectorDock();
+  }
+
+  cycleDirectorView() {
+    this.autoTourActive = false;
+    this.autoTourTimer = 0;
+    this.directorViewIdx = (this.directorViewIdx + 1) % this.directorViews.length;
+    this._syncDirectorDock();
+  }
+
+  toggleWireframeSweep() {
+    if (!this.wireframeSweep) return;
+    if (this.wireframeSweep.active) {
+      this.wireframeSweep.setProgress(0);
+    } else {
+      this.wireframeSweep.triggerSweep();
+    }
+    this._syncDirectorDock();
   }
 
   _clearTouch() {
@@ -1171,9 +1329,10 @@ class WhitepinePowderRun {
     s.suspensionCompression = 0;
     s.airtime = 0;
 
-    this.terrainSystem.resetTracks(s.x, s.z);
+    this.terrainSystem.resetTracks(s.x, s.z, s.heading);
     this.forestSystem.populateAround(s.z);
     this.snowFX.reset(s.z);
+    this.snowFX.preWarmRooster(s);
   }
 
   startRun() {
@@ -1239,6 +1398,7 @@ class WhitepinePowderRun {
     if (this.ui.weatherBtn) {
       this.ui.weatherBtn.textContent = this._isCompactHud() ? 'WX' : `WX: ${label} [B]`;
     }
+    this._syncDirectorDock();
   }
 
   toggleAudio() {
@@ -1435,16 +1595,20 @@ class WhitepinePowderRun {
     s.z += s.vz * dt;
     s.speed = Math.hypot(s.vx, s.vz);
 
-    // Sample new terrain surface height & slope for mogul launches & landings!
+    // Sample center terrain for physics + 3 ski/track points for visual ski-clearance (ZERO false launch spikes!)
     const nextInfo = getTerrainInfo(s.x, s.z);
+    const lSkiY = getTerrainInfo(s.x + fwdX * 1.18 - rightX * 0.62, s.z + fwdZ * 1.18 - rightZ * 0.62).y;
+    const rSkiY = getTerrainInfo(s.x + fwdX * 1.18 + rightX * 0.62, s.z + fwdZ * 1.18 + rightZ * 0.62).y;
+    const rearTrkY = getTerrainInfo(s.x - fwdX * 0.95, s.z - fwdZ * 0.95).y;
     const groundY = nextInfo.y;
+    s.skiClearY = Math.max(groundY, (lSkiY + rSkiY + rearTrkY) / 3.0, Math.max(lSkiY, rSkiY) - 0.05);
     const prevGroundY = info.y;
     const terrainVelY = (groundY - prevGroundY) / Math.max(dt, 0.001);
 
     if (s.grounded) {
-      // Launch into ballistic airtime off steep powder mogul kickers!
-      const upwardLaunch = terrainVelY > 3.6 && s.speed > 19.0 && nextInfo.mogulHeight > 0.55;
-      const dropLaunch = s.vy - terrainVelY > 4.2 && s.speed > 21.0;
+      // Launch into ballistic airtime off steep powder mogul kickers during active gameplay (keep attract carving cleanly in powder!)
+      const upwardLaunch = this.mode === 'playing' && terrainVelY > 3.6 && s.speed > 19.0 && nextInfo.mogulHeight > 0.55;
+      const dropLaunch = this.mode === 'playing' && s.vy - terrainVelY > 4.2 && s.speed > 21.0;
 
       if (upwardLaunch || dropLaunch) {
         s.grounded = false;
@@ -1498,21 +1662,16 @@ class WhitepinePowderRun {
       Math.min(1, dt * 8.5)
     );
 
-    // Align sled pitch & deep-powder banking roll with terrain slope & carving lean!
-    const slopePitch = Math.atan2(
-      nextInfo.normal.x * fwdX + nextInfo.normal.z * fwdZ,
-      nextInfo.normal.y
-    );
+    // Align sled pitch & deep-powder banking roll directly to 3-point ski+track snow plane (ZERO ski clipping!)
+    const frontSkiMidY = (lSkiY + rSkiY) * 0.5;
+    const slopePitch = Math.atan2(frontSkiMidY - rearTrkY, 2.13);
     const targetPitch = s.grounded
-      ? THREE.MathUtils.clamp(-slopePitch, -0.45, 0.45)
+      ? THREE.MathUtils.clamp(slopePitch, -0.45, 0.45)
       : THREE.MathUtils.clamp(s.vy * 0.028, -0.35, 0.38);
 
-    const slopeRoll = Math.atan2(
-      nextInfo.normal.x * rightX + nextInfo.normal.z * rightZ,
-      nextInfo.normal.y
-    );
-    const carveLean = s.steerAngle * (0.28 + s.driftFactor * 0.24);
-    const targetRoll = THREE.MathUtils.clamp(slopeRoll + carveLean, -0.64, 0.64);
+    const slopeRoll = Math.atan2(rSkiY - lSkiY, 1.24);
+    const carveLean = s.steerAngle * (this.mode === 'attract' ? 0.11 : (0.18 + s.driftFactor * 0.16));
+    const targetRoll = THREE.MathUtils.clamp(slopeRoll + carveLean, -0.48, 0.48);
 
     s.pitch = THREE.MathUtils.lerp(s.pitch, targetPitch, Math.min(1, dt * 10.0));
     s.roll = THREE.MathUtils.lerp(s.roll, targetRoll, Math.min(1, dt * 9.0));
@@ -1653,13 +1812,130 @@ class WhitepinePowderRun {
     }
 
     const s = this.sledState;
-    const targetFpv = this.cameraMode === 'fpv' ? 1.0 : 0.0;
-    this.fpvBlend = THREE.MathUtils.lerp(this.fpvBlend, targetFpv, Math.min(1, dt * 9.0));
+    const aspect = window.innerWidth / Math.max(1, window.innerHeight);
+    const isPortrait = aspect < 0.85;
 
     const fwdX = -Math.sin(s.heading);
     const fwdZ = -Math.cos(s.heading);
     const rightX = Math.cos(s.heading);
     const rightZ = -Math.sin(s.heading);
+
+    // Curated Attract Showcase Auto-Tour Director Camera (POWDER CHASE -> MACRO SLED -> ALPENGLOW CREST -> HELMET FPV)
+    if (this.mode === 'attract') {
+      if (this.autoTourActive) {
+        this.autoTourTimer += dt;
+        if (this.autoTourTimer >= 5.0) {
+          this.autoTourTimer = 0;
+          this.directorViewIdx = (this.directorViewIdx + 1) % this.directorViews.length;
+          this._syncDirectorDock();
+        }
+      }
+      const view = this.directorViews[this.directorViewIdx] || this.directorViews[0];
+      const wantFpv = view.id === 'fpv' ? 1.0 : 0.0;
+      this.fpvBlend = THREE.MathUtils.lerp(this.fpvBlend, wantFpv, Math.min(1, dt * 6.5));
+      this.sled.setFirstPersonMode(this.fpvBlend > 0.55);
+
+      // Compute sled-relative target offsets (lerping RELATIVE offset eliminates velocity lag at 90+ km/h!)
+      let relPosX, relPosY, relPosZ, relLookX, relLookY, relLookZ;
+      let targetFov = isPortrait ? 64 : 58;
+
+      if (view.id === 'macro') {
+        // MACRO SLED CLOSE-UP (f/2.0 Bokeh): Elevated front-3/4 mount clearing snow crests & framing rider helmet, mirrored goggles, skis, Ohlins & roostertail!
+        const sideS = isPortrait ? 1.62 : 1.20;
+        const sway = Math.sin(elapsed * 0.65) * 0.26;
+        relPosX = fwdX * (3.85 * sideS) + rightX * ((3.05 + sway) * sideS);
+        relPosZ = fwdZ * (3.85 * sideS) + rightZ * ((3.05 + sway) * sideS);
+        relPosY = isPortrait ? 1.82 : 1.66;
+        relLookX = fwdX * 0.08;
+        relLookZ = fwdZ * 0.08;
+        relLookY = 0.88;
+        targetFov = isPortrait ? 52 : 44;
+      } else if (view.id === 'crest') {
+        // ALPENGLOW CREST HELICOPTER CRANE: Elevated panoramic vista of snow-ribbed alpine peaks & carved trenches!
+        const distS = isPortrait ? 1.32 : 1.0;
+        const swing = Math.sin(elapsed * 0.42) * 3.2;
+        relPosX = -fwdX * (9.8 * distS) + rightX * ((4.2 + swing) * distS);
+        relPosZ = -fwdZ * (9.8 * distS) + rightZ * ((4.2 + swing) * distS);
+        relPosY = 5.4;
+        relLookX = fwdX * 16.0;
+        relLookZ = fwdZ * 16.0;
+        relLookY = 1.65;
+        targetFov = isPortrait ? 64 : 56;
+      } else {
+        // POWDER CHASE (Dynamic rear-3/4 framing showcasing leaning rider, crimson cowl, arching backlit roostertail & carved trenches!)
+        const backDist = isPortrait ? 6.45 : 5.95;
+        const lateralSwing = isPortrait ? (0.95 + Math.sin(elapsed * 0.48) * 0.35) : (2.15 + Math.sin(elapsed * 0.5) * 0.65);
+        relPosX = -fwdX * backDist + rightX * lateralSwing;
+        relPosZ = -fwdZ * backDist + rightZ * lateralSwing;
+        relPosY = isPortrait ? 2.48 : 2.34;
+        relLookX = fwdX * (isPortrait ? 5.2 : 8.2);
+        relLookZ = fwdZ * (isPortrait ? 5.2 : 8.2);
+        relLookY = isPortrait ? 0.96 : 0.92;
+        targetFov = isPortrait ? 64 : 58;
+      }
+
+      if (!this._relCamPos) {
+        this._relCamPos = new THREE.Vector3(relPosX, relPosY, relPosZ);
+        this._relCamLook = new THREE.Vector3(relLookX, relLookY, relLookZ);
+      }
+      const relSmooth = 1.0 - Math.exp(-dt * 5.2);
+      this._relCamPos.x = THREE.MathUtils.lerp(this._relCamPos.x, relPosX, relSmooth);
+      this._relCamPos.y = THREE.MathUtils.lerp(this._relCamPos.y, relPosY, relSmooth);
+      this._relCamPos.z = THREE.MathUtils.lerp(this._relCamPos.z, relPosZ, relSmooth);
+      this._relCamLook.x = THREE.MathUtils.lerp(this._relCamLook.x, relLookX, relSmooth * 1.2);
+      this._relCamLook.y = THREE.MathUtils.lerp(this._relCamLook.y, relLookY, relSmooth * 1.2);
+      this._relCamLook.z = THREE.MathUtils.lerp(this._relCamLook.z, relLookZ, relSmooth * 1.2);
+
+      let targetX = s.x + this._relCamPos.x;
+      let targetZ = s.z + this._relCamPos.z;
+      if (view.id !== 'macro') {
+        const camTrailCenter = getTrailCenterX(targetZ);
+        const camTrailLim = getTerrainInfo(camTrailCenter, targetZ).trailHalfWidth - 1.8;
+        targetX = THREE.MathUtils.clamp(targetX, camTrailCenter - camTrailLim, camTrailCenter + camTrailLim);
+        const clr = this.forestSystem.nudgeCameraClear(targetX, targetZ);
+        targetX = clr.x;
+        targetZ = clr.z;
+      }
+      const gY = getTerrainInfo(targetX, targetZ).y;
+      const targetY = Math.max(gY + (view.id === 'macro' ? 1.28 : 1.45), s.y + this._relCamPos.y);
+
+      this._camPos.set(targetX, targetY, targetZ);
+      this._camLook.set(s.x + this._relCamLook.x, s.y + this._relCamLook.y, s.z + this._relCamLook.z);
+
+      this.camera.position.lerpVectors(this._camPos, anchors.fpvEyePos, this.fpvBlend);
+      const lookT = new THREE.Vector3().lerpVectors(this._camLook, anchors.fpvLookPos, this.fpvBlend);
+      this.camera.lookAt(lookT);
+      if (this.fpvBlend > 0.02) {
+        this.camera.rotateZ(s.roll * 0.35 * this.fpvBlend);
+      }
+
+      const finalFov = THREE.MathUtils.lerp(targetFov, 74, this.fpvBlend);
+      if (Math.abs(this.camera.fov - finalFov) > 0.05) {
+        this.camera.fov = THREE.MathUtils.lerp(this.camera.fov, finalFov, Math.min(1, dt * 6.0));
+        this.camera.updateProjectionMatrix();
+      }
+
+      this._bokehSmooth += ((view.bokeh || 0.0) - this._bokehSmooth) * Math.min(1, dt * 4.5);
+      const sledFocusDist = Math.hypot(
+        this.camera.position.x - s.x,
+        this.camera.position.y - (s.y + 0.65),
+        this.camera.position.z - s.z
+      );
+      this._focusProj.set(s.x, s.y + 0.65, s.z).project(this.camera);
+      this.opticsPass.uniforms.uBokehFocusUv.value.set(
+        THREE.MathUtils.clamp(this._focusProj.x * 0.5 + 0.5, 0.14, 0.86),
+        THREE.MathUtils.clamp(this._focusProj.y * 0.5 + 0.5, 0.14, 0.86)
+      );
+      this.opticsPass.uniforms.uFocusDist.value = sledFocusDist;
+      this.opticsPass.uniforms.uBokehStrength.value = this._bokehSmooth;
+      return;
+    }
+
+    this._bokehSmooth += (0.0 - this._bokehSmooth) * Math.min(1, dt * 8.0);
+    this.opticsPass.uniforms.uBokehStrength.value = this._bokehSmooth;
+
+    const targetFpv = this.cameraMode === 'fpv' ? 1.0 : 0.0;
+    this.fpvBlend = THREE.MathUtils.lerp(this.fpvBlend, targetFpv, Math.min(1, dt * 9.0));
 
     // Low Powder Chase Cam (cinematic 3/4 framing showing sled, leaning rider, roostertail & carved snow trenches!)
     const speedRatio = THREE.MathUtils.clamp((s.speed - 16) / 34, 0, 1);
@@ -1941,6 +2217,14 @@ class WhitepinePowderRun {
     opt.uTime.value = this._elapsed;
 
     this.composer.render();
+
+    // 7d) Live Diagonal Wireframe Sweep Overlay (if active via Shift+W or mobile WIRE pill!)
+    if (this.wireframeSweep) {
+      this.wireframeSweep.update(dt, this._elapsed);
+      if (this.wireframeSweep.active) {
+        this.wireframeSweep.render();
+      }
+    }
 
     // 8) HUD Update
     this._updateHUD(dt);

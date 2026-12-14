@@ -180,9 +180,9 @@ function createCathedralLights(scene, renderer, isMobile = false) {
   sageLightR.position.set(3.1, 4.4, -19.2);
   scene.add(sageLightR);
 
-  // Ultra-tight burnished-gold grazing catchlight strictly illuminating the 3D Pedestal Triforce bevels against the shadowed front face!
-  const triforceKey = new THREE.PointLight(0xffd778, 4.2, 2.05, 2.2);
-  triforceKey.position.set(0.76, 2.02, -15.44);
+  // Ultra-tight burnished-gold grazing catchlight carving deep relief across the 3D faceted Triforce bevels!
+  const triforceKey = new THREE.PointLight(0xffcf64, 5.4, 2.25, 2.1);
+  triforceKey.position.set(0.74, 2.14, -15.32);
   scene.add(triforceKey);
 
   // Balanced warm grazing lights illuminating both Chancel & Far Nave Winged Triforce banners!
@@ -207,9 +207,9 @@ function createCathedralLights(scene, renderer, isMobile = false) {
   glassProjImg.crossOrigin = 'anonymous';
   glassProjImg.onload = () => {
     const specs = [
-      { idx: 0, ox: -3.10, oy: 5.5, oz: -19.55, tx: -2.85, ty: 0.84, tz: -14.55, tint: 0x26f57e, int: 235 },
-      { idx: 1, ox:  0.00, oy: 5.8, oz: -19.55, tx:  0.00, ty: 0.72, tz: -13.95, tint: 0xffd25e, int: 205 },
-      { idx: 2, ox:  3.10, oy: 5.5, oz: -19.55, tx:  2.85, ty: 0.84, tz: -14.55, tint: 0x389cff, int: 245 },
+      { idx: 0, ox: -3.10, oy: 5.5, oz: -19.55, tx: -2.85, ty: 0.72, tz: -13.65, tint: 0x26f57e, int: 315 },
+      { idx: 1, ox:  0.00, oy: 5.8, oz: -19.55, tx:  0.00, ty: 0.62, tz: -13.15, tint: 0xffd25e, int: 280 },
+      { idx: 2, ox:  3.10, oy: 5.5, oz: -19.55, tx:  2.85, ty: 0.72, tz: -13.65, tint: 0x389cff, int: 325 },
     ];
     const pw = Math.floor(glassProjImg.width / 3);
     const ph = glassProjImg.height;
@@ -256,8 +256,75 @@ function createCathedralLights(scene, renderer, isMobile = false) {
   glassProjImg.src = './assets/temple-v2/tex/lancet_sage_glass.webp';
 
   // Deep shadow-trough hemisphere fill -> bold chiaroscuro cathedral contrast!
-  const hemiLight = new THREE.HemisphereLight(0x3a4f70, 0x15110c, 0.06);
+  const hemiLight = new THREE.HemisphereLight(0x3a4f70, 0x15110c, 0.085);
   scene.add(hemiLight);
+
+  // Subtle warm amber floor-bounce accent lifting foreground oak pew carvings out of crushed black!
+  [-3.25, 3.25].forEach((px) => {
+    const pewWarm = new THREE.PointLight(0xffbe72, 2.85, 7.2, 1.85);
+    pewWarm.position.set(px, 1.55, 6.4);
+    scene.add(pewWarm);
+  });
+
+  // Jewel-toned stained-glass light projection pools painting luminous mosaic caustics onto the checkered marble floor!
+  const stainGroup = new THREE.Group();
+  stainGroup.name = 'StainedGlassFloorProjections';
+  stainGroup.userData.skipWireframe = true;
+  const makeStainTex = (c0, c1, c2) => {
+    const cv = document.createElement('canvas');
+    cv.width = 256; cv.height = 256;
+    const ctx = cv.getContext('2d');
+    ctx.clearRect(0, 0, 256, 256);
+    const g = ctx.createRadialGradient(128, 128, 8, 128, 128, 122);
+    g.addColorStop(0.00, c0);
+    g.addColorStop(0.45, c1);
+    g.addColorStop(0.78, c2);
+    g.addColorStop(1.00, 'rgba(0,0,0,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 256, 256);
+    // Crisp Gothic rose/lancet lead-came lattice mask inside projected light pool
+    ctx.globalCompositeOperation = 'destination-out';
+    ctx.strokeStyle = 'rgba(0,0,0,0.48)';
+    ctx.lineWidth = 5;
+    for (let r = 34; r <= 96; r += 31) {
+      ctx.beginPath(); ctx.arc(128, 128, r, 0, Math.PI * 2); ctx.stroke();
+    }
+    for (let a = 0; a < 8; a++) {
+      const ang = (a / 8) * Math.PI * 2;
+      ctx.beginPath(); ctx.moveTo(128, 128);
+      ctx.lineTo(128 + Math.cos(ang) * 116, 128 + Math.sin(ang) * 116);
+      ctx.stroke();
+    }
+    const t = new THREE.CanvasTexture(cv);
+    t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  };
+  const stainSpecs = [
+    { pos: [ 0.0,  0.015, -5.8], size: [5.4, 7.6], rot: 0.0,  cols: ['rgba(255,222,118,0.42)', 'rgba(255,186,74,0.22)', 'rgba(82,192,255,0.08)'] },
+    { pos: [-2.2,  0.015, -8.8], size: [3.2, 4.4], rot: 0.12, cols: ['rgba(68,242,148,0.36)', 'rgba(42,204,116,0.16)', 'rgba(24,140,86,0.05)'] },
+    { pos: [ 2.2,  0.015, -8.8], size: [3.2, 4.4], rot: -0.12,cols: ['rgba(86,168,255,0.38)', 'rgba(58,128,238,0.18)', 'rgba(38,88,200,0.06)'] },
+    { pos: [-5.6,  0.015,  2.6], size: [3.8, 4.8], rot: 0.28, cols: ['rgba(148,118,255,0.34)', 'rgba(88,142,255,0.18)', 'rgba(52,82,188,0.05)'] },
+  ];
+  stainSpecs.forEach((sp) => {
+    const m = new THREE.Mesh(
+      new THREE.PlaneGeometry(sp.size[0], sp.size[1]),
+      new THREE.MeshBasicMaterial({
+        map: makeStainTex(sp.cols[0], sp.cols[1], sp.cols[2]),
+        transparent: true,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        polygonOffset: true,
+        polygonOffsetFactor: -1,
+        polygonOffsetUnits: -1,
+      })
+    );
+    m.rotation.x = -Math.PI * 0.5;
+    m.rotation.z = sp.rot;
+    m.position.set(sp.pos[0], sp.pos[1], sp.pos[2]);
+    m.renderOrder = 3;
+    stainGroup.add(m);
+  });
+  scene.add(stainGroup);
 
   // Subtle localized candlelight PointLights on chandeliers & chancel candelabras
   const candleLights = [];
@@ -483,19 +550,27 @@ async function init() {
 
   const audio = createTempleAudio();
 
-  // 2. HalfFloat RGBA16F HDR Post-Processing (ACES Filmic, Anti-Flicker Stable Exposure, Clamped Unsharp)
+  // 2. HalfFloat RGBA16F HDR Post-Processing (AgX Punchy, Airtight NaN Firewall, Circular Bokeh DoF, 4x MSAA)
   const post = createAfterlightPost(renderer, scene, camera, {
     isMobile,
-    exposureEV: 0.34,
+    toneMapping: 'agx-punchy',
+    exposureEV: 0.36,
     autoExposure: false,
-    bloomStrength: 0.17,
-    bloomThreshold: 1.25,
+    bloomStrength: 0.21,
+    bloomThreshold: 1.12,
     bloomKnee: 0.45,
-    lensDirtStrength: 0.18,
-    splitToneStrength: 0.36,
+    lensDirtStrength: 0.22,
+    splitToneStrength: 0.38,
+    gradeWarmth: 0.06,
+    gradeSaturation: 1.05,
+    shadowLift: 0.008,
+    chromaticAberration: 0.0007,
     sharpness: defaultSharpness,
     grainStrength: isMobile ? 0.010 : 0.014,
-    vignetteStrength: 0.30,
+    vignetteStrength: 0.32,
+    dofEnabled: false,
+    dofMaxCoC: isMobile ? 14.0 : 20.0,
+    dofBokehHighlight: 0.34,
     msaaSamples: isMobile ? 0 : 4,
   });
 
@@ -504,6 +579,9 @@ async function init() {
   let splitX = 0.0;
   let wetStrength = 1.0;
   let lastFootstepSurface = 'stone';
+  let manualCameraOverride = false;
+  let autoTourActive = false;
+  let cancelAutoTourRef = null;
 
   const ui = createUniversalCameraUI({
     canvas,
@@ -562,15 +640,160 @@ async function init() {
         if (!audio.muted) audio.toggleMute();
       }
     },
+    onViewpointChange: (idx) => {
+      // Immediately cancel AUTO TOUR on any manual viewpoint selection so user clicks always win!
+      if (autoTourActive && cancelAutoTourRef) cancelAutoTourRef();
+      manualCameraOverride = false;
+      camera.fov = 52;
+      camera.updateProjectionMatrix();
+      // Subtle shallow Bokeh DoF (f/2.8) focused squarely on Master Sword & Pedestal when selected!
+      if (idx === 1) {
+        post.setOptions({
+          dofEnabled: true,
+          focusDist: 5.38,
+          aperture: 2.8,
+          focalLengthMm: 50,
+        });
+      } else {
+        post.setOptions({ dofEnabled: false });
+      }
+    },
     onModeChange: (mode) => {
+      if (autoTourActive && cancelAutoTourRef) cancelAutoTourRef();
       if (mode === 'explore') {
         audio.ensureUnlocked();
+        post.setOptions({ dofEnabled: false });
       }
     },
   });
 
-  // Interactive [E] Song of Time Sacred Resonance & [Shift+W] GPT-6.3 Astra Real-Time Wireframe Sweep!
+  // Tuck #asset-credit cleanly inside bottom .al-entry-bar on mobile/Fold-8 so vault & chandelier stay 100% unobstructed!
+  const assetCreditEl = document.getElementById('asset-credit');
+  const syncCreditPlacement = () => {
+    if (!assetCreditEl) return;
+    const entryBarEl = document.querySelector('.al-entry-bar');
+    if (window.innerWidth <= 720 && entryBarEl) {
+      if (assetCreditEl.parentElement !== entryBarEl) {
+        assetCreditEl.classList.add('is-docked-mobile');
+        entryBarEl.appendChild(assetCreditEl);
+      }
+    } else if (assetCreditEl.parentElement !== document.body) {
+      assetCreditEl.classList.remove('is-docked-mobile');
+      document.body.appendChild(assetCreditEl);
+    }
+  };
+  syncCreditPlacement();
+
+  // Interactive [E] Song of Time, [T] Macro Bokeh Auto Tour & [Shift+W] Live Hyrule-Gold Wireframe Sweep!
   let wireframeSweep = null;
+  let autoTourTime = 0;
+  let autoTourManualStop = -1;
+  let autoTourWireTriggered = false;
+  const _tourPos = new THREE.Vector3();
+  const _tourLook = new THREE.Vector3();
+  const _tourCurPos = camera.position.clone();
+  const _tourCurLook = new THREE.Vector3(0, 4.45, -16.8);
+
+  const TEMPLE_TOUR_STOPS = [
+    {
+      label: 'AUTO TOUR · GRAND NAVE SANCTUARY · f/5.6',
+      pos: [0.0, 2.28, 10.6],
+      look: [0.0, 4.45, -16.8],
+      drift: [0.85, 0.12, -1.6],
+      fov: 50,
+      dof: false,
+      focusDist: 16.0,
+      aperture: 5.6,
+      focalLengthMm: 35,
+      duration: 6.5,
+    },
+    {
+      label: 'AUTO TOUR · TRIFORCE ROSE WINDOW & GOD RAYS · f/2.8',
+      pos: [-1.8, 5.2, -3.2],
+      look: [0.0, 8.85, -20.2],
+      drift: [2.4, 0.35, -1.0],
+      fov: 44,
+      dof: true,
+      focusDist: 15.5,
+      aperture: 2.8,
+      focalLengthMm: 50,
+      duration: 6.5,
+    },
+    {
+      label: 'MACRO · MASTER SWORD & VEINED MARBLE PEDESTAL · f/2.0',
+      pos: [1.55, 2.52, -12.35],
+      look: [0.0, 2.56, -16.6],
+      drift: [-0.95, 0.14, 0.35],
+      fov: 42,
+      dof: true,
+      focusDist: 4.52,
+      aperture: 2.0,
+      focalLengthMm: 58,
+      duration: 7.5,
+    },
+    {
+      label: 'AUTO TOUR · FLOODED CHANCEL & HYRULE-GOLD WIREFRAME · f/2.4',
+      pos: [-0.95, 1.02, 3.8],
+      look: [0.0, 3.65, -17.5],
+      drift: [1.35, 0.08, -1.4],
+      fov: 48,
+      dof: true,
+      focusDist: 9.5,
+      aperture: 2.4,
+      focalLengthMm: 35,
+      duration: 7.0,
+      wireSweep: true,
+    },
+  ];
+
+  const templeTourBtn = document.getElementById('btn-temple-tour');
+  const templeTourCaption = document.getElementById('temple-tour-caption');
+  const templeTourCaptionText = document.getElementById('temple-tour-caption-text');
+
+  function setAutoTour(active, stopIdx = -1) {
+    autoTourActive = Boolean(active);
+    autoTourManualStop = stopIdx;
+    autoTourWireTriggered = false;
+    if (autoTourActive) {
+      manualCameraOverride = false;
+      autoTourTime = 0;
+      const st = TEMPLE_TOUR_STOPS[stopIdx >= 0 ? stopIdx : 0];
+      _tourCurPos.set(...st.pos);
+      _tourCurLook.set(...st.look);
+      camera.position.copy(_tourCurPos);
+      camera.fov = st.fov;
+      camera.updateProjectionMatrix();
+      camera.lookAt(_tourCurLook);
+      post.setOptions({
+        dofEnabled: st.dof,
+        focusDist: st.focusDist,
+        aperture: st.aperture,
+        focalLengthMm: st.focalLengthMm,
+      });
+      if (templeTourCaptionText) templeTourCaptionText.textContent = st.label;
+    } else {
+      post.setOptions({ dofEnabled: false });
+    }
+    document.body.classList.toggle('temple-touring', autoTourActive);
+    if (templeTourBtn) {
+      templeTourBtn.classList.toggle('is-active', autoTourActive);
+      templeTourBtn.setAttribute('aria-pressed', String(autoTourActive));
+    }
+    if (templeTourCaption) {
+      templeTourCaption.classList.toggle('is-visible', autoTourActive);
+      templeTourCaption.setAttribute('aria-hidden', String(!autoTourActive));
+    }
+    return autoTourActive;
+  }
+  cancelAutoTourRef = () => setAutoTour(false);
+
+  if (templeTourBtn) {
+    templeTourBtn.addEventListener('click', () => setAutoTour(!autoTourActive));
+  }
+  canvas.addEventListener('pointerdown', () => {
+    if (autoTourActive) setAutoTour(false);
+  });
+
   const templeWireBtn = document.getElementById('btn-temple-wire');
   if (templeWireBtn) {
     templeWireBtn.addEventListener('click', () => {
@@ -583,6 +806,10 @@ async function init() {
     if (e.shiftKey && e.code === 'KeyW') {
       e.preventDefault();
       wireframeSweep?.triggerSweep();
+      return;
+    }
+    if (e.code === 'KeyT') {
+      setAutoTour(!autoTourActive);
       return;
     }
     if (e.code === 'KeyE') {
@@ -650,16 +877,64 @@ async function init() {
     camera.updateProjectionMatrix();
     renderer.setSize(w, h);
     post.setSize(w, h);
+    syncCreditPlacement();
   };
   window.addEventListener('resize', handleResize);
 
   const clock = new THREE.Clock();
   let elapsed = 0;
-  let manualCameraOverride = false;
 
   function renderOneFrame(dt) {
     elapsed += dt;
-    if (!manualCameraOverride) ui.update(dt);
+    if (autoTourActive && !manualCameraOverride) {
+      autoTourTime += dt;
+      let totalDur = 0;
+      for (let i = 0; i < TEMPLE_TOUR_STOPS.length; i++) totalDur += TEMPLE_TOUR_STOPS[i].duration;
+      let stopIdx = 0;
+      let localT = 0;
+      if (autoTourManualStop >= 0) {
+        stopIdx = autoTourManualStop;
+        localT = 0.5;
+      } else {
+        let rem = autoTourTime % totalDur;
+        for (let i = 0; i < TEMPLE_TOUR_STOPS.length; i++) {
+          if (rem <= TEMPLE_TOUR_STOPS[i].duration) {
+            stopIdx = i;
+            localT = rem / TEMPLE_TOUR_STOPS[i].duration;
+            break;
+          }
+          rem -= TEMPLE_TOUR_STOPS[i].duration;
+        }
+      }
+      const st = TEMPLE_TOUR_STOPS[stopIdx];
+      const sOff = localT - 0.5;
+      _tourPos.set(st.pos[0] + st.drift[0] * sOff, st.pos[1] + st.drift[1] * sOff, st.pos[2] + st.drift[2] * sOff);
+      _tourLook.set(st.look[0], st.look[1], st.look[2]);
+      const k = autoTourManualStop >= 0 ? 1.0 : (1 - Math.exp(-dt * 2.2));
+      _tourCurPos.lerp(_tourPos, k);
+      _tourCurLook.lerp(_tourLook, k);
+      camera.position.copy(_tourCurPos);
+      camera.fov += (st.fov - camera.fov) * k;
+      camera.updateProjectionMatrix();
+      camera.lookAt(_tourCurLook);
+      post.setOptions({
+        dofEnabled: st.dof,
+        aperture: st.aperture,
+        focalLengthMm: st.focalLengthMm,
+      });
+      post.setFocusTarget(st.focusDist, dt);
+      if (templeTourCaptionText && templeTourCaptionText.textContent !== st.label) {
+        templeTourCaptionText.textContent = st.label;
+      }
+      if (st.wireSweep && localT > 0.25 && !autoTourWireTriggered) {
+        autoTourWireTriggered = true;
+        wireframeSweep?.triggerSweep();
+      } else if (!st.wireSweep) {
+        autoTourWireTriggered = false;
+      }
+    } else if (!manualCameraOverride) {
+      ui.update(dt);
+    }
     lights.update(elapsed);
     props.update(elapsed, camera.position);
     volumetrics.update(elapsed);
@@ -683,7 +958,7 @@ async function init() {
     // Final RGBA16F HDR MSAA + Bloom + Optional 35mm DoF + ACES Filmic + Clamped Unsharp Mask!
     post.render(dt, scene, camera);
 
-    // Zero-mutation GPT-6.3 Astra Lit <-> Wireframe inspect sweep (0 cost at 0.0 / 1.0!)
+    // Zero-mutation Real-Time Lit <-> Wireframe inspect sweep (0 cost at 0.0 / 1.0!)
     if (wireframeSweep) {
       wireframeSweep.update(dt, elapsed);
       wireframeSweep.render();
@@ -713,7 +988,12 @@ async function init() {
     atlasStats: arch.atlasStats,
     getGroundHeight: getTempleGroundHeight,
     getLastFootstepSurface: () => lastFootstepSurface,
-    setViewpoint: (idx) => { manualCameraOverride = false; ui.setViewpoint(idx); renderOneFrame(0.016); },
+    setViewpoint: (idx) => {
+      if (autoTourActive) setAutoTour(false);
+      manualCameraOverride = false;
+      ui.setViewpoint(idx);
+      renderOneFrame(0.016);
+    },
     setCamera: (pos, lookAt, fov = 52) => {
       manualCameraOverride = true;
       camera.fov = fov;
@@ -736,6 +1016,11 @@ async function init() {
       return v;
     },
     triggerWireframeSweep: () => wireframeSweep?.triggerSweep(),
+    toggleAutoTour: (force) => setAutoTour(typeof force === 'boolean' ? force : !autoTourActive),
+    setAutoTourStop: (idx) => {
+      setAutoTour(true, Math.max(0, Math.min(TEMPLE_TOUR_STOPS.length - 1, idx | 0)));
+      renderOneFrame(0.016);
+    },
     renderNow: () => renderOneFrame(0.016),
   };
   // Expose standard alias window.__TEMPLE_SCENE__ alongside window.__TEMPLE_V2__ for deterministic cinema capture!

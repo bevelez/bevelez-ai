@@ -2,9 +2,9 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>VI. Passacaglia — Suite No. 7 in G Minor, HWV 432/6</title>
-  <meta name="description" content="A visual story of a life in 3D Spatio-Temporal Fourier curves set to Handel's Passacaglia in G Minor, HWV 432/6." />
+  <meta name="description" content="A visual story of a life in 3D Spatio-Temporal Fourier curves inside a neoclassical cathedral of light, set to Handel's Passacaglia in G Minor, HWV 432/6." />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23020716'/%3E%3Ccircle cx='32' cy='32' r='20' fill='none' stroke='%235bc4ff' stroke-width='2.5' opacity='0.85'/%3E%3Ccircle cx='38' cy='26' r='10' fill='none' stroke='%23eab658' stroke-width='2.5'/%3E%3Ccircle cx='45' cy='21' r='3.5' fill='%23e8f4ff'/%3E%3C/svg%3E" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -12,14 +12,30 @@
 
   <style>
     :root {
-      --bg-deep: #020716;
-      --bg-mid: #051433;
-      --ivory: #e8f4ff;
-      --muted: rgba(216, 234, 255, 0.58);
-      --faint: rgba(130, 195, 255, 0.16);
-      --cyan: #5bc4ff;
-      --gold: #eab658;
-      --coral: #e57c58;
+      --bg-deep: #020612;
+      --bg-mid: #07142d;
+      --ivory: #eff4fb;
+      --muted: rgba(226, 236, 248, 0.62);
+      --faint: rgba(226, 200, 144, 0.18);
+      --cyan: #6cc9ff;
+      --gold: #e6be72;
+      --dock-bg: rgba(5, 10, 22, 0.56);
+      --dock-border: rgba(230, 190, 114, 0.20);
+      --dock-hover: rgba(230, 190, 114, 0.12);
+    }
+
+    body[data-atmosphere="gold"] {
+      --cyan: #f4c675;
+      --gold: #f5d38c;
+      --dock-bg: rgba(14, 10, 7, 0.58);
+      --dock-border: rgba(245, 204, 122, 0.26);
+    }
+
+    body[data-atmosphere="ivory"] {
+      --cyan: #dce8f8;
+      --gold: #e2d8c5;
+      --dock-bg: rgba(10, 11, 15, 0.56);
+      --dock-border: rgba(226, 222, 214, 0.24);
     }
 
     * {
@@ -51,51 +67,18 @@
       cursor: grabbing;
     }
 
-    /* Subtle radial cosmos vignette complementing the nebula dome & obsidian mirror */
+    /* Whisper-subtle cinema edge vignette — preserves 95%+ bright cathedral clarity */
     .vignette {
       position: fixed;
       inset: 0;
       z-index: 2;
       pointer-events: none;
-      background: radial-gradient(ellipse at 50% 46%, transparent 48%, rgba(1, 4, 14, 0.48) 100%);
+      background:
+        linear-gradient(to bottom, rgba(2, 6, 16, 0.42) 0%, transparent 14%, transparent 80%, rgba(2, 6, 16, 0.62) 100%),
+        radial-gradient(ellipse at 50% 45%, transparent 56%, rgba(1, 3, 10, 0.34) 100%);
     }
 
-    /* Subtle floating invitation before first audio interaction */
-    .whisper-prompt {
-      position: fixed;
-      inset: 0;
-      z-index: 10;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      pointer-events: auto;
-      cursor: pointer;
-      transition: opacity 0.8s ease;
-    }
-
-    .whisper-prompt.fade-out {
-      opacity: 0;
-      pointer-events: none;
-    }
-
-    .whisper-text {
-      font-family: 'Cormorant Garamond', Georgia, serif;
-      font-size: 1.42rem;
-      font-style: italic;
-      font-weight: 400;
-      letter-spacing: 0.02em;
-      color: var(--ivory);
-      background: rgba(3, 10, 26, 0.72);
-      padding: 12px 28px;
-      border-radius: 999px;
-      border: 1px solid rgba(91, 196, 255, 0.28);
-      box-shadow: 0 0 32px rgba(91, 196, 255, 0.14);
-      backdrop-filter: blur(10px);
-      -webkit-backdrop-filter: blur(10px);
-    }
-
-    /* Minimalist Overlay */
+    /* Quiet Luxury Editorial Overlay (92%+ unobstructed canvas) */
     .ui {
       position: fixed;
       inset: 0;
@@ -104,14 +87,57 @@
       display: flex;
       flex-direction: column;
       justify-content: space-between;
-      padding: 24px 34px 20px;
+      padding: max(18px, env(safe-area-inset-top)) 28px max(16px, env(safe-area-inset-bottom));
+      transition: opacity 0.45s cubic-bezier(0.22, 1, 0.36, 1), visibility 0.45s ease;
+    }
+
+    body.ui-hidden .ui {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    .ui-restore-pill {
+      position: fixed;
+      right: max(16px, env(safe-area-inset-right));
+      bottom: max(16px, env(safe-area-inset-bottom));
+      z-index: 8;
+      appearance: none;
+      background: var(--dock-bg);
+      border: 1px solid var(--dock-border);
+      color: var(--ivory);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.62rem;
+      letter-spacing: 0.10em;
+      text-transform: uppercase;
+      padding: 7px 13px;
+      border-radius: 999px;
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      cursor: pointer;
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+      transition: opacity 0.35s ease, visibility 0.35s ease, border-color 0.2s ease;
+    }
+
+    body.ui-hidden .ui-restore-pill {
+      opacity: 0.86;
+      visibility: visible;
+      pointer-events: auto;
+    }
+
+    .ui-restore-pill:hover {
+      opacity: 1;
+      border-color: var(--gold);
     }
 
     .top-bar {
       display: flex;
       align-items: flex-start;
       justify-content: space-between;
-      gap: 20px;
+      gap: 16px;
+      width: 100%;
     }
 
     .piece-header {
@@ -119,11 +145,12 @@
       display: flex;
       flex-direction: column;
       gap: 2px;
+      min-width: 0;
     }
 
     .composer {
       font-family: 'JetBrains Mono', monospace;
-      font-size: 0.63rem;
+      font-size: 0.60rem;
       letter-spacing: 0.14em;
       text-transform: uppercase;
       color: var(--muted);
@@ -131,19 +158,21 @@
 
     .title {
       font-family: 'Cormorant Garamond', Georgia, serif;
-      font-size: clamp(1.45rem, 2.2vw, 2.0rem);
+      font-size: clamp(1.38rem, 2.0vw, 1.88rem);
       font-weight: 400;
       font-style: italic;
       letter-spacing: -0.01em;
       color: var(--ivory);
       line-height: 1.05;
+      text-shadow: 0 2px 18px rgba(0, 0, 0, 0.45);
     }
 
     .top-actions {
       pointer-events: auto;
       display: flex;
       align-items: center;
-      gap: 20px;
+      gap: 14px;
+      flex-shrink: 0;
     }
 
     .nav-link {
@@ -151,50 +180,48 @@
       background: none;
       border: none;
       color: var(--muted);
-      font-family: 'Inter', sans-serif;
-      font-size: 0.76rem;
-      letter-spacing: 0.03em;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.63rem;
+      letter-spacing: 0.10em;
+      text-transform: uppercase;
       text-decoration: none;
       cursor: pointer;
       padding: 4px 0;
       border-bottom: 1px solid transparent;
       transition: color 0.2s ease, border-color 0.2s ease;
+      white-space: nowrap;
     }
 
     .nav-link:hover,
     .nav-link.active {
       color: var(--ivory);
-      border-bottom-color: var(--faint);
+      border-bottom-color: var(--gold);
     }
 
-    .mobile-only-action {
-      display: none;
-    }
-
-    /* Bottom Mathematical Readout + Story Timeline */
+    /* Compact Bottom Quiet Luxury Editorial Dock */
     .bottom-area {
       display: flex;
       flex-direction: column;
       align-items: center;
-      gap: 10px;
+      gap: 7px;
       width: 100%;
-      max-width: 1160px;
+      max-width: 1120px;
       margin: 0 auto;
     }
 
-    /* Story Caption */
     .story-stage {
       display: flex;
       flex-direction: column;
       align-items: center;
       text-align: center;
-      gap: 2px;
+      gap: 1px;
       pointer-events: none;
+      text-shadow: 0 2px 18px rgba(0, 0, 0, 0.65);
     }
 
     .chapter-tag {
       font-family: 'JetBrains Mono', monospace;
-      font-size: 0.6rem;
+      font-size: 0.56rem;
       letter-spacing: 0.15em;
       text-transform: uppercase;
       color: var(--gold);
@@ -202,23 +229,22 @@
 
     .chapter-caption {
       font-family: 'Cormorant Garamond', Georgia, serif;
-      font-size: clamp(1.15rem, 1.75vw, 1.48rem);
+      font-size: clamp(1.04rem, 1.45vw, 1.28rem);
       font-style: italic;
       font-weight: 400;
       color: var(--ivory);
       letter-spacing: 0.01em;
-      max-width: 720px;
-      line-height: 1.25;
+      max-width: 680px;
+      line-height: 1.2;
     }
 
-    /* Chapter Scrubber Strip */
+    /* Ultra-slim 8-movement Story Scrubber */
     .chapter-strip {
       pointer-events: auto;
       display: grid;
-      grid-template-columns: repeat(8, 1fr);
-      gap: 6px;
-      width: 100%;
-      margin-top: 4px;
+      grid-template-columns: repeat(8, minmax(0, 1fr));
+      gap: 5px;
+      width: min(100%, 960px);
     }
 
     .chapter-node {
@@ -227,12 +253,13 @@
       border: none;
       cursor: pointer;
       text-align: left;
-      padding: 4px 4px;
+      padding: 2px 2px 1px;
       display: flex;
       flex-direction: column;
-      gap: 5px;
+      gap: 3px;
       color: var(--muted);
-      transition: color 0.25s ease;
+      transition: color 0.2s ease;
+      min-width: 0;
     }
 
     .chapter-node:hover,
@@ -243,7 +270,7 @@
     .chapter-bar-bg {
       width: 100%;
       height: 2px;
-      background: rgba(130, 195, 255, 0.16);
+      background: rgba(226, 236, 248, 0.16);
       position: relative;
       overflow: hidden;
       border-radius: 2px;
@@ -253,7 +280,7 @@
       position: absolute;
       inset: 0;
       width: 0%;
-      background: var(--cyan);
+      background: linear-gradient(90deg, var(--gold), var(--cyan));
       box-shadow: 0 0 8px var(--cyan);
       transition: width 0.08s linear;
     }
@@ -264,13 +291,15 @@
       justify-content: space-between;
       gap: 4px;
       font-family: 'JetBrains Mono', monospace;
-      font-size: 0.58rem;
+      font-size: 0.54rem;
       letter-spacing: 0.05em;
+      min-width: 0;
     }
 
     .chapter-roman {
       color: var(--gold);
-      opacity: 0.8;
+      opacity: 0.78;
+      flex-shrink: 0;
     }
 
     .chapter-node.active .chapter-roman {
@@ -279,88 +308,181 @@
 
     .chapter-short {
       font-family: 'Inter', sans-serif;
-      font-size: 0.66rem;
+      font-size: 0.60rem;
       font-weight: 400;
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
+      min-width: 0;
     }
 
-    /* Bottom Controls Row */
-    .controls-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      width: 100%;
-      gap: 16px;
-      padding-top: 6px;
-      border-top: 1px solid rgba(130, 195, 255, 0.10);
-    }
-
-    .transport-group {
+    /* Glassmorphic Luxury Editorial Dock */
+    .editorial-dock {
       pointer-events: auto;
       display: flex;
       align-items: center;
-      gap: 12px;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 6px 8px;
+      padding: 6px 10px;
+      border-radius: 999px;
+      background: var(--dock-bg);
+      border: 1px solid var(--dock-border);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      box-shadow: 0 12px 38px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.07);
+      max-width: 100%;
     }
 
-    .pill-btn {
+    .dock-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      min-width: 0;
+    }
+
+    .dock-sep {
+      width: 1px;
+      height: 14px;
+      background: rgba(230, 190, 114, 0.20);
+      flex-shrink: 0;
+    }
+
+    .dock-btn {
       appearance: none;
-      background: rgba(91, 196, 255, 0.06);
-      border: 1px solid var(--faint);
-      color: var(--ivory);
-      font-family: 'Inter', sans-serif;
-      font-size: 0.72rem;
+      background: transparent;
+      border: 1px solid transparent;
+      color: var(--muted);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.60rem;
       font-weight: 400;
-      letter-spacing: 0.03em;
-      padding: 6px 15px;
+      letter-spacing: 0.07em;
+      text-transform: uppercase;
+      padding: 5px 10px;
       border-radius: 999px;
       cursor: pointer;
       display: inline-flex;
       align-items: center;
-      gap: 8px;
-      transition: background 0.2s ease, border-color 0.2s ease;
+      gap: 6px;
+      white-space: nowrap;
+      transition: color 0.2s ease, background 0.2s ease, border-color 0.2s ease;
     }
 
-    .pill-btn:hover {
-      background: rgba(91, 196, 255, 0.14);
-      border-color: rgba(91, 196, 255, 0.38);
-    }
-
-    .pill-btn.active {
-      border-color: var(--cyan);
+    .dock-btn:hover {
       color: var(--ivory);
+      background: var(--dock-hover);
+      border-color: rgba(230, 190, 114, 0.24);
+    }
+
+    .dock-btn.active {
+      color: var(--ivory);
+      background: rgba(230, 190, 114, 0.14);
+      border-color: rgba(230, 190, 114, 0.42);
+    }
+
+    .dock-btn.primary {
+      color: var(--ivory);
+      background: rgba(108, 201, 255, 0.12);
+      border-color: rgba(108, 201, 255, 0.34);
+    }
+
+    .dock-btn.primary:hover,
+    .dock-btn.primary.active {
+      background: rgba(108, 201, 255, 0.22);
+      border-color: var(--cyan);
+    }
+
+    .dock-btn.icon-only {
+      padding: 5px 8px;
+      letter-spacing: 0;
     }
 
     .status-dot {
-      width: 6px;
-      height: 6px;
+      width: 5px;
+      height: 5px;
       border-radius: 50%;
-      background: var(--muted);
-      transition: background 0.25s ease, box-shadow 0.25s ease;
+      background: var(--gold);
+      opacity: 0.72;
+      transition: background 0.25s ease, box-shadow 0.25s ease, opacity 0.25s ease;
+      flex-shrink: 0;
     }
 
-    .pill-btn.active .status-dot {
+    .dock-btn.active .status-dot {
       background: var(--cyan);
+      opacity: 1;
       box-shadow: 0 0 8px var(--cyan);
     }
 
     .time-readout {
       font-family: 'JetBrains Mono', monospace;
-      font-size: 0.66rem;
-      letter-spacing: 0.08em;
-      color: var(--muted);
-    }
-
-    .fourier-controls {
-      pointer-events: auto;
-      display: flex;
-      align-items: center;
-      gap: 14px;
-      font-family: 'JetBrains Mono', monospace;
-      font-size: 0.62rem;
+      font-size: 0.59rem;
       letter-spacing: 0.06em;
       color: var(--muted);
+      white-space: nowrap;
+      padding: 0 2px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Segmented Atmosphere Preset Switcher */
+    .atmo-pills {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      padding: 2px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid rgba(255, 255, 255, 0.07);
+    }
+
+    .atmo-pill {
+      appearance: none;
+      background: transparent;
+      border: none;
+      color: var(--muted);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.56rem;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      padding: 4px 8px;
+      border-radius: 999px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: color 0.2s ease, background 0.2s ease;
+    }
+
+    .atmo-pill:hover {
+      color: var(--ivory);
+    }
+
+    .atmo-pill.active {
+      color: var(--ivory);
+      background: rgba(230, 190, 114, 0.20);
+      box-shadow: inset 0 0 0 1px rgba(230, 190, 114, 0.36);
+    }
+
+    /* Collapsible Fourier Inspector Popover (Zero Clutter Default, 100% Controls Preserved) */
+    .fourier-drawer {
+      pointer-events: auto;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 8px 14px;
+      padding: 7px 14px;
+      border-radius: 999px;
+      background: var(--dock-bg);
+      border: 1px solid var(--dock-border);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.59rem;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      max-width: 100%;
+    }
+
+    .fourier-drawer.open {
+      display: flex;
     }
 
     .harmonic-slider-wrap {
@@ -371,10 +493,10 @@
 
     .harmonic-slider {
       appearance: none;
-      width: 96px;
+      width: 108px;
       height: 3px;
       border-radius: 2px;
-      background: rgba(91, 196, 255, 0.24);
+      background: rgba(230, 190, 114, 0.28);
       outline: none;
       cursor: pointer;
     }
@@ -384,8 +506,8 @@
       width: 11px;
       height: 11px;
       border-radius: 50%;
-      background: var(--cyan);
-      box-shadow: 0 0 8px var(--cyan);
+      background: var(--gold);
+      box-shadow: 0 0 8px var(--gold);
       cursor: pointer;
     }
 
@@ -400,6 +522,7 @@
       text-transform: uppercase;
       cursor: pointer;
       transition: color 0.2s ease;
+      white-space: nowrap;
     }
 
     .subtle-toggle:hover,
@@ -407,132 +530,130 @@
       color: var(--ivory);
     }
 
-    @media (max-width: 860px) {
+    .mobile-atmo-cycle {
+      display: none;
+    }
+
+    @media (max-width: 960px) {
       .ui {
-        padding: max(12px, env(safe-area-inset-top)) 14px max(14px, env(safe-area-inset-bottom));
-        background: linear-gradient(to bottom, rgba(2, 7, 22, 0.56) 0%, transparent 18%, transparent 72%, rgba(2, 7, 22, 0.78) 100%);
+        padding: max(12px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom));
       }
-      .top-bar {
-        flex-direction: column;
-        align-items: flex-start;
-        gap: 6px;
-      }
-      .top-actions {
+      .editorial-dock {
+        border-radius: 18px;
+        padding: 6px 8px;
+        gap: 5px 6px;
         width: 100%;
-        justify-content: space-between;
-        flex-wrap: wrap;
-        gap: 6px 12px;
+        justify-content: center;
       }
-      .mobile-only-action {
+      .atmo-pills {
+        display: none;
+      }
+      .mobile-atmo-cycle {
         display: inline-flex;
-        align-items: center;
       }
-      .composer {
-        font-size: 0.58rem;
-      }
-      .title {
-        font-size: 1.35rem;
+      .dock-sep.hide-tablet {
+        display: none;
       }
       .chapter-strip {
         grid-template-columns: repeat(4, minmax(0, 1fr));
-        gap: 5px;
-      }
-      .chapter-node,
-      .chapter-node-meta {
-        min-width: 0;
-        overflow: hidden;
+        gap: 4px 6px;
       }
       .chapter-short {
-        font-size: 0.58rem;
-        min-width: 0;
+        font-size: 0.56rem;
       }
-      .controls-row {
-        flex-wrap: wrap;
-        gap: 8px;
-      }
-      .transport-group {
-        width: 100%;
-        justify-content: space-between;
-        flex-wrap: nowrap;
-        gap: 6px;
-        max-width: 100%;
-      }
-      .pill-btn {
-        padding: 6px 11px;
-        font-size: 0.64rem;
-        white-space: nowrap;
-      }
-      .math-formula, .fourier-controls {
-        display: none;
+      .fourier-drawer {
+        border-radius: 14px;
+        padding: 7px 10px;
       }
     }
 
-    /* Folded Samsung Galaxy Z Fold 8 narrow cover screen (344px / 320px) */
-    @media (max-width: 390px) {
+    /* Narrow Mobile (390px) & Folded Galaxy Z Fold 8 cover screen (344px / 320px) */
+    @media (max-width: 460px) {
       .ui {
-        padding: max(10px, env(safe-area-inset-top)) 10px max(12px, env(safe-area-inset-bottom));
+        padding: max(10px, env(safe-area-inset-top)) 10px max(10px, env(safe-area-inset-bottom));
       }
       .top-bar {
-        gap: 5px;
-      }
-      .piece-header {
-        min-width: 0;
-        width: 100%;
+        align-items: center;
+        gap: 8px;
       }
       .composer {
-        font-size: 0.50rem;
-        letter-spacing: 0.07em;
-        line-height: 1.3;
+        font-size: 0.49rem;
+        letter-spacing: 0.08em;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
       }
       .title {
-        font-size: 1.24rem;
+        font-size: 1.22rem;
       }
       .top-actions {
-        gap: 4px 8px;
+        gap: 10px;
       }
       .nav-link {
-        font-size: 0.63rem;
-        letter-spacing: 0.01em;
-        white-space: nowrap;
-        flex-shrink: 0;
-        padding: 2px 0;
+        font-size: 0.58rem;
+        letter-spacing: 0.06em;
       }
-      .whisper-text {
-        font-size: 1.02rem;
-        padding: 10px 18px;
-        max-width: calc(100vw - 24px);
-        text-align: center;
-        line-height: 1.3;
-      }
-      .bottom-area { gap: 7px; }
-      .chapter-tag { font-size: 0.52rem; letter-spacing: 0.09em; }
-      .chapter-caption { font-size: 0.94rem; line-height: 1.24; }
-      .chapter-strip { gap: 4px; }
-      .chapter-node { padding: 3px 2px; gap: 3px; }
-      .chapter-node-meta { font-size: 0.50rem; gap: 2px; }
-      .chapter-short { font-size: 0.52rem; }
-      .transport-group {
-        width: 100%;
-        justify-content: space-between;
+      .bottom-area {
         gap: 5px;
       }
-      .pill-btn {
-        padding: 6px 10px;
-        font-size: 0.60rem;
-        gap: 5px;
+      .chapter-tag {
+        font-size: 0.50rem;
+        letter-spacing: 0.09em;
+      }
+      .chapter-caption {
+        font-size: 0.90rem;
+        line-height: 1.18;
+      }
+      .chapter-strip {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 3px 4px;
+      }
+      .chapter-node {
+        padding: 2px 1px;
+        gap: 2px;
+      }
+      .chapter-node-meta {
+        font-size: 0.48rem;
+        gap: 2px;
+      }
+      .chapter-short {
+        font-size: 0.50rem;
+      }
+      .editorial-dock {
+        border-radius: 14px;
+        padding: 5px 6px;
+        gap: 4px;
+      }
+      .dock-sep {
+        display: none;
+      }
+      .dock-btn {
+        font-size: 0.53rem;
+        letter-spacing: 0.04em;
+        padding: 4px 7px;
+        gap: 4px;
+      }
+      .dock-btn.icon-only {
+        padding: 4px 6px;
       }
       .time-readout {
-        font-size: 0.56rem;
-        letter-spacing: 0.04em;
-        white-space: nowrap;
+        font-size: 0.51rem;
+        letter-spacing: 0.03em;
+      }
+      .harmonic-slider {
+        width: 78px;
+      }
+      .fourier-drawer {
+        font-size: 0.52rem;
+        gap: 6px 8px;
       }
     }
 
-    @media (max-width: 340px) {
-      .composer { font-size: 0.46rem; letter-spacing: 0.05em; }
-      .nav-link { font-size: 0.58rem; }
-      .pill-btn { padding: 5px 8px; font-size: 0.56rem; }
-      .time-readout { font-size: 0.52rem; }
+    @media (max-width: 350px) {
+      .composer { font-size: 0.45rem; letter-spacing: 0.05em; }
+      .title { font-size: 1.12rem; }
+      .dock-btn { font-size: 0.49rem; padding: 4px 6px; }
+      .time-readout { font-size: 0.48rem; }
     }
   </style>
 
@@ -545,59 +666,81 @@
     }
   </script>
 </head>
-<body>
-  <div id="al-pre-loader" aria-hidden="true" style="position:fixed;inset:0;z-index:9999;background:radial-gradient(circle at 50% 42%,#091838 0%,#020716 76%);pointer-events:none;"></div>
-  <div id="canvas-container" aria-label="3D Spatio-Temporal Fourier Epicycle Narrative"></div>
+<body data-atmosphere="sapphire">
+  <div id="al-pre-loader" aria-hidden="true" style="position:fixed;inset:0;z-index:9999;background:radial-gradient(circle at 50% 42%,#09162e 0%,#020612 76%);pointer-events:none;"></div>
+  <div id="canvas-container" aria-label="3D Spatio-Temporal Fourier Epicycle Cathedral"></div>
   <div class="vignette"></div>
 
-  <div class="whisper-prompt" id="whisper-prompt">
-    <div class="whisper-text" id="whisper-text">Click anywhere to begin the Passacaglia</div>
-  </div>
+  <button id="btn-show-ui" class="ui-restore-pill" type="button" title="Show HUD (H)">Show UI · H</button>
 
   <div class="ui">
     <header class="top-bar">
       <div class="piece-header">
-        <span class="composer">G. F. Handel — Suite No. 7 in G Minor, HWV 432/6</span>
+        <span class="composer">G. F. Handel · Suite No. 7 in G Minor, HWV 432/6</span>
         <h1 class="title">VI. Passacaglia</h1>
       </div>
 
-      <nav class="top-actions">
-        <button id="btn-view" class="nav-link" type="button" title="Cycle Camera View (V)">View: Front</button>
-        <button id="btn-epicycles-top" class="nav-link mobile-only-action active" type="button" title="Toggle Epicycles (E)">Epicycles: On</button>
-        <button id="btn-lens-top" class="nav-link mobile-only-action" type="button" title="Toggle Fourier Lens (L)">Lens: Off</button>
+      <nav class="top-actions" aria-label="Passacaglia navigation">
         <a href="./vault.html" class="nav-link">Archive</a>
       </nav>
     </header>
 
     <footer class="bottom-area">
       <div class="story-stage">
-        <div class="chapter-tag" id="chapter-tag">Movement I · 0:00 – 0:18</div>
+        <div class="chapter-tag" id="chapter-tag">Movement I · Opening Theme (0:00 – 0:18)</div>
         <div class="chapter-caption" id="chapter-caption">
-          A couple waltzing slowly in the dark.
+          A couple waltzing slowly together in the dark.
         </div>
       </div>
 
       <div class="chapter-strip" id="chapter-strip" role="tablist" aria-label="Story Chapters"></div>
 
-      <div class="controls-row">
-        <div class="transport-group">
-          <button id="btn-play" class="pill-btn" type="button">
+      <div class="fourier-drawer" id="fourier-drawer" aria-label="Fourier harmonic controls">
+        <div class="harmonic-slider-wrap">
+          <span>HARMONICS N = <strong id="harmonics-val" style="color: var(--ivory); font-weight: 500; display: inline-block; min-width: 30px; text-align: right;">2048</strong></span>
+          <input id="slider-n" class="harmonic-slider" type="range" min="12" max="2048" step="1" value="2048" />
+        </div>
+        <span aria-hidden="true">·</span>
+        <button id="btn-epicycles" class="subtle-toggle active" type="button" title="Toggle Epicycles (E)">Epicycles: On</button>
+        <span aria-hidden="true">·</span>
+        <button id="btn-fourier-lens" class="subtle-toggle" type="button" title="Toggle Fourier Lens (L)">Fourier Lens: Off</button>
+      </div>
+
+      <div class="editorial-dock" role="toolbar" aria-label="Cathedral controls">
+        <div class="dock-group">
+          <button id="btn-play" class="dock-btn primary" type="button" title="Play or Pause Handel Passacaglia (Space)">
             <span class="status-dot"></span>
-            <span id="play-label">Begin Story</span>
+            <span id="play-label">Play Handel</span>
           </button>
-          <button id="btn-restart" class="pill-btn" type="button">From 00:00</button>
+          <button id="btn-restart" class="dock-btn icon-only" type="button" title="Restart from 00:00 (R)" aria-label="Restart from beginning">↺</button>
           <span class="time-readout" id="time-readout">00:00 / 02:24</span>
         </div>
 
-        <div class="fourier-controls">
-          <div class="harmonic-slider-wrap">
-            <span>HARMONICS N = <strong id="harmonics-val" style="color: var(--ivory); font-weight: 500; display: inline-block; min-width: 32px; text-align: right;">2048</strong></span>
-            <input id="slider-n" class="harmonic-slider" type="range" min="12" max="2048" step="1" value="2048" />
-          </div>
-          <span>·</span>
-          <button id="btn-epicycles" class="subtle-toggle active" type="button">Epicycles: On</button>
-          <span>·</span>
-          <button id="btn-fourier-lens" class="subtle-toggle" type="button">Fourier Lens: Off</button>
+        <span class="dock-sep" aria-hidden="true"></span>
+
+        <div class="dock-group">
+          <button id="btn-autotour" class="dock-btn" type="button" title="Toggle Auto Tour (T)">
+            <span class="status-dot"></span>
+            <span>Auto tour</span>
+          </button>
+          <button id="btn-view" class="dock-btn" type="button" title="Cycle Camera View (V)">View: Front</button>
+        </div>
+
+        <span class="dock-sep hide-tablet" aria-hidden="true"></span>
+
+        <div class="atmo-pills" role="group" aria-label="Atmosphere presets">
+          <button class="atmo-pill active" type="button" data-atmo="sapphire">Nocturne Sapphire</button>
+          <button class="atmo-pill" type="button" data-atmo="gold">Cathedral Gold</button>
+          <button class="atmo-pill" type="button" data-atmo="ivory">Chiaroscuro Ivory</button>
+        </div>
+        <button id="btn-atmo-cycle" class="dock-btn mobile-atmo-cycle" type="button" title="Cycle Atmosphere Preset (A)">Sapphire</button>
+
+        <span class="dock-sep hide-tablet" aria-hidden="true"></span>
+
+        <div class="dock-group">
+          <button id="btn-fourier-drawer" class="dock-btn" type="button" aria-expanded="false" aria-controls="fourier-drawer" title="Fourier Harmonics, Epicycles &amp; Lens">Fourier</button>
+          <button id="btn-wire" class="dock-btn" type="button" title="Real-time Wireframe Inspect Sweep (Shift+W)">WIRE</button>
+          <button id="btn-hide-ui" class="dock-btn" type="button" title="Hide UI (H)">Hide · H</button>
         </div>
       </div>
     </footer>
@@ -605,6 +748,6 @@
 
   <audio id="passacaglia-audio" src="./assets/passacaglia.mp3?v=16" preload="auto" playsinline webkit-playsinline></audio>
   <script src="./passacaglia-scenes.js?v=16"></script>
-  <script type="module" src="./passacaglia.js?v=18"></script>
+  <script type="module" src="./passacaglia.js?v=20"></script>
 </body>
 </html>

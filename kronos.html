@@ -249,24 +249,32 @@
       transition: color 0.18s ease, text-shadow 0.18s ease;
     }
 
-    /* Continuous Hype Meter */
+    /* Continuous Hype Meter & Takedown Tokens (Zero overlap even on wireframe!) */
     .hype-meter-container {
-      margin-top: 6px;
-      margin-left: 36px;
-      width: 160px;
+      margin-top: 8px;
+      margin-left: 34px;
+      width: 178px;
+      padding: 8px 10px;
+      background: rgba(9, 12, 22, 0.84);
+      border: 1.5px solid rgba(36, 229, 255, 0.32);
+      border-radius: 5px;
+      box-shadow: 3px 3px 0 #000;
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
       display: flex;
       flex-direction: column;
-      gap: 3px;
+      gap: 6px;
     }
 
     .hype-label-row {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      font-size: 0.76rem;
+      font-size: 0.74rem;
       font-weight: 800;
       letter-spacing: 0.08em;
       text-transform: uppercase;
+      line-height: 1.1;
     }
 
     .hype-label {
@@ -283,11 +291,11 @@
 
     .hype-bar-outer {
       width: 100%;
-      height: 10px;
-      background: #080a14;
-      border: 2px solid #000;
+      height: 11px;
+      background: rgba(255, 255, 255, 0.10);
+      border: 1.5px solid rgba(255, 255, 255, 0.34);
       border-radius: 2px;
-      box-shadow: 2px 2px 0 #000;
+      box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.65);
       overflow: hidden;
       transform: skewX(-10deg);
     }
@@ -301,19 +309,19 @@
     }
 
     /* =========================================================================
-       3. CENTER-TOP GIANT JAGGED "KRA-KOOM!" COMIC STARBURST
+       3. CENTER-TOP JAGGED COMIC STARBURST (STRICTLY CENTERED BELOW TOP BAR — ZERO HUD OVERLAP!)
        ========================================================================= */
     .krakoom-container {
       position: fixed;
-      top: 1.5%;
-      left: 19%;
-      width: 540px;
-      height: 310px;
-      z-index: 4;
+      top: 66px;
+      left: 50%;
+      width: 340px;
+      height: 152px;
+      z-index: 6;
       pointer-events: none;
-      transform-origin: center center;
+      transform-origin: top center;
       opacity: 0;
-      transform: scale(0.4) rotate(0deg);
+      transform: translateX(-50%) scale(0.4) rotate(0deg);
       transition: opacity 0.12s ease, transform 0.15s cubic-bezier(0.18, 0.89, 0.32, 1.28);
     }
 
@@ -321,7 +329,72 @@
       width: 100%;
       height: 100%;
       overflow: visible;
-      filter: drop-shadow(5px 7px 0 #000000);
+      filter: drop-shadow(4px 6px 0 #000000);
+    }
+
+    /* Showcase & Hide-UI Visibility States (92%+ unobstructed canvas on load!) */
+    body[data-state="showcase"] .top-left-hud,
+    body[data-state="showcase"] .left-rank-callout,
+    body[data-state="showcase"] .top-right-dock,
+    body[data-state="showcase"] .interactive-dock,
+    body[data-state="showcase"] .bottom-right-arcade-deck,
+    body[data-state="showcase"] .krakoom-container {
+      opacity: 0 !important;
+      pointer-events: none !important;
+      transition: opacity 0.32s ease;
+    }
+
+    body[data-state="playing"] .top-left-hud,
+    body[data-state="playing"] .left-rank-callout,
+    body[data-state="playing"] .top-right-dock,
+    body[data-state="playing"] .interactive-dock,
+    body[data-state="playing"] .bottom-right-arcade-deck {
+      transition: opacity 0.32s ease;
+    }
+
+    body.ui-hidden .top-left-hud,
+    body.ui-hidden .left-rank-callout,
+    body.ui-hidden .top-right-dock,
+    body.ui-hidden .interactive-dock,
+    body.ui-hidden .bottom-right-arcade-deck,
+    body.ui-hidden .krakoom-container,
+    body.ui-hidden #start-overlay {
+      opacity: 0 !important;
+      pointer-events: none !important;
+    }
+
+    #btn-kronos-restore-ui {
+      position: fixed;
+      right: 16px;
+      bottom: 16px;
+      z-index: 28;
+      display: none;
+      appearance: none;
+      cursor: pointer;
+      padding: 7px 13px;
+      border-radius: 999px;
+      background: rgba(8, 11, 22, 0.78);
+      border: 1px solid rgba(255, 224, 66, 0.48);
+      color: #ffe885;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.68rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      opacity: 0.68;
+      transition: opacity 0.18s ease, border-color 0.18s ease;
+    }
+
+    #btn-kronos-restore-ui:hover {
+      opacity: 1;
+      border-color: #ffe042;
+    }
+
+    body.ui-hidden #btn-kronos-restore-ui {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
     }
 
     /* =========================================================================
@@ -622,7 +695,10 @@
       align-items: center;
       gap: 6px;
       margin-top: 4px;
+      padding-top: 6px;
+      border-top: 1px solid rgba(255, 255, 255, 0.16);
       font-family: 'Chakra Petch', sans-serif;
+      line-height: 1.1;
     }
     .token-skull {
       font-size: 1.05rem;
@@ -671,25 +747,199 @@
     }
 
     /* =========================================================================
-       7. GAME SHELL OVERLAYS (START / LOADING, PAUSE, RESULTS / K.O.)
+       7. ZERO-BLUR CINEMA LAUNCH DOCK & PAUSE / RESULTS SHELLS
        ========================================================================= */
     .shell-overlay {
       position: fixed;
       inset: 0;
       z-index: 20;
-      background: rgba(7, 9, 22, 0.86);
+      background: rgba(7, 9, 22, 0.82);
       backdrop-filter: blur(6px);
       display: flex;
       align-items: center;
       justify-content: center;
       padding: 20px;
-      transition: opacity 0.22s ease;
+      transition: opacity 0.24s ease;
+    }
+
+    /* Zero-blur live 3D arena showcase entry — compact floating bottom launch bar! */
+    #start-overlay.shell-overlay {
+      background: none;
+      backdrop-filter: none;
+      -webkit-backdrop-filter: none;
+      pointer-events: none;
+      align-items: flex-end;
+      justify-content: center;
+      padding: 14px 14px max(18px, env(safe-area-inset-bottom));
     }
 
     .shell-overlay.hidden {
       opacity: 0;
       pointer-events: none;
       display: none;
+    }
+
+    .kronos-launch-dock {
+      pointer-events: auto;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 7px;
+      max-width: min(1080px, calc(100vw - 24px));
+    }
+
+    .kronos-launch-bar {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 7px 10px;
+      padding: 9px 15px;
+      border-radius: 999px;
+      background: linear-gradient(135deg, rgba(8, 12, 24, 0.84), rgba(14, 16, 34, 0.78));
+      border: 1px solid rgba(36, 229, 255, 0.34);
+      box-shadow:
+        0 14px 40px rgba(0, 0, 0, 0.56),
+        inset 0 1px 0 rgba(255, 224, 66, 0.18);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+    }
+
+    .kronos-dock-brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 0 6px 0 4px;
+    }
+
+    .kronos-dock-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--gold);
+      box-shadow: 0 0 10px rgba(255, 224, 66, 0.9);
+    }
+
+    .kronos-dock-title {
+      font-family: 'Chakra Petch', sans-serif;
+      font-size: 0.84rem;
+      font-weight: 800;
+      letter-spacing: 0.1em;
+      color: #ffffff;
+      white-space: nowrap;
+      text-transform: uppercase;
+    }
+
+    .kronos-dock-title em {
+      font-style: normal;
+      color: var(--gold);
+    }
+
+    .kronos-dock-sep {
+      width: 1px;
+      height: 18px;
+      background: rgba(255, 255, 255, 0.16);
+    }
+
+    .kronos-dock-cta {
+      appearance: none;
+      cursor: pointer;
+      padding: 8px 18px;
+      border-radius: 999px;
+      border: 1.5px solid #fff4b8;
+      background: linear-gradient(135deg, #ffe042 0%, #ff9824 100%);
+      color: #080912;
+      font-family: 'Chakra Petch', sans-serif;
+      font-size: 0.78rem;
+      font-weight: 900;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      white-space: nowrap;
+      box-shadow: 0 0 22px rgba(255, 200, 48, 0.42);
+      transition: transform 0.14s ease, box-shadow 0.14s ease, filter 0.14s ease;
+    }
+
+    .kronos-dock-cta:hover:not(:disabled) {
+      transform: translateY(-1px);
+      box-shadow: 0 0 30px rgba(255, 224, 66, 0.68);
+      filter: brightness(1.06);
+    }
+
+    .kronos-dock-cta:disabled {
+      opacity: 0.62;
+      cursor: wait;
+    }
+
+    .kronos-dock-pill {
+      appearance: none;
+      cursor: pointer;
+      padding: 6px 11px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(36, 229, 255, 0.28);
+      color: rgba(242, 246, 255, 0.90);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.65rem;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      text-decoration: none;
+      white-space: nowrap;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+    }
+
+    .kronos-dock-pill:hover {
+      background: rgba(36, 229, 255, 0.16);
+      border-color: var(--cyan);
+      color: #ffffff;
+    }
+
+    .kronos-dock-pill[data-active="true"] {
+      background: rgba(255, 224, 66, 0.18);
+      border-color: var(--gold);
+      color: #fff6cc;
+    }
+
+    .kronos-boot-strip {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 3px 12px;
+      max-height: 36px;
+      border-radius: 999px;
+      background: rgba(7, 10, 20, 0.72);
+      border: 1px solid rgba(255, 255, 255, 0.10);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      overflow: hidden;
+      transition: opacity 0.42s ease, max-height 0.42s ease, padding 0.42s ease, margin 0.42s ease, border-width 0.42s ease;
+    }
+
+    .kronos-boot-strip.boot-complete {
+      opacity: 0;
+      max-height: 0;
+      padding-top: 0;
+      padding-bottom: 0;
+      margin: 0;
+      border-width: 0;
+      pointer-events: none;
+    }
+
+    .kronos-boot-strip .boot-bar-outer {
+      width: 72px;
+      height: 5px;
+      border: none;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.12);
+    }
+
+    .kronos-boot-strip .boot-status-text {
+      font-size: 0.60rem;
+      letter-spacing: 0.06em;
+      color: rgba(208, 224, 248, 0.78);
     }
 
     .shell-card {
@@ -935,6 +1185,28 @@
       .shell-overlay {
         padding: 12px;
       }
+      #start-overlay.shell-overlay {
+        padding: 10px 8px max(12px, env(safe-area-inset-bottom));
+      }
+      .kronos-launch-dock {
+        max-width: calc(100vw - 16px);
+      }
+      .kronos-launch-bar {
+        border-radius: 18px;
+        padding: 8px 10px;
+        gap: 6px;
+      }
+      .kronos-dock-sep { display: none; }
+      .kronos-dock-brand {
+        width: 100%;
+        justify-content: center;
+        padding: 0;
+      }
+      .kronos-dock-title { font-size: 0.72rem; }
+      .kronos-dock-cta { padding: 7px 14px; font-size: 0.68rem; }
+      .kronos-dock-pill { padding: 5px 8px; font-size: 0.57rem; }
+      .kronos-boot-strip { max-width: 100%; }
+      .kronos-boot-strip .boot-status-text { font-size: 0.54rem; }
       .shell-card {
         width: min(366px, calc(100vw - 24px));
         padding: 18px 16px;
@@ -963,8 +1235,8 @@
         min-height: 22px;
       }
       .krakoom-container {
-        top: 138px;
-        left: 50%;
+        top: 130px;
+        left: 60%;
         width: 210px;
         height: 105px;
         transform: translateX(-50%) scale(0.62);
@@ -1249,6 +1521,13 @@
         font-size: 1.02rem;
         padding: 8px 12px;
       }
+      .kronos-launch-bar {
+        padding: 7px 8px;
+        gap: 5px;
+      }
+      .kronos-dock-title { font-size: 0.64rem; letter-spacing: 0.06em; }
+      .kronos-dock-cta { padding: 6px 11px; font-size: 0.62rem; letter-spacing: 0.06em; }
+      .kronos-dock-pill { padding: 4px 7px; font-size: 0.52rem; }
     }
 
     /* Tablet & Samsung Galaxy Z Fold 8 Unfolded (760px - 1100px) */
@@ -1311,7 +1590,7 @@
     }
   </style>
 </head>
-<body>
+<body data-state="showcase">
   <div id="al-pre-loader" aria-hidden="true" style="position:fixed;inset:0;z-index:9999;background:radial-gradient(circle at 50% 42%,#1a152e 0%,#0a0912 76%);pointer-events:none;"></div>
   <div id="three-stage"></div>
   <div class="halftone-vignette"></div>
@@ -1402,19 +1681,20 @@
         fill="url(#halftoneDots)"
       />
 
-      <g transform="translate(305, 192) rotate(-14)">
+      <g transform="translate(300, 186) rotate(-10)">
         <text
           id="krakoom-text-shadow"
-          x="10"
-          y="12"
+          x="8"
+          y="10"
           text-anchor="middle"
           font-family="'Bangers', Impact, sans-serif"
-          font-size="112"
+          font-size="104"
           letter-spacing="3"
           fill="#9e1414"
           stroke="#08060a"
-          stroke-width="16"
+          stroke-width="14"
           stroke-linejoin="round"
+          paint-order="stroke fill"
         >KRA-KOOM!</text>
         <text
           id="krakoom-text-main"
@@ -1422,12 +1702,13 @@
           y="0"
           text-anchor="middle"
           font-family="'Bangers', Impact, sans-serif"
-          font-size="112"
+          font-size="104"
           letter-spacing="3"
           fill="url(#textFaceGrad)"
           stroke="#08060a"
-          stroke-width="10"
+          stroke-width="9"
           stroke-linejoin="round"
+          paint-order="stroke fill"
         >KRA-KOOM!</text>
       </g>
     </svg>
@@ -1440,6 +1721,9 @@
         <button class="cam-pill active" id="cam-mode-orbit" data-mode="orbit" type="button" title="3/4 Elevated Courtyard View">ORBIT VIEW</button>
         <button class="cam-pill" id="cam-mode-action" data-mode="action" type="button" title="Action Brawler Cam">ACTION CAM</button>
       </div>
+      <button class="cam-pill" id="btn-hud-tour" type="button" title="Cinema Auto Tour">TOUR</button>
+      <button class="cam-pill" id="btn-hud-atmo" type="button" title="Cycle Atmosphere Preset">CYPHER</button>
+      <button class="cam-pill" id="btn-hud-wire" type="button" title="Live Wireframe Sweep (Shift+W)">WIRE</button>
       <button class="cam-btn" id="btn-reset-cam" type="button" title="Reset Camera to Orbit View (Key: C)"><span class="desktop-only">[C] </span>RESET CAM</button>
       <button class="cam-btn" id="btn-pause" type="button" title="Pause / Resume Game (Key: P)"><span class="desktop-only">[P] </span>PAUSE</button>
       <button class="cam-btn" id="btn-restart" type="button" title="Restart Cypher (Key: R)"><span class="desktop-only">[R] </span>RESTART</button>
@@ -1494,26 +1778,33 @@
     </button>
   </div>
 
-  <!-- 7. START / LOADING OVERLAY SHELL -->
-  <div class="shell-overlay" id="start-overlay">
-    <div class="shell-card">
-      <span class="shell-tag">TAPE NO. 05 · LYRIA 3.5 × THREE.JS RHYTHM BRAWLER</span>
-      <h1 class="shell-title">DJ KRONOS: BOOMBOX BATTLE</h1>
-      <p class="shell-subtitle">
-        <span class="desktop-only">Strike on the 92 BPM beat ([S] Punch, [D] Kick). Enemies swing on the music: [F] Counter as their strike lands (perfect = instant K.O.), or [A] Dodge it. Dazed enemies fall to [S]; earned ☠ tokens turn [D] into a takedown.</span>
-        <span class="touch-only">Tap PUNCH &amp; KICK on the 92 BPM beat. Tap COUNTER as enemies swing (perfect = instant K.O.) or DODGE away. Dazed enemies fall to PUNCH; earned ☠ tokens turn KICK into a takedown.</span>
-      </p>
-      <div class="boot-progress-wrap" id="boot-progress-wrap">
+  <!-- 7. ZERO-BLUR LIVE 3D ARENA BOTTOM LAUNCH DOCK -->
+  <div class="shell-overlay" id="start-overlay" role="region" aria-label="DJ Kronos Launch Dock">
+    <div class="kronos-launch-dock">
+      <div class="kronos-boot-strip" id="boot-progress-wrap">
         <div class="boot-bar-outer">
           <div class="boot-bar-fill" id="boot-bar-fill"></div>
         </div>
         <div class="boot-status-text" id="boot-status-text">Building 3D Arena Stage…</div>
       </div>
-      <div class="shell-cta-row">
-        <button class="shell-cta-btn" id="btn-start-cypher" type="button" disabled>ENTER THE CYPHER<span class="desktop-only"> [SPACE / CLICK]</span></button>
+      <div class="kronos-launch-bar">
+        <div class="kronos-dock-brand">
+          <span class="kronos-dock-dot" aria-hidden="true"></span>
+          <h1 class="kronos-dock-title">DJ KRONOS: <em>BOOMBOX BATTLE</em></h1>
+        </div>
+        <span class="kronos-dock-sep" aria-hidden="true"></span>
+        <button class="kronos-dock-cta" id="btn-start-cypher" type="button" disabled>ENTER THE CYPHER</button>
+        <span class="kronos-dock-sep" aria-hidden="true"></span>
+        <button class="kronos-dock-pill" id="btn-kronos-tour" data-active="true" type="button" title="Cinema Auto Tour Director Camera">Auto tour</button>
+        <button class="kronos-dock-pill" id="btn-kronos-atmo" type="button" title="Cycle Atmosphere Preset">Cyber Cypher</button>
+        <button class="kronos-dock-pill" id="btn-kronos-wire" type="button" title="Live Wireframe Sweep (Shift+W)">WIRE</button>
+        <button class="kronos-dock-pill" id="btn-kronos-hide" type="button" title="Hide UI (Key H)">H</button>
+        <a class="kronos-dock-pill" href="./vault.html">← Archive</a>
       </div>
     </div>
   </div>
+
+  <button id="btn-kronos-restore-ui" type="button" title="Restore Interface (Key H)">Show UI (H)</button>
 
   <!-- 8. PAUSE OVERLAY SHELL -->
   <div class="shell-overlay hidden" id="pause-overlay">

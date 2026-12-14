@@ -1,68 +1,33 @@
-// Tape No. 07: Pirate Frequency (107.7 FM) — Game Director, UI & Crazy-Taxi Mission Loop
-// Integrates ./pirate-frequency/world.js, ./pirate-frequency/player.js, and ./pirate-frequency/audio.js
+// Tape No. 07: Pirate Frequency (107.7 FM) — Nocturnal Coastal Lighthouse Showcase,
+// Afterlight HDR Cinema Post-Processing, Real-Time WIRE Sweep & 118 BPM Hoverboard Courier Director.
+// Integrates ./pirate-frequency/world.js, ./pirate-frequency/player.js, ./pirate-frequency/audio.js,
+// ./engine/afterlight/afterlight-post.js, and ./engine/afterlight/wireframe-sweep.js.
 
 import * as THREE from 'three';
-import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
-import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
-import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
-import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
-import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
 import { createPirateWorld } from './pirate-frequency/world.js';
 import { createCourierPlayer } from './pirate-frequency/player.js';
 import { createPirateAudio } from './pirate-frequency/audio.js';
-import { loadTextureQueued, getNetProgress, subscribeNetProgress } from './engine/afterlight/net-queue.js';
+import { loadTextureQueued } from './engine/afterlight/net-queue.js';
 import { createGracefulLoader } from './engine/afterlight/loader-ui.js';
+import { createAfterlightPost } from './engine/afterlight/afterlight-post.js';
+import { createWireframeSweep } from './engine/afterlight/wireframe-sweep.js';
 
 const loader = createGracefulLoader({
   title: 'Pirate Frequency',
-  subtitle: '107.7 FM · 118 BPM Hoverboard Courier',
-  accent: '#ffe042',
-  bg: '#09080f',
-  bgMid: '#1a1130',
-  maxWaitMs: 6500,
+  subtitle: '107.7 FM · Coastal Lighthouse & Bayfront Rig',
+  accent: '#f4be58',
+  bg: '#050914',
+  bgMid: '#0e1d36',
+  autoTrackNet: false,
+  minShowMs: 140,
+  maxWaitMs: 2600,
 });
-
-function finishLoaderWhenAssetsReady() {
-  let done = false;
-  let settleTimer = null;
-  let unsub = null;
-  const finish = () => {
-    if (done) return;
-    done = true;
-    if (settleTimer) clearTimeout(settleTimer);
-    if (unsub) { unsub(); unsub = null; }
-    loader.done();
-  };
-  const check = (snap) => {
-    if (done) return;
-    if (snap.total === 0 || (snap.completed >= snap.total && snap.active === 0 && snap.pending === 0)) {
-      if (settleTimer) clearTimeout(settleTimer);
-      settleTimer = setTimeout(() => {
-        const cur = getNetProgress();
-        if (cur.total === 0 || (cur.completed >= cur.total && cur.active === 0 && cur.pending === 0)) {
-          finish();
-        }
-      }, 140);
-    } else if (settleTimer) {
-      clearTimeout(settleTimer);
-      settleTimer = null;
-    }
-  };
-  if (typeof win.requestAnimationFrame === 'function') {
-    win.requestAnimationFrame(() => {
-      win.requestAnimationFrame(() => {
-        unsub = subscribeNetProgress(check);
-      });
-    });
-  } else {
-    finish();
-  }
-}
 
 const RUN_DURATION_SEC = 180.0;
 const ZONE_TRIGGER_RADIUS_M = 14.0;
 const COMBO_FUSE_SEC = 5.5;
+const AUTO_TOUR_DWELL_SEC = 7.5;
 
 const TIER_LABELS = Object.freeze([
   'DRUMS LIVE',
@@ -72,14 +37,68 @@ const TIER_LABELS = Object.freeze([
 ]);
 
 const RANK_TITLES = Object.freeze({
-  S: 'PIRATE KING OF EL CAMINO — ALL 4 STEMS BLAZING ACROSS THE BAY!',
+  S: 'PIRATE KING OF THE BAY — ALL 4 STEMS BLAZING FROM THE LIGHTHOUSE!',
   A: 'BAYSHORE SIGNAL LEGEND — SHORELINE HEARD EVERY BAR LOUD & CLEAR!',
   B: 'ROOFTOP FREQUENCY RUNNER — SOLID LATE-NIGHT TAPE DISPATCH!',
   C: 'UNDERGROUND INTERN — KEEP GRINDING RAILS & HITTING THE 118 BPM BEAT!'
 });
 
+// 4 Curated Cinema Showcase & Macro Bokeh Auto-Tour Views
+const SHOWCASE_VIEWS = Object.freeze([
+  {
+    id: 'beacon-hero',
+    name: 'Lighthouse Beacon Hero',
+    shortLabel: 'Beacon',
+    pos: [-94.0, 12.2, 519.0],
+    lookAt: [-147.0, 22.8, 467.0],
+    fov: 43,
+    orbitAmp: [4.2, 0.9, 3.4],
+    orbitFreq: 0.22,
+    dof: { enabled: true, focalLengthMm: 40, aperture: 3.6, focusDist: 75.0, maxCoC: 10.0, bokehHighlight: 0.30 },
+  },
+  {
+    id: 'cabin-macro',
+    name: 'Vacuum-Tube Cabin Macro',
+    shortLabel: 'Tube Cabin',
+    // Dramatic 3/4 cinema studio macro framing glowing vacuum tubes, green/amber CRTs, spinning reels & mic!
+    pos: [-131.6, 10.85, 480.6],
+    lookAt: [-140.2, 10.45, 474.9],
+    fov: 37,
+    orbitAmp: [1.2, 0.20, 0.85],
+    orbitFreq: 0.26,
+    dof: { enabled: true, focalLengthMm: 52, aperture: 1.6, focusDist: 10.2, maxCoC: 24.0, bokehHighlight: 0.46 },
+  },
+  {
+    id: 'seastack-aurora',
+    name: 'Moonlit Sea-Stack & Aurora',
+    shortLabel: 'Sea-Stack',
+    pos: [-194.0, 6.2, 514.5],
+    lookAt: [-147.0, 26.5, 462.0],
+    fov: 50,
+    orbitAmp: [5.5, 0.9, 4.2],
+    orbitFreq: 0.20,
+    dof: { enabled: true, focalLengthMm: 35, aperture: 4.0, focusDist: 68.0, maxCoC: 10.0, bokehHighlight: 0.28 },
+  },
+  {
+    id: 'neon-promenade',
+    name: 'Harbor Quay Promenade',
+    shortLabel: 'Promenade',
+    // Low-angle lantern-lit wet granite cobblestone & timber harbor quay framing coiled-rope bollards, benches, planters, crates, galleon & lighthouse!
+    pos: [-74.5, 2.38, 539.5],
+    lookAt: [-122.0, 12.8, 472.0],
+    fov: 40,
+    orbitAmp: [1.5, 0.24, 0.9],
+    orbitFreq: 0.22,
+    dof: { enabled: true, focalLengthMm: 45, aperture: 4.5, focusDist: 21.0, maxCoC: 7.5, bokehHighlight: 0.32 },
+  },
+]);
+
 function clamp(v, lo, hi) {
   return v < lo ? lo : v > hi ? hi : v;
+}
+
+function lerp(a, b, t) {
+  return a + (b - a) * t;
 }
 
 function formatClock(seconds) {
@@ -136,8 +155,18 @@ const ui = {
   comboTimerFill: getElementById('combo-timer-fill'),
   speedValue: getElementById('speed-value'),
   boostBarFill: getElementById('boost-bar-fill'),
+  btnBackTour: getElementById('btn-back-tour'),
   btnRespawn: getElementById('btn-respawn'),
   btnAudioToggle: getElementById('btn-audio-toggle'),
+  btnShowcaseAudio: getElementById('btn-showcase-audio'),
+  btnShowcaseLightning: getElementById('btn-showcase-lightning'),
+  btnAutoTour: getElementById('btn-auto-tour'),
+  btnViewsMenu: getElementById('btn-views-menu'),
+  dockActiveViewLabel: getElementById('dock-active-view-label'),
+  viewsPopover: getElementById('views-popover'),
+  btnWireframe: getElementById('btn-wireframe'),
+  btnHideUi: getElementById('btn-hide-ui'),
+  btnRestoreUi: getElementById('btn-restore-ui'),
   trickToast: getElementById('trick-toast'),
   beatSyncWidget: getElementById('beat-sync-widget'),
   beatRingPulse: getElementById('beat-ring-pulse'),
@@ -167,13 +196,17 @@ const ui = {
   resultsDeliveries: getElementById('results-deliveries'),
   resultsBestCombo: getElementById('results-best-combo'),
   resultsOnBeatPct: getElementById('results-onbeat-pct'),
-  btnRideAgain: getElementById('btn-ride-again')
+  btnRideAgain: getElementById('btn-ride-again'),
+  btnResultsTour: getElementById('btn-results-tour'),
 };
 
 // ---------------------------------------------------------------------------
-// 2. THREE.JS SCENE, RENDERER & EFFECTCOMPOSER (BLOOM + INK/SPEED + OUTPUT)
+// 2. THREE.JS SCENE, RENDERER, AFTERLIGHT HDR POST & REAL-TIME WIRE SWEEP
 // ---------------------------------------------------------------------------
-const isCoarsePointer = Boolean(win.matchMedia?.('(pointer: coarse)')?.matches || /Mobi|Android|iPhone|iPad/i.test(win.navigator?.userAgent || ''));
+const isCoarsePointer = Boolean(
+  win.matchMedia?.('(pointer: coarse)')?.matches ||
+  /Mobi|Android|iPhone|iPad/i.test(win.navigator?.userAgent || '')
+);
 const MAX_DPR = isCoarsePointer ? 1.25 : 1.5;
 const getCappedDpr = () => Math.min(Number(win.devicePixelRatio) || 1, MAX_DPR);
 const getViewportSize = () => ({
@@ -185,8 +218,9 @@ const { w: initW, h: initH } = getViewportSize();
 const initDpr = getCappedDpr();
 
 const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(64, initW / initH, 0.5, 16000);
-camera.position.set(-75, 18, 565);
+const camera = new THREE.PerspectiveCamera(45, initW / initH, 0.5, 16000);
+camera.position.set(...SHOWCASE_VIEWS[0].pos);
+camera.lookAt(...SHOWCASE_VIEWS[0].lookAt);
 
 const renderer = new THREE.WebGLRenderer({
   antialias: true,
@@ -198,273 +232,54 @@ if ('toneMapping' in renderer && THREE.ACESFilmicToneMapping !== undefined) {
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
 }
 if ('toneMappingExposure' in renderer) {
-  renderer.toneMappingExposure = 1.04;
+  renderer.toneMappingExposure = 1.06;
 }
 if (ui.stage && renderer.domElement && typeof ui.stage.appendChild === 'function') {
   ui.stage.appendChild(renderer.domElement);
 }
 
-// Single merged linear-HDR ShaderPass: crisp Jet Set Radio ink-edge/cel-rim accent
-// + beat-synced radial boost/grind/high-combo speed-lines (zero double tone-mapping;
-// OutputPass immediately downstream handles ACESFilmic + Linear-to-sRGB).
-const PirateStyleShader = {
-  name: 'PirateStyleShader',
-  uniforms: {
-    tDiffuse: { value: null },
-    uResolution: { value: new THREE.Vector2(initW * initDpr, initH * initDpr) },
-    uEdgeScale: { value: initDpr },
-    uTime: { value: 0.0 },
-    uBeat: { value: 0.0 },
-    uSpeedIntensity: { value: 0.0 },
-    uCombo: { value: 0.0 },
-    uInkStrength: { value: 0.56 },
-    uRimAccent: { value: 0.16 },
-    uSpeedColorA: { value: new THREE.Color(0x00f0ff) },
-    uSpeedColorB: { value: new THREE.Color(0xffe042) }
-  },
-  vertexShader: /* glsl */ `
-    varying vec2 vUv;
-    void main() {
-      vUv = uv;
-      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-    }
-  `,
-  fragmentShader: /* glsl */ `
-    precision highp float;
-
-    uniform sampler2D tDiffuse;
-    uniform vec2 uResolution;
-    uniform float uEdgeScale;
-    uniform float uTime;
-    uniform float uBeat;
-    uniform float uSpeedIntensity;
-    uniform float uCombo;
-    uniform float uInkStrength;
-    uniform float uRimAccent;
-    uniform vec3 uSpeedColorA;
-    uniform vec3 uSpeedColorB;
-
-    varying vec2 vUv;
-
-    // Perceptual compression strictly for edge detection (prevents HDR bloom halos)
-    vec3 pfTonemapEst(vec3 c) {
-      vec3 p = max(c, vec3(0.0));
-      return p / (vec3(1.0) + p);
-    }
-
-    float pfHash11(float p) {
-      p = fract(p * 0.1031);
-      p *= p + 33.33;
-      p *= p + p;
-      return fract(p);
-    }
-
-    void main() {
-      vec2 safeRes = max(uResolution, vec2(1.0));
-      vec2 texel = uEdgeScale / safeRes;
-
-      float aspect = safeRes.x / safeRes.y;
-      vec2 centered = (vUv - vec2(0.5, 0.48)) * vec2(aspect, 1.0);
-      float rad = length(centered);
-
-      vec4 baseSample = texture2D(tDiffuse, vUv);
-      vec3 col = baseSample.rgb;
-
-      // Subtle peripheral chromatic kick at high boost/grind speed (center stays razor-sharp)
-      if (uSpeedIntensity > 0.18) {
-        float caMask = smoothstep(0.32, 0.88, rad) * uSpeedIntensity * (0.65 + 0.45 * uBeat);
-        vec2 caDir = centered / max(rad, 1e-4);
-        vec2 caOff = (caDir / vec2(aspect, 1.0)) * (0.0038 * caMask);
-        float rCh = texture2D(tDiffuse, clamp(vUv + caOff, 0.0, 1.0)).r;
-        float bCh = texture2D(tDiffuse, clamp(vUv - caOff, 0.0, 1.0)).b;
-        col.r = mix(col.r, rCh, 0.85);
-        col.b = mix(col.b, bCh, 0.85);
-      }
-
-      // -----------------------------------------------------------------
-      // A. CRISP JET SET RADIO INK-EDGE + CEL-RIM ACCENT (9-tap Sobel)
-      // -----------------------------------------------------------------
-      vec3 c00 = pfTonemapEst(texture2D(tDiffuse, vUv + vec2(-texel.x, -texel.y)).rgb);
-      vec3 c10 = pfTonemapEst(texture2D(tDiffuse, vUv + vec2( 0.0,     -texel.y)).rgb);
-      vec3 c20 = pfTonemapEst(texture2D(tDiffuse, vUv + vec2( texel.x, -texel.y)).rgb);
-      vec3 c01 = pfTonemapEst(texture2D(tDiffuse, vUv + vec2(-texel.x,  0.0    )).rgb);
-      vec3 c11 = pfTonemapEst(baseSample.rgb);
-      vec3 c21 = pfTonemapEst(texture2D(tDiffuse, vUv + vec2( texel.x,  0.0    )).rgb);
-      vec3 c02 = pfTonemapEst(texture2D(tDiffuse, vUv + vec2(-texel.x,  texel.y)).rgb);
-      vec3 c12 = pfTonemapEst(texture2D(tDiffuse, vUv + vec2( 0.0,      texel.y)).rgb);
-      vec3 c22 = pfTonemapEst(texture2D(tDiffuse, vUv + vec2( texel.x,  texel.y)).rgb);
-
-      vec3 gx = (c20 - c00) + 2.0 * (c21 - c01) + (c22 - c02);
-      vec3 gy = (c02 - c00) + 2.0 * (c12 - c10) + (c22 - c20);
-
-      vec3 lumaW = vec3(0.299, 0.587, 0.114);
-      float lumaEdge = length(vec2(dot(gx, lumaW), dot(gy, lumaW)));
-      float chromaEdge = sqrt(dot(gx, gx) + dot(gy, gy)) * 0.62;
-      float edgeMag = max(lumaEdge, chromaEdge);
-
-      // Isolates building silhouettes, ramps & courier while rejecting isolated 1-2px night sky stars
-      float diffCount = 0.0;
-      diffCount += step(0.08, length(c00 - c11));
-      diffCount += step(0.08, length(c10 - c11));
-      diffCount += step(0.08, length(c20 - c11));
-      diffCount += step(0.08, length(c01 - c11));
-      diffCount += step(0.08, length(c21 - c11));
-      diffCount += step(0.08, length(c02 - c11));
-      diffCount += step(0.08, length(c12 - c11));
-      diffCount += step(0.08, length(c22 - c11));
-      float continuityMask = smoothstep(2.0, 3.5, diffCount);
-      float inkMask = smoothstep(0.18, 0.44, edgeMag) * continuityMask;
-
-      // Protect bright HDR emissive neon cores (rails, beacons, thrusters) from dark ink halos
-      float hdrPeak = max(baseSample.r, max(baseSample.g, baseSample.b));
-      float emissiveProtect = 1.0 - smoothstep(0.85, 1.85, hdrPeak);
-      float finalInk = inkMask * emissiveProtect * uInkStrength;
-
-      vec3 inkCol = vec3(0.008, 0.006, 0.022);
-      col = mix(col, inkCol, finalInk);
-
-      // Crisp cel-rim highlight accent on upper-facing high-contrast edges
-      float topDiff = dot(c11 - c10, lumaW);
-      float rimEdge = smoothstep(0.055, 0.16, topDiff) * continuityMask * emissiveProtect;
-      vec3 rimTint = mix(vec3(0.18, 0.85, 1.0), vec3(1.0, 0.65, 0.24), clamp(vUv.y, 0.0, 1.0));
-      col += rimTint * rimEdge * uRimAccent * (0.82 + 0.35 * uBeat);
-
-      // -----------------------------------------------------------------
-      // B. BEAT-SYNCED RADIAL BOOST / GRIND / HIGH-COMBO SPEED-LINES
-      // -----------------------------------------------------------------
-      if (uSpeedIntensity > 0.01) {
-        float ang = atan(centered.y, centered.x);
-        float normAng = (ang + 3.14159265) / 6.28318530;
-
-        float innerStart = mix(0.60, 0.33, uSpeedIntensity);
-        float radialZone = smoothstep(innerStart, innerStart + 0.36, rad);
-
-        // Layer 1: Bold graphic comic speed spikes (54 sectors)
-        float sectors1 = 54.0;
-        float id1 = floor(normAng * sectors1);
-        float f1 = fract(normAng * sectors1) - 0.5;
-        float h1 = pfHash11(id1 * 13.7 + 1.9);
-        float h1b = pfHash11(id1 * 29.3 + 5.1);
-
-        float taper1 = smoothstep(0.0, 0.45, rad - innerStart + (h1 - 0.5) * 0.16);
-        float halfW1 = mix(0.02, 0.24, taper1) * (0.68 + 0.52 * uBeat);
-        float spike1 = 1.0 - smoothstep(halfW1 * 0.35, halfW1, abs(f1));
-        float dash1 = smoothstep(0.28, 0.72, sin(rad * 15.0 - uTime * (16.0 + 10.0 * uSpeedIntensity) + h1b * 6.2831));
-        float ray1 = spike1 * step(0.32, h1) * (0.45 + 0.55 * dash1);
-
-        // Layer 2: Fine high-velocity kinetic wind streaks (108 sectors)
-        float sectors2 = 108.0;
-        float id2 = floor(normAng * sectors2);
-        float f2 = fract(normAng * sectors2) - 0.5;
-        float h2 = pfHash11(id2 * 41.1 + 9.7);
-        float halfW2 = mix(0.015, 0.16, radialZone) * (0.75 + 0.35 * uBeat);
-        float spike2 = 1.0 - smoothstep(halfW2 * 0.3, halfW2, abs(f2));
-        float dash2 = smoothstep(0.42, 0.85, sin(rad * 26.0 - uTime * 28.0 + h2 * 12.566));
-        float ray2 = spike2 * step(0.45, h2) * dash2;
-
-        // Subtle comic ink backing behind bright speed spikes
-        float inkBacking = clamp((ray1 * 0.45 + ray2 * 0.25) * radialZone * uSpeedIntensity, 0.0, 0.45);
-        col = mix(col, inkCol, inkBacking * 0.42);
-
-        vec3 lineCol = mix(uSpeedColorA, uSpeedColorB, h1b * 0.75 + uBeat * 0.25);
-        float lineEnergy = (ray1 * 0.85 + ray2 * 0.55) * radialZone * uSpeedIntensity * (0.72 + 0.58 * uBeat + 0.20 * uCombo);
-        col += lineCol * lineEnergy * 0.72;
-      }
-
-      gl_FragColor = vec4(max(col, vec3(0.0)), baseSample.a);
-    }
-  `
-};
-
-const PirateClarityShader = {
-  name: 'PirateClarityShader',
-  uniforms: {
-    tDiffuse: { value: null },
-    uResolution: { value: new THREE.Vector2(initW * initDpr, initH * initDpr) },
-    uSharpness: { value: 0.86 }
-  },
-  vertexShader: /* glsl */ `
-    varying vec2 vUv;
-    void main() {
-      vUv = uv;
-      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-    }
-  `,
-  fragmentShader: /* glsl */ `
-    precision highp float;
-    uniform sampler2D tDiffuse;
-    uniform vec2 uResolution;
-    uniform float uSharpness;
-    varying vec2 vUv;
-
-    void main() {
-      vec2 px = 1.0 / max(uResolution, vec2(1.0));
-      vec3 c = texture2D(tDiffuse, vUv).rgb;
-      if (uSharpness > 0.001) {
-        vec3 blur =
-          c * 0.25 +
-          (texture2D(tDiffuse, vUv + vec2( px.x,  0.0)).rgb +
-           texture2D(tDiffuse, vUv + vec2(-px.x,  0.0)).rgb +
-           texture2D(tDiffuse, vUv + vec2( 0.0,  px.y)).rgb +
-           texture2D(tDiffuse, vUv + vec2( 0.0, -px.y)).rgb) * 0.125 +
-          (texture2D(tDiffuse, vUv + vec2( px.x,  px.y)).rgb +
-           texture2D(tDiffuse, vUv + vec2(-px.x,  px.y)).rgb +
-           texture2D(tDiffuse, vUv + vec2( px.x, -px.y)).rgb +
-           texture2D(tDiffuse, vUv + vec2(-px.x, -px.y)).rgb) * 0.0625;
-        vec3 detail = (c - blur) * uSharpness;
-        c = clamp(c + clamp(detail, -0.18 * c, 0.24 * c), 0.0, 1.0);
-      }
-      gl_FragColor = vec4(c, 1.0);
-    }
-  `
-};
-
-let composer = null;
-let renderPass = null;
-let bloomPass = null;
-let stylePass = null;
-let outputPass = null;
-let clarityPass = null;
-
-// Pre-allocated scratch state for zero-allocation per-frame post-FX updates
-let smoothSpeedLineIntensity = 0.0;
-const _speedTargetColorA = new THREE.Color(0x00f0ff);
-const _speedTargetColorB = new THREE.Color(0xffe042);
-
+// Airtight NaN/Inf-safe HalfFloat HDR Cinema Pipeline (AgX Punchy + 5-mip Bloom + Macro Bokeh DoF + Clarity)
+let afterlightPost = null;
 try {
-  if (typeof THREE.WebGLRenderTarget === 'function' && THREE.HalfFloatType !== undefined) {
-    const rt = new THREE.WebGLRenderTarget(Math.floor(initW * initDpr), Math.floor(initH * initDpr), {
-      samples: isCoarsePointer ? 0 : 4,
-      type: THREE.HalfFloatType
-    });
-    composer = new EffectComposer(renderer, rt);
-  } else {
-    composer = new EffectComposer(renderer);
-  }
-  composer.setPixelRatio?.(initDpr);
-  composer.setSize?.(initW, initH);
-
-  renderPass = new RenderPass(scene, camera);
-  composer.addPass(renderPass);
-
-  // Restrained selective HDR bloom: neon rails, beacons & lanterns pop sharply with zero sky/building haze
-  bloomPass = new UnrealBloomPass(new THREE.Vector2(initW, initH), 0.21, 0.28, 1.06);
-  composer.addPass(bloomPass);
-
-  // Single merged ink-edge/cel-rim accent & beat-synced radial boost speed-lines ShaderPass
-  stylePass = new ShaderPass(PirateStyleShader);
-  composer.addPass(stylePass);
-
-  outputPass = new OutputPass();
-  composer.addPass(outputPass);
-
-  // Post-ACESFilmic Afterlight Clamped Unsharp Mask for razor-sharp ink edges, architecture & galleon detail
-  clarityPass = new ShaderPass(PirateClarityShader);
-  composer.addPass(clarityPass);
+  afterlightPost = createAfterlightPost(renderer, scene, camera, {
+    preset: 'nocturne',
+    isMobile: isCoarsePointer,
+    toneMapping: 'agx-punchy',
+    exposureEV: 0.16,
+    bloomStrength: 0.24,
+    bloomThreshold: 1.04,
+    bloomKnee: 0.42,
+    lensDirtStrength: 0.22,
+    splitToneStrength: 0.36,
+    gradeSaturation: 1.06,
+    gradeWarmth: 0.04,
+    shadowLift: 0.008,
+    sharpness: isCoarsePointer ? 0.50 : 0.72,
+    grainStrength: isCoarsePointer ? 0.008 : 0.013,
+    vignetteStrength: 0.32,
+    chromaticAberration: 0.0009,
+    dofEnabled: true,
+    focusDist: SHOWCASE_VIEWS[0].dof.focusDist,
+    focalLengthMm: SHOWCASE_VIEWS[0].dof.focalLengthMm,
+    aperture: SHOWCASE_VIEWS[0].dof.aperture,
+    dofMaxCoC: SHOWCASE_VIEWS[0].dof.maxCoC,
+    dofBokehHighlight: SHOWCASE_VIEWS[0].dof.bokehHighlight,
+  });
 } catch (_) {
-  composer = null;
-  stylePass = null;
-  clarityPass = null;
+  afterlightPost = null;
+}
+
+// Zero-Mutation Real-Time Lit <-> Wireframe Inspect Sweep (`Shift+W` or `WIRE` button)
+let wireframeSweep = null;
+try {
+  wireframeSweep = createWireframeSweep(renderer, scene, camera, {
+    accentHex: 0x00f0ff,
+    secondaryHex: 0xf4be58,
+    backdropHex: 0x050a14,
+    maxDist: 230.0,
+  });
+} catch (_) {
+  wireframeSweep = null;
 }
 
 // ---------------------------------------------------------------------------
@@ -472,16 +287,41 @@ try {
 // ---------------------------------------------------------------------------
 const audio = createPirateAudio();
 const player = createCourierPlayer({ THREE, scene, loadTextureQueued });
+if (player.group) player.group.visible = false;
 let world = null;
 
 // ---------------------------------------------------------------------------
-// 4. GAME STATE, INPUT & MISSION LOOP STATE
+// 4. SHOWCASE CAMERA DIRECTOR, GAME STATE, INPUT & MISSION LOOP STATE
 // ---------------------------------------------------------------------------
 let isMuted = false;
+let uiHidden = false;
 let toastHideTimer = 0;
 let hitTagResetTimer = 0;
 let flashResetTimer = 0;
 let previewElapsed = 0;
+
+const showcase = {
+  autoTour: true,
+  viewIndex: 0,
+  tourTimer: 0,
+  camPos: new THREE.Vector3(...SHOWCASE_VIEWS[0].pos),
+  camLook: new THREE.Vector3(...SHOWCASE_VIEWS[0].lookAt),
+  camFov: SHOWCASE_VIEWS[0].fov,
+  focusDist: SHOWCASE_VIEWS[0].dof.focusDist,
+  aperture: SHOWCASE_VIEWS[0].dof.aperture,
+  focalLengthMm: SHOWCASE_VIEWS[0].dof.focalLengthMm,
+  maxCoC: SHOWCASE_VIEWS[0].dof.maxCoC,
+  bokehHighlight: SHOWCASE_VIEWS[0].dof.bokehHighlight,
+  viewsMenuOpen: false,
+  dragYawOffset: 0,
+  dragPitchOffset: 0,
+  dragging: false,
+  lastPointerX: 0,
+  lastPointerY: 0,
+};
+
+const _targetCamPos = new THREE.Vector3();
+const _targetCamLook = new THREE.Vector3();
 
 const keysHeld = new Set();
 const touchState = {
@@ -496,7 +336,7 @@ const touchState = {
 let externalInputOverride = null;
 
 const game = {
-  phase: 'title', // 'title' | 'playing' | 'gameover'
+  phase: 'title', // 'title' (live showcase) | 'playing' | 'gameover'
   timeRemaining: RUN_DURATION_SEC,
   runElapsed: 0,
   score: 0,
@@ -527,6 +367,105 @@ const mission = {
   recentZoneIds: []
 };
 
+function syncBodyModeClass() {
+  if (!doc || !doc.body || !doc.body.classList) return;
+  const isPlaying = game.phase === 'playing';
+  doc.body.classList.toggle('mode-playing', isPlaying);
+  doc.body.classList.toggle('mode-showcase', !isPlaying);
+  doc.body.classList.toggle('ui-hidden', uiHidden);
+}
+
+function setViewsMenuOpen(open) {
+  showcase.viewsMenuOpen = Boolean(open);
+  ui.viewsPopover?.classList?.toggle?.('is-open', showcase.viewsMenuOpen);
+  ui.btnViewsMenu?.setAttribute?.('aria-expanded', String(showcase.viewsMenuOpen));
+  ui.btnViewsMenu?.classList?.toggle?.('is-active', showcase.viewsMenuOpen);
+}
+
+function syncShowcaseDockUi() {
+  const activeView = SHOWCASE_VIEWS[showcase.viewIndex] || SHOWCASE_VIEWS[0];
+  if (ui.dockActiveViewLabel) {
+    ui.dockActiveViewLabel.textContent = `· ${activeView.shortLabel}`;
+  }
+  if (ui.btnAutoTour) {
+    ui.btnAutoTour.classList?.toggle?.('is-active', showcase.autoTour);
+    ui.btnAutoTour.setAttribute?.('aria-pressed', String(showcase.autoTour));
+  }
+  const opts = ui.viewsPopover?.querySelectorAll?.('[data-view-idx]');
+  if (opts) {
+    opts.forEach((btn) => {
+      const idx = Number(btn.getAttribute('data-view-idx'));
+      btn.classList?.toggle?.('is-active', idx === showcase.viewIndex);
+    });
+  }
+}
+
+function setShowcaseView(idx, { stopAutoTour = false, snapImmediate = false } = {}) {
+  const clamped = ((Number(idx) | 0) % SHOWCASE_VIEWS.length + SHOWCASE_VIEWS.length) % SHOWCASE_VIEWS.length;
+  showcase.viewIndex = clamped;
+  showcase.tourTimer = 0;
+  showcase.dragYawOffset = 0;
+  showcase.dragPitchOffset = 0;
+  if (stopAutoTour) {
+    showcase.autoTour = false;
+  }
+  const v = SHOWCASE_VIEWS[clamped];
+  if (snapImmediate && v) {
+    showcase.camPos.set(...v.pos);
+    showcase.camLook.set(...v.lookAt);
+    showcase.camFov = v.fov;
+    showcase.focusDist = v.dof.focusDist;
+    showcase.aperture = v.dof.aperture;
+    showcase.focalLengthMm = v.dof.focalLengthMm;
+    showcase.maxCoC = v.dof.maxCoC;
+    showcase.bokehHighlight = v.dof.bokehHighlight;
+    camera.position.copy(showcase.camPos);
+    camera.up.set(0, 1, 0);
+    camera.fov = showcase.camFov;
+    camera.updateProjectionMatrix?.();
+    camera.lookAt(showcase.camLook);
+    afterlightPost?.setOptions?.({
+      dofEnabled: Boolean(v.dof.enabled),
+      focusDist: showcase.focusDist,
+      aperture: showcase.aperture,
+      focalLengthMm: showcase.focalLengthMm,
+      dofMaxCoC: showcase.maxCoC,
+      dofBokehHighlight: showcase.bokehHighlight,
+    });
+  }
+  syncShowcaseDockUi();
+  return v;
+}
+
+function setAutoTour(on) {
+  showcase.autoTour = Boolean(on);
+  if (showcase.autoTour) {
+    showcase.tourTimer = 0;
+  }
+  syncShowcaseDockUi();
+  return showcase.autoTour;
+}
+
+function toggleHideUi(forceState = null) {
+  uiHidden = forceState === null ? !uiHidden : Boolean(forceState);
+  if (uiHidden) setViewsMenuOpen(false);
+  syncBodyModeClass();
+  return uiHidden;
+}
+
+function triggerWireframeSweep() {
+  if (!wireframeSweep) return;
+  wireframeSweep.triggerSweep();
+  if (ui.btnWireframe) {
+    ui.btnWireframe.classList?.add?.('is-active');
+    ui.btnWireframe.setAttribute?.('aria-pressed', 'true');
+    setTimeout(() => {
+      ui.btnWireframe?.classList?.remove?.('is-active');
+      ui.btnWireframe?.setAttribute?.('aria-pressed', 'false');
+    }, 3400);
+  }
+}
+
 function rememberZone(zoneId) {
   if (!zoneId) return;
   mission.recentZoneIds.push(zoneId);
@@ -535,7 +474,6 @@ function rememberZone(zoneId) {
   }
 }
 
-// Evaluates how well a corridor from `fromPos` to `zone` is lined with neon grind rails
 function scoreCorridorRails(fromPos, zone) {
   if (!world || typeof world.findNearestRail !== 'function') return 0;
   const samples = [0.18, 0.36, 0.54, 0.72, 0.88];
@@ -572,7 +510,6 @@ function pickPickupZone(fromPos, excludeIds = []) {
     for (const item of inBand) {
       const railBonus = scoreCorridorRails(fromPos, item.zone) * 0.65;
       const varietyPenalty = mission.recentZoneIds.includes(item.zone.id) ? 1.25 : 0;
-      // Favor crisp 210m-360m pickup sprints lined with grind rails
       const distSweetSpot = 1.0 - Math.abs(item.dist - 285) / 220;
       const total = railBonus + distSweetSpot - varietyPenalty;
       if (total > bestScore) {
@@ -583,7 +520,6 @@ function pickPickupZone(fromPos, excludeIds = []) {
     return best.zone;
   }
 
-  // Graceful fallback if rider rode far outside standard band
   let fallback = pool[0];
   let bestErr = Infinity;
   for (const z of pool) {
@@ -682,7 +618,6 @@ function spawnHudPopup(text, variant = 'score-bonus') {
   chip.textContent = text;
   ui.popups.appendChild?.(chip);
 
-  // Keep DOM lean
   while (ui.popups.children && ui.popups.children.length > 4) {
     ui.popups.removeChild?.(ui.popups.children[0]);
   }
@@ -769,6 +704,9 @@ function updateAudioButtonUi() {
     ui.btnAudioToggle.textContent = isMuted ? '🔇 MUTED' : (audio.isPlaying ? '🔊 ON AIR' : '▶ AUDIO');
     ui.btnAudioToggle.classList?.toggle?.('muted', isMuted);
   }
+  if (ui.btnShowcaseAudio) {
+    ui.btnShowcaseAudio.classList?.toggle?.('is-active', live);
+  }
 }
 
 function updateHudFrame(dt, beatPhase) {
@@ -791,7 +729,6 @@ function updateHudFrame(dt, beatPhase) {
     }
   }
 
-  // Timer & Score
   if (ui.timerDigits) ui.timerDigits.textContent = formatClock(game.timeRemaining);
   if (ui.timerCard) {
     ui.timerCard.classList?.toggle?.('urgent', game.phase === 'playing' && game.timeRemaining > 0 && game.timeRemaining <= 15);
@@ -801,21 +738,18 @@ function updateHudFrame(dt, beatPhase) {
     ui.deliveriesValue.textContent = `${game.deliveries} ${game.deliveries === 1 ? 'TAPE' : 'TAPES'}`;
   }
 
-  // Combo fuse bar
   const fusePct = game.comboCount > 0 ? clamp((game.comboTimer / COMBO_FUSE_SEC) * 100, 0, 100) : 0;
   if (ui.comboTimerFill) {
     if (ui.comboTimerFill.style) ui.comboTimerFill.style.width = `${fusePct.toFixed(1)}%`;
     ui.comboTimerFill.classList?.toggle?.('grind-locked', Boolean(game.wasGrinding && game.comboCount > 0));
   }
 
-  // Player telemetry
   const pState = player.getState();
   if (ui.speedValue) ui.speedValue.textContent = `${pState.speedMph} MPH`;
   if (ui.boostBarFill && ui.boostBarFill.style) {
     ui.boostBarFill.style.width = `${clamp(pState.boostMeter * 100, 0, 100).toFixed(1)}%`;
   }
 
-  // Station bar & 4-Stem VU meters
   const barInfo = audio.getBarAndBeat();
   if (ui.barReadout) {
     if (barInfo.isPlaying) {
@@ -843,8 +777,6 @@ function updateHudFrame(dt, beatPhase) {
     }
   }
 
-  // Beat Sync Ring & Metronome Bars
-  const approach = 1.0 - Math.abs(beatPhase < 0.5 ? beatPhase * 2 : (1 - beatPhase) * 2);
   const onDownbeat = beatPhase < 0.16 || beatPhase > 0.88;
   if (ui.beatSyncWidget) ui.beatSyncWidget.classList?.toggle?.('downbeat', onDownbeat);
   if (ui.beatRingPulse && ui.beatRingPulse.style) {
@@ -855,7 +787,6 @@ function updateHudFrame(dt, beatPhase) {
   const travelPct = clamp((1 - beatPhase) * 82, 0, 82);
   if (ui.beatBarLeft && ui.beatBarLeft.style) ui.beatBarLeft.style.left = `${travelPct.toFixed(1)}%`;
   if (ui.beatBarRight && ui.beatBarRight.style) ui.beatBarRight.style.right = `${travelPct.toFixed(1)}%`;
-  void approach;
 }
 
 // ---------------------------------------------------------------------------
@@ -905,10 +836,28 @@ player.onPickupCollected = (count) => {
 };
 
 // ---------------------------------------------------------------------------
-// 7. RUN LIFECYCLE: START BROADCAST, MISSION CHECKS & SIGN-OFF MODAL
+// 7. RUN LIFECYCLE: SHOWCASE AUTO-TOUR <-> PLAYABLE BROADCAST RUN
 // ---------------------------------------------------------------------------
+function enterShowcase() {
+  setViewsMenuOpen(false);
+  ui.resultsOverlay?.classList?.add?.('hidden');
+  game.phase = 'title';
+  audio.setGrinding(false, 0);
+  world?.setShowcaseMode?.(true);
+  if (player.group) player.group.visible = false;
+  player.setTargetPosition(null);
+  if (world) {
+    player.reset(world.spawnPoint);
+    player.update({ dt: 0, elapsed: previewElapsed, input: null, world, audio, beatPhase: 0 });
+  }
+  syncBodyModeClass();
+  setShowcaseView(showcase.viewIndex, { stopAutoTour: false, snapImmediate: false });
+  return getState();
+}
+
 function startRun() {
-  ui.startOverlay?.classList?.add?.('hidden');
+  setViewsMenuOpen(false);
+  uiHidden = false;
   ui.resultsOverlay?.classList?.add?.('hidden');
 
   game.phase = 'playing';
@@ -930,8 +879,18 @@ function startRun() {
   game.grindStreakTimer = 0;
   game.grindScoreCarry = 0;
   game.lastCountdownTickSec = 11;
-  smoothSpeedLineIntensity = 0.0;
   mission.recentZoneIds.length = 0;
+
+  syncBodyModeClass();
+  world?.setShowcaseMode?.(false);
+  if (player.group) player.group.visible = true;
+
+  // Razor-sharp 60 FPS carving during active gameplay (zero DoF motion distraction)
+  afterlightPost?.setOptions?.({
+    dofEnabled: false,
+    bloomStrength: 0.25,
+    exposureEV: 0.16,
+  });
 
   if (!isMuted) {
     audio.start();
@@ -947,7 +906,6 @@ function startRun() {
     player.reset({ x: -75, y: 0, z: 535, yaw: 0 });
   }
 
-  // Prime player world/audio references & chase camera on frame 0
   const beatPhase = audio.getBeatPhase();
   player.update({ dt: 0, elapsed: 0, input: null, world, audio, beatPhase });
   player.updateCamera(camera, 1 / 60);
@@ -958,11 +916,7 @@ function startRun() {
     assignMissionZone(firstPickup, 'pickup', startPos);
   }
 
-  showTrickToast('📡 107.7 FM ON AIR — GRAB THE BOOTLEG TAPE!', 'PERFECT');
-  if (stylePass && stylePass.uniforms) {
-    stylePass.uniforms.uSpeedIntensity.value = 0.0;
-    stylePass.uniforms.uCombo.value = 0.0;
-  }
+  showTrickToast('📡 107.7 FM LIVE — GRAB THE TAPE!', 'PERFECT');
   updateHudFrame(0, beatPhase);
   return getState();
 }
@@ -971,11 +925,6 @@ function finishBroadcast() {
   if (game.phase === 'gameover') return;
   game.phase = 'gameover';
   game.timeRemaining = 0;
-  smoothSpeedLineIntensity = 0.0;
-  if (stylePass && stylePass.uniforms) {
-    stylePass.uniforms.uSpeedIntensity.value = 0.0;
-    stylePass.uniforms.uCombo.value = 0.0;
-  }
 
   audio.setGrinding(false, 0);
   audio.setComboTier(0);
@@ -984,6 +933,8 @@ function finishBroadcast() {
   }
 
   world?.setActiveZone?.(null, null);
+  world?.setShowcaseMode?.(true);
+  if (player.group) player.group.visible = false;
   player.setTargetPosition(null);
 
   const rank = computeRank();
@@ -999,6 +950,7 @@ function finishBroadcast() {
   if (ui.resultsOnBeatPct) ui.resultsOnBeatPct.textContent = `${onBeatPct}%`;
 
   ui.resultsOverlay?.classList?.remove?.('hidden');
+  syncBodyModeClass();
   updateHudFrame(0, audio.getBeatPhase());
 }
 
@@ -1009,7 +961,7 @@ function respawnCourier() {
     player.setTargetPosition({ x: mission.zone.x, y: mission.zone.y, z: mission.zone.z }, mission.kind);
   }
   player.updateCamera(camera, 1 / 60);
-  showTrickToast('↻ BACK AT CASTRO PLAZA', 'FLOW');
+  showTrickToast('↻ BACK AT BAYFRONT PROMENADE', 'FLOW');
 }
 
 function evaluateMissionProgress(pState) {
@@ -1019,7 +971,6 @@ function evaluateMissionProgress(pState) {
   mission.currentDistance = horizDist;
   updateDispatchHud();
 
-  // Trigger pickup or dropoff when entering 14m radius of active zone beacon
   if (horizDist <= ZONE_TRIGGER_RADIUS_M && pos.y <= (mission.zone.y || 0) + 28.0) {
     if (mission.kind === 'pickup') {
       const pickedZone = mission.zone;
@@ -1030,7 +981,7 @@ function evaluateMissionProgress(pState) {
       game.score += pickupPts;
 
       spawnHudPopup(`+${pickupPts.toLocaleString()} PTS · TAPE PICKUP!`, 'score-bonus');
-      showTrickToast(`📼 BOOTLEG TAPE SECURED! RACE TO TRANSMITTER!`, 'GOOD');
+      showTrickToast('📼 BOOTLEG TAPE SECURED! RACE TO TRANSMITTER!', 'GOOD');
       triggerScreenFlash('cyan');
 
       const dropZone = pickDropoffZone(pos, [pickedZone.id]);
@@ -1050,7 +1001,6 @@ function evaluateMissionProgress(pState) {
       const deliveryPts = Math.round((baseFare + speedBonus) * game.comboMultiplier);
       game.score += deliveryPts;
 
-      // +12s..+20s Broadcast Time Extension
       const timeBonus = Math.round(clamp(12 + (speedRatio - 0.4) * 5.5, 12, 20));
       game.timeRemaining += timeBonus;
       if (game.timeRemaining > 10) {
@@ -1089,59 +1039,68 @@ function buildMergedInput() {
   };
 }
 
-function updateStylePassFrame(dt, beatPhase, pState) {
-  if (!stylePass || !stylePass.uniforms) return;
-
-  const phase = clamp(Number.isFinite(beatPhase) ? beatPhase : 0, 0, 1);
-  const beatPulse = Math.pow(1 - phase, 2.4);
-  const isPlaying = game.phase === 'playing' && pState != null;
-
-  let targetSpeed = 0.0;
-  if (isPlaying) {
-    const speedOver = clamp((pState.speed - 28.0) / 28.0, 0, 1);
-    const grindBonus = pState.isGrinding ? 0.44 : 0.0;
-    const boostBonus = pState.isBoosting ? 0.52 : 0.0;
-    const comboBonus = game.comboTier >= 3 ? 0.34 : (game.comboTier === 2 ? 0.16 : 0.0);
-    const trickBonus = pState.trickBoostActive
-      ? (pState.lastTrickRating === 'PERFECT' ? 0.36 : 0.20)
-      : 0.0;
-    targetSpeed = clamp(speedOver * 0.26 + grindBonus + boostBonus + comboBonus + trickBonus, 0, 1);
-
-    if (pState.trickBoostActive && pState.lastTrickRating === 'PERFECT') {
-      _speedTargetColorA.setHex(0xff2a85);
-      _speedTargetColorB.setHex(0xffe042);
-    } else if (pState.isBoosting) {
-      _speedTargetColorA.setHex(0xff6b1a);
-      _speedTargetColorB.setHex(0xffe042);
-    } else if (pState.isGrinding) {
-      _speedTargetColorA.setHex(0x00f0ff);
-      _speedTargetColorB.setHex(0xffe042);
-    } else if (game.comboTier >= 3) {
-      _speedTargetColorA.setHex(0xff2a85);
-      _speedTargetColorB.setHex(0x00f0ff);
-    } else {
-      _speedTargetColorA.setHex(0x00f0ff);
-      _speedTargetColorB.setHex(0x1aff9c);
+function updateShowcaseCamera(dt) {
+  if (showcase.autoTour && game.phase === 'title') {
+    showcase.tourTimer += dt;
+    if (showcase.tourTimer >= AUTO_TOUR_DWELL_SEC) {
+      showcase.tourTimer = 0;
+      showcase.viewIndex = (showcase.viewIndex + 1) % SHOWCASE_VIEWS.length;
+      syncShowcaseDockUi();
     }
-  } else {
-    _speedTargetColorA.setHex(0x00f0ff);
-    _speedTargetColorB.setHex(0xffe042);
   }
 
-  const safeDt = Math.max(dt, 1 / 120);
-  const rampRate = targetSpeed > smoothSpeedLineIntensity ? 11.0 : 5.5;
-  smoothSpeedLineIntensity += (targetSpeed - smoothSpeedLineIntensity) * (1.0 - Math.exp(-rampRate * safeDt));
-  if (smoothSpeedLineIntensity < 0.002 && targetSpeed === 0) {
-    smoothSpeedLineIntensity = 0.0;
-  }
+  const v = SHOWCASE_VIEWS[showcase.viewIndex] || SHOWCASE_VIEWS[0];
+  const t = previewElapsed * v.orbitFreq;
+  const ox = Math.sin(t) * v.orbitAmp[0];
+  const oy = Math.sin(t * 0.8 + 0.7) * v.orbitAmp[1];
+  const oz = Math.cos(t * 0.9) * v.orbitAmp[2];
 
-  const colorBlend = 1.0 - Math.exp(-9.0 * safeDt);
-  stylePass.uniforms.uSpeedColorA.value.lerp(_speedTargetColorA, colorBlend);
-  stylePass.uniforms.uSpeedColorB.value.lerp(_speedTargetColorB, colorBlend);
-  stylePass.uniforms.uTime.value = isPlaying ? game.runElapsed : previewElapsed;
-  stylePass.uniforms.uBeat.value = beatPulse;
-  stylePass.uniforms.uSpeedIntensity.value = smoothSpeedLineIntensity;
-  stylePass.uniforms.uCombo.value = isPlaying ? game.comboTier / 3 : 0.0;
+  // Apply gentle user drag orbit offset in Showcase mode
+  const baseDx = v.pos[0] + ox - v.lookAt[0];
+  const baseDz = v.pos[2] + oz - v.lookAt[2];
+  const cosD = Math.cos(showcase.dragYawOffset);
+  const sinD = Math.sin(showcase.dragYawOffset);
+  const rotDx = baseDx * cosD - baseDz * sinD;
+  const rotDz = baseDx * sinD + baseDz * cosD;
+
+  _targetCamPos.set(
+    v.lookAt[0] + rotDx,
+    Math.max(1.8, v.pos[1] + oy + showcase.dragPitchOffset),
+    v.lookAt[2] + rotDz
+  );
+  _targetCamLook.set(v.lookAt[0], v.lookAt[1], v.lookAt[2]);
+
+  const alpha = 1.0 - Math.exp(-3.4 * Math.max(dt, 1 / 120));
+  const portraitFovBoost = typeof camera.aspect === 'number' && camera.aspect < 0.85 ? 7.5 : 0.0;
+  showcase.camPos.lerp(_targetCamPos, alpha);
+  showcase.camLook.lerp(_targetCamLook, alpha);
+  showcase.camFov = lerp(showcase.camFov, v.fov + portraitFovBoost, alpha);
+
+  camera.position.copy(showcase.camPos);
+  camera.up.set(0, 1, 0);
+  if (Math.abs(camera.fov - showcase.camFov) > 0.01) {
+    camera.fov = showcase.camFov;
+    camera.updateProjectionMatrix?.();
+  }
+  camera.lookAt(showcase.camLook);
+
+  // Smooth Bokeh DoF focus pull & aperture glide per view
+  if (afterlightPost && v.dof) {
+    const dofAlpha = 1.0 - Math.exp(-4.2 * Math.max(dt, 1 / 120));
+    showcase.focusDist = lerp(showcase.focusDist, v.dof.focusDist, dofAlpha);
+    showcase.aperture = lerp(showcase.aperture, v.dof.aperture, dofAlpha);
+    showcase.focalLengthMm = lerp(showcase.focalLengthMm, v.dof.focalLengthMm, dofAlpha);
+    showcase.maxCoC = lerp(showcase.maxCoC, v.dof.maxCoC, dofAlpha);
+    showcase.bokehHighlight = lerp(showcase.bokehHighlight, v.dof.bokehHighlight, dofAlpha);
+    afterlightPost.setOptions({
+      dofEnabled: Boolean(v.dof.enabled),
+      focusDist: showcase.focusDist,
+      aperture: showcase.aperture,
+      focalLengthMm: showcase.focalLengthMm,
+      dofMaxCoC: showcase.maxCoC,
+      dofBokehHighlight: showcase.bokehHighlight,
+    });
+  }
 }
 
 function step(dt = 1 / 60, customInput = null) {
@@ -1150,7 +1109,6 @@ function step(dt = 1 / 60, customInput = null) {
   const beatPhase = audio.isPlaying
     ? audio.getBeatPhase()
     : ((previewElapsed * (118 / 60)) % 1);
-  let activePlayerState = null;
 
   if (game.phase === 'playing') {
     game.runElapsed += safeDt;
@@ -1167,9 +1125,13 @@ function step(dt = 1 / 60, customInput = null) {
     player.updateCamera(camera, safeDt);
 
     const pState = player.getState();
-    activePlayerState = pState;
 
-    // Rail-grind combo lock, entry bonus & sustained grind flow points
+    // Subtle dynamic bloom surge on boost/grind/high-combo
+    if (afterlightPost) {
+      const surge = (pState.isBoosting ? 0.07 : 0) + (pState.isGrinding ? 0.05 : 0) + game.comboTier * 0.015;
+      afterlightPost.setOptions({ bloomStrength: 0.24 + surge });
+    }
+
     if (pState.isGrinding) {
       if (!game.wasGrinding) {
         addComboAction(1);
@@ -1177,7 +1139,6 @@ function step(dt = 1 / 60, customInput = null) {
         game.score += lockPts;
         game.grindStreakTimer = 0;
       }
-      // Pause & hold 5.5s combo fuse at full while actively rail-grinding!
       if (game.comboCount > 0) {
         game.comboTimer = COMBO_FUSE_SEC;
       }
@@ -1199,7 +1160,6 @@ function step(dt = 1 / 60, customInput = null) {
       }
       game.grindStreakTimer = 0;
 
-      // 5.5s Combo & Stem Decay when off rails
       if (game.comboCount > 0 && safeDt > 0) {
         game.comboTimer -= safeDt;
         if (game.comboTimer <= 0) {
@@ -1219,10 +1179,8 @@ function step(dt = 1 / 60, customInput = null) {
     }
     game.wasGrinding = pState.isGrinding;
 
-    // Evaluate Crazy-Taxi Pickup / Dropoff triggers (may add +12s..+20s time bonus)
     evaluateMissionProgress(pState);
 
-    // Broadcast Countdown Timer
     if (safeDt > 0) {
       game.timeRemaining = Math.max(0, game.timeRemaining - safeDt);
       const wholeSec = Math.ceil(game.timeRemaining);
@@ -1251,36 +1209,40 @@ function step(dt = 1 / 60, customInput = null) {
       playerPos: pState.position
     });
   } else {
-    // Scenic dusk orbit camera behind title & results modals
-    const anchor = world ? world.spawnPoint : { x: -75, y: 0, z: 535 };
-    const orbitAngle = previewElapsed * 0.16;
-    const radius = 58;
-    const camX = anchor.x - 24 + Math.sin(orbitAngle) * radius;
-    const camZ = anchor.z - 95 + Math.cos(orbitAngle) * radius;
-    camera.position?.set?.(camX, 26 + Math.sin(previewElapsed * 0.4) * 3.5, camZ);
-    camera.up?.set?.(0, 1, 0);
-    camera.lookAt?.(anchor.x - 36, 16, anchor.z - 165);
+    // Live unobstructed Showcase / Auto-Tour gliding around the Coastal Lighthouse & Bayfront Rig!
+    updateShowcaseCamera(safeDt);
+
+    // Keep idle courier hovering gracefully on the Bayfront Promenade for View 4!
+    player.update({
+      dt: safeDt,
+      elapsed: previewElapsed,
+      input: null,
+      world,
+      audio,
+      beatPhase
+    });
 
     world?.update?.({
       dt: safeDt,
       elapsed: previewElapsed,
       beatPhase,
       comboTier: game.phase === 'title' ? 2 : 0,
-      playerPos: anchor
+      playerPos: camera.position
     });
   }
 
-  updateStylePassFrame(safeDt, beatPhase, activePlayerState);
+  wireframeSweep?.update?.(safeDt, previewElapsed);
   updateHudFrame(safeDt, beatPhase);
   return getState();
 }
 
-function renderScene() {
-  if (composer && typeof composer.render === 'function') {
-    composer.render();
+function renderScene(dt = 1 / 60) {
+  if (afterlightPost && typeof afterlightPost.render === 'function') {
+    afterlightPost.render(dt, scene, camera);
   } else {
     renderer.render?.(scene, camera);
   }
+  wireframeSweep?.render?.();
 }
 
 let lastRafMs = null;
@@ -1304,17 +1266,17 @@ function animate(rafTimestamp) {
   }
 
   step(dt);
-  renderScene();
+  renderScene(dt);
 }
 
 // ---------------------------------------------------------------------------
-// 9. KEYBOARD, BUTTON & COARSE-POINTER TOUCH CONTROLS
+// 9. KEYBOARD, SHOWCASE DOCK, POINTER DRAG & COARSE-POINTER TOUCH CONTROLS
 // ---------------------------------------------------------------------------
 function toggleAudioMute() {
   if (!audio.isPlaying) {
     isMuted = false;
     audio.start();
-    audio.setComboTier(game.comboTier);
+    audio.setComboTier(game.phase === 'playing' ? game.comboTier : 2);
   } else {
     isMuted = true;
     audio.stop();
@@ -1323,12 +1285,39 @@ function toggleAudioMute() {
 }
 
 win.addEventListener?.('keydown', (e) => {
-  if (!e || e.repeat) {
-    if (e && e.code) keysHeld.add(e.code);
-    return;
-  }
+  if (!e) return;
   const code = e.code || '';
   const key = e.key || '';
+
+  // Global shortcuts (work cleanly in BOTH Showcase & Gameplay!)
+  if (e.shiftKey && code === 'KeyW') {
+    e.preventDefault?.();
+    triggerWireframeSweep();
+    return;
+  }
+  if ((code === 'KeyH' || key === 'h' || key === 'H') && !e.metaKey && !e.ctrlKey && !e.altKey) {
+    if (!e.repeat) toggleHideUi();
+    return;
+  }
+  if ((code === 'KeyL' || key === 'l' || key === 'L') && !e.metaKey && !e.ctrlKey && !e.altKey) {
+    if (!e.repeat) world?.triggerLightning?.(1.1);
+    return;
+  }
+  if (code === 'Escape') {
+    if (uiHidden) {
+      toggleHideUi(false);
+    } else if (showcase.viewsMenuOpen) {
+      setViewsMenuOpen(false);
+    } else if (game.phase === 'playing') {
+      enterShowcase();
+    }
+    return;
+  }
+
+  if (e.repeat) {
+    if (code) keysHeld.add(code);
+    return;
+  }
 
   if (
     code === 'Space' ||
@@ -1340,10 +1329,22 @@ win.addEventListener?.('keydown', (e) => {
     e.preventDefault?.();
   }
 
+  // Seamless gameplay launch from Showcase on WASD / Arrows / Space / Enter!
   if (game.phase !== 'playing') {
-    if ((code === 'Space' || code === 'Enter' || code === 'KeyR') && world) {
-      if (game.phase === 'gameover' || code !== 'KeyR') {
-        startRun();
+    if (code === 'KeyM' || key === 'm' || key === 'M') {
+      toggleAudioMute();
+      return;
+    }
+    const isPlayTrigger =
+      code === 'Space' || code === 'Enter' ||
+      code === 'KeyW' || code === 'KeyA' || code === 'KeyS' || code === 'KeyD' ||
+      code === 'ArrowUp' || code === 'ArrowDown' || code === 'ArrowLeft' || code === 'ArrowRight' ||
+      (game.phase === 'gameover' && code === 'KeyR');
+    if (isPlayTrigger && world) {
+      startRun();
+      if (code && code !== 'Space' && code !== 'Enter') {
+        keysHeld.add(code);
+        if (key) keysHeld.add(key);
       }
     }
     return;
@@ -1372,6 +1373,7 @@ win.addEventListener?.('blur', () => {
   touchState.jump = false;
   touchState.trick = false;
   touchState.boost = false;
+  showcase.dragging = false;
 });
 
 doc?.addEventListener?.('visibilitychange', () => {
@@ -1385,24 +1387,60 @@ win.addEventListener?.('resize', () => {
   camera.updateProjectionMatrix?.();
   renderer.setPixelRatio?.(dpr);
   renderer.setSize?.(w, h);
-  composer?.setPixelRatio?.(dpr);
-  composer?.setSize?.(w, h);
-  bloomPass?.setSize?.(w, h);
-  if (stylePass && stylePass.uniforms) {
-    stylePass.uniforms.uResolution?.value?.set?.(w * dpr, h * dpr);
-    if (stylePass.uniforms.uEdgeScale) stylePass.uniforms.uEdgeScale.value = dpr;
-  }
-  if (clarityPass && clarityPass.uniforms) {
-    clarityPass.uniforms.uResolution?.value?.set?.(w * dpr, h * dpr);
-  }
+  afterlightPost?.setSize?.(w, h);
 });
 
+// Subtle drag parallax orbit on canvas in Showcase mode
+if (ui.stage) {
+  ui.stage.addEventListener?.('pointerdown', (e) => {
+    if (game.phase !== 'title') return;
+    if (showcase.viewsMenuOpen) setViewsMenuOpen(false);
+    showcase.dragging = true;
+    showcase.lastPointerX = e.clientX;
+    showcase.lastPointerY = e.clientY;
+  });
+  win.addEventListener?.('pointermove', (e) => {
+    if (!showcase.dragging || game.phase !== 'title') return;
+    const dx = e.clientX - showcase.lastPointerX;
+    const dy = e.clientY - showcase.lastPointerY;
+    showcase.lastPointerX = e.clientX;
+    showcase.lastPointerY = e.clientY;
+    if (showcase.autoTour && (Math.abs(dx) + Math.abs(dy)) > 3) {
+      setAutoTour(false);
+    }
+    showcase.dragYawOffset = clamp(showcase.dragYawOffset - dx * 0.004, -0.75, 0.75);
+    showcase.dragPitchOffset = clamp(showcase.dragPitchOffset + dy * 0.025, -4.0, 9.0);
+  });
+  win.addEventListener?.('pointerup', () => { showcase.dragging = false; });
+}
+
+// Button wiring (Showcase Dock + Gameplay HUD + Results Modal)
 ui.btnStartBroadcast?.addEventListener?.('click', () => startRun());
 ui.btnRideAgain?.addEventListener?.('click', () => startRun());
+ui.btnResultsTour?.addEventListener?.('click', () => enterShowcase());
+ui.btnBackTour?.addEventListener?.('click', () => enterShowcase());
 ui.btnAudioToggle?.addEventListener?.('click', () => toggleAudioMute());
+ui.btnShowcaseAudio?.addEventListener?.('click', () => toggleAudioMute());
+ui.btnShowcaseLightning?.addEventListener?.('click', () => world?.triggerLightning?.(1.15));
 ui.btnRespawn?.addEventListener?.('click', () => respawnCourier());
+ui.btnAutoTour?.addEventListener?.('click', () => setAutoTour(!showcase.autoTour));
+ui.btnWireframe?.addEventListener?.('click', () => triggerWireframeSweep());
+ui.btnHideUi?.addEventListener?.('click', () => toggleHideUi(true));
+ui.btnRestoreUi?.addEventListener?.('click', () => toggleHideUi(false));
 
-// Virtual Steer Pad (touch/pointer drag steers + auto-throttles forward)
+ui.btnViewsMenu?.addEventListener?.('click', (e) => {
+  e.stopPropagation?.();
+  setViewsMenuOpen(!showcase.viewsMenuOpen);
+});
+ui.viewsPopover?.querySelectorAll?.('[data-view-idx]')?.forEach?.((btn) => {
+  btn.addEventListener('click', () => {
+    const idx = Number(btn.getAttribute('data-view-idx'));
+    setShowcaseView(idx, { stopAutoTour: true, snapImmediate: false });
+    setViewsMenuOpen(false);
+  });
+});
+
+// Virtual Steer Pad (coarse pointer touch controls)
 if (ui.touchSteerPad) {
   const updateSteerFromEvent = (e) => {
     const rect = ui.touchSteerPad.getBoundingClientRect?.();
@@ -1452,9 +1490,7 @@ function bindTouchActionButton(btn, prop, directTrigger) {
       directTrigger();
     }
   });
-  const clear = () => {
-    touchState[prop] = false;
-  };
+  const clear = () => { touchState[prop] = false; };
   btn.addEventListener?.('pointerup', clear);
   btn.addEventListener?.('pointercancel', clear);
   btn.addEventListener?.('pointerleave', clear);
@@ -1472,6 +1508,10 @@ function getState() {
     phase: game.phase,
     isRunning: game.phase === 'playing',
     isGameOver: game.phase === 'gameover',
+    autoTour: showcase.autoTour,
+    viewIndex: showcase.viewIndex,
+    viewId: SHOWCASE_VIEWS[showcase.viewIndex]?.id || null,
+    uiHidden,
     timeRemaining: game.timeRemaining,
     elapsed: game.runElapsed,
     score: game.score,
@@ -1511,24 +1551,38 @@ const pirateFrequencyApi = {
   startRun,
   resetRun: startRun,
   endRun: finishBroadcast,
+  enterShowcase,
+  setShowcaseView: (idx, snap = true) => setShowcaseView(idx, { stopAutoTour: true, snapImmediate: snap }),
+  setAutoTour,
+  toggleHideUi,
+  triggerWireframeSweep,
+  setWireframeSweep: (progress) => {
+    if (!wireframeSweep) return 0;
+    const p = wireframeSweep.setProgress(progress);
+    renderScene(0.001);
+    return p;
+  },
+  triggerLightning: (strength = 1.1) => world?.triggerLightning?.(strength),
+  loadHeroLighthouseGLB: (url = './assets/craft-v3/pirate_radio_lighthouse_v3.glb') => world?.swapHeroLighthouseGLB?.(url),
   step,
   setInputOverride,
   getState,
+  showcaseViews: SHOWCASE_VIEWS,
   world: null,
   player,
   audio,
   scene,
   camera,
   renderer,
-  composer,
-  stylePass,
+  afterlightPost,
+  wireframeSweep,
   ready: null
 };
 
 win.PirateFrequency = pirateFrequencyApi;
 
 // ---------------------------------------------------------------------------
-// 11. BOOT MOUNTAIN VIEW WORLD & START ANIMATION LOOP
+// 11. FAST GRACEFUL BOOT & IMMEDIATE LIVE SHOWCASE LOOP
 // ---------------------------------------------------------------------------
 async function bootPirateFrequency() {
   try {
@@ -1538,7 +1592,7 @@ async function bootPirateFrequency() {
       renderer,
       onProgress(pct, label) {
         const clampedPct = clamp(Math.round((Number(pct) || 0) * 100), 5, 100);
-        loader.setProgress(0.15 + (Number(pct) || 0) * 0.78, label);
+        loader.setProgress(0.12 + (Number(pct) || 0) * 0.85, label);
         if (ui.bootBarFill && ui.bootBarFill.style) {
           ui.bootBarFill.style.width = `${clampedPct}%`;
         }
@@ -1549,10 +1603,12 @@ async function bootPirateFrequency() {
     });
 
     pirateFrequencyApi.world = world;
+    world.setShowcaseMode?.(true);
+
     player.reset(world.spawnPoint);
     player.update({ dt: 0, elapsed: 0, input: null, world, audio, beatPhase: 0 });
 
-    // Preview initial dispatch readout on HUD card
+    // Prepare initial mission dispatch cleanly (hidden until Start Broadcast)
     const previewPickup = pickPickupZone(world.spawnPoint, []);
     if (previewPickup) {
       mission.kind = 'pickup';
@@ -1564,20 +1620,15 @@ async function bootPirateFrequency() {
       updateDispatchHud();
     }
 
+    syncBodyModeClass();
+    setShowcaseView(0, { stopAutoTour: false, snapImmediate: true });
+
     if (ui.bootBarFill && ui.bootBarFill.style) ui.bootBarFill.style.width = '100%';
-    if (ui.bootStatusText) {
-      const isCoarseTouch = Boolean(win.matchMedia?.('(pointer: coarse)')?.matches || (win.innerWidth || 1280) <= 768);
-      ui.bootStatusText.textContent = isCoarseTouch
-        ? '107.7 FM Signal Locked — Tap START BROADCAST!'
-        : '107.7 FM Signal Locked — Click START BROADCAST or Press [SPACE]!';
-    }
     if (ui.btnStartBroadcast) {
       ui.btnStartBroadcast.disabled = false;
     }
   } catch (err) {
-    if (ui.bootStatusText) {
-      ui.bootStatusText.textContent = `Signal interference loading map: ${err && err.message ? err.message : String(err)}`;
-    }
+    loader.setError(err && err.message ? err.message : String(err));
   }
   return pirateFrequencyApi;
 }
@@ -1585,7 +1636,11 @@ async function bootPirateFrequency() {
 pirateFrequencyApi.ready = bootPirateFrequency();
 await pirateFrequencyApi.ready;
 
+// Prime initial frame immediately before revealing the curtain!
+step(1 / 60);
+renderScene(1 / 60);
+
 if (typeof win.requestAnimationFrame === 'function') {
   win.requestAnimationFrame(animate);
 }
-finishLoaderWhenAssetsReady();
+loader.done();

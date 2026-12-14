@@ -2,7 +2,8 @@
 // Stevens Creek Trail to Gradient Canopy. Loaded on demand by mountain-view.js.
 
 import * as THREE from 'three';
-import { loadTextureQueued, fetchJSONQueued } from './engine/afterlight/net-queue.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { loadGLBQueued, loadTextureQueued, fetchJSONQueued } from './engine/afterlight/net-queue.js';
 
 const EYE = 1.55 + 0.13;
 const RIDE_FOV = 68;
@@ -261,34 +262,46 @@ export function createRide(ctx) {
     rideGroup.add(wires);
   }
 
-  // willow and shrub thickets pressing in on the trail
+  // Sculpted Blender 4.5 coastal fern & willow underbrush pressing in on Stevens Creek Trail (ZERO blob spheres!)
   function buildThickets(v) {
-    const geo = new THREE.IcosahedronGeometry(1.4, 1); geo.scale(1.3, 0.8, 1.1); geo.translate(0, 0.9, 0);
-    const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1 });
-    const greens = [new THREE.Color(0x6f9c5a), new THREE.Color(0x86a85f), new THREE.Color(0x5e8d4f), new THREE.Color(0x9cae66)];
+    const greens = [new THREE.Color(0x4c7a3e), new THREE.Color(0x618a44), new THREE.Color(0x3f6b36), new THREE.Color(0x768e4a)];
     const spots = [];
     for (const seg of v.segments) {
       if (!/Stevens Creek Trail|Hetch Hetchy/.test(seg.name) || seg.tag) continue;
-      for (let d = seg.at + 2; d < seg.at + seg.len; d += 3.2) {
+      for (let d = seg.at + 2; d < seg.at + seg.len; d += 3.6) {
         for (const side of [-1, 1]) {
-          if (Math.random() > 0.78) continue;
-          const off = 5.4 + Math.random() * 4.5;
-          spots.push({ d, side, off, s: 0.55 + Math.random() * 0.75, c: Math.floor(Math.random() * greens.length) });
+          if (Math.random() > 0.72) continue;
+          const off = 5.2 + Math.random() * 4.5;
+          spots.push({ d, side, off, s: 0.95 + Math.random() * 1.15, c: Math.floor(Math.random() * greens.length), rot: Math.random() * 6.283 });
         }
       }
     }
-    const mesh = new THREE.InstancedMesh(geo, mat, spots.length);
-    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), sc = new THREE.Vector3(), pv = new THREE.Vector3();
-    spots.forEach((sp, i) => {
-      const p = posAt(sp.d), t = tanAt(sp.d);
-      pv.set(p.x - t.z * sp.off * sp.side, surfaceY(sp.d, sp.off) - 0.3, p.z + t.x * sp.off * sp.side);
-      q.setFromAxisAngle(up, Math.random() * 6.283); sc.set(sp.s * 1.2, sp.s, sp.s);
-      m.compose(pv, q, sc); mesh.setMatrixAt(i, m);
-      mesh.setColorAt(i, greens[sp.c]);
-    });
-    mesh.castShadow = mesh.receiveShadow = true;
-    rideGroup.add(mesh);
-    phased.push({ mat, day: new THREE.Color(0xffffff), night: new THREE.Color(0x3a4658) });
+    if (!spots.length) return;
+    const loader = new GLTFLoader();
+    loadGLBQueued(loader, './assets/craft-v3/curled_fern_cluster_v3.glb').then((gltf) => {
+      const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), sc = new THREE.Vector3(), pv = new THREE.Vector3();
+      gltf.scene.traverse((obj) => {
+        if (!obj.isMesh || !obj.geometry) return;
+        const mat = obj.material ? obj.material.clone() : new THREE.MeshStandardMaterial({ color: 0x527a3f, roughness: 0.85 });
+        mat.side = THREE.DoubleSide;
+        const mesh = new THREE.InstancedMesh(obj.geometry.clone(), mat, spots.length);
+        spots.forEach((sp, i) => {
+          const p = posAt(sp.d), t = tanAt(sp.d);
+          pv.set(p.x - t.z * sp.off * sp.side, surfaceY(sp.d, sp.off) - 0.08, p.z + t.x * sp.off * sp.side);
+          q.setFromAxisAngle(up, sp.rot);
+          sc.set(sp.s * 1.55, sp.s * 1.45, sp.s * 1.55);
+          m.compose(pv, q, sc);
+          mesh.setMatrixAt(i, m);
+          mesh.setColorAt(i, greens[sp.c]);
+        });
+        mesh.instanceMatrix.needsUpdate = true;
+        if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+        mesh.castShadow = false;
+        mesh.receiveShadow = true;
+        rideGroup.add(mesh);
+        phased.push({ mat, day: new THREE.Color(0xffffff), night: new THREE.Color(0x3a4658) });
+      });
+    }).catch(() => {});
   }
 
   // extra height of the trail near an underpass (so it rides over the hidden road, not through it)
@@ -321,7 +334,7 @@ export function createRide(ctx) {
   }
   function buildTrailSurface() {
     const offs = [-8, -4.8, -2.3, -2.1, 2.1, 2.3, 4.8, 8];
-    const grass = new THREE.Color(0xa9c38c), asphalt = new THREE.Color(0x8a8781), edge = new THREE.Color(0x9a9c92), concrete = new THREE.Color(0x8d8c89);
+    const grass = new THREE.Color(0x526f40), asphalt = new THREE.Color(0x5d5b57), edge = new THREE.Color(0x6e7068), concrete = new THREE.Color(0x747370);
     const cols = [grass, grass, edge, asphalt, asphalt, edge, grass, grass];
     const tunnels = curves[variant].data.segments.filter(sg => sg.tag === 'tunnel');
     const positions = [], colors = [], uvs = [], indices = [];
@@ -374,6 +387,7 @@ export function createRide(ctx) {
   let dustUniforms = null;
   let dustPoints = null;
   let sunShaftMesh = null;
+  let rideLampMesh = null;
 
   function buildGoldenHourAtmosphere(v) {
     // 1. Soft diagonal volumetric crepuscular sun-shaft ribbons placed along open leafy trail stretches
@@ -496,6 +510,48 @@ export function createRide(ctx) {
     dustPoints.frustumCulled = false;
     dustPoints.renderOrder = 7;
     rideGroup.add(dustPoints);
+
+    // Warm golden trailhead & ramp bokeh streetlamps lining Stevens Creek Trail at dusk/night!
+    const lampSpots = [];
+    for (let d = 22; d < total - 30; d += 36) {
+      const p = posAt(d), t = tanAt(d);
+      const side = (Math.floor(d / 36) % 2 === 0) ? 1 : -1;
+      const off = side * 3.1;
+      lampSpots.push(p.x - t.z * off, 4.6 + hump(d), p.z + t.x * off);
+    }
+    const lampGeo = new THREE.BufferGeometry();
+    lampGeo.setAttribute('position', new THREE.Float32BufferAttribute(lampSpots, 3));
+    const lampMat = new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      uniforms: {
+        uOpacity: { value: 0.45 },
+      },
+      vertexShader: /* glsl */ `
+        void main() {
+          vec4 mv = modelViewMatrix * vec4(position, 1.0);
+          gl_Position = projectionMatrix * mv;
+          gl_PointSize = clamp(240.0 / max(2.0, -mv.z), 4.0, 38.0);
+        }
+      `,
+      fragmentShader: /* glsl */ `
+        precision highp float;
+        uniform float uOpacity;
+        void main() {
+          float r = length(gl_PointCoord - 0.5);
+          if (r > 0.5) discard;
+          float bokehRing = smoothstep(0.5, 0.34, r) * (0.48 + 0.52 * smoothstep(0.18, 0.36, r));
+          float core = smoothstep(0.24, 0.0, r);
+          vec3 col = mix(vec3(1.0, 0.66, 0.24), vec3(1.0, 0.94, 0.78), core);
+          gl_FragColor = vec4(col, (bokehRing * 0.55 + core * 0.85) * uOpacity);
+        }
+      `,
+    });
+    rideLampMesh = new THREE.Points(lampGeo, lampMat);
+    rideLampMesh.frustumCulled = false;
+    rideLampMesh.renderOrder = 6;
+    rideGroup.add(rideLampMesh);
   }
   function ribbon(pts, width, y, color, ys = null) {
     const positions = [], indices = [];
@@ -518,24 +574,42 @@ export function createRide(ctx) {
   // ------------------------------------------------------------ the bike, seen from the saddle
   const bike = new THREE.Group();
   function buildBike() {
-    const frame = new THREE.MeshStandardMaterial({ color: 0x3b7bd6, roughness: 0.32, metalness: 0.55, envMapIntensity: 1.75 });
-    const chrome = new THREE.MeshStandardMaterial({ color: 0xd8dde4, roughness: 0.16, metalness: 0.9, envMapIntensity: 2.0 });
-    const rubber = new THREE.MeshStandardMaterial({ color: 0x23252a, roughness: 0.92 });
-    const wicker = new THREE.MeshStandardMaterial({ color: 0xc9a56d, roughness: 0.95 });
-    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.022, 0.5, 8), chrome);
-    stem.position.set(0, -0.42, -0.62); stem.rotation.x = 0.35; bike.add(stem);
-    const bar = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.016, 8, 24, Math.PI), frame);
-    bar.rotation.set(Math.PI / 2, 0, Math.PI); bar.position.set(0, -0.36, -0.64); bike.add(bar);
+    const carbon = new THREE.MeshPhysicalMaterial({ color: 0x161920, roughness: 0.28, metalness: 0.52, clearcoat: 0.65, clearcoatRoughness: 0.22, envMapIntensity: 1.9 });
+    const brushedTi = new THREE.MeshStandardMaterial({ color: 0xb8c0cc, roughness: 0.24, metalness: 0.90, envMapIntensity: 2.1 });
+    const tape = new THREE.MeshStandardMaterial({ color: 0x14161a, roughness: 0.92 });
+    const brass = new THREE.MeshStandardMaterial({ color: 0xdcb45c, roughness: 0.22, metalness: 0.94, envMapIntensity: 2.0 });
+
+    // Sculpted aero carbon stem + headtube cap + anodized brass top bolt
+    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.019, 0.42, 16), carbon);
+    stem.position.set(0, -0.49, -0.62); stem.rotation.x = 0.38; bike.add(stem);
+    const stemCap = new THREE.Mesh(new THREE.CylinderGeometry(0.020, 0.021, 0.014, 18), brushedTi);
+    stemCap.position.set(0, -0.31, -0.54); stemCap.rotation.x = 0.38; bike.add(stemCap);
+    const capBolt = new THREE.Mesh(new THREE.CylinderGeometry(0.005, 0.005, 0.018, 12), brass);
+    capBolt.position.set(0, -0.308, -0.539); capBolt.rotation.x = 0.38; bike.add(capBolt);
+
+    // Swept aero handlebar + ergonomic bar-tape grips + brake lever hoods
+    const bar = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.013, 12, 36, Math.PI), carbon);
+    bar.rotation.set(Math.PI / 2, 0, Math.PI); bar.position.set(0, -0.43, -0.64); bike.add(bar);
+    // Compact cyclocomputer head unit on out-front aero mount
+    const compBody = new THREE.Mesh(new THREE.BoxGeometry(0.048, 0.012, 0.068), carbon);
+    compBody.position.set(0, -0.395, -0.74); compBody.rotation.x = -0.22; bike.add(compBody);
+    const compScreen = new THREE.Mesh(new THREE.PlaneGeometry(0.038, 0.054), new THREE.MeshBasicMaterial({ color: 0x264b68 }));
+    compScreen.position.set(0, -0.388, -0.74); compScreen.rotation.x = -Math.PI / 2 - 0.22; bike.add(compScreen);
+    // Crisp brushed-brass commuter bell tucked cleanly on right grip shoulder
+    const bell = new THREE.Mesh(new THREE.SphereGeometry(0.017, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.56), brass);
+    bell.position.set(0.145, -0.415, -0.575); bike.add(bell);
     for (const sgn of [-1, 1]) {
-      const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.12, 8), rubber);
-      grip.rotation.z = Math.PI / 2; grip.position.set(sgn * 0.3, -0.36, -0.4); bike.add(grip);
+      const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.017, 0.017, 0.14, 14), tape);
+      grip.rotation.z = Math.PI / 2; grip.position.set(sgn * 0.28, -0.43, -0.42); bike.add(grip);
+      const hood = new THREE.Mesh(new THREE.BoxGeometry(0.026, 0.048, 0.052), tape);
+      hood.position.set(sgn * 0.275, -0.412, -0.51); hood.rotation.x = -0.25; bike.add(hood);
+      const lever = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.003, 0.085, 8), brushedTi);
+      lever.position.set(sgn * 0.275, -0.455, -0.545); lever.rotation.x = 0.28; bike.add(lever);
     }
-    const basket = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.2, 0.26), wicker);
-    basket.position.set(0, -0.5, -0.92); bike.add(basket);
-    const wheel = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.03, 8, 28), rubber);
-    wheel.rotation.y = Math.PI / 2; wheel.position.set(0, -1.1, -1.05); bike.add(wheel);
+    const wheel = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.03, 10, 32), tape);
+    wheel.rotation.y = Math.PI / 2; wheel.position.set(0, -1.12, -1.05); bike.add(wheel);
     for (let i = 0; i < 8; i++) {
-      const sp = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.64, 4), chrome);
+      const sp = new THREE.Mesh(new THREE.CylinderGeometry(0.004, 0.004, 0.64, 4), brushedTi);
       sp.rotation.x = i * Math.PI / 8; sp.position.copy(wheel.position); bike.add(sp);
     }
     bike.userData.wheel = wheel; bike.userData.spokes = bike.children.filter(c => c.geometry && c.geometry.type === 'CylinderGeometry' && c.position.z === wheel.position.z);
@@ -658,6 +732,7 @@ export function createRide(ctx) {
     camera.remove(bike);
     if (sunShaftMesh) sunShaftMesh.visible = false;
     if (dustPoints) dustPoints.visible = false;
+    if (rideLampMesh) rideLampMesh.visible = false;
     camera.fov = mapFov; camera.near = mapNear; camera.updateProjectionMatrix();
     controls.enabled = true;
     onExit && onExit();
@@ -711,8 +786,14 @@ export function createRide(ctx) {
     const rn = rainLevel();
     for (const e of phased) e.mat.color.copy(e.day).lerp(e.night, ph);
     if (trailSurfaceMat) {
-      const wet = Math.max(rn, ph * 0.25);
-      trailSurfaceMat.roughness = THREE.MathUtils.lerp(0.92, 0.24, wet);
+      const wet = Math.max(rn, ph * 0.38);
+      trailSurfaceMat.roughness = THREE.MathUtils.lerp(0.84, 0.16, wet);
+      trailSurfaceMat.envMapIntensity = THREE.MathUtils.lerp(1.1, 2.3, wet);
+    }
+    if (rideLampMesh) {
+      const lampAlpha = Math.max(0.28, ph * 0.92 + rn * 0.35);
+      rideLampMesh.material.uniforms.uOpacity.value = Math.min(1.0, lampAlpha);
+      rideLampMesh.visible = true;
     }
 
     // Update volumetric golden-hour trail sunbeams & sunlit pollen motes

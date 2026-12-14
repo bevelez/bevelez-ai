@@ -99,12 +99,12 @@ void main() {
   vec2 xz = vWorldPos.xz;
   float t = uTime;
 
-  // 1. Ultra-calm industrial basin capillary micro-ripples + periodic skylight roof drips!
+  // 1. Ultra-calm obsidian mirror capillary micro-ripples + periodic skylight roof drips!
   float eps = 0.05;
-  float h0 = fbm2(xz * 1.15 + vec2(t * 0.08, -t * 0.06)) + 0.32 * fbm2(xz * 2.8 - vec2(t * 0.14, t * 0.10));
-  float hx = fbm2((xz + vec2(eps, 0.0)) * 1.15 + vec2(t * 0.08, -t * 0.06)) + 0.32 * fbm2((xz + vec2(eps, 0.0)) * 2.8 - vec2(t * 0.14, t * 0.10));
-  float hz = fbm2((xz + vec2(0.0, eps)) * 1.15 + vec2(t * 0.08, -t * 0.06)) + 0.32 * fbm2((xz + vec2(0.0, eps)) * 2.8 - vec2(t * 0.14, t * 0.10));
-  vec2 grad = vec2(hx - h0, hz - h0) / eps * 0.010;
+  float h0 = fbm2(xz * 1.15 + vec2(t * 0.08, -t * 0.06)) + 0.28 * fbm2(xz * 2.8 - vec2(t * 0.14, t * 0.10));
+  float hx = fbm2((xz + vec2(eps, 0.0)) * 1.15 + vec2(t * 0.08, -t * 0.06)) + 0.28 * fbm2((xz + vec2(eps, 0.0)) * 2.8 - vec2(t * 0.14, t * 0.10));
+  float hz = fbm2((xz + vec2(0.0, eps)) * 1.15 + vec2(t * 0.08, -t * 0.06)) + 0.28 * fbm2((xz + vec2(0.0, eps)) * 2.8 - vec2(t * 0.14, t * 0.10));
+  vec2 grad = vec2(hx - h0, hz - h0) / eps * 0.0055;
 
   // Periodic expanding concentric skylight water-drip rings under the open roof breach
   vec2 cell = floor(xz * 0.55);
@@ -147,22 +147,22 @@ void main() {
   vec3 reflCol;
   if (uPlanarEnabled > 0.5) {
     vec2 projUv = vProjUv.xy / max(vProjUv.w, 0.0001);
-    vec2 baseUv = projUv + grad * 0.16;
-    vec2 px = 1.0 / max(uResolution, vec2(1.0));
-    // Ultra-crisp 5-tap micro-softened planar reflection preserving rocket & vault silhouette clarity!
+    vec2 baseUv = projUv + grad * 0.095;
+    vec2 px = 0.75 / max(uResolution, vec2(1.0));
+    // Razor-sharp obsidian mirror reflection preserving nozzle bells, booster, crane & strobes!
     vec3 c0 = max(texture(tReflection, clamp(baseUv, vec2(0.002), vec2(0.998))).rgb, vec3(0.0));
     vec3 c1 = max(texture(tReflection, clamp(baseUv + vec2( px.x,  px.y), vec2(0.002), vec2(0.998))).rgb, vec3(0.0));
     vec3 c2 = max(texture(tReflection, clamp(baseUv + vec2(-px.x,  px.y), vec2(0.002), vec2(0.998))).rgb, vec3(0.0));
     vec3 c3 = max(texture(tReflection, clamp(baseUv + vec2( px.x, -px.y), vec2(0.002), vec2(0.998))).rgb, vec3(0.0));
     vec3 c4 = max(texture(tReflection, clamp(baseUv + vec2(-px.x, -px.y), vec2(0.002), vec2(0.998))).rgb, vec3(0.0));
-    reflCol = c0 * 0.48 + (c1 + c2 + c3 + c4) * 0.13;
+    reflCol = c0 * 0.56 + (c1 + c2 + c3 + c4) * 0.11;
   } else {
     float h = clamp(reflect(-V, N).y, 0.0, 1.0);
     reflCol = mix(vec3(0.18, 0.17, 0.15), vec3(0.20, 0.34, 0.58), h) * mix(0.25, 0.75, giMask);
   }
-  // Natural dark oil-water reflection attenuation + delicate thin-film sheen modulation
-  reflCol = reflCol / (vec3(1.0) + reflCol * 0.14);
-  reflCol *= mix(vec3(1.06, 1.10, 1.12), mix(vec3(1.02), oilSheenCol * 1.75, 0.36), oilPatch);
+  // Natural dark oil-water reflection clarity (booster, crane, hazard stripes & strobes gleam crisply!)
+  reflCol = reflCol / (vec3(1.0) + reflCol * 0.09);
+  reflCol *= mix(vec3(1.14, 1.16, 1.18), mix(vec3(1.08), oilSheenCol * 1.85, 0.34), oilPatch);
 
   // 5. Deep Dark Murky Industrial Basin Absorption + Organic Edge Curb Feathering (ZERO loud caustics!)
   float edgeX = min(xz.x - uTrenchBounds.x, uTrenchBounds.y - xz.x);
@@ -170,17 +170,18 @@ void main() {
   float edgeDist = min(edgeX, edgeZ);
   float edgeNoise = (fbm2(xz * 2.1 + vec2(4.7, -2.3)) - 0.5) * 0.16;
   float wallAO = mix(0.42, 1.0, smoothstep(0.0, 0.90, edgeDist + edgeNoise));
-  float edgeFeather = smoothstep(0.0, 0.26, edgeDist + edgeNoise * 0.45);
+  float edgeFeather = smoothstep(0.0, 0.24, edgeDist + edgeNoise * 0.45);
 
-  // Deep petrol-charcoal submerged concrete tint
-  vec3 murkyBase = vec3(0.018, 0.024, 0.028) * (indirectLit * 1.85 + vec3(0.035)) * wallAO;
+  // Deep petrol-obsidian submerged concrete tint with tight wall contact AO
+  vec3 murkyBase = vec3(0.008, 0.012, 0.016) * (indirectLit * 1.45 + vec3(0.018)) * wallAO;
   // Subtle oil sheen diffuse glow only where grazing angle & GI hit oil patches
-  vec3 oilTint = oilSheenCol * oilPatch * (indirectLit * 0.42 + vec3(0.018)) * (0.40 + 0.60 * (1.0 - NoV));
+  vec3 oilTint = oilSheenCol * oilPatch * (indirectLit * 0.34 + vec3(0.012)) * (0.40 + 0.60 * (1.0 - NoV));
 
-  // 6. Physically-Calibrated Schlick Fresnel (oily water has elevated mirror sheen!)
-  float f0 = mix(0.042, 0.085, oilPatch);
-  float fresnel = f0 + (1.0 - f0) * pow(clamp(1.0 - NoV, 0.0, 1.0), 4.2);
-  float reflMix = clamp(fresnel * 0.90 + 0.18, 0.18, 0.95);
+  // 6. Physically-Calibrated Schlick Fresnel with tight dark contact falloff along trench walls!
+  float f0 = mix(0.085, 0.14, oilPatch);
+  float fresnel = f0 + (1.0 - f0) * pow(clamp(1.0 - NoV, 0.0, 1.0), 3.4);
+  float contactFade = mix(0.68, 1.0, smoothstep(0.0, 0.55, edgeDist));
+  float reflMix = clamp((fresnel * 0.94 + 0.32) * contactFade, 0.24, 0.98);
 
   // Crisp solar specular sparkle on micro-ripples where skylight beams strike water
   vec3 H = normalize(V + L);
@@ -349,11 +350,11 @@ export function createCosmodromeWater(renderer, opts = {}) {
     return [rw, rh];
   };
 
-  const trenchMax = isMobile ? 512 : 1024;
-  const floorMax = isMobile ? 384 : 768;
+  const trenchMax = isMobile ? 512 : 1440;
+  const floorMax = isMobile ? 384 : 896;
 
   // 1. Planar Mirror Target for the Flooded Flame Trench (Y = -0.34m)
-  let [trenchW, trenchH] = clampScaled(drawSize.x, drawSize.y, isMobile ? 0.45 : 0.70, 128, trenchMax);
+  let [trenchW, trenchH] = clampScaled(drawSize.x, drawSize.y, isMobile ? 0.50 : 0.85, 128, trenchMax);
   const trenchRT = new THREE.WebGLRenderTarget(trenchW, trenchH, {
     type: rtType,
     format: THREE.RGBAFormat,
@@ -446,7 +447,7 @@ export function createCosmodromeWater(renderer, opts = {}) {
   let enabled = true;
 
   function setSize(drawW, drawH) {
-    const [ntw, nth] = clampScaled(drawW, drawH, isMobile ? 0.45 : 0.70, 128, trenchMax);
+    const [ntw, nth] = clampScaled(drawW, drawH, isMobile ? 0.50 : 0.85, 128, trenchMax);
     if (ntw !== trenchW || nth !== trenchH) {
       trenchW = ntw; trenchH = nth;
       trenchRT.setSize(trenchW, trenchH);

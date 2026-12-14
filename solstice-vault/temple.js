@@ -5,10 +5,6 @@
 
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
-import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
-import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
-import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { loadGLBQueued, loadTextureQueued } from '../engine/afterlight/net-queue.js';
 import {
   loadGIBake,
@@ -34,69 +30,69 @@ export const LIGHTING_MOODS = Object.freeze({
     id: 'golden',
     label: 'Golden Hour',
     moodIndex: 0.0,
-    defaultElevation: 28,
-    azimuthDeg: 36,
-    sunColor: new THREE.Color(0xffc978),
-    sunIntensity: 5.2,
-    hemiSky: new THREE.Color(0x6d92be),
-    hemiGround: new THREE.Color(0x332619),
-    hemiIntensity: 0.34,
-    fogColor: new THREE.Color(0xc49f77),
-    fogDensity: 0.0044,
-    causticColor: new THREE.Color(0xffd68e),
-    beamColor: new THREE.Color(0xffca72),
-    beamOpacity: 0.38,
-    waterTint: new THREE.Color(0x113633),
-    waterDeepTint: new THREE.Color(0x05171a),
-    giTint: new THREE.Color(1.0, 0.98, 0.94),
-    exposureBias: 1.00,
-    envIntensity: 0.50,
+    defaultElevation: 26,
+    azimuthDeg: 34,
+    sunColor: new THREE.Color(0xffc56c),
+    sunIntensity: 6.15,
+    hemiSky: new THREE.Color(0x3a5c8a),
+    hemiGround: new THREE.Color(0x1f1710),
+    hemiIntensity: 0.28,
+    fogColor: new THREE.Color(0xb08c62),
+    fogDensity: 0.0050,
+    causticColor: new THREE.Color(0xffda88),
+    beamColor: new THREE.Color(0xffcb6c),
+    beamOpacity: 0.48,
+    waterTint: new THREE.Color(0x114446),
+    waterDeepTint: new THREE.Color(0x051a20),
+    giTint: new THREE.Color(1.02, 0.94, 0.84),
+    exposureBias: 1.06,
+    envIntensity: 0.56,
     rainAmount: 0.0
   },
   storm: {
     id: 'storm',
     label: 'Storm Rain',
     moodIndex: 1.0,
-    defaultElevation: 42,
-    azimuthDeg: 50,
-    sunColor: new THREE.Color(0x9fcbe6),
-    sunIntensity: 2.9,
-    hemiSky: new THREE.Color(0x3e566b),
-    hemiGround: new THREE.Color(0x11191e),
-    hemiIntensity: 0.40,
-    fogColor: new THREE.Color(0x283845),
+    defaultElevation: 40,
+    azimuthDeg: 48,
+    sunColor: new THREE.Color(0xa6d2ee),
+    sunIntensity: 4.15,
+    hemiSky: new THREE.Color(0x38546e),
+    hemiGround: new THREE.Color(0x121c26),
+    hemiIntensity: 0.42,
+    fogColor: new THREE.Color(0x283c4c),
     fogDensity: 0.0080,
-    causticColor: new THREE.Color(0x7be0ff),
-    beamColor: new THREE.Color(0x8ec8e4),
-    beamOpacity: 0.32,
-    waterTint: new THREE.Color(0x06171f),
-    waterDeepTint: new THREE.Color(0x02080d),
-    giTint: new THREE.Color(0.46, 0.66, 0.80),
-    exposureBias: 1.04,
-    envIntensity: 0.36,
+    causticColor: new THREE.Color(0x78dcf8),
+    beamColor: new THREE.Color(0x8ecbe8),
+    beamOpacity: 0.36,
+    waterTint: new THREE.Color(0x0b2c3d),
+    waterDeepTint: new THREE.Color(0x03111c),
+    giTint: new THREE.Color(0.52, 0.72, 0.90),
+    exposureBias: 1.18,
+    envIntensity: 0.52,
     rainAmount: 1.0
   },
   midnight: {
     id: 'midnight',
     label: 'Midnight Moon',
     moodIndex: 2.0,
-    defaultElevation: 48,
+    defaultElevation: 46,
     azimuthDeg: 28,
-    sunColor: new THREE.Color(0x7fb0ff),
-    sunIntensity: 2.8,
-    hemiSky: new THREE.Color(0x152748),
-    hemiGround: new THREE.Color(0x060b13),
+    sunColor: new THREE.Color(0x8ec0ff),
+    sunIntensity: 4.05,
+    hemiSky: new THREE.Color(0x193158),
+    hemiGround: new THREE.Color(0x080f1c),
     hemiIntensity: 0.28,
-    fogColor: new THREE.Color(0x09111f),
-    fogDensity: 0.0062,
+    fogColor: new THREE.Color(0x0a1528),
+    fogDensity: 0.0064,
     causticColor: new THREE.Color(0x6ec4ff),
-    beamColor: new THREE.Color(0x72b0ff),
-    beamOpacity: 0.38,
-    waterTint: new THREE.Color(0x04111d),
-    waterDeepTint: new THREE.Color(0x01060c),
-    giTint: new THREE.Color(0.26, 0.44, 0.78),
-    exposureBias: 1.14,
-    envIntensity: 0.32,
+    beamColor: new THREE.Color(0x78b8ff),
+    beamOpacity: 0.44,
+    waterTint: new THREE.Color(0x061b30),
+    waterDeepTint: new THREE.Color(0x020b18),
+    giTint: new THREE.Color(0.34, 0.56, 0.92),
+    exposureBias: 1.24,
+    envIntensity: 0.44,
     rainAmount: 0.0
   }
 });
@@ -379,14 +375,17 @@ export function applyGISHProbeHook(mat, giUniforms, options = {}) {
     sunDirUniform = null,
     sunColorUniform = null,
     translucency = 0.0,
-    waterlineDamp = false
+    waterlineDamp = false,
+    waterCaustics = false,
+    sharedUniforms = null
   } = options;
 
   const hasSway = swayAmp > 0.0001 && !!timeUniform;
   const hasTranslucency = translucency > 0.001 && !!sunDirUniform;
+  const hasWaterCaustics = Boolean(waterCaustics && sharedUniforms);
 
   mat.customProgramCacheKey = () =>
-    `solstice-gi-sh-v3-${clipReflection ? 'c' : 'nc'}-${hasSway ? 'sw' : 'ns'}-${hasTranslucency ? 'tr' : 'nt'}-${waterlineDamp ? 'wd' : 'nw'}-${giScale.toFixed(2)}`;
+    `solstice-gi-sh-v4-${clipReflection ? 'c' : 'nc'}-${hasSway ? 'sw' : 'ns'}-${hasTranslucency ? 'tr' : 'nt'}-${waterlineDamp ? 'wd' : 'nw'}-${hasWaterCaustics ? 'wc' : 'nc'}-${giScale.toFixed(2)}`;
 
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.uGiSh0 = giUniforms.uGiSh0;
@@ -410,6 +409,12 @@ export function applyGISHProbeHook(mat, giUniforms, options = {}) {
     if (hasTranslucency) {
       shader.uniforms.uSunDir = sunDirUniform;
       shader.uniforms.uLeafSunTint = sunColorUniform || { value: new THREE.Color(0xffe094) };
+    }
+    if (hasWaterCaustics) {
+      shader.uniforms.uCaustTime = sharedUniforms.uTime;
+      shader.uniforms.uCaustColor = sharedUniforms.uCausticColor;
+      shader.uniforms.uCaustInt = sharedUniforms.uCausticIntensity;
+      shader.uniforms.uCaustSunDir = sharedUniforms.uSunDir;
     }
 
     shader.vertexShader = shader.vertexShader
@@ -468,6 +473,22 @@ export function applyGISHProbeHook(mat, giUniforms, options = {}) {
         uniform float uGiScale;
         ${clipReflection ? 'uniform float uClipReflection;' : ''}
         ${hasTranslucency ? 'uniform vec3 uSunDir;\nuniform vec3 uLeafSunTint;' : ''}
+        ${hasWaterCaustics ? `
+        uniform float uCaustTime;
+        uniform vec3 uCaustColor;
+        uniform float uCaustInt;
+        uniform vec3 uCaustSunDir;
+        // 4-wave interference optical water-bounce caustics for carved columns, marble statues & gleaming bronze!
+        float probeWaterCaustic(vec2 p, float t) {
+          vec2 q = p * 0.92;
+          float w1 = sin(q.x * 2.1 + q.y * 1.4 + t * 1.35);
+          float w2 = sin(q.x * -1.7 + q.y * 2.5 - t * 1.12);
+          float w3 = sin((q.x * 1.3 - q.y * 1.9) * 1.45 + t * 1.62 + w1 * 0.65);
+          float w4 = cos((q.x * 2.4 + q.y * 0.8) * 1.15 - t * 1.40 + w2 * 0.65);
+          float net = abs(w1 + w2) * 0.35 + abs(w3 + w4) * 0.35;
+          return pow(clamp(1.0 - smoothstep(0.0, 0.72, net), 0.0, 1.0), 2.1);
+        }
+        ` : ''}
         varying vec3 vGiProbeWp;
         varying vec3 vGiProbeWn;
         `
@@ -496,19 +517,35 @@ export function applyGISHProbeHook(mat, giUniforms, options = {}) {
         `#include <lights_fragment_end>
         {
           float shMask = step(uGiSplitX, gl_FragCoord.x / max(uGiRenderWidth, 1.0));
+          vec3 shN = normalize(vGiProbeWn);
           if (uGiHasBake > 0.5) {
-            vec3 shN = normalize(vGiProbeWn);
             vec3 shIrrad = sampleGISHProbes(vGiProbeWp, shN) * uGiTint * uGiIntensity * uGiScale;
             vec3 shDiff = (diffuseColor.rgb * (1.0 - metalnessFactor) / 3.14159265) * shIrrad;
             vec3 fullDiff = shDiff + reflectedLight.indirectDiffuse * 0.14;
             reflectedLight.indirectDiffuse = mix(reflectedLight.indirectDiffuse * 0.06, fullDiff, shMask);
 
-            vec3 shSpecBase = mix(vec3(0.32), vec3(0.68), metalnessFactor);
-            vec3 shSpecTint = clamp(shSpecBase + shIrrad * 0.56, vec3(0.28), vec3(1.85));
+            vec3 shSpecBase = mix(vec3(0.32), vec3(0.72), metalnessFactor);
+            vec3 shSpecTint = clamp(shSpecBase + shIrrad * 0.58, vec3(0.28), vec3(1.95));
             reflectedLight.indirectSpecular *= mix(vec3(0.26), shSpecTint, shMask);
           } else {
             reflectedLight.indirectDiffuse *= mix(0.08, 1.0, shMask);
           }
+          ${hasWaterCaustics ? `
+          // Shimmering upward water-reflected caustics dancing on sunlit fluted columns, statues & bronze armillary!
+          if (uCaustInt > 0.001 && vGiProbeWp.y > -0.15 && vGiProbeWp.y < 6.8) {
+            float hFade = smoothstep(-0.12, 0.18, vGiProbeWp.y) * pow(1.0 - smoothstep(0.15, 6.8, vGiProbeWp.y), 1.45);
+            float naveLit = 1.0 - smoothstep(9.5, 16.5, abs(vGiProbeWp.x));
+            float downSide = clamp(0.62 - shN.y * 0.45, 0.18, 1.0);
+            float sunSide = smoothstep(-0.35, 0.55, dot(shN, normalize(uCaustSunDir))) * 0.65 + 0.35;
+            vec2 cProj = vGiProbeWp.xz - max(vGiProbeWp.y, 0.0) * vec2(0.24, 0.32);
+            float cR = probeWaterCaustic(cProj + vec2(0.03, 0.0), uCaustTime);
+            float cG = probeWaterCaustic(cProj, uCaustTime);
+            float cB = probeWaterCaustic(cProj - vec2(0.03, 0.0), uCaustTime);
+            vec3 cGlow = vec3(cR, cG, cB) * uCaustColor * uCaustInt * hFade * naveLit * downSide * sunSide * mix(0.35, 1.0, shMask);
+            reflectedLight.indirectDiffuse += diffuseColor.rgb * cGlow * 1.45;
+            reflectedLight.indirectSpecular += mix(vec3(0.12), diffuseColor.rgb, metalnessFactor) * cGlow * (0.45 + 0.95 * metalnessFactor);
+          }
+          ` : ''}
           ${hasTranslucency ? `
           // Rich botanical backlit & skylight subsurface translucency (prevents dark silhouette ivy under oculi!)
           vec3 leafV = normalize(cameraPosition - vGiProbeWp);
@@ -668,18 +705,59 @@ function createBrutalistConcreteMaterial(sharedUniforms, giUniforms, options = {
           return v;
         }
 
+        // Monumental Running-Bond Roman Travertine Ashlar Masonry (0.9–1.35m blocks, per-block jitter & zero bathroom-tile grid!)
+        vec3 evalAshlarBlock(vec2 p, vec2 blockDim) {
+          vec2 scaled = p / blockDim;
+          float row = floor(scaled.y);
+          float stagger = mod(row, 2.0) * 0.5;
+          vec2 cell = vec2(floor(scaled.x + stagger), row);
+          vec2 f = fract(vec2(scaled.x + stagger, scaled.y));
+          // 1.6cm recessed chamfered mortar seam
+          vec2 seamW = vec2(0.016, 0.026);
+          float edgeX = smoothstep(0.0, seamW.x, f.x) * smoothstep(1.0, 1.0 - seamW.x, f.x);
+          float edgeY = smoothstep(0.0, seamW.y, f.y) * smoothstep(1.0, 1.0 - seamW.y, f.y);
+          float mortar = edgeX * edgeY;
+          float h1 = sHash21(cell + vec2(13.7, 29.3));
+          float h2 = sHash21(cell * 1.37 + vec2(71.1, 11.9));
+          return vec3(mortar, h1, h2);
+        }
+
+        vec3 sampleAntiTiledTravertine(sampler2D tex, vec2 uv, float hSeed) {
+          // Dual-rotated anti-tiled sampling breaks any periodic texture grid at all distances!
+          vec2 offA = vec2(hSeed * 0.61, fract(hSeed * 3.17) * 0.61);
+          vec2 uvA = uv * 0.072 + offA;
+          vec2 uvB = (uv * 0.048) * mat2(0.80, -0.60, 0.60, 0.80) - offA * 0.7;
+          vec3 cA = texture2D(tex, uvA).rgb;
+          vec3 cB = texture2D(tex, uvB).rgb;
+          return mix(cA, cB, 0.48);
+        }
+
+        // Architectural triplanar: monumental 1.25m x 0.62m Roman ashlar travertine blocks with stochastic veining
+        vec3 triplanarAshlarTravertine(sampler2D travTex, sampler2D ashlarTex, vec3 wp, vec3 blend, out float outMortar, out float outBlockRough) {
+          vec3 bX = evalAshlarBlock(wp.zy, vec2(1.28, 0.64));
+          vec3 bY = evalAshlarBlock(wp.xz, vec2(1.18, 1.18));
+          vec3 bZ = evalAshlarBlock(wp.xy, vec2(1.28, 0.64));
+
+          outMortar = bX.x * blend.x + bY.x * blend.y + bZ.x * blend.z;
+          float hHue = bX.y * blend.x + bY.y * blend.y + bZ.y * blend.z;
+          float hVal = bX.z * blend.x + bY.z * blend.y + bZ.z * blend.z;
+          outBlockRough = (hHue - 0.5) * 0.14;
+
+          vec3 tX = sampleAntiTiledTravertine(travTex, wp.zy, bX.y);
+          vec3 tY = sampleAntiTiledTravertine(ashlarTex, wp.xz, bY.y);
+          vec3 tZ = sampleAntiTiledTravertine(travTex, wp.xy, bZ.y);
+          vec3 stone = tX * blend.x + tY * blend.y + tZ * blend.z;
+
+          // Authentic per-block Roman travertine hue & value jitter (warm cream, ochre-buff, weathered limestone)
+          vec3 blockTint = mix(vec3(0.86, 0.82, 0.76), vec3(1.10, 1.03, 0.91), hHue) * mix(0.88, 1.08, hVal);
+          vec3 mortarCol = stone * vec3(0.46, 0.43, 0.38);
+          return mix(mortarCol, stone * blockTint, mix(0.32, 1.0, outMortar));
+        }
+
         vec3 triplanarColor(sampler2D tex, vec3 wp, vec3 blend, float scale) {
           vec3 cx = texture2D(tex, wp.zy * scale).rgb;
           vec3 cy = texture2D(tex, wp.xz * scale).rgb;
           vec3 cz = texture2D(tex, wp.xy * scale).rgb;
-          return cx * blend.x + cy * blend.y + cz * blend.z;
-        }
-
-        // Architectural triplanar: vertical faces use travertine marble, horizontal soffits/tops use ashlar stone
-        vec3 triplanarTravertineArch(sampler2D travTex, sampler2D ashlarTex, vec3 wp, vec3 blend, float vScale, float hScale) {
-          vec3 cx = texture2D(travTex, wp.zy * vScale).rgb;
-          vec3 cy = texture2D(ashlarTex, wp.xz * hScale).rgb;
-          vec3 cz = texture2D(travTex, wp.xy * vScale).rgb;
           return cx * blend.x + cy * blend.y + cz * blend.z;
         }
 
@@ -826,50 +904,52 @@ function createBrutalistConcreteMaterial(sharedUniforms, giUniforms, options = {
         vec3 sBlend = pow(abs(sWn), vec3(4.0));
         sBlend /= max(sBlend.x + sBlend.y + sBlend.z, 0.0001);
 
-        // 1. Crisp 2K Roman Travertine Marble (vertical ribs) + Limestone Ashlar (soffits/blocks) + Mossy Pavers (walkways/waterline)
-        vec3 travArch = triplanarTravertineArch(uConcreteTex, uAshlarTex, sWp, sBlend, 0.18, 0.22);
-        vec3 ashlarWall = triplanarColor(uAshlarTex, sWp, sBlend, 0.20);
-        // Subtle architectural rhythm: travertine marble primary with Roman ashlar masonry on broad upper clerestory/roof faces
-        float ashlarMix = smoothstep(8.5, 16.0, sWp.y) * 0.52 + sBlend.y * 0.45;
-        vec3 nbConcrete = mix(travArch, ashlarWall, clamp(ashlarMix, 0.0, 0.78));
-        vec3 nbMossTile = triplanarColor(uMossTileTex, sWp, sBlend, 0.24);
+        // 1. Monumental 1.25m x 0.62m Roman Ashlar Travertine Masonry (zero small bathroom tiles!)
+        float sAshlarMortar = 1.0;
+        float sBlockRoughJitter = 0.0;
+        vec3 ashlarTrav = triplanarAshlarTravertine(uConcreteTex, uAshlarTex, sWp, sBlend, sAshlarMortar, sBlockRoughJitter);
+        vec3 nbMossTile = triplanarColor(uMossTileTex, sWp, sBlend, 0.14);
 
-        float macroNoise = sFbm2(sWp.zy * 0.16) * sBlend.x + sFbm2(sWp.xz * 0.16) * sBlend.y + sFbm2(sWp.xy * 0.16) * sBlend.z;
-        float mossNoise  = sFbm2(sWp.xz * 0.42 + vec2(sWp.y * 0.55, 2.7));
-        float fineMoss   = sFbm2(sWp.xz * 1.65 - vec2(sWp.y * 1.15, 0.4));
+        float macroNoise = sFbm2(sWp.zy * 0.09) * sBlend.x + sFbm2(sWp.xz * 0.09) * sBlend.y + sFbm2(sWp.xy * 0.09) * sBlend.z;
+        float grimeNoise = sFbm2(sWp.xz * 0.24 + vec2(sWp.y * 0.18, 4.1));
+        float mossNoise  = sFbm2(sWp.xz * 0.36 + vec2(sWp.y * 0.52, 2.7));
+        float fineMoss   = sFbm2(sWp.xz * 1.45 - vec2(sWp.y * 1.05, 0.4));
 
-        // Warm sunlit Mediterranean travertine marble weathering variation
-        vec3 travertineTone = mix(vec3(0.89, 0.87, 0.83), vec3(1.06, 0.98, 0.88), macroNoise);
-        vec3 baseMatCol = nbConcrete * travertineTone * 0.86;
+        // Macro weathering & architectural soot/grime gradients under slabs, soffits & deep corners
+        vec3 travertineTone = mix(vec3(0.88, 0.84, 0.78), vec3(1.08, 1.00, 0.88), macroNoise);
+        float underSlabSoot = smoothstep(-0.35, -0.92, sWn.y) * (0.20 + 0.18 * grimeNoise);
+        float upperCorniceGrime = smoothstep(18.5, 22.0, sWp.y) * (0.12 + 0.14 * grimeNoise);
+        float bayDepthGrime = smoothstep(13.0, 23.0, abs(sWp.x)) * (0.16 + 0.12 * grimeNoise);
+        float sootFactor = clamp(1.0 - max(underSlabSoot, max(upperCorniceGrime, bayDepthGrime)), 0.66, 1.0);
+        vec3 baseMatCol = ashlarTrav * travertineTone * sootFactor * 0.94;
 
-        // Creeping waterline moss & damp mossy flagstone pavers on flooded walkways, terrace steps & plinths
+        // Distinct Dark Wet Algae-Tinted Waterline Band (0..0.48m above water!) + damp mossy walkways
         float dampAisle = smoothstep(10.0, 21.0, abs(sWp.x)) * (1.0 - smoothstep(6.5, 10.5, sWp.y));
-        float walkwayTopMask = smoothstep(0.62, 0.92, sWn.y) * (1.0 - smoothstep(0.45, 1.85, sWp.y));
-        float mossCreepHeight = 1.45 + mossNoise * 1.25 + dampAisle * 1.05;
-        float waterlineMossBand = (1.0 - smoothstep(0.05, mossCreepHeight, sWp.y)) * smoothstep(-0.6, 0.05, sWp.y + 0.5);
-        float ledgeMoss = smoothstep(0.56, 0.90, sWn.y) * smoothstep(0.42, 0.76, mossNoise) * 0.55 * (1.0 - smoothstep(12.0, 22.0, sWp.y));
-        float sMossMask = clamp(max(max(waterlineMossBand * (0.58 + 0.42 * fineMoss), ledgeMoss), walkwayTopMask), 0.0, 1.0);
+        float walkwayTopMask = smoothstep(0.62, 0.92, sWn.y) * (1.0 - smoothstep(0.45, 1.65, sWp.y));
+        float algaeHeight = 0.46 + mossNoise * 0.28 + fineMoss * 0.14;
+        float algaeBand = (1.0 - smoothstep(0.02, algaeHeight, sWp.y)) * smoothstep(-0.65, 0.02, sWp.y + 0.5);
+        float upperMossCreep = (1.0 - smoothstep(0.35, 1.45 + mossNoise * 0.9 + dampAisle * 0.8, sWp.y)) * smoothstep(0.46, 0.82, mossNoise);
+        float ledgeMoss = smoothstep(0.58, 0.92, sWn.y) * smoothstep(0.46, 0.78, mossNoise) * 0.48 * (1.0 - smoothstep(12.0, 22.0, sWp.y));
+        float sMossMask = clamp(max(max(algaeBand * (0.68 + 0.32 * fineMoss), upperMossCreep * 0.55), max(ledgeMoss, walkwayTopMask * 0.72)), 0.0, 1.0);
         if (uIsFloor > 0.5) sMossMask = 1.0;
 
-        float mossVeins = smoothstep(0.40, 0.74, fineMoss * 0.62 + mossNoise * 0.38) * waterlineMossBand * (1.0 - walkwayTopMask * 0.55);
-        vec3 mossCol = mix(nbMossTile * 0.90, vec3(0.14, 0.27, 0.10) * (0.76 + 0.50 * fineMoss), mossVeins * 0.52);
-
+        vec3 algaePatina = vec3(0.08, 0.17, 0.09) * (0.65 + 0.55 * fineMoss);
+        vec3 mossCol = mix(nbMossTile * 0.78, algaePatina, clamp(algaeBand * 0.78 + (1.0 - walkwayTopMask) * 0.25, 0.0, 0.88));
         vec3 surfaceAlbedo = mix(baseMatCol, mossCol, sMossMask);
 
-        // Capillary waterline damp darkening (porous travertine absorbs water cleanly without plastic gloss)
-        float waterEdgeStain = 1.0 - (1.0 - smoothstep(0.0, 1.35, abs(sWp.y))) * 0.16;
-        float sWetness = 1.0 - smoothstep(-0.08, 0.82 + macroNoise * 0.28, sWp.y);
+        // Capillary waterline damp darkening (distinct dark wet 0..48cm zone with wet specular sheen!)
+        float sWetness = 1.0 - smoothstep(-0.08, 0.54 + macroNoise * 0.22, sWp.y);
         if (uIsFloor > 0.5) sWetness = 1.0;
-        float rainWet = smoothstep(0.25, 0.9, sWn.y) * step(0.5, uMood) * step(uMood, 1.5) * 0.42;
+        float rainWet = smoothstep(0.25, 0.9, sWn.y) * step(0.5, uMood) * step(uMood, 1.5) * 0.48;
         sWetness = clamp(max(sWetness, rainWet), 0.0, 1.0);
 
         float sTexLuma = texLuma(surfaceAlbedo);
         vec3 sWorldBumpNormal = sWn;
 
-        // Crisp dark crevice contact shadows at every column plinth step, walkway curb, monolith & alcove
+        // Crisp dark crevice contact shadows at every column plinth step, walkway curb, pylon & alcove
         float microCavity = smoothstep(0.14, 0.46, sTexLuma);
-        float sContactAO = mix(0.76, 1.0, microCavity);
-        sContactAO *= mix(0.56, 1.0, smoothstep(-0.08, 0.46, sWp.y));
+        float sContactAO = mix(0.70, 1.0, microCavity) * mix(0.76, 1.0, sAshlarMortar);
+        sContactAO *= mix(0.46, 1.0, smoothstep(-0.08, 0.48, sWp.y));
 
         vec2 axz = abs(sWp.xz);
         float zPier = clamp(floor((axz.y - 3.0) / 14.0 + 0.5), 0.0, 3.0) * 14.0 + 10.0;
@@ -879,47 +959,47 @@ function createBrutalistConcreteMaterial(sharedUniforms, giUniforms, options = {
           smoothstep(0.0, 0.22, abs(sWp.y - 0.34)),
           smoothstep(0.0, 0.20, abs(sWp.y - 0.0))
         );
-        sContactAO *= mix(1.0, mix(0.50, 1.0, plinthCrease), nearPier);
+        sContactAO *= mix(1.0, mix(0.46, 1.0, plinthCrease), nearPier);
 
         float nearMono = (1.0 - smoothstep(1.8, 3.6, abs(axz.x - 5.2))) * (1.0 - smoothstep(2.4, 3.8, axz.y));
         float monoCrease = min(smoothstep(0.0, 0.18, abs(sWp.y - 0.20)), smoothstep(0.0, 0.18, abs(sWp.y - 0.50)));
-        sContactAO *= mix(1.0, mix(0.52, 1.0, monoCrease), nearMono);
+        sContactAO *= mix(1.0, mix(0.48, 1.0, monoCrease), nearMono);
 
         float nearWalkway = 1.0 - smoothstep(0.2, 2.0, abs(axz.x - 12.15));
         float walkCrease = smoothstep(0.0, 0.16, abs(sWp.y - 0.34));
-        sContactAO *= mix(1.0, mix(0.66, 1.0, walkCrease), nearWalkway * (1.0 - nearPier));
+        sContactAO *= mix(1.0, mix(0.62, 1.0, walkCrease), nearWalkway * (1.0 - nearPier));
 
         float inOuterAlcove = smoothstep(21.4, 24.4, axz.x) * (1.0 - smoothstep(0.35, 1.25, sWp.y));
-        sContactAO *= mix(1.0, 0.62, inOuterAlcove);
+        sContactAO *= mix(1.0, 0.54, inOuterAlcove);
 
-        diffuseColor.rgb = surfaceAlbedo * waterEdgeStain * mix(0.84, 1.0, sContactAO);
-        diffuseColor.rgb *= mix(1.0, 0.58, sWetness);
+        diffuseColor.rgb = surfaceAlbedo * mix(0.76, 1.0, sContactAO);
+        diffuseColor.rgb *= mix(1.0, 0.44, sWetness);
         `
       )
       .replace(
         '#include <roughnessmap_fragment>',
         `#include <roughnessmap_fragment>
         float roughMicro = sFbm2(vSanctumWorldPos.xz * 1.4 + vSanctumWorldPos.y * 1.1);
-        float roughWet = 1.0 - smoothstep(-0.08, 0.88, vSanctumWorldPos.y);
+        float roughWet = 1.0 - smoothstep(-0.08, 0.52, vSanctumWorldPos.y);
         if (uIsFloor > 0.5) roughWet = 1.0;
-        float rainWetR = smoothstep(0.25, 0.9, normalize(vSanctumWorldNormal).y) * step(0.5, uMood) * step(uMood, 1.5) * 0.45;
+        float rainWetR = smoothstep(0.25, 0.9, normalize(vSanctumWorldNormal).y) * step(0.5, uMood) * step(uMood, 1.5) * 0.48;
         roughWet = clamp(max(roughWet, rainWetR), 0.0, 1.0);
 
-        // Real 2K travertine & mossy paver PBR roughness maps, strictly matte-first architectural range [0.66..0.88]
-        float travRoughSample = triplanarScalar(uConcreteRough, sWp, sBlend, 0.18);
-        float mossRoughSample = triplanarScalar(uMossRough, sWp, sBlend, 0.24);
-        float basePbrRough = mix(mix(0.66, 0.86, travRoughSample), mix(0.72, 0.88, mossRoughSample), sMossMask);
-        roughnessFactor = clamp(basePbrRough + (roughMicro - 0.5) * 0.04, 0.66, 0.88);
-        roughnessFactor = clamp(mix(roughnessFactor, 0.66, roughWet * 0.42), 0.66, 0.88);
+        // Large-scale ashlar stone roughness w/ per-block jitter; glossy wet capillary edge [0.36..0.52] right at waterline!
+        float travRoughSample = triplanarScalar(uConcreteRough, sWp, sBlend, 0.075);
+        float mossRoughSample = triplanarScalar(uMossRough, sWp, sBlend, 0.14);
+        float basePbrRough = mix(mix(0.70, 0.90, travRoughSample), mix(0.74, 0.90, mossRoughSample), sMossMask);
+        roughnessFactor = clamp(basePbrRough + sBlockRoughJitter + (roughMicro - 0.5) * 0.05, 0.66, 0.92);
+        roughnessFactor = clamp(mix(roughnessFactor, 0.36, roughWet * 0.72), 0.34, 0.92);
         `
       )
       .replace(
         '#include <normal_fragment_maps>',
         `#include <normal_fragment_maps>
-        // Real 2K PBR Triplanar Normal Maps (solstice_travertine_marble-n & solstice_moss_pavers-n)
-        float dampSmooth = 1.0 - sWetness * 0.18;
-        vec3 travNrm = triplanarNormalPerturb(uConcreteNormal, sWp, sWn, sBlend, 0.18, 0.52 * dampSmooth * (1.0 - sBlend.y * 0.65));
-        vec3 mossNrm = triplanarNormalPerturb(uMossNormal, sWp, sWn, sBlend, 0.24, 0.68 * dampSmooth);
+        // Large-scale anti-tiled travertine & mossy paver normal perturbation (matches 1.25m ashlar blocks!)
+        float dampSmooth = 1.0 - sWetness * 0.25;
+        vec3 travNrm = triplanarNormalPerturb(uConcreteNormal, sWp, sWn, sBlend, 0.075, 0.46 * dampSmooth * (1.0 - sBlend.y * 0.55));
+        vec3 mossNrm = triplanarNormalPerturb(uMossNormal, sWp, sWn, sBlend, 0.14, 0.62 * dampSmooth);
         vec3 totalWorldPerturb = mix(travNrm, mossNrm, sMossMask);
 
         sWorldBumpNormal = normalize(sWn + totalWorldPerturb);
@@ -930,30 +1010,32 @@ function createBrutalistConcreteMaterial(sharedUniforms, giUniforms, options = {
         '#include <lights_fragment_end>',
         `#include <lights_fragment_end>
         {
-          // Live G-Key Direct-Only vs Full C++ 3-Bounce Multi-Bounce GI Split
+          // Live G-Key Direct-Only vs Full C++ 3-Bounce Multi-Bounce GI Split with Chiaroscuro Shadow Depth!
           float giScreenMask = step(uGiSplitX, gl_FragCoord.x / max(uGiRenderWidth, 1.0));
           float crispAO = sContactAO;
           if (uGiHasBake > 0.5) {
             float giBakedAO = 1.0;
             vec3 giIrrad = sampleGILightmap(vSanctumUv2, sWn, sWorldBumpNormal, giBakedAO);
-            crispAO = pow(clamp(giBakedAO, 0.0, 1.0), 1.32) * sContactAO;
-            vec3 giIndirectDiffuse = (diffuseColor.rgb / 3.14159265) * giIrrad * uGiTint * uGiIntensity * 1.28 * mix(0.55, 1.0, sContactAO);
+            // Balanced Baroque chiaroscuro: deep cool-umber shaded bays with legible Roman ashlar vs luminous sunlit nave!
+            crispAO = pow(clamp(giBakedAO, 0.0, 1.0), 1.24) * sContactAO;
+            float sideBayShadow = 1.0 - smoothstep(12.2, 22.8, abs(sWp.x)) * 0.28;
+            vec3 giIndirectDiffuse = (diffuseColor.rgb / 3.14159265) * giIrrad * uGiTint * uGiIntensity * 1.12 * sideBayShadow * mix(0.48, 1.0, crispAO);
 
-            vec3 fullIndirect = giIndirectDiffuse + reflectedLight.indirectDiffuse * (0.10 * crispAO);
-            vec3 directOnlyFloor = reflectedLight.indirectDiffuse * 0.04;
+            vec3 fullIndirect = giIndirectDiffuse + reflectedLight.indirectDiffuse * (0.14 * crispAO);
+            vec3 directOnlyFloor = reflectedLight.indirectDiffuse * 0.05;
             reflectedLight.indirectDiffuse = mix(directOnlyFloor, fullIndirect, giScreenMask);
-            reflectedLight.indirectSpecular *= mix(0.14, mix(0.16, 0.62, crispAO), giScreenMask);
+            reflectedLight.indirectSpecular *= mix(0.14, mix(0.22, 0.64, crispAO), giScreenMask);
           } else {
-            reflectedLight.indirectDiffuse *= mix(0.05, sContactAO, giScreenMask);
+            reflectedLight.indirectDiffuse *= mix(0.04, sContactAO * 0.65, giScreenMask);
           }
 
           // Crisp direct-light crevice grounding at column plinths & masonry seams
-          reflectedLight.directDiffuse *= mix(0.74, 1.0, sContactAO);
+          reflectedLight.directDiffuse *= mix(0.68, 1.0, sContactAO);
 
-          // Delicate shadow-masked waterline caustic shimmer (strictly < 2.15m & direct-sun exposed!)
+          // Water-bounce caustics projected cleanly onto wet lower walls & columns ABOVE waterline!
           vec3 projCaustics = evalProjectedCaustics(sWp, sWn, uTime);
-          float caustGiMask = mix(0.28, 1.0, giScreenMask);
-          reflectedLight.indirectDiffuse += diffuseColor.rgb * projCaustics * 1.65 * caustGiMask * crispAO;
+          float caustGiMask = mix(0.32, 1.0, giScreenMask);
+          reflectedLight.indirectDiffuse += diffuseColor.rgb * projCaustics * 2.15 * caustGiMask * crispAO;
         }
         `
       );
@@ -1071,10 +1153,16 @@ function createNishitaSkyMaterial(sharedUniforms) {
         float moonDisc = smoothstep(0.9987, 0.99945, cosTheta);
         nightSky += vec3(3.2, 4.0, 5.4) * moonDisc;
         if (dir.y > 0.06) {
-          vec2 starGrid = floor(dir.xz / (dir.y + 0.35) * 145.0);
-          float s = hash21(starGrid);
-          float star = smoothstep(0.995, 0.9996, s) * smoothstep(0.06, 0.36, dir.y);
-          nightSky += vec3(0.85, 0.92, 1.0) * star * 0.95;
+          vec2 starUv = dir.xz / (dir.y + 0.35) * 160.0;
+          vec2 starId = floor(starUv);
+          vec2 starLocal = fract(starUv) - 0.5;
+          float s = hash21(starId);
+          float s2 = hash21(starId + vec2(17.3, 41.9));
+          vec2 offset = (vec2(s, s2) - 0.5) * 0.55;
+          float dStar = length(starLocal - offset);
+          float pinpoint = smoothstep(0.16, 0.015, dStar) * step(0.986, s);
+          float twinkle = 0.72 + 0.28 * sin(uTime * 2.2 + s2 * 40.0);
+          nightSky += vec3(0.86, 0.93, 1.0) * pinpoint * twinkle * smoothstep(0.06, 0.34, dir.y) * 1.15;
         }
 
         vec3 col = mix(goldenSky, stormSky, clamp(uMood, 0.0, 1.0));
@@ -1088,13 +1176,25 @@ function createNishitaSkyMaterial(sharedUniforms) {
           );
           col = mix(col, lowerBounce, smoothstep(0.0, -0.22, dir.y));
         } else {
-          // Soft warm sunlit horizon veil matching scene.fog seamlessly on open apse horizons
+          // Layered coastal mountain ridges + thick atmospheric mist veil eliminating any stark flat horizon cutoff!
+          float ridgeA = 0.045 + 0.032 * sin(az * 3.0 + 0.8) + 0.018 * sin(az * 7.0 - 1.4) + 0.010 * cos(az * 13.0 + 0.5);
+          float ridgeB = 0.022 + 0.018 * sin(az * 5.0 - 2.1) + 0.010 * cos(az * 11.0 + 1.2);
+          float farMtn = smoothstep(ridgeA + 0.008, ridgeA - 0.006, dir.y);
+          float nearMtn = smoothstep(ridgeB + 0.006, ridgeB - 0.005, dir.y);
+
           vec3 horizMist = mix(
-            mix(vec3(0.95, 0.74, 0.50), vec3(0.22, 0.30, 0.36), clamp(uMood, 0.0, 1.0)),
-            vec3(0.05, 0.09, 0.16),
+            mix(vec3(0.84, 0.64, 0.44), vec3(0.16, 0.24, 0.30), clamp(uMood, 0.0, 1.0)),
+            vec3(0.04, 0.07, 0.14),
             clamp(uMood - 1.0, 0.0, 1.0)
           );
-          col = mix(col, horizMist, pow(1.0 - smoothstep(0.0, 0.14, dir.y), 2.2) * 0.55);
+          vec3 farRidgeCol = horizMist * vec3(0.78, 0.78, 0.86);
+          vec3 nearRidgeCol = horizMist * vec3(0.58, 0.60, 0.68);
+          col = mix(col, farRidgeCol, farMtn * 0.62);
+          col = mix(col, nearRidgeCol, nearMtn * 0.52);
+
+          // Lush exponential sea-mist veil hugging the horizon so water & sky merge poetically
+          float mistBank = pow(1.0 - smoothstep(0.0, 0.24, dir.y), 2.1);
+          col = mix(col, horizMist, mistBank * 0.84);
         }
 
         gl_FragColor = vec4(col, 1.0);
@@ -1111,7 +1211,7 @@ function createSunbeamMaterial(sharedUniforms) {
     transparent: true,
     depthWrite: false,
     blending: THREE.AdditiveBlending,
-    side: THREE.DoubleSide,
+    side: THREE.FrontSide,
     uniforms: {
       uTime: sharedUniforms.uTime,
       uSunDir: sharedUniforms.uSunDir,
@@ -1189,13 +1289,13 @@ function createSunbeamMaterial(sharedUniforms) {
       void main() {
         if (uClipReflection > 0.5 && vWorldPos.y < 0.02) discard;
 
-        // Soft volumetric cylinder silhouette falloff
-        float ndv = abs(dot(normalize(vNormalView), normalize(vViewDir)));
-        float edgeSoft = pow(clamp(ndv, 0.0, 1.0), 1.68);
+        // Ultra-silky FrontSide Fresnel radial feathering (eliminates harsh double-wall cones & wedges!)
+        float ndv = max(dot(normalize(vNormalView), normalize(vViewDir)), 0.0);
+        float edgeSoft = pow(clamp(ndv, 0.0, 1.0), 2.35);
 
         // Longitudinal attenuation from skylight oculus down into mirror water mist
-        float topFade = smoothstep(1.0, 0.80, vUv.y);
-        float bottomFade = smoothstep(0.0, 0.22, vUv.y);
+        float topFade = smoothstep(1.0, 0.76, vUv.y);
+        float bottomFade = smoothstep(0.0, 0.28, vUv.y);
 
         // Henyey-Greenstein forward scattering phase function (g = 0.52)
         vec3 rayDir = normalize(vWorldPos - cameraPosition);
@@ -1203,21 +1303,20 @@ function createSunbeamMaterial(sharedUniforms) {
         float cosTheta = dot(rayDir, sunDir);
         float g = 0.52;
         float hg = (1.0 - g * g) / (4.0 * 3.14159265 * pow(max(1.0 + g * g - 2.0 * g * cosTheta, 0.06), 1.5));
-        float phaseBoost = clamp(0.68 + hg * 1.95, 0.62, 1.92);
+        float phaseBoost = clamp(0.68 + hg * 1.85, 0.62, 1.85);
 
-        // 8-step IGN-jittered shadow-aware volumetric march STRICTLY INWARD through the sunlit skylight cone!
+        // 8-step IGN-jittered shadow-soft volumetric march STRICTLY INWARD through the sunlit skylight cone!
         float jitter = ign(gl_FragCoord.xy + fract(uTime * 0.61) * 19.0);
-        vec3 inwardDir = gl_FrontFacing ? rayDir : -rayDir;
-        float marchDepth = mix(0.8, 3.8, ndv);
+        float marchDepth = mix(0.6, 3.2, ndv);
         float volSum = 0.0;
 
         for (int i = 0; i < 8; i++) {
           float frac = (float(i) + jitter) / 8.0;
-          vec3 sp = vWorldPos + inwardDir * (frac * marchDepth);
-          float floorMask = smoothstep(-0.15, 2.0, sp.y);
+          vec3 sp = vWorldPos + rayDir * (frac * marchDepth);
+          float floorMask = smoothstep(-0.15, 2.2, sp.y);
           float shVis = sampleShadowVis(sp);
-          // Blend shadow-map crispness (82%) with subtle atmospheric ambient scatter floor (18%)
-          float lit = mix(0.18, 1.0, shVis);
+          // Soft volumetric scatter floor (0.50..1.0) so Storm/Golden shafts NEVER cut a sharp black triangular wedge!
+          float lit = mix(0.50, 1.0, smoothstep(0.10, 0.90, shVis));
 
           float mist1 = noise(vec2(sp.x * 0.22 + sp.z * 0.16 + uTime * 0.06, sp.y * 0.16 - uTime * 0.05));
           float mist2 = noise(vec2(sp.z * 0.36 - sp.x * 0.20 - uTime * 0.04, sp.y * 0.26 + uTime * 0.03));
@@ -1227,15 +1326,17 @@ function createSunbeamMaterial(sharedUniforms) {
         }
         float volFactor = volSum / 8.0;
 
-        // Subtle fine Tyndall striations along shaft UV
-        float streak = 0.70 + 0.30 * noise(vec2(vUv.x * 20.0 + uTime * 0.04, vUv.y * 3.0 - uTime * 0.05));
+        // Subtle fine & broad multi-band Tyndall crepuscular striations along shaft UV
+        float streakFine = 0.66 + 0.34 * noise(vec2(vUv.x * 24.0 + uTime * 0.04, vUv.y * 3.0 - uTime * 0.045));
+        float streakBroad = 0.58 + 0.42 * sin(vUv.x * 6.2831853 * 5.0 + noise(vec2(vUv.x * 7.0, uTime * 0.08)) * 2.0);
+        float streak = streakFine * (0.72 + 0.28 * streakBroad);
 
         // Camera proximity softening so flying straight through a sunbeam never pops
         float camDist = length(cameraPosition - vWorldPos);
-        float camFade = smoothstep(1.8, 7.2, camDist);
+        float camFade = smoothstep(2.0, 7.6, camDist);
 
         float alpha = edgeSoft * topFade * bottomFade * volFactor * streak * camFade * uBeamOpacity;
-        float coreBoost = pow(edgeSoft, 2.0) * 0.78 + 0.62;
+        float coreBoost = pow(edgeSoft, 1.6) * 0.82 + 0.65;
         gl_FragColor = vec4(uBeamColor * alpha * 2.45 * coreBoost * phaseBoost, alpha);
       }
     `
@@ -1243,22 +1344,35 @@ function createSunbeamMaterial(sharedUniforms) {
 }
 
 // ============================================================================
-// Drifting Sunlit Dust Motes (+ Storm Rain Streaks)
+// Drifting Backlit Golden Dust Motes & Bokeh Pollen (+ Storm Rain Streaks)
 // ============================================================================
-function createDustMotes(sharedUniforms, count = 1600) {
+function createDustMotes(sharedUniforms, count = 2800) {
   const geo = new THREE.BufferGeometry();
   const positions = new Float32Array(count * 3);
   const seeds = new Float32Array(count * 3);
 
   for (let i = 0; i < count; i++) {
-    const inCore = i < count * 0.72;
-    positions[i * 3 + 0] = (Math.random() - 0.5) * (inCore ? 26 : 44);
-    positions[i * 3 + 1] = 0.6 + Math.random() * 20.5;
-    positions[i * 3 + 2] = (Math.random() - 0.5) * (inCore ? 105 : 138);
+    const r = Math.random();
+    if (r < 0.28) {
+      // Concentrated shimmering motes swirling inside the Grand Oculus & Celestial Armillary sunbeams!
+      const ang = Math.random() * Math.PI * 2;
+      const rad = Math.sqrt(Math.random()) * 9.5;
+      const hubZ = Math.random() < 0.55 ? -15.0 : 0.0;
+      positions[i * 3 + 0] = Math.cos(ang) * rad;
+      positions[i * 3 + 1] = 0.45 + Math.random() * 19.5;
+      positions[i * 3 + 2] = hubZ + Math.sin(ang) * rad * 1.15;
+    } else {
+      const inCore = r < 0.78;
+      positions[i * 3 + 0] = (Math.random() - 0.5) * (inCore ? 24 : 44);
+      positions[i * 3 + 1] = 0.45 + Math.random() * 20.8;
+      positions[i * 3 + 2] = (Math.random() - 0.5) * (inCore ? 102 : 138);
+    }
 
     seeds[i * 3 + 0] = Math.random() * Math.PI * 2;
-    seeds[i * 3 + 1] = 0.5 + Math.random() * 1.3;
-    seeds[i * 3 + 2] = Math.random();
+    // Stratified sizes: crisp micro-motes + ~14% dreamy luminous golden bokeh motes
+    const isBokehOrb = Math.random() < 0.14;
+    seeds[i * 3 + 1] = isBokehOrb ? (1.85 + Math.random() * 1.45) : (0.55 + Math.random() * 1.15);
+    seeds[i * 3 + 2] = isBokehOrb ? 1.0 : Math.random() * 0.7;
   }
 
   geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
@@ -1270,53 +1384,73 @@ function createDustMotes(sharedUniforms, count = 1600) {
     blending: THREE.AdditiveBlending,
     uniforms: {
       uTime: sharedUniforms.uTime,
+      uSunDir: sharedUniforms.uSunDir,
       uBeamColor: sharedUniforms.uBeamColor,
       uRainAmount: sharedUniforms.uRainAmount
     },
     vertexShader: /* glsl */ `
       attribute vec3 aSeed;
       uniform float uTime;
+      uniform vec3 uSunDir;
       uniform float uRainAmount;
       varying float vAlpha;
       varying float vRain;
+      varying float vBokeh;
       void main() {
         vec3 p = position;
-        float driftT = uTime * 0.28 + aSeed.x;
-        p.x += sin(driftT * 0.9) * mix(0.85, 0.25, uRainAmount);
-        p.z += cos(driftT * 0.75) * mix(0.85, 0.25, uRainAmount);
-        float fallY = mod(p.y - uTime * mix(0.14, 14.5, uRainAmount) * aSeed.y, 21.0) + 0.35;
+        float driftT = uTime * 0.34 + aSeed.x;
+        // Gentle helical cathedral thermal drift inside the sunlit shafts
+        float swirlAmp = mix(1.05, 0.24, uRainAmount);
+        p.x += sin(driftT * 0.92 + p.y * 0.22) * swirlAmp;
+        p.z += cos(driftT * 0.78 + p.y * 0.18) * swirlAmp;
+        float fallSpeed = mix(-0.10 + aSeed.z * 0.22, 15.2, uRainAmount);
+        float fallY = mod(p.y - uTime * fallSpeed * (0.65 + 0.45 * aSeed.y), 21.2) + 0.32;
         p.y = fallY;
 
-        vec4 mvPos = modelViewMatrix * vec4(p, 1.0);
+        vec4 wp = modelMatrix * vec4(p, 1.0);
+        vec4 mvPos = viewMatrix * wp;
         gl_Position = projectionMatrix * mvPos;
 
         float dist = max(1.0, -mvPos.z);
-        gl_PointSize = clamp((mix(22.0, 15.0, uRainAmount) * aSeed.y) / dist, 1.4, 7.5);
+        float basePt = mix(26.0, 16.0, uRainAmount) * aSeed.y;
+        gl_PointSize = clamp(basePt / dist, 1.4, mix(14.5, 7.5, uRainAmount));
 
-        float naveLight = 1.0 - smoothstep(6.5, 19.0, abs(p.x));
-        float twinkle = 0.55 + 0.45 * sin(uTime * 1.6 * aSeed.y + aSeed.x * 3.0);
-        vAlpha = mix(0.22, 0.82, naveLight) * twinkle * smoothstep(95.0, 18.0, dist);
+        // Backlit sun-phase forward scatter & oculus shaft boost
+        vec3 viewDir = normalize(wp.xyz - cameraPosition);
+        float backLit = 0.62 + 0.85 * pow(max(dot(viewDir, normalize(uSunDir)), 0.0), 2.4);
+        float naveLight = 1.0 - smoothstep(6.2, 18.5, abs(p.x));
+        float armillaryBoost = 1.0 + 0.65 * exp(-dot(p.xz - vec2(0.0, -16.0), p.xz - vec2(0.0, -16.0)) / 95.0);
+        float twinkle = 0.52 + 0.48 * sin(uTime * 1.9 * aSeed.y + aSeed.x * 3.7);
+        float nearFade = smoothstep(0.8, 2.4, dist);
+        vAlpha = clamp(mix(0.24, 0.92, naveLight) * twinkle * backLit * armillaryBoost * smoothstep(98.0, 14.0, dist) * nearFade, 0.0, 1.0);
         vRain = uRainAmount;
+        vBokeh = step(0.85, aSeed.z);
       }
     `,
     fragmentShader: /* glsl */ `
       uniform vec3 uBeamColor;
       varying float vAlpha;
       varying float vRain;
+      varying float vBokeh;
       void main() {
         vec2 uv = gl_PointCoord - 0.5;
         vec2 scaled = mix(uv, vec2(uv.x * 3.4, uv.y * 0.9), vRain);
         float r = length(scaled);
         if (r > 0.5) discard;
-        float glow = pow(1.0 - r * 2.0, 1.9);
-        vec3 col = mix(uBeamColor * 1.45, vec3(0.75, 0.88, 0.98), vRain * 0.75);
-        gl_FragColor = vec4(col * glow * vAlpha, glow * vAlpha);
+        // Soft circular golden bokeh disc for larger foreground pollen motes
+        float crispGlow = pow(1.0 - r * 2.0, 1.85);
+        float bokehDisc = smoothstep(0.5, 0.34, r) * (0.48 + 0.52 * smoothstep(0.18, 0.42, r));
+        float shape = mix(crispGlow, bokehDisc * 0.72, vBokeh * (1.0 - vRain));
+        vec3 warmGold = mix(uBeamColor * 1.55, vec3(1.0, 0.90, 0.66), 0.35);
+        vec3 col = mix(warmGold, vec3(0.75, 0.88, 0.98), vRain * 0.75);
+        gl_FragColor = vec4(col * shape * vAlpha, shape * vAlpha);
       }
     `
   });
 
   const pts = new THREE.Points(geo, mat);
   pts.frustumCulled = false;
+  pts.userData.skipWireframe = true;
   return pts;
 }
 
@@ -1371,11 +1505,11 @@ export function createCircuitGateMeshes(scene, temple = null) {
     const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), dirVec);
     holder.quaternion.copy(q);
 
-    const outerRingGeo = new THREE.TorusGeometry(g.radius, 0.16, 10, 32);
+    const outerRingGeo = new THREE.TorusGeometry(g.radius, 0.15, 18, 72);
     const outerMesh = new THREE.Mesh(outerRingGeo, outerRingMat);
     holder.add(outerMesh);
 
-    const innerRingGeo = new THREE.TorusGeometry(g.radius - 0.22, 0.075, 8, 36);
+    const innerRingGeo = new THREE.TorusGeometry(g.radius - 0.21, 0.068, 14, 72);
     const innerRingMat = new THREE.MeshBasicMaterial({
       color: 0xffc86b,
       transparent: true,
@@ -1444,7 +1578,11 @@ export function createCircuitGateMeshes(scene, temple = null) {
     }
   }
 
-  return { group, gateNodes, updateGateVisuals };
+  function setVisible(visible) {
+    group.visible = Boolean(visible);
+  }
+
+  return { group, gateNodes, updateGateVisuals, setVisible };
 }
 
 // ============================================================================
@@ -1718,42 +1856,28 @@ function buildBlenderSanctumAssetBundle(oculusSpecs, colliders, glbMaterials, on
     ivyColors.push(ivyTintPalette[Math.floor(rand() * ivyTintPalette.length)].clone());
   };
 
-  // 5a. Lush cascading ivy curtains draping down from the 3 main circular skylight oculi
+  // 5a. Organic cascading ivy draping around the 3 main circular skylight oculi (restrained length, zero ceiling zigzag strips!)
   for (const oc of oculusSpecs) {
     if (oc.radius < 4.0) continue;
     const isGrand = oc.radius > 6.0;
-    const count = isGrand ? 14 : 10;
+    const count = isGrand ? 9 : 6;
     for (let i = 0; i < count; i++) {
-      const a = (i / count) * Math.PI * 2 + (rand() - 0.5) * 0.16;
+      const a = (i / count) * Math.PI * 2 + (rand() - 0.5) * 0.22;
       const ca = Math.cos(a);
       const sa = -Math.sin(a);
-      // Keep North (-Z) arc of Grand Oculus shorter so Gate 9 ([0, 14.2, -4.0]) stays wide open!
       const nearGate9 = isGrand && sa < -0.35;
-      const sy = nearGate9 ? (0.72 + rand() * 0.24) : (isGrand ? (1.18 + rand() * 0.62) : (1.02 + rand() * 0.48));
-      const sx = (isGrand ? 1.18 : 1.04) + rand() * 0.34;
-      const rimR = oc.radius - 0.14;
+      const sy = nearGate9 ? (0.58 + rand() * 0.18) : (isGrand ? (0.76 + rand() * 0.34) : (0.68 + rand() * 0.28));
+      const sx = (isGrand ? 0.96 : 0.88) + rand() * 0.22;
+      const rimR = oc.radius - 0.16;
       const ax = oc.x + ca * rimR;
       const az = oc.z + sa * rimR;
-      // Top of climbing_ivy_cluster.glb is y=4.04*sy -> anchor cleanly into the oculus stone collar!
-      const ay = oc.y - 4.04 * sy + 0.42;
+      const ay = oc.y - 4.04 * sy + 0.52;
       const inwardRy = Math.atan2(-ca, -sa);
-      pushIvy(ax, ay, az, 0.08 + rand() * 0.06, inwardRy, (rand() - 0.5) * 0.12, sx, sy, sx);
+      pushIvy(ax, ay, az, 0.06 + rand() * 0.05, inwardRy, (rand() - 0.5) * 0.10, sx, sy, sx);
     }
   }
 
-  // 5b. Mid-height ivy cascading off the 4 cantilevered viewing balconies (z = +-22)
-  for (const sz of [-1, 1]) {
-    for (const sx of [-1, 1]) {
-      const bx = sx * 8.6;
-      const bz = sz * 22 - sz * 1.78;
-      const faceRy = sz > 0 ? Math.PI : 0.0;
-      for (const ox of [-2.0, 0.2, 2.2]) {
-        const sy = 0.72 + rand() * 0.34;
-        const sc = 0.92 + rand() * 0.24;
-        pushIvy(bx + ox, 10.65 - 4.04 * sy + 0.25, bz, 0.08, faceRy + (rand() - 0.5) * 0.18, 0, sc, sy, sc);
-      }
-    }
-  }
+  // (5b floating cantilevered balconies removed for structurally grounded classical architecture!)
 
   // 5c. Organic botanical ivy clinging up the 24-fluted Corinthian marble columns (facing the sunlit nave!)
   const columnIvyZs = [-24, -10, 10, 24, 38];
@@ -1762,31 +1886,25 @@ function buildBlenderSanctumAssetBundle(oculusSpecs, colliders, glbMaterials, on
       const inwardX = -sx;
       const colR = 1.02;
       const baseAngle = Math.atan2(inwardX, 0.28 * (pz > 0 ? 1 : -1));
-      // Lower damp clinging cluster near base
-      const yLow = 1.1 + rand() * 1.6;
-      const syLow = 1.05 + rand() * 0.35;
+      const yLow = 1.1 + rand() * 1.4;
+      const syLow = 0.94 + rand() * 0.28;
       pushIvy(
         sx * 12.5 + Math.sin(baseAngle) * colR,
         yLow,
         pz + Math.cos(baseAngle) * colR,
-        0, baseAngle, 0, 0.88 + rand() * 0.18, syLow, 0.88
+        0, baseAngle, 0, 0.82 + rand() * 0.16, syLow, 0.82
       );
-      // Higher sunlit trailing cluster creeping up toward the Corinthian acanthus capital
-      const aHigh = baseAngle + (rand() - 0.5) * 0.75;
-      const yHigh = 8.5 + rand() * 5.2;
-      const syHigh = 1.12 + rand() * 0.42;
+      const aHigh = baseAngle + (rand() - 0.5) * 0.55;
+      const yHigh = 9.2 + rand() * 4.4;
+      const syHigh = 0.96 + rand() * 0.32;
       pushIvy(
         sx * 12.5 + Math.sin(aHigh) * colR,
         yHigh,
         pz + Math.cos(aHigh) * colR,
-        0, aHigh, 0, 0.86 + rand() * 0.22, syHigh, 0.86
+        0, aHigh, 0, 0.82 + rand() * 0.18, syHigh, 0.82
       );
     }
   }
-
-  // 5d. Subtle climbing ivy accenting the central split-monolith sunlit flank faces
-  pushIvy(-6.28, 1.4,  2.62, 0,  0.04, 0, 0.92, 1.18, 0.92);
-  pushIvy( 6.28, 2.2, -2.62, 0,  Math.PI - 0.04, 0, 0.92, 1.24, 0.92);
 
   // Load all verified Blender 4.5 .glb models in parallel
   const gltfLoader = new GLTFLoader();
@@ -1799,55 +1917,47 @@ function buildBlenderSanctumAssetBundle(oculusSpecs, colliders, glbMaterials, on
     ivy:       './assets/temple-v2/models/climbing_ivy_cluster.glb'
   };
 
-  const readyPromise = Promise.all(
+  const mount = (meshes) => {
+    for (const m of meshes) {
+      group.add(m);
+      disposableMeshes.push(m);
+    }
+  };
+
+  // Mount each Blender 4.5 GLB progressively as soon as it lands (fast first-paint, zero stalling!)
+  const readyPromise = Promise.allSettled(
     Object.entries(modelUrls).map(async ([key, url]) => {
       try {
         const gltf = await loadGLBQueued(gltfLoader, url);
-        return [key, gltf.scene];
+        const s = gltf.scene;
+        if (!s) return false;
+        if (key === 'colRuin') {
+          mount(buildInstancedMeshesFromGLTF(s, glbMaterials.column, intactColumnMats));
+          // Swap out replaced brutalist balconies/monoliths/procedural columns the instant Corinthian piers land!
+          if (typeof onColumnsMounted === 'function') onColumnsMounted();
+        } else if (key === 'colBroken') {
+          mount(buildInstancedMeshesFromGLTF(s, glbMaterials.column, brokenColumnMats));
+        } else if (key === 'statue') {
+          mount(buildInstancedMeshesFromGLTF(s, glbMaterials.statue, statueMats));
+        } else if (key === 'rubbleA') {
+          mount(buildInstancedMeshesFromGLTF(s, glbMaterials.rubble, rubbleAMats));
+        } else if (key === 'rubbleB') {
+          mount(buildInstancedMeshesFromGLTF(s, glbMaterials.rubble, rubbleBMats));
+        } else if (key === 'ivy') {
+          mount(buildInstancedMeshesFromGLTF(s, glbMaterials.ivy, ivyMats, {
+            isIvy: true,
+            colors: ivyColors,
+            castShadow: true,
+            receiveShadow: true
+          }));
+        }
+        return true;
       } catch (err) {
         console.warn(`[SolsticeVault] GLB load failed (${url}):`, err?.message || err);
-        return [key, null];
+        return false;
       }
     })
-  ).then((entries) => {
-    const scenes = Object.fromEntries(entries);
-    const mount = (meshes) => {
-      for (const m of meshes) {
-        group.add(m);
-        disposableMeshes.push(m);
-      }
-    };
-
-    if (scenes.colRuin) {
-      mount(buildInstancedMeshesFromGLTF(scenes.colRuin, glbMaterials.column, intactColumnMats));
-    }
-    if (scenes.colBroken) {
-      mount(buildInstancedMeshesFromGLTF(scenes.colBroken, glbMaterials.column, brokenColumnMats));
-    }
-    if (scenes.statue) {
-      mount(buildInstancedMeshesFromGLTF(scenes.statue, glbMaterials.statue, statueMats));
-    }
-    if (scenes.rubbleA) {
-      mount(buildInstancedMeshesFromGLTF(scenes.rubbleA, glbMaterials.rubble, rubbleAMats));
-    }
-    if (scenes.rubbleB) {
-      mount(buildInstancedMeshesFromGLTF(scenes.rubbleB, glbMaterials.rubble, rubbleBMats));
-    }
-    if (scenes.ivy) {
-      mount(buildInstancedMeshesFromGLTF(scenes.ivy, glbMaterials.ivy, ivyMats, {
-        isIvy: true,
-        colors: ivyColors,
-        castShadow: true,
-        receiveShadow: true
-      }));
-    }
-
-    // Hide the replaced blocky procedural columns, benches & rubble chunks seamlessly now that GLBs are mounted!
-    if (scenes.colRuin && scenes.colBroken && typeof onColumnsMounted === 'function') {
-      onColumnsMounted();
-    }
-    return true;
-  });
+  ).then(() => true);
 
   return {
     group,
@@ -1885,7 +1995,7 @@ export function createSanctumTemple(renderer, scene, options = {}) {
     uTime: { value: 0 },
     uSunDir: { value: new THREE.Vector3(0.5008, 0.4695, 0.7271).normalize() },
     uCausticColor: { value: initialMood.causticColor.clone() },
-    uCausticIntensity: { value: options.causticIntensity ?? 0.25 },
+    uCausticIntensity: { value: options.causticIntensity ?? 0.58 },
     uBeamColor: { value: initialMood.beamColor.clone() },
     uBeamOpacity: { value: initialMood.beamOpacity },
     uClipReflection: { value: 0.0 },
@@ -2001,23 +2111,27 @@ export function createSanctumTemple(renderer, scene, options = {}) {
   applyGISHProbeHook(colTravMat, giUniforms, {
     clipReflection: true,
     clipUniform: sharedUniforms.uClipReflection,
-    giScale: 1.28,
-    waterlineDamp: true
+    giScale: 1.32,
+    waterlineDamp: true,
+    waterCaustics: true,
+    sharedUniforms
   });
 
   const statueMarbleMat = new THREE.MeshStandardMaterial({
-    color: 0xfbf5ea,
+    color: 0xeae0ce,
     map: honedMarble.map,
     normalMap: honedMarble.normalMap,
-    normalScale: new THREE.Vector2(0.42, 0.42),
-    roughness: 0.50,
+    normalScale: new THREE.Vector2(0.68, 0.68),
+    roughness: 0.38,
     metalness: 0.02
   });
   applyGISHProbeHook(statueMarbleMat, giUniforms, {
     clipReflection: true,
     clipUniform: sharedUniforms.uClipReflection,
-    giScale: 1.58,
-    waterlineDamp: true
+    giScale: 1.22,
+    waterlineDamp: true,
+    waterCaustics: true,
+    sharedUniforms
   });
 
   const glbMossMat = new THREE.MeshStandardMaterial({
@@ -2035,15 +2149,17 @@ export function createSanctumTemple(renderer, scene, options = {}) {
 
   const glbBronzeMat = new THREE.MeshStandardMaterial({
     color: 0xf4cc76,
-    roughness: 0.26,
-    metalness: 0.78,
-    envMapIntensity: 1.35,
+    roughness: 0.24,
+    metalness: 0.82,
+    envMapIntensity: 1.48,
     normalScale: new THREE.Vector2(0.55, 0.55)
   });
   applyGISHProbeHook(glbBronzeMat, giUniforms, {
     clipReflection: true,
     clipUniform: sharedUniforms.uClipReflection,
-    giScale: 1.52
+    giScale: 1.55,
+    waterCaustics: true,
+    sharedUniforms
   });
 
   const rubbleStoneMat = new THREE.MeshStandardMaterial({
@@ -2055,30 +2171,54 @@ export function createSanctumTemple(renderer, scene, options = {}) {
   applyGISHProbeHook(rubbleStoneMat, giUniforms, {
     clipReflection: true,
     clipUniform: sharedUniforms.uClipReflection,
-    giScale: 1.24,
-    waterlineDamp: true
+    giScale: 1.26,
+    waterlineDamp: true,
+    waterCaustics: true,
+    sharedUniforms
   });
 
+  // Textured weathered vine-bark map so ivy stems NEVER read as flat black untextured tubes!
+  const barkCanvas = document.createElement('canvas');
+  barkCanvas.width = 128;
+  barkCanvas.height = 128;
+  const bCtx = barkCanvas.getContext('2d');
+  bCtx.fillStyle = '#4f3f2c';
+  bCtx.fillRect(0, 0, 128, 128);
+  for (let i = 0; i < 64; i++) {
+    const x = (i * 19) % 128;
+    bCtx.fillStyle = i % 2 === 0 ? 'rgba(116,96,68,0.45)' : 'rgba(38,28,18,0.55)';
+    bCtx.fillRect(x, 0, 2 + (i % 3), 128);
+  }
+  const barkTex = new THREE.CanvasTexture(barkCanvas);
+  barkTex.wrapS = THREE.RepeatWrapping;
+  barkTex.wrapT = THREE.RepeatWrapping;
+  barkTex.repeat.set(2, 6);
+  barkTex.colorSpace = THREE.SRGBColorSpace;
+  loadedTextures.push(barkTex);
+
   const ivyStemMat = new THREE.MeshStandardMaterial({
-    color: 0x453928,
-    roughness: 0.88,
+    color: 0x766248,
+    map: barkTex,
+    bumpMap: barkTex,
+    bumpScale: 0.05,
+    roughness: 0.86,
     metalness: 0.0
   });
   applyGISHProbeHook(ivyStemMat, giUniforms, {
     clipReflection: true,
     clipUniform: sharedUniforms.uClipReflection,
     giScale: 1.35,
-    swayAmp: 0.075,
+    swayAmp: 0.065,
     timeUniform: sharedUniforms.uTime
   });
 
   const ivyCardsMat = new THREE.MeshStandardMaterial({
-    color: 0xeaf4d6,
-    roughness: 0.66,
+    color: 0x9cb478,
+    roughness: 0.64,
     metalness: 0.0,
-    emissive: new THREE.Color(0x1f3011),
-    emissiveIntensity: 0.42,
-    alphaTest: 0.38,
+    emissive: new THREE.Color(0x14220c),
+    emissiveIntensity: 0.28,
+    alphaTest: 0.46,
     polygonOffset: true,
     polygonOffsetFactor: -1,
     polygonOffsetUnits: -1,
@@ -2088,12 +2228,12 @@ export function createSanctumTemple(renderer, scene, options = {}) {
   applyGISHProbeHook(ivyCardsMat, giUniforms, {
     clipReflection: true,
     clipUniform: sharedUniforms.uClipReflection,
-    giScale: 1.85,
-    swayAmp: 0.095,
+    giScale: 1.55,
+    swayAmp: 0.085,
     timeUniform: sharedUniforms.uTime,
     sunDirUniform: sharedUniforms.uSunDir,
     sunColorUniform: sharedUniforms.uBeamColor,
-    translucency: 0.78
+    translucency: 0.62
   });
 
   const glbDisposables = [colTravMat, statueMarbleMat, glbMossMat, glbBronzeMat, rubbleStoneMat, ivyStemMat, ivyCardsMat];
@@ -2187,7 +2327,7 @@ export function createSanctumTemple(renderer, scene, options = {}) {
     baseColor: 0xe8dfd0,
     roughness: 0.80,
     metalness: 0.0,
-    causticCeiling: 2.15,
+    causticCeiling: 5.8,
     isSubmergedFloor: false
   });
 
@@ -2261,6 +2401,7 @@ export function createSanctumTemple(renderer, scene, options = {}) {
   const skyMat = createNishitaSkyMaterial(sharedUniforms);
   const skyMesh = new THREE.Mesh(skyGeo, skyMat);
   skyMesh.frustumCulled = false;
+  skyMesh.userData.skipWireframe = true;
   scene.add(skyMesh);
 
   const pmremGenerator = new THREE.PMREMGenerator(renderer);
@@ -2362,28 +2503,56 @@ export function createSanctumTemple(renderer, scene, options = {}) {
   scene.fog = new THREE.FogExp2(initialMood.fogColor.getHex(), initialMood.fogDensity);
 
   // ------------------------------------------------------------------
-  // 8. VOLUMETRIC SHADOW-AWARE SKYLIGHT LIGHT-SHAFT CONES
+  // 8. LAYERED VOLUMETRIC CREPUSCULAR SKYLIGHT SHAFTS (+ ARMILLARY HERO BEAM)
   // ------------------------------------------------------------------
   const beamMat = createSunbeamMaterial(sharedUniforms);
   const beamGroup = new THREE.Group();
   const beamEntries = [];
 
   for (const oc of oculusSpecs) {
-    const shaftLen = 36.0;
-    const coneGeo = new THREE.CylinderGeometry(oc.radius * 0.88, oc.radius * 1.48, shaftLen, 32, 1, true);
+    const shaftLen = 38.0;
+    // Outer soft atmospheric crepuscular cone
+    const coneGeo = new THREE.CylinderGeometry(oc.radius * 0.90, oc.radius * 1.56, shaftLen, 36, 1, true);
     coneGeo.translate(0, -shaftLen * 0.5, 0);
     const mesh = new THREE.Mesh(coneGeo, beamMat);
     mesh.position.set(oc.x, oc.y + 0.4, oc.z);
     mesh.renderOrder = 10;
+    mesh.userData.skipWireframe = true;
     beamGroup.add(mesh);
     beamEntries.push({ mesh, oculus: oc });
+
+    // Focused inner golden crepuscular core shaft on the 3 primary oculi for unmistakable volumetric depth!
+    if (oc.radius >= 4.5) {
+      const coreGeo = new THREE.CylinderGeometry(oc.radius * 0.42, oc.radius * 0.86, shaftLen, 28, 1, true);
+      coreGeo.translate(0, -shaftLen * 0.5, 0);
+      const coreMesh = new THREE.Mesh(coreGeo, beamMat);
+      coreMesh.position.set(oc.x, oc.y + 0.35, oc.z);
+      coreMesh.renderOrder = 11;
+      coreMesh.userData.skipWireframe = true;
+      beamGroup.add(coreMesh);
+      beamEntries.push({ mesh: coreMesh, oculus: oc });
+    }
+  }
+
+  // Dedicated Hero Observatory Sunbeam Shaft catching the Bronze Celestial Armillary at (0, 4.85, -16)
+  {
+    const heroShaftLen = 34.0;
+    const heroConeGeo = new THREE.CylinderGeometry(2.6, 5.4, heroShaftLen, 32, 1, true);
+    heroConeGeo.translate(0, -heroShaftLen * 0.5, 0);
+    const heroBeam = new THREE.Mesh(heroConeGeo, beamMat);
+    // Anchored high along the northern vault light-well so the sunbeam rakes cleanly through (0, 4.85, -16)!
+    heroBeam.position.set(7.4, 21.8, -6.2);
+    heroBeam.renderOrder = 11;
+    heroBeam.userData.skipWireframe = true;
+    beamGroup.add(heroBeam);
+    beamEntries.push({ mesh: heroBeam, oculus: { x: 7.4, y: 21.8, z: -6.2, radius: 3.2 }, followArmillary: true });
   }
   scene.add(beamGroup);
 
   // ------------------------------------------------------------------
-  // 9. SUNLIT DUST MOTES & RAIN STREAKS
+  // 9. SWIRLING BACKLIT GOLDEN DUST MOTES & RAIN STREAKS
   // ------------------------------------------------------------------
-  const dustMotes = createDustMotes(sharedUniforms, 1600);
+  const dustMotes = createDustMotes(sharedUniforms, 2800);
   scene.add(dustMotes);
 
   // ------------------------------------------------------------------
@@ -2437,6 +2606,14 @@ export function createSanctumTemple(renderer, scene, options = {}) {
     _beamDir.copy(sharedUniforms.uSunDir.value).normalize();
     _beamQuat.setFromUnitVectors(_up, _beamDir);
     for (const entry of beamEntries) {
+      if (entry.followArmillary) {
+        // Keep the Hero Observatory sunbeam anchored so it always pierces straight across (0, 4.85, -16.0)!
+        entry.mesh.position.set(
+          _beamDir.x * 20.5,
+          4.85 + _beamDir.y * 20.5,
+          -16.0 + _beamDir.z * 20.5
+        );
+      }
       entry.mesh.quaternion.copy(_beamQuat);
     }
 
@@ -2562,6 +2739,7 @@ export function createSanctumTemple(renderer, scene, options = {}) {
     sunLight,
     sharedUniforms,
     giUniforms,
+    pbrSets: { travertine: glbTravPBR, bronze: glbBronzePBR },
     giReadyPromise,
     assetsReadyPromise,
     colliders,
@@ -2620,281 +2798,927 @@ export function createSanctumTemple(renderer, scene, options = {}) {
 }
 
 // ============================================================================
-// HalfFloat Action-Cam Post-Processing Composer
-// (RenderPass -> Restrained UnrealBloomPass <= 0.18 -> FPV Barrel + Droplets +
-//  Smooth Eye-Adaptation + ACES Filmic Tone Mapping -> Clamped Unsharp Mask Clarity Pass + GI Split Line)
+// WebGL2 RGBA16F 4x MSAA + Depth Circular Bokeh DoF + HDR NaN/Inf Firewall +
+// 5-Mip Separable Gaussian Bloom + Filmic Action-Cam Optics + FXAA 3.11 +
+// Edge-Safe Luminance Clarity Post-Processing Composer
 // ============================================================================
-const SanctumOpticsShader = {
-  uniforms: {
-    tDiffuse: { value: null },
-    uTime: { value: 0 },
-    uResolution: { value: new THREE.Vector2(1280, 720) },
-    uExposure: { value: 1.05 },
-    uBarrel: { value: 0.035 },
-    uChroma: { value: 0.0012 },
-    uDroplets: { value: 0.0 },
-    uSpeedBoost: { value: 0.0 },
-    uVignette: { value: 0.30 },
-    uGiSplitX: { value: 0.0 }
-  },
-  vertexShader: /* glsl */ `
+const SANCTUM_FS_VERT = /* glsl */ `
+  varying vec2 vUv;
+  void main() {
+    vUv = uv;
+    gl_Position = vec4(position.xy, 0.0, 1.0);
+  }
+`;
+
+// Airtight WebGL2 / Metal HDR NaN & Inf Firewall:
+// Guarantees ZERO NaN/Inf black boxes in bloom, DoF, or tonemapping!
+const SANCTUM_HDR_FIREWALL_GLSL = /* glsl */ `
+  float sSafeHDRChan(float x) {
+    if (x >= 0.0 && x <= 65000.0) return clamp(max(x, 0.0), 0.0, 24.0);
+    if (x > 65000.0) return 24.0;
+    return 0.0;
+  }
+  vec3 sSanitizeHDR(vec3 c) {
+    vec3 safe = vec3(sSafeHDRChan(c.r), sSafeHDRChan(c.g), sSafeHDRChan(c.b));
+    return clamp(max(safe, vec3(0.0)), vec3(0.0), vec3(24.0));
+  }
+`;
+
+const SANCTUM_BLOOM_PREFILTER_FRAG = /* glsl */ `
+  precision highp float;
+  uniform sampler2D tInput;
+  uniform float uThreshold;
+  uniform float uKnee;
+  varying vec2 vUv;
+  ${SANCTUM_HDR_FIREWALL_GLSL}
+
+  void main() {
+    vec3 col = sSanitizeHDR(texture2D(tInput, vUv).rgb);
+    float br = max(col.r, max(col.g, col.b));
+    float soft = clamp(br - uThreshold + uKnee, 0.0, 2.0 * uKnee);
+    soft = (soft * soft) / max(4.0 * uKnee, 1e-4);
+    float contrib = max(soft, br - uThreshold) / max(br, 1e-4);
+    gl_FragColor = vec4(sSanitizeHDR(col * max(contrib, 0.0)), 1.0);
+  }
+`;
+
+const SANCTUM_SEPARABLE_BLUR_FRAG = /* glsl */ `
+  precision highp float;
+  uniform sampler2D tInput;
+  uniform vec2 uDirection;
+  varying vec2 vUv;
+  ${SANCTUM_HDR_FIREWALL_GLSL}
+
+  void main() {
+    vec3 sum = sSanitizeHDR(texture2D(tInput, vUv).rgb) * 0.22702703;
+    sum += sSanitizeHDR(texture2D(tInput, vUv + uDirection * 1.38461538).rgb) * 0.31621622;
+    sum += sSanitizeHDR(texture2D(tInput, vUv - uDirection * 1.38461538).rgb) * 0.31621622;
+    sum += sSanitizeHDR(texture2D(tInput, vUv + uDirection * 3.23076923).rgb) * 0.07027027;
+    sum += sSanitizeHDR(texture2D(tInput, vUv - uDirection * 3.23076923).rgb) * 0.07027027;
+    gl_FragColor = vec4(sSanitizeHDR(sum), 1.0);
+  }
+`;
+
+const SANCTUM_BLOOM_COMBINE_FRAG = /* glsl */ `
+  precision highp float;
+  uniform sampler2D tMip0;
+  uniform sampler2D tMip1;
+  uniform sampler2D tMip2;
+  uniform sampler2D tMip3;
+  uniform sampler2D tMip4;
+  varying vec2 vUv;
+  ${SANCTUM_HDR_FIREWALL_GLSL}
+
+  void main() {
+    vec3 b0 = sSanitizeHDR(texture2D(tMip0, vUv).rgb) * 0.14;
+    vec3 b1 = sSanitizeHDR(texture2D(tMip1, vUv).rgb) * 0.20;
+    vec3 b2 = sSanitizeHDR(texture2D(tMip2, vUv).rgb) * 0.24;
+    vec3 b3 = sSanitizeHDR(texture2D(tMip3, vUv).rgb) * 0.23;
+    vec3 b4 = sSanitizeHDR(texture2D(tMip4, vUv).rgb) * 0.19;
+    gl_FragColor = vec4(sSanitizeHDR(b0 + b1 + b2 + b3 + b4), 1.0);
+  }
+`;
+
+// Film-Grade Zero-Noise 4-Pass Separated Near/Far Circular Bokeh Depth-of-Field (Jimenez / UE5 Circle-DoF)
+// Eliminates ALL hollow 8-dot wagon-wheel rings & IGN stipple on macro close-ups!
+const SANCTUM_DOF_COC_GLSL = /* glsl */ `
+  float dofLinearDepth(float d, float nearZ, float farZ) {
+    float z = clamp(d, 0.0, 0.999999) * 2.0 - 1.0;
+    return (2.0 * nearZ * farZ) / max(farZ + nearZ - z * (farZ - nearZ), 1e-5);
+  }
+  float dofSignedCoC(float dist, float focusDist, float focalLengthMm, float aperture, float resY, float maxCoC) {
+    float f = focalLengthMm * 0.001;
+    float focus = max(focusDist, f + 0.15);
+    float signedMeters = (dist - focus) / max(dist, 0.08) * (f * f) / max(aperture * (focus - f), 1e-4);
+    float cocPx = (signedMeters / 0.024) * resY;
+    return clamp(cocPx, -maxCoC, maxCoC);
+  }
+  float dofEncodeCoC(float c, float maxCoC) {
+    return clamp(c / max(maxCoC, 1.0), -1.0, 1.0) * 0.5 + 0.5;
+  }
+  float dofDecodeCoC(float a, float maxCoC) {
+    return (a * 2.0 - 1.0) * maxCoC;
+  }
+`;
+
+const SANCTUM_DOF_PREFILTER_FRAG = /* glsl */ `
+  precision highp float;
+  uniform sampler2D tScene;
+  uniform sampler2D tDepth;
+  uniform vec2  uResolution;
+  uniform float uNear;
+  uniform float uFar;
+  uniform float uFocusDist;
+  uniform float uFocalLengthMm;
+  uniform float uAperture;
+  uniform float uMaxCoC;
+  varying vec2 vUv;
+  ${SANCTUM_HDR_FIREWALL_GLSL}
+  ${SANCTUM_DOF_COC_GLSL}
+
+  void main() {
+    vec2 hPx = 0.5 / max(uResolution, vec2(1.0));
+    vec2 uv0 = clamp(vUv + vec2(-hPx.x, -hPx.y), vec2(0.001), vec2(0.999));
+    vec2 uv1 = clamp(vUv + vec2( hPx.x, -hPx.y), vec2(0.001), vec2(0.999));
+    vec2 uv2 = clamp(vUv + vec2(-hPx.x,  hPx.y), vec2(0.001), vec2(0.999));
+    vec2 uv3 = clamp(vUv + vec2( hPx.x,  hPx.y), vec2(0.001), vec2(0.999));
+
+    vec3 col0 = sSanitizeHDR(texture2D(tScene, uv0).rgb);
+    vec3 col1 = sSanitizeHDR(texture2D(tScene, uv1).rgb);
+    vec3 col2 = sSanitizeHDR(texture2D(tScene, uv2).rgb);
+    vec3 col3 = sSanitizeHDR(texture2D(tScene, uv3).rgb);
+
+    float c0 = dofSignedCoC(dofLinearDepth(texture2D(tDepth, uv0).r, uNear, uFar), uFocusDist, uFocalLengthMm, uAperture, uResolution.y, uMaxCoC);
+    float c1 = dofSignedCoC(dofLinearDepth(texture2D(tDepth, uv1).r, uNear, uFar), uFocusDist, uFocalLengthMm, uAperture, uResolution.y, uMaxCoC);
+    float c2 = dofSignedCoC(dofLinearDepth(texture2D(tDepth, uv2).r, uNear, uFar), uFocusDist, uFocalLengthMm, uAperture, uResolution.y, uMaxCoC);
+    float c3 = dofSignedCoC(dofLinearDepth(texture2D(tDepth, uv3).r, uNear, uFar), uFocusDist, uFocalLengthMm, uAperture, uResolution.y, uMaxCoC);
+
+    float cMin = min(min(c0, c1), min(c2, c3));
+    float outCoC;
+    vec3 outCol;
+    if (cMin < -0.5) {
+      outCoC = cMin;
+      float w0 = 1.0 / (1.0 + max(0.0, c0 - cMin) * 1.5);
+      float w1 = 1.0 / (1.0 + max(0.0, c1 - cMin) * 1.5);
+      float w2 = 1.0 / (1.0 + max(0.0, c2 - cMin) * 1.5);
+      float w3 = 1.0 / (1.0 + max(0.0, c3 - cMin) * 1.5);
+      outCol = (col0 * w0 + col1 * w1 + col2 * w2 + col3 * w3) / max(w0 + w1 + w2 + w3, 1e-4);
+    } else {
+      outCoC = (c0 + c1 + c2 + c3) * 0.25;
+      float w0 = 1.0 / (1.0 + max(col0.r, max(col0.g, col0.b)) * 0.06);
+      float w1 = 1.0 / (1.0 + max(col1.r, max(col1.g, col1.b)) * 0.06);
+      float w2 = 1.0 / (1.0 + max(col2.r, max(col2.g, col2.b)) * 0.06);
+      float w3 = 1.0 / (1.0 + max(col3.r, max(col3.g, col3.b)) * 0.06);
+      outCol = (col0 * w0 + col1 * w1 + col2 * w2 + col3 * w3) / max(w0 + w1 + w2 + w3, 1e-4);
+    }
+    gl_FragColor = vec4(sSanitizeHDR(outCol), dofEncodeCoC(outCoC, uMaxCoC));
+  }
+`;
+
+const SANCTUM_DOF_NEAR_DILATE_FRAG = /* glsl */ `
+  precision highp float;
+  uniform sampler2D tInput;
+  uniform vec2  uDirection;
+  uniform float uMaxCoC;
+  uniform float uFirstPass;
+  varying vec2 vUv;
+
+  void main() {
+    float maxNear = 0.0;
+    float blurSum = 0.0;
+    float wSum = 0.0;
+    for (int k = -4; k <= 4; k++) {
+      float fk = float(k);
+      vec2 suv = clamp(vUv + uDirection * fk, vec2(0.001), vec2(0.999));
+      vec4 s = texture2D(tInput, suv);
+      float nVal = (uFirstPass > 0.5)
+        ? clamp(max(-((s.a * 2.0 - 1.0) * uMaxCoC), 0.0) / max(uMaxCoC, 1.0), 0.0, 1.0)
+        : s.r;
+      float falloff = 1.0 - abs(fk) * 0.14;
+      maxNear = max(maxNear, nVal * falloff);
+      float gw = exp(-(fk * fk) * 0.18);
+      blurSum += ((uFirstPass > 0.5) ? nVal : s.g) * gw;
+      wSum += gw;
+    }
+    gl_FragColor = vec4(clamp(maxNear, 0.0, 1.0), clamp(blurSum / max(wSum, 1e-4), 0.0, 1.0), 0.0, 1.0);
+  }
+`;
+
+function buildSanctumDofFarFrag(rings = 3) {
+  const numRings = rings >= 3 ? 3 : 2;
+  const maxJ = numRings === 3 ? 18 : 12;
+  return /* glsl */ `
+    precision highp float;
+    uniform sampler2D tHalf;
+    uniform vec2  uResolution;
+    uniform float uMaxCoC;
+    uniform float uBokehHighlight;
     varying vec2 vUv;
-    void main() {
-      vUv = uv;
-      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-    }
-  `,
-  fragmentShader: /* glsl */ `
-    uniform sampler2D tDiffuse;
-    uniform float uTime;
-    uniform vec2 uResolution;
-    uniform float uExposure;
-    uniform float uBarrel;
-    uniform float uChroma;
-    uniform float uDroplets;
-    uniform float uSpeedBoost;
-    uniform float uVignette;
-    varying vec2 vUv;
-
-    float hash12(vec2 p) {
-      vec3 p3 = fract(vec3(p.xyx) * 0.1031);
-      p3 += dot(p3, p3.yzx + 33.33);
-      return fract((p3.x + p3.y) * p3.z);
-    }
-
-    vec2 hash22(vec2 p) {
-      vec3 p3 = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973));
-      p3 += dot(p3, p3.yzx + 33.33);
-      return fract((p3.xx + p3.yz) * p3.zy);
-    }
-
-    // Procedural refractive water-skim / rain droplets concentrated around outer lens ring
-    vec2 dropletRefraction(vec2 uv, float t, float intensity) {
-      if (intensity <= 0.005) return vec2(0.0);
-      float aspect = uResolution.x / max(uResolution.y, 1.0);
-      vec2 centered = (uv - 0.5) * vec2(aspect, 1.0);
-      float edgeMask = smoothstep(0.18, 0.62, length(centered));
-
-      vec2 grid = vec2(uv.x * aspect * 7.5, uv.y * 7.5 + t * 0.55);
-      vec2 id = floor(grid);
-      vec2 f = fract(grid) - 0.5;
-
-      vec2 rnd = hash22(id);
-      vec2 center = (rnd - 0.5) * 0.52;
-      center.y += sin(t * 1.4 + rnd.x * 6.28) * 0.08;
-
-      vec2 diff = f - center;
-      float r = length(diff);
-      float dropRadius = mix(0.09, 0.21, rnd.y);
-      float dropMask = smoothstep(dropRadius, dropRadius * 0.35, r);
-      float dropActive = step(0.42, hash12(id + floor(t * 0.35)));
-      return diff * dropMask * dropActive * edgeMask * intensity * 0.26;
-    }
-
-    // Afterlight ACES Filmic Tone Mapping (Stephen Hill RRT + ODT fit)
-    vec3 acesFilmic(vec3 x) {
-      const mat3 ACESInputMat = mat3(
-        0.59719, 0.07600, 0.02840,
-        0.35458, 0.90834, 0.13383,
-        0.04823, 0.01566, 0.83777
-      );
-      const mat3 ACESOutputMat = mat3(
-         1.60475, -0.10208, -0.00327,
-        -0.53108,  1.10813, -0.07276,
-        -0.07367, -0.00605,  1.07602
-      );
-      vec3 v = ACESInputMat * max(x, vec3(0.0));
-      vec3 a = v * (v + 0.0245786) - 0.000090537;
-      vec3 b = v * (0.983729 * v + 0.4329510) + 0.238081;
-      return clamp(ACESOutputMat * (a / b), 0.0, 1.0);
-    }
-
-    vec3 linearToSRGB(vec3 c) {
-      vec3 lo = c * 12.92;
-      vec3 hi = 1.055 * pow(max(c, vec3(0.0)), vec3(1.0 / 2.4)) - 0.055;
-      return mix(lo, hi, step(vec3(0.0031308), c));
-    }
+    ${SANCTUM_HDR_FIREWALL_GLSL}
+    ${SANCTUM_DOF_COC_GLSL}
 
     void main() {
-      // Subtle authentic GoPro/cinema barrel distortion
-      vec2 p = vUv * 2.0 - 1.0;
-      float r2 = dot(p, p);
-      float k = uBarrel + uSpeedBoost * 0.04;
-      vec2 warped = p * (1.0 + k * r2) / (1.0 + k * 0.55);
-      vec2 uv = warped * 0.5 + 0.5;
-
-      // Water-skim lens droplet refraction offset
-      vec2 dropOff = dropletRefraction(uv, uTime, uDroplets);
-      vec2 sampleUv = clamp(uv + dropOff, vec2(0.001), vec2(0.999));
-
-      // Subtle radial chromatic dispersion
-      vec2 radDir = sampleUv - 0.5;
-      float chromaAmp = uChroma + uSpeedBoost * 0.0028 + length(dropOff) * 0.08;
-      float r = texture2D(tDiffuse, clamp(sampleUv + radDir * chromaAmp, 0.001, 0.999)).r;
-      float g = texture2D(tDiffuse, sampleUv).g;
-      float b = texture2D(tDiffuse, clamp(sampleUv - radDir * chromaAmp, 0.001, 0.999)).b;
-      vec3 col = vec3(r, g, b);
-
-      // Subtle droplet specular highlight rim
-      float dropSpec = clamp(length(dropOff) * 14.0, 0.0, 1.0);
-      col += vec3(0.75, 0.85, 0.95) * dropSpec * 0.18;
-
-      // Dynamic eye-adaptation exposure + ACES Filmic tone mapping
-      col *= uExposure;
-      col = acesFilmic(col);
-
-      // Subtle Afterlight Mediterranean split tone (cool slate shadows, warm travertine highlights)
-      float luma = dot(col, vec3(0.2126, 0.7152, 0.0722));
-      vec3 splitTint = mix(vec3(0.95, 0.98, 1.04), vec3(1.04, 1.01, 0.96), smoothstep(0.14, 0.82, luma));
-      col = mix(col, col * splitTint, 0.28);
-
-      // Clean architectural filmic vignette
-      float vig = 1.0 - smoothstep(0.55, 1.48, length(p)) * uVignette;
-      col *= vig;
-
-      // Exact sRGB encoding (feeds Clamped Unsharp Mask Clarity Pass)
-      col = linearToSRGB(clamp(col, 0.0, 1.0));
-      gl_FragColor = vec4(col, 1.0);
-    }
-  `
-};
-
-// Post-Tonemap Clamped Unsharp Mask Clarity Pass (-18%/+24% clamp, zero ringing!) + 35mm Grain + GI Split Hairline
-const SanctumClarityShader = {
-  uniforms: {
-    tDiffuse: { value: null },
-    uResolution: { value: new THREE.Vector2(1280, 720) },
-    uSharpness: { value: 0.84 },
-    uGrainStrength: { value: 0.011 },
-    uTime: { value: 0 },
-    uGiSplitX: { value: 0.0 }
-  },
-  vertexShader: /* glsl */ `
-    varying vec2 vUv;
-    void main() {
-      vUv = uv;
-      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-    }
-  `,
-  fragmentShader: /* glsl */ `
-    uniform sampler2D tDiffuse;
-    uniform vec2 uResolution;
-    uniform float uSharpness;
-    uniform float uGrainStrength;
-    uniform float uTime;
-    uniform float uGiSplitX;
-    varying vec2 vUv;
-
-    float hash12(vec2 p) {
-      vec3 p3 = fract(vec3(p.xyx) * 0.1031);
-      p3 += dot(p3, p3.yzx + 33.33);
-      return fract((p3.x + p3.y) * p3.z);
-    }
-
-    void main() {
-      vec2 px = 1.0 / max(uResolution, vec2(1.0));
-      vec3 c = texture2D(tDiffuse, vUv).rgb;
-
-      // 9-tap Gaussian Clamped Unsharp Mask (strictly clamped to [-18%, +24%] of pixel value)
-      if (uSharpness > 0.001) {
-        vec3 blur =
-          c * 0.25 +
-          (texture2D(tDiffuse, vUv + vec2( px.x,  0.0)).rgb +
-           texture2D(tDiffuse, vUv + vec2(-px.x,  0.0)).rgb +
-           texture2D(tDiffuse, vUv + vec2( 0.0,  px.y)).rgb +
-           texture2D(tDiffuse, vUv + vec2( 0.0, -px.y)).rgb) * 0.125 +
-          (texture2D(tDiffuse, vUv + vec2( px.x,  px.y)).rgb +
-           texture2D(tDiffuse, vUv + vec2(-px.x,  px.y)).rgb +
-           texture2D(tDiffuse, vUv + vec2( px.x, -px.y)).rgb +
-           texture2D(tDiffuse, vUv + vec2(-px.x, -px.y)).rgb) * 0.0625;
-
-        vec3 detail = (c - blur) * uSharpness;
-        c = clamp(c + clamp(detail, -0.18 * c, 0.24 * c), 0.0, 1.0);
+      vec4 center = texture2D(tHalf, vUv);
+      float centerCoC = dofDecodeCoC(center.a, uMaxCoC);
+      vec3 centerCol = sSanitizeHDR(center.rgb);
+      if (centerCoC <= 0.35) {
+        gl_FragColor = vec4(centerCol, 0.0);
+        return;
       }
-
-      // Subtle luminance-weighted 35mm organic grain + blue-noise-style dither
-      float luma = dot(c, vec3(0.2126, 0.7152, 0.0722));
-      float midMask = 4.0 * luma * (1.0 - luma);
-      float n1 = hash12(gl_FragCoord.xy + fract(uTime * 17.31) * 419.0);
-      float n2 = hash12(gl_FragCoord.xy * 1.13 - fract(uTime * 11.73) * 283.0);
-      float grain = (n1 + n2 - 1.0) * uGrainStrength * (0.25 + 0.75 * midMask);
-      c = clamp(c + grain, 0.0, 1.0);
-
-      // Razor-sharp translucent gold hairline divider when Split-Compare GI mode is active
-      if (uGiSplitX > 0.05 && uGiSplitX < 0.95) {
-        float pxDist = abs(vUv.x - uGiSplitX) * max(uResolution.x, 1.0);
-        float line = 1.0 - smoothstep(0.6, 1.8, pxDist);
-        c = mix(c, vec3(0.97, 0.82, 0.54), line * 0.78);
+      vec2 invRes = 1.0 / max(uResolution, vec2(1.0));
+      vec3 acc = centerCol;
+      float wSum = 1.0;
+      for (int rIdx = 1; rIdx <= ${numRings}; rIdx++) {
+        float ringFrac = float(rIdx) / ${numRings}.0;
+        int segs = rIdx * 6;
+        float stepAng = 6.2831853 / float(segs);
+        float phaseOff = float(rIdx) * 0.5235988;
+        float sampleR = ringFrac * centerCoC;
+        for (int j = 0; j < ${maxJ}; j++) {
+          if (j >= segs) break;
+          float ang = float(j) * stepAng + phaseOff;
+          vec2 off = vec2(cos(ang), sin(ang)) * sampleR * invRes;
+          vec2 suv = clamp(vUv + off, vec2(0.001), vec2(0.999));
+          vec4 s = texture2D(tHalf, suv);
+          float sCoC = dofDecodeCoC(s.a, uMaxCoC);
+          if (sCoC > 0.10) {
+            vec3 sCol = sSanitizeHDR(s.rgb);
+            float bgAccept = smoothstep(0.10, 1.35, sCoC) * smoothstep(centerCoC * 0.28, centerCoC * 0.85 + 0.45, sCoC + 0.55);
+            float discCov = smoothstep(sampleR - 1.35, sampleR + 0.95, sCoC + 0.65);
+            float luma = dot(sCol, vec3(0.2126, 0.7152, 0.0722));
+            float lumBoost = 1.0 + pow(clamp(luma - 0.85, 0.0, 5.0), 1.25) * uBokehHighlight;
+            float w = bgAccept * discCov * lumBoost;
+            acc += sCol * w;
+            wSum += w;
+          }
+        }
       }
-
-      gl_FragColor = vec4(c, 1.0);
+      gl_FragColor = vec4(sSanitizeHDR(acc / max(wSum, 1e-4)), clamp(centerCoC / max(uMaxCoC, 1.0), 0.0, 1.0));
     }
-  `
-};
+  `;
+}
+
+function buildSanctumDofNearFrag(rings = 2) {
+  const numRings = rings >= 3 ? 3 : 2;
+  const maxJ = numRings === 3 ? 18 : 12;
+  const totalTaps = numRings === 3 ? 37.0 : 19.0;
+  return /* glsl */ `
+    precision highp float;
+    uniform sampler2D tHalf;
+    uniform sampler2D tNearDilate;
+    uniform vec2  uResolution;
+    uniform float uMaxCoC;
+    uniform float uBokehHighlight;
+    varying vec2 vUv;
+    ${SANCTUM_HDR_FIREWALL_GLSL}
+    ${SANCTUM_DOF_COC_GLSL}
+
+    void main() {
+      vec2 dil = texture2D(tNearDilate, vUv).rg;
+      float dilatedNear = max(dil.r, dil.g) * uMaxCoC;
+      if (dilatedNear <= 0.35) {
+        gl_FragColor = vec4(0.0, 0.0, 0.0, 0.0);
+        return;
+      }
+      vec2 invRes = 1.0 / max(uResolution, vec2(1.0));
+      vec4 center = texture2D(tHalf, vUv);
+      float cNear = max(-dofDecodeCoC(center.a, uMaxCoC), 0.0);
+      vec3 acc = vec3(0.0);
+      float wSum = 0.0;
+      float covSum = 0.0;
+      if (cNear > 0.20) {
+        vec3 cCol = sSanitizeHDR(center.rgb);
+        float w0 = smoothstep(0.20, 1.2, cNear);
+        acc += cCol * w0;
+        wSum += w0;
+        covSum += w0;
+      }
+      for (int rIdx = 1; rIdx <= ${numRings}; rIdx++) {
+        float ringFrac = float(rIdx) / ${numRings}.0;
+        int segs = rIdx * 6;
+        float stepAng = 6.2831853 / float(segs);
+        float phaseOff = float(rIdx) * 0.5235988;
+        float sampleR = ringFrac * dilatedNear;
+        for (int j = 0; j < ${maxJ}; j++) {
+          if (j >= segs) break;
+          float ang = float(j) * stepAng + phaseOff;
+          vec2 off = vec2(cos(ang), sin(ang)) * sampleR * invRes;
+          vec2 suv = clamp(vUv + off, vec2(0.001), vec2(0.999));
+          vec4 s = texture2D(tHalf, suv);
+          float sNear = max(-dofDecodeCoC(s.a, uMaxCoC), 0.0);
+          if (sNear > 0.25) {
+            float reach = smoothstep(sampleR - 1.35, sampleR + 0.85, sNear + 0.45);
+            if (reach > 0.001) {
+              vec3 sCol = sSanitizeHDR(s.rgb);
+              float luma = dot(sCol, vec3(0.2126, 0.7152, 0.0722));
+              float lumBoost = 1.0 + pow(clamp(luma - 0.85, 0.0, 5.0), 1.25) * (uBokehHighlight * 0.75);
+              acc += sCol * (reach * lumBoost);
+              wSum += reach * lumBoost;
+              covSum += reach;
+            }
+          }
+        }
+      }
+      if (wSum <= 1e-4) {
+        gl_FragColor = vec4(0.0, 0.0, 0.0, 0.0);
+        return;
+      }
+      vec3 nearCol = sSanitizeHDR(acc / wSum);
+      float nearAlpha = clamp((covSum / ${totalTaps.toFixed(1)}) * 2.15 * smoothstep(0.35, 2.4, dilatedNear), 0.0, 1.0);
+      gl_FragColor = vec4(nearCol, nearAlpha);
+    }
+  `;
+}
+
+const SANCTUM_DOF_COMPOSITE_FRAG = /* glsl */ `
+  precision highp float;
+  uniform sampler2D tScene;
+  uniform sampler2D tDepth;
+  uniform sampler2D tFar;
+  uniform sampler2D tNear;
+  uniform vec2  uResolution;
+  uniform float uNear;
+  uniform float uFar;
+  uniform float uFocusDist;
+  uniform float uFocalLengthMm;
+  uniform float uAperture;
+  uniform float uMaxCoC;
+  varying vec2 vUv;
+  ${SANCTUM_HDR_FIREWALL_GLSL}
+  ${SANCTUM_DOF_COC_GLSL}
+
+  vec4 sampleTent(sampler2D tex, vec2 uv, vec2 halfTexel) {
+    vec4 s = texture2D(tex, uv) * 0.25;
+    s += texture2D(tex, clamp(uv + vec2( halfTexel.x,  0.0), vec2(0.001), vec2(0.999))) * 0.125;
+    s += texture2D(tex, clamp(uv + vec2(-halfTexel.x,  0.0), vec2(0.001), vec2(0.999))) * 0.125;
+    s += texture2D(tex, clamp(uv + vec2( 0.0,  halfTexel.y), vec2(0.001), vec2(0.999))) * 0.125;
+    s += texture2D(tex, clamp(uv + vec2( 0.0, -halfTexel.y), vec2(0.001), vec2(0.999))) * 0.125;
+    s += texture2D(tex, clamp(uv + vec2( halfTexel.x,  halfTexel.y), vec2(0.001), vec2(0.999))) * 0.0625;
+    s += texture2D(tex, clamp(uv + vec2(-halfTexel.x,  halfTexel.y), vec2(0.001), vec2(0.999))) * 0.0625;
+    s += texture2D(tex, clamp(uv + vec2( halfTexel.x, -halfTexel.y), vec2(0.001), vec2(0.999))) * 0.0625;
+    s += texture2D(tex, clamp(uv + vec2(-halfTexel.x, -halfTexel.y), vec2(0.001), vec2(0.999))) * 0.0625;
+    return s;
+  }
+
+  void main() {
+    vec3 sharpCol = sSanitizeHDR(texture2D(tScene, vUv).rgb);
+    float depth = dofLinearDepth(texture2D(tDepth, vUv).r, uNear, uFar);
+    float signedCoC = dofSignedCoC(depth, uFocusDist, uFocalLengthMm, uAperture, uResolution.y, uMaxCoC);
+
+    vec2 halfTexel = 2.0 / max(uResolution, vec2(2.0));
+    vec4 farSample = sampleTent(tFar, vUv, halfTexel);
+    vec4 nearSample = sampleTent(tNear, vUv, halfTexel);
+
+    float farBlend = smoothstep(0.45, 2.8, max(signedCoC, 0.0)) * smoothstep(0.005, 0.06, farSample.a);
+    vec3 col = mix(sharpCol, sSanitizeHDR(farSample.rgb), farBlend);
+
+    float nearValid = smoothstep(0.004, 0.04, nearSample.a);
+    float nearBlend = clamp(max(nearSample.a, smoothstep(0.55, 2.6, max(-signedCoC, 0.0)) * nearValid), 0.0, 1.0) * nearValid;
+    col = mix(col, sSanitizeHDR(nearSample.rgb), nearBlend);
+
+    float blurMask = clamp(max(farBlend, nearBlend), 0.0, 1.0);
+    gl_FragColor = vec4(sSanitizeHDR(col), blurMask);
+  }
+`;
+
+// Optics + Pre-Scaled Zero-Smear Barrel UV + Sanitized Bloom + Dynamic Eye Adaptation + Filmic Tone Mapping
+const SANCTUM_OPTICS_FRAG = /* glsl */ `
+  precision highp float;
+  uniform sampler2D tDiffuse;
+  uniform sampler2D tBloom;
+  uniform float uBloomStrength;
+  uniform float uTime;
+  uniform vec2 uResolution;
+  uniform float uExposure;
+  uniform float uBarrel;
+  uniform float uChroma;
+  uniform float uDroplets;
+  uniform float uSpeedBoost;
+  uniform float uVignette;
+  uniform float uDofActive;
+  varying vec2 vUv;
+  ${SANCTUM_HDR_FIREWALL_GLSL}
+
+  float hash12(vec2 p) {
+    vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+    p3 += dot(p3, p3.yzx + 33.33);
+    return fract((p3.x + p3.y) * p3.z);
+  }
+
+  vec2 hash22(vec2 p) {
+    vec3 p3 = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973));
+    p3 += dot(p3, p3.yzx + 33.33);
+    return fract((p3.xx + p3.yz) * p3.zy);
+  }
+
+  vec2 dropletRefraction(vec2 uv, float t, float intensity) {
+    if (intensity <= 0.005) return vec2(0.0);
+    float aspect = uResolution.x / max(uResolution.y, 1.0);
+    vec2 centered = (uv - 0.5) * vec2(aspect, 1.0);
+    float edgeMask = smoothstep(0.18, 0.62, length(centered));
+
+    vec2 grid = vec2(uv.x * aspect * 7.5, uv.y * 7.5 + t * 0.55);
+    vec2 id = floor(grid);
+    vec2 f = fract(grid) - 0.5;
+
+    vec2 rnd = hash22(id);
+    vec2 center = (rnd - 0.5) * 0.52;
+    center.y += sin(t * 1.4 + rnd.x * 6.28) * 0.08;
+
+    vec2 diff = f - center;
+    float r = length(diff);
+    float dropRadius = mix(0.09, 0.21, rnd.y);
+    float dropMask = smoothstep(dropRadius, dropRadius * 0.35, r);
+    float dropActive = step(0.42, hash12(id + floor(t * 0.35)));
+    return diff * dropMask * dropActive * edgeMask * intensity * 0.24;
+  }
+
+  vec3 acesFilmic(vec3 x) {
+    const mat3 ACESInputMat = mat3(
+      0.59719, 0.07600, 0.02840,
+      0.35458, 0.90834, 0.13383,
+      0.04823, 0.01566, 0.83777
+    );
+    const mat3 ACESOutputMat = mat3(
+       1.60475, -0.10208, -0.00327,
+      -0.53108,  1.10813, -0.07276,
+      -0.07367, -0.00605,  1.07602
+    );
+    vec3 v = ACESInputMat * max(x, vec3(0.0));
+    vec3 a = v * (v + 0.0245786) - 0.000090537;
+    vec3 b = v * (0.983729 * v + 0.4329510) + 0.238081;
+    return clamp(ACESOutputMat * (a / b), 0.0, 1.0);
+  }
+
+  vec3 agxCurve(vec3 x) {
+    vec3 x2 = x * x;
+    vec3 x4 = x2 * x2;
+    return 15.5 * x4 * x2 - 40.14 * x4 * x + 31.96 * x4 - 6.868 * x2 * x + 0.4298 * x2 + 0.1191 * x - 0.00232;
+  }
+
+  vec3 agxPunchy(vec3 color) {
+    const mat3 INSET = mat3(
+      0.8566271533, 0.1373189729, 0.1118982130,
+      0.0951212405, 0.7612419906, 0.0767994186,
+      0.0482516061, 0.1014390365, 0.8113023684
+    );
+    const mat3 OUTSET = mat3(
+      1.1271005818, -0.1413297635, -0.1413297635,
+     -0.1106066431,  1.1578237022, -0.1106066431,
+     -0.0164939387, -0.0164939387,  1.2519364066
+    );
+    vec3 v = max(INSET * max(color, vec3(0.0)), vec3(1e-6));
+    v = (clamp(log2(v), -12.47393, 4.026069) + 12.47393) / 16.5;
+    v = clamp(OUTSET * clamp(agxCurve(v), 0.0, 1.0), 0.0, 1.0);
+    v = pow(max(v, vec3(0.0)), vec3(1.14));
+    float l = dot(v, vec3(0.2126, 0.7152, 0.0722));
+    v = clamp(vec3(l) + 1.15 * (v - vec3(l)), 0.0, 1.0);
+    return pow(clamp(v, 0.0, 1.0), vec3(2.2));
+  }
+
+  vec3 linearToSRGB(vec3 c) {
+    vec3 lo = c * 12.92;
+    vec3 hi = 1.055 * pow(max(c, vec3(0.0)), vec3(1.0 / 2.4)) - 0.055;
+    return mix(lo, hi, step(vec3(0.0031308), c));
+  }
+
+  void main() {
+    // Exact pre-scaled barrel distortion: guaranteed strictly inside [0.002, 0.998] at every corner -> ZERO UV-clamp edge smear!
+    vec2 p = vUv * 2.0 - 1.0;
+    float r2 = dot(p, p);
+    float k = uBarrel + uSpeedBoost * 0.028;
+    float chromaAmp = uChroma + uSpeedBoost * 0.0022;
+    float maxScale = 1.0 + k * 2.02 + chromaAmp * 2.5 + 0.006;
+    vec2 warped = p * (1.0 + k * r2) / maxScale;
+    vec2 uv = warped * 0.5 + 0.5;
+
+    vec2 dropOff = dropletRefraction(uv, uTime, uDroplets);
+    // Attenuate droplet refraction near outer 3% border so droplets NEVER cause border smear either
+    float borderSafe = smoothstep(0.0, 0.035, min(min(uv.x, 1.0 - uv.x), min(uv.y, 1.0 - uv.y)));
+    vec2 sampleUv = clamp(uv + dropOff * borderSafe, vec2(0.002), vec2(0.998));
+
+    vec2 radDir = sampleUv - 0.5;
+    float fullChroma = chromaAmp + length(dropOff) * 0.06;
+    vec4 centerTap = texture2D(tDiffuse, sampleUv);
+    float dofBlurMask = uDofActive > 0.5 ? clamp(centerTap.a, 0.0, 1.0) : 0.0;
+    vec3 col;
+    if (fullChroma > 0.00005) {
+      float r = sSafeHDRChan(texture2D(tDiffuse, clamp(sampleUv + radDir * fullChroma, 0.002, 0.998)).r);
+      float g = sSafeHDRChan(centerTap.g);
+      float b = sSafeHDRChan(texture2D(tDiffuse, clamp(sampleUv - radDir * fullChroma, 0.002, 0.998)).b);
+      col = vec3(r, g, b);
+    } else {
+      col = sSanitizeHDR(centerTap.rgb);
+    }
+
+    vec3 bloom = sSanitizeHDR(texture2D(tBloom, sampleUv).rgb);
+    col = sSanitizeHDR(col + bloom * uBloomStrength);
+
+    float dropSpec = clamp(length(dropOff) * 14.0, 0.0, 1.0);
+    col += vec3(0.75, 0.85, 0.95) * dropSpec * 0.16;
+
+    // Dynamic eye-adaptation exposure + hybrid AgX Punchy / ACES Filmic chiaroscuro grade
+    col = sSanitizeHDR(col * uExposure);
+    vec3 colAces = acesFilmic(col);
+    vec3 colAgx  = agxPunchy(col);
+    col = mix(colAces, colAgx, 0.65);
+
+    // Rich observatory chiaroscuro split-tone: velvety cool-indigo shadows with readable ashlar detail vs warm golden travertine sun!
+    float luma = dot(col, vec3(0.2126, 0.7152, 0.0722));
+    vec3 splitTint = mix(vec3(0.90, 0.95, 1.08), vec3(1.06, 1.01, 0.92), smoothstep(0.08, 0.74, luma));
+    col = mix(col, col * splitTint, 0.36);
+
+    float vig = 1.0 - smoothstep(0.56, 1.48, length(p)) * uVignette;
+    col *= vig;
+
+    col = linearToSRGB(clamp(col, 0.0, 1.0));
+    gl_FragColor = vec4(col, dofBlurMask);
+  }
+`;
+
+// Post-Tonemap Real FXAA 3.11 + CoC-Masked & Edge-Masked Clarity + 35mm Grain + GI Split Hairline
+const SANCTUM_FXAA_CLARITY_FRAG = /* glsl */ `
+  precision highp float;
+  uniform sampler2D tDiffuse;
+  uniform vec2 uResolution;
+  uniform float uSharpness;
+  uniform float uGrainStrength;
+  uniform float uTime;
+  uniform float uGiSplitX;
+  varying vec2 vUv;
+
+  float hash12(vec2 p) {
+    vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+    p3 += dot(p3, p3.yzx + 33.33);
+    return fract((p3.x + p3.y) * p3.z);
+  }
+
+  float fxaaLuma(vec3 rgb) {
+    return dot(rgb, vec3(0.299, 0.587, 0.114));
+  }
+
+  vec3 sampleSafe(vec2 uv) {
+    vec3 c = texture2D(tDiffuse, clamp(uv, vec2(0.0005), vec2(0.9995))).rgb;
+    return clamp(c, 0.0, 1.0);
+  }
+
+  vec3 evalFXAA(vec2 uv, vec2 px, out float edgeStrength) {
+    vec3 rgbM  = sampleSafe(uv);
+    vec3 rgbNW = sampleSafe(uv + vec2(-px.x, -px.y));
+    vec3 rgbNE = sampleSafe(uv + vec2( px.x, -px.y));
+    vec3 rgbSW = sampleSafe(uv + vec2(-px.x,  px.y));
+    vec3 rgbSE = sampleSafe(uv + vec2( px.x,  px.y));
+
+    float lumaM  = fxaaLuma(rgbM);
+    float lumaNW = fxaaLuma(rgbNW);
+    float lumaNE = fxaaLuma(rgbNE);
+    float lumaSW = fxaaLuma(rgbSW);
+    float lumaSE = fxaaLuma(rgbSE);
+
+    float lumaMin = min(lumaM, min(min(lumaNW, lumaNE), min(lumaSW, lumaSE)));
+    float lumaMax = max(lumaM, max(max(lumaNW, lumaNE), max(lumaSW, lumaSE)));
+    float lumaRange = lumaMax - lumaMin;
+    edgeStrength = lumaRange;
+
+    if (lumaRange < max(0.0312, lumaMax * 0.125)) {
+      return rgbM;
+    }
+
+    vec2 dir;
+    dir.x = -((lumaNW + lumaNE) - (lumaSW + lumaSE));
+    dir.y =  ((lumaNW + lumaSW) - (lumaNE + lumaSE));
+
+    float dirReduce = max((lumaNW + lumaNE + lumaSW + lumaSE) * 0.03125, 1.0 / 128.0);
+    float rcpDirMin = 1.0 / (min(abs(dir.x), abs(dir.y)) + dirReduce);
+    dir = clamp(dir * rcpDirMin, vec2(-8.0), vec2(8.0)) * px;
+
+    vec3 rgbA = 0.5 * (
+      sampleSafe(uv + dir * (1.0 / 3.0 - 0.5)) +
+      sampleSafe(uv + dir * (2.0 / 3.0 - 0.5))
+    );
+    vec3 rgbB = rgbA * 0.5 + 0.25 * (
+      sampleSafe(uv + dir * -0.5) +
+      sampleSafe(uv + dir *  0.5)
+    );
+
+    float lumaB = fxaaLuma(rgbB);
+    if (lumaB < lumaMin || lumaB > lumaMax) {
+      return rgbA;
+    }
+    return rgbB;
+  }
+
+  void main() {
+    vec2 px = 1.0 / max(uResolution, vec2(1.0));
+    float dofBlurMask = clamp(texture2D(tDiffuse, vUv).a, 0.0, 1.0);
+
+    float edgeRange = 0.0;
+    vec3 c = evalFXAA(vUv, px, edgeRange);
+
+    // CoC-masked AND edge-masked micro-clarity: tack-sharp bronze/stone in focus, zero sharpening of bokeh or jaggies!
+    float focusMask = 1.0 - smoothstep(0.08, 0.65, dofBlurMask);
+    if (uSharpness > 0.001 && focusMask > 0.01) {
+      float edgeMask = (1.0 - smoothstep(0.08, 0.26, edgeRange)) * focusMask;
+      if (edgeMask > 0.01) {
+        vec3 n = sampleSafe(vUv + vec2(0.0,  px.y));
+        vec3 s = sampleSafe(vUv + vec2(0.0, -px.y));
+        vec3 e = sampleSafe(vUv + vec2( px.x, 0.0));
+        vec3 w = sampleSafe(vUv + vec2(-px.x, 0.0));
+        vec3 blur = c * 0.5 + (n + s + e + w) * 0.125;
+        vec3 detail = (c - blur) * (uSharpness * edgeMask);
+        c = clamp(c + clamp(detail, -0.10 * c, 0.13 * c), 0.0, 1.0);
+      }
+    }
+
+    float luma = dot(c, vec3(0.2126, 0.7152, 0.0722));
+    float midMask = 4.0 * luma * (1.0 - luma);
+    float n1 = hash12(gl_FragCoord.xy + fract(uTime * 17.31) * 419.0);
+    float n2 = hash12(gl_FragCoord.xy * 1.13 - fract(uTime * 11.73) * 283.0);
+    float grain = (n1 + n2 - 1.0) * uGrainStrength * (0.25 + 0.75 * midMask);
+    c = clamp(c + grain, 0.0, 1.0);
+
+    if (uGiSplitX > 0.05 && uGiSplitX < 0.95) {
+      float pxDist = abs(vUv.x - uGiSplitX) * max(uResolution.x, 1.0);
+      float line = 1.0 - smoothstep(0.6, 1.8, pxDist);
+      c = mix(c, vec3(0.97, 0.82, 0.54), line * 0.78);
+    }
+
+    gl_FragColor = vec4(c, 1.0);
+  }
+`;
 
 export function createSanctumComposer(renderer, scene, camera, options = {}) {
   renderer.toneMapping = THREE.NoToneMapping;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
 
-  const size = new THREE.Vector2();
-  renderer.getDrawingBufferSize(size);
-
   const isCoarsePointer = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
-  const dprCap = isCoarsePointer ? 1.25 : 1.5;
+  const dprCap = isCoarsePointer ? 1.75 : 2.0;
 
-  const renderTarget = new THREE.WebGLRenderTarget(
-    Math.max(1, Math.floor(size.x)),
-    Math.max(1, Math.floor(size.y)),
-    {
-      type: THREE.HalfFloatType,
-      samples: 0,
-      minFilter: THREE.LinearFilter,
-      magFilter: THREE.LinearFilter,
-      format: THREE.RGBAFormat
+  const gl = renderer.getContext?.();
+  const isWebGL2 = renderer.capabilities?.isWebGL2 ?? (typeof WebGL2RenderingContext !== 'undefined' && gl instanceof WebGL2RenderingContext);
+  const halfFloatRenderable = gl
+    ? (isWebGL2
+        ? Boolean(gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float'))
+        : Boolean(gl.getExtension('EXT_color_buffer_half_float')))
+    : true;
+  const hdrType = halfFloatRenderable ? THREE.HalfFloatType : THREE.UnsignedByteType;
+  const maxSamples = isCoarsePointer
+    ? Math.min(2, renderer.capabilities?.maxSamples ?? 0)
+    : Math.min(4, renderer.capabilities?.maxSamples ?? 0);
+
+  const drawSize = new THREE.Vector2();
+  renderer.getDrawingBufferSize(drawSize);
+  let width = Math.max(1, drawSize.x | 0);
+  let height = Math.max(1, drawSize.y | 0);
+
+  const makeRT = (w, h, rtOpts = {}) => new THREE.WebGLRenderTarget(Math.max(1, w), Math.max(1, h), {
+    type: rtOpts.type ?? hdrType,
+    format: THREE.RGBAFormat,
+    minFilter: THREE.LinearFilter,
+    magFilter: THREE.LinearFilter,
+    wrapS: THREE.ClampToEdgeWrapping,
+    wrapT: THREE.ClampToEdgeWrapping,
+    depthBuffer: rtOpts.depthBuffer ?? false,
+    stencilBuffer: false,
+    samples: rtOpts.samples ?? 0,
+    depthTexture: rtOpts.depthTexture ?? null
+  });
+
+  // 1. Desktop WebGL2 4x MSAA (2x mobile) RGBA16F HDR primary target
+  const hdrMsaaTarget = makeRT(width, height, {
+    type: hdrType,
+    depthBuffer: true,
+    samples: maxSamples
+  });
+
+  // 2. Depth-textured HDR target + 4-Pass Zero-Noise Separated Near/Far Bokeh DoF targets
+  const depthTex = new THREE.DepthTexture(width, height);
+  depthTex.type = THREE.UnsignedIntType;
+  depthTex.minFilter = THREE.NearestFilter;
+  depthTex.magFilter = THREE.NearestFilter;
+  const hdrDepthTarget = makeRT(width, height, {
+    type: hdrType,
+    depthBuffer: true,
+    samples: 0,
+    depthTexture: depthTex
+  });
+  const halfW = Math.max(1, width >> 1);
+  const halfH = Math.max(1, height >> 1);
+  const qtrW = Math.max(1, width >> 2);
+  const qtrH = Math.max(1, height >> 2);
+  const dofHalfTarget = makeRT(halfW, halfH, { type: hdrType });
+  const dofDilateA = makeRT(qtrW, qtrH, { type: THREE.UnsignedByteType });
+  const dofDilateB = makeRT(qtrW, qtrH, { type: THREE.UnsignedByteType });
+  const dofFarTarget = makeRT(halfW, halfH, { type: hdrType });
+  const dofNearTarget = makeRT(halfW, halfH, { type: hdrType });
+  const dofTarget = makeRT(width, height, { type: hdrType });
+  const tonemapTarget = makeRT(width, height, { type: THREE.UnsignedByteType });
+
+  // 3. 5-mip separable Gaussian bloom pyramid (NaN-firewalled on every pass!)
+  const BLOOM_MIPS = 5;
+  const bloomA = [];
+  const bloomB = [];
+  for (let i = 0; i < BLOOM_MIPS; i++) {
+    const mw = Math.max(1, width >> (i + 1));
+    const mh = Math.max(1, height >> (i + 1));
+    bloomA.push(makeRT(mw, mh, { type: hdrType }));
+    bloomB.push(makeRT(mw, mh, { type: hdrType }));
+  }
+  const bloomCombined = makeRT(halfW, halfH, { type: hdrType });
+
+  const fsGeo = new THREE.PlaneGeometry(2, 2);
+  const fsCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  const makePass = (mat) => {
+    const s = new THREE.Scene();
+    const m = new THREE.Mesh(fsGeo, mat);
+    m.frustumCulled = false;
+    s.add(m);
+    return { scene: s, material: mat, uniforms: mat.uniforms };
+  };
+
+  const prefilterPass = makePass(new THREE.ShaderMaterial({
+    uniforms: {
+      tInput: { value: null },
+      uThreshold: { value: options.bloomThreshold ?? 1.12 },
+      uKnee: { value: 0.45 }
+    },
+    vertexShader: SANCTUM_FS_VERT,
+    fragmentShader: SANCTUM_BLOOM_PREFILTER_FRAG,
+    depthTest: false,
+    depthWrite: false
+  }));
+
+  const blurPass = makePass(new THREE.ShaderMaterial({
+    uniforms: {
+      tInput: { value: null },
+      uDirection: { value: new THREE.Vector2(1 / width, 0) }
+    },
+    vertexShader: SANCTUM_FS_VERT,
+    fragmentShader: SANCTUM_SEPARABLE_BLUR_FRAG,
+    depthTest: false,
+    depthWrite: false
+  }));
+
+  const bloomCombinePass = makePass(new THREE.ShaderMaterial({
+    uniforms: {
+      tMip0: { value: bloomA[0].texture },
+      tMip1: { value: bloomA[1].texture },
+      tMip2: { value: bloomA[2].texture },
+      tMip3: { value: bloomA[3].texture },
+      tMip4: { value: bloomA[4].texture }
+    },
+    vertexShader: SANCTUM_FS_VERT,
+    fragmentShader: SANCTUM_BLOOM_COMBINE_FRAG,
+    depthTest: false,
+    depthWrite: false
+  }));
+
+  const dofState = {
+    enabled: false,
+    focusDist: 6.2,
+    aperture: 2.0,
+    focalLengthMm: 50.0,
+    maxCoC: isCoarsePointer ? 14.0 : 20.0,
+    bokehHighlight: 0.30
+  };
+
+  const dofPrefilterPass = makePass(new THREE.ShaderMaterial({
+    uniforms: {
+      tScene: { value: hdrDepthTarget.texture },
+      tDepth: { value: depthTex },
+      uResolution: { value: new THREE.Vector2(width, height) },
+      uNear: { value: camera.near ?? 0.26 },
+      uFar: { value: camera.far ?? 520.0 },
+      uFocusDist: { value: dofState.focusDist },
+      uFocalLengthMm: { value: dofState.focalLengthMm },
+      uAperture: { value: dofState.aperture },
+      uMaxCoC: { value: dofState.maxCoC }
+    },
+    vertexShader: SANCTUM_FS_VERT,
+    fragmentShader: SANCTUM_DOF_PREFILTER_FRAG,
+    depthTest: false,
+    depthWrite: false
+  }));
+
+  const dofDilatePass = makePass(new THREE.ShaderMaterial({
+    uniforms: {
+      tInput: { value: null },
+      uDirection: { value: new THREE.Vector2(1 / width, 0) },
+      uMaxCoC: { value: dofState.maxCoC },
+      uFirstPass: { value: 1.0 }
+    },
+    vertexShader: SANCTUM_FS_VERT,
+    fragmentShader: SANCTUM_DOF_NEAR_DILATE_FRAG,
+    depthTest: false,
+    depthWrite: false
+  }));
+
+  const dofFarPass = makePass(new THREE.ShaderMaterial({
+    uniforms: {
+      tHalf: { value: dofHalfTarget.texture },
+      uResolution: { value: new THREE.Vector2(width, height) },
+      uMaxCoC: { value: dofState.maxCoC },
+      uBokehHighlight: { value: dofState.bokehHighlight }
+    },
+    vertexShader: SANCTUM_FS_VERT,
+    fragmentShader: buildSanctumDofFarFrag(isCoarsePointer ? 2 : 3),
+    depthTest: false,
+    depthWrite: false
+  }));
+
+  const dofNearPass = makePass(new THREE.ShaderMaterial({
+    uniforms: {
+      tHalf: { value: dofHalfTarget.texture },
+      tNearDilate: { value: dofDilateB.texture },
+      uResolution: { value: new THREE.Vector2(width, height) },
+      uMaxCoC: { value: dofState.maxCoC },
+      uBokehHighlight: { value: dofState.bokehHighlight }
+    },
+    vertexShader: SANCTUM_FS_VERT,
+    fragmentShader: buildSanctumDofNearFrag(isCoarsePointer ? 2 : 3),
+    depthTest: false,
+    depthWrite: false
+  }));
+
+  const dofCompositePass = makePass(new THREE.ShaderMaterial({
+    uniforms: {
+      tScene: { value: hdrDepthTarget.texture },
+      tDepth: { value: depthTex },
+      tFar: { value: dofFarTarget.texture },
+      tNear: { value: dofNearTarget.texture },
+      uResolution: { value: new THREE.Vector2(width, height) },
+      uNear: { value: camera.near ?? 0.26 },
+      uFar: { value: camera.far ?? 520.0 },
+      uFocusDist: { value: dofState.focusDist },
+      uFocalLengthMm: { value: dofState.focalLengthMm },
+      uAperture: { value: dofState.aperture },
+      uMaxCoC: { value: dofState.maxCoC }
+    },
+    vertexShader: SANCTUM_FS_VERT,
+    fragmentShader: SANCTUM_DOF_COMPOSITE_FRAG,
+    depthTest: false,
+    depthWrite: false
+  }));
+
+  const clampedBloom = Math.min(0.24, options.bloomStrength ?? 0.18);
+  const opticsPass = makePass(new THREE.ShaderMaterial({
+    uniforms: {
+      tDiffuse: { value: null },
+      tBloom: { value: bloomCombined.texture },
+      uBloomStrength: { value: clampedBloom },
+      uTime: { value: 0 },
+      uResolution: { value: new THREE.Vector2(window.innerWidth, window.innerHeight) },
+      uExposure: { value: 1.06 },
+      uBarrel: { value: options.barrel ?? 0.014 },
+      uChroma: { value: options.chroma ?? 0.0008 },
+      uDroplets: { value: 0.0 },
+      uSpeedBoost: { value: 0.0 },
+      uVignette: { value: options.vignette ?? 0.28 },
+      uGiSplitX: { value: 0.0 },
+      uDofActive: { value: 0.0 }
+    },
+    vertexShader: SANCTUM_FS_VERT,
+    fragmentShader: SANCTUM_OPTICS_FRAG,
+    depthTest: false,
+    depthWrite: false
+  }));
+
+  const defaultSharp = isCoarsePointer ? 0.26 : 0.34;
+  const requestedSharp = options.sharpness !== undefined ? Math.min(0.45, options.sharpness) : defaultSharp;
+  const clarityPass = makePass(new THREE.ShaderMaterial({
+    uniforms: {
+      tDiffuse: { value: tonemapTarget.texture },
+      uResolution: { value: new THREE.Vector2(width, height) },
+      uSharpness: { value: requestedSharp },
+      uGrainStrength: { value: isCoarsePointer ? 0.008 : 0.011 },
+      uTime: { value: 0 },
+      uGiSplitX: { value: 0.0 }
+    },
+    vertexShader: SANCTUM_FS_VERT,
+    fragmentShader: SANCTUM_FXAA_CLARITY_FRAG,
+    depthTest: false,
+    depthWrite: false
+  }));
+
+  let adaptedExposure = 1.04;
+
+  function syncBufferSizes(nw, nh) {
+    if (nw === width && nh === height) return;
+    width = Math.max(1, nw | 0);
+    height = Math.max(1, nh | 0);
+    const hw = Math.max(1, width >> 1);
+    const hh = Math.max(1, height >> 1);
+    const qw = Math.max(1, width >> 2);
+    const qh = Math.max(1, height >> 2);
+
+    hdrMsaaTarget.setSize(width, height);
+    hdrDepthTarget.setSize(width, height);
+    dofHalfTarget.setSize(hw, hh);
+    dofDilateA.setSize(qw, qh);
+    dofDilateB.setSize(qw, qh);
+    dofFarTarget.setSize(hw, hh);
+    dofNearTarget.setSize(hw, hh);
+    dofTarget.setSize(width, height);
+    tonemapTarget.setSize(width, height);
+    bloomCombined.setSize(hw, hh);
+    for (let i = 0; i < BLOOM_MIPS; i++) {
+      bloomA[i].setSize(Math.max(1, width >> (i + 1)), Math.max(1, height >> (i + 1)));
+      bloomB[i].setSize(Math.max(1, width >> (i + 1)), Math.max(1, height >> (i + 1)));
     }
-  );
+    dofPrefilterPass.uniforms.uResolution.value.set(width, height);
+    dofFarPass.uniforms.uResolution.value.set(width, height);
+    dofNearPass.uniforms.uResolution.value.set(width, height);
+    dofCompositePass.uniforms.uResolution.value.set(width, height);
+    clarityPass.uniforms.uResolution.value.set(width, height);
+  }
 
-  const composer = new EffectComposer(renderer, renderTarget);
-  composer.setPixelRatio(Math.min(window.devicePixelRatio || 1, dprCap));
-  composer.setSize(window.innerWidth, window.innerHeight);
-
-  const renderPass = new RenderPass(scene, camera);
-  composer.addPass(renderPass);
-
-  // Restrained Afterlight HDR bloom (strictly <= 0.18 strength)
-  const clampedBloom = Math.min(0.18, options.bloomStrength ?? 0.16);
-  const bloomPass = new UnrealBloomPass(
-    new THREE.Vector2(Math.max(1, Math.floor(window.innerWidth * 0.5)), Math.max(1, Math.floor(window.innerHeight * 0.5))),
-    clampedBloom,
-    options.bloomRadius ?? 0.34,
-    options.bloomThreshold ?? 1.18
-  );
-  composer.addPass(bloomPass);
-
-  const opticsPass = new ShaderPass(SanctumOpticsShader);
-  opticsPass.uniforms.uBarrel.value = options.barrel ?? 0.035;
-  opticsPass.uniforms.uChroma.value = options.chroma ?? 0.0012;
-  opticsPass.uniforms.uVignette.value = options.vignette ?? 0.28;
-  opticsPass.uniforms.uResolution.value.set(window.innerWidth, window.innerHeight);
-  composer.addPass(opticsPass);
-
-  const clarityPass = new ShaderPass(SanctumClarityShader);
-  clarityPass.uniforms.uSharpness.value = options.sharpness ?? 0.84;
-  clarityPass.uniforms.uResolution.value.set(Math.max(1, size.x), Math.max(1, size.y));
-  composer.addPass(clarityPass);
-
-  let adaptedExposure = 1.08;
-
-  function resize(width, height) {
+  function resize(w, h) {
     const dpr = Math.min(window.devicePixelRatio || 1, dprCap);
     renderer.setPixelRatio(dpr);
-    renderer.setSize(width, height, false);
-    composer.setPixelRatio(dpr);
-    composer.setSize(width, height);
-    bloomPass.resolution.set(Math.max(1, Math.floor(width * 0.5)), Math.max(1, Math.floor(height * 0.5)));
-    opticsPass.uniforms.uResolution.value.set(width, height);
-    renderer.getDrawingBufferSize(size);
-    clarityPass.uniforms.uResolution.value.set(Math.max(1, size.x), Math.max(1, size.y));
+    renderer.setSize(w, h, false);
+    opticsPass.uniforms.uResolution.value.set(w, h);
+    renderer.getDrawingBufferSize(drawSize);
+    syncBufferSizes(drawSize.x, drawSize.y);
   }
 
   function setGiSplitX(splitX) {
@@ -2902,30 +3726,177 @@ export function createSanctumComposer(renderer, scene, camera, options = {}) {
     clarityPass.uniforms.uGiSplitX.value = splitX;
   }
 
-  function updateExposure(dt, localLightFactor, moodExposureBias = 1.02) {
-    // Smooth biological eye-adaptation: iris constricts faster entering bright oculi, dilates smoothly in dark crypts
-    const target = moodExposureBias * THREE.MathUtils.lerp(1.52, 0.94, localLightFactor);
-    const rate = target < adaptedExposure ? 2.6 : 1.55;
+  function setDof(cfg = {}) {
+    if (cfg.enabled !== undefined) dofState.enabled = Boolean(cfg.enabled);
+    if (cfg.focusDist !== undefined) dofState.focusDist = Math.max(0.5, Number(cfg.focusDist));
+    if (cfg.aperture !== undefined) dofState.aperture = Math.max(1.2, Number(cfg.aperture));
+    if (cfg.focalLengthMm !== undefined) dofState.focalLengthMm = Math.max(18.0, Number(cfg.focalLengthMm));
+    if (cfg.maxCoC !== undefined) dofState.maxCoC = Math.max(0.0, Number(cfg.maxCoC));
+    if (cfg.bokehHighlight !== undefined) dofState.bokehHighlight = Math.max(0.0, Number(cfg.bokehHighlight));
+
+    for (const p of [dofPrefilterPass, dofCompositePass]) {
+      p.uniforms.uFocusDist.value = dofState.focusDist;
+      p.uniforms.uAperture.value = dofState.aperture;
+      p.uniforms.uFocalLengthMm.value = dofState.focalLengthMm;
+      p.uniforms.uMaxCoC.value = dofState.maxCoC;
+    }
+    dofDilatePass.uniforms.uMaxCoC.value = dofState.maxCoC;
+    dofFarPass.uniforms.uMaxCoC.value = dofState.maxCoC;
+    dofFarPass.uniforms.uBokehHighlight.value = dofState.bokehHighlight;
+    dofNearPass.uniforms.uMaxCoC.value = dofState.maxCoC;
+    dofNearPass.uniforms.uBokehHighlight.value = dofState.bokehHighlight;
+    opticsPass.uniforms.uDofActive.value = dofState.enabled ? 1.0 : 0.0;
+  }
+
+  function updateExposure(dt, localLightFactor, moodExposureBias = 0.98) {
+    const target = moodExposureBias * THREE.MathUtils.lerp(1.38, 0.94, localLightFactor);
+    const rate = target < adaptedExposure ? 2.4 : 1.45;
     adaptedExposure += (target - adaptedExposure) * Math.min(1.0, dt * rate);
     opticsPass.uniforms.uExposure.value = adaptedExposure;
     return adaptedExposure;
   }
 
+  function render() {
+    renderer.getDrawingBufferSize(drawSize);
+    syncBufferSizes(drawSize.x, drawSize.y);
+
+    const prevToneMapping = renderer.toneMapping;
+    const prevTarget = renderer.getRenderTarget();
+    const prevAutoClear = renderer.autoClear;
+
+    renderer.toneMapping = THREE.NoToneMapping;
+    renderer.autoClear = true;
+
+    // 1. Capture Linear HDR Scene (4x MSAA desktop / 2x mobile when DoF off; DepthTexture when Macro DoF active)
+    const captureTarget = dofState.enabled ? hdrDepthTarget : hdrMsaaTarget;
+    renderer.setRenderTarget(captureTarget);
+    renderer.render(scene, camera);
+
+    // 2. Film-Grade 4-Pass Zero-Noise Separated Near/Far Circular Bokeh DoF
+    let hdrTex = captureTarget.texture;
+    if (dofState.enabled) {
+      const nearZ = camera.near ?? 0.26;
+      const farZ = camera.far ?? 520.0;
+
+      // Pass 2A: Half-Res Karis-Stabilized Prefilter + Signed CoC
+      dofPrefilterPass.uniforms.uNear.value = nearZ;
+      dofPrefilterPass.uniforms.uFar.value = farZ;
+      renderer.setRenderTarget(dofHalfTarget);
+      renderer.render(dofPrefilterPass.scene, fsCam);
+
+      // Pass 2B: Quarter-Res Separable H+V Near-Field CoC Dilation
+      const dilStep = Math.max(1.0, dofState.maxCoC * 0.22);
+      dofDilatePass.uniforms.tInput.value = dofHalfTarget.texture;
+      dofDilatePass.uniforms.uDirection.value.set(dilStep / Math.max(1, width), 0.0);
+      dofDilatePass.uniforms.uFirstPass.value = 1.0;
+      renderer.setRenderTarget(dofDilateA);
+      renderer.render(dofDilatePass.scene, fsCam);
+
+      dofDilatePass.uniforms.tInput.value = dofDilateA.texture;
+      dofDilatePass.uniforms.uDirection.value.set(0.0, dilStep / Math.max(1, height));
+      dofDilatePass.uniforms.uFirstPass.value = 0.0;
+      renderer.setRenderTarget(dofDilateB);
+      renderer.render(dofDilatePass.scene, fsCam);
+
+      // Pass 2C: Deterministic 3-Ring Concentric Far & Near Circular Bokeh Gathers
+      renderer.setRenderTarget(dofFarTarget);
+      renderer.render(dofFarPass.scene, fsCam);
+
+      renderer.setRenderTarget(dofNearTarget);
+      renderer.render(dofNearPass.scene, fsCam);
+
+      // Pass 2D: Full-Res 3x3 Tent Reconstruction + Sharp Focal Plane Composite + CoC Mask
+      dofCompositePass.uniforms.uNear.value = nearZ;
+      dofCompositePass.uniforms.uFar.value = farZ;
+      renderer.setRenderTarget(dofTarget);
+      renderer.render(dofCompositePass.scene, fsCam);
+      hdrTex = dofTarget.texture;
+    }
+
+    // 3. NaN-Firewalled 5-Mip Separable Gaussian Bloom
+    const bloomStrength = opticsPass.uniforms.uBloomStrength.value;
+    if (bloomStrength > 0.0005) {
+      prefilterPass.uniforms.tInput.value = hdrTex;
+      renderer.setRenderTarget(bloomA[0]);
+      renderer.render(prefilterPass.scene, fsCam);
+
+      for (let i = 0; i < BLOOM_MIPS; i++) {
+        const mw = bloomA[i].width;
+        const mh = bloomA[i].height;
+        blurPass.uniforms.tInput.value = (i === 0) ? bloomA[0].texture : bloomA[i - 1].texture;
+        blurPass.uniforms.uDirection.value.set(1.0 / mw, 0.0);
+        renderer.setRenderTarget(bloomB[i]);
+        renderer.render(blurPass.scene, fsCam);
+
+        blurPass.uniforms.tInput.value = bloomB[i].texture;
+        blurPass.uniforms.uDirection.value.set(0.0, 1.0 / mh);
+        renderer.setRenderTarget(bloomA[i]);
+        renderer.render(blurPass.scene, fsCam);
+      }
+
+      renderer.setRenderTarget(bloomCombined);
+      renderer.render(bloomCombinePass.scene, fsCam);
+    }
+
+    // 4. Zero-Smear Barrel Optics + Sanitized Bloom + Filmic AgX/ACES -> tonemapTarget
+    opticsPass.uniforms.tDiffuse.value = hdrTex;
+    opticsPass.uniforms.tBloom.value = bloomCombined.texture;
+    renderer.setRenderTarget(tonemapTarget);
+    renderer.render(opticsPass.scene, fsCam);
+
+    // 5. Real FXAA 3.11 + CoC-Masked Clarity + 35mm Grain + GI Split Hairline -> Screen
+    clarityPass.uniforms.tDiffuse.value = tonemapTarget.texture;
+    clarityPass.uniforms.uTime.value = opticsPass.uniforms.uTime.value;
+    renderer.setRenderTarget(prevTarget);
+    renderer.render(clarityPass.scene, fsCam);
+
+    renderer.toneMapping = prevToneMapping;
+    renderer.autoClear = prevAutoClear;
+  }
+
+  function dispose() {
+    fsGeo.dispose();
+    hdrMsaaTarget.dispose();
+    hdrDepthTarget.dispose();
+    depthTex.dispose();
+    dofHalfTarget.dispose();
+    dofDilateA.dispose();
+    dofDilateB.dispose();
+    dofFarTarget.dispose();
+    dofNearTarget.dispose();
+    dofTarget.dispose();
+    tonemapTarget.dispose();
+    bloomCombined.dispose();
+    for (let i = 0; i < BLOOM_MIPS; i++) {
+      bloomA[i].dispose();
+      bloomB[i].dispose();
+    }
+    prefilterPass.material.dispose();
+    blurPass.material.dispose();
+    bloomCombinePass.material.dispose();
+    dofPrefilterPass.material.dispose();
+    dofDilatePass.material.dispose();
+    dofFarPass.material.dispose();
+    dofNearPass.material.dispose();
+    dofCompositePass.material.dispose();
+    opticsPass.material.dispose();
+    clarityPass.material.dispose();
+  }
+
   return {
-    composer,
-    bloomPass,
+    composer: null,
+    bloomPass: {
+      get strength() { return opticsPass.uniforms.uBloomStrength.value; },
+      set strength(v) { opticsPass.uniforms.uBloomStrength.value = Math.min(0.24, Math.max(0, v)); }
+    },
     opticsPass,
     clarityPass,
+    dofState,
+    setDof,
     resize,
     setGiSplitX,
     updateExposure,
-    render() {
-      clarityPass.uniforms.uTime.value = opticsPass.uniforms.uTime.value;
-      composer.render();
-    },
-    dispose() {
-      renderTarget.dispose();
-      composer.dispose();
-    }
+    render,
+    dispose
   };
 }

@@ -15,10 +15,11 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { createRedlineGIRuntime } from './gi-runtime.js';
 import { createRedlineV2Assets } from './v2-assets.js';
 import { createUndergroundRoad } from './road.js';
-import { createMidnightCity } from './city.js';
+import { createMidnightCity, REDLINE_ATMOSPHERES } from './city.js';
 import { createUndergroundAudio } from './audio.js';
 import { createStreetRace, TOTAL_LAPS } from './race.js';
 import { createGracefulLoader } from '../engine/afterlight/loader-ui.js';
+import { createWireframeSweep } from '../engine/afterlight/wireframe-sweep.js';
 
 const redlineLoader = createGracefulLoader({
   title: 'Redline Underground',
@@ -44,6 +45,12 @@ const btnMusic = document.getElementById('btn-music');
 const btnHideHud = document.getElementById('btn-hide-hud');
 const btnShowHud = document.getElementById('btn-show-hud');
 const btnRestart = document.getElementById('btn-restart');
+const btnAutoTour = document.getElementById('btn-auto-tour');
+const btnViewPreset = document.getElementById('btn-view-preset');
+const btnAtmosPreset = document.getElementById('btn-atmos-preset');
+const btnWireSweep = document.getElementById('btn-wire-sweep');
+const elViewLabel = document.getElementById('dock-view-label');
+const elAtmosLabel = document.getElementById('dock-atmos-label');
 
 const elPosNum = document.getElementById('hud-pos-num');
 const elPosOrd = document.getElementById('hud-pos-ord');
@@ -309,7 +316,7 @@ function createHalfFloatRT() {
   const h = Math.max(1, Math.floor(window.innerHeight * currentDpr));
   return new THREE.WebGLRenderTarget(w, h, {
     type: THREE.HalfFloatType,
-    samples: isCoarsePointer ? 0 : 2,
+    samples: isCoarsePointer ? 2 : 4,
     minFilter: THREE.LinearFilter,
     magFilter: THREE.LinearFilter,
     format: THREE.RGBAFormat
@@ -324,7 +331,32 @@ composer.setSize(window.innerWidth, window.innerHeight);
 const renderPass = new RenderPass(scene, camera);
 composer.addPass(renderPass);
 
-// Real-Time GPU Eye-Adaptation Auto-Exposure (meters raw linear HDR scene before bloom!)
+// Universal IEEE-754 Pre-Bloom HDR NaN/Inf Sanitizer Pass: mathematically prevents ANY pixel from detonating UnrealBloomPass!
+const HdrSanitizePass = new ShaderPass({
+  uniforms: { tDiffuse: { value: null } },
+  vertexShader: /* glsl */ `
+    varying vec2 vUv;
+    void main() {
+      vUv = uv;
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+    }
+  `,
+  fragmentShader: /* glsl */ `
+    precision highp float;
+    uniform sampler2D tDiffuse;
+    varying vec2 vUv;
+    void main() {
+      vec3 c = texture2D(tDiffuse, vUv).rgb;
+      float r = (c.r >= 0.0 && c.r <= 28.0) ? c.r : ((c.r > 28.0 && c.r < 1e20) ? 28.0 : 0.0);
+      float g = (c.g >= 0.0 && c.g <= 28.0) ? c.g : ((c.g > 28.0 && c.g < 1e20) ? 28.0 : 0.0);
+      float b = (c.b >= 0.0 && c.b <= 28.0) ? c.b : ((c.b > 28.0 && c.b < 1e20) ? 28.0 : 0.0);
+      gl_FragColor = vec4(r, g, b, 1.0);
+    }
+  `
+});
+composer.addPass(HdrSanitizePass);
+
+// Real-Time GPU Eye-Adaptation Auto-Exposure (meters sanitized linear HDR scene before bloom!)
 const eyeAdaptPass = new EyeAdaptationPass();
 composer.addPass(eyeAdaptPass);
 
@@ -338,8 +370,8 @@ const bloomPass = new UnrealBloomPass(
 composer.addPass(bloomPass);
 
 // Merged UndergroundOpticsShaderPass:
-// Real-Time Eye-Adaptation + Stephen Hill ACES Filmic Tone Mapping + N2O Radial Speed-Tunnel Blur
-// & Chromatic Split (ONLY on Nitrous!) + Subtle Raindrop Lens Streaks + Exact Linear->sRGB Output
+// HDR NaN/Inf Firewall + Circular Macro Bokeh DoF + Real-Time Eye-Adaptation + Stephen Hill ACES Filmic Tone Mapping +
+// N2O Radial Speed-Tunnel Blur & Chromatic Split (ONLY on Nitrous!) + Subtle Raindrop Lens Streaks + Exact Linear->sRGB Output
 const UndergroundOpticsShader = {
   uniforms: {
     tDiffuse: { value: null },
@@ -349,7 +381,9 @@ const UndergroundOpticsShader = {
     uNitroBoost: { value: 0.0 },
     uRainLens: { value: 0.07 },
     uSpeedNorm: { value: 0.0 },
-    uExposureScale: { value: 1.06 }
+    uExposureScale: { value: 1.08 },
+    uBokehStrength: { value: 0.0 },
+    uBokehFocusUv: { value: new THREE.Vector2(0.5, 0.44) }
   },
   vertexShader: /* glsl */ `
     varying vec2 vUv;
@@ -368,7 +402,17 @@ const UndergroundOpticsShader = {
     uniform float uRainLens;
     uniform float uSpeedNorm;
     uniform float uExposureScale;
+    uniform float uBokehStrength;
+    uniform vec2 uBokehFocusUv;
     varying vec2 vUv;
+
+    // Universal IEEE-754 HDR NaN/Inf firewall (catches NaN, -Inf, +Inf in both GLSL ES 1.00 and 3.00!)
+    vec3 safeHDR(vec3 c) {
+      float r = (c.r >= 0.0 && c.r <= 24.0) ? c.r : ((c.r > 24.0 && c.r < 1e20) ? 24.0 : 0.0);
+      float g = (c.g >= 0.0 && c.g <= 24.0) ? c.g : ((c.g > 24.0 && c.g < 1e20) ? 24.0 : 0.0);
+      float b = (c.b >= 0.0 && c.b <= 24.0) ? c.b : ((c.b > 24.0 && c.b < 1e20) ? 24.0 : 0.0);
+      return vec3(r, g, b);
+    }
 
     float pHash(vec2 p) {
       p = fract(p * vec2(123.34, 456.21));
@@ -456,15 +500,36 @@ const UndergroundOpticsShader = {
         for (int i = 0; i < 5; i++) {
           float fi = float(i) * 0.25;
           vec2 sUv = clamp(baseUv - radialDir * fi, vec2(0.002), vec2(0.998));
-          float rCh = texture2D(tDiffuse, clamp(sUv + chromaShift, vec2(0.002), vec2(0.998))).r;
-          float gCh = texture2D(tDiffuse, sUv).g;
-          float bCh = texture2D(tDiffuse, clamp(sUv - chromaShift, vec2(0.002), vec2(0.998))).b;
+          float rCh = safeHDR(texture2D(tDiffuse, clamp(sUv + chromaShift, vec2(0.002), vec2(0.998))).rgb).r;
+          float gCh = safeHDR(texture2D(tDiffuse, sUv).rgb).g;
+          float bCh = safeHDR(texture2D(tDiffuse, clamp(sUv - chromaShift, vec2(0.002), vec2(0.998))).rgb).b;
           acc += vec3(rCh, gCh, bCh);
         }
         col = acc * 0.20;
         col += vec3(0.010, 0.032, 0.078) * tunnelAmt * 0.36;
+      } else if (uBokehStrength > 0.01) {
+        // Deterministic 19-Tap 2-Ring Concentric Circular Bokeh DoF (ZERO grainy IGN stipple dither!)
+        vec2 fDelta = (baseUv - uBokehFocusUv) * vec2(uAspect * 0.65, 1.0);
+        float coc = smoothstep(0.18, 0.58, length(fDelta)) * uBokehStrength;
+        if (coc > 0.004) {
+          vec3 bSum = safeHDR(texture2D(tDiffuse, baseUv).rgb);
+          float wSum = 1.0;
+          vec2 radiusScale = vec2(coc * 0.0092 / max(uAspect, 0.5), coc * 0.0092);
+          for (int k = 0; k < 18; k++) {
+            float r = k < 6 ? 0.48 : 0.98;
+            float ang = k < 6 ? (float(k) * 1.04719755) : (float(k - 6) * 0.52359877 + 0.2618);
+            vec2 off = vec2(cos(ang), sin(ang)) * r * radiusScale;
+            vec3 sc = min(safeHDR(texture2D(tDiffuse, clamp(baseUv + off, vec2(0.002), vec2(0.998))).rgb), vec3(3.6));
+            float lumW = 1.0 + smoothstep(0.95, 3.0, max(sc.r, max(sc.g, sc.b))) * 0.95;
+            bSum += sc * lumW;
+            wSum += lumW;
+          }
+          col = bSum / max(wSum, 1e-4);
+        } else {
+          col = safeHDR(texture2D(tDiffuse, baseUv).rgb);
+        }
       } else {
-        col = texture2D(tDiffuse, baseUv).rgb;
+        col = safeHDR(texture2D(tDiffuse, baseUv).rgb);
       }
 
       // Apply Real-Time GPU Eye-Adaptation Exposure -> ACES Filmic Tone Map!
@@ -569,11 +634,140 @@ const RedlineClarityShader = {
 const clarityPass = new ShaderPass(RedlineClarityShader);
 composer.addPass(clarityPass);
 
-// --- Controls & Input State ---
+// --- Real-Time Planar Wet-Asphalt Mirror Reflection Pass (Half-Res HalfFloat, Zero Camera Clip!) ---
+function createPlanarReflectRT() {
+  const rw = Math.max(256, Math.floor(window.innerWidth * currentDpr * 0.5));
+  const rh = Math.max(256, Math.floor(window.innerHeight * currentDpr * 0.5));
+  return new THREE.WebGLRenderTarget(rw, rh, {
+    type: THREE.HalfFloatType,
+    minFilter: THREE.LinearFilter,
+    magFilter: THREE.LinearFilter,
+    format: THREE.RGBAFormat,
+    depthBuffer: true,
+    stencilBuffer: false
+  });
+}
+let reflectRT = createPlanarReflectRT();
+const reflectCamera = new THREE.PerspectiveCamera(58, window.innerWidth / Math.max(1, window.innerHeight), 0.36, 950);
+const reflectLook = new THREE.Vector3();
+const reflectVP = new THREE.Matrix4();
+const reflectClipPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0.08);
+road.asphaltMat.uniforms.uReflectMap.value = reflectRT.texture;
+road.asphaltMat.uniforms.uHasReflectMap.value = 1.0;
+
+function renderPlanarReflection(planeY) {
+  reflectCamera.fov = camera.fov;
+  reflectCamera.aspect = camera.aspect;
+  reflectCamera.near = camera.near;
+  reflectCamera.far = 950;
+  reflectCamera.updateProjectionMatrix();
+
+  reflectCamera.position.set(camera.position.x, 2.0 * planeY - camera.position.y, camera.position.z);
+  reflectLook.set(camLookCur.x, 2.0 * planeY - camLookCur.y, camLookCur.z);
+  reflectCamera.up.set(0, 1, 0);
+  reflectCamera.lookAt(reflectLook);
+  reflectCamera.updateMatrixWorld(true);
+
+  reflectVP.multiplyMatrices(reflectCamera.projectionMatrix, reflectCamera.matrixWorldInverse);
+  road.asphaltMat.uniforms.uReflectVP.value.copy(reflectVP);
+
+  const prevRoadVis = road.roadMesh.visible;
+  const prevRainVis = city.rainMesh ? city.rainMesh.visible : false;
+  road.roadMesh.visible = false;
+  if (city.rainMesh) city.rainMesh.visible = false;
+
+  reflectClipPlane.constant = -planeY + 0.12;
+  const prevClip = renderer.clippingPlanes;
+  renderer.clippingPlanes = [reflectClipPlane];
+  const prevRT = renderer.getRenderTarget();
+  renderer.setRenderTarget(reflectRT);
+  renderer.clear();
+  renderer.render(scene, reflectCamera);
+  renderer.setRenderTarget(prevRT);
+  renderer.clippingPlanes = prevClip;
+
+  road.roadMesh.visible = prevRoadVis;
+  if (city.rainMesh) city.rainMesh.visible = prevRainVis;
+}
+
+// --- Live Real-Time Lit <-> Wireframe Inspect Sweep (`Shift+W` / mobile `WIRE`) ---
+const wireframeSweep = createWireframeSweep(renderer, scene, camera, {
+  accentHex: 0x38e4ff,
+  secondaryHex: 0xff3b7a,
+  backdropHex: 0x050914,
+  maxDist: 170.0,
+  skipObjects: []
+});
+
+// --- Controls, Cinema Director Views & Input State ---
+const DIRECTOR_VIEWS = [
+  { id: 'chase',  label: 'HERO CHASE',  bokeh: 0.14 },
+  { id: 'macro',  label: 'MACRO DRIFT', bokeh: 0.78 },
+  { id: 'gantry', label: 'GANTRY TELE', bokeh: 0.42 },
+  { id: 'skim',   label: 'WET SKIM',    bokeh: 0.34 },
+  { id: 'hood',   label: 'HOOD CAM',    bokeh: 0.0  }
+];
 const keys = new Set();
 const touchState = { left: false, right: false, gas: false, brake: false, drift: false, nitro: false };
-let cameraMode = 0; // 0 = Low Tuner Chase, 1 = Rain-Streaked Hood/Bumper
+let cameraMode = 0; // 0 = Low Tuner Chase, 1 = Rain-Streaked Hood/Bumper (active race)
+let directorViewIdx = 0;
+let autoTourActive = false;
+let autoTourTimer = 0;
+let bokehSmooth = 0.0;
 let hudHidden = false;
+
+function syncDirectorDock() {
+  if (btnAutoTour) btnAutoTour.classList.toggle('is-active', autoTourActive);
+  if (elViewLabel) elViewLabel.textContent = DIRECTOR_VIEWS[directorViewIdx]?.label || 'HERO CHASE';
+  if (elAtmosLabel) {
+    const p = REDLINE_ATMOSPHERES[city.getAtmosphereIndex()] || REDLINE_ATMOSPHERES[0];
+    elAtmosLabel.textContent = p.name;
+  }
+  if (btnWireSweep) btnWireSweep.classList.toggle('is-active', wireframeSweep.active);
+  // Keep Macro Drift & Gantry Tele 100% cinema-unobstructed; always keep title hidden once race starts!
+  if (titleOverlay) {
+    if (race.getMode() === 'attract') {
+      const hideForCinema = directorViewIdx === 1 || directorViewIdx === 2;
+      titleOverlay.classList.toggle('hidden', hideForCinema);
+    } else {
+      titleOverlay.classList.add('hidden');
+    }
+  }
+}
+
+function toggleAutoTour() {
+  autoTourActive = !autoTourActive;
+  autoTourTimer = 0;
+  if (autoTourActive && directorViewIdx === 0) {
+    directorViewIdx = 1; // immediately showcase Macro Wheel Drift when user clicks Auto tour!
+  }
+  syncDirectorDock();
+}
+
+function cycleDirectorView() {
+  autoTourActive = false;
+  directorViewIdx = (directorViewIdx + 1) % DIRECTOR_VIEWS.length;
+  if (race.getMode() === 'racing') {
+    cameraMode = DIRECTOR_VIEWS[directorViewIdx].id === 'hood' ? 1 : 0;
+    if (elCamLabel) elCamLabel.textContent = cameraMode === 0 ? 'CHASE' : 'HOOD';
+  }
+  syncDirectorDock();
+}
+
+function cycleAtmosphere() {
+  const next = city.setAtmosphere(city.getAtmosphereIndex() + 1, road.asphaltMat);
+  syncDirectorDock();
+  showCenterBanner(next.name, 'ATMOSPHERE PRESET', 950, false);
+}
+
+function triggerWireSweep() {
+  if (wireframeSweep.active) {
+    wireframeSweep.setProgress(0);
+  } else {
+    wireframeSweep.triggerSweep();
+  }
+  syncDirectorDock();
+}
 
 function clearTouchState() {
   for (const k of Object.keys(touchState)) touchState[k] = false;
@@ -601,11 +795,15 @@ function syncUnderglowBadge(preset) {
 }
 
 function launchNewRace() {
+  autoTourActive = false;
+  directorViewIdx = 0;
+  cameraMode = 0;
   if (titleOverlay) titleOverlay.classList.add('hidden');
   if (finishOverlay) finishOverlay.classList.remove('visible');
   if (hudRoot) hudRoot.classList.add('active-race');
   clearTouchState();
   race.startRace();
+  syncDirectorDock();
 }
 
 function toggleCamera() {
@@ -616,6 +814,7 @@ function toggleCamera() {
 
 function toggleHudVisibility() {
   hudHidden = !hudHidden;
+  document.body.classList.toggle('hud-hidden', hudHidden);
   if (hudRoot) hudRoot.classList.toggle('hud-hidden', hudHidden);
   if (btnShowHud) btnShowHud.classList.toggle('visible', hudHidden);
 }
@@ -631,8 +830,14 @@ window.addEventListener('keydown', (e) => {
   }
   audio.unlock();
 
+  if (!e.repeat && e.shiftKey && e.code === 'KeyW') {
+    e.preventDefault();
+    triggerWireSweep();
+    return;
+  }
+
   // Launch straight into race from title screen on any primary key!
-  if (race.getMode() === 'attract' && !e.metaKey && !e.ctrlKey && !e.altKey) {
+  if (race.getMode() === 'attract' && !e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey) {
     if (['Enter', 'Space', 'KeyW', 'ArrowUp', 'KeyA', 'KeyD', 'ArrowLeft', 'ArrowRight'].includes(e.code)) {
       launchNewRace();
       keys.add(e.code);
@@ -685,6 +890,10 @@ if (btnMute) btnMute.addEventListener('click', () => { audio.toggleMute(); syncA
 if (btnMusic) btnMusic.addEventListener('click', () => { audio.toggleMusic(); syncAudioButtons(); });
 if (btnHideHud) btnHideHud.addEventListener('click', toggleHudVisibility);
 if (btnShowHud) btnShowHud.addEventListener('click', toggleHudVisibility);
+if (btnAutoTour) btnAutoTour.addEventListener('click', () => { audio.unlock(); toggleAutoTour(); });
+if (btnViewPreset) btnViewPreset.addEventListener('click', () => { audio.unlock(); cycleDirectorView(); });
+if (btnAtmosPreset) btnAtmosPreset.addEventListener('click', () => { audio.unlock(); cycleAtmosphere(); });
+if (btnWireSweep) btnWireSweep.addEventListener('click', () => { audio.unlock(); triggerWireSweep(); });
 
 // Multi-touch Mobile Controls Binding (Pointer Events + pointer capture)
 document.querySelectorAll('[data-touch]').forEach((btn) => {
@@ -725,6 +934,7 @@ let debugCameraOverride = 'none'; // 'none' | 'closeup' | 'rear_closeup'
 const _chaseDir = new THREE.Vector3();
 const _velDir = new THREE.Vector3(0, 0, -1);
 const _chaseDirSmooth = new THREE.Vector3(0, 0, -1);
+const _focusProj = new THREE.Vector3();
 let chaseDirInit = false;
 
 function updateCamera(dt, time, state) {
@@ -774,40 +984,118 @@ function updateCamera(dt, time, state) {
     currentFov = 48;
     camInit = false;
   } else if (state.mode === 'attract' || state.mode === 'finished') {
-    // Low-slung Meridian-Drive-grade 3/4 rear-flank hero framing with smooth velocity-vector drift lag!
-    // Swings gracefully toward the outside flank during drifts so the Tiara GT '83's bodywork, body roll,
-    // wet rear-tire mist & counter-steered front wheels read like cinema!
-    const driftBlend = THREE.MathUtils.smoothstep(Math.abs(p.slipAngle), 0.06, 0.24);
-    const straightSweep = 1.48 + Math.sin(time * 0.34) * 0.26;
-    const driftSweep = -Math.sign(p.slipAngle || 1) * (1.55 + Math.abs(p.slipAngle) * 2.4);
-    const desiredSweep = THREE.MathUtils.lerp(straightSweep, driftSweep, driftBlend);
-    // Clamp lateral camera offset safely inside road barriers so camera NEVER grazes a wall or lamp pole
+    // Auto tour director smoothly cycles curated cinema shots every 5.2s
+    if (autoTourActive) {
+      autoTourTimer += dt;
+      if (autoTourTimer >= 5.2) {
+        autoTourTimer = 0;
+        directorViewIdx = (directorViewIdx + 1) % 4; // cycle chase -> macro -> gantry -> skim
+        syncDirectorDock();
+      }
+    }
+
+    const view = DIRECTOR_VIEWS[directorViewIdx] || DIRECTOR_VIEWS[0];
+    const aspect = window.innerWidth / Math.max(1, window.innerHeight);
+    const isPortrait = aspect < 0.85;
     const maxCamLat = road.track.halfWidth - 2.3;
-    const clampedLat = THREE.MathUtils.clamp(p.lateral + desiredSweep, -maxCamLat, maxCamLat) - p.lateral;
-    const heightBob = 1.38 + Math.sin(time * 0.40) * 0.05 + driftBlend * 0.10;
-    const backDist = 4.18 + Math.cos(time * 0.34) * 0.14 + p.nitroActive * 0.34 + driftBlend * 0.38;
+    const driftBlend = THREE.MathUtils.smoothstep(Math.abs(p.slipAngle), 0.06, 0.24);
 
-    camTargetPos.copy(p.worldPos)
-      .addScaledVector(_chaseDirSmooth, -backDist)
-      .addScaledVector(s.right, clampedLat)
-      .addScaledVector(s.up, heightBob);
+    if (view.id === 'macro') {
+      // MACRO WHEEL-DRIFT CLOSE-UP: Zero-lag rear-3/4 mount centering the ENTIRE Tiara GT '83 (nose to rear bumper + hot rotors)!
+      const sideSign = p.lateral > 0.5 ? -1 : 1;
+      const macroOrbit = Math.sin(time * 0.42) * 0.22;
+      const sideOff = sideSign * (isPortrait ? 3.85 : 3.25);
+      camTargetPos.copy(p.worldPos)
+        .addScaledVector(p.worldForward, -4.65 + macroOrbit)
+        .addScaledVector(p.worldRight, sideOff)
+        .addScaledVector(s.up, 0.96 + Math.sin(time * 0.7) * 0.04);
+      camTargetLook.copy(p.worldPos)
+        .addScaledVector(p.worldForward, -0.15)
+        .addScaledVector(s.up, 0.56);
+      const targetFov = isPortrait ? 54 : 44;
+      currentFov = THREE.MathUtils.lerp(currentFov, targetFov, 1 - Math.exp(-dt * 4.5));
+      // Lock directly to car-relative position so 110 MPH drift velocity NEVER crops rear bumper or pushes car off-frame!
+      camPosCur.copy(camTargetPos);
+      camLookCur.copy(camTargetLook);
+      camInit = true;
+    } else if (view.id === 'gantry') {
+      // TOKYO GANTRY TELEPHOTO: Zero-lag front-3/4 tracking shot framing the full car squarely in center-right under steel trusses!
+      const sideSign = p.lateral > 0 ? -1 : 1;
+      const latOff = sideSign * (isPortrait ? 2.15 : 3.25);
+      const aheadDist = isPortrait ? 8.2 : 7.6;
+      camTargetPos.copy(p.worldPos)
+        .addScaledVector(_chaseDirSmooth, aheadDist)
+        .addScaledVector(s.right, latOff)
+        .addScaledVector(s.up, 1.18 + Math.sin(time * 0.35) * 0.08);
+      camTargetLook.copy(p.worldPos)
+        .addScaledVector(_chaseDirSmooth, 0.25)
+        .addScaledVector(s.up, 0.68);
+      const targetFov = isPortrait ? 50 : 40;
+      currentFov = THREE.MathUtils.lerp(currentFov, targetFov, 1 - Math.exp(-dt * 4.2));
+      camPosCur.copy(camTargetPos);
+      camLookCur.copy(camTargetLook);
+      camInit = true;
+      opticsPass.uniforms.uBokehFocusUv.value.set(0.5, 0.50);
+    } else if (view.id === 'skim') {
+      // LOW WET REFLECTION SKIM: Bumper-height tarmac skim mirroring vivid neon streaks & ruby taillight ribbons!
+      const sideSign = p.lateral > 0 ? -1 : 1;
+      const backDist = isPortrait ? 6.2 : 4.8;
+      const latOff = sideSign * (isPortrait ? 0.65 : 1.35);
+      camTargetPos.copy(p.worldPos)
+        .addScaledVector(_chaseDirSmooth, -backDist)
+        .addScaledVector(s.right, latOff)
+        .addScaledVector(s.up, 0.56);
+      camTargetLook.copy(p.worldPos)
+        .addScaledVector(_chaseDirSmooth, 14.0)
+        .addScaledVector(s.up, 0.68);
+      const targetFov = isPortrait ? 64 : 56;
+      currentFov = THREE.MathUtils.lerp(currentFov, targetFov, 1 - Math.exp(-dt * 4.5));
+      opticsPass.uniforms.uBokehFocusUv.value.set(0.5, 0.44);
+    } else if (view.id === 'hood') {
+      camTargetPos.copy(p.worldPos)
+        .addScaledVector(p.worldForward, 0.78)
+        .addScaledVector(p.worldUp, 1.06);
+      camTargetLook.copy(p.worldPos)
+        .addScaledVector(p.worldForward, 28.0)
+        .addScaledVector(p.worldUp, 0.92);
+      const targetFov = isPortrait ? 78 : 72;
+      currentFov = THREE.MathUtils.lerp(currentFov, targetFov, 1 - Math.exp(-dt * 6.5));
+    } else {
+      // HERO CHASE: Responsive portrait-safe framing so hero JDM tuner is NEVER cropped on 390px / 344px mobile!
+      const straightSweep = isPortrait ? (Math.sin(time * 0.34) * 0.22) : (1.36 + Math.sin(time * 0.34) * 0.24);
+      const driftSweep = -Math.sign(p.slipAngle || 1) * (isPortrait ? 0.55 : (1.48 + Math.abs(p.slipAngle) * 2.2));
+      const desiredSweep = THREE.MathUtils.lerp(straightSweep, driftSweep, driftBlend);
+      const clampedLat = THREE.MathUtils.clamp(p.lateral + desiredSweep, -maxCamLat, maxCamLat) - p.lateral;
+      const heightBob = (isPortrait ? 1.54 : 1.38) + Math.sin(time * 0.40) * 0.05 + driftBlend * 0.10;
+      const backDist = (isPortrait ? 5.65 : 4.25) + Math.cos(time * 0.34) * 0.14 + p.nitroActive * 0.34 + driftBlend * 0.36;
 
-    // Aim smoothly down the rain-slicked midnight boulevard placing hero coupe heroically in lower-center third
-    camTargetLook.copy(p.worldPos)
-      .addScaledVector(_chaseDirSmooth, 17.5)
-      .addScaledVector(s.right, -clampedLat * 0.20)
-      .addScaledVector(s.up, 0.84);
+      camTargetPos.copy(p.worldPos)
+        .addScaledVector(_chaseDirSmooth, -backDist)
+        .addScaledVector(s.right, clampedLat)
+        .addScaledVector(s.up, heightBob);
 
-    const targetFov = 53 + spdRatio * 4.0 + p.nitroActive * 5.8 + driftBlend * 2.2;
-    currentFov = THREE.MathUtils.lerp(currentFov, targetFov, 1 - Math.exp(-dt * 4.5));
+      camTargetLook.copy(p.worldPos)
+        .addScaledVector(_chaseDirSmooth, isPortrait ? 14.0 : 17.5)
+        .addScaledVector(s.right, -clampedLat * 0.20)
+        .addScaledVector(s.up, isPortrait ? 0.72 : 0.84);
+
+      const targetFov = (isPortrait ? 65 : 53) + spdRatio * 4.0 + p.nitroActive * 5.8 + driftBlend * 2.2;
+      currentFov = THREE.MathUtils.lerp(currentFov, targetFov, 1 - Math.exp(-dt * 4.5));
+      opticsPass.uniforms.uBokehFocusUv.value.set(0.5, 0.44);
+    }
+
+    const desiredBokeh = view.bokeh || 0.0;
+    bokehSmooth = THREE.MathUtils.lerp(bokehSmooth, desiredBokeh, 1 - Math.exp(-dt * 4.5));
   } else if (cameraMode === 0) {
-    // Low Tuner Chase Cam: tracks velocity vector with ~38% chassis yaw lag & gentle outside-corner drift swing!
-    const driftSwing = THREE.MathUtils.clamp(-p.slipAngle * 2.4, -1.05, 1.05);
+    // Low Tuner Chase Cam: portrait-responsive framing so 390px / 344px active race frames the ENTIRE car cleanly above HUD!
+    const aspect = window.innerWidth / Math.max(1, window.innerHeight);
+    const isPortrait = aspect < 0.85;
+    const driftSwing = THREE.MathUtils.clamp(-p.slipAngle * (isPortrait ? 1.25 : 2.4), -1.05, 1.05);
     const maxCamLat = road.track.halfWidth - 2.3;
     const clampedLat = THREE.MathUtils.clamp(p.lateral + driftSwing, -maxCamLat, maxCamLat) - p.lateral;
 
-    const backDist = 4.72 + spdRatio * 0.45 + p.nitroActive * 0.62 + Math.abs(p.slipAngle) * 0.75;
-    const camHeight = 1.50 + p.nitroActive * 0.06;
+    const backDist = (isPortrait ? 6.45 : 4.72) + spdRatio * 0.45 + p.nitroActive * 0.62 + Math.abs(p.slipAngle) * 0.75;
+    const camHeight = (isPortrait ? 1.82 : 1.50) + p.nitroActive * 0.06;
 
     camTargetPos.copy(p.worldPos)
       .addScaledVector(_chaseDirSmooth, -backDist)
@@ -815,11 +1103,11 @@ function updateCamera(dt, time, state) {
       .addScaledVector(s.up, camHeight);
 
     camTargetLook.copy(p.worldPos)
-      .addScaledVector(_chaseDirSmooth, 16.5)
+      .addScaledVector(_chaseDirSmooth, isPortrait ? 13.0 : 16.5)
       .addScaledVector(s.right, -clampedLat * 0.16)
-      .addScaledVector(s.up, 0.88);
+      .addScaledVector(s.up, isPortrait ? 0.56 : 0.88);
 
-    const targetFov = 58 + spdRatio * 7.5 + p.nitroActive * 10.5;
+    const targetFov = (isPortrait ? 66 : 58) + spdRatio * 7.5 + p.nitroActive * 10.5;
     currentFov = THREE.MathUtils.lerp(currentFov, targetFov, 1 - Math.exp(-dt * 6.5));
   } else {
     // Rain-Streaked Hood / Bumper Cam (skimming crisply over the vented carbon hood!)
@@ -861,6 +1149,13 @@ function updateCamera(dt, time, state) {
     camera.fov = currentFov;
     camera.updateProjectionMatrix();
   }
+
+  // Project hero car center into screen UV so optical Bokeh DoF ALWAYS keeps the hero car razor-sharp!
+  _focusProj.copy(p.worldPos).addScaledVector(s.up, 0.58).project(camera);
+  opticsPass.uniforms.uBokehFocusUv.value.set(
+    THREE.MathUtils.clamp(_focusProj.x * 0.5 + 0.5, 0.15, 0.85),
+    THREE.MathUtils.clamp(_focusProj.y * 0.5 + 0.5, 0.15, 0.85)
+  );
 
   // Subtle outer-edge raindrop lens beads (crisp & light in chase/attract, richer in Hood cam, clear inside Tunnel!)
   const targetRainLens = p.inTunnel ? 0.0 : (cameraMode === 1 ? 0.24 : 0.07);
@@ -1114,9 +1409,10 @@ function updateHud(state) {
   drawMinimap(state);
 }
 
-// Initialize badge
+// Initialize badge & editorial dock
 syncUnderglowBadge(race.player.visual.getUnderglowData().preset);
 syncAudioButtons();
+syncDirectorDock();
 
 // --- Resize Handler ---
 function handleResize() {
@@ -1133,6 +1429,10 @@ function handleResize() {
   bloomPass.setSize(Math.floor(w * 0.5), Math.floor(h * 0.5));
   opticsPass.uniforms.uAspect.value = w / h;
   clarityPass.uniforms.uResolution.value.set(Math.floor(w * currentDpr), Math.floor(h * currentDpr));
+
+  const rw = Math.max(256, Math.floor(w * currentDpr * 0.5));
+  const rh = Math.max(256, Math.floor(h * currentDpr * 0.5));
+  reflectRT.setSize(rw, rh);
 }
 window.addEventListener('resize', handleResize);
 
@@ -1157,21 +1457,32 @@ function animate(now) {
   // Update Wet Asphalt Shader (underglow pools, dual headlights, taillight puddle reflections, grounded contact AO, rain ripples)
   road.update(elapsed, state.nitroActive, state.underglows, state.headlight, state.taillights, state.carContacts);
 
-  // Update Midnight Cityscape (sky dome clouds, blinking tower beacons, monorail, GPU rain streaks)
-  city.update(elapsed, camera.position, state.player.worldVel, state.player.inTunnel);
+  // Update Midnight Cityscape (storm sky clouds, parallax interior towers, neon kanban, smooth tunnelBlend rain cutoff!)
+  const tunnelBlendVal = state.player.tunnelBlend ?? (state.player.inTunnel ? 1.0 : 0.0);
+  city.update(elapsed, camera.position, state.player.worldVel, tunnelBlendVal);
 
-  // Update Eye-Adaptation, ACES Filmic Optics & Clamped Unsharp Clarity Pass
-  eyeAdaptPass.material.uniforms.uTunnelBlend.value = state.player.tunnelBlend ?? (state.player.inTunnel ? 1.0 : 0.0);
+  // Real-time planar mirror reflection pass mirroring cars, taillights, kanban & skyline into wet asphalt puddles!
+  renderPlanarReflection(state.player.worldPos.y + 0.02);
+
+  // Update Eye-Adaptation, Bokeh DoF, ACES Filmic Optics & Clamped Unsharp Clarity Pass
+  if (state.mode === 'racing') {
+    bokehSmooth = THREE.MathUtils.lerp(bokehSmooth, 0.0, 1 - Math.exp(-dt * 8.0));
+  }
+  eyeAdaptPass.material.uniforms.uTunnelBlend.value = tunnelBlendVal;
   opticsPass.uniforms.tExposure.value = eyeAdaptPass.texture;
   opticsPass.uniforms.uTime.value = elapsed;
   opticsPass.uniforms.uNitroBoost.value = state.nitroActive;
   opticsPass.uniforms.uRainLens.value = debugCameraOverride === 'none' ? lensRainSmooth : 0.0;
   opticsPass.uniforms.uSpeedNorm.value = THREE.MathUtils.clamp(state.speedMph / 200, 0, 1);
+  opticsPass.uniforms.uBokehStrength.value = bokehSmooth;
   clarityPass.uniforms.uTime.value = elapsed;
 
   updateHud(state);
 
   composer.render(dt);
+  wireframeSweep.update(dt, elapsed);
+  wireframeSweep.render();
+  if (btnWireSweep) btnWireSweep.classList.toggle('is-active', wireframeSweep.active);
 }
 
 // Lightweight read-only telemetry / inspection hook (non-intrusive)
@@ -1207,14 +1518,26 @@ window.__redlineDebug = {
     sharpness: clarityPass.uniforms.uSharpness.value,
   }),
   startRace: () => launchNewRace(),
+  setView: (idx = 0) => {
+    autoTourActive = false;
+    directorViewIdx = ((idx % DIRECTOR_VIEWS.length) + DIRECTOR_VIEWS.length) % DIRECTOR_VIEWS.length;
+    camInit = false;
+    syncDirectorDock();
+  },
+  toggleAutoTour: () => toggleAutoTour(),
+  setAtmosphere: (idx = 0) => {
+    city.setAtmosphere(idx, road.asphaltMat);
+    syncDirectorDock();
+  },
+  toggleWireframe: () => triggerWireSweep(),
   setCameraOverride: (mode = 'none') => {
     debugCameraOverride = mode;
     camInit = false;
   },
   jumpToZone: (uFrac) => {
     const d = road.track.wrapDist(uFrac * road.track.totalLength);
-    const offsets = [0, 18, 34, 52];
-    const lanes = [-2.2, 3.0, -3.4, 2.4];
+    const offsets = [0, 32, 68, 108];
+    const lanes = [-2.2, 3.6, -4.0, 3.2];
     race.racers.forEach((r, idx) => {
       r.dist = road.track.wrapDist(d + offsets[idx]);
       r.lateral = lanes[idx];

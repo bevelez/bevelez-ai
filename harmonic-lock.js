@@ -9,20 +9,24 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { createHarmonicWorld } from './harmonic-lock/world.js';
 import { createHarmonicCombat } from './harmonic-lock/combat.js';
 import { createHarmonicAudio } from './harmonic-lock/audio.js';
 import { createOctetShockwaveShader, createAfterlightClarityShader } from './harmonic-lock/sdf-horizon.js';
-import { loadTextureQueued, getNetProgress, subscribeNetProgress } from './engine/afterlight/net-queue.js';
+import { loadTextureQueued, loadGLBQueued, getNetProgress, subscribeNetProgress } from './engine/afterlight/net-queue.js';
 import { createGracefulLoader } from './engine/afterlight/loader-ui.js';
+import { createAfterlightPost } from './engine/afterlight/afterlight-post.js';
+import { createWireframeSweep } from './engine/afterlight/wireframe-sweep.js';
 
 const loader = createGracefulLoader({
   title: 'Harmonic Lock',
   subtitle: '124 BPM Synesthetic Rail-Shooter',
-  accent: '#00f0ff',
+  accent: '#f2cb7c',
   bg: '#03050c',
-  bgMid: '#0b142c',
-  maxWaitMs: 6500,
+  bgMid: '#0b101e',
+  minShowMs: 120,
+  maxWaitMs: 2800,
 });
 
 function finishLoaderWhenAssetsReady() {
@@ -45,7 +49,7 @@ function finishLoaderWhenAssetsReady() {
         if (cur.total === 0 || (cur.completed >= cur.total && cur.active === 0 && cur.pending === 0)) {
           finish();
         }
-      }, 140);
+      }, 45);
     } else if (settleTimer) {
       clearTimeout(settleTimer);
       settleTimer = null;
@@ -233,10 +237,16 @@ const ui = {
   mobileDodgeKnob: byId('mobile-dodge-knob'),
   btnMobileLock: byId('btn-mobile-lock'),
 
-  // Title Overlay & Synchronization Report Modal
+  // Title Showcase Dock, Controls & Synchronization Report Modal
   titleOverlay: byId('title-overlay'),
   titleHeading: byId('title-heading'),
   btnInitiate: byId('btn-initiate'),
+  btnShowcaseTour: byId('btn-showcase-tour'),
+  btnShowcaseAtmo: byId('btn-showcase-atmo'),
+  btnShowcaseWire: byId('btn-showcase-wire'),
+  btnShowcaseHide: byId('btn-showcase-hide'),
+  btnHudWire: byId('btn-hud-wire'),
+  btnRestoreUi: byId('btn-restore-ui'),
   linkTitleArchive: byId('link-title-archive'),
 
   reportModal: byId('report-modal'),
@@ -317,6 +327,8 @@ camera.position.set(0, 1.8, 14.5);
 
 let renderer = null;
 let composer = null;
+let afterlightPost = null;
+let wireSweep = null;
 let renderPass = null;
 let bloomPass = null;
 let shockwavePass = null;
@@ -351,48 +363,89 @@ try {
 
 try {
   if (renderer && typeof renderer.render === 'function' && renderer.capabilities) {
-    if (typeof THREE.WebGLRenderTarget === 'function' && THREE.HalfFloatType !== undefined) {
-      const rt = new THREE.WebGLRenderTarget(
-        Math.max(1, Math.floor(initVp.w * initDpr)),
-        Math.max(1, Math.floor(initVp.h * initDpr)),
-        {
-          samples: isCoarsePointer ? 0 : 4,
-          type: THREE.HalfFloatType
-        }
-      );
-      composer = new EffectComposer(renderer, rt);
-    } else {
-      composer = new EffectComposer(renderer);
-    }
-    composer.setPixelRatio?.(initDpr);
-    composer.setSize?.(initVp.w, initVp.h);
+    // Primary Cinema HDR Pipeline: RGBA16F + 4x MSAA + airtight NaN/Inf firewall + AgX + Macro Bokeh DoF
+    afterlightPost = createAfterlightPost(renderer, scene, camera, {
+      exposureEV: 0.16,
+      bloomStrength: 0.22,
+      bloomThreshold: 1.02,
+      bloomKnee: 0.44,
+      lensDirtStrength: 0.14,
+      splitToneStrength: 0.24,
+      toneMapping: 'agx-punchy',
+      sharpness: isCoarsePointer ? 0.44 : 0.74,
+      grainStrength: 0.011,
+      vignetteStrength: 0.20,
+      chromaticAberration: 0.0005,
+      msaaSamples: isCoarsePointer ? 2 : 4,
+      dofEnabled: false,
+      dofSamples: isCoarsePointer ? 12 : 24,
+      dofMaxCoC: 6.8,
+      dofBokehHighlight: 1.55,
+      focusDist: 9.5,
+      focalLengthMm: 46,
+      aperture: 3.4
+    });
 
-    renderPass = new RenderPass(scene, camera);
-    composer.addPass(renderPass);
+    wireSweep = createWireframeSweep(renderer, scene, camera, {
+      accentHex: 0x7beeff,
+      secondaryHex: 0xf2cb7c,
+      backdropHex: 0x050914,
+      maxDist: 170.0
+    });
 
-    // Restrained selective HDR bloom: jewel-like clarity with zero low-res haze
-    bloomPass = new UnrealBloomPass(new THREE.Vector2(initVp.w, initVp.h), 0.19, 0.26, 1.06);
-    composer.addPass(bloomPass);
-
+    // Keep shockwavePass uniforms reference cleanly initialized for QA compatibility
     shockwavePass = new ShaderPass(createOctetShockwaveShader(THREE));
     shockwavePass.uniforms.uResolution.value.set(initVp.w * initDpr, initVp.h * initDpr);
-    composer.addPass(shockwavePass);
-
-    outputPass = new OutputPass();
-    composer.addPass(outputPass);
-
-    clarityPass = new ShaderPass(createAfterlightClarityShader(THREE));
-    clarityPass.uniforms.uResolution.value.set(initVp.w * initDpr, initVp.h * initDpr);
-    composer.addPass(clarityPass);
   }
 } catch (_) {
-  composer = null;
+  afterlightPost = null;
+}
+
+if (!afterlightPost) {
+  try {
+    if (renderer && typeof renderer.render === 'function' && renderer.capabilities) {
+      if (typeof THREE.WebGLRenderTarget === 'function' && THREE.HalfFloatType !== undefined) {
+        const rt = new THREE.WebGLRenderTarget(
+          Math.max(1, Math.floor(initVp.w * initDpr)),
+          Math.max(1, Math.floor(initVp.h * initDpr)),
+          {
+            samples: isCoarsePointer ? 0 : 4,
+            type: THREE.HalfFloatType
+          }
+        );
+        composer = new EffectComposer(renderer, rt);
+      } else {
+        composer = new EffectComposer(renderer);
+      }
+      composer.setPixelRatio?.(initDpr);
+      composer.setSize?.(initVp.w, initVp.h);
+
+      renderPass = new RenderPass(scene, camera);
+      composer.addPass(renderPass);
+
+      bloomPass = new UnrealBloomPass(new THREE.Vector2(initVp.w, initVp.h), 0.19, 0.26, 1.06);
+      composer.addPass(bloomPass);
+
+      shockwavePass = new ShaderPass(createOctetShockwaveShader(THREE));
+      shockwavePass.uniforms.uResolution.value.set(initVp.w * initDpr, initVp.h * initDpr);
+      composer.addPass(shockwavePass);
+
+      outputPass = new OutputPass();
+      composer.addPass(outputPass);
+
+      clarityPass = new ShaderPass(createAfterlightClarityShader(THREE));
+      clarityPass.uniforms.uResolution.value.set(initVp.w * initDpr, initVp.h * initDpr);
+      composer.addPass(clarityPass);
+    }
+  } catch (_) {
+    composer = null;
+  }
 }
 
 // ---------------------------------------------------------------------------
 // 3. SUBSYSTEM INSTANTIATION (WORLD + COMBAT + 124 BPM WEB AUDIO)
 // ---------------------------------------------------------------------------
-const world = createHarmonicWorld({ THREE, scene, renderer, loadTextureQueued });
+const world = createHarmonicWorld({ THREE, scene, renderer, loadTextureQueued, loadGLBQueued, GLTFLoader });
 const combat = createHarmonicCombat();
 const audio = createHarmonicAudio();
 
@@ -408,6 +461,80 @@ let lastLayerArea = -1;
 let lastLayerStage = -1;
 let lastProjections = [];
 let lastLockedBracketCount = 0;
+
+// Showcase Auto-Tour, Atmosphere Presets & Hide-UI State
+const ATMOSPHERE_LIST = [
+  { key: 'gilded', label: 'Gilded Vitrine', accentHex: 0x7beeff, secondaryHex: 0xf2cb7c, exposureEV: 0.18, warmth: 0.10, sat: 1.06 },
+  { key: 'phosphor', label: 'Phosphor Cyan', accentHex: 0x00f0ff, secondaryHex: 0x70a8ff, exposureEV: 0.14, warmth: -0.06, sat: 1.08 },
+  { key: 'fourier', label: 'Fourier Gold', accentHex: 0xffd166, secondaryHex: 0xff5a96, exposureEV: 0.20, warmth: 0.14, sat: 1.08 },
+  { key: 'singularity', label: 'Singularity', accentHex: 0xff3b74, secondaryHex: 0xf4cf84, exposureEV: 0.15, warmth: 0.04, sat: 1.10 }
+];
+let atmosphereIdx = 0;
+let autoTourEnabled = true;
+let showcaseStopIdx = 0;
+let showcaseStopTimer = 0;
+let uiHidden = false;
+let lastShockwaveEnergy = 0;
+
+const SHOWCASE_STOPS = [
+  // 0: Hero 3/4 Vitrine Flythrough (sculpted Form III craft + illuminated Blender Horological Orrery gleaming ahead!)
+  { name: 'Vitrine Flythrough', distOff: -7.5, rx: 3.35, ry: 1.45, lookDist: 12.0, lx: -0.25, ly: 0.35, fov: 48, dof: true, aperture: 4.0, focalMm: 46, orbitAmpX: 0.95, orbitAmpY: 0.36, focusOrrery: false },
+  // 1: Macro 3/4 Interceptor Close-Up (beveled obsidian lacquer, brass filigree, multi-stage turbines + silky f/2.8 Bokeh DoF!)
+  { name: 'Macro Interceptor', distOff: -3.55, rx: 2.35, ry: 0.88, lookDist: 0.45, lx: 0.0, ly: 0.08, fov: 40, dof: true, aperture: 2.8, focalMm: 60, orbitAmpX: 0.45, orbitAmpY: 0.18, focusOrrery: false },
+  // 2: Blender Horological Orrery Centerpiece Macro (14.5K-tri interlocking brass & crystal resonator sculpture + f/2.8 Bokeh!)
+  { name: 'Horological Orrery', distOff: 4.8, rx: -2.2, ry: 1.25, lookDist: 15.5, lx: 0.0, ly: 0.85, fov: 48, dof: true, aperture: 2.8, focalMm: 50, orbitAmpX: 0.55, orbitAmpY: 0.22, focusOrrery: true },
+  // 3: Low-Angle Thruster Plume & Volumetric Shafts
+  { name: 'Thruster & Shafts', distOff: -6.1, rx: -2.9, ry: -0.76, lookDist: 15.0, lx: 0.16, ly: 0.45, fov: 50, dof: true, aperture: 3.4, focalMm: 48, orbitAmpX: 0.78, orbitAmpY: 0.26, focusOrrery: false }
+];
+
+function applyAtmosphereByIndex(idx) {
+  atmosphereIdx = ((idx % ATMOSPHERE_LIST.length) + ATMOSPHERE_LIST.length) % ATMOSPHERE_LIST.length;
+  const spec = ATMOSPHERE_LIST[atmosphereIdx];
+  world.setAtmospherePreset?.(spec.key);
+  wireSweep?.setPalette?.(spec.accentHex, spec.secondaryHex, 0x050914);
+  if (afterlightPost) {
+    afterlightPost.setOptions({
+      exposureEV: spec.exposureEV,
+      gradeWarmth: spec.warmth,
+      gradeSaturation: spec.sat
+    });
+  }
+  if (ui.btnShowcaseAtmo) {
+    ui.btnShowcaseAtmo.textContent = spec.label;
+  }
+  return spec;
+}
+
+function setShowcaseStop(idx, snap = false) {
+  showcaseStopIdx = ((Math.round(finiteOr(idx, 0)) % SHOWCASE_STOPS.length) + SHOWCASE_STOPS.length) % SHOWCASE_STOPS.length;
+  showcaseStopTimer = 0;
+  if (snap) {
+    showcaseCamInitialized = false;
+  }
+  return SHOWCASE_STOPS[showcaseStopIdx];
+}
+
+function toggleAutoTour(forceVal = null) {
+  autoTourEnabled = typeof forceVal === 'boolean' ? forceVal : !autoTourEnabled;
+  if (ui.btnShowcaseTour?.dataset) {
+    ui.btnShowcaseTour.dataset.active = String(autoTourEnabled);
+  }
+  return autoTourEnabled;
+}
+
+function toggleHideUi(forceVal = null) {
+  uiHidden = typeof forceVal === 'boolean' ? forceVal : !uiHidden;
+  doc?.body?.classList?.toggle?.('ui-hidden', uiHidden);
+  return uiHidden;
+}
+
+function triggerWireSweep() {
+  wireSweep?.triggerSweep?.();
+}
+
+function setWireProgress(p) {
+  return wireSweep ? wireSweep.setProgress(p) : 0;
+}
 
 const camRig = {
   offsetX: 0,
@@ -480,6 +607,7 @@ function updateShockwavePostPass(safeDt, state, beatPhase) {
   const waveUniforms = [u.uWave0, u.uWave1, u.uWave2];
   const colUniforms = [u.uWaveCol0, u.uWaveCol1, u.uWaveCol2];
 
+  let peakWave = 0;
   for (let i = 0; i < shockwaveSlots.length; i++) {
     const slot = shockwaveSlots[i];
     if (!slot.active) {
@@ -495,9 +623,11 @@ function updateShockwavePostPass(safeDt, state, beatPhase) {
     const p = clamp(slot.age / slot.dur, 0, 1);
     const radius = 0.03 + slot.maxRadius * (1.0 - Math.pow(1.0 - p, 2.2));
     const fade = Math.pow(1.0 - p, 1.65) * slot.peakStrength;
+    peakWave = Math.max(peakWave, fade);
     waveUniforms[i].value.set(slot.u, slot.v, radius, fade);
     colUniforms[i].value.setHex(slot.colorHex);
   }
+  lastShockwaveEnergy = peakWave;
 }
 
 // Input state (Mouse / Touch Paint-Lock + Keyboard Dodge / Lock / Roll / Overdrive)
@@ -921,13 +1051,114 @@ combat.onEvent = (ev) => {
 };
 
 // ---------------------------------------------------------------------------
-// 6. CHASE CAMERA RIG (SPLINE FOLLOW, DODGE ROLL BANK & 62°->76° FOV SURGE)
+// 6. CHASE CAMERA RIG & LIVE ZERO-BLUR SHOWCASE AUTO-TOUR DIRECTOR CAM
 // ---------------------------------------------------------------------------
+// Corridor-relative interpolation state (zero lag while coasting at 34 m/s down the horological tunnel!)
+const showcaseRelRig = {
+  distOff: SHOWCASE_STOPS[0].distOff,
+  rx: SHOWCASE_STOPS[0].rx,
+  ry: SHOWCASE_STOPS[0].ry,
+  lookDist: SHOWCASE_STOPS[0].lookDist,
+  lx: SHOWCASE_STOPS[0].lx,
+  ly: SHOWCASE_STOPS[0].ly
+};
+let showcaseCamInitialized = false;
+
 function updateCameraRig(state, dt, snap = false) {
   const safeDt = clamp(finiteOr(dt, 1 / 60), 0.0005, 0.1);
   const corridorDist = finiteOr(state?.corridorDist, 0);
   const player = state?.player || {};
   const reticle = state?.reticle || { x: 0, y: 0 };
+
+  // In Title phase: crystal-clear live 3D showcase orbit / Auto tour tracked strictly in corridor coordinates!
+  if (state?.phase === 'title') {
+    if (autoTourEnabled) {
+      showcaseStopTimer += safeDt;
+      if (showcaseStopTimer >= 7.5) {
+        showcaseStopTimer = 0;
+        showcaseStopIdx = (showcaseStopIdx + 1) % SHOWCASE_STOPS.length;
+      }
+    }
+    const stop = SHOWCASE_STOPS[showcaseStopIdx] || SHOWCASE_STOPS[0];
+    const vp = getViewportSize();
+    const aspect = vp.w / Math.max(1, vp.h);
+    const isPortrait = aspect < 0.78;
+
+    const orbitX = Math.sin(totalElapsed * 0.42) * stop.orbitAmpX;
+    const orbitY = Math.cos(totalElapsed * 0.34) * stop.orbitAmpY;
+
+    // On narrow portrait Mobile (390px) & Fold-8 (344px), pull back cleanly & widen FOV so BOTH swept wingtips,
+    // all 4 crystal pods, the full brass astrolabe crown & the Orrery frame with generous clearance!
+    const narrowFactor = aspect < 0.46 ? 1.84 : (isPortrait ? 1.62 : 1.0);
+    const targetDistOff = isPortrait ? stop.distOff * narrowFactor : stop.distOff;
+    const targetRx = isPortrait ? (stop.rx * 0.05 + orbitX * 0.08) : (stop.rx + orbitX);
+    const targetRy = isPortrait ? (stop.ry * 0.88 + orbitY * 0.16) : (stop.ry + orbitY);
+    const targetFov = isPortrait ? (stop.fov + (aspect < 0.46 ? 17.5 : 14.5)) : stop.fov;
+
+    if (snap || !showcaseCamInitialized) {
+      showcaseRelRig.distOff = targetDistOff;
+      showcaseRelRig.rx = targetRx;
+      showcaseRelRig.ry = targetRy;
+      showcaseRelRig.lookDist = stop.lookDist;
+      showcaseRelRig.lx = isPortrait ? 0.0 : stop.lx;
+      showcaseRelRig.ly = stop.ly;
+      camRig.fov = targetFov;
+      showcaseCamInitialized = true;
+    } else {
+      const smooth = 1 - Math.exp(-4.2 * safeDt);
+      showcaseRelRig.distOff = lerp(showcaseRelRig.distOff, targetDistOff, smooth);
+      showcaseRelRig.rx = lerp(showcaseRelRig.rx, targetRx, smooth);
+      showcaseRelRig.ry = lerp(showcaseRelRig.ry, targetRy, smooth);
+      showcaseRelRig.lookDist = lerp(showcaseRelRig.lookDist, stop.lookDist, smooth);
+      showcaseRelRig.lx = lerp(showcaseRelRig.lx, isPortrait ? 0.0 : stop.lx, smooth);
+      showcaseRelRig.ly = lerp(showcaseRelRig.ly, stop.ly, smooth);
+      camRig.fov = lerp(camRig.fov, targetFov, smooth);
+    }
+
+    const camS = world.sampleCorridor(corridorDist + showcaseRelRig.distOff);
+    const lookS = world.sampleCorridor(corridorDist + showcaseRelRig.lookDist);
+
+    tmpCamPos.set(
+      finiteOr(camS.point.x + camS.right.x * showcaseRelRig.rx + camS.up.x * showcaseRelRig.ry, 0),
+      finiteOr(camS.point.y + camS.right.y * showcaseRelRig.rx + camS.up.y * showcaseRelRig.ry, 1.8),
+      finiteOr(camS.point.z + camS.right.z * showcaseRelRig.rx + camS.up.z * showcaseRelRig.ry, 10.0)
+    );
+    tmpLookAhead.set(
+      finiteOr(lookS.point.x + lookS.right.x * showcaseRelRig.lx + lookS.up.x * showcaseRelRig.ly, 0),
+      finiteOr(lookS.point.y + lookS.right.y * showcaseRelRig.lx + lookS.up.y * showcaseRelRig.ly, 0.2),
+      finiteOr(lookS.point.z + lookS.right.z * showcaseRelRig.lx + lookS.up.z * showcaseRelRig.ly, -6.0)
+    );
+
+    camera.position.copy(tmpCamPos);
+    camera.up?.set?.(camS.up.x, camS.up.y, camS.up.z);
+    camera.lookAt?.(tmpLookAhead);
+    if (Math.abs(finiteOr(camera.fov, 50) - camRig.fov) > 0.01) {
+      camera.fov = camRig.fov;
+      camera.updateProjectionMatrix?.();
+    }
+    camera.updateMatrixWorld?.(true);
+
+    // Subject-tracked Macro Bokeh DoF during Showcase / Auto tour stops!
+    if (afterlightPost) {
+      const orreryPos = stop.focusOrrery ? world.getShowcaseOrreryWorldPos?.() : null;
+      const anchor = world.getPlayerWorldAnchor?.();
+      const targetPos = orreryPos || anchor?.pos || tmpLookAhead;
+      const focusD = targetPos ? Math.max(2.2, camera.position.distanceTo(targetPos)) : 8.5;
+      afterlightPost.setOptions({
+        dofEnabled: Boolean(stop.dof && !isCoarsePointer),
+        aperture: stop.aperture,
+        focalLengthMm: stop.focalMm
+      });
+      afterlightPost.setFocusTarget(focusD, safeDt, 10.0);
+    }
+    return;
+  }
+
+  showcaseCamInitialized = false;
+  if (afterlightPost && afterlightPost.params.dofEnabled) {
+    // Razor-sharp focus during active 124 BPM combat!
+    afterlightPost.setOptions({ dofEnabled: false });
+  }
 
   const targetOffsetX = finiteOr(player.x, 0) * 0.52;
   const targetOffsetY = finiteOr(player.y, 0) * 0.52 + 1.8;
@@ -1048,12 +1279,21 @@ function updateBloomAndSpectrum(state, beatPhase) {
   const isOverdrive = finiteOr(state?.overdriveTimer, 0) > 0;
   const isTransition = finiteOr(state?.areaTransitionTimer, 0) > 0;
 
+  const spec = ATMOSPHERE_LIST[atmosphereIdx] || ATMOSPHERE_LIST[0];
+  const bloomTarget = clamp(
+    0.20 + 0.05 * beatPulse + (isOverdrive ? 0.07 : 0) + (isTransition ? 0.04 : 0) + lastShockwaveEnergy * 0.06,
+    0.16,
+    0.34
+  );
+  if (afterlightPost) {
+    afterlightPost.setOptions({
+      bloomStrength: bloomTarget,
+      exposureEV: spec.exposureEV + 0.05 * beatPulse + (isOverdrive ? 0.10 : 0) + lastShockwaveEnergy * 0.08,
+      chromaticAberration: clamp(0.0005 + 0.0012 * beatPulse + (isOverdrive ? 0.0035 : 0) + lastShockwaveEnergy * 0.004, 0.0004, 0.008)
+    });
+  }
   if (bloomPass) {
-    bloomPass.strength = clamp(
-      0.18 + 0.06 * beatPulse + (isOverdrive ? 0.08 : 0) + (isTransition ? 0.04 : 0),
-      0.16,
-      0.30
-    );
+    bloomPass.strength = bloomTarget;
   }
   if (renderer && 'toneMappingExposure' in renderer) {
     renderer.toneMappingExposure = clamp(
@@ -1536,6 +1776,9 @@ function syncHudFromState(state) {
   // Title & Victory / Signal Lost Synchronization Report Modals
   if (state.phase !== lastPhaseRendered) {
     lastPhaseRendered = state.phase;
+    if (doc?.body?.dataset) {
+      doc.body.dataset.phase = state.phase;
+    }
 
     if (ui.titleOverlay?.dataset) {
       ui.titleOverlay.dataset.hidden = String(state.phase !== 'title');
@@ -1659,16 +1902,22 @@ function toggleAudioMute() {
 // ---------------------------------------------------------------------------
 // 10. RUN LIFECYCLE, STEP LOOP & PUBLIC QA API (window.HarmonicLock)
 // ---------------------------------------------------------------------------
-function renderSceneFrame() {
-  if (composer && typeof composer.render === 'function') {
+function renderSceneFrame(dt = 1 / 60) {
+  if (afterlightPost && typeof afterlightPost.render === 'function') {
+    afterlightPost.render(dt, scene, camera);
+  } else if (composer && typeof composer.render === 'function') {
     try {
       composer.render();
-      return;
     } catch (_) {
       composer = null;
+      renderer?.render?.(scene, camera);
     }
+  } else {
+    renderer?.render?.(scene, camera);
   }
-  renderer?.render?.(scene, camera);
+  if (wireSweep && wireSweep.active) {
+    wireSweep.render();
+  }
 }
 
 function resetDodgeTouch() {
@@ -1697,6 +1946,7 @@ function startRun() {
   const st = combat.getState();
 
   lastPhaseRendered = 'playing';
+  if (doc?.body?.dataset) doc.body.dataset.phase = 'playing';
   if (ui.titleOverlay?.dataset) ui.titleOverlay.dataset.hidden = 'true';
   if (ui.reportModal?.dataset) ui.reportModal.dataset.hidden = 'true';
 
@@ -1736,6 +1986,7 @@ function resetRun(options = {}) {
   if (options && options.toTitle === true) {
     const st = combat.getState();
     lastPhaseRendered = 'title';
+    if (doc?.body?.dataset) doc.body.dataset.phase = 'title';
     if (ui.titleOverlay?.dataset) ui.titleOverlay.dataset.hidden = 'false';
     if (ui.reportModal?.dataset) ui.reportModal.dataset.hidden = 'true';
 
@@ -1774,6 +2025,7 @@ function jumpToArea(areaIndex) {
   const st = combat.getState();
 
   lastPhaseRendered = 'playing';
+  if (doc?.body?.dataset) doc.body.dataset.phase = 'playing';
   if (ui.titleOverlay?.dataset) ui.titleOverlay.dataset.hidden = 'true';
   if (ui.reportModal?.dataset) ui.reportModal.dataset.hidden = 'true';
 
@@ -1842,8 +2094,9 @@ function step(dt = 1 / 60, externalInput = null) {
   renderReticleAndLockBrackets(st, lastProjections, vp, beatPhase);
   updateBloomAndSpectrum(st, beatPhase);
   updateShockwavePostPass(safeDt, st, beatPhase);
+  wireSweep?.update?.(safeDt, totalElapsed);
   syncHudFromState(st);
-  renderSceneFrame();
+  renderSceneFrame(safeDt);
 
   return events;
 }
@@ -1865,6 +2118,41 @@ function bindControls() {
   ui.btnInitiate?.addEventListener?.('click', (ev) => {
     ev?.stopPropagation?.();
     startRun();
+  });
+
+  ui.btnShowcaseTour?.addEventListener?.('click', (ev) => {
+    ev?.stopPropagation?.();
+    if (!autoTourEnabled) {
+      toggleAutoTour(true);
+    } else {
+      setShowcaseStop(showcaseStopIdx + 1);
+    }
+  });
+
+  ui.btnShowcaseAtmo?.addEventListener?.('click', (ev) => {
+    ev?.stopPropagation?.();
+    applyAtmosphereByIndex(atmosphereIdx + 1);
+  });
+
+  ui.btnShowcaseWire?.addEventListener?.('click', (ev) => {
+    ev?.stopPropagation?.();
+    triggerWireSweep();
+  });
+
+  ui.btnHudWire?.addEventListener?.('pointerdown', (ev) => ev?.stopPropagation?.());
+  ui.btnHudWire?.addEventListener?.('click', (ev) => {
+    ev?.stopPropagation?.();
+    triggerWireSweep();
+  });
+
+  ui.btnShowcaseHide?.addEventListener?.('click', (ev) => {
+    ev?.stopPropagation?.();
+    toggleHideUi();
+  });
+
+  ui.btnRestoreUi?.addEventListener?.('click', (ev) => {
+    ev?.stopPropagation?.();
+    toggleHideUi(false);
   });
 
   ui.btnResync?.addEventListener?.('click', (ev) => {
@@ -2041,6 +2329,24 @@ function bindControls() {
       return;
     }
 
+    if (code === 'KeyH' && !ev.repeat) {
+      ev.preventDefault?.();
+      toggleHideUi();
+      return;
+    }
+
+    if (code === 'KeyW' && ev.shiftKey && !ev.repeat) {
+      ev.preventDefault?.();
+      triggerWireSweep();
+      return;
+    }
+
+    if (phase === 'title' && code === 'KeyT' && !ev.repeat) {
+      ev.preventDefault?.();
+      toggleAutoTour();
+      return;
+    }
+
     if (phase === 'title' && (code === 'Enter' || code === 'Space') && !ev.repeat) {
       ev.preventDefault?.();
       startRun();
@@ -2102,6 +2408,7 @@ function bindControls() {
     camera.updateProjectionMatrix?.();
     renderer?.setPixelRatio?.(dpr);
     renderer?.setSize?.(vp.w, vp.h);
+    afterlightPost?.setSize?.(vp.w, vp.h);
     composer?.setPixelRatio?.(dpr);
     composer?.setSize?.(vp.w, vp.h);
     bloomPass?.setSize?.(vp.w, vp.h);
@@ -2122,7 +2429,9 @@ initSvgReticlePools();
 bindControls();
 
 const bootState = combat.getState();
+if (doc?.body?.dataset) doc.body.dataset.phase = bootState.phase || 'title';
 world.setArea(0);
+applyAtmosphereByIndex(0);
 applyAreaThemeCss(0);
 syncAudioLayers(0, 1, true);
 updateCameraRig(bootState, 1 / 60, true);
@@ -2158,11 +2467,27 @@ const publicApi = {
   step,
   getState,
   triggerShockwave,
+  setAtmosphere: (keyOrIdx) => {
+    if (typeof keyOrIdx === 'number') return applyAtmosphereByIndex(keyOrIdx);
+    const idx = ATMOSPHERE_LIST.findIndex((a) => a.key === keyOrIdx);
+    return applyAtmosphereByIndex(idx >= 0 ? idx : 0);
+  },
+  setShowcaseStop,
+  toggleAutoTour,
+  toggleHideUi,
+  triggerWireSweep,
+  setWireProgress,
   combat,
   world,
   audio,
   scene,
   camera,
+  get afterlightPost() {
+    return afterlightPost;
+  },
+  get wireSweep() {
+    return wireSweep;
+  },
   get shockwavePass() {
     return shockwavePass;
   }

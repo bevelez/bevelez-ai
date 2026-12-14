@@ -841,7 +841,9 @@ function createConservatoryCandleProps(brassMat, lacquerMat, sharedTimeUniform) 
 // ============================================================================
 // 8. FULL CONSERVATORY ASSEMBLER + ASYNC TEXTURE & C++ GI LOADER
 // ============================================================================
-export function buildConservatoryEnvironment(renderer, sharedUniforms, pianoMaterials) {
+export function buildConservatoryEnvironment(renderer, sharedUniforms, pianoMaterials, options = {}) {
+  const skipLegacyTextures = Boolean(options.skipLegacyTextures);
+  const skipLegacyShafts = Boolean(options.skipLegacyShafts);
   const rootGroup = new THREE.Group();
   rootGroup.name = 'moonlit_conservatory_root';
 
@@ -1031,6 +1033,7 @@ export function buildConservatoryEnvironment(renderer, sharedUniforms, pianoMate
 
   // Mullion-sliced Volumetric Moonlight Shafts pouring through the conservatory arches
   const shafts = createConservatoryMoonShafts(sharedUniforms.uTime, sharedUniforms.uResonance);
+  if (skipLegacyShafts) shafts.group.visible = false;
   rootGroup.add(shafts.group);
 
   // Antique Brass Music-Desk Candle Sconces, Sheet Music & Back-Right Corner Candelabra
@@ -1074,8 +1077,10 @@ export function buildConservatoryEnvironment(renderer, sharedUniforms, pianoMate
       }
     );
   };
-  loadNanoTex('conservatory_walnut.jpg',  [parquetMat, wainscotMat]);
-  loadNanoTex('conservatory_plaster.jpg', [plasterMat, pilasterMat, corniceMat, corniceDetailMat]);
+  if (!skipLegacyTextures) {
+    loadNanoTex('conservatory_walnut.jpg',  [parquetMat, wainscotMat]);
+    loadNanoTex('conservatory_plaster.jpg', [plasterMat, pilasterMat, corniceMat, corniceDetailMat]);
+  }
 
   // Asynchronously load baked C++20 3-bounce HDR Moonlight + Candle GI Lightmap & 16x10x16 L1 SH Probes!
   let giBakeHandle = null;

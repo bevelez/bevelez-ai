@@ -1,37 +1,38 @@
 import * as THREE from 'three';
-import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { createGracefulLoader } from './engine/afterlight/loader-ui.js';
 
 const vaultLoader = createGracefulLoader({
   title: 'The Archive',
-  subtitle: '20 Interactive Works · 3D Cassette Deck',
-  light: true,
-  accent: '#0c5d63',
+  subtitle: '28 Curated Works · Obsidian Vitrine Gallery',
+  light: false,
+  accent: '#e6be70',
+  bg: '#07080b',
+  bgMid: '#151720',
   autoTrackNet: false,
   maxWaitMs: 6500
 });
-vaultLoader.setProgress(0.24, 'Pressing 3D cassette shells…');
+vaultLoader.setProgress(0.24, 'Illuminating obsidian vitrines…');
 
 // ============================================================================
 // 1. CURATED CASSETTE ARCHIVE — 2-ACROSS VERTICAL GRID OF 3D TAPES
 //    Categories: 'game' | 'shader-demo' | 'external-link'
-//    To add a new External Neon 4 URL in 10 seconds, duplicate any entry in
+//    To add a new External Gemini 4 URL in 10 seconds, duplicate any entry in
 //    the EXTERNAL DISPATCHES section below with `external: true`.
 // ============================================================================
 const TAPES = [
-  // ── FLAGSHIP C++ MULTI-BOUNCE GI + BLENDER SCULPTED SHOWCASES (NO. 20, 18, 19)
+  // ── FLAGSHIP BAKED MULTI-BOUNCE GI + BLENDER SCULPTED SHOWCASES (NO. 20, 18, 19)
   {
     id: '20',
     category: 'game',
-    creatorTag: 'C++ GI · NEON 4',
+    creatorTag: 'BAKED GI · GEMINI 4',
     giShowcase: true,
-    indexMeta: 'No. 20 — 4K 5-Bounce C++ GI · Blender Sculpted Cathedral',
+    indexMeta: 'No. 20 — Baked Multi-Bounce GI · Blender Sculpted Cathedral',
     title: 'TEMPLE OF TIME',
-    desc: 'Step inside an overgrown Gothic stone sanctuary built with headless Blender sculpted hero models, 4K 5-bounce C++20 path-traced Global Illumination with directional irradiance gradients & vertex contact AO, analytic beveled masonry, stained-glass Triforce sunbeams, and a minimal 35mm Universal Camera.',
+    desc: 'Step inside an overgrown Gothic stone sanctuary built with Blender 4.5 sculpted hero architecture, Baked Multi-Bounce GI · WebGL2 lightmaps with directional irradiance & vertex contact AO, beveled masonry, stained-glass sunbeams, and a 35mm Universal Camera.',
     unlocked: true,
     url: './temple-of-time.html',
     ctaLabel: 'Enter The Temple',
-    stackBadges: ['4K 5-Bounce GI', 'Blender Sculpted', 'Universal Cam', 'WebGL2 PBR'],
+    stackBadges: ['Baked Multi-Bounce GI', 'Blender Sculpted', 'Universal Cam', 'WebGL2 PBR'],
     shellColor: 0x1c3d73,
     shellAttenuation: 0x07122b,
     ribColor: 0x263559,
@@ -43,15 +44,15 @@ const TAPES = [
   {
     id: '18',
     category: 'game',
-    creatorTag: 'C++ GI · NEON 4',
+    creatorTag: 'BAKED GI · GEMINI 4',
     giShowcase: true,
-    indexMeta: 'No. 18 — 4K 5-Bounce C++ GI · Blender Sculpted Kyoto Onsen',
+    indexMeta: 'No. 18 — Baked Multi-Bounce GI · Blender Sculpted Kyoto Onsen',
     title: 'KOMOREBI',
-    desc: 'Walk through a rain-cleared Kyoto cedar bathhouse and vermilion Torii courtyard built with headless Blender sculpted roofs, toro lanterns, and branching Japanese maples, lit by 4K 5-bounce C++20 path-traced GI, 6-face 3D ambient-cube probes, steaming planar-mirror water, and a 35mm Universal Camera.',
+    desc: 'Walk through a rain-cleared Kyoto cedar bathhouse and vermilion Torii courtyard built with Blender 4.5 sculpted roofs, stone lanterns, and branching Japanese maples, lit by Baked Multi-Bounce GI · WebGL2 probes, steaming planar-mirror water, and a 35mm Universal Camera.',
     unlocked: true,
     url: './komorebi.html',
     ctaLabel: 'Walk The Courtyard',
-    stackBadges: ['4K 5-Bounce GI', 'Blender Sculpted', 'Universal Cam', 'WebGL2 PBR'],
+    stackBadges: ['Baked Multi-Bounce GI', 'Blender Sculpted', 'Universal Cam', 'WebGL2 PBR'],
     shellColor: 0x7a2618,
     shellAttenuation: 0x290a05,
     ribColor: 0x4b1810,
@@ -63,15 +64,15 @@ const TAPES = [
   {
     id: '19',
     category: 'game',
-    creatorTag: 'C++ GI · NEON 4',
+    creatorTag: 'BAKED GI · GEMINI 4',
     giShowcase: true,
-    indexMeta: 'No. 19 — 4K 5-Bounce C++ GI · Blender Sculpted Hangar',
+    indexMeta: 'No. 19 — Baked Multi-Bounce GI · Blender Sculpted Hangar',
     title: 'COSMODROME BAY 4',
-    desc: 'Inspect a 48-meter derelict brutalist orbital booster hangar built with headless Blender sculpted 5-engine Buran-Energia rocket hardware, gantry crane, scissor lift, and cryo tanks, lit by 5-bounce C++20 path-traced GI, oily flooded flame-trench planar reflections, and a minimal 35mm Universal Camera.',
+    desc: 'Inspect a 48-meter derelict brutalist orbital booster hangar built with Blender 4.5 sculpted 5-engine Buran-Energia rocket hardware, gantry crane, scissor lift, and cryo tanks, lit by Baked Multi-Bounce GI · WebGL2 lightmaps, flooded flame-trench planar reflections, and a 35mm Universal Camera.',
     unlocked: true,
     url: './cosmodrome.html',
     ctaLabel: 'Inspect Bay 04',
-    stackBadges: ['4K 5-Bounce GI', 'Blender Sculpted', 'Universal Cam', 'WebGL2 PBR'],
+    stackBadges: ['Baked Multi-Bounce GI', 'Blender Sculpted', 'Universal Cam', 'WebGL2 PBR'],
     shellColor: 0x363b45,
     shellAttenuation: 0x101318,
     ribColor: 0x242830,
@@ -219,11 +220,11 @@ const TAPES = [
     artStyle: 'harmonic'
   },
 
-  // ── FLAGSHIP NEON 4 GAMES — BLENDER 4.5 + AFTERLIGHT PBR (NO. 10–17) ──────
+  // ── FLAGSHIP GEMINI 4 GAMES — BLENDER 4.5 + AFTERLIGHT PBR (NO. 10–17) ──────
   {
     id: '10',
     category: 'game',
-    creatorTag: 'NEON 4',
+    creatorTag: 'GEMINI 4',
     indexMeta: 'No. 10 — Open-Ocean Storm Hydrofoil Rescue',
     title: 'BEAUFORT 12: STORMFOIL',
     desc: 'Pilot the SAR-12 search-and-rescue hydrofoil across six-meter lightning-lit Gerstner ocean swells through a rain-lashed wiper cockpit lens. Ride backlit emerald crests, dodge drifting cargo, and winch crimson SOS flare buoys in a Force-12 squall.',
@@ -244,7 +245,7 @@ const TAPES = [
   {
     id: '11',
     category: 'game',
-    creatorTag: 'NEON 4',
+    creatorTag: 'GEMINI 4',
     indexMeta: 'No. 11 — Orbital-to-Canyon Mach-1 Slalom',
     title: 'THERMOSPHERE',
     desc: 'Drop from orbital darkness through incandescent re-entry plasma into golden-hour volumetric cloud rivers and a Mach-1 stratified red-rock canyon slalom. Skim sandstone walls for ground-effect multipliers and snap a Prandtl-Glauert vapor cone.',
@@ -262,7 +263,7 @@ const TAPES = [
   {
     id: '12',
     category: 'game',
-    creatorTag: 'NEON 4',
+    creatorTag: 'GEMINI 4',
     indexMeta: 'No. 12 — Flooded Brutalist FPV Time-Trial',
     title: 'SOLSTICE VAULT',
     desc: 'Pilot an agile FPV micro-drone through a monumental sunlit brutalist concrete sanctum flooded in planar mirror water. Carve real-time downwash ripples beneath golden skylight shafts and projected Voronoi caustics.',
@@ -283,7 +284,7 @@ const TAPES = [
   {
     id: '13',
     category: 'game',
-    creatorTag: 'NEON 4',
+    creatorTag: 'GEMINI 4',
     indexMeta: 'No. 13 — Wet-Viaduct Vehicular Combat',
     title: 'BLACK ASPHALT: WRECKAGE',
     desc: 'Rain-lashed nocturnal brutalist viaduct arena combat where tire hydroplaning, shattering concrete pillars, and flaming wreckage mirror cleanly across black-glass puddles. Drift dry ribs, strip rival armor, and survive the Juggernaut Rig.',
@@ -301,7 +302,7 @@ const TAPES = [
   {
     id: '14',
     category: 'game',
-    creatorTag: 'NEON 4',
+    creatorTag: 'GEMINI 4',
     indexMeta: 'No. 14 — Abyssal SDF Sonar Survival',
     title: 'HADAL',
     desc: 'Pilot a dual-floodlight deep-sea bathyscaphe through zero-polygon organic-monolith SDF megacaverns. Fire expanding cyan-amber sonar contour waves to map twisting gyroid tunnels and recover black-box beacons in the crushing dark.',
@@ -322,7 +323,7 @@ const TAPES = [
   {
     id: '15',
     category: 'game',
-    creatorTag: 'NEON 4',
+    creatorTag: 'GEMINI 4',
     indexMeta: 'No. 15 — Living Volcanic Basalt Crawler',
     title: 'CALDERA 1200',
     desc: 'Drive a heavy 6×6 articulated expedition crawler across living Voronoi basalt plates where 1200°C blackbody magma pulses underneath and fractures beneath your tires. Flash-quench molten fissures with Cryo-Foam to extract seismic cores.',
@@ -343,7 +344,7 @@ const TAPES = [
   {
     id: '16',
     category: 'game',
-    creatorTag: 'NEON 4',
+    creatorTag: 'GEMINI 4',
     frostedShell: true,
     indexMeta: 'No. 16 — Alpenglow Alpine Powder Snowmobile',
     title: 'WHITEPINE: POWDER RUN',
@@ -363,7 +364,7 @@ const TAPES = [
   {
     id: '17',
     category: 'game',
-    creatorTag: 'NEON 4',
+    creatorTag: 'GEMINI 4',
     indexMeta: 'No. 17 — Wet-Neon Midnight Street Circuit',
     title: 'REDLINE UNDERGROUND',
     desc: 'Tear a widebody JDM tuner coupe across a rain-soaked midnight downtown circuit lined with glowing neon chevron turn walls, elevated overpasses, and illuminated tunnels. Chain handbrake hairpins, near-miss traffic passes, and slipstream drafts to fire blue-white N2O bursts and live customizable underglow.',
@@ -380,11 +381,11 @@ const TAPES = [
     artStyle: 'underground'
   },
 
-  // ── NEON 4 LABS — PURE-SHADER INTERACTIVE STUDIES (LAB 01–04) ─────────────
+  // ── GEMINI 4 LABS — PURE-SHADER INTERACTIVE STUDIES (LAB 01–04) ─────────────
   {
     id: 'lab-01',
     category: 'shader-demo',
-    creatorTag: 'NEON 4',
+    creatorTag: 'GEMINI 4',
     prismaticShell: true,
     indexMeta: 'LAB 01 — Pure-Shader Study · Feeds No. 10',
     title: 'GLASS TIDE',
@@ -406,7 +407,7 @@ const TAPES = [
   {
     id: 'lab-02',
     category: 'shader-demo',
-    creatorTag: 'NEON 4',
+    creatorTag: 'GEMINI 4',
     prismaticShell: true,
     indexMeta: 'LAB 02 — Pure-Shader Study · Feeds No. 12',
     title: 'CAUSTIC SANCTUM',
@@ -428,7 +429,7 @@ const TAPES = [
   {
     id: 'lab-03',
     category: 'shader-demo',
-    creatorTag: 'NEON 4',
+    creatorTag: 'GEMINI 4',
     prismaticShell: true,
     indexMeta: 'LAB 03 — Pure-Shader Study · Feeds No. 14',
     title: 'GYROID ABYSS',
@@ -450,7 +451,7 @@ const TAPES = [
   {
     id: 'lab-04',
     category: 'shader-demo',
-    creatorTag: 'NEON 4',
+    creatorTag: 'GEMINI 4',
     prismaticShell: true,
     indexMeta: 'LAB 04 — Pure-Shader Study · Feeds No. 15',
     title: 'MAGMA FRACTURE',
@@ -471,7 +472,7 @@ const TAPES = [
   },
 
   // ── EXTERNAL DISPATCHES & BENCHMARKS (OPEN SAFELY IN NEW TAB) ─────────────
-  // Drop in any future external Neon 4 deployment, AI Studio applet, or shader
+  // Drop in any future external Gemini 4 deployment, AI Studio applet, or shader
   // link here by copying an entry below with `external: true`.
   {
     id: 'ext-01',
@@ -596,12 +597,62 @@ const sharedRenderer = new THREE.WebGLRenderer({
 sharedRenderer.setPixelRatio(sharedRenderDpr);
 sharedRenderer.setSize(sharedRenderW, sharedRenderH, false);
 sharedRenderer.toneMapping = THREE.ACESFilmicToneMapping;
-sharedRenderer.toneMappingExposure = 1.14;
+sharedRenderer.toneMappingExposure = 1.18;
 
+// Custom Museum Vitrine 3-Point Studio HDR PMREM Environment
+// (Overhead 3800K softbox + Warm 3200K golden rim strip + Cool 6500K edge kick strip)
 const pmremGenerator = new THREE.PMREMGenerator(sharedRenderer);
-const roomEnv = new RoomEnvironment();
-const sharedEnvTexture = pmremGenerator.fromScene(roomEnv, 0.04).texture;
-roomEnv.dispose();
+const studioEnvScene = new THREE.Scene();
+const studioEnvDome = new THREE.Mesh(
+  new THREE.SphereGeometry(20, 32, 16),
+  new THREE.ShaderMaterial({
+    side: THREE.BackSide,
+    depthWrite: false,
+    vertexShader: /* glsl */`
+      varying vec3 vDir;
+      void main() {
+        vDir = normalize(position);
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: /* glsl */`
+      varying vec3 vDir;
+      void main() {
+        vec3 d = normalize(vDir);
+        float az = atan(d.z, d.x);
+        float elev = d.y;
+        // Deep museum charcoal ambient base so clearcoat & titanium speculars pop cleanly
+        vec3 col = mix(vec3(0.035, 0.040, 0.052), vec3(0.075, 0.082, 0.105), 0.5 + 0.5 * elev);
+
+        // Overhead warm-ivory gallery softbox strip
+        float overhead = pow(max(0.0, elev), 6.0) * (0.65 + 0.35 * cos(az * 2.0));
+        col += vec3(1.95, 1.82, 1.56) * overhead * 1.45;
+
+        // Warm 3200K golden studio rim strip (right-rear)
+        float warmRim = exp(-pow(az - 0.72, 2.0) * 6.5) * exp(-pow(elev - 0.24, 2.0) * 9.0);
+        col += vec3(2.85, 1.72, 0.78) * warmRim * 1.55;
+
+        // Cool 6500K silver-blue studio edge kick strip (left-rear)
+        float coolKick = exp(-pow(az + 2.25, 2.0) * 6.5) * exp(-pow(elev - 0.18, 2.0) * 9.0);
+        col += vec3(0.82, 1.45, 2.55) * coolKick * 1.42;
+
+        // Subtle frontal architectural horizon specular band for brushed titanium & glass bevels
+        float frontStrip = exp(-pow(az - 1.57, 2.0) * 14.0) * exp(-pow(elev - 0.38, 2.0) * 18.0);
+        col += vec3(1.45, 1.52, 1.65) * frontStrip * 1.15;
+
+        // Warm museum vitrine brass horizon reflection
+        float horizon = exp(-abs(elev + 0.04) * 16.0);
+        col += vec3(0.45, 0.36, 0.24) * horizon * 0.75;
+
+        gl_FragColor = vec4(col, 1.0);
+      }
+    `
+  })
+);
+studioEnvScene.add(studioEnvDome);
+const sharedEnvTexture = pmremGenerator.fromScene(studioEnvScene, 0.028).texture;
+studioEnvDome.geometry.dispose();
+studioEnvDome.material.dispose();
 pmremGenerator.dispose();
 
 function createShadowTexture() {
@@ -610,26 +661,26 @@ function createShadowTexture() {
   c.height = 256;
   const ctx = c.getContext('2d');
 
-  // Wide soft architectural ambient penumbra
-  const penumbra = ctx.createRadialGradient(256, 128, 12, 256, 128, 232);
-  penumbra.addColorStop(0, 'rgba(14, 13, 11, 0.16)');
-  penumbra.addColorStop(0.55, 'rgba(14, 13, 11, 0.06)');
-  penumbra.addColorStop(1, 'rgba(14, 13, 11, 0)');
+  // Wide soft architectural gallery penumbra (slight directional offset from overhead key)
+  const penumbra = ctx.createRadialGradient(246, 134, 14, 246, 134, 232);
+  penumbra.addColorStop(0, 'rgba(4, 5, 8, 0.42)');
+  penumbra.addColorStop(0.52, 'rgba(4, 5, 8, 0.16)');
+  penumbra.addColorStop(1, 'rgba(4, 5, 8, 0)');
   ctx.fillStyle = penumbra;
   ctx.fillRect(0, 0, 512, 256);
 
-  // Crisp elliptical contact core directly under the cassette bottom rail
+  // Crisp elliptical contact occlusion core directly under the cassette bottom rail
   ctx.save();
   ctx.translate(256, 128);
-  ctx.scale(1.0, 0.34);
-  const core = ctx.createRadialGradient(0, 0, 8, 0, 0, 178);
-  core.addColorStop(0, 'rgba(12, 11, 10, 0.32)');
-  core.addColorStop(0.45, 'rgba(12, 11, 10, 0.16)');
-  core.addColorStop(0.82, 'rgba(12, 11, 10, 0.03)');
-  core.addColorStop(1, 'rgba(12, 11, 10, 0)');
+  ctx.scale(1.0, 0.30);
+  const core = ctx.createRadialGradient(0, 0, 8, 0, 0, 184);
+  core.addColorStop(0, 'rgba(2, 3, 5, 0.78)');
+  core.addColorStop(0.45, 'rgba(2, 3, 5, 0.42)');
+  core.addColorStop(0.82, 'rgba(2, 3, 5, 0.08)');
+  core.addColorStop(1, 'rgba(2, 3, 5, 0)');
   ctx.fillStyle = core;
   ctx.beginPath();
-  ctx.arc(0, 0, 180, 0, Math.PI * 2);
+  ctx.arc(0, 0, 188, 0, Math.PI * 2);
   ctx.fill();
   ctx.restore();
 
@@ -644,24 +695,44 @@ function createAccentBounceTexture() {
   ctx.save();
   ctx.translate(128, 64);
   ctx.scale(1.0, 0.44);
-  const grad = ctx.createRadialGradient(0, 0, 4, 0, 0, 118);
-  grad.addColorStop(0, 'rgba(255, 255, 255, 0.52)');
-  grad.addColorStop(0.45, 'rgba(255, 255, 255, 0.16)');
+  const grad = ctx.createRadialGradient(0, 0, 6, 0, 0, 120);
+  grad.addColorStop(0, 'rgba(255, 255, 255, 0.72)');
+  grad.addColorStop(0.42, 'rgba(255, 255, 255, 0.28)');
+  grad.addColorStop(0.75, 'rgba(255, 255, 255, 0.06)');
   grad.addColorStop(1, 'rgba(255, 255, 255, 0)');
   ctx.fillStyle = grad;
   ctx.beginPath();
-  ctx.arc(0, 0, 120, 0, Math.PI * 2);
+  ctx.arc(0, 0, 122, 0, Math.PI * 2);
   ctx.fill();
   ctx.restore();
   return new THREE.CanvasTexture(c);
 }
 
-const shadowGeo = new THREE.PlaneGeometry(5.15, 1.42);
+function createPlinthSheenTexture() {
+  const c = document.createElement('canvas');
+  c.width = 512;
+  c.height = 128;
+  const ctx = c.getContext('2d');
+  const g = ctx.createLinearGradient(0, 0, 512, 128);
+  g.addColorStop(0, 'rgba(255, 255, 255, 0)');
+  g.addColorStop(0.32, 'rgba(255, 232, 190, 0.14)');
+  g.addColorStop(0.50, 'rgba(255, 255, 255, 0.28)');
+  g.addColorStop(0.68, 'rgba(150, 206, 255, 0.14)');
+  g.addColorStop(1, 'rgba(255, 255, 255, 0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 512, 128);
+  return new THREE.CanvasTexture(c);
+}
+
+const shadowGeo = new THREE.PlaneGeometry(5.10, 1.48);
 shadowGeo.rotateX(-Math.PI / 2);
-const accentShadowGeo = new THREE.PlaneGeometry(4.5, 1.15);
+const accentShadowGeo = new THREE.PlaneGeometry(4.85, 1.32);
 accentShadowGeo.rotateX(-Math.PI / 2);
+const plinthSheenGeo = new THREE.PlaneGeometry(5.35, 1.56);
+plinthSheenGeo.rotateX(-Math.PI / 2);
 const sharedShadowTex = createShadowTexture();
 const sharedAccentBounceTex = createAccentBounceTexture();
+const sharedPlinthSheenTex = createPlinthSheenTexture();
 
 // ============================================================================
 // 3. BESPOKE COVER ART GENERATOR FOR EACH CASSETTE TAPE
@@ -2408,7 +2479,7 @@ function drawBeaufort12Artwork(ctx) {
   // Editorial Typography
   ctx.fillStyle = '#5ff5d2';
   ctx.font = '500 16px "JetBrains Mono", monospace';
-  ctx.fillText('NEON 4  ·  OPEN-OCEAN STORM HYDROFOIL RESCUE', 56, 62);
+  ctx.fillText('GEMINI 4  ·  OPEN-OCEAN STORM HYDROFOIL RESCUE', 56, 62);
 
   ctx.fillStyle = '#f2fbf9';
   ctx.font = 'italic 600 60px "Cormorant Garamond", "Georgia", serif';
@@ -2427,7 +2498,7 @@ function drawBeaufort12Artwork(ctx) {
   ctx.font = '500 15px "JetBrains Mono", monospace';
   ctx.fillText('NO. 10', 56, 436);
   ctx.textAlign = 'right';
-  ctx.fillText('NEON 4 · FORCE-12', 968, 436);
+  ctx.fillText('GEMINI 4 · FORCE-12', 968, 436);
   ctx.textAlign = 'left';
 
   ctx.strokeStyle = 'rgba(95, 245, 210, 0.62)';
@@ -2582,7 +2653,7 @@ function drawThermosphereArtwork(ctx) {
   // Editorial Typography
   ctx.fillStyle = '#ff9b4a';
   ctx.font = '500 16px "JetBrains Mono", monospace';
-  ctx.fillText('NEON 4  ·  ORBITAL-TO-CANYON SUPERSONIC SLALOM', 56, 62);
+  ctx.fillText('GEMINI 4  ·  ORBITAL-TO-CANYON SUPERSONIC SLALOM', 56, 62);
 
   ctx.fillStyle = '#faf5ec';
   ctx.font = 'italic 600 62px "Cormorant Garamond", "Georgia", serif';
@@ -2601,7 +2672,7 @@ function drawThermosphereArtwork(ctx) {
   ctx.font = '500 15px "JetBrains Mono", monospace';
   ctx.fillText('NO. 11', 56, 436);
   ctx.textAlign = 'right';
-  ctx.fillText('NEON 4 · MACH 1+', 968, 436);
+  ctx.fillText('GEMINI 4 · MACH 1+', 968, 436);
   ctx.textAlign = 'left';
 
   ctx.strokeStyle = 'rgba(255, 155, 74, 0.62)';
@@ -2753,7 +2824,7 @@ function drawSolsticeVaultArtwork(ctx) {
   // Editorial Typography
   ctx.fillStyle = '#f4d28b';
   ctx.font = '500 16px "JetBrains Mono", monospace';
-  ctx.fillText('NEON 4  ·  FLOODED BRUTALIST FPV TIME-TRIAL', 56, 62);
+  ctx.fillText('GEMINI 4  ·  FLOODED BRUTALIST FPV TIME-TRIAL', 56, 62);
 
   ctx.fillStyle = '#fbf6ec';
   ctx.font = 'italic 600 62px "Cormorant Garamond", "Georgia", serif';
@@ -2772,7 +2843,7 @@ function drawSolsticeVaultArtwork(ctx) {
   ctx.font = '500 15px "JetBrains Mono", monospace';
   ctx.fillText('NO. 12', 56, 436);
   ctx.textAlign = 'right';
-  ctx.fillText('NEON 4 · CAUSTICS', 968, 436);
+  ctx.fillText('GEMINI 4 · CAUSTICS', 968, 436);
   ctx.textAlign = 'left';
 
   ctx.strokeStyle = 'rgba(244, 210, 139, 0.64)';
@@ -2924,7 +2995,7 @@ function drawBlackAsphaltArtwork(ctx) {
   // Editorial Typography
   ctx.fillStyle = '#ff4b66';
   ctx.font = '500 16px "JetBrains Mono", monospace';
-  ctx.fillText('NEON 4  ·  WET-VIADUCT VEHICULAR COMBAT ARENA', 56, 62);
+  ctx.fillText('GEMINI 4  ·  WET-VIADUCT VEHICULAR COMBAT ARENA', 56, 62);
 
   ctx.fillStyle = '#faf4f5';
   ctx.font = 'italic 600 60px "Cormorant Garamond", "Georgia", serif';
@@ -2943,7 +3014,7 @@ function drawBlackAsphaltArtwork(ctx) {
   ctx.font = '500 15px "JetBrains Mono", monospace';
   ctx.fillText('NO. 13', 56, 436);
   ctx.textAlign = 'right';
-  ctx.fillText('NEON 4 · DESTRUCTION', 968, 436);
+  ctx.fillText('GEMINI 4 · DESTRUCTION', 968, 436);
   ctx.textAlign = 'left';
 
   ctx.strokeStyle = 'rgba(255, 75, 102, 0.62)';
@@ -3056,7 +3127,7 @@ function drawHadalArtwork(ctx) {
   // Editorial Typography
   ctx.fillStyle = '#2df2ff';
   ctx.font = '500 16px "JetBrains Mono", monospace';
-  ctx.fillText('NEON 4  ·  DEEP-SEA HYBRID SDF SONAR SURVIVAL', 56, 62);
+  ctx.fillText('GEMINI 4  ·  DEEP-SEA HYBRID SDF SONAR SURVIVAL', 56, 62);
 
   ctx.fillStyle = '#e8fbff';
   ctx.font = 'italic 600 66px "Cormorant Garamond", "Georgia", serif';
@@ -3075,7 +3146,7 @@ function drawHadalArtwork(ctx) {
   ctx.font = '500 15px "JetBrains Mono", monospace';
   ctx.fillText('NO. 14', 56, 436);
   ctx.textAlign = 'right';
-  ctx.fillText('NEON 4 · 6-DOF SDF', 968, 436);
+  ctx.fillText('GEMINI 4 · 6-DOF SDF', 968, 436);
   ctx.textAlign = 'left';
 
   ctx.strokeStyle = 'rgba(45, 242, 255, 0.62)';
@@ -3223,7 +3294,7 @@ function drawCaldera1200Artwork(ctx) {
   // Editorial Typography
   ctx.fillStyle = '#ff8b38';
   ctx.font = '500 16px "JetBrains Mono", monospace';
-  ctx.fillText('NEON 4  ·  LIVING VOLCANIC BASALT 6×6 CRAWLER', 56, 62);
+  ctx.fillText('GEMINI 4  ·  LIVING VOLCANIC BASALT 6×6 CRAWLER', 56, 62);
 
   ctx.fillStyle = '#fff5ea';
   ctx.font = 'italic 600 62px "Cormorant Garamond", "Georgia", serif';
@@ -3242,7 +3313,7 @@ function drawCaldera1200Artwork(ctx) {
   ctx.font = '500 15px "JetBrains Mono", monospace';
   ctx.fillText('NO. 15', 56, 436);
   ctx.textAlign = 'right';
-  ctx.fillText('NEON 4 · 1200°C', 968, 436);
+  ctx.fillText('GEMINI 4 · 1200°C', 968, 436);
   ctx.textAlign = 'left';
 
   ctx.strokeStyle = 'rgba(255, 139, 56, 0.64)';
@@ -3557,7 +3628,7 @@ function drawWhitepineArtwork(ctx) {
   // Editorial Typography
   ctx.fillStyle = '#ffb8a2';
   ctx.font = '500 16px "JetBrains Mono", monospace';
-  ctx.fillText('NEON 4  ·  ALPENGLOW ALPINE SNOWMOBILE RUN', 56, 62);
+  ctx.fillText('GEMINI 4  ·  ALPENGLOW ALPINE SNOWMOBILE RUN', 56, 62);
 
   ctx.fillStyle = '#f5fbff';
   ctx.font = 'italic 600 62px "Cormorant Garamond", "Georgia", serif';
@@ -3577,7 +3648,7 @@ function drawWhitepineArtwork(ctx) {
   ctx.fillText('NO. 16', 56, 436);
   ctx.textAlign = 'right';
   ctx.fillStyle = '#ffb8a2';
-  ctx.fillText('NEON 4 · ALPENGLOW', 968, 436);
+  ctx.fillText('GEMINI 4 · ALPENGLOW', 968, 436);
   ctx.textAlign = 'left';
 
   ctx.strokeStyle = 'rgba(156, 230, 255, 0.66)';
@@ -3841,7 +3912,7 @@ function drawRedlineUndergroundArtwork(ctx) {
   // Editorial Typography
   ctx.fillStyle = '#3ef5ff';
   ctx.font = '500 16px "JetBrains Mono", monospace';
-  ctx.fillText('NEON 4  ·  WET-NEON MIDNIGHT STREET CIRCUIT', 56, 62);
+  ctx.fillText('GEMINI 4  ·  WET-NEON MIDNIGHT STREET CIRCUIT', 56, 62);
 
   ctx.fillStyle = '#f8f4ff';
   ctx.font = 'italic 600 62px "Cormorant Garamond", "Georgia", serif';
@@ -3861,7 +3932,7 @@ function drawRedlineUndergroundArtwork(ctx) {
   ctx.fillText('NO. 17', 56, 436);
   ctx.textAlign = 'right';
   ctx.fillStyle = '#ff5ab4';
-  ctx.fillText('NEON 4 · 132 BPM', 968, 436);
+  ctx.fillText('GEMINI 4 · 132 BPM', 968, 436);
   ctx.textAlign = 'left';
 
   ctx.strokeStyle = 'rgba(62, 245, 255, 0.64)';
@@ -5343,7 +5414,7 @@ function drawRoute66Artwork(ctx) {
   ctx.stroke();
 }
 
-// ── SHARED TECHNICAL LAB GRID HELPER FOR NEON 4 LABS ────────────────────────
+// ── SHARED TECHNICAL LAB GRID HELPER FOR GEMINI 4 LABS ──────────────────────
 function drawLabGridBackdrop(ctx, c0, c1, c2, gridColor) {
   const bg = ctx.createLinearGradient(0, 0, 1024, 480);
   bg.addColorStop(0, c0);
@@ -5451,7 +5522,7 @@ function drawLabGlassTideArtwork(ctx) {
 
   ctx.fillStyle = '#8ef9eb';
   ctx.font = '500 16px "JetBrains Mono", monospace';
-  ctx.fillText('NEON 4 LABS  ·  PURE-SHADER OCEAN & WIPER STUDY', 56, 62);
+  ctx.fillText('GEMINI 4 LABS  ·  PURE-SHADER OCEAN & WIPER STUDY', 56, 62);
 
   ctx.fillStyle = '#f2fffd';
   ctx.font = 'italic 600 62px "Cormorant Garamond", "Georgia", serif';
@@ -5470,7 +5541,7 @@ function drawLabGlassTideArtwork(ctx) {
   ctx.font = '500 15px "JetBrains Mono", monospace';
   ctx.fillText('LAB 01', 56, 436);
   ctx.textAlign = 'right';
-  ctx.fillText('NEON 4 LABS · GLSL', 968, 436);
+  ctx.fillText('GEMINI 4 LABS · GLSL', 968, 436);
   ctx.textAlign = 'left';
 
   ctx.strokeStyle = 'rgba(142, 249, 235, 0.66)';
@@ -5560,7 +5631,7 @@ function drawLabCausticSanctumArtwork(ctx) {
 
   ctx.fillStyle = '#ffe4a8';
   ctx.font = '500 16px "JetBrains Mono", monospace';
-  ctx.fillText('NEON 4 LABS  ·  MIRROR WATER & CAUSTICS STUDY', 56, 62);
+  ctx.fillText('GEMINI 4 LABS  ·  MIRROR WATER & CAUSTICS STUDY', 56, 62);
 
   ctx.fillStyle = '#fff9ed';
   ctx.font = 'italic 600 58px "Cormorant Garamond", "Georgia", serif';
@@ -5579,7 +5650,7 @@ function drawLabCausticSanctumArtwork(ctx) {
   ctx.font = '500 15px "JetBrains Mono", monospace';
   ctx.fillText('LAB 02', 56, 436);
   ctx.textAlign = 'right';
-  ctx.fillText('NEON 4 LABS · GLSL', 968, 436);
+  ctx.fillText('GEMINI 4 LABS · GLSL', 968, 436);
   ctx.textAlign = 'left';
 
   ctx.strokeStyle = 'rgba(255, 228, 168, 0.66)';
@@ -5646,7 +5717,7 @@ function drawLabGyroidAbyssArtwork(ctx) {
 
   ctx.fillStyle = '#62f4ff';
   ctx.font = '500 16px "JetBrains Mono", monospace';
-  ctx.fillText('NEON 4 LABS  ·  HYBRID gl_FragDepth SDF STUDY', 56, 62);
+  ctx.fillText('GEMINI 4 LABS  ·  HYBRID gl_FragDepth SDF STUDY', 56, 62);
 
   ctx.fillStyle = '#ecfcff';
   ctx.font = 'italic 600 62px "Cormorant Garamond", "Georgia", serif';
@@ -5665,7 +5736,7 @@ function drawLabGyroidAbyssArtwork(ctx) {
   ctx.font = '500 15px "JetBrains Mono", monospace';
   ctx.fillText('LAB 03', 56, 436);
   ctx.textAlign = 'right';
-  ctx.fillText('NEON 4 LABS · GLSL', 968, 436);
+  ctx.fillText('GEMINI 4 LABS · GLSL', 968, 436);
   ctx.textAlign = 'left';
 
   ctx.strokeStyle = 'rgba(98, 244, 255, 0.66)';
@@ -5768,7 +5839,7 @@ function drawLabMagmaFractureArtwork(ctx) {
 
   ctx.fillStyle = '#ffa652';
   ctx.font = '500 16px "JetBrains Mono", monospace';
-  ctx.fillText('NEON 4 LABS  ·  BLACKBODY BASALT & GLACIER STUDY', 56, 62);
+  ctx.fillText('GEMINI 4 LABS  ·  BLACKBODY BASALT & GLACIER STUDY', 56, 62);
 
   ctx.fillStyle = '#fff6f0';
   ctx.font = 'italic 600 58px "Cormorant Garamond", "Georgia", serif';
@@ -5787,7 +5858,7 @@ function drawLabMagmaFractureArtwork(ctx) {
   ctx.font = '500 15px "JetBrains Mono", monospace';
   ctx.fillText('LAB 04', 56, 436);
   ctx.textAlign = 'right';
-  ctx.fillText('NEON 4 LABS · GLSL', 968, 436);
+  ctx.fillText('GEMINI 4 LABS · GLSL', 968, 436);
   ctx.textAlign = 'left';
 
   ctx.strokeStyle = 'rgba(255, 166, 82, 0.66)';
@@ -6086,7 +6157,27 @@ function createHollowFrameGeometry(w, h, depth, cornerR, wallThickness) {
   return geo;
 }
 
-function createRoundedPlateGeometry(w, h, depth, cornerR) {
+function createStadiumPath(cx, cy, w, h, PathCtor = THREE.Path, clockwise = false) {
+  const p = new PathCtor();
+  const r = h / 2;
+  const s = Math.max(0.001, w / 2 - r);
+  if (!clockwise) {
+    p.absarc(cx + s, cy, r, -Math.PI / 2, Math.PI / 2, false);
+    p.absarc(cx - s, cy, r, Math.PI / 2, Math.PI * 1.5, false);
+  } else {
+    p.absarc(cx + s, cy, r, Math.PI / 2, -Math.PI / 2, true);
+    p.absarc(cx - s, cy, r, -Math.PI / 2, -Math.PI * 1.5, true);
+  }
+  p.closePath();
+  return p;
+}
+
+// Exact world-space alignment with sticker pill cutout (winX=216, winY=166, winW=592, winH=204 on 1024x480)
+const WIN_CENTER_Y = 0.20;
+const WIN_W = 2.08;
+const WIN_H = 0.69;
+
+function createWindowedPlateGeometry(w, h, depth, cornerR, winY, winW, winH) {
   const shape = new THREE.Shape();
   const hw = w / 2;
   const hh = h / 2;
@@ -6100,17 +6191,203 @@ function createRoundedPlateGeometry(w, h, depth, cornerR) {
   shape.lineTo(-hw, -hh + cornerR);
   shape.quadraticCurveTo(-hw, -hh, -hw + cornerR, -hh);
 
+  // Physical stadium cutout opening straight through the shell plate for unobstructed 3D reels
+  shape.holes.push(createStadiumPath(0, winY, winW, winH, THREE.Path, true));
+
   const geo = new THREE.ExtrudeGeometry(shape, {
     depth: depth,
     bevelEnabled: false,
-    curveSegments: 24
+    curveSegments: 28
   });
-  geo.center();
+  geo.translate(0, 0, -depth / 2);
   return geo;
 }
 
+function createWindowBezelGeometry(outerW, outerH, innerW, innerH, depth) {
+  const shape = createStadiumPath(0, 0, outerW, outerH, THREE.Shape, false);
+  shape.holes.push(createStadiumPath(0, 0, innerW, innerH, THREE.Path, true));
+  const geo = new THREE.ExtrudeGeometry(shape, {
+    depth: depth,
+    bevelEnabled: true,
+    bevelThickness: 0.008,
+    bevelSize: 0.008,
+    bevelSegments: 2,
+    curveSegments: 28
+  });
+  geo.translate(0, 0, -depth / 2);
+  return geo;
+}
+
+function createWindowGlassGeometry(w, h) {
+  const shape = createStadiumPath(0, 0, w, h, THREE.Shape, false);
+  const geo = new THREE.ShapeGeometry(shape, 28);
+  const pos = geo.attributes.position;
+  const uv = geo.attributes.uv;
+  for (let i = 0; i < pos.count; i++) {
+    uv.setXY(i, (pos.getX(i) + w * 0.5) / w, (pos.getY(i) + h * 0.5) / h);
+  }
+  uv.needsUpdate = true;
+  return geo;
+}
+
+function createDeckCavityPlateGeometry(w, h, depth, boreOffsetX, boreRadius) {
+  const shape = createStadiumPath(0, 0, w, h, THREE.Shape, false);
+  [-boreOffsetX, boreOffsetX].forEach((bx) => {
+    const hole = new THREE.Path();
+    hole.absarc(bx, 0, boreRadius, 0, Math.PI * 2, true);
+    shape.holes.push(hole);
+  });
+  const geo = new THREE.ExtrudeGeometry(shape, {
+    depth: depth,
+    bevelEnabled: false,
+    curveSegments: 28
+  });
+  geo.translate(0, 0, -depth / 2);
+  return geo;
+}
+
+function createTapeSpoolTexture() {
+  const c = document.createElement('canvas');
+  c.width = 512;
+  c.height = 512;
+  const ctx = c.getContext('2d');
+  const cx = 256;
+  const cy = 256;
+
+  // Deep glossy ferro-chrome magnetic oxide base
+  ctx.fillStyle = '#1b1721';
+  ctx.fillRect(0, 0, 512, 512);
+
+  // Subtle anisotropic satin sheen wedges so rotation of the wound magnetic tape is visible
+  for (let a = 0; a < 4; a++) {
+    const startA = a * (Math.PI / 2) - 0.36;
+    const endA = startA + 0.56;
+    const grad = ctx.createRadialGradient(cx, cy, 82, cx, cy, 250);
+    grad.addColorStop(0, 'rgba(135, 122, 152, 0.22)');
+    grad.addColorStop(0.55, 'rgba(98, 86, 114, 0.12)');
+    grad.addColorStop(1, 'rgba(42, 34, 52, 0.04)');
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.arc(cx, cy, 256, startA, endA);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  // Fine concentric wound magnetic tape layer grooves
+  for (let r = 104; r <= 250; r += 3.2) {
+    const shade = (Math.floor(r) % 2 === 0) ? 'rgba(210, 194, 170, 0.13)' : 'rgba(6, 5, 9, 0.45)';
+    ctx.strokeStyle = shade;
+    ctx.lineWidth = 1.25;
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+
+  // Outer satin oxide rim & subtle inner wind tension ring
+  ctx.strokeStyle = 'rgba(232, 204, 154, 0.22)';
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.arc(cx, cy, 248, 0, Math.PI * 2);
+  ctx.stroke();
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
+  return tex;
+}
+
+function createWindowGlassTexture() {
+  const c = document.createElement('canvas');
+  c.width = 1024;
+  c.height = 336;
+  const ctx = c.getContext('2d');
+  ctx.clearRect(0, 0, 1024, 336);
+
+  // Subtle ultra-clear optical anti-reflective diagonal glass catchlights (never obscuring the reels)
+  const diag = ctx.createLinearGradient(0, 0, 1024, 336);
+  diag.addColorStop(0.0, 'rgba(220, 238, 255, 0.06)');
+  diag.addColorStop(0.18, 'rgba(255, 250, 238, 0.15)');
+  diag.addColorStop(0.24, 'rgba(255, 255, 255, 0.02)');
+  diag.addColorStop(0.68, 'rgba(220, 236, 255, 0.02)');
+  diag.addColorStop(0.76, 'rgba(210, 235, 255, 0.11)');
+  diag.addColorStop(0.84, 'rgba(255, 255, 255, 0.02)');
+  diag.addColorStop(1.0, 'rgba(255, 240, 210, 0.05)');
+  ctx.fillStyle = diag;
+  ctx.fillRect(0, 0, 1024, 336);
+
+  // Etched audiophile CrO2 tape-counter calibration scale centered between the two spinning hubs
+  const scaleLeft = 392;
+  const scaleRight = 632;
+  const midX = 512;
+  const baseY = 236;
+
+  // Fine horizontal datum rule
+  ctx.strokeStyle = 'rgba(244, 224, 178, 0.52)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(scaleLeft, baseY);
+  ctx.lineTo(scaleRight, baseY);
+  ctx.stroke();
+
+  // Graduated vertical precision ticks (100 .. 50 .. 0)
+  const tickCount = 12;
+  for (let i = 0; i <= tickCount; i++) {
+    const tx = scaleLeft + (i / tickCount) * (scaleRight - scaleLeft);
+    const isMajor = (i % 6 === 0);
+    const isMid = (i % 3 === 0);
+    const th = isMajor ? 22 : (isMid ? 15 : 9);
+    ctx.strokeStyle = isMajor ? 'rgba(252, 234, 188, 0.86)' : 'rgba(244, 224, 178, 0.54)';
+    ctx.lineWidth = isMajor ? 2.4 : 1.5;
+    ctx.beginPath();
+    ctx.moveTo(tx, baseY);
+    ctx.lineTo(tx, baseY - th);
+    ctx.stroke();
+  }
+
+  // Center brass alignment caret above datum
+  ctx.fillStyle = 'rgba(246, 206, 122, 0.88)';
+  ctx.beginPath();
+  ctx.moveTo(midX, baseY - 34);
+  ctx.lineTo(midX - 6, baseY - 24);
+  ctx.lineTo(midX + 6, baseY - 24);
+  ctx.closePath();
+  ctx.fill();
+
+  // Subtle etched gauge numerals
+  ctx.fillStyle = 'rgba(250, 236, 204, 0.84)';
+  ctx.font = '500 18px "JetBrains Mono", monospace';
+  ctx.textAlign = 'center';
+  ctx.fillText('100', scaleLeft, baseY + 24);
+  ctx.fillText('50', midX, baseY + 24);
+  ctx.fillText('0', scaleRight, baseY + 24);
+
+  // Tiny upper-center audiophile index micro-marks
+  ctx.strokeStyle = 'rgba(244, 224, 178, 0.42)';
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.moveTo(436, 86);
+  ctx.lineTo(588, 86);
+  ctx.stroke();
+  ctx.fillStyle = 'rgba(246, 226, 184, 0.72)';
+  ctx.font = '500 13px "JetBrains Mono", monospace';
+  ctx.fillText('CrO₂ · HIGH BIAS', midX, 74);
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
+  return tex;
+}
+
 const rimFrameGeo = createHollowFrameGeometry(SHELL_W, SHELL_H, 0.36, 0.18, WALL_T);
-const plateGeo = createRoundedPlateGeometry(SHELL_W, SHELL_H, 0.028, 0.18);
+const plateGeo = createWindowedPlateGeometry(SHELL_W, SHELL_H, 0.028, 0.18, WIN_CENTER_Y, WIN_W, WIN_H);
+const windowBezelGeo = createWindowBezelGeometry(WIN_W + 0.06, WIN_H + 0.06, WIN_W - 0.02, WIN_H - 0.02, 0.064);
+const windowGlassGeo = createWindowGlassGeometry(WIN_W + 0.01, WIN_H + 0.01);
+const cavityPlateGeo = createDeckCavityPlateGeometry(2.30, 0.86, 0.022, 0.70, 0.190);
+const cavityPinGeo = new THREE.CylinderGeometry(0.026, 0.026, 0.14, 12);
+cavityPinGeo.rotateX(Math.PI / 2);
+const sharedTapeSpoolTex = createTapeSpoolTexture();
+const sharedWindowGlassTex = createWindowGlassTexture();
 
 const trapShape = new THREE.Shape();
 trapShape.moveTo(-1.36, -0.28);
@@ -6138,54 +6415,238 @@ const ribGeo = new THREE.BoxGeometry(0.032, 0.44, 0.32);
 const padShieldGeo = new THREE.BoxGeometry(0.36, 0.20, 0.22);
 
 const metalMat = new THREE.MeshStandardMaterial({
-  color: 0xd8d4ca,
+  color: 0xd4dbe6,
+  metalness: 0.94,
+  roughness: 0.17,
+  envMapIntensity: 2.1
+});
+
+const brassDetailMat = new THREE.MeshStandardMaterial({
+  color: 0xf2cf7d,
+  emissive: 0x3b2a0e,
+  emissiveIntensity: 0.42,
+  metalness: 0.90,
+  roughness: 0.19,
+  envMapIntensity: 2.45
+});
+
+const reelToothMat = new THREE.MeshStandardMaterial({
+  color: 0xf4f7fc,
+  emissive: 0x363d4d,
+  emissiveIntensity: 0.48,
+  metalness: 0.78,
+  roughness: 0.18,
+  envMapIntensity: 2.2
+});
+
+const windowBezelMat = new THREE.MeshStandardMaterial({
+  color: 0x1a1e28,
   metalness: 0.88,
-  roughness: 0.22
+  roughness: 0.24,
+  envMapIntensity: 1.95
+});
+
+const deckCavityMat = new THREE.MeshStandardMaterial({
+  color: 0x0b0d13,
+  roughness: 0.56,
+  metalness: 0.38,
+  envMapIntensity: 0.75
+});
+
+const windowGlassGaugeMat = new THREE.MeshPhysicalMaterial({
+  map: sharedWindowGlassTex,
+  color: 0xffffff,
+  transparent: true,
+  opacity: 0.96,
+  roughness: 0.05,
+  metalness: 0.04,
+  clearcoat: 1.0,
+  clearcoatRoughness: 0.02,
+  envMapIntensity: 1.85,
+  depthWrite: false
+});
+
+const windowGlassSheenMat = new THREE.MeshPhysicalMaterial({
+  color: 0xdff2ff,
+  transparent: true,
+  opacity: 0.085,
+  roughness: 0.025,
+  metalness: 0.05,
+  clearcoat: 1.0,
+  clearcoatRoughness: 0.015,
+  reflectivity: 1.0,
+  envMapIntensity: 2.35,
+  depthWrite: false
 });
 
 const tapeOxideMat = new THREE.MeshStandardMaterial({
-  color: 0x141218,
-  roughness: 0.36,
-  metalness: 0.22
+  map: sharedTapeSpoolTex,
+  color: 0xffffff,
+  emissive: 0x18131d,
+  emissiveIntensity: 0.32,
+  roughness: 0.32,
+  metalness: 0.36,
+  envMapIntensity: 1.65
+});
+
+const tapeRibbonMat = new THREE.MeshStandardMaterial({
+  color: 0x15121a,
+  roughness: 0.28,
+  metalness: 0.32,
+  envMapIntensity: 1.4
 });
 
 const rollerMat = new THREE.MeshStandardMaterial({
-  color: 0x181520,
-  roughness: 0.3,
-  metalness: 0.5
+  color: 0x1b1d26,
+  roughness: 0.24,
+  metalness: 0.68,
+  envMapIntensity: 1.65
 });
 
-const reelPositionsX = [-0.88, 0.88];
-const reelRadii = [0.66, 0.49];
+// Shared Museum Vitrine Bevelled Obsidian/Titanium Display Plinth Geometry
+function createVitrinePlinthGeometry(w, d, h, cornerR) {
+  const shape = new THREE.Shape();
+  const hw = w / 2;
+  const hd = d / 2;
+  shape.moveTo(-hw + cornerR, -hd);
+  shape.lineTo(hw - cornerR, -hd);
+  shape.quadraticCurveTo(hw, -hd, hw, -hd + cornerR);
+  shape.lineTo(hw, hd - cornerR);
+  shape.quadraticCurveTo(hw, hd, hw - cornerR, hd);
+  shape.lineTo(-hw + cornerR, hd);
+  shape.quadraticCurveTo(-hw, hd, -hw, hd - cornerR);
+  shape.lineTo(-hw, -hd + cornerR);
+  shape.quadraticCurveTo(-hw, -hd, -hw + cornerR, -hd);
+  const geo = new THREE.ExtrudeGeometry(shape, {
+    depth: h,
+    bevelEnabled: true,
+    bevelThickness: 0.028,
+    bevelSize: 0.032,
+    bevelSegments: 2,
+    curveSegments: 16
+  });
+  geo.rotateX(-Math.PI / 2);
+  geo.center();
+  const pos = geo.attributes.position;
+  const uv = geo.attributes.uv;
+  for (let i = 0; i < pos.count; i++) {
+    uv.setXY(i, (pos.getX(i) + hw) / w, (pos.getZ(i) + hd) / d);
+  }
+  uv.needsUpdate = true;
+  return geo;
+}
+
+function createVitrineFeltInlayGeometry(w, d, h, cornerR) {
+  const shape = new THREE.Shape();
+  const hw = w / 2;
+  const hd = d / 2;
+  shape.moveTo(-hw + cornerR, -hd);
+  shape.lineTo(hw - cornerR, -hd);
+  shape.quadraticCurveTo(hw, -hd, hw, -hd + cornerR);
+  shape.lineTo(hw, hd - cornerR);
+  shape.quadraticCurveTo(hw, hd, hw - cornerR, hd);
+  shape.lineTo(-hw + cornerR, hd);
+  shape.quadraticCurveTo(-hw, hd, -hw, hd - cornerR);
+  shape.lineTo(-hw, -hd + cornerR);
+  shape.quadraticCurveTo(-hw, -hd, -hw + cornerR, -hd);
+  const geo = new THREE.ExtrudeGeometry(shape, {
+    depth: h,
+    bevelEnabled: true,
+    bevelThickness: 0.004,
+    bevelSize: 0.008,
+    bevelSegments: 1,
+    curveSegments: 16
+  });
+  geo.rotateX(-Math.PI / 2);
+  geo.center();
+  const pos = geo.attributes.position;
+  const uv = geo.attributes.uv;
+  for (let i = 0; i < pos.count; i++) {
+    uv.setXY(i, (pos.getX(i) + hw) / w, (pos.getZ(i) + hd) / d);
+  }
+  uv.needsUpdate = true;
+  return geo;
+}
+
+const plinthSlabGeo = createVitrinePlinthGeometry(5.55, 1.88, 0.14, 0.22);
+const plinthBevelRailGeo = createHollowFrameGeometry(5.68, 1.98, 0.068, 0.24, 0.082);
+plinthBevelRailGeo.rotateX(Math.PI / 2);
+const plinthUpperLipGeo = createHollowFrameGeometry(5.54, 1.86, 0.024, 0.21, 0.048);
+plinthUpperLipGeo.rotateX(Math.PI / 2);
+const plinthFeltGeo = createVitrineFeltInlayGeometry(5.30, 1.66, 0.012, 0.16);
+
+function createVelvetFeltTexture() {
+  const c = document.createElement('canvas');
+  c.width = 256;
+  c.height = 128;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#090a0f';
+  ctx.fillRect(0, 0, 256, 128);
+  // Subtle woven baize / museum velvet micro-grain
+  for (let i = 0; i < 4200; i++) {
+    const x = (i * 73) % 256;
+    const y = (i * 37 + Math.floor(i / 256) * 19) % 128;
+    const v = 14 + (i % 13);
+    ctx.fillStyle = `rgb(${v}, ${v + 1}, ${v + 4})`;
+    ctx.fillRect(x, y, 2, 1);
+  }
+  // Fine inset perimeter stitching hairline
+  ctx.strokeStyle = 'rgba(220, 188, 124, 0.14)';
+  ctx.lineWidth = 1.5;
+  roundedRectPath(ctx, 8, 8, 240, 112, 14);
+  ctx.stroke();
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+const sharedVelvetFeltTex = createVelvetFeltTexture();
+
+const reelBrassFlangeGeo = new THREE.TorusGeometry(0.292, 0.015, 10, 36);
+const reelAccentRingGeo = new THREE.TorusGeometry(0.242, 0.017, 10, 32);
+const reelBrassInnerGeo = new THREE.TorusGeometry(0.194, 0.013, 10, 28);
+const reelWitnessGeo = new THREE.BoxGeometry(0.028, 0.088, 0.014);
+const screwBezelGeo = new THREE.TorusGeometry(0.068, 0.009, 8, 18);
+
+// Exact concentric alignment with the two circular ends of the pill window (X = ±0.70, Y = 0.20)
+const reelPositionsX = [-0.70, 0.70];
+const reelRadii = [0.62, 0.45];
 const pancakeGeos = reelRadii.map((packRadius) => {
-  const innerHubR = 0.29;
+  const innerHubR = 0.286;
   const pancakeShape = new THREE.Shape();
   pancakeShape.absarc(0, 0, packRadius, 0, Math.PI * 2, false);
   const pancakeHole = new THREE.Path();
   pancakeHole.absarc(0, 0, innerHubR, 0, Math.PI * 2, true);
   pancakeShape.holes.push(pancakeHole);
   const geo = new THREE.ExtrudeGeometry(pancakeShape, {
-    depth: 0.20,
+    depth: 0.18,
     bevelEnabled: false,
-    curveSegments: 40
+    curveSegments: 44
   });
   geo.center();
+  // Normalize UVs onto [0, 1] centered on the reel axis so concentric magnetic-oxide grooves map cleanly
+  const pos = geo.attributes.position;
+  const uv = geo.attributes.uv;
+  const diam = packRadius * 2;
+  for (let i = 0; i < pos.count; i++) {
+    uv.setXY(i, pos.getX(i) / diam + 0.5, pos.getY(i) / diam + 0.5);
+  }
+  uv.needsUpdate = true;
   return geo;
 });
 
 const collarShape = new THREE.Shape();
-collarShape.absarc(0, 0, 0.285, 0, Math.PI * 2, false);
+collarShape.absarc(0, 0, 0.290, 0, Math.PI * 2, false);
 const collarHole = new THREE.Path();
-collarHole.absarc(0, 0, 0.20, 0, Math.PI * 2, true);
+collarHole.absarc(0, 0, 0.194, 0, Math.PI * 2, true);
 collarShape.holes.push(collarHole);
 const collarGeo = new THREE.ExtrudeGeometry(collarShape, {
-  depth: 0.24,
+  depth: 0.21,
   bevelEnabled: false,
-  curveSegments: 28
+  curveSegments: 32
 });
 collarGeo.center();
 
-const toothGeo = new THREE.BoxGeometry(0.044, 0.075, 0.18);
+const toothGeo = new THREE.BoxGeometry(0.044, 0.082, 0.19);
 const rollerGeo = new THREE.CylinderGeometry(0.15, 0.15, 0.18, 20);
 rollerGeo.rotateX(Math.PI / 2);
 const spokeGeo = new THREE.BoxGeometry(0.24, 0.026, 0.21);
@@ -6199,22 +6660,23 @@ screwCapGeo.rotateX(Math.PI / 2);
 const stickerGeo = new THREE.PlaneGeometry(3.68, 1.72);
 
 const tapePathPoints = [
-  new THREE.Vector3(-1.48, 0.22, 0),
+  new THREE.Vector3(-1.30, 0.20, 0),
   new THREE.Vector3(-1.76, -0.88, 0),
   new THREE.Vector3(-1.32, -1.14, 0),
   new THREE.Vector3(1.32, -1.14, 0),
   new THREE.Vector3(1.76, -0.88, 0),
-  new THREE.Vector3(1.34, 0.22, 0)
+  new THREE.Vector3(1.14, 0.20, 0)
 ];
 
 function buildCassetteInstance(tape, stageEl) {
   const itemScene = new THREE.Scene();
-  const itemCamera = new THREE.PerspectiveCamera(32, 1.5, 0.5, 50);
-  itemCamera.position.set(0, 0.08, 8.2);
+  const itemCamera = new THREE.PerspectiveCamera(31, 1.5, 0.5, 50);
+  itemCamera.position.set(0, 0.24, 8.55);
+  itemCamera.lookAt(0, -0.18, 0);
 
   const stageCanvas = document.createElement('canvas');
   const initW = Math.max(1, stageEl.clientWidth || 520);
-  const initH = Math.max(1, stageEl.clientHeight || 248);
+  const initH = Math.max(1, stageEl.clientHeight || 274);
   const dpr = getStagePixelRatio();
   stageCanvas.width = Math.max(1, Math.floor(initW * dpr));
   stageCanvas.height = Math.max(1, Math.floor(initH * dpr));
@@ -6224,105 +6686,176 @@ function buildCassetteInstance(tape, stageEl) {
   itemScene.environment = sharedEnvTexture;
 
   const isGiShowcase = Boolean(tape.giShowcase);
-  const isNeon4 = Boolean(tape.creatorTag && tape.creatorTag.includes('NEON 4'));
+  const isGemini4 = Boolean(tape.creatorTag && (tape.creatorTag.includes('GEMINI 4') || tape.creatorTag.includes('NEON 4')));
   const isLab = Boolean(tape.prismaticShell);
   const isFrosted = Boolean(tape.frostedShell);
-  const accentHex = tape.iridescenceAccent || tape.hubColor || 0xffffff;
+  const accentHex = tape.iridescenceAccent || tape.hubColor || 0xe6be70;
   const sheenHex = tape.sheenColor || accentHex;
 
-  itemScene.add(new THREE.AmbientLight(0xffffff, 1.22));
+  // Dramatic 3-Point Museum Vitrine Studio Rim Lighting:
+  // Overhead gallery softbox + Warm 3200K golden rim + Cool 6500K edge kick + balanced reel cavity fill
+  const hemiLight = new THREE.HemisphereLight(0xa6bddb, 0x241a10, 0.72);
+  itemScene.add(hemiLight);
 
-  const keyLight = new THREE.DirectionalLight(0xfffcf5, isGiShowcase ? 2.7 : 2.55);
-  keyLight.position.set(5, 8, 7);
+  const keyLight = new THREE.DirectionalLight(0xfff1dc, isGiShowcase ? 3.05 : 2.85);
+  keyLight.position.set(3.4, 8.8, 5.8);
   itemScene.add(keyLight);
 
-  const fillLight = new THREE.DirectionalLight(0xeef2ff, 1.35);
-  fillLight.position.set(-6, 3, 5);
+  const warmRimCol = new THREE.Color(0xffb65c).lerp(new THREE.Color(accentHex), isGiShowcase ? 0.25 : 0.12);
+  const warmRimLight = new THREE.DirectionalLight(warmRimCol, isGiShowcase ? 3.2 : (isGemini4 ? 2.95 : 2.65));
+  warmRimLight.position.set(6.4, 4.0, -6.2);
+  itemScene.add(warmRimLight);
+
+  const coolKickCol = new THREE.Color(0x88c8ff).lerp(new THREE.Color(accentHex), isLab ? 0.34 : 0.14);
+  const coolKickLight = new THREE.DirectionalLight(coolKickCol, isGemini4 ? 2.45 : 2.15);
+  coolKickLight.position.set(-6.8, 3.4, -4.4);
+  itemScene.add(coolKickLight);
+
+  const fillLight = new THREE.DirectionalLight(0xf6f8ff, 1.38);
+  fillLight.position.set(-2.4, 1.6, 6.4);
   itemScene.add(fillLight);
 
-  const rimColor = isNeon4
-    ? new THREE.Color(0xffffff).lerp(new THREE.Color(accentHex), isLab ? 0.42 : (isGiShowcase ? 0.38 : 0.28))
-    : new THREE.Color(0xffffff);
-  const rimLight = new THREE.DirectionalLight(rimColor, isGiShowcase ? 2.3 : (isNeon4 ? 2.15 : 1.9));
-  rimLight.position.set(0, 5, -7);
-  itemScene.add(rimLight);
+  const rearFillLight = new THREE.DirectionalLight(0xffeed8, 1.05);
+  rearFillLight.position.set(2.4, 1.4, -6.2);
+  itemScene.add(rearFillLight);
 
+  // Sculpted Museum Vitrine Display Plinth: beveled brushed-brass outer frame + recessed velvet felt top inlay
+  const plinthMat = new THREE.MeshPhysicalMaterial({
+    color: 0x06070b,
+    roughness: 0.44,
+    metalness: 0.18,
+    clearcoat: 0.0,
+    specularIntensity: 0.16,
+    envMapIntensity: 0.34
+  });
+  const plinthTrimMat = new THREE.MeshStandardMaterial({
+    color: isGiShowcase ? 0xe8be6b : 0xbba478,
+    metalness: 0.94,
+    roughness: 0.22,
+    envMapIntensity: 2.35
+  });
+  const plinthFeltMat = new THREE.MeshPhysicalMaterial({
+    map: sharedVelvetFeltTex,
+    color: 0xffffff,
+    roughness: 0.95,
+    metalness: 0.0,
+    sheen: 0.62,
+    sheenRoughness: 0.78,
+    sheenColor: new THREE.Color(0x2c2936),
+    specularIntensity: 0.06,
+    envMapIntensity: 0.18
+  });
+
+  const plinthGroup = new THREE.Group();
+  plinthGroup.position.set(0, -1.64, 0);
+  const plinthSlab = new THREE.Mesh(plinthSlabGeo, plinthMat);
+  const plinthTrim = new THREE.Mesh(plinthBevelRailGeo, plinthTrimMat);
+  plinthTrim.position.y = 0.042;
+  const plinthUpperLip = new THREE.Mesh(plinthUpperLipGeo, plinthTrimMat);
+  plinthUpperLip.position.y = 0.098;
+  const plinthFelt = new THREE.Mesh(plinthFeltGeo, plinthFeltMat);
+  plinthFelt.position.y = 0.098;
+  plinthGroup.add(plinthSlab, plinthTrim, plinthUpperLip, plinthFelt);
+  itemScene.add(plinthGroup);
+
+  // Soft dual-layer contact & directional offset museum drop shadow on the plinth felt top
   const shadowMat = new THREE.MeshBasicMaterial({
     map: sharedShadowTex,
     transparent: true,
-    opacity: 0.84,
-    depthWrite: false
+    opacity: 0.96,
+    depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -2,
+    polygonOffsetUnits: -2
   });
   const floorShadow = new THREE.Mesh(shadowGeo, shadowMat);
-  floorShadow.position.set(0, -1.66, 0);
+  floorShadow.position.set(0, -1.524, 0);
   itemScene.add(floorShadow);
 
+  // Colored translucent shell reflection bounce pool across the plush velvet-obsidian plinth
+  const shellReflCol = new THREE.Color(tape.shellColor).lerp(new THREE.Color(accentHex), 0.72);
   const accentShadowMat = new THREE.MeshBasicMaterial({
     map: sharedAccentBounceTex,
-    color: new THREE.Color(accentHex),
+    color: shellReflCol,
     transparent: true,
-    opacity: 0.0,
+    opacity: 0.66,
     blending: THREE.AdditiveBlending,
     depthWrite: false
   });
   const accentShadow = new THREE.Mesh(accentShadowGeo, accentShadowMat);
-  accentShadow.position.set(0, -1.64, 0);
+  accentShadow.position.set(0, -1.521, 0.04);
   itemScene.add(accentShadow);
 
+  // Subtle grazing studio sheen across the plinth bevel surface
+  const plinthSheenMat = new THREE.MeshBasicMaterial({
+    map: sharedPlinthSheenTex,
+    color: new THREE.Color(0xffeed4),
+    transparent: true,
+    opacity: 0.14,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false
+  });
+  const plinthSheen = new THREE.Mesh(plinthSheenGeo, plinthSheenMat);
+  plinthSheen.position.set(0, -1.519, 0);
+  itemScene.add(plinthSheen);
+
   const root = new THREE.Group();
+  root.position.y = 0.06;
   itemScene.add(root);
 
-  const baseIridescence = isGiShowcase ? 0.90 : (isLab ? 0.92 : (isFrosted ? 0.84 : (isNeon4 ? 0.72 : 0.28)));
-  const baseEnvIntensity = isGiShowcase ? 1.50 : (isLab ? 1.48 : (isFrosted ? 1.38 : (isNeon4 ? 1.32 : 1.15)));
+  const baseIridescence = isGiShowcase ? 0.94 : (isLab ? 0.94 : (isFrosted ? 0.86 : (isGemini4 ? 0.78 : 0.38)));
+  const baseEnvIntensity = isGiShowcase ? 1.88 : (isLab ? 1.84 : (isFrosted ? 1.66 : (isGemini4 ? 1.62 : 1.48)));
 
   const shellMat = new THREE.MeshPhysicalMaterial({
     color: tape.shellColor,
     attenuationColor: new THREE.Color(tape.shellAttenuation),
-    attenuationDistance: 0.85,
-    transparent: true,
+    attenuationDistance: 0.82,
+    transparent: false,
     opacity: 1.0,
-    transmission: isGiShowcase ? 0.89 : (isLab ? 0.90 : (isFrosted ? 0.88 : 0.86)),
-    ior: isGiShowcase ? 1.53 : (isLab ? 1.54 : 1.5),
-    thickness: 0.68,
-    roughness: isGiShowcase ? 0.052 : (isLab ? 0.05 : (isFrosted ? 0.095 : 0.065)),
-    metalness: 0.02,
+    transmission: isGiShowcase ? 0.86 : (isLab ? 0.88 : (isFrosted ? 0.85 : 0.84)),
+    ior: isGiShowcase ? 1.54 : (isLab ? 1.55 : 1.51),
+    thickness: 0.56,
+    roughness: isGiShowcase ? 0.042 : (isLab ? 0.042 : (isFrosted ? 0.085 : 0.055)),
+    metalness: 0.04,
     clearcoat: 1.0,
-    clearcoatRoughness: isFrosted ? 0.055 : 0.04,
+    clearcoatRoughness: isFrosted ? 0.048 : 0.032,
     iridescence: baseIridescence,
-    iridescenceIOR: isGiShowcase ? 1.44 : (isLab ? 1.46 : (isNeon4 ? 1.38 : 1.32)),
-    iridescenceThicknessRange: isGiShowcase ? [190, 600] : (isLab ? [180, 620] : (isFrosted ? [180, 560] : (isNeon4 ? [160, 520] : [140, 360]))),
+    iridescenceIOR: isGiShowcase ? 1.44 : (isLab ? 1.46 : (isGemini4 ? 1.38 : 1.34)),
+    iridescenceThicknessRange: isGiShowcase ? [190, 620] : (isLab ? [180, 640] : (isFrosted ? [180, 560] : (isGemini4 ? [160, 540] : [140, 390]))),
     specularIntensity: 1.0,
-    specularColor: new THREE.Color(isNeon4 ? accentHex : 0xffffff),
-    sheen: isGiShowcase ? 0.42 : (isFrosted ? 0.38 : (isNeon4 ? 0.32 : 0.10)),
-    sheenRoughness: 0.26,
+    specularColor: new THREE.Color(isGemini4 ? accentHex : 0xfff8eb),
+    sheen: isGiShowcase ? 0.46 : (isFrosted ? 0.40 : (isGemini4 ? 0.36 : 0.16)),
+    sheenRoughness: 0.22,
     sheenColor: new THREE.Color(sheenHex),
     envMapIntensity: baseEnvIntensity
   });
 
   if ('dispersion' in shellMat) {
-    shellMat.dispersion = isGiShowcase ? 0.56 : (isLab ? 0.65 : (isNeon4 ? 0.36 : 0.12));
+    shellMat.dispersion = isGiShowcase ? 0.58 : (isLab ? 0.66 : (isGemini4 ? 0.38 : 0.16));
   }
 
   const ribMat = new THREE.MeshPhysicalMaterial({
     color: tape.ribColor,
     transparent: true,
-    opacity: (isLab || isGiShowcase) ? 0.64 : 0.68,
-    transmission: (isLab || isGiShowcase) ? 0.60 : 0.55,
-    ior: 1.48,
+    opacity: (isLab || isGiShowcase) ? 0.78 : 0.82,
+    ior: 1.49,
     roughness: 0.14,
-    metalness: 0.08,
+    metalness: 0.18,
     clearcoat: 1.0,
-    clearcoatRoughness: 0.08,
-    iridescence: isGiShowcase ? 0.58 : (isLab ? 0.62 : (isNeon4 ? 0.44 : 0.18)),
+    clearcoatRoughness: 0.06,
+    iridescence: isGiShowcase ? 0.62 : (isLab ? 0.64 : (isGemini4 ? 0.48 : 0.22)),
     iridescenceIOR: 1.34,
     iridescenceThicknessRange: [150, 440],
-    envMapIntensity: isGiShowcase ? 1.36 : (isNeon4 ? 1.28 : 1.1)
+    envMapIntensity: isGiShowcase ? 1.65 : (isGemini4 ? 1.52 : 1.38)
   });
 
   const hubMat = new THREE.MeshStandardMaterial({
     color: tape.hubColor,
-    roughness: 0.22,
-    metalness: isNeon4 ? 0.28 : 0.15
+    emissive: new THREE.Color(tape.hubColor),
+    emissiveIntensity: 0.28,
+    roughness: 0.20,
+    metalness: isGemini4 ? 0.64 : 0.52,
+    envMapIntensity: 2.0
   });
 
   root.add(new THREE.Mesh(rimFrameGeo, ribMat));
@@ -6334,6 +6867,32 @@ function buildCassetteInstance(tape, stageEl) {
   const backPlate = new THREE.Mesh(plateGeo, shellMat);
   backPlate.position.z = -0.200;
   root.add(backPlate);
+
+  // Recessed machined gunmetal window bezels framing the pill cutout on both faces
+  const frontBezel = new THREE.Mesh(windowBezelGeo, windowBezelMat);
+  frontBezel.position.set(0, WIN_CENTER_Y, 0.184);
+  root.add(frontBezel);
+
+  const backBezel = new THREE.Mesh(windowBezelGeo, windowBezelMat);
+  backBezel.position.set(0, WIN_CENTER_Y, -0.184);
+  root.add(backBezel);
+
+  // Dark anodized internal deck cavity backing with twin open-through spindle bores
+  const cavityPlate = new THREE.Mesh(cavityPlateGeo, deckCavityMat);
+  cavityPlate.position.set(0, WIN_CENTER_Y, 0);
+  root.add(cavityPlate);
+
+  // Precision machined internal tension-guide pins visible inside the deck window bay
+  [
+    [-0.18, WIN_CENTER_Y + 0.23],
+    [0.18, WIN_CENTER_Y + 0.23],
+    [-0.18, WIN_CENTER_Y - 0.23],
+    [0.18, WIN_CENTER_Y - 0.23]
+  ].forEach(([px, py]) => {
+    const pin = new THREE.Mesh(cavityPinGeo, metalMat);
+    pin.position.set(px, py, 0);
+    root.add(pin);
+  });
 
   const trapFront = new THREE.Mesh(trapPlateGeo, ribMat);
   trapFront.position.set(0, -0.96, 0.228);
@@ -6356,20 +6915,81 @@ function buildCassetteInstance(tape, stageEl) {
   const reels = [];
   reelPositionsX.forEach((rx, idx) => {
     const reelGroup = new THREE.Group();
-    reelGroup.position.set(rx, 0.22, 0);
+    reelGroup.position.set(rx, WIN_CENTER_Y, 0);
     reelGroup.add(new THREE.Mesh(pancakeGeos[idx], tapeOxideMat));
-    reelGroup.add(new THREE.Mesh(collarGeo, hubMat));
+    reelGroup.add(new THREE.Mesh(collarGeo, brassDetailMat));
 
+    // Machined brushed-brass concentric reel retaining rings + bespoke accent inner track
+    const brassFrontRing = new THREE.Mesh(reelBrassFlangeGeo, brassDetailMat);
+    brassFrontRing.position.z = 0.110;
+    const brassBackRing = new THREE.Mesh(reelBrassFlangeGeo, brassDetailMat);
+    brassBackRing.position.z = -0.110;
+    const accentFrontRing = new THREE.Mesh(reelAccentRingGeo, hubMat);
+    accentFrontRing.position.z = 0.108;
+    const accentBackRing = new THREE.Mesh(reelAccentRingGeo, hubMat);
+    accentBackRing.position.z = -0.108;
+    const brassInnerFront = new THREE.Mesh(reelBrassInnerGeo, brassDetailMat);
+    brassInnerFront.position.z = 0.112;
+    const brassInnerBack = new THREE.Mesh(reelBrassInnerGeo, brassDetailMat);
+    brassInnerBack.position.z = -0.112;
+    reelGroup.add(
+      brassFrontRing,
+      brassBackRing,
+      accentFrontRing,
+      accentBackRing,
+      brassInnerFront,
+      brassInnerBack
+    );
+
+    // 6 crisp satin-ivory machined drive teeth protruding cleanly into the open spindle bore
     for (let t = 0; t < 6; t++) {
       const angle = (t / 6) * Math.PI * 2;
-      const tooth = new THREE.Mesh(toothGeo, hubMat);
-      tooth.position.set(Math.cos(angle) * 0.172, Math.sin(angle) * 0.172, 0);
+      const tooth = new THREE.Mesh(toothGeo, reelToothMat);
+      tooth.position.set(Math.cos(angle) * 0.162, Math.sin(angle) * 0.162, 0);
       tooth.rotation.z = angle + Math.PI / 2;
       reelGroup.add(tooth);
     }
+
+    // 3 high-contrast radial witness spokes (120° apart) so spinning motion reads unmistakably
+    for (let s = 0; s < 3; s++) {
+      const sAngle = (s / 3) * Math.PI * 2 + (idx === 0 ? 0.35 : 1.05);
+      const wx = Math.cos(sAngle) * 0.242;
+      const wy = Math.sin(sAngle) * 0.242;
+      const witnessFront = new THREE.Mesh(reelWitnessGeo, reelToothMat);
+      witnessFront.position.set(wx, wy, 0.116);
+      witnessFront.rotation.z = sAngle + Math.PI / 2;
+      const witnessBack = new THREE.Mesh(reelWitnessGeo, reelToothMat);
+      witnessBack.position.set(wx, wy, -0.116);
+      witnessBack.rotation.z = sAngle + Math.PI / 2;
+      reelGroup.add(witnessFront, witnessBack);
+    }
+
     root.add(reelGroup);
     reels.push(reelGroup);
   });
+
+  // Recessed crystal-clear optical acrylic window panes + etched tape-counter gauge ticks
+  const windowGlassFront = new THREE.Mesh(windowGlassGeo, windowGlassGaugeMat);
+  windowGlassFront.position.set(0, WIN_CENTER_Y, 0.168);
+  windowGlassFront.renderOrder = 4;
+  root.add(windowGlassFront);
+
+  const windowSheenFront = new THREE.Mesh(windowGlassGeo, windowGlassSheenMat);
+  windowSheenFront.position.set(0, WIN_CENTER_Y, 0.172);
+  windowSheenFront.renderOrder = 5;
+  root.add(windowSheenFront);
+
+  const windowGlassBack = new THREE.Mesh(windowGlassGeo, windowGlassGaugeMat);
+  windowGlassBack.position.set(0, WIN_CENTER_Y, -0.168);
+  windowGlassBack.rotation.y = Math.PI;
+  windowGlassBack.renderOrder = 4;
+  root.add(windowGlassBack);
+
+  const windowSheenBack = new THREE.Mesh(windowGlassGeo, windowGlassSheenMat);
+  windowSheenBack.position.set(0, WIN_CENTER_Y, -0.172);
+  windowSheenBack.rotation.y = Math.PI;
+  windowSheenBack.renderOrder = 5;
+  root.add(windowSheenBack);
 
   const guideRollers = [];
   [-1.62, 1.62].forEach((gx) => {
@@ -6387,7 +7007,7 @@ function buildCassetteInstance(tape, stageEl) {
     const end = tapePathPoints[i + 1];
     const len = start.distanceTo(end);
     const segGeo = new THREE.BoxGeometry(len, 0.016, 0.16);
-    const segMesh = new THREE.Mesh(segGeo, tapeOxideMat);
+    const segMesh = new THREE.Mesh(segGeo, tapeRibbonMat);
     segMesh.position.copy(start).lerp(end, 0.5);
     segMesh.rotation.z = Math.atan2(end.y - start.y, end.x - start.x);
     root.add(segMesh);
@@ -6407,9 +7027,17 @@ function buildCassetteInstance(tape, stageEl) {
     screwFront.position.set(sx, sy, 0.222);
     root.add(screwFront);
 
+    const bezelFront = new THREE.Mesh(screwBezelGeo, brassDetailMat);
+    bezelFront.position.set(sx, sy, 0.224);
+    root.add(bezelFront);
+
     const screwBack = new THREE.Mesh(screwCapGeo, metalMat);
     screwBack.position.set(sx, sy, -0.222);
     root.add(screwBack);
+
+    const bezelBack = new THREE.Mesh(screwBezelGeo, brassDetailMat);
+    bezelBack.position.set(sx, sy, -0.224);
+    root.add(bezelBack);
   });
 
   const stickerTexture = createCassetteStickerTexture(tape);
@@ -6441,16 +7069,23 @@ function buildCassetteInstance(tape, stageEl) {
     itemCamera,
     floorShadow,
     accentShadow,
+    plinthSheen,
+    plinthMat,
+    plinthTrimMat,
+    plinthFeltMat,
     shellMat,
     stickerMat,
     stickerTexture,
+    hemiLight,
     keyLight,
-    rimLight,
+    rimLight: warmRimLight,
+    coolKickLight,
     baseIridescence,
     baseEnvIntensity,
-    baseRimIntensity: isGiShowcase ? 2.3 : (isNeon4 ? 2.15 : 1.9),
+    baseRimIntensity: isGiShowcase ? 3.2 : (isGemini4 ? 2.95 : 2.65),
+    baseCoolIntensity: isGemini4 ? 2.45 : 2.15,
     isGiShowcase,
-    isNeon4,
+    isGemini4,
     isLab,
     stageCanvas,
     stageCtx
@@ -6483,25 +7118,25 @@ function escapeHtml(str) {
     .replace(/"/g, '&quot;');
 }
 
-function isNeon4Tape(tape) {
-  return Boolean(tape.creatorTag && tape.creatorTag.includes('NEON 4'));
+function isGemini4Tape(tape) {
+  return Boolean(tape.creatorTag && (tape.creatorTag.includes('GEMINI 4') || tape.creatorTag.includes('NEON 4')));
 }
 
 function matchesFilter(tape, filterKey) {
   if (filterKey === 'gi') return Boolean(tape.giShowcase);
   if (filterKey === 'games') return tape.category === 'game';
-  if (filterKey === 'neon4') return isNeon4Tape(tape);
+  if (filterKey === 'gemini4' || filterKey === 'neon4') return isGemini4Tape(tape);
   if (filterKey === 'labs') return tape.category === 'shader-demo';
   if (filterKey === 'external') return tape.category === 'external-link';
   return true;
 }
 
 const FILTER_SUMMARIES = {
-  all: 'Twenty cassettes — led by three 5-Bounce C++ GI & Blender 4.5 showcases — four labs & dispatches',
-  gi: 'Flagship C++20 5-Bounce Path-Traced GI, Blender 4.5 & Universal Camera Showcases (No. 18–20)',
-  games: 'Cassettes No. 01–20 — led by C++ Multi-Bounce GI & Blender 4.5 playable 3D works',
-  neon4: 'C++ Multi-Bounce GI showcases, Blender 4.5 3D games & interactive GLSL shader labs',
-  labs: 'Interactive GLSL studies & material labs engineered for Neon 4',
+  all: 'Twenty-eight cassettes — twenty playable worlds, four shader labs & four external dispatches',
+  gi: 'Flagship Baked Multi-Bounce GI · WebGL2, Blender 4.5 & Universal Camera Showcases (No. 18–20)',
+  games: 'Cassettes No. 01–20 — led by Baked Multi-Bounce GI & Blender 4.5 playable 3D works',
+  gemini4: 'Baked Multi-Bounce GI showcases, Blender 4.5 3D games & interactive GLSL shader labs',
+  labs: 'Interactive GLSL studies & material labs engineered for Gemini 4',
   external: 'Curated frontier AI 3D showcases & WebGPU / Three.js benchmarks'
 };
 
@@ -6531,9 +7166,9 @@ const tapeItems = TAPES.map((tape, idx) => {
   }
 
   const flagshipRibbonHtml = tape.giShowcase
-    ? `<div class="gi-flagship-ribbon" aria-label="Flagship C++ Multi-Bounce Global Illumination Showcase">
+    ? `<div class="gi-flagship-ribbon" aria-label="Flagship Baked Multi-Bounce Global Illumination Showcase">
         <span class="gi-ribbon-rule" aria-hidden="true"></span>
-        <span class="gi-ribbon-pill"><span class="gi-ribbon-spark" aria-hidden="true">✦</span> FLAGSHIP · C++ MULTI-BOUNCE GI</span>
+        <span class="gi-ribbon-pill"><span class="gi-ribbon-spark" aria-hidden="true">✦</span> FLAGSHIP · BAKED MULTI-BOUNCE GI</span>
         <span class="gi-ribbon-rule gi-ribbon-rule-right" aria-hidden="true"></span>
       </div>`
     : '';
@@ -6559,10 +7194,30 @@ const tapeItems = TAPES.map((tape, idx) => {
     : '';
 
   const primaryArrow = tape.external ? '↗' : '→';
+  const accessionCode = tape.external
+    ? `EXT · ${String(tape.id || '').replace(/^ext-/, '').toUpperCase()}`
+    : (tape.category === 'shader-demo'
+        ? `LAB · ${String(tape.id || '').replace(/^lab-/, '').toUpperCase()}`
+        : `ACC. ${String(tape.id || '').toUpperCase()}`);
+  const vitrineLabel = tape.giShowcase
+    ? 'VITRINE · BAKED GI'
+    : (tape.category === 'shader-demo'
+        ? 'VITRINE · GLSL'
+        : (tape.external ? 'VITRINE · DISPATCH' : 'VITRINE · CrO₂'));
 
   cardEl.innerHTML = `
     ${flagshipRibbonHtml}
-    <div class="tape-stage" id="tape-stage-${idx}"></div>
+    <div class="tape-stage" id="tape-stage-${idx}">
+      <div class="vitrine-chrome" aria-hidden="true">
+        <span class="vitrine-corner tl"></span>
+        <span class="vitrine-corner tr"></span>
+        <span class="vitrine-corner bl"></span>
+        <span class="vitrine-corner br"></span>
+        <span class="vitrine-stamp vitrine-stamp-left">${escapeHtml(accessionCode)}</span>
+        <span class="vitrine-stamp vitrine-stamp-right">${escapeHtml(vitrineLabel)}</span>
+        <span class="vitrine-horizon"></span>
+      </div>
+    </div>
     <div class="tape-caption">
       <div class="work-meta-row">
         <div class="work-index">${escapeHtml(tape.indexMeta)}</div>
@@ -6598,8 +7253,8 @@ const tapeItems = TAPES.map((tape, idx) => {
     dragDistance: 0,
     prevX: 0,
     prevY: 0,
-    rotY: idx % 2 === 0 ? -0.22 : 0.22,
-    rotX: 0.08,
+    rotY: (idx % 2 === 0 ? -0.34 : 0.28) + ((idx % 5) - 2) * 0.09,
+    rotX: 0.07,
     hoverOffsetX: 0,
     hoverOffsetY: 0,
     isFilteredOut: false,
@@ -6669,6 +7324,10 @@ const tapeItems = TAPES.map((tape, idx) => {
     item.isDragging = false;
     item.hoverOffsetX = 0;
     item.hoverOffsetY = 0;
+    stageEl.style.setProperty('--rx', '0deg');
+    stageEl.style.setProperty('--ry', '0deg');
+    stageEl.style.setProperty('--mx', '50%');
+    stageEl.style.setProperty('--my', '28%');
   });
 
   cardEl.addEventListener('pointermove', (e) => {
@@ -6677,6 +7336,17 @@ const tapeItems = TAPES.map((tape, idx) => {
     const ny = ((e.clientY - rect.top) / Math.max(1, rect.height)) * 2 - 1;
     item.hoverOffsetX = nx * 0.16;
     item.hoverOffsetY = ny * 0.10;
+
+    // Smooth pointer-tracked 3D museum vitrine hover tilt & dynamic specular glass sheen (desktop)
+    if (e.pointerType !== 'touch' && !isCoarsePointer) {
+      const sRect = stageEl.getBoundingClientRect();
+      const sx = THREE.MathUtils.clamp((e.clientX - sRect.left) / Math.max(1, sRect.width), 0, 1);
+      const sy = THREE.MathUtils.clamp((e.clientY - sRect.top) / Math.max(1, sRect.height), 0, 1);
+      stageEl.style.setProperty('--mx', `${(sx * 100).toFixed(1)}%`);
+      stageEl.style.setProperty('--my', `${(sy * 100).toFixed(1)}%`);
+      stageEl.style.setProperty('--ry', `${((sx - 0.5) * 5.6).toFixed(2)}deg`);
+      stageEl.style.setProperty('--rx', `${((0.5 - sy) * 4.4).toFixed(2)}deg`);
+    }
 
     if (item.isDragging) {
       const dx = e.clientX - item.prevX;
@@ -6721,7 +7391,7 @@ const tapeItems = TAPES.map((tape, idx) => {
 });
 
 function updateFilterCounts() {
-  const keys = ['all', 'gi', 'games', 'neon4', 'labs', 'external'];
+  const keys = ['all', 'gi', 'games', 'gemini4', 'labs', 'external'];
   keys.forEach((key) => {
     const count = TAPES.filter((t) => matchesFilter(t, key)).length;
     const badge = document.querySelector(`[data-count-for="${key}"]`);
@@ -6732,8 +7402,8 @@ function updateFilterCounts() {
 function filterFromHash(hashStr) {
   const cleaned = String(hashStr || '').replace(/^#/, '').trim().toLowerCase();
   if (cleaned === 'gi' || cleaned === 'cpp-gi' || cleaned === 'c++-gi' || cleaned === 'global-illumination') return 'gi';
-  if (cleaned === 'neon4' || cleaned === 'neon-4') return 'neon4';
-  if (cleaned === 'labs' || cleaned === 'neon4-labs' || cleaned === 'shader-labs') return 'labs';
+  if (cleaned === 'gemini4' || cleaned === 'gemini-4' || cleaned === 'neon4' || cleaned === 'neon-4') return 'gemini4';
+  if (cleaned === 'labs' || cleaned === 'gemini4-labs' || cleaned === 'neon4-labs' || cleaned === 'shader-labs') return 'labs';
   if (cleaned === 'games') return 'games';
   if (cleaned === 'external' || cleaned === 'external-links' || cleaned === 'dispatches') return 'external';
   return 'all';
@@ -6741,7 +7411,7 @@ function filterFromHash(hashStr) {
 
 function hashForFilter(filterKey) {
   if (filterKey === 'gi') return '#gi';
-  if (filterKey === 'neon4') return '#neon4';
+  if (filterKey === 'gemini4') return '#gemini4';
   if (filterKey === 'labs') return '#labs';
   if (filterKey === 'games') return '#games';
   if (filterKey === 'external') return '#external';
@@ -6749,7 +7419,8 @@ function hashForFilter(filterKey) {
 }
 
 function applyFilter(filterKey, { syncHash = false } = {}) {
-  const nextFilter = ['all', 'gi', 'games', 'neon4', 'labs', 'external'].includes(filterKey) ? filterKey : 'all';
+  const normalized = filterKey === 'neon4' ? 'gemini4' : filterKey;
+  const nextFilter = ['all', 'gi', 'games', 'gemini4', 'labs', 'external'].includes(normalized) ? normalized : 'all';
   activeFilter = nextFilter;
 
   const visibleItems = [];
@@ -6848,18 +7519,34 @@ if (btnOrbit) {
   });
 }
 
-if (btnBackdrop) {
-  btnBackdrop.addEventListener('click', () => {
-    isDarkRoom = document.body.classList.toggle('theme-dark');
-    if (document.documentElement && document.documentElement.classList) {
-      document.documentElement.classList.toggle('theme-dark', isDarkRoom);
-    }
-    btnBackdrop.textContent = isDarkRoom ? 'Light room' : 'Dark room';
-    tapeItems.forEach((item) => {
-      if (!item.isFilteredOut) item.needsRedraw = true;
-    });
+function setDarkRoom(enabled) {
+  isDarkRoom = Boolean(enabled);
+  document.body.classList.toggle('theme-dark', isDarkRoom);
+  if (document.documentElement && document.documentElement.classList) {
+    document.documentElement.classList.toggle('theme-dark', isDarkRoom);
+  }
+  if (btnBackdrop) {
+    btnBackdrop.textContent = isDarkRoom ? 'Ivory gallery' : 'Obsidian gallery';
+  }
+  tapeItems.forEach((item) => {
+    if (!item.isFilteredOut) item.needsRedraw = true;
   });
 }
+
+if (btnBackdrop) {
+  btnBackdrop.textContent = isDarkRoom ? 'Ivory gallery' : 'Obsidian gallery';
+  btnBackdrop.addEventListener('click', () => {
+    setDarkRoom(!isDarkRoom);
+  });
+}
+
+window.__VAULT__ = {
+  setDarkRoom,
+  isDarkRoom: () => isDarkRoom,
+  applyFilter: (k) => applyFilter(k, { syncHash: false }),
+  getCardCount: () => tapeItems.length,
+  getVisibleCount: () => tapeItems.filter((it) => !it.isFilteredOut).length,
+};
 
 // ============================================================================
 // 6. SHARED-RENDERER ANIMATION LOOP (VIEWPORT-CULLED 2D STAGE COMPOSITING)
@@ -6943,8 +7630,9 @@ function animate() {
     }
 
     if (isAutoOrbit && !item.isDragging) {
-      item.rotY += dt * 0.36;
-      item.rotX = THREE.MathUtils.lerp(item.rotX, 0.08 + Math.sin(elapsed * 0.8 + idx) * 0.04, orbitLerp);
+      const orbitRate = 0.24 + (idx % 3) * 0.035;
+      item.rotY += dt * orbitRate;
+      item.rotX = THREE.MathUtils.lerp(item.rotX, 0.07 + Math.sin(elapsed * 0.8 + idx) * 0.035, orbitLerp);
     }
 
     const targetY = item.rotY + item.hoverOffsetX;
@@ -6952,39 +7640,56 @@ function animate() {
     item.model.root.rotation.y = THREE.MathUtils.lerp(item.model.root.rotation.y, targetY, poseLerp);
     item.model.root.rotation.x = THREE.MathUtils.lerp(item.model.root.rotation.x, targetX, poseLerp);
 
-    const floatBob = Math.sin(elapsed * 1.7 + idx * 0.9) * 0.05;
+    const floatBob = Math.sin(elapsed * 1.7 + idx * 0.9) * 0.036;
     const hoverLift = item.hoverAmt * 0.085;
     item.model.root.position.y = THREE.MathUtils.lerp(item.model.root.position.y, 0.06 + floatBob + hoverLift, poseLerp);
-    item.model.root.rotation.z = Math.sin(elapsed * 1.1 + idx) * 0.015;
+    item.model.root.rotation.z = Math.sin(elapsed * 1.1 + idx) * 0.012;
 
-    // Smooth specular & thin-film iridescence shimmer on hover
+    // Smooth 3-point studio rim & thin-film iridescence shimmer on hover
     const shimmerWave = Math.sin(elapsed * 2.8 + idx * 1.3);
-    item.model.keyLight.position.x = 5.0 + shimmerWave * 2.4 * item.hoverAmt;
-    item.model.rimLight.intensity = item.model.baseRimIntensity + item.hoverAmt * (item.model.isNeon4 ? 1.25 : 0.85);
-    item.model.shellMat.iridescence = Math.min(1.0, item.model.baseIridescence + item.hoverAmt * (item.model.isNeon4 ? 0.24 : 0.18));
-    item.model.shellMat.envMapIntensity = item.model.baseEnvIntensity + item.hoverAmt * 0.34;
-    item.model.stickerMat.roughness = THREE.MathUtils.lerp(0.24, 0.13, item.hoverAmt);
+    item.model.keyLight.position.x = 3.4 + shimmerWave * 2.4 * item.hoverAmt;
+    item.model.rimLight.intensity = item.model.baseRimIntensity + item.hoverAmt * (item.model.isGemini4 ? 1.45 : 1.05);
+    item.model.coolKickLight.intensity = item.model.baseCoolIntensity + item.hoverAmt * 0.95;
+    item.model.hemiLight.intensity = isDarkRoom ? 0.72 : 1.18;
+    item.model.shellMat.iridescence = Math.min(1.0, item.model.baseIridescence + item.hoverAmt * (item.model.isGemini4 ? 0.24 : 0.18));
+    item.model.shellMat.envMapIntensity = item.model.baseEnvIntensity + item.hoverAmt * 0.36;
+    item.model.stickerMat.roughness = THREE.MathUtils.lerp(0.22, 0.12, item.hoverAmt);
 
-    // Crisp dual-layer contact shadow + subtle dark-room prism bounce
+    // Sync sculpted brass-bevelled velvet-felt museum display plinth cleanly between Obsidian & Ivory gallery modes
+    item.model.plinthMat.color.setHex(isDarkRoom ? 0x06070b : 0xcdc7bc);
+    item.model.plinthMat.metalness = isDarkRoom ? 0.18 : 0.06;
+    item.model.plinthMat.roughness = isDarkRoom ? 0.44 : 0.64;
+    item.model.plinthMat.clearcoat = 0.0;
+    item.model.plinthMat.specularIntensity = isDarkRoom ? 0.16 : 0.10;
+    item.model.plinthMat.envMapIntensity = isDarkRoom ? 0.34 : 0.26;
+    item.model.plinthTrimMat.color.setHex(
+      item.model.isGiShowcase ? (isDarkRoom ? 0xe8be6b : 0x9c6e26) : (isDarkRoom ? 0xbba478 : 0x766956)
+    );
+    item.model.plinthFeltMat.color.setHex(isDarkRoom ? 0xffffff : 0xded9cf);
+    item.model.plinthFeltMat.sheenColor.setHex(isDarkRoom ? 0x2c2936 : 0xb8b0a2);
+
+    // Crisp dual-layer museum contact shadow + glossy plinth colored shell reflection pool
     const profileScale = 0.56 + 0.44 * Math.abs(Math.cos(item.model.root.rotation.y));
     const liftFactor = 1 - (floatBob + hoverLift * 0.4) * 0.45;
     item.model.floorShadow.scale.x = profileScale * liftFactor;
     item.model.floorShadow.scale.z = 0.92 + 0.08 * liftFactor;
-    const baseShadowOpacity = isDarkRoom ? 0.65 : 0.84;
-    item.model.floorShadow.material.opacity = Math.max(0.25, baseShadowOpacity + item.hoverAmt * 0.10 - floatBob * 0.9);
+    const baseShadowOpacity = isDarkRoom ? 0.98 : 0.90;
+    item.model.floorShadow.material.opacity = Math.max(0.45, baseShadowOpacity + item.hoverAmt * 0.04 - floatBob * 0.8);
 
-    if (isDarkRoom && (item.model.isNeon4 || item.hoverAmt > 0.02)) {
-      const bounceBase = item.model.isGiShowcase ? 0.26 : (item.model.isLab ? 0.24 : (item.model.isNeon4 ? 0.17 : 0.0));
-      item.model.accentShadow.scale.x = profileScale * (0.95 + item.hoverAmt * 0.12);
-      item.model.accentShadow.material.opacity = Math.min(0.45, bounceBase + item.hoverAmt * 0.16);
-    } else {
-      item.model.accentShadow.material.opacity = 0.0;
-    }
+    const bounceBase = isDarkRoom
+      ? (item.model.isGiShowcase ? 0.78 : (item.model.isLab ? 0.72 : (item.model.isGemini4 ? 0.66 : 0.56)))
+      : (item.model.isGiShowcase ? 0.28 : (item.model.isGemini4 ? 0.22 : 0.14));
+    item.model.accentShadow.scale.x = profileScale * (1.06 + item.hoverAmt * 0.16);
+    item.model.accentShadow.material.opacity = Math.min(0.94, bounceBase + item.hoverAmt * 0.22);
+
+    item.model.plinthSheen.material.opacity = (isDarkRoom ? 0.16 : 0.08) + item.hoverAmt * 0.14;
+    item.model.plinthSheen.position.x = Math.sin(item.model.root.rotation.y) * 0.45;
 
     const cam = item.model.itemCamera;
     cam.aspect = width / height;
-    const aspectAdjust = cam.aspect < 1.35 ? (1.35 - cam.aspect) * 3.0 : 0;
-    cam.position.z = (8.2 - item.hoverAmt * 0.35) + aspectAdjust;
+    const aspectAdjust = cam.aspect < 1.35 ? (1.35 - cam.aspect) * 3.05 : 0;
+    cam.position.z = (8.62 - item.hoverAmt * 0.32) + aspectAdjust;
+    cam.lookAt(0, -0.18, 0);
     cam.updateProjectionMatrix();
 
     if (isStageNearViewport(item.stageEl)) {

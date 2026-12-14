@@ -216,6 +216,7 @@ export function createCombatSimulation(scene, arena, asphalt, callbacks = {}) {
   }
 
   function spawnShard(x, y, z, vx, vy, vz, colorHex = 0x353c45, scale = 1.0) {
+    if (mode === 'attract') return;
     const s = shards[shardCursor];
     shardCursor = (shardCursor + 1) % shards.length;
     s.active = true;
@@ -246,7 +247,7 @@ export function createCombatSimulation(scene, arena, asphalt, callbacks = {}) {
       sp.vy = 2.8 + Math.random() * (speed * 0.62);
       sp.vz = Math.sin(ang) * spd + dirZ * 0.42;
       sp.life = 0;
-      sp.maxLife = 0.28 + Math.random() * 0.44;
+      sp.maxLife = 0.22 + Math.random() * 0.30;
       sp.len = 0.55 + Math.random() * 1.15;
       if (hot) {
         const w = Math.random();
@@ -316,10 +317,13 @@ export function createCombatSimulation(scene, arena, asphalt, callbacks = {}) {
   }
 
   // --- Vehicle Factory & Roster ---
-  function createVehicleEntity(type, x, z, yaw, isPlayer = false) {
+  let activePlayerModelKey = 'porsche';
+
+  function createVehicleEntity(type, x, z, yaw, isPlayer = false, opts = {}) {
     const spec = VEHICLE_SPECS[type];
-    const meshRig = createArmoredVehicleMesh(type, giRuntime);
+    const meshRig = createArmoredVehicleMesh(type, giRuntime, opts);
     scene.add(meshRig.root);
+    if (meshRig.tailRibbonGroup) scene.add(meshRig.tailRibbonGroup);
     meshRig.root.position.set(x, 0, z);
     meshRig.root.rotation.y = yaw;
 
@@ -371,16 +375,44 @@ export function createCombatSimulation(scene, arena, asphalt, callbacks = {}) {
     };
   }
 
-  const player = createVehicleEntity('player', 0, 28, Math.PI, true);
+  const player = createVehicleEntity('player', 0, 28, Math.PI, true, { modelKey: activePlayerModelKey });
   // Start player ALREADY rolling at 70 mph (~31.3 m/s) for instant frame-0 live action!
   player.vx = Math.sin(player.yaw) * 31.3;
   player.vz = Math.cos(player.yaw) * 31.3;
+
+  function setPlayerModelKey(modelKey) {
+    activePlayerModelKey = modelKey || 'porsche';
+    // Clear any stray impact sparks immediately so hero fleet swaps stay spotless!
+    for (let i = 0; i < sparks.length; i++) {
+      if (sparks[i].active) {
+        sparks[i].active = false;
+        arena.pools.sparkMesh.setMatrixAt(i, _zeroMat);
+      }
+    }
+    arena.pools.sparkMesh.instanceMatrix.needsUpdate = true;
+
+    const prevRig = player.meshRig;
+    const nextRig = createArmoredVehicleMesh('player', giRuntime, { modelKey: activePlayerModelKey });
+    nextRig.root.position.set(player.x, 0, player.z);
+    nextRig.root.rotation.y = player.yaw;
+    scene.add(nextRig.root);
+    if (nextRig.tailRibbonGroup) scene.add(nextRig.tailRibbonGroup);
+    player.meshRig = nextRig;
+    if (prevRig) {
+      scene.remove(prevRig.root);
+      if (prevRig.tailRibbonGroup) scene.remove(prevRig.tailRibbonGroup);
+      prevRig.dispose();
+    }
+    syncVehicleMesh(player, false);
+    return nextRig.livery;
+  }
 
   const rivals = [];
 
   function clearRivals() {
     for (const r of rivals) {
       scene.remove(r.meshRig.root);
+      if (r.meshRig.tailRibbonGroup) scene.remove(r.meshRig.tailRibbonGroup);
       r.meshRig.dispose();
     }
     rivals.length = 0;
@@ -403,6 +435,7 @@ export function createCombatSimulation(scene, arena, asphalt, callbacks = {}) {
         sz = -sz || -42;
       }
       const r = createVehicleEntity(sp.type, sx, sz, sp.yaw, false);
+      r.attractSlot = rivals.length;
       // Enter rolling cleanly into the combat deck!
       const initSpd = sp.type === 'juggernaut' ? 22 : 25;
       r.vx = Math.sin(sp.yaw) * initSpd;
@@ -887,8 +920,8 @@ export function createCombatSimulation(scene, arena, asphalt, callbacks = {}) {
       }
     }
 
-    // Nitro exhaust spark embers
-    if (v.nitroActive && Math.random() < dt * 26) {
+    // Nitro exhaust spark embers (active combat only — keeps showcase lenses 100% crisp!)
+    if (mode !== 'attract' && v.nitroActive && Math.random() < dt * 26) {
       spawnSparkBurst(v.x - nfx * 2.5, 0.55, v.z - nfz * 2.5, 1, 9, -nfx * 12, -nfz * 12, true);
     }
   }
@@ -975,11 +1008,13 @@ export function createCombatSimulation(scene, arena, asphalt, callbacks = {}) {
         const closing = -(v.vx * nx + v.vz * nz);
 
         const canShatter =
-          v.type === 'juggernaut' ||
-          (v.nitroActive && closing > 12.0) ||
-          closing > 19.5 ||
-          (v.slammedByPlayerTimer > 0 && closing > 7.5) ||
-          p.hp <= 22;
+          mode !== 'attract' && (
+            v.type === 'juggernaut' ||
+            (v.nitroActive && closing > 12.0) ||
+            closing > 19.5 ||
+            (v.slammedByPlayerTimer > 0 && closing > 7.5) ||
+            p.hp <= 22
+          );
 
         if (canShatter) {
           const victim = v.isPlayer ? null : v;
@@ -1021,7 +1056,7 @@ export function createCombatSimulation(scene, arena, asphalt, callbacks = {}) {
       const minD = vRad + 1.55;
       if (dx * dx + dz * dz < minD * minD) {
         const spd = Math.hypot(v.vx, v.vz);
-        if (spd > 9.5 || v.nitroActive || v.type === 'juggernaut') {
+        if (mode !== 'attract' && (spd > 9.5 || v.nitroActive || v.type === 'juggernaut')) {
           shatterBarrier(b, v.vx, v.vz, v.isPlayer);
           v.vx *= 0.88;
           v.vz *= 0.88;
@@ -1042,19 +1077,59 @@ export function createCombatSimulation(scene, arena, asphalt, callbacks = {}) {
     }
   }
 
-  // --- Vehicle vs Vehicle High-Impact Rigid-Body Ramming & T-Bone Detection ---
+  // --- Vehicle vs Vehicle Exact 2D SAT OBB Separation + High-Impact Ramming & T-Bone Detection ---
   function resolveVehiclePair(a, b) {
     if (!a.active || !b.active) return;
     const dx = b.x - a.x;
     const dz = b.z - a.z;
-    const minD = a.spec.radius + b.spec.radius;
-    const d2 = dx * dx + dz * dz;
-    if (d2 >= minD * minD || d2 < 0.0001) return;
 
-    const d = Math.sqrt(d2);
-    const nx = dx / d;
-    const nz = dz / d;
-    const overlap = minD - d;
+    // Full vehicle half-extents (+0.12m clearance padding so meshes NEVER interpenetrate at any yaw angle!)
+    const ahw = a.spec.width * 0.50 + 0.10;
+    const ahl = a.spec.length * 0.51 + 0.12;
+    const bhw = b.spec.width * 0.50 + 0.10;
+    const bhl = b.spec.length * 0.51 + 0.12;
+
+    // Fast broadphase circle reject
+    const maxReach = Math.hypot(ahw, ahl) + Math.hypot(bhw, bhl);
+    const d2 = dx * dx + dz * dz;
+    if (d2 >= maxReach * maxReach) return;
+
+    const afx = Math.sin(a.yaw), afz = Math.cos(a.yaw);
+    const alx = Math.cos(a.yaw), alz = -Math.sin(a.yaw);
+    const bfx = Math.sin(b.yaw), bfz = Math.cos(b.yaw);
+    const blx = Math.cos(b.yaw), blz = -Math.sin(b.yaw);
+
+    // 4-axis Separating Axis Theorem (SAT) test for exact oriented bounding boxes
+    const axes = [
+      [alx, alz],
+      [afx, afz],
+      [blx, blz],
+      [bfx, bfz]
+    ];
+
+    let minOverlap = Infinity;
+    let bestNx = 1;
+    let bestNz = 0;
+
+    for (let k = 0; k < 4; k++) {
+      const ax = axes[k][0];
+      const az = axes[k][1];
+      const projA = ahw * Math.abs(alx * ax + alz * az) + ahl * Math.abs(afx * ax + afz * az);
+      const projB = bhw * Math.abs(blx * ax + blz * az) + bhl * Math.abs(bfx * ax + bfz * az);
+      const centerDist = dx * ax + dz * az;
+      const pen = (projA + projB) - Math.abs(centerDist);
+      if (pen <= 0) return; // Cleanly separated!
+      if (pen < minOverlap) {
+        minOverlap = pen;
+        const sign = centerDist >= 0 ? 1 : -1;
+        bestNx = ax * sign;
+        bestNz = az * sign;
+      }
+    }
+
+    const nx = bestNx;
+    const nz = bestNz;
+    const overlap = minOverlap + 0.04;
 
     const invA = 1 / a.spec.mass;
     const invB = 1 / b.spec.mass;
@@ -1087,18 +1162,18 @@ export function createCombatSimulation(scene, arena, asphalt, callbacks = {}) {
       const cx = (a.x + b.x) * 0.5;
       const cz = (a.z + b.z) * 0.5;
       const sparkCnt = Math.min(36, Math.floor(closing * 1.45));
-      spawnSparkBurst(cx, 1.05, cz, sparkCnt, 14 + closing * 0.55, (a.vx + b.vx) * 0.2, (a.vz + b.vz) * 0.2, true);
-      asphalt.addRipple(cx, cz, 1.35);
+      if (mode !== 'attract') {
+        spawnSparkBurst(cx, 1.05, cz, sparkCnt, 14 + closing * 0.55, (a.vx + b.vx) * 0.2, (a.vz + b.vz) * 0.2, true);
+      }
+      asphalt.addRipple(cx, cz, 1.15);
       triggerFlare(cx, 1.8, cz, Math.min(18, closing * 0.75), 1.0, 0.55, 0.16);
 
-      a.heaveVel += Math.min(3.0, closing * 0.12);
-      b.heaveVel += Math.min(3.0, closing * 0.12);
-      a.yawRate += (Math.random() - 0.5) * closing * 0.12;
-      b.yawRate += (Math.random() - 0.5) * closing * 0.12;
+      a.heaveVel += Math.min(2.0, closing * 0.08);
+      b.heaveVel += Math.min(2.0, closing * 0.08);
+      a.yawRate += (Math.random() - 0.5) * closing * 0.10;
+      b.yawRate += (Math.random() - 0.5) * closing * 0.10;
 
       // Determine frontal ram vs flank T-bone alignment
-      const afx = Math.sin(a.yaw), afz = Math.cos(a.yaw);
-      const bfx = Math.sin(b.yaw), bfz = Math.cos(b.yaw);
       const aNoseHit = afx * nx + afz * nz;     // ~+1 if A rams with front plow
       const bNoseHit = -(bfx * nx + bfz * nz);  // ~+1 if B rams with front plow
 
@@ -1135,23 +1210,23 @@ export function createCombatSimulation(scene, arena, asphalt, callbacks = {}) {
     }
   }
 
-  // --- Attract-Mode Stunt Autopilot (70 MPH Power-Drifting Showcase on Frame 0!) ---
+  // --- Attract-Mode Stunt Autopilot (Clean High-Speed Power-Drift Showcase — Zero Smashed Debris!) ---
   function computeAttractControls() {
-    // Sweeping figure-8 / drift loop weaving cleanly through puddles & past pillars
-    const targetAng = simTime * 0.42;
-    const tx = Math.sin(targetAng) * 44.0;
-    const tz = Math.sin(targetAng * 2.0) * 34.0;
+    // Sweeping showcase drift ring inside the open central viaduct plaza (r = 16.5m, completely clear of all pillars at 34m & barriers at 38m!)
+    const orbitAng = simTime * 0.62 + 0.55;
+    const rad = 16.5 + Math.sin(simTime * 0.85) * 1.8;
+    const tx = Math.sin(orbitAng) * rad;
+    const tz = Math.cos(orbitAng) * rad;
     let dx = tx - player.x;
     let dz = tz - player.z;
 
-    // Steer gently around intact pillars
     for (const p of pillars) {
       if (!p.intact) continue;
       const px = player.x - p.x;
       const pz = player.z - p.z;
       const pd = Math.hypot(px, pz);
       if (pd < 11.5 && pd > 0.1) {
-        const push = (11.5 - pd) * 2.8;
+        const push = (11.5 - pd) * 4.2;
         dx += (px / pd) * push;
         dz += (pz / pd) * push;
       }
@@ -1159,22 +1234,11 @@ export function createCombatSimulation(scene, arena, asphalt, callbacks = {}) {
 
     const desiredYaw = Math.atan2(dx, dz);
     const diff = wrapAngle(desiredYaw - player.yaw);
-    const steer = clamp(diff * 1.75, -1, 1);
-    const driftCue = Math.abs(diff) > 0.72 && player.speed > 28;
-    const nitroCue = Math.abs(diff) < 0.35 && player.speed < 34.5;
+    const steer = clamp(diff * 1.95, -1, 1);
+    const driftCue = Math.abs(diff) > 0.42 && player.speed > 24;
+    const nitroCue = Math.abs(diff) < 0.22 && player.speed < 31.0;
 
-    // Fire theatrical flak bursts whenever a rival crosses the sights
-    let fireCue = false;
-    for (const r of rivals) {
-      if (!r.active || r.wrecked) continue;
-      const a = Math.atan2(r.x - player.x, r.z - player.z);
-      if (Math.abs(wrapAngle(a - player.yaw)) < 0.20 && Math.hypot(r.x - player.x, r.z - player.z) < 48) {
-        fireCue = true;
-        break;
-      }
-    }
-
-    return { throttle: 1.0, steer, handbrake: driftCue, nitro: nitroCue, fire: fireCue };
+    return { throttle: 1.0, steer, handbrake: driftCue, nitro: nitroCue, fire: false };
   }
 
   // --- Rival AI Controller (Flanking Scouts, Ramming Bruisers, Bull-Rushing Juggernaut) ---
@@ -1200,7 +1264,31 @@ export function createCombatSimulation(scene, arena, asphalt, callbacks = {}) {
     let tz = player.z + player.vz * leadSec;
 
     const distToPlayer = Math.hypot(player.x - r.x, player.z - r.z);
-    if (r.type === 'scout' && distToPlayer < 22) {
+    if (mode === 'attract') {
+      // Showcase choreography: rivals cruise cinematically in the outer viaduct boulevard (r = 47m),
+      // strictly clear of the central r = 16.5m hero showcase plaza so rivals never crash into or overlap the hero car!
+      const slot = r.attractSlot || 0;
+      const phase = slot * ((Math.PI * 2) / Math.max(3, rivals.length)) + 0.65;
+      const curAng = Math.atan2(r.x, r.z);
+      const targetAng = curAng - 0.42; // Smooth continuous clockwise tangent on outer boulevard
+      const desiredAng = -simTime * 0.34 + phase;
+      const blendAng = Math.abs(wrapAngle(desiredAng - curAng)) < 1.1 ? desiredAng : targetAng;
+      tx = Math.sin(blendAng) * 48.0;
+      tz = Math.cos(blendAng) * 48.0;
+
+      // Hard radial plaza exclusion: keep showcase rivals strictly outside r >= 33m and >= 24m from hero car
+      const rCenter = Math.hypot(r.x, r.z);
+      if (rCenter < 34.0 && rCenter > 0.1) {
+        const outPush = (34.0 - rCenter) * 4.5;
+        tx += (r.x / rCenter) * outPush;
+        tz += (r.z / rCenter) * outPush;
+      }
+      if (distToPlayer < 26.0 && distToPlayer > 0.1) {
+        const push = (26.0 - distToPlayer) * 4.8;
+        tx += ((r.x - player.x) / distToPlayer) * push;
+        tz += ((r.z - player.z) / distToPlayer) * push;
+      }
+    } else if (r.type === 'scout' && distToPlayer < 22) {
       // Scouts orbit & flank aggressively, easily lured across wet puddles!
       const perpX = -(player.z - r.z) / Math.max(1, distToPlayer);
       const perpZ =  (player.x - r.x) / Math.max(1, distToPlayer);
@@ -1541,11 +1629,11 @@ export function createCombatSimulation(scene, arena, asphalt, callbacks = {}) {
     if (!player.wrecked) {
       const fx = Math.sin(player.yaw);
       const fz = Math.cos(player.yaw);
-      asphalt.setDynamicLight(idx++, player.x + fx * 6.8, 1.2, player.z + fz * 6.8, 16.5, 1.45, 1.62, 1.95);
-      const brakeGlow = player.braking ? 2.1 : 0.85;
-      asphalt.setDynamicLight(idx++, player.x - fx * 3.1, 0.9, player.z - fz * 3.1, 9.5, brakeGlow, 0.12, 0.06);
+      asphalt.setDynamicLight(idx++, player.x + fx * 7.8, 1.3, player.z + fz * 7.8, 20.5, 2.35, 2.15, 1.85);
+      const brakeGlow = (player.braking || player.slipSpeed > 5.0) ? 3.2 : 1.55;
+      asphalt.setDynamicLight(idx++, player.x - fx * 3.1, 0.9, player.z - fz * 3.1, 12.0, brakeGlow, 0.14, 0.10);
       if (player.nitroActive) {
-        asphalt.setDynamicLight(idx++, player.x - fx * 3.8, 1.0, player.z - fz * 3.8, 12.0, 1.7, 0.85, 0.32);
+        asphalt.setDynamicLight(idx++, player.x - fx * 4.0, 1.0, player.z - fz * 4.0, 14.0, 2.4, 1.15, 0.36);
       }
     }
 
@@ -1611,6 +1699,21 @@ export function createCombatSimulation(scene, arena, asphalt, callbacks = {}) {
       if (!r.active) continue;
       const rCtrl = r.wrecked ? { throttle: 0, steer: 0, handbrake: false, nitro: false } : computeRivalControls(r, dt);
       stepVehiclePhysics(r, rCtrl, dt);
+      // In attract showcase mode, enforce an absolute outer-boulevard keep-out radius so rivals NEVER photobomb or clip the hero car!
+      if (mode === 'attract' && !r.wrecked) {
+        const rRad = Math.hypot(r.x, r.z);
+        if (rRad < 32.0 && rRad > 0.01) {
+          const nx = r.x / rRad;
+          const nz = r.z / rRad;
+          r.x = nx * 32.0;
+          r.z = nz * 32.0;
+          const vr = r.vx * nx + r.vz * nz;
+          if (vr < 0) {
+            r.vx -= vr * nx;
+            r.vz -= vr * nz;
+          }
+        }
+      }
       resolveWallCollision(r);
       resolveDestructibleCollisions(r);
 
@@ -1675,6 +1778,9 @@ export function createCombatSimulation(scene, arena, asphalt, callbacks = {}) {
       muzzleFlashL: v.muzzleFlashL,
       muzzleFlashR: v.muzzleFlashR,
       hoodCamMode,
+      speed: v.speed,
+      slipSpeed: v.slipSpeed,
+      dt: FIXED_DT,
       timeSec: simTime
     });
   }
@@ -1721,6 +1827,7 @@ export function createCombatSimulation(scene, arena, asphalt, callbacks = {}) {
     clearAllPools();
     asphalt.clearSkids();
     restoreAllDestructibles();
+    if (player.meshRig?.resetRibbons) player.meshRig.resetRibbons();
 
     player.active = true;
     player.wrecked = false;
@@ -1812,6 +1919,8 @@ export function createCombatSimulation(scene, arena, asphalt, callbacks = {}) {
     cores,
     update,
     startPlay,
+    setPlayerModelKey,
+    getPlayerModelKey: () => activePlayerModelKey,
     getHudState,
     getSummary,
     getWetness: () => wetness,
@@ -1819,6 +1928,7 @@ export function createCombatSimulation(scene, arena, asphalt, callbacks = {}) {
     dispose() {
       clearRivals();
       scene.remove(player.meshRig.root);
+      if (player.meshRig.tailRibbonGroup) scene.remove(player.meshRig.tailRibbonGroup);
       player.meshRig.dispose();
     }
   };

@@ -2,18 +2,97 @@ import * as THREE from 'three';
 import { Pass, FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 
 /**
- * THERMOSPHERE — Orbital-to-Canyon Analytical Sky, 64^3 Volumetric Cloud River & Dynamic PMREM
+ * THERMOSPHERE — Orbital-to-Canyon Analytical Sky, Non-Periodic RDR2 Volumetric Clouds & Canyon Haze
  *
  * 1. Analytical Rayleigh + Mie single-scattering sky dome parameterized by craft altitude
- *    (deep curved orbital blackness + procedural starfield + sapphire planetary limb ->
- *    ozone stratosphere -> golden-hour Mie canyon haze).
- * 2. Startup-baked 64^3 Worley-Perlin Data3DTexture (< 20ms CPU boot) driving a depth-aware
- *    0.4x-res VolumetricCloudPass (Upper Sunlit Cloud Deck + Canyon Cloud River) with
- *    Beer-Powder extinction and dual-lobe Henyey-Greenstein silver-lining backlighting.
- * 3. Throttled THREE.PMREMGenerator environment map synced to altitude and sun vector.
+ *    and Atmosphere Preset (Golden Hour / Afterburn Dusk / High Noon), with non-periodic
+ *    high-altitude wispy cirrus streaks, crisp orbital starfield, and electric sapphire limb.
+ * 2. Startup-baked 64^3 Worley-Perlin Data3DTexture combined with 100% NON-PERIODIC rotated
+ *    analytical macro weather FBM + dual-rotated incommensurate 3D billow sampling (ZERO
+ *    grid or checkerboard tiling anywhere to the 20km horizon!).
+ * 3. Multi-scattering RDR2 Beer-Powder cloud lighting (luminous silver-gold rims, sunlit
+ *    cream-amber tops, cool slate-indigo undersides) + volumetric canyon sun-shaft haze.
+ * 4. Throttled THREE.PMREMGenerator environment map synced to altitude, mood, and sun vector.
  */
 
-// --- Fast Deterministic Startup-Baked 64^3 Worley-Perlin 3D Noise Texture ---
+// --- Atmosphere Presets (shared with terrain.js & main.js) ---
+
+export const ATMOSPHERE_PRESETS = {
+  golden: {
+    id: 'golden',
+    label: 'Golden Hour',
+    sunDir: new THREE.Vector3(0.42, 0.29, -0.86).normalize(),
+    zenith: new THREE.Color(0.024, 0.105, 0.39),
+    midSky: new THREE.Color(0.14, 0.33, 0.66),
+    horizon: new THREE.Color(1.48, 0.64, 0.22),
+    antiSolar: new THREE.Color(0.38, 0.28, 0.44),
+    mieTint: new THREE.Color(1.72, 0.88, 0.36),
+    cloudSun: new THREE.Color(3.85, 2.58, 1.56),
+    cloudAmbTop: new THREE.Color(0.48, 0.66, 0.98),
+    cloudAmbBot: new THREE.Color(0.24, 0.31, 0.50),
+    hazeSolar: new THREE.Color(1.52, 0.78, 0.32),
+    hazeAnti: new THREE.Color(0.22, 0.22, 0.44),
+    shaftTint: new THREE.Color(1.48, 0.84, 0.36),
+    sunLightHex: 0xffc07a,
+    sunLightIntensity: 4.1,
+    hemiSkyHex: 0x4c7ed6,
+    hemiGroundHex: 0x8a3a18,
+    hemiIntensity: 0.68,
+    exposureBias: 1.0,
+    wireAccent: 0x72dcff,
+    wireSecondary: 0xffb352,
+  },
+  dusk: {
+    id: 'dusk',
+    label: 'Afterburn Dusk',
+    sunDir: new THREE.Vector3(0.34, 0.14, -0.93).normalize(),
+    zenith: new THREE.Color(0.012, 0.032, 0.16),
+    midSky: new THREE.Color(0.09, 0.11, 0.34),
+    horizon: new THREE.Color(1.62, 0.36, 0.16),
+    antiSolar: new THREE.Color(0.16, 0.12, 0.32),
+    mieTint: new THREE.Color(1.95, 0.56, 0.22),
+    cloudSun: new THREE.Color(3.45, 1.02, 0.42),
+    cloudAmbTop: new THREE.Color(0.20, 0.24, 0.56),
+    cloudAmbBot: new THREE.Color(0.075, 0.072, 0.18),
+    hazeSolar: new THREE.Color(1.42, 0.46, 0.22),
+    hazeAnti: new THREE.Color(0.12, 0.12, 0.30),
+    shaftTint: new THREE.Color(1.65, 0.56, 0.24),
+    sunLightHex: 0xff8547,
+    sunLightIntensity: 3.65,
+    hemiSkyHex: 0x2f4da8,
+    hemiGroundHex: 0x5c221c,
+    hemiIntensity: 0.56,
+    exposureBias: 1.06,
+    wireAccent: 0x6ce8ff,
+    wireSecondary: 0xff6e48,
+  },
+  noon: {
+    id: 'noon',
+    label: 'High Noon',
+    sunDir: new THREE.Vector3(0.36, 0.68, -0.64).normalize(),
+    zenith: new THREE.Color(0.042, 0.22, 0.64),
+    midSky: new THREE.Color(0.22, 0.52, 0.88),
+    horizon: new THREE.Color(0.95, 0.84, 0.72),
+    antiSolar: new THREE.Color(0.56, 0.68, 0.86),
+    mieTint: new THREE.Color(1.48, 1.24, 0.92),
+    cloudSun: new THREE.Color(3.15, 2.86, 2.48),
+    cloudAmbTop: new THREE.Color(0.46, 0.64, 0.95),
+    cloudAmbBot: new THREE.Color(0.24, 0.30, 0.46),
+    hazeSolar: new THREE.Color(1.12, 0.94, 0.76),
+    hazeAnti: new THREE.Color(0.42, 0.56, 0.82),
+    shaftTint: new THREE.Color(1.28, 1.12, 0.84),
+    sunLightHex: 0xfff0d8,
+    sunLightIntensity: 4.35,
+    hemiSkyHex: 0x6ea8ff,
+    hemiGroundHex: 0x9c4d24,
+    hemiIntensity: 0.78,
+    exposureBias: 0.95,
+    wireAccent: 0x72dcff,
+    wireSecondary: 0xffd570,
+  },
+};
+
+// --- Fast Deterministic Startup-Baked 64^3 Worley-Perlin 3D Detail Texture ---
 
 function hash3(ix, iy, iz, period) {
   const x = ((ix % period) + period) % period;
@@ -32,18 +111,15 @@ function makePeriodicPoints(period, seedOffset) {
     for (let y = 0; y < period; y++) {
       for (let x = 0; x < period; x++) {
         const idx = ((z * period + y) * period + x) * 3;
-        pts[idx] = x + 0.12 + 0.76 * hash3(x + seedOffset, y, z, period);
-        pts[idx + 1] = y + 0.12 + 0.76 * hash3(x, y + seedOffset + 19, z, period);
-        pts[idx + 2] = z + 0.12 + 0.76 * hash3(x, y, z + seedOffset + 47, period);
+        pts[idx] = x + 0.1 + 0.8 * hash3(x + seedOffset, y, z, period);
+        pts[idx + 1] = y + 0.1 + 0.8 * hash3(x, y + seedOffset + 19, z, period);
+        pts[idx + 2] = z + 0.1 + 0.8 * hash3(x, y, z + seedOffset + 47, period);
       }
     }
   }
   return pts;
 }
 
-/**
- * Evaluates periodic 3D Worley inverted distance (1 = fluffy cloud billow center) at grid res S.
- */
 function buildWorleyGrid(S, period, seedOffset) {
   const pts = makePeriodicPoints(period, seedOffset);
   const out = new Float32Array(S * S * S);
@@ -90,7 +166,7 @@ function buildWorleyGrid(S, period, seedOffset) {
           }
         }
         const d = Math.sqrt(minD2);
-        out[rowOffset + x] = Math.max(0.0, 1.0 - Math.min(1.0, d * 1.08));
+        out[rowOffset + x] = Math.max(0.0, 1.0 - Math.min(1.0, d * 1.12));
       }
     }
   }
@@ -144,17 +220,17 @@ function buildValueNoiseGrid(period, seed) {
 }
 
 /**
- * Generates a tileable 64x64x64 RGBA Data3DTexture in ~10ms on main thread:
- * R = Perlin-Worley cumulus base shape
- * G = Mid-frequency Worley billow detail
- * B = High-frequency wispy curl erosion
- * A = 255
+ * Generates a rich 64x64x64 RGBA Data3DTexture in ~10ms on main thread:
+ * R = High-contrast Perlin-Worley cauliflower billow core
+ * G = Mid-frequency Worley crisp cumulus lobes
+ * B = Fine turbulent wispy edge erosion
+ * A = Secondary offset Worley detail for incommensurate dual-sampling
  */
 export function createCloudNoise3DTexture() {
   const N = 64;
-  // Evaluate periodic Worley at 32^3 (~3ms total!) then combine seamlessly into 64^3
   const wLow = buildWorleyGrid(32, 4, 7);
   const wMid = buildWorleyGrid(32, 8, 29);
+  const wAlt = buildWorleyGrid(32, 6, 73);
   const pLow = buildValueNoiseGrid(8, 13);
   const pHigh = buildValueNoiseGrid(16, 41);
 
@@ -175,21 +251,22 @@ export function createCloudNoise3DTexture() {
 
         const wl = sampleTrilinear(wLow, 32, fx32, fy32, fz32);
         const wm = sampleTrilinear(wMid, 32, fx32, fy32, fz32);
+        const wa = sampleTrilinear(wAlt, 32, fx32, fy32, fz32);
         const pl = sampleTrilinear(pLow, 8, fx8, fy8, fz8);
         const ph = sampleTrilinear(pHigh, 16, fx16, fy16, fz16);
 
-        // Perlin-Worley remap for realistic cauliflower cumulus silhouettes
-        const perlinFbm = pl * 0.65 + ph * 0.35;
-        const worleyFbm = wl * 0.68 + wm * 0.32;
-        const baseShape = Math.min(1.0, Math.max(0.0, perlinFbm * 0.42 + worleyFbm * 0.72 - 0.08));
-        const erosion = Math.min(1.0, Math.max(0.0, wm * 0.6 + ph * 0.4));
-        const wisp = Math.min(1.0, Math.max(0.0, ph * 0.7 + (1.0 - wl) * 0.3));
+        const perlinFbm = pl * 0.62 + ph * 0.38;
+        const worleyFbm = wl * 0.58 + wm * 0.42;
+        const baseShape = Math.min(1.0, Math.max(0.0, perlinFbm * 0.38 + worleyFbm * 0.78 - 0.10));
+        const erosion = Math.min(1.0, Math.max(0.0, wm * 0.64 + ph * 0.36));
+        const wisp = Math.min(1.0, Math.max(0.0, ph * 0.68 + (1.0 - wl) * 0.32));
+        const altBillow = Math.min(1.0, Math.max(0.0, wa * 0.72 + ph * 0.28));
 
         const idx = ((z * N + y) * N + x) * 4;
         data[idx] = (baseShape * 255) | 0;
         data[idx + 1] = (erosion * 255) | 0;
         data[idx + 2] = (wisp * 255) | 0;
-        data[idx + 3] = 255;
+        data[idx + 3] = (altBillow * 255) | 0;
       }
     }
   }
@@ -207,7 +284,7 @@ export function createCloudNoise3DTexture() {
   return tex;
 }
 
-// --- Pure-GLSL Analytical Rayleigh + Mie Orbital-to-Deck Sky Shader ---
+// --- Pure-GLSL Analytical Rayleigh + Mie + Non-Periodic Cirrus Orbital-to-Deck Sky Shader ---
 
 const SKY_VERT = /* glsl */ `
 varying vec3 vDir;
@@ -225,41 +302,73 @@ uniform vec3 uSunDir;
 uniform float uAltitude;   // 0.0 = canyon floor, 1.0 = orbital thermosphere
 uniform float uTime;
 uniform float uIsPmrem;    // 1.0 when baking PMREM so lower hemisphere carries ground bounce
+uniform vec3 uZenithCol;
+uniform vec3 uMidSkyCol;
+uniform vec3 uHorizonCol;
+uniform vec3 uAntiSolarCol;
+uniform vec3 uMieTint;
 
 varying vec3 vDir;
 
-// Crisp procedural orbital starfield (zero external star textures)
 float hash31(vec3 p) {
   p = fract(p * vec3(443.8975, 397.2973, 491.1871));
   p += dot(p, p.yzx + 19.19);
   return fract((p.x + p.y) * p.z);
 }
 
+float hash21(vec2 p) {
+  vec3 p3 = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973));
+  p3 += dot(p3, p3.yzx + 33.33);
+  return fract((p3.x + p3.y) * p3.z);
+}
+
+float vnoise2(vec2 p) {
+  vec2 i = floor(p);
+  vec2 f = p - i;
+  vec2 u = f * f * (3.0 - 2.0 * f);
+  return mix(
+    mix(hash21(i), hash21(i + vec2(1.0, 0.0)), u.x),
+    mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), u.x),
+    u.y
+  );
+}
+
+// Non-periodic golden-angle rotated domain-warped cirrus FBM (ZERO grid tiling!)
+float cirrusFbm(vec2 p) {
+  const mat2 rot = mat2(0.80, -0.60, 0.60, 0.80);
+  float v = 0.0;
+  float a = 0.52;
+  for (int i = 0; i < 4; i++) {
+    v += a * vnoise2(p);
+    p = rot * p * 2.09 + vec2(17.3, -11.7);
+    a *= 0.48;
+  }
+  return v;
+}
+
 vec3 starField(vec3 d) {
   vec3 stars = vec3(0.0);
-  // Two angular grid scales for crisp primary & secondary orbital stars
-  vec3 g1 = floor(d * 210.0);
-  vec3 f1 = fract(d * 210.0) - 0.5;
+  vec3 g1 = floor(d * 220.0);
+  vec3 f1 = fract(d * 220.0) - 0.5;
   float h1 = hash31(g1);
-  if (h1 > 0.992) {
+  if (h1 > 0.9915) {
     float r = length(f1);
-    float bright = (1.0 - smoothstep(0.04, 0.32, r)) * ((h1 - 0.992) / 0.008);
+    float bright = (1.0 - smoothstep(0.04, 0.30, r)) * ((h1 - 0.9915) / 0.0085);
     vec3 tint = mix(vec3(0.75, 0.88, 1.0), vec3(1.0, 0.86, 0.68), hash31(g1 + 7.1));
-    stars += tint * bright * 2.4;
+    stars += tint * bright * 2.6;
   }
 
-  vec3 g2 = floor(d * 420.0);
-  vec3 f2 = fract(d * 420.0) - 0.5;
+  vec3 g2 = floor(d * 440.0);
+  vec3 f2 = fract(d * 440.0) - 0.5;
   float h2 = hash31(g2);
   if (h2 > 0.994) {
     float r = length(f2);
-    float bright = (1.0 - smoothstep(0.06, 0.35, r)) * ((h2 - 0.994) / 0.006);
-    stars += vec3(0.85, 0.92, 1.0) * bright * 1.1;
+    float bright = (1.0 - smoothstep(0.06, 0.34, r)) * ((h2 - 0.994) / 0.006);
+    stars += vec3(0.85, 0.92, 1.0) * bright * 1.15;
   }
 
-  // Subtle diagonal galactic band in deep orbit (Metal NaN-safe pow)
   float band = exp(-pow(max(abs(dot(d, normalize(vec3(0.45, 0.52, -0.72)))), 0.0001), 1.4) * 9.0);
-  stars += vec3(0.032, 0.048, 0.095) * band;
+  stars += vec3(0.032, 0.052, 0.105) * band;
   return stars;
 }
 
@@ -270,86 +379,90 @@ void main() {
 
   // Horizon dips below horizontal as craft ascends into orbit, revealing planetary curvature
   float horizonDip = mix(0.0, -0.175, smoothstep(0.25, 1.0, uAltitude));
-  // Subtle visual planetary curvature arc across view direction in orbit
   float curveArc = -0.028 * uAltitude * (rd.x * rd.x);
   float elev = rd.y - (horizonDip + curveArc);
 
-  // --- Low-Altitude Golden-Hour Rayleigh + Mie Single-Scattering ---
+  // --- Low-Altitude Rayleigh + Mie Atmospheric Scattering ---
   float zenithT = clamp(elev, 0.0001, 1.0);
-  float opticalMass = 1.0 / (zenithT + 0.085);
+  float sunAzimuthMix = smoothstep(-0.38, 0.78, cosTheta);
+  vec3 horizonBand = mix(uAntiSolarCol, uHorizonCol, 0.30 + 0.70 * sunAzimuthMix);
 
-  // Physical Rayleigh wavelength falloff (deep jewel sapphire-cerulean zenith -> luminous golden-amber horizon)
-  vec3 rayleighZenith = vec3(0.028, 0.115, 0.40);
-  vec3 rayleighMid = vec3(0.13, 0.34, 0.68);
-  vec3 goldenHorizon = vec3(1.42, 0.64, 0.24);
-  vec3 antiSolarHorizon = vec3(0.42, 0.34, 0.46);
-  float sunAzimuthMix = smoothstep(-0.35, 0.75, cosTheta);
-  vec3 horizonBand = mix(antiSolarHorizon, goldenHorizon, 0.35 + 0.65 * sunAzimuthMix);
+  vec3 lowSky = mix(horizonBand, uMidSkyCol, pow(zenithT, 0.34));
+  lowSky = mix(lowSky, uZenithCol, pow(zenithT, 0.74));
 
-  vec3 lowSky = mix(horizonBand, rayleighMid, pow(zenithT, 0.34));
-  lowSky = mix(lowSky, rayleighZenith, pow(zenithT, 0.74));
-
-  // Dual-lobe Henyey-Greenstein Mie solar aureole & backlit horizon sun-shaft glow
+  // Dual-lobe Henyey-Greenstein Mie solar aureole & backlit horizon glow
   float g1 = 0.76;
   float mieWide = (1.0 - g1 * g1) / pow(max(0.05, 1.0 + g1 * g1 - 2.0 * g1 * cosTheta), 1.5);
   float g2 = 0.965;
   float mieCore = (1.0 - g2 * g2) / pow(max(0.02, 1.0 + g2 * g2 - 2.0 * g2 * cosTheta), 1.5);
 
-  float horizonBoost = exp(-max(0.0, elev) * 4.2);
-  vec3 mieColor = vec3(1.65, 0.86, 0.36) * (0.058 * mieWide * (0.55 + 1.35 * horizonBoost) + 0.015 * mieCore);
-  lowSky += mieColor * smoothstep(-0.18, 0.06, elev);
+  float horizonBoost = exp(-max(0.0, elev) * 4.0);
+  vec3 mieColor = uMieTint * (0.062 * mieWide * (0.55 + 1.40 * horizonBoost) + 0.016 * mieCore);
+  lowSky += mieColor * smoothstep(-0.16, 0.05, elev);
+
+  // --- Non-Periodic High-Altitude Wispy Cirrus Layer (RDR2 / Top-Gun Sky Texture) ---
+  if (elev > 0.012 && uIsPmrem < 0.5 && uAltitude < 0.78) {
+    // Dome projection onto curved upper troposphere shell so horizon never compresses into a grid
+    float projH = max(elev, 0.04) + 0.065;
+    vec2 skyPlane = rd.xz / projH;
+    vec2 wind = vec2(uTime * 0.0045, -uTime * 0.0028);
+    // Elongated shear warp for sweeping jet-stream cirrus wisps
+    vec2 cUv = skyPlane * vec2(0.42, 0.95) + wind;
+    float w1 = cirrusFbm(cUv * 0.65 + vec2(3.1, 7.4));
+    float w2 = cirrusFbm(cUv * 1.45 + vec2(w1 * 1.35, -w1 * 0.95));
+    float streak = cirrusFbm(cUv * vec2(0.85, 2.65) + vec2(w2 * 1.1, w1 * 0.7));
+    float cirrus = smoothstep(0.56, 0.84, streak * 0.62 + w2 * 0.38);
+    // Smooth fade near horizon (prevents grazing aliasing) and high altitude
+    float cirrusMask = smoothstep(0.018, 0.14, elev) * (1.0 - smoothstep(0.76, 0.98, elev)) * (1.0 - smoothstep(0.28, 0.76, uAltitude));
+    float silverEdge = pow(max(cosTheta, 0.0001), 5.0);
+    vec3 cirrusCol = mix(uAntiSolarCol * 1.15 + vec3(0.28, 0.32, 0.44), uMieTint * 1.35, 0.38 + 0.62 * sunAzimuthMix);
+    cirrusCol += uMieTint * silverEdge * 1.45;
+    lowSky = mix(lowSky, cirrusCol, cirrus * cirrusMask * 0.42);
+  }
 
   // --- High-Altitude Orbital Thermosphere & Curved Blue Atmospheric Limb ---
-  vec3 spaceBlack = vec3(0.0015, 0.003, 0.008);
-  // Razor-crisp ISS-style electric sapphire & cyan Rayleigh limb hugging planetary curvature
+  vec3 spaceBlack = vec3(0.0014, 0.0028, 0.0075);
   float limbUpper = exp(-max(0.0, elev) * mix(7.5, 22.0, uAltitude));
   float limbThinGlow = exp(-abs(elev - 0.008) * 44.0);
-  float ozoneBand = exp(-pow((elev - 0.042) * 18.0, 2.0));
+  float oz = (elev - 0.042) * 18.0;
+  float ozoneBand = exp(-(oz * oz));
 
   vec3 orbitalSky = spaceBlack;
-  // Crisp starfield emerging sharply above the blue atmospheric limb
   float starMask = smoothstep(0.015, 0.16, elev) * smoothstep(0.22, 0.80, uAltitude);
-  orbitalSky += starField(rd) * starMask * 1.25;
+  orbitalSky += starField(rd) * starMask * 1.30;
 
-  // Electric sapphire-cyan curved planetary atmosphere limb (controlled HDR so it stays vibrant blue, never blown white)
-  vec3 limbCol = vec3(0.06, 0.36, 1.12) * limbUpper * 1.15
-               + vec3(0.18, 0.66, 1.52) * limbThinGlow * 0.95
+  vec3 limbCol = vec3(0.06, 0.38, 1.18) * limbUpper * 1.15
+               + vec3(0.20, 0.70, 1.58) * limbThinGlow * 0.98
                + vec3(0.04, 0.16, 0.56) * ozoneBand * 0.72;
-  // Sunlit golden-amber scatter along the sunward side of the curved atmospheric limb
   float sunLimb = pow(max(cosTheta, 0.0001), 4.0);
-  limbCol += vec3(1.45, 0.64, 0.22) * limbThinGlow * sunLimb * 1.15;
+  limbCol += uHorizonCol * limbThinGlow * sunLimb * 0.95;
   orbitalSky += limbCol;
 
-  // Blend smoothly from canyon golden-hour sky -> ozone stratosphere -> orbital darkness
-  float orbitBlend = smoothstep(0.08, 0.90, uAltitude);
+  float orbitBlend = smoothstep(0.10, 0.90, uAltitude);
   vec3 sky = mix(lowSky, orbitalSky, orbitBlend);
 
-  // Below the horizon / planetary surface atmosphere glow
+  // Below horizon / planetary surface atmosphere bounce
   if (elev < 0.0) {
     float belowT = clamp(-elev * 4.5, 0.0, 1.0);
-    // Warm sunlit terracotta desert & cloud-top bounce below horizon
-    vec3 lowGround = mix(vec3(0.76, 0.36, 0.16), vec3(0.28, 0.11, 0.05), belowT);
-    // From orbit: deep sapphire-hazed desert planet transitioning to terracotta
+    vec3 lowGround = mix(uHorizonCol * 0.55, vec3(0.24, 0.10, 0.06), belowT);
     vec3 orbitalPlanet = mix(vec3(0.24, 0.52, 1.05), vec3(0.46, 0.22, 0.12), smoothstep(0.0, 0.55, belowT));
-    orbitalPlanet += vec3(0.72, 0.40, 0.18) * pow(max(cosTheta, 0.0001), 4.0) * 0.52;
+    orbitalPlanet += uHorizonCol * pow(max(cosTheta, 0.0001), 4.0) * 0.36;
     vec3 belowCol = mix(lowGround, orbitalPlanet, orbitBlend);
-    if (uIsPmrem > 0.5) {
-      belowCol *= 1.15;
-    }
+    if (uIsPmrem > 0.5) belowCol *= 1.18;
     sky = mix(sky, belowCol, 1.0 - smoothstep(-0.045, 0.0, elev));
   }
 
-  // Crisp HDR Solar Disk (triggers tight selective UnrealBloom without washing out canyon walls or orbit)
-  float sunDisk = smoothstep(0.9992, 0.9998, cosTheta) * smoothstep(-0.04, 0.02, elev);
-  float sunCorona = pow(max(cosTheta, 0.0001), 340.0) * smoothstep(-0.08, 0.04, elev);
-  vec3 sunTint = mix(vec3(3.2, 1.95, 0.92), vec3(3.6, 3.25, 2.85), orbitBlend);
-  sky += sunTint * (sunDisk * 1.15 + sunCorona * 0.24);
+  // Crisp HDR Solar Disk + subtle corona
+  float sunDisk = smoothstep(0.99925, 0.99982, cosTheta) * smoothstep(-0.04, 0.02, elev);
+  float sunCorona = pow(max(cosTheta, 0.0001), 320.0) * smoothstep(-0.08, 0.04, elev);
+  vec3 sunTint = mix(uMieTint * 2.15, vec3(3.6, 3.25, 2.85), orbitBlend);
+  sky += sunTint * (sunDisk * 1.15 + sunCorona * 0.28);
 
-  gl_FragColor = vec4(max(sky, vec3(0.0)), 1.0);
+  gl_FragColor = vec4(clamp(max(sky, vec3(0.0)), vec3(0.0), vec3(18.0)), 1.0);
 }
 `;
 
-// --- Depth-Aware 0.4x-Res Volumetric Cloud Deck & Canyon Cloud River Shader (GLSL3) ---
+// --- Depth-Aware Non-Periodic RDR2 Volumetric Clouds + Canyon Sun-Shaft Haze (GLSL3) ---
 
 const CLOUD_VERT = /* glsl */ `
 out vec2 vUv;
@@ -373,95 +486,200 @@ uniform vec3 uSunDir;
 uniform float uAltitude;
 uniform float uTime;
 uniform float uSector3;
+uniform vec3 uCloudSunCol;
+uniform vec3 uCloudAmbTop;
+uniform vec3 uCloudAmbBot;
+uniform vec3 uHazeSolar;
+uniform vec3 uHazeAnti;
+uniform vec3 uShaftTint;
 
 in vec2 vUv;
 out vec4 fragColor;
 
-// Interleaved Gradient Noise for zero-banding stochastic ray start offset
+// Interleaved Gradient Noise for zero-banding stochastic ray jitter
 float ign(vec2 p) {
   return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715))));
 }
 
-// Dual-lobe Henyey-Greenstein phase function for crisp silver-lining backlighting
+// 100% NON-PERIODIC 2D hash & rotated FBM — ZERO repeating grid or checkerboard to the 20km horizon!
+float hash21(vec2 p) {
+  vec3 p3 = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973));
+  p3 += dot(p3, p3.yzx + 33.33);
+  return fract((p3.x + p3.y) * p3.z);
+}
+
+float vnoise2(vec2 p) {
+  vec2 i = floor(p);
+  vec2 f = p - i;
+  vec2 u = f * f * (3.0 - 2.0 * f);
+  return mix(
+    mix(hash21(i), hash21(i + vec2(1.0, 0.0)), u.x),
+    mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), u.x),
+    u.y
+  );
+}
+
+// Domain-warped 100% NON-PERIODIC macro + mid-scale FBM cumulus generator (ZERO grid & ZERO box-cuts at ANY altitude!)
+vec2 sampleWeatherMap(vec2 xz) {
+  const mat2 R0 = mat2(0.7986, -0.6018, 0.6018, 0.7986); // 37 deg rotation kills ALL axis-aligned cell lines!
+  const mat2 R1 = mat2(0.80, -0.60, 0.60, 0.80);
+  const mat2 R2 = mat2(0.5403, -0.8415, 0.8415, 0.5403);
+
+  // Rotated organic cumulus cluster field (eliminates straight horizontal/vertical cloud borders in Orbital Dive!)
+  vec2 q = (R0 * xz) * 0.00022 + vec2(uTime * 0.0022, -uTime * 0.0015);
+  // Two-level curl domain warp breaks ALL rows & rectangular cell borders to the 20km horizon
+  float wx1 = vnoise2(q * 0.82 + vec2(11.3, 4.7)) - 0.5;
+  float wz1 = vnoise2(R1 * q * 0.82 + vec2(-8.9, 19.2)) - 0.5;
+  vec2 qw = q + vec2(wx1, wz1) * 1.45;
+
+  float wx2 = vnoise2(R2 * qw * 1.85 + vec2(5.2, -13.4)) - 0.5;
+  float wz2 = vnoise2(R1 * qw * 1.85 + vec2(-14.1, 7.8)) - 0.5;
+  qw += vec2(wx2, wz2) * 0.56;
+
+  float f1 = vnoise2(qw);
+  float f2 = vnoise2(R1 * qw * 2.17 + vec2(23.1, -14.7));
+  float f3 = vnoise2(R2 * qw * 4.53 + vec2(-17.4, 31.8));
+  float f4 = vnoise2(R1 * qw * 9.11 + vec2(9.2, 13.5));
+
+  // Soft billowing cumulus puffs with organic feathered edges & zero flat rectangular blocks
+  float billow2 = 1.0 - abs(f2 * 2.0 - 1.0);
+  float billow3 = 1.0 - abs(f3 * 2.0 - 1.0);
+  float puffField = pow(max(billow2, 0.0001), 1.35) * 0.56 + pow(max(billow3, 0.0001), 1.25) * 0.44;
+  float coverage = f1 * 0.36 + mix(f2, puffField, 0.62) * 0.36 + f3 * 0.18 + f4 * 0.10;
+  float anvil = clamp(f1 * 0.36 + puffField * 0.54 + f3 * 0.10, 0.28, 0.86);
+  return vec2(coverage, anvil);
+}
+
+// Non-periodic 4-octave 3D/2.5D sculptural cauliflower FBM (crisp billowing texture at ALL distances, ZERO periodic lattice!)
+float nonPeriodicBillow3D(vec3 p) {
+  const mat2 R1 = mat2(0.80, -0.60, 0.60, 0.80);
+  const mat2 R2 = mat2(0.4161, -0.9093, 0.9093, 0.4161);
+  vec2 xz1 = p.xz * 0.00115 + vec2(p.y * 0.0012, -p.y * 0.0009);
+  float n1 = vnoise2(xz1);
+  vec2 xz2 = R1 * p.xz * 0.00265 + vec2(-p.y * 0.0021, p.y * 0.0017) + vec2(17.1, -9.4);
+  float n2 = vnoise2(xz2);
+  vec2 xz3 = R2 * p.xz * 0.00585 + vec2(p.y * 0.0038, p.y * 0.0029) + vec2(-11.3, 21.7);
+  float n3 = vnoise2(xz3);
+  vec2 xz4 = R1 * p.xz * 0.01280 + vec2(-p.y * 0.0064, p.y * 0.0048) + vec2(31.4, -19.2);
+  float n4 = vnoise2(xz4);
+  // Crisp billowing cauliflower ridges at every octave (prevents smooth clay/airbrushed cloud shells!)
+  float r2 = 1.0 - abs(n2 * 2.0 - 1.0);
+  float r3 = 1.0 - abs(n3 * 2.0 - 1.0);
+  return n1 * 0.36 + mix(n2, r2, 0.52) * 0.30 + mix(n3, r3, 0.55) * 0.22 + n4 * 0.12;
+}
+
+// Dual-lobe Henyey-Greenstein phase function for crisp RDR2 silver-gold rim lighting
 float hgPhase(float cosTheta, float g) {
   float g2 = g * g;
-  return (1.0 - g2) / (4.0 * 3.14159265 * pow(max(0.05, 1.0 + g2 - 2.0 * g * cosTheta), 1.5));
+  return (1.0 - g2) / (4.0 * 3.14159265 * pow(max(0.04, 1.0 + g2 - 2.0 * g * cosTheta), 1.5));
 }
 
 float cloudPhase(float cosTheta) {
-  return mix(hgPhase(cosTheta, 0.78), hgPhase(cosTheta, -0.28), 0.25);
+  return mix(hgPhase(cosTheta, 0.82), hgPhase(cosTheta, -0.28), 0.22);
 }
 
-// Winding canyon center X matching terrain.js so canyon cloud river hugs the gorge
+// Winding sinuous canyon center X matching terrain.js bit-for-bit!
 float canyonCenterX(float z) {
-  return sin(z * 0.00052) * 320.0 + sin(z * 0.00132 + 1.15) * 138.0 + cos(z * 0.00024) * 165.0;
+  return sin(z * 0.00072) * 380.0 + sin(z * 0.00178 + 1.15) * 165.0 + cos(z * 0.00034) * 190.0;
 }
 
-// Sample Upper Sunlit Cloud Deck density (y in [560, 880]) with domain-warped cumulus sculpting
-float sampleUpperDeck(vec3 p) {
-  float h = clamp((p.y - 560.0) / 320.0, 0.0, 1.0);
-  float heightProfile = smoothstep(0.0, 0.20, h) * (1.0 - smoothstep(0.32, 1.0, h));
+// Sample Upper Sunlit RDR2 Cumulus Cloud Deck (y in [520, 1240]) — 100% NON-PERIODIC, ZERO BOX-CUTS!
+float sampleUpperDeck(vec3 p, float rayDist, bool cheap) {
+  float hRaw = (p.y - 520.0) / 720.0;
+  if (hRaw <= 0.0 || hRaw >= 1.0) return 0.0;
+
+  vec2 weather = sampleWeatherMap(p.xz);
+  // Generous 720m slab + dome-modulated anvil ceiling strictly <= 0.84 -> ZERO flat horizontal ceiling cut in Orbital Dive!
+  float anvilTop = mix(0.32, 0.82, weather.y);
+  float h = clamp(hRaw / anvilTop, 0.0, 1.0);
+  if (h >= 0.995) return 0.0;
+
+  // Rounded billowing dome height envelope tapering smoothly to 0 well below slab top
+  float heightProfile = smoothstep(0.0, 0.18, h) * pow(max(1.0 - h, 0.0001), 1.65);
   if (heightProfile <= 0.001) return 0.0;
 
-  vec3 wind = vec3(uTime * 16.0, 0.0, -uTime * 9.0);
-  vec3 uvw = (p + wind) * vec3(0.00024, 0.00095, 0.00024);
-
-  // 3D Domain warp breaks up cell periodicity into sweeping natural cloud fronts
-  vec3 warp = texture(uCloudNoise, uvw * 0.55 + vec3(0.13, 0.0, 0.27)).rgb - 0.5;
-  vec3 uvwWarped = uvw + warp * 0.24;
-
-  vec3 n1 = texture(uCloudNoise, uvwWarped).rgb;
-  vec3 n2 = texture(uCloudNoise, uvwWarped * 2.35 + vec3(0.31, -0.17, 0.53)).rgb;
-  vec3 n3 = texture(uCloudNoise, uvwWarped * 5.2 - vec3(0.19, 0.23, 0.11)).rgb;
-
-  // Dramatic sunlit canyon corridor parting the cloud sea so red mesas gleam below!
+  // In canyon views gently open immediate gorge; in Orbital Dive remove canyon corridor completely -> ZERO straight vertical cloud edges!
   float cDist = abs(p.x - canyonCenterX(p.z));
-  float corridorOpen = smoothstep(160.0, 620.0, cDist);
-  // Sweeping cross-canyon sunlit cloud bridges you punch straight through on re-entry
-  float crossBridge = smoothstep(0.32, 0.86, sin(p.z * 0.00145 + p.x * 0.00038) * 0.5 + 0.5);
-  float coverage = mix(0.42 + crossBridge * 0.38, 0.80, corridorOpen);
+  float warpedDist = cDist + (weather.y - 0.5) * 1450.0 + (weather.x - 0.5) * 920.0;
+  float canyonBias = mix(0.92, 1.08, smoothstep(220.0, 1020.0, warpedDist));
+  float corridorBias = mix(canyonBias, 1.0, smoothstep(0.14, 0.45, uAltitude));
+  float localCoverage = weather.x * corridorBias;
+  // Smooth organic feathered cumulus clusters with generous sky gaps
+  float macroMask = smoothstep(0.49, 0.78, localCoverage);
+  if (macroMask <= 0.001) return 0.0;
 
-  float base = n1.r * 0.56 + n1.g * 0.28 + n2.r * 0.16;
-  float density = smoothstep(1.0 - coverage, 1.0 - coverage + 0.30, base);
-  // Crisp Worley cauliflower cumulus edge erosion
-  density = max(0.0, density - (1.0 - n2.g) * 0.38 - (1.0 - n3.b) * 0.16);
-  return density * heightProfile * 0.050;
+  // In Orbital Dive, radially feather clouds smoothly away from near-camera cone so no slab clips in front of the jet!
+  float nearCamClear = mix(1.0, smoothstep(420.0, 1650.0, rayDist), smoothstep(0.25, 0.65, uAltitude));
+  if (nearCamClear <= 0.002) return 0.0;
+
+  vec3 wind = vec3(uTime * 14.0, 0.0, -uTime * 9.0);
+  vec3 pw = p + wind;
+
+  // 4-octave 100% non-periodic analytical 3D billow FBM drives cloud volumes (ZERO grid & ZERO box edges at orbital horizon!)
+  float fbm3d = nonPeriodicBillow3D(pw);
+  float extScale = mix(0.0175, 0.024, smoothstep(0.25, 0.72, uAltitude));
+  if (cheap) {
+    return smoothstep(0.38, 0.80, fbm3d * 0.66 + weather.x * 0.40) * macroMask * heightProfile * nearCamClear * extScale;
+  }
+
+  // Crisp close-range 3D Worley cauliflower cumulus tufting:
+  // Extends to 6.8km when looking up from canyon, fades cleanly to 0 at 3.2km from orbit!
+  float detailMaxDist = mix(6800.0, 3200.0, smoothstep(0.22, 0.55, uAltitude));
+  float nearDetail = smoothstep(detailMaxDist, 950.0, rayDist);
+  float wispErosion = 0.0;
+  if (nearDetail > 0.01) {
+    vec2 rA = vec2(pw.x * 0.891 - pw.z * 0.454, pw.x * 0.454 + pw.z * 0.891);
+    vec2 rB = vec2(pw.x * 0.602 + pw.z * 0.799, -pw.x * 0.799 + pw.z * 0.602);
+    vec3 uvwBillow = vec3(rA.x * 0.00110, pw.y * 0.0024, rA.y * 0.00110) + vec3(weather.x * 0.72, 0.0, weather.y * 0.72);
+    vec3 uvwDetail = vec3(rB.x * 0.00265, pw.y * 0.0048, rB.y * 0.00265) + vec3(-weather.y * 0.62, 0.14, weather.x * 0.62);
+    vec4 nBillow = texture(uCloudNoise, uvwBillow);
+    vec4 nDetail = texture(uCloudNoise, uvwDetail);
+    float cauliflower = nBillow.g * 0.52 + nDetail.a * 0.48;
+    fbm3d = mix(fbm3d, fbm3d * 0.38 + cauliflower * 0.62, nearDetail * 0.88);
+    wispErosion = ((1.0 - nDetail.b) * 0.52 + (1.0 - nBillow.g) * 0.32) * nearDetail * (0.30 + 0.70 * h);
+  }
+
+  // Extra non-periodic wispy outer edge erosion breaks up any soft orbital cloud border into delicate feathered cumulus!
+  float orbErode = (1.0 - fbm3d) * (0.32 + 0.45 * h) * smoothstep(0.20, 0.70, uAltitude);
+  float baseDensity = smoothstep(0.38, 0.78, fbm3d * 0.74 + macroMask * 0.34);
+  float density = max(0.0, baseDensity - wispErosion - orbErode) * macroMask * heightProfile * nearCamClear;
+  return density * extScale;
 }
 
-// Sample Canyon Valley Cloud River density (y in [26, 152])
-float sampleCanyonRiver(vec3 p) {
-  float ceiling = mix(106.0, 152.0, uSector3);
-  float h = clamp((p.y - 26.0) / max(1.0, ceiling - 26.0), 0.0, 1.0);
-  float heightProfile = smoothstep(0.0, 0.26, h) * (1.0 - smoothstep(0.34, 1.0, h));
+// Sample Canyon Valley Cloud River Mist (y in [22, 148])
+float sampleCanyonRiver(vec3 p, bool cheap) {
+  float ceiling = mix(98.0, 148.0, uSector3);
+  float h = clamp((p.y - 22.0) / max(1.0, ceiling - 22.0), 0.0, 1.0);
+  float heightProfile = smoothstep(0.0, 0.22, h) * (1.0 - smoothstep(0.35, 1.0, h));
   if (heightProfile <= 0.001) return 0.0;
 
   float cDist = abs(p.x - canyonCenterX(p.z));
-  float inGorge = 1.0 - smoothstep(72.0, 215.0, cDist);
+  float inGorge = 1.0 - smoothstep(68.0, 210.0, cDist);
   if (inGorge <= 0.001) return 0.0;
 
-  // Periodic sunlit mist valleys in Sectors 1-2, dense continuous cloud sea in Sector 3
-  float pocket = smoothstep(0.26, 0.78, 0.5 + 0.5 * sin(p.z * 0.0019 + 0.7) * cos(p.z * 0.0007));
-  float riverMask = mix(pocket * 0.62, 1.0, uSector3);
+  // Non-periodic mist pockets drifting along canyon floor
+  float pocket = smoothstep(0.36, 0.78, vnoise2(vec2(p.z * 0.00085, p.x * 0.00085 + 3.7)));
+  float riverMask = mix(pocket * 0.65, 1.0, uSector3);
   if (riverMask <= 0.01) return 0.0;
 
-  vec3 wind = vec3(uTime * 7.0, 0.0, -uTime * 12.0);
-  vec3 uvw = (p + wind) * vec3(0.0014, 0.0052, 0.0014);
-  vec3 warp = texture(uCloudNoise, uvw * 0.6).rgb - 0.5;
-  vec3 uvwW = uvw + warp * 0.20;
-  vec3 n1 = texture(uCloudNoise, uvwW).rgb;
-  vec3 n2 = texture(uCloudNoise, uvwW * 2.5 + vec3(0.17, 0.41, -0.23)).rgb;
-
-  float base = n1.r * 0.68 + n2.g * 0.32;
-  float thresh = mix(0.48, 0.30, uSector3);
-  float density = smoothstep(thresh, thresh + 0.36, base);
-  density = max(0.0, density - (1.0 - n2.b) * 0.24);
-  return density * heightProfile * inGorge * riverMask * mix(0.022, 0.034, uSector3);
+  vec3 wind = vec3(uTime * 6.5, 0.0, -uTime * 11.0);
+  vec3 pw = p + wind;
+  vec2 rA = vec2(pw.x * 0.866 - pw.z * 0.5, pw.x * 0.5 + pw.z * 0.866);
+  vec3 uvw = vec3(rA.x * 0.00135, pw.y * 0.0050, rA.y * 0.00135);
+  vec4 n1 = texture(uCloudNoise, uvw);
+  if (cheap) {
+    return smoothstep(0.36, 0.78, n1.r) * heightProfile * inGorge * riverMask * 0.022;
+  }
+  vec4 n2 = texture(uCloudNoise, uvw * 2.35 + vec3(0.19, 0.41, -0.27));
+  float base = n1.r * 0.64 + n2.g * 0.36;
+  float thresh = mix(0.46, 0.28, uSector3);
+  float density = max(0.0, smoothstep(thresh, thresh + 0.34, base) - (1.0 - n2.b) * 0.22);
+  return density * heightProfile * inGorge * riverMask * mix(0.020, 0.032, uSector3);
 }
 
-// Intersect horizontal slab [yMin, yMax]
 vec2 slabIntersect(vec3 ro, vec3 rd, float yMin, float yMax) {
   if (abs(rd.y) < 1e-5) {
-    if (ro.y >= yMin && ro.y <= yMax) return vec2(0.0, 9000.0);
+    if (ro.y >= yMin && ro.y <= yMax) return vec2(0.0, 12000.0);
     return vec2(1.0, -1.0);
   }
   float t0 = (yMin - ro.y) / rd.y;
@@ -486,10 +704,9 @@ void marchSlab(
   inout float transmittance
 ) {
   float tMax = min(tEnd, sceneDist);
-  if (tMax <= tStart || transmittance < 0.025) return;
+  if (tMax <= tStart || transmittance < 0.02) return;
 
-  // Cap march span to keep step quality crisp without distant noise aliasing
-  float maxSpan = isUpper ? 4200.0 : 1850.0;
+  float maxSpan = isUpper ? mix(3800.0, 5600.0, smoothstep(0.05, 0.35, abs(rd.y))) : 1950.0;
   tMax = min(tMax, tStart + maxSpan);
   float span = tMax - tStart;
   if (span <= 1.0) return;
@@ -497,47 +714,58 @@ void marchSlab(
   float stepLen = span / float(steps);
   float t = tStart + stepLen * jitter;
 
-  vec3 sunColor = mix(vec3(3.15, 1.62, 0.66), vec3(2.45, 1.92, 1.36), uAltitude * 0.62);
-  vec3 ambientTop = mix(vec3(0.24, 0.38, 0.72), vec3(0.16, 0.36, 0.80), uAltitude);
-  vec3 ambientBot = isUpper ? vec3(0.15, 0.13, 0.26) : vec3(0.46, 0.21, 0.11);
+  vec3 sunColor = mix(uCloudSunCol, vec3(2.45, 1.96, 1.48), uAltitude * 0.58);
+  vec3 ambTop = mix(uCloudAmbTop, vec3(0.18, 0.38, 0.84), uAltitude);
+  vec3 ambBot = isUpper ? uCloudAmbBot : mix(uCloudAmbBot, vec3(0.48, 0.22, 0.12), 0.65);
 
-  for (int i = 0; i < 20; i++) {
-    if (i >= steps || transmittance < 0.025) break;
+  // Smooth grazing-angle anti-aliasing fade eliminates thin horizontal slice banding near the orbital horizon
+  float grazingFade = isUpper ? smoothstep(0.02, 0.14, abs(rd.y)) : 1.0;
+
+  for (int i = 0; i < 36; i++) {
+    if (i >= steps || transmittance < 0.02) break;
     vec3 p = ro + rd * t;
-    float d = isUpper ? sampleUpperDeck(p) : sampleCanyonRiver(p);
+    float d = isUpper ? sampleUpperDeck(p, t, false) : sampleCanyonRiver(p, false);
 
-    if (d > 0.0002) {
-      // Soft feathering where clouds meet solid canyon rock or capsule (zero harsh intersection!)
-      float edgeSoft = smoothstep(0.0, 38.0, sceneDist - t);
-      d *= edgeSoft;
+    if (d > 0.00025) {
+      float edgeSoft = smoothstep(0.0, 46.0, sceneDist - t);
+      d *= edgeSoft * grazingFade;
 
-      // 4-step sun-march for genuine Beer-Powder self-shadowing & golden silver-lining
+      // 5-step variable-length sun march for rich RDR2 internal cloud volume & crisp silver rims
       float sunOD = 0.0;
-      float sStep = isUpper ? 62.0 : 28.0;
-      for (int j = 1; j <= 4; j++) {
-        vec3 sp = p + sunDir * (sStep * float(j));
-        sunOD += (isUpper ? sampleUpperDeck(sp) : sampleCanyonRiver(sp)) * sStep;
+      float sDist = isUpper ? 26.0 : 14.0;
+      for (int j = 0; j < 5; j++) {
+        vec3 sp = p + sunDir * sDist;
+        float sd = isUpper ? sampleUpperDeck(sp, t, true) : sampleCanyonRiver(sp, true);
+        sunOD += sd * sDist * 0.52;
+        sDist *= 1.82;
       }
 
-      // Beer-Powder attenuation + dual-lobe HG golden silver lining
-      float beer = exp(-sunOD * 1.68);
-      float powder = 1.0 - 0.70 * exp(-sunOD * 2.9);
-      float multiScatter = exp(-sunOD * 0.30) * 0.30;
-      float lightEnergy = beer * powder * (0.44 + phase * 3.8) + multiScatter;
+      // Multi-octave Beer-Powder scattering (Wrenninge / RDR2 look: crisp cream-gold sunlit tops, luminous slate-blue bellies)
+      float beer1 = exp(-sunOD * 1.25);
+      float beer2 = exp(-sunOD * 0.32) * 0.54;
+      float beer3 = exp(-sunOD * 0.10) * 0.22;
+      float powder = 1.0 - 0.58 * exp(-d * 240.0) * exp(-sunOD * 1.8);
+      float directEnergy = (beer1 * powder * (0.58 + phase * 4.4)) + beer2 * (0.48 + phase * 1.25) + beer3;
 
       float hNorm = isUpper
-        ? clamp((p.y - 560.0) / 320.0, 0.0, 1.0)
-        : clamp((p.y - 26.0) / 126.0, 0.0, 1.0);
-      vec3 amb = mix(ambientBot, ambientTop, hNorm) * (0.34 + 0.66 * beer);
+        ? clamp((p.y - 520.0) / 720.0, 0.0, 1.0)
+        : clamp((p.y - 22.0) / 126.0, 0.0, 1.0);
+      vec3 amb = mix(ambBot, ambTop, smoothstep(0.08, 0.85, hNorm)) * (0.52 + 0.48 * beer1);
+      if (isUpper) {
+        amb += vec3(0.06, 0.05, 0.04) * (1.0 - hNorm) * (1.0 - uAltitude) * 0.20;
+      }
 
-      vec3 stepCol = sunColor * lightEnergy + amb;
+      vec3 stepCol = sunColor * directEnergy + amb;
 
-      // Distance aerial haze fade so far clouds dissolve smoothly into backlit horizon
-      float distFade = exp(-t * (isUpper ? 0.00017 : 0.00038));
+      // Smooth atmospheric aerial perspective fade into horizon (zero hard slab cut-off!)
+      float distFade = exp(-t * (isUpper ? 0.000135 : 0.00036));
+      float horizonFade = isUpper ? smoothstep(10500.0, 4400.0, t) : 1.0;
+      float fade = distFade * horizonFade;
+
       float stepTrans = exp(-d * stepLen);
-      vec3 integ = (stepCol - stepCol * stepTrans);
-      accumLight += transmittance * integ * distFade;
-      transmittance *= mix(1.0, stepTrans, distFade);
+      vec3 integ = stepCol * (1.0 - stepTrans);
+      accumLight += transmittance * integ * fade;
+      transmittance *= mix(1.0, stepTrans, fade);
     }
 
     t += stepLen;
@@ -545,56 +773,90 @@ void marchSlab(
 }
 
 void main() {
-  // Reconstruct world-space ray
   vec4 ndcFar = vec4(vUv * 2.0 - 1.0, 1.0, 1.0);
   vec4 viewRay = uInvProjection * ndcFar;
-  viewRay.xyz /= viewRay.w;
+  viewRay.xyz /= max(abs(viewRay.w), 1e-5);
   vec3 rd = normalize((uCamMatrixWorld * vec4(viewRay.xyz, 0.0)).xyz);
   vec3 ro = uCameraPos;
 
-  // Exact linear distance to nearest opaque geometry (terrain, monoliths, delta-wing craft)
   float rawDepth = texture(uDepthTex, vUv).r;
-  float sceneDist = 18000.0;
+  float sceneDist = 18500.0;
   if (rawDepth < 0.99998) {
     vec4 clip = vec4(vUv * 2.0 - 1.0, rawDepth * 2.0 - 1.0, 1.0);
     vec4 vPos = uInvProjection * clip;
-    vPos.xyz /= vPos.w;
+    vPos.xyz /= max(abs(vPos.w), 1e-5);
     sceneDist = length(vPos.xyz);
   }
 
   vec3 sunDir = normalize(uSunDir);
-  float phase = cloudPhase(dot(rd, sunDir));
-  float jitter = ign(gl_FragCoord.xy + fract(uTime * 17.3) * 64.0);
+  float cosSun = dot(rd, sunDir);
+  float phase = cloudPhase(cosSun);
+  float jitter = ign(gl_FragCoord.xy + fract(uTime * 13.7) * 64.0);
 
   vec3 accumLight = vec3(0.0);
   float transmittance = 1.0;
 
-  vec2 upperHit = slabIntersect(ro, rd, 560.0, 880.0);
-  vec2 riverHit = slabIntersect(ro, rd, 26.0, 152.0);
+  vec2 upperHit = slabIntersect(ro, rd, 520.0, 1240.0);
+  vec2 riverHit = slabIntersect(ro, rd, 22.0, 148.0);
 
-  // March nearer slab first for physically correct front-to-back transmittance ordering!
-  bool upperFirst = (ro.y >= 360.0) || (upperHit.x < riverHit.x);
+  bool upperFirst = (ro.y >= 320.0) || (upperHit.x < riverHit.x);
   if (upperFirst) {
     if (upperHit.y > upperHit.x) {
-      marchSlab(ro, rd, upperHit.x, upperHit.y, sceneDist, 20, true, sunDir, phase, jitter, accumLight, transmittance);
+      marchSlab(ro, rd, upperHit.x, upperHit.y, sceneDist, 34, true, sunDir, phase, jitter, accumLight, transmittance);
     }
     if (riverHit.y > riverHit.x) {
-      marchSlab(ro, rd, riverHit.x, riverHit.y, sceneDist, 14, false, sunDir, phase, jitter, accumLight, transmittance);
+      marchSlab(ro, rd, riverHit.x, riverHit.y, sceneDist, 16, false, sunDir, phase, jitter, accumLight, transmittance);
     }
   } else {
     if (riverHit.y > riverHit.x) {
-      marchSlab(ro, rd, riverHit.x, riverHit.y, sceneDist, 14, false, sunDir, phase, jitter, accumLight, transmittance);
+      marchSlab(ro, rd, riverHit.x, riverHit.y, sceneDist, 16, false, sunDir, phase, jitter, accumLight, transmittance);
     }
     if (upperHit.y > upperHit.x) {
-      marchSlab(ro, rd, upperHit.x, upperHit.y, sceneDist, 16, true, sunDir, phase, jitter, accumLight, transmittance);
+      marchSlab(ro, rd, upperHit.x, upperHit.y, sceneDist, 28, true, sunDir, phase, jitter, accumLight, transmittance);
     }
   }
 
-  fragColor = vec4(accumLight, clamp(1.0 - transmittance, 0.0, 1.0));
+  // --- Volumetric Canyon Sun-Shafts & Layered Aerial Haze (Separating Near Walls from Far Mesas!) ---
+  float lowAtmo = 1.0 - smoothstep(0.15, 0.72, uAltitude);
+  if (lowAtmo > 0.01 && sceneDist > 35.0) {
+    float shaftSpan = min(sceneDist, 2600.0);
+    float sStep = shaftSpan / 8.0;
+    float st = sStep * (0.35 + 0.65 * jitter);
+    float shaftEnergy = 0.0;
+    float cosPos = max(cosSun, 0.0001);
+    float sunForward = pow(cosPos, 3.2) * 0.72 + pow(cosPos, 1.2) * 0.28;
+
+    for (int k = 0; k < 8; k++) {
+      vec3 sp = ro + rd * st;
+      // Height-stratified canyon sunbeam band (strongest slicing obliquely down across rim -> upper gorge)
+      float hBand = smoothstep(14.0, 95.0, sp.y) * exp(-max(0.0, sp.y - 120.0) * 0.0042);
+      // Organic non-periodic cloud/mesa rim shadow curtains carving diagonal shafts through the canyon air
+      vec2 shaftProj = sp.xz - sunDir.xz * (sp.y / max(sunDir.y, 0.16));
+      float curtain = smoothstep(0.36, 0.76, vnoise2(shaftProj * 0.0022 + vec2(uTime * 0.015, 4.1)));
+      float cDist = abs(sp.x - canyonCenterX(sp.z));
+      float gorgeMask = 1.0 - smoothstep(110.0, 420.0, cDist);
+      shaftEnergy += hBand * curtain * (0.35 + 0.65 * gorgeMask) * sStep;
+      st += sStep;
+    }
+
+    float shaftAmt = clamp(shaftEnergy * 0.00018 * (0.28 + 0.72 * sunForward) * lowAtmo, 0.0, 0.28);
+    vec3 shaftCol = mix(uHazeAnti * 0.65, uShaftTint, 0.35 + 0.65 * sunForward);
+    accumLight += transmittance * shaftCol * shaftAmt;
+  }
+
+  // IEEE-754 ordered NaN/Inf firewall (catches NaN on Apple Metal where max(NaN, 0) stays NaN!)
+  accumLight = vec3(
+    (accumLight.r >= 0.0 && accumLight.r <= 18.0) ? accumLight.r : (accumLight.r > 18.0 ? 18.0 : 0.0),
+    (accumLight.g >= 0.0 && accumLight.g <= 18.0) ? accumLight.g : (accumLight.g > 18.0 ? 18.0 : 0.0),
+    (accumLight.b >= 0.0 && accumLight.b <= 18.0) ? accumLight.b : (accumLight.b > 18.0 ? 18.0 : 0.0)
+  );
+  float rawAlpha = 1.0 - transmittance;
+  float alpha = (rawAlpha >= 0.0 && rawAlpha <= 1.0) ? rawAlpha : (rawAlpha > 1.0 ? 1.0 : 0.0);
+  fragColor = vec4(accumLight, alpha);
 }
 `;
 
-// Full-res premultiplied volumetric cloud composite pass with depth-aware bilateral de-stipple
+// Full-res premultiplied volumetric cloud composite pass with crisp edge-preserving bilateral de-stipple
 const CLOUD_COMPOSITE_VERT = /* glsl */ `
 varying vec2 vUv;
 void main() {
@@ -617,47 +879,54 @@ void main() {
   float dCenter = texture2D(uDepthTex, vUv).r;
   bool centerIsSky = dCenter > 0.9997;
 
-  // Tight 5-tap depth-preserving bilateral filter removes IGN raymarch stipple while keeping crisp cumulus edges!
+  // Tight depth-preserving bilateral de-stipple keeps RDR2 cumulus rims crisp!
   vec4 c0 = texture2D(uCloudBuffer, vUv);
-  vec2 dTap = uCloudTexel * 0.72;
-  vec2 o1 = vec2( dTap.x,  dTap.y);
-  vec2 o2 = vec2(-dTap.x,  dTap.y);
-  vec2 o3 = vec2( dTap.x, -dTap.y);
-  vec2 o4 = vec2(-dTap.x, -dTap.y);
-
-  vec4 acc = c0 * 2.4;
-  float wSum = 2.4;
-
+  vec2 dTap = uCloudTexel * 0.56;
   vec2 offs[4];
-  offs[0] = o1; offs[1] = o2; offs[2] = o3; offs[3] = o4;
+  offs[0] = vec2( dTap.x,  dTap.y);
+  offs[1] = vec2(-dTap.x,  dTap.y);
+  offs[2] = vec2( dTap.x, -dTap.y);
+  offs[3] = vec2(-dTap.x, -dTap.y);
+
+  vec4 acc = c0 * 3.0;
+  float wSum = 3.0;
   for (int i = 0; i < 4; i++) {
     vec2 suv = clamp(vUv + offs[i], 0.001, 0.999);
     float dS = texture2D(uDepthTex, suv).r;
     bool sIsSky = dS > 0.9997;
-    float w = (sIsSky == centerIsSky) ? 1.0 : 0.05;
+    float w = (sIsSky == centerIsSky) ? 1.0 : 0.04;
     acc += texture2D(uCloudBuffer, suv) * w;
     wSum += w;
   }
 
-  vec4 cloud = acc / wSum;
-  vec3 blended = sceneCol.rgb * (1.0 - cloud.a) + cloud.rgb;
+  vec4 cloud = acc / max(wSum, 1e-4);
+  vec3 sc = sceneCol.rgb;
+  vec3 safeScene = vec3(
+    (sc.r >= 0.0 && sc.r <= 24.0) ? sc.r : (sc.r > 24.0 ? 24.0 : 0.0),
+    (sc.g >= 0.0 && sc.g <= 24.0) ? sc.g : (sc.g > 24.0 ? 24.0 : 0.0),
+    (sc.b >= 0.0 && sc.b <= 24.0) ? sc.b : (sc.b > 24.0 ? 24.0 : 0.0)
+  );
+  vec3 cl = cloud.rgb;
+  vec3 safeCloud = vec3(
+    (cl.r >= 0.0 && cl.r <= 18.0) ? cl.r : (cl.r > 18.0 ? 18.0 : 0.0),
+    (cl.g >= 0.0 && cl.g <= 18.0) ? cl.g : (cl.g > 18.0 ? 18.0 : 0.0),
+    (cl.b >= 0.0 && cl.b <= 18.0) ? cl.b : (cl.b > 18.0 ? 18.0 : 0.0)
+  );
+  float ca = (cloud.a >= 0.0 && cloud.a <= 1.0) ? cloud.a : (cloud.a > 1.0 ? 1.0 : 0.0);
+  vec3 blended = safeScene * (1.0 - ca) + safeCloud;
   gl_FragColor = vec4(blended, 1.0);
 }
 `;
 
-/**
- * EffectComposer Pass that raymarches volumetric clouds at 0.5x resolution using
- * readBuffer.depthTexture (zero depth-feedback loops!) and composites over readBuffer
- * with depth-aware bilateral filtering.
- */
 export class VolumetricCloudPass extends Pass {
-  constructor(camera, cloudNoiseTex, sunDir, width, height, scale = 0.5) {
+  constructor(camera, cloudNoiseTex, sunDir, width, height, scale = 0.65) {
     super();
     this.camera = camera;
     this.scale = scale;
     this.needsSwap = true;
     this.lastDepthTexture = null;
 
+    const preset = ATMOSPHERE_PRESETS.golden;
     const cw = Math.max(1, Math.floor(width * scale));
     const ch = Math.max(1, Math.floor(height * scale));
     this.cloudRT = new THREE.WebGLRenderTarget(cw, ch, {
@@ -679,9 +948,15 @@ export class VolumetricCloudPass extends Pass {
         uCamMatrixWorld: { value: new THREE.Matrix4() },
         uCameraPos: { value: new THREE.Vector3() },
         uSunDir: { value: sunDir.clone().normalize() },
-        uAltitude: { value: 1.0 },
+        uAltitude: { value: 0.0 },
         uTime: { value: 0.0 },
         uSector3: { value: 0.0 },
+        uCloudSunCol: { value: preset.cloudSun.clone() },
+        uCloudAmbTop: { value: preset.cloudAmbTop.clone() },
+        uCloudAmbBot: { value: preset.cloudAmbBot.clone() },
+        uHazeSolar: { value: preset.hazeSolar.clone() },
+        uHazeAnti: { value: preset.hazeAnti.clone() },
+        uShaftTint: { value: preset.shaftTint.clone() },
       },
       depthTest: false,
       depthWrite: false,
@@ -702,6 +977,17 @@ export class VolumetricCloudPass extends Pass {
 
     this.raymarchQuad = new FullScreenQuad(this.raymarchMat);
     this.compositeQuad = new FullScreenQuad(this.compositeMat);
+  }
+
+  setAtmosphere(preset) {
+    if (!preset) return;
+    const u = this.raymarchMat.uniforms;
+    u.uCloudSunCol.value.copy(preset.cloudSun);
+    u.uCloudAmbTop.value.copy(preset.cloudAmbTop);
+    u.uCloudAmbBot.value.copy(preset.cloudAmbBot);
+    u.uHazeSolar.value.copy(preset.hazeSolar);
+    u.uHazeAnti.value.copy(preset.hazeAnti);
+    u.uShaftTint.value.copy(preset.shaftTint);
   }
 
   setParams(altitudeNorm, time, sector3Blend, sunDir) {
@@ -730,11 +1016,9 @@ export class VolumetricCloudPass extends Pass {
     this.raymarchMat.uniforms.uCamMatrixWorld.value.copy(this.camera.matrixWorld);
     this.raymarchMat.uniforms.uCameraPos.value.copy(this.camera.position);
 
-    // Step 1: Raymarch volumetric clouds at 0.5x resolution into cloudRT
     renderer.setRenderTarget(this.cloudRT);
     this.raymarchQuad.render(renderer);
 
-    // Step 2: Depth-aware bilateral composite cloudRT onto full-res scene into writeBuffer
     this.compositeMat.uniforms.tDiffuse.value = readBuffer.texture;
     this.compositeMat.uniforms.uDepthTex.value = this.lastDepthTexture;
     if (this.renderToScreen) {
@@ -754,24 +1038,25 @@ export class VolumetricCloudPass extends Pass {
   }
 }
 
-/**
- * Manages the Orbital-to-Canyon Sky Dome, startup-baked 64^3 cloud noise texture,
- * and throttled PMREMGenerator environment reflections.
- */
 export class AtmosphericSkySystem {
   constructor(scene, renderer, sunDir) {
     this.scene = scene;
     this.renderer = renderer;
     this.sunDir = sunDir.clone().normalize();
+    const preset = ATMOSPHERE_PRESETS.golden;
 
-    // Bake 64^3 Worley-Perlin Data3DTexture once at boot (< 20ms)
     this.cloudNoiseTexture = createCloudNoise3DTexture();
 
     this.skyUniforms = {
       uSunDir: { value: this.sunDir.clone() },
-      uAltitude: { value: 1.0 },
+      uAltitude: { value: 0.0 },
       uTime: { value: 0.0 },
       uIsPmrem: { value: 0.0 },
+      uZenithCol: { value: preset.zenith.clone() },
+      uMidSkyCol: { value: preset.midSky.clone() },
+      uHorizonCol: { value: preset.horizon.clone() },
+      uAntiSolarCol: { value: preset.antiSolar.clone() },
+      uMieTint: { value: preset.mieTint.clone() },
     };
 
     const skyGeo = new THREE.SphereGeometry(18500, 48, 32);
@@ -787,17 +1072,22 @@ export class AtmosphericSkySystem {
     this.skyMesh = new THREE.Mesh(skyGeo, skyMat);
     this.skyMesh.frustumCulled = false;
     this.skyMesh.renderOrder = -100;
+    this.skyMesh.userData.skipWireframe = true;
     scene.add(this.skyMesh);
 
-    // Separate lightweight sky scene for throttled PMREMGenerator IBL baking
     this.pmremGenerator = new THREE.PMREMGenerator(renderer);
     this.pmremGenerator.compileEquirectangularShader();
     this.pmremScene = new THREE.Scene();
     this.pmremUniforms = {
       uSunDir: { value: this.sunDir.clone() },
-      uAltitude: { value: 1.0 },
+      uAltitude: { value: 0.0 },
       uTime: { value: 0.0 },
       uIsPmrem: { value: 1.0 },
+      uZenithCol: { value: preset.zenith.clone() },
+      uMidSkyCol: { value: preset.midSky.clone() },
+      uHorizonCol: { value: preset.horizon.clone() },
+      uAntiSolarCol: { value: preset.antiSolar.clone() },
+      uMieTint: { value: preset.mieTint.clone() },
     };
     const pmremGeo = new THREE.SphereGeometry(40, 24, 16);
     const pmremMat = new THREE.ShaderMaterial({
@@ -814,8 +1104,21 @@ export class AtmosphericSkySystem {
     this._lastPmremTime = -99;
     this._lastPmremAlt = -99;
 
-    // Initial PMREM environment bake
-    this.bakeEnvironment(1.0, 0.0);
+    this.bakeEnvironment(0.0, 0.0);
+  }
+
+  setAtmosphere(preset, altitudeNorm = 0.0, time = 0.0) {
+    if (!preset) return;
+    for (const u of [this.skyUniforms, this.pmremUniforms]) {
+      u.uZenithCol.value.copy(preset.zenith);
+      u.uMidSkyCol.value.copy(preset.midSky);
+      u.uHorizonCol.value.copy(preset.horizon);
+      u.uAntiSolarCol.value.copy(preset.antiSolar);
+      u.uMieTint.value.copy(preset.mieTint);
+      u.uSunDir.value.copy(preset.sunDir);
+    }
+    this.sunDir.copy(preset.sunDir);
+    this.bakeEnvironment(altitudeNorm, time);
   }
 
   bakeEnvironment(altitudeNorm, time) {
@@ -842,7 +1145,6 @@ export class AtmosphericSkySystem {
       this.skyUniforms.uSunDir.value.copy(this.sunDir);
     }
 
-    // Throttle PMREM re-bakes to ~0.6s or significant altitude shifts during descent
     const dt = time - this._lastPmremTime;
     const dAlt = Math.abs(altitudeNorm - this._lastPmremAlt);
     if (dt >= 0.65 || (dAlt > 0.08 && dt >= 0.16)) {

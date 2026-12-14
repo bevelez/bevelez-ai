@@ -9,6 +9,7 @@ import { createHydrofoil, createSpraySystem, createFlareBuoy, createShippingCont
 import { createBeaufortAudio } from './audio.js';
 import { createGracefulLoader } from '../engine/afterlight/loader-ui.js';
 import { getNetProgress, subscribeNetProgress } from '../engine/afterlight/net-queue.js';
+import { createWireframeSweep } from '../engine/afterlight/wireframe-sweep.js';
 
 const loader = createGracefulLoader({
   title: 'Beaufort 12',
@@ -62,6 +63,11 @@ const btnRestart = document.getElementById('btn-restart');
 const btnCam = document.getElementById('btn-cam');
 const btnMute = document.getElementById('btn-mute');
 const btnHud = document.getElementById('btn-hud');
+const btnAutoTour = document.getElementById('btn-autotour');
+const btnView = document.getElementById('btn-view');
+const btnSky = document.getElementById('btn-sky');
+const btnBolt = document.getElementById('btn-bolt');
+const btnWire = document.getElementById('btn-wire');
 
 // Live Telemetry DOM
 const elTimer = document.getElementById('hud-timer');
@@ -107,31 +113,51 @@ const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.45, 2200);
 
 // --- Shared World Systems ---
+const SKY_PRESETS = [
+  { name: 'Storm Break', sunElev: 2.2, storm: 0.80, cloud: 0.72, rain: 0.46 },
+  { name: 'Emerald Squall', sunElev: 0.8, storm: 0.92, cloud: 0.82, rain: 0.68 },
+  { name: 'Golden Gale', sunElev: 5.4, storm: 0.60, cloud: 0.60, rain: 0.28 },
+  { name: 'Midnight Surge', sunElev: -4.2, storm: 0.94, cloud: 0.80, rain: 0.74 }
+];
+const CINEMA_VIEWS = [
+  { id: 'hero34', label: 'Storm 3/4', dist: 17.8, side: 9.8, height: 4.5, lookFwd: 4.6, lookSide: -0.7, lookH: 4.3, fov: 56, dof: 0.0 },
+  { id: 'macroFoil', label: 'Macro Foil', dist: 11.4, side: 10.6, height: 2.75, lookFwd: 1.6, lookSide: 0.1, lookH: 3.9, fov: 52, dof: 0.24 },
+  { id: 'bowSpray', label: 'Bow Spray', dist: -18.4, side: 10.4, height: 3.6, lookFwd: -0.6, lookSide: 0.2, lookH: 4.3, fov: 55, dof: 0.0 },
+  { id: 'horizon', label: 'High Squall', dist: 24.8, side: -11.5, height: 9.6, lookFwd: 7.4, lookSide: 0.0, lookH: 3.6, fov: 58, dof: 0.0 }
+];
+
 const sky = createStormSky(renderer, scene, {
-  sunElevationDeg: 0.6,
-  sunAzimuthRad: -0.48,
-  stormIntensity: 0.76,
-  cloudCoverage: 0.68,
-  rainIntensity: 0.64,
+  sunElevationDeg: SKY_PRESETS[0].sunElev,
+  sunAzimuthRad: -0.44,
+  stormIntensity: SKY_PRESETS[0].storm,
+  cloudCoverage: SKY_PRESETS[0].cloud,
+  rainIntensity: SKY_PRESETS[0].rain,
   enableShadows: true
 });
 
 const ocean = createOcean();
 scene.add(ocean.mesh);
 
-const rain = createRainSystem(1050);
+const rain = createRainSystem(2600);
 scene.add(rain.mesh);
 
 const boat = createHydrofoil();
 scene.add(boat.root);
 
-const spray = createSpraySystem(540);
+const spray = createSpraySystem(680);
 scene.add(spray.mesh);
 
 const flareBuoy = createFlareBuoy();
 scene.add(flareBuoy.root);
 
 const composer = createStormComposer(renderer, scene, camera);
+const wireSweep = createWireframeSweep(renderer, scene, camera, {
+  accentHex: 0x3be8c4,
+  secondaryHex: 0xffb84d,
+  backdropHex: 0x050c14,
+  skipObjects: [sky.skyMesh, rain.mesh, spray.mesh],
+  maxDist: 165.0
+});
 const audio = createBeaufortAudio({ labOnly: false, startMuted: false });
 
 sky.setOnLightning((dist) => {
@@ -174,11 +200,17 @@ const game = {
   multiplier: 1.0,
   maxSpeedKts: 0,
   longestAirSec: 0,
-  peakStorm: 0.76,
-  stormIntensity: 0.76,
-  targetStorm: 0.76,
-  sunElevationDeg: 0.6,
-  targetSunElev: 0.6,
+  peakStorm: SKY_PRESETS[0].storm,
+  stormIntensity: SKY_PRESETS[0].storm,
+  targetStorm: SKY_PRESETS[0].storm,
+  sunElevationDeg: SKY_PRESETS[0].sunElev,
+  targetSunElev: SKY_PRESETS[0].sunElev,
+  skyPresetIdx: 0,
+  autoTour: true,
+  viewIdx: 0,
+  viewCycleTimer: 0,
+  dofAmount: 0.16,
+  focusDist: 17.5,
 
   // Active SOS flare world XZ & winch state
   flareX: 0,
@@ -441,6 +473,36 @@ function toggleHud() {
   hudRoot.classList.toggle('hud-hidden', game.hudHidden);
 }
 
+function applySkyPreset(idx) {
+  game.skyPresetIdx = ((idx % SKY_PRESETS.length) + SKY_PRESETS.length) % SKY_PRESETS.length;
+  const p = SKY_PRESETS[game.skyPresetIdx];
+  game.targetStorm = p.storm;
+  game.targetSunElev = p.sunElev;
+  if (btnSky) btnSky.innerHTML = `<span class="dock-prefix">Sky: </span>${p.name}`;
+}
+
+function setCinemaView(idx, disableTour = false) {
+  game.viewIdx = ((idx % CINEMA_VIEWS.length) + CINEMA_VIEWS.length) % CINEMA_VIEWS.length;
+  if (disableTour) {
+    game.autoTour = false;
+    if (btnAutoTour) btnAutoTour.classList.remove('active');
+  }
+  game.viewCycleTimer = 0;
+  if (game.isCockpit) setCameraMode(false);
+  if (btnView) btnView.innerHTML = `<span class="dock-prefix">View: </span>${CINEMA_VIEWS[game.viewIdx].label}`;
+}
+
+function toggleAutoTour() {
+  game.autoTour = !game.autoTour;
+  game.viewCycleTimer = 0;
+  if (btnAutoTour) btnAutoTour.classList.toggle('active', game.autoTour);
+}
+
+function triggerBoltStrike() {
+  audio.unlock();
+  sky.triggerLightning(_boatPos.set(craft.x, 0, craft.z), _fwd);
+}
+
 // --- Controls & UI Bindings ---
 btnStart.addEventListener('click', startSortie);
 btnRestart.addEventListener('click', restartSortie);
@@ -453,17 +515,33 @@ btnMute.addEventListener('click', () => {
   syncMuteBtn(m);
 });
 btnHud.addEventListener('click', toggleHud);
+if (btnAutoTour) btnAutoTour.addEventListener('click', toggleAutoTour);
+if (btnView) btnView.addEventListener('click', () => setCinemaView(game.viewIdx + 1, true));
+if (btnSky) btnSky.addEventListener('click', () => applySkyPreset(game.skyPresetIdx + 1));
+if (btnBolt) btnBolt.addEventListener('click', triggerBoltStrike);
+if (btnWire) {
+  btnWire.addEventListener('click', () => {
+    wireSweep.triggerSweep();
+    btnWire.classList.toggle('active', wireSweep.active);
+  });
+}
 
 function handleKey(e, down) {
   const k = e.key.toLowerCase();
+  // Wireframe sweep shortcut works cleanly without exiting attract mode!
+  if (down && e.shiftKey && k === 'w') {
+    wireSweep.triggerSweep();
+    if (btnWire) btnWire.classList.toggle('active', wireSweep.active);
+    return;
+  }
   const isMove =
     k === 'w' || k === 'arrowup' ||
     k === 's' || k === 'arrowdown' ||
     k === 'a' || k === 'arrowleft' ||
     k === 'd' || k === 'arrowright' ||
-    k === 'shift' || k === ' ';
+    k === ' ';
 
-  if (down && isMove && game.mode === 'attract') {
+  if (down && isMove && game.mode === 'attract' && !e.shiftKey) {
     startSortie();
   }
 
@@ -480,6 +558,8 @@ function handleKey(e, down) {
   if (k === 'c') {
     audio.unlock();
     setCameraMode(!game.isCockpit);
+  } else if (k === 'l') {
+    triggerBoltStrike();
   } else if (k === 'h') {
     toggleHud();
   } else if (k === 'r') {
@@ -547,8 +627,8 @@ window.addEventListener('pointercancel', (e) => {
   }
 });
 
-// Stage tap in attract mode launches sortie cleanly
-renderer.domElement.addEventListener('pointerdown', (e) => {
+// Stage tap in attract mode does NOT accidentally launch if tapping UI dock; double-click launches or use Take Command!
+renderer.domElement.addEventListener('dblclick', (e) => {
   if (game.mode === 'attract' && e.target === renderer.domElement) {
     startSortie();
   }
@@ -568,8 +648,9 @@ spawnNextFlare(true);
 {
   const s0 = sampleOcean(0, 0, 0, game.stormIntensity, _sCenter);
   craft.y = s0.height + 1.5;
-  _camCurPos.set(9.4, craft.y + 4.4, 15.8);
-  _camCurLook.set(-2.4, craft.y + 3.2, -5.2);
+  const v0 = CINEMA_VIEWS[0];
+  _camCurPos.set(v0.side, craft.y + v0.height, v0.dist);
+  _camCurLook.set(v0.lookSide, craft.y + v0.lookH, -v0.lookFwd);
 }
 
 // --- Physics Step (4-Point Hydrofoil Buoyancy Coupled to Exact sampleOcean()) ---
@@ -656,41 +737,48 @@ function stepCraftPhysics(dt) {
   const targetTrim = throttle * 0.85 + craft.boostActive * 0.35;
   craft.foilTrim += (targetTrim - craft.foilTrim) * Math.min(1, dt * 4.0);
 
-  // --- Exact 4-Point Gerstner Ocean Sampling ---
-  sampleOcean(craft.x + fwdX * 4.2, craft.z + fwdZ * 4.2, simTime, storm, _sBow);
-  sampleOcean(craft.x - fwdX * 4.0, craft.z - fwdZ * 4.0, simTime, storm, _sStern);
-  sampleOcean(craft.x - rightX * 1.6, craft.z - rightZ * 1.6, simTime, storm, _sPort);
-  sampleOcean(craft.x + rightX * 1.6, craft.z + rightZ * 1.6, simTime, storm, _sStbd);
+  // --- Exact 5-Point Gerstner Ocean Sampling (matching exact AC75 trimaran ama beam +/-3.5m!) ---
+  sampleOcean(craft.x + fwdX * 4.8, craft.z + fwdZ * 4.8, simTime, storm, _sBow);
+  sampleOcean(craft.x - fwdX * 4.4, craft.z - fwdZ * 4.4, simTime, storm, _sStern);
+  sampleOcean(craft.x - rightX * 3.5, craft.z - rightZ * 3.5, simTime, storm, _sPort);
+  sampleOcean(craft.x + rightX * 3.5, craft.z + rightZ * 3.5, simTime, storm, _sStbd);
   sampleOcean(craft.x, craft.z, simTime, storm, _sCenter);
 
   const avgH = (_sBow.height + _sStern.height + _sPort.height + _sStbd.height) * 0.25;
-  const wavePitch = Math.atan2(_sBow.height - _sStern.height, 8.2);
-  const waveRoll = Math.atan2(_sPort.height - _sStbd.height, 3.2);
+  // Local wave crest envelope prevents steep swells from ever slicing silently through carbon hulls or mast base!
+  const crestEnvelopeH = Math.max(
+    avgH,
+    _sCenter.height * 0.94 + avgH * 0.06,
+    Math.max(_sPort.height, _sStbd.height) * 0.80 + avgH * 0.20,
+    _sBow.height * 0.76 + avgH * 0.24
+  );
+  const wavePitch = Math.atan2(_sBow.height - _sStern.height, 9.2);
+  const waveRoll = Math.atan2(_sPort.height - _sStbd.height, 7.0);
 
-  // Hydrofoil lift height above water when foiling (> 22 kts) — struts stay slicing the surface until crest launch!
-  const foilFactor = THREE.MathUtils.smoothstep(craft.speed, 10, 26);
-  const targetSurfaceY = avgH + 0.12 + foilFactor * (0.92 + craft.foilTrim * 0.36);
+  // True AC75 hydrofoil ride height: carbon hulls & arched crossbeams fly cleanly above swells while T-foil struts slice water!
+  const foilFactor = THREE.MathUtils.smoothstep(craft.speed, 10, 24);
+  const targetSurfaceY = crestEnvelopeH + 0.36 + foilFactor * (0.94 + craft.foilTrim * 0.26);
 
   // Check hydrofoil contact vs airborne crest launch
   const wasInWater = craft.inWater;
-  const foilClearance = craft.y - (avgH + 1.85);
+  const foilClearance = craft.y - (crestEnvelopeH + 2.15);
   craft.inWater = foilClearance <= 0.18;
 
   if (craft.inWater) {
     // Hydrodynamic spring-damper buoyancy + crest-ramp launch lift!
     const depthErr = targetSurfaceY - craft.y;
-    const springF = depthErr * 28.0 - craft.vy * 6.8;
+    const springF = depthErr * 32.0 - craft.vy * 7.2;
 
     // Ascending wave slope projects high-speed forward momentum upward -> crisp crest launches!
-    const slopeRamp = Math.max(0, (_sBow.height - _sStern.height) / 8.2);
-    const crestLift = slopeRamp * craft.speed * (0.55 + craft.boostActive * 0.55 + Math.max(0, craft.foilTrim) * 0.45);
+    const slopeRamp = Math.max(0, (_sBow.height - _sStern.height) / 9.2);
+    const crestLift = slopeRamp * craft.speed * (0.52 + craft.boostActive * 0.55 + Math.max(0, craft.foilTrim) * 0.42);
 
     craft.vy += (springF + crestLift) * dt;
     craft.y += craft.vy * dt;
 
-    // Clamp hull bottom safely above deep wave trough collapse
-    if (craft.y < avgH - 0.55) {
-      craft.y = avgH - 0.55;
+    // Hard hull-bottom wave clearance floor so a steep swell NEVER slices straight through cockpit or mast base!
+    if (craft.y < crestEnvelopeH + 0.34) {
+      craft.y = crestEnvelopeH + 0.34;
       craft.vy = Math.max(0, craft.vy);
     }
 
@@ -772,7 +860,8 @@ function stepCraftPhysics(dt) {
   boat.root.position.set(craft.x, craft.y, craft.z);
   boat.root.rotation.order = 'YXZ';
   boat.root.rotation.set(craft.pitch, craft.yaw, craft.roll);
-  boat.updateVisuals(dt, simTime, craft.boostActive, storm);
+  const spdNormVis = Math.min(1.2, craft.speed / 30);
+  boat.updateVisuals(dt, simTime, craft.boostActive, storm, craft.inWater, spdNormVis);
 
   // Emit continuous GPU-instanced spray & ocean wake trail when in water
   _fwd.set(fwdX, 0, fwdZ);
@@ -838,7 +927,7 @@ function stepWorldEntities(dt) {
       game.winchProgress = Math.max(0, game.winchProgress - dt * 0.75);
     }
   }
-  flareBuoy.update(simTime, game.winchProgress, storm);
+  flareBuoy.update(simTime, game.winchProgress, storm, dFlare);
 
   // 2. Update Drifting Shipping Container Hazards + Near-Miss / Collision
   if (game.collisionCooldown > 0) game.collisionCooldown -= dt;
@@ -852,6 +941,13 @@ function stepWorldEntities(dt) {
   // Register active flare buoy foam ring
   _contacts.push({ x: game.flareX, z: game.flareZ, radius: 2.4, strength: 0.95 });
 
+  const _sCF = { height: 0, normal: new THREE.Vector3(), steepness: 0 };
+  const _sCB = { height: 0, normal: new THREE.Vector3(), steepness: 0 };
+  const _sCL = { height: 0, normal: new THREE.Vector3(), steepness: 0 };
+  const _sCR = { height: 0, normal: new THREE.Vector3(), steepness: 0 };
+  const _contEuler = new THREE.Euler(0, 0, 0, 'YXZ');
+  const _contTargetQ = new THREE.Quaternion();
+
   for (let i = 0; i < containers.length; i++) {
     const c = containers[i];
     // Slow storm-driven wave drift
@@ -859,15 +955,40 @@ function stepWorldEntities(dt) {
     c.z += 0.52 * c.driftSpeed * storm * dt;
     c.yaw += Math.sin(simTime * 0.4 + i) * 0.08 * dt;
 
+    // Exact 4-point Gerstner buoyancy matching GLSL ocean 1:1 — heavy containers sit 65% waterlogged so zero end EVER floats!
+    const isRaft = Boolean(c.mesh.userData.isLifeRaft);
+    const halfL = isRaft ? 1.55 : 3.9;
+    const halfW = isRaft ? 1.55 : 1.15;
+    const sy = Math.sin(c.yaw);
+    const cy = Math.cos(c.yaw);
+    sampleOcean(c.x - sy * halfL, c.z - cy * halfL, simTime, storm, _sCF);
+    sampleOcean(c.x + sy * halfL, c.z + cy * halfL, simTime, storm, _sCB);
+    sampleOcean(c.x - cy * halfW, c.z + sy * halfW, simTime, storm, _sCL);
+    sampleOcean(c.x + cy * halfW, c.z - sy * halfW, simTime, storm, _sCR);
     sampleOcean(c.x, c.z, simTime, storm, _sCont);
-    c.mesh.position.set(c.x, _sCont.height - 0.18, c.z);
-    _quatCont.setFromUnitVectors(_upAxis, _sCont.normal);
-    c.mesh.quaternion.slerp(_quatCont, Math.min(1, dt * 4.0));
-    c.mesh.rotateY(c.yaw * 0.01);
+
+    const minEndH = Math.min(_sCF.height, _sCB.height, _sCL.height, _sCR.height);
+    const avgH = (_sCF.height + _sCB.height + _sCL.height + _sCR.height + _sCont.height) * 0.2;
+    // Containers list dramatically at ~24 deg roll with full corrugated sidewalls visible during active slalom gameplay;
+    // keep attract-mode Auto Tour ocean vista 100% pure (zero half-sunk dark hull/plank slivers near the hydrofoil!)
+    const waterloggedH = isRaft ? (avgH - 0.24) : (Math.min(avgH, minEndH + 0.45) - 0.48);
+    c.mesh.position.set(c.x, waterloggedH, c.z);
+
+    const pitch = Math.atan2(_sCF.height - _sCB.height, halfL * 2);
+    const roll = Math.atan2(_sCL.height - _sCR.height, halfW * 2);
+    const listBias = isRaft ? 0.0 : ((i % 2 === 0 ? 1 : -1) * 0.42);
+    _contEuler.set(pitch * 0.85, c.yaw, roll * 0.85 + listBias, 'YXZ');
+    _contTargetQ.setFromEuler(_contEuler);
+    c.mesh.quaternion.slerp(_contTargetQ, Math.min(1, dt * 6.5));
 
     const dx = craft.x - c.x;
     const dz = craft.z - c.z;
     const distC = Math.hypot(dx, dz);
+
+    // Near-camera clearance cull + pure attract-mode sea (shipping containers spawn cleanly in TAKE COMMAND gameplay!)
+    const camDistC = camera.position.distanceTo(c.mesh.position);
+    const attractSafe = (game.mode === 'attract' && !isRaft) ? false : true;
+    c.mesh.visible = camDistC > (isRaft ? 7.8 : 15.5) && attractSafe;
 
     // Add container contact foam ring when within visual focus
     if (distC < 140 && _contacts.length < 12) {
@@ -955,42 +1076,88 @@ function stepCamera(dt) {
     if (camera.near !== 0.3) camera.near = 0.3;
     camera.updateProjectionMatrix();
   } else {
-    // Low wake-skimming action chase cam framing the full hydrofoil trimaran & wing sail cleanly!
+    // Low wake-skimming action chase cam OR Auto-Tour Curated Cinema Views!
     camera.up.set(0, 1, 0);
     const isAttract = game.mode === 'attract';
-    const chaseDist = isAttract ? 15.8 : (16.8 + craft.boostActive * 2.4);
-    // In attract mode, shoot from heroic starboard-aft three-quarter angle framing trimaran right-of-center
-    const sideOffset = isAttract ? (9.4 + Math.sin(simTime * 0.28) * 2.4) : 0;
+    const isPortrait = window.innerHeight > window.innerWidth;
 
-    _camGoal.set(
-      craft.x - fwdX * chaseDist + cosY * sideOffset,
-      craft.y + (isAttract ? 4.4 : 4.6) + Math.max(0, craft.airtime * 0.55),
-      craft.z - fwdZ * chaseDist - sinY * sideOffset
-    );
+    if (isAttract) {
+      if (game.autoTour) {
+        game.viewCycleTimer += dt;
+        if (game.viewCycleTimer >= 9.5) {
+          game.viewCycleTimer = 0;
+          game.viewIdx = (game.viewIdx + 1) % CINEMA_VIEWS.length;
+          if (btnView) btnView.innerHTML = `<span class="dock-prefix">View: </span>${CINEMA_VIEWS[game.viewIdx].label}`;
+        }
+      }
+      const v = CINEMA_VIEWS[game.viewIdx];
+      const portraitPull = isPortrait ? 1.38 : 1.0;
+      const sway = Math.sin(simTime * 0.32) * 1.45;
+      const chaseDist = v.dist * portraitPull;
+      const sideOffset = (v.side + sway) * (isPortrait ? 0.92 : 1.0);
 
-    // Prevent chase lens from ever submerging inside a towering 6m oncoming wave face
-    sampleOcean(_camGoal.x, _camGoal.z, simTime, game.stormIntensity, _sCam);
-    if (_camGoal.y < _sCam.height + 2.05) {
-      _camGoal.y = _sCam.height + 2.05;
+      _camGoal.set(
+        craft.x - fwdX * chaseDist + cosY * sideOffset,
+        craft.y + v.height + Math.max(0, craft.airtime * 0.45),
+        craft.z - fwdZ * chaseDist - sinY * sideOffset
+      );
+
+      sampleOcean(_camGoal.x, _camGoal.z, simTime, game.stormIntensity, _sCam);
+      if (_camGoal.y < _sCam.height + 2.0) {
+        _camGoal.y = _sCam.height + 2.0;
+      }
+
+      _camCurPos.lerp(_camGoal, Math.min(1, dt * 3.2));
+      const lookSide = isPortrait ? 0 : v.lookSide;
+      _camLook.set(
+        craft.x + fwdX * v.lookFwd + cosY * lookSide,
+        craft.y + v.lookH + craft.pitch * 2.2,
+        craft.z + fwdZ * v.lookFwd - sinY * lookSide
+      );
+      _camCurLook.lerp(_camLook, Math.min(1, dt * 4.8));
+
+      camera.position.set(_camCurPos.x + shakeX, _camCurPos.y + shakeY, _camCurPos.z);
+      camera.lookAt(_camCurLook);
+
+      const targetFov = (isPortrait ? v.fov + 8 : v.fov) + craft.boostActive * 6;
+      camera.fov += (targetFov - camera.fov) * Math.min(1, dt * 3.5);
+      if (camera.near !== 0.45) camera.near = 0.45;
+      camera.updateProjectionMatrix();
+
+      // Track smooth Bokeh DoF focal distance directly onto the carbon-fiber hydrofoil!
+      const distToBoat = camera.position.distanceTo(_boatPos.set(craft.x, craft.y + 1.8, craft.z));
+      game.focusDist += (distToBoat - game.focusDist) * Math.min(1, dt * 6.0);
+      game.dofAmount += (v.dof - game.dofAmount) * Math.min(1, dt * 3.2);
+    } else {
+      const chaseDist = (isPortrait ? 20.5 : 16.8) + craft.boostActive * 2.4;
+      _camGoal.set(
+        craft.x - fwdX * chaseDist,
+        craft.y + 4.6 + Math.max(0, craft.airtime * 0.55),
+        craft.z - fwdZ * chaseDist
+      );
+
+      sampleOcean(_camGoal.x, _camGoal.z, simTime, game.stormIntensity, _sCam);
+      if (_camGoal.y < _sCam.height + 2.05) {
+        _camGoal.y = _sCam.height + 2.05;
+      }
+
+      _camCurPos.lerp(_camGoal, Math.min(1, dt * 6.8));
+      _camLook.set(
+        craft.x + fwdX * 17.5,
+        craft.y + 3.1 + craft.pitch * 3.0,
+        craft.z + fwdZ * 17.5
+      );
+      _camCurLook.lerp(_camLook, Math.min(1, dt * 9.5));
+
+      camera.position.set(_camCurPos.x + shakeX, _camCurPos.y + shakeY, _camCurPos.z);
+      camera.lookAt(_camCurLook);
+
+      const targetFov = (isPortrait ? 66 : 58) + Math.min(8, craft.speed * 0.18) + craft.boostActive * 12;
+      camera.fov += (targetFov - camera.fov) * Math.min(1, dt * 5.5);
+      if (camera.near !== 0.45) camera.near = 0.45;
+      camera.updateProjectionMatrix();
+      game.dofAmount += (0.0 - game.dofAmount) * Math.min(1, dt * 5.0);
     }
-
-    _camCurPos.lerp(_camGoal, Math.min(1, dt * 6.8));
-    // Aim slightly port-side in attract mode so the full trimaran + wing sail sits prominently in right-center!
-    const lookSide = isAttract ? -2.4 : 0;
-    _camLook.set(
-      craft.x + fwdX * (isAttract ? 5.2 : 17.5) + cosY * lookSide,
-      craft.y + (isAttract ? 3.2 : 3.1) + craft.pitch * 3.0,
-      craft.z + fwdZ * (isAttract ? 5.2 : 17.5) - sinY * lookSide
-    );
-    _camCurLook.lerp(_camLook, Math.min(1, dt * 9.5));
-
-    camera.position.set(_camCurPos.x + shakeX, _camCurPos.y + shakeY, _camCurPos.z);
-    camera.lookAt(_camCurLook);
-
-    const targetFov = 58 + Math.min(8, craft.speed * 0.18) + craft.boostActive * 12;
-    camera.fov += (targetFov - camera.fov) * Math.min(1, dt * 5.5);
-    if (camera.near !== 0.45) camera.near = 0.45;
-    camera.updateProjectionMatrix();
   }
 }
 
@@ -1119,12 +1286,14 @@ function animate(nowMs) {
     forwardDir: _fwd
   });
 
-  // 5. Update 8-octave ocean shader & local lights (searchlight + SOS crimson flare!)
+  // 5. Update 8-octave ocean shader & local lights (searchlight + hydrofoil foil-strut wakes + SOS flare!)
   _boatPos.set(craft.x, craft.y, craft.z);
   _flarePos.set(game.flareX, _sBuoy.height + 2.6, game.flareZ);
   ocean.setDynamicLights({
     boatPos: _boatPos,
     boatForward: _fwd,
+    boatRight: _right,
+    boatSpeed: craft.speed,
     searchlightIntensity: 0.95 + game.stormIntensity * 0.55,
     flarePos: _flarePos,
     flareIntensity: flareBuoy.getFlareIntensity(simTime) * 1.45
@@ -1135,21 +1304,25 @@ function animate(nowMs) {
   spray.update(dt, skyState);
   rain.update(simTime, camera.position, skyState, game.isCockpit ? 0.25 : 0.1);
 
-  // 7. Update HalfFloat Action-Cam Post-Processing (Crepuscular God-Rays, GPU Eye-Adaptation AgX, Rain & Wiper!)
-  const baseLensRain = game.isCockpit ? (0.68 + game.stormIntensity * 0.30) : (game.stormIntensity * 0.14);
-  const exposure = THREE.MathUtils.lerp(1.38, 1.06, THREE.MathUtils.smoothstep(game.sunElevationDeg, -6, 10));
+  // 7. Update HalfFloat Action-Cam Post-Processing (Crepuscular God-Rays, GPU Eye-Adaptation AgX, FXAA, Bokeh DoF, Rain & Wiper!)
+  const baseLensRain = game.isCockpit ? (0.68 + game.stormIntensity * 0.30) : 0.0;
+  const exposure = THREE.MathUtils.lerp(1.34, 1.08, THREE.MathUtils.smoothstep(game.sunElevationDeg, -6, 10));
   composer.update(dt, simTime, {
     exposure,
-    barrelAmount: game.isCockpit ? 0.088 : 0.044,
-    chromatic: game.isCockpit ? 0.0022 : 0.0014,
+    barrelAmount: game.isCockpit ? 0.088 : 0.016,
+    chromatic: game.isCockpit ? 0.0008 : 0.00018,
     lensRain: baseLensRain,
     wiperActive: game.isCockpit,
     wiperRate: 1.85 + game.stormIntensity * 0.55,
     lightningFlash: skyState.lightningFlash,
     boostFactor: craft.boostActive,
     splashWetness: game.splashWetness,
+    dofAmount: game.isCockpit ? 0.0 : game.dofAmount,
+    focusDist: game.focusDist,
     skyState
   });
+  wireSweep.update(dt, simTime);
+  if (btnWire) btnWire.classList.toggle('active', wireSweep.active);
 
   // 8. Update Procedural Web Audio
   audio.update(dt, {
@@ -1163,9 +1336,10 @@ function animate(nowMs) {
     flareDist
   });
 
-  // 9. Update HUD & Render Frame
+  // 9. Update HUD & Render Frame (+ Real-Time Wireframe Sweep Overlay)
   updateHUD(dt, flareDist);
   composer.render();
+  wireSweep.render();
 }
 
 window.__beaufort = {
@@ -1173,8 +1347,13 @@ window.__beaufort = {
   craft,
   keys,
   touchKeys,
+  boat,
+  wireSweep,
   startSortie,
-  restartSortie
+  restartSortie,
+  setCinemaView,
+  applySkyPreset,
+  triggerBoltStrike
 };
 
 requestAnimationFrame(animate);

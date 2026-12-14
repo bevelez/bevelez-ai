@@ -148,9 +148,17 @@ export function createWhitepineV2Assets(renderer) {
     wrapT: THREE.ClampToEdgeWrapping,
   });
 
-  // 5) Blender 4.5 Sculpted GLBs
-  const snowmobileGLB = loadGLB('sport_snowmobile.glb');
-  const spruceGLB = loadGLB('alpine_spruce_snow.glb');
+  // 5) Blender 4.5 Sculpted GLBs (Craft-v4 25.7K-tri Snowmobile + Articulated Rider + Catmull-Clark Spruce v3!)
+  const snowmobileGLB = loadGLBQueued(gltfLoader, './assets/craft-v3/alpine_snowmobile_v4.glb').catch((err) => {
+    console.warn('[Whitepine v4] Falling back to v3 snowmobile GLB:', err);
+    return loadGLBQueued(gltfLoader, './assets/craft-v3/alpine_snowmobile_v3.glb');
+  });
+  trackPromises.push(snowmobileGLB);
+  const spruceGLB = loadGLBQueued(gltfLoader, './assets/craft-v3/alpine_spruce_v3.glb').catch((err) => {
+    console.warn('[Whitepine v3] Falling back to legacy spruce GLB:', err);
+    return loadGLB('alpine_spruce_snow.glb');
+  });
+  trackPromises.push(spruceGLB);
 
   let _ready = false;
   const readyPromise = Promise.all(trackPromises).then(() => {

@@ -1,4 +1,4 @@
-// engine/afterlight/wireframe-sweep.js — Zero-Mutation GPT-6.3 Astra Real-Time Lit <-> Wireframe Inspect Sweep
+// engine/afterlight/wireframe-sweep.js — Zero-Mutation Real-Time Lit <-> Wireframe Inspect Sweep
 // Renders a crisp diagonal architectural wireframe & obsidian depth pass via scene.overrideMaterial
 // WITHOUT mutating any original PBR materials, lightmaps, shadows, or onBeforeCompile hooks.
 // Zero GPU overhead when progress <= 0.0005 or progress >= 0.9995!
@@ -112,8 +112,15 @@ export function createWireframeSweep(renderer, scene, camera, opts = {}) {
       varying vec3 vViewDir;
       varying float vDist;
       void main() {
-        vec4 mv = modelViewMatrix * vec4(position, 1.0);
-        vViewNorm = normalize(normalMatrix * normal);
+        #ifdef USE_INSTANCING
+          vec4 localPos = instanceMatrix * vec4(position, 1.0);
+          vec3 localNorm = mat3(instanceMatrix) * normal;
+        #else
+          vec4 localPos = vec4(position, 1.0);
+          vec3 localNorm = normal;
+        #endif
+        vec4 mv = modelViewMatrix * localPos;
+        vViewNorm = normalize(normalMatrix * localNorm);
         vViewDir = normalize(-mv.xyz);
         vDist = -mv.z;
         gl_Position = projectionMatrix * mv;
@@ -159,10 +166,17 @@ export function createWireframeSweep(renderer, scene, camera, opts = {}) {
       varying vec3 vViewDir;
       varying float vDist;
       void main() {
-        vec4 wp = modelMatrix * vec4(position, 1.0);
+        #ifdef USE_INSTANCING
+          vec4 localPos = instanceMatrix * vec4(position, 1.0);
+          vec3 localNorm = mat3(instanceMatrix) * normal;
+        #else
+          vec4 localPos = vec4(position, 1.0);
+          vec3 localNorm = normal;
+        #endif
+        vec4 wp = modelMatrix * localPos;
         vec4 mv = viewMatrix * wp;
         vWorldPos = wp.xyz;
-        vViewNorm = normalize(normalMatrix * normal);
+        vViewNorm = normalize(normalMatrix * localNorm);
         vViewDir = normalize(-mv.xyz);
         vDist = max(0.5, -mv.z);
         gl_Position = projectionMatrix * mv;
@@ -297,6 +311,12 @@ export function createWireframeSweep(renderer, scene, camera, opts = {}) {
     }
   }
 
+  function setPalette(accentHex, secondaryHex, backdropHex) {
+    if (accentHex !== undefined) accentCol.set(accentHex);
+    if (secondaryHex !== undefined) secondaryCol.set(secondaryHex);
+    if (backdropHex !== undefined) backdropCol.set(backdropHex);
+  }
+
   function dispose() {
     quadGeo.dispose();
     backdropMat.dispose();
@@ -310,6 +330,7 @@ export function createWireframeSweep(renderer, scene, camera, opts = {}) {
     get active() { return progress > 0.0005 && progress < 0.9995; },
     setProgress,
     triggerSweep,
+    setPalette,
     update,
     render,
     dispose,

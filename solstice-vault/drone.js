@@ -273,7 +273,8 @@ function buildDefaultPacerGhost() {
   const controlPts = [
     new THREE.Vector3(0.0, 0.9, 42.5),
     new THREE.Vector3(0.0, 1.9, 26.0),   // Gate 1
-    new THREE.Vector3(0.0, 2.7, 0.0),    // Gate 2
+    new THREE.Vector3(0.0, 2.7, 0.0),    // Gate 2 (threads open bronze Meridian Archway!)
+    new THREE.Vector3(4.6, 2.1, -16.0),  // Graceful low-skim bank around the Celestial Armillary Island Dais!
     new THREE.Vector3(0.0, 1.15, -34.0), // Gate 3 (low water skim!)
     new THREE.Vector3(0.0, 4.3, -62.0),  // Gate 4
     new THREE.Vector3(-9.5, 4.4, -71.0), // North Apse bank

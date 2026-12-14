@@ -13,6 +13,7 @@ import {
   createAbyssalPMREM,
 } from './sdf-cavern.js';
 import {
+  BATHYSCAPHE_MODEL_PATHS,
   createFloodlightCones,
   createCockpitRig,
   createExternalProbe,
@@ -21,9 +22,11 @@ import {
   createBreadcrumbBuoys,
   createLeviathans,
 } from './cockpit.js';
+import { createAbyssalFauna } from './fauna.js';
 import { createHadalAudio } from './audio.js';
 import { createGracefulLoader } from '../engine/afterlight/loader-ui.js';
 import { getNetProgress, subscribeNetProgress } from '../engine/afterlight/net-queue.js';
+import { createWireframeSweep } from '../engine/afterlight/wireframe-sweep.js';
 
 const loader = createGracefulLoader({
   title: 'Hadal',
@@ -68,13 +71,16 @@ function finishLoaderWhenAssetsReady() {
 }
 
 // ============================================================================
-// HADAL (Cassette No. 14) — First-Person Deep-Sea SDF Sonar Survival Loop
+// HADAL (Cassette No. 14) — Deep-Sea SDF Sonar Survival & Macro Bokeh Showcase
 // ============================================================================
 
 const container = document.getElementById('canvas-container');
 const hudRoot = document.getElementById('hud-root');
-const launchBanner = document.getElementById('launch-banner');
+const showcaseDock = document.getElementById('showcase-dock');
 const btnDive = document.getElementById('btn-dive');
+const btnTour = document.getElementById('btn-tour');
+const btnWire = document.getElementById('btn-wire');
+const viewButtons = Array.from(document.querySelectorAll('#showcase-dock .view-btn[data-view]'));
 const btnShowHud = document.getElementById('btn-show-hud');
 const btnHideHud = document.getElementById('btn-hide-hud');
 const btnCam = document.getElementById('btn-cam');
@@ -127,35 +133,35 @@ renderer.outputColorSpace = THREE.SRGBColorSpace;
 container.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(64, window.innerWidth / window.innerHeight, 0.25, 420);
+const camera = new THREE.PerspectiveCamera(58, window.innerWidth / Math.max(1, window.innerHeight), 0.25, 420);
 scene.add(camera);
 
-const envRT = createAbyssalPMREM(renderer, 0x0e5c72);
+const envRT = createAbyssalPMREM(renderer, 0x0e627a);
 scene.environment = envRT.texture;
 
-// Balanced cool-daylight skylight + abyssal hemisphere fill so yellow-ochre hull, titanium & beacons gleam cleanly
-const sunLight = new THREE.DirectionalLight(0xc2eff6, 1.85);
+// Balanced cool-daylight skylight + abyssal hemisphere fill so wet ochre titanium, glass & beacons gleam
+const sunLight = new THREE.DirectionalLight(0xc2eff6, 1.9);
 sunLight.position.set(14, 58, 18);
 scene.add(sunLight);
-const hemiLight = new THREE.HemisphereLight(0x429eb8, 0x05101e, 0.85);
+const hemiLight = new THREE.HemisphereLight(0x46a6c0, 0x05101e, 0.88);
 scene.add(hemiLight);
 
 // World Subsystems
 const cavern = createSDFCavern(scene, { labMode: false, preset: 'sunlit' });
-const snow = createMarineSnow(scene, cavern.uniforms, 6000);
+const snow = createMarineSnow(scene, cavern.uniforms, 11000);
+const fauna = createAbyssalFauna(scene, cavern.params);
 const cockpit = createCockpitRig(camera);
 const probe = createExternalProbe(scene);
 
-// Submersible anchor group for twin volumetric floodlight cones (stays attached to the sub
-// in BOTH Cockpit View and External Probe Chase Cam!)
+// Submersible anchor group for twin silky Tyndall volumetric floodlight cones
 const subLightRig = new THREE.Group();
 scene.add(subLightRig);
 const floodCones = createFloodlightCones(subLightRig, {
   spread: 0.92,
   yOffset: -0.34,
   zOffset: -0.52,
-  length: 38.0,
-  tipRadius: 4.8,
+  length: 36.0,
+  tipRadius: 4.5,
 });
 
 const beacons = createSalvageBeacons(scene);
@@ -163,12 +169,19 @@ const extractionBell = createExtractionBell(scene);
 const buoys = createBreadcrumbBuoys(scene, 24);
 const leviathans = createLeviathans(scene);
 
-const post = createAbyssalComposer(renderer, scene, camera, {
-  bloomStrength: 0.30,
-  bloomRadius: 0.42,
-  bloomThreshold: 1.02,
-  glassDistort: 0.085,
-  condensation: 0.50,
+  const post = createAbyssalComposer(renderer, scene, camera, {
+  bloomStrength: 0.26,
+  bloomRadius: 0.40,
+  bloomThreshold: 1.08,
+  glassDistort: 0.050,
+  condensation: 0.26,
+});
+
+const wireSweep = createWireframeSweep(renderer, scene, camera, {
+  accentHex: 0x45ecff,
+  secondaryHex: 0xf4b24e,
+  backdropHex: 0x030a12,
+  maxDist: 120.0,
 });
 
 const audio = createHadalAudio();
@@ -196,24 +209,30 @@ markerLayer.appendChild(bellMarker);
 const bellMarkerDist = bellMarker.querySelector('.marker-dist');
 
 // ----------------------------------------------------------------------------
-// Core Playable Game State
+// Core Playable Game State & Curated Macro Bokeh Auto-Tour Showcase State
 // ----------------------------------------------------------------------------
 
 const SUB_RADIUS = 1.65;
 const FLOOD_LEVELS = [
   { label: 'SILENT', intensity: 0.04, drain: 0.0022 },
   { label: 'DIM', intensity: 0.36, drain: 0.0046 },
-  { label: 'HIGH', intensity: 1.08, drain: 0.0085 },
+  { label: 'HIGH', intensity: 1.04, drain: 0.0085 },
 ];
 
+const SHOWCASE_VIEWS = ['hero', 'macro', 'cathedral', 'cockpit'];
+const AUTO_TOUR_DWELL_SEC = 9.2;
+
 let gameState = 'attract'; // 'attract' | 'playing' | 'victory' | 'failed'
-let cameraMode = 'cockpit'; // 'cockpit' | 'probe'
+let cameraMode = 'probe'; // 'cockpit' | 'probe'
+let activeView = 'hero'; // 'hero' | 'macro' | 'cathedral' | 'cockpit'
+let autoTour = true;
+let tourTimer = 0.0;
 let hudHidden = false;
 
 const subPos = SPAWN_POS.clone();
 const subVel = new THREE.Vector3();
-let subYaw = 0.0;
-let subPitch = -0.34;
+let subYaw = -0.16;
+let subPitch = -0.22;
 let yawVel = 0.0;
 let pitchVel = 0.0;
 const subQuat = new THREE.Quaternion();
@@ -233,8 +252,14 @@ let damageFlash = 0.0;
 let screenShake = 0.0;
 let totalPings = 0;
 let hitsTaken = 0;
-let attractSonarTimer = 0.15;
+let attractSonarTimer = 4.2;
 let scrapeCooldown = 0.0;
+
+let smoothFov = 58.0;
+let smoothDofAperture = 0.18;
+let smoothDofFocus = 6.2;
+let smoothDofMaxCoC = 5.0;
+const smoothLookAt = new THREE.Vector3(-0.2, 9.8, 0.2);
 
 let toastTimeout = null;
 function showToast(msg, tone = 'cyan', duration = 2600) {
@@ -278,7 +303,7 @@ function syncToolbarLabels() {
   const cfg = FLOOD_LEVELS[floodLevelIdx];
   if (btnCam) {
     btnCam.textContent = compact
-      ? (isCockpit ? 'CAM: COCKPIT' : 'CAM: PROBE')
+      ? (isCockpit ? 'COCKPIT' : 'PROBE')
       : (isCockpit ? 'CAM: COCKPIT [C]' : 'CAM: PROBE [C]');
   }
   if (btnLights) {
@@ -288,28 +313,56 @@ function syncToolbarLabels() {
   if (touchLightsLbl) touchLightsLbl.textContent = cfg.label;
   if (btnMute) {
     btnMute.textContent = compact
-      ? (audio.isMuted() ? 'SFX: OFF' : 'SFX: ON')
+      ? (audio.isMuted() ? 'SFX: OFF' : 'SFX')
       : (audio.isMuted() ? 'AUDIO: OFF [M]' : 'AUDIO: ON [M]');
   }
   if (btnRestartTop) btnRestartTop.textContent = compact ? '↺' : '↺ [R]';
   if (btnHideHud) btnHideHud.textContent = compact ? 'HUD' : 'HUD [H]';
+  if (btnTour) {
+    btnTour.textContent = compact ? 'Tour' : 'Auto tour';
+    btnTour.classList.toggle('active', autoTour);
+  }
+  for (const btn of viewButtons) {
+    const id = btn.dataset.view;
+    btn.classList.toggle('active', id === activeView);
+    if (id === 'cathedral') {
+      btn.textContent = compact ? 'Cavern' : 'Cathedral';
+    }
+  }
 }
 
-function setCameraMode(mode) {
+function applyRigForCameraMode(mode) {
   cameraMode = mode;
   const isCockpit = mode === 'cockpit';
   cockpit.setVisible(isCockpit);
   probe.setVisible(!isCockpit);
-  // Align volumetric LED floodlight beams directly to the Blender bathyscaphe's bow lightbar in probe cam,
-  // or outside the pressurized cockpit frame in first-person cockpit cam!
   if (isCockpit) {
     floodCones.setEmitterOffsets(0.92, -0.34, -0.52);
   } else {
-    floodCones.setEmitterOffsets(0.54, 0.56, -1.32);
+    floodCones.setEmitterOffsets(0.42, 0.68, -1.52);
   }
-  post.opticsPass.uniforms.uGlassDistort.value = isCockpit ? 0.085 : 0.0;
-  post.opticsPass.uniforms.uCondensation.value = isCockpit ? 0.50 : 0.0;
-  if (reticleEl) reticleEl.style.opacity = isCockpit ? '1' : '0.45';
+  post.opticsPass.uniforms.uGlassDistort.value = isCockpit ? 0.050 : 0.0;
+  post.opticsPass.uniforms.uCondensation.value = isCockpit ? 0.26 : 0.0;
+  if (reticleEl) {
+    reticleEl.style.opacity = gameState === 'playing' ? (isCockpit ? '1' : '0.42') : (isCockpit ? '0.68' : '0');
+  }
+  syncToolbarLabels();
+}
+
+function setCameraMode(mode) {
+  applyRigForCameraMode(mode);
+}
+
+function setShowcaseView(viewId, userSelected = false) {
+  if (!SHOWCASE_VIEWS.includes(viewId)) return;
+  activeView = viewId;
+  tourTimer = 0.0;
+  if (userSelected) {
+    autoTour = false;
+  }
+  if (gameState === 'attract') {
+    applyRigForCameraMode(viewId === 'cockpit' ? 'cockpit' : 'probe');
+  }
   syncToolbarLabels();
 }
 
@@ -335,6 +388,9 @@ function setFloodLevel(idx, playSound = true) {
 function toggleHud(force) {
   hudHidden = typeof force === 'boolean' ? force : !hudHidden;
   hudRoot.classList.toggle('hud-hidden', hudHidden);
+  if (showcaseDock) {
+    showcaseDock.classList.toggle('hidden', hudHidden || gameState !== 'attract');
+  }
   btnShowHud.classList.toggle('visible', hudHidden);
 }
 
@@ -350,7 +406,7 @@ function triggerActiveSonar(playSound = true, freePulse = false) {
     totalPings++;
   }
 
-  cavern.triggerSonar(subPos, 1.12);
+  cavern.triggerSonar(subPos, freePulse ? 0.92 : 1.12);
 
   if (playSound) {
     tmpForward.set(0, 0, -1).applyQuaternion(subQuat);
@@ -398,11 +454,14 @@ function startDive(requestLock = true) {
 
   gameState = 'playing';
   hudRoot?.classList.add('active-dive');
-  launchBanner?.classList.add('hidden');
+  showcaseDock?.classList.add('hidden');
   finishOverlay?.classList.remove('visible');
+  post.setDof(0.0, 6.0, 6.0);
+  smoothDofAperture = 0.0;
+  applyRigForCameraMode(activeView === 'cockpit' ? 'cockpit' : 'probe');
   if (requestLock && !isMobileDevice) safeRequestPointerLock(renderer.domElement);
 
-  // Immediately fire a crisp initial orientation sonar wave as player takes command!
+  // Crisp orientation sonar wave as pilot takes command
   triggerActiveSonar(true, true);
   showToast('DIVE ACTIVE — LOCATE 4 BLACK-BOX BEACONS IN THE ABYSS', 'cyan', 2900);
 }
@@ -411,8 +470,8 @@ function resetRun(autoStart = true) {
   audio.unlock();
   subPos.copy(SPAWN_POS);
   subVel.set(0, 0, 0);
-  subYaw = 0.0;
-  subPitch = -0.34;
+  subYaw = -0.16;
+  subPitch = -0.26;
   yawVel = 0.0;
   pitchVel = 0.0;
 
@@ -446,15 +505,18 @@ function resetRun(autoStart = true) {
   if (autoStart) {
     gameState = 'playing';
     hudRoot?.classList.add('active-dive');
-    launchBanner?.classList.add('hidden');
+    showcaseDock?.classList.add('hidden');
+    post.setDof(0.0, 6.0, 6.0);
+    smoothDofAperture = 0.0;
     if (!isMobileDevice) safeRequestPointerLock(renderer.domElement);
     triggerActiveSonar(true, true);
     showToast('NEW DIVE INITIATED — DESCEND INTO THE TRENCH', 'cyan', 2400);
   } else {
     gameState = 'attract';
     hudRoot?.classList.remove('active-dive');
-    launchBanner?.classList.remove('hidden');
+    showcaseDock?.classList.toggle('hidden', hudHidden);
   }
+  syncToolbarLabels();
 }
 
 function endRun(victory, reason = '') {
@@ -507,7 +569,7 @@ function formatTime(sec) {
 }
 
 // ----------------------------------------------------------------------------
-// Input Listeners (6-DOF WASD + Q/E + Pointer Lock / Drag / Arrow Look)
+// Input Listeners (6-DOF WASD + Q/E + Pointer Lock / Drag / Touch / WIRE / Views)
 // ----------------------------------------------------------------------------
 
 const keys = new Set();
@@ -529,7 +591,31 @@ function clearTouchControls() {
   lookPointerId = null;
 }
 
-btnDive?.addEventListener('click', () => startDive(true));
+btnDive?.addEventListener('click', (e) => {
+  e.stopPropagation();
+  startDive(true);
+});
+
+btnTour?.addEventListener('click', (e) => {
+  e.stopPropagation();
+  autoTour = !autoTour;
+  tourTimer = 0.0;
+  syncToolbarLabels();
+  showToast(autoTour ? 'MACRO BOKEH AUTO TOUR ACTIVE' : 'AUTO TOUR PAUSED', 'amber', 1500);
+});
+
+for (const btn of viewButtons) {
+  btn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    setShowcaseView(btn.dataset.view, true);
+  });
+}
+
+btnWire?.addEventListener('click', (e) => {
+  e.stopPropagation();
+  wireSweep.triggerSweep();
+});
+
 btnRetry?.addEventListener('click', () => resetRun(true));
 btnRestartTop?.addEventListener('click', () => resetRun(true));
 btnHideHud?.addEventListener('click', () => toggleHud(true));
@@ -651,12 +737,26 @@ const START_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyE', 'Spa
 
 window.addEventListener('keydown', (e) => {
   const code = e.code;
+
+  // Live Real-Time Wireframe Sweep (Shift+W) works in BOTH Showcase & Active Dive!
+  if (e.shiftKey && code === 'KeyW') {
+    e.preventDefault();
+    wireSweep.triggerSweep();
+    return;
+  }
+
   keys.add(code);
 
-  if (gameState === 'attract' && START_KEYS.has(code)) {
-    e.preventDefault();
-    startDive(false);
-    return;
+  if (gameState === 'attract') {
+    if (code === 'Digit1') { setShowcaseView('hero', true); return; }
+    if (code === 'Digit2') { setShowcaseView('macro', true); return; }
+    if (code === 'Digit3') { setShowcaseView('cathedral', true); return; }
+    if (code === 'Digit4') { setShowcaseView('cockpit', true); return; }
+    if (!e.shiftKey && START_KEYS.has(code)) {
+      e.preventDefault();
+      startDive(false);
+      return;
+    }
   }
 
   if (code === 'Space') {
@@ -667,7 +767,11 @@ window.addEventListener('keydown', (e) => {
   } else if (code === 'KeyF') {
     dropBreadcrumbBuoy();
   } else if (code === 'KeyC') {
-    setCameraMode(cameraMode === 'cockpit' ? 'probe' : 'cockpit');
+    if (gameState === 'attract') {
+      setShowcaseView(activeView === 'cockpit' ? 'hero' : 'cockpit', true);
+    } else {
+      setCameraMode(cameraMode === 'cockpit' ? 'probe' : 'cockpit');
+    }
   } else if (code === 'KeyH') {
     toggleHud();
   } else if (code === 'KeyM') {
@@ -686,7 +790,7 @@ window.addEventListener('keyup', (e) => {
 window.addEventListener('resize', () => {
   const w = window.innerWidth;
   const h = window.innerHeight;
-  camera.aspect = w / h;
+  camera.aspect = w / Math.max(1, h);
   camera.updateProjectionMatrix();
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, maxDpr));
   renderer.setSize(w, h);
@@ -695,7 +799,7 @@ window.addEventListener('resize', () => {
 });
 
 // ----------------------------------------------------------------------------
-// Reusable Scratch Vectors & Projection Helpers
+// Reusable Scratch Vectors & Responsive Camera Pose Computation
 // ----------------------------------------------------------------------------
 
 const tmpForward = new THREE.Vector3();
@@ -709,6 +813,106 @@ const lightPosL = new THREE.Vector3();
 const lightPosR = new THREE.Vector3();
 const lightDirWorld = new THREE.Vector3();
 const chaseLookTarget = new THREE.Vector3();
+
+// Computes exact responsive camera pose (position, lookAt, fov, DoF) for all 4 Showcase Views
+// Guarantees 100% centered heroic bathyscaphe framing on Desktop (1920x1080) AND Mobile (390x844, 344x882)!
+function computeShowcasePose(viewId, tSec, outPos, outLook) {
+  const aspect = window.innerWidth / Math.max(1, window.innerHeight);
+  const isPortrait = aspect < 1.0;
+
+  if (viewId === 'macro') {
+    // Intimate Telephoto Macro Viewport, LED Lightbar & Articulated Hydraulic Claw Close-Up with Creamy Bokeh!
+    const mScale = isPortrait ? THREE.MathUtils.clamp(0.78 / Math.max(aspect, 0.35), 1.0, 1.9) : 1.0;
+    const microOrbit = Math.sin(tSec * 0.24) * 0.14;
+    outPos
+      .copy(subPos)
+      .addScaledVector(tmpForward, (3.42 + Math.sin(microOrbit) * 0.40) * mScale)
+      .addScaledVector(tmpRight, (2.22 * Math.cos(microOrbit)) * mScale)
+      .addScaledVector(tmpUp, 0.22 + Math.sin(tSec * 0.32) * 0.10);
+    outLook
+      .copy(subPos)
+      .addScaledVector(tmpForward, 1.18)
+      .addScaledVector(tmpUp, -0.02);
+    const focusDist = outPos.distanceTo(outLook);
+    return {
+      fov: isPortrait ? THREE.MathUtils.lerp(50, 56, THREE.MathUtils.clamp((0.55 - aspect) / 0.2, 0, 1)) : 40,
+      aperture: 0.52,
+      focusDist,
+      maxCoC: 9.2,
+    };
+  }
+
+  if (viewId === 'cathedral') {
+    // Sweeping Sunlit Abyssal Cavern Cathedral Perspective (Full Extraction Bell + Caustic Shafts + Fauna + Bathyscaphe!)
+    const drift = tSec * 0.14;
+    outPos.set(
+      -5.2 + Math.sin(drift) * 1.6,
+      15.8 + Math.cos(drift * 0.85) * 0.55,
+      10.6 + Math.cos(drift) * 0.9
+    );
+    outLook.set(0.2, 11.4, -4.2);
+    return {
+      fov: isPortrait ? 74 : 64,
+      aperture: 0.12,
+      focusDist: 12.0,
+      maxCoC: 4.0,
+    };
+  }
+
+  if (viewId === 'cockpit') {
+    outPos.copy(subPos);
+    outLook.copy(subPos).addScaledVector(tmpForward, 12.0);
+    return {
+      fov: isPortrait ? 70 : 62,
+      aperture: 0.0,
+      focusDist: 8.0,
+      maxCoC: 0.0,
+    };
+  }
+
+  // Default: 'hero' — Iconic Hero Probe Orbit with silky Tyndall beams, volcanic basalt & jellyfish
+  const orbit = Math.sin(tSec * 0.14) * 0.22;
+  if (isPortrait) {
+    // Responsive Portrait Hero Framing (390x844 & 344x882):
+    // Pull back cleanly from a dramatic 3/4 bow-starboard angle & center directly on the sub so ZERO clipping occurs!
+    const narrowScale = THREE.MathUtils.clamp(0.75 / Math.max(aspect, 0.35), 1.0, 2.02);
+    outPos
+      .copy(subPos)
+      .addScaledVector(tmpRight, 3.65 * narrowScale * Math.cos(orbit))
+      .addScaledVector(tmpForward, 3.05 * narrowScale + Math.sin(orbit) * 0.9)
+      .addScaledVector(tmpUp, 1.05 + 0.34 * narrowScale);
+    outLook
+      .copy(subPos)
+      .addScaledVector(tmpForward, 0.28)
+      .addScaledVector(tmpUp, -0.10);
+    const focusDist = outPos.distanceTo(subPos);
+    return {
+      fov: THREE.MathUtils.lerp(66, 73, THREE.MathUtils.clamp((0.55 - aspect) / 0.20, 0, 1)),
+      aperture: 0.20,
+      focusDist,
+      maxCoC: 5.0,
+    };
+  }
+
+  // Widescreen Desktop Hero 3/4 Starboard-Quarter Composition:
+  // Full DSV HADAL-IV (including tail fin & thruster) cleanly inside left-center third while twin xenon searchlights visibly carve the jagged 4,000m volcanic basalt wall across the right half!
+  outPos
+    .copy(subPos)
+    .addScaledVector(tmpForward, -1.25 + Math.sin(orbit) * 0.95)
+    .addScaledVector(tmpRight, 6.25 * Math.cos(orbit))
+    .addScaledVector(tmpUp, 1.05 + Math.sin(tSec * 0.18) * 0.14);
+  outLook
+    .copy(subPos)
+    .addScaledVector(tmpForward, 2.05)
+    .addScaledVector(tmpUp, -0.26);
+  const focusDist = outPos.distanceTo(subPos);
+  return {
+    fov: 60,
+    aperture: 0.22,
+    focusDist,
+    maxCoC: 5.2,
+  };
+}
 
 function projectMarker(worldPos, el, distEl, distMeters, opacity) {
   if (opacity <= 0.02) {
@@ -735,11 +939,24 @@ function projectMarker(worldPos, el, distEl, distMeters, opacity) {
 }
 
 // ----------------------------------------------------------------------------
-// Main 60fps Deep-Sea SDF Survival Loop
+// Main 60fps Deep-Sea SDF Survival & Cinema Showcase Loop
 // ----------------------------------------------------------------------------
 
 let lastTime = performance.now();
 let elapsed = 0;
+
+function updateAttractSubPose(t) {
+  subPos.set(
+    0.35 + Math.sin(t * 0.18) * 0.55,
+    10.55 + Math.sin(t * 0.15) * 0.48,
+    2.65 - Math.cos(t * 0.16) * 0.52
+  );
+  // Aim twin xenon searchlights directly into the jagged 4,000m volcanic basalt cavern arch (~16.5m ahead!)
+  subYaw = -0.68 + Math.sin(t * 0.14) * 0.06;
+  subPitch = -0.20 + Math.cos(t * 0.13) * 0.032;
+  subEuler.set(subPitch, subYaw, Math.sin(t * 0.19) * 0.022, 'YXZ');
+  subQuat.setFromEuler(subEuler);
+}
 
 function animate(now) {
   requestAnimationFrame(animate);
@@ -761,22 +978,23 @@ function animate(now) {
   let threatLevel = 0;
 
   if (gameState === 'attract') {
-    // Live Frame-0 cinematic hover inside the open sunlit cathedral chasm looking deep into the sculpted gyroid abyss!
-    subPos.set(
-      -1.5 + Math.sin(elapsed * 0.19) * 1.1,
-      10.1 - Math.sin(elapsed * 0.15) * 1.35,
-      4.1 - Math.cos(elapsed * 0.17) * 1.05
-    );
-    subYaw = -0.10 + Math.sin(elapsed * 0.16) * 0.13;
-    subPitch = -0.25 + Math.cos(elapsed * 0.14) * 0.045;
-    subEuler.set(subPitch, subYaw, Math.sin(elapsed * 0.20) * 0.028, 'YXZ');
-    subQuat.setFromEuler(subEuler);
+    updateAttractSubPose(elapsed);
 
-    // Periodic active sonar contour waves illuminating the cathedral arches & fluted monoliths continuously
+    // Advance Macro Bokeh Auto Tour gracefully across all 4 curated camera views
+    if (autoTour) {
+      tourTimer += dt;
+      if (tourTimer >= AUTO_TOUR_DWELL_SEC) {
+        tourTimer = 0.0;
+        const nextIdx = (SHOWCASE_VIEWS.indexOf(activeView) + 1) % SHOWCASE_VIEWS.length;
+        setShowcaseView(SHOWCASE_VIEWS[nextIdx], false);
+      }
+    }
+
+    // Periodic crisp teal/gold sonar pulses mapping the sunlit cathedral cavern
     attractSonarTimer -= dt;
     if (attractSonarTimer <= 0) {
       triggerActiveSonar(false, true);
-      attractSonarTimer = 4.6;
+      attractSonarTimer = 5.4;
     }
   } else if (gameState === 'playing') {
     diveTime += dt;
@@ -812,7 +1030,6 @@ function animate(now) {
     if (uIn !== 0) tmpAccel.addScaledVector(tmpUp, uIn * 17.5);
 
     subVel.addScaledVector(tmpAccel, dt);
-    // Hydrodynamic drag & speed ceiling
     const drag = Math.exp(-dt * 2.25);
     subVel.multiplyScalar(drag);
     const maxSpd = boosting ? 15.8 : 11.4;
@@ -820,7 +1037,6 @@ function animate(now) {
     if (spd > maxSpd) subVel.multiplyScalar(maxSpd / spd);
 
     subPos.addScaledVector(subVel, dt);
-    // Soft ocean surface ceiling above sunlit blue-hole entrance
     if (subPos.y > 24.5) {
       subPos.y = 24.5;
       if (subVel.y > 0) subVel.y = 0;
@@ -834,7 +1050,6 @@ function animate(now) {
         subPos.addScaledVector(tmpNorm, SUB_RADIUS - d + 0.004);
         const vn = subVel.dot(tmpNorm);
         if (vn < 0) {
-          // Glancing impact feedback
           if (-vn > 5.8 && scrapeCooldown <= 0) {
             scrapeCooldown = 0.65;
             const sev = THREE.MathUtils.clamp((-vn - 5.0) / 10.0, 0.2, 0.85);
@@ -845,7 +1060,6 @@ function animate(now) {
               damageFlash = Math.max(damageFlash, 0.35);
             }
           }
-          // Strip inward velocity component cleanly for frictionless wall sliding
           subVel.addScaledVector(tmpNorm, -vn * 1.12);
         }
       } else {
@@ -861,7 +1075,6 @@ function animate(now) {
     const boostDrain = boosting && tmpAccel.lengthSq() > 1 ? 0.005 : 0;
     battery = Math.max(0, battery - (lampCfg.drain + boostDrain) * dt);
 
-    // Track deepest point reached
     const curDepth = getDepthMeters(subPos.y);
     if (curDepth > maxDepthReached) maxDepthReached = curDepth;
 
@@ -890,7 +1103,6 @@ function animate(now) {
 
       const distB = subPos.distanceTo(b.spec.pos);
 
-      // Check if any expanding sonar wave just swept across this beacon!
       for (let wIdx = 0; wIdx < 3; wIdx++) {
         const w = cavern.sonarWaves[wIdx];
         if (!w.active) continue;
@@ -903,7 +1115,6 @@ function animate(now) {
 
       beaconMarkers[i].echoTimer = Math.max(0, beaconMarkers[i].echoTimer - dt);
 
-      // Auto-proximity salvage lock within 7.8m
       if (distB < 7.8) {
         b.lockProgress = Math.min(1.0, b.lockProgress + dt / 1.45);
         activeLockProgress = Math.max(activeLockProgress, b.lockProgress);
@@ -932,7 +1143,6 @@ function animate(now) {
       lockRingEl.style.transform = `translate(-50%, -50%) scale(${(1.5 - activeLockProgress * 0.65).toFixed(3)})`;
     }
 
-    // Extraction Bell docking victory check once all 4 beacons recovered
     if (collectedCount >= 4) {
       const distBell = subPos.distanceTo(EXTRACTION_BELL_POS);
       if (distBell < 8.6) {
@@ -940,11 +1150,9 @@ function animate(now) {
       }
     }
 
-    // Failure checks
     if (hull <= 0) endRun(false, 'hull');
     else if (battery <= 0) endRun(false, 'battery');
   } else {
-    // Victory / Failed gentle hover
     subEuler.set(subPitch, subYaw, 0, 'YXZ');
     subQuat.setFromEuler(subEuler);
     leviathans.update(dt, elapsed, subPos, 0.2, cavern.params);
@@ -963,71 +1171,92 @@ function animate(now) {
   const speedNorm = gameState === 'attract' ? 0.36 : THREE.MathUtils.clamp(subVel.length() / 12.0, 0, 1);
   probe.update(dt, subPos, subQuat, speedNorm, floodIntensitySmooth);
 
-  // Camera placement: Cockpit View vs External Probe Chase Cam (with SDF wall clearance!)
+  // Compute sub world basis vectors
   tmpForward.set(0, 0, -1).applyQuaternion(subQuat);
   tmpRight.set(1, 0, 0).applyQuaternion(subQuat);
   tmpUp.set(0, 1, 0).applyQuaternion(subQuat);
 
-  if (cameraMode === 'cockpit') {
+  // Camera placement: Curated Macro Bokeh Showcase Views vs Playable Cockpit / Chase Cam
+  const camLerp = 1.0 - Math.exp(-dt * 4.2);
+  let targetFov = window.innerWidth < window.innerHeight ? 70 : 64;
+  let targetDofAp = 0.0;
+  let targetDofFocus = 6.5;
+  let targetDofMaxCoC = 6.0;
+
+  if (gameState === 'attract') {
+    const pose = computeShowcasePose(activeView, elapsed, tmpChasePos, chaseLookTarget);
+    targetFov = pose.fov;
+    targetDofAp = pose.aperture;
+    targetDofFocus = pose.focusDist;
+    targetDofMaxCoC = pose.maxCoC;
+
+    if (activeView === 'cockpit') {
+      camera.position.copy(subPos);
+      camera.quaternion.copy(subQuat);
+      smoothLookAt.copy(chaseLookTarget);
+    } else {
+      // SDF rock clearance pushout so showcase camera never clips walls at any aspect ratio
+      const dCam = mapSDF(tmpChasePos.x, tmpChasePos.y, tmpChasePos.z, cavern.params);
+      if (dCam < 1.35) {
+        calcSDFNormal(tmpChasePos.x, tmpChasePos.y, tmpChasePos.z, tmpNorm, cavern.params);
+        tmpChasePos.addScaledVector(tmpNorm, 1.35 - dCam);
+      }
+      camera.position.lerp(tmpChasePos, camLerp);
+      smoothLookAt.lerp(chaseLookTarget, camLerp);
+      camera.lookAt(smoothLookAt);
+    }
+  } else if (cameraMode === 'cockpit') {
     camera.position.copy(subPos);
     camera.quaternion.copy(subQuat);
   } else {
-    // External chase cam: heroic 3/4 side-bow framing during Frame-0 attract looking straight down the open
-    // deep-sea gyroid megacavern (showcasing acrylic dome, yellow titanium hull, manipulator arms & forward
-    // volumetric LED floodlights cutting across the abyss, cleanly ABOVE the lower launch banner!)
-    const isAttractProbe = gameState === 'attract';
-    if (isAttractProbe) {
-      // Heroic 3/4 starboard-bow cinema framing: full tail fin + cavitation wake bubbles + brushed ochre hull +
-      // glowing warm amber front acrylic dome cleanly inside left-third, twin volumetric searchlights slicing
-      // diagonally across the deep abyssal chasm & fluted monoliths!
-      tmpChasePos
-        .copy(subPos)
-        .addScaledVector(tmpForward, 0.95)
-        .addScaledVector(tmpRight, 5.55)
-        .addScaledVector(tmpUp, 0.82);
-    } else {
-      tmpChasePos
-        .copy(subPos)
-        .addScaledVector(tmpForward, -6.5)
-        .addScaledVector(tmpUp, 1.55);
-    }
+    // Active Gameplay External Chase Cam (pulls slightly wider on narrow portrait screens!)
+    const aspect = window.innerWidth / Math.max(1, window.innerHeight);
+    const chaseDist = aspect < 1.0 ? 8.2 : 6.6;
+    tmpChasePos
+      .copy(subPos)
+      .addScaledVector(tmpForward, -chaseDist)
+      .addScaledVector(tmpUp, 1.65);
 
-    // Pull chase camera closer if rock is directly behind the camera
     const dChase = mapSDF(tmpChasePos.x, tmpChasePos.y, tmpChasePos.z, cavern.params);
-    if (dChase < 1.1) {
+    if (dChase < 1.2) {
       calcSDFNormal(tmpChasePos.x, tmpChasePos.y, tmpChasePos.z, tmpNorm, cavern.params);
-      tmpChasePos.addScaledVector(tmpNorm, 1.1 - dChase);
+      tmpChasePos.addScaledVector(tmpNorm, 1.2 - dChase);
     }
-
     camera.position.lerp(tmpChasePos, 1.0 - Math.exp(-dt * 10.0));
-    if (isAttractProbe) {
-      chaseLookTarget
-        .copy(subPos)
-        .addScaledVector(tmpForward, 2.35)
-        .addScaledVector(tmpUp, -0.52);
-    } else {
-      chaseLookTarget.copy(subPos).addScaledVector(tmpForward, 8.0);
-    }
-    camera.lookAt(chaseLookTarget);
+    chaseLookTarget.copy(subPos).addScaledVector(tmpForward, 8.0);
+    smoothLookAt.lerp(chaseLookTarget, 1.0 - Math.exp(-dt * 12.0));
+    camera.lookAt(smoothLookAt);
   }
+
+  // Smooth lens FOV & Macro Circular Bokeh DoF transitions
+  smoothFov += (targetFov - smoothFov) * (1.0 - Math.exp(-dt * 5.0));
+  if (Math.abs(camera.fov - smoothFov) > 0.02) {
+    camera.fov = smoothFov;
+    camera.updateProjectionMatrix();
+  }
+  smoothDofAperture += (targetDofAp - smoothDofAperture) * (1.0 - Math.exp(-dt * 4.5));
+  smoothDofFocus += (targetDofFocus - smoothDofFocus) * (1.0 - Math.exp(-dt * 5.5));
+  smoothDofMaxCoC += (targetDofMaxCoC - smoothDofMaxCoC) * (1.0 - Math.exp(-dt * 5.0));
+  post.setDof(smoothDofAperture, smoothDofFocus, smoothDofMaxCoC);
+
   camera.updateMatrixWorld();
 
-  // Dynamic Depth-Coupled Abyssal Fog Transition (Sunlit Caustic Upper Fissure -> Pitch-Black Hadal Abyss)
-  // smoothstep(y, -48, 10): 1.0 at sunlit upper fissure (y >= 10), 0.0 in crushing abyss (y <= -48)
+  // Dynamic Depth-Coupled Abyssal Fog Transition
   const depthMix = THREE.MathUtils.smoothstep(subPos.y, -48.0, 10.0);
   cavern.setDepthOptics(depthMix);
 
-  // World-space bow floodlight emitters matching the bathyscaphe LED lightbar (probe) or cockpit housings
-  const emitterSpread = cameraMode === 'cockpit' ? 0.92 : 0.54;
-  const emitterUp = cameraMode === 'cockpit' ? -0.34 : 0.56;
-  const emitterFwd = cameraMode === 'cockpit' ? 0.52 : 1.32;
+  // World-space bow floodlight emitters
+  const emitterSpread = cameraMode === 'cockpit' ? 0.92 : 0.42;
+  const emitterUp = cameraMode === 'cockpit' ? -0.34 : 0.68;
+  const emitterFwd = cameraMode === 'cockpit' ? 0.52 : 1.52;
   lightPosL.copy(subPos).addScaledVector(tmpRight, -emitterSpread).addScaledVector(tmpUp, emitterUp).addScaledVector(tmpForward, emitterFwd);
   lightPosR.copy(subPos).addScaledVector(tmpRight, emitterSpread).addScaledVector(tmpUp, emitterUp).addScaledVector(tmpForward, emitterFwd);
   lightDirWorld.copy(tmpForward).normalize();
 
-  // Update SDF cavern, 6,000 marine snow bokeh particles, beacons, extraction bell, buoys & cockpit
+  // Update SDF cavern, 7,500 shimmering marine snow motes, bioluminescent jellyfish & siphonophores, beacons, bell, buoys & cockpit
   cavern.update(dt, elapsed, camera, lightPosL, lightPosR, lightDirWorld, floodIntensitySmooth);
   snow.update(camera);
+  fauna.update(dt, elapsed);
   beacons.update(dt, elapsed);
   extractionBell.update(elapsed, collectedCount >= 4);
   buoys.update(elapsed);
@@ -1049,27 +1278,33 @@ function animate(now) {
     threatLevel,
   });
 
-  // Project 3D Sonar Echo Markers for beacons & Extraction Bell
+  // Project 3D Sonar Echo Markers (active dive only, keeping showcase canvas 100% gallery-pure!)
   for (let i = 0; i < beacons.items.length; i++) {
     const b = beacons.items[i];
-    if (b.collected) continue;
+    if (b.collected || gameState !== 'playing') {
+      beaconMarkers[i].el.style.opacity = '0';
+      continue;
+    }
     const distB = subPos.distanceTo(b.spec.pos);
     const passiveAlpha = distB < 26.0 ? THREE.MathUtils.clamp((26.0 - distB) / 14.0, 0, 0.85) : 0;
     const echoAlpha = Math.min(1.0, beaconMarkers[i].echoTimer / 2.2);
-    const vis = gameState === 'playing' ? Math.max(passiveAlpha, echoAlpha) : (i === 0 ? 0.55 : 0);
-    projectMarker(b.group.position, beaconMarkers[i].el, beaconMarkers[i].distEl, distB, vis);
+    projectMarker(b.group.position, beaconMarkers[i].el, beaconMarkers[i].distEl, distB, Math.max(passiveAlpha, echoAlpha));
   }
 
   const distBell = subPos.distanceTo(EXTRACTION_BELL_POS);
   const bellAlpha =
+    gameState !== 'playing' ? 0.0 :
     collectedCount >= 4 ? 0.96 :
-    (gameState === 'playing' && distBell < 32.0 ? 0.42 : 0.0);
+    (distBell < 32.0 ? 0.42 : 0.0);
   projectMarker(extractionBell.group.position, bellMarker, bellMarkerDist, distBell, bellAlpha);
 
   // Update Post-Processing Optics
   post.opticsPass.uniforms.uTime.value = elapsed;
   post.opticsPass.uniforms.uSonarRipple.value = sonarRipple;
-  post.opticsPass.uniforms.uDamageFlash.value = Math.max(damageFlash, threatLevel > 0.65 ? (threatLevel - 0.65) * 0.7 * (0.5 + 0.5 * Math.sin(elapsed * 9.0)) : 0);
+  post.opticsPass.uniforms.uDamageFlash.value = Math.max(
+    damageFlash,
+    threatLevel > 0.65 ? (threatLevel - 0.65) * 0.7 * (0.5 + 0.5 * Math.sin(elapsed * 9.0)) : 0
+  );
 
   // Update Procedural Hydrophone Web Audio
   audio.update(dt, elapsed, {
@@ -1104,14 +1339,57 @@ function animate(now) {
     hudThreatBanner.classList.toggle('visible', threatLevel > 0.32 && gameState === 'playing');
   }
 
+  wireSweep.update(dt, elapsed);
+  if (btnWire) btnWire.classList.toggle('active', wireSweep.active);
+
   post.composer.render();
+  wireSweep.render();
 }
 
-// Lightweight read-only QA inspection handle
+// Read-only QA inspection + clean model swap & showcase control handle
 window.__HADAL__ = {
+  BATHYSCAPHE_MODEL_PATHS,
+  setBathyscapheModel: (url) => probe.swapModel(url),
+  setView: (viewId, snap = false) => {
+    setShowcaseView(viewId, true);
+    if (snap && gameState === 'attract') {
+      updateAttractSubPose(elapsed);
+      tmpForward.set(0, 0, -1).applyQuaternion(subQuat);
+      tmpRight.set(1, 0, 0).applyQuaternion(subQuat);
+      tmpUp.set(0, 1, 0).applyQuaternion(subQuat);
+      const pose = computeShowcasePose(activeView, elapsed, tmpChasePos, chaseLookTarget);
+      if (activeView === 'cockpit') {
+        camera.position.copy(subPos);
+        camera.quaternion.copy(subQuat);
+      } else {
+        camera.position.copy(tmpChasePos);
+        smoothLookAt.copy(chaseLookTarget);
+        camera.lookAt(smoothLookAt);
+      }
+      smoothFov = pose.fov;
+      camera.fov = pose.fov;
+      camera.updateProjectionMatrix();
+      smoothDofAperture = pose.aperture;
+      smoothDofFocus = pose.focusDist;
+      smoothDofMaxCoC = pose.maxCoC;
+      post.setDof(pose.aperture, pose.focusDist, pose.maxCoC);
+    }
+  },
+  setAutoTour: (enabled) => {
+    autoTour = !!enabled;
+    tourTimer = 0.0;
+    syncToolbarLabels();
+  },
+  startDive: () => startDive(false),
+  triggerWireSweep: () => wireSweep.triggerSweep(),
+  setWireProgress: (p) => wireSweep.setProgress(p),
   getState: () => ({
     gameState,
     cameraMode,
+    activeView,
+    autoTour,
+    wireProgress: +wireSweep.progress.toFixed(3),
+    modelUrl: probe.getModelUrl(),
     pos: { x: +subPos.x.toFixed(3), y: +subPos.y.toFixed(3), z: +subPos.z.toFixed(3) },
     vel: { x: +subVel.x.toFixed(3), y: +subVel.y.toFixed(3), z: +subVel.z.toFixed(3) },
     speed: +subVel.length().toFixed(3),
@@ -1127,12 +1405,25 @@ window.__HADAL__ = {
   }),
 };
 
-// Start in external bathyscaphe Probe view (toggles cleanly with [C] into pressurized Cockpit view!)
+// Initialize cleanly on Frame 0 at the exact responsive Hero Probe Orbit pose (ZERO jump on Frame 0!)
 setCameraMode('probe');
 setFloodLevel(2, false);
+updateAttractSubPose(0);
+tmpForward.set(0, 0, -1).applyQuaternion(subQuat);
+tmpRight.set(1, 0, 0).applyQuaternion(subQuat);
+tmpUp.set(0, 1, 0).applyQuaternion(subQuat);
+const initPose = computeShowcasePose('hero', 0, tmpChasePos, chaseLookTarget);
+camera.position.copy(tmpChasePos);
+smoothLookAt.copy(chaseLookTarget);
+camera.lookAt(smoothLookAt);
+smoothFov = initPose.fov;
+camera.fov = initPose.fov;
+camera.updateProjectionMatrix();
+smoothDofAperture = initPose.aperture;
+smoothDofFocus = initPose.focusDist;
+smoothDofMaxCoC = initPose.maxCoC;
+post.setDof(initPose.aperture, initPose.focusDist, initPose.maxCoC);
 syncToolbarLabels();
-// Initialize camera cleanly on Frame 0 at the 3/4 starboard-bow abyssal cinema pose
-camera.position.set(4.1, 10.7, 2.8);
-camera.lookAt(-1.2, 9.0, 0.8);
+
 requestAnimationFrame(animate);
 finishLoaderWhenAssetsReady();

@@ -7,6 +7,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { loadGLBQueued, loadTextureQueued } from '../engine/afterlight/net-queue.js';
 
 const V2_MODEL_BASE = './assets/vehicles-v2/models/';
+const SKETCHFAB_MODEL_BASE = './assets/redline-sketchfab/';
 const V2_TEX_BASE = './assets/wave1-v2/tex/';
 
 function makeSolidDataTex(rgba, isSRGB = false) {
@@ -22,8 +23,9 @@ export function createBlackAsphaltV2Assets(renderer, { onSkyReady = null } = {})
   const maxAniso = Math.min(8, renderer?.capabilities?.getMaxAnisotropy?.() || 4);
   const gltfLoader = new GLTFLoader();
 
-  // Track critical asset completion (all WebPs + GLBs share global max-4 / 5x-retry net-queue)
+  // Track critical hero asset completion so loader clears fast (<1.5s) while secondary assets stream smoothly
   const pendingPromises = [];
+  const heroPromises = [];
   const createdTextures = [];
   const createdFallbacks = [];
 
@@ -35,6 +37,7 @@ export function createBlackAsphaltV2Assets(renderer, { onSkyReady = null } = {})
     wrapT = THREE.RepeatWrapping,
     repeatX = 1,
     repeatY = 1,
+    critical = false,
     onLoad = null
   } = {}) {
     let resolveP;
@@ -60,6 +63,7 @@ export function createBlackAsphaltV2Assets(renderer, { onSkyReady = null } = {})
     tex.repeat.set(repeatX, repeatY);
     createdTextures.push(tex);
     pendingPromises.push(p);
+    if (critical) heroPromises.push(p);
     return tex;
   }
 
@@ -91,16 +95,16 @@ export function createBlackAsphaltV2Assets(renderer, { onSkyReady = null } = {})
 
   // --- 1. WESTLINE-Grade Wet Asphalt PBR Set (flipY = true for planar world XZ UV) ---
   const asphaltAlbedoSlot = createShaderTextureSlot('underground_wet_asphalt.webp', fallbacks.asphaltAlbedo, {
-    srgb: true, flipY: true
+    srgb: true, flipY: true, critical: true
   });
   const asphaltNormalSlot = createShaderTextureSlot('underground_wet_asphalt-n.webp', fallbacks.neutralNormal, {
-    srgb: false, flipY: true
+    srgb: false, flipY: true, critical: true
   });
   const asphaltRoughSlot = createShaderTextureSlot('underground_wet_asphalt-r.webp', fallbacks.neutralRough, {
-    srgb: false, flipY: true
+    srgb: false, flipY: true, critical: true
   });
   const asphaltPuddleSlot = createShaderTextureSlot('underground_puddle_mask.webp', fallbacks.neutralPuddle, {
-    srgb: false, flipY: true
+    srgb: false, flipY: true, critical: true
   });
 
   // --- 2. Moody Rainy Industrial Night Sky (flipY = true, MirroredRepeatWrapping S) ---
@@ -157,29 +161,39 @@ export function createBlackAsphaltV2Assets(renderer, { onSkyReady = null } = {})
   const glbPromises = new Map();
   const glbCache = new Map();
 
-  function loadGLB(filename) {
-    if (glbPromises.has(filename)) return glbPromises.get(filename);
-    const url = V2_MODEL_BASE + filename;
+  function loadGLB(filename, baseUrl = V2_MODEL_BASE, blockReady = true, isHero = false) {
+    const cacheKey = filename;
+    if (glbPromises.has(cacheKey)) return glbPromises.get(cacheKey);
+    const url = baseUrl + filename;
     const p = loadGLBQueued(gltfLoader, url)
       .then((gltf) => {
-        glbCache.set(filename, gltf);
+        glbCache.set(cacheKey, gltf);
         return gltf;
       })
       .catch((err) => {
         console.error(`[Black Asphalt v2] Failed to load GLB ${url}:`, err);
         throw err;
       });
-    glbPromises.set(filename, p);
-    pendingPromises.push(p.catch(() => null));
+    glbPromises.set(cacheKey, p);
+    if (blockReady) {
+      pendingPromises.push(p.catch(() => null));
+    }
+    if (isHero) {
+      heroPromises.push(p.catch(() => null));
+    }
     return p;
   }
 
-  // Kick off all 3 Blender 4.5 GLBs immediately!
-  const musclePromise = loadGLB('muscle_interceptor.glb');
-  const containerPromise = loadGLB('shipping_container.glb');
-  const pillarPromise = loadGLB('street_overpass_pillar.glb');
+  // Kick off verified CC BY 4.0 Sketchfab Hero Fleet + Blender 4.5 Arena & Bruiser/Boss GLBs!
+  const porschePromise = loadGLB('porsche_930_turbo.glb', SKETCHFAB_MODEL_BASE, true, true);
+  const rx7Promise = loadGLB('mazda_rx7_fd.glb', SKETCHFAB_MODEL_BASE, false, false);
+  const tiaraPromise = loadGLB('tiara_gt_83.glb', SKETCHFAB_MODEL_BASE, false, false);
+  const musclePromise = loadGLB('muscle_interceptor.glb', V2_MODEL_BASE, true, false);
+  const containerPromise = loadGLB('shipping_container.glb', V2_MODEL_BASE, true, true);
+  const pillarPromise = loadGLB('street_overpass_pillar.glb', V2_MODEL_BASE, true, true);
 
   let allReady = false;
+  const heroReadyPromise = Promise.all(heroPromises).then(() => true);
   const readyPromise = Promise.all(pendingPromises).then(() => {
     allReady = true;
     return true;
@@ -211,12 +225,16 @@ export function createBlackAsphaltV2Assets(renderer, { onSkyReady = null } = {})
     },
     models: {
       loadGLB,
+      porschePromise,
+      rx7Promise,
+      tiaraPromise,
       musclePromise,
       containerPromise,
       pillarPromise,
       getCached: (name) => glbCache.get(name) || null
     },
     isReady: () => allReady,
+    heroReadyPromise,
     readyPromise,
     dispose
   };

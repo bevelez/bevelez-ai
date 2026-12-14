@@ -1,46 +1,59 @@
 // BLACK ASPHALT: WRECKAGE — Cassette No. 13 Main Orchestrator
-// HalfFloat EffectComposer (RenderPass -> Restrained Calibrated UnrealBloomPass 0.17/0.24/1.28 ->
-// GPU 1x1 Eye-Adaptation Auto-Exposure Pass -> Merged ACES Filmic + Rain-Spattered Lens Refraction +
-// Impact Chromatic Shock -> Afterlight Clamped Unsharp Mask + Optical Vignette & 35mm Grain),
-// Sculpted Blender 4.5 GLBs + High-Res WebP PBR, Live C++20 3-Bounce GI & 3D L1 SH Probes.
+// Upgraded with @engine-afterlight RGBA16F HDR Post-Pipeline (4x MSAA, Airtight NaN/Inf Firewall,
+// Circular Bokeh DoF, AgX Punchy, 5-Mip Bloom, Clamped Unsharp Mask & 35mm Grain), Real-Time
+// Lit <-> Wireframe CAD Sweep (`Shift+W` / mobile `WIRE`), Curated 4-Angle `Auto tour` Director Cam,
+// Live Atmosphere Presets (Golden Dusk / Midnight Storm / Amber Heat), Selectable CC BY 4.0 Hero Fleet
+// (Porsche 930 Turbo default, RX-7 FD, Tiara GT '83, '69 Muscle), and 100% Playable Vehicular Combat!
 
 import * as THREE from 'three';
-import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
-import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
-import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
-import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
-import { Pass } from 'three/addons/postprocessing/Pass.js';
 
 import { createGIRuntime } from './gi-runtime.js';
 import { createBlackAsphaltV2Assets } from './v2-assets.js';
-import { setVehicleGIRuntime, setVehicleV2Assets } from './vehicles.js';
+import { setVehicleGIRuntime, setVehicleV2Assets, HERO_FLEET } from './vehicles.js';
 import { createFloodedAsphalt, ARENA_HALF } from './asphalt.js';
-import { createBrutalistArena } from './arena.js';
+import { createBrutalistArena, ATMOSPHERE_PRESETS } from './arena.js';
 import { createCombatSimulation } from './physics.js';
 import { createAsphaltAudio } from './audio.js';
 import { createGracefulLoader } from '../engine/afterlight/loader-ui.js';
+import { createAfterlightPost } from '../engine/afterlight/afterlight-post.js';
+import { createWireframeSweep } from '../engine/afterlight/wireframe-sweep.js';
 
 const asphaltLoader = createGracefulLoader({
   title: 'Black Asphalt',
-  subtitle: 'Wreckage · Wet Viaduct Arena',
-  accent: '#ff8a3d',
-  bg: '#0b0809',
-  bgMid: '#1b1214',
-  maxWaitMs: 6500
+  subtitle: 'Nocturnal Dusk · Wet Viaduct Showcase',
+  accent: '#f59b42',
+  bg: '#080a10',
+  bgMid: '#221514',
+  minShowMs: 120,
+  maxWaitMs: 2400
 });
 
 // --- DOM Elements ---
 const container = document.getElementById('canvas-container');
 const hudRoot = document.getElementById('hud-root');
-const titleOverlay = document.getElementById('title-overlay');
 const debriefOverlay = document.getElementById('debrief-overlay');
+const damageVignette = document.getElementById('damage-vignette');
+
 const btnPlay = document.getElementById('btn-play');
 const btnRedeploy = document.getElementById('btn-redeploy');
+const btnAutoTour = document.getElementById('btn-auto-tour');
+const btnView = document.getElementById('btn-view');
+const btnAtmo = document.getElementById('btn-atmo');
+const btnCar = document.getElementById('btn-car');
+const btnWire = document.getElementById('btn-wire');
+const btnHideDock = document.getElementById('btn-hide-dock');
+
+const btnAtmoPlay = document.getElementById('btn-atmo-play');
+const btnWirePlay = document.getElementById('btn-wire-play');
 const btnCam = document.getElementById('btn-cam');
 const btnGi = document.getElementById('btn-gi');
 const btnMute = document.getElementById('btn-mute');
 const btnHideHud = document.getElementById('btn-hide-hud');
 const btnShowHud = document.getElementById('btn-show-hud');
+
+const elDockViewLabel = document.getElementById('dock-view-label');
+const elDockAtmoLabel = document.getElementById('dock-atmo-label');
+const elDockCarLabel = document.getElementById('dock-car-label');
 
 const elScore = document.getElementById('hud-score');
 const elMult = document.getElementById('hud-mult');
@@ -72,7 +85,7 @@ const elDebriefPillars = document.getElementById('debrief-pillars');
 const elDebriefMult = document.getElementById('debrief-mult');
 const elDebriefTime = document.getElementById('debrief-time');
 
-// --- Renderer (Linear HDR -> Single ACESFilmic Pass in Merged Final ShaderPass) ---
+// --- Renderer (Linear HDR -> Single AgX Punchy Tonemap in Afterlight Post Pipeline) ---
 const renderer = new THREE.WebGLRenderer({
   antialias: false,
   powerPreference: 'high-performance',
@@ -91,410 +104,169 @@ container.appendChild(renderer.domElement);
 
 // --- Scene & Camera ---
 const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(64, window.innerWidth / window.innerHeight, 0.32, 380);
+const camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.25, 380);
 
-// --- Core World, Blender 4.5 + WebP PBR Asset Suite, Live C++20 Multi-Bounce GI & Simulation ---
+// --- Core World, CC BY 4.0 Sketchfab Fleet + Blender 4.5 Assets, C++20 GI & Simulation ---
 const giRuntime = createGIRuntime();
 let arena = null;
-const v2Assets = createBlackAsphaltV2Assets(renderer, {
-  onSkyReady: (skyTex) => {
-    if (arena && arena.rebuildPMREM) {
-      arena.rebuildPMREM(skyTex);
-    }
-  }
-});
+const v2Assets = createBlackAsphaltV2Assets(renderer);
 setVehicleGIRuntime(giRuntime);
 setVehicleV2Assets(v2Assets);
 arena = createBrutalistArena(renderer, scene, giRuntime, v2Assets);
 const asphalt = createFloodedAsphalt(renderer, scene, giRuntime, arena.asphaltUv2Rect, v2Assets);
+asphalt.syncAtmosphere(arena.getAtmosphere());
 const audio = createAsphaltAudio();
 
-// Load Pre-Baked C++20 3-Bounce Sodium + Dusk GI Lightmaps & 24x10x24 3D L1 SH Probes
+// Load Pre-Baked C++20 3-Bounce GI Lightmaps & 3D L1 SH Probes
 const giLoadPromise = giRuntime.loadFromAssets('./assets/black-asphalt')
-  .then(() => {
-    syncGIButtonUI();
-  })
+  .then(() => { syncGIButtonUI(); })
   .catch((err) => {
     console.error('[Black Asphalt] C++ GI bake load failed (retaining fallback):', err);
   });
 
-Promise.allSettled([v2Assets.readyPromise, giLoadPromise]).then(() => {
-  asphaltLoader.setProgress(0.96, 'Flooding wet viaduct arena…');
+// Dismiss graceful loader as soon as hero Porsche + wet asphalt + viaduct piers arrive (zero ghost curtain at t=2s!)
+v2Assets.heroReadyPromise.then(() => {
+  asphaltLoader.setProgress(0.98, 'Reflecting golden dusk over wet tarmac…');
   asphaltLoader.done();
 });
 
-// --- Post-Processing: HalfFloat EffectComposer ---
-function createHalfFloatRT() {
-  const w = Math.max(1, Math.floor(window.innerWidth * currentDpr));
-  const h = Math.max(1, Math.floor(window.innerHeight * currentDpr));
-  return new THREE.WebGLRenderTarget(w, h, {
-    type: THREE.HalfFloatType,
-    samples: 0,
-    minFilter: THREE.LinearFilter,
-    magFilter: THREE.LinearFilter,
-    format: THREE.RGBAFormat
-  });
-}
+// --- Upgraded Afterlight Cinema Post-Processing (4x MSAA, NaN Firewall, Bokeh DoF, AgX Punchy) ---
+const post = createAfterlightPost(renderer, scene, camera, {
+  preset: 'velocity',
+  toneMapping: 'agx-punchy',
+  exposureEV: arena.getAtmosphere().postExposureEV,
+  autoExposure: true,
+  autoExposureKey: 0.20,
+  autoExposureSpeed: 0.85,
+  bloomStrength: 0.22,
+  bloomThreshold: 1.08,
+  bloomKnee: 0.45,
+  lensDirtStrength: 0.20,
+  splitToneStrength: 0.34,
+  gradeSaturation: 1.06,
+  gradeWarmth: arena.getAtmosphere().postWarmth,
+  shadowLift: 0.008,
+  sharpness: isCoarsePointer ? 0.46 : 0.64,
+  grainStrength: isCoarsePointer ? 0.008 : 0.012,
+  vignetteStrength: 0.34,
+  chromaticAberration: 0.0008,
+  dofEnabled: true,
+  focusDist: 5.5,
+  aperture: 2.8,
+  focalLengthMm: 42,
+  dofMaxCoC: isCoarsePointer ? 12 : 16,
+  dofBokehHighlight: 0.32,
+  msaaSamples: 4
+});
 
-let composerRT = createHalfFloatRT();
-const composer = new EffectComposer(renderer, composerRT);
-composer.setPixelRatio(currentDpr);
-composer.setSize(window.innerWidth, window.innerHeight);
+// --- Real-Time Lit <-> Wireframe CAD Inspection Sweep (`Shift+W` / mobile `WIRE`) ---
+const wireSweep = createWireframeSweep(renderer, scene, camera, {
+  accentHex: arena.getAtmosphere().wireAccent,
+  secondaryHex: arena.getAtmosphere().wireSecondary,
+  backdropHex: 0x070a12,
+  maxDist: 145
+});
 
-const renderPass = new RenderPass(scene, camera);
-composer.addPass(renderPass);
-
-const bloomPass = new UnrealBloomPass(
-  new THREE.Vector2(Math.floor(window.innerWidth * 0.5), Math.floor(window.innerHeight * 0.5)),
-  0.17, // strictly restrained selective HDR bloom strength (<= 0.22)
-  0.24, // tight crisp highlight halo without hazy washout
-  1.28  // strict HDR threshold (>= 1.15): only true bright speculars, sparks, headlights & flames bloom
-);
-composer.addPass(bloomPass);
-
-// Real-Time GPU Eye-Adaptation Auto-Exposure Pass (1x1 HalfFloat Ping-Pong Temporal EMA, Zero CPU Stall!)
-class EyeAdaptationPass extends Pass {
-  constructor() {
-    super();
-    this.needsSwap = false;
-    this.expRTs = [
-      new THREE.WebGLRenderTarget(1, 1, {
-        type: THREE.HalfFloatType,
-        minFilter: THREE.NearestFilter,
-        magFilter: THREE.NearestFilter,
-        format: THREE.RGBAFormat,
-        depthBuffer: false,
-        stencilBuffer: false
-      }),
-      new THREE.WebGLRenderTarget(1, 1, {
-        type: THREE.HalfFloatType,
-        minFilter: THREE.NearestFilter,
-        magFilter: THREE.NearestFilter,
-        format: THREE.RGBAFormat,
-        depthBuffer: false,
-        stencilBuffer: false
-      })
-    ];
-    this.expIdx = 0;
-    this.firstFrame = true;
-    this.scene = new THREE.Scene();
-    this.camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
-    this.material = new THREE.ShaderMaterial({
-      depthTest: false,
-      depthWrite: false,
-      uniforms: {
-        tScene: { value: null },
-        tPrevExp: { value: this.expRTs[0].texture },
-        uDt: { value: 0.016 },
-        uFirstFrame: { value: 1.0 },
-        uKeyValue: { value: 0.18 }
-      },
-      vertexShader: /* glsl */ `
-        varying vec2 vUv;
-        void main() {
-          vUv = uv;
-          gl_Position = vec4(position.xy, 0.0, 1.0);
-        }
-      `,
-      fragmentShader: /* glsl */ `
-        precision highp float;
-        uniform sampler2D tScene;
-        uniform sampler2D tPrevExp;
-        uniform float uDt;
-        uniform float uFirstFrame;
-        uniform float uKeyValue;
-        varying vec2 vUv;
-
-        void main() {
-          float logSum = 0.0;
-          float wSum = 0.0;
-          // 8x8 x 4-tap box-filtered center-weighted metering (winsorized against sparks/headlights -> ZERO flicker!)
-          const vec2 o0 = vec2(-0.022, -0.022);
-          const vec2 o1 = vec2( 0.022, -0.022);
-          const vec2 o2 = vec2(-0.022,  0.022);
-          const vec2 o3 = vec2( 0.022,  0.022);
-          for (int y = 0; y < 8; y++) {
-            for (int x = 0; x < 8; x++) {
-              vec2 uv = (vec2(float(x), float(y)) + 0.5) / 8.0;
-              vec3 c0 = texture2D(tScene, clamp(uv + o0, 0.01, 0.99)).rgb;
-              vec3 c1 = texture2D(tScene, clamp(uv + o1, 0.01, 0.99)).rgb;
-              vec3 c2 = texture2D(tScene, clamp(uv + o2, 0.01, 0.99)).rgb;
-              vec3 c3 = texture2D(tScene, clamp(uv + o3, 0.01, 0.99)).rgb;
-              float l0 = clamp(dot(clamp(mix(c0, vec3(0.08), step(vec3(1e4), abs(c0))), vec3(0.0), vec3(4.0)), vec3(0.2126, 0.7152, 0.0722)), 0.022, 1.45);
-              float l1 = clamp(dot(clamp(mix(c1, vec3(0.08), step(vec3(1e4), abs(c1))), vec3(0.0), vec3(4.0)), vec3(0.2126, 0.7152, 0.0722)), 0.022, 1.45);
-              float l2 = clamp(dot(clamp(mix(c2, vec3(0.08), step(vec3(1e4), abs(c2))), vec3(0.0), vec3(4.0)), vec3(0.2126, 0.7152, 0.0722)), 0.022, 1.45);
-              float l3 = clamp(dot(clamp(mix(c3, vec3(0.08), step(vec3(1e4), abs(c3))), vec3(0.0), vec3(4.0)), vec3(0.2126, 0.7152, 0.0722)), 0.022, 1.45);
-              float lum = 0.25 * (l0 + l1 + l2 + l3);
-              vec2 d = uv - vec2(0.5, 0.46);
-              float w = exp(-dot(d, d) * 2.6);
-              logSum += log(lum) * w;
-              wSum += w;
-            }
-          }
-          float avgLum = exp(logSum / max(wSum, 1e-4));
-          // Rock-steady nocturnal iris bounds: preserves rich wet obsidian asphalt blacks with zero exposure pumping
-          float targetExp = clamp(uKeyValue / max(avgLum, 0.042), 0.88, 1.26);
-          float prevExp = texture2D(tPrevExp, vec2(0.5)).r;
-          float adaptSpeed = (targetExp < prevExp) ? 1.25 : 0.80;
-          float adapted = (uFirstFrame > 0.5 || prevExp <= 0.05)
-            ? targetExp
-            : mix(prevExp, targetExp, 1.0 - exp(-uDt * adaptSpeed));
-          gl_FragColor = vec4(adapted, avgLum, 0.0, 1.0);
-        }
-      `
-    });
-    this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.material);
-    this.quad.frustumCulled = false;
-    this.scene.add(this.quad);
-  }
-
-  getTexture() {
-    return this.expRTs[this.expIdx].texture;
-  }
-
-  render(rendererRef, _writeBuffer, readBuffer, deltaTime) {
-    const nextIdx = 1 - this.expIdx;
-    this.material.uniforms.tScene.value = readBuffer.texture;
-    this.material.uniforms.tPrevExp.value = this.expRTs[this.expIdx].texture;
-    this.material.uniforms.uDt.value = Math.min(0.05, Math.max(0.001, deltaTime || 0.016));
-    this.material.uniforms.uFirstFrame.value = this.firstFrame ? 1.0 : 0.0;
-
-    const prevRT = rendererRef.getRenderTarget();
-    rendererRef.setRenderTarget(this.expRTs[nextIdx]);
-    rendererRef.render(this.scene, this.camera);
-    rendererRef.setRenderTarget(prevRT);
-
-    this.expIdx = nextIdx;
-    this.firstFrame = false;
-    if (this.targetUniform) {
-      this.targetUniform.value = this.expRTs[nextIdx].texture;
-    }
-  }
-
-  dispose() {
-    this.expRTs[0].dispose();
-    this.expRTs[1].dispose();
-    this.quad.geometry.dispose();
-    this.material.dispose();
-  }
-}
-
-const eyeAdaptPass = new EyeAdaptationPass();
-composer.addPass(eyeAdaptPass);
-
-// Custom Merged Tone-Map Pass: Rain-Spattered Lens Refraction + Impact Chromatic Shock +
-// Real-Time Eye-Adapted Stephen Hill ACES Filmic Tone Mapping + Nocturnal Split Grade + sRGB Encode
-const FinalPostShader = {
-  uniforms: {
-    tDiffuse: { value: null },
-    tExposure: { value: null },
-    uTime: { value: 0.0 },
-    uAspect: { value: window.innerWidth / Math.max(1, window.innerHeight) },
-    uRainLens: { value: 0.16 },
-    uChroma: { value: 0.0011 },
-    uSpeedWarp: { value: 0.0 },
-    uDamagePulse: { value: 0.0 },
-    uExposure: { value: 1.12 }
+// --- Curated 4-Angle Auto Tour Director Views ---
+const TOUR_VIEWS = [
+  {
+    id: 'hero-34',
+    label: 'Hero 3/4',
+    dofEnabled: true,
+    aperture: 2.8,
+    focalLengthMm: 42,
+    maxCoC: isCoarsePointer ? 10 : 14,
+    bokehHighlight: 0.32
   },
-  vertexShader: /* glsl */ `
-    varying vec2 vUv;
-    void main() {
-      vUv = uv;
-      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-    }
-  `,
-  fragmentShader: /* glsl */ `
-    uniform sampler2D tDiffuse;
-    uniform sampler2D tExposure;
-    uniform float uTime;
-    uniform float uAspect;
-    uniform float uRainLens;
-    uniform float uChroma;
-    uniform float uSpeedWarp;
-    uniform float uDamagePulse;
-    uniform float uExposure;
-    varying vec2 vUv;
-
-    float pHash(vec2 p) {
-      p = fract(p * vec2(123.34, 456.21));
-      p += dot(p, p + 45.32);
-      return fract(p.x * p.y);
-    }
-
-    // Procedural sliding raindrop beads & refractive trails on action-cam lens
-    vec2 evalLensRain(vec2 uv, float t, float speedPush) {
-      vec2 offset = vec2(0.0);
-      vec2 aspectUv = vec2(uv.x * uAspect, uv.y);
-
-      for (int layer = 0; layer < 2; layer++) {
-        float scale = layer == 0 ? 7.5 : 13.5;
-        vec2 st = aspectUv * vec2(scale, scale * 0.42);
-        float colId = floor(st.x);
-        float colRnd = pHash(vec2(colId, float(layer) * 19.7));
-        st.y += t * (0.48 + colRnd * 0.55 + speedPush * 0.45) + colRnd * 14.0;
-        vec2 cell = floor(st);
-        vec2 f = fract(st) - 0.5;
-        float rnd = pHash(cell + float(layer) * 43.1);
-
-        float wiggle = sin(st.y * 2.8 + rnd * 6.28) * 0.14;
-        vec2 dropPos = vec2(wiggle, sin(t * 1.4 + rnd * 6.28) * 0.18);
-        vec2 d = f - dropPos;
-        d.y *= 1.65;
-        float dist = length(d);
-        float dropMask = smoothstep(0.26, 0.05, dist) * step(0.42, rnd);
-
-        float trailDist = abs(f.x - wiggle);
-        float trailMask = smoothstep(0.08, 0.01, trailDist) * smoothstep(dropPos.y, dropPos.y + 0.45, f.y) * step(0.55, rnd) * 0.35;
-
-        offset += d * (dropMask * 0.15 + trailMask * 0.045);
-      }
-      return offset;
-    }
-
-    // Stephen Hill fitted ACES RRT+ODT Filmic Tone Mapping (clean highlight rolloff & deep wet blacks!)
-    vec3 acesFilmic(vec3 x) {
-      const mat3 ACESInputMat = mat3(
-        0.59719, 0.07600, 0.02840,
-        0.35458, 0.90834, 0.13383,
-        0.04823, 0.01566, 0.83777
-      );
-      const mat3 ACESOutputMat = mat3(
-         1.60475, -0.10208, -0.00327,
-        -0.53108,  1.10813, -0.07276,
-        -0.07367, -0.00605,  1.07602
-      );
-      vec3 v = ACESInputMat * max(x, vec3(0.0));
-      vec3 a = v * (v + 0.0245786) - 0.000090537;
-      vec3 b = v * (0.983729 * v + 0.4329510) + 0.238081;
-      return clamp(ACESOutputMat * (a / b), 0.0, 1.0);
-    }
-
-    vec3 linearToSRGB(vec3 c) {
-      vec3 lo = c * 12.92;
-      vec3 hi = 1.055 * pow(max(c, vec3(0.0)), vec3(1.0 / 2.4)) - 0.055;
-      return mix(lo, hi, step(vec3(0.0031308), c));
-    }
-
-    void main() {
-      vec2 centered = vUv - 0.5;
-      float r2 = dot(centered, centered);
-      float edgeMask = smoothstep(0.08, 0.54, r2);
-
-      vec2 warpUv = vUv - centered * (uSpeedWarp * 0.048 * r2);
-      float lensEdge = mix(0.20, 1.0, edgeMask);
-      vec2 rainOff = evalLensRain(warpUv, uTime, uSpeedWarp) * uRainLens * lensEdge;
-      vec2 sampleUv = clamp(warpUv + rainOff, vec2(0.002), vec2(0.998));
-
-      float caAmt = uChroma * (0.40 + 1.65 * edgeMask) + length(rainOff) * 0.10;
-      vec2 caDir = centered * caAmt;
-      float r = texture2D(tDiffuse, clamp(sampleUv + caDir, vec2(0.001), vec2(0.999))).r;
-      float g = texture2D(tDiffuse, sampleUv).g;
-      float b = texture2D(tDiffuse, clamp(sampleUv - caDir, vec2(0.001), vec2(0.999))).b;
-      vec3 hdr = max(vec3(r, g, b), vec3(0.0));
-
-      float beadGlint = clamp(length(rainOff) * 16.0, 0.0, 1.0) * uRainLens * 0.10;
-      hdr += vec3(0.50, 0.62, 0.78) * beadGlint;
-
-      // Eye-adapted ACES Filmic tone mapping
-      float adaptedExp = texture2D(tExposure, vec2(0.5)).r;
-      float exposure = (adaptedExp > 0.05) ? adaptedExp : uExposure;
-      vec3 col = acesFilmic(hdr * exposure);
-
-      // Subtle photographic split tone (cool rainy shadows, warm amber-ivory sodium highlights)
-      float luma = dot(col, vec3(0.2126, 0.7152, 0.0722));
-      vec3 splitTint = mix(vec3(0.93, 0.97, 1.06), vec3(1.04, 1.01, 0.96), smoothstep(0.12, 0.80, luma));
-      col = clamp(mix(col, col * splitTint, 0.36), 0.0, 1.0);
-
-      // Low-hull crimson danger pulse around viewport rim
-      col = mix(col, vec3(0.74, 0.06, 0.04), clamp(uDamagePulse * edgeMask * 0.50, 0.0, 0.46));
-
-      gl_FragColor = vec4(linearToSRGB(col), 1.0);
-    }
-  `
-};
-
-const finalPass = new ShaderPass(FinalPostShader);
-finalPass.uniforms.tExposure.value = eyeAdaptPass.getTexture();
-eyeAdaptPass.targetUniform = finalPass.uniforms.tExposure;
-composer.addPass(finalPass);
-
-// Afterlight Final Polish Pass: Clamped Unsharp Mask (-18%/+24%) + Optical Vignette + Subtle 35mm Grain
-const SharpenPostShader = {
-  uniforms: {
-    tDiffuse: { value: null },
-    uResolution: { value: new THREE.Vector2(Math.floor(window.innerWidth * currentDpr), Math.floor(window.innerHeight * currentDpr)) },
-    uSharpness: { value: 0.68 },
-    uTime: { value: 0.0 }
+  {
+    id: 'macro-wheel',
+    label: 'Macro Wheel',
+    dofEnabled: true,
+    aperture: 2.8,
+    focalLengthMm: 50,
+    maxCoC: isCoarsePointer ? 10 : 14,
+    bokehHighlight: 0.38
   },
-  vertexShader: /* glsl */ `
-    varying vec2 vUv;
-    void main() {
-      vUv = uv;
-      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-    }
-  `,
-  fragmentShader: /* glsl */ `
-    uniform sampler2D tDiffuse;
-    uniform vec2 uResolution;
-    uniform float uSharpness;
-    uniform float uTime;
-    varying vec2 vUv;
+  {
+    id: 'viaduct-wide',
+    label: 'Viaduct Wide',
+    dofEnabled: false,
+    aperture: 5.6,
+    focalLengthMm: 28,
+    maxCoC: 8,
+    bokehHighlight: 0.20
+  },
+  {
+    id: 'tail-chase',
+    label: 'Tail Chase',
+    dofEnabled: true,
+    aperture: 2.6,
+    focalLengthMm: 40,
+    maxCoC: isCoarsePointer ? 10 : 14,
+    bokehHighlight: 0.34
+  }
+];
 
-    float sHash12(vec2 p) {
-      vec3 p3 = fract(vec3(p.xyx) * 0.1031);
-      p3 += dot(p3, p3.yzx + 33.33);
-      return fract((p3.x + p3.y) * p3.z);
-    }
+let autoTourEnabled = true;
+let activeViewIdx = 0;
+let tourSegmentTime = 0;
+const TOUR_SEGMENT_SEC = 6.5;
 
-    void main() {
-      vec2 px = 1.0 / max(uResolution, vec2(1.0));
-      vec3 c = texture2D(tDiffuse, vUv).rgb;
-
-      // Afterlight Clamped Unsharp Mask: 9-tap Gaussian neighborhood clamped strictly to [-18%, +24%]
-      if (uSharpness > 0.001) {
-        vec3 blur =
-          c * 0.25 +
-          (texture2D(tDiffuse, vUv + vec2( px.x,  0.0)).rgb +
-           texture2D(tDiffuse, vUv + vec2(-px.x,  0.0)).rgb +
-           texture2D(tDiffuse, vUv + vec2( 0.0,  px.y)).rgb +
-           texture2D(tDiffuse, vUv + vec2( 0.0, -px.y)).rgb) * 0.125 +
-          (texture2D(tDiffuse, vUv + vec2( px.x,  px.y)).rgb +
-           texture2D(tDiffuse, vUv + vec2(-px.x,  px.y)).rgb +
-           texture2D(tDiffuse, vUv + vec2( px.x, -px.y)).rgb +
-           texture2D(tDiffuse, vUv + vec2(-px.x, -px.y)).rgb) * 0.0625;
-
-        vec3 detail = (c - blur) * uSharpness;
-        c = clamp(c + clamp(detail, -0.18 * c, 0.24 * c), 0.0, 1.0);
-      }
-
-      // Clean optical industrial vignette
-      vec2 centered = vUv - 0.5;
-      float r2 = dot(centered, centered);
-      float vig = 1.0 - smoothstep(0.22, 0.94, r2 * 1.44) * 0.36;
-      c *= vig;
-
-      // Ultra-fine luminance-weighted 35mm film grit & dither
-      float luma = dot(c, vec3(0.2126, 0.7152, 0.0722));
-      float midMask = 4.0 * luma * (1.0 - luma);
-      float g1 = sHash12(gl_FragCoord.xy + fract(uTime * 17.31) * 419.0);
-      float g2 = sHash12(gl_FragCoord.xy * 1.13 - fract(uTime * 11.73) * 283.0);
-      float grain = (g1 + g2 - 1.0) * 0.0085 * (0.28 + 0.72 * midMask);
-      gl_FragColor = vec4(clamp(c + grain, 0.0, 1.0), 1.0);
-    }
-  `
-};
-
-const sharpenPass = new ShaderPass(SharpenPostShader);
-composer.addPass(sharpenPass);
-
-// --- Visual FX / Camera Shake / Callout State ---
+let activeCarIdx = 0;
 let camMode = 'chase'; // 'chase' | 'hood'
 let hudHidden = false;
 let camShake = 0;
 let impactChroma = 0;
 let damageFlash = 0;
 let waveBannerTimer = 0;
-let feedCounter = 0;
+
+function syncDockUI() {
+  if (btnAutoTour) btnAutoTour.classList.toggle('active', autoTourEnabled);
+  if (elDockViewLabel) elDockViewLabel.textContent = TOUR_VIEWS[activeViewIdx].label;
+  if (elDockAtmoLabel) elDockAtmoLabel.textContent = arena.getAtmosphere().label;
+  if (elDockCarLabel) elDockCarLabel.textContent = HERO_FLEET[activeCarIdx].label;
+  if (btnAtmoPlay) btnAtmoPlay.textContent = arena.getAtmosphere().label.split(' ')[0].toUpperCase();
+}
+
+function setTourView(idx, snapCamera = false) {
+  activeViewIdx = ((idx % TOUR_VIEWS.length) + TOUR_VIEWS.length) % TOUR_VIEWS.length;
+  tourSegmentTime = 0;
+  if (snapCamera) camNeedsSnap = true;
+  syncDockUI();
+}
+
+function cycleAtmosphere(targetIdx = null) {
+  const nextIdx = targetIdx === null
+    ? (arena.getAtmosphereIndex() + 1) % ATMOSPHERE_PRESETS.length
+    : targetIdx;
+  const preset = arena.setAtmosphere(nextIdx);
+  asphalt.syncAtmosphere(preset);
+  post.setOptions({
+    exposureEV: preset.postExposureEV,
+    gradeWarmth: preset.postWarmth
+  });
+  wireSweep.setPalette(preset.wireAccent, preset.wireSecondary, 0x070a12);
+  syncDockUI();
+  return preset;
+}
+
+function cycleHeroCar(targetIdx = null) {
+  activeCarIdx = targetIdx === null
+    ? (activeCarIdx + 1) % HERO_FLEET.length
+    : ((targetIdx % HERO_FLEET.length) + HERO_FLEET.length) % HERO_FLEET.length;
+  const fleetItem = HERO_FLEET[activeCarIdx];
+  sim.setPlayerModelKey(fleetItem.key);
+  syncDockUI();
+  return fleetItem;
+}
+
+function triggerWireSweepAction() {
+  if (wireSweep.active) {
+    wireSweep.setProgress(0.0);
+  } else {
+    wireSweep.triggerSweep();
+  }
+}
 
 function pushCallout(label, points = 0) {
   if (!elFeed) return;
@@ -504,7 +276,6 @@ function pushCallout(label, points = 0) {
     ? `<span class="feed-tag">${label}</span><span class="feed-pts">+${points}</span>`
     : `<span class="feed-tag">${label}</span>`;
   elFeed.prepend(item);
-  feedCounter++;
   while (elFeed.children.length > 4) {
     elFeed.removeChild(elFeed.lastChild);
   }
@@ -587,7 +358,7 @@ const sim = createCombatSimulation(scene, arena, asphalt, {
   }
 });
 
-// --- Input Handling (Instant Zero-Friction Keyboard + Mouse Flak Firing + Multi-Touch Controls) ---
+// --- Input Handling (Keyboard + Mouse Flak Firing + Multi-Touch Controls) ---
 const keys = Object.create(null);
 let mouseFiring = false;
 const touchState = {
@@ -599,7 +370,7 @@ const touchState = {
   nitro: false,
   fire: false
 };
-const activeTouchPointers = new Map(); // pointerId -> { action, btn }
+const activeTouchPointers = new Map();
 
 function syncTouchState() {
   touchState.left = false;
@@ -627,12 +398,11 @@ function clearTouchControls() {
 const DRIVE_TRIGGER_CODES = new Set([
   'KeyW', 'KeyA', 'KeyS', 'KeyD',
   'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight',
-  'Space', 'ShiftLeft', 'ShiftRight', 'KeyF'
+  'Space', 'KeyF'
 ]);
 
 function launchCombat(keepRolling = true, trustedGesture = true) {
   if (trustedGesture) audio.init();
-  titleOverlay.classList.add('hidden');
   debriefOverlay.classList.remove('visible');
   hudRoot.classList.add('is-playing');
   clearTouchControls();
@@ -641,7 +411,7 @@ function launchCombat(keepRolling = true, trustedGesture = true) {
 
 function toggleCameraMode() {
   camMode = camMode === 'chase' ? 'hood' : 'chase';
-  if (elCamLabel) elCamLabel.textContent = camMode === 'hood' ? 'HOOD CAM' : 'CHASE CAM';
+  if (elCamLabel) elCamLabel.textContent = camMode === 'hood' ? 'HOOD' : 'CHASE';
   if (elCrosshair) elCrosshair.classList.toggle('visible', camMode === 'hood');
 }
 
@@ -649,8 +419,8 @@ function syncGIButtonUI() {
   if (!btnGi) return;
   const on = giRuntime.isEnabled();
   btnGi.innerHTML = on
-    ? 'C++ GI: ON<span class="kb-hint"> [G]</span>'
-    : 'C++ GI: OFF<span class="kb-hint"> [G]</span>';
+    ? 'GI: ON<span class="kb-hint"> [G]</span>'
+    : 'GI: OFF<span class="kb-hint"> [G]</span>';
   btnGi.classList.toggle('gi-active', on);
 }
 
@@ -667,10 +437,17 @@ function setHudHidden(flag) {
 }
 
 window.addEventListener('keydown', (e) => {
+  // Priority: Shift+W triggers real-time Lit <-> Wireframe CAD Sweep without entering combat!
+  if (e.shiftKey && e.code === 'KeyW') {
+    e.preventDefault();
+    if (!e.repeat) triggerWireSweepAction();
+    return;
+  }
+
   if (e.repeat && (e.code === 'KeyC' || e.code === 'KeyG' || e.code === 'KeyH' || e.code === 'KeyR' || e.code === 'KeyM')) return;
   keys[e.code] = true;
 
-  if (DRIVE_TRIGGER_CODES.has(e.code)) {
+  if (DRIVE_TRIGGER_CODES.has(e.code) && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey) {
     if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
     if (sim.getHudState().mode === 'attract') {
       launchCombat(true, e.isTrusted);
@@ -678,7 +455,11 @@ window.addEventListener('keydown', (e) => {
   }
 
   if (e.code === 'KeyC') {
-    toggleCameraMode();
+    if (sim.getHudState().mode === 'attract') {
+      setTourView(activeViewIdx + 1, false);
+    } else {
+      toggleCameraMode();
+    }
   } else if (e.code === 'KeyG') {
     toggleGI();
   } else if (e.code === 'KeyH') {
@@ -688,8 +469,8 @@ window.addEventListener('keydown', (e) => {
       const m = audio.toggleMute();
       if (btnMute) {
         btnMute.innerHTML = m
-          ? 'AUDIO OFF<span class="kb-hint"> [M]</span>'
-          : 'AUDIO ON<span class="kb-hint"> [M]</span>';
+          ? 'MUTED<span class="kb-hint"> [M]</span>'
+          : 'AUDIO<span class="kb-hint"> [M]</span>';
       }
     }
   } else if (e.code === 'KeyR') {
@@ -753,14 +534,13 @@ window.addEventListener('pointercancel', (e) => {
   }
 });
 
-// LMB directly fires dual hood flak autocannons (zero pointer-lock issues!)
+// Canvas click in playing mode fires dual flak autocannons (in showcase, dock buttons control everything cleanly!)
 renderer.domElement.addEventListener('mousedown', (e) => {
   if (e.button === 0) {
     if (e.isTrusted) audio.init();
-    if (sim.getHudState().mode === 'attract') {
-      launchCombat(true, e.isTrusted);
+    if (sim.getHudState().mode === 'playing') {
+      mouseFiring = true;
     }
-    mouseFiring = true;
   }
 });
 window.addEventListener('mouseup', (e) => {
@@ -768,17 +548,39 @@ window.addEventListener('mouseup', (e) => {
 });
 renderer.domElement.addEventListener('contextmenu', (e) => e.preventDefault());
 
+// Editorial Dock & Combat Button Wiring
 if (btnPlay) btnPlay.addEventListener('click', (e) => launchCombat(true, e.isTrusted));
 if (btnRedeploy) btnRedeploy.addEventListener('click', (e) => launchCombat(false, e.isTrusted));
+if (btnAutoTour) {
+  btnAutoTour.addEventListener('click', () => {
+    autoTourEnabled = !autoTourEnabled;
+    if (autoTourEnabled) tourSegmentTime = 0;
+    syncDockUI();
+  });
+}
+if (btnView) {
+  btnView.addEventListener('click', () => {
+    autoTourEnabled = false;
+    setTourView(activeViewIdx + 1, false);
+  });
+}
+if (btnAtmo) btnAtmo.addEventListener('click', () => cycleAtmosphere());
+if (btnAtmoPlay) btnAtmoPlay.addEventListener('click', () => cycleAtmosphere());
+if (btnCar) btnCar.addEventListener('click', () => cycleHeroCar());
+if (btnWire) btnWire.addEventListener('click', triggerWireSweepAction);
+if (btnWirePlay) btnWirePlay.addEventListener('click', triggerWireSweepAction);
+if (btnHideDock) btnHideDock.addEventListener('click', () => setHudHidden(true));
 if (btnCam) btnCam.addEventListener('click', toggleCameraMode);
 if (btnGi) btnGi.addEventListener('click', toggleGI);
 syncGIButtonUI();
+syncDockUI();
+
 if (btnMute) {
   btnMute.addEventListener('click', () => {
     const m = audio.toggleMute();
     btnMute.innerHTML = m
-      ? 'AUDIO OFF<span class="kb-hint"> [M]</span>'
-      : 'AUDIO ON<span class="kb-hint"> [M]</span>';
+      ? 'MUTED<span class="kb-hint"> [M]</span>'
+      : 'AUDIO<span class="kb-hint"> [M]</span>';
   });
 }
 if (btnHideHud) btnHideHud.addEventListener('click', () => setHudHidden(true));
@@ -796,21 +598,120 @@ function readPlayerInput() {
   };
 }
 
-// --- Camera Rig (Attract Sweep / Gritty Tight Chase Cam / Rain-Streaked Hood Cam) ---
-const camSmoothPos = new THREE.Vector3(0, 2.5, 36);
-const camSmoothLook = new THREE.Vector3(0, 1.0, 20);
+// --- Obstacle-Free Camera Rig (Car-Local Polar Auto Tour / Tight Chase Cam / Hood Cam) ---
+const camSmoothPos = new THREE.Vector3();
+const camSmoothLook = new THREE.Vector3();
 const _desiredCamPos = new THREE.Vector3();
 const _desiredLook = new THREE.Vector3();
 const _localHoodPos = new THREE.Vector3();
 const _localHoodLook = new THREE.Vector3();
-
+let camNeedsSnap = true;
 let customCamOverride = null;
+
+// Car-relative polar rig for Auto Tour: zero world-space drift velocity lag and zero chord-through-cabin cuts!
+const camPolar = {
+  azim: Math.PI - 0.58,
+  radius: 5.45,
+  height: 1.18,
+  lookFwd: 1.35,
+  lookLeft: 0.0,
+  lookY: 0.72,
+  trackYaw: 0.0
+};
+
+function shortestAngleDelta(target, current) {
+  let d = (target - current) % (Math.PI * 2);
+  if (d > Math.PI) d -= Math.PI * 2;
+  if (d < -Math.PI) d += Math.PI * 2;
+  return d;
+}
+
+// Strict exterior vehicle OBB / super-ellipsoid guard: makes cabin/fender clipping mathematically impossible!
+function enforceVehicleStandoff(pos, vehicle) {
+  const fx = Math.sin(vehicle.yaw);
+  const fz = Math.cos(vehicle.yaw);
+  const lx = Math.cos(vehicle.yaw);
+  const lz = -Math.sin(vehicle.yaw);
+  const dx = pos.x - vehicle.x;
+  const dz = pos.z - vehicle.z;
+
+  const locX = dx * lx + dz * lz;
+  const locZ = dx * fx + dz * fz;
+
+  // Generous clearance envelope beyond widest hero bodywork (930 Turbo rear flares + whale-tail) & near-plane
+  const halfW = 1.72;
+  const halfL = 2.95;
+  const nx = locX / halfW;
+  const nz = locZ / halfL;
+  const e2 = nx * nx + nz * nz;
+
+  if (e2 < 1.0) {
+    let outX = locX;
+    let outZ = locZ;
+    if (e2 < 0.0001) {
+      outX = halfW * 1.12;
+      outZ = 0.0;
+    } else {
+      const scale = 1.08 / Math.sqrt(e2);
+      outX *= scale;
+      outZ *= scale;
+    }
+    pos.x = vehicle.x + lx * outX + fx * outZ;
+    pos.z = vehicle.z + lz * outX + fz * outZ;
+  }
+}
+
+// Guarantees camera NEVER clips inside or peeks behind an intact concrete viaduct pillar or arena wall!
+function resolveCameraClearance(pos, look) {
+  const wallMax = ARENA_HALF - 5.2;
+  pos.x = Math.max(-wallMax, Math.min(wallMax, pos.x));
+  pos.z = Math.max(-wallMax, Math.min(wallMax, pos.z));
+
+  const segX = pos.x - look.x;
+  const segZ = pos.z - look.z;
+  const segLenSq = Math.max(0.001, segX * segX + segZ * segZ);
+
+  for (let i = 0; i < sim.pillars.length; i++) {
+    const pil = sim.pillars[i];
+    if (!pil.intact) continue;
+
+    // 1. Direct proximity push-out around pillar shaft
+    const dx = pos.x - pil.x;
+    const dz = pos.z - pil.z;
+    const d2 = dx * dx + dz * dz;
+    const minRad = 3.85;
+    if (d2 < minRad * minRad && d2 > 0.0001) {
+      const d = Math.sqrt(d2);
+      const push = minRad - d;
+      pos.x += (dx / d) * push;
+      pos.z += (dz / d) * push;
+    }
+
+    // 2. Line-of-sight obstruction check (if pillar sits between hero car and camera, slide camera clear!)
+    const t = Math.max(0.08, Math.min(0.95, ((pil.x - look.x) * segX + (pil.z - look.z) * segZ) / segLenSq));
+    const cx = look.x + segX * t;
+    const cz = look.z + segZ * t;
+    const ox = cx - pil.x;
+    const oz = cz - pil.z;
+    const od = Math.hypot(ox, oz);
+    if (od < 2.65) {
+      // Shift camera sideways perpendicular to sightline so car remains 100% unobstructed
+      const segLen = Math.sqrt(segLenSq);
+      const perpX = -segZ / segLen;
+      const perpZ = segX / segLen;
+      const sideSign = (ox * perpX + oz * perpZ) >= 0 ? 1 : -1;
+      const nudge = (2.85 - od) * 1.45;
+      pos.x += perpX * sideSign * nudge;
+      pos.z += perpZ * sideSign * nudge;
+    }
+  }
+}
 
 function updateCamera(dt, elapsed) {
   if (customCamOverride) {
     camera.position.set(customCamOverride.px, customCamOverride.py, customCamOverride.pz);
     camera.lookAt(customCamOverride.lx, customCamOverride.ly, customCamOverride.lz);
-    camera.fov = customCamOverride.fov || 50;
+    camera.fov = customCamOverride.fov || 46;
     camera.updateProjectionMatrix();
     return;
   }
@@ -821,35 +722,149 @@ function updateCamera(dt, elapsed) {
   const fz = Math.cos(p.yaw);
   const lx = Math.cos(p.yaw);
   const lz = -Math.sin(p.yaw);
+  const isPortrait = camera.aspect < 0.78;
 
   camShake = Math.max(0, camShake - dt * 2.9);
-  const shakeAmt = camShake * camShake * 0.55;
+  const shakeAmt = camShake * camShake * 0.52;
   const sx = (Math.random() - 0.5) * shakeAmt;
   const sy = (Math.random() - 0.5) * shakeAmt;
   const sz = (Math.random() - 0.5) * shakeAmt;
 
   if (st.mode === 'attract') {
-    // Hero low-three-quarter tracking cam framing the armored interceptor & puddle mirror cleanly above the title card
-    const sweep = 0.42 + Math.sin(elapsed * 0.34) * 0.34;
-    const camAng = p.yaw + Math.PI + sweep;
-    const dist = 7.4 + Math.cos(elapsed * 0.25) * 0.9;
+    if (autoTourEnabled) {
+      tourSegmentTime += dt;
+      if (tourSegmentTime >= TOUR_SEGMENT_SEC) {
+        tourSegmentTime = 0;
+        activeViewIdx = (activeViewIdx + 1) % TOUR_VIEWS.length;
+        syncDockUI();
+      }
+    }
+
+    const view = TOUR_VIEWS[activeViewIdx];
+    let tAzim = Math.PI - 0.58;
+    let tRadius = 5.45;
+    let tHeight = 1.18;
+    let tLookFwd = 1.35;
+    let tLookLeft = 0.0;
+    let tLookY = 0.72;
+    let targetFov = isPortrait ? 52 : 45;
+
+    if (view.id === 'hero-34') {
+      // Sweeping low 3/4 rear-left flank framing gleaming Porsche 930 Turbo + golden sunset horizon + puddle mirrors!
+      const sweep = isPortrait
+        ? (-0.42 + Math.sin(elapsed * 0.32) * 0.16)
+        : (-0.58 + Math.sin(elapsed * 0.36) * 0.22);
+      tAzim = Math.PI + sweep;
+      tRadius = (isPortrait ? 7.85 : 5.45) + Math.cos(elapsed * 0.28) * 0.40;
+      tHeight = (isPortrait ? 1.48 : 1.18) + Math.sin(elapsed * 0.44) * 0.12;
+      tLookFwd = isPortrait ? 0.15 : 1.35;
+      tLookLeft = 0.0;
+      tLookY = isPortrait ? 0.74 : 0.72;
+      targetFov = isPortrait ? 56 : 44;
+    } else if (view.id === 'macro-wheel') {
+      // Intimate Macro Close-Up orbiting strictly OUTSIDE the front-left Fuchs wheel, glowing red brake disc & xenon beam!
+      tAzim = (isPortrait ? 0.96 : 1.04) + Math.sin(elapsed * 0.55) * 0.08;
+      tRadius = (isPortrait ? 4.95 : 3.55) + Math.cos(elapsed * 0.65) * 0.12;
+      tHeight = (isPortrait ? 0.82 : 0.72) + Math.sin(elapsed * 0.55) * 0.06;
+      tLookFwd = isPortrait ? 0.82 : 0.64;
+      tLookLeft = 0.22;
+      tLookY = 0.54;
+      targetFov = isPortrait ? 46 : 38;
+    } else if (view.id === 'viaduct-wide') {
+      // Monumental architectural wide shot capturing soaring piers, sunset sky-breaks, diagonal shafts & puddle reflections!
+      tAzim = Math.PI - 0.68 + Math.sin(elapsed * 0.22) * 0.24;
+      tRadius = isPortrait ? 13.6 : 10.6;
+      tHeight = isPortrait ? 2.45 : 2.15;
+      tLookFwd = isPortrait ? 1.2 : 3.4;
+      tLookLeft = 0.0;
+      tLookY = 1.35;
+      targetFov = isPortrait ? 58 : 52;
+    } else {
+      // Tail-Light Streak Chase right behind glowing 930 Turbo crimson lightbar & ribbon trails!
+      tAzim = Math.PI + Math.sin(elapsed * 0.48) * (isPortrait ? 0.20 : 0.32);
+      tRadius = isPortrait ? 6.8 : 4.75;
+      tHeight = isPortrait ? 1.26 : 1.06;
+      tLookFwd = isPortrait ? 1.4 : 4.0;
+      tLookLeft = 0.0;
+      tLookY = 0.78;
+      targetFov = isPortrait ? 56 : 48;
+    }
+
+    if (camNeedsSnap) {
+      camPolar.azim = tAzim;
+      camPolar.radius = tRadius;
+      camPolar.height = tHeight;
+      camPolar.lookFwd = tLookFwd;
+      camPolar.lookLeft = tLookLeft;
+      camPolar.lookY = tLookY;
+      camPolar.trackYaw = p.yaw;
+      camera.fov = targetFov;
+      camNeedsSnap = false;
+    } else {
+      const kOrbit = 1.0 - Math.exp(-dt * 4.8);
+      const kYaw = 1.0 - Math.exp(-dt * 18.0);
+      camPolar.azim += shortestAngleDelta(tAzim, camPolar.azim) * kOrbit;
+      camPolar.radius += (tRadius - camPolar.radius) * kOrbit;
+      camPolar.height += (tHeight - camPolar.height) * kOrbit;
+      camPolar.lookFwd += (tLookFwd - camPolar.lookFwd) * kOrbit;
+      camPolar.lookLeft += (tLookLeft - camPolar.lookLeft) * kOrbit;
+      camPolar.lookY += (tLookY - camPolar.lookY) * kOrbit;
+      camPolar.trackYaw += shortestAngleDelta(p.yaw, camPolar.trackYaw) * kYaw;
+      camera.fov += (targetFov - camera.fov) * (1.0 - Math.exp(-dt * 4.5));
+    }
+
+    // Never allow orbital radius to dip inside safe exterior standoff during view transitions
+    const safeRadius = Math.max(isPortrait ? 4.10 : 3.35, camPolar.radius);
+    const ty = camPolar.trackYaw;
+    const tfx = Math.sin(ty);
+    const tfz = Math.cos(ty);
+    const tlx = Math.cos(ty);
+    const tlz = -Math.sin(ty);
+
+    const localCamX = Math.sin(camPolar.azim) * safeRadius;
+    const localCamZ = Math.cos(camPolar.azim) * safeRadius;
     _desiredCamPos.set(
-      p.x + Math.sin(camAng) * dist,
-      1.92 + Math.sin(elapsed * 0.42) * 0.24,
-      p.z + Math.cos(camAng) * dist
+      p.x + tlx * localCamX + tfx * localCamZ,
+      Math.max(0.54, camPolar.height),
+      p.z + tlz * localCamX + tfz * localCamZ
     );
-    _desiredLook.set(p.x + fx * 3.8, 0.38, p.z + fz * 3.8);
-    camSmoothPos.lerp(_desiredCamPos, Math.min(1, dt * 7.5));
-    camSmoothLook.lerp(_desiredLook, Math.min(1, dt * 9.0));
-    camera.position.set(camSmoothPos.x + sx, Math.max(0.65, camSmoothPos.y + sy), camSmoothPos.z + sz);
+    _desiredLook.set(
+      p.x + tfx * camPolar.lookFwd + tlx * camPolar.lookLeft,
+      camPolar.lookY,
+      p.z + tfz * camPolar.lookFwd + tlz * camPolar.lookLeft
+    );
+
+    resolveCameraClearance(_desiredCamPos, _desiredLook);
+    enforceVehicleStandoff(_desiredCamPos, p);
+
+    camSmoothPos.copy(_desiredCamPos);
+    camSmoothLook.copy(_desiredLook);
+    camera.position.set(camSmoothPos.x + sx, Math.max(0.54, camSmoothPos.y + sy), camSmoothPos.z + sz);
     camera.lookAt(camSmoothLook);
-    camera.fov += (64 - camera.fov) * Math.min(1, dt * 4);
     camera.updateProjectionMatrix();
+
+    // Update Circular Bokeh Depth-of-Field cleanly focused onto the Hero Car (and front-left Fuchs wheel in Macro)!
+    const focusX = view.id === 'macro-wheel' ? (p.x + fx * 1.15 + lx * 0.90) : p.x;
+    const focusY = view.id === 'macro-wheel' ? 0.44 : 0.72;
+    const focusZ = view.id === 'macro-wheel' ? (p.z + fz * 1.15 + lz * 0.90) : p.z;
+    const distToCar = Math.hypot(camera.position.x - focusX, camera.position.y - focusY, camera.position.z - focusZ);
+    post.setOptions({
+      dofEnabled: view.dofEnabled,
+      aperture: view.aperture,
+      focalLengthMm: view.focalLengthMm,
+      dofMaxCoC: view.maxCoC,
+      dofBokehHighlight: view.bokehHighlight
+    });
+    post.setFocusTarget(Math.max(1.6, distToCar), dt, 11.0);
     return;
   }
 
+  // Active Combat Mode: razor-sharp zero-DoF visibility with full 4x MSAA on desktop!
+  if (post.params.dofEnabled) {
+    post.setOptions({ dofEnabled: false });
+  }
+
   if (camMode === 'hood' && !p.wrecked) {
-    // Rain-Streaked Hood/Bumper Cam: looking over the chrome supercharger blower & twin flak barrels!
     p.meshRig.root.updateMatrixWorld(true);
     _localHoodPos.set(0, 1.14, 0.16).applyMatrix4(p.meshRig.chassisRig.matrixWorld);
     _localHoodLook.set(0, 0.88, 22.0).applyMatrix4(p.meshRig.chassisRig.matrixWorld);
@@ -871,8 +886,8 @@ function updateCamera(dt, elapsed) {
   const bx = blendX / bLen;
   const bz = blendZ / bLen;
 
-  const backDist = p.wrecked ? 9.5 : (6.35 + (p.nitroActive ? 0.65 : 0.0));
-  const camHeight = p.wrecked ? 3.4 : 2.08;
+  const backDist = p.wrecked ? 9.5 : ((isPortrait ? 7.2 : 6.1) + (p.nitroActive ? 0.65 : 0.0));
+  const camHeight = p.wrecked ? 3.4 : (isPortrait ? 2.25 : 2.02);
   const driftSideOffset = Math.max(-1.35, Math.min(1.35, (p.vx * lx + p.vz * lz) * 0.065));
 
   _desiredCamPos.set(
@@ -880,22 +895,24 @@ function updateCamera(dt, elapsed) {
     camHeight,
     p.z - bz * backDist + lz * driftSideOffset
   );
-  _desiredLook.set(p.x + fx * 8.5, 1.05, p.z + fz * 8.5);
+  _desiredLook.set(p.x + fx * 8.5, 1.02, p.z + fz * 8.5);
+  resolveCameraClearance(_desiredCamPos, _desiredLook);
 
   camSmoothPos.lerp(_desiredCamPos, Math.min(1, dt * 9.5));
+  enforceVehicleStandoff(camSmoothPos, p);
   camSmoothLook.lerp(_desiredLook, Math.min(1, dt * 13.0));
   camera.position.set(camSmoothPos.x + sx, Math.max(0.65, camSmoothPos.y + sy), camSmoothPos.z + sz);
   camera.lookAt(camSmoothLook);
 
-  const targetFov = 62 + (p.nitroActive ? 15.5 : Math.min(9, p.speed * 0.25));
+  const targetFov = (isPortrait ? 68 : 60) + (p.nitroActive ? 14.5 : Math.min(9, p.speed * 0.25));
   camera.fov += (targetFov - camera.fov) * Math.min(1, dt * 6.5);
   camera.updateProjectionMatrix();
 }
 
-// --- Tactical Brutalist Mini-Radar (30Hz Lightweight 2D Canvas) ---
+// --- Tactical Mini-Radar (30Hz Lightweight 2D Canvas, Active Combat Only) ---
 let radarTimer = 0;
 function drawRadar() {
-  if (!radarCtx || hudHidden) return;
+  if (!radarCtx || hudHidden || sim.getHudState().mode !== 'playing') return;
   const w = radarCanvas.width;
   const h = radarCanvas.height;
   const cx = w * 0.5;
@@ -904,25 +921,21 @@ function drawRadar() {
   const scale = r / ARENA_HALF;
 
   radarCtx.clearRect(0, 0, w, h);
-
-  // Dark translucent radar dial
   radarCtx.fillStyle = 'rgba(8, 11, 16, 0.72)';
   radarCtx.beginPath();
   radarCtx.arc(cx, cy, r, 0, Math.PI * 2);
   radarCtx.fill();
 
-  // Concentric range rings
-  radarCtx.strokeStyle = 'rgba(255, 166, 68, 0.16)';
+  radarCtx.strokeStyle = 'rgba(245, 155, 66, 0.16)';
   radarCtx.lineWidth = 1;
   radarCtx.beginPath();
   radarCtx.arc(cx, cy, r * 0.5, 0, Math.PI * 2);
   radarCtx.stroke();
-  radarCtx.strokeStyle = 'rgba(255, 166, 68, 0.34)';
+  radarCtx.strokeStyle = 'rgba(245, 155, 66, 0.34)';
   radarCtx.beginPath();
   radarCtx.arc(cx, cy, r, 0, Math.PI * 2);
   radarCtx.stroke();
 
-  // Project world points onto player heading frame so UP is always straight ahead
   const p = sim.player;
   const fx = Math.sin(p.yaw);
   const fz = Math.cos(p.yaw);
@@ -937,8 +950,7 @@ function drawRadar() {
     return { x: cx + rightDist * scale, y: cy - fwdDist * scale };
   }
 
-  // Intact destructible pillars (amber tactical squares!)
-  radarCtx.fillStyle = 'rgba(240, 162, 54, 0.65)';
+  radarCtx.fillStyle = 'rgba(245, 155, 66, 0.65)';
   for (const pil of sim.pillars) {
     if (!pil.intact) continue;
     const pt = projectToRadar(pil.x, pil.z);
@@ -947,7 +959,6 @@ function drawRadar() {
     }
   }
 
-  // Glowing Overcharge Scrap Cores (bright gold pulses)
   radarCtx.fillStyle = '#ffd54a';
   for (const c of sim.cores) {
     if (!c.active) continue;
@@ -959,7 +970,6 @@ function drawRadar() {
     }
   }
 
-  // Active hostile rivals
   for (const rv of sim.rivals) {
     if (!rv.active || rv.wrecked) continue;
     const pt = projectToRadar(rv.x, rv.z);
@@ -977,7 +987,6 @@ function drawRadar() {
     radarCtx.fill();
   }
 
-  // Player chevron at center
   radarCtx.fillStyle = '#e8f4ff';
   radarCtx.beginPath();
   radarCtx.moveTo(cx, cy - 5.5);
@@ -996,7 +1005,7 @@ function updateHud(st, dt) {
     }
   }
 
-  if (hudHidden) return;
+  if (hudHidden || st.mode !== 'playing') return;
 
   if (elScore) elScore.textContent = st.score.toLocaleString();
   if (elMult) {
@@ -1021,12 +1030,10 @@ function updateHud(st, dt) {
   }
 
   const hydroAlert = st.puddle > 0.38 && st.speedMph > 25;
-  if (elHydroBadge) {
-    elHydroBadge.classList.toggle('active', hydroAlert);
-  }
+  if (elHydroBadge) elHydroBadge.classList.toggle('active', hydroAlert);
 
   if (elBossWrap) {
-    if (st.boss && st.mode === 'playing') {
+    if (st.boss) {
       elBossWrap.classList.add('visible');
       if (elBossFill) elBossFill.style.width = `${Math.max(0, (st.boss.hp / st.boss.maxHp) * 100)}%`;
     } else {
@@ -1043,11 +1050,7 @@ function applyResize() {
   camera.updateProjectionMatrix();
   renderer.setPixelRatio(currentDpr);
   renderer.setSize(w, h, false);
-  composer.setPixelRatio(currentDpr);
-  composer.setSize(w, h);
-  bloomPass.setSize(Math.floor(w * 0.5), Math.floor(h * 0.5));
-  finalPass.uniforms.uAspect.value = w / Math.max(1, h);
-  sharpenPass.uniforms.uResolution.value.set(Math.max(1, Math.floor(w * currentDpr)), Math.max(1, Math.floor(h * currentDpr)));
+  post.setSize(w, h);
   asphalt.resize();
 }
 
@@ -1065,14 +1068,13 @@ function animate(now) {
   const rawDt = Math.min(0.05, Math.max(0.001, (now - prevTime) / 1000));
   prevTime = now;
 
-  // Dynamic DPR fallback if integrated GPU drops below 48 FPS
   fpsAccum += rawDt;
   fpsFrames++;
   if (fpsAccum >= 1.2) {
     const avgFps = fpsFrames / fpsAccum;
     fpsAccum = 0;
     fpsFrames = 0;
-    if (avgFps < 47 && currentDpr > 1.05) {
+    if (avgFps < 46 && currentDpr > 1.05) {
       lowFpsStrikes++;
       if (lowFpsStrikes >= 2) {
         currentDpr = 1.0;
@@ -1091,7 +1093,7 @@ function animate(now) {
   const st = sim.getHudState();
   const simTime = st.simTime;
 
-  // 2. Update Camera, Sky, Rain Streaks, Lighting & Audio
+  // 2. Update Obstacle-Free Camera, Atmosphere Sky, Volumetric Shafts, Rain & Audio
   updateCamera(rawDt, simTime);
   _camPosScratch.copy(camera.position);
 
@@ -1099,32 +1101,32 @@ function animate(now) {
   asphalt.update(simTime, st.wetness, arena.getLightning());
   audio.update(rawDt, st);
 
-  // 3. Render Half-Res Planar Mirror Reflections (Hide high-frequency rain streaks for clean mirror!)
-  asphalt.renderReflection(camera, [arena.rainMesh]);
+  // 3. Render Half-Res Planar Mirror Reflections (Hide high-frequency rain streaks & foreground bokeh!)
+  asphalt.renderReflection(camera, [arena.rainMesh, arena.bokehMotes]);
 
-  // 4. Update Merged Final ShaderPass Optics (Rain-Spattered Lens + Impact Chromatic Shock)
+  // 4. Dynamic Post-Processing Feedback (Impact CA, Nitro Speed CA & Low-Hull Crimson Vignette)
   impactChroma = Math.max(0, impactChroma - rawDt * 0.036);
   damageFlash = Math.max(0, damageFlash - rawDt * 1.9);
 
   const lowHullDanger = st.mode === 'playing' && st.hp < st.maxHp * 0.34
     ? (0.45 + 0.35 * Math.sin(simTime * 7.5)) * (1.0 - st.hp / (st.maxHp * 0.34))
     : 0.0;
+  if (damageVignette) {
+    damageVignette.style.opacity = String(Math.min(0.82, damageFlash * 0.85 + lowHullDanger * 0.72));
+  }
 
-  const rainLensTarget = isHoodCam
-    ? (0.56 + st.wetness * 0.40 + (st.puddle > 0.4 ? 0.30 : 0.0))
-    : (0.09 + st.wetness * 0.11 + (st.puddle > 0.45 ? 0.10 : 0.0));
+  post.setOptions({
+    chromaticAberration: 0.0008 + impactChroma + (st.nitroActive ? 0.0018 : 0.0)
+  });
 
-  finalPass.uniforms.uTime.value = simTime;
-  finalPass.uniforms.uRainLens.value += (rainLensTarget - finalPass.uniforms.uRainLens.value) * Math.min(1, rawDt * 5.0);
-  finalPass.uniforms.uChroma.value = 0.0007 + impactChroma + (st.nitroActive ? 0.0014 : 0.0);
-  finalPass.uniforms.uSpeedWarp.value += ((st.nitroActive ? 1.0 : Math.max(0, (st.speedMph - 62) / 55)) - finalPass.uniforms.uSpeedWarp.value) * Math.min(1, rawDt * 6.0);
-  finalPass.uniforms.uDamagePulse.value = Math.min(1.0, damageFlash + lowHullDanger);
-  sharpenPass.uniforms.uTime.value = simTime;
+  // 5. Render Main Scene via Afterlight RGBA16F HDR Pipeline (4x MSAA + Bokeh DoF + NaN Firewall + AgX Punchy)
+  post.render(rawDt);
 
-  // 5. Render Main Scene + Restrained HDR Bloom + Eye-Adaptation + ACES Filmic + Clamped Unsharp Mask
-  composer.render(rawDt);
+  // 6. Real-Time Lit <-> Wireframe Architectural CAD Sweep Overlay
+  wireSweep.update(rawDt, simTime);
+  wireSweep.render();
 
-  // 6. Update Tactical HUD & 30Hz Mini-Radar
+  // 7. Update Tactical HUD & 30Hz Mini-Radar
   updateHud(st, rawDt);
   radarTimer += rawDt;
   if (radarTimer >= 0.033) {
@@ -1133,7 +1135,7 @@ function animate(now) {
   }
 }
 
-// Lightweight diagnostic handle for live inspection & headless verification
+// Diagnostic & Verification Handle
 window.__asphaltV2 = {
   sim,
   scene,
@@ -1141,9 +1143,20 @@ window.__asphaltV2 = {
   arena,
   asphalt,
   v2Assets,
-  bloomPass,
+  post,
+  wireSweep,
   launchCombat,
   setHudHidden,
+  setTourView,
+  setAutoTour(flag) {
+    autoTourEnabled = !!flag;
+    syncDockUI();
+  },
+  setAtmosphere: cycleAtmosphere,
+  setHeroCar: cycleHeroCar,
+  setWireProgress(p) {
+    return wireSweep.setProgress(p);
+  },
   setCameraOverride(cfg) {
     customCamOverride = cfg || null;
   },

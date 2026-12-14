@@ -85,7 +85,13 @@
       padding: 16px 20px 20px;
       transition: opacity 0.28s ease;
     }
-    #hud-root.hud-hidden { opacity: 0; }
+    #hud-root.hud-hidden,
+    body.hud-hidden #hud-root,
+    body.hud-hidden #title-overlay,
+    body.hud-hidden #director-dock {
+      opacity: 0 !important;
+      pointer-events: none !important;
+    }
     #hud-root.hud-hidden * { pointer-events: none !important; }
     #hud-root.attract-mode .hud-bottom,
     #hud-root.attract-mode .compass-cluster {
@@ -466,10 +472,13 @@
       pointer-events: none;
       transition: opacity 0.35s ease, visibility 0.35s ease;
     }
+    /* Restrained Luxury Editorial Overlay + Cinema Director Dock (92%+ Unobstructed Canvas!) */
     #title-overlay {
       align-items: flex-end;
       justify-content: flex-start;
-      padding: 28px 28px 32px 28px;
+      padding: 24px 26px 26px;
+      pointer-events: none;
+      background: linear-gradient(180deg, rgba(11, 7, 9, 0.0) 68%, rgba(11, 7, 9, 0.62) 100%);
     }
     #debrief-overlay {
       align-items: center;
@@ -486,6 +495,23 @@
       pointer-events: none !important;
     }
 
+    #title-overlay .hero-card {
+      pointer-events: none;
+      width: auto;
+      max-width: 420px;
+      padding: 0;
+      border-radius: 0;
+      background: transparent;
+      backdrop-filter: none;
+      -webkit-backdrop-filter: none;
+      border: none;
+      box-shadow: none;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 7px;
+    }
+    #title-overlay .primary-btn { pointer-events: auto; }
     .hero-card {
       pointer-events: auto;
       width: min(440px, 100%);
@@ -509,64 +535,125 @@
 
     .tape-kicker {
       font-family: var(--mono);
-      font-size: 0.66rem;
-      letter-spacing: 0.16em;
+      font-size: 0.62rem;
+      letter-spacing: 0.20em;
       text-transform: uppercase;
       color: var(--amber);
+      text-shadow: 0 2px 10px rgba(0, 0, 0, 0.85);
     }
 
     .hero-title {
       font-family: var(--serif);
-      font-size: clamp(2.3rem, 5.5vw, 3.25rem);
+      font-size: clamp(2.1rem, 4.0vw, 2.95rem);
       font-weight: 600;
       line-height: 0.96;
       letter-spacing: 0.04em;
       color: var(--ink);
+      text-shadow: 0 4px 24px rgba(0, 0, 0, 0.85);
     }
     .hero-title span {
       display: block;
       font-family: var(--mono);
-      font-size: 0.78rem;
+      font-size: 0.68rem;
       font-weight: 500;
-      letter-spacing: 0.28em;
+      letter-spacing: 0.24em;
       color: var(--magma);
-      margin-top: 8px;
+      margin-top: 5px;
     }
 
     .hero-copy {
-      font-size: 0.86rem;
-      line-height: 1.56;
-      color: rgba(242, 224, 212, 0.84);
+      font-size: 0.78rem;
+      line-height: 1.44;
+      color: rgba(242, 224, 212, 0.82);
+      text-shadow: 0 2px 12px rgba(0, 0, 0, 0.9);
     }
 
     .primary-btn {
-      padding: 13px 30px;
-      border-radius: 999px;
-      border: 1px solid rgba(255, 186, 134, 0.65);
-      background: linear-gradient(135deg, #f55918, #bd2610);
-      color: #fff9f5;
+      padding: 9px 20px;
+      border-radius: 6px;
+      border: 1px solid rgba(255, 162, 108, 0.62);
+      background: rgba(24, 12, 10, 0.78);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      color: #ffe8d6;
       font-family: var(--mono);
-      font-size: 0.80rem;
-      font-weight: 700;
+      font-size: 0.70rem;
+      font-weight: 600;
       letter-spacing: 0.14em;
       text-transform: uppercase;
       cursor: pointer;
-      box-shadow: 0 12px 32px rgba(240, 74, 20, 0.44);
-      transition: transform 0.18s ease, box-shadow 0.18s ease;
+      box-shadow: 0 6px 22px rgba(0, 0, 0, 0.45);
+      transition: transform 0.18s ease, background 0.18s ease, border-color 0.18s ease;
     }
     .primary-btn:hover {
-      transform: translateY(-2px);
-      box-shadow: 0 16px 38px rgba(248, 86, 26, 0.6);
+      transform: translateY(-1px);
+      background: rgba(185, 58, 22, 0.85);
+      border-color: rgba(255, 198, 152, 0.9);
     }
 
-    .keys-strip {
+    .keys-strip { display: none; }
+
+    /* Quiet Luxury Editorial Cinema Director Dock */
+    #director-dock {
+      position: fixed;
+      right: 24px;
+      bottom: 24px;
+      z-index: 18;
       display: flex;
-      flex-wrap: wrap;
-      gap: 7px 11px;
+      align-items: center;
+      gap: 6px;
+      padding: 5px;
+      border-radius: 8px;
+      background: rgba(15, 9, 11, 0.66);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 174, 126, 0.22);
+      pointer-events: auto;
+      transition: opacity 0.28s ease;
+    }
+    #hud-root.hud-hidden ~ #director-dock,
+    #hud-root.active-play ~ #director-dock {
+      opacity: 0;
+      pointer-events: none;
+    }
+    .dock-btn {
+      appearance: none;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 200, 165, 0.14);
+      border-radius: 5px;
+      color: rgba(246, 232, 224, 0.88);
       font-family: var(--mono);
-      font-size: 0.63rem;
-      color: var(--muted);
-      letter-spacing: 0.04em;
+      font-size: 0.62rem;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      padding: 6px 10px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      white-space: nowrap;
+      transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+    }
+    .dock-btn:hover {
+      background: rgba(255, 110, 36, 0.18);
+      border-color: rgba(255, 146, 72, 0.55);
+      color: #ffffff;
+    }
+    .dock-btn.is-active {
+      background: rgba(255, 98, 28, 0.26);
+      border-color: rgba(255, 168, 92, 0.82);
+      color: #ffd8a8;
+    }
+    .dock-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: rgba(255, 184, 138, 0.42);
+    }
+    .dock-btn.is-active .dock-dot {
+      background: #ff8e38;
+      box-shadow: 0 0 8px #ff8e38;
     }
     .keys-strip kbd {
       display: inline-block;
@@ -754,9 +841,22 @@
         display: flex;
       }
       #hud-root { padding: max(10px, env(safe-area-inset-top)) 10px max(12px, env(safe-area-inset-bottom)); }
+      #hud-root.attract-mode .hud-top {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 6px;
+        width: 100%;
+      }
+      #hud-root.attract-mode .compass-cluster,
+      #hud-root.attract-mode #btn-cam,
+      #hud-root.attract-mode #btn-audio,
+      #hud-root.attract-mode #btn-restart {
+        display: none;
+      }
       .hud-top { grid-template-columns: 1fr; justify-items: center; gap: 6px; }
-      .top-left, .top-right { justify-content: center; flex-wrap: wrap; gap: 5px; max-width: 100%; }
-      .pill { padding: 5px 9px; font-size: 0.62rem; }
+      .top-left, .top-right { justify-content: center; flex-wrap: nowrap; gap: 5px; max-width: 100%; }
+      .pill { padding: 5px 8px; font-size: 0.58rem; white-space: nowrap; }
       .compass-bar { width: min(300px, calc(100vw - 24px)); }
       .clock-strip { max-width: calc(100vw - 20px); }
       .obj-tag { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -782,8 +882,31 @@
         font-size: 0.60rem;
         padding: 6px 12px;
       }
-      #title-overlay, #debrief-overlay { padding: 14px 12px; }
-      .hero-card, .debrief-card {
+      #title-overlay {
+        padding: 12px 12px max(62px, calc(env(safe-area-inset-bottom) + 56px));
+      }
+      #debrief-overlay { padding: 14px 12px; }
+      #title-overlay .hero-card { max-width: 100%; padding: 0; }
+      #title-overlay .hero-copy { display: none; }
+      #director-dock {
+        left: 10px;
+        right: 10px;
+        bottom: max(10px, env(safe-area-inset-bottom));
+        justify-content: space-between;
+        gap: 4px;
+        padding: 4px;
+      }
+      .dock-btn {
+        flex: 1 1 auto;
+        justify-content: center;
+        font-size: 0.52rem;
+        padding: 6px 4px;
+        letter-spacing: 0.04em;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .debrief-card {
         width: min(366px, calc(100vw - 24px));
         max-height: calc(100dvh - 28px);
         overflow-y: auto;
@@ -828,11 +951,14 @@
       .touch-btn.cryo-btn { width: 54px; }
       #hud-toast { top: 146px; font-size: 0.56rem; }
       #title-overlay {
-        padding: 10px 10px max(14px, env(safe-area-inset-bottom));
-        justify-content: center;
+        padding: 10px 10px max(58px, calc(env(safe-area-inset-bottom) + 52px));
+        align-items: flex-end;
+        justify-content: flex-start;
       }
       #debrief-overlay { padding: 10px; }
-      .hero-card, .debrief-card {
+      #title-overlay .hero-card { padding: 0; gap: 6px; }
+      .dock-btn { font-size: 0.48rem; padding: 5px 3px; }
+      .debrief-card {
         width: calc(100vw - 20px);
         max-height: calc(100dvh - 20px);
         padding: 15px 14px 14px;
@@ -974,22 +1100,31 @@
 
   <button class="pill" id="btn-show-hud" type="button">SHOW HUD [H]</button>
 
-  <!-- Unobstructed Frame-0 Start Overlay -->
+  <!-- Quiet Luxury Editorial Cinema Director Dock -->
+  <div id="director-dock" role="toolbar" aria-label="Cinema Director Controls">
+    <button id="btn-auto-tour" class="dock-btn" type="button" title="Toggle Auto Tour Cinema Director">
+      <span class="dock-dot"></span><span>Auto tour</span>
+    </button>
+    <button id="btn-view-preset" class="dock-btn" type="button" title="Cycle Camera Views">
+      <span id="dock-view-label">HERO 3/4</span>
+    </button>
+    <button id="btn-atmos-preset" class="dock-btn" type="button" title="Cycle Atmosphere Preset">
+      <span id="dock-atmos-label">VOLCANIC DUSK</span>
+    </button>
+    <button id="btn-wire-sweep" class="dock-btn" type="button" title="Live Wireframe Sweep (Shift+W)">
+      <span>WIRE</span>
+    </button>
+  </div>
+
+  <!-- Minimal Floating Editorial Title over Live 6x6 Volcanic Extraction -->
   <div id="title-overlay">
     <div class="hero-card">
-      <span class="tape-kicker">TAPE NO. 15 · BLENDER 4.5 + LIVING TERRAIN</span>
+      <span class="tape-kicker">TAPE NO. 15 · VOLCANIC BASALT &amp; MAGMA</span>
       <h1 class="hero-title">CALDERA 1200<span>6×6 VOLCANIC EXTRACTION</span></h1>
       <p class="hero-copy">
-        Crawl across fracturing 1200°C Voronoi basalt slabs that superheat and sink beneath your tires. Blast pressurized Cryo-Foam to flash-freeze molten lava channels into obsidian bridges for 6 seconds, secure all 3 seismic cores, and climb the northern rim ahead of the pyroclastic surge.
+        Armored 6×6 crawler over 1200°C fracturing Voronoi basalt &amp; obsidian cliffs · Cryo-Foam lava quenching.
       </p>
       <button class="primary-btn" id="btn-launch" type="button">LAUNCH EXTRACTION</button>
-      <div class="keys-strip">
-        <span><kbd>WASD</kbd>Drive</span>
-        <span><kbd>Shift</kbd>Diff-Lock</span>
-        <span><kbd>Space</kbd>/<kbd>LMB</kbd>Cryo-Foam</span>
-        <span><kbd>C</kbd>Cab Cam</span>
-        <span><kbd>H</kbd>HUD</span>
-      </div>
     </div>
   </div>
 

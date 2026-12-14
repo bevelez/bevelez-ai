@@ -94,6 +94,166 @@
       color: rgba(244, 239, 230, 0.54);
     }
     @keyframes pre-spin { to { transform: rotate(360deg); } }
+
+    /* Quiet Luxury Editorial Companion Dock (Auto Tour · Lighting Mood · WIRE · Hide UI) */
+    .cd-dock {
+      position: fixed;
+      top: max(16px, env(safe-area-inset-top));
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 44;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 8px;
+      border-radius: 999px;
+      background: rgba(9, 11, 15, 0.74);
+      border: 1px solid rgba(240, 232, 218, 0.14);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.42);
+      max-width: calc(100vw - 16px);
+      overflow-x: auto;
+      scrollbar-width: none;
+      transition: opacity 0.28s ease, transform 0.28s ease;
+    }
+    .cd-dock::-webkit-scrollbar { display: none; }
+    .cd-dock.cd-hidden {
+      opacity: 0;
+      pointer-events: none;
+      transform: translate(-50%, -10px);
+    }
+    .cd-seg {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      padding: 2px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.045);
+      flex-shrink: 0;
+    }
+    .cd-div {
+      width: 1px;
+      height: 15px;
+      background: rgba(240, 232, 218, 0.14);
+      flex-shrink: 0;
+    }
+    .cd-btn {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: rgba(244, 240, 232, 0.72);
+      font-family: 'Space Grotesk', -apple-system, sans-serif;
+      font-size: 11px;
+      font-weight: 500;
+      letter-spacing: 0.03em;
+      padding: 5px 10px;
+      border-radius: 999px;
+      cursor: pointer;
+      white-space: nowrap;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: background 0.18s ease, color 0.18s ease;
+      flex-shrink: 0;
+    }
+    .cd-btn:hover { color: #fff; background: rgba(255, 255, 255, 0.09); }
+    .cd-btn.active {
+      color: #0e1014;
+      background: rgba(245, 235, 216, 0.94);
+    }
+    .cd-btn.cd-wire.active {
+      color: #0b0e13;
+      background: linear-gradient(135deg, #f08a38, #78c8ff);
+    }
+    .cd-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: #f08a38;
+      opacity: 0.45;
+      transition: opacity 0.2s ease, box-shadow 0.2s ease;
+    }
+    .cd-btn.active .cd-dot {
+      opacity: 1;
+      background: #d96414;
+      box-shadow: 0 0 8px rgba(240, 138, 56, 0.8);
+    }
+    .cd-tour-caption {
+      position: fixed;
+      top: max(58px, calc(env(safe-area-inset-top) + 46px));
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 43;
+      pointer-events: none;
+      font-family: 'JetBrains Mono', ui-monospace, monospace;
+      font-size: 10px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: rgba(248, 238, 222, 0.82);
+      background: rgba(9, 11, 15, 0.60);
+      border: 1px solid rgba(240, 232, 218, 0.12);
+      padding: 4px 12px;
+      border-radius: 999px;
+      backdrop-filter: blur(8px);
+      max-width: calc(100vw - 24px);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      opacity: 0;
+      transition: opacity 0.35s ease;
+    }
+    .cd-tour-caption.visible { opacity: 1; }
+    .cd-restore-hud {
+      position: fixed;
+      top: max(14px, env(safe-area-inset-top));
+      right: max(14px, env(safe-area-inset-right));
+      z-index: 45;
+      appearance: none;
+      border: 1px solid rgba(240, 232, 218, 0.16);
+      background: rgba(9, 11, 15, 0.68);
+      color: rgba(244, 240, 232, 0.82);
+      font-family: 'JetBrains Mono', ui-monospace, monospace;
+      font-size: 10px;
+      letter-spacing: 0.10em;
+      padding: 6px 10px;
+      border-radius: 999px;
+      cursor: pointer;
+      backdrop-filter: blur(10px);
+      display: none;
+    }
+    .cd-restore-hud.visible { display: inline-flex; align-items: center; }
+
+    @media (max-width: 640px) {
+      .cd-dock {
+        top: max(10px, env(safe-area-inset-top));
+        gap: 4px;
+        padding: 4px 6px;
+        max-width: calc(100vw - 14px);
+      }
+      .cd-btn {
+        font-size: 10px;
+        padding: 4px 7px;
+        gap: 4px;
+      }
+      .cd-tour-caption {
+        top: max(48px, calc(env(safe-area-inset-top) + 38px));
+        font-size: 9px;
+        letter-spacing: 0.09em;
+        padding: 3px 10px;
+      }
+    }
+    @media (max-width: 370px) {
+      .cd-dock {
+        gap: 3px;
+        padding: 3px 5px;
+      }
+      .cd-btn {
+        font-size: 9.5px;
+        padding: 4px 6px;
+      }
+      .cd-div { height: 12px; }
+    }
   </style>
 </head>
 <body>

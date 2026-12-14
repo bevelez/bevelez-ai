@@ -7,6 +7,7 @@ import {
   createBroadsidePlumePool,
   createProceduralPbrUniforms,
   enhanceShipMaterial,
+  SKY_PRESETS,
 } from './atmosphere.js';
 
 function clamp(v, min, max) {
@@ -358,36 +359,89 @@ function buildBroadsideFanLinesGeometry(THREE, innerR, outerR, halfAngleRad, dir
 }
 
 /**
- * Builds a sculpted hexagonal-columnar floating basalt sky-rock spire.
+ * Builds a sculpted jagged volcanic sky-spire crag with sharp stepped basalt terraces,
+ * cantilevered rock shelves, asymmetric sheared peak, and faceted cliff relief (ZERO smooth eggs!).
  */
-function buildBasaltSpireGeometry(THREE, radius = 24, bottomY = -30, topY = 32, seed = 1) {
+function buildJaggedVolcanicCragGeometry(THREE, {
+  radius = 24,
+  bottomY = -36,
+  topY = 38,
+  seed = 1,
+  leanX = 0,
+  leanZ = 0,
+  sharpness = 1.0,
+} = {}) {
   const rng = makeRng(seed);
-  const rings = 9;
-  const sides = 10;
+  const rings = 16;
+  const sides = 20;
   const positions = [];
   const indices = [];
 
   const phaseA = rng() * Math.PI * 2;
   const phaseB = rng() * Math.PI * 2;
+  const phaseC = rng() * Math.PI * 2;
+  const ridgeCountA = 3 + Math.floor(rng() * 3); // 3..5 major buttress ridges
+  const ridgeCountB = 6 + Math.floor(rng() * 4); // 6..9 columnar ribs
+
+  // Pre-roll 3 distinct flat terraced shelf heights where mossy cliff ledges form
+  const terrace1 = 0.44 + rng() * 0.08;
+  const terrace2 = 0.68 + rng() * 0.08;
+  const terrace3 = 0.85 + rng() * 0.05;
 
   for (let ir = 0; ir <= rings; ir++) {
     const v = ir / rings;
-    const y = lerp(bottomY, topY, v);
-    // Tapered root below cloud deck, broad crag waist near y=0, stepped spire crown above
+    // Slight step clustering at terrace altitudes for crisp horizontal volcanic cliff shelves
+    let y = lerp(bottomY, topY, v);
+
+    // Sculpted jagged volcanic silhouette: deep tapered cloud-root -> flaring crag shoulder -> stepped basalt terraces -> razor crown
     let profile;
-    if (v < 0.35) {
-      profile = Math.pow(v / 0.35, 0.68) * 0.92;
-    } else if (v < 0.62) {
-      profile = 0.92 + 0.08 * Math.sin(((v - 0.35) / 0.27) * Math.PI);
+    if (v < 0.24) {
+      // Tapered root plunging deep into cloud sea
+      profile = 0.56 + 0.56 * Math.pow(v / 0.24, 0.55);
+    } else if (v < terrace1) {
+      // Overhanging volcanic shoulder & flaring bastion cliff
+      const t = (v - 0.24) / Math.max(0.05, terrace1 - 0.24);
+      profile = 1.12 - 0.14 * t + 0.10 * Math.sin(t * Math.PI);
+    } else if (v < terrace1 + 0.065) {
+      // Crisp stepped terrace shelf 1 (flat horizontal ledge!)
+      const t = (v - terrace1) / 0.065;
+      profile = lerp(0.98, 0.74, t);
+    } else if (v < terrace2) {
+      // Sheer stepped columnar cliff wall
+      const t = (v - (terrace1 + 0.065)) / Math.max(0.05, terrace2 - (terrace1 + 0.065));
+      profile = 0.74 - 0.09 * t + 0.04 * Math.sin(t * Math.PI * 2.0);
+    } else if (v < terrace2 + 0.06) {
+      // Crisp stepped terrace shelf 2
+      const t = (v - terrace2) / 0.06;
+      profile = lerp(0.65, 0.42, t);
+    } else if (v < terrace3) {
+      // Upper jagged volcanic pinnacle buttress
+      const t = (v - (terrace2 + 0.06)) / Math.max(0.05, terrace3 - (terrace2 + 0.06));
+      profile = 0.42 - 0.14 * t;
     } else {
-      const t = (v - 0.62) / 0.38;
-      profile = 0.92 * (1.0 - 0.74 * Math.pow(t, 1.15));
+      // Fractured jagged summit tooth
+      const t = (v - terrace3) / Math.max(0.04, 1.0 - terrace3);
+      profile = lerp(0.28, 0.05, Math.pow(t, 0.85));
     }
+
+    // Asymmetric cantilevered cliff lean
+    const leanFactor = Math.pow(Math.max(0, v - 0.22) / 0.78, 1.35);
+    const ox = leanX * leanFactor;
+    const oz = leanZ * leanFactor;
+
     for (let is = 0; is < sides; is++) {
       const ang = (is / sides) * Math.PI * 2;
-      const facet = 0.84 + 0.16 * Math.cos(ang * 3 + phaseA) + 0.09 * Math.sin(ang * 5 - v * 4 + phaseB);
-      const r = Math.max(0.5, radius * profile * facet);
-      positions.push(Math.cos(ang) * r, y, Math.sin(ang) * r);
+      // Sharp angular triangular-wave crag buttresses & columnar flutes (never smooth sine eggs!)
+      const triA = Math.abs(((ang * ridgeCountA / Math.PI + phaseA) % 2 + 2) % 2 - 1.0) * 2.0 - 1.0;
+      const triB = Math.abs(((ang * ridgeCountB / Math.PI + phaseB) % 2 + 2) % 2 - 1.0) * 2.0 - 1.0;
+      const shear = Math.sin(ang * 2.0 + v * 5.2 + phaseC) * 0.13;
+      const ledgeJut = (Math.abs(v - terrace1) < 0.05 || Math.abs(v - terrace2) < 0.05) ? 0.09 : 0.0;
+      const facet = 0.84 + (0.24 * triA + 0.11 * triB + shear + ledgeJut) * sharpness;
+
+      // Craggy vertical height jitter along ridges so strata feel fractured
+      const yJit = (ir > 0 && ir < rings) ? (triA * 0.85 + triB * 0.45) * (1.0 - Math.abs(v - 0.5) * 0.8) : 0;
+      const r = Math.max(0.45, radius * profile * facet);
+      positions.push(ox + Math.cos(ang) * r, y + yJit, oz + Math.sin(ang) * r);
     }
   }
 
@@ -402,11 +456,11 @@ function buildBasaltSpireGeometry(THREE, radius = 24, bottomY = -30, topY = 32, 
     }
   }
 
-  // Bottom & top caps
+  // Bottom & fractured summit crown caps
   const botCenter = positions.length / 3;
-  positions.push(0, bottomY - 2, 0);
+  positions.push(0, bottomY - 4, 0);
   const topCenter = positions.length / 3;
-  positions.push(0, topY + 0.4, 0);
+  positions.push(leanX, topY + 2.4, leanZ);
 
   for (let is = 0; is < sides; is++) {
     const nextS = (is + 1) % sides;
@@ -414,7 +468,51 @@ function buildBasaltSpireGeometry(THREE, radius = 24, bottomY = -30, topY = 32, 
     indices.push(topCenter, rings * sides + is, rings * sides + nextS);
   }
 
-  return makeBufferGeom(THREE, positions, indices);
+  const indexedGeom = makeBufferGeom(THREE, positions, indices);
+  // Convert to non-indexed crisp faceted volcanic cliff geometry so every rock face catches razor-sharp golden sunlight!
+  if (typeof indexedGeom.toNonIndexed === 'function') {
+    const faceted = indexedGeom.toNonIndexed();
+    faceted.computeVertexNormals();
+    indexedGeom.dispose?.();
+    return faceted;
+  }
+  return indexedGeom;
+}
+
+/**
+ * Builds an angular fractured volcanic rock shard for hovering sky-fragments around spires.
+ */
+function buildFloatingRockShardGeometry(THREE, radius = 2.6, seed = 1) {
+  const rng = makeRng(seed);
+  const base = typeof THREE.IcosahedronGeometry === 'function'
+    ? new THREE.IcosahedronGeometry(radius, 1)
+    : new THREE.SphereGeometry(radius, 7, 5);
+  const geom = typeof base.toNonIndexed === 'function' ? base.toNonIndexed() : base;
+  if (geom !== base) base.dispose?.();
+
+  const pos = geom.attributes?.position;
+  if (pos && pos.array) {
+    const arr = pos.array;
+    const stretchY = 0.65 + rng() * 0.95;
+    const stretchX = 0.78 + rng() * 0.55;
+    const pA = rng() * 6.28;
+    const pB = rng() * 6.28;
+    for (let i = 0; i < arr.length; i += 3) {
+      const x = arr[i];
+      const y = arr[i + 1];
+      const z = arr[i + 2];
+      const ang = Math.atan2(z, x);
+      const disp = 0.72 + 0.34 * Math.sin(ang * 3.0 + pA) * Math.cos(y * 0.9 + pB) + 0.16 * Math.cos((x - z) * 0.8 + pA);
+      // Slightly flatten top shelf & taper bottom keel like miniature floating island rock
+      const yMod = y > 0 ? y * 0.68 : y * 1.28;
+      arr[i] = x * stretchX * disp;
+      arr[i + 1] = yMod * stretchY;
+      arr[i + 2] = z * disp;
+    }
+    pos.needsUpdate = true;
+    geom.computeVertexNormals();
+  }
+  return geom;
 }
 
 /**
@@ -621,14 +719,28 @@ export function createBroadsideWorld({ THREE, scene, renderer = null, GLTFLoader
       opacity: 0.75,
     }),
     basalt: new THREE.MeshStandardMaterial({
-      color: 0x343f52,
+      color: 0x4b464c,
       roughness: 0.78,
-      metalness: 0.16,
+      metalness: 0.10,
+      flatShading: true,
     }),
     basaltCap: new THREE.MeshStandardMaterial({
-      color: 0x4b5b73,
-      roughness: 0.72,
-      metalness: 0.18,
+      color: 0x5c5354,
+      roughness: 0.74,
+      metalness: 0.12,
+      flatShading: true,
+    }),
+    mossCrown: new THREE.MeshStandardMaterial({
+      color: 0x3b5832,
+      roughness: 0.90,
+      metalness: 0.02,
+      flatShading: true,
+    }),
+    cliffPine: new THREE.MeshStandardMaterial({
+      color: 0x263f28,
+      roughness: 0.88,
+      metalness: 0.02,
+      flatShading: true,
     }),
   };
 
@@ -726,15 +838,16 @@ export function createBroadsideWorld({ THREE, scene, renderer = null, GLTFLoader
 
   // Lighting rig: warm golden sunset-brass key (1024² player-tracking shadow map)
   // + deep storm-slate rim + dynamic lightning flash + transient broadside muzzle light
-  const hemiLight = new THREE.HemisphereLight(0xffe1b8, 0x16243a, 1.05);
+  const initSkyPreset = SKY_PRESETS.golden;
+  const hemiLight = new THREE.HemisphereLight(initSkyPreset.hemiSkyHex, initSkyPreset.hemiGroundHex, initSkyPreset.hemiIntensity);
   hemiLight.position.set(0, 120, 0);
   group.add(hemiLight);
 
-  const sunLight = new THREE.DirectionalLight(0xffb96c, 2.65);
+  const sunLight = new THREE.DirectionalLight(initSkyPreset.sunLightHex, initSkyPreset.sunLightIntensity);
   sunLight.position.set(-100, 46, -120);
   sunLight.castShadow = true;
   if (sunLight.shadow) {
-    sunLight.shadow.mapSize?.set?.(1024, 1024);
+    sunLight.shadow.mapSize?.set?.(2048, 2048);
     if (sunLight.shadow.camera) {
       sunLight.shadow.camera.left = -46;
       sunLight.shadow.camera.right = 46;
@@ -743,15 +856,15 @@ export function createBroadsideWorld({ THREE, scene, renderer = null, GLTFLoader
       sunLight.shadow.camera.near = 18;
       sunLight.shadow.camera.far = 230;
     }
-    sunLight.shadow.bias = -0.0005;
-    sunLight.shadow.normalBias = 0.04;
+    sunLight.shadow.bias = -0.00025;
+    sunLight.shadow.normalBias = 0.06;
   }
   group.add(sunLight);
   if (sunLight.target) {
     group.add(sunLight.target);
   }
 
-  const stormRimLight = new THREE.DirectionalLight(0x5288ff, 1.1);
+  const stormRimLight = new THREE.DirectionalLight(initSkyPreset.rimLightHex, initSkyPreset.rimLightIntensity);
   stormRimLight.position.set(210, 75, 190);
   group.add(stormRimLight);
 
@@ -760,12 +873,12 @@ export function createBroadsideWorld({ THREE, scene, renderer = null, GLTFLoader
   group.add(lightningLight);
 
   // Transient dynamic point light for incandescent broadside cannon flashes illuminating deck & sails
-  const muzzleFlashLight = new THREE.PointLight(0xffa940, 0.0, 48, 1.5);
+  const muzzleFlashLight = new THREE.PointLight(0xffa940, 0.0, 58, 1.35);
   muzzleFlashLight.position.set(0, 4, 110);
   group.add(muzzleFlashLight);
 
   // Zero-Blender Hyper-Real Volumetric Cloud-Sea, Analytical Nishita Storm Sky,
-  // Branching HDR Lightning Bolts, Storm Rain Curtain & Dynamic PMREM IBL
+  // Towering 3D Thunderhead Anvils, Diagonal Sun Shafts, Lightning & Dynamic PMREM IBL
   const atmosphere = createStormAtmosphere({
     THREE,
     scene,
@@ -774,29 +887,71 @@ export function createBroadsideWorld({ THREE, scene, renderer = null, GLTFLoader
     loadTextureQueued,
   });
 
-  // Wind-Streamline Ribbons aligned dynamically to wind.angle & wind.knots
+  // Delicate Tapered Wispy Wind-Current Filaments (replaces ugly solid blue bars!)
   const windFieldGroup = new THREE.Group();
   windFieldGroup.name = 'WindStreamlines';
+  windFieldGroup.userData.skipWireframe = true;
   envGroup.add(windFieldGroup);
 
-  const windRibbonMat = new THREE.MeshBasicMaterial({
-    color: 0xaad4ff,
-    transparent: true,
-    opacity: 0.24,
-    side: THREE.DoubleSide,
-    depthWrite: false,
-  });
+  const windRibbonUniforms = {
+    uColor: { value: new THREE.Color(0xffe7c2) },
+    uOpacity: { value: 0.14 },
+  };
+  const windRibbonMat = typeof THREE.ShaderMaterial === 'function'
+    ? new THREE.ShaderMaterial({
+      uniforms: windRibbonUniforms,
+      vertexShader: /* glsl */ `
+        varying vec2 vUv;
+        varying float vDist;
+        void main() {
+          vUv = uv;
+          vec4 mv = modelViewMatrix * vec4(position, 1.0);
+          vDist = -mv.z;
+          gl_Position = projectionMatrix * mv;
+        }
+      `,
+      fragmentShader: /* glsl */ `
+        precision highp float;
+        uniform vec3 uColor;
+        uniform float uOpacity;
+        varying vec2 vUv;
+        varying float vDist;
+        void main() {
+          float along = sin(vUv.y * 3.14159265);
+          float across = 1.0 - abs(vUv.x * 2.0 - 1.0);
+          float soft = pow(max(0.0, along), 1.6) * pow(max(0.0, across), 2.2);
+          float distFade = smoothstep(26.0, 62.0, vDist) * (1.0 - smoothstep(210.0, 340.0, vDist));
+          float a = soft * distFade * uOpacity;
+          if (a < 0.004) discard;
+          gl_FragColor = vec4(uColor, a);
+        }
+      `,
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      side: THREE.DoubleSide,
+      fog: false,
+    })
+    : new THREE.MeshBasicMaterial({
+      color: 0xffe7c2,
+      transparent: true,
+      opacity: 0.12,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+
   const windRibbons = [];
   {
     const rng = makeRng(8802);
-    const ribbonGeom = new THREE.PlaneGeometry(0.42, 22, 1, 1);
-    for (let i = 0; i < 30; i++) {
+    const ribbonGeom = new THREE.PlaneGeometry(0.32, 26, 1, 1);
+    for (let i = 0; i < 24; i++) {
       const mesh = new THREE.Mesh(ribbonGeom, windRibbonMat);
       mesh.rotation.x = -Math.PI * 0.5;
+      mesh.userData.skipWireframe = true;
       mesh.raycast = () => {};
-      const rx = (rng() - 0.5) * 560;
-      const rz = (rng() - 0.5) * 560;
-      const ry = -9 + rng() * 24;
+      const rx = (rng() - 0.5) * 480;
+      const rz = (rng() - 0.5) * 480;
+      const ry = -7 + rng() * 24;
       mesh.position.set(rx, ry, rz);
       windFieldGroup.add(mesh);
       windRibbons.push({
@@ -808,6 +963,78 @@ export function createBroadsideWorld({ THREE, scene, renderer = null, GLTFLoader
         phase: rng() * Math.PI * 2,
       });
     }
+  }
+
+  // Sunlit Floating Atmospheric Golden Dust & Aether Motes catching crepuscular rays
+  const moteUniforms = {
+    uTime: { value: 0 },
+    uCenter: { value: new THREE.Vector3(0, 4, 110) },
+    uColorA: { value: new THREE.Color(0xffdfa0) },
+    uColorB: { value: new THREE.Color(0x64f0c4) },
+  };
+  let motePoints = null;
+  if (typeof THREE.Points === 'function' && typeof THREE.ShaderMaterial === 'function') {
+    const moteCount = 260;
+    const mPos = new Float32Array(moteCount * 3);
+    const mSeed = new Float32Array(moteCount);
+    const rngM = makeRng(188931);
+    for (let i = 0; i < moteCount; i++) {
+      mPos[i * 3] = (rngM() - 0.5) * 140;
+      mPos[i * 3 + 1] = -8 + rngM() * 34;
+      mPos[i * 3 + 2] = (rngM() - 0.5) * 140;
+      mSeed[i] = rngM();
+    }
+    const mGeo = new THREE.BufferGeometry();
+    mGeo.setAttribute('position', new THREE.BufferAttribute(mPos, 3));
+    mGeo.setAttribute('aSeed', new THREE.BufferAttribute(mSeed, 1));
+    const mMat = new THREE.ShaderMaterial({
+      uniforms: moteUniforms,
+      vertexShader: /* glsl */ `
+        attribute float aSeed;
+        uniform float uTime;
+        uniform vec3 uCenter;
+        varying float vAlpha;
+        varying float vSeed;
+        void main() {
+          vSeed = aSeed;
+          vec3 p = position;
+          p.x = mod(p.x + uTime * (1.2 + aSeed * 1.4) + 70.0, 140.0) - 70.0;
+          p.z = mod(p.z + uTime * (0.9 + aSeed * 1.1) + 70.0, 140.0) - 70.0;
+          p.y += sin(uTime * (0.8 + aSeed) + aSeed * 12.0) * 1.4;
+          vec3 wp = uCenter + p;
+          vec4 mv = viewMatrix * vec4(wp, 1.0);
+          float d = max(2.0, -mv.z);
+          gl_PointSize = clamp((135.0 + aSeed * 95.0) / d, 1.5, 7.0);
+          float twinkle = 0.55 + 0.45 * sin(uTime * 2.4 + aSeed * 19.0);
+          vAlpha = smoothstep(6.0, 18.0, d) * (1.0 - smoothstep(55.0, 92.0, d)) * twinkle * 0.62;
+          gl_Position = projectionMatrix * mv;
+        }
+      `,
+      fragmentShader: /* glsl */ `
+        precision highp float;
+        uniform vec3 uColorA;
+        uniform vec3 uColorB;
+        varying float vAlpha;
+        varying float vSeed;
+        void main() {
+          vec2 c = gl_PointCoord * 2.0 - 1.0;
+          float r2 = dot(c, c);
+          if (r2 > 1.0) discard;
+          float glow = pow(1.0 - r2, 2.2);
+          vec3 col = mix(uColorA, uColorB, step(0.84, vSeed));
+          gl_FragColor = vec4(col * 1.35, glow * vAlpha);
+        }
+      `,
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      fog: false,
+    });
+    motePoints = new THREE.Points(mGeo, mMat);
+    motePoints.frustumCulled = false;
+    motePoints.userData.skipWireframe = true;
+    motePoints.raycast = () => {};
+    envGroup.add(motePoints);
   }
 
   // Isometric CAD Technical Drafting Grid & Range Compass Plate (visible in 'cad' mode)
@@ -877,17 +1104,139 @@ export function createBroadsideWorld({ THREE, scene, renderer = null, GLTFLoader
   }
 
   // ==========================================================================
-  // 2. SKY-ARCHIPELAGO BASALT SPIRES & AETHER-BEACON ROCKS (setObstacles)
+  // 2. SCULPTED JAGGED VOLCANIC SKY-SPIRE CRAGS, MOSSY LEDGES & FLOATING SHARDS
   // ==========================================================================
   const obstaclesGroup = new THREE.Group();
   obstaclesGroup.name = 'SkyArchipelagoObstacles';
   group.add(obstaclesGroup);
 
   const beaconRotors = [];
+  const floatingRockShards = [];
+  const rockGlbGroups = [];
+  let basaltCragTemplate = null;
+  let mossyBoulderTemplate = null;
+  let coastalCypressTemplate = null;
   let lastObstacleSignature = '';
+  let cachedObstacleList = [];
+
+  function enhanceV3OrganicGlb(rootObj, { envIntensity = 1.15, roughnessOffset = 0.0, emissiveBoost = 1.0 } = {}) {
+    rootObj.traverse((child) => {
+      if (!child.isMesh) return;
+      child.castShadow = true;
+      child.receiveShadow = true;
+      child.raycast = () => {};
+      const hasVCol = Boolean(child.geometry?.attributes?.color);
+      const upgradeMat = (srcMat) => {
+        if (!srcMat) return srcMat;
+        const m = srcMat.clone();
+        if (hasVCol && 'vertexColors' in m) m.vertexColors = true;
+        if ('envMapIntensity' in m) m.envMapIntensity = envIntensity;
+        if (typeof m.roughness === 'number' && roughnessOffset !== 0) {
+          m.roughness = clamp(m.roughness + roughnessOffset, 0.08, 0.98);
+        }
+        if (typeof m.emissiveIntensity === 'number' && m.emissiveIntensity > 0.01) {
+          m.emissiveIntensity *= emissiveBoost;
+        }
+        m.needsUpdate = true;
+        return m;
+      };
+      if (Array.isArray(child.material)) {
+        child.material = child.material.map(upgradeMat);
+      } else {
+        child.material = upgradeMat(child.material);
+      }
+    });
+  }
+
+  function hydrateSkySpireGlbs() {
+    if (!basaltCragTemplate || obstaclesGroup.children.length === 0) return;
+    // Remove any previously hydrated GLB crag groups
+    for (let i = 0; i < rockGlbGroups.length; i++) {
+      const g = rockGlbGroups[i];
+      g.parent?.remove?.(g);
+    }
+    rockGlbGroups.length = 0;
+    floatingRockShards.length = 0;
+
+    const list = cachedObstacleList.length > 0 ? cachedObstacleList : DEFAULT_OBSTACLES;
+    for (let idx = 0; idx < obstaclesGroup.children.length; idx++) {
+      const rockRoot = obstaclesGroup.children[idx];
+      const obs = list[idx] || DEFAULT_OBSTACLES[idx % DEFAULT_OBSTACLES.length];
+      const radius = Math.max(8, finiteOr(obs?.radius, 24));
+      const height = Math.max(18, finiteOr(obs?.height, 36));
+      const rng = makeRng(6100 + idx * 317);
+
+      const glbWrap = new THREE.Group();
+      glbWrap.name = `BlenderSkySpire_${idx}`;
+      glbWrap.visible = viewMode === '3d';
+
+      // 1) Central monumental Blender 4.5 columnar volcanic basalt sea-stack plunging 48m deep BELOW the cloud sea!
+      // Extending continuously from y = -48m up to y = height eliminates ANY flat bottom cut-off edge from any angle!
+      const baseAnchorY = -48;
+      const totalSpanH = height - baseAnchorY;
+      const sxMain = (radius * 2.15) / 6.43;
+      const syMain = totalSpanH / 7.555;
+      const szMain = (radius * 2.10) / 5.994;
+      const mainCrag = basaltCragTemplate.clone(true);
+      mainCrag.scale.set(sxMain, syMain, szMain);
+      mainCrag.position.set(0, baseAnchorY, 0);
+      mainCrag.rotation.y = rng() * Math.PI * 2;
+      enhanceV3OrganicGlb(mainCrag, { envIntensity: 1.15, roughnessOffset: -0.02, emissiveBoost: 0.65 });
+      glbWrap.add(mainCrag);
+
+      // 2) Two dramatic asymmetric cantilevered flank basalt sea-stack buttresses (also plunging deep into the cloud sea!)
+      for (let s = 0; s < 2; s++) {
+        const ang = idx * 1.9 + (s === 0 ? 0.65 : -1.85) + (rng() - 0.5) * 0.4;
+        const dist = radius * (0.58 + s * 0.14);
+        const spur = basaltCragTemplate.clone(true);
+        const sMul = s === 0 ? 0.70 : 0.54;
+        const spurTopH = height * (s === 0 ? 0.64 : 0.46);
+        const spurSy = (spurTopH - baseAnchorY) / 7.555;
+        spur.scale.set(sxMain * sMul, spurSy, szMain * sMul);
+        spur.position.set(Math.cos(ang) * dist, baseAnchorY, Math.sin(ang) * dist);
+        spur.rotation.set((rng() - 0.5) * 0.08, rng() * Math.PI * 2, (rng() - 0.5) * 0.09);
+        enhanceV3OrganicGlb(spur, { envIntensity: 1.08, roughnessOffset: 0.0, emissiveBoost: 0.50 });
+        glbWrap.add(spur);
+      }
+
+      // 3) Sculpted velvet mossy granite crown ledges seated SNUGLY inside upper volcanic shoulders (zero overhanging float!)
+      if (mossyBoulderTemplate) {
+        for (let m = 0; m < 3; m++) {
+          const mAng = (m / 3) * Math.PI * 2 + idx * 0.85;
+          const mFrac = 0.36 + m * 0.16;
+          const mY = lerp(0, height * 0.76, mFrac);
+          const mDist = radius * (0.34 - m * 0.08);
+          const boulder = mossyBoulderTemplate.clone(true);
+          const bScale = (radius * (0.28 - m * 0.04)) / 1.24;
+          boulder.scale.set(bScale * 1.2, bScale * 0.85, bScale * 1.1);
+          boulder.position.set(Math.cos(mAng) * mDist, mY, Math.sin(mAng) * mDist);
+          boulder.rotation.y = rng() * Math.PI * 2;
+          enhanceV3OrganicGlb(boulder, { envIntensity: 0.95 });
+          glbWrap.add(boulder);
+
+          // 4) Wind-sculpted gnarled coastal cypress rooted cleanly atop mossy crown ledges
+          if (coastalCypressTemplate && m < 2) {
+            const tree = coastalCypressTemplate.clone(true);
+            const tScale = 0.58 + rng() * 0.32;
+            tree.scale.setScalar(tScale);
+            tree.position.set(Math.cos(mAng) * mDist, mY + bScale * 0.42, Math.sin(mAng) * mDist);
+            tree.rotation.set((rng() - 0.5) * 0.10, rng() * Math.PI * 2, (rng() - 0.5) * 0.12);
+            enhanceV3OrganicGlb(tree, { envIntensity: 0.90 });
+            glbWrap.add(tree);
+          }
+        }
+      }
+      // Clean monolithic obsidian sea-stack silhouettes — zero detached floating rock pebbles!
+
+      rockRoot.add(glbWrap);
+      rockGlbGroups.push(glbWrap);
+    }
+    applySceneAtmosphere();
+  }
 
   function setObstacles(obstacles) {
     const list = Array.isArray(obstacles) && obstacles.length > 0 ? obstacles : DEFAULT_OBSTACLES;
+    cachedObstacleList = list;
     const sig = list
       .map((o, idx) => `${o?.id ?? idx}:${Math.round(finiteOr(o?.x, 0))}:${Math.round(finiteOr(o?.z, 0))}:${Math.round(finiteOr(o?.radius, 22))}`)
       .join('|');
@@ -900,69 +1249,144 @@ export function createBroadsideWorld({ THREE, scene, renderer = null, GLTFLoader
       obstaclesGroup.remove(obstaclesGroup.children[0]);
     }
     rockDualRecords.length = 0;
+    rockGlbGroups.length = 0;
     beaconRotors.length = 0;
+    floatingRockShards.length = 0;
+
+    const addRockMesh = (parent, geom, mat3d, edgeThresh = 22, isBeacon = false) => {
+      const m = new THREE.Mesh(geom, viewMode === 'cad' ? cadRockFillMat : mat3d);
+      m.castShadow = true;
+      m.receiveShadow = true;
+      const edges = createEdgeOverlay(THREE, geom, cadRockEdgeMat, edgeThresh);
+      edges.visible = viewMode === 'cad';
+      m.add(edges);
+      parent.add(m);
+      rockDualRecords.push({ mesh: m, mat3d, edges, isBeacon });
+      return m;
+    };
 
     list.forEach((obs, idx) => {
       const ox = finiteOr(obs?.x, 0);
       const oz = finiteOr(obs?.z, 0);
-      const radius = Math.max(6, finiteOr(obs?.radius, 24));
-      const height = Math.max(12, finiteOr(obs?.height, 32));
+      const radius = Math.max(8, finiteOr(obs?.radius, 24));
+      const height = Math.max(18, finiteOr(obs?.height, 36));
+      const rng = makeRng(6100 + idx * 317);
 
       const rockRoot = new THREE.Group();
-      rockRoot.name = obs?.id ? `SkyRock_${obs.id}` : `SkyRock_${idx}`;
+      rockRoot.name = obs?.id ? `SkySpireCrag_${obs.id}` : `SkySpireCrag_${idx}`;
       rockRoot.position.set(ox, 0, oz);
 
-      const spireGeom = buildBasaltSpireGeometry(THREE, radius, -30, height, 4100 + idx * 97);
-      const spireMesh = new THREE.Mesh(spireGeom, viewMode === 'cad' ? cadRockFillMat : mats3d.basalt);
-      spireMesh.castShadow = true;
-      spireMesh.receiveShadow = true;
-      const spireEdges = createEdgeOverlay(THREE, spireGeom, cadRockEdgeMat, 18);
-      spireEdges.visible = viewMode === 'cad';
-      spireMesh.add(spireEdges);
-      rockRoot.add(spireMesh);
-      rockDualRecords.push({ mesh: spireMesh, mat3d: mats3d.basalt, edges: spireEdges });
+      // Procedural CAD wireframe & fallback crag (hidden automatically in 3D once Blender basalt_crag_v3 hydrates!)
+      const leanAng = rng() * Math.PI * 2;
+      const leanMag = radius * (0.14 + rng() * 0.12);
+      const leanX = Math.cos(leanAng) * leanMag;
+      const leanZ = Math.sin(leanAng) * leanMag;
+      const mainGeom = buildJaggedVolcanicCragGeometry(THREE, {
+        radius: radius * 0.94,
+        bottomY: -36,
+        topY: height,
+        seed: 4100 + idx * 97,
+        leanX,
+        leanZ,
+        sharpness: 1.12,
+      });
+      addRockMesh(rockRoot, mainGeom, mats3d.basalt, 20, false);
 
-      // Flanking shoulder crag
-      const cragGeom = buildBasaltSpireGeometry(THREE, radius * 0.56, -24, height * 0.52, 7200 + idx * 53);
-      const cragMesh = new THREE.Mesh(cragGeom, viewMode === 'cad' ? cadRockFillMat : mats3d.basaltCap);
-      cragMesh.castShadow = true;
-      cragMesh.receiveShadow = true;
-      const cragAng = idx * 2.15;
-      cragMesh.position.set(Math.cos(cragAng) * radius * 0.52, -2, Math.sin(cragAng) * radius * 0.52);
-      const cragEdges = createEdgeOverlay(THREE, cragGeom, cadRockEdgeMat, 18);
-      cragEdges.visible = viewMode === 'cad';
-      cragMesh.add(cragEdges);
-      rockRoot.add(cragMesh);
-      rockDualRecords.push({ mesh: cragMesh, mat3d: mats3d.basaltCap, edges: cragEdges });
+      // Ornate Admiralty Octagonal Lighthouse Cupola atop volcanic summit (embedded cleanly into basalt peak!)
+      const beaconX = 0;
+      const beaconZ = 0;
+      const beaconY = height - 1.4;
+      const plinthGeom = new THREE.CylinderGeometry(1.65, 2.35, 3.6, 8);
+      const plinthMesh = addRockMesh(rockRoot, plinthGeom, mats3d.basalt, 20, true);
+      plinthMesh.position.set(beaconX, beaconY + 1.4, beaconZ);
 
-      // Embedded emerald aether crystal shard + summit Admiralty Aether-Beacon Lantern
-      const beaconY = height + 0.4;
-      const towerGeom = new THREE.CylinderGeometry(0.65, 1.35, 4.6, 6);
-      const towerMesh = new THREE.Mesh(towerGeom, viewMode === 'cad' ? cadRockFillMat : worldMats3d.iron);
-      towerMesh.position.set(0, beaconY + 2.1, 0);
-      const towerEdges = createEdgeOverlay(THREE, towerGeom, cadRockEdgeMat, 20);
-      towerEdges.visible = viewMode === 'cad';
-      towerMesh.add(towerEdges);
-      rockRoot.add(towerMesh);
-      rockDualRecords.push({ mesh: towerMesh, mat3d: worldMats3d.iron, edges: towerEdges });
+      const towerGeom = new THREE.CylinderGeometry(1.18, 1.56, 4.8, 8);
+      const towerMesh = addRockMesh(rockRoot, towerGeom, worldMats3d.iron, 20, true);
+      towerMesh.position.set(beaconX, beaconY + 5.2, beaconZ);
 
-      const crystalGeom = typeof THREE.OctahedronGeometry === 'function'
-        ? new THREE.OctahedronGeometry(1.35, 0)
-        : new THREE.SphereGeometry(1.2, 6, 6);
-      const crystalMesh = new THREE.Mesh(crystalGeom, mats3d.aetherCore);
-      crystalMesh.position.set(0, beaconY + 5.4, 0);
+      const galleryGeom = new THREE.CylinderGeometry(1.78, 1.52, 0.58, 8);
+      const galleryMesh = addRockMesh(rockRoot, galleryGeom, worldMats3d.brass, 22, true);
+      galleryMesh.position.set(beaconX, beaconY + 7.65, beaconZ);
+
+      const crystalGeom = new THREE.CylinderGeometry(0.92, 0.92, 1.85, 10);
+      const crystalMesh = new THREE.Mesh(crystalGeom, idx % 2 === 0 ? mats3d.lanternWarm : mats3d.aetherCore);
+      crystalMesh.position.set(beaconX, beaconY + 8.85, beaconZ);
       rockRoot.add(crystalMesh);
 
-      const cageRingGeom = new THREE.TorusGeometry(2.0, 0.14, 6, 16);
-      const cageRing = new THREE.Mesh(cageRingGeom, worldMats3d.brass);
-      cageRing.position.set(0, beaconY + 5.4, 0);
-      rockRoot.add(cageRing);
-      beaconRotors.push({ crystal: crystalMesh, cage: cageRing, phase: idx * 1.3 });
+      const domeCapGeom = new THREE.ConeGeometry(1.42, 1.65, 8);
+      const domeCap = addRockMesh(rockRoot, domeCapGeom, worldMats3d.brass, 22, true);
+      domeCap.position.set(beaconX, beaconY + 10.55, beaconZ);
 
+      const cageRingGeom = new THREE.TorusGeometry(2.15, 0.12, 8, 22);
+      const cageRing = new THREE.Mesh(cageRingGeom, worldMats3d.brassBright);
+      cageRing.position.set(beaconX, beaconY + 8.9, beaconZ);
+      rockRoot.add(cageRing);
+
+      const innerRingGeom = new THREE.TorusGeometry(1.58, 0.08, 6, 18);
+      const innerRing = new THREE.Mesh(innerRingGeom, worldMats3d.brass);
+      innerRing.position.set(beaconX, beaconY + 8.9, beaconZ);
+      rockRoot.add(innerRing);
+
+      // Soft rotating volumetric lighthouse beacon beams
+      const beamPivot = new THREE.Group();
+      beamPivot.position.set(beaconX, beaconY + 8.85, beaconZ);
+      if (typeof THREE.ShaderMaterial === 'function') {
+        const beamMat = new THREE.ShaderMaterial({
+          uniforms: {
+            uColor: { value: new THREE.Color(idx % 2 === 0 ? 0xffcf78 : 0x56f0c2) },
+          },
+          vertexShader: /* glsl */ `
+            varying vec2 vUv;
+            varying vec3 vNorm;
+            varying vec3 vView;
+            void main() {
+              vUv = uv;
+              vec4 wp = modelMatrix * vec4(position, 1.0);
+              vNorm = normalize(mat3(modelMatrix) * normal);
+              vView = normalize(cameraPosition - wp.xyz);
+              gl_Position = projectionMatrix * viewMatrix * wp;
+            }
+          `,
+          fragmentShader: /* glsl */ `
+            precision highp float;
+            uniform vec3 uColor;
+            varying vec2 vUv;
+            varying vec3 vNorm;
+            varying vec3 vView;
+            void main() {
+              float edge = pow(abs(dot(normalize(vNorm), normalize(vView))), 1.45);
+              float along = smoothstep(0.0, 0.18, vUv.y) * pow(1.0 - vUv.y, 1.85);
+              float a = edge * along * 0.24;
+              if (a < 0.004) discard;
+              gl_FragColor = vec4(uColor * 1.4, a);
+            }
+          `,
+          transparent: true,
+          depthWrite: false,
+          blending: THREE.AdditiveBlending,
+          side: THREE.DoubleSide,
+          fog: false,
+        });
+        const beamConeG = new THREE.ConeGeometry(7.2, 46, 14, 1, true);
+        beamConeG.translate(0, -23, 0);
+        for (const dirSign of [-1, 1]) {
+          const bm = new THREE.Mesh(beamConeG, beamMat);
+          bm.rotation.z = dirSign * (Math.PI * 0.5 - 0.14);
+          bm.userData.skipWireframe = true;
+          bm.raycast = () => {};
+          beamPivot.add(bm);
+        }
+      }
+      rockRoot.add(beamPivot);
+
+      beaconRotors.push({ crystal: crystalMesh, cage: cageRing, inner: innerRing, beamPivot, phase: idx * 1.3 });
       obstaclesGroup.add(rockRoot);
     });
 
     atmosphere.setRockMistCollars?.(list);
+    if (basaltCragTemplate) {
+      hydrateSkySpireGlbs();
+    }
   }
 
   // Seed default sky-archipelago rocks immediately
@@ -1112,6 +1536,7 @@ export function createBroadsideWorld({ THREE, scene, renderer = null, GLTFLoader
     proxy.position.set(x, y, z);
     proxy.userData.subsystemId = subsystemId;
     proxy.userData.isHitProxy = true;
+    proxy.userData.skipWireframe = true; // Never show invisible raycast bounding boxes in WIRE sweep!
     parent.add(proxy);
     return proxy;
   }
@@ -1281,38 +1706,57 @@ export function createBroadsideWorld({ THREE, scene, renderer = null, GLTFLoader
     addPickProxy('gunDeck', gg, 3.55, 0.95, 3.2, 1.8, 1.5, 3.0);
   }
 
-  // Broadside Aiming Fan Arc Decals (Port & Starboard ±28° cones out to 210m range)
-  // Attached to playerShipGroup (yaw-aligned, level with sea plane, non-raycastable)
+  // Sleek Radial-Fading Brass Gunnery Arc Decals (Hidden in Auto tour/Showcase; clean & subtle in active combat!)
   const aimArcGroup = new THREE.Group();
   aimArcGroup.name = 'BroadsideAimingArcs';
   aimArcGroup.position.set(0, -1.2, 0);
+  aimArcGroup.userData.skipWireframe = true;
   playerShipGroup.add(aimArcGroup);
 
   const halfConeRad = (28 * Math.PI) / 180;
-  const portFanFillMat = new THREE.MeshBasicMaterial({
-    color: PALETTE.mode3d.amber,
-    transparent: true,
-    opacity: 0.09,
-    side: THREE.DoubleSide,
-    depthWrite: false,
-  });
-  const portFanLineMat = new THREE.LineBasicMaterial({
-    color: PALETTE.mode3d.amber,
-    transparent: true,
-    opacity: 0.48,
-  });
-  const stbdFanFillMat = new THREE.MeshBasicMaterial({
-    color: PALETTE.mode3d.amber,
-    transparent: true,
-    opacity: 0.09,
-    side: THREE.DoubleSide,
-    depthWrite: false,
-  });
-  const stbdFanLineMat = new THREE.LineBasicMaterial({
-    color: PALETTE.mode3d.amber,
-    transparent: true,
-    opacity: 0.48,
-  });
+  const makeRadialArcMat = (isLine = false) => {
+    if (typeof THREE.ShaderMaterial !== 'function') {
+      return isLine
+        ? new THREE.LineBasicMaterial({ color: PALETTE.mode3d.amber, transparent: true, opacity: 0.24 })
+        : new THREE.MeshBasicMaterial({ color: PALETTE.mode3d.amber, transparent: true, opacity: 0.04, side: THREE.DoubleSide, depthWrite: false });
+    }
+    return new THREE.ShaderMaterial({
+      uniforms: {
+        uColor: { value: new THREE.Color(PALETTE.mode3d.amber) },
+        uOpacity: { value: isLine ? 0.28 : 0.045 },
+        uMaxR: { value: 215.0 },
+      },
+      vertexShader: /* glsl */ `
+        varying float vDist;
+        void main() {
+          vDist = length(position.xz);
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }
+      `,
+      fragmentShader: /* glsl */ `
+        precision highp float;
+        uniform vec3 uColor;
+        uniform float uOpacity;
+        uniform float uMaxR;
+        varying float vDist;
+        void main() {
+          float t = clamp((vDist - 6.5) / max(1.0, uMaxR - 6.5), 0.0, 1.0);
+          float fade = smoothstep(0.0, 0.08, t) * pow(max(0.0, 1.0 - t), ${isLine ? '0.85' : '1.45'});
+          float a = uOpacity * fade;
+          if (a < 0.003) discard;
+          gl_FragColor = vec4(uColor, a);
+        }
+      `,
+      transparent: true,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      fog: false,
+    });
+  };
+  const portFanFillMat = makeRadialArcMat(false);
+  const portFanLineMat = makeRadialArcMat(true);
+  const stbdFanFillMat = makeRadialArcMat(false);
+  const stbdFanLineMat = makeRadialArcMat(true);
   {
     const portFill = new THREE.Mesh(
       buildBroadsideFanGeometry(THREE, 6.5, 215, halfConeRad, -1),
@@ -1330,10 +1774,10 @@ export function createBroadsideWorld({ THREE, scene, renderer = null, GLTFLoader
       buildBroadsideFanLinesGeometry(THREE, 6.5, 215, halfConeRad, 1),
       stbdFanLineMat
     );
-    portFill.raycast = () => {};
-    portLines.raycast = () => {};
-    stbdFill.raycast = () => {};
-    stbdLines.raycast = () => {};
+    for (const obj of [portFill, portLines, stbdFill, stbdLines]) {
+      obj.userData.skipWireframe = true;
+      obj.raycast = () => {};
+    }
     aimArcGroup.add(portFill, portLines, stbdFill, stbdLines);
   }
 
@@ -1633,16 +2077,17 @@ export function createBroadsideWorld({ THREE, scene, renderer = null, GLTFLoader
       scale: 1.62,
       yOffset: -3.45,
       zOffset: 0.4,
-      mahoganyColor: 0xe6c8b2,
+      mahoganyColor: 0xd9ad8b,
       mahoganyMetal: 0.08,
-      brassColor: 0xffe29e,
-      brassMetal: 0.90,
-      brassRough: 0.36,
-      canvasColor: 0xdccdb0,
-      ironColor: 0x262a30,
-      glowColor: 0xffd578,
-      glowEmissive: 0xff9f2e,
-      glowIntensity: 2.1,
+      mahoganyRough: 0.44,
+      brassColor: 0xffdf8c,
+      brassMetal: 0.94,
+      brassRough: 0.24,
+      canvasColor: 0xf2e4c8,
+      ironColor: 0x22272f,
+      glowColor: 0xffe49e,
+      glowEmissive: 0xffa634,
+      glowIntensity: 3.25,
     },
     cutter: {
       scale: 1.06,
@@ -1650,14 +2095,15 @@ export function createBroadsideWorld({ THREE, scene, renderer = null, GLTFLoader
       zOffset: 0.2,
       mahoganyColor: 0x7a3834,
       mahoganyMetal: 0.14,
+      mahoganyRough: 0.58,
       brassColor: 0xc27646,
-      brassMetal: 0.84,
-      brassRough: 0.44,
+      brassMetal: 0.86,
+      brassRough: 0.36,
       canvasColor: 0x5c3e48,
       ironColor: 0x22262c,
       glowColor: 0xff7844,
       glowEmissive: 0xff3f1c,
-      glowIntensity: 2.2,
+      glowIntensity: 2.6,
     },
     frigate: {
       scale: 1.48,
@@ -1665,31 +2111,257 @@ export function createBroadsideWorld({ THREE, scene, renderer = null, GLTFLoader
       zOffset: 0.35,
       mahoganyColor: 0x5c3034,
       mahoganyMetal: 0.18,
+      mahoganyRough: 0.56,
       brassColor: 0xcf9442,
-      brassMetal: 0.88,
-      brassRough: 0.40,
+      brassMetal: 0.90,
+      brassRough: 0.34,
       canvasColor: 0x802e38,
       ironColor: 0x1e2228,
       glowColor: 0xff6b38,
       glowEmissive: 0xff3b1a,
-      glowIntensity: 2.2,
+      glowIntensity: 2.6,
     },
     ironclad: {
       scale: 2.16,
       yOffset: -4.55,
       zOffset: 0.5,
       mahoganyColor: 0x485060,
-      mahoganyMetal: 0.36,
+      mahoganyMetal: 0.38,
+      mahoganyRough: 0.48,
       brassColor: 0xdfa23e,
-      brassMetal: 0.92,
-      brassRough: 0.36,
+      brassMetal: 0.94,
+      brassRough: 0.30,
       canvasColor: 0x3c2732,
       ironColor: 0x1b1e24,
       glowColor: 0xff4c2b,
       glowEmissive: 0xff2814,
-      glowIntensity: 2.5,
+      glowIntensity: 2.9,
     },
   };
+
+  // Animated attachments driven live on the hero sky-frigate
+  const heroSternPropellers = [];
+  const heroSideTurbines = [];
+  let heroGlbEnvelopeNode = null;
+  let heroStackSteamCooldown = 0;
+  let showcaseMode = true; // True during Auto tour/title showcase (hides arcade aim arcs)
+
+  const pennantUniforms = {
+    uTime: { value: 0 },
+    uWindStrength: { value: 1.0 },
+    uColorPrimary: { value: new THREE.Color(0x9e1f26) },
+    uColorTrim: { value: new THREE.Color(0xf4c867) },
+  };
+  const pennantClothMat = typeof THREE.ShaderMaterial === 'function'
+    ? new THREE.ShaderMaterial({
+      uniforms: pennantUniforms,
+      side: THREE.DoubleSide,
+      vertexShader: /* glsl */ `
+        uniform float uTime;
+        uniform float uWindStrength;
+        varying vec2 vUv;
+        void main() {
+          vUv = uv;
+          vec3 p = position;
+          // Pin flag cleanly at u = 0 (staff/tip) and billow violently toward tail u = 1
+          float pin = pow(clamp(uv.x, 0.0, 1.0), 1.25);
+          float wave1 = sin(uv.x * 9.5 - uTime * (7.5 + uWindStrength * 2.5));
+          float wave2 = cos(uv.x * 16.0 - uTime * 11.5 + uv.y * 3.0) * 0.38;
+          p.z += (wave1 + wave2) * 0.42 * pin;
+          p.y += sin(uv.x * 6.5 - uTime * 5.2) * 0.14 * pin;
+          // Swallow-tail taper toward pennant tip
+          p.y *= mix(1.0, 0.24, uv.x);
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
+        }
+      `,
+      fragmentShader: /* glsl */ `
+        precision highp float;
+        uniform vec3 uColorPrimary;
+        uniform vec3 uColorTrim;
+        varying vec2 vUv;
+        void main() {
+          // Classic Admiralty split-tail swallow-cut notch at tip
+          if (vUv.x > 0.80 && abs(vUv.y - 0.5) < (vUv.x - 0.80) * 1.6) discard;
+          float goldStripe = step(abs(vUv.y - 0.5), 0.11) + step(0.84, abs(vUv.y - 0.5) * 2.0);
+          vec3 col = mix(uColorPrimary, uColorTrim, clamp(goldStripe, 0.0, 1.0));
+          float shade = 0.78 + 0.26 * sin(vUv.x * 10.0);
+          gl_FragColor = vec4(col * shade, 1.0);
+        }
+      `,
+    })
+    : new THREE.MeshStandardMaterial({ color: 0x9e1f26, roughness: 0.72, side: THREE.DoubleSide });
+
+  let heroUsingV3Glb = false;
+
+  function buildHeroGlbAttachments(isV3 = true) {
+    const acc = new THREE.Group();
+    acc.name = 'HeroSteampunkAttachments';
+    heroSideTurbines.length = 0;
+
+    // 1) Billowing Vertex-Animated Royal Admiralty Crimson-Gold Pennants (flush with exact GLB tips!)
+    const makePennant = (len, h, x, y, z) => {
+      const geo = new THREE.PlaneGeometry(len, h, 14, 2);
+      geo.translate(len * 0.5, 0, 0);
+      const mesh = new THREE.Mesh(geo, pennantClothMat);
+      mesh.position.set(x, y, z);
+      mesh.rotation.y = -Math.PI * 0.5;
+      mesh.raycast = () => {};
+      acc.add(mesh);
+      return mesh;
+    };
+
+    if (isV3) {
+      // Exact ship-space mounts for aether_sky_frigate_v3.glb (scale 1.48, yOffset -3.15, zOffset 0.0)
+      makePennant(6.6, 0.88, 0, 13.48, 14.20);  // Grand Admiralty dorsal-fin streamer
+      makePennant(3.4, 0.56, 0, 2.34, -14.22);  // Bowsprit jack pennant
+      makePennant(4.2, 0.68, 0, 2.26, 14.22);   // Stern rudder Admiralty ensign
+
+      // 2) Handcrafted Victorian Brass Containment Cage, Pressure Dome & Copper Coils around aether_core cylinder
+      // Exact ship-space core bounds: center (0, 1.29, 0.5735), radius ~1.20, height ~1.04
+      const coreCage = new THREE.Group();
+      coreCage.name = 'AetherCoreBrassCage';
+      coreCage.position.set(0, 1.29, 0.5735);
+      const flangeG = new THREE.TorusGeometry(1.24, 0.072, 10, 32);
+      const midBandG = new THREE.TorusGeometry(1.23, 0.045, 8, 32);
+      const topFlange = new THREE.Mesh(flangeG, mats3d.brassBright);
+      topFlange.rotation.x = Math.PI * 0.5;
+      topFlange.position.y = 0.51;
+      const botFlange = new THREE.Mesh(flangeG, mats3d.brass);
+      botFlange.rotation.x = Math.PI * 0.5;
+      botFlange.position.y = -0.52;
+      const baseSkirt = new THREE.Mesh(new THREE.CylinderGeometry(1.24, 1.32, 0.22, 24), mats3d.bronze);
+      baseSkirt.position.y = -0.58;
+      const midBand = new THREE.Mesh(midBandG, mats3d.bronze);
+      midBand.rotation.x = Math.PI * 0.5;
+      coreCage.add(topFlange, botFlange, baseSkirt, midBand);
+
+      const ribG = new THREE.CylinderGeometry(0.048, 0.054, 1.08, 8);
+      for (let r = 0; r < 8; r++) {
+        const ang = (r / 8) * Math.PI * 2;
+        const rib = new THREE.Mesh(ribG, r % 2 === 0 ? mats3d.brassBright : mats3d.bronze);
+        rib.position.set(Math.cos(ang) * 1.22, 0, Math.sin(ang) * 1.22);
+        rib.castShadow = true;
+        coreCage.add(rib);
+      }
+
+      // Riveted brass boiler pressure cap & relief gauge crown atop aether core
+      const capPlate = new THREE.Mesh(new THREE.CylinderGeometry(0.76, 1.12, 0.24, 18), mats3d.brass);
+      capPlate.position.y = 0.64;
+      const capDome = new THREE.Mesh(new THREE.SphereGeometry(0.46, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.52), mats3d.brassBright);
+      capDome.position.y = 0.74;
+      const capFinial = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.14, 0.34, 8), mats3d.brassBright);
+      capFinial.position.y = 1.24;
+      coreCage.add(capPlate, capDome, capFinial);
+
+      // Twin burnished copper steam-pressure manifold conduits curving from core crown down to deck
+      const pipeG = new THREE.CylinderGeometry(0.085, 0.095, 1.55, 10);
+      for (const sx of [-1, 1]) {
+        const pipe = new THREE.Mesh(pipeG, mats3d.bronze);
+        pipe.position.set(sx * 1.05, 0.12, -0.58);
+        pipe.rotation.z = sx * 0.38;
+        pipe.rotation.x = 0.24;
+        coreCage.add(pipe);
+      }
+      coreCage.traverse((c) => { if (c.isMesh) { c.raycast = () => {}; c.castShadow = true; c.receiveShadow = true; } });
+      acc.add(coreCage);
+
+      // 3) Handcrafted Dark-Bronze Mullions / Lattice Transom Bars on cabin_glow windows + Hanging Admiralty Stern Lantern
+      // Exact ship-space cabin glass faces: x = +-2.26, y in [1.16, 2.07], z in [7.32, 11.11]
+      const mullionGroup = new THREE.Group();
+      mullionGroup.name = 'CabinBrassMullions';
+      const hBarSideG = new THREE.BoxGeometry(0.06, 0.055, 3.88);
+      const vBarSideG = new THREE.BoxGeometry(0.06, 0.94, 0.055);
+      for (const sideSign of [-1, 1]) {
+        const mx = sideSign * 2.265;
+        const hMid = new THREE.Mesh(hBarSideG, mats3d.mahoganyDark);
+        hMid.position.set(mx, 1.62, 9.21);
+        mullionGroup.add(hMid);
+        for (const mz of [7.62, 8.18, 8.76, 9.22, 9.72, 10.28, 10.82]) {
+          const vb = new THREE.Mesh(vBarSideG, mats3d.mahoganyDark);
+          vb.position.set(mx, 1.62, mz);
+          mullionGroup.add(vb);
+        }
+      }
+      // Stern transom gallery horizontal + vertical window mullions
+      const hBarStern = new THREE.Mesh(new THREE.BoxGeometry(4.56, 0.06, 0.06), mats3d.mahoganyDark);
+      hBarStern.position.set(0, 1.62, 11.125);
+      mullionGroup.add(hBarStern);
+      const vBarSternG = new THREE.BoxGeometry(0.06, 0.94, 0.06);
+      for (const sx of [-1.72, -1.16, -0.58, 0, 0.58, 1.16, 1.72]) {
+        const vb = new THREE.Mesh(vBarSternG, mats3d.mahoganyDark);
+        vb.position.set(sx, 1.62, 11.125);
+        mullionGroup.add(vb);
+      }
+
+      // Ornate Gilded Admiralty Stern Lantern mounted off the quarterdeck transom
+      const lanternArm = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.10, 0.92), mats3d.brass);
+      lanternArm.position.set(0, 2.74, 11.45);
+      const lanternBody = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.22, 0.72, 6), mats3d.lanternWarm);
+      lanternBody.position.set(0, 2.34, 11.84);
+      const lanternCrown = new THREE.Mesh(new THREE.ConeGeometry(0.40, 0.42, 6), mats3d.brassBright);
+      lanternCrown.position.set(0, 2.86, 11.84);
+      const lanternBase = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.28, 6), mats3d.brass);
+      lanternBase.rotation.x = Math.PI;
+      lanternBase.position.set(0, 1.88, 11.84);
+      mullionGroup.add(lanternArm, lanternBody, lanternCrown, lanternBase);
+      mullionGroup.traverse((c) => { if (c.isMesh) c.raycast = () => {}; });
+      acc.add(mullionGroup);
+
+      // Warm 2700K Stern Gallery Practical Light + Amidships Aether Core Accent Light
+      const sternWarmLight = new THREE.PointLight(0xffb44d, 4.4, 24, 1.5);
+      sternWarmLight.position.set(0, 2.4, 12.2);
+      acc.add(sternWarmLight);
+
+      const deckWarmLight = new THREE.PointLight(0xffbe64, 1.05, 14, 1.65);
+      deckWarmLight.position.set(0, 2.5, 2.8);
+      acc.add(deckWarmLight);
+    } else {
+      // Fallback mounts for legacy wave3-v2/models/aether_frigate.glb
+      const propBladeGeom = new THREE.BoxGeometry(0.18, 1.24, 0.07);
+      const propHubGeom = new THREE.ConeGeometry(0.28, 0.92, 12);
+      const liftRingG = new THREE.TorusGeometry(1.18, 0.072, 8, 24);
+      for (const sideSign of [-1, 1]) {
+        const sx = sideSign * 4.57;
+        const propPivot = new THREE.Group();
+        propPivot.position.set(sx, 1.10, 7.98);
+        const hub = new THREE.Mesh(propHubGeom, mats3d.brassBright);
+        hub.rotation.x = Math.PI * 0.5;
+        hub.position.z = 0.22;
+        hub.raycast = () => {};
+        propPivot.add(hub);
+        for (let b = 0; b < 6; b++) {
+          const bPivot = new THREE.Group();
+          bPivot.rotation.z = (b / 6) * Math.PI * 2;
+          const blade = new THREE.Mesh(propBladeGeom, mats3d.brassBright);
+          blade.position.y = 0.68;
+          blade.rotation.y = 0.48 * sideSign;
+          blade.raycast = () => {};
+          bPivot.add(blade);
+          propPivot.add(bPivot);
+        }
+        acc.add(propPivot);
+        heroSternPropellers.push({ group: propPivot, dir: sideSign });
+
+        const coilPivot = new THREE.Group();
+        coilPivot.position.set(sx, -0.34, 6.25);
+        const ringOuter = new THREE.Mesh(liftRingG, mats3d.aetherCore);
+        ringOuter.rotation.x = Math.PI * 0.5;
+        ringOuter.raycast = () => {};
+        coilPivot.add(ringOuter);
+        acc.add(coilPivot);
+        sponsonLiftRings.push(coilPivot);
+      }
+      makePennant(6.8, 0.92, 0, 10.38, 12.78);
+      makePennant(3.6, 0.62, 0, 4.30, -15.55);
+      makePennant(4.2, 0.72, 0, 5.15, 11.15);
+
+      const sternWarmLight = new THREE.PointLight(0xffb44d, 4.2, 24, 1.5);
+      sternWarmLight.position.set(0, 3.6, 12.0);
+      acc.add(sternWarmLight);
+    }
+
+    return acc;
+  }
 
   function instantiateFrigateGlb(factionKey) {
     if (!aetherFrigateTemplate) return null;
@@ -1698,9 +2370,97 @@ export function createBroadsideWorld({ THREE, scene, renderer = null, GLTFLoader
     holder.name = `AetherFrigateGLB_${factionKey}`;
 
     const clone = aetherFrigateTemplate.clone(true);
-    clone.scale.setScalar(style.scale);
-    clone.position.set(0, style.yOffset, style.zOffset);
+    const v3ScaleFactor = heroUsingV3Glb ? (1.48 / 1.62) : 1.0;
+    const appliedScale = style.scale * v3ScaleFactor;
+    clone.scale.setScalar(appliedScale);
+    clone.position.set(0, heroUsingV3Glb ? (style.yOffset * 0.913) : style.yOffset, heroUsingV3Glb ? 0.0 : style.zOffset);
 
+    if (heroUsingV3Glb) {
+      // Preserve ALL 12 embedded Blender 4.5 WebP PBR textures + COLOR_0 BVH raytraced Vertex AO!
+      const isPlayer = factionKey === 'player';
+      const cloneMatCache = new Map();
+      const upgradeV3Mat = (srcMat, hasVCol) => {
+        if (!srcMat) return srcMat;
+        if (cloneMatCache.has(srcMat)) return cloneMatCache.get(srcMat);
+        const m = srcMat.clone();
+        const n = (srcMat.name || '').toLowerCase();
+        if (hasVCol && 'vertexColors' in m) m.vertexColors = true;
+
+        if (n.includes('brass') || n.includes('gold')) {
+          m.metalness = isPlayer ? 0.84 : 0.80;
+          m.roughness = clamp((m.roughness ?? 0.30) * 0.92, 0.22, 0.44);
+          m.envMapIntensity = isPlayer ? 1.95 : 1.55;
+          if (!isPlayer) m.color?.multiply?.(new THREE.Color(style.brassColor)).lerp?.(new THREE.Color(style.brassColor), 0.35);
+        } else if (n.includes('cabin') || n.includes('glow')) {
+          m.color = new THREE.Color(isPlayer ? 0xffd280 : style.glowColor);
+          m.emissive = new THREE.Color(isPlayer ? 0xff962c : style.glowEmissive);
+          m.emissiveIntensity = isPlayer ? 2.05 : style.glowIntensity;
+          m.roughness = 0.16;
+        } else if (n.includes('aether')) {
+          m.color = new THREE.Color(isPlayer ? 0x1ee6b2 : style.glowColor);
+          m.emissive = new THREE.Color(isPlayer ? 0x16c896 : style.glowEmissive);
+          m.emissiveIntensity = isPlayer ? 1.85 : 2.1;
+          m.roughness = 0.12;
+        } else if (n.includes('canvas') || n.includes('envelope') || n.includes('sail')) {
+          // Warm sun-baked Victorian oiled parchment sailcloth + clean polygon offset preventing flush lug z-bleed
+          m.roughness = 0.88;
+          m.metalness = 0.02;
+          m.envMapIntensity = 0.58;
+          m.polygonOffset = true;
+          m.polygonOffsetFactor = -1.5;
+          m.polygonOffsetUnits = -3.0;
+          if (isPlayer) {
+            m.color?.setHex?.(0xe8d0a6);
+          } else {
+            m.color?.setHex?.(style.canvasColor);
+          }
+        } else if (n.includes('iron') || n.includes('cannon')) {
+          m.metalness = Math.max(m.metalness ?? 0.82, 0.84);
+          m.roughness = clamp(m.roughness ?? 0.38, 0.24, 0.48);
+          m.envMapIntensity = 1.48;
+        } else {
+          // Rich satin-oiled mahogany hull & warm oak foredeck planks (zero specular white blowout!)
+          m.envMapIntensity = isPlayer ? 0.92 : 0.88;
+          m.roughness = clamp((m.roughness ?? 0.56) * 1.18, 0.52, 0.78);
+          if (!isPlayer) {
+            m.color?.lerp?.(new THREE.Color(style.mahoganyColor), 0.65);
+          }
+        }
+        m.needsUpdate = true;
+        cloneMatCache.set(srcMat, m);
+        return m;
+      };
+
+      const foundProps = [];
+      clone.traverse((child) => {
+        if (child.name === 'Propeller_L' || child.name === 'Propeller_R') {
+          foundProps.push({ group: child, dir: child.name === 'Propeller_L' ? -1 : 1 });
+        }
+        if (!child.isMesh) return;
+        child.castShadow = true;
+        child.receiveShadow = true;
+        child.raycast = () => {};
+        const hasVCol = Boolean(child.geometry?.attributes?.color);
+        if (Array.isArray(child.material)) {
+          child.material = child.material.map((sm) => upgradeV3Mat(sm, hasVCol));
+        } else {
+          child.material = upgradeV3Mat(child.material, hasVCol);
+        }
+      });
+
+      holder.userData.propellers = foundProps;
+      holder.add(clone);
+      if (isPlayer) {
+        heroGlbEnvelopeNode = clone;
+        heroSternPropellers.length = 0;
+        for (let i = 0; i < foundProps.length; i++) {
+          heroSternPropellers.push(foundProps[i]);
+        }
+      }
+      return holder;
+    }
+
+    // Legacy fallback material wiring for wave3-v2/models/aether_frigate.glb
     const MatCtor = typeof THREE.MeshPhysicalMaterial === 'function'
       ? THREE.MeshPhysicalMaterial
       : THREE.MeshStandardMaterial;
@@ -1709,13 +2469,13 @@ export function createBroadsideWorld({ THREE, scene, renderer = null, GLTFLoader
       name: `frigate_${factionKey}_mahogany`,
       color: style.mahoganyColor,
       metalness: style.mahoganyMetal,
-      roughness: 0.68,
-      clearcoat: factionKey === 'player' ? 0.48 : 0.28,
-      clearcoatRoughness: 0.18,
-      envMapIntensity: 1.32,
+      roughness: style.mahoganyRough ?? 0.52,
+      clearcoat: factionKey === 'player' ? 0.72 : 0.34,
+      clearcoatRoughness: 0.14,
+      envMapIntensity: factionKey === 'player' ? 1.55 : 1.32,
       map: glbPbrMaps.mahogany.map,
       normalMap: glbPbrMaps.mahogany.normalMap,
-      normalScale: new THREE.Vector2(1.25, 1.25),
+      normalScale: new THREE.Vector2(1.42, 1.42),
       roughnessMap: glbPbrMaps.mahogany.roughnessMap,
     });
     const matBrass = new THREE.MeshStandardMaterial({
@@ -1723,10 +2483,10 @@ export function createBroadsideWorld({ THREE, scene, renderer = null, GLTFLoader
       color: style.brassColor,
       metalness: style.brassMetal,
       roughness: style.brassRough,
-      envMapIntensity: 1.72,
+      envMapIntensity: factionKey === 'player' ? 2.15 : 1.72,
       map: glbPbrMaps.brass.map,
       normalMap: glbPbrMaps.brass.normalMap,
-      normalScale: new THREE.Vector2(1.25, 1.25),
+      normalScale: new THREE.Vector2(1.38, 1.38),
       roughnessMap: glbPbrMaps.brass.roughnessMap,
     });
     const matCanvas = new THREE.MeshStandardMaterial({
@@ -1734,17 +2494,17 @@ export function createBroadsideWorld({ THREE, scene, renderer = null, GLTFLoader
       color: style.canvasColor,
       map: sailclothMaps.map,
       bumpMap: sailclothMaps.bumpMap,
-      bumpScale: 0.04,
+      bumpScale: 0.055,
       metalness: 0.02,
-      roughness: 0.88,
-      envMapIntensity: 0.78,
+      roughness: 0.84,
+      envMapIntensity: 0.92,
     });
     const matIron = new THREE.MeshStandardMaterial({
       name: `frigate_${factionKey}_iron`,
       color: style.ironColor,
-      metalness: 0.86,
-      roughness: 0.36,
-      envMapIntensity: 1.48,
+      metalness: 0.88,
+      roughness: 0.32,
+      envMapIntensity: 1.62,
     });
     const matGlow = new THREE.MeshStandardMaterial({
       name: `frigate_${factionKey}_glow`,
@@ -1752,7 +2512,7 @@ export function createBroadsideWorld({ THREE, scene, renderer = null, GLTFLoader
       emissive: style.glowEmissive,
       emissiveIntensity: style.glowIntensity,
       metalness: 0.0,
-      roughness: 0.14,
+      roughness: 0.12,
     });
 
     glbMaterialRegistry.mahogany.push(matMahogany);
@@ -1760,10 +2520,10 @@ export function createBroadsideWorld({ THREE, scene, renderer = null, GLTFLoader
 
     const resolveMat = (srcMat) => {
       const n = (srcMat?.name || '').toLowerCase();
-      if (n.includes('brass')) return matBrass;
-      if (n.includes('canvas') || n.includes('envelope')) return matCanvas;
-      if (n.includes('iron') || n.includes('cannon')) return matIron;
-      if (n.includes('glow') || n.includes('cabin')) return matGlow;
+      if (n.includes('brass') || n.includes('gold')) return matBrass;
+      if (n.includes('canvas') || n.includes('envelope') || n.includes('sail')) return matCanvas;
+      if (n.includes('iron') || n.includes('cannon') || n.includes('steel')) return matIron;
+      if (n.includes('glow') || n.includes('cabin') || n.includes('lantern') || n.includes('glass')) return matGlow;
       return matMahogany;
     };
 
@@ -1771,7 +2531,7 @@ export function createBroadsideWorld({ THREE, scene, renderer = null, GLTFLoader
       if (!child.isMesh) return;
       child.castShadow = true;
       child.receiveShadow = true;
-      child.raycast = () => {}; // Subsystem hit proxies stay authoritative for 3D damage-control clicks!
+      child.raycast = () => {};
       if (Array.isArray(child.material)) {
         child.material = child.material.map(resolveMat);
       } else {
@@ -1780,84 +2540,91 @@ export function createBroadsideWorld({ THREE, scene, renderer = null, GLTFLoader
     });
 
     holder.add(clone);
+    if (factionKey === 'player') {
+      heroGlbEnvelopeNode = clone;
+    }
     return holder;
   }
 
-  // Hydrate 2K WebP PBR maps (flipY = false for GLB UVs) + load aether_frigate.glb once
-  if (typeof GLTFLoader === 'function') {
-    loadGlbWebpMap('./assets/classics-v2/tex/airship_mahogany_planks.webp', true, 2, 2, (tex) => {
-      glbPbrMaps.mahogany.map = tex;
-      applyMapsToRegistry(glbMaterialRegistry.mahogany, 'map', tex);
-    });
-    loadGlbWebpMap('./assets/classics-v2/tex/airship_mahogany_planks-n.webp', false, 2, 2, (tex) => {
-      glbPbrMaps.mahogany.normalMap = tex;
-      applyMapsToRegistry(glbMaterialRegistry.mahogany, 'normalMap', tex);
-    });
-    loadGlbWebpMap('./assets/classics-v2/tex/airship_mahogany_planks-r.webp', false, 2, 2, (tex) => {
-      glbPbrMaps.mahogany.roughnessMap = tex;
-      applyMapsToRegistry(glbMaterialRegistry.mahogany, 'roughnessMap', tex);
-    });
-    loadGlbWebpMap('./assets/classics-v2/tex/airship_brass_riveted.webp', true, 2, 2, (tex) => {
-      glbPbrMaps.brass.map = tex;
-      applyMapsToRegistry(glbMaterialRegistry.brass, 'map', tex);
-    });
-    loadGlbWebpMap('./assets/classics-v2/tex/airship_brass_riveted-n.webp', false, 2, 2, (tex) => {
-      glbPbrMaps.brass.normalMap = tex;
-      applyMapsToRegistry(glbMaterialRegistry.brass, 'normalMap', tex);
-    });
-    loadGlbWebpMap('./assets/classics-v2/tex/airship_brass_riveted-r.webp', false, 2, 2, (tex) => {
-      glbPbrMaps.brass.roughnessMap = tex;
-      applyMapsToRegistry(glbMaterialRegistry.brass, 'roughnessMap', tex);
-    });
-
-    const gltfLoader = new GLTFLoader();
-    const onFrigateLoaded = (gltf) => {
-      aetherFrigateTemplate = gltf.scene;
-      playerGlbGroup = instantiateFrigateGlb('player');
-      if (playerGlbGroup) {
-        // Precision emerald aether lift coils tucked cleanly beneath the frigate's twin propeller nacelles
-        playerAetherAccents = new THREE.Group();
-        const liftRingG = new THREE.TorusGeometry(1.18, 0.075, 8, 22);
-        for (const sx of [-4.57, 4.57]) {
-          const coilPivot = new THREE.Group();
-          coilPivot.position.set(sx, -0.32, 6.12);
-          const ring = new THREE.Mesh(liftRingG, mats3d.aetherCore);
-          ring.rotation.x = Math.PI * 0.5;
-          ring.raycast = () => {};
-          coilPivot.add(ring);
-          playerAetherAccents.add(coilPivot);
-          sponsonLiftRings.push(coilPivot);
-        }
-        playerGlbGroup.add(playerAetherAccents);
-        shipBody.add(playerGlbGroup);
-        playerGlbReady = true;
-      }
-      // Upgrade any already-spawned enemy airships immediately
-      for (const rec of activeEnemies.values()) {
-        if (!rec.glbGroup) {
-          rec.glbGroup = instantiateFrigateGlb(rec.kind);
-          if (rec.glbGroup) {
-            rec.body.add(rec.glbGroup);
-          }
-        }
-        applyEnemyMaterialMode(rec);
-      }
-      applySceneAtmosphere();
-    };
-    if (typeof loadGLBQueued === 'function') {
-      loadGLBQueued(gltfLoader, './assets/wave3-v2/models/aether_frigate.glb')
-        .then(onFrigateLoaded)
-        .catch(() => {
-          // Keep procedural fallback seamlessly if offline
-        });
-    } else {
-      gltfLoader.load(
-        './assets/wave3-v2/models/aether_frigate.glb',
-        onFrigateLoaded,
-        undefined,
-        () => {}
-      );
+  let sharedGltfLoader = null;
+  function mountLoadedHeroTemplate(gltfScene, isCustomV3 = true) {
+    if (!gltfScene) return false;
+    if (playerGlbGroup) {
+      shipBody.remove(playerGlbGroup);
+      playerGlbGroup = null;
     }
+    heroUsingV3Glb = Boolean(isCustomV3);
+    aetherFrigateTemplate = gltfScene;
+    playerGlbGroup = instantiateFrigateGlb('player');
+    if (playerGlbGroup) {
+      playerAetherAccents = buildHeroGlbAttachments(heroUsingV3Glb);
+      playerGlbGroup.add(playerAetherAccents);
+      shipBody.add(playerGlbGroup);
+      playerGlbReady = true;
+    }
+    for (const rec of activeEnemies.values()) {
+      if (rec.glbGroup) {
+        rec.body.remove(rec.glbGroup);
+        rec.glbGroup = null;
+      }
+      rec.glbGroup = instantiateFrigateGlb(rec.kind);
+      if (rec.glbGroup) {
+        rec.body.add(rec.glbGroup);
+      }
+      applyEnemyMaterialMode(rec);
+    }
+    applySceneAtmosphere();
+    return true;
+  }
+
+  function loadHeroGlb(url) {
+    if (!sharedGltfLoader || !url) return Promise.resolve(false);
+    const loadPromise = typeof loadGLBQueued === 'function'
+      ? loadGLBQueued(sharedGltfLoader, url)
+      : new Promise((resolve, reject) => sharedGltfLoader.load(url, resolve, undefined, reject));
+    return loadPromise
+      .then((gltf) => mountLoadedHeroTemplate(gltf.scene, url.includes('craft-v3')))
+      .catch(() => false);
+  }
+
+  // Load Blender 4.5 Craft-v3 Hero Sky Frigate (embedded WebP PBR + BVH AO + Propeller_L/R)
+  // + Sculpted Volcanic Basalt Crags, Mossy Boulders & Coastal Cypresses!
+  if (typeof GLTFLoader === 'function') {
+    sharedGltfLoader = new GLTFLoader();
+    const loadGlb = (url) => (
+      typeof loadGLBQueued === 'function'
+        ? loadGLBQueued(sharedGltfLoader, url)
+        : new Promise((resolve, reject) => sharedGltfLoader.load(url, resolve, undefined, reject))
+    );
+
+    // 1) Primary Hero Sky Frigate v3 (with automatic graceful fallback to wave3-v2 if missing)
+    loadGlb('./assets/craft-v3/aether_sky_frigate_v3.glb')
+      .then((gltf) => mountLoadedHeroTemplate(gltf.scene, true))
+      .catch(() => {
+        loadGlb('./assets/wave3-v2/models/aether_frigate.glb')
+          .then((gltf) => mountLoadedHeroTemplate(gltf.scene, false))
+          .catch(() => {});
+      });
+
+    // 2) Sculpted Blender 4.5 Volcanic Basalt Crags, Mossy Crown Boulders & Coastal Cypresses
+    loadGlb('./assets/craft-v3/basalt_crag_v3.glb')
+      .then((gltf) => {
+        basaltCragTemplate = gltf.scene;
+        hydrateSkySpireGlbs();
+      })
+      .catch(() => {});
+    loadGlb('./assets/craft-v3/mossy_boulder_cluster_v3.glb')
+      .then((gltf) => {
+        mossyBoulderTemplate = gltf.scene;
+        if (basaltCragTemplate) hydrateSkySpireGlbs();
+      })
+      .catch(() => {});
+    loadGlb('./assets/craft-v3/mv_coastal_cypress.glb')
+      .then((gltf) => {
+        coastalCypressTemplate = gltf.scene;
+        if (basaltCragTemplate) hydrateSkySpireGlbs();
+      })
+      .catch(() => {});
   }
 
   // --- 3C. SUBSYSTEM AFFLICTION PLUMES (Fire, Steam Leak & Engineer Crew Repair Ring) ---
@@ -2270,25 +3037,64 @@ export function createBroadsideWorld({ THREE, scene, renderer = null, GLTFLoader
   group.add(projectileGroup);
 
   const projSharedGeoms = {
-    ball: new THREE.SphereGeometry(0.42, 8, 8),
-    chainBall: new THREE.SphereGeometry(0.32, 7, 7),
-    chainLink: new THREE.BoxGeometry(2.1, 0.11, 0.14),
+    ball: new THREE.SphereGeometry(0.32, 10, 8),
+    chainBall: new THREE.SphereGeometry(0.30, 8, 8),
+    chainLink: new THREE.BoxGeometry(2.0, 0.10, 0.12),
     aetherOrb: typeof THREE.OctahedronGeometry === 'function'
-      ? new THREE.OctahedronGeometry(0.52, 1)
-      : new THREE.SphereGeometry(0.52, 8, 8),
-    aetherRing: new THREE.TorusGeometry(0.72, 0.07, 6, 14),
-    trailCone: new THREE.ConeGeometry(0.34, 4.6, 7),
+      ? new THREE.OctahedronGeometry(0.46, 1)
+      : new THREE.SphereGeometry(0.46, 8, 8),
+    aetherRing: new THREE.TorusGeometry(0.68, 0.065, 6, 14),
+    trailCone: new THREE.ConeGeometry(0.22, 11.5, 8, 1, true),
+  };
+
+  const makeTracerMat = (hex) => {
+    if (typeof THREE.ShaderMaterial !== 'function') {
+      return new THREE.MeshBasicMaterial({ color: hex, transparent: true, opacity: 0.58, depthWrite: false });
+    }
+    return new THREE.ShaderMaterial({
+      uniforms: { uColor: { value: new THREE.Color(hex) } },
+      vertexShader: /* glsl */ `
+        varying vec2 vUv;
+        void main() {
+          vUv = uv;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }
+      `,
+      fragmentShader: /* glsl */ `
+        precision highp float;
+        uniform vec3 uColor;
+        varying vec2 vUv;
+        void main() {
+          float along = smoothstep(0.0, 0.96, vUv.y);
+          float alpha = pow(along, 2.2) * 0.68;
+          if (alpha < 0.01) discard;
+          vec3 col = mix(uColor * 0.72, vec3(2.2, 1.65, 0.95), pow(along, 2.4));
+          gl_FragColor = vec4(col * 1.25, alpha);
+        }
+      `,
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      side: THREE.DoubleSide,
+      fog: false,
+    });
   };
 
   const projMats = {
-    roundshot: new THREE.MeshBasicMaterial({ color: 0xffcf6e }),
-    roundTrail: new THREE.MeshBasicMaterial({ color: 0xff8c38, transparent: true, opacity: 0.62, depthWrite: false }),
-    chainIron: new THREE.MeshStandardMaterial({ color: 0x8ea4c8, metalness: 0.8, roughness: 0.25, emissive: 0x26467a }),
-    chainTrail: new THREE.MeshBasicMaterial({ color: 0x6b9bff, transparent: true, opacity: 0.55, depthWrite: false }),
-    aetherCore: new THREE.MeshBasicMaterial({ color: 0x67ffcf }),
-    aetherTrail: new THREE.MeshBasicMaterial({ color: 0x38d9a9, transparent: true, opacity: 0.68, depthWrite: false }),
-    enemyCore: new THREE.MeshBasicMaterial({ color: 0xff6b4a }),
-    enemyTrail: new THREE.MeshBasicMaterial({ color: 0xff3b2f, transparent: true, opacity: 0.60, depthWrite: false }),
+    roundshot: new THREE.MeshStandardMaterial({
+      color: 0x221f24,
+      metalness: 0.88,
+      roughness: 0.32,
+      emissive: 0xff7824,
+      emissiveIntensity: 1.05,
+    }),
+    roundTrail: makeTracerMat(0xff8c2e),
+    chainIron: new THREE.MeshStandardMaterial({ color: 0x8ea4c8, metalness: 0.85, roughness: 0.25, emissive: 0x3468b8, emissiveIntensity: 1.4 }),
+    chainTrail: makeTracerMat(0x6b9bff),
+    aetherCore: new THREE.MeshBasicMaterial({ color: 0x6ef6cf }),
+    aetherTrail: makeTracerMat(0x38d9a9),
+    enemyCore: new THREE.MeshBasicMaterial({ color: 0xff6a40 }),
+    enemyTrail: makeTracerMat(0xff4228),
   };
 
   const projectilePool = [];
@@ -2319,7 +3125,7 @@ export function createBroadsideWorld({ THREE, scene, renderer = null, GLTFLoader
 
       const trail = new THREE.Mesh(projSharedGeoms.trailCone, projMats.roundTrail);
       trail.rotation.x = -Math.PI * 0.5;
-      trail.position.z = 2.4; // trails behind -Z forward direction
+      trail.position.z = 5.4; // sleek trailing incandescent wake behind -Z forward direction
 
       root.add(roundNode, chainNode, aetherNode, enemyNode, trail);
       projectileGroup.add(root);
@@ -2342,29 +3148,33 @@ export function createBroadsideWorld({ THREE, scene, renderer = null, GLTFLoader
   });
 
   const vfxParticles = [];
-  const MAX_VFX_PARTICLES = 180;
+  const MAX_VFX_PARTICLES = 240;
   const vfxSphereGeom = new THREE.SphereGeometry(0.65, 7, 6);
-  const vfxShardGeom = new THREE.BoxGeometry(0.28, 0.18, 0.95);
+  const vfxShardGeom = new THREE.BoxGeometry(0.18, 0.14, 1.35);
   const vfxRingGeom = new THREE.TorusGeometry(1.0, 0.11, 6, 20);
 
   for (let i = 0; i < MAX_VFX_PARTICLES; i++) {
+    const isRing = i % 6 === 0;
+    const isShard = !isRing && i % 2 === 1;
     const mat = new THREE.MeshBasicMaterial({
       color: 0xffb347,
       transparent: true,
       opacity: 0,
       depthWrite: false,
+      blending: isShard ? THREE.AdditiveBlending : THREE.NormalBlending,
       side: THREE.DoubleSide,
     });
-    const geom = i % 5 === 0 ? vfxRingGeom : (i % 3 === 0 ? vfxShardGeom : vfxSphereGeom);
+    const geom = isRing ? vfxRingGeom : (isShard ? vfxShardGeom : vfxSphereGeom);
     const mesh = new THREE.Mesh(geom, mat);
     mesh.visible = false;
+    mesh.userData.skipWireframe = true;
     mesh.raycast = () => {};
     vfxGroup.add(mesh);
     vfxParticles.push({
       mesh,
       mat,
-      isRing: i % 5 === 0,
-      isShard: i % 3 === 0 && i % 5 !== 0,
+      isRing,
+      isShard,
       active: false,
       age: 0,
       life: 0.6,
@@ -2495,14 +3305,13 @@ export function createBroadsideWorld({ THREE, scene, renderer = null, GLTFLoader
     return forwardToThreeYaw(fx, fz);
   }
 
-  // Public VFX Triggers
+  // Public VFX Triggers (Dramatic Broadside Muzzle Blasts + Curling Smoke Trails + Golden Ember Sparks)
   function triggerMuzzleVolley(origin, heading = 0, side = 'port', count = 6, ammoType = 'roundshot') {
     const ox = finiteOr(origin?.x, playerShipGroup.position.x);
-    const oy = finiteOr(origin?.y, playerShipGroup.position.y) + 0.95;
+    const oy = finiteOr(origin?.y, playerShipGroup.position.y) + 1.42;
     const oz = finiteOr(origin?.z, playerShipGroup.position.z);
 
     const yaw = headingToThreeYaw(heading);
-    // Local forward (-Z) = (-sin(yaw), -cos(yaw)), local starboard (+X) = (cos(yaw), -sin(yaw))
     const stbdX = Math.cos(yaw);
     const stbdZ = -Math.sin(yaw);
     const aftX = Math.sin(yaw);
@@ -2511,10 +3320,12 @@ export function createBroadsideWorld({ THREE, scene, renderer = null, GLTFLoader
     const sideSign = side === 'port' ? -1 : 1;
     const gunCount = clamp(Math.round(finiteOr(count, 6)), 1, 8);
     const flashColor = ammoType === 'aethershell'
-      ? 0x38d9a9
-      : (ammoType === 'chainshot' ? 0x8cb8ff : 0xffbe55);
+      ? 0x45f2be
+      : (ammoType === 'chainshot' ? 0x8cc2ff : 0xffbe48);
+    const sparkColor = ammoType === 'aethershell'
+      ? 0x7effda
+      : (ammoType === 'chainshot' ? 0xaad0ff : 0xffd268);
 
-    // Trigger barrel recoil on player galleon if volley originated near player ship
     const distToPlayer = Math.hypot(ox - playerShipGroup.position.x, oz - playerShipGroup.position.z);
     if (distToPlayer < 9.0) {
       const bank = sideSign < 0 ? cannonsPort : cannonsStarboard;
@@ -2523,90 +3334,101 @@ export function createBroadsideWorld({ THREE, scene, renderer = null, GLTFLoader
       }
     }
 
-    // Trigger transient incandescent broadside light along the firing beam
+    // Intense incandescent broadside flash light illuminating mahogany hull, brass rails & sails
     if (viewMode === '3d') {
-      muzzleFlashLight.position.set(ox + stbdX * sideSign * 6.5, oy + 1.4, oz + stbdZ * sideSign * 6.5);
+      muzzleFlashLight.position.set(ox + stbdX * sideSign * 6.8, oy + 1.6, oz + stbdZ * sideSign * 6.8);
       muzzleFlashLight.color.setHex(flashColor);
-      muzzleFlashLight.intensity = 9.5;
+      muzzleFlashLight.intensity = 15.5;
     }
 
     const smokeColor = viewMode === 'cad'
       ? (cadTheme === 'light' ? 0x8c8c94 : 0x55555e)
-      : (ammoType === 'aethershell' ? 0x98c9bf : 0xc0c6d2);
+      : (ammoType === 'aethershell' ? 0xa6dcd0 : 0xd0d4dc);
 
     for (let i = 0; i < gunCount; i++) {
-      const alongZ = (i - (gunCount - 1) * 0.5) * 2.0;
-      const mx = ox + stbdX * (sideSign * 4.6) + aftX * alongZ;
-      const mz = oz + stbdZ * (sideSign * 4.6) + aftZ * alongZ;
-      const outVx = stbdX * sideSign * (18 + vfxRng() * 10);
-      const outVz = stbdZ * sideSign * (18 + vfxRng() * 10);
+      const alongZ = (i - (gunCount - 1) * 0.5) * 1.65;
+      const mx = ox + stbdX * (sideSign * 4.15) + aftX * alongZ;
+      const mz = oz + stbdZ * (sideSign * 4.15) + aftZ * alongZ;
+      const outVx = stbdX * sideSign * (20 + vfxRng() * 12);
+      const outVz = stbdZ * sideSign * (20 + vfxRng() * 12);
 
-      // Volumetric HDR incandescent muzzle flash blast
+      // 1) Blinding HDR incandescent muzzle flash core + roaring outer flame tongue
       broadsidePlumes.spawnPlume({
-        x: mx + stbdX * sideSign * 0.35,
+        x: mx + stbdX * sideSign * 0.45,
         y: oy,
-        z: mz + stbdZ * sideSign * 0.35,
+        z: mz + stbdZ * sideSign * 0.45,
         vx: outVx * 0.45,
-        vy: (vfxRng() - 0.3) * 1.6,
+        vy: (vfxRng() - 0.3) * 1.4,
         vz: outVz * 0.45,
         isFlash: true,
         emberColor: flashColor,
-        life: 0.22 + vfxRng() * 0.08,
-        startScale: 1.05,
-        endScale: 3.15,
-        startOpacity: 0.96,
-        drag: 5.0,
-        windFactor: 0.15,
+        life: 0.28 + vfxRng() * 0.10,
+        startScale: 1.35,
+        endScale: 4.15,
+        startOpacity: 1.0,
+        drag: 4.5,
+        windFactor: 0.14,
       });
 
-      // Primary billowing volumetric cannon-smoke plume drifting with storm wind
+      // 2) Dense primary curling volumetric black-powder gunsmoke billowing off the gunport
       broadsidePlumes.spawnPlume({
-        x: mx + stbdX * sideSign * 0.9,
-        y: oy + 0.15,
-        z: mz + stbdZ * sideSign * 0.9,
-        vx: outVx * 0.48,
-        vy: 1.8 + vfxRng() * 1.9,
-        vz: outVz * 0.48,
+        x: mx + stbdX * sideSign * 1.1,
+        y: oy + 0.2,
+        z: mz + stbdZ * sideSign * 1.1,
+        vx: outVx * 0.52,
+        vy: 1.8 + vfxRng() * 2.0,
+        vz: outVz * 0.52,
         isFlash: false,
         color: smokeColor,
         emberColor: flashColor,
-        life: 1.85 + vfxRng() * 0.85,
-        startScale: 0.95,
-        endScale: 5.4 + vfxRng() * 1.6,
-        startOpacity: 0.72,
-        drag: 2.1,
-        windFactor: 0.78,
+        life: 2.3 + vfxRng() * 0.9,
+        startScale: 1.15,
+        endScale: 6.4 + vfxRng() * 1.8,
+        startOpacity: 0.80,
+        drag: 2.0,
+        windFactor: 0.82,
       });
 
-      // Secondary trailing high-billow black-powder cloud
-      if (i % 2 === 0) {
-        broadsidePlumes.spawnPlume({
-          x: mx + stbdX * sideSign * 2.1,
-          y: oy + 0.55,
-          z: mz + stbdZ * sideSign * 2.1,
-          vx: outVx * 0.72,
-          vy: 2.4 + vfxRng() * 2.2,
-          vz: outVz * 0.72,
-          isFlash: false,
-          color: smokeColor,
-          emberColor: flashColor,
-          life: 2.3 + vfxRng() * 0.9,
-          startScale: 1.15,
-          endScale: 6.4,
-          startOpacity: 0.56,
-          drag: 1.8,
-          windFactor: 0.95,
+      // 3) Trailing far-curling wind-sheared smoke vortex
+      broadsidePlumes.spawnPlume({
+        x: mx + stbdX * sideSign * 2.6,
+        y: oy + 0.55,
+        z: mz + stbdZ * sideSign * 2.6,
+        vx: outVx * 0.78,
+        vy: 2.6 + vfxRng() * 2.4,
+        vz: outVz * 0.78,
+        isFlash: false,
+        color: smokeColor,
+        emberColor: flashColor,
+        life: 2.8 + vfxRng() * 1.1,
+        startScale: 1.35,
+        endScale: 7.8,
+        startOpacity: 0.62,
+        drag: 1.7,
+        windFactor: 1.02,
+      });
+
+      // 4) Cascading golden ember spark shower (4 incandescent streaks per cannon!)
+      for (let sp = 0; sp < 4; sp++) {
+        const spread = (vfxRng() - 0.5) * 11.0;
+        const fwdBoost = 0.75 + vfxRng() * 0.85;
+        spawnParticle({
+          x: mx + stbdX * sideSign * (0.4 + sp * 0.35),
+          y: oy + (vfxRng() - 0.5) * 0.6,
+          z: mz + stbdZ * sideSign * (0.4 + sp * 0.35),
+          vx: outVx * fwdBoost + aftX * spread,
+          vy: 2.4 + vfxRng() * 6.5,
+          vz: outVz * fwdBoost + aftZ * spread,
+          color: sp === 0 ? 0xfff0b8 : sparkColor,
+          life: 0.48 + vfxRng() * 0.42,
+          startScale: 0.68,
+          endScale: 0.16,
+          startOpacity: 0.98,
+          gravity: 11.5,
+          drag: 1.35,
+          preferShard: true,
         });
       }
-
-      // Crisp incandescent spark shard from gunport
-      spawnParticle({
-        x: mx, y: oy, z: mz,
-        vx: outVx * 0.95, vy: 1.5 + vfxRng() * 3.5, vz: outVz * 0.95,
-        color: flashColor, life: 0.32 + vfxRng() * 0.14,
-        startScale: 0.55, endScale: 0.25, startOpacity: 0.92,
-        gravity: 9.0, drag: 1.6, preferShard: true,
-      });
     }
   }
 
@@ -2765,21 +3587,23 @@ export function createBroadsideWorld({ THREE, scene, renderer = null, GLTFLoader
   function applySceneAtmosphere() {
     const isCad = viewMode === 'cad';
     const pal = cadTheme === 'light' ? PALETTE.cadLight : PALETTE.cadDark;
+    const skyPreset = atmosphere.getPreset?.() || SKY_PRESETS.golden;
 
     if (scene) {
       if (!scene.background || typeof scene.background.setHex !== 'function') {
-        scene.background = new THREE.Color(isCad ? pal.page : PALETTE.mode3d.bg);
+        scene.background = new THREE.Color(isCad ? pal.page : skyPreset.bgHex);
       } else {
-        scene.background.setHex(isCad ? pal.page : PALETTE.mode3d.bg);
+        scene.background.setHex(isCad ? pal.page : skyPreset.bgHex);
       }
       if (isCad) {
         scene.fog = null;
       } else if (typeof THREE.FogExp2 === 'function') {
-        scene.fog = new THREE.FogExp2(PALETTE.mode3d.fog, PALETTE.mode3d.fogDensity);
+        scene.fog = new THREE.FogExp2(skyPreset.fogHex, skyPreset.fogDensity);
       }
     }
 
     atmosphere.setMode3d(!isCad);
+    if (motePoints) motePoints.visible = !isCad;
     cadGridGroup.visible = isCad;
     cadShipCompass.visible = isCad;
     sunLight.castShadow = !isCad;
@@ -2798,20 +3622,38 @@ export function createBroadsideWorld({ THREE, scene, renderer = null, GLTFLoader
       cadMajorGridMat.color.setHex(pal.gridMajor);
       enemyCadFillMat.color.setHex(pal.enemyFill);
       enemyCadEdgeMat.color.setHex(pal.enemyEdge);
-      windRibbonMat.color.setHex(pal.windLine);
-      windRibbonMat.opacity = 0.38;
+      if (windRibbonMat.uniforms?.uColor) {
+        windRibbonMat.uniforms.uColor.value.setHex(pal.windLine);
+        windRibbonMat.uniforms.uOpacity.value = 0.24;
+      } else if (windRibbonMat.color) {
+        windRibbonMat.color.setHex(pal.windLine);
+        windRibbonMat.opacity = 0.28;
+      }
 
+      hemiLight.color.setHex(0xffffff);
+      hemiLight.groundColor.setHex(0x40444c);
       hemiLight.intensity = 1.9;
+      sunLight.color.setHex(0xffffff);
       sunLight.intensity = 1.1;
+      stormRimLight.color.setHex(0xa8c4ff);
       stormRimLight.intensity = 0.6;
       lightningLight.intensity = 0;
       muzzleFlashLight.intensity = 0;
     } else {
-      windRibbonMat.color.setHex(0xaad4ff);
-      windRibbonMat.opacity = 0.24;
-      hemiLight.intensity = 1.05;
-      sunLight.intensity = 2.65;
-      stormRimLight.intensity = 1.1;
+      if (windRibbonMat.uniforms?.uColor) {
+        windRibbonMat.uniforms.uColor.value.setHex(0xffe7c2);
+        windRibbonMat.uniforms.uOpacity.value = 0.14;
+      } else if (windRibbonMat.color) {
+        windRibbonMat.color.setHex(0xffe7c2);
+        windRibbonMat.opacity = 0.14;
+      }
+      hemiLight.color.setHex(skyPreset.hemiSkyHex);
+      hemiLight.groundColor.setHex(skyPreset.hemiGroundHex);
+      hemiLight.intensity = skyPreset.hemiIntensity;
+      sunLight.color.setHex(skyPreset.sunLightHex);
+      sunLight.intensity = skyPreset.sunLightIntensity;
+      stormRimLight.color.setHex(skyPreset.rimLightHex);
+      stormRimLight.intensity = skyPreset.rimLightIntensity;
     }
 
     const showPlayerGlb = !isCad && playerGlbReady;
@@ -2833,7 +3675,12 @@ export function createBroadsideWorld({ THREE, scene, renderer = null, GLTFLoader
       propulsorWakeCone.visible = !showPlayerGlb;
       propulsorWakeCone.position.set(0, -1.25, 17.35);
     }
+    const showRockGlbs = !isCad && rockGlbGroups.length > 0;
+    for (let i = 0; i < rockGlbGroups.length; i++) {
+      rockGlbGroups[i].visible = showRockGlbs;
+    }
     for (const rec of rockDualRecords) {
+      rec.mesh.visible = isCad || !showRockGlbs || Boolean(rec.isBeacon);
       rec.mesh.material = isCad ? cadRockFillMat : rec.mat3d;
       rec.edges.visible = isCad;
     }
@@ -2841,6 +3688,16 @@ export function createBroadsideWorld({ THREE, scene, renderer = null, GLTFLoader
       applyEnemyMaterialMode(enemyRec);
     }
     refreshSubsystemColors();
+  }
+
+  function setSkyPreset(presetKey) {
+    const applied = atmosphere.setPreset?.(presetKey);
+    applySceneAtmosphere();
+    return applied;
+  }
+
+  function setShowcaseMode(isShowcase) {
+    showcaseMode = Boolean(isShowcase);
   }
 
   function setViewMode(mode = '3d', nextCadTheme = cadTheme) {
@@ -3137,11 +3994,58 @@ export function createBroadsideWorld({ THREE, scene, renderer = null, GLTFLoader
       }
     }
 
-    // Sponson paddlewheels & levitation lift rings
+    // Sponson paddlewheels, hero GLB spinning stern brass propellers & midship turbines
     const wheelSpin = (1.8 + sponsonBar * 0.45 + Math.abs(pSpeed) * 0.12) * safeDt;
     for (const w of sponsonWheels) {
       w.rotation.x -= wheelSpin;
     }
+    for (const st of heroSideTurbines) {
+      st.rotation.x -= wheelSpin * 1.35;
+    }
+    const sternPropRate = (6.8 + pThrottle * 11.0 + propBar * 1.25 + (overcharged ? 6.5 : 0)) * safeDt;
+    for (const sp of heroSternPropellers) {
+      sp.group.rotation.z += sternPropRate * sp.dir;
+    }
+    if (heroGlbEnvelopeNode) {
+      // Subtle aerodynamic breathing billow of the sky-frigate envelope & rigging
+      const baseSc = GLB_FACTION_STYLES.player.scale * (heroUsingV3Glb ? (1.48 / 1.62) : 1.0);
+      const breath = 1.0 + Math.sin(t * 2.15) * 0.006;
+      heroGlbEnvelopeNode.scale.set(
+        baseSc * breath,
+        baseSc * (1.0 + Math.cos(t * 1.7) * 0.005),
+        baseSc
+      );
+    }
+    pennantUniforms.uTime.value = t;
+    pennantUniforms.uWindStrength.value = clamp(finiteOr(simState?.wind?.knots, 18.5) / 18.0, 0.5, 2.0);
+
+    // Subtle ambient boiler-stack exhaust puffs rising cleanly into the sky gale in 3D mode
+    if (viewMode === '3d') {
+      heroStackSteamCooldown -= safeDt;
+      if (heroStackSteamCooldown <= 0) {
+        heroStackSteamCooldown = overcharged ? 0.24 : 0.46;
+        const aftX = Math.sin(playerYaw);
+        const aftZ = Math.cos(playerYaw);
+        broadsidePlumes.spawnPlume({
+          x: px + aftX * 0.4,
+          y: py + 4.9,
+          z: pz + aftZ * 0.4,
+          vx: aftX * 2.5,
+          vy: 3.4 + (overcharged ? 1.8 : 0),
+          vz: aftZ * 2.5,
+          isFlash: false,
+          color: overcharged ? 0xb4f0e0 : 0xded9d0,
+          emberColor: overcharged ? 0x38d9a9 : 0xffbe68,
+          life: 1.9,
+          startScale: 0.42,
+          endScale: 2.35,
+          startOpacity: overcharged ? 0.34 : 0.22,
+          drag: 1.4,
+          windFactor: 0.85,
+        });
+      }
+    }
+
     const liftPulse = 0.94 + 0.08 * Math.sin(t * 6.0);
     for (const lr of sponsonLiftRings) {
       lr.rotation.y += safeDt * 1.8;
@@ -3192,15 +4096,29 @@ export function createBroadsideWorld({ THREE, scene, renderer = null, GLTFLoader
     const portReady = portReload <= 0.05;
     const stbdReady = stbdReload <= 0.05;
 
+    // Completely hide broadside firing arcs in Showcase / Auto tour mode!
+    // Show subtle radial-fading brass range arcs ONLY in active gunnery combat or CAD X-Ray mode.
+    const isCombatOrCad = viewMode === 'cad' || (!showcaseMode && simState?.phase === 'playing');
+    aimArcGroup.visible = isCombatOrCad;
     aimArcGroup.position.y = -1.2;
-    portFanFillMat.color.setHex(arcHex);
-    portFanLineMat.color.setHex(arcHex);
-    stbdFanFillMat.color.setHex(arcHex);
-    stbdFanLineMat.color.setHex(arcHex);
-    portFanFillMat.opacity = portReady ? (viewMode === 'cad' ? 0.14 : 0.09) : 0.025;
-    portFanLineMat.opacity = portReady ? (viewMode === 'cad' ? 0.72 : 0.48) : 0.16;
-    stbdFanFillMat.opacity = stbdReady ? (viewMode === 'cad' ? 0.14 : 0.09) : 0.025;
-    stbdFanLineMat.opacity = stbdReady ? (viewMode === 'cad' ? 0.72 : 0.48) : 0.16;
+
+    const setArcMat = (mat, hex, op) => {
+      if (mat.uniforms?.uColor) {
+        mat.uniforms.uColor.value.setHex(hex);
+        mat.uniforms.uOpacity.value = op;
+      } else {
+        mat.color?.setHex?.(hex);
+        mat.opacity = op;
+      }
+    };
+    const fillReadyOp = viewMode === 'cad' ? 0.13 : 0.036;
+    const lineReadyOp = viewMode === 'cad' ? 0.68 : 0.24;
+    const fillCdOp = viewMode === 'cad' ? 0.04 : 0.012;
+    const lineCdOp = viewMode === 'cad' ? 0.22 : 0.09;
+    setArcMat(portFanFillMat, arcHex, portReady ? fillReadyOp : fillCdOp);
+    setArcMat(portFanLineMat, arcHex, portReady ? lineReadyOp : lineCdOp);
+    setArcMat(stbdFanFillMat, arcHex, stbdReady ? fillReadyOp : fillCdOp);
+    setArcMat(stbdFanLineMat, arcHex, stbdReady ? lineReadyOp : lineCdOp);
 
     // Wind streamlines, cloud strata drift & square-rigged sail trim
     const wind = simState?.wind || {};
@@ -3350,11 +4268,28 @@ export function createBroadsideWorld({ THREE, scene, renderer = null, GLTFLoader
       wr.mesh.rotation.set(-Math.PI * 0.5, 0, windYaw);
     }
 
-    // Sky-rock aether beacons
+    // Sunlit atmospheric motes centered gently around player frigate
+    moteUniforms.uTime.value = t;
+    moteUniforms.uCenter.value.set(px, py + 4, pz);
+
+    // Sky-rock aether lighthouse beacons & hovering volcanic rock shards
     for (const br of beaconRotors) {
       br.crystal.rotation.y = t * 1.4 + br.phase;
       br.cage.rotation.y = -t * 0.9 + br.phase;
       br.cage.rotation.x = Math.sin(t * 0.8 + br.phase) * 0.35;
+      if (br.inner) {
+        br.inner.rotation.x = t * 1.1 + br.phase;
+        br.inner.rotation.z = -t * 0.7;
+      }
+      if (br.beamPivot) {
+        br.beamPivot.rotation.y = t * 0.42 + br.phase;
+        br.beamPivot.visible = viewMode === '3d';
+      }
+    }
+    for (let i = 0; i < floatingRockShards.length; i++) {
+      const sh = floatingRockShards[i];
+      sh.mesh.position.y = sh.baseY + Math.sin(t * sh.speed + sh.phase) * sh.amp;
+      sh.mesh.rotation.y += sh.rotSpeed * safeDt;
     }
 
     // --- C. Sync Enemy Fleet ---
@@ -3404,6 +4339,12 @@ export function createBroadsideWorld({ THREE, scene, renderer = null, GLTFLoader
 
       for (const sp of rec.spinners) {
         sp.obj.rotation[sp.axis] += sp.speed * safeDt;
+      }
+      if (rec.glbGroup?.userData?.propellers) {
+        const eProps = rec.glbGroup.userData.propellers;
+        for (let pi = 0; pi < eProps.length; pi++) {
+          eProps[pi].group.rotation.z += 12.5 * safeDt * eProps[pi].dir;
+        }
       }
 
       const isBurning = Boolean(enemy.onFire || finiteOr(enemy.fireTimer, 0) > 0);
@@ -3567,6 +4508,10 @@ export function createBroadsideWorld({ THREE, scene, renderer = null, GLTFLoader
     setObstacles,
     setViewMode,
     getViewMode,
+    setSkyPreset,
+    getSkyPreset: () => atmosphere.getPreset?.() || SKY_PRESETS.golden,
+    setShowcaseMode,
+    loadHeroGlb,
     getSubsystemScreenAnchors,
     pickSubsystem,
     triggerMuzzleVolley,

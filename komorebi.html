@@ -95,6 +95,166 @@
       color: rgba(244, 239, 230, 0.54);
     }
     @keyframes pre-spin { to { transform: rotate(360deg); } }
+
+    /* Quiet Luxury Editorial Companion Dock (Auto Tour · Atmosphere Presets · WIRE · Hide UI) */
+    .km-dock {
+      position: fixed;
+      top: max(16px, env(safe-area-inset-top));
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 44;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 8px;
+      border-radius: 999px;
+      background: rgba(11, 10, 11, 0.72);
+      border: 1px solid rgba(255, 240, 218, 0.14);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.36);
+      max-width: calc(100vw - 16px);
+      overflow-x: auto;
+      scrollbar-width: none;
+      transition: opacity 0.28s ease, transform 0.28s ease;
+    }
+    .km-dock::-webkit-scrollbar { display: none; }
+    .km-dock.km-hidden {
+      opacity: 0;
+      pointer-events: none;
+      transform: translate(-50%, -10px);
+    }
+    .km-seg {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      padding: 2px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.04);
+      flex-shrink: 0;
+    }
+    .km-div {
+      width: 1px;
+      height: 15px;
+      background: rgba(255, 240, 218, 0.14);
+      flex-shrink: 0;
+    }
+    .km-btn {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: rgba(246, 240, 228, 0.72);
+      font-family: 'Space Grotesk', -apple-system, sans-serif;
+      font-size: 11px;
+      font-weight: 500;
+      letter-spacing: 0.03em;
+      padding: 5px 10px;
+      border-radius: 999px;
+      cursor: pointer;
+      white-space: nowrap;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: background 0.18s ease, color 0.18s ease;
+      flex-shrink: 0;
+    }
+    .km-btn:hover { color: #fff; background: rgba(255, 255, 255, 0.09); }
+    .km-btn.active {
+      color: #130f0c;
+      background: rgba(246, 232, 208, 0.94);
+    }
+    .km-btn.km-wire.active {
+      color: #160c07;
+      background: linear-gradient(135deg, #f28852, #ffe098);
+    }
+    .km-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: #e86842;
+      opacity: 0.45;
+      transition: opacity 0.2s ease, box-shadow 0.2s ease;
+    }
+    .km-btn.active .km-dot {
+      opacity: 1;
+      background: #c9461d;
+      box-shadow: 0 0 8px rgba(232, 104, 66, 0.75);
+    }
+    .km-tour-caption {
+      position: fixed;
+      top: max(58px, calc(env(safe-area-inset-top) + 46px));
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 43;
+      pointer-events: none;
+      font-family: 'JetBrains Mono', ui-monospace, monospace;
+      font-size: 10px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: rgba(250, 238, 218, 0.80);
+      background: rgba(12, 10, 9, 0.56);
+      border: 1px solid rgba(255, 238, 210, 0.12);
+      padding: 4px 12px;
+      border-radius: 999px;
+      backdrop-filter: blur(8px);
+      max-width: calc(100vw - 24px);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      opacity: 0;
+      transition: opacity 0.35s ease;
+    }
+    .km-tour-caption.visible { opacity: 1; }
+    .km-restore-hud {
+      position: fixed;
+      top: max(14px, env(safe-area-inset-top));
+      right: max(14px, env(safe-area-inset-right));
+      z-index: 45;
+      appearance: none;
+      border: 1px solid rgba(255, 240, 218, 0.16);
+      background: rgba(11, 10, 11, 0.64);
+      color: rgba(246, 240, 228, 0.80);
+      font-family: 'JetBrains Mono', ui-monospace, monospace;
+      font-size: 10px;
+      letter-spacing: 0.10em;
+      padding: 6px 10px;
+      border-radius: 999px;
+      cursor: pointer;
+      backdrop-filter: blur(10px);
+      display: none;
+    }
+    .km-restore-hud.visible { display: inline-flex; align-items: center; }
+
+    @media (max-width: 640px) {
+      .km-dock {
+        top: max(10px, env(safe-area-inset-top));
+        gap: 4px;
+        padding: 4px 6px;
+        max-width: calc(100vw - 14px);
+      }
+      .km-btn {
+        font-size: 10px;
+        padding: 4px 7px;
+        gap: 4px;
+      }
+      .km-tour-caption {
+        top: max(48px, calc(env(safe-area-inset-top) + 38px));
+        font-size: 9px;
+        letter-spacing: 0.09em;
+        padding: 3px 10px;
+      }
+    }
+    @media (max-width: 370px) {
+      .km-dock {
+        gap: 3px;
+        padding: 3px 5px;
+      }
+      .km-btn {
+        font-size: 9.5px;
+        padding: 4px 6px;
+      }
+      .km-div { height: 12px; }
+    }
   </style>
 </head>
 <body>

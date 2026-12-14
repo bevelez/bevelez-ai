@@ -9,12 +9,13 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 
 import { createBroadsideWorld } from './aether-broadside/ships.js';
-import { StormOpticsShader } from './aether-broadside/atmosphere.js';
+import { StormOpticsShader, HdrSanitizeBokehShader, SKY_PRESETS } from './aether-broadside/atmosphere.js';
 import { createBroadsideSimulation, computeSailTrimMultiplier } from './aether-broadside/systems.js';
 import { createBroadsideAudio } from './aether-broadside/audio.js';
 import { loadGIBake } from './tools/gi-baker/gi_loader.js';
 import { loadGLBQueued, loadTextureQueued, getNetProgress, subscribeNetProgress } from './engine/afterlight/net-queue.js';
 import { createGracefulLoader } from './engine/afterlight/loader-ui.js';
+import { createWireframeSweep } from './engine/afterlight/wireframe-sweep.js';
 
 const loader = createGracefulLoader({
   title: 'Aether Broadside',
@@ -22,7 +23,7 @@ const loader = createGracefulLoader({
   accent: '#e0bc75',
   bg: '#0b0b0c',
   bgMid: '#191713',
-  maxWaitMs: 6500,
+  maxWaitMs: 3200,
 });
 
 function finishLoaderWhenAssetsReady() {
@@ -134,6 +135,9 @@ const ui = {
   waveNameReadout: byId('wave-name-readout'),
   scoreReadout: byId('score-readout'),
   tacticalTimeBadge: byId('tactical-time-badge'),
+  btnCombatSky: byId('btn-combat-sky'),
+  combatSkyLabel: byId('combat-sky-label'),
+  btnCombatWire: byId('btn-combat-wire'),
   btnViewMode: byId('btn-view-mode'),
   viewModeDot: byId('view-mode-dot'),
   viewModeLabel: byId('view-mode-label'),
@@ -142,6 +146,18 @@ const ui = {
   btnAudioToggle: byId('btn-audio-toggle'),
   audioLampDot: byId('audio-lamp-dot'),
   audioToggleLabel: byId('audio-toggle-label'),
+
+  // Open Showcase Header & Quiet Editorial Dock
+  showcaseHeader: byId('showcase-header'),
+  editorialDock: byId('editorial-dock'),
+  btnDockTour: byId('btn-dock-tour'),
+  btnDockSky: byId('btn-dock-sky'),
+  dockSkyLabel: byId('dock-sky-label'),
+  btnDockCad: byId('btn-dock-cad'),
+  btnDockWire: byId('btn-dock-wire'),
+  btnDockHide: byId('btn-dock-hide'),
+  btnRestoreUi: byId('btn-restore-ui'),
+  dockViewBtns: doc?.querySelectorAll ? Array.from(doc.querySelectorAll('#editorial-dock [data-view-id]')) : [],
 
   // Upper-Center Telegraph Toast
   toast: byId('admiralty-toast'),
@@ -300,7 +316,7 @@ function getViewportSize() {
 
 const initVp = getViewportSize();
 const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(58, initVp.w / initVp.h, 0.5, 2200);
+const camera = new THREE.PerspectiveCamera(58, initVp.w / initVp.h, 0.5, 3600);
 camera.position.set(0, 26, 162);
 
 const raycaster = new THREE.Raycaster();
@@ -309,11 +325,14 @@ const ndcPointer = new THREE.Vector2();
 let renderer = null;
 let composer = null;
 let renderPass = null;
+let hdrSanitizeBokehPass = null;
 let bloomPass = null;
 let stormOpticsPass = null;
+let wireframeSweep = null;
 let stormOpticsIntensity = 1.0;
+let currentBokehStrength = 0.0;
 let adaptedLuma = 0.96;
-let currentAutoExposure = 1.10;
+let currentAutoExposure = 1.08;
 const tmpCamFwd = new THREE.Vector3();
 const tmpSunWorld = new THREE.Vector3();
 const tmpSunNdc = new THREE.Vector3();
@@ -352,8 +371,10 @@ try {
 try {
   if (renderer && typeof renderer.render === 'function' && renderer.capabilities) {
     if (typeof THREE.WebGLRenderTarget === 'function' && THREE.HalfFloatType !== undefined) {
+      const maxS = Number(renderer.capabilities?.maxSamples) || 0;
+      const rtSamples = Math.min(isCoarsePointer ? 2 : 4, maxS);
       const rt = new THREE.WebGLRenderTarget(initVp.w, initVp.h, {
-        samples: isCoarsePointer ? 0 : 4,
+        samples: rtSamples,
         type: THREE.HalfFloatType
       });
       composer = new EffectComposer(renderer, rt);
@@ -363,12 +384,22 @@ try {
     renderPass = new RenderPass(scene, camera);
     composer.addPass(renderPass);
 
-    // Strictly restrained UnrealBloomPass (<= 0.22) for lightning, muzzle blasts & emerald boiler glow
-    bloomPass = new UnrealBloomPass(new THREE.Vector2(initVp.w, initVp.h), 0.20, 0.34, 1.18);
+    // Airtight NaN/Inf HDR firewall (clamp(max(c,0.0),0.0,24.0)) + Macro Bokeh DoF BEFORE bloom!
+    hdrSanitizeBokehPass = new ShaderPass(HdrSanitizeBokehShader);
+    if (hdrSanitizeBokehPass.uniforms?.uResolution) {
+      const pr = renderer.getPixelRatio ? renderer.getPixelRatio() : 1;
+      hdrSanitizeBokehPass.uniforms.uResolution.value = new THREE.Vector2(
+        Math.max(1, initVp.w * pr),
+        Math.max(1, initVp.h * pr)
+      );
+    }
+    composer.addPass(hdrSanitizeBokehPass);
+
+    // Strictly restrained UnrealBloomPass (<= 0.22) for sunlit shafts, muzzle blasts, cabin glow & emerald boiler
+    bloomPass = new UnrealBloomPass(new THREE.Vector2(initVp.w, initVp.h), 0.20, 0.34, 1.14);
     composer.addPass(bloomPass);
 
     // Final Linear-HDR -> ACES Filmic Auto-Exposure + Clarity + Sun-Break Shafts + Rain Optics -> sRGB Pass
-    // (Cleanly outputs exact neutral Linear->sRGB at uIntensity = 0.0 in Isometric X-Ray CAD mode!)
     stormOpticsPass = new ShaderPass(StormOpticsShader);
     if (stormOpticsPass.uniforms?.uAspect) {
       stormOpticsPass.uniforms.uAspect.value = initVp.w / initVp.h;
@@ -385,7 +416,15 @@ try {
     }
     composer.addPass(stormOpticsPass);
 
-    // Disable renderer-level tone mapping while composer's AgX StormOpticsPass owns HDR->sRGB output
+    // Real-time Lit <-> Wireframe Inspect Sweep (Shift+W / WIRE button, zero GPU cost when idle!)
+    wireframeSweep = createWireframeSweep(renderer, scene, camera, {
+      accentHex: 0x7ec8ff,
+      secondaryHex: 0xf4c867,
+      backdropHex: 0x070a10,
+      maxDist: 320.0,
+    });
+
+    // Disable renderer-level tone mapping while composer's StormOpticsPass owns HDR->sRGB output
     if ('toneMapping' in renderer && THREE.NoToneMapping !== undefined) {
       renderer.toneMapping = THREE.NoToneMapping;
     }
@@ -421,6 +460,71 @@ let cadTheme = 'dark';   // 'dark' | 'light'
 let isMuted = false;
 let focusedBoilerKey = 'propulsion';
 let totalElapsed = 0;
+
+// Live Showcase Auto-Tour, Sky Preset & Hide-UI state
+const SKY_PRESET_ORDER = Object.freeze(['golden', 'dawn', 'squall']);
+let skyPresetIdx = 0;
+let autoTourActive = true;
+let activeTourView = 'hero'; // 'hero' | 'macro' | 'panorama' | 'helm'
+let tourViewTimer = 0;
+let uiHidden = false;
+let userManualOrbitInShowcase = false;
+
+const TOUR_VIEW_ORDER = Object.freeze(['hero', 'macro', 'panorama', 'helm']);
+const TOUR_VIEWS = Object.freeze({
+  hero: {
+    id: 'hero',
+    label: 'Hero Soar',
+    duration: 10.0,
+    azimStart: 0.84,
+    azimSweep: 0.34,
+    pitch: 0.14,
+    dist: 41.5,
+    fov: 48,
+    lookY: 4.4,
+    lookShiftZ: -0.6,
+    bokeh: 0.0,
+  },
+  macro: {
+    id: 'macro',
+    label: 'Brass Macro',
+    duration: 8.5,
+    azimStart: 0.92,
+    azimSweep: 0.36,
+    pitch: 0.11,
+    dist: 21.6,
+    fov: 36,
+    lookY: 2.15,
+    lookShiftZ: 3.6,
+    bokeh: 0.72,
+  },
+  panorama: {
+    id: 'panorama',
+    label: 'Panorama',
+    duration: 9.0,
+    azimStart: -0.45,
+    azimSweep: 0.85,
+    pitch: 0.40,
+    dist: 76.0,
+    fov: 54,
+    lookY: 4.5,
+    lookShiftZ: -4.0,
+    bokeh: 0.0,
+  },
+  helm: {
+    id: 'helm',
+    label: 'Helm',
+    duration: 7.5,
+    azimStart: 0.0,
+    azimSweep: 0.14,
+    pitch: 0.24,
+    dist: 48.0,
+    fov: 54,
+    lookY: 5.2,
+    lookShiftZ: -7.2,
+    bokeh: 0.0,
+  },
+});
 
 let toastTimer = 0;
 let flashTimer = 0;
@@ -750,18 +854,57 @@ function computeDesiredCameraTargets(simState) {
       lookY: py + 2.2,
       lookZ: pz,
       fov: 22,
-      roll: 0
+      roll: 0,
+      bokeh: 0.0,
     };
   }
 
-  // '3d' Gunnery Helm Chase / Broadside Orbit Camera
-  const pitch = clamp(finiteOr(camRig.helmPitch, 0.27), 0.06, 0.78);
-  const dist = clamp(finiteOr(camRig.helmDist, 52), 32, 96);
+  const vp = getViewportSize();
+  const aspect = vp.w / Math.max(1, vp.h);
+  const isPortrait = aspect < 0.88;
+  const portraitDistScale = aspect < 0.44 ? 2.18 : (isPortrait ? 1.98 : 1.0);
+
+  // Live Showcase Auto-Tour / Curated Editorial Views while in 'title' phase
+  if (simState?.phase === 'title' && !userManualOrbitInShowcase) {
+    const spec = TOUR_VIEWS[activeTourView] || TOUR_VIEWS.hero;
+    const progress = clamp(tourViewTimer / Math.max(1, spec.duration), 0, 1);
+    const smoothP = progress * progress * (3 - 2 * progress);
+    const azimBase = (isPortrait && activeTourView === 'hero') ? 0.66 : spec.azimStart;
+    const azim = pHeading + azimBase + (smoothP - 0.15) * spec.azimSweep + Math.sin(totalElapsed * 0.28) * 0.04;
+    const pitch = clamp(spec.pitch + Math.sin(totalElapsed * 0.35) * 0.018, 0.04, 0.72);
+    const dist = spec.dist * portraitDistScale;
+    const horiz = Math.cos(pitch) * dist;
+    const vert = Math.sin(pitch) * dist;
+
+    // Local ship-forward is (-sin(pHeading), -cos(pHeading))
+    const aftX = Math.sin(pHeading);
+    const aftZ = Math.cos(pHeading);
+    const shiftZ = (isPortrait && activeTourView === 'hero') ? 1.4 : spec.lookShiftZ;
+    const lookX = px + aftX * shiftZ;
+    const lookY = py + spec.lookY;
+    const lookZ = pz + aftZ * shiftZ;
+
+    return {
+      posX: lookX + Math.sin(azim) * horiz,
+      posY: lookY + vert,
+      posZ: lookZ + Math.cos(azim) * horiz,
+      lookX,
+      lookY,
+      lookZ,
+      fov: spec.fov,
+      roll: Math.sin(totalElapsed * 0.85) * 0.010,
+      bokeh: spec.bokeh,
+    };
+  }
+
+  // '3d' Gunnery Helm Chase / Broadside Orbit Camera (also used when dragging manually)
+  const combatPortraitScale = aspect < 0.55 ? 1.24 : (isPortrait ? 1.12 : 1.0);
+  const pitch = clamp(finiteOr(camRig.helmPitch, 0.24), 0.05, 0.78);
+  const dist = clamp(finiteOr(camRig.helmDist, 50), 22, 96) * (simState?.phase === 'title' ? portraitDistScale : combatPortraitScale);
   const azim = pHeading + camRig.helmYawOffset;
   const horiz = Math.cos(pitch) * dist;
   const vert = Math.sin(pitch) * dist;
 
-  // Subtle lateral recoil kick perpendicular to camera azimuth
   const rightX = Math.cos(azim);
   const rightZ = -Math.sin(azim);
   const shakeAmt = camRig.shake * 0.65;
@@ -777,8 +920,9 @@ function computeDesiredCameraTargets(simState) {
     lookX: px - Math.sin(azim) * 7.2,
     lookY: py + 5.2,
     lookZ: pz - Math.cos(azim) * 7.2,
-    fov: 58,
-    roll: clamp(swellRoll, -0.14, 0.14)
+    fov: 56,
+    roll: clamp(swellRoll, -0.14, 0.14),
+    bokeh: 0.0,
   };
 }
 
@@ -787,10 +931,23 @@ function updateCameraRig(simState, dt, snapRatio = null) {
   camRig.shake = Math.max(0, camRig.shake - safeDt * 2.6);
   camRig.recoilLateral = lerp(camRig.recoilLateral, 0, clamp(safeDt * 7.5, 0, 1));
 
+  // Advance smooth Auto tour choreography when active in showcase
+  if (simState?.phase === 'title' && viewMode === '3d' && autoTourActive && !userManualOrbitInShowcase) {
+    tourViewTimer += safeDt;
+    const spec = TOUR_VIEWS[activeTourView] || TOUR_VIEWS.hero;
+    if (tourViewTimer >= spec.duration) {
+      tourViewTimer = 0;
+      const nextIdx = (TOUR_VIEW_ORDER.indexOf(activeTourView) + 1) % TOUR_VIEW_ORDER.length;
+      activeTourView = TOUR_VIEW_ORDER[nextIdx];
+      syncShowcaseDockUi();
+    }
+  }
+
   const target = computeDesiredCameraTargets(simState);
+  const smoothSpeed = (simState?.phase === 'title' && viewMode === '3d') ? 3.8 : 10.5;
   const blend = snapRatio !== null
     ? clamp(snapRatio, 0, 1)
-    : (!camRig.initialized ? 1.0 : clamp(safeDt * 10.5, 0.08, 1.0));
+    : (!camRig.initialized ? 1.0 : clamp(safeDt * smoothSpeed, 0.04, 1.0));
 
   camRig.posX = finiteOr(lerp(camRig.posX, target.posX, blend), target.posX);
   camRig.posY = finiteOr(lerp(camRig.posY, target.posY, blend), target.posY);
@@ -800,11 +957,14 @@ function updateCameraRig(simState, dt, snapRatio = null) {
   camRig.lookZ = finiteOr(lerp(camRig.lookZ, target.lookZ, blend), target.lookZ);
   camRig.fov = finiteOr(lerp(camRig.fov, target.fov, blend), target.fov);
   camRig.roll = finiteOr(lerp(camRig.roll, target.roll, blend), 0);
+  currentBokehStrength = finiteOr(lerp(currentBokehStrength, target.bokeh ?? 0.0, blend), 0.0);
+  if (hdrSanitizeBokehPass?.uniforms?.uBokehStrength) {
+    hdrSanitizeBokehPass.uniforms.uBokehStrength.value = viewMode === 'cad' ? 0.0 : currentBokehStrength;
+  }
   camRig.initialized = true;
 
   camera.position.set(camRig.posX, camRig.posY, camRig.posZ);
 
-  // Apply subtle sea-swell roll in '3d' mode while keeping up-vector strictly unit-length
   if (Math.abs(camRig.roll) > 1e-4) {
     camera.up.set(Math.sin(camRig.roll), Math.cos(camRig.roll), 0).normalize();
   } else {
@@ -851,6 +1011,11 @@ function syncStormOpticsPass(simState, dt = 0, immediate = false) {
   // Always keep pass enabled as the final HDR -> AgX / CAD-sRGB output stage
   stormOpticsPass.enabled = true;
   stormOpticsPass.uniforms.uIntensity.value = stormOpticsIntensity;
+  if (stormOpticsPass.uniforms.uRainOptics) {
+    const preset = ships.getSkyPreset?.() || SKY_PRESETS.golden;
+    const combatBoost = simState?.phase === 'playing' ? 1.0 : 0.55;
+    stormOpticsPass.uniforms.uRainOptics.value = preset.rainOptics * combatBoost;
+  }
   if (stormOpticsIntensity <= 0.001) return;
 
   stormOpticsPass.uniforms.uTime.value = totalElapsed;
@@ -1003,6 +1168,97 @@ function toggleViewMode(explicitMode) {
     return setViewMode(explicitMode, cadTheme);
   }
   return setViewMode(viewMode === '3d' ? 'cad' : '3d', cadTheme);
+}
+
+function setBodyPhase(phase) {
+  const p = phase || 'title';
+  if (doc?.body?.dataset) {
+    doc.body.dataset.phase = p;
+  }
+  ships.setShowcaseMode?.(p === 'title');
+}
+
+function syncShowcaseDockUi() {
+  if (ui.btnDockTour?.dataset) {
+    ui.btnDockTour.dataset.active = String(autoTourActive && !userManualOrbitInShowcase);
+  }
+  if (Array.isArray(ui.dockViewBtns)) {
+    for (let i = 0; i < ui.dockViewBtns.length; i++) {
+      const btn = ui.dockViewBtns[i];
+      if (btn?.dataset) {
+        btn.dataset.active = String(!userManualOrbitInShowcase && btn.dataset.viewId === activeTourView);
+      }
+    }
+  }
+  const preset = ships.getSkyPreset?.() || SKY_PRESETS.golden;
+  if (ui.dockSkyLabel) {
+    ui.dockSkyLabel.textContent = preset.label;
+  }
+  if (ui.combatSkyLabel) {
+    ui.combatSkyLabel.textContent = preset.key.toUpperCase();
+  }
+  if (ui.btnDockCad?.dataset) {
+    ui.btnDockCad.dataset.active = String(viewMode === 'cad');
+  }
+  const wireActive = Boolean(wireframeSweep?.active);
+  if (ui.btnDockWire?.dataset) ui.btnDockWire.dataset.active = String(wireActive);
+  if (ui.btnCombatWire?.dataset) ui.btnCombatWire.dataset.active = String(wireActive);
+}
+
+function setTourView(viewId, pauseAuto = true) {
+  if (!TOUR_VIEWS[viewId]) return;
+  activeTourView = viewId;
+  tourViewTimer = 0;
+  userManualOrbitInShowcase = false;
+  if (pauseAuto) autoTourActive = false;
+  if (viewMode === 'cad') setViewMode('3d', cadTheme);
+  syncShowcaseDockUi();
+}
+
+function setAutoTour(next) {
+  autoTourActive = typeof next === 'boolean' ? next : !autoTourActive;
+  if (autoTourActive) {
+    userManualOrbitInShowcase = false;
+    tourViewTimer = 0;
+  }
+  syncShowcaseDockUi();
+}
+
+function setSkyPreset(key) {
+  const idx = SKY_PRESET_ORDER.indexOf(key);
+  if (idx >= 0) skyPresetIdx = idx;
+  const preset = ships.setSkyPreset?.(SKY_PRESET_ORDER[skyPresetIdx]);
+  syncShowcaseDockUi();
+  if (sim.getState().phase === 'playing' && preset) {
+    showToast('ATMOSPHERE', `${preset.label} sky-strata engaged.`, 'info', 2.0);
+  }
+  return preset;
+}
+
+function cycleSkyPreset() {
+  skyPresetIdx = (skyPresetIdx + 1) % SKY_PRESET_ORDER.length;
+  return setSkyPreset(SKY_PRESET_ORDER[skyPresetIdx]);
+}
+
+function triggerWireSweep() {
+  if (!wireframeSweep) return;
+  wireframeSweep.triggerSweep();
+  syncShowcaseDockUi();
+}
+
+function setWireProgress(p) {
+  if (!wireframeSweep) return 0;
+  const out = wireframeSweep.setProgress(p);
+  syncShowcaseDockUi();
+  return out;
+}
+
+function toggleUiHidden(explicit) {
+  uiHidden = typeof explicit === 'boolean' ? explicit : !uiHidden;
+  if (doc?.body?.dataset) {
+    doc.body.dataset.uiHidden = String(uiHidden);
+  }
+  return uiHidden;
 }
 
 function setCadTheme(theme) {
@@ -1575,18 +1831,18 @@ function syncHudFromState(simState) {
   renderEnemyLedger(simState);
   updateCadPinsAndLeaders(simState);
 
-  // Sync modal visibility if phase changed externally
+  // Sync modal visibility & open showcase state if phase changed externally
   if (simState.phase !== lastPhaseRendered) {
+    setBodyPhase(simState.phase);
     if (simState.phase === 'playing') {
-      if (ui.titleOverlay?.dataset) ui.titleOverlay.dataset.hidden = 'true';
       if (ui.dispatchModal?.dataset) ui.dispatchModal.dataset.hidden = 'true';
     } else if (simState.phase === 'title') {
-      if (ui.titleOverlay?.dataset) ui.titleOverlay.dataset.hidden = 'false';
       if (ui.dispatchModal?.dataset) ui.dispatchModal.dataset.hidden = 'true';
     } else if (simState.phase === 'victory' || simState.phase === 'defeat') {
       openDispatchModal(simState.phase, simState);
     }
     lastPhaseRendered = simState.phase;
+    syncShowcaseDockUi();
   }
 }
 
@@ -1613,12 +1869,18 @@ function startCampaign() {
   campaignStats.enemiesSunk = 0;
   campaignStats.broadsidesFired = 0;
   enemyLedgerSignature = '';
+  userManualOrbitInShowcase = false;
+  camRig.helmYawOffset = 0.0;
+  camRig.helmPitch = 0.25;
+  camRig.helmDist = 50.0;
+  if (uiHidden) toggleUiHidden(false);
+  if (viewMode === 'cad') setViewMode('3d', cadTheme);
 
   sim.reset();
   const st = sim.startWave(1);
   lastPhaseRendered = 'playing';
+  setBodyPhase('playing');
 
-  if (ui.titleOverlay?.dataset) ui.titleOverlay.dataset.hidden = 'true';
   if (ui.dispatchModal?.dataset) ui.dispatchModal.dataset.hidden = 'true';
 
   if (!isMuted) {
@@ -1631,6 +1893,7 @@ function startCampaign() {
   syncStormOpticsPass(st, 1 / 60, true);
   syncAudioMix(st, true);
   syncHudFromState(st);
+  syncShowcaseDockUi();
   showToast(
     'COMMISSION ACTIVE',
     isCoarsePointer || getViewportSize().w <= 768
@@ -1653,7 +1916,7 @@ function resetCampaign(options = {}) {
   if (!options || options.toTitle !== true) {
     st = sim.startWave(1);
     lastPhaseRendered = 'playing';
-    if (ui.titleOverlay?.dataset) ui.titleOverlay.dataset.hidden = 'true';
+    setBodyPhase('playing');
     if (ui.dispatchModal?.dataset) ui.dispatchModal.dataset.hidden = 'true';
     if (!isMuted) {
       if (!audio.isPlaying) audio.start();
@@ -1662,7 +1925,11 @@ function resetCampaign(options = {}) {
     showToast('NEW VOYAGE', 'Hull & 15.5-bar Scotch boiler restored — Wave 1 engaged!', 'info', 3.0);
   } else {
     lastPhaseRendered = 'title';
-    if (ui.titleOverlay?.dataset) ui.titleOverlay.dataset.hidden = 'false';
+    setBodyPhase('title');
+    autoTourActive = true;
+    activeTourView = 'hero';
+    tourViewTimer = 0;
+    userManualOrbitInShowcase = false;
     if (ui.dispatchModal?.dataset) ui.dispatchModal.dataset.hidden = 'true';
   }
 
@@ -1675,6 +1942,7 @@ function resetCampaign(options = {}) {
     syncAudioMix(st, true);
     syncHudFromState(st);
   }
+  syncShowcaseDockUi();
 
   return getState();
 }
@@ -1683,6 +1951,7 @@ function renderSceneFrame() {
   if (composer && typeof composer.render === 'function') {
     try {
       composer.render();
+      wireframeSweep?.render?.();
       return;
     } catch (_) {
       composer = null;
@@ -1692,6 +1961,7 @@ function renderSceneFrame() {
     }
   }
   renderer?.render?.(scene, camera);
+  wireframeSweep?.render?.();
 }
 
 function step(dt = 1 / 60, externalInput = null, options = null) {
@@ -1724,6 +1994,12 @@ function step(dt = 1 / 60, externalInput = null, options = null) {
 
   const events = sim.step(simDt, resolvedInput);
   const st = sim.getState();
+
+  const wasWireActive = Boolean(wireframeSweep?.active);
+  wireframeSweep?.update?.(rawDt, totalElapsed);
+  if (wasWireActive !== Boolean(wireframeSweep?.active)) {
+    syncShowcaseDockUi();
+  }
 
   updateCameraRig(st, rawDt, null);
   ships.syncState(st, simDt, totalElapsed, camera.position);
@@ -1786,11 +2062,30 @@ function toggleAudioMute() {
 }
 
 function bindUiControls() {
-  // Commission & Dispatch Modals
+  // Commission & Dispatch Controls
   ui.btnWeighAnchor?.addEventListener?.('click', () => startCampaign());
   ui.btnSailAgain?.addEventListener?.('click', () => resetCampaign());
 
+  // Quiet Luxury Editorial Dock Controls (Auto tour, Views, Sky Preset, CAD, WIRE, Hide UI)
+  ui.btnDockTour?.addEventListener?.('click', () => setAutoTour());
+  ui.btnDockSky?.addEventListener?.('click', () => cycleSkyPreset());
+  ui.btnDockCad?.addEventListener?.('click', () => toggleViewMode());
+  ui.btnDockWire?.addEventListener?.('click', () => triggerWireSweep());
+  ui.btnDockHide?.addEventListener?.('click', () => toggleUiHidden());
+  ui.btnRestoreUi?.addEventListener?.('click', () => toggleUiHidden(false));
+  if (Array.isArray(ui.dockViewBtns)) {
+    for (let i = 0; i < ui.dockViewBtns.length; i++) {
+      const btn = ui.dockViewBtns[i];
+      btn?.addEventListener?.('click', () => {
+        const vid = btn.dataset?.viewId;
+        if (vid) setTourView(vid, true);
+      });
+    }
+  }
+
   // Top Admiralty Bar
+  ui.btnCombatSky?.addEventListener?.('click', () => cycleSkyPreset());
+  ui.btnCombatWire?.addEventListener?.('click', () => triggerWireSweep());
   ui.btnViewMode?.addEventListener?.('click', () => toggleViewMode());
   ui.btnCadTheme?.addEventListener?.('click', () => setCadTheme());
   ui.btnAudioToggle?.addEventListener?.('click', () => toggleAudioMute());
@@ -1962,8 +2257,20 @@ function bindUiControls() {
     if (viewMode === 'cad') {
       camRig.cadYawOffset = wrapAngle(camRig.cadYawOffset - dx * 0.0065);
     } else {
+      if (sim.getState().phase === 'title' && !userManualOrbitInShowcase && pointerMoved > 5) {
+        // Seamlessly hand off from Auto tour to smooth user drag orbit
+        const spec = TOUR_VIEWS[activeTourView] || TOUR_VIEWS.hero;
+        const prog = clamp(tourViewTimer / Math.max(1, spec.duration), 0, 1);
+        const sp = prog * prog * (3 - 2 * prog);
+        camRig.helmYawOffset = wrapAngle(spec.azimStart + (sp - 0.15) * spec.azimSweep);
+        camRig.helmPitch = spec.pitch;
+        camRig.helmDist = clamp(spec.dist, 22, 96);
+        userManualOrbitInShowcase = true;
+        autoTourActive = false;
+        syncShowcaseDockUi();
+      }
       camRig.helmYawOffset = wrapAngle(camRig.helmYawOffset - dx * 0.0068);
-      camRig.helmPitch = clamp(camRig.helmPitch + dy * 0.0042, 0.06, 0.78);
+      camRig.helmPitch = clamp(camRig.helmPitch + dy * 0.0042, 0.05, 0.78);
     }
   });
 
@@ -2004,9 +2311,22 @@ function bindUiControls() {
     const code = ev.code || '';
     keysHeld.add(code);
 
+    if (code === 'KeyW' && ev.shiftKey) {
+      ev.preventDefault?.();
+      triggerWireSweep();
+      return;
+    }
+
+    if (code === 'KeyH') {
+      ev.preventDefault?.();
+      toggleUiHidden();
+      return;
+    }
+
     if (code === 'Tab') {
       ev.preventDefault?.();
       toggleViewMode();
+      syncShowcaseDockUi();
       return;
     }
 
@@ -2091,6 +2411,10 @@ function bindUiControls() {
       const pr = renderer?.getPixelRatio ? renderer.getPixelRatio() : 1;
       stormOpticsPass.uniforms.uTexelSize.value.set(1 / Math.max(1, vp.w * pr), 1 / Math.max(1, vp.h * pr));
     }
+    if (hdrSanitizeBokehPass?.uniforms?.uResolution?.value?.set) {
+      const pr = renderer?.getPixelRatio ? renderer.getPixelRatio() : 1;
+      hdrSanitizeBokehPass.uniforms.uResolution.value.set(Math.max(1, vp.w * pr), Math.max(1, vp.h * pr));
+    }
     syncViewModeLabels();
     updateCadPinsAndLeaders(sim.getState());
   });
@@ -2104,7 +2428,9 @@ bindUiControls();
 syncViewModeLabels();
 
 const bootState = sim.getState();
+setBodyPhase(bootState.phase);
 ships.setViewMode('3d', 'dark');
+syncShowcaseDockUi();
 updateCameraRig(bootState, 1 / 60, 1.0);
 ships.syncState(bootState, 1 / 60, 0, camera.position);
 syncStormOpticsPass(bootState, 1 / 60, true);
@@ -2135,6 +2461,14 @@ const publicApi = {
   toggleViewMode,
   setViewMode,
   setCadTheme,
+  setTourView,
+  setAutoTour,
+  setSkyPreset,
+  cycleSkyPreset,
+  triggerWireSweep,
+  setWireProgress,
+  toggleUiHidden,
+  upgradeHeroFrigate: (url) => ships.loadHeroGlb(url),
   step,
   getState,
   assignCrew: handleAssignCrew,

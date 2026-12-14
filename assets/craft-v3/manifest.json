@@ -1,0 +1,1247 @@
+{
+  "convention": "Y-up meters, base flush Y=0, forward -Z, uncompressed GLB + WebP PBR + COLOR_0 BVH AO",
+  "models": {
+    "aether_sky_frigate_v3.glb": {
+      "bbox_max": [
+        4.09,
+        11.356,
+        9.839
+      ],
+      "bbox_min": [
+        -4.09,
+        0.0,
+        -9.839
+      ],
+      "bytes": 2484016,
+      "draco": false,
+      "file": "aether_sky_frigate_v3.glb",
+      "has_uv": true,
+      "has_vcol": true,
+      "kb": 2425.8,
+      "materials": [
+        "brass_riveted",
+        "hull_mahogany",
+        "envelope_canvas",
+        "iron_cannons",
+        "cabin_glow",
+        "aether_core"
+      ],
+      "nodes": [
+        "Propeller_L",
+        "Propeller_R",
+        "AetherSkyFrigateHull"
+      ],
+      "num_images": 12,
+      "rel_path": "./assets/craft-v3/aether_sky_frigate_v3.glb",
+      "size": [
+        8.18,
+        11.356,
+        19.678
+      ],
+      "tris": 46224
+    },
+    "alpine_snowmobile_v3.glb": {
+      "bbox_max": [
+        0.63,
+        1.212,
+        1.657
+      ],
+      "bbox_min": [
+        -0.63,
+        0.0,
+        -1.657
+      ],
+      "bytes": 1072668,
+      "draco": false,
+      "file": "alpine_snowmobile_v3.glb",
+      "has_uv": true,
+      "has_vcol": true,
+      "kb": 1047.5,
+      "materials": [
+        "snowmobile_crimson_cowl",
+        "snowmobile_carbon",
+        "snowmobile_aluminum",
+        "snowmobile_dash_cyan",
+        "snowmobile_rubber_track",
+        "snowmobile_windshield",
+        "snowmobile_led_headlamp",
+        "snowmobile_led_taillight",
+        "snowmobile_gold_shock"
+      ],
+      "nodes": [
+        "Handlebar_Steer",
+        "Ski_L",
+        "Ski_R",
+        "SnowmobileChassis"
+      ],
+      "num_images": 9,
+      "rel_path": "./assets/craft-v3/alpine_snowmobile_v3.glb",
+      "size": [
+        1.26,
+        1.212,
+        3.314
+      ],
+      "tris": 15668
+    },
+    "alpine_snowmobile_v4.glb": {
+      "bbox_max": [
+        0.63,
+        1.71,
+        1.657
+      ],
+      "bbox_min": [
+        -0.63,
+        0.0,
+        -1.657
+      ],
+      "bytes": 2598860,
+      "draco": false,
+      "file": "alpine_snowmobile_v4.glb",
+      "has_uv": true,
+      "has_vcol": true,
+      "kb": 2537.9,
+      "materials": [
+        "snowmobile_crimson_cowl",
+        "snowmobile_carbon",
+        "snowmobile_aluminum",
+        "snowmobile_rubber_track",
+        "snowmobile_dash_cyan",
+        "rider_jacket_slate",
+        "rider_orange_rescue",
+        "rider_pants_charcoal",
+        "rider_pack_tactical",
+        "rider_helmet_carbon",
+        "rider_goggles_gold",
+        "snowmobile_windshield",
+        "snowmobile_led_headlamp",
+        "snowmobile_led_taillight",
+        "snowmobile_gold_shock",
+        "sled_alcantara_seat",
+        "sled_rotopax_red",
+        "sled_flap_chevron"
+      ],
+      "nodes": [
+        "Handlebar_Steer",
+        "Rider_Root",
+        "Ski_L",
+        "Ski_R",
+        "SnowmobileChassis"
+      ],
+      "num_images": 16,
+      "rel_path": "./assets/craft-v3/alpine_snowmobile_v4.glb",
+      "size": [
+        1.26,
+        1.71,
+        3.315
+      ],
+      "tris": 41574
+    },
+    "alpine_spruce_v3.glb": {
+      "bbox_max": [
+        2.937,
+        11.053,
+        2.747
+      ],
+      "bbox_min": [
+        -2.759,
+        0.0,
+        -2.837
+      ],
+      "bytes": 1484500,
+      "draco": false,
+      "file": "alpine_spruce_v3.glb",
+      "has_uv": true,
+      "has_vcol": true,
+      "kb": 1449.7,
+      "materials": [
+        "spruce_bark",
+        "spruce_bough_cards",
+        "snow_cap"
+      ],
+      "nodes": [
+        "AlpineSpruceSnow"
+      ],
+      "num_images": 0,
+      "rel_path": "./assets/craft-v3/alpine_spruce_v3.glb",
+      "size": [
+        5.696,
+        11.053,
+        5.584
+      ],
+      "tris": 24475
+    },
+    "ancient_cherry_tree_v3.glb": {
+      "bbox_max": [
+        3.769,
+        6.526,
+        4.214
+      ],
+      "bbox_min": [
+        -3.769,
+        0.0,
+        -4.214
+      ],
+      "bytes": 298880,
+      "draco": false,
+      "file": "ancient_cherry_tree_v3.glb",
+      "has_uv": true,
+      "has_vcol": true,
+      "kb": 291.9,
+      "materials": [
+        "AncientCherryTree_bark",
+        "AncientCherryTree_foliage"
+      ],
+      "nodes": [
+        "AncientCherryTree"
+      ],
+      "num_images": 6,
+      "rel_path": "./assets/craft-v3/ancient_cherry_tree_v3.glb",
+      "size": [
+        7.538,
+        6.526,
+        8.429
+      ],
+      "tris": 3100
+    },
+    "ancient_maple_tree_v3.glb": {
+      "bbox_max": [
+        3.806,
+        5.748,
+        3.952
+      ],
+      "bbox_min": [
+        -3.806,
+        0.0,
+        -3.952
+      ],
+      "bytes": 308064,
+      "draco": false,
+      "file": "ancient_maple_tree_v3.glb",
+      "has_uv": true,
+      "has_vcol": true,
+      "kb": 300.8,
+      "materials": [
+        "AncientMapleTree_bark",
+        "AncientMapleTree_foliage"
+      ],
+      "nodes": [
+        "AncientMapleTree"
+      ],
+      "num_images": 6,
+      "rel_path": "./assets/craft-v3/ancient_maple_tree_v3.glb",
+      "size": [
+        7.613,
+        5.748,
+        7.905
+      ],
+      "tris": 3100
+    },
+    "basalt_crag_v3.glb": {
+      "bbox_max": [
+        3.215,
+        7.555,
+        2.997
+      ],
+      "bbox_min": [
+        -3.215,
+        0.0,
+        -2.997
+      ],
+      "bytes": 571436,
+      "draco": false,
+      "file": "basalt_crag_v3.glb",
+      "has_uv": true,
+      "has_vcol": true,
+      "kb": 558.0,
+      "materials": [
+        "volcanic_basalt_column",
+        "basalt_thermal_fissure"
+      ],
+      "nodes": [
+        "BasaltCragCluster"
+      ],
+      "num_images": 3,
+      "rel_path": "./assets/craft-v3/basalt_crag_v3.glb",
+      "size": [
+        6.43,
+        7.555,
+        5.994
+      ],
+      "tris": 4420
+    },
+    "beaufort_hydrofoil_v3.glb": {
+      "bbox_max": [
+        4.686,
+        16.433,
+        7.875
+      ],
+      "bbox_min": [
+        -4.686,
+        0.0,
+        -7.875
+      ],
+      "bytes": 1530960,
+      "draco": false,
+      "file": "beaufort_hydrofoil_v3.glb",
+      "has_uv": true,
+      "has_vcol": true,
+      "kb": 1495.1,
+      "materials": [
+        "hull_carbon",
+        "hull_rescue_orange",
+        "hull_accent_teal",
+        "foil_carbon",
+        "wing_sail",
+        "cockpit_glass",
+        "cockpit_helm_glow"
+      ],
+      "nodes": [
+        "BeaufortHydrofoil"
+      ],
+      "num_images": 7,
+      "rel_path": "./assets/craft-v3/beaufort_hydrofoil_v3.glb",
+      "size": [
+        9.373,
+        16.433,
+        15.75
+      ],
+      "tris": 22234
+    },
+    "butterfly_hero_v3.glb": {
+      "bbox_max": [
+        0.097,
+        0.039,
+        0.054
+      ],
+      "bbox_min": [
+        -0.097,
+        0.0,
+        -0.054
+      ],
+      "bytes": 58444,
+      "draco": false,
+      "file": "butterfly_hero_v3.glb",
+      "has_uv": true,
+      "has_vcol": true,
+      "kb": 57.1,
+      "materials": [
+        "butterfly_morpho_wing",
+        "butterfly_velvet_body"
+      ],
+      "nodes": [
+        "Wing_L",
+        "Wing_R",
+        "Body"
+      ],
+      "num_images": 3,
+      "rel_path": "./assets/craft-v3/butterfly_hero_v3.glb",
+      "size": [
+        0.194,
+        0.039,
+        0.109
+      ],
+      "tris": 368
+    },
+    "caldera_crawler_v3.glb": {
+      "bbox_max": [
+        1.52,
+        2.792,
+        2.754
+      ],
+      "bbox_min": [
+        -1.52,
+        0.0,
+        -2.754
+      ],
+      "bytes": 1548512,
+      "draco": false,
+      "file": "caldera_crawler_v3.glb",
+      "has_uv": true,
+      "has_vcol": true,
+      "kb": 1512.2,
+      "materials": [
+        "crawler_armor_ochre",
+        "crawler_gunmetal",
+        "crawler_rubber_tread",
+        "crawler_ballistic_glass",
+        "crawler_thermal_glow",
+        "crawler_led_headlamp",
+        "crawler_shock_red"
+      ],
+      "nodes": [
+        "Wheel_0",
+        "Wheel_1",
+        "Wheel_2",
+        "Wheel_3",
+        "Wheel_4",
+        "Wheel_5",
+        "CalderaCrawlerChassis"
+      ],
+      "num_images": 6,
+      "rel_path": "./assets/craft-v3/caldera_crawler_v3.glb",
+      "size": [
+        3.04,
+        2.792,
+        5.508
+      ],
+      "tris": 24192
+    },
+    "caldera_crawler_v4.glb": {
+      "bbox_max": [
+        1.495,
+        2.773,
+        2.786
+      ],
+      "bbox_min": [
+        -1.495,
+        0.0,
+        -2.786
+      ],
+      "bytes": 2967252,
+      "draco": false,
+      "file": "caldera_crawler_v4.glb",
+      "has_uv": true,
+      "has_vcol": true,
+      "kb": 2897.7,
+      "materials": [
+        "crawler_gunmetal",
+        "crawler_rubber_tread",
+        "crawler_armor_ochre",
+        "crawler_ballistic_glass",
+        "crawler_thermal_glow",
+        "crawler_led_headlamp",
+        "crawler_shock_red",
+        "crawler_dash_amber"
+      ],
+      "nodes": [
+        "Wheel_0",
+        "Wheel_1",
+        "Wheel_2",
+        "Wheel_3",
+        "Wheel_4",
+        "Wheel_5",
+        "CalderaCrawlerChassis"
+      ],
+      "num_images": 6,
+      "rel_path": "./assets/craft-v3/caldera_crawler_v4.glb",
+      "size": [
+        2.99,
+        2.773,
+        5.571
+      ],
+      "tris": 45732
+    },
+    "celestial_armillary_v3.glb": {
+      "bbox_max": [
+        1.206,
+        3.288,
+        1.206
+      ],
+      "bbox_min": [
+        -1.206,
+        0.0,
+        -1.206
+      ],
+      "bytes": 1818176,
+      "draco": false,
+      "file": "celestial_armillary_v3.glb",
+      "has_uv": true,
+      "has_vcol": true,
+      "kb": 1775.6,
+      "materials": [
+        "armillary_inlaid_gold",
+        "armillary_sun_core",
+        "armillary_engraved_brass",
+        "armillary_obsidian",
+        "armillary_saturn_orb",
+        "armillary_azure_orb",
+        "armillary_travertine"
+      ],
+      "nodes": [
+        "Core_Sun",
+        "Ring_Inner",
+        "Planet_Globe",
+        "Ring_Mid",
+        "Ring_Outer",
+        "ArmillaryPedestal"
+      ],
+      "num_images": 14,
+      "rel_path": "./assets/craft-v3/celestial_armillary_v3.glb",
+      "size": [
+        2.412,
+        3.288,
+        2.412
+      ],
+      "tris": 38092
+    },
+    "celestial_armillary_v4.glb": {
+      "bbox_max": [
+        1.206,
+        3.288,
+        1.206
+      ],
+      "bbox_min": [
+        -1.206,
+        0.0,
+        -1.206
+      ],
+      "bytes": 1818176,
+      "draco": false,
+      "file": "celestial_armillary_v4.glb",
+      "has_uv": true,
+      "has_vcol": true,
+      "kb": 1775.6,
+      "materials": [
+        "armillary_inlaid_gold",
+        "armillary_sun_core",
+        "armillary_engraved_brass",
+        "armillary_obsidian",
+        "armillary_saturn_orb",
+        "armillary_azure_orb",
+        "armillary_travertine"
+      ],
+      "nodes": [
+        "Core_Sun",
+        "Ring_Inner",
+        "Planet_Globe",
+        "Ring_Mid",
+        "Ring_Outer",
+        "ArmillaryPedestal"
+      ],
+      "num_images": 14,
+      "rel_path": "./assets/craft-v3/celestial_armillary_v4.glb",
+      "size": [
+        2.412,
+        3.288,
+        2.412
+      ],
+      "tris": 38092
+    },
+    "clair_marble_pedestal_v4.glb": {
+      "bbox_max": [
+        0.22,
+        1.0,
+        0.22
+      ],
+      "bbox_min": [
+        -0.22,
+        0.0,
+        -0.22
+      ],
+      "bytes": 413628,
+      "draco": false,
+      "file": "clair_marble_pedestal_v4.glb",
+      "has_uv": true,
+      "has_vcol": true,
+      "kb": 403.9,
+      "materials": [
+        "pedestal_veined_marble",
+        "pedestal_brass_collar"
+      ],
+      "nodes": [
+        "ClairMarblePedestal"
+      ],
+      "num_images": 6,
+      "rel_path": "./assets/craft-v3/clair_marble_pedestal_v4.glb",
+      "size": [
+        0.44,
+        1.0,
+        0.44
+      ],
+      "tris": 7532
+    },
+    "clair_piano_bench_v4.glb": {
+      "bbox_max": [
+        0.468,
+        0.483,
+        0.201
+      ],
+      "bbox_min": [
+        -0.468,
+        0.0,
+        -0.201
+      ],
+      "bytes": 326104,
+      "draco": false,
+      "file": "clair_piano_bench_v4.glb",
+      "has_uv": true,
+      "has_vcol": true,
+      "kb": 318.5,
+      "materials": [
+        "bench_chesterfield_leather",
+        "piano_ebony_lacquer",
+        "piano_brass"
+      ],
+      "nodes": [
+        "ClairPianoBench"
+      ],
+      "num_images": 9,
+      "rel_path": "./assets/craft-v3/clair_piano_bench_v4.glb",
+      "size": [
+        0.936,
+        0.483,
+        0.402
+      ],
+      "tris": 5424
+    },
+    "clair_steinway_hero_v4.glb": {
+      "bbox_max": [
+        0.786,
+        1.917,
+        1.114
+      ],
+      "bbox_min": [
+        -0.813,
+        0.0,
+        -1.633
+      ],
+      "bytes": 2720244,
+      "draco": false,
+      "file": "clair_steinway_hero_v4.glb",
+      "has_uv": true,
+      "has_vcol": true,
+      "kb": 2656.5,
+      "materials": [
+        "piano_ebony_lacquer",
+        "piano_gold_harp",
+        "piano_strings",
+        "piano_felt_red",
+        "piano_brass",
+        "piano_spruce_soundboard",
+        "piano_damper_wood",
+        "piano_tuning_pins",
+        "piano_copper_bass_strings"
+      ],
+      "nodes": [
+        "Piano_Lid",
+        "ConcertGrandPiano"
+      ],
+      "num_images": 12,
+      "rel_path": "./assets/craft-v3/clair_steinway_hero_v4.glb",
+      "size": [
+        1.598,
+        1.917,
+        2.747
+      ],
+      "tris": 38742
+    },
+    "concert_grand_piano_v3.glb": {
+      "bbox_max": [
+        0.779,
+        1.829,
+        1.245
+      ],
+      "bbox_min": [
+        -0.779,
+        0.0,
+        -1.245
+      ],
+      "bytes": 555544,
+      "draco": false,
+      "file": "concert_grand_piano_v3.glb",
+      "has_uv": true,
+      "has_vcol": true,
+      "kb": 542.5,
+      "materials": [
+        "piano_obsidian_lacquer",
+        "piano_spruce_soundboard",
+        "piano_gold_harp",
+        "piano_ivory_keys",
+        "piano_ebony_keys",
+        "piano_crimson_felt"
+      ],
+      "nodes": [
+        "Piano_Lid",
+        "ConcertGrandBody"
+      ],
+      "num_images": 9,
+      "rel_path": "./assets/craft-v3/concert_grand_piano_v3.glb",
+      "size": [
+        1.557,
+        1.829,
+        2.49
+      ],
+      "tris": 6054
+    },
+    "conservatory_fern_urn.glb": {
+      "bbox_max": [
+        0.751,
+        1.426,
+        0.705
+      ],
+      "bbox_min": [
+        -0.751,
+        0.0,
+        -0.705
+      ],
+      "bytes": 319552,
+      "draco": false,
+      "file": "conservatory_fern_urn.glb",
+      "has_uv": true,
+      "has_vcol": true,
+      "kb": 312.1,
+      "materials": [
+        "urn_veined_marble",
+        "urn_brass_rim",
+        "urn_moss_soil",
+        "urn_fern_frond"
+      ],
+      "nodes": [
+        "ConservatoryFernUrn"
+      ],
+      "num_images": 12,
+      "rel_path": "./assets/craft-v3/conservatory_fern_urn.glb",
+      "size": [
+        1.503,
+        1.426,
+        1.41
+      ],
+      "tris": 3772
+    },
+    "cryo_gantry_umbilical_v3.glb": {
+      "bbox_max": [
+        1.225,
+        8.244,
+        2.503
+      ],
+      "bbox_min": [
+        -1.225,
+        0.0,
+        -2.503
+      ],
+      "bytes": 365268,
+      "draco": false,
+      "file": "cryo_gantry_umbilical_v3.glb",
+      "has_uv": true,
+      "has_vcol": true,
+      "kb": 356.7,
+      "materials": [
+        "gantry_rusted_steel",
+        "gantry_hazard_ochre",
+        "gantry_cryo_pipe",
+        "gantry_valve_red",
+        "gantry_strip_cyan",
+        "gantry_amber_strobe"
+      ],
+      "nodes": [
+        "CryoGantryUmbilical"
+      ],
+      "num_images": 9,
+      "rel_path": "./assets/craft-v3/cryo_gantry_umbilical_v3.glb",
+      "size": [
+        2.45,
+        8.244,
+        5.005
+      ],
+      "tris": 4148
+    },
+    "curled_fern_cluster_v3.glb": {
+      "bbox_max": [
+        0.706,
+        0.602,
+        0.713
+      ],
+      "bbox_min": [
+        -0.706,
+        0.0,
+        -0.713
+      ],
+      "bytes": 207200,
+      "draco": false,
+      "file": "curled_fern_cluster_v3.glb",
+      "has_uv": true,
+      "has_vcol": true,
+      "kb": 202.3,
+      "materials": [
+        "fern_frond",
+        "fern_crown_moss",
+        "fern_fiddlehead"
+      ],
+      "nodes": [
+        "CurledFernCluster"
+      ],
+      "num_images": 6,
+      "rel_path": "./assets/craft-v3/curled_fern_cluster_v3.glb",
+      "size": [
+        1.412,
+        0.602,
+        1.425
+      ],
+      "tris": 2564
+    },
+    "flying_dutchman_v3.glb": {
+      "bbox_max": [
+        4.752,
+        18.8,
+        12.288
+      ],
+      "bbox_min": [
+        -4.752,
+        0.0,
+        -12.288
+      ],
+      "bytes": 635680,
+      "draco": false,
+      "file": "flying_dutchman_v3.glb",
+      "has_uv": true,
+      "has_vcol": true,
+      "kb": 620.8,
+      "materials": [
+        "hull_weathered_oak",
+        "trim_verdigris_brass",
+        "sails_tattered",
+        "stern_lantern_glow",
+        "rigging_rope",
+        "deck_wet_planks"
+      ],
+      "nodes": [
+        "FlyingDutchmanGalleon"
+      ],
+      "num_images": 10,
+      "rel_path": "./assets/craft-v3/flying_dutchman_v3.glb",
+      "size": [
+        9.504,
+        18.8,
+        24.577
+      ],
+      "tris": 8872
+    },
+    "hadal_bathyscaphe_v3.glb": {
+      "bbox_max": [
+        1.89,
+        2.84,
+        2.787
+      ],
+      "bbox_min": [
+        -1.89,
+        0.0,
+        -2.787
+      ],
+      "bytes": 640500,
+      "draco": false,
+      "file": "hadal_bathyscaphe_v3.glb",
+      "has_uv": true,
+      "has_vcol": true,
+      "kb": 625.5,
+      "materials": [
+        "sub_titanium_ochre",
+        "sub_titanium_dark",
+        "arm_steel",
+        "viewport_acrylic",
+        "cockpit_glow",
+        "led_lens"
+      ],
+      "nodes": [
+        "Arm_L",
+        "Arm_R",
+        "Thruster_L",
+        "Thruster_R",
+        "HadalBathyscapheHull"
+      ],
+      "num_images": 7,
+      "rel_path": "./assets/craft-v3/hadal_bathyscaphe_v3.glb",
+      "size": [
+        3.78,
+        2.84,
+        5.574
+      ],
+      "tris": 9784
+    },
+    "harmonic_interceptor_v3.glb": {
+      "bbox_max": [
+        2.363,
+        0.832,
+        1.6
+      ],
+      "bbox_min": [
+        -2.363,
+        -0.42,
+        -2.28
+      ],
+      "bytes": 1395864,
+      "draco": false,
+      "file": "harmonic_interceptor_v3.glb",
+      "has_uv": true,
+      "has_vcol": true,
+      "kb": 1363.1,
+      "materials": [
+        "hull_obsidian_titanium",
+        "trim_brushed_brass",
+        "canopy_smoked_sapphire",
+        "thruster_plasma_core",
+        "accent_sapphire_gem"
+      ],
+      "nodes": [
+        "HarmonicInterceptorCraft"
+      ],
+      "num_images": 6,
+      "rel_path": "./assets/craft-v3/harmonic_interceptor_v3.glb",
+      "size": [
+        4.727,
+        1.252,
+        3.88
+      ],
+      "tris": 25804
+    },
+    "harmonic_orrery_rings.glb": {
+      "bbox_max": [
+        2.17,
+        4.203,
+        2.17
+      ],
+      "bbox_min": [
+        -2.17,
+        0.0,
+        -2.17
+      ],
+      "bytes": 1719076,
+      "draco": false,
+      "file": "harmonic_orrery_rings.glb",
+      "has_uv": true,
+      "has_vcol": true,
+      "kb": 1678.8,
+      "materials": [
+        "orrery_champagne_brass",
+        "orrery_crystal_prism",
+        "orrery_resonance_gold",
+        "orrery_dark_obsidian",
+        "orrery_titanium"
+      ],
+      "nodes": [
+        "Crystal_Core",
+        "Resonator_Inner",
+        "Resonator_Mid",
+        "Resonator_Outer",
+        "OrreryBaseCradle"
+      ],
+      "num_images": 9,
+      "rel_path": "./assets/craft-v3/harmonic_orrery_rings.glb",
+      "size": [
+        4.34,
+        4.203,
+        4.34
+      ],
+      "tris": 36080
+    },
+    "hypersonic_delta_v3.glb": {
+      "bbox_max": [
+        4.25,
+        2.49,
+        7.145
+      ],
+      "bbox_min": [
+        -4.25,
+        0.0,
+        -7.145
+      ],
+      "bytes": 154652,
+      "draco": false,
+      "file": "hypersonic_delta_v3.glb",
+      "has_uv": true,
+      "has_vcol": true,
+      "kb": 151.0,
+      "materials": [
+        "delta_titanium_dorsal",
+        "delta_ceramic_tps",
+        "delta_gold_canopy",
+        "delta_scramjet_nozzle",
+        "delta_plasma_core",
+        "delta_accent_stripe"
+      ],
+      "nodes": [
+        "HypersonicDeltaCraft"
+      ],
+      "num_images": 6,
+      "rel_path": "./assets/craft-v3/hypersonic_delta_v3.glb",
+      "size": [
+        8.5,
+        2.49,
+        14.29
+      ],
+      "tris": 1394
+    },
+    "kasuga_lantern_v3.glb": {
+      "bbox_max": [
+        0.628,
+        2.44,
+        0.548
+      ],
+      "bbox_min": [
+        -0.628,
+        0.0,
+        -0.548
+      ],
+      "bytes": 160108,
+      "draco": false,
+      "file": "kasuga_lantern_v3.glb",
+      "has_uv": true,
+      "has_vcol": true,
+      "kb": 156.4,
+      "materials": [
+        "kasuga_mossy_granite",
+        "kasuga_velvet_moss",
+        "kasuga_warm_flame"
+      ],
+      "nodes": [
+        "KasugaStoneLantern"
+      ],
+      "num_images": 6,
+      "rel_path": "./assets/craft-v3/kasuga_lantern_v3.glb",
+      "size": [
+        1.256,
+        2.44,
+        1.097
+      ],
+      "tris": 1252
+    },
+    "koi_hero_v3.glb": {
+      "bbox_max": [
+        0.145,
+        0.223,
+        0.326
+      ],
+      "bbox_min": [
+        -0.145,
+        0.0,
+        -0.326
+      ],
+      "bytes": 133800,
+      "draco": false,
+      "file": "koi_hero_v3.glb",
+      "has_uv": true,
+      "has_vcol": true,
+      "kb": 130.7,
+      "materials": [
+        "koi_scales_body",
+        "koi_translucent_fin",
+        "koi_eye_gloss",
+        "koi_barbel"
+      ],
+      "nodes": [
+        "KoiHero"
+      ],
+      "num_images": 3,
+      "rel_path": "./assets/craft-v3/koi_hero_v3.glb",
+      "size": [
+        0.29,
+        0.223,
+        0.653
+      ],
+      "tris": 1140
+    },
+    "kronos_mega_pylon.glb": {
+      "bbox_max": [
+        2.4,
+        22.2,
+        4.112
+      ],
+      "bbox_min": [
+        -2.4,
+        0.0,
+        -4.112
+      ],
+      "bytes": 256332,
+      "draco": false,
+      "file": "kronos_mega_pylon.glb",
+      "has_uv": true,
+      "has_vcol": true,
+      "kb": 250.3,
+      "materials": [
+        "pylon_brutalist_steel",
+        "pylon_dark_titanium",
+        "pylon_hazard_amber",
+        "pylon_neon_cyan",
+        "pylon_neon_amber"
+      ],
+      "nodes": [
+        "KronosMegaPylon"
+      ],
+      "num_images": 9,
+      "rel_path": "./assets/craft-v3/kronos_mega_pylon.glb",
+      "size": [
+        4.8,
+        22.2,
+        8.225
+      ],
+      "tris": 2640
+    },
+    "luminous_mushrooms_v3.glb": {
+      "bbox_max": [
+        0.263,
+        0.376,
+        0.131
+      ],
+      "bbox_min": [
+        -0.263,
+        0.0,
+        -0.131
+      ],
+      "bytes": 313176,
+      "draco": false,
+      "file": "luminous_mushrooms_v3.glb",
+      "has_uv": true,
+      "has_vcol": true,
+      "kb": 305.8,
+      "materials": [
+        "mushroom_translucent_cap",
+        "mushroom_ivory_stem",
+        "mushroom_glow_gills",
+        "mushroom_mossy_bark",
+        "mushroom_moss_bed"
+      ],
+      "nodes": [
+        "LuminousMushrooms"
+      ],
+      "num_images": 9,
+      "rel_path": "./assets/craft-v3/luminous_mushrooms_v3.glb",
+      "size": [
+        0.525,
+        0.376,
+        0.262
+      ],
+      "tris": 4778
+    },
+    "mossy_boulder_cluster_v3.glb": {
+      "bbox_max": [
+        1.241,
+        1.037,
+        1.165
+      ],
+      "bbox_min": [
+        -1.241,
+        0.0,
+        -1.165
+      ],
+      "bytes": 321276,
+      "draco": false,
+      "file": "mossy_boulder_cluster_v3.glb",
+      "has_uv": true,
+      "has_vcol": true,
+      "kb": 313.7,
+      "materials": [
+        "mossy_granite_rock",
+        "velvet_moss_cap"
+      ],
+      "nodes": [
+        "MossyBoulderCluster"
+      ],
+      "num_images": 6,
+      "rel_path": "./assets/craft-v3/mossy_boulder_cluster_v3.glb",
+      "size": [
+        2.481,
+        1.037,
+        2.329
+      ],
+      "tris": 5040
+    },
+    "mv_coastal_cypress.glb": {
+      "bbox_max": [
+        4.79,
+        9.539,
+        5.482
+      ],
+      "bbox_min": [
+        -4.79,
+        0.0,
+        -5.482
+      ],
+      "bytes": 283592,
+      "draco": false,
+      "file": "mv_coastal_cypress.glb",
+      "has_uv": true,
+      "has_vcol": true,
+      "kb": 276.9,
+      "materials": [
+        "CoastalCypressTree_bark",
+        "CoastalCypressTree_foliage"
+      ],
+      "nodes": [
+        "CoastalCypressTree"
+      ],
+      "num_images": 6,
+      "rel_path": "./assets/craft-v3/mv_coastal_cypress.glb",
+      "size": [
+        9.58,
+        9.539,
+        10.965
+      ],
+      "tris": 3100
+    },
+    "pirate_radio_lighthouse_v3.glb": {
+      "bbox_max": [
+        4.1,
+        32.27,
+        4.1
+      ],
+      "bbox_min": [
+        -4.1,
+        0.0,
+        -4.1
+      ],
+      "bytes": 912168,
+      "draco": false,
+      "file": "pirate_radio_lighthouse_v3.glb",
+      "has_uv": true,
+      "has_vcol": true,
+      "kb": 890.8,
+      "materials": [
+        "lantern_glass",
+        "warm_cabin_glow",
+        "brass_fresnel",
+        "tower_stone_moss",
+        "iron_lattice",
+        "neon_accent",
+        "cupola_verdigris",
+        "aviation_strobe_red"
+      ],
+      "nodes": [
+        "Beacon_Rotor",
+        "PirateLighthouseTower"
+      ],
+      "num_images": 12,
+      "rel_path": "./assets/craft-v3/pirate_radio_lighthouse_v3.glb",
+      "size": [
+        8.2,
+        32.27,
+        8.2
+      ],
+      "tris": 11360
+    },
+    "torii_gate_v3.glb": {
+      "bbox_max": [
+        3.175,
+        5.932,
+        0.48
+      ],
+      "bbox_min": [
+        -3.175,
+        0.0,
+        -0.48
+      ],
+      "bytes": 236560,
+      "draco": false,
+      "file": "torii_gate_v3.glb",
+      "has_uv": true,
+      "has_vcol": true,
+      "kb": 231.0,
+      "materials": [
+        "torii_vermilion_lacquer",
+        "torii_dark_copper_cap",
+        "torii_mossy_granite",
+        "torii_bronze_gold"
+      ],
+      "nodes": [
+        "ShintoToriiGate"
+      ],
+      "num_images": 12,
+      "rel_path": "./assets/craft-v3/torii_gate_v3.glb",
+      "size": [
+        6.35,
+        5.932,
+        0.96
+      ],
+      "tris": 1936
+    }
+  },
+  "version": "craft-v3"
+}

@@ -24,7 +24,7 @@
 
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Cormorant+Garamond:ital,wght@0,500;0,600;1,400&family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
 
   <script type="importmap">
     {
@@ -463,7 +463,7 @@
       transition: width 0.06s linear;
     }
 
-    /* Frame-0 Attract Overlay (sleek editorial card docked lower-left so sled, roostertail & pine valley shine!) */
+    /* Frame-0 Attract Overlay (quiet luxury editorial gallery corner leaving 92%+ of canvas unobstructed!) */
     #attract-overlay {
       position: fixed;
       inset: 0;
@@ -471,7 +471,7 @@
       display: flex;
       align-items: flex-end;
       justify-content: flex-start;
-      padding: 24px 24px 28px;
+      padding: 24px 28px 26px;
       pointer-events: none;
       transition: opacity 0.35s ease, transform 0.35s ease;
     }
@@ -490,82 +490,147 @@
 
     .attract-card {
       pointer-events: auto;
-      width: min(410px, 90vw);
-      padding: 18px 22px 20px;
-      border-radius: 14px;
-      background: rgba(9, 17, 30, 0.64);
-      backdrop-filter: blur(14px);
-      -webkit-backdrop-filter: blur(14px);
-      border: 1px solid rgba(226, 238, 252, 0.24);
-      box-shadow: 0 20px 54px rgba(4, 10, 20, 0.52);
+      width: min(360px, 88vw);
+      padding: 0;
+      background: transparent;
+      border: none;
+      box-shadow: none;
       text-align: left;
     }
 
     .attract-kicker {
       font-family: var(--mono);
-      font-size: 10px;
+      font-size: 9.5px;
       font-weight: 600;
-      letter-spacing: 0.16em;
+      letter-spacing: 0.22em;
       text-transform: uppercase;
       color: var(--amber);
-      margin-bottom: 5px;
+      text-shadow: 0 2px 10px rgba(4, 10, 20, 0.9);
+      margin-bottom: 4px;
     }
 
     .attract-title {
-      font-family: var(--display);
-      font-size: clamp(24px, 3.4vw, 34px);
-      font-weight: 700;
-      line-height: 1.04;
+      font-family: 'Cormorant Garamond', Georgia, serif;
+      font-size: clamp(32px, 4.2vw, 48px);
+      font-weight: 600;
+      line-height: 0.96;
       letter-spacing: 0.04em;
       text-transform: uppercase;
-      color: #f6faff;
+      color: #f8fbff;
+      text-shadow: 0 6px 26px rgba(4, 10, 22, 0.85);
     }
 
     .attract-sub {
-      margin-top: 8px;
-      font-size: 12.5px;
-      line-height: 1.46;
-      color: var(--muted);
+      margin-top: 6px;
+      font-size: 12px;
+      line-height: 1.44;
+      color: rgba(232, 240, 250, 0.86);
+      text-shadow: 0 2px 12px rgba(4, 10, 22, 0.92);
     }
 
     .attract-actions {
-      margin-top: 14px;
+      margin-top: 12px;
       display: flex;
       align-items: center;
       justify-content: flex-start;
-      gap: 12px;
+      gap: 10px;
       flex-wrap: wrap;
     }
 
     .cta-btn {
       appearance: none;
-      border: none;
-      padding: 12px 30px;
-      border-radius: 999px;
-      background: linear-gradient(135deg, #ff6d24, #ff9d42);
-      color: #09111c;
-      font-family: var(--display);
-      font-size: 16px;
+      border: 1px solid rgba(255, 198, 134, 0.55);
+      padding: 10px 24px;
+      border-radius: 7px;
+      background: linear-gradient(135deg, rgba(255, 107, 34, 0.94), rgba(224, 72, 22, 0.94));
+      color: #fffaf4;
+      font-family: var(--mono);
+      font-size: 11px;
       font-weight: 700;
-      letter-spacing: 0.12em;
+      letter-spacing: 0.16em;
       text-transform: uppercase;
       cursor: pointer;
-      box-shadow: 0 10px 28px rgba(255, 107, 34, 0.4);
+      box-shadow: 0 10px 28px rgba(255, 107, 34, 0.36);
       transition: transform 0.15s ease, box-shadow 0.15s ease;
     }
 
     .cta-btn:hover {
       transform: translateY(-1px);
-      box-shadow: 0 14px 34px rgba(255, 122, 48, 0.55);
+      box-shadow: 0 14px 34px rgba(255, 122, 48, 0.52);
     }
 
     .attract-hint {
-      margin-top: 12px;
+      display: none;
+    }
+
+    /* Compact Luxury Editorial Director Dock (Bottom-Right during Attract Showcase) */
+    #director-dock {
+      position: fixed;
+      right: 22px;
+      bottom: 24px;
+      z-index: 22;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 4px;
+      border-radius: 10px;
+      background: rgba(8, 15, 26, 0.62);
+      border: 1px solid rgba(210, 230, 252, 0.2);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      box-shadow: 0 10px 30px rgba(4, 10, 20, 0.45);
+      pointer-events: auto;
+      transition: opacity 0.25s ease;
+    }
+
+    #hud-root.playing-mode ~ #director-dock,
+    #hud-root.hud-hidden ~ #director-dock {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .dock-btn {
+      appearance: none;
+      border: 1px solid transparent;
+      background: transparent;
+      color: rgba(226, 238, 252, 0.78);
       font-family: var(--mono);
-      font-size: 10px;
+      font-size: 9.5px;
+      font-weight: 600;
       letter-spacing: 0.09em;
       text-transform: uppercase;
-      color: rgba(212, 226, 244, 0.6);
+      padding: 6px 9px;
+      border-radius: 6px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      white-space: nowrap;
+      transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+    }
+
+    .dock-btn:hover {
+      background: rgba(255, 255, 255, 0.09);
+      color: #ffffff;
+    }
+
+    .dock-btn.active {
+      background: rgba(255, 134, 56, 0.18);
+      border-color: rgba(255, 166, 98, 0.55);
+      color: #ffd5a8;
+    }
+
+    .dock-btn .dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: #ff8638;
+      box-shadow: 0 0 8px rgba(255, 134, 56, 0.9);
+    }
+
+    .dock-btn:not(.active) .dot {
+      background: rgba(210, 226, 245, 0.35);
+      box-shadow: none;
     }
 
     /* End-of-Run Alpine Rank Debrief Card */
@@ -844,21 +909,36 @@
         font-size: 9px;
       }
       #attract-overlay {
-        padding: 12px 12px max(16px, env(safe-area-inset-bottom));
-        justify-content: center;
+        padding: 12px 14px max(62px, calc(env(safe-area-inset-bottom) + 54px));
+        justify-content: flex-start;
       }
       .attract-card {
-        width: min(366px, calc(100vw - 24px));
-        padding: 14px 16px;
+        width: min(330px, calc(100vw - 28px));
+        padding: 0;
       }
       .attract-title {
-        font-size: clamp(22px, 7vw, 28px);
+        font-size: clamp(26px, 8vw, 34px);
       }
       .attract-sub {
-        font-size: 11.5px;
+        display: none;
       }
       .attract-hint {
         display: none;
+      }
+      #director-dock {
+        left: 8px;
+        right: 8px;
+        bottom: max(10px, env(safe-area-inset-bottom));
+        justify-content: space-between;
+        gap: 2px;
+        padding: 4px;
+      }
+      .dock-btn {
+        flex: 1 1 auto;
+        justify-content: center;
+        font-size: 8px;
+        padding: 6px 4px;
+        letter-spacing: 0.04em;
       }
       .hud-bottom {
         margin-bottom: 64px;
@@ -900,7 +980,10 @@
         letter-spacing: 0.03em;
       }
       #surface-tag {
-        max-width: 78px;
+        display: none;
+      }
+      #hud-root.attract-mode .tape-tag {
+        display: none;
       }
       .telemetry-bar {
         max-width: 100%;
@@ -931,28 +1014,23 @@
         font-size: 8.5px;
       }
       #attract-overlay {
-        padding: 10px 8px max(12px, env(safe-area-inset-bottom));
+        padding: 10px 10px max(58px, calc(env(safe-area-inset-bottom) + 50px));
       }
       .attract-card {
-        width: calc(100vw - 16px);
-        padding: 12px 14px 13px;
-        border-radius: 12px;
+        width: calc(100vw - 20px);
+        padding: 0;
       }
       .attract-kicker {
         font-size: 8.5px;
-        letter-spacing: 0.09em;
+        letter-spacing: 0.12em;
         line-height: 1.3;
       }
       .attract-title {
-        font-size: clamp(20px, 6.8vw, 26px);
-      }
-      .attract-sub {
-        font-size: 11px;
-        line-height: 1.4;
+        font-size: clamp(24px, 7.6vw, 30px);
       }
       .cta-btn {
-        padding: 10px 24px;
-        font-size: 14px;
+        padding: 9px 20px;
+        font-size: 10.5px;
       }
       .hud-bottom {
         margin-bottom: 58px;
@@ -1096,20 +1174,27 @@
     </div>
   </div>
 
-  <!-- Frame-0 Attract Overlay (unobstructed live powder descent) -->
+  <!-- Frame-0 Attract Overlay (quiet luxury editorial gallery corner) -->
   <section id="attract-overlay" aria-label="Whitepine Powder Run Intro">
     <div class="attract-card">
-      <div class="attract-kicker">CASSETTE NO. 16 · BLENDER 4.5 + AFTERLIGHT ALPINE DESCENT</div>
-      <h1 class="attract-title">WHITEPINE: POWDER RUN</h1>
+      <div class="attract-kicker">TAPE NO. 16 · ALPINE TIMBERLINE DESCENT</div>
+      <h1 class="attract-title">WHITEPINE</h1>
       <p class="attract-sub">
-        Carve fresh backcountry trenches down an alpenglow pine valley. Thread snow-laden spruces for 8× slalom multipliers, drift across cracked frozen creeks, and blast through orange timberline flare gates as the blizzard closes in.
+        Carve fresh backcountry powder trenches beneath alpenglow peaks, frozen creeks & snow-laden alpine spruces.
       </p>
       <div class="attract-actions">
         <button id="drop-in-btn" class="cta-btn" type="button">DROP IN</button>
       </div>
-      <div class="attract-hint">PRESS ANY KEY OR CLICK DROP IN · [C] HELMET FPV · [B] WEATHER · [H] CLEAN HUD</div>
     </div>
   </section>
+
+  <!-- Quiet Editorial Director Dock (Auto Tour, View Presets, Weather, Wireframe Sweep) -->
+  <nav id="director-dock" aria-label="Whitepine Director Controls">
+    <button id="btn-auto-tour" class="dock-btn active" type="button"><span class="dot"></span>AUTO TOUR</button>
+    <button id="btn-view-preset" class="dock-btn" type="button">POWDER CHASE</button>
+    <button id="btn-atmos-preset" class="dock-btn" type="button">ALPENGLOW</button>
+    <button id="btn-wire-sweep" class="dock-btn" type="button">WIRE</button>
+  </nav>
 
   <!-- 60-Second Alpine Rank Debrief Card -->
   <section id="debrief-overlay" class="hidden" aria-label="Alpine Run Debrief">

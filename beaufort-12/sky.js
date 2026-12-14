@@ -225,32 +225,32 @@ export function computeAtmosphereColors(sunElevationDeg, sunAzimuthRad, stormInt
   const nightT = 1.0 - THREE.MathUtils.smoothstep(sunElevationDeg, -7, 4);
   const s = THREE.MathUtils.clamp(stormIntensity, 0, 1);
 
-  // Sun color: deep molten amber-crimson at sunset, crisp warm white-gold high up, cool moonlight tint below horizon
+  // Sun color: silver-gold storm break at low elevation (crisp North Atlantic gold-silver, never muddy rust-brown!)
   const sunColor = (out.sunColor || new THREE.Color()).setRGB(
-    THREE.MathUtils.lerp(0.18, THREE.MathUtils.lerp(1.55, 1.25, dayT), 1 - nightT * 0.85),
-    THREE.MathUtils.lerp(0.28, THREE.MathUtils.lerp(0.58, 1.08, dayT), 1 - nightT * 0.85),
-    THREE.MathUtils.lerp(0.52, THREE.MathUtils.lerp(0.20, 0.92, dayT), 1 - nightT * 0.85)
+    THREE.MathUtils.lerp(0.22, THREE.MathUtils.lerp(1.32, 1.22, dayT), 1 - nightT * 0.85),
+    THREE.MathUtils.lerp(0.32, THREE.MathUtils.lerp(0.86, 1.10, dayT), 1 - nightT * 0.85),
+    THREE.MathUtils.lerp(0.56, THREE.MathUtils.lerp(0.52, 0.98, dayT), 1 - nightT * 0.85)
   );
   // Storm attenuates direct sun warmth slightly
   sunColor.multiplyScalar(1.0 - s * 0.34);
 
-  // Sky Zenith: deep oceanic cobalt day -> dramatic violet-indigo sunset -> abyssal storm slate
-  const zDay = new THREE.Color(0.045, 0.16, 0.38);
-  const zSunset = new THREE.Color(0.018, 0.042, 0.125);
-  const zNight = new THREE.Color(0.005, 0.012, 0.028);
+  // Sky Zenith: cold North Atlantic storm slate-indigo (zero muddy purple/brown cast!)
+  const zDay = new THREE.Color(0.024, 0.088, 0.21);
+  const zSunset = new THREE.Color(0.010, 0.028, 0.068);
+  const zNight = new THREE.Color(0.004, 0.010, 0.024);
   const skyZenith = (out.skyZenith || new THREE.Color()).copy(zNight)
     .lerp(zSunset, THREE.MathUtils.clamp(sunsetBell + dayT * 0.4, 0, 1))
-    .lerp(zDay, dayT * 0.85);
-  skyZenith.lerp(new THREE.Color(0.008, 0.018, 0.036), s * 0.58);
+    .lerp(zDay, dayT * 0.80);
+  skyZenith.lerp(new THREE.Color(0.006, 0.018, 0.036), s * 0.72);
 
-  // Sky Horizon: rich ember-amber sunset -> crisp steel-slate storm mist (never muddy beige!)
-  const hDay = new THREE.Color(0.28, 0.44, 0.58);
-  const hSunset = new THREE.Color(0.86, 0.32, 0.11);
-  const hNight = new THREE.Color(0.020, 0.038, 0.068);
+  // Sky Horizon: crisp cold North Atlantic steel-slate with subtle silver cloud break (zero brown/peach mud!)
+  const hDay = new THREE.Color(0.13, 0.25, 0.37);
+  const hSunset = new THREE.Color(0.20, 0.24, 0.29);
+  const hNight = new THREE.Color(0.010, 0.024, 0.048);
   const skyHorizon = (out.skyHorizon || new THREE.Color()).copy(hNight)
     .lerp(hDay, dayT * 0.85)
-    .lerp(hSunset, sunsetBell * 0.78);
-  skyHorizon.lerp(new THREE.Color(0.040, 0.065, 0.105), s * 0.58);
+    .lerp(hSunset, sunsetBell * 0.30);
+  skyHorizon.lerp(new THREE.Color(0.024, 0.056, 0.096), s * 0.68);
 
   out.sunDir = sunDir;
   out.sunColor = sunColor;
@@ -283,32 +283,31 @@ function buildSkyFragmentShader(marchSteps, lightSteps, enableCrepuscular = fals
     float cJitter = ign(gl_FragCoord.xy + fract(uTime * 11.7) * 48.0);
 
     if (cSunVis > 0.01 && cScatter > 0.01) {
-      // Build sun-aligned crepuscular fan basis so shafts radiate crisply from cloud breaks toward the sea!
+      // True 360-deg polar crepuscular fan radiating radially from sunDir (ZERO 1D vertical barcode stripes!)
       vec3 sunRight = normalize(cross(vec3(0.0, 1.0, 0.0), sunDir));
       vec3 sunUp = normalize(cross(sunRight, sunDir));
       float rayU = dot(dir, sunRight);
       float rayV = dot(dir, sunUp);
-      float rayAng = atan(rayU, max(-rayV + 0.22, 0.04));
+      float rayR = length(vec2(rayU, rayV));
+      float rayAng = atan(rayU, rayV);
 
-      // Anchor cloud-gap shadow check cleanly onto the drifting 3D thunderhead deck along this fan spoke!
-      vec3 spokeDir = normalize(sunDir + sunRight * clamp(rayU * 1.15, -0.85, 0.85) + sunUp * 0.24);
+      // Sample real 3D thunderhead density along each radial spoke for organic cloud-gap occlusion
+      vec3 spokeDir = normalize(sunDir + sunRight * clamp(rayU * 0.85, -0.75, 0.75) + sunUp * clamp(rayV * 0.75 + 0.16, 0.06, 0.65));
       float tBase = 480.0 / max(spokeDir.y, 0.14);
       vec3 pCloudA = spokeDir * min(tBase, 3400.0);
       vec3 pCloudB = spokeDir * min(tBase * 1.42, 4600.0);
       float dCloudA = sampleCloudDensity(pCloudA, 0.26);
       float dCloudB = sampleCloudDensity(pCloudB, 0.42);
 
-      // Sharp cloud-break slits carved by real 3D thunderhead density + fine secondary cloud-edge ribbing
-      float cloudRift = exp(-(dCloudA * 0.65 + dCloudB * 0.35) * 3.8);
-      float rib1 = 0.5 + 0.5 * sin(rayAng * 13.0 + uTime * 0.09);
-      float rib2 = 0.5 + 0.5 * cos(rayAng * 23.0 - uTime * 0.06 + dCloudA * 2.5);
-      float beamProfile = pow(clamp(cloudRift * (0.42 + 0.58 * rib1) * (0.62 + 0.38 * rib2), 0.0, 1.0), 1.65);
+      float cloudRift = exp(-(dCloudA * 0.62 + dCloudB * 0.38) * 3.0);
+      float rib1 = 0.5 + 0.5 * sin(rayAng * 9.0 + uTime * 0.06);
+      float rib2 = 0.5 + 0.5 * cos(rayAng * 15.0 - uTime * 0.04 + dCloudA * 2.0);
+      float radialDecay = exp(-rayR * 2.35) * smoothstep(0.04, 0.18, rayR);
+      float beamProfile = pow(clamp(cloudRift * (0.48 + 0.52 * rib1) * (0.68 + 0.32 * rib2), 0.0, 1.0), 1.35) * radialDecay;
 
-      // Vertical streaming fade: bright right below cloud rifts, streaming smoothly onto sea horizon mist
-      float horizonSeal = smoothstep(-0.022, 0.025, dir.y) * smoothstep(0.45, 0.09, dir.y);
-      float mistNoise = 0.82 + 0.18 * cJitter;
-      vec3 rayCol = mix(uSunColor * vec3(1.15, 0.92, 0.68), vec3(0.75, 0.92, 0.86), 0.14);
-      skyCol += rayCol * beamProfile * cScatter * cSunVis * horizonSeal * mistNoise * (0.48 + 0.52 * uCloudCoverage) * 1.35;
+      float horizonSeal = smoothstep(-0.020, 0.024, dir.y) * (1.0 - smoothstep(0.08, 0.46, dir.y));
+      vec3 rayCol = mix(uSunColor * vec3(1.02, 0.94, 0.84), vec3(0.76, 0.90, 0.96), 0.42);
+      skyCol += rayCol * beamProfile * cScatter * cSunVis * horizonSeal * (0.48 + 0.40 * uCloudCoverage) * 1.05;
     }
 
     // Brief electric cyan-silver crepuscular shafts flashing through thunderhead rifts on lightning!
@@ -322,7 +321,7 @@ function buildSkyFragmentShader(marchSteps, lightSteps, enableCrepuscular = fals
         vec3 qL = dir * (680.0 + cJitter * 280.0);
         float tUpL = max(0.0, (500.0 - qL.y) / max(lDirN.y, 0.22));
         float riftL = exp(-sampleCloudDensity(qL + lDirN * tUpL, 0.25) * 3.4);
-        float hEnvL = smoothstep(-0.02, 0.05, dir.y) * smoothstep(0.42, 0.08, dir.y);
+        float hEnvL = smoothstep(-0.02, 0.05, dir.y) * (1.0 - smoothstep(0.08, 0.42, dir.y));
         skyCol += uLightningColor * uLightningFlash * lCos * riftL * (0.45 + 0.55 * lRib) * hEnvL * 0.78;
       }
     }
@@ -386,31 +385,45 @@ vec3 evalAtmosphere(vec3 dir, vec3 sunDir) {
   float sunAlign = max(dot(dir, sunDir), 0.0);
   float sunVis = smoothstep(-0.14, 0.08, sunDir.y);
 
-  // Photographic North Atlantic storm twilight backdrop (adds crisp dramatic real thunderhead drama & PMREM reflections!)
+  // Photographic North Atlantic storm twilight backdrop (kept moody steel-indigo so 3D thunderheads & silver beams pop!)
   if (uStormSkyReady > 0.5 && dir.y > -0.04) {
     vec3 photoLin = sampleStormSkyPanorama(dir, sunDir);
-    // Grade photographic sky smoothly across midnight squall, molten sunset, and storm-break dawn
-    float elevGain = mix(0.26, 1.38, sunVis);
-    vec3 stormMood = mix(vec3(0.68, 0.80, 0.98), vec3(1.12, 0.98, 0.90), sunVis);
-    vec3 gradedPhoto = photoLin * elevGain * stormMood * (1.08 - uStormIntensity * 0.22);
-    // Couple subtle analytical horizon tint so ocean horizon fog matches seamlessly at every sun elevation
-    gradedPhoto = mix(gradedPhoto, uSkyHorizon * 1.15 + gradedPhoto * 0.45, horizonCurve * 0.34);
-    float photoBlend = smoothstep(-0.03, 0.045, dir.y) * (0.68 + 0.20 * uStormIntensity);
+    float elevGain = mix(0.20, 0.74, sunVis);
+    // Cool North Atlantic steel-slate grade (kills muddy brown/maroon sky cast!)
+    vec3 stormMood = mix(vec3(0.48, 0.68, 0.94), vec3(0.66, 0.78, 0.92), sunVis);
+    vec3 gradedPhoto = photoLin * elevGain * stormMood * (0.90 - uStormIntensity * 0.22);
+    gradedPhoto = mix(gradedPhoto, uSkyHorizon * 0.96 + gradedPhoto * 0.36, horizonCurve * 0.42);
+    float photoBlend = smoothstep(-0.03, 0.045, dir.y) * (0.28 + 0.10 * uStormIntensity);
     col = mix(col, gradedPhoto, photoBlend);
   }
 
-  // Mie forward scattering halo + golden sunset horizon bloom
-  float mieWide = pow(sunAlign, 5.0) * 0.40 * midCurve;
-  float mieTight = pow(sunAlign, 48.0) * 0.78;
-  float sunDisk = smoothstep(0.99915, 0.99975, dot(dir, sunDir)) * 3.4 * smoothstep(-0.02, 0.03, sunDir.y);
+  // Limb-darkened storm-veiled solar disc capped strictly BELOW bloom clip (ZERO flat white circle!)
+  float cosS = dot(dir, sunDir);
+  float mieWide = pow(sunAlign, 6.0) * 0.24 * midCurve;
+  float mieTight = pow(sunAlign, 48.0) * 0.34;
+  float discEdge = smoothstep(0.99935, 0.99968, cosS);
+  float mu = clamp((cosS - 0.99935) / 0.00065, 0.0, 1.0);
+  // Eddington physical solar limb darkening: warm amber-bronze limb -> soft cream-gold core
+  float limbDark = 0.28 + 0.72 * pow(mu, 0.72);
+  // Ragged low horizon storm-cloud wisp veil drifting right across the sun disc!
+  vec3 sunRightV = normalize(cross(vec3(0.0, 1.0, 0.0), sunDir));
+  vec3 sunUpV = normalize(cross(sunRightV, sunDir));
+  vec3 veilCoord = vec3(dot(dir, sunRightV) * 3.8 + uTime * 0.018, dot(dir, sunUpV) * 5.2, 0.37);
+  vec3 veilTex = texture(uCloudTex, veilCoord).rgb;
+  vec3 veilDet = texture(uCloudTex, veilCoord * 2.4 + vec3(0.21, 0.43, 0.17)).rgb;
+  // Diagonal dark storm-scud wisp partially masking lower & upper-left edge of solar disc
+  float wispBand = smoothstep(0.28, 0.74, veilTex.r * 0.62 + veilDet.g * 0.38 + (0.045 - dir.y) * 5.5);
+  float sunCloudTransmit = mix(1.0, 0.26, wispBand * (0.68 + 0.28 * uStormIntensity));
+  vec3 sunDiscColor = mix(vec3(0.84, 0.56, 0.32), vec3(1.00, 0.93, 0.80), pow(mu, 0.55));
+  float sunDisk = discEdge * limbDark * sunCloudTransmit * 0.92 * smoothstep(-0.02, 0.025, sunDir.y);
 
-  float clearFactor = 1.0 - uStormIntensity * 0.62;
-  col += uSunColor * (mieWide + mieTight) * sunVis * (0.45 + 0.55 * clearFactor);
-  col += uSunColor * sunDisk * (1.0 - uStormIntensity * 0.78);
+  float clearFactor = 1.0 - uStormIntensity * 0.64;
+  col += uSunColor * (mieWide + mieTight) * sunVis * (0.34 + 0.46 * clearFactor);
+  col += sunDiscColor * sunDisk;
 
   // Faint stars high at midnight only when sky clears
   if (sunDir.y < -0.02 && y > 0.15) {
-    float nightClear = smoothstep(-0.02, -0.14, sunDir.y) * (1.0 - uStormIntensity * 0.85);
+    float nightClear = (1.0 - smoothstep(-0.14, -0.02, sunDir.y)) * (1.0 - uStormIntensity * 0.85);
     vec2 starGrid = floor(dir.xz / (dir.y + 0.15) * 140.0);
     float starHash = fract(sin(dot(starGrid, vec2(127.1, 311.7))) * 43758.5453);
     float star = smoothstep(0.9965, 0.9998, starHash) * nightClear * smoothstep(0.15, 0.55, y);
@@ -419,7 +432,7 @@ vec3 evalAtmosphere(vec3 dir, vec3 sunDir) {
 
   // Below horizon smooth gradient for PMREM lower hemisphere (starts gently below -0.025 so ocean horizon has ZERO 1px seam!)
   if (dir.y < -0.02) {
-    vec3 oceanBounce = mix(col, vec3(0.008, 0.026, 0.048), smoothstep(-0.02, -0.38, dir.y));
+    vec3 oceanBounce = mix(col, vec3(0.008, 0.026, 0.048), 1.0 - smoothstep(-0.38, -0.02, dir.y));
     col = oceanBounce;
   }
 
@@ -516,12 +529,13 @@ void main() {
             }
           }
 
-          // Beer-Powder extinction: brooding dark cores + intense blazing sunlit silver-gold rims
-          float beer = exp(-sunOD * 1.85);
-          float powder = 1.0 - 0.80 * exp(-sunOD * 2.8);
-          float lightEnergy = max(beer * (0.42 + 1.45 * powder), exp(-sunOD * 0.32) * 0.14);
+          // Beer-Powder extinction: brooding dark storm-slate cores + crisp sunlit silver-gold cloud rims!
+          float beer = exp(-sunOD * 2.15);
+          float powder = 1.0 - 0.86 * exp(-sunOD * 3.1);
+          float lightEnergy = max(beer * (0.36 + 1.45 * powder), exp(-sunOD * 0.34) * 0.09);
 
-          vec3 sunContrib = uSunColor * lightEnergy * (0.28 + phase * 4.4) * (0.08 + 1.15 * sunVis);
+          vec3 rimTint = mix(uSunColor * 0.88, vec3(0.96, 0.92, 0.84), 0.32);
+          vec3 sunContrib = rimTint * lightEnergy * (0.24 + phase * 3.85) * (0.08 + 1.02 * sunVis);
           vec3 ambContrib = mix(cloudAmbientBottom, cloudAmbientTop, smoothstep(0.08, 0.88, hNorm));
 
           // Internal storm lightning illumination flashing from deep within thunderheads
@@ -549,7 +563,7 @@ void main() {
       vec3 hazeCol = uSkyHorizon + uLightningColor * uLightningFlash * 0.35;
       cloudFinal = mix(cloudFinal, hazeCol, horizonHaze * 0.52);
 
-      skyCol = mix(skyCol, cloudFinal, cloudAlpha * (uStormSkyReady > 0.5 ? 0.58 : 1.0));
+      skyCol = mix(skyCol, cloudFinal, cloudAlpha * (uStormSkyReady > 0.5 ? 0.84 : 1.0));
     }
   }
 
@@ -1040,23 +1054,24 @@ export function createRainSystem(count = 950) {
       out float vAlpha;
 
       void main() {
-        vec3 box = vec3(56.0, 30.0, 56.0);
-        float speed = abs(aPhase) * (24.0 + uRainIntensity * 14.0);
+        vec3 box = vec3(52.0, 28.0, 52.0);
+        float speed = abs(aPhase) * (28.0 + uRainIntensity * 16.0);
         float isTail = step(0.0, aPhase);
 
-        vec3 windVel = vec3(8.5 * uRainIntensity, -speed, 5.2 * uRainIntensity);
+        // Dense Beaufort 12 gale-slanted storm squall (~28-deg wind slant!)
+        vec3 windVel = vec3(18.5 * (0.55 + uRainIntensity * 0.75), -speed, 11.2 * (0.55 + uRainIntensity * 0.75));
         vec3 p = position + windVel * uTime;
         // Seamless world wrap around camera anchor
         vec3 rel = mod(p - uAnchor + box * 0.5, box) - box * 0.5;
         vec3 worldPos = uAnchor + rel;
 
-        // Stretch raindrop along velocity vector
+        // Crisp layered raindrop streaks stretched cleanly along the gale wind vector
         vec3 streakDir = normalize(windVel);
-        float len = (0.75 + uRainIntensity * 0.75) * isTail;
+        float len = (0.52 + uRainIntensity * 0.42) * isTail;
         worldPos -= streakDir * len;
 
         float dist = length(rel);
-        vAlpha = smoothstep(28.0, 6.0, dist) * smoothstep(1.2, 3.2, dist) * (0.14 + 0.34 * uRainIntensity) * (0.35 + 0.65 * (1.0 - isTail));
+        vAlpha = (1.0 - smoothstep(6.0, 26.0, dist)) * smoothstep(2.0, 4.8, dist) * (0.14 + 0.28 * uRainIntensity) * (0.20 + 0.80 * (1.0 - isTail));
 
         gl_Position = projectionMatrix * viewMatrix * vec4(worldPos, 1.0);
       }
@@ -1068,8 +1083,8 @@ export function createRainSystem(count = 950) {
       out vec4 fragColor;
 
       void main() {
-        vec3 col = mix(vec3(0.55, 0.72, 0.85), uSkyHorizon + vec3(0.35), 0.45);
-        col += vec3(0.75, 0.88, 1.0) * uLightningFlash * 1.4;
+        vec3 col = mix(vec3(0.62, 0.78, 0.88), uSkyHorizon + vec3(0.32, 0.34, 0.36), 0.42);
+        col += vec3(0.75, 0.90, 1.0) * uLightningFlash * 1.25;
         fragColor = vec4(col, vAlpha);
       }
     `
@@ -1135,16 +1150,15 @@ const StormCrepuscularShader = {
 
       // 1) Golden / Emerald Storm Cloud-Break Solar Crepuscular Rays streaming down over swells!
       if (uSunInFront > 0.01 && uSunVis > 0.01) {
-        // Anchor god-ray origin lifted into the thunderhead cloud break above the sun
-        vec2 rayOrigin = vec2(uSunScreenPos.x, clamp(uSunScreenPos.y + 0.10, 0.24, 1.15));
+        // True radial polar crepuscular shafts around sun screen origin (ZERO 1D vertical stripes!)
+        vec2 rayOrigin = vec2(uSunScreenPos.x, clamp(uSunScreenPos.y + 0.04, 0.24, 1.08));
         vec2 toOrigin = rayOrigin - vUv;
         float distO = length(toOrigin);
-        vec2 marchVec = toOrigin * min(1.0, 0.72 / max(distO, 1e-4));
+        vec2 marchVec = toOrigin * min(1.0, 0.68 / max(distO, 1e-4));
 
-        // Crisp angular crepuscular beam spokes descending onto the backlit ocean swells
-        float rayAng = atan(toOrigin.x, max(toOrigin.y, 0.02));
-        float spokePattern = pow(0.5 + 0.5 * sin(rayAng * 14.0 + uTime * 0.10), 1.45)
-                           * (0.55 + 0.45 * cos(rayAng * 22.0 - uTime * 0.07));
+        float rayAng = atan(toOrigin.x, toOrigin.y);
+        float spokePattern = pow(0.5 + 0.5 * sin(rayAng * 10.0 + uTime * 0.08), 1.45)
+                           * (0.58 + 0.42 * cos(rayAng * 17.0 - uTime * 0.05));
 
         const int STEPS = 16;
         vec2 stepUv = marchVec / float(STEPS);
@@ -1158,20 +1172,28 @@ const StormCrepuscularShader = {
           float isSky = smoothstep(0.9945, 0.9994, d);
           if (isSky > 0.01) {
             vec3 sCol = texture2D(tScene, suv).rgb;
-            float lum = dot(sCol, vec3(0.2126, 0.7152, 0.0722));
-            // Extract ONLY bright sunlit cloud-breaks & golden horizon rifts (never dark storm bellies!)
-            float riftEnergy = smoothstep(0.30, 1.05, lum);
-            accum += sCol * isSky * riftEnergy * decay;
+            // Exclude saturated crimson SOS magnesium flares (depthWrite=false over sky depth!) from radial god-ray smearing!
+            float flareRedness = smoothstep(1.18, 1.45, sCol.r / max(sCol.g, 0.04));
+            float notFlare = 1.0 - flareRedness;
+            vec3 skySample = min(sCol, vec3(1.45));
+            float lum = dot(skySample, vec3(0.2126, 0.7152, 0.0722));
+            // Extract ONLY bright sunlit cloud-breaks & golden horizon rifts (never dark storm bellies or red flares!)
+            float riftEnergy = smoothstep(0.30, 1.05, lum) * notFlare;
+            accum += skySample * isSky * riftEnergy * decay;
           }
           decay *= 0.905;
           suv += stepUv;
         }
 
-        float cone = smoothstep(1.35, 0.05, distO);
-        // Stronger streaming shafts descending over the emerald ocean swells below the cloud deck
-        float oceanSweep = smoothstep(0.96, 0.20, vUv.y) * 0.62 + 0.38;
-        vec3 shaftTint = mix(uSunColor * vec3(1.12, 0.92, 0.72), vec3(0.68, 0.94, 0.85), 0.18);
-        outShaft += (accum / float(STEPS)) * shaftTint * (0.35 + 0.95 * spokePattern) * cone * oceanSweep * uSunInFront * uSunVis * (0.64 + 0.32 * uStormIntensity);
+        float cone = 1.0 - smoothstep(0.04, 1.38, distO);
+        // Depth-aware atmospheric horizon fade: god-rays stream through distant storm clouds & horizon mist
+        // NEVER painting a sharp 2D mast-shadow seam across close foreground water right beneath the camera!
+        float pixDepth = texture2D(tDepth, vUv).r;
+        float farAtmos = smoothstep(0.952, 0.9965, pixDepth);
+        float horizonBand = smoothstep(0.32, 0.56, vUv.y);
+        float oceanSweep = mix(horizonBand * 0.45, 1.0, farAtmos);
+        vec3 shaftTint = mix(uSunColor * vec3(1.18, 0.98, 0.78), vec3(0.78, 0.96, 0.92), 0.22);
+        outShaft += (accum / float(STEPS)) * shaftTint * (0.42 + 1.05 * spokePattern) * cone * oceanSweep * uSunInFront * uSunVis * (0.76 + 0.34 * uStormIntensity);
       }
 
       // 2) Brief electric silver-blue crepuscular shafts flashing during lightning strikes
@@ -1194,7 +1216,7 @@ const StormCrepuscularShader = {
           decay *= 0.88;
           suv += stepL;
         }
-        outShaft += vec3(0.68, 0.86, 1.0) * (lAccum / 10.0) * smoothstep(1.25, 0.08, distL) * uLightningFlash * uLightningInFront * 0.42;
+        outShaft += vec3(0.68, 0.86, 1.0) * (lAccum / 10.0) * (1.0 - smoothstep(0.08, 1.25, distL)) * uLightningFlash * uLightningInFront * 0.42;
       }
 
       // Strictly clamp so shafts stay atmospheric & sculpted without blowing out bloom!
@@ -1263,7 +1285,8 @@ const StormVolCompositeShader = {
   uniforms: {
     tDiffuse: { value: null },
     tScene: { value: null },
-    tGodRays: { value: null }
+    tGodRays: { value: null },
+    uRayTexel: { value: new THREE.Vector2(1 / 640, 1 / 360) }
   },
   vertexShader: /* glsl */ `
     varying vec2 vUv;
@@ -1276,11 +1299,23 @@ const StormVolCompositeShader = {
     precision highp float;
     uniform sampler2D tScene;
     uniform sampler2D tGodRays;
+    uniform vec2 uRayTexel;
     varying vec2 vUv;
     void main() {
       vec3 hdr = texture2D(tScene, vUv).rgb;
-      vec3 rays = texture2D(tGodRays, vUv).rgb;
-      gl_FragColor = vec4(hdr + rays, 1.0);
+      // 5-tap bilateral-smooth gather on half-res crepuscular rays (eliminates 2px/4px IGN dither grid 100%!)
+      vec3 rC = texture2D(tGodRays, vUv).rgb;
+      vec3 r1 = texture2D(tGodRays, clamp(vUv + vec2( uRayTexel.x,  uRayTexel.y), 0.001, 0.999)).rgb;
+      vec3 r2 = texture2D(tGodRays, clamp(vUv + vec2(-uRayTexel.x,  uRayTexel.y), 0.001, 0.999)).rgb;
+      vec3 r3 = texture2D(tGodRays, clamp(vUv + vec2( uRayTexel.x, -uRayTexel.y), 0.001, 0.999)).rgb;
+      vec3 r4 = texture2D(tGodRays, clamp(vUv + vec2(-uRayTexel.x, -uRayTexel.y), 0.001, 0.999)).rgb;
+      vec3 rays = rC * 0.36 + (r1 + r2 + r3 + r4) * 0.16;
+      // Strict IEEE-754 HDR NaN/Inf firewall before UnrealBloomPass so bloom never explodes into black boxes!
+      vec3 sum = hdr + rays;
+      sum.r = (sum.r >= 0.0 && sum.r <= 24.0) ? sum.r : ((sum.r > 24.0) ? 24.0 : 0.0);
+      sum.g = (sum.g >= 0.0 && sum.g <= 24.0) ? sum.g : ((sum.g > 24.0) ? 24.0 : 0.0);
+      sum.b = (sum.b >= 0.0 && sum.b <= 24.0) ? sum.b : ((sum.b > 24.0) ? 24.0 : 0.0);
+      gl_FragColor = vec4(sum, 1.0);
     }
   `
 };
@@ -1294,12 +1329,13 @@ const ActionCamShader = {
   uniforms: {
     tDiffuse: { value: null },
     tExposure: { value: null },
+    tDepth: { value: null },
     uTime: { value: 0 },
     uAspect: { value: 16 / 9 },
     uTexelSize: { value: new THREE.Vector2(1 / 1280, 1 / 720) },
     uExposure: { value: 1.08 },
-    uBarrelAmount: { value: 0.026 },
-    uChromatic: { value: 0.00065 },
+    uBarrelAmount: { value: 0.018 },
+    uChromatic: { value: 0.00024 },
     uLensRain: { value: 0.0 },
     uWiperActive: { value: 0.0 },
     uWiperAngle: { value: -1.1 },
@@ -1307,7 +1343,11 @@ const ActionCamShader = {
     uWiperDir: { value: 1.0 },
     uLightningFlash: { value: 0.0 },
     uBoostFactor: { value: 0.0 },
-    uSplashWetness: { value: 0.0 }
+    uSplashWetness: { value: 0.0 },
+    uDofAmount: { value: 0.0 },
+    uFocusDist: { value: 16.0 },
+    uNear: { value: 0.45 },
+    uFar: { value: 2200.0 }
   },
   vertexShader: /* glsl */ `
     varying vec2 vUv;
@@ -1319,6 +1359,7 @@ const ActionCamShader = {
   fragmentShader: /* glsl */ `
     uniform sampler2D tDiffuse;
     uniform sampler2D tExposure;
+    uniform sampler2D tDepth;
     uniform float uTime;
     uniform float uAspect;
     uniform vec2 uTexelSize;
@@ -1333,8 +1374,58 @@ const ActionCamShader = {
     uniform float uLightningFlash;
     uniform float uBoostFactor;
     uniform float uSplashWetness;
+    uniform float uDofAmount;
+    uniform float uFocusDist;
+    uniform float uNear;
+    uniform float uFar;
 
     varying vec2 vUv;
+
+    float linearizeDepth(float d) {
+      float z = d * 2.0 - 1.0;
+      return (2.0 * uNear * uFar) / max(uFar + uNear - z * (uFar - uNear), 1e-5);
+    }
+
+    float acLuma(vec3 c) {
+      return dot(clamp(max(c, vec3(0.0)), vec3(0.0), vec3(16.0)), vec3(0.299, 0.587, 0.114));
+    }
+
+    // Crisp fast FXAA-style edge anti-aliasing in linear HDR (eliminates stairstepped wing-sail & rigging!)
+    vec3 sampleFXAA(sampler2D tex, vec2 uv, vec2 ts) {
+      vec3 rgbNW = max(texture2D(tex, clamp(uv + vec2(-ts.x, -ts.y), 0.001, 0.999)).rgb, vec3(0.0));
+      vec3 rgbNE = max(texture2D(tex, clamp(uv + vec2( ts.x, -ts.y), 0.001, 0.999)).rgb, vec3(0.0));
+      vec3 rgbSW = max(texture2D(tex, clamp(uv + vec2(-ts.x,  ts.y), 0.001, 0.999)).rgb, vec3(0.0));
+      vec3 rgbSE = max(texture2D(tex, clamp(uv + vec2( ts.x,  ts.y), 0.001, 0.999)).rgb, vec3(0.0));
+      vec3 rgbM  = max(texture2D(tex, uv).rgb, vec3(0.0));
+
+      float lNW = acLuma(rgbNW);
+      float lNE = acLuma(rgbNE);
+      float lSW = acLuma(rgbSW);
+      float lSE = acLuma(rgbSE);
+      float lM  = acLuma(rgbM);
+
+      float lMin = min(lM, min(min(lNW, lNE), min(lSW, lSE)));
+      float lMax = max(lM, max(max(lNW, lNE), max(lSW, lSE)));
+      if (lMax - lMin < max(0.035, lMax * 0.10)) return rgbM;
+
+      vec2 dir;
+      dir.x = -((lNW + lNE) - (lSW + lSE));
+      dir.y =  ((lNW + lSW) - (lNE + lSE));
+      float dirReduce = max((lNW + lNE + lSW + lSE) * 0.03125, 0.0078125);
+      float rcpDirMin = 1.0 / (min(abs(dir.x), abs(dir.y)) + dirReduce);
+      dir = clamp(dir * rcpDirMin, vec2(-4.5), vec2(4.5)) * ts;
+
+      vec3 rgbA = 0.5 * (
+        max(texture2D(tex, clamp(uv + dir * (1.0 / 3.0 - 0.5), 0.001, 0.999)).rgb, vec3(0.0)) +
+        max(texture2D(tex, clamp(uv + dir * (2.0 / 3.0 - 0.5), 0.001, 0.999)).rgb, vec3(0.0))
+      );
+      vec3 rgbB = rgbA * 0.5 + 0.25 * (
+        max(texture2D(tex, clamp(uv + dir * -0.5, 0.001, 0.999)).rgb, vec3(0.0)) +
+        max(texture2D(tex, clamp(uv + dir *  0.5, 0.001, 0.999)).rgb, vec3(0.0))
+      );
+      float lB = acLuma(rgbB);
+      return (lB < lMin || lB > lMax) ? rgbA : rgbB;
+    }
 
     float hash12(vec2 p) {
       vec3 p3 = fract(vec3(p.xyx) * 0.1031);
@@ -1435,7 +1526,10 @@ const ActionCamShader = {
       warped /= (1.0 + barrel * 2.04);
       vec2 uv = warped * 0.5 + 0.5;
 
-      float rainTotal = clamp(uLensRain + uSplashWetness * 0.85, 0.0, 1.0);
+      // Windshield glass rain droplets ONLY when cockpit glass is active (ZERO lens droplet kinks on exterior storm rain!)
+      float rainTotal = (uWiperActive > 0.5)
+        ? clamp(uLensRain + uSplashWetness * 0.85, 0.0, 1.0)
+        : clamp(uLensRain, 0.0, 1.0);
       vec2 refractOffset = vec2(0.0);
       float dropletHighlight = 0.0;
       float wiperBladeMask = 0.0;
@@ -1504,15 +1598,53 @@ const ActionCamShader = {
         fogGlass = activeWet * (1.0 - inWiperArc * uWiperActive * 0.85) * 0.08;
       }
 
-      // 3. Sample Scene HDR Buffer with Refraction + Subtle Peripheral Chromatic Aberration
+      // 3. Sample Scene HDR Buffer with Crisp FXAA + Optional Macro Bokeh DoF + Ultra-Subtle Edge Dispersion
       vec2 sampleUv = clamp(uv + refractOffset, vec2(0.001), vec2(0.999));
-      float ca = (uChromatic + uBoostFactor * 0.0028) * r2;
-      vec2 caVec = normalize(centered + vec2(1e-5)) * ca;
+      vec3 hdr = sampleFXAA(tDiffuse, sampleUv, uTexelSize);
 
-      vec3 hdr;
-      hdr.r = texture2D(tDiffuse, clamp(sampleUv + caVec, 0.001, 0.999)).r;
-      hdr.g = texture2D(tDiffuse, sampleUv).g;
-      hdr.b = texture2D(tDiffuse, clamp(sampleUv - caVec, 0.001, 0.999)).b;
+      // Subtle peripheral-only dispersion (zero rainbow fringes on rain streaks!)
+      float ca = (uChromatic + uBoostFactor * 0.0012) * r2 * r2;
+      if (ca > 0.00008) {
+        vec2 caVec = normalize(centered + vec2(1e-5)) * ca;
+        hdr.r = mix(hdr.r, max(texture2D(tDiffuse, clamp(sampleUv + caVec, 0.001, 0.999)).r, 0.0), 0.65);
+        hdr.b = mix(hdr.b, max(texture2D(tDiffuse, clamp(sampleUv - caVec, 0.001, 0.999)).b, 0.0), 0.65);
+      }
+
+      // Deterministic Zero-Noise 19-Tap Concentric Karis Circular Bokeh DoF (far-background only — ZERO waffle dot grid, ZERO smeared foreground water!)
+      if (uDofAmount > 0.01 && uLensRain < 0.4) {
+        float rawD = texture2D(tDepth, sampleUv).r;
+        float linD = linearizeDepth(rawD);
+        // Far-field background Bokeh ONLY so foreground ocean swells & spray stay 100% razor-crisp!
+        float farDelta = max(0.0, linD - (uFocusDist + 6.5));
+        float coc = smoothstep(0.0, max(uFocusDist * 2.2, 24.0), farDelta) * uDofAmount;
+        if (coc > 0.03) {
+          float w0 = 1.0 / (1.0 + acLuma(hdr) * 0.35);
+          vec3 bokehSum = hdr * w0;
+          float wTot = w0;
+          float radPx = coc * 4.8;
+          // 18 deterministic concentric taps (6 inner @ 0.48r + 12 outer @ 1.0r) — zero per-pixel hash jitter!
+          for (int k = 0; k < 18; k++) {
+            float isOuter = step(6.0, float(k));
+            float idx = (isOuter > 0.5) ? (float(k) - 6.0) : float(k);
+            float cnt = (isOuter > 0.5) ? 12.0 : 6.0;
+            float rRing = ((isOuter > 0.5) ? 1.0 : 0.48) * radPx;
+            float a = (idx / cnt) * 6.2831853 + isOuter * 0.2618;
+            vec2 off = vec2(cos(a) / uAspect, sin(a)) * rRing * uTexelSize.y;
+            vec2 tapUv = clamp(sampleUv + off, vec2(0.001), vec2(0.999));
+            float tapLinD = linearizeDepth(texture2D(tDepth, tapUv).r);
+            // Strictly prevent sharp in-focus hull/mast/sails from bleeding into soft background bokeh!
+            float tapFar = smoothstep(0.0, max(uFocusDist * 1.4, 14.0), max(0.0, tapLinD - (uFocusDist + 4.5)));
+            float w = (tapLinD < uFocusDist + 4.5) ? 0.0 : max(0.15, tapFar);
+            if (w > 0.001) {
+              vec3 tapC = clamp(max(texture2D(tDiffuse, tapUv).rgb, vec3(0.0)), vec3(0.0), vec3(16.0));
+              float karisW = w / (1.0 + acLuma(tapC) * 0.35);
+              bokehSum += tapC * karisW;
+              wTot += karisW;
+            }
+          }
+          hdr = mix(hdr, bokehSum / max(wTot, 1e-4), clamp(coc * 0.85, 0.0, 0.85));
+        }
+      }
 
       // Subtle glossy sheen on rain beads + corner mist
       hdr += vec3(0.45, 0.62, 0.78) * dropletHighlight * 0.24;
@@ -1525,34 +1657,36 @@ const ActionCamShader = {
       }
 
       // 3b. Subtle Clamped Unsharp Clarity (crisp rigging & sea-foam without dark silhouette halos!)
-      if (uLensRain < 0.35) {
+      if (uLensRain < 0.35 && uDofAmount < 0.25) {
         vec2 dx = vec2(uTexelSize.x, 0.0);
         vec2 dy = vec2(0.0, uTexelSize.y);
         vec3 blur4 = (
-          texture2D(tDiffuse, clamp(sampleUv + dx, 0.001, 0.999)).rgb +
-          texture2D(tDiffuse, clamp(sampleUv - dx, 0.001, 0.999)).rgb +
-          texture2D(tDiffuse, clamp(sampleUv + dy, 0.001, 0.999)).rgb +
-          texture2D(tDiffuse, clamp(sampleUv - dy, 0.001, 0.999)).rgb
+          max(texture2D(tDiffuse, clamp(sampleUv + dx, 0.001, 0.999)).rgb, vec3(0.0)) +
+          max(texture2D(tDiffuse, clamp(sampleUv - dx, 0.001, 0.999)).rgb, vec3(0.0)) +
+          max(texture2D(tDiffuse, clamp(sampleUv + dy, 0.001, 0.999)).rgb, vec3(0.0)) +
+          max(texture2D(tDiffuse, clamp(sampleUv - dy, 0.001, 0.999)).rgb, vec3(0.0))
         ) * 0.25;
         vec3 detail = hdr - blur4;
-        float sharpW = 0.34 * (1.0 - smoothstep(0.05, 0.35, uLensRain));
-        vec3 delta = clamp(detail * sharpW, -hdr * 0.04, hdr * 0.14 + vec3(0.015));
+        float sharpW = 0.28 * (1.0 - smoothstep(0.05, 0.35, uLensRain));
+        vec3 delta = clamp(detail * sharpW, -hdr * 0.035, hdr * 0.12 + vec3(0.012));
         hdr = max(hdr + delta, vec3(0.0));
       }
 
-      // 4. Real-Time GPU Eye-Adapted Exposure + Crisp ACES Filmic Tone Mapping
+      // 4. Real-Time GPU Eye-Adapted Exposure + Crisp ACES Filmic Tone Mapping + HDR NaN Guard
       float adaptedExp = texture2D(tExposure, vec2(0.5)).r;
       float expFinal = (adaptedExp > 0.05) ? adaptedExp : uExposure;
+      hdr = clamp(max(hdr, vec3(0.0)), vec3(0.0), vec3(24.0));
       vec3 mapped = toneMapACESFilmic(hdr * expFinal);
 
-      // 5. Subtle Action-Cam Vignette
-      float vig = 1.0 - dot(centered * vec2(0.68, 0.78), centered * vec2(0.68, 0.78)) * (0.28 + uLensRain * 0.16);
-      mapped *= clamp(vig, 0.58, 1.0);
+      // 5. Subtle Action-Cam Vignette & Tactile 35mm Cinema Grain
+      float vig = 1.0 - dot(centered * vec2(0.64, 0.74), centered * vec2(0.64, 0.74)) * (0.24 + uLensRain * 0.16);
+      mapped *= clamp(vig, 0.62, 1.0);
 
-      // 6. Linear -> sRGB + IGN Blue-Noise-Style Dithering (eliminates dark sky banding)
+      // 6. Linear -> sRGB + Subtle Film Grain & IGN Dithering (eliminates dark sky banding)
       vec3 srgb = linearToSrgb(mapped);
+      float grain = (hash12(gl_FragCoord.xy + fract(uTime * 23.7) * 97.0) - 0.5) * 0.011;
       float dither = (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5) / 255.0;
-      srgb += dither;
+      srgb += grain + dither;
 
       gl_FragColor = vec4(clamp(srgb, 0.0, 1.0), 1.0);
     }
@@ -1673,6 +1807,7 @@ export function createStormComposer(renderer, scene, camera) {
   const volCompositePass = new ShaderPass(StormVolCompositeShader);
   volCompositePass.uniforms.tScene.value = sceneRT.texture;
   volCompositePass.uniforms.tGodRays.value = godRayRT.texture;
+  volCompositePass.uniforms.uRayTexel.value.set(1 / Math.max(1, halfW), 1 / Math.max(1, halfH));
   composer.addPass(volCompositePass);
 
   // Restrained selective bloom (<= 0.22) on HDR flares, lightning & nav strobes — zero sky haze!
@@ -1686,8 +1821,11 @@ export function createStormComposer(renderer, scene, camera) {
 
   const actionPass = new ShaderPass(ActionCamShader);
   actionPass.uniforms.tExposure.value = expRTs[0].texture;
+  actionPass.uniforms.tDepth.value = sceneDepthTex;
   actionPass.uniforms.uAspect.value = size.x / Math.max(1, size.y);
   actionPass.uniforms.uTexelSize.value.set(1 / Math.max(1, rtW), 1 / Math.max(1, rtH));
+  actionPass.uniforms.uNear.value = camera.near;
+  actionPass.uniforms.uFar.value = camera.far;
   composer.addPass(actionPass);
 
   // Mechanical wiper oscillation state + cached frame params for render()
@@ -1710,12 +1848,16 @@ export function createStormComposer(renderer, scene, camera) {
 
     u.uTime.value = time;
     u.uExposure.value = baseExp;
-    u.uBarrelAmount.value = params.barrelAmount !== undefined ? params.barrelAmount * 0.65 : 0.026;
-    u.uChromatic.value = params.chromatic !== undefined ? params.chromatic * 0.5 : 0.00065;
+    u.uBarrelAmount.value = params.barrelAmount !== undefined ? params.barrelAmount * 0.45 : 0.016;
+    u.uChromatic.value = params.chromatic !== undefined ? params.chromatic * 0.22 : 0.00024;
     u.uLensRain.value = params.lensRain ?? 0;
     u.uLightningFlash.value = flash;
     u.uBoostFactor.value = params.boostFactor ?? 0;
     u.uSplashWetness.value = params.splashWetness ?? 0;
+    u.uDofAmount.value = params.dofAmount ?? 0.0;
+    u.uFocusDist.value = params.focusDist ?? 16.0;
+    u.uNear.value = camera.near;
+    u.uFar.value = camera.far;
 
     // Update GPU eye-adaptation & crepuscular god-ray uniforms from live skyState & camera
     const skySt = params.skyState;
@@ -1776,7 +1918,10 @@ export function createStormComposer(renderer, scene, camera) {
     const w = Math.max(2, Math.floor(width * dpr));
     const h = Math.max(2, Math.floor(height * dpr));
     sceneRT.setSize(w, h);
-    godRayRT.setSize(Math.max(2, Math.floor(w * 0.5)), Math.max(2, Math.floor(h * 0.5)));
+    const rw = Math.max(2, Math.floor(w * 0.5));
+    const rh = Math.max(2, Math.floor(h * 0.5));
+    godRayRT.setSize(rw, rh);
+    volCompositePass.uniforms.uRayTexel.value.set(1 / rw, 1 / rh);
     composer.setPixelRatio(dpr);
     composer.setSize(width, height);
     bloomPass.resolution.set(Math.max(1, Math.floor(width * 0.5)), Math.max(1, Math.floor(height * 0.5)));

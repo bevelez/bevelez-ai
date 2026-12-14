@@ -75,21 +75,71 @@
       overflow: visible;
     }
 
-    /* Subtle CRT Phosphor Scanline & Radial Cockpit Vignette */
+    /* Subtle Photographic Vignette (Clean Showcase Vitrine — zero scanline mud!) */
     .crt-vignette {
       position: fixed;
       inset: 0;
       z-index: 3;
       pointer-events: none;
       background:
-        repeating-linear-gradient(
-          to bottom,
-          rgba(0, 240, 255, 0.022) 0px,
-          rgba(0, 240, 255, 0.022) 1px,
-          rgba(3, 5, 12, 0.0) 2px,
-          rgba(3, 5, 12, 0.0) 4px
-        ),
-        radial-gradient(ellipse at 50% 48%, transparent 46%, rgba(2, 4, 11, 0.78) 100%);
+        radial-gradient(ellipse at 50% 48%, transparent 58%, rgba(2, 4, 11, 0.56) 100%);
+    }
+
+    body[data-phase="title"] #hud-root,
+    body[data-phase="title"] .cockpit-guides,
+    body[data-phase="title"] #hud-reticle-layer {
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.35s ease;
+    }
+
+    body[data-phase="playing"] #hud-root,
+    body[data-phase="playing"] .cockpit-guides,
+    body[data-phase="playing"] #hud-reticle-layer {
+      opacity: 1;
+      transition: opacity 0.35s ease;
+    }
+
+    body.ui-hidden #hud-root,
+    body.ui-hidden .cockpit-guides,
+    body.ui-hidden .upper-center-stack,
+    body.ui-hidden #title-overlay {
+      opacity: 0 !important;
+      pointer-events: none !important;
+    }
+
+    #btn-restore-ui {
+      position: fixed;
+      right: 16px;
+      bottom: 16px;
+      z-index: 20;
+      display: none;
+      appearance: none;
+      cursor: pointer;
+      padding: 7px 13px;
+      border-radius: 999px;
+      background: rgba(8, 12, 22, 0.72);
+      border: 1px solid rgba(232, 192, 116, 0.42);
+      color: #f4e6c8;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.68rem;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      opacity: 0.65;
+      transition: opacity 0.2s ease, border-color 0.2s ease;
+    }
+
+    #btn-restore-ui:hover {
+      opacity: 1;
+      border-color: #f4cf84;
+    }
+
+    body.ui-hidden #btn-restore-ui {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
     }
 
     /* Reactive Screen Flash (Damage / Overdrive / Boss Phase / Area Surge) */
@@ -934,7 +984,7 @@
     }
 
     /* ------------------------------------------------------------------ */
-    /* TITLE OVERLAY & SYNCHRONIZATION REPORT MODAL                       */
+    /* ZERO-BLUR LUXURY FLOATING LAUNCH DOCK & REPORT MODAL               */
     /* ------------------------------------------------------------------ */
     .overlay-backdrop {
       position: fixed;
@@ -944,16 +994,167 @@
       align-items: center;
       justify-content: center;
       padding: 20px;
-      background: radial-gradient(circle at 50% 45%, rgba(3, 8, 22, 0.52), rgba(2, 4, 10, 0.86));
+      background: radial-gradient(circle at 50% 45%, rgba(3, 8, 22, 0.56), rgba(2, 4, 10, 0.86));
       backdrop-filter: blur(6px);
       -webkit-backdrop-filter: blur(6px);
       transition: opacity 0.32s ease, visibility 0.32s ease;
+    }
+
+    /* Title entry: ZERO blur, ZERO dark dimming — crystal-clear live 3D vitrine showcase! */
+    #title-overlay.overlay-backdrop {
+      background: none;
+      backdrop-filter: none;
+      -webkit-backdrop-filter: none;
+      pointer-events: none;
+      align-items: flex-end;
+      justify-content: center;
+      padding: 16px 16px max(18px, env(safe-area-inset-bottom));
     }
 
     .overlay-backdrop[data-hidden="true"] {
       opacity: 0;
       visibility: hidden;
       pointer-events: none;
+    }
+
+    .hl-launch-dock {
+      pointer-events: auto;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 8px 10px;
+      max-width: min(1040px, calc(100vw - 24px));
+      padding: 9px 14px;
+      border-radius: 999px;
+      background: linear-gradient(135deg, rgba(8, 12, 22, 0.80), rgba(12, 16, 28, 0.74));
+      border: 1px solid rgba(232, 192, 116, 0.34);
+      box-shadow:
+        0 14px 40px rgba(0, 0, 0, 0.52),
+        inset 0 1px 0 rgba(255, 240, 206, 0.16);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+    }
+
+    .hl-dock-brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 0 8px 0 4px;
+    }
+
+    .hl-dock-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #f2cb7c;
+      box-shadow: 0 0 10px rgba(242, 203, 124, 0.85);
+    }
+
+    .hl-dock-title {
+      font-family: 'Orbitron', sans-serif;
+      font-size: 0.78rem;
+      font-weight: 800;
+      letter-spacing: 0.14em;
+      color: #f9f2e3;
+      white-space: nowrap;
+    }
+
+    .hl-dock-bpm {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.62rem;
+      letter-spacing: 0.1em;
+      color: rgba(242, 203, 124, 0.82);
+      white-space: nowrap;
+    }
+
+    .hl-dock-sep {
+      width: 1px;
+      height: 18px;
+      background: rgba(242, 203, 124, 0.22);
+    }
+
+    .hl-dock-pill {
+      appearance: none;
+      cursor: pointer;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.045);
+      border: 1px solid rgba(242, 203, 124, 0.24);
+      color: rgba(244, 240, 232, 0.88);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.66rem;
+      font-weight: 600;
+      letter-spacing: 0.07em;
+      text-transform: uppercase;
+      white-space: nowrap;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: background 0.16s ease, border-color 0.16s ease, color 0.16s ease, transform 0.14s ease;
+    }
+
+    .hl-dock-pill:hover {
+      background: rgba(242, 203, 124, 0.15);
+      border-color: rgba(242, 203, 124, 0.64);
+      color: #ffffff;
+      transform: translateY(-1px);
+    }
+
+    .hl-dock-pill[data-active="true"] {
+      background: rgba(242, 203, 124, 0.20);
+      border-color: #f2cb7c;
+      color: #fff6e2;
+      box-shadow: 0 0 14px rgba(242, 203, 124, 0.22);
+    }
+
+    .hl-dock-cta {
+      appearance: none;
+      cursor: pointer;
+      padding: 8px 18px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 248, 224, 0.92);
+      background: linear-gradient(135deg, #f4cf84 0%, #d8a24a 100%);
+      color: #0b0e18;
+      font-family: 'Orbitron', sans-serif;
+      font-size: 0.72rem;
+      font-weight: 800;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      white-space: nowrap;
+      box-shadow: 0 0 24px rgba(242, 203, 124, 0.38);
+      transition: transform 0.15s ease, box-shadow 0.15s ease, filter 0.15s ease;
+    }
+
+    .hl-dock-cta:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 0 32px rgba(242, 203, 124, 0.62);
+      filter: brightness(1.06);
+    }
+
+    .hl-mini-pill {
+      pointer-events: auto;
+      appearance: none;
+      cursor: pointer;
+      padding: 6px 10px;
+      border-radius: 4px;
+      background: var(--void-panel);
+      border: 1px solid rgba(242, 203, 124, 0.34);
+      color: #f4e6c8;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.62rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+
+    .hl-mini-pill:hover {
+      background: rgba(242, 203, 124, 0.18);
+      border-color: #f2cb7c;
     }
 
     .vector-modal-card {
@@ -1297,9 +1498,34 @@
         overflow-y: auto;
         padding: 16px 14px;
       }
+      #title-overlay.overlay-backdrop {
+        padding: 10px 10px max(12px, env(safe-area-inset-bottom));
+      }
+      .hl-launch-dock {
+        border-radius: 18px;
+        padding: 9px 10px;
+        gap: 6px;
+        max-width: calc(100vw - 20px);
+      }
+      .hl-dock-sep { display: none; }
+      .hl-dock-brand {
+        width: 100%;
+        justify-content: center;
+        padding: 0;
+      }
+      .hl-dock-title { font-size: 0.72rem; letter-spacing: 0.11em; }
+      .hl-dock-cta { padding: 7px 14px; font-size: 0.65rem; }
+      .hl-dock-pill { padding: 5px 9px; font-size: 0.58rem; }
+      .hl-mini-pill { padding: 5px 7px; font-size: 0.54rem; }
     }
 
     /* Folded Samsung Galaxy Z Fold 8 narrow cover screen (344px / 320px) */
+    @media (max-width: 440px) {
+      #btn-hud-wire {
+        display: none;
+      }
+    }
+
     @media (max-width: 400px) {
       .cockpit-guides { inset: 6px; }
       #hud-root {
@@ -1311,6 +1537,7 @@
         width: 100%;
         gap: 4px;
         justify-content: space-between;
+        flex-wrap: nowrap;
       }
       .archive-pill {
         padding: 5px 9px;
@@ -1322,19 +1549,20 @@
       }
       .area-code, .area-name { font-size: 0.56rem; }
       .metric-box {
-        padding: 3px 6px;
+        padding: 3px 5px;
         min-width: 0;
         flex: 1 1 0;
         align-items: flex-start;
       }
-      .metric-label { font-size: 0.45rem; letter-spacing: 0.05em; white-space: nowrap; }
-      .metric-value { font-size: 0.72rem; }
-      .mult-pill, .rank-mini { font-size: 0.52rem; padding: 1px 4px; }
+      .metric-label { font-size: 0.43rem; letter-spacing: 0.04em; white-space: nowrap; }
+      .metric-value { font-size: 0.68rem; }
+      .mult-pill, .rank-mini { font-size: 0.50rem; padding: 1px 4px; }
       .audio-btn {
-        padding: 5px 7px;
-        font-size: 0.55rem;
+        padding: 5px 6px;
+        font-size: 0.52rem;
         gap: 4px;
         white-space: nowrap;
+        flex-shrink: 0;
       }
       .upper-center-stack {
         top: 96px;
@@ -1422,6 +1650,16 @@
       .briefing-desc { font-size: 0.66rem; line-height: 1.32; }
       .modal-actions-row { gap: 8px; }
       .primary-syn-btn { padding: 10px 16px; font-size: 0.70rem; letter-spacing: 0.1em; }
+      .hl-launch-dock {
+        max-width: calc(100vw - 14px);
+        padding: 8px 8px;
+        gap: 5px;
+      }
+      .hl-dock-title { font-size: 0.66rem; letter-spacing: 0.08em; }
+      .hl-dock-bpm { font-size: 0.54rem; }
+      .hl-dock-cta { padding: 7px 12px; font-size: 0.60rem; letter-spacing: 0.08em; }
+      .hl-dock-pill { padding: 4px 7px; font-size: 0.53rem; letter-spacing: 0.04em; }
+      .hl-mini-pill { padding: 4px 6px; font-size: 0.50rem; }
     }
   </style>
 
@@ -1434,7 +1672,7 @@
     }
   </script>
 </head>
-<body>
+<body data-phase="title">
   <!-- 3D WebGL HDR Flight Viewport -->
   <div id="canvas-container" aria-label="Harmonic Lock 3D Synesthetic Flight Corridor"></div>
 
@@ -1575,6 +1813,8 @@
           </div>
         </div>
 
+        <button id="btn-hud-wire" class="hl-mini-pill" type="button" title="Live Architectural Wireframe Sweep (Shift+W)">WIRE</button>
+
         <button id="btn-audio-toggle" class="audio-btn" type="button" aria-pressed="true" title="Toggle 124 BPM Synesthetic Web Audio (Key M)">
           <span class="audio-dot" id="audio-status-dot" data-muted="false"></span>
           <span id="audio-toggle-label">AUDIO ON</span>
@@ -1664,48 +1904,26 @@
     </footer>
   </div>
 
-  <!-- Title Overlay (INITIATE SYNESTHESIA) -->
-  <div class="overlay-backdrop" id="title-overlay" data-hidden="false" role="dialog" aria-modal="true" aria-labelledby="title-heading">
-    <div class="vector-modal-card">
-      <div>
-        <span class="modal-kicker">TAPE NO. 09 // 124 BPM SYNESTHETIC RAIL-SHOOTER</span>
-        <h1 class="modal-hero-title" id="title-heading">HARMONIC LOCK</h1>
+  <!-- Zero-Blur Live 3D Showcase Bottom Launch Dock -->
+  <div class="overlay-backdrop" id="title-overlay" data-hidden="false" role="region" aria-label="Harmonic Lock Showcase Controls">
+    <div class="hl-launch-dock">
+      <div class="hl-dock-brand">
+        <span class="hl-dock-dot" aria-hidden="true"></span>
+        <h1 class="hl-dock-title" id="title-heading">HARMONIC LOCK</h1>
+        <span class="hl-dock-bpm">124 BPM</span>
       </div>
-
-      <p class="modal-lead">
-        Fly a 3-stage evolving vector interceptor along a closed 1,200m architectural Fourier spline. Sweep your 8-octagon reticle across enemy formations and release on the pulse—every lock, homing ribbon, and detonation harmonizes in C minor at 124 BPM.
-      </p>
-
-      <div class="briefing-grid">
-        <div class="briefing-cell">
-          <span class="briefing-num">01 // PAINT-LOCK</span>
-          <span class="briefing-head">8-Octagon Salvo</span>
-          <span class="briefing-desc">
-            <span class="desktop-only">Hold pointer or J/Enter to paint up to 8 locks (4.0x Full Harmonic Octet), then release to quantize onto the next 16th-note.</span>
-            <span class="touch-only">Touch &amp; drag the sky (or hold LOCK) to paint up to 8 locks (4.0x Octet), then release to fire on the 16th-note beat.</span>
-          </span>
-        </div>
-        <div class="briefing-cell">
-          <span class="briefing-num">02 // DEFLECTION</span>
-          <span class="briefing-head">Dodge &amp; Barrel Roll</span>
-          <span class="briefing-desc">
-            <span class="desktop-only">Tap SPACE or [BARREL ROLL] to spin-deflect incoming plasma bolts for +250 pts and +8% Overdrive charge.</span>
-            <span class="touch-only">Steer with the DODGE pad, tap ROLL to spin-deflect plasma bolts (+250 pts), and tap OVERDRIVE for a resonance wave.</span>
-          </span>
-        </div>
-        <div class="briefing-cell">
-          <span class="briefing-num">03 // METAMORPHOSIS</span>
-          <span class="briefing-head">Forms I–III &amp; SERAPH-IX</span>
-          <span class="briefing-desc">Absorb blue Evolution Cubes from Vector Dart to Seraph across 4 Areas into the 3-phase Singularity Boss.</span>
-        </div>
-      </div>
-
-      <div class="modal-actions-row">
-        <button id="btn-initiate" class="primary-syn-btn" type="button">INITIATE SYNESTHESIA</button>
-        <a id="link-title-archive" class="archive-pill" href="./vault.html">← Archive</a>
-      </div>
+      <span class="hl-dock-sep" aria-hidden="true"></span>
+      <button id="btn-initiate" class="hl-dock-cta" type="button">INITIATE SYNESTHESIA</button>
+      <span class="hl-dock-sep" aria-hidden="true"></span>
+      <button id="btn-showcase-tour" class="hl-dock-pill" data-active="true" type="button" title="Toggle Cinema Auto Tour Camera">Auto tour</button>
+      <button id="btn-showcase-atmo" class="hl-dock-pill" type="button" title="Cycle Atmosphere Preset">Gilded Vitrine</button>
+      <button id="btn-showcase-wire" class="hl-dock-pill" type="button" title="Live Architectural Wireframe Sweep (Shift+W)">WIRE</button>
+      <button id="btn-showcase-hide" class="hl-dock-pill" type="button" title="Hide UI (Key H)">H</button>
+      <a id="link-title-archive" class="hl-dock-pill" href="./vault.html">← Archive</a>
     </div>
   </div>
+
+  <button id="btn-restore-ui" type="button" title="Restore Interface (Key H)">Show UI (H)</button>
 
   <!-- Victory / Signal Lost Synchronization Report Modal -->
   <div class="overlay-backdrop" id="report-modal" data-hidden="true" data-outcome="victory" role="dialog" aria-modal="true" aria-labelledby="report-title">

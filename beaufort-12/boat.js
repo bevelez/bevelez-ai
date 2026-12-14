@@ -225,7 +225,7 @@ function attachMarineSteelPBRShader(material, {
         float mpLum = mpLuma(mpTex);
         // Rust / oxidized corrosion detector on rusted_steel.jpg
         float mpRustMask = smoothstep(0.045, 0.19, mpTex.r - mpTex.b);
-        float mpSeamDark = smoothstep(0.26, 0.08, mpLum);
+        float mpSeamDark = 1.0 - smoothstep(0.08, 0.26, mpLum);
 
         // Animated salt-spray wet clearcoat rivulet streaks streaming down/aft along marine surfaces!
         float mpFlowDir = (uMarineMode < 3.5) ? 1.0 : 0.0; // craft streams aft+down; containers stream vertically down
@@ -919,7 +919,7 @@ export function createHydrofoil() {
       out vec4 fragColor;
       void main() {
         // vUv.y = 1 near lamp apex, 0 at far cone end
-        float axialFade = pow(vUv.y, 1.75) * smoothstep(1.0, 0.90, vUv.y);
+        float axialFade = pow(vUv.y, 1.75) * (1.0 - smoothstep(0.90, 1.0, vUv.y));
         float edgeSoft = pow(abs(dot(normalize(vNormalV), normalize(vViewDir))), 1.6);
         float alpha = axialFade * edgeSoft * 0.15 * uIntensity;
         fragColor = vec4(uColor * (0.92 + uIntensity * 0.28), alpha);
@@ -973,118 +973,277 @@ export function createHydrofoil() {
   trimMastStrobe.position.set(0.08, 10.02, -0.45);
   glbExterior.add(trimMastStrobe);
 
-  // Twin crossbeam forward LED searchlight lenses matching the volumetric cones
+  // Twin crossbeam forward LED searchlight lenses matching the volumetric cones (NO floating stern dots!)
   for (const side of [-1, 1]) {
-    const tLens = new THREE.Mesh(new THREE.CircleGeometry(0.12, 12), lampLensMat);
+    const tLens = new THREE.Mesh(new THREE.CircleGeometry(0.11, 12), lampLensMat);
     tLens.position.set(side * 0.82, 0.56, -1.78);
     tLens.rotation.y = Math.PI;
     glbExterior.add(tLens);
-
-    const tBoost = new THREE.Mesh(jetCoreGeo, jetCoreMat);
-    tBoost.position.set(side * 0.36, -0.14, 5.72);
-    glbExterior.add(tBoost);
   }
+
+  // Subtle warm 2700K practical cockpit point light spill (Storm Passage craft — NO solid glowing butter block!)
+  const trimCabinLight = new THREE.PointLight(0xff9c3c, 1.35, 9.5, 1.8);
+  trimCabinLight.position.set(0, 1.08, 0.18);
+  glbExterior.add(trimCabinLight);
 
   let glbLoaded = false;
   let isCockpitMode = false;
+  let activeGlbModel = null;
 
   const gltfLoader = new GLTFLoader();
-  loadGLBQueued(gltfLoader, './assets/wave3-v2/models/hydrofoil_trimaran.glb')
-    .then((gltf) => {
-      const model = gltf.scene;
-      // Exact scale & waterline alignment:
-      // GLB bbox Y in [0.000, 14.479], foils at Y=0.0..0.3, central hull keel at Y=1.38, deck at Y=2.45.
-      // At scale 0.80 and Y=-1.58: T-foils sit at local Y=-1.58 (slicing underwater when foiling!),
-      // hull keel floats cleanly at Y=-0.48 (flying 0.65m above swells on foils!), wing sail rises to Y=+10.0!
-      model.scale.setScalar(0.80);
-      model.position.set(0, -1.58, 0.35);
 
-      model.traverse((child) => {
-        if (!child.isMesh) return;
-        child.castShadow = true;
-        child.receiveShadow = true;
+  function applyHydrofoilMaterials(model, isV3 = false) {
+    model.traverse((child) => {
+      if (!child.isMesh) return;
+      child.castShadow = true;
+      child.receiveShadow = true;
 
-        const upgradeMat = (srcMat) => {
-          const name = (srcMat?.name || '').toLowerCase();
-          if (name.includes('hull_accent_teal')) {
-            return new THREE.MeshPhysicalMaterial({
-              name: srcMat.name,
-              color: 0x10b2bc,
-              metalness: 0.24,
-              roughness: 0.16,
-              clearcoat: 1.0,
-              clearcoatRoughness: 0.045,
-              emissive: new THREE.Color(0x03262c),
-              emissiveIntensity: 0.24,
-              envMapIntensity: 1.65
-            });
-          }
-          if (name.includes('foil_carbon')) {
-            return new THREE.MeshPhysicalMaterial({
-              name: srcMat.name,
-              color: 0x141b24,
-              metalness: 0.56,
-              roughness: 0.16,
-              clearcoat: 0.96,
-              clearcoatRoughness: 0.05,
-              envMapIntensity: 1.85
-            });
-          }
-          if (name.includes('wing_sail')) {
-            return new THREE.MeshPhysicalMaterial({
-              name: srcMat.name,
-              color: 0xe6eff5,
-              metalness: 0.05,
-              roughness: 0.30,
-              clearcoat: 0.36,
-              clearcoatRoughness: 0.14,
-              envMapIntensity: 1.32
-            });
-          }
-          if (name.includes('cockpit_trim')) {
-            return new THREE.MeshPhysicalMaterial({
-              name: srcMat.name,
-              color: 0x2a3442,
-              metalness: 0.66,
-              roughness: 0.28,
-              clearcoat: 0.55,
-              clearcoatRoughness: 0.12,
-              envMapIntensity: 1.55
-            });
-          }
-          // Default: hull_carbon (glossy wet racing carbon weave)
+      const upgradeMat = (srcMat) => {
+        const name = (srcMat?.name || '').toLowerCase();
+        // Preserve Blender 4.5 craft-v3 embedded WebP PBR maps + COLOR_0 BVH vertex AO!
+        const baseMaps = isV3 ? {
+          map: srcMat?.map || null,
+          normalMap: srcMat?.normalMap || null,
+          roughnessMap: srcMat?.roughnessMap || null,
+          metalnessMap: srcMat?.metalnessMap || null,
+          vertexColors: Boolean(child.geometry?.attributes?.color),
+        } : {};
+
+        if (name.includes('rescue') || name.includes('orange')) {
           return new THREE.MeshPhysicalMaterial({
-            name: srcMat?.name || 'hull_carbon',
-            color: 0x131a24,
-            metalness: 0.38,
-            roughness: 0.20,
+            name: srcMat.name,
+            ...baseMaps,
+            color: baseMaps.map ? 0xffffff : 0xe8481c,
+            metalness: 0.16,
+            roughness: 0.22,
             clearcoat: 1.0,
-            clearcoatRoughness: 0.055,
-            envMapIntensity: 1.72
+            clearcoatRoughness: 0.045,
+            envMapIntensity: 1.75
           });
-        };
-
-        if (Array.isArray(child.material)) {
-          child.material = child.material.map(upgradeMat);
-        } else {
-          child.material = upgradeMat(child.material);
         }
-      });
+        if (name.includes('hull_accent_teal') || name.includes('teal') || name.includes('accent')) {
+          return new THREE.MeshPhysicalMaterial({
+            name: srcMat.name,
+            ...baseMaps,
+            color: baseMaps.map ? 0xffffff : 0x16cbb8,
+            metalness: 0.28,
+            roughness: 0.16,
+            clearcoat: 1.0,
+            clearcoatRoughness: 0.04,
+            emissive: new THREE.Color(0x043438),
+            emissiveIntensity: 0.28,
+            envMapIntensity: 1.85
+          });
+        }
+        if (name.includes('foil_carbon') || name.includes('foil')) {
+          return new THREE.MeshPhysicalMaterial({
+            name: srcMat.name,
+            ...baseMaps,
+            color: baseMaps.map ? 0xd8e2ec : 0x101720,
+            metalness: 0.62,
+            roughness: 0.18,
+            clearcoat: 1.0,
+            clearcoatRoughness: 0.04,
+            envMapIntensity: 2.05
+          });
+        }
+        if (name.includes('wing_sail') || name.includes('sail')) {
+          return new THREE.MeshPhysicalMaterial({
+            name: srcMat.name,
+            ...baseMaps,
+            color: baseMaps.map ? 0xffffff : 0xdbe6ee,
+            metalness: 0.06,
+            roughness: 0.30,
+            sheen: 0.65,
+            sheenRoughness: 0.35,
+            sheenColor: new THREE.Color(0x88f2dc),
+            clearcoat: 0.42,
+            clearcoatRoughness: 0.14,
+            envMapIntensity: 1.48
+          });
+        }
+        if (name.includes('glass') || name.includes('canopy') || name.includes('viewport')) {
+          return new THREE.MeshPhysicalMaterial({
+            name: srcMat.name,
+            color: 0x0c1e2c,
+            metalness: 0.18,
+            roughness: 0.04,
+            clearcoat: 1.0,
+            clearcoatRoughness: 0.02,
+            transparent: true,
+            opacity: 0.56,
+            envMapIntensity: 2.5
+          });
+        }
+        if (name.includes('helm_glow') || name.includes('cockpit_interior') || name.includes('console') || name.includes('glow')) {
+          return new THREE.MeshStandardMaterial({
+            name: srcMat.name,
+            color: 0x1a2c38,
+            emissive: new THREE.Color(0x3be8c4),
+            emissiveIntensity: 2.1,
+            roughness: 0.30,
+            metalness: 0.25
+          });
+        }
+        if (name.includes('cockpit_trim') || name.includes('trim')) {
+          return new THREE.MeshPhysicalMaterial({
+            name: srcMat.name,
+            ...baseMaps,
+            color: baseMaps.map ? 0xffffff : 0x263140,
+            metalness: 0.72,
+            roughness: 0.24,
+            clearcoat: 0.72,
+            clearcoatRoughness: 0.09,
+            envMapIntensity: 1.75
+          });
+        }
+        // Default: hull_carbon (wet rain-beaded racing carbon weave)
+        const m = new THREE.MeshPhysicalMaterial({
+          name: srcMat?.name || 'hull_carbon',
+          ...baseMaps,
+          color: baseMaps.map ? 0xdde6ee : 0x121a24,
+          metalness: 0.42,
+          roughness: 0.22,
+          clearcoat: 1.0,
+          clearcoatRoughness: 0.045,
+          envMapIntensity: 1.95
+        });
+        if (!isV3) {
+          attachMarineSteelPBRShader(m, { mode: 0, plateScale: 0.78, bumpScale: 0.52, cacheKey: 'b12_v2_hull' });
+        }
+        return m;
+      };
 
-      glbExterior.add(model);
-      glbLoaded = true;
-      fallbackExterior.visible = false;
-      glbExterior.visible = !isCockpitMode;
-
-      // Re-anchor volumetric searchlight cones cleanly onto the trimaran's forward crossbeam!
-      searchCones.children.forEach((cone, idx) => {
-        const side = idx === 0 ? -1 : 1;
-        cone.position.set(side * 0.82, 0.56, -1.78);
-      });
-    })
-    .catch(() => {
-      // Keep procedural fallback seamlessly if offline
+      if (Array.isArray(child.material)) {
+        child.material = child.material.map(upgradeMat);
+      } else {
+        child.material = upgradeMat(child.material);
+      }
     });
+  }
+
+  function mountHeroGLB(url, isV3 = false) {
+    return loadGLBQueued(gltfLoader, url)
+      .then((gltf) => {
+        const model = gltf.scene;
+        const box = new THREE.Box3().setFromObject(model);
+        const size = new THREE.Vector3();
+        box.getSize(size);
+        const targetLen = 13.0;
+        const rawLen = Math.max(size.z, 1.0);
+        const scale = isV3 ? (targetLen / rawLen) : 0.80;
+        model.scale.setScalar(scale);
+        if (isV3) {
+          // Align T-foil tips at y=-1.06m underwater while carbon hulls & arched crossbeams fly cleanly above swells!
+          model.position.set(0, -1.06 - box.min.y * scale, 0.20);
+        } else {
+          model.position.set(0, -1.58, 0.35);
+        }
+
+        applyHydrofoilMaterials(model, isV3);
+
+        if (activeGlbModel) {
+          glbExterior.remove(activeGlbModel);
+        }
+        activeGlbModel = model;
+        glbExterior.add(model);
+
+        // Dynamic 3D Translucent Foil-Strut Spray Fans (Port/Stbd T-foils + Center Rudder cavitation sheets!)
+        if (!glbExterior.userData.foilSprayFans) {
+          const makeFanGeo = (len, height, flareX) => {
+            const g = new THREE.PlaneGeometry(len, height, 10, 6);
+            const p = g.attributes.position;
+            for (let i = 0; i < p.count; i++) {
+              const u = (p.getX(i) / len) + 0.5; // 0 = strut leading edge, 1 = trailing spray fan
+              const v = (p.getY(i) / height) + 0.5; // 0 = waterline base, 1 = upper arched crest
+              // Sweep aft (+Z) and flare gently outward as spray climbs off the foil strut
+              const z = u * len;
+              const y = v * height * (0.35 + 0.85 * Math.sin(Math.min(1, u * 1.15) * Math.PI * 0.65));
+              const x = flareX * (u * u * 0.95 + v * 0.38);
+              p.setXYZ(i, x, y, z);
+            }
+            g.computeVertexNormals();
+            return g;
+          };
+          const fanMat = new THREE.ShaderMaterial({
+            glslVersion: THREE.GLSL3,
+            transparent: true,
+            depthWrite: false,
+            side: THREE.DoubleSide,
+            uniforms: {
+              uTime: { value: 0 },
+              uSpeed: { value: 1.0 },
+              uSkyColor: { value: new THREE.Color(0.76, 0.88, 0.94) }
+            },
+            vertexShader: /* glsl */ `
+              out vec2 vUv;
+              void main() {
+                vUv = uv;
+                gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+              }
+            `,
+            fragmentShader: /* glsl */ `
+              uniform float uTime;
+              uniform float uSpeed;
+              uniform vec3 uSkyColor;
+              in vec2 vUv;
+              out vec4 fragColor;
+              float fHash(vec2 p) { p = fract(p * vec2(127.1, 311.7)); p += dot(p, p + 34.12); return fract(p.x * p.y); }
+              float fNoise(vec2 p) {
+                vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+                return mix(mix(fHash(i), fHash(i + vec2(1.0, 0.0)), f.x), mix(fHash(i + vec2(0.0, 1.0)), fHash(i + vec2(1.0, 1.0)), f.x), f.y);
+              }
+              void main() {
+                // High-speed aft-streaming spray streaks erupting off slicing carbon T-foil struts!
+                vec2 q = vec2(vUv.x * 4.2 - uTime * 7.8, vUv.y * 9.5 - uTime * 2.2);
+                float n1 = fNoise(q);
+                float n2 = fNoise(q * 2.4 + vec2(-uTime * 4.5, n1 * 1.2));
+                float streaks = smoothstep(0.26, 0.78, n1 * 0.58 + n2 * 0.42);
+                float envX = smoothstep(0.0, 0.14, vUv.x) * (1.0 - smoothstep(0.38, 0.98, vUv.x));
+                float envY = smoothstep(0.0, 0.22, vUv.y) * (1.0 - smoothstep(0.45, 0.98, vUv.y));
+                // Intense frothy base collar right at the slicing foil root
+                float rootCore = (1.0 - smoothstep(0.0, 0.32, vUv.x)) * (1.0 - smoothstep(0.0, 0.48, vUv.y)) * 0.55;
+                float alpha = clamp((envX * envY * streaks * 0.72 + rootCore * envX) * uSpeed, 0.0, 0.72);
+                if (alpha < 0.015) discard;
+                vec3 col = mix(vec3(0.74, 0.88, 0.92), vec3(0.96, 0.98, 1.0), clamp(streaks + rootCore, 0.0, 1.0)) * uSkyColor;
+                fragColor = vec4(col, alpha);
+              }
+            `
+          });
+          const fanGroup = new THREE.Group();
+          fanGroup.userData.skipWireframe = true;
+          const portFan = new THREE.Mesh(makeFanGeo(4.8, 1.65, -0.78), fanMat);
+          portFan.position.set(-3.18, -0.82, -0.45);
+          portFan.userData.skipWireframe = true;
+          const stbdFan = new THREE.Mesh(makeFanGeo(4.8, 1.65, 0.78), fanMat);
+          stbdFan.position.set(3.18, -0.82, -0.45);
+          stbdFan.userData.skipWireframe = true;
+          const rudderFanL = new THREE.Mesh(makeFanGeo(4.2, 1.45, -0.42), fanMat);
+          rudderFanL.position.set(0, -0.88, 4.35);
+          rudderFanL.userData.skipWireframe = true;
+          const rudderFanR = new THREE.Mesh(makeFanGeo(4.2, 1.45, 0.42), fanMat);
+          rudderFanR.position.set(0, -0.88, 4.35);
+          rudderFanR.userData.skipWireframe = true;
+          fanGroup.add(portFan, stbdFan, rudderFanL, rudderFanR);
+          glbExterior.add(fanGroup);
+          glbExterior.userData.foilSprayFans = { group: fanGroup, mat: fanMat };
+        }
+
+        glbLoaded = true;
+        fallbackExterior.visible = false;
+        glbExterior.visible = !isCockpitMode;
+
+        searchCones.children.forEach((cone, idx) => {
+          const side = idx === 0 ? -1 : 1;
+          cone.position.set(side * 0.82, 0.56, -1.78);
+        });
+      })
+      .catch(() => {
+        if (isV3) mountHeroGLB('./assets/wave3-v2/models/hydrofoil_trimaran.glb', false);
+      });
+  }
+
+  mountHeroGLB('./assets/craft-v3/beaufort_hydrofoil_v3.glb', true);
 
   function setCockpitMode(isCockpit) {
     isCockpitMode = Boolean(isCockpit);
@@ -1100,11 +1259,20 @@ export function createHydrofoil() {
     searchlightMat.uniforms.uIntensity.value = isCockpitMode ? 0.42 : 0.78;
   }
 
-  function updateVisuals(dt, time, boostFactor, stormIntensity) {
+  function updateVisuals(dt, time, boostFactor, stormIntensity, inWater = true, speedNorm = 0.8) {
     // Animate salt-spray clearcoat rivulets across SAR-12 hull & drifting containers
     const res = getMarinePBRResources();
     res.uMarineTime.value = time;
     res.uMarineStorm.value = stormIntensity;
+
+    // Animate 3D foil-strut spray curtains cleanly when T-foils slice the swells
+    const fans = glbExterior.userData.foilSprayFans;
+    if (fans) {
+      fans.mat.uniforms.uTime.value = time;
+      const targetSpd = inWater ? THREE.MathUtils.clamp(speedNorm + boostFactor * 0.35, 0.25, 1.15) : 0.0;
+      fans.mat.uniforms.uSpeed.value += (targetSpd - fans.mat.uniforms.uSpeed.value) * Math.min(1, dt * 8.0);
+      fans.group.visible = fans.mat.uniforms.uSpeed.value > 0.04;
+    }
 
     // Spin open-array marine radar scanner
     radarGroup.rotation.y += dt * 3.8;
@@ -1130,72 +1298,100 @@ export function createHydrofoil() {
   return {
     root,
     setCockpitMode,
-    updateVisuals
+    updateVisuals,
+    swapHeroGLB: (url) => mountHeroGLB(url, true)
   };
 }
 
 /**
- * GPU-Instanced Soft Billboarded Sea-Spray, Bow Curtain & Waterjet Rooster-Tail Mist System.
- * Zero per-frame allocations — uses pre-allocated flat typed pools & soft Gaussian mist shader.
+ * GPU-Instanced Feathered Sea-Spray Curtain, Fine Wind-Whipped Droplets & Translucent Mist System.
+ * Replaces solid round puffs with multi-octave fBM wispy spindrift lace & sparkling sunlit spray beads!
  */
-export function createSpraySystem(maxParticles = 540) {
+export function createSpraySystem(maxParticles = 680) {
   const geo = new THREE.PlaneGeometry(1.0, 1.0);
   const mat = new THREE.ShaderMaterial({
     glslVersion: THREE.GLSL3,
     transparent: true,
     depthWrite: false,
     uniforms: {
-      uColor: { value: new THREE.Color(0.82, 0.90, 0.96) },
+      uColor: { value: new THREE.Color(0.84, 0.94, 0.96) },
+      uSunColor: { value: new THREE.Color(1.0, 0.82, 0.58) },
       uTime: { value: 0 }
     },
     vertexShader: /* glsl */ `
       out vec2 vUv;
       out float vCamFade;
       out float vSeed;
+      out float vHeight;
 
       void main() {
         vUv = uv;
-        // Extract world instance center & uniform scale from instanceMatrix
         vec3 instWorldPos = (modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
-        float sc = length(vec3(instanceMatrix[0][0], instanceMatrix[0][1], instanceMatrix[0][2]));
+        float scX = length(vec3(instanceMatrix[0][0], instanceMatrix[0][1], instanceMatrix[0][2]));
+        float scY = length(vec3(instanceMatrix[1][0], instanceMatrix[1][1], instanceMatrix[1][2]));
 
-        // Camera-facing billboard in view space
         vec4 mvCenter = viewMatrix * vec4(instWorldPos, 1.0);
         float camDist = -mvCenter.z;
-        // Smooth near-lens fade so spray passing near chase cam never clips into hard blobs
-        vCamFade = smoothstep(2.4, 6.8, camDist) * smoothstep(180.0, 65.0, camDist);
-        vSeed = fract(sin(dot(instWorldPos.xz, vec2(12.9898, 78.233))) * 43758.5453);
+        vCamFade = smoothstep(3.2, 8.5, camDist) * (1.0 - smoothstep(55.0, 170.0, camDist));
+        vSeed = fract(sin(dot(vec2(float(gl_InstanceID), 17.31), vec2(12.9898, 78.233))) * 43758.5453);
+        vHeight = clamp(instWorldPos.y * 0.25 + 0.35, 0.0, 1.0);
 
-        // Rotate billboard slightly per-instance for organic mist variety
         float ang = vSeed * 6.28318;
         float ca = cos(ang);
         float sa = sin(ang);
         vec2 rotPos = vec2(position.x * ca - position.y * sa, position.x * sa + position.y * ca);
 
-        mvCenter.xy += rotPos * sc;
+        mvCenter.xy += vec2(rotPos.x * scX, rotPos.y * scY);
         gl_Position = projectionMatrix * mvCenter;
       }
     `,
     fragmentShader: /* glsl */ `
       uniform vec3 uColor;
+      uniform vec3 uSunColor;
+      uniform float uTime;
       in vec2 vUv;
       in float vCamFade;
       in float vSeed;
+      in float vHeight;
       out vec4 fragColor;
 
+      float spHash(vec2 p) {
+        p = fract(p * vec2(127.1, 311.7));
+        p += dot(p, p + 34.53);
+        return fract(p.x * p.y);
+      }
+
+      float spNoise(vec2 p) {
+        vec2 i = floor(p);
+        vec2 f = fract(p);
+        vec2 u = f * f * (3.0 - 2.0 * f);
+        return mix(
+          mix(spHash(i), spHash(i + vec2(1.0, 0.0)), u.x),
+          mix(spHash(i + vec2(0.0, 1.0)), spHash(i + vec2(1.0, 1.0)), u.x),
+          u.y
+        );
+      }
+
       void main() {
+        // Anisotropic wind-sheared spindrift plume & foil cavitation mist (ZERO round polka-dot clusters!)
         vec2 p = vUv * 2.0 - 1.0;
-        float r2 = dot(p, p);
-        if (r2 > 1.0) discard;
+        vec2 ep = vec2(p.x * 0.78, p.y * 1.28);
+        float r2 = dot(ep, ep);
+        if (r2 > 0.98) discard;
 
-        // Soft wispy foam-mist radial envelope with organic cloud-like fringe
-        float ang = atan(p.y, p.x);
-        float wisp = 0.78 + 0.22 * sin(ang * 3.0 + vSeed * 12.0) * cos(ang * 5.0 - vSeed * 8.0);
-        float radial = exp(-r2 * 4.2) * (1.0 - smoothstep(0.62, 1.0, r2));
-        float alpha = radial * wisp * 0.42 * vCamFade;
-        if (alpha < 0.005) discard;
+        vec2 q = vec2(p.x * 1.85, p.y * 3.85) + vec2(vSeed * 19.7 + uTime * 0.45, vSeed * 31.3 - uTime * 0.18);
+        float n1 = spNoise(q);
+        float n2 = spNoise(q * 2.25 + vec2(n1 * 1.35, -n1 * 0.85));
+        float n3 = spNoise(q * 4.80 - vec2(uTime * 0.42, n2 * 1.40));
+        float wisp = smoothstep(0.28, 0.86, n1 * 0.48 + n2 * 0.36 + n3 * 0.16);
 
-        fragColor = vec4(uColor, alpha);
+        float softMask = pow(max(0.0, 1.0 - r2), 2.45);
+        float alpha = clamp(softMask * wisp * 0.21 * vCamFade, 0.0, 0.38);
+        if (alpha < 0.006) discard;
+
+        // Cold silver-white sea mist with subtle backlit sunlit rim
+        vec3 mistTint = mix(uColor * vec3(0.84, 0.94, 0.98), uSunColor * 0.88 + uColor * 0.58, clamp(vHeight * 0.52, 0.0, 1.0));
+        fragColor = vec4(clamp(mistTint, vec3(0.0), vec3(2.2)), alpha);
       }
     `
   });
@@ -1242,20 +1438,20 @@ export function createSpraySystem(maxParticles = 540) {
   }
 
   function emitRoosterTail(sternPos, forward, right, speedNorm, boost) {
-    const count = boost > 0.2 ? 6 : 3;
+    const count = boost > 0.2 ? 5 : 3;
     for (let k = 0; k < count; k++) {
-      const side = (k % 2 === 0 ? -0.68 : 0.68) + (Math.random() - 0.5) * 0.35;
+      const side = (k % 2 === 0 ? -1.15 : 1.15) + (Math.random() - 0.5) * 0.55;
       const sx = sternPos.x + right.x * side;
-      const sy = sternPos.y + (Math.random() - 0.3) * 0.2;
+      const sy = sternPos.y - 0.15 + (Math.random() - 0.3) * 0.25;
       const sz = sternPos.z + right.z * side;
-      const eject = 7.5 + speedNorm * 13.0 + boost * 14.0;
+      const eject = 6.5 + speedNorm * 11.5 + boost * 12.0;
       spawn(
         sx, sy, sz,
-        -forward.x * eject + (Math.random() - 0.5) * 3.2,
-        2.1 + Math.random() * 3.4 + boost * 3.0,
-        -forward.z * eject + (Math.random() - 0.5) * 3.2,
-        0.52 + Math.random() * 0.50,
-        0.75 + Math.random() * 1.05 + boost * 0.8
+        -forward.x * eject + right.x * side * 1.4 + (Math.random() - 0.5) * 2.8,
+        1.6 + Math.random() * 2.8 + boost * 2.2,
+        -forward.z * eject + right.z * side * 1.4 + (Math.random() - 0.5) * 2.8,
+        0.44 + Math.random() * 0.42,
+        0.55 + Math.random() * 0.72 + boost * 0.45
       );
     }
   }
@@ -1264,16 +1460,16 @@ export function createSpraySystem(maxParticles = 540) {
     const count = Math.min(6, Math.ceil(1 + intensity * 3));
     for (let k = 0; k < count; k++) {
       const side = Math.random() < 0.5 ? -1 : 1;
-      const spread = 1.2 + Math.random() * 0.7;
+      const spread = 1.45 + Math.random() * 0.85;
       spawn(
         bowPos.x + right.x * side * spread,
-        bowPos.y + 0.1,
+        bowPos.y + 0.08,
         bowPos.z + right.z * side * spread,
-        right.x * side * (4.5 + speedNorm * 6.5) + forward.x * (speedNorm * 3.5) + (Math.random() - 0.5) * 2.2,
-        2.8 + Math.random() * 4.6 * intensity,
-        right.z * side * (4.5 + speedNorm * 6.5) + forward.z * (speedNorm * 3.5) + (Math.random() - 0.5) * 2.2,
-        0.60 + Math.random() * 0.58,
-        0.95 + Math.random() * 1.25
+        right.x * side * (4.8 + speedNorm * 6.8) + forward.x * (speedNorm * 3.0) + (Math.random() - 0.5) * 2.4,
+        2.5 + Math.random() * 4.4 * intensity,
+        right.z * side * (4.8 + speedNorm * 6.8) + forward.z * (speedNorm * 3.0) + (Math.random() - 0.5) * 2.4,
+        0.48 + Math.random() * 0.48,
+        0.65 + Math.random() * 0.92
       );
     }
   }
@@ -1290,25 +1486,33 @@ export function createSpraySystem(maxParticles = 540) {
         Math.cos(ang) * spd,
         4.2 + Math.random() * 7.8 * impactStrength,
         Math.sin(ang) * spd,
-        0.72 + Math.random() * 0.80,
-        1.25 + Math.random() * 1.85
+        0.62 + Math.random() * 0.66,
+        0.95 + Math.random() * 1.25
       );
     }
   }
 
   function update(dt, skyState) {
-    // Modulate mist color smoothly by ambient horizon + lightning flash
     const flash = skyState.lightningFlash ?? 0;
     const h = skyState.skyHorizon;
+    const scCol = skyState.sunColor;
+    mat.uniforms.uTime.value += dt;
     mat.uniforms.uColor.value.setRGB(
-      Math.min(1.8, 0.36 + h.r * 0.78 + flash * 1.05),
-      Math.min(1.9, 0.44 + h.g * 0.78 + flash * 1.15),
-      Math.min(2.1, 0.52 + h.b * 0.78 + flash * 1.35)
+      Math.min(1.6, 0.42 + h.r * 0.72 + flash * 1.0),
+      Math.min(1.8, 0.52 + h.g * 0.78 + flash * 1.15),
+      Math.min(2.0, 0.58 + h.b * 0.80 + flash * 1.32)
     );
+    if (scCol) {
+      mat.uniforms.uSunColor.value.setRGB(
+        Math.min(2.0, 0.55 + scCol.r * 0.85 + flash * 0.9),
+        Math.min(2.0, 0.55 + scCol.g * 0.82 + flash * 1.0),
+        Math.min(2.0, 0.55 + scCol.b * 0.78 + flash * 1.2)
+      );
+    }
 
-    const drag = Math.exp(-dt * 1.75);
-    const windX = 6.5 * (skyState.stormIntensity ?? 0.7);
-    const windZ = 4.0 * (skyState.stormIntensity ?? 0.7);
+    const drag = Math.exp(-dt * 2.05);
+    const windX = 8.2 * (skyState.stormIntensity ?? 0.7);
+    const windZ = 5.0 * (skyState.stormIntensity ?? 0.7);
 
     for (let i = 0; i < maxParticles; i++) {
       if (age[i] >= life[i]) {
@@ -1328,18 +1532,19 @@ export function createSpraySystem(maxParticles = 540) {
         continue;
       }
 
-      vx[i] = vx[i] * drag + windX * dt * 0.35;
-      vz[i] = vz[i] * drag + windZ * dt * 0.35;
-      vy[i] -= 13.5 * dt;
+      vx[i] = vx[i] * drag + windX * dt * 0.48;
+      vz[i] = vz[i] * drag + windZ * dt * 0.48;
+      vy[i] -= 14.5 * dt;
 
       px[i] += vx[i] * dt;
       py[i] += vy[i] * dt;
       pz[i] += vz[i] * dt;
 
       const env = Math.sin(t * Math.PI);
-      const sc = baseScale[i] * (0.55 + t * 1.75) * env;
+      const scW = baseScale[i] * (0.95 + t * 2.35) * env;
+      const scH = baseScale[i] * (0.36 + t * 0.82) * env;
       dummy.position.set(px[i], py[i], pz[i]);
-      dummy.scale.set(sc, sc, sc);
+      dummy.scale.set(scW, scH, scW);
       dummy.updateMatrix();
       mesh.setMatrixAt(i, dummy.matrix);
     }
@@ -1400,59 +1605,84 @@ export function createFlareBuoy() {
   collar.position.y = 0.22;
   root.add(collar);
 
-  // Blazing HDR Crimson Magnesium SOS Flare Core (triggers selective UnrealBloomPass!)
-  const flareCoreMat = new THREE.MeshBasicMaterial({
-    color: new THREE.Color(6.5, 0.55, 0.25)
-  });
-  const flareCore = new THREE.Mesh(new THREE.SphereGeometry(0.38, 12, 12), flareCoreMat);
-  flareCore.position.y = 2.48;
-  root.add(flareCore);
+  // Photoreal Coast Guard Parachute Magnesium SOS Flare (ZERO arcade laser beam or dotted spiral!)
+  const chuteRig = new THREE.Group();
+  chuteRig.position.set(0, 26.0, 0);
+  root.add(chuteRig);
 
-  // Tall Volumetric Atmospheric Beacon Column (guides pilot across 400m of 6m swells)
-  const beaconMat = new THREE.ShaderMaterial({
+  // Translucent billowing ripstop-nylon parachute canopy lit crimson from below by the flare
+  const canopyGeo = new THREE.SphereGeometry(2.6, 20, 10, 0, Math.PI * 2, 0, Math.PI * 0.54);
+  const canopyMat = new THREE.MeshPhysicalMaterial({
+    color: 0xffede4,
+    emissive: new THREE.Color(0x9a1e18),
+    emissiveIntensity: 0.72,
+    roughness: 0.76,
+    metalness: 0.0,
+    side: THREE.DoubleSide,
+    transparent: true,
+    opacity: 0.90
+  });
+  const canopy = new THREE.Mesh(canopyGeo, canopyMat);
+  canopy.position.y = 4.6;
+  chuteRig.add(canopy);
+
+  // 8 taut shroud lines suspending the burning magnesium canister
+  const shroudVerts = [];
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2;
+    shroudVerts.push(Math.cos(a) * 2.45, 4.65, Math.sin(a) * 2.45, 0, 0.2, 0);
+  }
+  const shroudGeo = new THREE.BufferGeometry();
+  shroudGeo.setAttribute('position', new THREE.Float32BufferAttribute(shroudVerts, 3));
+  const shroudLines = new THREE.LineSegments(
+    shroudGeo,
+    new THREE.LineBasicMaterial({ color: 0xffe4dc, transparent: true, opacity: 0.52 })
+  );
+  chuteRig.add(shroudLines);
+
+  // Blazing flickering white-hot crimson magnesium star core + soft halo sprite
+  const flareCoreMat = new THREE.MeshBasicMaterial({
+    color: new THREE.Color(8.5, 2.2, 1.6)
+  });
+  const flareCore = new THREE.Mesh(new THREE.SphereGeometry(0.46, 14, 14), flareCoreMat);
+  flareCore.position.y = 0.0;
+  chuteRig.add(flareCore);
+
+  const flareGlowMat = new THREE.ShaderMaterial({
     glslVersion: THREE.GLSL3,
     transparent: true,
     depthWrite: false,
     blending: THREE.AdditiveBlending,
-    side: THREE.DoubleSide,
-    uniforms: {
-      uTime: { value: 0 },
-      uColor: { value: new THREE.Color(2.4, 0.24, 0.14) }
-    },
+    uniforms: { uTime: { value: 0 } },
     vertexShader: /* glsl */ `
       out vec2 vUv;
-      out vec3 vNormalV;
-      out vec3 vViewDir;
       void main() {
         vUv = uv;
-        vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
-        vNormalV = normalize(normalMatrix * normal);
-        vViewDir = normalize(-mvPos.xyz);
-        gl_Position = projectionMatrix * mvPos;
+        vec4 mv = modelViewMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+        mv.xy += position.xy * 11.5;
+        gl_Position = projectionMatrix * mv;
       }
     `,
     fragmentShader: /* glsl */ `
       uniform float uTime;
-      uniform vec3 uColor;
       in vec2 vUv;
-      in vec3 vNormalV;
-      in vec3 vViewDir;
       out vec4 fragColor;
       void main() {
-        float flicker = 0.85 + 0.15 * sin(uTime * 19.0) * sin(uTime * 7.3);
-        float vertical = pow(1.0 - vUv.y, 1.8) * smoothstep(0.0, 0.06, vUv.y);
-        float edge = pow(abs(dot(normalize(vNormalV), normalize(vViewDir))), 1.5);
-        fragColor = vec4(uColor * flicker, vertical * edge * 0.42);
+        vec2 p = vUv * 2.0 - 1.0;
+        float r = length(p);
+        if (r > 1.0) discard;
+        float flick = 0.85 + 0.15 * sin(uTime * 27.0) * cos(uTime * 13.7);
+        float core = exp(-r * r * 14.0) * 1.8 + exp(-r * r * 3.8) * 0.42;
+        vec3 col = mix(vec3(1.6, 0.22, 0.18), vec3(2.8, 1.4, 1.2), exp(-r * r * 20.0));
+        fragColor = vec4(col * core * flick, 1.0);
       }
     `
   });
-  const beaconGeo = new THREE.CylinderGeometry(2.8, 0.45, 78, 16, 1, true);
-  beaconGeo.translate(0, 39, 0);
-  const beaconShaft = new THREE.Mesh(beaconGeo, beaconMat);
-  beaconShaft.position.y = 2.1;
-  root.add(beaconShaft);
+  const flareHalo = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), flareGlowMat);
+  flareHalo.userData.skipWireframe = true;
+  chuteRig.add(flareHalo);
 
-  // Dynamic Water-Level Rescue Winch Ring (shows radial winch lock progress!)
+  // Subtle surface winch-lock ring (only visible when player approaches within 65m to rescue!)
   const ringMat = new THREE.ShaderMaterial({
     glslVersion: THREE.GLSL3,
     transparent: true,
@@ -1461,7 +1691,8 @@ export function createFlareBuoy() {
     side: THREE.DoubleSide,
     uniforms: {
       uTime: { value: 0 },
-      uProgress: { value: 0 }
+      uProgress: { value: 0 },
+      uVis: { value: 0.0 }
     },
     vertexShader: /* glsl */ `
       out vec2 vLocal;
@@ -1473,71 +1704,123 @@ export function createFlareBuoy() {
     fragmentShader: /* glsl */ `
       uniform float uTime;
       uniform float uProgress;
+      uniform float uVis;
       in vec2 vLocal;
       out vec4 fragColor;
       void main() {
+        if (uVis < 0.01) discard;
         float r = length(vLocal);
         float ang = (atan(vLocal.y, vLocal.x) + 3.14159265) / 6.2831853;
-        float ringBand = smoothstep(16.0, 17.4, r) * (1.0 - smoothstep(18.0, 19.2, r));
-        float innerPulse = smoothstep(13.5, 14.5, r) * (1.0 - smoothstep(14.8, 15.6, r)) * (0.35 + 0.35 * sin(uTime * 6.0));
-        float dash = step(0.35, fract(ang * 24.0 + uTime * 0.12));
-
-        vec3 idleCol = vec3(2.2, 0.30, 0.18) * (0.55 + 0.45 * dash);
-        vec3 lockCol = vec3(0.25, 2.8, 1.85);
+        float ringBand = smoothstep(16.2, 17.4, r) * (1.0 - smoothstep(17.9, 19.0, r));
+        vec3 idleCol = vec3(1.6, 0.32, 0.24);
+        vec3 lockCol = vec3(0.24, 2.4, 1.75);
         float lockedArc = step(ang, uProgress);
         vec3 col = mix(idleCol, lockCol, lockedArc * step(0.01, uProgress));
-        float alpha = clamp(ringBand * 0.85 + innerPulse * (0.4 + uProgress * 0.8), 0.0, 1.0);
+        fragColor = vec4(col, ringBand * 0.55 * uVis);
+      }
+    `
+  });
+  const ringGeo = new THREE.RingGeometry(15.5, 19.4, 64);
+  ringGeo.rotateX(-Math.PI * 0.5);
+  const winchRing = new THREE.Mesh(ringGeo, ringMat);
+  winchRing.position.y = 0.55;
+  winchRing.userData.skipWireframe = true;
+  root.add(winchRing);
+
+  // Billowing Pink-Crimson Internally-Lit Volumetric Flare Smoke Trail (68 soft fBM smoke puffs drifting downwind!)
+  const sparkCount = 68;
+  const smokeGeo = new THREE.PlaneGeometry(1.0, 1.0);
+  const smokeMat = new THREE.ShaderMaterial({
+    glslVersion: THREE.GLSL3,
+    transparent: true,
+    depthWrite: false,
+    uniforms: { uTime: { value: 0 } },
+    vertexShader: /* glsl */ `
+      out vec2 vUv;
+      out float vAge;
+      out float vSeed;
+      void main() {
+        vUv = uv;
+        vec3 instPos = (modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+        float sc = length(vec3(instanceMatrix[0][0], instanceMatrix[0][1], instanceMatrix[0][2]));
+        vAge = clamp(length(vec3(instanceMatrix[1][0], instanceMatrix[1][1], instanceMatrix[1][2])) / max(sc, 0.01) - 1.0, 0.0, 1.0);
+        vSeed = fract(sin(float(gl_InstanceID) * 91.73) * 43758.5453);
+        vec4 mv = viewMatrix * vec4(instPos, 1.0);
+        mv.xy += position.xy * sc;
+        gl_Position = projectionMatrix * mv;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform float uTime;
+      in vec2 vUv;
+      in float vAge;
+      in float vSeed;
+      out vec4 fragColor;
+      float flHash(vec2 p) { p = fract(p * vec2(127.1, 311.7)); p += dot(p, p + 34.12); return fract(p.x * p.y); }
+      float flNoise(vec2 p) {
+        vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+        return mix(mix(flHash(i), flHash(i + vec2(1.0, 0.0)), f.x), mix(flHash(i + vec2(0.0, 1.0)), flHash(i + vec2(1.0, 1.0)), f.x), f.y);
+      }
+      void main() {
+        vec2 p = vUv * 2.0 - 1.0;
+        float r2 = dot(p, p);
+        if (r2 > 0.98) discard;
+        vec2 q = p * 2.2 + vec2(vSeed * 15.1 + uTime * 0.22, vSeed * 27.3 - uTime * 0.14);
+        float n = flNoise(q) * 0.62 + flNoise(q * 2.3 + vec2(1.4, -0.9)) * 0.38;
+        float cloud = smoothstep(0.24, 0.84, n) * pow(max(0.0, 1.0 - r2), 1.85);
+        float fade = smoothstep(0.0, 0.07, vAge) * (1.0 - smoothstep(0.28, 0.88, vAge));
+        float alpha = cloud * fade * 0.44;
+        if (alpha < 0.008) discard;
+        // Incandescent coral glow strictly near flare core -> soft translucent charcoal-slate storm smoke downwind (ZERO straight red laser line!)
+        vec3 nearCol = vec3(1.85, 0.46, 0.40);
+        vec3 farCol = vec3(0.30, 0.34, 0.40);
+        vec3 col = mix(nearCol, farCol, smoothstep(0.0, 0.22, vAge));
         fragColor = vec4(col, alpha);
       }
     `
   });
-  const ringGeo = new THREE.RingGeometry(12.5, 19.6, 64);
-  ringGeo.rotateX(-Math.PI * 0.5);
-  const winchRing = new THREE.Mesh(ringGeo, ringMat);
-  winchRing.position.y = 0.65;
-  root.add(winchRing);
-
-  // Rising Flare Sparks / Smoke Plume (InstancedMesh, 64 puffs)
-  const sparkCount = 64;
-  const sparkGeo = new THREE.OctahedronGeometry(0.22, 0);
-  const sparkMat = new THREE.MeshBasicMaterial({
-    color: new THREE.Color(3.6, 0.45, 0.22),
-    transparent: true,
-    opacity: 0.85,
-    blending: THREE.AdditiveBlending,
-    depthWrite: false
-  });
-  const sparks = new THREE.InstancedMesh(sparkGeo, sparkMat, sparkCount);
+  const sparks = new THREE.InstancedMesh(smokeGeo, smokeMat, sparkCount);
   sparks.frustumCulled = false;
+  sparks.userData.skipWireframe = true;
   root.add(sparks);
 
   const sDummy = new THREE.Object3D();
 
-  // Dynamic point light on buoy illuminating itself & nearby rescue craft
-  const pointLight = new THREE.PointLight(0xff3322, 18, 42, 1.8);
-  pointLight.position.y = 3.0;
+  // Dynamic point light on buoy & flare illuminating nearby swells
+  const pointLight = new THREE.PointLight(0xff4238, 22, 62, 1.6);
+  pointLight.position.y = 8.0;
   root.add(pointLight);
 
-  function update(time, winchProgress, stormIntensity) {
-    const flicker = 0.82 + 0.18 * Math.sin(time * 23.0) * Math.cos(time * 11.7);
-    flareCoreMat.color.setRGB(6.8 * flicker, 0.65 * flicker, 0.28 * flicker);
-    pointLight.intensity = 16 * flicker;
+  function update(time, winchProgress, stormIntensity, distToBoat = 200) {
+    const flicker = 0.84 + 0.16 * Math.sin(time * 25.0) * Math.cos(time * 13.7);
+    flareCoreMat.color.setRGB(8.2 * flicker, 2.2 * flicker, 1.6 * flicker);
+    pointLight.intensity = 20 * flicker;
+    flareGlowMat.uniforms.uTime.value = time;
+    smokeMat.uniforms.uTime.value = time;
 
-    beaconMat.uniforms.uTime.value = time;
+    // Gentle parachute pendulum sway & slow altitude drift cycle
+    const chuteCycle = ((time * 0.032) % 1.0);
+    const chuteY = 34.0 - chuteCycle * 14.0;
+    const sway = Math.sin(time * 1.15) * 0.12;
+    chuteRig.position.set(Math.sin(time * 0.7) * 1.8, chuteY, Math.cos(time * 0.55) * 1.2);
+    chuteRig.rotation.z = sway;
+
     ringMat.uniforms.uTime.value = time;
     ringMat.uniforms.uProgress.value = winchProgress;
+    ringMat.uniforms.uVis.value = THREE.MathUtils.clamp((68 - distToBoat) / 36, 0, 1);
 
-    // Animate rising wind-drifted crimson flare sparks
-    const windDrift = 3.5 + stormIntensity * 6.5;
+    // Animate organically curling, rising storm smoke billowing downwind from flare (ZERO straight horizontal red line!)
+    const windDrift = 9.5 + stormIntensity * 10.5;
     for (let i = 0; i < sparkCount; i++) {
-      const phase = ((time * 0.72 + i / sparkCount) % 1.0);
-      const spiral = i * 2.399 + time * 2.5;
-      const sx = Math.cos(spiral) * (0.2 + phase * 1.4) + phase * windDrift;
-      const sy = 2.5 + phase * 14.0;
-      const sz = Math.sin(spiral) * (0.2 + phase * 1.4) + phase * windDrift * 0.55;
-      const sc = (1.0 - phase) * (0.45 + 0.75 * Math.sin(phase * Math.PI));
+      const phase = ((time * 0.22 + i / sparkCount) % 1.0);
+      const curl = Math.pow(phase, 0.78);
+      const sx = chuteRig.position.x + curl * windDrift * 0.76 + Math.sin(i * 1.9 + time * 1.1 + phase * 4.5) * (0.8 + phase * 5.8);
+      const sy = chuteRig.position.y + Math.pow(phase, 0.72) * 14.5 + Math.cos(i * 2.3 + time * 0.85 + phase * 3.8) * (0.6 + phase * 3.6);
+      const sz = chuteRig.position.z + curl * windDrift * 0.52 + Math.cos(i * 1.5 - time * 1.0 + phase * 4.0) * (0.8 + phase * 5.2);
+      const sc = 2.6 + phase * 14.5;
       sDummy.position.set(sx, sy, sz);
-      sDummy.scale.set(sc, sc * 1.3, sc);
+      // Encode phase cleanly in scaleY ratio (sc * (1 + phase)) for fragment color/fade!
+      sDummy.scale.set(sc, sc * (1.0 + phase), sc);
       sDummy.updateMatrix();
       sparks.setMatrixAt(i, sDummy.matrix);
     }
@@ -1685,9 +1968,83 @@ function getContainerMaterials(colorIndex) {
 }
 
 export function createShippingContainer(colorIndex = 0) {
-  const { body, frame } = getContainerGeometries();
   const group = new THREE.Group();
 
+  // Alternate 1-in-3 hazards as realistic octagonal matte Hypalon Coast Guard SOLAS life-rafts (ZERO glossy toy tops or rigid grey X-sticks!)
+  if (colorIndex % 3 === 0) {
+    group.userData.isLifeRaft = true;
+    const hypalonOrange = new THREE.MeshPhysicalMaterial({
+      color: 0xd94816,
+      roughness: 0.72,
+      metalness: 0.02,
+      clearcoat: 0.14,
+      clearcoatRoughness: 0.42
+    });
+    const canopyOrange = new THREE.MeshPhysicalMaterial({
+      color: 0xc84314,
+      roughness: 0.78,
+      metalness: 0.0,
+      clearcoat: 0.10,
+      clearcoatRoughness: 0.48
+    });
+    const darkHypalon = new THREE.MeshStandardMaterial({ color: 0x181e24, roughness: 0.82, metalness: 0.06 });
+    const solasTape = new THREE.MeshStandardMaterial({ color: 0xe4ebf2, emissive: 0x1e2630, emissiveIntensity: 0.22, roughness: 0.42 });
+
+    // Faceted octagonal double-chamber inflated Hypalon buoyancy tubes
+    const lowerTube = new THREE.Mesh(new THREE.TorusGeometry(1.68, 0.34, 10, 8).rotateX(Math.PI * 0.5), darkHypalon);
+    lowerTube.position.y = 0.08;
+    group.add(lowerTube);
+    const upperTube = new THREE.Mesh(new THREE.TorusGeometry(1.64, 0.33, 10, 8).rotateX(Math.PI * 0.5), hypalonOrange);
+    upperTube.position.y = 0.54;
+    group.add(upperTube);
+
+    // Pitched 8-panel inflatable SOLAS survival tent canopy (realistic faceted ribs, NOT a shiny ball!)
+    const tentPts = [
+      new THREE.Vector2(1.64, 0.56),
+      new THREE.Vector2(1.52, 1.18),
+      new THREE.Vector2(1.08, 1.62),
+      new THREE.Vector2(0.42, 1.84),
+      new THREE.Vector2(0.01, 1.88)
+    ];
+    const canopyGeo = new THREE.LatheGeometry(tentPts, 8);
+    canopyGeo.computeVertexNormals();
+    const canopy = new THREE.Mesh(canopyGeo, canopyOrange);
+    group.add(canopy);
+
+    // Dark recessed arched boarding hatchway opening on one octagonal facet + inflatable boarding ramp
+    const hatch = new THREE.Mesh(new THREE.PlaneGeometry(0.86, 0.68), darkHypalon);
+    hatch.position.set(0, 1.02, 1.38);
+    hatch.rotation.x = -0.24;
+    group.add(hatch);
+    const ramp = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.16, 0.52), darkHypalon);
+    ramp.position.set(0, 0.32, 1.92);
+    ramp.rotation.x = 0.22;
+    group.add(ramp);
+
+    // Flush angled retro-reflective SOLAS tape patches seated directly onto 4 alternating tent panels (ZERO floating X-stick!)
+    const patchGeo = new THREE.PlaneGeometry(0.48, 0.14);
+    for (let k = 0; k < 4; k++) {
+      const a = (k * Math.PI) * 0.5 + Math.PI * 0.25;
+      const patch = new THREE.Mesh(patchGeo, solasTape);
+      patch.position.set(Math.sin(a) * 1.12, 1.46, Math.cos(a) * 1.12);
+      patch.lookAt(Math.sin(a) * 3.0, 2.55, Math.cos(a) * 3.0);
+      group.add(patch);
+    }
+
+    // Small flush waterproof apex locator LED dome
+    const beaconBase = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.14, 0.08, 10), darkHypalon);
+    beaconBase.position.y = 1.90;
+    group.add(beaconBase);
+    const beacon = new THREE.Mesh(
+      new THREE.SphereGeometry(0.08, 10, 8),
+      new THREE.MeshBasicMaterial({ color: new THREE.Color(2.2, 2.3, 2.4) })
+    );
+    beacon.position.y = 1.96;
+    group.add(beacon);
+    return group;
+  }
+
+  const { body, frame } = getContainerGeometries();
   const { paintMat, frameMat } = getContainerMaterials(colorIndex);
 
   const bodyMesh = new THREE.Mesh(body, paintMat);
@@ -1703,7 +2060,17 @@ export function createShippingContainer(colorIndex = 0) {
   backFrame.position.z = 4.25;
   group.add(backFrame);
 
-  // Faint amber maritime hazard reflector strips on top corners (catches searchlight & lightning)
+  // Corrugated vertical steel side ribs + rear locking bars (reads crisply up close!)
+  const ribGeo = new THREE.BoxGeometry(0.08, 2.38, 0.14);
+  for (let rz = -3.6; rz <= 3.6; rz += 0.6) {
+    for (const sx of [-1.40, 1.40]) {
+      const rib = new THREE.Mesh(ribGeo, paintMat);
+      rib.position.set(sx, 0, rz);
+      group.add(rib);
+    }
+  }
+
+  // Maritime amber hazard reflector strips on top corners
   const hazardMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.4, 0.75, 0.12) });
   const stripGeo = new THREE.PlaneGeometry(0.45, 0.14);
   for (const sz of [-4.48, 4.48]) {

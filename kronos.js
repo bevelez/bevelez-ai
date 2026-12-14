@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import {
   KRONOS_BPM,
   KRONOS_BEAT_SEC,
@@ -97,7 +98,8 @@ import {
   buildBoomboxStage,
   createBakedArenaAOMapTexture,
   createBakedArenaLightMapTexture,
-  whenKronosV2AssetsReady
+  whenKronosV2AssetsReady,
+  getKronosPBRSet
 } from './models/stage.js?v=20261019g';
 import {
   buildArenaEnvironment,
@@ -118,6 +120,7 @@ import {
   scheduleBossTelegraphSfx
 } from './kronos-sfx.js?v=20261019g';
 import { createGracefulLoader } from './engine/afterlight/loader-ui.js';
+import { createWireframeSweep } from './engine/afterlight/wireframe-sweep.js';
 
 const kronosLoader = createGracefulLoader({
   title: 'DJ Kronos',
@@ -993,51 +996,74 @@ renderer.toneMappingExposure = 1.05;
 stageContainer.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x070a14);
-scene.fog = new THREE.FogExp2(0x080c18, 0.0145);
+scene.background = new THREE.Color(0x091024);
+scene.fog = new THREE.FogExp2(0x0c1328, 0.0086);
 
-// Procedural Berlin Cyberpunk Mega-Club PMREM Environment Map (gives brushed aluminum trusses,
-// DJ hardware, dark steel barriers, and wet Berlin club concrete authentic metallic reflections!)
-try {
-  const pmrem = new THREE.PMREMGenerator(renderer);
-  pmrem.compileEquirectangularShader();
-  const envScene = new THREE.Scene();
-  const envDomeMat = new THREE.ShaderMaterial({
-    side: THREE.BackSide,
-    vertexShader: `varying vec3 vD; void main(){ vD = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
-    fragmentShader: /* glsl */ `
-      varying vec3 vD;
-      void main() {
-        vec3 d = normalize(vD);
-        float h = clamp(d.y, 0.0, 1.0);
-        // Deep midnight indigo industrial warehouse ceiling + horizon haze
-        vec3 sky = mix(vec3(0.08, 0.11, 0.22), vec3(0.025, 0.035, 0.075), pow(h, 0.55));
-        // Warm festival gold stage wash panel toward -Z / upper stage
-        float stageGold = pow(max(dot(d, normalize(vec3(0.20, 0.34, -0.92))), 0.0), 8.0);
-        // Electric cyan PA rig strip on left (-X) and cool steel fill on right (+X)
-        float cyanLeft = pow(max(dot(d, normalize(vec3(-0.78, 0.36, -0.50))), 0.0), 10.0);
-        float goldRight = pow(max(dot(d, normalize(vec3(0.76, 0.32, -0.55))), 0.0), 10.0);
-        float magentaBack = pow(max(dot(d, normalize(vec3(0.35, 0.48, 0.80))), 0.0), 14.0);
-        // Crisp overhead truss key reflection strip
-        float topKey = pow(max(dot(d, normalize(vec3(-0.22, 0.88, 0.42))), 0.0), 12.0);
-        sky += vec3(2.20, 1.65, 0.65) * stageGold;
-        sky += vec3(0.35, 1.85, 2.35) * cyanLeft;
-        sky += vec3(1.95, 1.42, 0.58) * goldRight;
-        sky += vec3(1.25, 0.30, 0.85) * magentaBack * 0.65;
-        sky += vec3(1.50, 1.48, 1.60) * topKey * 0.85;
-        // Dark damp concrete floor bounce
-        vec3 ground = mix(vec3(0.07, 0.08, 0.13), vec3(0.025, 0.028, 0.045), clamp(-d.y * 2.0, 0.0, 1.0));
-        gl_FragColor = vec4(mix(ground, sky, smoothstep(-0.08, 0.08, d.y)), 1.0);
-      }
-    `
-  });
-  envScene.add(new THREE.Mesh(new THREE.SphereGeometry(20, 24, 16), envDomeMat));
-  const envRT = pmrem.fromScene(envScene, 0.032);
-  scene.environment = envRT.texture;
-  pmrem.dispose();
-} catch (err) {
-  console.warn('[kronos] PMREM environment fallback:', err);
+// Dynamic Procedural Cyberpunk Mega-Arena PMREM Environment Map (re-baked smoothly per Atmosphere preset!)
+let _kronosEnvRT = null;
+function rebuildKronosEnvironment(moodCfg = null) {
+  try {
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    pmrem.compileEquirectangularShader();
+    const envScene = new THREE.Scene();
+    const topCol = new THREE.Color(moodCfg?.envZenith ?? 0x060b1c);
+    const horCol = new THREE.Color(moodCfg?.envHorizon ?? 0x281c44);
+    const keyCol = new THREE.Color(moodCfg?.envWarm ?? 0xffc858);
+    const coolCol = new THREE.Color(moodCfg?.envCool ?? 0x28e5ff);
+    const magCol = new THREE.Color(moodCfg?.envAccent ?? 0xff2a85);
+
+    const envDomeMat = new THREE.ShaderMaterial({
+      side: THREE.BackSide,
+      uniforms: {
+        uTop: { value: topCol },
+        uHor: { value: horCol },
+        uKey: { value: keyCol },
+        uCool: { value: coolCol },
+        uMag: { value: magCol }
+      },
+      vertexShader: `varying vec3 vD; void main(){ vD = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+      fragmentShader: /* glsl */ `
+        precision highp float;
+        uniform vec3 uTop;
+        uniform vec3 uHor;
+        uniform vec3 uKey;
+        uniform vec3 uCool;
+        uniform vec3 uMag;
+        varying vec3 vD;
+        void main() {
+          vec3 d = normalize(vD);
+          float h = clamp(d.y, 0.0, 1.0);
+          vec3 sky = mix(uHor, uTop, pow(h, 0.52));
+          float stageGold = pow(max(dot(d, normalize(vec3(0.20, 0.34, -0.92))), 0.0), 7.0);
+          float cyanLeft = pow(max(dot(d, normalize(vec3(-0.78, 0.36, -0.50))), 0.0), 9.0);
+          float goldRight = pow(max(dot(d, normalize(vec3(0.76, 0.32, -0.55))), 0.0), 9.0);
+          float magentaBack = pow(max(dot(d, normalize(vec3(0.35, 0.48, 0.80))), 0.0), 12.0);
+          float topKey = pow(max(dot(d, normalize(vec3(-0.22, 0.88, 0.42))), 0.0), 10.0);
+          sky += uKey * stageGold * 2.4;
+          sky += uCool * cyanLeft * 2.1;
+          sky += uKey * goldRight * 1.9;
+          sky += uMag * magentaBack * 1.2;
+          sky += vec3(1.5, 1.5, 1.65) * topKey * 0.9;
+          vec3 ground = mix(uHor * 0.28, vec3(0.02, 0.025, 0.042), clamp(-d.y * 2.0, 0.0, 1.0));
+          vec3 outCol = clamp(mix(ground, sky, smoothstep(-0.08, 0.08, d.y)), vec3(0.0), vec3(12.0));
+          gl_FragColor = vec4(outCol, 1.0);
+        }
+      `
+    });
+    const sphereGeo = new THREE.SphereGeometry(20, 24, 16);
+    envScene.add(new THREE.Mesh(sphereGeo, envDomeMat));
+    const nextRT = pmrem.fromScene(envScene, 0.032);
+    scene.environment = nextRT.texture;
+    if (_kronosEnvRT) _kronosEnvRT.dispose();
+    _kronosEnvRT = nextRT;
+    sphereGeo.dispose();
+    envDomeMat.dispose();
+    pmrem.dispose();
+  } catch (err) {
+    console.warn('[kronos] PMREM environment fallback:', err);
+  }
 }
+rebuildKronosEnvironment();
 
 const CAMERA_PRESETS = {
   orbit: {
@@ -1069,7 +1095,7 @@ const cameraJuice = {
   decaySpeed: 8.5
 };
 
-const camera = new THREE.PerspectiveCamera(45, _initW / _initH, 0.25, 120);
+const camera = new THREE.PerspectiveCamera(45, _initW / _initH, 0.25, 380);
 camera.position.copy(CAMERA_PRESETS.orbit.pos);
 camera.lookAt(CAMERA_PRESETS.orbit.lookAt);
 
@@ -1166,28 +1192,28 @@ djBoothHeroLight.position.set(2.15, 3.65, -3.95);
 djBoothHeroLight.castShadow = false;
 scene.add(djBoothHeroLight);
 
-// Perimeter bounce/streetlamp illumination for 3D balcony & perimeter spectators (0 extra draw calls in forward pass)
-const westBounceLight = new THREE.PointLight(0xffa834, 3.2, 18.0);
+// Perimeter bounce/streetlamp illumination — calibrated for deep midnight wet-mirror cyberpunk chiaroscuro (zero muddy beige wash!)
+const westBounceLight = new THREE.PointLight(0xff9c38, 0.85, 14.0);
 westBounceLight.position.set(-9.2, 3.8, -2.2);
 scene.add(westBounceLight);
 
-const westSconceLight = new THREE.PointLight(0xffe066, 1.4, 11.0);
+const westSconceLight = new THREE.PointLight(0xffd258, 0.48, 9.0);
 westSconceLight.position.set(-7.6, 3.6, 0.5);
 scene.add(westSconceLight);
 
-const eastBounceLight = new THREE.PointLight(0xffb836, 1.9, 15.0);
+const eastBounceLight = new THREE.PointLight(0xffa438, 0.62, 12.0);
 eastBounceLight.position.set(8.8, 3.2, -1.0);
 scene.add(eastBounceLight);
 
-const bodegaFrontLight = new THREE.PointLight(0xffb836, 1.9, 15.0);
+const bodegaFrontLight = new THREE.PointLight(0xffa438, 0.62, 12.0);
 bodegaFrontLight.position.set(9.2, 3.2, 2.2);
 scene.add(bodegaFrontLight);
 
-const neonCyanLight = new THREE.PointLight(0x24e5ff, 2.0, 14.0);
+const neonCyanLight = new THREE.PointLight(0x24e5ff, 2.35, 16.0);
 neonCyanLight.position.set(9.0, 5.2, 2.0);
 scene.add(neonCyanLight);
 
-const neonMagentaLight = new THREE.PointLight(0xff2a85, 2.0, 14.0);
+const neonMagentaLight = new THREE.PointLight(0xff2a85, 2.35, 16.0);
 neonMagentaLight.position.set(9.0, 6.5, 2.0);
 scene.add(neonMagentaLight);
 
@@ -1197,7 +1223,7 @@ const streetlampLights = [
   [-6.6, 4.2,  5.8],
   [6.6,  4.2,  5.8]
 ].map(([lx, ly, lz]) => {
-  const pLight = new THREE.PointLight(0xffd15c, 1.6, 9.0);
+  const pLight = new THREE.PointLight(0xffc44d, 0.46, 8.0);
   pLight.position.set(lx, ly, lz);
   scene.add(pLight);
   return pLight;
@@ -1272,6 +1298,1918 @@ _bootTiming.afterFloor = performance.now();
 setBootProgress('Constructing Transforming Boombox Stage & Courtyard…');
 const boomboxStage = buildBoomboxStage(scene);
 const arenaEnv = buildArenaEnvironment(scene);
+
+// ============================================================================
+// 3B. CINEMA-GRADE WET-MIRROR OBSIDIAN FLOOR, MONUMENTAL BRUTALIST SKYLINE,
+//     VOLUMETRIC SPOTLIGHT CONES, ATMOSPHERE PRESETS & WIREFRAME SWEEP
+//     (Pure kronos.js layer — zero edits to models/ or engine/!)
+// ============================================================================
+const KRONOS_ATMOSPHERES = [
+  {
+    key: 'cyber-cypher',
+    label: 'Cyber Cypher',
+    shortLabel: 'CYPHER',
+    bgHex: 0x091024,
+    fogHex: 0x0d142b,
+    fogDensity: 0.0082,
+    skyZenith: 0x050919,
+    skyMid: 0x16173c,
+    skyHorizon: 0x3b214f,
+    skyGlow: 0x24e5ff,
+    skySun: 0xffb347,
+    keyHex: 0xf4f8ff,
+    keyInt: 2.05,
+    hemiSky: 0x456098,
+    hemiGnd: 0x1a1a2c,
+    rimCyan: 0x3aeaff,
+    rimGold: 0xffd25a,
+    envZenith: 0x060b1c,
+    envHorizon: 0x281c44,
+    envWarm: 0xffc858,
+    envCool: 0x28e5ff,
+    envAccent: 0xff2a85,
+    rainIntensity: 0.22,
+    wetBoost: 1.0,
+    exposureEV: 0.14,
+    warmth: 0.02,
+    saturation: 1.08,
+    bloomStrength: 0.21,
+    wireAccent: 0x24e5ff,
+    wireSecondary: 0xffe042
+  },
+  {
+    key: 'neon-rainstorm',
+    label: 'Neon Rainstorm',
+    shortLabel: 'RAIN',
+    bgHex: 0x06111c,
+    fogHex: 0x091b28,
+    fogDensity: 0.0098,
+    skyZenith: 0x030a12,
+    skyMid: 0x0d2538,
+    skyHorizon: 0x184359,
+    skyGlow: 0x00f0ff,
+    skySun: 0xff2a85,
+    keyHex: 0xbfe8ff,
+    keyInt: 1.85,
+    hemiSky: 0x2f6686,
+    hemiGnd: 0x0f1a26,
+    rimCyan: 0x00f2ff,
+    rimGold: 0xff4694,
+    envZenith: 0x040d16,
+    envHorizon: 0x12384e,
+    envWarm: 0xff3b8c,
+    envCool: 0x00f0ff,
+    envAccent: 0x52f8ff,
+    rainIntensity: 1.0,
+    wetBoost: 1.32,
+    exposureEV: 0.16,
+    warmth: -0.09,
+    saturation: 1.12,
+    bloomStrength: 0.24,
+    wireAccent: 0x00f0ff,
+    wireSecondary: 0xff3898
+  },
+  {
+    key: 'sunset-rooftop',
+    label: 'Sunset Rooftop',
+    shortLabel: 'SUNSET',
+    bgHex: 0x1a122e,
+    fogHex: 0x291834,
+    fogDensity: 0.0072,
+    skyZenith: 0x141030,
+    skyMid: 0x5e254e,
+    skyHorizon: 0xe86e34,
+    skyGlow: 0xffc65c,
+    skySun: 0xff8a3d,
+    keyHex: 0xffcfa0,
+    keyInt: 2.35,
+    hemiSky: 0x9b5a7c,
+    hemiGnd: 0x2b1c26,
+    rimCyan: 0x6cd8ff,
+    rimGold: 0xffaa44,
+    envZenith: 0x181234,
+    envHorizon: 0x82324c,
+    envWarm: 0xff9f45,
+    envCool: 0x62caff,
+    envAccent: 0xff5a6e,
+    rainIntensity: 0.08,
+    wetBoost: 0.88,
+    exposureEV: 0.16,
+    warmth: 0.14,
+    saturation: 1.10,
+    bloomStrength: 0.22,
+    wireAccent: 0xffb347,
+    wireSecondary: 0x68e2ff
+  }
+];
+let kronosAtmoIndex = 0;
+
+// 1. Clean arena floor props (hide floating foreground power-cable strips, upgrade raw perimeter tan crate to steel road-case,
+//    and give overhead festoon bulbs glowing emissive filament sparkle — strictly in kronos.js, zero edits to models/!)
+{
+  const box = new THREE.Box3();
+  const sz = new THREE.Vector3();
+  const ctr = new THREE.Vector3();
+  const roadCaseSet = getKronosPBRSet('metal', 2, 2, true);
+  const roadCaseMat = new THREE.MeshStandardMaterial({
+    color: 0x161b26,
+    normalMap: roadCaseSet.normalMap,
+    normalScale: new THREE.Vector2(0.52, 0.52),
+    roughnessMap: roadCaseSet.roughnessMap,
+    roughness: 0.38,
+    metalness: 0.78,
+    envMapIntensity: 1.45
+  });
+  const roadCaseTrimMat = new THREE.MeshStandardMaterial({
+    color: 0xbac4d4,
+    roughness: 0.24,
+    metalness: 0.94,
+    envMapIntensity: 1.85
+  });
+  const roadCaseLatchMat = new THREE.MeshStandardMaterial({
+    color: 0xe2e8f2,
+    roughness: 0.16,
+    metalness: 0.98,
+    envMapIntensity: 2.1
+  });
+  const upgradedCrateParents = new Set();
+  scene.children.forEach((child) => {
+    if (!child || child === floorMesh || child === floorDial.dialGroup || child.name === 'perimeter_barricades_group') return;
+    if (!child.isGroup) return;
+    box.setFromObject(child);
+    if (box.isEmpty()) return;
+    box.getSize(sz);
+    if (box.min.y >= -0.08 && box.max.y <= 0.20 && (sz.x > 5.0 || sz.z > 5.0)) {
+      child.visible = false;
+    }
+  });
+  scene.traverse((obj) => {
+    if (!obj || !obj.isMesh || obj === floorMesh) return;
+    // Restyle merged wooden cargo crates (0x826648 body / 0x624c34 batten from viaductGroup) into anodized dark steel flight road-cases!
+    if (obj.material && obj.material.color && !obj.material.map) {
+      const hex = obj.material.color.getHex();
+      if (hex === 0x826648) {
+        obj.material = roadCaseMat;
+      } else if (hex === 0x624c34) {
+        obj.material = roadCaseTrimMat;
+      }
+    }
+    box.setFromObject(obj);
+    if (box.isEmpty()) return;
+    box.getSize(sz);
+    box.getCenter(ctr);
+    // Give overhead festoon string-light bulbs warm/cyan emissive filament bloom
+    if (ctr.y > 4.5 && sz.x > 0.06 && sz.x < 0.42 && Math.abs(sz.x - sz.y) < 0.08 && obj.material && 'emissive' in obj.material && !obj.material.map) {
+      const c = obj.material.color;
+      if (c && (c.r + c.g + c.b) > 1.2) {
+        obj.material.emissive.copy(c);
+        obj.material.emissiveIntensity = Math.max(obj.material.emissiveIntensity || 0, 1.85);
+      }
+    }
+  });
+
+  // Mount brushed-aluminum edge extrusions, ball-corners & chrome butterfly latches onto both east perimeter flight road-cases
+  {
+    const rcRoot = new THREE.Group();
+    rcRoot.name = 'KronosFlightRoadCaseHardware';
+    rcRoot.position.set(10.2, 0, 1.8);
+    rcRoot.rotation.y = -0.58;
+    [
+      { pos: [-2.8, 0.28, 1.6], size: 0.85, rotY: 0.0 },
+      { pos: [-3.9, 0.0, 1.8], size: 0.72, rotY: 0.35 }
+    ].forEach(({ pos, size, rotY }) => {
+      const g = new THREE.Group();
+      g.position.set(pos[0], pos[1] + size * 0.5, pos[2]);
+      g.rotation.y = rotY;
+      const h = size * 0.506;
+      const cornerGeo = new THREE.BoxGeometry(0.052, size + 0.02, 0.052);
+      const ballGeo = new THREE.SphereGeometry(0.042, 8, 6);
+      [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, szSign]) => {
+        const cBar = new THREE.Mesh(cornerGeo, roadCaseTrimMat);
+        cBar.position.set(sx * h, 0, szSign * h);
+        g.add(cBar);
+        [-1, 1].forEach((sy) => {
+          const ball = new THREE.Mesh(ballGeo, roadCaseLatchMat);
+          ball.position.set(sx * h, sy * h, szSign * h);
+          g.add(ball);
+        });
+      });
+      [-h, h, h * 0.42].forEach((ey) => {
+        const xRailF = new THREE.Mesh(new THREE.BoxGeometry(size + 0.04, 0.038, 0.038), roadCaseTrimMat);
+        xRailF.position.set(0, ey, h);
+        const xRailB = xRailF.clone();
+        xRailB.position.z = -h;
+        const zRailL = new THREE.Mesh(new THREE.BoxGeometry(0.038, 0.038, size + 0.04), roadCaseTrimMat);
+        zRailL.position.set(-h, ey, 0);
+        const zRailR = zRailL.clone();
+        zRailR.position.x = h;
+        g.add(xRailF, xRailB, zRailL, zRailR);
+      });
+      // Recessed chrome butterfly latches + carry handles on arena-facing faces
+      const latchZGeo = new THREE.BoxGeometry(0.095, 0.125, 0.032);
+      const latchXGeo = new THREE.BoxGeometry(0.032, 0.125, 0.095);
+      [-0.24, 0.24].forEach((off) => {
+        const lz = new THREE.Mesh(latchZGeo, roadCaseLatchMat);
+        lz.position.set(off * size, h * 0.42, h + 0.012);
+        const lx = new THREE.Mesh(latchXGeo, roadCaseLatchMat);
+        lx.position.set(-h - 0.012, h * 0.42, off * size);
+        g.add(lz, lx);
+      });
+      const handleX = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.065, 0.22), roadCaseLatchMat);
+      handleX.position.set(-h - 0.014, -0.02, 0);
+      const handleZ = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.065, 0.036), roadCaseLatchMat);
+      handleZ.position.set(0, -0.02, h + 0.014);
+      g.add(handleX, handleZ);
+      rcRoot.add(g);
+    });
+    scene.add(rcRoot);
+  }
+}
+
+// 1b. Upgrade Boombox Stage Speakers, Bolted Carbon-Kevlar Woofers, Studio Reference Monitors, Vinyl Decks & Soft Pyro Sparks
+//     (Pure kronos.js museum-grade hardware layer — zero edits to models/!)
+{
+    // 1. Procedural Black Pebbled Tolex Leatherette PBR texture
+    const tolexC = document.createElement('canvas');
+    tolexC.width = 256; tolexC.height = 256;
+    const tCtx = tolexC.getContext('2d');
+    tCtx.fillStyle = '#181c24';
+    tCtx.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 4200; i++) {
+      const px = (i * 73) % 256;
+      const py = ((i * 151) + Math.floor(i / 256) * 29) % 256;
+      const shade = (i % 3 === 0) ? 38 : (i % 2 === 0 ? 12 : 26);
+      tCtx.fillStyle = `rgb(${shade},${shade + 3},${shade + 8})`;
+      tCtx.beginPath();
+      tCtx.arc(px, py, 1.4 + (i % 3) * 0.55, 0, Math.PI * 2);
+      tCtx.fill();
+    }
+    const tolexTex = new THREE.CanvasTexture(tolexC);
+    tolexTex.wrapS = tolexTex.wrapT = THREE.RepeatWrapping;
+    tolexTex.repeat.set(5, 5);
+    tolexTex.colorSpace = THREE.SRGBColorSpace;
+    const tolexBump = new THREE.CanvasTexture(tolexC);
+    tolexBump.wrapS = tolexBump.wrapT = THREE.RepeatWrapping;
+    tolexBump.repeat.set(5, 5);
+
+    const speakerTolexMat = new THREE.MeshStandardMaterial({
+      color: 0x161a24,
+      map: tolexTex,
+      bumpMap: tolexBump,
+      bumpScale: 0.045,
+      roughness: 0.58,
+      metalness: 0.24,
+      envMapIntensity: 1.25
+    });
+
+    // 2. Procedural Perforated Hexagonal Acoustic Steel Speaker Mesh Grille
+    const meshC = document.createElement('canvas');
+    meshC.width = 256; meshC.height = 256;
+    const mCtx = meshC.getContext('2d');
+    mCtx.fillStyle = '#252b38';
+    mCtx.fillRect(0, 0, 256, 256);
+    mCtx.fillStyle = '#07090e';
+    const stepX = 12, stepY = 10;
+    for (let y = 0; y < 256; y += stepY) {
+      const off = ((y / stepY) % 2) * (stepX * 0.5);
+      for (let x = 0; x < 256; x += stepX) {
+        mCtx.beginPath();
+        mCtx.arc(x + off, y, 3.6, 0, Math.PI * 2);
+        mCtx.fill();
+      }
+    }
+    const grilleTex = new THREE.CanvasTexture(meshC);
+    grilleTex.wrapS = grilleTex.wrapT = THREE.RepeatWrapping;
+    grilleTex.repeat.set(4, 4);
+    grilleTex.colorSpace = THREE.SRGBColorSpace;
+    const grilleBump = new THREE.CanvasTexture(meshC);
+    grilleBump.wrapS = grilleBump.wrapT = THREE.RepeatWrapping;
+    grilleBump.repeat.set(4, 4);
+
+    const acousticGrilleMat = new THREE.MeshStandardMaterial({
+      color: 0x2a3140,
+      map: grilleTex,
+      bumpMap: grilleBump,
+      bumpScale: 0.055,
+      roughness: 0.42,
+      metalness: 0.82,
+      envMapIntensity: 1.55
+    });
+
+    // 3. Procedural Ribbed Concentric Carbon-Kevlar Woofer Cone Texture
+    const woofC = document.createElement('canvas');
+    woofC.width = 256; woofC.height = 256;
+    const wCtx = woofC.getContext('2d');
+    const rg = wCtx.createRadialGradient(128, 128, 14, 128, 128, 126);
+    rg.addColorStop(0.0, '#1e222e');
+    rg.addColorStop(0.28, '#10131a');
+    rg.addColorStop(0.76, '#1a202c');
+    rg.addColorStop(1.0, '#090b10');
+    wCtx.fillStyle = rg;
+    wCtx.fillRect(0, 0, 256, 256);
+    // Concentric acoustic molding ribs
+    for (let r = 24; r < 122; r += 8) {
+      wCtx.strokeStyle = r % 16 === 0 ? 'rgba(130, 148, 178, 0.24)' : 'rgba(6, 8, 12, 0.58)';
+      wCtx.lineWidth = 2.4;
+      wCtx.beginPath();
+      wCtx.arc(128, 128, r, 0, Math.PI * 2);
+      wCtx.stroke();
+    }
+    // Fine Kevlar radial weave lines
+    wCtx.strokeStyle = 'rgba(110, 130, 160, 0.10)';
+    wCtx.lineWidth = 1;
+    for (let a = 0; a < 36; a++) {
+      const rad = (a / 36) * Math.PI * 2;
+      wCtx.beginPath();
+      wCtx.moveTo(128 + Math.cos(rad) * 20, 128 + Math.sin(rad) * 20);
+      wCtx.lineTo(128 + Math.cos(rad) * 124, 128 + Math.sin(rad) * 124);
+      wCtx.stroke();
+    }
+    const wooferTex = new THREE.CanvasTexture(woofC);
+    wooferTex.colorSpace = THREE.SRGBColorSpace;
+    const wooferKevlarMat = new THREE.MeshStandardMaterial({
+      color: 0x262c3a,
+      map: wooferTex,
+      bumpMap: wooferTex,
+      bumpScale: 0.06,
+      roughness: 0.44,
+      metalness: 0.48,
+      envMapIntensity: 1.45
+    });
+
+    const boltSteelMat = new THREE.MeshStandardMaterial({
+      color: 0xc2ccd8,
+      roughness: 0.22,
+      metalness: 0.94,
+      envMapIntensity: 1.9
+    });
+    const darkFlangeMat = new THREE.MeshStandardMaterial({
+      color: 0x1e2430,
+      roughness: 0.34,
+      metalness: 0.88,
+      envMapIntensity: 1.6
+    });
+    const deckMetalSet = getKronosPBRSet('metal', 2, 2, true);
+    const deckAnodizedMat = new THREE.MeshStandardMaterial({
+      color: 0x0e111a,
+      normalMap: deckMetalSet.normalMap,
+      normalScale: new THREE.Vector2(0.32, 0.32),
+      roughness: 0.68,
+      metalness: 0.24,
+      envMapIntensity: 0.62
+    });
+    const djGoldAccentMat = new THREE.MeshStandardMaterial({
+      color: 0xffd274,
+      emissive: 0xffa628,
+      emissiveIntensity: 1.35,
+      roughness: 0.24,
+      metalness: 0.72
+    });
+    const djCyanAccentMat = new THREE.MeshStandardMaterial({
+      color: 0x52eaff,
+      emissive: 0x1ec8ff,
+      emissiveIntensity: 1.55,
+      roughness: 0.22,
+      metalness: 0.55
+    });
+
+    // Upgrade flat slate speaker slabs & grille panels on Boombox Stage
+    if (boomboxStage && boomboxStage.soundRigGroup) {
+      const sbBox = new THREE.Box3();
+      const sbSz = new THREE.Vector3();
+      const sbCtr = new THREE.Vector3();
+      boomboxStage.soundRigGroup.traverse((n) => {
+        if (!n || !n.isMesh || !n.material) return;
+        const m = n.material;
+        if (!m.color || m.map) return;
+        const hex = m.color.getHex();
+        // Flat greenish-slate or plain dark cabinet slab -> black pebbled tolex PBR!
+        if (hex === 0x283b36 || hex === 0x263834 || hex === 0x1e2430 || hex === 0x222733 || hex === 0x1c202c || (m.color.g > m.color.r * 1.1 && m.color.r < 0.14 && m.color.g < 0.22 && !m.emissiveIntensity)) {
+          n.material = speakerTolexMat;
+        }
+        sbBox.setFromObject(n);
+        if (!sbBox.isEmpty()) {
+          sbBox.getSize(sbSz);
+          sbBox.getCenter(sbCtr);
+          // Upper-mid grille boxes flanking the VU meters -> perforated acoustic steel grille!
+          if (Math.abs(sbCtr.x) > 1.8 && Math.abs(sbCtr.x) < 4.5 && sbCtr.y > 2.2 && sbCtr.y < 4.5 && sbSz.x > 0.7 && sbSz.y > 0.7 && sbSz.z < 0.65 && !m.emissiveIntensity) {
+            n.material = acousticGrilleMat;
+          }
+        }
+      });
+
+      // Dress each giant & mid woofer cone with ribbed carbon-Kevlar + bolted brushed-aluminum mounting flange!
+      if (Array.isArray(boomboxStage.wooferCones)) {
+        const hexBoltGeo = new THREE.CylinderGeometry(0.036, 0.036, 0.032, 6);
+        hexBoltGeo.rotateX(Math.PI * 0.5);
+        boomboxStage.wooferCones.forEach((coneGroup) => {
+          const isBig = coneGroup.scale.x > 1.0;
+          const flangeR = isBig ? 0.70 : 0.66;
+          coneGroup.traverse((cm) => {
+            if (!cm.isMesh || !cm.material) return;
+            if (!cm.material.emissive || cm.material.emissiveIntensity < 0.35) {
+              const c = cm.material.color;
+              // Keep golden bronze center dome gleaming; upgrade matte outer cone to ribbed Kevlar!
+              if (c && !(c.r > 0.4 && c.g > 0.22 && c.b < 0.15)) {
+                cm.material = wooferKevlarMat;
+              }
+            }
+          });
+          // Concentric bolted surround flange + 8 hex socket bolts + inner dust-cap trim collar
+          const flange = new THREE.Mesh(new THREE.TorusGeometry(flangeR, 0.042, 10, 36), darkFlangeMat);
+          flange.position.z = 0.06;
+          coneGroup.add(flange);
+          const capCollar = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.022, 8, 28), boltSteelMat);
+          capCollar.position.z = 0.14;
+          coneGroup.add(capCollar);
+          for (let b = 0; b < 8; b++) {
+            const ba = (b / 8) * Math.PI * 2 + Math.PI / 8;
+            const bolt = new THREE.Mesh(hexBoltGeo, boltSteelMat);
+            bolt.position.set(Math.cos(ba) * flangeR, Math.sin(ba) * flangeR, 0.095);
+            coneGroup.add(bolt);
+          }
+        });
+      }
+
+      // Soften pyro spark geometry from giant yellow toothpick slivers to refined glowing embers!
+      if (boomboxStage.pyroSparkMesh && boomboxStage.pyroSparkMesh.geometry) {
+        boomboxStage.pyroSparkMesh.geometry.scale(0.32, 0.32, 0.32);
+      }
+
+      // Mount 3D Sculpted 4x12 Quad-Driver Cabinets & Knurled Rotary-Knob Tube Amp Heads on BOTH stage wings!
+      // (Replaces the two flat grey/brown rectangular slabs sitting above the giant woofers!)
+      const mountWingAmpHardware = (wing, side) => {
+        if (!wing || wing.getObjectByName('KronosWingAmpHardware')) return;
+        const hw = new THREE.Group();
+        hw.name = 'KronosWingAmpHardware';
+        const cx = side * -0.32;
+
+        // A. Sculpted 4x12 Quad-Driver Marshall-style Speaker Cabinet (at local (cx, 0.94, 1.115))
+        const cabGrp = new THREE.Group();
+        cabGrp.position.set(cx, 0.94, 1.115);
+        // Dark recessed baffle backing + bolted steel perimeter frame + 8 hex corner bolts
+        const baffleBack = new THREE.Mesh(new THREE.BoxGeometry(1.18, 1.22, 0.04), speakerTolexMat);
+        cabGrp.add(baffleBack);
+        const frameTop = new THREE.Mesh(new THREE.BoxGeometry(1.24, 0.065, 0.08), darkFlangeMat);
+        frameTop.position.set(0, 0.60, 0.02);
+        const frameBot = frameTop.clone(); frameBot.position.y = -0.60;
+        const frameL = new THREE.Mesh(new THREE.BoxGeometry(0.065, 1.24, 0.08), darkFlangeMat);
+        frameL.position.set(-0.60, 0, 0.02);
+        const frameR = frameL.clone(); frameR.position.x = 0.60;
+        cabGrp.add(frameTop, frameBot, frameL, frameR);
+
+        // 4 real 12" recessed carbon-Kevlar cones + brushed-aluminum bezels + brass phase-plugs in 2x2 quad array
+        const quadConeGeo = new THREE.CylinderGeometry(0.24, 0.075, 0.055, 22);
+        quadConeGeo.rotateX(Math.PI * 0.5);
+        const quadRingGeo = new THREE.TorusGeometry(0.245, 0.018, 8, 24);
+        const quadCapGeo = new THREE.SphereGeometry(0.068, 12, 10);
+        const quadBoltGeo = new THREE.CylinderGeometry(0.016, 0.016, 0.026, 6);
+        quadBoltGeo.rotateX(Math.PI * 0.5);
+        [[-0.28, 0.29], [0.28, 0.29], [-0.28, -0.29], [0.28, -0.29]].forEach(([qx, qy]) => {
+          const cone = new THREE.Mesh(quadConeGeo, wooferKevlarMat);
+          cone.position.set(qx, qy, 0.018);
+          const ring = new THREE.Mesh(quadRingGeo, boltSteelMat);
+          ring.position.set(qx, qy, 0.042);
+          const cap = new THREE.Mesh(quadCapGeo, djGoldAccentMat);
+          cap.scale.set(1, 1, 0.45);
+          cap.position.set(qx, qy, 0.032);
+          cabGrp.add(cone, ring, cap);
+          for (let kb = 0; kb < 4; kb++) {
+            const ka = (kb / 4) * Math.PI * 2 + Math.PI / 4;
+            const kbMesh = new THREE.Mesh(quadBoltGeo, boltSteelMat);
+            kbMesh.position.set(qx + Math.cos(ka) * 0.248, qy + Math.sin(ka) * 0.248, 0.052);
+            cabGrp.add(kbMesh);
+          }
+        });
+        // Subtle perforated protective grille screen & brushed-gold KRONOS center badge bar
+        const grilleOverlay = new THREE.Mesh(
+          new THREE.PlaneGeometry(1.12, 1.14),
+          new THREE.MeshStandardMaterial({
+            color: 0x161b26,
+            map: grilleTex,
+            roughness: 0.45,
+            metalness: 0.78,
+            transparent: true,
+            opacity: 0.48
+          })
+        );
+        grilleOverlay.position.z = 0.058;
+        const badgePlate = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.085, 0.025), darkFlangeMat);
+        badgePlate.position.set(0, 0, 0.068);
+        const badgeTrim = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.028, 0.028), djGoldAccentMat);
+        badgeTrim.position.set(0, 0, 0.072);
+        cabGrp.add(grilleOverlay, badgePlate, badgeTrim);
+        hw.add(cabGrp);
+
+        // B. Sculpted Tube Amplifier Head Fascia (at local (cx, 1.84, 1.038) — replaces flat orange/brown slab!)
+        const ampGrp = new THREE.Group();
+        ampGrp.position.set(cx, 1.84, 1.038);
+        const ampFace = new THREE.Mesh(new THREE.BoxGeometry(1.16, 0.34, 0.04), deckAnodizedMat);
+        const ampGoldBand = new THREE.Mesh(new THREE.BoxGeometry(1.08, 0.14, 0.022), darkFlangeMat);
+        ampGoldBand.position.set(0, -0.055, 0.022);
+        const ampVentSlot = new THREE.Mesh(new THREE.BoxGeometry(1.06, 0.095, 0.025), acousticGrilleMat);
+        ampVentSlot.position.set(0, 0.088, 0.020);
+        ampGrp.add(ampFace, ampGoldBand, ampVentSlot);
+        // 8 machined knurled chrome/gold rotary EQ & gain knobs + glowing power pilot LED + dual mini VU meters
+        const knobGeo = new THREE.CylinderGeometry(0.024, 0.028, 0.036, 12);
+        knobGeo.rotateX(Math.PI * 0.5);
+        for (let k = 0; k < 8; k++) {
+          const kx = -0.42 + k * 0.092;
+          const kn = new THREE.Mesh(knobGeo, k % 3 === 0 ? djGoldAccentMat : boltSteelMat);
+          kn.position.set(kx, -0.055, 0.042);
+          ampGrp.add(kn);
+        }
+        const pilotLed = new THREE.Mesh(new THREE.SphereGeometry(0.022, 10, 8), side < 0 ? djGoldAccentMat : djCyanAccentMat);
+        pilotLed.position.set(0.42, -0.055, 0.042);
+        const powerToggle = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.055, 0.032), boltSteelMat);
+        powerToggle.position.set(0.34, -0.055, 0.040);
+        ampGrp.add(pilotLed, powerToggle);
+        hw.add(ampGrp);
+
+        wing.add(hw);
+      };
+      mountWingAmpHardware(boomboxStage.leftWingTower, -1);
+      mountWingAmpHardware(boomboxStage.rightWingTower, 1);
+
+      // Reposition right BOOMBOX BATTLE neon sign clear of the right truss tower (ZERO "BOO / BAT" clipping!)
+      // AND dress untextured olive-grey East Viaduct / background stage-flank BoxGeometry slabs with weathered dark urban brick/concrete PBR!
+      {
+        const flankC = document.createElement('canvas');
+        flankC.width = 512; flankC.height = 512;
+        const fCtx = flankC.getContext('2d');
+        fCtx.fillStyle = '#242934';
+        fCtx.fillRect(0, 0, 512, 512);
+        // Weathered architectural board-formed concrete & dark masonry coursework + tie-rod holes + grime drips
+        for (let row = 0; row < 16; row++) {
+          const y = row * 32;
+          const off = (row % 2) * 32;
+          for (let col = -1; col < 9; col++) {
+            const x = col * 64 + off;
+            const v = 30 + ((row * 37 + col * 61) & 19);
+            fCtx.fillStyle = `rgb(${v},${v + 3},${v + 9})`;
+            fCtx.fillRect(x + 2, y + 2, 60, 28);
+          }
+          // Recessed mortar / formwork seam line
+          fCtx.fillStyle = 'rgba(8, 10, 16, 0.72)';
+          fCtx.fillRect(0, y, 512, 2);
+        }
+        // Subtle weathered vertical rain stains + industrial tie holes + street-stencil color accent line
+        for (let s = 0; s < 26; s++) {
+          const sx = (s * 43 + 17) % 512;
+          const sy = (s * 89) % 420;
+          const sh = 65 + (s % 5) * 28;
+          const g = fCtx.createLinearGradient(sx, sy, sx, sy + sh);
+          g.addColorStop(0, 'rgba(7, 9, 14, 0.42)');
+          g.addColorStop(1, 'rgba(7, 9, 14, 0.0)');
+          fCtx.fillStyle = g;
+          fCtx.fillRect(sx, sy, 6 + (s % 4) * 3, sh);
+        }
+        for (let r = 0; r < 4; r++) {
+          for (let c = 0; c < 4; c++) {
+            fCtx.fillStyle = '#0e1118';
+            fCtx.beginPath();
+            fCtx.arc(c * 128 + 64, r * 128 + 64, 5, 0, Math.PI * 2);
+            fCtx.fill();
+          }
+        }
+        // Subtle recessed steel shutter rib band along bottom third
+        for (let sy = 368; sy < 496; sy += 12) {
+          fCtx.fillStyle = sy % 24 === 0 ? 'rgba(65, 76, 98, 0.25)' : 'rgba(6, 8, 12, 0.55)';
+          fCtx.fillRect(0, sy, 512, 5);
+        }
+        const flankTex = new THREE.CanvasTexture(flankC);
+        flankTex.wrapS = flankTex.wrapT = THREE.RepeatWrapping;
+        flankTex.repeat.set(2.5, 2.5);
+        flankTex.colorSpace = THREE.SRGBColorSpace;
+        const flankBump = new THREE.CanvasTexture(flankC);
+        flankBump.wrapS = flankBump.wrapT = THREE.RepeatWrapping;
+        flankBump.repeat.set(2.5, 2.5);
+
+        const weatheredFlankMat = new THREE.MeshStandardMaterial({
+          color: 0x3b4254,
+          map: flankTex,
+          bumpMap: flankBump,
+          bumpScale: 0.085,
+          roughness: 0.86,
+          metalness: 0.14,
+          envMapIntensity: 0.85
+        });
+        weatheredFlankMat.customProgramCacheKey = () => 'kronos_berlin_viaduct_masonry_v1';
+        weatheredFlankMat.onBeforeCompile = (shader) => {
+          shader.vertexShader = shader.vertexShader
+            .replace('#include <common>', `#include <common>\nvarying vec3 vFlankWPos;\nvarying vec3 vFlankWNorm;`)
+            .replace(
+              '#include <worldpos_vertex>',
+              `#include <worldpos_vertex>\nvFlankWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvFlankWNorm = normalize(mat3(modelMatrix) * objectNormal);`
+            );
+          shader.fragmentShader = shader.fragmentShader
+            .replace('#include <common>', `#include <common>\nvarying vec3 vFlankWPos;\nvarying vec3 vFlankWNorm;\nfloat fkHash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }`)
+            .replace(
+              '#include <color_fragment>',
+              `#include <color_fragment>
+              {
+                // World-space Berlin industrial ashlar/brick masonry + horizontal concrete formwork courses (0 UV stretch!)
+                vec3 fn = abs(normalize(vFlankWNorm));
+                float uCoord = fn.x > fn.z ? vFlankWPos.z : vFlankWPos.x;
+                float rowY = vFlankWPos.y * 2.6;
+                float rowIdx = floor(rowY);
+                float fY = fract(rowY);
+                float colX = uCoord * 1.45 + mod(rowIdx, 2.0) * 0.5;
+                float colIdx = floor(colX);
+                float fX = fract(colX);
+                float mortar = smoothstep(0.0, 0.075, fY) * smoothstep(1.0, 0.925, fY)
+                             * smoothstep(0.0, 0.045, fX) * smoothstep(1.0, 0.955, fX);
+                float blockTone = 0.72 + 0.44 * fkHash(vec2(colIdx, rowIdx));
+                // Architectural horizontal steel/concrete relief band every 2.0m + damp base grime AO
+                float ledgeBand = 1.0 - 0.34 * (1.0 - smoothstep(0.0, 0.09, abs(fract(vFlankWPos.y * 0.5) - 0.5)));
+                float baseGrime = smoothstep(0.0, 2.4, vFlankWPos.y) * 0.35 + 0.65;
+                float roofCap = step(0.75, fn.y);
+                // Deep moody nocturnal Berlin soot-brick & concrete formwork values (linear RGB so walls recede cleanly behind stage neon!)
+                vec3 masonryTint = mix(vec3(0.018, 0.022, 0.034), vec3(0.068, 0.078, 0.104) * blockTone, mortar) * ledgeBand * baseGrime;
+                // Subtle nocturnal urban street-art spray accent stripes along mid-wall (y = 1.4..3.2m)
+                float tagBand = smoothstep(1.2, 1.5, vFlankWPos.y) * smoothstep(3.4, 2.9, vFlankWPos.y) * (1.0 - roofCap);
+                float tagPat = smoothstep(0.76, 0.92, sin(uCoord * 2.3 + sin(vFlankWPos.y * 3.1) * 1.4) * 0.5 + 0.5);
+                vec3 tagCol = mix(vec3(0.08, 0.28, 0.38), vec3(0.36, 0.08, 0.22), step(0.5, fract(uCoord * 0.19)));
+                masonryTint = mix(masonryTint, masonryTint + tagCol * 0.18, tagBand * tagPat * mortar);
+                diffuseColor.rgb = mix(masonryTint, vec3(0.030, 0.036, 0.052), roofCap);
+              }`
+            );
+        };
+
+        const fBox = new THREE.Box3();
+        const fCtr = new THREE.Vector3();
+        const fSz = new THREE.Vector3();
+        scene.traverse((obj) => {
+          if (!obj) return;
+          // 1. Reposition right BOOMBOX BATTLE neon sign cleanly clear of the right truss tower!
+          if (obj.name === 'stage_banner_face' && obj.parent && obj.parent.position.x > 0) {
+            obj.parent.position.set(7.55, 3.05, -1.70);
+            obj.parent.rotation.y = -0.82;
+            obj.parent.scale.setScalar(1.06);
+            return;
+          }
+          // 2. Dress plain untextured grey/olive concrete slabs on East Viaduct & rear stage flanks
+          if (!obj.isMesh || obj.isSkinnedMesh || obj === floorMesh || !obj.material) return;
+          let inSkip = false;
+          for (let p = obj; p; p = p.parent) {
+            if (p === boomboxStage.soundRigGroup || p.name === 'perimeter_barricades_group' || p.name === 'KronosCinemaUpgrades' || p.name === 'KronosRoadCases') {
+              inSkip = true; break;
+            }
+          }
+          if (inSkip) return;
+          const m = Array.isArray(obj.material) ? obj.material[0] : obj.material;
+          if (!m || !m.color) return;
+          if (m.emissive && m.emissive.getHex() !== 0 && m.emissiveIntensity > 0.2) return;
+          fBox.setFromObject(obj);
+          if (fBox.isEmpty()) return;
+          fBox.getCenter(fCtr);
+          fBox.getSize(fSz);
+          // Match East viaduct / right flank / background concrete piers & walls (Three.js linear RGB: #484e5c has max ~0.106!)
+          const r = m.color.r, g = m.color.g, b = m.color.b;
+          const sat = Math.max(r, g, b) - Math.min(r, g, b);
+          const isPlainGreySlab = sat < 0.14 && Math.max(r, g, b) > 0.022 && Math.max(r, g, b) < 0.72 && (m.metalness === undefined || m.metalness < 0.35);
+          if (isPlainGreySlab && (fCtr.x > 2.8 || (fCtr.z < -6.0 && fSz.y > 2.0)) && Math.max(fSz.x, fSz.y, fSz.z) > 0.9) {
+            obj.material = weatheredFlankMat;
+          }
+        });
+      }
+
+      // Mount high-detail angled studio reference monitors, grooved vinyl records, S-curved chrome tonearms & mixer faders on DJ Booth!
+      const enhanceDjBooth = () => {
+        if (!boomboxStage.djBoothAnchor) return;
+        const anchor = boomboxStage.djBoothAnchor;
+        anchor.updateMatrixWorld(true);
+        const invAnchor = new THREE.Matrix4().copy(anchor.matrixWorld).invert();
+        const tmpBox = new THREE.Box3();
+        const tmpSz = new THREE.Vector3();
+        const tmpCtr = new THREE.Vector3();
+        // Darken ALL flat tan/grey console desk surfaces inside KronosDJBooth_v2 into brushed anodized-obsidian finish
+        // AND hide the original tiny 6-face cube monitors inside KronosDJBooth_v2 so our sculpted studio monitors sit cleanly!
+        anchor.traverse((dm) => {
+          if (!dm.isMesh || !dm.material) return;
+          if (dm.name === 'KronosStudioMonitorsDetail' || dm.parent?.name === 'KronosStudioMonitorsDetail') return;
+          let inDetail = false;
+          for (let p = dm; p; p = p.parent) {
+            if (p.name === 'KronosStudioMonitorsDetail') { inDetail = true; break; }
+          }
+          if (inDetail) return;
+          const mats = Array.isArray(dm.material) ? dm.material : [dm.material];
+          // Hide stock tiny 6-face cube monitors inside KronosDJBooth_v2 (replaced cleanly by sculpted near-field studio monitors!)
+          if (mats.some((m) => m && (m.name === 'speaker_cabinet' || m.name === 'speaker_cone'))) {
+            dm.visible = false;
+            return;
+          }
+          mats.forEach((m) => {
+            if (!m || !m.color) return;
+            const isEmissive = m.emissive && m.emissive.getHex() !== 0 && m.emissiveIntensity > 0.35;
+            if (!isEmissive) {
+              m.color.setHex(0x0f131d);
+              m.roughness = 0.66;
+              m.metalness = 0.24;
+              m.envMapIntensity = 0.62;
+              if (deckMetalSet && deckMetalSet.normalMap) {
+                m.normalMap = deckMetalSet.normalMap;
+                m.normalScale = new THREE.Vector2(0.28, 0.28);
+              }
+              m.needsUpdate = true;
+            }
+          });
+        });
+
+        // Sculpted angled Yamaha HS / Genelec-style matte-obsidian near-field studio reference monitors
+        // (Dark gunmetal flush surrounds — ZERO bright white cartoon rings!)
+        const darkBezelMat = new THREE.MeshStandardMaterial({ color: 0x2a3140, roughness: 0.32, metalness: 0.86, envMapIntensity: 1.5 });
+        const darkTweeterMat = new THREE.MeshStandardMaterial({ color: 0x161b26, roughness: 0.24, metalness: 0.90, envMapIntensity: 1.7 });
+        const warmLedPinMat = new THREE.MeshStandardMaterial({ color: 0xffb848, emissive: 0xff9820, emissiveIntensity: 1.8, roughness: 0.2 });
+        const buildStudioMonitor = (xPos, yaw) => {
+          const mon = new THREE.Group();
+          mon.position.set(xPos, 1.072, -0.02);
+          mon.rotation.y = yaw;
+          // Heavy chamfered obsidian enclosure + brushed isolation pad base + angled side acoustic bevels
+          const isoPad = new THREE.Mesh(new THREE.BoxGeometry(0.31, 0.024, 0.27), speakerTolexMat);
+          isoPad.position.y = 0.012;
+          const body = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.39, 0.28), deckAnodizedMat);
+          body.position.y = 0.215;
+          const topCap = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.022, 0.24), darkFlangeMat);
+          topCap.position.y = 0.415;
+          const baffle = new THREE.Mesh(new THREE.BoxGeometry(0.285, 0.355, 0.022), speakerTolexMat);
+          baffle.position.set(0, 0.215, 0.142);
+          // Recessed dark woven carbon-Kevlar woofer inside flush satin-gunmetal surround (zero white ring!)
+          const kevlarDriver = new THREE.Mesh(new THREE.CylinderGeometry(0.092, 0.052, 0.034, 24), wooferKevlarMat);
+          kevlarDriver.rotation.x = Math.PI * 0.5;
+          kevlarDriver.position.set(0, 0.155, 0.146);
+          const drvRing = new THREE.Mesh(new THREE.TorusGeometry(0.095, 0.011, 10, 28), darkBezelMat);
+          drvRing.position.set(0, 0.155, 0.155);
+          const drvCap = new THREE.Mesh(new THREE.SphereGeometry(0.030, 12, 10), darkTweeterMat);
+          drvCap.scale.set(1, 1, 0.45);
+          drvCap.position.set(0, 0.155, 0.152);
+          // Recessed sculpted dark tweeter waveguide + titanium dome + tiny warm amber power indicator
+          const tweeterWave = new THREE.Mesh(new THREE.TorusGeometry(0.044, 0.010, 8, 22), darkBezelMat);
+          tweeterWave.position.set(0, 0.305, 0.155);
+          const tweeterDome = new THREE.Mesh(new THREE.SphereGeometry(0.024, 12, 10), darkTweeterMat);
+          tweeterDome.position.set(0, 0.305, 0.152);
+          const bassSlot = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.022, 0.02), new THREE.MeshBasicMaterial({ color: 0x04060a }));
+          bassSlot.position.set(0, 0.052, 0.150);
+          const ledDot = new THREE.Mesh(new THREE.SphereGeometry(0.0085, 8, 6), warmLedPinMat);
+          ledDot.position.set(0.102, 0.348, 0.156);
+          mon.add(isoPad, body, topCap, baffle, kevlarDriver, drvRing, drvCap, tweeterWave, tweeterDome, bassSlot, ledDot);
+          return mon;
+        };
+        if (!anchor.getObjectByName('KronosStudioMonitorsDetail')) {
+          const detailRoot = new THREE.Group();
+          detailRoot.name = 'KronosStudioMonitorsDetail';
+          // Full-width matte powder-coated anodized-obsidian console top deck plate + beveled front trim rail (ZERO flat tan desk slab!)
+          const topDeckPlate = new THREE.Mesh(new THREE.BoxGeometry(3.44, 0.052, 0.72), deckAnodizedMat);
+          topDeckPlate.position.set(0, 1.046, 0.02);
+          const deckEdgeTrim = new THREE.Mesh(new THREE.BoxGeometry(3.46, 0.020, 0.028), darkBezelMat);
+          deckEdgeTrim.position.set(0, 1.064, 0.38);
+          detailRoot.add(topDeckPlate, deckEdgeTrim);
+
+          detailRoot.add(buildStudioMonitor(-1.46, 0.36));
+          detailRoot.add(buildStudioMonitor(1.46, -0.36));
+
+          // Twin 12" black vinyl turntable decks with crimson/gold record labels + sculpted chrome S-curved tonearms + mixer fader knobs
+          const vinylMat = new THREE.MeshStandardMaterial({ color: 0x0a0c12, roughness: 0.18, metalness: 0.42, envMapIntensity: 1.8 });
+          const labelMat = new THREE.MeshStandardMaterial({ color: 0xe63244, emissive: 0x620c18, emissiveIntensity: 0.35, roughness: 0.32 });
+          [-0.64, 0.64].forEach((tx) => {
+            const deck = new THREE.Group();
+            deck.position.set(tx, 1.076, 0.04);
+            const plinth = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.05, 0.44), deckAnodizedMat);
+            const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.195, 0.20, 0.018, 32), vinylMat);
+            disc.position.y = 0.036;
+            const strobeRim = new THREE.Mesh(new THREE.TorusGeometry(0.202, 0.008, 8, 32), darkBezelMat);
+            strobeRim.rotation.x = Math.PI * 0.5;
+            strobeRim.position.y = 0.034;
+            const recLabel = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.068, 0.022, 24), labelMat);
+            recLabel.position.y = 0.038;
+            const spindle = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, 0.042, 10), boltSteelMat);
+            spindle.position.y = 0.052;
+            // Sculpted chrome tonearm base + S-bar + headshell resting over vinyl groove
+            const armBase = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.048, 0.042, 14), boltSteelMat);
+            armBase.position.set(0.21, 0.048, -0.14);
+            const armTube = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.25, 8), boltSteelMat);
+            armTube.rotation.x = Math.PI * 0.5;
+            armTube.rotation.z = 0.32;
+            armTube.position.set(0.17, 0.068, -0.02);
+            const headshell = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.016, 0.048), djGoldAccentMat);
+            headshell.position.set(0.125, 0.064, 0.095);
+            deck.add(plinth, disc, strobeRim, recLabel, spindle, armBase, armTube, headshell);
+            detailRoot.add(deck);
+          });
+
+          // Center Pioneer DJM-style club mixer: faders, rotary EQ knobs, glowing LED channel meters & RGB cue pads
+          const mixer = new THREE.Group();
+          mixer.position.set(0, 1.076, 0.04);
+          const mixerBody = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.056, 0.44), deckAnodizedMat);
+          mixer.add(mixerBody);
+          for (let col = -2; col <= 2; col++) {
+            const xk = col * 0.095;
+            const slot = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.01, 0.14), new THREE.MeshBasicMaterial({ color: 0x05070c }));
+            slot.position.set(xk, 0.032, 0.08);
+            const faderCap = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.022, 0.022), boltSteelMat);
+            faderCap.position.set(xk, 0.044, 0.06 + (col % 2) * 0.035);
+            const eqKnob = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.018, 0.028, 12), col === 0 ? djGoldAccentMat : darkBezelMat);
+            eqKnob.position.set(xk, 0.042, -0.07);
+            const pad = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.012, 0.042), col % 2 === 0 ? djCyanAccentMat : djGoldAccentMat);
+            pad.position.set(xk, 0.034, -0.155);
+            mixer.add(slot, faderCap, eqKnob, pad);
+          }
+          detailRoot.add(mixer);
+          anchor.add(detailRoot);
+        }
+      };
+      enhanceDjBooth();
+      if (boomboxStage.djBoothReadyPromise && typeof boomboxStage.djBoothReadyPromise.then === 'function') {
+        boomboxStage.djBoothReadyPromise.then(enhanceDjBooth).catch(() => {});
+      }
+    }
+  }
+
+  // Hide crude flat-shaded peg-mannequin balcony & south-sector spectators from models/arena.js
+  // (replaced cleanly by our sculpted cel-shaded stylized streetwear b-boy crowd below!)
+  {
+    const pBox = new THREE.Box3();
+    const pSz = new THREE.Vector3();
+    scene.children.forEach((child) => {
+      if (!child || child === floorMesh) return;
+      // 1. West Industrial Building at (-9.8, 0, -2.6): surgically strip ONLY merged balcony peg-spectator triangles
+      //    (strictly inside local balcony standing volume x ∈ [-0.88, 3.88], y ∈ [3.992, 5.88], z ∈ [3.26, 4.18],
+      //     preserving 100% of steel deck, cyan LED strip, metallic pipe railings, brick facade & windows!)
+      if (Math.abs(child.position.x + 9.8) < 0.5 && Math.abs(child.position.z + 2.6) < 0.5) {
+        child.updateMatrixWorld(true);
+        const invBld = new THREE.Matrix4().copy(child.matrixWorld).invert();
+        const meshToBld = new THREE.Matrix4();
+        const v0 = new THREE.Vector3(), v1 = new THREE.Vector3(), v2 = new THREE.Vector3();
+        child.traverse((obj) => {
+          if (!obj || !obj.isMesh || !obj.geometry || !obj.material) return;
+          const m = Array.isArray(obj.material) ? obj.material[0] : obj.material;
+          // Upgrade flat glowing yellow brick-loft window planes into deep dark reflective nocturnal glass w/ recessed iron mullions & varied venetian blinds!
+          if (m && m.emissive && m.emissive.getHex() !== 0 && m.emissiveIntensity > 0.25) {
+            pBox.setFromObject(obj);
+            if (!pBox.isEmpty() && pBox.max.y > 4.25) {
+              const loftGlassMat = new THREE.MeshStandardMaterial({
+                color: 0x101828,
+                emissive: 0x22160c,
+                emissiveIntensity: 0.75,
+                roughness: 0.12,
+                metalness: 0.72,
+                envMapIntensity: 1.9
+              });
+              loftGlassMat.customProgramCacheKey = () => 'kronos_recessed_loft_window_v1';
+              loftGlassMat.onBeforeCompile = (shader) => {
+                shader.vertexShader = shader.vertexShader
+                  .replace('#include <common>', `#include <common>\nvarying vec3 vLoftPos;`)
+                  .replace('#include <begin_vertex>', `#include <begin_vertex>\nvLoftPos = position;`);
+                shader.fragmentShader = shader.fragmentShader
+                  .replace('#include <common>', `#include <common>\nvarying vec3 vLoftPos;\nfloat lfHash(vec2 p){ return fract(sin(dot(p, vec2(41.7, 289.1))) * 43758.5453); }`)
+                  .replace(
+                    '#include <emissivemap_fragment>',
+                    `#include <emissivemap_fragment>
+                    {
+                      // Per-window identity from local building coords (8 loft bays: x in [-3.8,-1.8,0.8,3.2], y in [5.3,7.3])
+                      float wCol = floor((vLoftPos.x + 5.0) * 0.45);
+                      float wRow = step(6.3, vLoftPos.y);
+                      float wSeed = lfHash(vec2(wCol, wRow));
+                      // Local normalized window coords inside each 1.55x1.62 opening
+                      float wy = fract((vLoftPos.y - 4.49) / 2.0);
+                      float wx = fract((vLoftPos.x + 4.58) * 0.5);
+                      // Varied venetian blinds & warm 2500K cozy loft interior depth (~38% softly lit, 62% dark reflective midnight glass!)
+                      float blindCut = 0.28 + wSeed * 0.50;
+                      float slatPat = 0.62 + 0.38 * sin(vLoftPos.y * 54.0);
+                      float isLitBay = step(0.32, wSeed);
+                      float warmGlow = isLitBay * smoothstep(blindCut - 0.08, blindCut + 0.10, wy) * (0.35 + 0.65 * (1.0 - wy));
+                      float blindGlow = isLitBay * (1.0 - smoothstep(blindCut - 0.05, blindCut + 0.06, wy)) * slatPat * 0.24;
+                      // Deep corner recess shadow AO + diagonal city-sky glass reflection band
+                      float recessAO = smoothstep(0.0, 0.14, wy) * smoothstep(1.0, 0.84, wy);
+                      float skyRefl = smoothstep(0.55, 0.92, sin(vLoftPos.x * 1.8 + vLoftPos.y * 1.4) * 0.5 + 0.5) * 0.16;
+                      vec3 warmInterior = vec3(0.95, 0.56, 0.22) * (warmGlow * 0.52 + blindGlow);
+                      vec3 nightGlass = vec3(0.04, 0.08, 0.16) + vec3(0.08, 0.18, 0.30) * skyRefl;
+                      totalEmissiveRadiance = (nightGlass + warmInterior) * (0.45 + 0.55 * recessAO);
+                    }`
+                  );
+              };
+              obj.material = loftGlassMat;
+            }
+            return;
+          }
+          // Preserve metallic pipe railings & deck beams (metalness >= 0.45)
+          if (m && m.metalness !== undefined && m.metalness >= 0.45) return;
+          const geo = obj.geometry;
+          const posAttr = geo.attributes && geo.attributes.position;
+          if (!posAttr) return;
+          meshToBld.multiplyMatrices(invBld, obj.matrixWorld);
+          const idxAttr = geo.index;
+          const inPegVol = (a, b, c) => {
+            const cx = (a.x + b.x + c.x) / 3;
+            const cy = (a.y + b.y + c.y) / 3;
+            const cz = (a.z + b.z + c.z) / 3;
+            return cx >= -0.95 && cx <= 3.95 && cy >= 3.992 && cy <= 6.10 && cz >= 3.15 && cz <= 4.30;
+          };
+          if (idxAttr) {
+            const arr = idxAttr.array;
+            let changed = false;
+            for (let k = 0; k < arr.length; k += 3) {
+              v0.fromBufferAttribute(posAttr, arr[k]).applyMatrix4(meshToBld);
+              v1.fromBufferAttribute(posAttr, arr[k + 1]).applyMatrix4(meshToBld);
+              v2.fromBufferAttribute(posAttr, arr[k + 2]).applyMatrix4(meshToBld);
+              if (inPegVol(v0, v1, v2)) {
+                arr[k + 1] = arr[k];
+                arr[k + 2] = arr[k];
+                changed = true;
+              }
+            }
+            if (changed) idxAttr.needsUpdate = true;
+          } else {
+            const arr = posAttr.array;
+            let changed = false;
+            for (let k = 0; k < posAttr.count; k += 3) {
+              v0.fromBufferAttribute(posAttr, k).applyMatrix4(meshToBld);
+              v1.fromBufferAttribute(posAttr, k + 1).applyMatrix4(meshToBld);
+              v2.fromBufferAttribute(posAttr, k + 2).applyMatrix4(meshToBld);
+              if (inPegVol(v0, v1, v2)) {
+                const i0 = k * 3;
+                arr[i0 + 3] = arr[i0]; arr[i0 + 4] = arr[i0 + 1]; arr[i0 + 5] = arr[i0 + 2];
+                arr[i0 + 6] = arr[i0]; arr[i0 + 7] = arr[i0 + 1]; arr[i0 + 8] = arr[i0 + 2];
+                changed = true;
+              }
+            }
+            if (changed) posAttr.needsUpdate = true;
+          }
+        });
+        // Mount actual 3D dark cast-iron industrial factory window mullions onto all 8 loft windows (zero flat painted white lines!)
+        if (!child.getObjectByName('KronosLoftWindowMullions')) {
+          const mulGrp = new THREE.Group();
+          mulGrp.name = 'KronosLoftWindowMullions';
+          const ironMat = new THREE.MeshStandardMaterial({ color: 0x10131c, roughness: 0.48, metalness: 0.82 });
+          const vBarGeo = new THREE.BoxGeometry(0.052, 1.62, 0.075);
+          const hBarGeo = new THREE.BoxGeometry(1.56, 0.052, 0.075);
+          [-3.8, -1.8, 0.8, 3.2].forEach((wx) => {
+            [5.3, 7.3].forEach((wy) => {
+              [-0.26, 0.26].forEach((ox) => {
+                const vb = new THREE.Mesh(vBarGeo, ironMat);
+                vb.position.set(wx + ox, wy, 2.355);
+                mulGrp.add(vb);
+              });
+              [-0.27, 0.27].forEach((oy) => {
+                const hb = new THREE.Mesh(hBarGeo, ironMat);
+                hb.position.set(wx, wy + oy, 2.355);
+                mulGrp.add(hb);
+              });
+            });
+          });
+          child.add(mulGrp);
+        }
+      }
+      // 2. Hide south-sector peg-mannequins attached inside perimeter_barricades_group (height > 1.25m, leaving 1.05m barricades untouched)
+      if (child.name === 'perimeter_barricades_group' && child.children) {
+        child.children.forEach((ch) => {
+          pBox.setFromObject(ch);
+          if (!pBox.isEmpty()) {
+            pBox.getSize(pSz);
+            if (pSz.y > 1.28) ch.visible = false;
+          }
+        });
+      }
+    });
+  }
+
+// 2. Upgrade Arena Floor to Deep Wet-Mirror Rain-Slicked Obsidian-Asphalt Cypher Stage
+//    (Zero muddy tan wash, zero directional blowout disc, crisp mirror neon streaks & inlaid gold/cyan beat ring!)
+const wetMirrorUniforms = {
+  uTime: { value: 0 },
+  uBeatPulse: { value: 0 },
+  uBass: { value: 0 },
+  uFever: { value: 0 },
+  uWetBoost: { value: 1.0 },
+  uColA: { value: new THREE.Color(0xff2a85) },
+  uColB: { value: new THREE.Color(0x24e5ff) },
+  uSkyHorizon: { value: new THREE.Color(0x3b214f) },
+  uSkyZenith: { value: new THREE.Color(0x050919) }
+};
+
+{
+  const concSet = getKronosPBRSet('concrete', 8, 8, true);
+  const bakedAOTex = createBakedArenaAOMapTexture();
+  const wetFloorMat = new THREE.MeshPhysicalMaterial({
+    color: 0x070a12,
+    normalMap: concSet.normalMap,
+    normalScale: new THREE.Vector2(0.18, 0.18),
+    roughnessMap: concSet.roughnessMap,
+    roughness: 0.72,
+    metalness: 0.12,
+    clearcoat: 0.0,
+    envMapIntensity: 0.42,
+    aoMap: bakedAOTex,
+    aoMapIntensity: 0.80
+  });
+  wetFloorMat.customProgramCacheKey = () => 'kronos_wet_mirror_obsidian_v5';
+  wetFloorMat.onBeforeCompile = (shader) => {
+    shader.uniforms.uWmTime = wetMirrorUniforms.uTime;
+    shader.uniforms.uWmBeat = wetMirrorUniforms.uBeatPulse;
+    shader.uniforms.uWmBass = wetMirrorUniforms.uBass;
+    shader.uniforms.uWmFever = wetMirrorUniforms.uFever;
+    shader.uniforms.uWmWet = wetMirrorUniforms.uWetBoost;
+    shader.uniforms.uWmColA = wetMirrorUniforms.uColA;
+    shader.uniforms.uWmColB = wetMirrorUniforms.uColB;
+    shader.uniforms.uWmSkyHor = wetMirrorUniforms.uSkyHorizon;
+    shader.uniforms.uWmSkyTop = wetMirrorUniforms.uSkyZenith;
+
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', `#include <common>\nvarying vec3 vWmWorldPos;`)
+      .replace('#include <worldpos_vertex>', `#include <worldpos_vertex>\nvWmWorldPos = (modelMatrix * vec4(transformed, 1.0)).xyz;`);
+
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+        varying vec3 vWmWorldPos;
+        uniform float uWmTime;
+        uniform float uWmBeat;
+        uniform float uWmBass;
+        uniform float uWmFever;
+        uniform float uWmWet;
+        uniform vec3 uWmColA;
+        uniform vec3 uWmColB;
+        uniform vec3 uWmSkyHor;
+        uniform vec3 uWmSkyTop;
+
+        float wmHash(vec2 p) {
+          p = fract(p * vec2(123.34, 456.21));
+          p += dot(p, p + 45.32);
+          return fract(p.x * p.y);
+        }
+        float wmNoise(vec2 p) {
+          vec2 i = floor(p);
+          vec2 f = fract(p);
+          vec2 u = f * f * (3.0 - 2.0 * f);
+          return mix(
+            mix(wmHash(i), wmHash(i + vec2(1.0, 0.0)), u.x),
+            mix(wmHash(i + vec2(0.0, 1.0)), wmHash(i + vec2(1.0, 1.0)), u.x),
+            u.y
+          );
+        }
+        float wmFbm(vec2 p) {
+          float v = 0.0;
+          float a = 0.5;
+          mat2 m = mat2(0.80, -0.60, 0.60, 0.80);
+          for (int i = 0; i < 4; i++) {
+            v += a * wmNoise(p);
+            p = m * p * 2.03 + vec2(13.7, 7.9);
+            a *= 0.5;
+          }
+          return v;
+        }
+        vec3 wmReflectSpot(vec3 wp, vec3 R, vec3 lPos, vec3 lCol, float inten, float spread) {
+          vec3 toL = lPos - wp;
+          float dist = length(toL);
+          vec3 L = toL / max(dist, 0.001);
+          float atten = 1.0 / (1.0 + 0.018 * dist * dist);
+          float spec = pow(max(dot(R, L), 0.0), 110.0) * 2.1 + pow(max(dot(R, L), 0.0), 26.0) * 0.22;
+          vec2 hR = normalize(R.xz + vec2(1e-4));
+          vec2 hL = normalize(L.xz + vec2(1e-4));
+          float streak = pow(max(dot(hR, hL), 0.0), spread) * smoothstep(0.02, 0.72, L.y) * (1.0 - smoothstep(0.18, 0.82, abs(R.y)));
+          return lCol * inten * atten * (spec + streak * 0.85);
+        }`
+      )
+      .replace(
+        '#include <map_fragment>',
+        `#include <map_fragment>
+        vec2 wXZ = vWmWorldPos.xz;
+        // Stochastic domain-warped dark rain-slicked obsidian tarmac + sharp-edged mirror puddles (ZERO grid tiling, ZERO tan wash!)
+        vec2 wWarp = vec2(wmFbm(wXZ * 0.17 + vec2(2.1, 6.4)), wmFbm(wXZ * 0.17 + vec2(9.3, 1.8)));
+        float pRaw = wmFbm(wXZ * 0.23 + (wWarp - 0.5) * 1.75);
+        float microGrain = wmNoise(wXZ * 11.5) * 0.14 + wmNoise(wXZ * 29.0 + wWarp * 2.0) * 0.08;
+
+        vec2 cRel = wXZ - vec2(-0.22, 1.68);
+        float cDist = length(cRel);
+        float arenaMask = 1.0 - smoothstep(14.5, 32.0, length(wXZ));
+        float stageWet = 0.14 * exp(-pow((wXZ.y + 1.0) * 0.34, 2.0));
+        float puddleVal = (pRaw + stageWet) * uWmWet * (0.62 + 0.38 * smoothstep(1.1, 2.9, cDist));
+
+        float wmDamp = smoothstep(0.36, 0.49, puddleVal) * arenaMask;
+        float wmPuddle = smoothstep(0.49, 0.545, puddleVal) * arenaMask;
+
+        // Deep cool obsidian scuffed urban asphalt court + distressed street-cypher chalk marks & inlaid gold/cyan stage rings
+        vec2 slab = abs(fract(wXZ * 0.28 + 0.5) - 0.5);
+        float seam = 1.0 - smoothstep(0.004, 0.011, min(slab.x, slab.y));
+        float scuff = wmFbm(wXZ * 2.4 + vec2(3.7, -1.9));
+        float sneakerArc = exp(-pow((cDist - 2.35) * 3.8, 2.0)) * smoothstep(0.42, 0.72, wmNoise(wXZ * 6.5));
+        float chalkTick = exp(-pow((cDist - 5.05) * 42.0, 2.0)) * step(0.45, fract(atan(cRel.y, cRel.x) * 12.732));
+        float chalkDash = (1.0 - smoothstep(0.012, 0.028, min(abs(cRel.x - cRel.y), abs(cRel.x + cRel.y)))) * smoothstep(2.5, 2.8, cDist) * (1.0 - smoothstep(4.5, 4.7, cDist)) * step(0.35, fract(cDist * 3.5));
+        diffuseColor.rgb = vec3(0.015, 0.020, 0.036) * (0.76 + microGrain * 1.45 + scuff * 0.24) * (1.0 - seam * 0.45 * (1.0 - wmPuddle * 0.90));
+        diffuseColor.rgb += vec3(0.038, 0.044, 0.056) * sneakerArc * (1.0 - wmPuddle * 0.7);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.55, 0.58, 0.64), clamp((chalkTick * 0.26 + chalkDash * 0.22) * (0.55 + 0.45 * scuff), 0.0, 0.35));
+
+        float goldRing = exp(-pow((cDist - 4.65) * 32.0, 2.0));
+        float cyanRing = exp(-pow((cDist - 5.45) * 28.0, 2.0));
+        float radialAxis = (1.0 - smoothstep(0.014, 0.038, min(abs(cRel.x), abs(cRel.y)))) * smoothstep(2.1, 2.4, cDist) * (1.0 - smoothstep(4.5, 4.75, cDist));
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.74, 0.56, 0.20), clamp(goldRing * 0.72 + radialAxis * 0.22, 0.0, 0.85));
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.10, 0.72, 0.90), cyanRing * 0.62);
+
+        diffuseColor.rgb *= mix(1.0, 0.48, wmDamp);
+        diffuseColor.rgb *= mix(1.0, 0.22, wmPuddle);`
+      )
+      .replace(
+        '#include <roughnessmap_fragment>',
+        `#include <roughnessmap_fragment>
+        roughnessFactor = mix(0.74, 0.28, wmDamp);
+        roughnessFactor = mix(roughnessFactor, 0.035, wmPuddle);`
+      )
+      .replace(
+        '#include <normal_fragment_maps>',
+        `vec3 wmFlatN = normal;
+        #include <normal_fragment_maps>
+        normal = normalize(mix(normal, wmFlatN, clamp(wmPuddle * 0.97 + wmDamp * 0.30, 0.0, 0.98)));`
+      )
+      .replace(
+        '#include <opaque_fragment>',
+        `{
+          vec3 wmV = normalize(cameraPosition - vWmWorldPos);
+          vec2 fromBooth = wXZ - vec2(1.4, -4.8);
+          float bDist = length(fromBooth);
+          vec2 bDir = fromBooth / max(bDist, 0.001);
+          float subWave = cos(bDist * 7.2 - uWmTime * 7.8) * exp(-bDist * 0.12) * (0.003 + 0.012 * uWmBeat + 0.012 * uWmBass);
+          float rainRip = sin(wXZ.x * 12.0 + uWmTime * 3.6) * cos(wXZ.y * 11.5 - uWmTime * 3.1) * (0.0022 * uWmWet);
+          vec3 wmN = normalize(vec3(bDir.x * subWave + rainRip, 1.0, bDir.y * subWave - rainRip));
+
+          float ndv = clamp(dot(wmN, wmV), 0.0, 1.0);
+          float schlick = 0.04 + 0.96 * pow(1.0 - ndv, 4.4);
+          vec3 wmR = reflect(-wmV, wmN);
+
+          vec3 skyRefl = mix(uWmSkyHor * 0.36, uWmSkyTop * 0.26, pow(clamp(wmR.y, 0.0, 1.0), 0.55));
+          float pBoost = 0.90 + 0.55 * uWmBeat + 0.45 * uWmFever;
+          vec3 goldCol = vec3(1.0, 0.78, 0.26);
+          vec3 cyanCol = vec3(0.10, 0.92, 1.0);
+          vec3 pinkCol = vec3(1.0, 0.22, 0.56);
+
+          // Crisp vertically stretched cyberpunk puddle mirror streaks from KRONOS BEATS marquee, twin subwoofers & towers!
+          vec3 neonRefl = vec3(0.0);
+          neonRefl += wmReflectSpot(vWmWorldPos, wmR, vec3(-1.8, 5.4, -5.6), cyanCol, 2.35 * pBoost, 28.0);
+          neonRefl += wmReflectSpot(vWmWorldPos, wmR, vec3(2.2, 5.4, -5.6), pinkCol, 2.25 * pBoost, 28.0);
+          neonRefl += wmReflectSpot(vWmWorldPos, wmR, vec3(-2.8, 2.8, -5.0), goldCol, 1.55 * pBoost, 24.0);
+          neonRefl += wmReflectSpot(vWmWorldPos, wmR, vec3(3.4, 2.8, -4.6), cyanCol, 1.65 * pBoost, 24.0);
+          neonRefl += wmReflectSpot(vWmWorldPos, wmR, vec3(0.2, 3.6, -5.4), mix(goldCol, uWmColB, 0.35), 1.35 * pBoost, 22.0);
+          neonRefl += wmReflectSpot(vWmWorldPos, wmR, vec3(-8.8, 5.8, -2.5), pinkCol, 1.05, 22.0);
+          neonRefl += wmReflectSpot(vWmWorldPos, wmR, vec3(9.0, 5.8, 1.5), cyanCol, 1.25, 22.0);
+
+          vec3 inlayGlow = goldCol * goldRing * (0.36 + 0.46 * uWmBeat) + cyanCol * cyanRing * (0.32 + 0.40 * uWmBeat);
+
+          // Clamp direct light specular blowout on tarmac so midnight wet-obsidian contrast stays razor-sharp (ZERO pale tan wash!)
+          outgoingLight = min(outgoingLight * 0.34, vec3(0.22, 0.26, 0.36));
+          float mirrorFactor = clamp((wmPuddle * 0.88 + wmDamp * 0.14) * (0.28 + 0.72 * schlick), 0.0, 0.92);
+          outgoingLight = mix(outgoingLight, skyRefl + neonRefl * 0.96, mirrorFactor);
+          outgoingLight += neonRefl * (0.10 * wmDamp + 0.42 * wmPuddle * schlick) + inlayGlow;
+          outgoingLight = clamp(max(outgoingLight, vec3(0.0)), vec3(0.0), vec3(18.0));
+        }
+        #include <opaque_fragment>`
+      );
+  };
+  floorMesh.material = wetFloorMat;
+  floorMesh.receiveShadow = true;
+}
+
+// 3. Monumental Wandering-Earth-2-Scale Brutalist Skyline, Cantilevered Stadium Light Gantries,
+//    Volumetric Spotlight Cones, Atmospheric Sky Dome & Drifting Rain/Haze Bokeh
+const kronosCinemaGroup = new THREE.Group();
+kronosCinemaGroup.name = 'KronosMonumentalSkyline';
+scene.add(kronosCinemaGroup);
+
+const skyDomeUniforms = {
+  uTime: { value: 0 },
+  uBeatPulse: { value: 0 },
+  uZenith: { value: new THREE.Color(0x050919) },
+  uMid: { value: new THREE.Color(0x16173c) },
+  uHorizon: { value: new THREE.Color(0x3b214f) },
+  uGlow: { value: new THREE.Color(0x24e5ff) },
+  uSun: { value: new THREE.Color(0xffb347) }
+};
+
+const kronosSkyDome = new THREE.Mesh(
+  new THREE.SphereGeometry(240, 32, 20),
+  new THREE.ShaderMaterial({
+    uniforms: skyDomeUniforms,
+    side: THREE.BackSide,
+    depthWrite: false,
+    fog: false,
+    vertexShader: `varying vec3 vDir; void main(){ vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+    fragmentShader: /* glsl */ `
+      precision highp float;
+      uniform float uTime;
+      uniform float uBeatPulse;
+      uniform vec3 uZenith;
+      uniform vec3 uMid;
+      uniform vec3 uHorizon;
+      uniform vec3 uGlow;
+      uniform vec3 uSun;
+      varying vec3 vDir;
+
+      float sHash(vec2 p) {
+        p = fract(p * vec2(127.1, 311.7));
+        p += dot(p, p + 34.5);
+        return fract(p.x * p.y);
+      }
+      float sNoise(vec2 p) {
+        vec2 i = floor(p);
+        vec2 f = fract(p);
+        vec2 u = f * f * (3.0 - 2.0 * f);
+        return mix(mix(sHash(i), sHash(i + vec2(1.0, 0.0)), u.x), mix(sHash(i + vec2(0.0, 1.0)), sHash(i + vec2(1.0, 1.0)), u.x), u.y);
+      }
+      float sFbm(vec2 p) {
+        float v = 0.0, a = 0.5;
+        mat2 m = mat2(0.8, -0.6, 0.6, 0.8);
+        for (int i = 0; i < 4; i++) {
+          v += a * sNoise(p);
+          p = m * p * 2.02 + vec2(9.2, 4.1);
+          a *= 0.5;
+        }
+        return v;
+      }
+
+      void main() {
+        vec3 d = normalize(vDir);
+        float y = clamp(d.y, 0.0, 1.0);
+        vec3 col = mix(uHorizon, uMid, smoothstep(0.0, 0.34, y));
+        col = mix(col, uZenith, smoothstep(0.28, 0.88, y));
+
+        // Layered atmospheric storm/cyberpunk clouds strongly backlit by distant neon city glow
+        vec2 cUv = d.xz / (y + 0.24) * 1.15 + vec2(uTime * 0.012, -uTime * 0.008);
+        float c1 = sFbm(cUv);
+        float c2 = sFbm(cUv * 2.1 - vec2(uTime * 0.018, 0.0));
+        float cloudMask = smoothstep(0.32, 0.76, c1 * 0.65 + c2 * 0.35) * smoothstep(0.02, 0.22, y) * (1.0 - smoothstep(0.68, 0.96, y));
+        vec3 cloudLit = mix(uHorizon * 1.65, mix(uSun, uGlow, 0.25) * 0.92, smoothstep(0.18, 0.82, c2));
+        col = mix(col, cloudLit, cloudMask * 0.56);
+
+        // Warm low-horizon urban/cyberpunk glow concentrated behind the DJ stage (-Z)
+        float stageDir = max(dot(normalize(vec3(d.x, 0.0, d.z)), normalize(vec3(0.18, 0.0, -0.98))), 0.0);
+        float horizonGlow = exp(-abs(d.y - 0.05) * 6.2);
+        col += mix(uSun, uGlow, 0.36) * horizonGlow * (0.36 + 0.58 * pow(stageDir, 2.2));
+
+        // Subtle sweeping stadium searchlight beams in high atmospheric clouds
+        float az = atan(d.x, -d.z);
+        float beam1 = pow(max(0.0, cos((az + 0.42 - sin(uTime * 0.35) * 0.22) * 3.0)), 48.0);
+        float beam2 = pow(max(0.0, cos((az - 0.48 + cos(uTime * 0.29) * 0.24) * 3.0)), 48.0);
+        float beamElev = smoothstep(0.08, 0.38, y) * (1.0 - smoothstep(0.55, 0.92, y));
+        col += uGlow * beam1 * beamElev * (0.36 + 0.22 * uBeatPulse);
+        col += uSun * beam2 * beamElev * (0.34 + 0.20 * uBeatPulse);
+
+        col = clamp(max(col, vec3(0.0)), vec3(0.0), vec3(6.0));
+        gl_FragColor = vec4(col, 1.0);
+      }
+    `
+  })
+);
+kronosSkyDome.userData.skipWireframe = true;
+kronosSkyDome.frustumCulled = false;
+kronosCinemaGroup.add(kronosSkyDome);
+
+// Reusable brushed steel & dark brutalist materials
+const megaMetalSet = getKronosPBRSet('metal', 2, 6, true);
+const megaSteelMat = new THREE.MeshStandardMaterial({
+  color: 0x3b4456,
+  map: megaMetalSet.map,
+  normalMap: megaMetalSet.normalMap,
+  normalScale: new THREE.Vector2(0.55, 0.55),
+  roughnessMap: megaMetalSet.roughnessMap,
+  roughness: 0.42,
+  metalness: 0.86,
+  envMapIntensity: 1.55
+});
+const megaDarkSteelMat = new THREE.MeshStandardMaterial({
+  color: 0x1a202e,
+  normalMap: megaMetalSet.normalMap,
+  normalScale: new THREE.Vector2(0.48, 0.48),
+  roughness: 0.52,
+  metalness: 0.78,
+  envMapIntensity: 1.25
+});
+const pylonCyanStripMat = new THREE.MeshStandardMaterial({
+  color: 0x70f4ff,
+  emissive: 0x1ee6ff,
+  emissiveIntensity: 2.2,
+  roughness: 0.15
+});
+const pylonGoldStripMat = new THREE.MeshStandardMaterial({
+  color: 0xffdf7a,
+  emissive: 0xffb830,
+  emissiveIntensity: 2.1,
+  roughness: 0.15
+});
+const pylonBeaconMat = new THREE.MeshStandardMaterial({
+  color: 0xff5a6e,
+  emissive: 0xff2848,
+  emissiveIntensity: 2.8,
+  roughness: 0.2
+});
+
+// Helper: Build a Wandering-Earth-2-scale riveted steel truss mega-pylon + cantilevered floodlight gantry!
+function buildMegaTrussPylon(height = 28, armLen = 9.5, useGoldStrip = false) {
+  const g = new THREE.Group();
+  const baseW = 2.6;
+  // Heavy beveled concrete/steel footing
+  const foot = new THREE.Mesh(new THREE.BoxGeometry(baseW * 1.25, 3.2, baseW * 1.25), megaDarkSteelMat);
+  foot.position.y = 1.6;
+  g.add(foot);
+
+  // 4 Vertical main steel truss chords
+  const legGeo = new THREE.BoxGeometry(0.28, height, 0.28);
+  const legOff = baseW * 0.42;
+  [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sz]) => {
+    const leg = new THREE.Mesh(legGeo, megaSteelMat);
+    leg.position.set(sx * legOff, height * 0.5, sz * legOff);
+    g.add(leg);
+  });
+
+  // Cross-bracing bays & glowing vertical architectural neon conduit
+  const bays = Math.max(5, Math.floor(height / 3.4));
+  const bayH = (height - 3.2) / bays;
+  const horizGeo = new THREE.BoxGeometry(baseW * 0.88, 0.18, 0.18);
+  const diagLen = Math.hypot(baseW * 0.85, bayH);
+  const diagGeo = new THREE.BoxGeometry(0.14, diagLen, 0.14);
+  const diagAngle = Math.atan2(baseW * 0.85, bayH);
+
+  for (let b = 0; b < bays; b++) {
+    const yMid = 3.2 + (b + 0.5) * bayH;
+    const yTop = 3.2 + (b + 1) * bayH;
+    [-legOff, legOff].forEach((zOff) => {
+      const hBar = new THREE.Mesh(horizGeo, megaSteelMat);
+      hBar.position.set(0, yTop, zOff);
+      g.add(hBar);
+      const dBar = new THREE.Mesh(diagGeo, megaDarkSteelMat);
+      dBar.position.set(0, yMid, zOff);
+      dBar.rotation.z = (b % 2 === 0 ? 1 : -1) * diagAngle;
+      g.add(dBar);
+    });
+    [-legOff, legOff].forEach((xOff) => {
+      const hSide = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.18, baseW * 0.88), megaSteelMat);
+      hSide.position.set(xOff, yTop, 0);
+      g.add(hSide);
+    });
+  }
+
+  // Luminous vertical neon rail facing the arena (+Z local)
+  const strip = new THREE.Mesh(
+    new THREE.BoxGeometry(0.18, height * 0.68, 0.12),
+    useGoldStrip ? pylonGoldStripMat : pylonCyanStripMat
+  );
+  strip.position.set(0, height * 0.52, legOff + 0.14);
+  g.add(strip);
+
+  // Cantilevered upper stadium floodlight gantry arm angling inward (+Z)
+  const armGroup = new THREE.Group();
+  armGroup.position.set(0, height - 2.6, legOff);
+  armGroup.rotation.x = 0.24;
+  const armBeam = new THREE.Mesh(new THREE.BoxGeometry(1.55, 0.95, armLen), megaSteelMat);
+  armBeam.position.z = armLen * 0.5;
+  const armBrace = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.24, armLen * 0.95), megaDarkSteelMat);
+  armBrace.position.set(0, -1.65, armLen * 0.42);
+  armBrace.rotation.x = -0.34;
+  const floodBar = new THREE.Mesh(
+    new THREE.BoxGeometry(2.6, 0.42, 0.65),
+    useGoldStrip ? pylonGoldStripMat : pylonCyanStripMat
+  );
+  floodBar.position.set(0, -0.35, armLen - 0.5);
+  armGroup.add(armBeam, armBrace, floodBar);
+  g.add(armGroup);
+
+  // Aviation crown beacon
+  const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.32, 10, 8), pylonBeaconMat);
+  beacon.position.set(0, height + 0.45, 0);
+  g.add(beacon);
+
+  return g;
+}
+
+// 6 Monumental Stadium Truss Mega-Pylons surrounding the courtyard & framing the Boombox Stage
+const megaPylonSpecs = [
+  { pos: [-13.5, 0, -16.5], h: 31, arm: 9.5, gold: false },
+  { pos: [  0.8, 0, -21.5], h: 35, arm: 10.5, gold: true },
+  { pos: [ 15.2, 0, -15.5], h: 30, arm: 9.5, gold: false },
+  { pos: [ 19.8, 0,   2.5], h: 27, arm: 8.5, gold: true },
+  { pos: [-18.5, 0,   4.5], h: 28, arm: 8.5, gold: false },
+  { pos: [  2.5, 0,  22.5], h: 26, arm: 8.0, gold: true }
+];
+const megaSpotCones = [];
+
+// Sleek, crisp Fresnel volumetric stadium spotlight shafts (ZERO milky washout across fighters!)
+const megaVolBeamGeo = new THREE.CylinderGeometry(0.16, 2.15, 28.0, 18, 1, true);
+megaVolBeamGeo.translate(0, -14.0, 0);
+
+function createMegaSpotMaterial(hex, phase) {
+  return new THREE.ShaderMaterial({
+    uniforms: {
+      uTime: { value: 0 },
+      uBeat: { value: 0 },
+      uColor: { value: new THREE.Color(hex) },
+      uPhase: { value: phase },
+      uOpacity: { value: 0.085 }
+    },
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    side: THREE.FrontSide,
+    vertexShader: /* glsl */ `
+      varying vec2 vUv;
+      varying vec3 vNormalV;
+      varying vec3 vViewPos;
+      varying vec3 vWorldPos;
+      void main() {
+        vUv = uv;
+        vec4 wp = modelMatrix * vec4(position, 1.0);
+        vWorldPos = wp.xyz;
+        vec4 mv = viewMatrix * wp;
+        vNormalV = normalize(normalMatrix * normal);
+        vViewPos = -mv.xyz;
+        gl_Position = projectionMatrix * mv;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      precision highp float;
+      uniform float uTime;
+      uniform float uBeat;
+      uniform vec3 uColor;
+      uniform float uPhase;
+      uniform float uOpacity;
+      varying vec2 vUv;
+      varying vec3 vNormalV;
+      varying vec3 vViewPos;
+      varying vec3 vWorldPos;
+      void main() {
+        float axial = clamp(vUv.y, 0.0, 1.0);
+        float topSoft = smoothstep(1.0, 0.85, axial);
+        float botFade = smoothstep(0.0, 0.48, axial);
+        float ndv = abs(dot(normalize(vNormalV), normalize(vViewPos)));
+        float softEdge = pow(smoothstep(0.06, 0.94, ndv), 3.0);
+        float shimmer = 0.85 + 0.15 * sin(vUv.x * 12.566 + uTime * 1.2 + uPhase);
+        float groundMask = smoothstep(2.4, 7.5, vWorldPos.y);
+        vec3 col = clamp(uColor * (0.92 + 0.35 * ndv), vec3(0.0), vec3(3.2));
+        float a = clamp(softEdge * topSoft * botFade * shimmer * groundMask * uOpacity * (0.85 + 0.38 * uBeat), 0.0, 0.14);
+        gl_FragColor = vec4(col, a);
+      }
+    `
+  });
+}
+
+const megaPylonHolders = [];
+megaPylonSpecs.forEach((sp, idx) => {
+  const holder = new THREE.Group();
+  holder.position.set(sp.pos[0], 0, sp.pos[2]);
+  holder.lookAt(0, 0, 1.0);
+  const proceduralPylon = buildMegaTrussPylon(sp.h, sp.arm, sp.gold);
+  holder.add(proceduralPylon);
+  kronosCinemaGroup.add(holder);
+  megaPylonHolders.push({ holder, proceduralPylon, spec: sp });
+
+  // Attach dramatic volumetric stadium spotlight cone descending from gantry tip into the arena haze
+  const spotPivot = new THREE.Group();
+  const dirToCenter = new THREE.Vector3(-sp.pos[0], 0, 1.0 - sp.pos[2]).normalize();
+  spotPivot.position.set(
+    sp.pos[0] + dirToCenter.x * (sp.arm * 0.85),
+    sp.h - 4.4,
+    sp.pos[2] + dirToCenter.z * (sp.arm * 0.85)
+  );
+  const coneMat = createMegaSpotMaterial(sp.gold ? 0xffcf58 : 0x28e5ff, idx * 1.15);
+  const coneMesh = new THREE.Mesh(megaVolBeamGeo, coneMat);
+  coneMesh.userData.skipWireframe = true;
+  spotPivot.add(coneMesh);
+  kronosCinemaGroup.add(spotPivot);
+
+  const baseTarget = new THREE.Vector3(
+    (idx % 2 === 0 ? -4.8 : 4.8),
+    4.2,
+    (idx < 3 ? -4.5 : -1.5)
+  );
+  megaSpotCones.push({ pivot: spotPivot, mat: coneMat, baseTarget, phase: idx * 1.25, gold: sp.gold });
+});
+
+// Upgrade all 6 perimeter mega-pylons with Blender 4.5 sculpted `./assets/craft-v3/kronos_mega_pylon.glb`!
+loadGLBAsset('./assets/craft-v3/kronos_mega_pylon.glb').then(({ scene: pylonGlb }) => {
+  if (!pylonGlb) return;
+  megaPylonHolders.forEach(({ holder, proceduralPylon, spec }) => {
+    const inst = pylonGlb.clone(true);
+    const scaleY = spec.h / 22.2;
+    inst.scale.set(scaleY * 0.96, scaleY, scaleY * 0.96);
+    // GLB forward is -Z; rotate Y by PI so cantilevered gantry arm angles inward toward the arena (+Z of lookAt)
+    inst.rotation.y = Math.PI;
+    inst.traverse((n) => {
+      if (n.isMesh && n.material) {
+        const mats = Array.isArray(n.material) ? n.material : [n.material];
+        mats.forEach((m) => {
+          if (m && 'envMapIntensity' in m) m.envMapIntensity = 1.65;
+        });
+      }
+    });
+    holder.add(inst);
+    proceduralPylon.visible = false;
+  });
+  if (postProcessing && postProcessing.tagSceneLayers) {
+    postProcessing.tagSceneLayers(scene);
+  }
+}).catch(() => {});
+
+// Elevated Overhead Industrial Bridge Trusses linking the northern stadium pylons behind the Boombox Stage
+{
+  const bridgeSpecs = [
+    { from: [-13.5, 19.5, -16.5], to: [0.8, 22.0, -21.5] },
+    { from: [0.8, 22.0, -21.5], to: [15.2, 19.5, -15.5] },
+    { from: [15.2, 18.0, -15.5], to: [19.8, 17.5, 2.5] },
+    { from: [-13.5, 18.0, -16.5], to: [-18.5, 17.5, 4.5] }
+  ];
+  bridgeSpecs.forEach(({ from, to }, idx) => {
+    const a = new THREE.Vector3(...from);
+    const b = new THREE.Vector3(...to);
+    const len = a.distanceTo(b);
+    const mid = a.clone().add(b).multiplyScalar(0.5);
+    const span = new THREE.Group();
+    span.position.copy(mid);
+    span.lookAt(b);
+    const topChord = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.42, len), megaSteelMat);
+    topChord.position.y = 0.65;
+    const botChord = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.36, len), megaDarkSteelMat);
+    botChord.position.y = -0.65;
+    const neonRail = new THREE.Mesh(
+      new THREE.BoxGeometry(0.14, 0.14, len * 0.88),
+      idx % 2 === 0 ? pylonCyanStripMat : pylonGoldStripMat
+    );
+    neonRail.position.set(0, -0.82, 0);
+    span.add(topChord, botChord, neonRail);
+    kronosCinemaGroup.add(span);
+  });
+}
+
+// 4. Towering Glowing Cyberpunk Skyline Megablocks (34 skyscrapers encircling horizon 360°)
+const skylineShaderUniforms = {
+  uTime: { value: 0 },
+  uBeat: { value: 0 },
+  uFogColor: { value: new THREE.Color(0x0d142b) },
+  uFogDensity: { value: 0.0082 },
+  uGlowA: { value: new THREE.Color(0x24e5ff) },
+  uGlowB: { value: new THREE.Color(0xffc952) },
+  uGlowC: { value: new THREE.Color(0xff2a85) }
+};
+
+const skylineFacadeMat = new THREE.ShaderMaterial({
+  uniforms: skylineShaderUniforms,
+  vertexShader: /* glsl */ `
+    varying vec3 vWorldPos;
+    varying vec3 vWorldNormal;
+    varying vec2 vUv;
+    varying float vViewDist;
+    void main() {
+      vUv = uv;
+      vec4 wp = modelMatrix * vec4(position, 1.0);
+      vWorldPos = wp.xyz;
+      vWorldNormal = normalize(mat3(modelMatrix) * normal);
+      vec4 mv = viewMatrix * wp;
+      vViewDist = length(mv.xyz);
+      gl_Position = projectionMatrix * mv;
+    }
+  `,
+  fragmentShader: /* glsl */ `
+    precision highp float;
+    uniform float uTime;
+    uniform float uBeat;
+    uniform vec3 uFogColor;
+    uniform float uFogDensity;
+    uniform vec3 uGlowA;
+    uniform vec3 uGlowB;
+    uniform vec3 uGlowC;
+    varying vec3 vWorldPos;
+    varying vec3 vWorldNormal;
+    varying vec2 vUv;
+    varying float vViewDist;
+
+    float bHash(vec2 p) {
+      return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+    }
+
+    void main() {
+      vec3 N = normalize(vWorldNormal);
+      vec3 V = normalize(cameraPosition - vWorldPos);
+      float isRoof = step(0.75, abs(N.y));
+      // Deep brutalist architectural concrete & dark steel silhouette with subtle grazing rim against backlit clouds
+      float heightGrad = clamp(vWorldPos.y / 64.0, 0.0, 1.0);
+      float edgeFresnel = pow(1.0 - clamp(abs(dot(N, V)), 0.0, 1.0), 3.0);
+      vec3 base = mix(vec3(0.016, 0.020, 0.038), vec3(0.036, 0.046, 0.076), heightGrad);
+      base += mix(uGlowA, uFogColor * 1.6, 0.65) * edgeFresnel * 0.14;
+
+      // Fine architectural curtain-wall glazing with real structural mullions, floor spandrel slabs & corner concrete pilasters!
+      float faceCoord = abs(N.x) > 0.5 ? vWorldPos.z : vWorldPos.x;
+      float cornerPilaster = smoothstep(0.0, 0.09, vUv.x) * smoothstep(1.0, 0.91, vUv.x);
+      vec2 grid = vec2(faceCoord * 1.38, vWorldPos.y * 0.78);
+      vec2 cell = floor(grid);
+      vec2 f = fract(grid);
+
+      // Horizontal structural floor spandrel + recessed fine window bay + thin vertical mullion bar
+      float spandrel = step(0.26, f.y) * step(f.y, 0.80);
+      float mullion = step(0.12, f.x) * step(f.x, 0.88) * (1.0 - step(0.47, f.x) * step(f.x, 0.53));
+      float winGlass = spandrel * mullion * cornerPilaster * (1.0 - isRoof);
+
+      // Subtle cool reflective sky sheen on unlit glass bays so tower architecture reads solid & unmistakable
+      base += vec3(0.032, 0.052, 0.095) * winGlass * (0.35 + 0.65 * heightGrad);
+
+      // Floor-level & office-room occupancy (realistic 30% occupancy with blind-height variance, warm 2700K & cool 5500K!)
+      float towerId = floor(vWorldPos.x * 0.07) * 19.0 + floor(vWorldPos.z * 0.07) * 37.0;
+      float floorHash = bHash(vec2(towerId, cell.y));
+      float roomHash = bHash(cell + vec2(towerId * 0.17, floorHash * 11.0));
+      float blindCut = step(0.26 + roomHash * 0.24, f.y);
+      float lit = step(0.66, roomHash) * step(0.28, floorHash) * blindCut * step(5.0, vWorldPos.y);
+
+      vec3 warm2700K = vec3(1.0, 0.78, 0.48);
+      vec3 cool5500K = vec3(0.76, 0.90, 1.0);
+      vec3 winTint = roomHash > 0.93 ? uGlowA : (roomHash > 0.84 ? cool5500K : mix(warm2700K, uGlowC, step(0.95, floorHash)));
+      float winFadeV = 0.72 + 0.28 * smoothstep(0.26, 0.78, f.y);
+      vec3 col = base + winTint * winGlass * lit * winFadeV * 0.92;
+
+      // Crisp horizontal mechanical floor ledge & luminous neon crown accent near top of each skyscraper
+      float mechBand = smoothstep(0.46, 0.49, fract(vUv.y * 3.0)) * (1.0 - smoothstep(0.51, 0.54, fract(vUv.y * 3.0))) * (1.0 - isRoof);
+      col *= (1.0 - mechBand * 0.45);
+      float crownBand = smoothstep(0.94, 0.965, vUv.y) * (1.0 - smoothstep(0.975, 0.992, vUv.y)) * (1.0 - isRoof);
+      vec3 crownCol = bHash(vec2(towerId, 7.1)) > 0.5 ? uGlowA : uGlowB;
+      col += crownCol * crownBand * (1.15 + 0.30 * uBeat);
+
+      // Smooth exponential aerial-perspective fog blending distant towers naturally into glowing cloud horizon
+      float fogF = 1.0 - exp(-pow(vViewDist * uFogDensity * 0.98, 1.55));
+      col = mix(col, uFogColor * 1.15, clamp(fogF, 0.0, 0.88));
+      col = clamp(max(col, vec3(0.0)), vec3(0.0), vec3(10.0));
+      gl_FragColor = vec4(col, 1.0);
+    }
+  `
+});
+
+{
+  let seed = 92051;
+  const rand = () => {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+  const towerCount = 34;
+  for (let i = 0; i < towerCount; i++) {
+    const ang = (i / towerCount) * Math.PI * 2 + (rand() - 0.5) * 0.10;
+    const dist = 36 + rand() * 58;
+    const w = 6.5 + rand() * 11.5;
+    const d = 6.5 + rand() * 11.5;
+    // Extra dramatic tall heroic arcologies behind the Boombox Stage (-Z)
+    const northHeroBoost = Math.max(0, -Math.cos(ang)) * 22.0;
+    const h = 24 + rand() * 38 + northHeroBoost;
+
+    const tower = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), skylineFacadeMat);
+    tower.position.set(Math.sin(ang) * dist, h * 0.5 - 1.0, Math.cos(ang) * dist);
+    tower.rotation.y = (rand() - 0.5) * 0.35;
+    kronosCinemaGroup.add(tower);
+
+    // Vertical neon cyber-kanban accent blade on northern hero megatowers
+    if (northHeroBoost > 8.0 && i % 2 === 0) {
+      const signH = h * 0.36;
+      const signBlade = new THREE.Mesh(
+        new THREE.BoxGeometry(0.45, signH, 1.45),
+        i % 4 === 0 ? pylonCyanStripMat : pylonGoldStripMat
+      );
+      signBlade.position.set(
+        tower.position.x + Math.cos(tower.rotation.y) * (w * 0.52),
+        h * 0.56,
+        tower.position.z - Math.sin(tower.rotation.y) * (w * 0.52)
+      );
+      signBlade.rotation.y = tower.rotation.y;
+      kronosCinemaGroup.add(signBlade);
+    }
+
+    // Stepped cyberpunk crown / rooftop mechanical penthouse & antenna spire on hero monoliths
+    if (i % 3 === 0) {
+      const cap = new THREE.Mesh(new THREE.BoxGeometry(w * 0.58, h * 0.18, d * 0.58), skylineFacadeMat);
+      cap.position.set(tower.position.x, h + h * 0.08 - 1.0, tower.position.z);
+      cap.rotation.y = tower.rotation.y;
+      kronosCinemaGroup.add(cap);
+
+      const hvac = new THREE.Mesh(new THREE.BoxGeometry(w * 0.28, 2.4, d * 0.28), megaDarkSteelMat);
+      hvac.position.set(tower.position.x + w * 0.12, h + h * 0.17 + 0.2, tower.position.z);
+      kronosCinemaGroup.add(hvac);
+
+      const spire = new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.24, 9.5, 6), megaSteelMat);
+      spire.position.set(tower.position.x, h + h * 0.17 + 3.6, tower.position.z);
+      kronosCinemaGroup.add(spire);
+
+      const tipBeacon = new THREE.Mesh(new THREE.SphereGeometry(0.38, 8, 6), pylonBeaconMat);
+      tipBeacon.position.set(tower.position.x, h + h * 0.17 + 8.5, tower.position.z);
+      kronosCinemaGroup.add(tipBeacon);
+    }
+  }
+}
+
+// 5. Floating Atmospheric Bokeh Motes & Neon Rain Streaks (skipWireframe = true)
+const kronosRainData = (() => {
+  const count = IS_LOW_TIER ? 140 : 320;
+  const pos = new Float32Array(count * 3);
+  const vel = new Float32Array(count);
+  for (let i = 0; i < count; i++) {
+    pos[i * 3] = (Math.random() - 0.5) * 34;
+    pos[i * 3 + 1] = 0.6 + Math.random() * 18;
+    pos[i * 3 + 2] = (Math.random() - 0.5) * 34;
+    vel[i] = 1.6 + Math.random() * 4.5;
+  }
+  const geo = new THREE.BufferGeometry();
+  const attr = new THREE.BufferAttribute(pos, 3);
+  geo.setAttribute('position', attr);
+
+  // Soft circular luminous bokeh particle texture
+  const c = document.createElement('canvas');
+  c.width = 48;
+  c.height = 48;
+  const ctx = c.getContext('2d');
+  const grad = ctx.createRadialGradient(24, 24, 2, 24, 24, 22);
+  grad.addColorStop(0.0, 'rgba(255, 252, 240, 1.0)');
+  grad.addColorStop(0.35, 'rgba(140, 232, 255, 0.65)');
+  grad.addColorStop(0.75, 'rgba(255, 208, 120, 0.22)');
+  grad.addColorStop(1.0, 'rgba(0, 0, 0, 0.0)');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, 48, 48);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+
+  const mat = new THREE.PointsMaterial({
+    color: 0xb8f0ff,
+    map: tex,
+    size: 0.14,
+    transparent: true,
+    opacity: 0.36,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    sizeAttenuation: true
+  });
+  const pts = new THREE.Points(geo, mat);
+  pts.userData.skipWireframe = true;
+  kronosCinemaGroup.add(pts);
+  return { pts, pos, vel, attr, mat, count };
+})();
+
+// 6. Live Architectural Wireframe Sweep (`Shift+W` / mobile `WIRE` button)
+const kronosWireSweep = createWireframeSweep(renderer, scene, camera, {
+  accentHex: 0x24e5ff,
+  secondaryHex: 0xffe042,
+  backdropHex: 0x060a14,
+  maxDist: 145.0
+});
+
+// 7. Cinema Auto-Tour Director Cam (4 Curated Stops strictly INSIDE perimeter barricades — zero fence clipping!)
+const KRONOS_TOUR_STOPS = [
+  // 0: Low-Angle Arena Wide Sweep (inside courtyard ring: unobstructed wet-mirror floor, fighters, Boombox Stage & skyline!)
+  {
+    name: 'Low-Angle Arena Wide',
+    pos: new THREE.Vector3(-4.5, 2.75, 5.45),
+    lookAt: new THREE.Vector3(0.35, 2.35, -3.2),
+    fov: 52,
+    dof: false,
+    aperture: 5.6,
+    focalMm: 34,
+    orbitAmpX: 1.05,
+    orbitAmpY: 0.22,
+    orbitSpeed: 0.24
+  },
+  // 1: Macro DJ Kronos Booth Close-Up (heroic wider framing showcasing 4x12 Marshall cabs, bolted Kevlar woofer, VU meters, dark anodized DJ console & active DJ Kronos!)
+  {
+    name: 'Macro DJ Kronos Booth',
+    pos: new THREE.Vector3(-0.42, 3.10, 0.56),
+    lookAt: new THREE.Vector3(0.08, 2.50, -4.85),
+    fov: 46,
+    dof: true,
+    focusOnDj: true,
+    aperture: 4.0,
+    focalMm: 44,
+    orbitAmpX: 0.34,
+    orbitAmpY: 0.08,
+    orbitSpeed: 0.30
+  },
+  // 2: Fighter Cypher Low-Angle Close-Up (shallow f/2.8 Bokeh DoF!)
+  {
+    name: 'Fighter Cypher Close-Up',
+    pos: new THREE.Vector3(-2.35, 1.38, 4.05),
+    lookAt: new THREE.Vector3(-0.10, 1.12, 1.25),
+    fov: 40,
+    dof: true,
+    aperture: 2.8,
+    focalMm: 58,
+    orbitAmpX: 0.75,
+    orbitAmpY: 0.14,
+    orbitSpeed: 0.32
+  },
+  // 3: Monumental Brutalist Neon Skyline Wide (elevated above perimeter fence — full truss pylons + cyberpunk skyline!)
+  {
+    name: 'Brutalist Neon Skyline',
+    pos: new THREE.Vector3(-5.6, 4.15, 6.2),
+    lookAt: new THREE.Vector3(0.6, 6.8, -9.0),
+    fov: 56,
+    dof: false,
+    aperture: 6.4,
+    focalMm: 30,
+    orbitAmpX: 1.2,
+    orbitAmpY: 0.30,
+    orbitSpeed: 0.22
+  }
+];
+
+const kronosCinemaState = {
+  autoTour: true,
+  tourStopIdx: 0,
+  tourTimer: 0,
+  uiHidden: false,
+  rainIntensity: 0.22,
+  tourCamInitialized: false,
+  tourCurPos: KRONOS_TOUR_STOPS[0].pos.clone(),
+  tourCurLook: KRONOS_TOUR_STOPS[0].lookAt.clone(),
+  tourCurFov: KRONOS_TOUR_STOPS[0].fov
+};
+
+function applyKronosAtmosphere(idxOrKey) {
+  let nextIdx = kronosAtmoIndex;
+  if (typeof idxOrKey === 'number') {
+    nextIdx = ((Math.round(idxOrKey) % KRONOS_ATMOSPHERES.length) + KRONOS_ATMOSPHERES.length) % KRONOS_ATMOSPHERES.length;
+  } else if (typeof idxOrKey === 'string') {
+    const found = KRONOS_ATMOSPHERES.findIndex((a) => a.key === idxOrKey || a.label.toLowerCase() === idxOrKey.toLowerCase());
+    if (found >= 0) nextIdx = found;
+  }
+  kronosAtmoIndex = nextIdx;
+  const cfg = KRONOS_ATMOSPHERES[kronosAtmoIndex];
+
+  scene.background.setHex(cfg.bgHex);
+  scene.fog.color.setHex(cfg.fogHex);
+  scene.fog.density = cfg.fogDensity;
+
+  skyDomeUniforms.uZenith.value.setHex(cfg.skyZenith);
+  skyDomeUniforms.uMid.value.setHex(cfg.skyMid);
+  skyDomeUniforms.uHorizon.value.setHex(cfg.skyHorizon);
+  skyDomeUniforms.uGlow.value.setHex(cfg.skyGlow);
+  skyDomeUniforms.uSun.value.setHex(cfg.skySun);
+
+  skylineShaderUniforms.uFogColor.value.setHex(cfg.fogHex);
+  skylineShaderUniforms.uFogDensity.value = cfg.fogDensity;
+  skylineShaderUniforms.uGlowA.value.setHex(cfg.skyGlow);
+  skylineShaderUniforms.uGlowB.value.setHex(cfg.skySun);
+
+  wetMirrorUniforms.uSkyHorizon.value.setHex(cfg.skyHorizon);
+  wetMirrorUniforms.uSkyZenith.value.setHex(cfg.skyZenith);
+  wetMirrorUniforms.uWetBoost.value = cfg.wetBoost;
+
+  keyLight.color.setHex(cfg.keyHex);
+  keyLight.intensity = cfg.keyInt;
+  hemiLight.color.setHex(cfg.hemiSky);
+  hemiLight.groundColor.setHex(cfg.hemiGnd);
+  characterRimLight.color.setHex(cfg.rimCyan);
+  characterGoldRimLight.color.setHex(cfg.rimGold);
+
+  kronosCinemaState.rainIntensity = cfg.rainIntensity;
+  kronosRainData.mat.opacity = 0.24 + cfg.rainIntensity * 0.34;
+  kronosRainData.mat.size = cfg.rainIntensity > 0.6 ? 0.18 : 0.13;
+
+  rebuildKronosEnvironment(cfg);
+  kronosWireSweep.setPalette(cfg.wireAccent, cfg.wireSecondary, 0x060a14);
+
+  if (postProcessing && postProcessing.setAtmosphereGrade) {
+    postProcessing.setAtmosphereGrade({
+      exposureEV: cfg.exposureEV,
+      bloomStrength: cfg.bloomStrength,
+      warmth: cfg.warmth,
+      saturation: cfg.saturation
+    });
+  }
+
+  const dockAtmoBtn = document.getElementById('btn-kronos-atmo');
+  if (dockAtmoBtn) dockAtmoBtn.textContent = cfg.label;
+  const hudAtmoBtn = document.getElementById('btn-hud-atmo');
+  if (hudAtmoBtn) hudAtmoBtn.textContent = cfg.shortLabel;
+  return cfg;
+}
+
+function setKronosTourStop(idx, snap = false) {
+  kronosCinemaState.tourStopIdx = ((Math.round(Number(idx) || 0) % KRONOS_TOUR_STOPS.length) + KRONOS_TOUR_STOPS.length) % KRONOS_TOUR_STOPS.length;
+  kronosCinemaState.tourTimer = 0;
+  kronosCinemaState.autoTour = true;
+  if (snap) kronosCinemaState.tourCamInitialized = false;
+  syncKronosTourUi();
+  return KRONOS_TOUR_STOPS[kronosCinemaState.tourStopIdx];
+}
+
+function toggleKronosAutoTour(forceVal = null) {
+  kronosCinemaState.autoTour = typeof forceVal === 'boolean' ? forceVal : !kronosCinemaState.autoTour;
+  if (!kronosCinemaState.autoTour && postProcessing && postProcessing.setDof) {
+    postProcessing.setDof({ enabled: false });
+  }
+  syncKronosTourUi();
+  return kronosCinemaState.autoTour;
+}
+
+function syncKronosTourUi() {
+  const b1 = document.getElementById('btn-kronos-tour');
+  if (b1 && b1.dataset) b1.dataset.active = String(kronosCinemaState.autoTour);
+  const b2 = document.getElementById('btn-hud-tour');
+  if (b2) b2.classList.toggle('active', kronosCinemaState.autoTour);
+}
+
+function toggleKronosHideUi(forceVal = null) {
+  kronosCinemaState.uiHidden = typeof forceVal === 'boolean' ? forceVal : !kronosCinemaState.uiHidden;
+  document.body.classList.toggle('ui-hidden', kronosCinemaState.uiHidden);
+  return kronosCinemaState.uiHidden;
+}
+
+applyKronosAtmosphere(0);
 whenKronosV2AssetsReady().then(() => {
   scene.userData.kronosV2Ready = true;
   if (postProcessing && postProcessing.tagSceneLayers) {
@@ -1389,24 +3327,124 @@ function getSkinnedBodyGradientMap() {
   return _skinnedBodyGradientMap;
 }
 const _skinnedBodyMissing = new Set();
-async function attachSkinnedBody(rig, type) {
+const _bruiserVariantTexCache = new Map();
+function getRecoloredBruiserTexture(baseMap, variantKey) {
+  if (!baseMap || !baseMap.image) return baseMap;
+  if (_bruiserVariantTexCache.has(variantKey)) return _bruiserVariantTexCache.get(variantKey);
+  try {
+    const img = baseMap.image;
+    const w = img.width || 512;
+    const h = img.height || 512;
+    const c = document.createElement('canvas');
+    c.width = w; c.height = h;
+    const ctx = c.getContext('2d');
+    ctx.drawImage(img, 0, 0, w, h);
+    const id = ctx.getImageData(0, 0, w, h);
+    const d = id.data;
+    for (let i = 0; i < d.length; i += 4) {
+      const r = d[i], g = d[i + 1], b = d[i + 2];
+      // Deepen Rival #1's natural skin tone subtly toward warm bronze so Rival #0 & Rival #1 look distinctly different!
+      const isWarmSkin = r > 118 && g > 72 && b > 48 && r > g && g >= b - 8 && (r - g) < 78 && (r / Math.max(1, g)) < 1.56;
+      if (isWarmSkin) {
+        d[i] = Math.round(r * 0.84);
+        d[i + 1] = Math.round(g * 0.78);
+        d[i + 2] = Math.round(b * 0.74);
+        continue;
+      }
+      // 1. Shift deep crimson shirt/vest fabric (high R, low G & B) -> vivid street gold/amber jersey!
+      if (r > 96 && g < 88 && b < 88 && r > g * 1.48 && r > b * 1.48) {
+        d[i] = Math.min(255, Math.round(r * 1.05 + 22));
+        d[i + 1] = Math.min(255, Math.round(r * 0.78 + 16));
+        d[i + 2] = Math.min(255, Math.round(b * 0.55 + 10));
+      } else if (r < 92 && g < 92 && b < 102 && (r + g + b) > 28) {
+        // 2. Shift dark black/charcoal leather jacket & cargos -> rich weathered tactical olive-slate bomber!
+        d[i] = Math.min(255, Math.round(r * 0.86 + 10));
+        d[i + 1] = Math.min(255, Math.round(g * 1.16 + 18));
+        d[i + 2] = Math.min(255, Math.round(b * 0.88 + 8));
+      }
+    }
+    ctx.putImageData(id, 0, 0);
+    const tex = new THREE.CanvasTexture(c);
+    tex.flipY = baseMap.flipY;
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.needsUpdate = true;
+    _bruiserVariantTexCache.set(variantKey, tex);
+    return tex;
+  } catch (_) {
+    return baseMap;
+  }
+}
+
+async function attachSkinnedBody(rig, type, variantIdx = 0) {
   if (!SKINNED_BODIES || !SKINNED_BODY_TYPES.has(type) || _skinnedBodyMissing.has(type)) return null;
   try {
     const { scene: bodyScene } = await loadGLBAsset(`./assets/models/${type}-skinned.glb?v=20261019g`);
     // Hi-Fi Rush read: the projected art already carries its own shading, so the generated bodies
     // get a flat two-band ramp (lit / 46 % shadow) + crisp rim edge + gentle self-light so fighters pop cleanly.
     applyKronosToonSkinning(bodyScene, { castShadow: true, receiveShadow: true, gradientMap: getSkinnedBodyGradientMap(), rimIntensity: 0.52, creviceAO: 0.0 });
+    const isCobaltBruiser = type === 'bruiser' && (variantIdx % 2 === 1);
     bodyScene.traverse((n) => {
       if (!n.isMesh && !n.isSkinnedMesh) return;
       const mats = Array.isArray(n.material) ? n.material : [n.material];
-      for (const m of mats) {
-        if (!m || !m.isMeshToonMaterial) continue;
+      const nextMats = mats.map((orig) => {
+        if (!orig || !orig.isMeshToonMaterial) return orig;
+        const m = isCobaltBruiser ? orig.clone() : orig;
+        if (isCobaltBruiser && m.map) {
+          m.map = getRecoloredBruiserTexture(m.map, 'cobalt_vanguard');
+        }
         if (m.map) { m.emissiveMap = m.map; m.emissive.setScalar(SKINNED_BODY_SELF_LIGHT); }
         m.needsUpdate = true;
-      }
+        return m;
+      });
+      n.material = Array.isArray(n.material) ? nextMats : nextMats[0];
     });
     const report = bindSkinnedBodyToRig(rig, bodyScene);
     rig.skinnedBodyReport = report;
+    // Differentiate Rival #1's head/face silhouette cleanly using EXACT measured bruiser-skinned.glb vertex bounds
+    // (head bone [0, 1.926, -0.016], crown y_local=+0.114, face front z_local=+0.193, eyes y_local=-0.005)
+    // Tailored flush olive knit watch-cap beanie + dual-lens street sunglasses + matte neck gaiter (ZERO boxy blocks or floating armor!)
+    if (type === 'bruiser' && isCobaltBruiser && rig.headGroup && !rig.headGroup.getObjectByName('RivalTacticalHeadgear')) {
+      const hg = new THREE.Group();
+      hg.name = 'RivalTacticalHeadgear';
+      const beanieMat = new THREE.MeshStandardMaterial({ color: 0x1b2920, roughness: 0.88, metalness: 0.04 });
+      const trimGoldMat = new THREE.MeshStandardMaterial({ color: 0xc89228, roughness: 0.50, metalness: 0.35 });
+      const shadeMat = new THREE.MeshStandardMaterial({ color: 0x090d16, roughness: 0.14, metalness: 0.88, envMapIntensity: 1.7 });
+      const frameMat = new THREE.MeshStandardMaterial({ color: 0x1a1e28, roughness: 0.42, metalness: 0.65 });
+      const gaiterMat = new THREE.MeshStandardMaterial({ color: 0x16201a, roughness: 0.90, metalness: 0.02 });
+      // Flush fitted knit watch-cap beanie hugging brow & skull crown cleanly
+      const capDome = new THREE.Mesh(new THREE.SphereGeometry(0.124, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.56), beanieMat);
+      capDome.scale.set(1.01, 0.94, 1.10);
+      capDome.position.set(0, 0.012, 0.042);
+      const capCuff = new THREE.Mesh(new THREE.TorusGeometry(0.120, 0.020, 8, 22), beanieMat);
+      capCuff.rotation.x = Math.PI * 0.5;
+      capCuff.scale.set(1.01, 1.10, 1.0);
+      capCuff.position.set(0, 0.012, 0.042);
+      const capPatch = new THREE.Mesh(new THREE.BoxGeometry(0.034, 0.018, 0.010), trimGoldMat);
+      capPatch.position.set(0.068, 0.014, 0.168);
+      capPatch.rotation.y = 0.45;
+      // Sleek dual-lens dark streetwear sunglasses contoured tightly across eyes (NOT a flat block!)
+      const lensGeo = new THREE.BoxGeometry(0.064, 0.030, 0.016);
+      const lensL = new THREE.Mesh(lensGeo, shadeMat);
+      lensL.position.set(-0.044, -0.014, 0.168);
+      lensL.rotation.y = -0.20;
+      const lensR = new THREE.Mesh(lensGeo, shadeMat);
+      lensR.position.set(0.044, -0.014, 0.168);
+      lensR.rotation.y = 0.20;
+      const noseBridge = new THREE.Mesh(new THREE.BoxGeometry(0.030, 0.008, 0.012), frameMat);
+      noseBridge.position.set(0, -0.009, 0.176);
+      const templeGeo = new THREE.BoxGeometry(0.010, 0.011, 0.128);
+      const templeL = new THREE.Mesh(templeGeo, frameMat);
+      templeL.position.set(-0.080, -0.010, 0.106);
+      const templeR = new THREE.Mesh(templeGeo, frameMat);
+      templeR.position.set(0.080, -0.010, 0.106);
+      // Matte charcoal-olive streetwear neck-gaiter collar tucked neatly below jawline
+      const neckScarf = new THREE.Mesh(new THREE.TorusGeometry(0.088, 0.026, 10, 18), gaiterMat);
+      neckScarf.rotation.x = Math.PI * 0.5;
+      neckScarf.scale.set(1.06, 1.12, 1.0);
+      neckScarf.position.set(0, -0.104, 0.026);
+      hg.add(capDome, capCuff, capPatch, lensL, lensR, noseBridge, templeL, templeR, neckScarf);
+      rig.headGroup.add(hg);
+    }
     return report;
   } catch (err) {
     _skinnedBodyMissing.add(type);
@@ -1533,7 +3571,7 @@ function updateBodyFlashes(rawDt) {
   }
 }
 
-async function attachClipsToRig(rig, type, manifest) {
+async function attachClipsToRig(rig, type, manifest, variantIdx = 0) {
   const { scene, animations } = await loadGLBAsset(`./assets/models/kronos-clips-${type}.glb?v=20261019g`);
   const report = conformRigToClipSkeleton(rig, scene);
   const locomotion = await loadLocomotionClips(type !== 'challenger');
@@ -1547,7 +3585,7 @@ async function attachClipsToRig(rig, type, manifest) {
   rig.clipType = type;
   rig.clipPivotReport = report;
   rig._defaultIdleClip = type === 'kronos' ? 'boss-idle' : 'idle-dance';
-  await attachSkinnedBody(rig, type);
+  await attachSkinnedBody(rig, type, variantIdx);
   if (type === 'challenger') measureStrikeReach(rig);
   if (report.maxDeviationM > 0.005) {
     console.warn(`[kronos] ${type} rig moved ${report.maxDeviationM} m while conforming to its clip skeleton`, report);
@@ -1572,8 +3610,8 @@ function preloadEnemyClips() {
   _enemyClipPreloadPromise = _clipPreloadPromise.then((n) => {
     if (!n || !_clipManifest) return [];
     return Promise.all([
-      attachClipsToRig(kronosRig, 'kronos', _clipManifest),
-      ...bruisers.map((b) => attachClipsToRig(b.rig, 'bruiser', _clipManifest))
+      attachClipsToRig(kronosRig, 'kronos', _clipManifest, 0),
+      ...bruisers.map((b) => attachClipsToRig(b.rig, 'bruiser', _clipManifest, b.idx))
     ]);
   }).catch((err) => {
     console.warn('[kronos] enemy clips unavailable; enemies stay on the pose blender', err);
@@ -1769,52 +3807,259 @@ kronosRig.root.add(kronosTeleRing);
 kronosRig.teleRing = kronosTeleRing;
 kronosRig.teleMat = kronosTeleMat;
 
-// Deferred Instanced Crowd Spectators (built after first paint so boot is fast and draw calls stay minimal)
+// Sculpted Anime GLB Streetwear Cypher Crowd (100% real 21-bone skinned anime humans — ZERO primitive sphere/cylinder peg-mannequins!)
 const crowdSpectators = [];
 let instancedCrowdHandle = null;
-const crowdTops = [0xc26a2b, 0x9e3328, 0x4a5d3f, 0x3b4d66, 0xd49b35, 0x22242a, 0xe8e2d4];
-const crowdPants = [0x22242a, 0x2d3a4d, 0x283226, 0x342a22];
-const crowdSkins = [0xd89c74, 0x8d5534, 0xe0b088, 0x5c3826, 0xf0c8a0];
-const crowdAngles = [-1.36, -1.22, -1.08, -0.94, -0.80, -0.66, -0.54, 1.04, 1.16, 1.28, 1.40];
+const crowdAngles = [-1.32, -1.06, -0.82, -0.58, 1.08, 1.32];
+
+const _crowdTexVariantCache = new Map();
+function getCrowdDarkenedTexture(baseMap, tintHex, isChallenger) {
+  if (!baseMap || !baseMap.image) return baseMap;
+  const key = `${baseMap.uuid}_${tintHex}_${isChallenger ? 1 : 0}`;
+  if (_crowdTexVariantCache.has(key)) return _crowdTexVariantCache.get(key);
+  try {
+    const img = baseMap.image;
+    const w = img.width || 512;
+    const h = img.height || 512;
+    const c = document.createElement('canvas');
+    c.width = w; c.height = h;
+    const ctx = c.getContext('2d');
+    ctx.drawImage(img, 0, 0, w, h);
+    const tc = new THREE.Color(tintHex);
+    const id = ctx.getImageData(0, 0, w, h);
+    const d = id.data;
+    for (let i = 0; i < d.length; i += 4) {
+      let r = d[i], g = d[i + 1], b = d[i + 2];
+      // Subdue high-contrast white skull logo on challenger crowd clones so protagonist stays 100% unique!
+      if (isChallenger && r > 175 && g > 175 && b > 175) {
+        r *= 0.42; g *= 0.44; b *= 0.50;
+      }
+      // Shift bright skin/hair/jacket tones cleanly into shadowy nocturnal hip-hop streetwear club lighting!
+      const lum = (r * 0.299 + g * 0.587 + b * 0.114);
+      const isWarmSkin = r > 120 && r > g * 1.08 && g > b * 1.08;
+      if (isWarmSkin) {
+        d[i] = Math.round(r * 0.62);
+        d[i + 1] = Math.round(g * 0.58);
+        d[i + 2] = Math.round(b * 0.56);
+      } else {
+        const mixT = lum < 145 ? 0.55 : 0.38;
+        d[i] = Math.min(255, Math.round((r * (1 - mixT) + lum * tc.r * 1.65 * mixT) * 0.52));
+        d[i + 1] = Math.min(255, Math.round((g * (1 - mixT) + lum * tc.g * 1.65 * mixT) * 0.52));
+        d[i + 2] = Math.min(255, Math.round((b * (1 - mixT) + lum * tc.b * 1.65 * mixT) * 0.52));
+      }
+    }
+    ctx.putImageData(id, 0, 0);
+    const tex = new THREE.CanvasTexture(c);
+    tex.flipY = baseMap.flipY;
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.needsUpdate = true;
+    _crowdTexVariantCache.set(key, tex);
+    return tex;
+  } catch (_) {
+    return baseMap;
+  }
+}
 
 function buildDeferredInstancedCrowd() {
   if (instancedCrowdHandle) return;
-  const activeAngles = IS_LOW_TIER ? crowdAngles.filter((_, idx) => idx % 2 === 0) : crowdAngles;
-  const configs = activeAngles.map((ang, i) => {
-    const isWest = ang < -0.4;
-    const r = isWest ? (7.35 + (i % 2) * 0.22) : (7.55 + (i % 2) * 0.45);
-    const x = Math.sin(ang) * r;
-    const z = -Math.cos(ang) * r + 0.5;
-    const rotY = Math.atan2(-x, 1.68 - z);
-    const phaseOffset = i * 0.65;
-    const animMode = i % 5;
-    // Lightweight proxy for debug inspection if needed
-    crowdSpectators.push({
-      spec: {
-        root: { position: new THREE.Vector3(x, 0, z), scale: new THREE.Vector3(0.86, 0.86, 0.86) },
-        hips: { position: { x: 0, y: 1.04, z: 0 } },
-        torso: { rotation: new THREE.Euler() },
-        headGroup: { rotation: new THREE.Euler() },
-        leftArm: { rotation: new THREE.Euler() },
-        rightArm: { rotation: new THREE.Euler() },
-        leftElbow: { rotation: new THREE.Euler() },
-        rightElbow: { rotation: new THREE.Euler() }
-      },
-      phaseOffset,
-      animMode
-    });
-    return {
-      x, y: 0, z,
-      rotY,
-      scale: 0.86,
-      phaseOffset,
-      animMode,
-      topColor: crowdTops[i % crowdTops.length],
-      pantsColor: crowdPants[i % crowdPants.length],
-      skinColor: crowdSkins[i % crowdSkins.length]
+  const crowdRoot = new THREE.Group();
+  crowdRoot.name = 'KronosSculptedAnimeCrowd';
+  scene.add(crowdRoot);
+
+  const dancers = [];
+  instancedCrowdHandle = {
+    root: crowdRoot,
+    update(crowdTime, bpm, jumpAmp) {
+      const beatRad = crowdTime * (bpm / 60) * Math.PI * 2;
+      for (let i = 0; i < dancers.length; i++) {
+        const { wrapper, bones, phaseOffset, animMode, isBalcony, baseY, isChallenger } = dancers[i];
+        const b = Math.sin(beatRad + phaseOffset);
+        const b2 = Math.sin(beatRad * 0.5 + phaseOffset);
+        // challenger-skinned.glb faces -Z (rotated Math.PI inside wrapper), so forward arm pitch is +X instead of -X!
+        const fwd = isChallenger ? 1 : -1;
+        wrapper.position.y = baseY + (isBalcony ? Math.max(0, b) * 0.025 : Math.max(0, b) * jumpAmp * 0.28);
+        if (bones.torso) {
+          bones.torso.rotation.set(fwd * (isBalcony ? -(0.18 + b * 0.04) : -(0.05 + b * 0.05)), b2 * 0.08, b2 * 0.04);
+        }
+        if (bones.head) {
+          bones.head.rotation.set(fwd * -(0.06 + Math.max(0, b) * 0.14), b2 * 0.12, 0);
+        }
+        // Keep crowd shoulder rotations super gentle (<= 22°) & bend cleanly at elbows so GLB sleeves stay 100% tear-free!
+        if (bones.leftArm && bones.rightArm) {
+          if (isBalcony) {
+            bones.leftArm.rotation.set(fwd * 0.16, 0.06, 0.06);
+            bones.rightArm.rotation.set(fwd * (0.18 + Math.max(0, b) * 0.08), -0.06, -0.06);
+            if (bones.leftElbow) bones.leftElbow.rotation.set(fwd * 0.62, 0, 0);
+            if (bones.rightElbow) bones.rightElbow.rotation.set(fwd * 0.68, 0, 0);
+          } else if (animMode === 0) {
+            bones.leftArm.rotation.set(fwd * (0.14 - b * 0.06), 0.06, 0.06);
+            bones.rightArm.rotation.set(fwd * (0.20 - b * 0.08), -0.06, -0.06);
+            if (bones.leftElbow) bones.leftElbow.rotation.set(fwd * 0.65, 0, 0);
+            if (bones.rightElbow) bones.rightElbow.rotation.set(fwd * 0.92, 0, 0);
+          } else {
+            bones.leftArm.rotation.set(fwd * (0.15 + b * 0.05), 0.08, 0.08);
+            bones.rightArm.rotation.set(fwd * (0.15 - b * 0.05), -0.08, -0.08);
+            if (bones.leftElbow) bones.leftElbow.rotation.set(fwd * 0.82, 0, 0);
+            if (bones.rightElbow) bones.rightElbow.rotation.set(fwd * 0.82, 0, 0);
+          }
+        }
+      }
+    }
+  };
+
+  Promise.all([
+    loadGLBAsset('./assets/models/challenger-skinned.glb?v=20261019g'),
+    loadGLBAsset('./assets/models/bruiser-skinned.glb?v=20261019g')
+  ]).then(([chalGlb, bruiGlb]) => {
+    const tintPal = [0x385080, 0x70344c, 0x2c605c, 0x5c4a32, 0x48386e, 0x2e4c68];
+    const spawnSculptedSpectator = (parentGrp, x, y, z, rotY, scale, idx, isBalcony) => {
+      const useChallenger = (idx % 2 === 0);
+      const src = useChallenger ? chalGlb.scene : bruiGlb.scene;
+      const clone = SkeletonUtils.clone(src);
+      const tintHex = tintPal[idx % tintPal.length];
+      applyKronosToonSkinning(clone, {
+        castShadow: false,
+        receiveShadow: true,
+        gradientMap: getSkinnedBodyGradientMap(),
+        rimIntensity: 0.42,
+        creviceAO: 0.0
+      });
+      clone.traverse((n) => {
+        if (!n.isMesh && !n.isSkinnedMesh) return;
+        const mats = Array.isArray(n.material) ? n.material : [n.material];
+        const nextMats = mats.map((orig) => {
+          if (!orig) return orig;
+          const m = orig.clone();
+          if (m.map) {
+            m.map = getCrowdDarkenedTexture(m.map, tintHex, useChallenger);
+            m.emissiveMap = m.map;
+            m.emissive = new THREE.Color(0x0b0e18);
+            m.emissiveIntensity = 0.05;
+          }
+          m.needsUpdate = true;
+          return m;
+        });
+        n.material = Array.isArray(n.material) ? nextMats : nextMats[0];
+      });
+
+      const wrapper = new THREE.Group();
+      wrapper.name = `SculptedAnimeSpectator_${idx}`;
+      wrapper.position.set(x, y, z);
+      wrapper.rotation.y = rotY;
+      wrapper.scale.setScalar(scale);
+      // challenger-skinned.glb faces -Z while bruiser-skinned.glb faces +Z -> normalize both to face +Z toward arena!
+      if (useChallenger) clone.rotation.y = Math.PI;
+      wrapper.add(clone);
+      parentGrp.add(wrapper);
+
+      const bones = {};
+      clone.traverse((n) => {
+        if (n.name === 'hips' || n.name === 'torso' || n.name === 'head' || n.name === 'leftArm' || n.name === 'rightArm' || n.name === 'leftElbow' || n.name === 'rightElbow' || n.name === 'rightHand') {
+          bones[n.name] = n;
+        }
+      });
+      // Attach varied flush streetwear headgear onto real bones.head using EXACT measured GLB skull centers:
+      // challenger-skinned.glb: head bone [0,1.736,+0.049], hair crown y_local=+0.144, skull z_local=-0.054
+      // bruiser-skinned.glb:    head bone [0,1.926,-0.016], hair crown y_local=+0.114, skull z_local=+0.048
+      // -> every beanie/cap/bucket-hat/hoodie sits millimeter-snug down over hair (ZERO hovering hats!)
+      if (bones.head) {
+        const hatMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(tintHex).multiplyScalar(0.52), roughness: 0.88, metalness: 0.04 });
+        const trimHatMat = new THREE.MeshStandardMaterial({ color: 0x10131c, roughness: 0.80, metalness: 0.06 });
+        const zDir = useChallenger ? -1 : 1;
+        const hy = useChallenger ? 0.018 : 0.006;
+        const hz = useChallenger ? -0.054 : 0.048;
+        const hr = useChallenger ? 0.146 : 0.125;
+        const hatStyle = idx % 5;
+        if (hatStyle === 0) {
+          // Ribbed knit watch-cap beanie hugging forehead & crown snugly
+          const bDome = new THREE.Mesh(new THREE.SphereGeometry(hr, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.56), hatMat);
+          bDome.scale.set(1.02, 0.94, 1.06);
+          bDome.position.set(0, hy, hz);
+          const bCuff = new THREE.Mesh(new THREE.TorusGeometry(hr * 0.98, 0.022, 8, 18), trimHatMat);
+          bCuff.rotation.x = Math.PI * 0.5;
+          bCuff.scale.set(1.02, 1.06, 1.0);
+          bCuff.position.set(0, hy + 0.004, hz);
+          bones.head.add(bDome, bCuff);
+        } else if (hatStyle === 1) {
+          // Backwards snapback cap seated flush on forehead
+          const cDome = new THREE.Mesh(new THREE.SphereGeometry(hr, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.52), trimHatMat);
+          cDome.scale.set(1.02, 0.92, 1.06);
+          cDome.position.set(0, hy, hz);
+          const cBrim = new THREE.Mesh(new THREE.BoxGeometry(hr * 1.38, 0.014, hr * 1.05), hatMat);
+          cBrim.position.set(0, hy + 0.012, hz - zDir * hr * 0.88);
+          bones.head.add(cDome, cBrim);
+        } else if (hatStyle === 2) {
+          // Deep streetwear bucket hat seated cleanly around brow & temples
+          const top = new THREE.Mesh(new THREE.CylinderGeometry(hr * 0.90, hr * 1.04, 0.095, 16), hatMat);
+          top.position.set(0, hy + 0.068, hz);
+          const brim = new THREE.Mesh(new THREE.CylinderGeometry(hr * 1.02, hr * 1.38, 0.052, 16, 1, true), hatMat);
+          brim.material.side = THREE.DoubleSide;
+          brim.position.set(0, hy + 0.010, hz);
+          bones.head.add(top, brim);
+        } else if (hatStyle === 3) {
+          // Forward curved street cap seated flush on forehead
+          const cDome = new THREE.Mesh(new THREE.SphereGeometry(hr, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.52), hatMat);
+          cDome.scale.set(1.02, 0.92, 1.06);
+          cDome.position.set(0, hy, hz);
+          const cBrim = new THREE.Mesh(new THREE.BoxGeometry(hr * 1.42, 0.014, hr * 1.05), trimHatMat);
+          cBrim.position.set(0, hy + 0.008, hz + zDir * hr * 0.90);
+          cBrim.rotation.x = zDir * 0.14;
+          bones.head.add(cDome, cBrim);
+        } else {
+          // Pulled-up dark streetwear hoodie cowl wrapping back & crown of head
+          const hood = new THREE.Mesh(new THREE.SphereGeometry(hr * 1.12, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.68), trimHatMat);
+          hood.scale.set(1.02, 0.96, 1.10);
+          hood.position.set(0, hy - 0.006, hz - zDir * 0.014);
+          bones.head.add(hood);
+        }
+      }
+      // Mount subtle glowing filming smartphone in select crowd members' hands
+      if (bones.rightHand && idx % 3 === 1) {
+        const ph = new THREE.Mesh(
+          new THREE.BoxGeometry(0.068, 0.128, 0.012),
+          new THREE.MeshStandardMaterial({ color: 0x10141e, roughness: 0.35 })
+        );
+        const scr = new THREE.Mesh(
+          new THREE.PlaneGeometry(0.058, 0.114),
+          new THREE.MeshBasicMaterial({ color: idx % 2 === 0 ? 0x52e8ff : 0xffd274 })
+        );
+        scr.position.z = 0.008;
+        ph.add(scr);
+        ph.position.set(0, -0.04, 0.05);
+        bones.rightHand.add(ph);
+      }
+      const phaseOffset = idx * 0.72;
+      const animMode = idx % 2;
+      dancers.push({ wrapper, bones, phaseOffset, animMode, isBalcony, baseY: y, isChallenger: useChallenger });
+      crowdSpectators.push({
+        spec: { root: wrapper, hips: bones.hips || wrapper, torso: bones.torso || wrapper, headGroup: bones.head || wrapper },
+        phaseOffset,
+        animMode
+      });
     };
-  });
-  instancedCrowdHandle = buildInstancedArenaCrowd(scene, configs);
+
+    // 1. Perimeter barricade crowd (6 sculpted anime streetwear dancers — West & East flanks)
+    const activeAngles = IS_LOW_TIER ? crowdAngles.filter((_, idx) => idx % 2 === 0) : crowdAngles;
+    activeAngles.forEach((ang, i) => {
+      const isWest = ang < -0.4;
+      const r = isWest ? (7.48 + (i % 2) * 0.24) : (7.64 + (i % 2) * 0.34);
+      const x = Math.sin(ang) * r;
+      const z = -Math.cos(ang) * r + 0.5;
+      const rotY = Math.atan2(-x, 1.68 - z);
+      spawnSculptedSpectator(crowdRoot, x, 0, z, rotY, (i % 2 === 0 ? 0.94 : 0.86), i, false);
+    });
+
+    // 2. Upper-left VIP steel catwalk balcony crowd (5 sculpted anime streetwear fans leaning on rail!)
+    const balconyRoot = new THREE.Group();
+    balconyRoot.position.set(-9.8, 0, -2.6);
+    balconyRoot.rotation.y = 1.15;
+    const balconyBx = [-0.25, 0.55, 1.38, 2.22, 3.05];
+    balconyBx.forEach((bx, b) => {
+      spawnSculptedSpectator(balconyRoot, bx, 3.98, 3.68, 0.06 * (b - 2), (b % 2 === 0 ? 0.84 : 0.78), b + 10, true);
+    });
+    crowdRoot.add(balconyRoot);
+  }).catch(() => {});
+
   _bootTiming.afterCrowd = performance.now();
 }
 
@@ -2201,17 +4446,27 @@ function evaluateBeatWindow(songTime) {
 }
 
 let starburstTimer = null;
-function setStarburstText(word, scale = 1.14) {
+function setStarburstText(word, scale = 1.04) {
   if (!elKrakoomMain || !elKrakoomShadow || !elKrakoomBurst) return;
   elKrakoomMain.textContent = word;
   elKrakoomShadow.textContent = word;
+  // Auto-fit long comic callouts cleanly inside upper-center SVG with scaled stroke-width (paint-order: stroke fill = razor crisp!)
+  const len = String(word || '').length;
+  const fontSize = len > 16 ? 48 : (len > 11 ? 72 : 102);
+  const mainStroke = len > 16 ? 6.5 : (len > 11 ? 8 : 9.5);
+  const shadowStroke = len > 16 ? 10 : (len > 11 ? 12 : 14);
+  elKrakoomMain.setAttribute('font-size', String(fontSize));
+  elKrakoomShadow.setAttribute('font-size', String(fontSize));
+  elKrakoomMain.setAttribute('stroke-width', String(mainStroke));
+  elKrakoomShadow.setAttribute('stroke-width', String(shadowStroke));
+  const clampedScale = Math.min(1.04, Math.max(0.76, Number(scale) || 1.0));
   elKrakoomBurst.style.opacity = '1';
-  const rot = reducedMotionEnabled ? 0 : (Math.random() - 0.5) * 6;
-  elKrakoomBurst.style.transform = `scale(${scale}) rotate(${rot}deg)`;
+  const rot = reducedMotionEnabled ? 0 : (Math.random() - 0.5) * 3.5;
+  elKrakoomBurst.style.transform = `translateX(-50%) scale(${clampedScale}) rotate(${rot}deg)`;
   if (starburstTimer) clearTimeout(starburstTimer);
   starburstTimer = setTimeout(() => {
     elKrakoomBurst.style.opacity = '0';
-    elKrakoomBurst.style.transform = 'scale(0.4) rotate(0deg)';
+    elKrakoomBurst.style.transform = 'translateX(-50%) scale(0.4) rotate(0deg)';
   }, 450);
 }
 
@@ -2761,6 +5016,8 @@ function restartGame(options = {}) {
   gameState.isGameOver = false;
   gameState.isPaused = false;
   gameState.gameStarted = true;
+  document.body.dataset.state = 'playing';
+  toggleKronosAutoTour(false);
   gameState.runStartTimeMs = performance.now();
   gameState.runElapsedSec = 0;
 
@@ -4839,6 +7096,9 @@ async function enterCypherFromStartOverlay() {
   gameState.isPaused = false;
   gameState.isGameOver = false;
   gameState.runStartTimeMs = performance.now();
+  document.body.dataset.state = 'playing';
+  toggleKronosAutoTour(false);
+  setCameraPreset('orbit', false);
   if (elStartOverlay) elStartOverlay.classList.add('hidden');
   clock.getDelta();
   const playing = await audioEngine.play();
@@ -4849,29 +7109,97 @@ async function enterCypherFromStartOverlay() {
 }
 
 if (elBtnStartCypher) {
-  const _isTouchViewport = Boolean(IS_COARSE_POINTER || (window.innerWidth || 1280) <= 759);
-  const _startBtnText = _isTouchViewport ? 'ENTER THE CYPHER' : 'ENTER THE CYPHER [SPACE / CLICK]';
+  const _startBtnText = 'ENTER THE CYPHER';
   elBtnStartCypher.disabled = true;
-  elBtnStartCypher.textContent = 'LOADING MOVES…';
+  elBtnStartCypher.textContent = 'LOADING…';
   setBootProgress('Loading authored fight clips…', 92);
   const _kronosAssetsWait = Promise.race([
     whenKronosV2AssetsReady().catch(() => {}),
     new Promise((r) => setTimeout(r, 3200))
   ]);
-  const _kronosClipsWait = _clipPreloadPromise
-    .then((clipCount) => preloadEnemyClips().then((enemyCounts) => ({ clipCount, enemyCounts })))
-    .catch(() => ({ clipCount: 0, enemyCounts: [] }));
+  const _kronosClipsWait = Promise.race([
+    _clipPreloadPromise
+      .then((clipCount) => preloadEnemyClips().then((enemyCounts) => ({ clipCount, enemyCounts })))
+      .catch(() => ({ clipCount: 0, enemyCounts: [] })),
+    new Promise((r) => setTimeout(() => r({ clipCount: 0, enemyCounts: [] }), 3600))
+  ]);
 
   Promise.all([_kronosClipsWait, _kronosAssetsWait]).then(([{ clipCount, enemyCounts }]) => {
     elBtnStartCypher.disabled = false;
     elBtnStartCypher.textContent = _startBtnText;
     const total = clipCount + (Array.isArray(enemyCounts) ? enemyCounts.reduce((a, b) => a + (b || 0), 0) : 0);
     setBootProgress(total > 0 ? `Arena Ready · ${total} fight clips · 92 BPM` : 'Arena Ready · 92 BPM Cypher Loaded', 100);
+    const bootWrap = document.getElementById('boot-progress-wrap');
+    if (bootWrap) {
+      setTimeout(() => { bootWrap.classList.add('boot-complete'); }, 650);
+    }
     kronosLoader.done();
   });
   elBtnStartCypher.addEventListener('click', () => {
     enterCypherFromStartOverlay();
   });
+}
+
+// Bind Cinema Launch Dock & Gameplay Utility Controls (Auto tour, Atmosphere, WIRE, Hide UI)
+{
+  const btnDockTour = document.getElementById('btn-kronos-tour');
+  const btnDockAtmo = document.getElementById('btn-kronos-atmo');
+  const btnDockWire = document.getElementById('btn-kronos-wire');
+  const btnDockHide = document.getElementById('btn-kronos-hide');
+  const btnRestoreUi = document.getElementById('btn-kronos-restore-ui');
+  const btnHudTour = document.getElementById('btn-hud-tour');
+  const btnHudAtmo = document.getElementById('btn-hud-atmo');
+  const btnHudWire = document.getElementById('btn-hud-wire');
+
+  if (btnDockTour) {
+    btnDockTour.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (!kronosCinemaState.autoTour) toggleKronosAutoTour(true);
+      else setKronosTourStop(kronosCinemaState.tourStopIdx + 1);
+    });
+  }
+  if (btnHudTour) {
+    btnHudTour.addEventListener('click', (e) => {
+      e.stopPropagation();
+      toggleKronosAutoTour();
+    });
+  }
+  if (btnDockAtmo) {
+    btnDockAtmo.addEventListener('click', (e) => {
+      e.stopPropagation();
+      applyKronosAtmosphere(kronosAtmoIndex + 1);
+    });
+  }
+  if (btnHudAtmo) {
+    btnHudAtmo.addEventListener('click', (e) => {
+      e.stopPropagation();
+      applyKronosAtmosphere(kronosAtmoIndex + 1);
+    });
+  }
+  if (btnDockWire) {
+    btnDockWire.addEventListener('click', (e) => {
+      e.stopPropagation();
+      kronosWireSweep.triggerSweep();
+    });
+  }
+  if (btnHudWire) {
+    btnHudWire.addEventListener('click', (e) => {
+      e.stopPropagation();
+      kronosWireSweep.triggerSweep();
+    });
+  }
+  if (btnDockHide) {
+    btnDockHide.addEventListener('click', (e) => {
+      e.stopPropagation();
+      toggleKronosHideUi();
+    });
+  }
+  if (btnRestoreUi) {
+    btnRestoreUi.addEventListener('click', (e) => {
+      e.stopPropagation();
+      toggleKronosHideUi(false);
+    });
+  }
 }
 
 const btnPause = document.getElementById('btn-pause');
@@ -4941,6 +7269,16 @@ document.addEventListener('visibilitychange', () => {
 window.addEventListener('keydown', (e) => {
   if (e.repeat) return;
   const k = e.key.toLowerCase();
+  if (k === 'h') {
+    e.preventDefault();
+    toggleKronosHideUi();
+    return;
+  }
+  if (k === 'w' && e.shiftKey) {
+    e.preventDefault();
+    kronosWireSweep.triggerSweep();
+    return;
+  }
   if (k === 'p' || k === 'escape') {
     togglePause();
     return;
@@ -4954,6 +7292,7 @@ window.addEventListener('keydown', (e) => {
     return;
   }
   if (k === 'c') {
+    toggleKronosAutoTour(false);
     resetCameraToOrbit();
     return;
   }
@@ -4968,6 +7307,8 @@ window.addEventListener('keydown', (e) => {
   }
   if (!gameState.gameStarted && elStartOverlay && !elStartOverlay.classList.contains('hidden')) {
     gameState.gameStarted = true;
+    document.body.dataset.state = 'playing';
+    toggleKronosAutoTour(false);
     gameState.runStartTimeMs = performance.now();
     elStartOverlay.classList.add('hidden');
   }
@@ -5041,8 +7382,11 @@ document.querySelectorAll('.cam-pill[data-mode]').forEach((pill) => {
 });
 
 function onPointerDown(e) {
-  if (e.target.closest('button, a, input, .top-right-dock, .top-left-hud, .bottom-right-arcade-deck, .interactive-dock, .shell-overlay, .kronos-modal-overlay')) {
+  if (e.target.closest('button, a, input, .top-right-dock, .top-left-hud, .bottom-right-arcade-deck, .interactive-dock, .kronos-launch-dock, .shell-card, .kronos-modal-overlay')) {
     return;
+  }
+  if (kronosCinemaState.autoTour) {
+    toggleKronosAutoTour(false);
   }
   cameraState.isDragging = true;
   cameraState.prevPointer = { x: e.clientX, y: e.clientY };
@@ -5431,8 +7775,10 @@ function applyPlayerDamage(dmg, hitWord, kickAmt = 0.28, dutchAmt = 0.04) {
 function updateBruiserBadgeAndFlying(b, dt) {
   const idx = b.idx;
   if (b.badge && b.badge.mesh) {
-    b.badge.mesh.lookAt(camera.position);
-    if (b.state !== 'ko' && b.state !== 'flying') {
+    const showBadge = document.body.dataset.state === 'playing' && !kronosCinemaState.uiHidden && b.active && b.state !== 'ko' && b.state !== 'flying';
+    b.badge.mesh.visible = showBadge;
+    if (showBadge) {
+      b.badge.mesh.lookAt(camera.position);
       let closeNeighbor = null;
       let minD = 999;
       for (let i = 0; i < bruisers.length; i++) {
@@ -6351,7 +8697,50 @@ function updateFighterFSM(entity, dt, rawDt, elapsed, beatPulse, songTime, chart
     updateBruiserMicroShake(b, rawDt);
 
     if (!gameState.gameStarted || gameState.isPaused || gameState.isGameOver) {
-      updateEnemyAnimation(b.rig, b.blender, dt);
+      // Drive clean, anatomically distinct brawler stances via pose blender (stops Challenger's high-guard idle-dance clip
+      // that hyper-flexed Bruiser shoulders past 90° and caused ripped sleeve triangles — ZERO twin clones, ZERO tearing!)
+      if (b.rig && b.rig.mixer && b.rig._activeAction && b.rig._activeAction.isRunning()) {
+        b.rig._activeAction.stop();
+      }
+      if (b.blender) {
+        const isCobalt = (b.idx % 2 === 1);
+        const ph = elapsed * (KRONOS_BPM / 60) * Math.PI * 2 + (isCobalt ? 1.85 : 0.0);
+        const bob = Math.sin(ph) * 0.06;
+        const sway = Math.cos(ph * 0.5) * 0.08;
+        if (b.rig.hips) b.rig.hips.position.y = 0.98 + Math.max(0, bob) * 0.25;
+        if (!isCobalt) {
+          // Rival #0 (Left — Studded Biker Heavy): Keep upper arms super close to smooth bind-pose (|x|<=0.14 -> 0% vest-strap clipping!)
+          // and express aggressive southpaw boxing stance cleanly via torso yaw/lean + elbow flexion + footwork!
+          b.blender.setTarget({
+            torso: [0.10 + bob * 0.25, 0.26 + sway, -0.03],
+            headGroup: [-0.02 + bob * 0.35, -0.22, 0.03],
+            leftArm: [-0.12 + bob * 0.14, 0.04, 0.04],
+            leftElbow: [-0.94, 0, 0],
+            rightArm: [-0.14 - bob * 0.12, -0.04, -0.04],
+            rightElbow: [-1.14, 0, 0],
+            leftLeg: [0.15, 0.14, 0.06],
+            leftKnee: [-0.24, 0, 0],
+            rightLeg: [-0.14, -0.12, -0.06],
+            rightKnee: [-0.20, 0, 0]
+          });
+        } else {
+          // Rival #1 (Right — Tactical Olive/Gold Heavy w/ Beanie, Shades & Bandana): Tall menacing orthodox stance!
+          // Shoulders stay near neutral rest (|x|<=0.12 -> ZERO vest collar spikes clipping behind biceps!)
+          b.blender.setTarget({
+            torso: [0.05 - bob * 0.20, -0.30 - sway, 0.03],
+            headGroup: [0.02 - bob * 0.30, 0.26, -0.04],
+            leftArm: [-0.10 - bob * 0.10, 0.04, 0.05],
+            leftElbow: [-0.78, 0, 0],
+            rightArm: [-0.08 + bob * 0.12, -0.04, -0.05],
+            rightElbow: [-0.62, 0, 0],
+            leftLeg: [-0.12, 0.10, 0.08],
+            leftKnee: [-0.16, 0, 0],
+            rightLeg: [0.14, -0.14, -0.05],
+            rightKnee: [-0.18, 0, 0]
+          });
+        }
+        b.blender.update(dt);
+      }
       return;
     }
 
@@ -6377,7 +8766,11 @@ function updateFighterFSM(entity, dt, rawDt, elapsed, beatPulse, songTime, chart
 
     const groundSpeed = groundSpeedOf(b, dt);
     if (b.state === 'stalking' || b.state === 'guard') {
-      if (!updateLocomotionClip(b.rig, groundSpeed, songTime)) ensureEnemyIdleClip(b.rig, 'idle-dance', songTime);
+      if (!updateLocomotionClip(b.rig, groundSpeed, songTime)) {
+        if (b.rig && b.rig._activeAction && b.rig._activeAction.isRunning() && (b.rig._activeClipName === 'walk' || b.rig._activeClipName === 'run' || b.rig._activeClipName === 'idle-dance')) {
+          b.rig._activeAction.stop();
+        }
+      }
     }
     updateEnemyTelegraphFlash(b);
     updateEnemyAnimation(b.rig, b.blender, dt);
@@ -6391,21 +8784,30 @@ function updateFighterFSM(entity, dt, rawDt, elapsed, beatPulse, songTime, chart
     return;
   }
 
-  // BOSS DJ KRONOS FSM (Booth in Waves 1-2, Beat-Grid Ring Combat in Wave 3)
+  // BOSS DJ KRONOS FSM (Working the Turntable Decks in Waves 1-2 & Showcase, Beat-Grid Ring Combat in Wave 3)
   if (!gameState.kronosInRing) {
     kronosTeleMat.opacity = 0;
-    kronosRig.hips.position.y = 1.04 + (kronosRig.clipDriven ? 0.015 : 0.08) * beatPulse;
+    // Pause any boxing idle clip while behind the DJ console so he actively scratches the vinyl & cues headphones!
+    if (kronosRig && kronosRig.mixer && kronosRig._activeAction && kronosRig._activeAction.isRunning()) {
+      kronosRig._activeAction.stop();
+    }
+    kronosRig.hips.position.y = 1.02 + beatPulse * 0.04;
     if (kronosBlender) {
+      const scratchMotion = Math.sin(elapsed * 7.8) * 0.16;
+      const micGroove = Math.sin(elapsed * 2.4) * 0.10;
       kronosBlender.setTarget({
-        torso: [0, Math.sin(elapsed * 2.4) * 0.18, 0],
-        leftArm: [-0.65 + Math.sin(elapsed * 5) * 0.20, 0, -0.15],
-        rightArm: [-0.70 - Math.sin(elapsed * 5) * 0.20, 0, 0.15],
-        leftElbow: [-0.8, 0, 0], rightElbow: [-0.8, 0, 0],
+        torso: [0.18, Math.sin(elapsed * 1.9) * 0.10, Math.sin(elapsed * 1.9) * 0.04],
+        // leftArm (-X, viewer's left) holds vintage chrome microphone raised near chest/mouth spitting bars!
+        leftArm: [-1.05 + micGroove, 0.26, 0.30],
+        leftElbow: [-1.18 - beatPulse * 0.16, 0, 0],
+        // rightArm (+X, viewer's right) reaches forward & inward onto the 12" black vinyl turntable actively scratching!
+        rightArm: [-0.94 + scratchMotion * 0.45, -0.26 + scratchMotion * 0.75, -0.28],
+        rightElbow: [-0.42 + scratchMotion * 0.5, 0, 0],
         leftLeg: [0, 0, 0], rightLeg: [0, 0, 0],
         leftKnee: [0, 0, 0], rightKnee: [0, 0, 0],
-        headGroup: [0, Math.sin(elapsed * 2.4) * 0.10, 0]
+        headGroup: [0.14 + beatPulse * 0.10, Math.sin(elapsed * 1.9) * 0.12, 0.05]
       });
-      updateEnemyAnimation(kronosRig, kronosBlender, dt);
+      kronosBlender.update(dt);
     }
     return;
   }
@@ -6582,6 +8984,50 @@ function updateVFX(dt, elapsed, beatPulse, beatPhase, bass, songTime, chart) {
   }
 
   // Tier-2 Zero-Blender Shaders: wet street puddles, sweeping volumetric spotlights, GPU-instanced stage pyro
+  wetMirrorUniforms.uTime.value = elapsed;
+  wetMirrorUniforms.uBeatPulse.value = beatPulse;
+  wetMirrorUniforms.uBass.value = bass;
+  wetMirrorUniforms.uFever.value = _feverVisualBlend;
+  wetMirrorUniforms.uColA.value.copy(stageMagentaLight.color);
+  wetMirrorUniforms.uColB.value.copy(stageCyanLight.color);
+
+  skyDomeUniforms.uTime.value = elapsed;
+  skyDomeUniforms.uBeatPulse.value = beatPulse;
+  skylineShaderUniforms.uTime.value = elapsed;
+  skylineShaderUniforms.uBeat.value = beatPulse;
+
+  // Sweep monumental volumetric stadium spotlight cones cleanly over the arena mist
+  const _tmpSpotTarget = new THREE.Vector3();
+  for (let i = 0; i < megaSpotCones.length; i++) {
+    const sc = megaSpotCones[i];
+    const sweepAmp = reducedMotionEnabled ? 0.0 : 3.2;
+    _tmpSpotTarget.set(
+      sc.baseTarget.x + Math.sin(elapsed * 0.55 + sc.phase) * sweepAmp,
+      sc.baseTarget.y,
+      sc.baseTarget.z + Math.cos(elapsed * 0.42 + sc.phase) * (sweepAmp * 0.75)
+    );
+    sc.pivot.lookAt(_tmpSpotTarget);
+    sc.pivot.rotateX(-Math.PI * 0.5);
+    sc.mat.uniforms.uTime.value = elapsed;
+    sc.mat.uniforms.uBeat.value = beatPulse;
+  }
+
+  // Animate atmospheric haze & rain bokeh motes
+  if (kronosRainData && !reducedMotionEnabled) {
+    const fallMul = 0.55 + kronosCinemaState.rainIntensity * 3.8;
+    const driftX = kronosCinemaState.rainIntensity > 0.5 ? 1.8 : 0.35;
+    for (let i = 0; i < kronosRainData.count; i++) {
+      const idx = i * 3;
+      kronosRainData.pos[idx + 1] -= dt * kronosRainData.vel[i] * fallMul;
+      kronosRainData.pos[idx] += dt * driftX * (i % 2 === 0 ? 1 : -0.4);
+      if (kronosRainData.pos[idx + 1] < 0.25) {
+        kronosRainData.pos[idx + 1] = 15.5 + (i % 5);
+        kronosRainData.pos[idx] = ((i * 7.31) % 34) - 17;
+      }
+    }
+    kronosRainData.attr.needsUpdate = true;
+  }
+
   if (arenaEnv && arenaEnv.updatePuddles) {
     arenaEnv.updatePuddles(
       elapsed,
@@ -6608,6 +9054,10 @@ function updateVFX(dt, elapsed, beatPulse, beatPhase, bass, songTime, chart) {
     );
   }
 
+  if (boomboxStage && boomboxStage.pyroSparkMesh) {
+    // Keep Macro DJ Booth close-up clean of close-passing spark streaks while keeping sparks active on wide & combat shots
+    boomboxStage.pyroSparkMesh.visible = !(kronosCinemaState.autoTour && kronosCinemaState.tourStopIdx === 1);
+  }
   if (boomboxStage && boomboxStage.updatePyroSparks) {
     boomboxStage.updatePyroSparks(
       dt,
@@ -6767,6 +9217,88 @@ function updateVFX(dt, elapsed, beatPulse, beatPhase, bass, songTime, chart) {
 function updateCamera(dt, rawDt, elapsed) {
   cameraJuice.trauma = Math.max(0, cameraJuice.trauma - rawDt * cameraJuice.decaySpeed);
   updateCameraJuiceState();
+
+  // Cinema Auto Tour Director Camera (sweeping low-angle arena wide, Macro DJ Booth, Fighter Cypher, Brutalist Skyline)
+  if (kronosCinemaState.autoTour && !(IS_DEBUG_MODE && gameState.debugCameraOverride)) {
+    kronosCinemaState.tourTimer += rawDt;
+    if (kronosCinemaState.tourTimer >= 7.5) {
+      kronosCinemaState.tourTimer = 0;
+      kronosCinemaState.tourStopIdx = (kronosCinemaState.tourStopIdx + 1) % KRONOS_TOUR_STOPS.length;
+    }
+    const stop = KRONOS_TOUR_STOPS[kronosCinemaState.tourStopIdx] || KRONOS_TOUR_STOPS[0];
+    const vpW = window.innerWidth || 1280;
+    const vpH = window.innerHeight || 800;
+    const aspect = vpW / Math.max(1, vpH);
+    const isPortrait = aspect < 0.78;
+
+    let goalPos;
+    let goalLook;
+    let targetFov;
+    if (isPortrait && kronosCinemaState.tourStopIdx === 0) {
+      // Portrait 390x844 & Fold-8 344x882 hero framing: pull back ~18% & center laterally so ALL fighters + Boombox Stage + skyline frame unclipped!
+      const narrowPush = aspect < 0.46 ? 0.55 : 0.0;
+      goalPos = new THREE.Vector3(
+        -2.05 + Math.sin(elapsed * stop.orbitSpeed) * 0.42,
+        3.02 + Math.cos(elapsed * stop.orbitSpeed * 0.7) * 0.12,
+        6.55 + narrowPush + Math.cos(elapsed * stop.orbitSpeed * 0.85) * 0.18
+      );
+      goalLook = new THREE.Vector3(0.18, 2.12, -1.95);
+      targetFov = aspect < 0.46 ? 65 : 62;
+    } else {
+      const portraitFovAdd = isPortrait ? 11.0 : 0.0;
+      goalPos = new THREE.Vector3(
+        stop.pos.x + Math.sin(elapsed * stop.orbitSpeed) * stop.orbitAmpX,
+        stop.pos.y + Math.cos(elapsed * stop.orbitSpeed * 0.7) * stop.orbitAmpY,
+        stop.pos.z + Math.cos(elapsed * stop.orbitSpeed * 0.85) * (stop.orbitAmpX * 0.35)
+      );
+      goalLook = stop.lookAt.clone();
+      targetFov = stop.fov + portraitFovAdd;
+    }
+
+    const snappedThisFrame = !kronosCinemaState.tourCamInitialized;
+    if (snappedThisFrame) {
+      kronosCinemaState.tourCurPos.copy(goalPos);
+      kronosCinemaState.tourCurLook.copy(goalLook);
+      kronosCinemaState.tourCurFov = targetFov;
+      kronosCinemaState.tourCamInitialized = true;
+    } else {
+      const alpha = 1.0 - Math.exp(-3.2 * Math.max(0.001, rawDt));
+      kronosCinemaState.tourCurPos.lerp(goalPos, alpha);
+      kronosCinemaState.tourCurLook.lerp(goalLook, alpha);
+      kronosCinemaState.tourCurFov = THREE.MathUtils.lerp(kronosCinemaState.tourCurFov, targetFov, alpha);
+    }
+
+    camera.position.copy(kronosCinemaState.tourCurPos);
+    camera.lookAt(kronosCinemaState.tourCurLook);
+    camera.fov = kronosCinemaState.tourCurFov;
+    camera.updateProjectionMatrix();
+
+    if (postProcessing && postProcessing.setDof) {
+      let focusTarget = kronosCinemaState.tourCurLook;
+      if (stop.focusOnDj && kronosRig && kronosRig.root) {
+        const djPos = new THREE.Vector3();
+        kronosRig.root.getWorldPosition(djPos);
+        djPos.y += 1.05;
+        djPos.z += 0.22;
+        focusTarget = djPos;
+      }
+      const focusD = Math.max(2.0, camera.position.distanceTo(focusTarget));
+      postProcessing.setDof({
+        enabled: stop.dof,
+        focusDist: focusD,
+        aperture: stop.aperture,
+        focalLengthMm: stop.focalMm,
+        dt: rawDt,
+        snap: snappedThisFrame
+      });
+    }
+    return;
+  }
+
+  kronosCinemaState.tourCamInitialized = false;
+  if (postProcessing && postProcessing.setDof) {
+    postProcessing.setDof({ enabled: false });
+  }
 
   if (reducedMotionEnabled) {
     cameraJuice.shakeOffset.set(0, 0, 0);
@@ -6955,6 +9487,10 @@ function animate() {
   } else {
     renderer.render(scene, camera);
   }
+  kronosWireSweep.update(rawDt, elapsed);
+  if (kronosWireSweep.active) {
+    kronosWireSweep.render();
+  }
 
   if (!_crowdDeferredScheduled) {
     _crowdDeferredScheduled = true;
@@ -7096,5 +9632,17 @@ if (IS_DEBUG_MODE) {
     });
   });
 }
+
+window.KronosCinema = {
+  setTourStop: setKronosTourStop,
+  toggleAutoTour: toggleKronosAutoTour,
+  setAtmosphere: applyKronosAtmosphere,
+  triggerWireSweep: () => kronosWireSweep.triggerSweep(),
+  setWireProgress: (p) => kronosWireSweep.setProgress(p),
+  toggleHideUi: toggleKronosHideUi,
+  setStarburstText,
+  getAtmospheres: () => KRONOS_ATMOSPHERES.map((a) => a.label),
+  getTourStops: () => KRONOS_TOUR_STOPS.map((s) => s.name)
+};
 
 animate();

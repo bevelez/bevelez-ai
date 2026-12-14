@@ -56,19 +56,25 @@ const SHAFT_FRAG = /* glsl */ `
     // Grazing Fresnel silhouette fade eliminates any hard cone edge!
     vec3 viewDir = normalize(cameraPosition - vWorldPos);
     float ndv = abs(dot(normalize(vWorldNormal), viewDir));
-    float fresnel = pow(clamp(ndv, 0.0, 1.0), 2.15);
+    float fresnel = pow(clamp(ndv, 0.0, 1.0), 1.95);
+
+    // Subtle Henyey-Greenstein forward scattering when gazing toward the golden sunbeam source
+    float cosTheta = clamp(dot(-viewDir, normalize(vec3(0.30, 0.78, -0.55))), -1.0, 1.0);
+    float hg = 0.78 + 0.55 * pow(max(0.0, cosTheta * 0.5 + 0.5), 3.2);
 
     // Soft camera proximity fade so walking inside a sunbeam never pops
     float camDist = length(cameraPosition - vWorldPos);
     float nearFade = smoothstep(1.2, 4.2, camDist);
 
-    // Delicate drifting atmospheric wisps & ray striations
-    float streaks = 0.72 + 0.28 * noise2(vec2(vUv.x * 11.0 + uSeed, along * 2.2 - uTime * 0.04));
-    float dust = 0.85 + 0.15 * noise2(vWorldPos.xz * 0.55 + vec2(uTime * 0.06, -uTime * 0.04));
+    // Delicate drifting cathedral crepuscular ray striations & swirling incense haze
+    float rayRibs = 0.62 + 0.38 * sin(vUv.x * 25.1327 + uSeed * 2.0 + sin(along * 4.0 - uTime * 0.14) * 0.6);
+    float streaks = 0.68 + 0.32 * noise2(vec2(vUv.x * 13.0 + uSeed, along * 2.4 - uTime * 0.045));
+    float dust = 0.80 + 0.25 * noise2(vWorldPos.xz * 0.55 + vec2(uTime * 0.06, -uTime * 0.045));
 
-    float alpha = uOpacity * topFade * botFade * floorCut * fresnel * nearFade * streaks * dust;
+    float alpha = uOpacity * topFade * botFade * floorCut * fresnel * nearFade * rayRibs * streaks * dust * hg;
     if (alpha < 0.001) discard;
-    gl_FragColor = vec4(uColor * alpha, 1.0);
+    vec3 col = clamp(uColor * alpha, vec3(0.0), vec3(4.0));
+    gl_FragColor = vec4(col, 1.0);
   }
 `;
 
@@ -78,15 +84,19 @@ const DUST_VERT = /* glsl */ `
   uniform float uTime;
   uniform float uPixelRatio;
   varying float vTwinkle;
+  varying float vWarmth;
   void main() {
     vec3 p = position;
-    p.x += sin(uTime * 0.32 + aPhase) * 0.22;
-    p.y += cos(uTime * 0.24 + aPhase * 1.37) * 0.18;
-    p.z += sin(uTime * 0.28 + aPhase * 0.73) * 0.22;
+    // Swirling golden thermal convection currents inside the cathedral light shafts
+    float swirl = uTime * 0.26 + aPhase;
+    p.x += sin(swirl) * 0.34 + cos(uTime * 0.15 + aPhase * 2.1) * 0.14;
+    p.y += cos(uTime * 0.22 + aPhase * 1.37) * 0.26 + sin(uTime * 0.11 + aPhase) * 0.12;
+    p.z += cos(swirl * 0.88 + 0.7) * 0.32;
     vec4 mvPos = modelViewMatrix * vec4(p, 1.0);
-    float dist = max(1.2, -mvPos.z);
-    vTwinkle = 0.40 + 0.60 * sin(uTime * 1.45 + aPhase * 3.1);
-    gl_PointSize = clamp((aSize * uPixelRatio * 52.0) / dist, 1.0, 3.4);
+    float dist = max(1.1, -mvPos.z);
+    vTwinkle = 0.35 + 0.65 * pow(0.5 + 0.5 * sin(uTime * 1.65 + aPhase * 3.7), 1.5);
+    vWarmth = fract(aPhase * 1.618);
+    gl_PointSize = clamp((aSize * uPixelRatio * 78.0) / dist, 1.6, 6.8);
     gl_Position = projectionMatrix * mvPos;
   }
 `;
@@ -94,13 +104,16 @@ const DUST_VERT = /* glsl */ `
 const DUST_FRAG = /* glsl */ `
   precision highp float;
   varying float vTwinkle;
+  varying float vWarmth;
   void main() {
     vec2 d = gl_PointCoord - 0.5;
     float r2 = dot(d, d);
     if (r2 > 0.25) discard;
-    float soft = exp(-r2 * 22.0);
-    vec3 col = vec3(1.18, 0.92, 0.50) * soft * vTwinkle * 0.16;
-    gl_FragColor = vec4(col, 1.0);
+    float core = exp(-r2 * 44.0);
+    float halo = exp(-r2 * 11.5) * 0.48;
+    vec3 tint = mix(vec3(1.45, 1.12, 0.56), vec3(1.65, 1.42, 0.94), vWarmth);
+    vec3 col = tint * (core + halo) * vTwinkle * 0.52;
+    gl_FragColor = vec4(clamp(col, vec3(0.0), vec3(3.0)), 1.0);
   }
 `;
 
@@ -146,30 +159,30 @@ export function createTempleVolumetrics(renderer) {
   addShaft({
     origin: [3.2, 15.6, -4.0],
     topRadius: 2.35,
-    botRadius: 3.90,
-    length: 20.5,
-    color: 0xffd182,
-    opacity: 0.175,
+    botRadius: 4.10,
+    length: 21.0,
+    color: 0xffd27e,
+    opacity: 0.25,
     seed: 1.7,
   });
   addShaft({
     origin: [3.8, 14.4, -5.8],
-    topRadius: 1.45,
-    botRadius: 2.65,
-    length: 18.5,
-    color: 0xffe09c,
-    opacity: 0.135,
+    topRadius: 1.50,
+    botRadius: 2.85,
+    length: 19.0,
+    color: 0xffe29c,
+    opacity: 0.195,
     seed: 4.3,
   });
 
   // 2. Monumental Triforce Rose Window Golden Sanctuary Shaft!
   addShaft({
     origin: [0.0, 12.23, L.apseWallZ + 0.35],
-    topRadius: 2.65,
-    botRadius: 4.10,
-    length: 18.2,
-    color: 0xffd778,
-    opacity: 0.185,
+    topRadius: 2.75,
+    botRadius: 4.45,
+    length: 19.5,
+    color: 0xffd878,
+    opacity: 0.255,
     seed: 8.1,
   });
 
@@ -178,8 +191,8 @@ export function createTempleVolumetrics(renderer) {
   swordBeamGeo.translate(0, -5.7, 0);
   const swordBeamMat = new THREE.ShaderMaterial({
     uniforms: {
-      uColor:   { value: new THREE.Color(0xffde84) },
-      uOpacity: { value: 0.165 },
+      uColor:   { value: new THREE.Color(0xffe08a) },
+      uOpacity: { value: 0.235 },
       uTime:    { value: 0 },
       uSeed:    { value: 9.7 },
     },
@@ -203,18 +216,18 @@ export function createTempleVolumetrics(renderer) {
 
   // 3. Crisp Twin Narrow Volumetric Shafts per Wind Waker Sage Lancet (paired with real SpotLight.map projections!)
   [
-    [-3.45, 5.4, 0x3ce882, 0.115, 11.2],
-    [-2.75, 5.1, 0x3ce882, 0.105, 12.1],
-    [-0.38, 5.7, 0xffd868, 0.135, 14.6],
-    [ 0.38, 5.5, 0xffd868, 0.135, 15.8],
-    [ 2.75, 5.4, 0x4ca4ff, 0.115, 18.4],
-    [ 3.45, 5.1, 0x4ca4ff, 0.105, 19.3],
+    [-3.45, 5.4, 0x3ce882, 0.165, 11.2],
+    [-2.75, 5.1, 0x3ce882, 0.150, 12.1],
+    [-0.38, 5.7, 0xffd868, 0.185, 14.6],
+    [ 0.38, 5.5, 0xffd868, 0.185, 15.8],
+    [ 2.75, 5.4, 0x4ca4ff, 0.165, 18.4],
+    [ 3.45, 5.1, 0x4ca4ff, 0.150, 19.3],
   ].forEach(([ox, oy, col, op, sd]) => {
     addShaft({
       origin: [ox, oy, L.apseWallZ + 0.35],
       topRadius: 0.42,
-      botRadius: 0.96,
-      length: 9.8,
+      botRadius: 1.05,
+      length: 10.6,
       color: col,
       opacity: op,
       seed: sd,
@@ -224,43 +237,44 @@ export function createTempleVolumetrics(renderer) {
   // 4. Twin Sunlit East Clerestory & Shattered Side-Aisle Lancet Beams!
   addShaft({
     origin: [5.35, 13.3, 2.7],
-    topRadius: 1.25,
-    botRadius: 2.35,
-    length: 17.5,
+    topRadius: 1.30,
+    botRadius: 2.55,
+    length: 18.2,
     color: 0xffce7a,
-    opacity: 0.115,
+    opacity: 0.175,
     seed: 22.9,
   });
   addShaft({
     origin: [9.0, 5.6, 2.7],
-    topRadius: 1.00,
-    botRadius: 1.85,
-    length: 8.6,
+    topRadius: 1.05,
+    botRadius: 2.05,
+    length: 9.2,
     color: 0xffd486,
-    opacity: 0.115,
+    opacity: 0.165,
     seed: 27.1,
   });
   addShaft({
     origin: [9.0, 5.6, -2.7],
-    topRadius: 1.00,
-    botRadius: 1.85,
-    length: 8.6,
+    topRadius: 1.05,
+    botRadius: 2.05,
+    length: 9.2,
     color: 0xffd486,
-    opacity: 0.120,
+    opacity: 0.175,
     seed: 31.5,
   });
 
-  // 5. Delicate Golden Dust Motes floating strictly inside the sunlit shafts (kept clean & clear of Zelda's window!)
-  const MOTE_COUNT = 105;
+  // 5. Shimmering Swirling Golden Dust Motes floating strictly inside the sunlit cathedral shafts!
+  const MOTE_COUNT = 360;
   const positions = new Float32Array(MOTE_COUNT * 3);
   const phases = new Float32Array(MOTE_COUNT);
   const sizes = new Float32Array(MOTE_COUNT);
 
   const moteZones = [
-    { o: [3.6, 14.5, -5.3], r: 2.4, len: 15.5 }, // Collapsed vault breach shaft
-    { o: [0.0, 11.8, -16.8], r: 2.4, len: 10.5 }, // Rose window & upper sanctuary shaft
-    { o: [0.0,  4.8, -14.8], r: 2.6, len: 5.0 },  // Forward dais haze (clear of Apse stained glass!)
-    { o: [8.4,  5.4,  0.0],  r: 2.8, len: 6.0 },  // Shattered east lancets
+    { o: [3.6, 14.5, -5.3], r: 2.8, len: 16.0 }, // Collapsed vault breach shaft
+    { o: [0.0, 11.8, -16.2], r: 2.6, len: 11.0 }, // Rose window & upper sanctuary shaft
+    { o: [0.0,  5.2, -13.8], r: 2.8, len: 5.5 },  // Forward dais haze around Master Sword (clear of Apse stained glass!)
+    { o: [5.0, 12.2,  2.2],  r: 2.4, len: 14.0 }, // Central nave diagonal golden beam
+    { o: [8.4,  5.4,  0.0],  r: 2.8, len: 6.5 },  // Shattered east lancets
   ];
 
   let s = 918273;

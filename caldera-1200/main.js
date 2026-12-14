@@ -8,6 +8,7 @@ import { VolcanicTerrainSystem, CALDERA_SITES, CALDERA_WORLD_SIZE } from './terr
 import { ExpeditionCrawler } from './crawler.js';
 import { VolcanicAudio } from './audio.js';
 import { createGracefulLoader } from '../engine/afterlight/loader-ui.js';
+import { createWireframeSweep } from '../engine/afterlight/wireframe-sweep.js';
 import { getNetProgress, subscribeNetProgress } from '../engine/afterlight/net-queue.js';
 
 const loader = createGracefulLoader({
@@ -66,6 +67,12 @@ const btnCam = document.getElementById('btn-cam');
 const btnAudio = document.getElementById('btn-audio');
 const btnHideHud = document.getElementById('btn-hide-hud');
 const btnShowHud = document.getElementById('btn-show-hud');
+const btnAutoTour = document.getElementById('btn-auto-tour');
+const btnViewPreset = document.getElementById('btn-view-preset');
+const btnAtmosPreset = document.getElementById('btn-atmos-preset');
+const btnWireSweep = document.getElementById('btn-wire-sweep');
+const elViewLabel = document.getElementById('dock-view-label');
+const elAtmosLabel = document.getElementById('dock-atmos-label');
 const cryoLabel = document.getElementById('cryo-label');
 const toastEl = document.getElementById('hud-toast');
 
@@ -122,6 +129,69 @@ const terrain = new VolcanicTerrainSystem(renderer, scene, camera, {
 const crawler = new ExpeditionCrawler(scene);
 const audio = new VolcanicAudio({ isLab: false });
 
+// --- Live Real-Time Lit <-> Wireframe Sweep (`Shift+W` / mobile `WIRE`) ---
+const wireframeSweep = createWireframeSweep(renderer, scene, camera, {
+  accentHex: 0xff8832,
+  secondaryHex: 0x42e2ff,
+  backdropHex: 0x0b0709,
+  maxDist: 210.0,
+  skipObjects: [terrain.skyMesh]
+});
+
+const CALDERA_VIEWS = [
+  { id: 'hero',   label: 'HERO 3/4',    bokeh: 0.10 },
+  { id: 'macro',  label: 'MACRO WHEEL', bokeh: 0.48 },
+  { id: 'ridge',  label: 'BASALT RIM',  bokeh: 0.18 },
+  { id: 'chase',  label: 'CRYO CHASE',  bokeh: 0.12 },
+];
+const CALDERA_ATMOS = [
+  { name: 'VOLCANIC DUSK',  glacier: false, heat: 0.36, erupt: 0.05 },
+  { name: 'ERUPTION SURGE', glacier: false, heat: 0.64, erupt: 0.55 },
+  { name: 'GLACIER RIFT',   glacier: true,  heat: 0.28, erupt: 0.0  },
+];
+let directorViewIdx = 0;
+let autoTourActive = false;
+let autoTourTimer = 0;
+let atmosIdx = 0;
+let bokehSmooth = 0.0;
+const _focusProj = new THREE.Vector3();
+
+function syncDirectorDock() {
+  if (btnAutoTour) btnAutoTour.classList.toggle('is-active', autoTourActive);
+  if (elViewLabel) elViewLabel.textContent = CALDERA_VIEWS[directorViewIdx]?.label || 'HERO 3/4';
+  if (elAtmosLabel) elAtmosLabel.textContent = CALDERA_ATMOS[atmosIdx]?.name || 'VOLCANIC DUSK';
+  if (btnWireSweep) btnWireSweep.classList.toggle('is-active', wireframeSweep.active);
+}
+
+function toggleAutoTour() {
+  autoTourActive = !autoTourActive;
+  autoTourTimer = 0;
+  if (autoTourActive && directorViewIdx === 0) directorViewIdx = 1; // immediately showcase Macro Wheel-Over-Lava!
+  syncDirectorDock();
+}
+
+function cycleDirectorView() {
+  autoTourActive = false;
+  directorViewIdx = (directorViewIdx + 1) % CALDERA_VIEWS.length;
+  syncDirectorDock();
+}
+
+function cycleAtmosphere() {
+  atmosIdx = (atmosIdx + 1) % CALDERA_ATMOS.length;
+  const p = CALDERA_ATMOS[atmosIdx];
+  terrain.setGlacierMode(p.glacier);
+  terrain.setAmbientHeat(p.heat);
+  if (p.erupt > 0.2) terrain.triggerEruptionPulse(crawler.position.x, crawler.position.z - 14);
+  syncDirectorDock();
+  showToast(`ATMOSPHERE · ${p.name}`);
+}
+
+function triggerWireSweep() {
+  if (wireframeSweep.active) wireframeSweep.setProgress(0);
+  else wireframeSweep.triggerSweep();
+  syncDirectorDock();
+}
+
 // -----------------------------------------------------------------------------
 // Procedural Mission World Props: 3 Seismic Cores, Extraction Rim Gate & Pyroclastic Wall
 // -----------------------------------------------------------------------------
@@ -148,11 +218,12 @@ uniform vec3 uColor;
 uniform float uActive;
 
 void main() {
-  float edge = pow(abs(dot(normalize(vNormal), normalize(vViewDir))), 1.35);
-  float pulse = 0.72 + 0.28 * sin(vUv.y * 28.0 - uTime * 7.5);
-  float fade = smoothstep(0.0, 0.06, vUv.y) * pow(1.0 - vUv.y, 1.4);
-  float alpha = edge * pulse * fade * uActive * 0.52;
-  gl_FragColor = vec4(uColor * (0.85 + pulse * 0.45), alpha);
+  float edge = pow(max(abs(dot(normalize(vNormal), normalize(vViewDir))), 0.0001), 2.55);
+  float pulse = 0.68 + 0.32 * sin(vUv.y * 22.0 - uTime * 5.2);
+  float fade = smoothstep(0.0, 0.08, vUv.y) * pow(max(1.0 - vUv.y, 0.0001), 2.1);
+  float alpha = edge * pulse * fade * uActive * 0.24;
+  if (alpha < 0.003) discard;
+  gl_FragColor = vec4(uColor * (0.75 + pulse * 0.35), alpha);
 }
 `;
 
@@ -215,36 +286,36 @@ void main() {
 }
 `;
 
-// Build 3 Seismic Research Core Beacons
+// Build 3 Industrial Geothermal Seismic Core Drilling-Rig Beacon Towers (ZERO toy cyan ball or floating yellow ring!)
 const coreObjects = [];
 function buildSeismicCores() {
-  const hexShape = new THREE.Shape();
-  for (let i = 0; i < 6; i++) {
-    const a = (i / 6) * Math.PI * 2;
-    if (i === 0) hexShape.moveTo(Math.cos(a) * 1.4, Math.sin(a) * 1.4);
-    else hexShape.lineTo(Math.cos(a) * 1.4, Math.sin(a) * 1.4);
-  }
-  hexShape.closePath();
-
-  const pedGeo = new THREE.ExtrudeGeometry(hexShape, {
-    depth: 0.75,
-    bevelEnabled: true,
-    bevelSegments: 2,
-    bevelSize: 0.12,
-    bevelThickness: 0.12,
+  const darkSteelMat = new THREE.MeshStandardMaterial({
+    color: 0x262c34,
+    metalness: 0.84,
+    roughness: 0.34,
   });
-  pedGeo.rotateX(-Math.PI * 0.5);
-
-  const pedMat = new THREE.MeshStandardMaterial({
-    color: 0x262c36,
-    metalness: 0.76,
-    roughness: 0.3,
+  const hazardMat = new THREE.MeshStandardMaterial({
+    color: 0xb85e1a,
+    metalness: 0.42,
+    roughness: 0.52,
+  });
+  const finMat = new THREE.MeshStandardMaterial({
+    color: 0x485260,
+    metalness: 0.88,
+    roughness: 0.26,
   });
 
-  const crystalGeo = new THREE.OctahedronGeometry(0.82, 0);
-  const ringGeo = new THREE.TorusGeometry(1.45, 0.08, 8, 24);
-  const beamGeo = new THREE.CylinderGeometry(0.28, 0.95, 76, 12, 1, true);
-  beamGeo.translate(0, 38, 0);
+  const basePlinthGeo = new THREE.CylinderGeometry(1.15, 1.48, 1.1, 6);
+  const legGeo = new THREE.CylinderGeometry(0.08, 0.13, 2.35, 8);
+  const housingGeo = new THREE.CylinderGeometry(0.46, 0.54, 2.35, 12);
+  const finRingGeo = new THREE.CylinderGeometry(0.62, 0.62, 0.08, 12);
+  const coreTubeGeo = new THREE.CylinderGeometry(0.24, 0.24, 1.35, 14);
+  const guardBarGeo = new THREE.CylinderGeometry(0.032, 0.032, 1.55, 6);
+  const mastGeo = new THREE.CylinderGeometry(0.04, 0.09, 2.8, 8);
+  const capRingGeo = new THREE.TorusGeometry(0.56, 0.055, 8, 24);
+  capRingGeo.rotateX(Math.PI * 0.5);
+  const beamGeo = new THREE.CylinderGeometry(0.05, 0.22, 42, 16, 1, true);
+  beamGeo.translate(0, 21, 0);
 
   for (const site of CALDERA_SITES.cores) {
     const groundY = terrain.sampleTerrain(site.x, site.z).height;
@@ -252,35 +323,72 @@ function buildSeismicCores() {
     group.position.set(site.x, groundY, site.z);
     scene.add(group);
 
-    const ped = new THREE.Mesh(pedGeo, pedMat);
-    ped.position.y = -0.18;
-    group.add(ped);
+    // Deep bedrock-anchored hexagonal steel base plinth
+    const plinth = new THREE.Mesh(basePlinthGeo, darkSteelMat);
+    plinth.position.y = -0.15;
+    plinth.castShadow = true;
+    plinth.receiveShadow = true;
+    group.add(plinth);
 
+    // 3 angled structural steel tripod anchor legs planted deep into basalt
+    for (let l = 0; l < 3; l++) {
+      const a = (l / 3) * Math.PI * 2 + 0.4;
+      const leg = new THREE.Mesh(legGeo, darkSteelMat);
+      leg.position.set(Math.cos(a) * 0.95, 0.72, Math.sin(a) * 0.95);
+      leg.rotation.set(Math.sin(a) * 0.42, 0, -Math.cos(a) * 0.42);
+      group.add(leg);
+    }
+
+    // Lower armored instrumentation housing + 4 brushed cooling-fin collars
+    const lowerHull = new THREE.Mesh(housingGeo, darkSteelMat);
+    lowerHull.position.y = 1.25;
+    lowerHull.castShadow = true;
+    group.add(lowerHull);
+
+    for (let f = 0; f < 4; f++) {
+      const fin = new THREE.Mesh(finRingGeo, f === 1 ? hazardMat : finMat);
+      fin.position.y = 0.68 + f * 0.44;
+      group.add(fin);
+    }
+
+    // Recessed glowing teal-cyan geothermal core tube protected by 4 steel cage bars
     const coreMat = new THREE.MeshStandardMaterial({
-      color: 0x24ffe0,
-      emissive: new THREE.Color(0.24, 2.1, 1.7),
-      emissiveIntensity: 1.1,
-      metalness: 0.2,
-      roughness: 0.12,
+      color: 0x20e6d2,
+      emissive: new THREE.Color(0.22, 2.0, 1.75),
+      emissiveIntensity: 1.05,
+      metalness: 0.15,
+      roughness: 0.14,
     });
-    const crystal = new THREE.Mesh(crystalGeo, coreMat);
-    crystal.position.y = 2.15;
+    const crystal = new THREE.Mesh(coreTubeGeo, coreMat);
+    crystal.position.y = 2.65;
     group.add(crystal);
 
+    for (let b = 0; b < 4; b++) {
+      const ba = (b / 4) * Math.PI * 2;
+      const bar = new THREE.Mesh(guardBarGeo, finMat);
+      bar.position.set(Math.cos(ba) * 0.42, 2.65, Math.sin(ba) * 0.42);
+      group.add(bar);
+    }
+
+    // Rotating machined sensor collar + slender telemetry mast
     const ringMat = new THREE.MeshStandardMaterial({
-      color: 0xffb347,
-      emissive: new THREE.Color(2.4, 1.15, 0.22),
-      emissiveIntensity: 0.8,
-      metalness: 0.7,
-      roughness: 0.22,
+      color: 0xd48a2a,
+      emissive: new THREE.Color(1.4, 0.55, 0.08),
+      emissiveIntensity: 0.55,
+      metalness: 0.78,
+      roughness: 0.28,
     });
-    const ring = new THREE.Mesh(ringGeo, ringMat);
-    ring.position.y = 2.15;
+    const ring = new THREE.Mesh(capRingGeo, ringMat);
+    ring.position.y = 3.45;
     group.add(ring);
+
+    const mast = new THREE.Mesh(mastGeo, finMat);
+    mast.position.y = 4.85;
+    group.add(mast);
 
     const beamUniforms = {
       uTime: { value: 0 },
-      uColor: { value: new THREE.Color(0.16, 1.65, 1.35) },
+      uColor: { value: new THREE.Color(0.14, 1.45, 1.25) },
       uActive: { value: 1.0 },
     };
     const beamMat = new THREE.ShaderMaterial({
@@ -293,7 +401,8 @@ function buildSeismicCores() {
       side: THREE.DoubleSide,
     });
     const beam = new THREE.Mesh(beamGeo, beamMat);
-    beam.position.y = 0.8;
+    beam.position.y = 3.4;
+    beam.userData.skipWireframe = true;
     group.add(beam);
 
     coreObjects.push({
@@ -320,33 +429,18 @@ function buildExtractionGate() {
   gateGroup.position.set(ex.x, baseY, ex.z);
   scene.add(gateGroup);
 
-  // 4 Monumental beveled extraction pylons merged into 1 draw call
+  // 4 Sculpted dark anodized steel tapered extraction telemetry towers (ZERO bare brown flat box slabs!)
   const pylonParts = [];
-  const pylonShape = new THREE.Shape();
-  pylonShape.moveTo(-0.75, 0);
-  pylonShape.lineTo(0.75, 0);
-  pylonShape.lineTo(0.42, 9.2);
-  pylonShape.lineTo(-0.42, 9.2);
-  pylonShape.closePath();
-
   const offsets = [
-    [-9.2, -5.5, 0.35],
-    [9.2, -5.5, -0.35],
-    [-9.2, 5.5, -0.35],
-    [9.2, 5.5, 0.35],
+    [-9.4, -5.8, 0.35],
+    [9.4, -5.8, -0.35],
+    [-9.4, 5.8, -0.35],
+    [9.4, 5.8, 0.35],
   ];
-  for (const [px, pz, ry] of offsets) {
-    const g = new THREE.ExtrudeGeometry(pylonShape, {
-      depth: 0.9,
-      bevelEnabled: true,
-      bevelSegments: 1,
-      bevelSize: 0.08,
-      bevelThickness: 0.08,
-    });
-    g.translate(0, 0, -0.45);
+  const addMerged = (g, pos, ry = 0) => {
     const ng = g.index ? g.toNonIndexed() : g;
     const m = new THREE.Matrix4().compose(
-      new THREE.Vector3(px, -0.5, pz),
+      pos,
       new THREE.Quaternion().setFromEuler(new THREE.Euler(0, ry, 0)),
       new THREE.Vector3(1, 1, 1)
     );
@@ -355,37 +449,38 @@ function buildExtractionGate() {
       if (k !== 'position' && k !== 'normal') ng.deleteAttribute(k);
     }
     pylonParts.push(ng);
+  };
+  for (const [px, pz, ry] of offsets) {
+    // Tapered hexagonal basalt-anchored plinth + slender ribbed steel mast + sensor crown
+    addMerged(new THREE.CylinderGeometry(0.55, 0.88, 1.6, 6), new THREE.Vector3(px, 0.4, pz), ry);
+    addMerged(new THREE.CylinderGeometry(0.22, 0.42, 7.2, 8), new THREE.Vector3(px, 4.6, pz), ry);
+    addMerged(new THREE.CylinderGeometry(0.46, 0.32, 0.65, 8), new THREE.Vector3(px, 8.3, pz), ry);
   }
 
-  // Also add 6 low causeway marker posts flanking the Northern Extraction Ramp (z = -66..-100)
+  // Low beveled metallic causeway guide bollards flanking the Northern Extraction Ramp (z = -66..-94)
   for (const rz of [-66, -80, -94]) {
-    for (const side of [-11.5, 11.5]) {
+    for (const side of [-12.0, 12.0]) {
       const postY = terrain.sampleTerrain(side, rz).height - baseY;
-      const g = new THREE.CylinderGeometry(0.18, 0.28, 3.2, 7);
-      const ng = g.index ? g.toNonIndexed() : g;
-      ng.translate(side, postY + 1.3, rz - ex.z);
-      for (const k of Object.keys(ng.attributes)) {
-        if (k !== 'position' && k !== 'normal') ng.deleteAttribute(k);
-      }
-      pylonParts.push(ng);
+      addMerged(new THREE.CylinderGeometry(0.14, 0.24, 1.9, 8), new THREE.Vector3(side, postY + 0.75, rz - ex.z), 0);
     }
   }
 
   const mergedPylons = mergeGeometries(pylonParts, false);
   for (const p of pylonParts) p.dispose();
   const pylonMat = new THREE.MeshStandardMaterial({
-    color: 0x222730,
-    metalness: 0.78,
-    roughness: 0.34,
+    color: 0x1e242e,
+    metalness: 0.84,
+    roughness: 0.36,
+    envMapIntensity: 1.25,
   });
   gateGroup.add(new THREE.Mesh(mergedPylons, pylonMat));
 
   // Glowing rotating extraction ring on the rim landing pad
-  const padRingGeo = new THREE.TorusGeometry(9.6, 0.28, 10, 42);
+  const padRingGeo = new THREE.TorusGeometry(9.6, 0.24, 12, 48);
   padRingGeo.rotateX(Math.PI * 0.5);
   extractRingMat = new THREE.MeshStandardMaterial({
     color: 0xffb347,
-    emissive: new THREE.Color(2.6, 1.35, 0.25),
+    emissive: new THREE.Color(2.2, 1.08, 0.18),
     emissiveIntensity: 0.85,
     roughness: 0.2,
   });
@@ -393,14 +488,14 @@ function buildExtractionGate() {
   extractRing.position.y = 0.65;
   gateGroup.add(extractRing);
 
-  // Towering extraction sky beacon
+  // Refined translucent atmospheric extraction sky shimmer (zero solid neon cylinder!)
   extractBeamUniforms = {
     uTime: { value: 0 },
-    uColor: { value: new THREE.Color(1.65, 0.98, 0.24) },
-    uActive: { value: 0.42 },
+    uColor: { value: new THREE.Color(1.45, 0.82, 0.18) },
+    uActive: { value: 0.36 },
   };
-  const exBeamGeo = new THREE.CylinderGeometry(1.6, 5.2, 92, 18, 1, true);
-  exBeamGeo.translate(0, 46, 0);
+  const exBeamGeo = new THREE.CylinderGeometry(0.55, 2.2, 58, 18, 1, true);
+  exBeamGeo.translate(0, 29, 0);
   const exBeamMat = new THREE.ShaderMaterial({
     uniforms: extractBeamUniforms,
     vertexShader: LASER_PLUME_VERT,
@@ -410,7 +505,9 @@ function buildExtractionGate() {
     blending: THREE.AdditiveBlending,
     side: THREE.DoubleSide,
   });
-  gateGroup.add(new THREE.Mesh(exBeamGeo, exBeamMat));
+  const exBeam = new THREE.Mesh(exBeamGeo, exBeamMat);
+  exBeam.userData.skipWireframe = true;
+  gateGroup.add(exBeam);
 }
 
 // Advancing Pyroclastic Eruption Front Wall
@@ -441,6 +538,7 @@ function buildPyroclasticWall() {
   });
   pyroWallMesh = new THREE.Mesh(geo, mat);
   pyroWallMesh.position.set(0, 0, 142);
+  pyroWallMesh.userData.skipWireframe = true;
   scene.add(pyroWallMesh);
 }
 
@@ -626,6 +724,7 @@ function toggleCamera() {
 
 function toggleHud() {
   hudHidden = !hudHidden;
+  document.body.classList.toggle('hud-hidden', hudHidden);
   hudRoot.classList.toggle('hud-hidden', hudHidden);
   btnShowHud?.classList.toggle('visible', hudHidden);
   showToast(hudHidden ? 'HUD HIDDEN · TAP SHOW HUD TO RESTORE' : 'HUD RESTORED');
@@ -647,6 +746,10 @@ btnDebriefRetry.addEventListener('click', () => resetMission(true));
 btnCam.addEventListener('click', () => toggleCamera());
 btnHideHud.addEventListener('click', () => toggleHud());
 btnShowHud?.addEventListener('click', () => toggleHud());
+btnAutoTour?.addEventListener('click', () => toggleAutoTour());
+btnViewPreset?.addEventListener('click', () => cycleDirectorView());
+btnAtmosPreset?.addEventListener('click', () => cycleAtmosphere());
+btnWireSweep?.addEventListener('click', () => triggerWireSweep());
 
 btnAudio.addEventListener('click', () => {
   const on = audio.toggle();
@@ -698,8 +801,13 @@ window.addEventListener('pointerup', () => {
 });
 
 window.addEventListener('keydown', (e) => {
+  if (!e.repeat && e.shiftKey && e.code === 'KeyW') {
+    e.preventDefault();
+    triggerWireSweep();
+    return;
+  }
   const k = e.key.toLowerCase();
-  if (k === 'w' || e.key === 'ArrowUp') {
+  if ((k === 'w' && !e.shiftKey) || e.key === 'ArrowUp') {
     keys.up = true;
     if (gameState === 'attract') startRunFromAttract();
   } else if (k === 's' || e.key === 'ArrowDown') {
@@ -868,19 +976,25 @@ let uiAccum = 0;
 function stepPhysics(dt) {
   if (gameState === 'attract') {
     attractTime += dt;
-    // Dramatic live Frame-0 attract crawl cruising gently over glowing fractured Voronoi basalt!
-    const loopT = attractTime % 18.0;
-    if (loopT < 0.05 && attractTime > 1.0) {
-      crawler.reset(CALDERA_SITES.spawn.x, CALDERA_SITES.spawn.z, Math.PI, terrain);
-    }
-    const steerWave = Math.sin(attractTime * 0.55) * 0.35;
+    // Controlled heavy expedition crawl (~5.2 m/s) along a wide scenic oval strictly inside open central basin (r <= 62m, ZERO crag/rim collisions!)
+    const ang = attractTime * 0.16;
+    const targetX = -Math.sin(ang) * 24.0;
+    const targetZ = 44.0 + Math.cos(ang) * 18.0;
+    const desiredHdg = Math.atan2(targetX - crawler.position.x, targetZ - crawler.position.z);
+    let hdgErr = desiredHdg - crawler.heading;
+    while (hdgErr > Math.PI) hdgErr -= Math.PI * 2;
+    while (hdgErr < -Math.PI) hdgErr += Math.PI * 2;
+    const steerWave = clamp(hdgErr * 1.1, -0.46, 0.46);
+    const targetCruise = 5.2;
+    const throttleCmd = crawler.speed < targetCruise ? 0.26 : 0.0;
+    const loopT = attractTime % 14.0;
     crawler.update(
       dt,
       {
-        throttle: 0.42,
+        throttle: throttleCmd,
         steer: steerWave,
         diffLock: false,
-        fireCryo: loopT > 7.5 && loopT < 9.8,
+        fireCryo: directorViewIdx === 3 && loopT > 4.0 && loopT < 9.0,
       },
       terrain,
       null,
@@ -1009,26 +1123,150 @@ function updateCamera(dt) {
   rigRightScratch.set(rigFwdScratch.z, 0, -rigFwdScratch.x);
 
   if (gameState === 'attract') {
-    // Signature Frame-0 Low 3/4 Hero Tracking Shot showing ALL 6 articulating titanium wheels, cab & caldera
-    // Offset look left in camera space so the entire 6x6 rover sits 100% unobstructed in the open right 62%!
-    const sway = Math.sin(attractTime * 0.32) * 0.9;
-    desiredCamPos
-      .copy(crawler.position)
-      .addScaledVector(rigFwdScratch, 10.2)
-      .addScaledVector(rigRightScratch, -9.4 + sway);
-    const camG = terrain.sampleTerrain(desiredCamPos.x, desiredCamPos.z).height;
-    desiredCamPos.y = Math.max(crawler.position.y + 3.35, camG + 1.85);
-    desiredCamLook
-      .copy(crawler.position)
-      .addScaledVector(rigFwdScratch, -1.2)
-      .addScaledVector(rigRightScratch, -2.55);
-    desiredCamLook.y = crawler.position.y + 1.45;
+    if (autoTourActive) {
+      autoTourTimer += dt;
+      if (autoTourTimer >= 5.5) {
+        autoTourTimer = 0;
+        directorViewIdx = (directorViewIdx + 1) % CALDERA_VIEWS.length;
+        syncDirectorDock();
+      }
+    }
 
-    camPos.lerp(desiredCamPos, Math.min(1, dt * 4.5));
-    camLook.lerp(desiredCamLook, Math.min(1, dt * 5.5));
+    const view = CALDERA_VIEWS[directorViewIdx] || CALDERA_VIEWS[0];
+    const aspect = window.innerWidth / Math.max(1, window.innerHeight);
+    const isPortrait = aspect < 0.85;
+    const sway = Math.sin(attractTime * 0.34) * 0.85;
+
+    if (view.id === 'macro') {
+      // MACRO WHEEL-OVER-LAVA CLOSE-UP: Tight low-angle lens framing articulating 6x6 rubber treads, shocks & glowing basalt cracks!
+      const sideScale = isPortrait ? 1.40 : 1.0;
+      desiredCamPos
+        .copy(crawler.position)
+        .addScaledVector(rigFwdScratch, 3.85 * sideScale)
+        .addScaledVector(rigRightScratch, (-4.35 + sway * 0.35) * sideScale);
+      const camG = terrain.sampleTerrain(desiredCamPos.x, desiredCamPos.z).height;
+      desiredCamPos.y = Math.max(crawler.position.y + 1.12, camG + 0.82);
+      desiredCamLook
+        .copy(crawler.position)
+        .addScaledVector(rigFwdScratch, 0.42)
+        .addScaledVector(rigRightScratch, -0.15);
+      desiredCamLook.y = crawler.position.y + 0.88;
+    } else if (view.id === 'ridge') {
+      // BASALT RIM WIDE PANORAMA: Unobstructed elevated 3/4 crane inside open basin framing crawler, braided lava rivers & obsidian crags!
+      const distMult = isPortrait ? 1.32 : 1.0;
+      desiredCamPos
+        .copy(crawler.position)
+        .addScaledVector(rigFwdScratch, 10.5 * distMult)
+        .addScaledVector(rigRightScratch, (-11.8 + sway * 1.0) * distMult);
+      const camG = terrain.sampleTerrain(desiredCamPos.x, desiredCamPos.z).height;
+      desiredCamPos.y = Math.max(crawler.position.y + 5.8, camG + 4.4);
+      desiredCamLook
+        .copy(crawler.position)
+        .addScaledVector(rigFwdScratch, -0.8);
+      desiredCamLook.y = crawler.position.y + 1.5;
+    } else if (view.id === 'chase') {
+      // CRYO OVERWATCH CHASE: Dramatic low rear-3/4 showcasing aft canisters, glowing taillights & heated tracks!
+      const distMult = isPortrait ? 1.38 : 1.0;
+      desiredCamPos
+        .copy(crawler.position)
+        .addScaledVector(rigFwdScratch, -8.8 * distMult)
+        .addScaledVector(rigRightScratch, (3.2 + sway * 0.6) * distMult);
+      const camG = terrain.sampleTerrain(desiredCamPos.x, desiredCamPos.z).height;
+      desiredCamPos.y = Math.max(crawler.position.y + 2.95, camG + 1.4);
+      desiredCamLook
+        .copy(crawler.position)
+        .addScaledVector(rigFwdScratch, 6.5);
+      desiredCamLook.y = crawler.position.y + 1.45;
+    } else {
+      // HERO 3/4: Low dramatic front-3/4 framing 24.2K-tri 6x6 crawler, molten river & dusk volcanic peaks (centered on mobile/Fold!)
+      const distMult = isPortrait ? (aspect < 0.48 ? 1.92 : 1.74) : 1.06;
+      desiredCamPos
+        .copy(crawler.position)
+        .addScaledVector(rigFwdScratch, 9.8 * distMult)
+        .addScaledVector(rigRightScratch, (-8.8 + sway) * distMult);
+      const camG = terrain.sampleTerrain(desiredCamPos.x, desiredCamPos.z).height;
+      desiredCamPos.y = Math.max(crawler.position.y + (isPortrait ? 3.55 : 2.85), camG + 1.65);
+      desiredCamLook
+        .copy(crawler.position)
+        .addScaledVector(rigFwdScratch, isPortrait ? 0.55 : -0.35)
+        .addScaledVector(rigRightScratch, isPortrait ? 0.15 : -0.85);
+      desiredCamLook.y = crawler.position.y + (isPortrait ? 1.35 : 1.75);
+    }
+
+    // Obstacle-clearance check: keep attract camera safely inside open basin (r < 62m) & strictly clear of ALL hexagonal basalt massifs!
+    const camR = Math.hypot(desiredCamPos.x, desiredCamPos.z);
+    if (camR > 62.0) {
+      desiredCamPos.x *= 62.0 / camR;
+      desiredCamPos.z *= 62.0 / camR;
+    }
+    if (terrain.cragObstacles && terrain.cragObstacles.length) {
+      for (const obs of terrain.cragObstacles) {
+        const dx = desiredCamPos.x - obs.x;
+        const dz = desiredCamPos.z - obs.z;
+        const d = Math.hypot(dx, dz);
+        const minClear = obs.r + 7.5;
+        if (d < minClear && d > 0.001) {
+          desiredCamPos.x = obs.x + (dx / d) * minClear;
+          desiredCamPos.z = obs.z + (dz / d) * minClear;
+        }
+      }
+    }
+    const camTerrainH = terrain.sampleTerrain(desiredCamPos.x, desiredCamPos.z).height;
+    desiredCamPos.y = Math.max(desiredCamPos.y, camTerrainH + 1.35);
+
+    // Zero-lag vehicle-relative camera smoothing + post-lerp obstacle guard (NEVER clips basalt columns in BASALT RIM!)
+    if (!updateCamera._relInit) {
+      updateCamera._relPos = desiredCamPos.clone().sub(crawler.position);
+      updateCamera._relLook = desiredCamLook.clone().sub(crawler.position);
+      updateCamera._relInit = true;
+    }
+    const relAlpha = Math.min(1, dt * 6.5);
+    updateCamera._relPos.lerp(desiredCamPos.clone().sub(crawler.position), relAlpha);
+    updateCamera._relLook.lerp(desiredCamLook.clone().sub(crawler.position), relAlpha);
+    camPos.copy(crawler.position).add(updateCamera._relPos);
+    camLook.copy(crawler.position).add(updateCamera._relLook);
+    const liveCamR = Math.hypot(camPos.x, camPos.z);
+    if (liveCamR > 63.0) {
+      camPos.x *= 63.0 / liveCamR;
+      camPos.z *= 63.0 / liveCamR;
+    }
+    if (terrain.cragObstacles && terrain.cragObstacles.length) {
+      for (const obs of terrain.cragObstacles) {
+        const dx = camPos.x - obs.x;
+        const dz = camPos.z - obs.z;
+        const d = Math.hypot(dx, dz);
+        const minClear = obs.r + 7.0;
+        if (d < minClear && d > 0.001) {
+          camPos.x = obs.x + (dx / d) * minClear;
+          camPos.z = obs.z + (dz / d) * minClear;
+        }
+      }
+    }
+    const liveCamGround = terrain.sampleTerrain(camPos.x, camPos.z).height;
+    if (camPos.y < liveCamGround + 1.15) camPos.y = liveCamGround + 1.15;
     camera.position.copy(camPos);
     camera.lookAt(camLook);
+
+    const targetFov = view.id === 'macro' ? (isPortrait ? 48 : 38) : (isPortrait ? 60 : 50);
+    if (Math.abs(camera.fov - targetFov) > 0.05) {
+      camera.fov += (targetFov - camera.fov) * Math.min(1, dt * 5.0);
+      camera.updateProjectionMatrix();
+    }
+    bokehSmooth += ((view.bokeh || 0.0) - bokehSmooth) * Math.min(1, dt * 4.5);
+    _focusProj.copy(crawler.position).add(new THREE.Vector3(0, 1.05, 0)).project(camera);
+    terrain.postPass.uniforms.uBokehFocusUv.value.set(
+      clamp(_focusProj.x * 0.5 + 0.5, 0.15, 0.85),
+      clamp(_focusProj.y * 0.5 + 0.5, 0.15, 0.85)
+    );
+    terrain.postPass.uniforms.uBokehStrength.value = bokehSmooth;
     return;
+  }
+
+  bokehSmooth += (0.0 - bokehSmooth) * Math.min(1, dt * 8.0);
+  terrain.postPass.uniforms.uBokehStrength.value = bokehSmooth;
+  if (Math.abs(camera.fov - 52) > 0.05) {
+    camera.fov += (52 - camera.fov) * Math.min(1, dt * 6.0);
+    camera.updateProjectionMatrix();
   }
 
   if (cabCam) {
@@ -1134,13 +1372,11 @@ function animate(now) {
     accum -= FIXED_DT;
   }
 
-  // Animate Seismic Cores, Extraction Gate & Pyroclastic Wall
+  // Animate Industrial Seismic Core Beacons, Extraction Gate & Pyroclastic Wall
   for (const c of coreObjects) {
     if (c.collected) continue;
-    c.crystal.rotation.y += rawDt * 1.4;
-    c.crystal.position.y = 2.15 + Math.sin(terrain.time * 2.6 + c.site.id * 2.0) * 0.25;
-    c.ring.rotation.x = Math.sin(terrain.time * 1.5 + c.site.id) * 0.6;
-    c.ring.rotation.y -= rawDt * 1.9;
+    c.crystal.rotation.y += rawDt * 0.9;
+    c.ring.rotation.y -= rawDt * 1.4;
     c.beamUniforms.uTime.value = terrain.time;
   }
   if (extractRing) {
@@ -1164,6 +1400,9 @@ function animate(now) {
   updateCamera(rawDt);
   terrain.update(rawDt, crawler.position);
   terrain.render();
+  wireframeSweep.update(rawDt, terrain.time);
+  wireframeSweep.render();
+  if (btnWireSweep) btnWireSweep.classList.toggle('is-active', wireframeSweep.active);
 
   uiAccum += rawDt;
   if (uiAccum >= 0.05) {
@@ -1190,5 +1429,6 @@ window.__CALDERA__ = {
 };
 
 syncToolbarLabels();
+syncDirectorDock();
 requestAnimationFrame(animate);
 finishLoaderWhenAssetsReady();

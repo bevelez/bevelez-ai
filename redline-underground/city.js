@@ -89,49 +89,49 @@ function buildNeonPMREM(renderer, skyTex = null) {
   });
   envScene.add(new THREE.Mesh(domeGeo, domeMat));
 
-  // Cohesive Tokyo Wangan midnight reflection strips baked into PMREM cubemap
-  // (warm sodium amber, cool sapphire, crisp silver-white, subtle crimson — zero garish neon green/pink!)
+  // Vivid Tokyo Shutoko / Shinjuku midnight reflection strips baked into PMREM cubemap
+  // so clearcoat JDM paint & tinted windows mirror sweeping neon kanban signs & overhead sodium bars!
   const rng = mulberry32(4217);
   const neonColors = [
-    new THREE.Color(0.32, 1.38, 2.25), // cool sapphire moonlight
-    new THREE.Color(2.25, 1.24, 0.36), // warm sodium amber
-    new THREE.Color(1.75, 1.98, 2.35), // crisp xenon silver-white
-    new THREE.Color(1.92, 0.24, 0.38), // deep automotive crimson
-    new THREE.Color(0.65, 1.18, 1.95), // misty twilight slate-blue
+    new THREE.Color(0.36, 1.85, 2.95), // crisp Tokyo cyan
+    new THREE.Color(2.95, 1.52, 0.42), // warm sodium amber
+    new THREE.Color(2.25, 2.45, 2.85), // bright xenon LED white
+    new THREE.Color(2.65, 0.28, 0.62), // Shinjuku crimson-magenta
+    new THREE.Color(0.85, 1.48, 2.55), // cool electric sapphire
   ];
 
-  // Overhead rhythmic highway light ribbons so car roofs & sculpted hoods catch razor-crisp cinema speculars!
-  for (let i = 0; i < 22; i++) {
-    const angle = (i / 22) * Math.PI * 2;
-    const radius = 26;
-    const y = 11 + (i % 3) * 5.5;
+  // Dense overhead highway light bars & gantry ribbons sweeping along car hoods & roofs!
+  for (let i = 0; i < 32; i++) {
+    const angle = (i / 32) * Math.PI * 2;
+    const radius = 24;
+    const y = 9 + (i % 4) * 4.8;
     const col = neonColors[i % neonColors.length];
     const mat = new THREE.MeshBasicMaterial({ color: col });
-    const panel = new THREE.Mesh(new THREE.PlaneGeometry(6.2, 1.25), mat);
+    const panel = new THREE.Mesh(new THREE.PlaneGeometry(7.2, 1.65), mat);
     panel.position.set(Math.cos(angle) * radius, y, Math.sin(angle) * radius);
     panel.lookAt(0, 0, 0);
     envScene.add(panel);
   }
 
-  // Crisp overhead zenith cool-moonlight softbox so clearcoat roofs & rear wings always gleam cleanly!
+  // Luminous overcast city-glow cloud softbox overhead so clearcoat roofs show rich tonal depth!
   const zenithRibbon = new THREE.Mesh(
-    new THREE.PlaneGeometry(24, 9),
-    new THREE.MeshBasicMaterial({ color: new THREE.Color(0.85, 1.22, 1.78), side: THREE.DoubleSide })
+    new THREE.PlaneGeometry(34, 16),
+    new THREE.MeshBasicMaterial({ color: new THREE.Color(0.95, 1.12, 1.65), side: THREE.DoubleSide })
   );
   zenithRibbon.rotation.x = Math.PI * 0.5;
   zenithRibbon.position.set(0, 26, 0);
   envScene.add(zenithRibbon);
 
-  // Vertical skyline reflection bands around horizon
-  for (let i = 0; i < 36; i++) {
+  // Dense vertical Shinjuku kanban reflection columns sweeping across doors & widebody fenders!
+  for (let i = 0; i < 64; i++) {
     const angle = rng() * Math.PI * 2;
-    const radius = 32;
-    const h = 5 + rng() * 14;
-    const w = 0.8 + rng() * 2.0;
-    const col = neonColors[Math.floor(rng() * neonColors.length)].clone().multiplyScalar(0.75);
+    const radius = 28;
+    const h = 4 + rng() * 16;
+    const w = 0.75 + rng() * 2.4;
+    const col = neonColors[Math.floor(rng() * neonColors.length)].clone().multiplyScalar(0.95);
     const mat = new THREE.MeshBasicMaterial({ color: col });
     const strip = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
-    strip.position.set(Math.cos(angle) * radius, 2 + rng() * 10, Math.sin(angle) * radius);
+    strip.position.set(Math.cos(angle) * radius, 1.5 + rng() * 11, Math.sin(angle) * radius);
     strip.lookAt(0, strip.position.y, 0);
     envScene.add(strip);
   }
@@ -218,49 +218,52 @@ function buildNightSkyDome(v2Assets = null) {
       void main() {
         vec3 dir = normalize(vDir);
         float h = clamp(dir.y, -0.2, 1.0);
-        vec3 col;
+        float az = atan(dir.x, abs(dir.z) < 1e-5 && abs(dir.x) < 1e-5 ? 1e-5 : -dir.z);
+
+        // Rich Tokyo overcast midnight sky dome (NEVER a pitch-black void!)
+        vec3 zenith = vec3(0.022, 0.036, 0.088);
+        vec3 midSky = vec3(0.068, 0.088, 0.175);
+        vec3 cityGlow = mix(vec3(0.24, 0.14, 0.16), vec3(0.14, 0.16, 0.28), 0.5 + 0.5 * sin(az * 2.0 + 0.8));
+        vec3 col = mix(cityGlow, midSky, smoothstep(0.0, 0.30, max(h, 0.0)));
+        col = mix(col, zenith, smoothstep(0.24, 0.88, max(h, 0.0)));
 
         if (uHasSkyTex > 0.5) {
-          float az = atan(dir.x, abs(dir.z) < 1e-5 && abs(dir.x) < 1e-5 ? 1e-5 : -dir.z);
           float el = asin(clamp(dir.y, -1.0, 1.0));
-          // Seamless 360-deg mirrored panoramic wrap + gentle slow atmospheric storm drift
           float u = 0.5 + az / 2.25 + uTime * 0.0022;
           float v = clamp(el / 0.88 + 0.025, 0.008, 0.992);
-          col = texture2D(uSkyTex, vec2(u, v)).rgb;
-
-          // Smooth zenith blend prevents any azimuth pole pinch directly overhead
+          vec3 texCol = texture2D(uSkyTex, vec2(u, v)).rgb;
           float zenithFade = smoothstep(0.66, 1.05, el);
           if (zenithFade > 0.001) {
             vec3 zCol = texture2D(uSkyTex, vec2(0.5 + uTime * 0.0022, 0.985)).rgb;
-            col = mix(col, zCol, zenithFade);
+            texCol = mix(texCol, zCol, zenithFade);
           }
-
-          // Moody cohesive midnight rain-twilight sky with luminous sapphire-slate horizon haze
-          float skyLum = dot(col, vec3(0.299, 0.587, 0.114));
-          col = mix(vec3(skyLum), col, 0.55) * vec3(0.72, 0.92, 1.24);
-          col += max(col - vec3(0.22), vec3(0.0)) * 0.24;
-          float horizonBand = exp(-abs(max(h, 0.0) - 0.05) * 7.2);
-          vec3 urbanHaze = mix(vec3(0.055, 0.115, 0.215), vec3(0.11, 0.13, 0.22), 0.5 + 0.5 * sin(az * 2.0 + 0.6));
-          col += urbanHaze * horizonBand * 0.42;
-        } else {
-          vec3 zenith = vec3(0.014, 0.025, 0.058);
-          vec3 midSky = vec3(0.042, 0.072, 0.145);
-          vec3 cityGlow = vec3(0.085, 0.140, 0.235);
-          col = mix(cityGlow, midSky, smoothstep(0.0, 0.28, max(h, 0.0)));
-          col = mix(col, zenith, smoothstep(0.22, 0.85, max(h, 0.0)));
-          if (h > 0.01) {
-            vec2 cloudUv = dir.xz / (h + 0.18) * 1.45 + vec2(uTime * 0.014, -uTime * 0.009);
-            float c = fbm(cloudUv);
-            float cloudMask = smoothstep(0.38, 0.78, c) * smoothstep(0.01, 0.14, h) * smoothstep(0.95, 0.22, h);
-            float az = atan(dir.z, dir.x);
-            vec3 underLit = mix(vec3(0.055, 0.125, 0.225), vec3(0.12, 0.11, 0.20), 0.5 + 0.5 * sin(az * 2.0 + 0.6));
-            col += underLit * cloudMask * 0.54;
-          }
+          col = mix(col, texCol * vec3(0.85, 0.92, 1.18) + col * 0.42, 0.55);
         }
 
-        // Seamless luminous twilight mist transition into exponential scene fog
-        float hor = smoothstep(0.16, -0.02, h);
-        col = mix(col, uFogColor * vec3(1.18, 1.28, 1.48), hor);
+        // Low stormy Tokyo rain-cloud ceiling under-lit warm sodium-amber & Shinjuku magenta by city light pollution!
+        if (h > -0.02) {
+          vec2 cloudUv = dir.xz / (max(h, 0.02) + 0.22) * 1.45 + vec2(uTime * 0.012, -uTime * 0.008);
+          float c1 = fbm(cloudUv);
+          float c2 = fbm(cloudUv * 2.25 + vec2(c1 * 1.4, -c1 * 1.1));
+          float cloudDen = smoothstep(0.26, 0.82, c1 * 0.62 + c2 * 0.38);
+          float ceilMask = smoothstep(-0.01, 0.14, h) * smoothstep(0.95, 0.16, h);
+          vec3 cloudDark = vec3(0.028, 0.042, 0.082);
+          vec3 cityUnderAmber = vec3(0.38, 0.17, 0.11);
+          vec3 cityUnderMagenta = vec3(0.26, 0.11, 0.28);
+          vec3 underCol = mix(cityUnderAmber, cityUnderMagenta, 0.5 + 0.5 * sin(az * 3.0 + c1 * 4.0));
+          float bellyLit = smoothstep(0.30, 0.78, 1.0 - c2) * smoothstep(0.55, 0.04, h);
+          vec3 cloudCol = mix(cloudDark, underCol, bellyLit * 0.85);
+          col = mix(col, cloudCol, cloudDen * ceilMask * 0.84);
+        }
+
+        // Luminous warm-indigo horizon city-glow band separating distant skyline tiers!
+        float horGlow = exp(-abs(max(h, 0.0) - 0.04) * 6.5);
+        vec3 neonHaze = mix(vec3(0.26, 0.15, 0.16), vec3(0.11, 0.18, 0.34), 0.5 + 0.5 * cos(az * 2.0 - 0.4));
+        col += neonHaze * horGlow * 0.58;
+
+        // Seamless atmospheric blend into exponential scene height fog
+        float hor = smoothstep(0.14, -0.03, h);
+        col = mix(col, uFogColor * vec3(1.25, 1.18, 1.42) + vec3(0.045, 0.026, 0.038), hor);
         gl_FragColor = vec4(col, 1.0);
       }
     `
@@ -422,92 +425,173 @@ function buildCitySkyscrapers(track, giRuntime) {
         vec3 N0 = normalize(vWorldNormal);
         vec3 V = normalize(cameraPosition - vWorldPos);
         float isRoof = step(0.7, abs(vLocalNormal.y));
-
         float tintSeed = vInfo.w;
 
-        // World-scale architectural curtain-wall & masonry UV in meters
+        // World-scale architectural curtain-wall UV in meters
+        float faceW = abs(vLocalNormal.x) > 0.5 ? vInfo.z : vInfo.x;
         float uMeters = abs(vLocalNormal.x) > 0.5
           ? (vLocalPos.z + 0.5) * vInfo.z
           : (vLocalPos.x + 0.5) * vInfo.x;
         float vMeters = vLocalPos.y * vInfo.y;
 
-        // --- Nano Banana Weathered Wet Underground Brick PBR + GLSL Sobel Micro-Normals ---
-        vec2 brickUv = vec2(uMeters * 0.24, vMeters * 0.24);
-        vec3 brickTex = texture(uBrickMap, brickUv).rgb;
-        vec2 brickSobel = sampleSobelGrad(uBrickMap, brickUv, 1.0 / 512.0);
-        float brickLum = rlLuma(brickTex);
+        // Architectural tangent basis on facade wall (strictly NaN-safe even on horizontal roof faces!)
+        vec3 wallUp = vec3(0.0, 1.0, 0.0);
+        vec3 rawWR = cross(wallUp, N0);
+        vec3 wallRight = dot(rawWR, rawWR) > 1e-5 ? normalize(rawWR) : vec3(1.0, 0.0, 0.0);
 
-        // Lower urban brick podium (0..18m) + masonry warehouses (42% of mid-rise blocks) + spandrel piers!
-        float isBrickTower = step(0.56, tintSeed) * step(vInfo.y, 78.0);
-        float podiumMask = smoothstep(21.0, 11.5, vMeters);
-        float brickZone = clamp(max(podiumMask, isBrickTower * 0.88), 0.0, 1.0) * (1.0 - isRoof);
-
-        // Fine high-rise architectural proportions with per-tower curtain-wall variety (zero repetitive grid!)
+        // 3 Distinct Tokyo Architectural Archetypes (0: Sleek Glass Curtain Wall, 1: Ceramic Tile w/ Balcony Ledges, 2: Brutalist Ribbed Concrete!)
         float archStyle = fract(tintSeed * 11.3);
-        float floorH = 3.25 + fract(tintSeed * 7.3) * 0.75;
-        float bayW = (archStyle < 0.38 ? 1.85 : (archStyle < 0.74 ? 2.65 : 1.35)) + fract(tintSeed * 13.7) * 0.45;
+        float matArchetype = floor(fract(tintSeed * 5.73) * 3.0); // 0, 1, or 2
+        float floorH = matArchetype < 0.5
+          ? (3.65 + fract(tintSeed * 7.3) * 0.95)
+          : (matArchetype < 1.5 ? (3.10 + fract(tintSeed * 7.3) * 0.55) : (4.10 + fract(tintSeed * 7.3) * 0.85));
+        float bayW = matArchetype < 0.5
+          ? (2.65 + fract(tintSeed * 13.7) * 0.75)
+          : (matArchetype < 1.5 ? (1.95 + fract(tintSeed * 13.7) * 0.45) : (1.55 + fract(tintSeed * 13.7) * 0.50));
         vec2 cell = vec2(floor(uMeters / bayW), floor(vMeters / floorH));
         vec2 f = vec2(fract(uMeters / bayW), fract(vMeters / floorH));
 
-        // Sleek dark architectural glass ribbons + deep vertical fins & structural concrete spandrels
-        float mullionW = archStyle < 0.45 ? 0.10 : 0.16;
-        float mullionX = smoothstep(mullionW, mullionW + 0.05, f.x) * smoothstep(1.0 - mullionW, 1.0 - mullionW - 0.05, f.x);
-        float spandrelY = smoothstep(0.28, 0.34, f.y) * smoothstep(0.84, 0.78, f.y);
-        float pane = mullionX * spandrelY * (1.0 - isRoof);
-        // Brick/concrete covers structural piers/spandrels AND heavy lower-street podiums
-        float brickMask = clamp((1.0 - pane) * (0.52 + 0.48 * brickZone) + brickZone * (1.0 - pane * 0.74), 0.0, 1.0) * (1.0 - isRoof);
+        // Corner piers (wider on brutalist concrete, sleek on glass curtain walls) & mechanical louver bands
+        float pierW = matArchetype > 1.5 ? 1.85 : (matArchetype > 0.5 ? 1.25 : 0.55);
+        float cornerPier = step(uMeters, pierW) + step(faceW - pierW, uMeters);
+        float isMechFloor = step(0.88, fract((cell.y + floor(tintSeed * 7.0)) / 9.0)) * step(18.0, vMeters);
 
-        // Perturb facade normal with Sobel brick relief (strong on wet masonry, flat on sleek glass panes)
-        vec3 wallUp = vec3(0.0, 1.0, 0.0);
-        vec3 wallRight = normalize(cross(wallUp, N0 + vec3(0.0, 0.0, 1e-4)));
-        float bumpStrength = brickMask * 3.4;
-        vec3 N = normalize(N0 - wallRight * brickSobel.x * bumpStrength - wallUp * brickSobel.y * bumpStrength);
+        // Varied window proportions & balcony slab shadows per architectural archetype!
+        float mullW = matArchetype < 0.5 ? 0.055 : (matArchetype < 1.5 ? 0.105 : 0.185);
+        float spandBot = matArchetype < 0.5 ? 0.14 : (matArchetype < 1.5 ? 0.30 : 0.24);
+        float spandTop = matArchetype < 0.5 ? 0.94 : (matArchetype < 1.5 ? 0.88 : 0.86);
+        float inGlassX = smoothstep(mullW, mullW + 0.028, f.x) * smoothstep(1.0 - mullW, 1.0 - mullW - 0.028, f.x);
+        float inGlassY = smoothstep(spandBot, spandBot + 0.032, f.y) * smoothstep(spandTop, spandTop - 0.032, f.y);
+        float midMull = 1.0 - smoothstep(0.026, 0.008, abs(f.x - 0.5)) * step(0.30, archStyle);
+        float pane = inGlassX * inGlassY * midMull * (1.0 - isRoof) * (1.0 - clamp(cornerPier, 0.0, 1.0)) * (1.0 - isMechFloor);
 
-        // Rain-dampened dark wet streaks near lower street splash zone!
-        float rainStreak = 0.5 + 0.5 * sin(uMeters * 1.4 + floor(uMeters * 0.5) * 3.7);
-        float wallWetness = clamp(smoothstep(28.0, 3.0, vMeters) * (0.55 + 0.45 * rainStreak), 0.15, 0.94);
+        // Deep recessed balcony / sunshade slab shadow on Type 1 tile towers & vertical concrete fins on Type 2!
+        float balconyLedge = step(0.5, matArchetype) * step(matArchetype, 1.5) * smoothstep(0.22, 0.04, f.y) * (1.0 - isRoof);
+        float sillBevel = smoothstep(spandBot + 0.07, spandBot, f.y) * inGlassX * (1.0 - isRoof);
+        float soffitAO = smoothstep(spandTop - 0.12, spandTop, f.y) * inGlassX * (1.0 - isRoof);
+        float louverSlats = isMechFloor * (0.45 + 0.55 * sin(vMeters * 14.0));
 
-        vec3 glassBase = mix(vec3(0.012, 0.018, 0.034), vec3(0.020, 0.028, 0.046), tintSeed);
-        vec3 brickAlbedo = brickTex * mix(vec3(0.24, 0.26, 0.34), vec3(0.14, 0.17, 0.24), wallWetness * 0.65);
-        vec3 wallBase = mix(glassBase, brickAlbedo, brickMask);
+        // Distinct cladding material per archetype (0: dark cobalt-steel glass wall, 1: warm Tokyo ceramic tile, 2: cool fluted concrete!)
+        vec2 cladUv = vec2(uMeters * 0.18, vMeters * 0.18);
+        vec3 cladTex = texture(uBrickMap, cladUv).rgb;
+        float cladLum = rlLuma(cladTex);
+        float tileGrid = smoothstep(0.04, 0.10, fract(uMeters * 2.2)) * smoothstep(0.04, 0.10, fract(vMeters * 3.4));
+        float concreteFlute = 0.78 + 0.22 * sin(uMeters * 6.5);
+        float rainStreak = 0.55 + 0.45 * sin(uMeters * 1.15 + floor(uMeters * 0.4) * 4.3);
+        float wallWetness = clamp(smoothstep(30.0, 2.0, vMeters) * rainStreak, 0.16, 0.92);
 
-        // Sparse, architectural late-night Tokyo office bands (eliminates noisy bright yellow/cyan checkerboards!)
-        float suiteId = floor(cell.x * 0.22 + hash21(vec2(cell.y, tintSeed * 41.0)) * 3.0);
-        float floorRand = hash21(vec2(cell.y, floor(tintSeed * 97.0)));
-        float suiteRand = hash21(vec2(suiteId, cell.y) + vec2(tintSeed * 53.0, tintSeed * 29.0));
-        float fineRand = hash21(cell + vec2(tintSeed * 19.0, 7.1));
-        float towerDark = step(0.16, fract(tintSeed * 5.7)); // some monolith glass towers stay sleek & quiet at 2 AM
-        float litThresh = mix(0.87, 0.72, step(0.80, floorRand));
-        float isLit = step(litThresh, suiteRand) * step(0.26, fineRand) * pane * towerDark;
+        vec3 glassFrameCol = vec3(0.016, 0.024, 0.038);
+        vec3 tileCladCol = vec3(0.068, 0.062, 0.058) * (0.72 + 0.34 * tileGrid) * (0.75 + 0.42 * cladLum);
+        vec3 concreteCladCol = vec3(0.044, 0.049, 0.060) * concreteFlute * (0.70 + 0.50 * cladLum);
+        vec3 facadeClad = matArchetype < 0.5 ? glassFrameCol : (matArchetype < 1.5 ? tileCladCol : concreteCladCol);
+        facadeClad *= mix(1.0, 0.62, wallWetness * 0.55);
+        facadeClad *= (1.0 - balconyLedge * 0.42);
+        facadeClad = mix(facadeClad, vec3(0.014, 0.018, 0.026), louverSlats * 0.65);
 
-        float mechFloor = 1.0 - step(0.86, fract(cell.y / 11.0));
-        isLit *= step(7.0, vMeters) * step(vMeters, vInfo.y - 3.6) * mechFloor;
+        // Perturb cladding normal subtly on spandrel/concrete joints (keep glass panes razor-flat!)
+        vec2 cladSobel = sampleSobelGrad(uBrickMap, cladUv, 1.0 / 512.0);
+        float bumpS = (1.0 - pane) * 1.65;
+        vec3 N = normalize(N0 - wallRight * cladSobel.x * bumpS - wallUp * cladSobel.y * bumpS);
 
-        float tempPick = hash21(vec2(suiteId * 1.7, cell.y * 1.3) + tintSeed * 19.0);
-        vec3 winCol = tempPick < 0.48
-          ? vec3(0.95, 0.68, 0.36)   // restrained warm tungsten office glow
-          : (tempPick < 0.88
-            ? vec3(0.56, 0.78, 0.98) // cool midnight architectural daylight
-            : vec3(0.38, 0.76, 1.02));
+        // --- TRUE 3D PARALLAX INTERIOR-MAPPING ROOMS INSIDE WINDOWS (Zero Flat Yellow Stickers!) ---
+        vec3 interiorCol = vec3(0.0);
+        if (pane > 0.02 && vMeters > 5.5 && vMeters < vInfo.y - 2.6) {
+          // Group 2-3 window bays into realistic office suites with 34-48% random occupancy
+          float suiteId = floor(cell.x * 0.42 + hash21(vec2(cell.y, tintSeed * 41.0)) * 2.0);
+          float suiteRand = hash21(vec2(suiteId, cell.y) + vec2(tintSeed * 53.0, tintSeed * 29.0));
+          float bayRand = hash21(cell + vec2(tintSeed * 19.0, 7.1));
+          float isLit = step(0.54, suiteRand) * step(0.18, bayRand);
 
-        float blindGrad = (0.38 + 0.62 * smoothstep(0.28, 0.82, f.y)) * (0.88 + 0.12 * sin(f.x * 16.0));
-        vec3 litEmission = winCol * isLit * blindGrad * (0.20 + 0.28 * suiteRand);
+          // Window-local UV in [0..1]
+          vec2 wUv = vec2(
+            clamp((f.x - mullW) / max(1.0 - 2.0 * mullW, 0.1), 0.001, 0.999),
+            clamp((f.y - spandBot) / max(spandTop - spandBot, 0.1), 0.001, 0.999)
+          );
 
-        // Restrained ground-floor architectural recessed lobby glass (replaces loud bright orange base stripe!)
-        float groundShop = (1.0 - isRoof) * smoothstep(4.6, 3.8, vMeters) * smoothstep(0.6, 1.2, vMeters);
-        float shopBay = smoothstep(0.12, 0.18, fract(uMeters * 0.22)) * smoothstep(0.88, 0.82, fract(uMeters * 0.22));
-        float shopLit = step(0.45, hash21(vec2(floor(uMeters * 0.22), tintSeed * 31.0)));
-        vec3 shopCol = tintSeed < 0.55 ? vec3(0.22, 0.54, 0.86) : vec3(0.82, 0.48, 0.20);
-        litEmission += shopCol * groundShop * shopBay * shopLit * 0.15;
+          // Ray-box intersection inside 3D office room (strictly zero-divide safe on Metal WebGL2!)
+          vec3 rayIn = vec3(dot(-V, wallRight), dot(-V, wallUp), max(dot(-V, -N0), 0.16));
+          vec3 safeRay = vec3(
+            abs(rayIn.x) < 1e-3 ? (rayIn.x >= 0.0 ? 1e-3 : -1e-3) : rayIn.x,
+            abs(rayIn.y) < 1e-3 ? (rayIn.y >= 0.0 ? 1e-3 : -1e-3) : rayIn.y,
+            rayIn.z
+          );
+          vec3 rPos = vec3(wUv.x, wUv.y, 0.0);
+          vec3 invD = 1.0 / safeRay;
+          vec3 tMax = vec3(
+            rayIn.x > 0.0 ? (1.0 - rPos.x) * invD.x : -rPos.x * invD.x,
+            rayIn.y > 0.0 ? (1.0 - rPos.y) * invD.y : -rPos.y * invD.y,
+            1.55 * invD.z
+          );
+          float tHit = min(min(tMax.x, tMax.y), tMax.z);
+          vec3 hitP = rPos + rayIn * tHit;
 
-        // Subtle architectural penthouse crown accent strictly on tallest landmarks
-        float crownTrim = (1.0 - isRoof) * smoothstep(vInfo.y - 0.85, vInfo.y - 0.20, vMeters) * step(82.0, vInfo.y);
-        vec3 crownCol = tintSeed < 0.45
-          ? vec3(0.28, 0.72, 1.08)
-          : (tintSeed < 0.80 ? vec3(1.04, 0.56, 0.18) : vec3(0.82, 0.90, 1.02));
-        litEmission += crownCol * crownTrim * 0.42;
+          // Determine room color temperature: warm 2700K tungsten vs crisp 5000K Tokyo office fluorescent
+          float tempPick = hash21(vec2(suiteId * 2.1, cell.y * 1.7) + tintSeed * 17.0);
+          vec3 roomLight = tempPick < 0.48
+            ? vec3(1.18, 0.76, 0.38)    // warm 2700K residential / izakaya / warm office
+            : (tempPick < 0.84
+              ? vec3(0.68, 0.88, 1.14)  // cool 5000K corporate fluorescent
+              : vec3(0.42, 0.84, 1.18)); // cyan monitor / studio light
 
-        // --- C++ 3-Bounce Modular 3D L1 SH Volumetric Neon Bounce (Restrained & Cohesive!) ---
+          // Shade 3D ceiling light troffers, back wall shelves/blinds, desks, and side walls!
+          float hitBack = step(tMax.z - 0.01, tHit);
+          float hitCeil = step(tMax.y - 0.01, tHit) * step(0.0, rayIn.y);
+          float hitFloor = step(tMax.y - 0.01, tHit) * step(rayIn.y, 0.0);
+          float depthShade = exp(-hitP.z * 0.72);
+
+          // Ceiling fluorescent light panels inside the room!
+          float ceilFixture = hitCeil * smoothstep(0.18, 0.28, fract(hitP.x * 2.0)) * smoothstep(0.82, 0.72, fract(hitP.x * 2.0))
+            * smoothstep(0.15, 0.30, fract(hitP.z * 1.4)) * smoothstep(0.85, 0.70, fract(hitP.z * 1.4));
+          // Back wall subtle bookshelf / office partition silhouette
+          float backFurniture = hitBack * (0.58 + 0.42 * smoothstep(0.24, 0.56, hitP.y));
+          float sideWall = (1.0 - hitBack) * (1.0 - hitCeil) * (1.0 - hitFloor) * (0.48 + 0.34 * hitP.y);
+          float floorDark = hitFloor * 0.28;
+
+          float roomShade = (ceilFixture * 2.15 + hitCeil * 0.65 + backFurniture * 0.82 + sideWall + floorDark) * depthShade;
+
+          // Randomized horizontal venetian blinds pulled down to varied heights per window!
+          float blindDrop = 0.25 + hash21(cell + vec2(3.7, 11.9)) * 0.62;
+          float inBlind = step(blindDrop, wUv.y) * step(0.32, hash21(cell + 19.3));
+          float blindSlats = 0.32 + 0.24 * sin(wUv.y * 56.0);
+          float blindMask = mix(1.0, blindSlats, inBlind);
+
+          // Lit rooms glow with realistic 3D parallax; unlit rooms show dark faint interior depth
+          float bright = (0.34 + 0.58 * suiteRand) * isLit;
+          interiorCol = roomLight * roomShade * blindMask * bright + vec3(0.012, 0.018, 0.032) * (1.0 - isLit);
+          interiorCol *= (1.0 - soffitAO * 0.48);
+        }
+
+        // Recessed Street-Level Tokyo Retail Shopfronts, Dark Mullions, Shelving Silhouettes & Awning Band (ZERO flat pastel cards!)
+        float localElev = vWorldPos.y - vBldgTrack.z;
+        float inRetailBand = (1.0 - isRoof) * smoothstep(0.15, 0.65, localElev) * smoothstep(4.6, 3.9, localElev);
+        float awningBand = (1.0 - isRoof) * smoothstep(4.1, 4.55, localElev) * smoothstep(5.4, 4.85, localElev);
+        float shopPhase = fract(uMeters * 0.26);
+        float subMull = 1.0 - smoothstep(0.035, 0.012, abs(fract(shopPhase * 3.0) - 0.5));
+        float transomBar = 1.0 - smoothstep(0.22, 0.08, abs(localElev - 3.15));
+        float shopDoor = smoothstep(0.09, 0.14, shopPhase) * smoothstep(0.91, 0.86, shopPhase) * subMull * transomBar;
+        float shopSeed = hash21(vec2(floor(uMeters * 0.26), tintSeed * 31.0));
+        float shopLit = step(0.46, shopSeed);
+        // Interior shop counter & shelf depth gradient so windows read as real shadowed interiors, not solid color stickers!
+        float counterSil = smoothstep(0.85, 1.45, localElev);
+        float shelfBand = 0.52 + 0.48 * smoothstep(0.22, 0.78, fract(localElev * 1.15));
+        float signHeader = smoothstep(3.15, 3.45, localElev) * smoothstep(4.25, 3.85, localElev);
+        vec3 shopCol = shopSeed < 0.68
+          ? vec3(0.72, 0.46, 0.20)      // moody warm timber izakaya / ramen interior
+          : (shopSeed < 0.88
+            ? vec3(0.32, 0.52, 0.66)    // cool slate-blue late-night konbini glass
+            : vec3(0.56, 0.18, 0.30));  // muted Shinjuku bar awning glow
+        vec3 shopInterior = shopCol * (0.28 + 0.52 * counterSil * shelfBand) + shopCol * signHeader * 0.35;
+        vec3 awningStripe = mix(vec3(0.08, 0.025, 0.035), vec3(0.02, 0.06, 0.10), step(0.5, fract(uMeters * 0.85)));
+        vec3 litEmission = interiorCol * pane * (1.0 - inRetailBand)
+          + shopInterior * inRetailBand * shopDoor * shopLit * 0.42
+          + awningStripe * awningBand * 0.24;
+
+        // Subtle architectural crown beacon strips on tall towers (clean anti-aliased)
+        float crownTrim = (1.0 - isRoof) * smoothstep(vInfo.y - 1.45, vInfo.y - 0.55, vMeters) * smoothstep(vInfo.y, vInfo.y - 0.32, vMeters) * step(68.0, vInfo.y);
+        vec3 crownCol = tintSeed < 0.45 ? vec3(0.28, 0.72, 1.16) : (tintSeed < 0.78 ? vec3(1.12, 0.58, 0.22) : vec3(1.08, 0.22, 0.46));
+        litEmission += crownCol * crownTrim * 0.38;
+
+        // C++ 3-Bounce Modular 3D L1 SH Volumetric Neon Bounce
         float streetProx = vBldgTrack.w;
         vec3 giBounce = vec3(0.0);
         if (streetProx > 0.02 && isRoof < 0.5) {
@@ -520,37 +604,37 @@ function buildCitySkyscrapers(track, giRuntime) {
             N.x * vBldgBasis.z + N.z * vBldgBasis.w
           ));
           vec3 shIrradRaw = sampleRedlineSH(sampleLat, relH, alongS, 0.0, canonN);
-          vec3 shIrrad = mix(vec3(rlLuma(shIrradRaw)), shIrradRaw, 0.46);
-          float heightFalloff = smoothstep(32.0, 2.0, max(vWorldPos.y - vBldgTrack.z, 0.0));
+          vec3 shIrrad = mix(vec3(rlLuma(shIrradRaw)), shIrradRaw, 0.52);
+          float heightFalloff = smoothstep(34.0, 2.0, max(vWorldPos.y - vBldgTrack.z, 0.0));
           giBounce = shIrrad * streetProx * (0.20 + 0.80 * heightFalloff);
         }
 
-        // Direct moonlight + subtle rain-wet architectural glass & masonry reflections
-        float fresnel = pow(max(1.0 - clamp(dot(N, V), 0.0, 1.0), 0.0001), 3.4);
+        // Glass curtain-wall sky/neon Fresnel reflection + moody moonlight on concrete spandrels
+        float ndv = clamp(dot(N, V), 0.0, 1.0);
+        float fresnel = pow(max(1.0 - ndv, 0.0001), 3.2);
         float moon = max(dot(N, normalize(vec3(0.35, 0.75, -0.45))), 0.0);
-        vec3 glassRefl = mix(vec3(0.024, 0.048, 0.095), vec3(0.065, 0.125, 0.225), pane);
-        float wetBrickSpec = fresnel * wallWetness * brickMask * (0.35 + 0.65 * smoothstep(0.04, 0.14, brickLum));
+        vec3 skyGlaze = mix(vec3(0.055, 0.072, 0.135), vec3(0.15, 0.11, 0.18), smoothstep(10.0, 80.0, vMeters));
+        vec3 glassDark = vec3(0.012, 0.018, 0.032);
+        vec3 wallBase = mix(facadeClad, glassDark, pane);
+        wallBase *= (1.0 - sillBevel * 0.45);
 
-        vec3 col = wallBase * (0.42 + moon * 0.65)
-          + (wallBase / 3.14159265) * giBounce * mix(0.45, 0.85, brickMask)
-          + giBounce * wetBrickSpec * 0.055
-          + glassRefl * fresnel * (0.65 + pane * 1.25);
+        vec3 col = wallBase * (0.46 + moon * 0.72)
+          + (wallBase / 3.14159265) * giBounce * mix(0.45, 0.85, 1.0 - pane)
+          + skyGlaze * fresnel * (0.45 + pane * 1.45);
         col += litEmission;
 
-        // Cohesive Luminous Midnight-Mist Depth Fog + Street-Level Atmospheric Rain Haze!
-        // Distant towers dissolve gracefully into misty twilight blue-slate (zero flat cardboard walls!)
+        // Exponential Neon-Tinted Atmospheric Height Fog (separates foreground, mid & far skyline layers!)
         float dist = length(cameraPosition - vWorldPos);
-        float baseFog = 1.0 - exp(-pow(dist * uFogDensity, 2.0));
-        float heightMist = exp(-max(vWorldPos.y + 2.0, 0.0) * 0.024) * smoothstep(24.0, 190.0, dist) * 0.48;
-        float fogF = clamp(baseFog + heightMist * (1.0 - baseFog), 0.0, 1.0);
-        // Mist glows subtly brighter near the hazy metropolitan horizon, darker near upper zenith
-        vec3 mistCol = mix(
-          uFogColor * vec3(1.12, 1.24, 1.44),
-          uFogColor * vec3(0.76, 0.88, 1.08),
-          smoothstep(10.0, 120.0, max(vWorldPos.y, 0.0))
-        );
+        float bFogD = dist * uFogDensity * 1.08;
+        float baseFog = 1.0 - exp(-bFogD * bFogD);
+        float heightMist = exp(-max(vWorldPos.y + 2.0, 0.0) * 0.022) * smoothstep(22.0, 175.0, dist) * 0.58;
+        float fogF = clamp(baseFog + heightMist * (1.0 - baseFog), 0.0, 0.96);
+        vec3 mistLow = uFogColor * vec3(1.42, 1.18, 1.38) + vec3(0.052, 0.028, 0.042);
+        vec3 mistHigh = uFogColor * vec3(0.88, 0.98, 1.28);
+        vec3 mistCol = mix(mistLow, mistHigh, smoothstep(8.0, 95.0, max(vWorldPos.y, 0.0)));
         col = mix(col, mistCol, fogF);
-
+        bvec3 badC = bvec3(isnan(col.r) || isinf(col.r), isnan(col.g) || isinf(col.g), isnan(col.b) || isinf(col.b));
+        col = vec3(badC.x ? 0.0 : clamp(col.r, 0.0, 24.0), badC.y ? 0.0 : clamp(col.g, 0.0, 24.0), badC.z ? 0.0 : clamp(col.b, 0.0, 24.0));
         fragColor = vec4(col, 1.0);
       }
     `
@@ -613,20 +697,165 @@ function buildCitySkyscrapers(track, giRuntime) {
   boxGeo.setAttribute('aBldgCenter', new THREE.InstancedBufferAttribute(centerAttr, 2));
   inst.frustumCulled = false;
 
-  // --- Rooftop Blinking Red Aviation Beacons on the Tallest Towers ---
-  const tallTowers = placements.filter((p) => p.h > 80);
-  const beaconGeo = new THREE.SphereGeometry(0.65, 8, 8);
-  const beaconMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.35, 0.14, 0.16) });
+  // --- Architectural Massing: Stepped Podium Bases, Rooftop Parapet Ledges, Multi-Tier Setbacks, Spires & Beacons ---
+  const midTallTowers = placements.filter((p) => p.h > 42);
+  const tallTowers = placements.filter((p) => p.h > 78);
+
+  const crownMat = new THREE.MeshStandardMaterial({
+    color: 0x162033,
+    roughness: 0.42,
+    metalness: 0.68,
+    envMapIntensity: 1.35
+  });
+  const podiumMat = new THREE.MeshStandardMaterial({
+    color: 0x1a2232,
+    roughness: 0.56,
+    metalness: 0.42,
+    envMapIntensity: 1.15
+  });
+  const awningMat = new THREE.MeshStandardMaterial({
+    color: 0x2a1420,
+    roughness: 0.68,
+    metalness: 0.18
+  });
+
+  // Wide commercial podium bases + 3D projecting street-level shopfront awnings + rooftop parapet cornices!
+  const podiumGeo = new THREE.BoxGeometry(1, 1, 1);
+  podiumGeo.translate(0, 0.5, 0);
+  const podiumInst = new THREE.InstancedMesh(podiumGeo, podiumMat, Math.max(1, placements.length));
+  const parapetInst = new THREE.InstancedMesh(podiumGeo, crownMat, Math.max(1, placements.length));
+  const awningInst = new THREE.InstancedMesh(podiumGeo, awningMat, Math.max(1, placements.length));
+  let podIdx = 0;
+  let parIdx = 0;
+  let awnIdx = 0;
+  for (let i = 0; i < placements.length; i++) {
+    const p = placements[i];
+    // Compact dark architectural granite plinth base on every 2nd building (never swallows shopfronts or clips kanban!)
+    if (i % 2 === 0 && p.h > 26) {
+      const podH = 2.8 + p.styleSeed * 1.8;
+      dummy.position.set(p.x, -4.0, p.z);
+      dummy.rotation.set(0, p.rotY, 0);
+      dummy.scale.set(p.w * 1.045, podH + 4.0, p.d * 1.045);
+      dummy.updateMatrix();
+      podiumInst.setMatrixAt(podIdx++, dummy.matrix);
+    }
+    // Crisp overhanging parapet cornice rim around every roofline
+    dummy.position.set(p.x, p.h - 0.6, p.z);
+    dummy.rotation.set(0, p.rotY, 0);
+    dummy.scale.set(p.w * 1.045, 1.35, p.d * 1.045);
+    dummy.updateMatrix();
+    parapetInst.setMatrixAt(parIdx++, dummy.matrix);
+
+    // Projecting 3D shopfront awning canopy wrapping lower street-level retail bays!
+    if (i % 3 !== 2) {
+      dummy.position.set(p.x, 4.6, p.z);
+      dummy.rotation.set(0, p.rotY, 0);
+      dummy.scale.set(p.w * 1.14, 0.52, p.d * 1.14);
+      dummy.updateMatrix();
+      awningInst.setMatrixAt(awnIdx++, dummy.matrix);
+    }
+  }
+  podiumInst.count = podIdx;
+  parapetInst.count = parIdx;
+  awningInst.count = awnIdx;
+  podiumInst.instanceMatrix.needsUpdate = true;
+  parapetInst.instanceMatrix.needsUpdate = true;
+  awningInst.instanceMatrix.needsUpdate = true;
+  podiumInst.frustumCulled = false;
+  parapetInst.frustumCulled = false;
+  awningInst.frustumCulled = false;
+
+  const crownGeo = new THREE.BoxGeometry(1, 1, 1);
+  crownGeo.translate(0, 0.5, 0);
+  const crownInst = new THREE.InstancedMesh(crownGeo, crownMat, Math.max(1, midTallTowers.length * 2));
+  let crownIdx = 0;
+  for (let i = 0; i < midTallTowers.length; i++) {
+    const p = midTallTowers[i];
+    const setbackH = 5.5 + (p.styleSeed * 11.0);
+    dummy.position.set(p.x, p.h - 0.2, p.z);
+    dummy.rotation.set(0, p.rotY, 0);
+    dummy.scale.set(p.w * 0.64, setbackH, p.d * 0.64);
+    dummy.updateMatrix();
+    crownInst.setMatrixAt(crownIdx++, dummy.matrix);
+
+    // Secondary mechanical penthouse / upper crown tier
+    if (p.h > 72) {
+      dummy.position.set(p.x, p.h + setbackH - 0.4, p.z);
+      dummy.rotation.set(0, p.rotY, 0);
+      dummy.scale.set(p.w * 0.34, 4.2 + p.styleSeed * 6.5, p.d * 0.34);
+      dummy.updateMatrix();
+      crownInst.setMatrixAt(crownIdx++, dummy.matrix);
+    }
+  }
+  crownInst.count = crownIdx;
+  crownInst.instanceMatrix.needsUpdate = true;
+  crownInst.frustumCulled = false;
+
+  // Slender Tokyo radio spires rising from tallest skyscrapers
+  const spireGeo = new THREE.CylinderGeometry(0.14, 0.48, 1.0, 6);
+  spireGeo.translate(0, 0.5, 0);
+  const spireInst = new THREE.InstancedMesh(spireGeo, crownMat, Math.max(1, tallTowers.length));
+  const beaconGeo = new THREE.SphereGeometry(0.68, 8, 8);
+  const beaconMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.65, 0.14, 0.18) });
   const beacons = new THREE.InstancedMesh(beaconGeo, beaconMat, Math.max(1, tallTowers.length));
   tallTowers.forEach((p, idx) => {
-    dummy.position.set(p.x, p.h + 1.2, p.z);
+    const crownTop = p.h + 5.5 + p.styleSeed * 11.0 + 4.2 + p.styleSeed * 6.5;
+    const spireH = 14.0 + p.styleSeed * 24.0;
+    dummy.position.set(p.x, crownTop - 1.0, p.z);
+    dummy.rotation.set(0, p.rotY, 0);
+    dummy.scale.set(1, spireH, 1);
+    dummy.updateMatrix();
+    spireInst.setMatrixAt(idx, dummy.matrix);
+
+    dummy.position.set(p.x, crownTop + spireH - 0.6, p.z);
     dummy.rotation.set(0, 0, 0);
     dummy.scale.set(1, 1, 1);
     dummy.updateMatrix();
     beacons.setMatrixAt(idx, dummy.matrix);
   });
+  spireInst.instanceMatrix.needsUpdate = true;
+  spireInst.frustumCulled = false;
+  spireInst.visible = tallTowers.length > 0;
   beacons.instanceMatrix.needsUpdate = true;
   beacons.visible = tallTowers.length > 0;
+
+  // Cylindrical galvanized rooftop water tanks & HVAC chiller boxes (authentic Tokyo skyscraper clutter!)
+  const tankGeo = new THREE.CylinderGeometry(1.45, 1.45, 3.6, 10);
+  tankGeo.translate(0, 1.8, 0);
+  const tankMat = new THREE.MeshStandardMaterial({ color: 0x2a3548, roughness: 0.46, metalness: 0.72 });
+  const tankInst = new THREE.InstancedMesh(tankGeo, tankMat, Math.max(1, placements.length));
+  const hvacGeo = new THREE.BoxGeometry(3.2, 2.1, 2.4);
+  hvacGeo.translate(0, 1.05, 0);
+  const hvacInst = new THREE.InstancedMesh(hvacGeo, crownMat, Math.max(1, placements.length * 2));
+  let tankIdx = 0;
+  let hvacIdx = 0;
+  for (let i = 0; i < placements.length; i++) {
+    const p = placements[i];
+    const cosR = Math.cos(p.rotY);
+    const sinR = Math.sin(p.rotY);
+    const ox = (p.styleSeed - 0.5) * p.w * 0.48;
+    const oz = (Math.sin(i * 4.1) * 0.5) * p.d * 0.48;
+    const wx = p.x + cosR * ox - sinR * oz;
+    const wz = p.z + sinR * ox + cosR * oz;
+    if (i % 2 === 0) {
+      dummy.position.set(wx, p.h - 0.1, wz);
+      dummy.rotation.set(0, p.rotY, 0);
+      dummy.scale.set(0.85 + p.styleSeed * 0.55, 0.9 + p.styleSeed * 0.5, 0.85 + p.styleSeed * 0.55);
+      dummy.updateMatrix();
+      tankInst.setMatrixAt(tankIdx++, dummy.matrix);
+    }
+    dummy.position.set(p.x - cosR * ox * 0.8, p.h - 0.1, p.z - sinR * ox * 0.8);
+    dummy.rotation.set(0, p.rotY, 0);
+    dummy.scale.set(0.8 + p.styleSeed * 0.9, 0.85 + p.styleSeed * 0.7, 0.8 + p.styleSeed * 0.8);
+    dummy.updateMatrix();
+    hvacInst.setMatrixAt(hvacIdx++, dummy.matrix);
+  }
+  tankInst.count = tankIdx;
+  hvacInst.count = hvacIdx;
+  tankInst.instanceMatrix.needsUpdate = true;
+  hvacInst.instanceMatrix.needsUpdate = true;
+  tankInst.frustumCulled = false;
+  hvacInst.frustumCulled = false;
 
   // Dark city ground plane far below streets so no abyss is ever visible off the overpass
   const groundPlane = new THREE.Mesh(
@@ -637,7 +866,7 @@ function buildCitySkyscrapers(track, giRuntime) {
   groundPlane.position.y = -4.2;
 
   const group = new THREE.Group();
-  group.add(groundPlane, inst, beacons);
+  group.add(groundPlane, inst, podiumInst, parapetInst, awningInst, crownInst, tankInst, hvacInst, spireInst, beacons);
   return { group, placements, bldgMat, beaconMat };
 }
 
@@ -684,17 +913,17 @@ function createBillboardTexture(title, sub, accentHex, bgHex, vertical = true) {
     ctx.font = '700 28px "JetBrains Mono", monospace';
     ctx.fillText(sub, c.width * 0.5, c.height - 69);
   } else {
-    // Wide tuner billboard
+    // Wide tuner billboard (strict maxWidth so titles NEVER clip at border!)
     ctx.fillStyle = accentHex;
     ctx.fillRect(28, 28, 18, c.height - 56);
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
-    ctx.font = '700 66px "Chakra Petch", sans-serif';
+    ctx.font = '700 54px "Chakra Petch", sans-serif';
     ctx.fillStyle = '#eef8ff';
-    ctx.fillText(title, 66, c.height * 0.42);
-    ctx.font = '700 30px "JetBrains Mono", monospace';
+    ctx.fillText(title, 66, c.height * 0.42, c.width - 102);
+    ctx.font = '700 26px "JetBrains Mono", monospace';
     ctx.fillStyle = accentHex;
-    ctx.fillText(sub, 68, c.height * 0.74);
+    ctx.fillText(sub, 68, c.height * 0.74, c.width - 104);
   }
 
   const tex = new THREE.CanvasTexture(c);
@@ -707,75 +936,142 @@ function buildNeonBillboards(track) {
   const group = new THREE.Group();
   const rng = mulberry32(9917);
 
+  // Precompute all streetlamp pole XZ positions so NO billboard/kanban EVER intersects a lamp pole!
+  const lampPolesXZ = [];
+  const lampInterval = 34.0;
+  const lampSteps = Math.floor(track.totalLength / lampInterval);
+  for (let k = 0; k < lampSteps; k++) {
+    const s = track.sampleAtDist((k + 0.5) * lampInterval);
+    if (s.isTunnel) continue;
+    for (const side of [-1, 1]) {
+      const lat = side * (track.halfWidth + 1.55);
+      lampPolesXZ.push([s.pos.x + s.right.x * lat, s.pos.z + s.right.z * lat]);
+    }
+  }
+  function isClearOfPoles(x, z, minClear = 5.6) {
+    const min2 = minClear * minClear;
+    for (let i = 0; i < lampPolesXZ.length; i++) {
+      const dx = x - lampPolesXZ[i][0];
+      const dz = z - lampPolesXZ[i][1];
+      if (dx * dx + dz * dz < min2) return false;
+    }
+    return true;
+  }
+
+  // Rich Shinjuku / Shutoko Tokyo vertical kanban sign library (mixed neon hues!)
   const verticalSpecs = [
-    ['湾岸疾風', 'WANGAN 04', '#4ec4ff', '#050a14'],
-    ['紅線爆音', 'REDLINE',   '#e63856', '#10060c'],
-    ['夜光加速', 'N2O LAB',   '#f09a38', '#120b05'],
-    ['東京峠道', 'APEX GT',   '#88c8ff', '#060c16'],
-    ['電光石火', 'TURBO X',   '#f2a648', '#110b06']
+    ['湾岸疾風', 'WANGAN 04', '#46d4ff', '#040a16'],
+    ['紅線爆音', 'REDLINE',   '#ff3562', '#14050c'],
+    ['夜光加速', 'N2O LAB',   '#ff9e32', '#140b04'],
+    ['東京峠道', 'APEX GT',   '#78c8ff', '#050c18'],
+    ['電光石火', 'TURBO X',   '#ffaa42', '#130b04'],
+    ['新宿珈琲', '24H CAFE',  '#3be8a4', '#04120e'],
+    ['銀座深夜', 'GINZA C1',  '#ff4ea8', '#140610'],
+    ['首都高速', 'SHUTOKO',   '#f0f6ff', '#0a101a'],
   ];
   const wideSpecs = [
-    ['NITROUS LAB', 'STAGE III // TWIN TURBO', '#4ec4ff', '#050a14'],
-    ['APEX TUNING', 'FORGED JDM // BAYVIEW',   '#e63856', '#10060c'],
-    ['MIDNIGHT 04', 'UNDERGROUND CIRCUIT',     '#f09a38', '#120b05'],
-    ['VELOCITY CO', 'CARBON AERO WORKS',       '#88c8ff', '#060c16']
+    ['NITROUS LAB', 'STAGE III // TWIN TURBO', '#46d4ff', '#040a16'],
+    ['APEX TUNING', 'FORGED JDM // BAYVIEW',   '#ff3562', '#14050c'],
+    ['MIDNIGHT 04', 'UNDERGROUND CIRCUIT',     '#ff9e32', '#140b04'],
+    ['SHINJUKU 24H', 'TOKYO EXPRESSWAY CLUB',  '#3be8a4', '#04120e'],
+    ['WANGAN WORKS', 'CARBON AERO // C1 LOOP', '#ff4ea8', '#140610'],
   ];
 
   const vMats = verticalSpecs.map(([t, s, a, b]) =>
     new THREE.MeshBasicMaterial({
       map: createBillboardTexture(t, s, a, b, true),
-      color: new THREE.Color(0.80, 0.84, 0.92), // cohesive rainy cinema restraint (no screaming neon stickers!)
-      side: THREE.DoubleSide
+      color: new THREE.Color(1.06, 1.08, 1.14), // vivid luminous Tokyo kanban (FrontSide -> ZERO mirrored back-text!)
+      side: THREE.FrontSide
     })
   );
   const wMats = wideSpecs.map(([t, s, a, b]) =>
     new THREE.MeshBasicMaterial({
       map: createBillboardTexture(t, s, a, b, false),
-      color: new THREE.Color(0.80, 0.84, 0.92),
-      side: THREE.DoubleSide
+      color: new THREE.Color(1.04, 1.06, 1.12),
+      side: THREE.FrontSide
     })
   );
 
-  const vGeo = new THREE.PlaneGeometry(4.4, 11.4);
-  const wGeo = new THREE.PlaneGeometry(12.2, 5.2);
+  const vGeo = new THREE.PlaneGeometry(3.4, 9.6);
+  const vBoxGeo = new THREE.BoxGeometry(3.56, 9.76, 0.34);
+  const vSmallGeo = new THREE.PlaneGeometry(2.1, 6.4);
+  const vSmallBoxGeo = new THREE.BoxGeometry(2.24, 6.54, 0.28);
+  const wGeo = new THREE.PlaneGeometry(11.6, 4.8);
+  const wBoxGeo = new THREE.BoxGeometry(11.76, 4.96, 0.36);
   const frameMat = new THREE.MeshStandardMaterial({ color: 0x0d121d, roughness: 0.48, metalness: 0.76 });
 
   const N = track.samples.length;
-  for (let i = 10; i < N; i += 20) {
+  // A. Stacked Shinjuku/Shutoko vertical neon kanban columns lining both sides of the circuit (dense Tokyo density!)
+  for (let i = 6; i < N; i += 9) {
     const s = track.samples[i];
     if (s.isTunnel) continue;
-    // Keep clean architectural clearance around the Downtown Monorail Viaduct & its piers (z = -58)
     if (Math.abs(s.pos.z - (-58)) < 18 && s.pos.x < -210) continue;
 
-    const side = i % 40 === 10 ? 1 : -1;
-    const isVert = rng() > 0.35;
-    const lat = side * (track.halfWidth + 7.2 + rng() * 6.5);
-    const height = Math.max(s.pos.y, 0) + (isVert ? 12.0 + rng() * 14 : 13.0 + rng() * 10);
+    for (const side of [-1, 1]) {
+      if (rng() < 0.22) continue;
+      // Place cleanly on the street-facing building edge (well outside lamp pole row!)
+      const lat = side * (track.halfWidth + 8.6 + rng() * 5.2);
+      const sx = s.pos.x + s.right.x * lat;
+      const sz = s.pos.z + s.right.z * lat;
+      if (!isClearOfPoles(sx, sz, 5.8)) continue;
 
-    const sign = new THREE.Mesh(
-      isVert ? vGeo : wGeo,
-      isVert ? vMats[Math.floor(rng() * vMats.length)] : wMats[Math.floor(rng() * wMats.length)]
-    );
-    sign.position.set(
-      s.pos.x + s.right.x * lat,
-      height,
-      s.pos.z + s.right.z * lat
-    );
-    // Angle slightly toward oncoming drivers for maximum legibility
+      const stackCount = (s.zone === 'downtown' || s.zone === 'chinatown') ? (2 + Math.floor(rng() * 2)) : 1;
+      const faceDir = new THREE.Vector3()
+        .copy(s.right)
+        .multiplyScalar(-side * 0.78)
+        .addScaledVector(s.tangent, -0.62)
+        .normalize();
+
+      for (let tier = 0; tier < stackCount; tier++) {
+        const useCompact = tier > 0 || rng() < 0.45;
+        const h = Math.max(s.pos.y, 0) + 7.2 + tier * 7.8 + rng() * 2.4;
+        const sg = new THREE.Group();
+        sg.position.set(sx, h, sz);
+        sg.lookAt(sg.position.clone().add(faceDir));
+
+        const housing = new THREE.Mesh(useCompact ? vSmallBoxGeo : vBoxGeo, frameMat);
+        housing.position.z = -0.18;
+        sg.add(housing);
+        const sign = new THREE.Mesh(
+          useCompact ? vSmallGeo : vGeo,
+          vMats[Math.floor(rng() * vMats.length)]
+        );
+        sign.position.set(0, 0, 0.02);
+        sg.add(sign);
+        group.add(sg);
+      }
+    }
+  }
+
+  // B. Wide upper-story tuner & pachinko LED billboards staggered cleanly above the kanban tier!
+  for (let i = 14; i < N; i += 22) {
+    const s = track.samples[i];
+    if (s.isTunnel) continue;
+    if (Math.abs(s.pos.z - (-58)) < 20 && s.pos.x < -210) continue;
+
+    const side = i % 44 === 14 ? 1 : -1;
+    const lat = side * (track.halfWidth + 11.2 + rng() * 5.8);
+    const sx = s.pos.x + s.right.x * lat;
+    const sz = s.pos.z + s.right.z * lat;
+    if (!isClearOfPoles(sx, sz, 6.2)) continue;
+
+    const height = Math.max(s.pos.y, 0) + 29.0 + rng() * 8.0;
+    const signGroup = new THREE.Group();
+    signGroup.position.set(sx, height, sz);
     const faceDir = new THREE.Vector3()
       .copy(s.right)
-      .multiplyScalar(-side * 0.82)
-      .addScaledVector(s.tangent, -0.57)
+      .multiplyScalar(-side * 0.80)
+      .addScaledVector(s.tangent, -0.60)
       .normalize();
-    sign.lookAt(sign.position.clone().add(faceDir));
+    signGroup.lookAt(signGroup.position.clone().add(faceDir));
 
-    // Support pole anchoring ground-adjacent signs
-    if (height < 22 && !s.isOverpass) {
-      const pole = new THREE.Mesh(new THREE.BoxGeometry(0.45, height, 0.45), frameMat);
-      pole.position.set(sign.position.x, height * 0.5 - 2, sign.position.z);
-      group.add(pole);
-    }
-    group.add(sign);
+    const housing = new THREE.Mesh(wBoxGeo, frameMat);
+    housing.position.z = -0.20;
+    signGroup.add(housing);
+    const sign = new THREE.Mesh(wGeo, wMats[Math.floor(rng() * wMats.length)]);
+    sign.position.set(0, 0, 0.02);
+    signGroup.add(sign);
+    group.add(signGroup);
   }
 
   return group;
@@ -786,12 +1082,12 @@ function buildOverpassAndMonorail(track, giRuntime, v2Assets = null) {
   const group = new THREE.Group();
   const concreteRoad = v2Assets?.concreteRoad;
   const concreteMat = new THREE.MeshStandardMaterial({
-    color: 0x525d70,
+    color: 0x3a4354,
     map: concreteRoad?.map || giRuntime?.uniforms?.uBrickMap?.value || null,
     normalMap: concreteRoad?.normalMap || null,
-    normalScale: new THREE.Vector2(0.9, 0.9),
+    normalScale: new THREE.Vector2(1.35, 1.35),
     roughnessMap: concreteRoad?.roughnessMap || null,
-    roughness: 0.78,
+    roughness: 0.82,
     metalness: 0.14
   });
 
@@ -870,12 +1166,12 @@ function buildOverpassAndMonorail(track, giRuntime, v2Assets = null) {
   // Mount instanced `street_overpass_pillar.glb` (2 draw calls total: concrete_urban + steel_pipe!)
   if (v2Assets?.models?.pillarPromise && pillarMatrices.length > 0) {
     const pillarConcreteMat = new THREE.MeshStandardMaterial({
-      color: 0x687282,
+      color: 0x3b4454,
       map: v2Assets.concreteGLB.map,
       normalMap: v2Assets.concreteGLB.normalMap,
-      normalScale: new THREE.Vector2(1.05, 1.05),
+      normalScale: new THREE.Vector2(1.45, 1.45),
       roughnessMap: v2Assets.concreteGLB.roughnessMap,
-      roughness: 0.80,
+      roughness: 0.84,
       metalness: 0.12
     });
     const pillarPipeMat = new THREE.MeshStandardMaterial({
@@ -1029,19 +1325,201 @@ function buildOverpassAndMonorail(track, giRuntime, v2Assets = null) {
     group.add(shaftGroup);
   }
 
-  // --- Elevated City Monorail Viaduct Crossing High Above Downtown Straight ---
+  // --- Elevated Tokyo Shutoko Steel Truss Monorail Viaduct Crossing High Above Downtown Straight ---
   const monoLen = 680;
-  const viaductBeam = new THREE.Mesh(new THREE.BoxGeometry(monoLen, 2.0, 4.2), concreteMat);
-  viaductBeam.position.set(0, monoY, monoZ);
+  const darkTrussMat = new THREE.MeshStandardMaterial({
+    color: 0x263142,
+    map: v2Assets?.rustSteelGLB?.map || null,
+    normalMap: v2Assets?.rustSteelGLB?.normalMap || null,
+    roughnessMap: v2Assets?.rustSteelGLB?.roughnessMap || null,
+    roughness: 0.42,
+    metalness: 0.84,
+    envMapIntensity: 1.65
+  });
+  const viaductBeam = new THREE.Mesh(new THREE.BoxGeometry(monoLen, 1.55, 4.4), concreteMat);
+  viaductBeam.position.set(0, monoY + 0.15, monoZ);
   group.add(viaductBeam);
 
-  // Sleek restrained architectural steel-blue under-rail accent strip (zero flat arcade neon bar!)
+  // Riveted lower dark-steel I-beam box chords & recessed underside structural cross-ribs (NO flat cyan plank!)
+  const chordGeo = new THREE.BoxGeometry(monoLen, 0.36, 0.38);
+  const chordFront = new THREE.Mesh(chordGeo, darkTrussMat);
+  chordFront.position.set(0, monoY - 1.45, monoZ + 2.15);
+  const chordBack = new THREE.Mesh(chordGeo, darkTrussMat);
+  chordBack.position.set(0, monoY - 1.45, monoZ - 2.15);
+  const topRailF = new THREE.Mesh(new THREE.BoxGeometry(monoLen, 0.24, 0.24), darkTrussMat);
+  topRailF.position.set(0, monoY + 1.45, monoZ + 2.28);
+  const topRailB = new THREE.Mesh(new THREE.BoxGeometry(monoLen, 0.24, 0.24), darkTrussMat);
+  topRailB.position.set(0, monoY + 1.45, monoZ - 2.28);
+  group.add(chordFront, chordBack, topRailF, topRailB);
+
+  // Instanced Warren-truss diagonal steel web struts & underside cross-girders spanning Downtown view!
+  const baySpan = 4.6;
+  const trussStart = -340;
+  const trussEnd = -140;
+  const trussBays = Math.floor((trussEnd - trussStart) / baySpan);
+  const diagLen = Math.hypot(baySpan * 0.5, 2.35);
+  const diagAngle = Math.atan2(2.35, baySpan * 0.5);
+  const diagGeo = new THREE.BoxGeometry(diagLen, 0.20, 0.22);
+  const ribCrossGeo = new THREE.BoxGeometry(0.28, 0.42, 4.6);
+  const diagInst = new THREE.InstancedMesh(diagGeo, darkTrussMat, trussBays * 4);
+  const ribCrossInst = new THREE.InstancedMesh(ribCrossGeo, darkTrussMat, trussBays + 1);
+  let dIdx = 0;
+  for (let b = 0; b < trussBays; b++) {
+    const bx = trussStart + (b + 0.5) * baySpan;
+    for (const zSide of [-2.15, 2.15]) {
+      dummy.position.set(bx - baySpan * 0.25, monoY - 0.55, monoZ + zSide);
+      dummy.rotation.set(0, 0, diagAngle);
+      dummy.scale.set(1, 1, 1);
+      dummy.updateMatrix();
+      diagInst.setMatrixAt(dIdx++, dummy.matrix);
+
+      dummy.position.set(bx + baySpan * 0.25, monoY - 0.55, monoZ + zSide);
+      dummy.rotation.set(0, 0, -diagAngle);
+      dummy.scale.set(1, 1, 1);
+      dummy.updateMatrix();
+      diagInst.setMatrixAt(dIdx++, dummy.matrix);
+    }
+    dummy.position.set(trussStart + b * baySpan, monoY - 1.15, monoZ);
+    dummy.rotation.set(0, 0, 0);
+    dummy.scale.set(1, 1, 1);
+    dummy.updateMatrix();
+    ribCrossInst.setMatrixAt(b, dummy.matrix);
+  }
+  dummy.position.set(trussEnd, monoY - 1.15, monoZ);
+  dummy.rotation.set(0, 0, 0);
+  dummy.scale.set(1, 1, 1);
+  dummy.updateMatrix();
+  ribCrossInst.setMatrixAt(trussBays, dummy.matrix);
+  diagInst.instanceMatrix.needsUpdate = true;
+  ribCrossInst.instanceMatrix.needsUpdate = true;
+  diagInst.frustumCulled = false;
+  ribCrossInst.frustumCulled = false;
+  group.add(diagInst, ribCrossInst);
+
+  // Subtle recessed architectural edge-bezel light strip strictly along front face (10cm thin, warm sodium/sapphire!)
   const monoGuide = new THREE.Mesh(
-    new THREE.BoxGeometry(monoLen, 0.12, 4.30),
-    new THREE.MeshBasicMaterial({ color: new THREE.Color(0.20, 0.44, 0.72) })
+    new THREE.BoxGeometry(monoLen, 0.10, 0.14),
+    new THREE.MeshBasicMaterial({ color: new THREE.Color(0.32, 0.74, 1.18) })
   );
-  monoGuide.position.set(0, monoY - 0.98, monoZ);
+  monoGuide.position.set(0, monoY - 1.56, monoZ + 2.26);
   group.add(monoGuide);
+
+  // Authentic Tokyo Shutoko Expressway Overhead Steel Truss Route Sign Gantries along Downtown Straight!
+  const buildShutokoGantry = (trackDist, jpLine, enLine, routeCode, accentColor) => {
+    const s = track.sampleAtDist(trackDist);
+    const gg = new THREE.Group();
+    negTan.copy(s.tangent).negate();
+    basis.makeBasis(s.right, upWorld, negTan);
+    gg.position.copy(s.pos);
+    gg.quaternion.setFromRotationMatrix(basis);
+
+    const gSpan = track.halfWidth * 2 + 4.4;
+    const gH = 10.6;
+    const legGeo = new THREE.BoxGeometry(0.55, gH + 1.0, 0.55);
+    for (const sx of [-1, 1]) {
+      for (const sz of [-0.65, 0.65]) {
+        const leg = new THREE.Mesh(legGeo, darkTrussMat);
+        leg.position.set(sx * gSpan * 0.5, (gH + 1.0) * 0.5, sz);
+        gg.add(leg);
+      }
+    }
+    // Upper & lower truss chord tubes
+    const barGeo = new THREE.BoxGeometry(gSpan + 1.0, 0.34, 0.34);
+    for (const sy of [gH - 0.85, gH + 0.85]) {
+      for (const sz of [-0.65, 0.65]) {
+        const bar = new THREE.Mesh(barGeo, darkTrussMat);
+        bar.position.set(0, sy, sz);
+        gg.add(bar);
+      }
+    }
+    // Cross-bracing lattice struts across overhead span
+    const strutGeo = new THREE.BoxGeometry(2.45, 0.14, 0.14);
+    const numBays = 10;
+    for (let k = 0; k < numBays; k++) {
+      const bx = -gSpan * 0.45 + (k + 0.5) * (gSpan * 0.90 / numBays);
+      const strut = new THREE.Mesh(strutGeo, darkTrussMat);
+      strut.position.set(bx, gH, 0.65);
+      strut.rotation.z = (k % 2 === 0 ? 1 : -1) * 0.72;
+      gg.add(strut);
+    }
+
+    // Backlit authentic Japanese Tokyo Wangan highway sign board (deep emerald/cobalt with glowing Kanji & exit arrows!)
+    const sc = document.createElement('canvas');
+    sc.width = 768;
+    sc.height = 256;
+    const sctx = sc.getContext('2d');
+    sctx.fillStyle = '#072a20';
+    sctx.fillRect(0, 0, 768, 256);
+    sctx.strokeStyle = '#d4f2e8';
+    sctx.lineWidth = 8;
+    sctx.strokeRect(10, 10, 748, 236);
+    // Route badge box
+    sctx.fillStyle = accentColor;
+    sctx.fillRect(32, 34, 118, 92);
+    sctx.fillStyle = '#050912';
+    sctx.font = '700 54px "Chakra Petch", sans-serif';
+    sctx.textAlign = 'center';
+    sctx.textBaseline = 'middle';
+    sctx.fillText(routeCode, 91, 82);
+    // Kanji + English route lettering
+    sctx.textAlign = 'left';
+    sctx.fillStyle = '#e8f6ff';
+    sctx.font = '700 62px "Space Grotesk", sans-serif';
+    sctx.fillText(jpLine, 174, 82);
+    sctx.fillStyle = '#9dd4e8';
+    sctx.font = '600 32px "JetBrains Mono", monospace';
+    sctx.fillText(enLine, 176, 154);
+    // Downward lane arrows
+    sctx.fillStyle = '#ffffff';
+    sctx.font = '700 38px "JetBrains Mono", monospace';
+    sctx.fillText('↓   ↓   ↓   BAYSHORE EXPRESSWAY', 42, 214);
+
+    const signTex = new THREE.CanvasTexture(sc);
+    signTex.colorSpace = THREE.SRGBColorSpace;
+    signTex.anisotropy = 4;
+    const signBoard = new THREE.Mesh(
+      new THREE.PlaneGeometry(9.6, 3.2),
+      new THREE.MeshBasicMaterial({ map: signTex, color: new THREE.Color(0.95, 0.98, 1.04), side: THREE.FrontSide })
+    );
+    signBoard.position.set(-4.2, gH - 0.1, 0.90);
+    const signBack = new THREE.Mesh(new THREE.BoxGeometry(9.78, 3.38, 0.24), darkTrussMat);
+    signBack.position.set(-4.2, gH - 0.1, 0.74);
+    gg.add(signBack, signBoard);
+
+    // Secondary amber LED variable-message speed board on right lane
+    const mc = document.createElement('canvas');
+    mc.width = 512;
+    mc.height = 160;
+    const mctx = mc.getContext('2d');
+    mctx.fillStyle = '#080b10';
+    mctx.fillRect(0, 0, 512, 160);
+    mctx.strokeStyle = '#ff9838';
+    mctx.lineWidth = 6;
+    mctx.strokeRect(8, 8, 496, 144);
+    mctx.fillStyle = '#ff9c38';
+    mctx.font = '700 44px "JetBrains Mono", monospace';
+    mctx.textAlign = 'center';
+    mctx.textBaseline = 'middle';
+    mctx.fillText('WET SURFACE · C1', 256, 60);
+    mctx.fillStyle = '#5ee0ff';
+    mctx.font = '700 30px "JetBrains Mono", monospace';
+    mctx.fillText('RAIN ALERT // 160 KM/H', 256, 118);
+    const msgTex = new THREE.CanvasTexture(mc);
+    msgTex.colorSpace = THREE.SRGBColorSpace;
+    const msgBoard = new THREE.Mesh(
+      new THREE.PlaneGeometry(6.8, 2.1),
+      new THREE.MeshBasicMaterial({ map: msgTex, color: new THREE.Color(1.02, 0.96, 0.92), side: THREE.FrontSide })
+    );
+    msgBoard.position.set(6.4, gH - 0.1, 0.90);
+    const msgBack = new THREE.Mesh(new THREE.BoxGeometry(6.98, 2.28, 0.24), darkTrussMat);
+    msgBack.position.set(6.4, gH - 0.1, 0.74);
+    gg.add(msgBack, msgBoard);
+
+    group.add(gg);
+  };
+  buildShutokoGantry(track.startDist + 76, '湾岸線 · 銀座', 'WANGAN LINE · GINZA 1.8km', 'B1', '#38d8ff');
+  buildShutokoGantry(track.startDist + 235, '都心環状 · 渋谷', 'SHUTO C1 · SHIBUYA EXIT', 'C1', '#ffa438');
+  buildShutokoGantry(track.startDist + 620, '埠頭ランプ · 港', 'BAYSIDE OVERPASS · HARBOR', 'W4', '#ff3b6b');
 
   // Sleek Night Monorail Train gliding periodically across the downtown boulevard!
   const trainGroup = new THREE.Group();
@@ -1317,12 +1795,15 @@ function buildStreetlamps(track, v2Assets = null) {
         }
 
         void main() {
-          // Ultra-silky feathered Fresnel rolloff (ZERO sharp geometric cone edges!)
-          float edgeSoft = pow(max(abs(dot(normalize(vNormalW), normalize(vViewDir))), 0.0001), 2.35);
-          float vertFade = pow(max(vUv.y, 0.0001), 1.95) * smoothstep(1.0, 0.80, vUv.y);
-          float rainMist = 0.80 + 0.20 * n2(vec2(vUv.x * 16.0, vUv.y * 5.0 + uTime * 1.9));
-          float distFade = smoothstep(280.0, 36.0, vDist) * smoothstep(10.0, 26.0, vDist);
-          float a = edgeSoft * vertFade * rainMist * distFade * uOpacity;
+          // Soft atmospheric mist cone (steep Fresnel + ground depth-feather + rain-mist modulation -> ZERO triangle silhouettes!)
+          float ndv = abs(dot(normalize(vNormalW), normalize(vViewDir)));
+          float edgeS = smoothstep(0.22, 0.96, ndv);
+          float edgeSoft = edgeS > 1e-4 ? pow(edgeS, 3.65) : 0.0;
+          float groundSoft = smoothstep(0.0, 0.28, vUv.y);
+          float vertFade = pow(max(vUv.y, 0.0001), 2.35) * smoothstep(1.0, 0.68, vUv.y) * groundSoft;
+          float rainMist = 0.62 + 0.38 * n2(vec2(vUv.x * 18.0, vUv.y * 6.0 + uTime * 2.4));
+          float distFade = smoothstep(240.0, 38.0, vDist) * smoothstep(10.0, 26.0, vDist);
+          float a = edgeSoft * vertFade * rainMist * distFade * uOpacity * 0.56;
           if (a < 0.002) discard;
           gl_FragColor = vec4(uColor, a);
         }
@@ -1489,13 +1970,13 @@ function buildStreetlamps(track, v2Assets = null) {
   };
 }
 
-// --- 7. GPU-Wrapped Falling Midnight Rain Streaks ---
+// --- 7. Dense Depth-Layered Lit Tokyo Rain Streaks (strictly zero inside Sub-Harbor Tunnel!) ---
 function buildMidnightRain() {
-  const DROP_COUNT = 2200;
+  const DROP_COUNT = 5200;
   const rng = mulberry32(314159);
 
-  // Single fine vertical midnight drizzle streak quad
-  const baseGeo = new THREE.PlaneGeometry(0.022, 1.0);
+  // Shorter crisp raindrop streak quad
+  const baseGeo = new THREE.PlaneGeometry(0.017, 1.0);
   const geo = new THREE.InstancedBufferGeometry();
   geo.index = baseGeo.index;
   geo.attributes.position = baseGeo.attributes.position;
@@ -1503,14 +1984,14 @@ function buildMidnightRain() {
 
   const offsets = new Float32Array(DROP_COUNT * 3);
   const speeds = new Float32Array(DROP_COUNT);
-  const BOX_XZ = 72;
-  const BOX_Y = 34;
+  const BOX_XZ = 58;
+  const BOX_Y = 26;
 
   for (let i = 0; i < DROP_COUNT; i++) {
     offsets[i * 3 + 0] = rng() * BOX_XZ;
     offsets[i * 3 + 1] = rng() * BOX_Y;
     offsets[i * 3 + 2] = rng() * BOX_XZ;
-    speeds[i] = 24 + rng() * 14;
+    speeds[i] = 22 + rng() * 14;
   }
 
   geo.setAttribute('aOffset', new THREE.InstancedBufferAttribute(offsets, 3));
@@ -1539,27 +2020,34 @@ function buildMidnightRain() {
 
       varying vec2 vUv;
       varying float vAlpha;
+      varying vec3 vColor;
 
       void main() {
         vUv = uv;
-        // Wrap seamlessly around camera box
         vec3 p = aOffset;
         p.y -= uTime * aSpeed;
         vec3 rel = mod(p - uCenter + uBoxSize * 0.5, uBoxSize) - uBoxSize * 0.5;
         vec3 worldCenter = uCenter + rel;
 
-        // Relative rain velocity vector (gravity + car speed streak!)
-        vec3 streakVec = vec3(0.0, -aSpeed, 0.0) - uVelocity * 0.38;
-        float streakLen = clamp(length(streakVec) * 0.036, 0.85, 2.75);
+        // Shorter, denser cinema rain streaks angled subtly by forward velocity
+        vec3 streakVec = vec3(0.0, -aSpeed, 0.0) - uVelocity * 0.24;
+        float streakLen = clamp(length(streakVec) * 0.022, 0.36, 1.25);
         vec3 streakDir = normalize(streakVec);
 
-        // Billboard perpendicular to camera view and streak direction
         vec3 toCam = normalize(cameraPosition - worldCenter);
-        vec3 side = normalize(cross(toCam, streakDir));
+        vec3 rawSide = cross(toCam, streakDir);
+        vec3 side = dot(rawSide, rawSide) > 1e-5 ? normalize(rawSide) : vec3(1.0, 0.0, 0.0);
 
         vec3 worldPos = worldCenter + side * position.x + streakDir * (position.y * streakLen);
         float dist = length(worldCenter - cameraPosition);
-        vAlpha = smoothstep(38.0, 8.0, dist) * smoothstep(1.2, 4.2, dist);
+        // Depth-layered rain density + lit brighter inside streetlamp & headlight corridors!
+        float depthLayer = smoothstep(34.0, 5.5, dist) * smoothstep(1.2, 3.6, dist);
+        float lampPulse = 0.5 + 0.5 * sin(worldCenter.z * 0.185 + worldCenter.x * 0.07);
+        float lampBoost = smoothstep(0.45, 0.98, lampPulse) * smoothstep(14.0, 2.0, worldCenter.y);
+        vec3 baseCol = vec3(0.55, 0.72, 0.95);
+        vec3 lampTint = mix(vec3(0.50, 0.88, 1.25), vec3(1.25, 0.82, 0.42), step(0.5, fract(worldCenter.z * 0.029)));
+        vColor = mix(baseCol, lampTint, lampBoost * 0.72);
+        vAlpha = depthLayer * (0.68 + lampBoost * 0.85);
 
         gl_Position = projectionMatrix * viewMatrix * vec4(worldPos, 1.0);
       }
@@ -1569,33 +2057,81 @@ function buildMidnightRain() {
       uniform float uOpacity;
       varying vec2 vUv;
       varying float vAlpha;
+      varying vec3 vColor;
       void main() {
+        if (uOpacity <= 0.005) discard;
         float taper = sin(vUv.y * 3.14159) * (1.0 - abs(vUv.x - 0.5) * 2.0);
-        float a = taper * vAlpha * uOpacity * 0.24;
-        vec3 col = vec3(0.62, 0.80, 1.0);
-        gl_FragColor = vec4(col, a);
+        float a = taper * vAlpha * uOpacity * 0.28;
+        if (a < 0.003) discard;
+        gl_FragColor = vec4(vColor, a);
       }
     `
   });
 
   const mesh = new THREE.Mesh(geo, mat);
   mesh.frustumCulled = false;
+  mesh.userData.skipWireframe = true;
 
-  function update(time, camPos, carVel, inTunnel) {
+  function update(time, camPos, carVel, tunnelBlend) {
     mat.uniforms.uTime.value = time;
     mat.uniforms.uCenter.value.copy(camPos);
     mat.uniforms.uVelocity.value.copy(carVel);
-    // Smoothly fade rain out inside covered Sub-Harbor Tunnel
-    const targetOp = inTunnel ? 0.0 : 1.0;
-    mat.uniforms.uOpacity.value += (targetOp - mat.uniforms.uOpacity.value) * 0.14;
+    // Kill rain cleanly & immediately inside the enclosed Sub-Harbor Tunnel!
+    const tAmt = typeof tunnelBlend === 'number' ? tunnelBlend : (tunnelBlend ? 1.0 : 0.0);
+    const op = Math.max(0.0, 1.0 - tAmt * 2.4);
+    mat.uniforms.uOpacity.value = op;
+    mesh.visible = op > 0.005;
   }
 
   return { mesh, update };
 }
 
+export const REDLINE_ATMOSPHERES = [
+  {
+    name: 'MIDNIGHT RAIN',
+    fogHex: 0x0a1426,
+    fogDensity: 0.0040,
+    hemiSky: 0x5682c8,
+    hemiGnd: 0x0c1424,
+    moonHex: 0xa8d0ff,
+    moonInt: 1.95,
+    bounceHex: 0xffa44d,
+    bounceInt: 0.68,
+    rimHex: 0x3cb4ff,
+    rimInt: 0.64,
+  },
+  {
+    name: 'TOKYO NEON FOG',
+    fogHex: 0x120d26,
+    fogDensity: 0.0048,
+    hemiSky: 0x6a5cd4,
+    hemiGnd: 0x160a1e,
+    moonHex: 0x8ad8ff,
+    moonInt: 1.75,
+    bounceHex: 0xff3b7a,
+    bounceInt: 0.92,
+    rimHex: 0x24e5ff,
+    rimInt: 0.95,
+  },
+  {
+    name: 'AFTER-HOURS DUSK',
+    fogHex: 0x181326,
+    fogDensity: 0.0036,
+    hemiSky: 0x8f6ba8,
+    hemiGnd: 0x1b121c,
+    moonHex: 0xffc68a,
+    moonInt: 2.10,
+    bounceHex: 0xff7b38,
+    bounceInt: 0.95,
+    rimHex: 0x5aa6ff,
+    rimInt: 0.62,
+  }
+];
+
 export function createMidnightCity(renderer, scene, track, giRuntime = null, v2Assets = null) {
-  scene.background = FOG_COLOR.clone();
-  scene.fog = new THREE.FogExp2(FOG_COLOR.getHex(), FOG_DENSITY);
+  const activeFogColor = FOG_COLOR.clone();
+  scene.background = activeFogColor.clone();
+  scene.fog = new THREE.FogExp2(activeFogColor.getHex(), FOG_DENSITY);
 
   // Bake initial Frame-0 PMREM cubemap, then upgrade seamlessly to real `underground_neon_sky.webp` PMREM IBL!
   let envRT = buildNeonPMREM(renderer, v2Assets?.sky?.getTexture?.() || null);
@@ -1611,19 +2147,19 @@ export function createMidnightCity(renderer, scene, track, giRuntime = null, v2A
   }
 
   // Scene Lighting (Tokyo Wangan / Meridian Drive midnight cinema: cool moonlight + warm sodium rim + sapphire sky)
-  const hemiLight = new THREE.HemisphereLight(0x527cc0, 0x0c1424, 1.15);
+  const hemiLight = new THREE.HemisphereLight(0x5682c8, 0x0c1424, 1.20);
   scene.add(hemiLight);
 
-  const moonDir = new THREE.DirectionalLight(0xa4ccff, 1.85);
+  const moonDir = new THREE.DirectionalLight(0xa8d0ff, 1.95);
   moonDir.position.set(140, 220, -110);
   scene.add(moonDir);
 
-  // Subtle warm sodium streetlamp rim-bounce & cool sapphire skyline rim (replaces harsh hot-pink fill!)
-  const cityBounce = new THREE.DirectionalLight(0xffa44d, 0.62);
+  // Subtle warm sodium streetlamp rim-bounce & cool sapphire skyline rim
+  const cityBounce = new THREE.DirectionalLight(0xffa44d, 0.68);
   cityBounce.position.set(-160, 75, 130);
   scene.add(cityBounce);
 
-  const cyanRim = new THREE.DirectionalLight(0x3cb4ff, 0.58);
+  const cyanRim = new THREE.DirectionalLight(0x3cb4ff, 0.64);
   cyanRim.position.set(110, 62, 145);
   scene.add(cyanRim);
 
@@ -1643,24 +2179,53 @@ export function createMidnightCity(renderer, scene, track, giRuntime = null, v2A
   scene.add(lamps.group);
   scene.add(rain.mesh);
 
-  function update(time, cameraPos, carVel, inTunnel) {
+  let currentAtmosIdx = 0;
+  function setAtmosphere(idx, roadMat = null) {
+    currentAtmosIdx = ((idx % REDLINE_ATMOSPHERES.length) + REDLINE_ATMOSPHERES.length) % REDLINE_ATMOSPHERES.length;
+    const p = REDLINE_ATMOSPHERES[currentAtmosIdx];
+    activeFogColor.setHex(p.fogHex);
+    scene.background.copy(activeFogColor);
+    scene.fog.color.copy(activeFogColor);
+    scene.fog.density = p.fogDensity;
+    sky.material.uniforms.uFogColor.value.copy(activeFogColor);
+    skyline.bldgMat.uniforms.uFogColor.value.copy(activeFogColor);
+    skyline.bldgMat.uniforms.uFogDensity.value = p.fogDensity;
+    hemiLight.color.setHex(p.hemiSky);
+    hemiLight.groundColor.setHex(p.hemiGnd);
+    moonDir.color.setHex(p.moonHex);
+    moonDir.intensity = p.moonInt;
+    cityBounce.color.setHex(p.bounceHex);
+    cityBounce.intensity = p.bounceInt;
+    cyanRim.color.setHex(p.rimHex);
+    cyanRim.intensity = p.rimInt;
+    if (roadMat?.uniforms?.uFogColor) {
+      roadMat.uniforms.uFogColor.value.copy(activeFogColor);
+      roadMat.uniforms.uFogDensity.value = p.fogDensity * 0.92;
+    }
+    return p;
+  }
+
+  function update(time, cameraPos, carVel, tunnelBlend) {
     sky.mesh.position.copy(cameraPos);
     sky.material.uniforms.uTime.value = time;
     skyline.bldgMat.uniforms.uTime.value = time;
 
     // Rhythmic blinking aviation beacons on tallest skyscrapers
-    const blink = Math.sin(time * 2.6) > 0.35 ? 1.35 : 0.18;
+    const blink = Math.sin(time * 2.6) > 0.35 ? 1.65 : 0.18;
     skyline.beaconMat.color.setRGB(blink, blink * 0.1, blink * 0.12);
 
     overpass.update(time);
     lamps.update(time);
-    rain.update(time, cameraPos, carVel, inTunnel);
+    rain.update(time, cameraPos, carVel, tunnelBlend);
   }
 
   return {
     get envMap() { return envRT.texture; },
-    fogColor: FOG_COLOR,
+    rainMesh: rain.mesh,
+    fogColor: activeFogColor,
     fogDensity: FOG_DENSITY,
+    setAtmosphere,
+    getAtmosphereIndex: () => currentAtmosIdx,
     update
   };
 }

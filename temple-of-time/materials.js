@@ -465,6 +465,74 @@ if (alWaterMask > 0.005 && uHasPlanarReflect > 0.5) {`;
   }
 
   // =========================================================================
+  // 1B. WEATHERED APSE & CATHEDRAL MASONRY SHADER HOOK (arch.limestoneWall)
+  //     Breaks up uniform ashlar tiling with per-block mineral tone variance,
+  //     rising floor/dais dampness, stained-glass sill water-runoff streaks,
+  //     and darkened apse/vault corner soot patina (100% GI/Wireframe safe!).
+  // =========================================================================
+  {
+    const baseWallCompile = arch.limestoneWall.onBeforeCompile;
+    const baseWallKey = arch.limestoneWall.customProgramCacheKey();
+    arch.limestoneWall.customProgramCacheKey = () => `${baseWallKey}_weathered_apse_masonry_v2`;
+    arch.limestoneWall.onBeforeCompile = (shader, r) => {
+      baseWallCompile(shader, r);
+
+      const wallWeatherInject = /* glsl */ `
+{
+  // Quantized running-bond world-space ashlar block variation (kills uniform flat brick grid!)
+  float alCourseY = floor(vAlWorldPos.y * 2.85);
+  float alRunCoord = (abs(vAlWorldNormal.z) > 0.5 ? vAlWorldPos.x : vAlWorldPos.z) * 1.38 + mod(alCourseY, 2.0) * 0.5;
+  vec2 alBlockId = vec2(floor(alRunCoord), alCourseY);
+  float alBlockRnd = alNoise2(alBlockId * 13.7 + vec2(4.3, 9.1));
+  float alBlockWarm = alNoise2(alBlockId * 7.3 + vec2(-11.2, 5.7));
+  vec3 alBlockTint = mix(vec3(0.84, 0.85, 0.89), vec3(1.06, 1.00, 0.91), alBlockWarm);
+  diffuseColor.rgb *= mix(0.82, 1.09, alBlockRnd) * alBlockTint;
+
+  // Broad centuries-old mineral blotching & masonry mortar wear
+  float alMacroGrime = alFbm2(vec2((vAlWorldPos.x + vAlWorldPos.z) * 0.34, vAlWorldPos.y * 0.42 + 1.9));
+  diffuseColor.rgb *= mix(0.76, 1.06, alMacroGrime);
+
+  // Deeper floor/dais rising damp & candle soot near the apse & nave wall bases
+  float alApseZone = smoothstep(-13.0, -18.5, vAlWorldPos.z);
+  float alBaseRise = 1.0 - smoothstep(0.35, 2.35 + alMacroGrime * 0.65, vAlWorldPos.y);
+  diffuseColor.rgb *= mix(1.0, 0.58, alBaseRise * (0.55 + 0.35 * alApseZone));
+
+  // Rainwater runoff & dark sill streaks beneath the 3 Apse Sage stained-glass windows (x=-3.1, 0.0, +3.1, y<=2.35)
+  float alApseWall = smoothstep(-19.4, -20.1, vAlWorldPos.z);
+  float alBelowSill = 1.0 - smoothstep(1.65, 2.48, vAlWorldPos.y);
+  float alWinSillX = max(
+    exp(-pow((vAlWorldPos.x + 3.10) * 1.15, 2.0)),
+    max(exp(-pow(vAlWorldPos.x * 1.10, 2.0)), exp(-pow((vAlWorldPos.x - 3.10) * 1.15, 2.0)))
+  );
+  float alRunoffStreak = alFbm2(vec2(vAlWorldPos.x * 4.2, vAlWorldPos.y * 0.65 + 7.1));
+  float alSillGrime = alApseWall * alBelowSill * alWinSillX * smoothstep(0.28, 0.78, alRunoffStreak);
+  diffuseColor.rgb *= mix(1.0, 0.52, alSillGrime * 0.85);
+
+  // Darkened masonry corners flanking the apse walls & high arch springlines
+  float alCornerX = smoothstep(3.6, 5.45, abs(vAlWorldPos.x));
+  float alCornerSoot = alApseZone * alCornerX * (0.45 + 0.55 * alMacroGrime);
+  diffuseColor.rgb *= mix(1.0, 0.62, alCornerSoot * 0.75);
+}
+if (uWetCount > 0) {`;
+
+      shader.fragmentShader = shader.fragmentShader.replace(
+        'if (uWetCount > 0) {',
+        wallWeatherInject
+      );
+
+      // Subtle per-block roughness variance so rubbed limestone faces catch grazing light while mortar stays matte
+      shader.fragmentShader = shader.fragmentShader.replace(
+        'roughnessFactor = mix(roughnessFactor, 0.94, alWeatherMoss);',
+        `roughnessFactor = mix(roughnessFactor, 0.94, alWeatherMoss);
+{
+  float alWRghN = alFbm2(vec2((vAlWorldPos.x + vAlWorldPos.z) * 1.6, vAlWorldPos.y * 2.2));
+  roughnessFactor = clamp(roughnessFactor + (alWRghN - 0.5) * 0.18, 0.66, 0.97);
+}`
+      );
+    };
+  }
+
+  // =========================================================================
   // 2. BACKLIT WIND WAKER STAINED-GLASS CHARACTER WINDOWS (Vivid jewel colors, zero whiteout!)
   // =========================================================================
   const roseTex = loadPBRSet('rose_window_triforce', { flipY: true, wrap: THREE.ClampToEdgeWrapping });
@@ -749,10 +817,10 @@ if (alWaterMask > 0.005 && uHasPlanarReflect > 0.5) {`;
       envMapIntensity: 0.25,
     }),
     candle_wick: new THREE.MeshStandardMaterial({
-      color: 0x241c14,
-      emissive: new THREE.Color(0xffbe55),
-      emissiveIntensity: 3.4,
-      roughness: 0.8,
+      color: 0x1e1610,
+      emissive: new THREE.Color(0xff9b3a),
+      emissiveIntensity: 1.85,
+      roughness: 0.88,
     }),
 
     // Rubble & Terracotta Amphorae

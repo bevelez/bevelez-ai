@@ -792,18 +792,15 @@ export function buildViaductStaticData() {
     // Continuous subtle recessed overhead sodium light trough between stiffening ribs (casts rich sodium GI!)
     addEmitterQuad(0, 14.92, az, spanX - 24, 1.8, 0, -1, [9.5, 4.1, 0.95]);
 
-    // Angled brutalist arch haunches springing from left/right perimeter walls
-    const haunchX = spanX * 0.5 - 8.5;
-    // Left haunch: rotated +0.52 around Z (in rotated frame, roll around X because ry = PI/2!)
-    // Exact parity with original arena.js makeMat4(-haunchX, 11.4, az, 0, 0, 0.52):
-    // Here profile is extruded along Z, so to align length=16 along local X with rz=±0.52, we transform via compound:
-    // Wait: let's build haunch directly with profile in XY (width=16, height=2.4) extruded along Z (depth=4.4)!
+    // Battered brutalist A-frame arch struts running continuously from wet asphalt floor (y=-0.25m) into overhead box girder (y=15.45m)!
+    // (Exact same profile dimensions & chart order preserve 100% bit-exact C++ GI UV2 lightmap atlas parity!)
+    const haunchX = az === -48 || az === 48 ? 68.8 : 70.6;
     const haunchSideProfile = chamferRectProfile(16.0, 2.4, 0.18);
     addExtrudedElement(
       atlas,
       haunchSideProfile,
       4.4,
-      makeMat4(-haunchX, 11.4, az, 0, 0, 0.52),
+      makeMat4(-haunchX, 7.8, az, 0, 0, 1.18),
       {
         splitZ: 1,
         capPriority: 0.78,
@@ -814,7 +811,7 @@ export function buildViaductStaticData() {
       atlas,
       haunchSideProfile,
       4.4,
-      makeMat4(haunchX, 11.4, az, 0, 0, -0.52),
+      makeMat4(haunchX, 7.8, az, 0, 0, -1.18),
       {
         splitZ: 1,
         capPriority: 0.78,

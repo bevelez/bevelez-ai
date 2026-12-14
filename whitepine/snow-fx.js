@@ -140,6 +140,7 @@ function createFallingSnowflakes(count = 2800) {
 
   const points = new THREE.Points(geo, mat);
   points.frustumCulled = false;
+  points.userData.skipWireframe = true;
   return { mesh: points, uniforms };
 }
 
@@ -273,6 +274,7 @@ function createBlizzardSnowStreaks(count = 2400) {
 
   const mesh = new THREE.Mesh(instGeo, mat);
   mesh.frustumCulled = false;
+  mesh.userData.skipWireframe = true;
   return { mesh, uniforms };
 }
 
@@ -400,6 +402,7 @@ class WindSpindriftSystem {
 
     this.mesh = new THREE.Mesh(geo, mat);
     this.mesh.frustumCulled = false;
+    this.mesh.userData.skipWireframe = true;
     scene.add(this.mesh);
   }
 
@@ -445,7 +448,7 @@ class WindSpindriftSystem {
 // -----------------------------------------------------------------------------
 
 class PowderPlumePool {
-  constructor(scene, capacity = 1100) {
+  constructor(scene, capacity = 1800) {
     this.capacity = capacity;
     this.cursor = 0;
 
@@ -485,8 +488,10 @@ class PowderPlumePool {
     geo.instanceCount = capacity;
 
     this.uniforms = {
-      uTopColor: { value: new THREE.Color(0xe6dcd6) },
-      uShadowColor: { value: new THREE.Color(0x5f7da6) },
+      uTopColor: { value: new THREE.Color(0xf6dfd4) },
+      uShadowColor: { value: new THREE.Color(0x5272a0) },
+      uSunDir: { value: new THREE.Vector3(-0.35, 0.25, -0.9).normalize() },
+      uSunColor: { value: new THREE.Color(0xffbe88) },
       uIceColor: { value: new THREE.Color(0x9ce2ff) },
       uFlareColor: { value: new THREE.Color(0xff7828) },
     };
@@ -499,16 +504,21 @@ class PowderPlumePool {
         attribute vec4 aPosSize;
         attribute vec4 aState;
 
+        uniform vec3 uSunDir;
+
         varying vec2 vUv;
         varying float vAlpha;
         varying float vKind;
         varying float vLife;
+        varying float vBacklit;
+        varying float vSeed;
 
         void main() {
           vUv = uv;
           vAlpha = aState.x;
           vKind = aState.z;
           vLife = aState.w;
+          vSeed = aState.y;
 
           float size = aPosSize.w;
           if (size <= 0.001 || vAlpha <= 0.005) {
@@ -524,10 +534,14 @@ class PowderPlumePool {
             position.x * sa + position.y * ca
           ) * size;
 
+          vec3 toP = normalize(aPosSize.xyz - cameraPosition + vec3(0.0001));
+          float fwdScatter = max(0.0, dot(toP, normalize(uSunDir)));
+          vBacklit = fwdScatter * fwdScatter;
+
           vec4 mvCenter = modelViewMatrix * vec4(aPosSize.xyz, 1.0);
           float camDist = max(0.01, -mvCenter.z);
-          // Soft camera-proximity fade so roostertails billow richly behind sled without fogging the chase lens!
-          vAlpha *= smoothstep(1.6, 4.4, camDist);
+          // Tight lens-clearance fade so roostertails right behind the rear flap (2.4..5m) billow at 100% presence!
+          vAlpha *= smoothstep(0.75, 2.15, camDist);
           mvCenter.xy += rotPos;
           gl_Position = projectionMatrix * mvCenter;
         }
@@ -535,6 +549,7 @@ class PowderPlumePool {
       fragmentShader: /* glsl */ `
         uniform vec3 uTopColor;
         uniform vec3 uShadowColor;
+        uniform vec3 uSunColor;
         uniform vec3 uIceColor;
         uniform vec3 uFlareColor;
 
@@ -542,11 +557,56 @@ class PowderPlumePool {
         varying float vAlpha;
         varying float vKind;
         varying float vLife;
+        varying float vBacklit;
+        varying float vSeed;
+
+        float plHash(vec2 p) {
+          p = fract(p * vec2(127.1, 311.7));
+          p += dot(p, p + 34.12);
+          return fract(p.x * p.y);
+        }
+
+        float plNoise(vec2 p) {
+          vec2 i = floor(p);
+          vec2 f = fract(p);
+          vec2 u = f * f * (3.0 - 2.0 * f);
+          return mix(
+            mix(plHash(i), plHash(i + vec2(1.0, 0.0)), u.x),
+            mix(plHash(i + vec2(0.0, 1.0)), plHash(i + vec2(1.0, 1.0)), u.x),
+            u.y
+          );
+        }
+
+        float plFbm(vec2 p) {
+          float v = 0.0;
+          float a = 0.55;
+          mat2 r = mat2(0.8, 0.6, -0.6, 0.8);
+          for (int i = 0; i < 3; i++) {
+            v += a * plNoise(p);
+            p = r * p * 2.05 + vec2(3.7, 1.9);
+            a *= 0.48;
+          }
+          return v;
+        }
 
         void main() {
           vec2 c = vUv - 0.5;
           float r = length(c);
           if (r > 0.5) discard;
+
+          vec2 nSeed = vec2(sin(vSeed * 1.7) * 9.3, cos(vSeed * 2.3) * 7.1);
+
+          if (vKind > 2.5) {
+            // Crisp airborne roostertail snow-clump / sparkling powder-spray droplet (zero polar pinwheel!)
+            float n = plFbm(c * 6.5 + nSeed);
+            float rad = r + (n - 0.52) * 0.16;
+            float core = smoothstep(0.42, 0.10, rad);
+            if (core < 0.01) discard;
+            vec3 clumpCol = mix(uShadowColor * 1.15, uTopColor * 1.14, smoothstep(-0.32, 0.38, c.y + (n - 0.5) * 0.25));
+            clumpCol += uSunColor * (0.26 + 0.42 * vBacklit) * smoothstep(0.14, 0.42, r);
+            gl_FragColor = vec4(clumpCol, core * vAlpha);
+            return;
+          }
 
           if (vKind > 1.5) {
             // Sizzling orange timberline flare smoke/ember puff
@@ -563,14 +623,17 @@ class PowderPlumePool {
             return;
           }
 
-          // Sculptural top-lit billowing snow-powder cloud puff (calibrated cleanly below bloom!)
-          float billow = 0.88 + 0.12 * sin(atan(c.y, c.x) * 5.0 + vLife * 3.0);
-          float soft = smoothstep(0.5, 0.08, r / billow);
-          float density = soft * soft;
+          // Smooth Cartesian 3-octave FBM backlit alpine snow-powder cloud (ZERO polar atan pinwheel!)
+          float fbm = plFbm(c * 4.4 + nSeed + vec2(0.0, vLife * 0.9));
+          float radialMask = smoothstep(0.50, 0.04, r + (fbm - 0.52) * 0.22);
+          float density = radialMask * (0.55 + 0.45 * fbm);
+          if (density < 0.008) discard;
 
-          // Subtle top-warm / bottom-cool-blue volumetric shading so powder looks thick & real
-          float topShade = clamp(vUv.y * 0.85 + 0.15, 0.0, 1.0);
+          // Top alpenglow warm scatter + cool sapphire underside + Mie backlit golden-peach powder halo!
+          float topShade = smoothstep(-0.36, 0.38, c.y + (fbm - 0.5) * 0.32);
+          float rimGlow = smoothstep(0.14, 0.45, r) * (0.24 + 0.62 * vBacklit);
           vec3 powderCol = mix(uShadowColor, uTopColor, topShade);
+          powderCol += uSunColor * rimGlow * 0.42;
 
           gl_FragColor = vec4(powderCol, density * vAlpha);
         }
@@ -579,6 +642,7 @@ class PowderPlumePool {
 
     this.mesh = new THREE.Mesh(geo, mat);
     this.mesh.frustumCulled = false;
+    this.mesh.userData.skipWireframe = true;
     scene.add(this.mesh);
   }
 
@@ -614,17 +678,19 @@ class PowderPlumePool {
     this.stateAttr.needsUpdate = true;
   }
 
-  update(dt, windX, windZ, sunColor, hemiSky) {
-    // Keep top powder brightness crisp (~0.88 max linear) so plumes NEVER bloom into white haze!
+  update(dt, windX, windZ, sunColor, hemiSky, sunDir = null) {
+    // Rich backlit alpenglow top tone + deep sapphire underside so airborne roostertail stands out crisply against snow!
     this.uniforms.uTopColor.value
       .copy(sunColor)
-      .lerp(new THREE.Color(0xdce6f2), 0.65)
-      .multiplyScalar(0.92);
+      .lerp(new THREE.Color(0xf4eee8), 0.52)
+      .multiplyScalar(1.04);
     this.uniforms.uShadowColor.value
       .copy(hemiSky)
-      .lerp(new THREE.Color(0x4a6994), 0.55);
+      .lerp(new THREE.Color(0x3f6090), 0.62);
+    this.uniforms.uSunColor.value.copy(sunColor);
+    if (sunDir) this.uniforms.uSunDir.value.copy(sunDir).normalize();
 
-    const drag = Math.exp(-dt * 2.15);
+    const drag = Math.exp(-dt * 1.95);
 
     for (let i = 0; i < this.capacity; i++) {
       const a = this.age[i];
@@ -640,19 +706,20 @@ class PowderPlumePool {
       const t = nextAge / maxA;
       const k = this.kind[i];
 
-      const grav = k === 1 ? -16.5 : k === 2 ? 1.8 : -6.2;
-      this.vel[i * 3] = this.vel[i * 3] * drag + windX * dt * 0.45;
-      this.vel[i * 3 + 1] = this.vel[i * 3 + 1] * (k === 1 ? 0.99 : drag) + grav * dt;
-      this.vel[i * 3 + 2] = this.vel[i * 3 + 2] * drag + windZ * dt * 0.45;
+      const grav = k === 1 ? -16.5 : k === 3 ? -12.8 : k === 2 ? 1.8 : -4.8;
+      const dMul = (k === 1 || k === 3) ? Math.exp(-dt * 0.65) : drag;
+      this.vel[i * 3] = this.vel[i * 3] * dMul + windX * dt * (k === 3 ? 0.25 : 0.45);
+      this.vel[i * 3 + 1] = this.vel[i * 3 + 1] * (k === 1 ? 0.99 : dMul) + grav * dt;
+      this.vel[i * 3 + 2] = this.vel[i * 3 + 2] * dMul + windZ * dt * (k === 3 ? 0.25 : 0.45);
 
       this.pos[i * 3] += this.vel[i * 3] * dt;
       this.pos[i * 3 + 1] += this.vel[i * 3 + 1] * dt;
       this.pos[i * 3 + 2] += this.vel[i * 3 + 2] * dt;
 
       const size = this.baseSize[i] + this.growRate[i] * t;
-      const fadeIn = Math.min(1.0, t * 7.0);
-      const fadeOut = Math.pow(Math.max(0.0, 1.0 - t), 1.35);
-      const baseOpacity = k === 1 ? 0.88 : k === 2 ? 0.66 : 0.58;
+      const fadeIn = Math.min(1.0, t * 9.0);
+      const fadeOut = Math.pow(Math.max(0.0, 1.0 - t), k === 3 ? 1.15 : 1.32);
+      const baseOpacity = k === 1 ? 0.92 : k === 3 ? 0.92 : k === 2 ? 0.68 : 0.76;
 
       this.instPosSize[i * 4] = this.pos[i * 3];
       this.instPosSize[i * 4 + 1] = this.pos[i * 3 + 1];
@@ -660,7 +727,7 @@ class PowderPlumePool {
       this.instPosSize[i * 4 + 3] = size;
 
       this.instState[i * 4] = fadeIn * fadeOut * baseOpacity;
-      this.instState[i * 4 + 1] += (k === 1 ? 5.2 : 0.75) * dt;
+      this.instState[i * 4 + 1] += (k === 1 ? 5.2 : k === 3 ? 3.8 : 0.85) * dt;
       this.instState[i * 4 + 2] = k;
       this.instState[i * 4 + 3] = t;
     }
@@ -733,7 +800,7 @@ function createVolumetricHeadlightBeams(sledChassis) {
         // Subtle drifting snow-shaft turbulence inside volumetric beam
         float shaft = 0.84 + 0.16 * sin(vUv.x * 18.0 + uTime * 3.4 - axial * 7.0);
 
-        float alpha = axialFade * edgeSoft * shaft * uIntensity * 0.24;
+        float alpha = axialFade * edgeSoft * shaft * uIntensity * 0.34;
         if (alpha < 0.002) discard;
 
         gl_FragColor = vec4(uBeamColor * alpha, 1.0);
@@ -748,6 +815,7 @@ function createVolumetricHeadlightBeams(sledChassis) {
     beam.rotation.x = -0.09; // Slightly pitched down onto wind-rippled powder corridor
     beam.rotation.y = side * -0.045;
     beam.renderOrder = 6;
+    beam.userData.skipWireframe = true;
     group.add(beam);
   }
   sledChassis.add(group);
@@ -768,28 +836,62 @@ export class TimberlineFlareGateSystem {
     this.gates = [];
     this._nextGateIdx = 1;
 
-    // Shared geometries & materials for crisp glowing timberline flare stakes
-    const stakeGeo = new THREE.CylinderGeometry(0.07, 0.085, 3.8, 8);
-    stakeGeo.translate(0, 1.8, 0);
-    const collarGeo = new THREE.CylinderGeometry(0.11, 0.11, 0.38, 10);
-    const flareTipGeo = new THREE.SphereGeometry(0.22, 12, 10);
-    const bannerGeo = new THREE.PlaneGeometry(0.88, 0.42);
+    // Shared sculpted alpine backcountry slalom gate geometry (tapered brushed titanium poles, anodized flare cups, teardrop flame & rippled patrol pennant!)
+    const stakeGeo = new THREE.CylinderGeometry(0.042, 0.068, 3.6, 12);
+    stakeGeo.translate(0, 1.75, 0);
+    const collarGeo = new THREE.CylinderGeometry(0.095, 0.072, 0.28, 14);
+    const cupGeo = new THREE.CylinderGeometry(0.12, 0.075, 0.22, 14);
+    const flareTipGeo = new THREE.ConeGeometry(0.11, 0.34, 12);
+    flareTipGeo.translate(0, 0.12, 0);
+    const bannerGeo = new THREE.PlaneGeometry(0.84, 0.38, 8, 3);
+    // Natural wind-rippled nylon ski-patrol pennant silhouette
+    const bPos = bannerGeo.attributes.position;
+    for (let k = 0; k < bPos.count; k++) {
+      const bx = bPos.getX(k);
+      const by = bPos.getY(k);
+      const wave = Math.sin((bx + 0.42) * 7.2) * 0.045 * ((bx + 0.42) / 0.84);
+      const taper = 1.0 - Math.max(0, (bx + 0.42) / 0.84) * 0.16;
+      bPos.setXYZ(k, bx, by * taper, wave);
+    }
+    bannerGeo.computeVertexNormals();
+
+    // High-visibility striped alpine ski-patrol nylon banner canvas texture
+    const flagCanvas = document.createElement('canvas');
+    flagCanvas.width = 128;
+    flagCanvas.height = 64;
+    const fctx = flagCanvas.getContext('2d');
+    fctx.fillStyle = '#e84d14';
+    fctx.fillRect(0, 0, 128, 64);
+    fctx.fillStyle = '#f8f2e8';
+    fctx.fillRect(0, 22, 128, 12);
+    fctx.fillStyle = '#182230';
+    fctx.fillRect(0, 0, 16, 64);
+    const flagTex = new THREE.CanvasTexture(flagCanvas);
+    flagTex.colorSpace = THREE.SRGBColorSpace;
 
     const stakeMat = new THREE.MeshStandardMaterial({
-      color: 0x222933,
-      roughness: 0.7,
-      metalness: 0.35,
+      color: 0x3b4452,
+      roughness: 0.38,
+      metalness: 0.72,
     });
     const stripeMat = new THREE.MeshStandardMaterial({
-      color: 0xff6218,
-      emissive: new THREE.Color(0xff4e12),
-      emissiveIntensity: 0.65,
-      roughness: 0.4,
+      map: flagTex,
+      color: 0xffffff,
+      emissive: new THREE.Color(0x521806),
+      emissiveIntensity: 0.35,
+      roughness: 0.55,
+      metalness: 0.05,
+      side: THREE.DoubleSide,
+    });
+    const cupMat = new THREE.MeshStandardMaterial({
+      color: 0x9aa4b4,
+      roughness: 0.28,
+      metalness: 0.86,
     });
     this.flareCoreMat = new THREE.MeshStandardMaterial({
-      color: 0xffe4b8,
+      color: 0xfff0d0,
       emissive: new THREE.Color(0xff6b1a),
-      emissiveIntensity: 3.9, // Crisp HDR bloom beacon slicing through whiteout blizzards!
+      emissiveIntensity: 3.6, // Crisp HDR flame beacon slicing through whiteout blizzards!
       roughness: 0.1,
     });
 
@@ -804,17 +906,20 @@ export class TimberlineFlareGateSystem {
         stake.castShadow = true;
         postGrp.add(stake);
 
-        const collar = new THREE.Mesh(collarGeo, stripeMat);
-        collar.position.y = 3.15;
+        const collar = new THREE.Mesh(collarGeo, cupMat);
+        collar.position.y = 3.08;
         postGrp.add(collar);
 
+        const cup = new THREE.Mesh(cupGeo, cupMat);
+        cup.position.y = 3.52;
+        postGrp.add(cup);
+
         const banner = new THREE.Mesh(bannerGeo, stripeMat);
-        banner.position.set(side * -0.46, 3.05, 0);
-        banner.material.side = THREE.DoubleSide;
+        banner.position.set(side * -0.44, 2.98, 0);
         postGrp.add(banner);
 
         const tip = new THREE.Mesh(flareTipGeo, this.flareCoreMat);
-        tip.position.y = 3.76;
+        tip.position.y = 3.64;
         postGrp.add(tip);
 
         grp.add(postGrp);
@@ -992,7 +1097,7 @@ export class AlpineSnowFXSystem {
     this.spindrift = new WindSpindriftSystem(scene, 190);
 
     // 3) Billowing powder roostertails, ski spray, ice shards & tree snow dumps
-    this.plumes = new PowderPlumePool(scene, 1100);
+    this.plumes = new PowderPlumePool(scene, 1800);
 
     // 4) Dual soft-Fresnel volumetric LED headlight cones
     this.headlightBeams = createVolumetricHeadlightBeams(sled.chassis);
@@ -1001,12 +1106,46 @@ export class AlpineSnowFXSystem {
     this.flareGates = new TimberlineFlareGateSystem(scene, this.plumes);
 
     this._roosterAccum = 0;
+    this._clumpAccum = 0;
     this._skiAccum = 0;
   }
 
   reset(sledZ = 0) {
     this.plumes.reset();
     this.flareGates.reset(sledZ);
+    this._roosterAccum = 0;
+    this._clumpAccum = 0;
+    this._skiAccum = 0;
+  }
+
+  preWarmRooster(sledState) {
+    const fwdX = -Math.sin(sledState.heading);
+    const fwdZ = -Math.cos(sledState.heading);
+    const rightX = Math.cos(sledState.heading);
+    const rightZ = -Math.sin(sledState.heading);
+    const rx = sledState.x - fwdX * 1.55;
+    const ry = sledState.y + 0.34;
+    const rz = sledState.z - fwdZ * 1.55;
+    for (let i = 0; i < 65; i++) {
+      const f = i / 65;
+      const distBack = f * 7.8;
+      const arcH = Math.sin(Math.min(1.0, f * 1.25) * Math.PI * 0.72) * 2.15 + f * 0.45;
+      const lat = (Math.random() - 0.5) * (0.55 + f * 1.65);
+      const px = rx - fwdX * distBack + rightX * lat;
+      const py = ry + arcH + (Math.random() - 0.5) * 0.35;
+      const pz = rz - fwdZ * distBack + rightZ * lat;
+      const isClump = i % 3 === 0;
+      this.plumes.spawn(
+        px, py, pz,
+        -fwdX * 3.5 + rightX * lat * 0.8,
+        2.6 - f * 2.8,
+        -fwdZ * 3.5 + rightZ * lat * 0.8,
+        isClump ? 0.16 + Math.random() * 0.16 : 0.65 + f * 1.05,
+        isClump ? 0.10 : 1.75,
+        0.45 + (1.0 - f) * 0.65,
+        isClump ? 3 : 0
+      );
+    }
   }
 
   /**
@@ -1122,60 +1261,94 @@ export class AlpineSnowFXSystem {
       const turboBoost = sledState.turboActive ? 1.55 : 1.0;
       const onIce = sledState.iceFactor > 0.42;
 
-      // Rear Track Roostertail Fountain
-      const roosterRate = (42 + speedNorm * 85) * driftBoost * turboBoost;
+      // A) Sculptural Backlit Billowing Rear-Track Powder Roostertail Plume (arches high BEHIND flap, zero milky fog over sled!)
+      const roosterRate = (112 + speedNorm * 140) * driftBoost * turboBoost;
       this._roosterAccum += dt * roosterRate;
       while (this._roosterAccum >= 1.0) {
         this._roosterAccum -= 1.0;
-        const backSpeed = (5.5 + sledState.speed * 0.34) * turboBoost;
-        const spreadX = (Math.random() - 0.5) * (1.8 + sledState.driftFactor * 3.8);
-        const sideKick = -sledState.steerAngle * (3.5 + sledState.driftFactor * 5.2);
-        const upSpeed = (2.8 + speedNorm * 4.4) * (sledState.turboActive ? 1.25 : 1.0);
+        const backSpeed = (5.8 + sledState.speed * 0.30) * turboBoost;
+        const spreadX = (Math.random() - 0.5) * (1.6 + sledState.driftFactor * 3.4);
+        const sideKick = -sledState.steerAngle * (3.4 + sledState.driftFactor * 5.0);
+        const upSpeed = (5.4 + speedNorm * 5.8) * (sledState.turboActive ? 1.25 : 1.0);
 
         this.plumes.spawn(
-          anchors.rearTrackPos.x + (Math.random() - 0.5) * 0.44,
-          anchors.rearTrackPos.y + Math.random() * 0.2,
-          anchors.rearTrackPos.z + (Math.random() - 0.5) * 0.44,
+          anchors.rearTrackPos.x - fwdX * 0.50 + (Math.random() - 0.5) * 0.44,
+          anchors.rearTrackPos.y + 0.06 + Math.random() * 0.24,
+          anchors.rearTrackPos.z - fwdZ * 0.50 + (Math.random() - 0.5) * 0.38,
           -fwdX * backSpeed + rightX * (sideKick + spreadX),
-          upSpeed + Math.random() * 1.9,
+          upSpeed + Math.random() * 2.4,
           -fwdZ * backSpeed + rightZ * (sideKick + spreadX),
-          onIce ? 0.22 + Math.random() * 0.18 : 0.58 + Math.random() * 0.58 + sledState.driftFactor * 0.35,
-          onIce ? 0.18 : 2.1 + speedNorm * 1.25,
-          onIce ? 0.42 + Math.random() * 0.25 : 0.68 + Math.random() * 0.48,
+          onIce ? 0.20 + Math.random() * 0.16 : 0.56 + Math.random() * 0.44 + sledState.driftFactor * 0.30,
+          onIce ? 0.16 : 1.75 + speedNorm * 0.95,
+          onIce ? 0.44 + Math.random() * 0.25 : 0.88 + Math.random() * 0.52,
           onIce ? 1 : 0
         );
       }
 
-      // Carving Twin Ski-Edge Lateral Powder Spray Sheets
+      // B) Crisp Airborne Snow Clumps & Sparkling Roost Spray Arcs (explosive paddle-track spray chunks!)
+      if (!onIce) {
+        const clumpRate = (108 + speedNorm * 125) * driftBoost * turboBoost;
+        this._clumpAccum += dt * clumpRate;
+        while (this._clumpAccum >= 1.0) {
+          this._clumpAccum -= 1.0;
+          const backS = (6.5 + sledState.speed * 0.35) * turboBoost;
+          const upS = 6.2 + speedNorm * 5.8 + Math.random() * 3.2;
+          const latS = (Math.random() - 0.5) * 3.4 - sledState.steerAngle * 3.8;
+          this.plumes.spawn(
+            anchors.rearTrackPos.x - fwdX * 0.38 + (Math.random() - 0.5) * 0.38,
+            anchors.rearTrackPos.y + 0.14 + Math.random() * 0.22,
+            anchors.rearTrackPos.z - fwdZ * 0.38 + (Math.random() - 0.5) * 0.30,
+            -fwdX * backS + rightX * latS,
+            upS,
+            -fwdZ * backS + rightZ * latS,
+            0.12 + Math.random() * 0.18,
+            0.10,
+            0.66 + Math.random() * 0.42,
+            3
+          );
+        }
+      }
+
+      // C) Carving Twin Ski-Edge Lateral Powder Spray Curls + Bow-Wave Powder Mist
       const carveMag = Math.abs(sledState.steerAngle) + sledState.driftFactor * 0.85;
-      if (carveMag > 0.18) {
-        this._skiAccum += dt * (28 + carveMag * 75) * speedNorm;
+      if (carveMag > 0.05 || speedNorm > 0.35) {
+        this._skiAccum += dt * (32 + carveMag * 85) * Math.max(0.45, speedNorm);
         while (this._skiAccum >= 1.0) {
           this._skiAccum -= 1.0;
-          const carveSide = sledState.steerAngle >= 0 ? 1 : -1;
-          const skiPos = Math.random() > 0.35
+          const carveSide = carveMag > 0.08
+            ? (sledState.steerAngle >= 0 ? 1 : -1)
+            : (Math.random() > 0.5 ? 1 : -1);
+          const skiPos = Math.random() > 0.30
             ? (carveSide > 0 ? anchors.rightSkiPos : anchors.leftSkiPos)
             : (carveSide > 0 ? anchors.leftSkiPos : anchors.rightSkiPos);
 
-          const outSpeed = (3.4 + carveMag * 6.2) * speedNorm;
+          const outSpeed = (3.0 + carveMag * 6.2) * Math.max(0.55, speedNorm);
+          const isClump = !onIce && Math.random() < 0.44;
           this.plumes.spawn(
             skiPos.x + (Math.random() - 0.5) * 0.22,
             skiPos.y + 0.08,
             skiPos.z + (Math.random() - 0.5) * 0.32,
-            rightX * carveSide * outSpeed - fwdX * 1.5,
-            2.1 + carveMag * 2.8 + Math.random() * 1.2,
-            rightZ * carveSide * outSpeed - fwdZ * 1.5,
-            onIce ? 0.2 + Math.random() * 0.18 : 0.52 + Math.random() * 0.52,
-            onIce ? 0.15 : 1.95,
-            onIce ? 0.38 + Math.random() * 0.2 : 0.62 + Math.random() * 0.4,
-            onIce ? 1 : 0
+            rightX * carveSide * outSpeed - fwdX * 2.2,
+            2.2 + carveMag * 2.8 + Math.random() * 1.4,
+            rightZ * carveSide * outSpeed - fwdZ * 2.2,
+            onIce ? 0.18 + Math.random() * 0.16 : isClump ? 0.10 + Math.random() * 0.13 : 0.42 + Math.random() * 0.36,
+            onIce ? 0.14 : isClump ? 0.08 : 1.35,
+            onIce ? 0.38 + Math.random() * 0.2 : 0.58 + Math.random() * 0.38,
+            onIce ? 1 : isClump ? 3 : 0
           );
         }
       }
     }
 
     // 6) Update Plume Pool + Timberline Flare Gates
-    this.plumes.update(dt, windX * 0.6, windZ * 0.6, weatherState.sunColor, weatherState.hemiSky);
+    this.plumes.update(
+      dt,
+      windX * 0.6,
+      windZ * 0.6,
+      weatherState.sunColor,
+      weatherState.hemiSky,
+      weatherState.sunDir
+    );
     const gateCleared = this.flareGates.update(dt, elapsed, sledState.x, sledState.z);
 
     return { gateCleared };

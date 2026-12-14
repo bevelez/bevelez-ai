@@ -112,10 +112,14 @@ export function createCourierPlayer({ THREE, scene, loadTextureQueued = null }) 
     uRimBeat: { value: 0.0 }
   };
 
-  function makeToonMat(colorHex, emissiveHex = 0x000000, emissiveIntensity = 0.0) {
-    const MatCtor = THREE.MeshToonMaterial || THREE.MeshStandardMaterial || THREE.MeshBasicMaterial;
+  function makeToonMat(colorHex, emissiveHex = 0x000000, emissiveIntensity = 0.0, roughness = 0.42, metalness = 0.16) {
+    const MatCtor = THREE.MeshStandardMaterial || THREE.MeshToonMaterial || THREE.MeshBasicMaterial;
     const cfg = { color: colorHex };
-    if (MatCtor === THREE.MeshToonMaterial && toonGradientMap) {
+    if (MatCtor === THREE.MeshStandardMaterial) {
+      cfg.roughness = roughness;
+      cfg.metalness = metalness;
+      cfg.envMapIntensity = 1.35;
+    } else if (MatCtor === THREE.MeshToonMaterial && toonGradientMap) {
       cfg.gradientMap = toonGradientMap;
     }
     if (emissiveHex && MatCtor !== THREE.MeshBasicMaterial) {
@@ -123,8 +127,8 @@ export function createCourierPlayer({ THREE, scene, loadTextureQueued = null }) 
       cfg.emissiveIntensity = emissiveIntensity;
     }
     const mat = new MatCtor(cfg);
-    if (MatCtor === THREE.MeshToonMaterial) {
-      mat.customProgramCacheKey = () => 'pirate-courier-cel-rim-v1';
+    if (MatCtor === THREE.MeshStandardMaterial || MatCtor === THREE.MeshToonMaterial) {
+      mat.customProgramCacheKey = () => `pirate-courier-sleek-rim-v2-${roughness.toFixed(2)}`;
       mat.onBeforeCompile = (shader) => {
         shader.uniforms.uRimColor = celRimUniforms.uRimColor;
         shader.uniforms.uRimIntensity = celRimUniforms.uRimIntensity;
@@ -158,9 +162,9 @@ export function createCourierPlayer({ THREE, scene, loadTextureQueued = null }) 
             vec3 celRimN = normalize(vCelRimNormal);
             vec3 celRimV = normalize(vCelRimViewDir);
             float celFresnel = 1.0 - max(dot(celRimN, celRimV), 0.0);
-            float celBand = smoothstep(0.54, 0.72, celFresnel);
-            float celUpBias = 0.45 + 0.55 * smoothstep(-0.35, 0.55, celRimN.y);
-            totalEmissiveRadiance += uRimColor * celBand * celUpBias * uRimIntensity * (0.85 + 0.35 * uRimBeat);`
+            float celBand = pow(clamp(celFresnel, 0.0, 1.0), 2.8);
+            float celUpBias = 0.40 + 0.60 * smoothstep(-0.35, 0.55, celRimN.y);
+            totalEmissiveRadiance += uRimColor * celBand * celUpBias * uRimIntensity * (0.78 + 0.35 * uRimBeat);`
           );
       };
     }
@@ -184,19 +188,25 @@ export function createCourierPlayer({ THREE, scene, loadTextureQueued = null }) 
     return new THREE.MeshBasicMaterial(cfg);
   }
 
-  function addOutlinedMesh(parent, geometry, material, outlineScale = 1.068) {
+  function addOutlinedMesh(parent, geometry, material, outlineScale = 1.028) {
     const holder = new THREE.Group();
     const mesh = new THREE.Mesh(geometry, material);
     mesh.castShadow = true;
     mesh.receiveShadow = true;
     holder.add(mesh);
 
-    if (outlineScale > 1.0) {
+    if (outlineScale > 1.0 || Array.isArray(outlineScale)) {
       const outline = new THREE.Mesh(geometry, inkOutlineMat);
-      if ( Array.isArray(outlineScale) ) {
-        outline.scale.set(outlineScale[0], outlineScale[1], outlineScale[2]);
+      outline.userData.skipWireframe = true;
+      if (Array.isArray(outlineScale)) {
+        outline.scale.set(
+          1 + (outlineScale[0] - 1) * 0.45,
+          1 + (outlineScale[1] - 1) * 0.45,
+          1 + (outlineScale[2] - 1) * 0.45
+        );
       } else {
-        outline.scale.set(outlineScale, outlineScale, outlineScale);
+        const s = 1 + (outlineScale - 1) * 0.45;
+        outline.scale.set(s, s, s);
       }
       holder.add(outline);
     }
@@ -204,79 +214,51 @@ export function createCourierPlayer({ THREE, scene, loadTextureQueued = null }) 
     return holder;
   }
 
-  // Palette materials
+  // Refined satin/metallic coastal street-tech palette materials
   const mats = {
-    orange: makeToonMat(0xff6b1a, 0x3a1000, 0.22),
-    yellow: makeToonMat(0xffe042, 0x3a2c00, 0.24),
-    cyanToon: makeToonMat(0x00f0ff, 0x005566, 0.45),
-    indigoDark: makeToonMat(0x181b38, 0x050611, 0.15),
-    indigoMid: makeToonMat(0x283064, 0x080b1f, 0.18),
-    charcoal: makeToonMat(0x14121f),
-    canvasBag: makeToonMat(0x2d334a, 0x070810, 0.12),
-    skin: makeToonMat(0xebb48e, 0x2a1108, 0.12),
-    hair: makeToonMat(0x0e2a38, 0x001822, 0.2),
-    white: makeToonMat(0xf7f8ff, 0x1a2030, 0.15),
+    orange: makeToonMat(0xe85c18, 0x3b1200, 0.20, 0.34, 0.28),
+    yellow: makeToonMat(0xf4c842, 0x332200, 0.22, 0.32, 0.38),
+    cyanToon: makeToonMat(0x00d8ec, 0x00485c, 0.42, 0.24, 0.42),
+    indigoDark: makeToonMat(0x13192c, 0x040711, 0.12, 0.56, 0.14),
+    indigoMid: makeToonMat(0x202b48, 0x070c1b, 0.16, 0.46, 0.22),
+    charcoal: makeToonMat(0x151824, 0x03050a, 0.08, 0.36, 0.58),
+    canvasBag: makeToonMat(0x282f42, 0x06080f, 0.10, 0.70, 0.10),
+    skin: makeToonMat(0xdea580, 0x220f08, 0.08, 0.58, 0.04),
+    hair: makeToonMat(0x0d1f2d, 0x00121c, 0.16, 0.44, 0.18),
+    white: makeToonMat(0xeef2fa, 0x161d2e, 0.12, 0.38, 0.18),
     cyanGlow: makeGlowMat(0x00f0ff, 0.96, false),
     yellowGlow: makeGlowMat(0xffe042, 0.96, false),
     magentaGlow: makeGlowMat(0xff2a85, 0.96, false),
     greenGlow: makeGlowMat(0x1aff9c, 0.96, false),
     orangeGlow: makeGlowMat(0xff6b1a, 0.96, false),
-    thrusterCore: makeGlowMat(0xdffcff, 0.95, true),
-    thrusterPlume: makeGlowMat(0x00f0ff, 0.72, true),
-    boardRailGlow: makeGlowMat(0x00f0ff, 0.95, false),
+    thrusterCore: makeGlowMat(0xe8feff, 0.96, true),
+    thrusterPlume: makeGlowMat(0x00f0ff, 0.78, true),
+    boardRailGlow: makeGlowMat(0x00f0ff, 0.96, false),
     antennaTipGlow: makeGlowMat(0xff2a85, 1.0, false),
     headphoneEqGlow: makeGlowMat(0x00f0ff, 0.95, false)
   };
 
   // ---------------------------------------------------------------------------
-  // 2. CASSETTE-DECK MAG-LEV HOVERBOARD + CEL-SHADED STREET COURIER RIG
+  // 2. SLEEK AERO-CONTOURED MAG-LEV HOVERBOARD + SCULPTED STREET COURIER RIG
   // ---------------------------------------------------------------------------
   // Local orientation convention: -Z is forward, +X is right, +Y is up.
   const visualRoot = new THREE.Group();
-  visualRoot.position.set(0, 0.24, 0);
+  visualRoot.position.set(0, 0.28, 0);
   group.add(visualRoot);
 
-  // Subtle plasma underglow light illuminating streets, rails & courier sneakers
+  // Luminous plasma underglow light illuminating wet asphalt, rails & courier sneakers
   let underglowLight = null;
   if (typeof THREE.PointLight === 'function') {
-    underglowLight = new THREE.PointLight(0x00f0ff, 2.2, 9.0, 1.6);
-    underglowLight.position.set(0, 0.28, 0);
+    underglowLight = new THREE.PointLight(0x00f0ff, 4.2, 11.5, 1.5);
+    underglowLight.position.set(0, 0.26, 0);
     group.add(underglowLight);
   }
 
-  // --- A. Mag-Lev Cassette Hoverboard (`boardRig`) ---
+  // --- A. Sleek Sculpted Aero Mag-Lev Cassette Hoverboard (`boardRig`) ---
   const boardRig = new THREE.Group();
   visualRoot.add(boardRig);
 
-  // Main deck chassis
-  const deckCenter = addOutlinedMesh(
-    boardRig,
-    new THREE.BoxGeometry(0.54, 0.075, 1.14),
-    mats.orange,
-    [1.07, 1.24, 1.04]
-  );
-  deckCenter.position.set(0, 0, 0);
-
-  // Angled nose (-Z) & tail (+Z) kicktails in cyber yellow
-  const noseKick = addOutlinedMesh(
-    boardRig,
-    new THREE.BoxGeometry(0.48, 0.068, 0.30),
-    mats.yellow,
-    [1.08, 1.24, 1.08]
-  );
-  noseKick.position.set(0, 0.036, -0.68);
-  noseKick.rotation.x = 0.26;
-
-  const tailKick = addOutlinedMesh(
-    boardRig,
-    new THREE.BoxGeometry(0.48, 0.068, 0.30),
-    mats.yellow,
-    [1.08, 1.24, 1.08]
-  );
-  tailKick.position.set(0, 0.036, 0.68);
-  tailKick.rotation.x = -0.26;
-
-  // Brushed metal & riveted brass PBR sheen for the hoverboard's cassette deck hardware & thrusters
+  // Brushed gunmetal & riveted brass PBR hardware for the hoverboard deck & turbines
   let boardMetalMat = mats.charcoal;
   let boardBrassMat = mats.yellow;
   if (typeof THREE.MeshStandardMaterial === 'function' && typeof THREE.TextureLoader === 'function' && typeof document !== 'undefined') {
@@ -296,51 +278,88 @@ export function createCourierPlayer({ THREE, scene, loadTextureQueued = null }) 
       return t;
     };
     boardMetalMat = new THREE.MeshStandardMaterial({
-      color: 0x383a56,
+      color: 0x262e44,
       map: mkTex('./assets/classics-v2/tex/kronos_brushed_metal.webp', true),
       normalMap: mkTex('./assets/classics-v2/tex/kronos_brushed_metal-n.webp', false),
       roughnessMap: mkTex('./assets/classics-v2/tex/kronos_brushed_metal-r.webp', false),
-      roughness: 0.28,
-      metalness: 0.88,
-      envMapIntensity: 1.75
+      roughness: 0.24,
+      metalness: 0.90,
+      envMapIntensity: 1.95
     });
     boardBrassMat = new THREE.MeshStandardMaterial({
-      color: 0xf4c458,
+      color: 0xeac060,
       map: mkTex('./assets/classics-v2/tex/airship_brass_riveted.webp', true),
       normalMap: mkTex('./assets/classics-v2/tex/airship_brass_riveted-n.webp', false),
       roughnessMap: mkTex('./assets/classics-v2/tex/airship_brass_riveted-r.webp', false),
-      roughness: 0.30,
-      metalness: 0.86,
-      envMapIntensity: 1.85
+      roughness: 0.26,
+      metalness: 0.90,
+      envMapIntensity: 2.05
     });
   }
 
-  // Recessed brushed-metal cassette tape deck window on top of board
-  const tapeBay = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.02, 0.78), boardMetalMat);
-  tapeBay.position.set(0, 0.038, 0);
-  boardRig.add(tapeBay);
+  // Sculpted beveled aerodynamic snowboard/hoverboard hull via ExtrudeGeometry (sleek curved profile, zero boxy slab!)
+  let hullGeo = null;
+  if (typeof THREE.Shape === 'function' && typeof THREE.ExtrudeGeometry === 'function') {
+    const hullShape = new THREE.Shape();
+    hullShape.moveTo(0, -0.92);
+    hullShape.bezierCurveTo(0.24, -0.92, 0.32, -0.58, 0.29, 0.0);
+    hullShape.bezierCurveTo(0.32, 0.58, 0.23, 0.88, 0, 0.90);
+    hullShape.bezierCurveTo(-0.23, 0.88, -0.32, 0.58, -0.29, 0.0);
+    hullShape.bezierCurveTo(-0.32, -0.58, -0.24, -0.92, 0, -0.92);
+    hullGeo = new THREE.ExtrudeGeometry(hullShape, {
+      depth: 0.044,
+      bevelEnabled: true,
+      bevelThickness: 0.018,
+      bevelSize: 0.022,
+      bevelSegments: 3,
+      curveSegments: 16
+    });
+    hullGeo.rotateX(Math.PI * 0.5);
+    hullGeo.translate(0, 0.022, 0);
+    // Subtle aerodynamic upward nose & tail rocker curve!
+    const hPos = hullGeo.attributes.position;
+    for (let vi = 0; vi < hPos.count; vi++) {
+      const hz = hPos.getZ(vi);
+      const hy = hPos.getY(vi);
+      const rocker = Math.max(0, Math.abs(hz) - 0.44);
+      hPos.setY(vi, hy + rocker * rocker * 0.46);
+    }
+    hullGeo.computeVertexNormals();
+  } else {
+    hullGeo = new THREE.BoxGeometry(0.54, 0.072, 1.72);
+  }
+  addOutlinedMesh(boardRig, hullGeo, boardMetalMat, 1.03);
 
-  // Riveted brass trim bezel framing the hoverboard deck
-  const brassTrimBezel = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.015, 0.94), boardBrassMat);
-  brassTrimBezel.position.set(0, 0.034, 0);
+  // Sculpted anodized-amber central aerodynamic deck inlay & brass cassette frame
+  const deckInlay = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.018, 1.08), mats.orange);
+  deckInlay.position.set(0, 0.040, 0);
+  boardRig.add(deckInlay);
+
+  const brassTrimBezel = new THREE.Mesh(new THREE.BoxGeometry(0.41, 0.015, 0.92), boardBrassMat);
+  brassTrimBezel.position.set(0, 0.044, 0);
   boardRig.add(brassTrimBezel);
 
-  // Cassette label stripe
-  const labelStripe = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.014, 0.14), mats.yellowGlow);
-  labelStripe.position.set(0, 0.045, -0.28);
+  // Recessed brushed-metal cassette tape deck bay
+  const tapeBay = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.018, 0.74), boardMetalMat);
+  tapeBay.position.set(0, 0.048, 0);
+  boardRig.add(tapeBay);
+
+  // Glowing cassette deck label bar
+  const labelStripe = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.012, 0.11), mats.yellowGlow);
+  labelStripe.position.set(0, 0.056, -0.28);
   boardRig.add(labelStripe);
 
   // Spinning Dual Cassette Spools inside the hoverboard deck
   const cassetteReels = [];
   for (const zOff of [-0.15, 0.17]) {
     const reelGroup = new THREE.Group();
-    reelGroup.position.set(0, 0.048, zOff);
-    const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.018, 14), mats.cyanGlow);
+    reelGroup.position.set(0, 0.058, zOff);
+    const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.112, 0.112, 0.016, 18), mats.cyanGlow);
     reelGroup.add(hub);
-    const innerHole = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.042, 0.022, 10), mats.charcoal);
+    const innerHole = new THREE.Mesh(new THREE.CylinderGeometry(0.044, 0.044, 0.022, 12), mats.charcoal);
     reelGroup.add(innerHole);
     for (let k = 0; k < 3; k++) {
-      const spoke = new THREE.Mesh(new THREE.BoxGeometry(0.19, 0.021, 0.022), mats.white);
+      const spoke = new THREE.Mesh(new THREE.BoxGeometry(0.19, 0.020, 0.020), boardBrassMat);
       spoke.rotation.y = (k * Math.PI) / 3;
       reelGroup.add(spoke);
     }
@@ -348,22 +367,35 @@ export function createCourierPlayer({ THREE, scene, loadTextureQueued = null }) 
     cassetteReels.push(reelGroup);
   }
 
-  // Glowing side mag-grind rails along left & right edges of deck
+  // Sleek glowing curved plasma side rails along contoured hoverboard flanks
   for (const side of [-1, 1]) {
-    const sideRail = new THREE.Mesh(new THREE.BoxGeometry(0.042, 0.048, 1.12), mats.boardRailGlow);
-    sideRail.position.set(side * 0.285, 0.0, 0);
+    const railPts = [
+      new THREE.Vector3(side * 0.22, 0.068, -0.74),
+      new THREE.Vector3(side * 0.305, 0.018, -0.34),
+      new THREE.Vector3(side * 0.295, 0.014, 0.0),
+      new THREE.Vector3(side * 0.305, 0.018, 0.34),
+      new THREE.Vector3(side * 0.21, 0.064, 0.72)
+    ];
+    const sideCurve = new THREE.CatmullRomCurve3(railPts);
+    const sideRail = new THREE.Mesh(new THREE.TubeGeometry(sideCurve, 24, 0.020, 8, false), mats.boardRailGlow);
     boardRig.add(sideRail);
   }
 
-  // Underside Dual Repulsor Pads & Twin Rear Plasma Hover-Thrusters
+  // Underside Dual Mag-Lev Repulsor Turbines & Sculpted Twin Rear Plasma Exhaust Nacelles
   const repulsorRings = [];
   for (const zOff of [-0.42, 0.42]) {
-    const pad = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.20, 0.045, 14), boardMetalMat);
-    pad.position.set(0, -0.052, zOff);
+    const pad = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.19, 0.042, 18), boardMetalMat);
+    pad.position.set(0, -0.044, zOff);
     boardRig.add(pad);
 
-    const glowDisc = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.17, 0.025, 14), mats.thrusterPlume);
-    glowDisc.position.set(0, -0.075, zOff);
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.165, 0.018, 8, 22), boardBrassMat);
+    rim.rotation.x = Math.PI * 0.5;
+    rim.position.set(0, -0.062, zOff);
+    boardRig.add(rim);
+
+    const glowDisc = new THREE.Mesh(new THREE.CylinderGeometry(0.145, 0.165, 0.022, 18), mats.thrusterPlume);
+    glowDisc.position.set(0, -0.068, zOff);
+    glowDisc.userData.skipWireframe = true;
     boardRig.add(glowDisc);
     repulsorRings.push(glowDisc);
   }
@@ -372,200 +404,221 @@ export function createCourierPlayer({ THREE, scene, loadTextureQueued = null }) 
   for (const side of [-1, 1]) {
     const nozzle = addOutlinedMesh(
       boardRig,
-      new THREE.CylinderGeometry(0.055, 0.078, 0.18, 10),
+      new THREE.CylinderGeometry(0.048, 0.072, 0.24, 14),
       boardMetalMat,
-      1.09
+      1.04
     );
-    nozzle.position.set(side * 0.145, -0.02, 0.78);
-    nozzle.rotation.x = Math.PI * 0.5;
+    nozzle.position.set(side * 0.145, 0.018, 0.84);
+    nozzle.rotation.x = Math.PI * 0.5 - 0.14;
+
+    const nozzleRing = new THREE.Mesh(new THREE.TorusGeometry(0.055, 0.012, 8, 16), boardBrassMat);
+    nozzleRing.position.set(side * 0.145, 0.026, 0.94);
+    boardRig.add(nozzleRing);
 
     const plumeGroup = new THREE.Group();
-    plumeGroup.position.set(side * 0.145, -0.02, 0.87);
+    plumeGroup.position.set(side * 0.145, 0.028, 0.96);
 
-    const coreCone = new THREE.Mesh(new THREE.ConeGeometry(0.048, 0.28, 10), mats.thrusterCore);
+    const coreCone = new THREE.Mesh(new THREE.ConeGeometry(0.044, 0.44, 12), mats.thrusterCore);
     coreCone.rotation.x = Math.PI * 0.5;
-    coreCone.position.set(0, 0, 0.14);
+    coreCone.position.set(0, 0, 0.22);
+    coreCone.userData.skipWireframe = true;
     plumeGroup.add(coreCone);
 
-    const outerCone = new THREE.Mesh(new THREE.ConeGeometry(0.088, 0.54, 10), mats.thrusterPlume);
+    const outerCone = new THREE.Mesh(new THREE.ConeGeometry(0.095, 0.86, 12), mats.thrusterPlume);
     outerCone.rotation.x = Math.PI * 0.5;
-    outerCone.position.set(0, 0, 0.26);
+    outerCone.position.set(0, 0, 0.42);
+    outerCone.userData.skipWireframe = true;
     plumeGroup.add(outerCone);
 
     boardRig.add(plumeGroup);
     thrusterPlumes.push(plumeGroup);
   }
 
-  // --- B. Articulated Cel-Shaded Street Courier (`hipsRig`) ---
+  // --- B. Sleek Articulated Street-Tech Courier (`hipsRig`) ---
   const hipsRig = new THREE.Group();
   const STANCE_YAW = 0.50; // Stylish 28-deg street skater stance on the deck
-  hipsRig.position.set(0, 0.72, 0.02);
+  hipsRig.position.set(0, 0.76, 0.02);
   hipsRig.rotation.y = STANCE_YAW;
   visualRoot.add(hipsRig);
 
-  // Pelvis / Belt
-  const pelvis = addOutlinedMesh(hipsRig, new THREE.BoxGeometry(0.32, 0.16, 0.22), mats.indigoDark, 1.07);
-  pelvis.position.set(0, 0, 0);
-  const belt = new THREE.Mesh(new THREE.BoxGeometry(0.335, 0.045, 0.235), mats.yellow);
-  belt.position.set(0, 0.055, 0);
+  // Sculpted tapered pelvis & utility belt
+  const pelvis = addOutlinedMesh(hipsRig, new THREE.CylinderGeometry(0.155, 0.142, 0.16, 14), mats.indigoDark, 1.03);
+  pelvis.scale.set(1.12, 1.0, 0.80);
+  const belt = new THREE.Mesh(new THREE.TorusGeometry(0.156, 0.022, 8, 18), boardBrassMat);
+  belt.rotation.x = Math.PI * 0.5;
+  belt.scale.set(1.12, 0.82, 1.0);
+  belt.position.set(0, 0.058, 0);
   hipsRig.add(belt);
 
-  // Legs (Thigh -> Knee -> Baggy Cargo Shin -> Giant Jet-Set High-Top Skate Sneakers)
+  // Sleek Athletic Legs (Capsule Thigh -> Knee -> Tapered Techwear Cargo Shin -> Contoured Mag-Lev Sneaker)
   function buildLeg(sideSign, zStanceOffset) {
     const hipJoint = new THREE.Group();
-    hipJoint.position.set(sideSign * 0.09, -0.04, zStanceOffset);
+    hipJoint.position.set(sideSign * 0.095, -0.04, zStanceOffset);
     hipsRig.add(hipJoint);
 
-    const thigh = addOutlinedMesh(hipJoint, new THREE.CylinderGeometry(0.075, 0.085, 0.32, 9), mats.indigoDark, 1.08);
-    thigh.position.set(0, -0.15, 0);
+    const thighGeo = typeof THREE.CapsuleGeometry === 'function'
+      ? new THREE.CapsuleGeometry(0.068, 0.22, 6, 12)
+      : new THREE.CylinderGeometry(0.068, 0.076, 0.34, 12);
+    const thigh = addOutlinedMesh(hipJoint, thighGeo, mats.indigoDark, 1.03);
+    thigh.position.set(0, -0.16, 0);
 
     const kneeJoint = new THREE.Group();
-    kneeJoint.position.set(0, -0.31, 0);
+    kneeJoint.position.set(0, -0.33, 0);
     hipJoint.add(kneeJoint);
 
-    // Flared street cargo pant leg
-    const shin = addOutlinedMesh(kneeJoint, new THREE.CylinderGeometry(0.082, 0.118, 0.30, 9), mats.indigoMid, 1.08);
-    shin.position.set(0, -0.14, 0);
+    // Sculpted knee pad accent + tapered street cargo shin
+    const kneePad = new THREE.Mesh(new THREE.SphereGeometry(0.068, 10, 8), mats.charcoal);
+    kneePad.position.set(0, -0.01, -0.025);
+    kneeJoint.add(kneePad);
 
-    // Oversized high-top mag-skate sneaker
+    const shin = addOutlinedMesh(kneeJoint, new THREE.CylinderGeometry(0.072, 0.096, 0.32, 12), mats.indigoMid, 1.03);
+    shin.position.set(0, -0.16, 0);
+
+    // Sleek Aerodynamic Mag-Skate High-Top Sneaker (sculpted capsule silhouette, zero boxy brick!)
     const ankleJoint = new THREE.Group();
-    ankleJoint.position.set(0, -0.30, 0);
+    ankleJoint.position.set(0, -0.32, 0);
     kneeJoint.add(ankleJoint);
 
-    const shoeCuff = addOutlinedMesh(ankleJoint, new THREE.CylinderGeometry(0.082, 0.088, 0.09, 9), mats.yellow, 1.08);
-    shoeCuff.position.set(0, 0.02, 0);
+    const shoeCuff = addOutlinedMesh(ankleJoint, new THREE.CylinderGeometry(0.068, 0.076, 0.095, 12), mats.yellow, 1.03);
+    shoeCuff.position.set(0, 0.025, 0);
 
-    const shoeBody = addOutlinedMesh(ankleJoint, new THREE.BoxGeometry(0.165, 0.105, 0.30), mats.white, 1.08);
-    shoeBody.position.set(0, -0.035, -0.045);
+    const shoeBodyGeo = typeof THREE.CapsuleGeometry === 'function'
+      ? new THREE.CapsuleGeometry(0.062, 0.16, 6, 12)
+      : new THREE.BoxGeometry(0.145, 0.095, 0.28);
+    if (typeof THREE.CapsuleGeometry === 'function') shoeBodyGeo.rotateX(Math.PI * 0.5);
+    const shoeBody = addOutlinedMesh(ankleJoint, shoeBodyGeo, mats.white, 1.03);
+    shoeBody.scale.set(1.18, 0.82, 1.12);
+    shoeBody.position.set(0, -0.032, -0.048);
 
-    const shoeTongue = addOutlinedMesh(ankleJoint, new THREE.BoxGeometry(0.11, 0.085, 0.10), mats.orange, 1.08);
-    shoeTongue.position.set(0, 0.015, -0.09);
-    shoeTongue.rotation.x = -0.32;
+    const shoeAccent = new THREE.Mesh(new THREE.BoxGeometry(0.152, 0.036, 0.12), mats.orange);
+    shoeAccent.position.set(0, -0.012, -0.095);
+    shoeAccent.rotation.x = 0.22;
+    ankleJoint.add(shoeAccent);
 
-    const magSole = new THREE.Mesh(new THREE.BoxGeometry(0.175, 0.032, 0.315), mats.cyanGlow);
-    magSole.position.set(0, -0.088, -0.045);
+    const magSoleGeo = typeof THREE.CapsuleGeometry === 'function'
+      ? new THREE.CapsuleGeometry(0.066, 0.17, 4, 12)
+      : new THREE.BoxGeometry(0.155, 0.028, 0.295);
+    if (typeof THREE.CapsuleGeometry === 'function') magSoleGeo.rotateX(Math.PI * 0.5);
+    const magSole = new THREE.Mesh(magSoleGeo, mats.cyanGlow);
+    magSole.scale.set(1.22, 0.26, 1.15);
+    magSole.position.set(0, -0.078, -0.048);
     ankleJoint.add(magSole);
 
     return { hipJoint, kneeJoint, ankleJoint };
   }
 
-  const frontLeg = buildLeg(-1, -0.18); // Front foot near nose
-  const backLeg = buildLeg(1, 0.20);    // Back foot near tail
+  const frontLeg = buildLeg(-1, -0.18);
+  const backLeg = buildLeg(1, 0.20);
 
-  // Torso & Bomber Windbreaker Jacket
+  // Sleek Sculpted Bomber Tech-Jacket Torso
   const torsoRig = new THREE.Group();
   torsoRig.position.set(0, 0.08, 0);
   hipsRig.add(torsoRig);
 
   const jacketTorso = addOutlinedMesh(
     torsoRig,
-    new THREE.CylinderGeometry(0.205, 0.16, 0.44, 10),
+    new THREE.CylinderGeometry(0.195, 0.145, 0.48, 16),
     mats.indigoMid,
-    1.07
+    1.03
   );
-  jacketTorso.scale.set(1.08, 1.0, 0.78);
-  jacketTorso.position.set(0, 0.22, 0);
+  jacketTorso.scale.set(1.10, 1.0, 0.74);
+  jacketTorso.position.set(0, 0.24, 0);
 
-  // Atomic-orange V-chevron stripe on jacket chest & back
+  // Sculpted angled collar & atomic-orange chest yoke band
   const jacketStripe = addOutlinedMesh(
     torsoRig,
-    new THREE.BoxGeometry(0.41, 0.10, 0.29),
+    new THREE.CylinderGeometry(0.204, 0.186, 0.11, 16),
     mats.orange,
-    1.05
+    1.025
   );
-  jacketStripe.position.set(0, 0.29, 0);
+  jacketStripe.scale.set(1.10, 1.0, 0.76);
+  jacketStripe.position.set(0, 0.34, 0);
 
-  // Glowing 107.7 Pirate Broadcast emblem on back of jacket
-  const backEmblem = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, 0.02, 12), mats.cyanGlow);
+  // Glowing 107.7 Pirate Frequency transmitter crest on back of jacket
+  const backRing = new THREE.Mesh(new THREE.TorusGeometry(0.088, 0.015, 8, 18), boardBrassMat);
+  backRing.position.set(0, 0.31, 0.148);
+  const backEmblem = new THREE.Mesh(new THREE.CylinderGeometry(0.072, 0.072, 0.018, 16), mats.cyanGlow);
   backEmblem.rotation.x = Math.PI * 0.5;
-  backEmblem.position.set(0, 0.29, 0.152);
-  torsoRig.add(backEmblem);
+  backEmblem.position.set(0, 0.31, 0.146);
+  torsoRig.add(backRing, backEmblem);
 
-  // High popped cyber-yellow collar
+  // Sleek popped high tech-collar
   const poppedCollar = addOutlinedMesh(
     torsoRig,
-    new THREE.CylinderGeometry(0.155, 0.135, 0.11, 10),
+    new THREE.CylinderGeometry(0.145, 0.125, 0.105, 14),
     mats.yellow,
-    1.08
+    1.03
   );
-  poppedCollar.position.set(0, 0.44, 0.01);
+  poppedCollar.position.set(0, 0.48, 0.01);
 
-  // Crossbody Courier Strap + Messenger Bag Stuffed with Glowing Neon Cassettes
-  const bagStrap = new THREE.Mesh(new THREE.BoxGeometry(0.065, 0.54, 0.315), mats.charcoal);
-  bagStrap.position.set(0.01, 0.23, 0);
-  bagStrap.rotation.z = 0.62;
+  // Crossbody Courier Strap + Streamlined Messenger Satchel with Glowing Bootleg Cassettes
+  const bagStrap = new THREE.Mesh(new THREE.BoxGeometry(0.052, 0.56, 0.29), mats.charcoal);
+  bagStrap.position.set(0.01, 0.24, 0);
+  bagStrap.rotation.z = 0.60;
   torsoRig.add(bagStrap);
 
   const bagRig = new THREE.Group();
-  bagRig.position.set(0.21, 0.03, 0.13);
+  bagRig.position.set(0.20, 0.04, 0.13);
   bagRig.rotation.set(0.08, -0.25, -0.18);
   torsoRig.add(bagRig);
 
-  addOutlinedMesh(bagRig, new THREE.BoxGeometry(0.15, 0.23, 0.28), mats.canvasBag, 1.08);
-  const bagTrim = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.04, 0.29), mats.yellow);
+  addOutlinedMesh(bagRig, new THREE.BoxGeometry(0.13, 0.22, 0.26), mats.canvasBag, 1.03);
+  const bagTrim = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.036, 0.27), boardBrassMat);
   bagTrim.position.set(0, 0.03, 0);
   bagRig.add(bagTrim);
 
-  // 4 Neon Bootleg Cassettes sticking out of the courier satchel
   const bagTapes = [];
   const tapeMats = [mats.cyanGlow, mats.yellowGlow, mats.magentaGlow, mats.greenGlow];
   for (let i = 0; i < 4; i++) {
     const tape = addOutlinedMesh(
       bagRig,
-      new THREE.BoxGeometry(0.028, 0.11, 0.075),
+      new THREE.BoxGeometry(0.024, 0.105, 0.070),
       tapeMats[i],
-      1.09
+      1.04
     );
-    tape.position.set((i % 2 === 0 ? -0.026 : 0.026), 0.135 + (i % 2) * 0.018, -0.075 + i * 0.05);
+    tape.position.set((i % 2 === 0 ? -0.022 : 0.022), 0.13 + (i % 2) * 0.016, -0.072 + i * 0.048);
     tape.rotation.set((i - 1.5) * 0.09, 0.12 * (i % 2 ? 1 : -1), (i % 2 ? -0.14 : 0.14));
     bagTapes.push(tape);
   }
 
-  // Articulated Arms (Shoulder -> Upper Arm -> Elbow -> Forearm -> Glove)
+  // Sleek Articulated Capsule Arms (Shoulder -> Upper Arm -> Elbow -> Forearm -> Sculpted Glove)
   function buildArm(sideSign) {
     const shoulderJoint = new THREE.Group();
-    shoulderJoint.position.set(sideSign * 0.235, 0.39, 0);
+    shoulderJoint.position.set(sideSign * 0.225, 0.42, 0);
     torsoRig.add(shoulderJoint);
 
     const shoulderPuff = addOutlinedMesh(
       shoulderJoint,
-      new THREE.SphereGeometry(0.078, 9, 8),
+      new THREE.SphereGeometry(0.072, 12, 10),
       mats.orange,
-      1.08
+      1.03
     );
     shoulderPuff.position.set(0, -0.01, 0);
 
-    const upperArm = addOutlinedMesh(
-      shoulderJoint,
-      new THREE.CylinderGeometry(0.062, 0.054, 0.25, 8),
-      mats.indigoMid,
-      1.08
-    );
-    upperArm.position.set(0, -0.13, 0);
+    const upperArmGeo = typeof THREE.CapsuleGeometry === 'function'
+      ? new THREE.CapsuleGeometry(0.052, 0.18, 6, 10)
+      : new THREE.CylinderGeometry(0.055, 0.048, 0.26, 10);
+    const upperArm = addOutlinedMesh(shoulderJoint, upperArmGeo, mats.indigoMid, 1.03);
+    upperArm.position.set(0, -0.135, 0);
 
     const elbowJoint = new THREE.Group();
-    elbowJoint.position.set(0, -0.25, 0);
+    elbowJoint.position.set(0, -0.26, 0);
     shoulderJoint.add(elbowJoint);
 
-    const forearm = addOutlinedMesh(
-      elbowJoint,
-      new THREE.CylinderGeometry(0.052, 0.046, 0.23, 8),
-      mats.skin,
-      1.08
-    );
-    forearm.position.set(0, -0.115, 0);
+    const forearmGeo = typeof THREE.CapsuleGeometry === 'function'
+      ? new THREE.CapsuleGeometry(0.044, 0.17, 6, 10)
+      : new THREE.CylinderGeometry(0.046, 0.040, 0.24, 10);
+    const forearm = addOutlinedMesh(elbowJoint, forearmGeo, mats.skin, 1.03);
+    forearm.position.set(0, -0.12, 0);
 
-    const wristband = new THREE.Mesh(new THREE.CylinderGeometry(0.056, 0.056, 0.055, 8), mats.cyanGlow);
-    wristband.position.set(0, -0.195, 0);
+    const wristband = new THREE.Mesh(new THREE.TorusGeometry(0.048, 0.014, 8, 14), mats.cyanGlow);
+    wristband.rotation.x = Math.PI * 0.5;
+    wristband.position.set(0, -0.20, 0);
     elbowJoint.add(wristband);
 
-    const glove = addOutlinedMesh(
-      elbowJoint,
-      new THREE.BoxGeometry(0.095, 0.105, 0.105),
-      mats.charcoal,
-      1.09
-    );
-    glove.position.set(0, -0.25, -0.01);
+    const glove = addOutlinedMesh(elbowJoint, new THREE.SphereGeometry(0.055, 10, 8), mats.charcoal, 1.03);
+    glove.scale.set(0.95, 1.12, 1.15);
+    glove.position.set(0, -0.255, -0.01);
 
     return { shoulderJoint, elbowJoint };
   }
@@ -573,64 +626,67 @@ export function createCourierPlayer({ THREE, scene, loadTextureQueued = null }) 
   const leftArm = buildArm(-1);
   const rightArm = buildArm(1);
 
-  // Head, Cyber Shades, Oversized Pirate-Radio Headphones & Whipping Whip Antenna
+  // Sculpted Head, Curved Panoramic Cyber Visor, Brass-Accented DJ Headphones & Whipping Antenna
   const headRig = new THREE.Group();
-  headRig.position.set(0, 0.49, 0);
-  headRig.rotation.y = -STANCE_YAW * 0.92; // Turned to look forward down -Z!
+  headRig.position.set(0, 0.53, 0);
+  headRig.rotation.y = -STANCE_YAW * 0.92;
   torsoRig.add(headRig);
 
-  const cranium = addOutlinedMesh(headRig, new THREE.SphereGeometry(0.145, 12, 10), mats.skin, 1.07);
+  const cranium = addOutlinedMesh(headRig, new THREE.SphereGeometry(0.138, 16, 14), mats.skin, 1.03);
   cranium.position.set(0, 0.13, 0);
 
-  // Stylized street cap + spiky hair tufts
   const capCrown = addOutlinedMesh(
     headRig,
-    new THREE.SphereGeometry(0.152, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.58),
+    new THREE.SphereGeometry(0.146, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.58),
     mats.indigoDark,
-    1.07
+    1.03
   );
   capCrown.position.set(0, 0.145, 0.01);
   capCrown.rotation.x = -0.18;
 
-  const capBrim = addOutlinedMesh(headRig, new THREE.BoxGeometry(0.20, 0.026, 0.14), mats.yellow, 1.08);
-  capBrim.position.set(0, 0.20, 0.14); // Backwards street cap brim!
+  const capBrim = addOutlinedMesh(headRig, new THREE.CylinderGeometry(0.11, 0.11, 0.022, 14, 1, false, -Math.PI * 0.45, Math.PI * 0.9), mats.yellow, 1.03);
+  capBrim.position.set(0, 0.195, 0.105);
   capBrim.rotation.x = 0.22;
 
   for (let i = -1; i <= 1; i++) {
-    const spike = addOutlinedMesh(headRig, new THREE.ConeGeometry(0.042, 0.13, 6), mats.hair, 1.08);
-    spike.position.set(i * 0.055, 0.19, -0.135);
+    const spike = addOutlinedMesh(headRig, new THREE.ConeGeometry(0.036, 0.125, 8), mats.hair, 1.03);
+    spike.position.set(i * 0.048, 0.188, -0.130);
     spike.rotation.set(-0.85, i * 0.25, -i * 0.18);
   }
 
-  // Wrap-around neon cyber shades (-Z front)
-  const visor = addOutlinedMesh(headRig, new THREE.BoxGeometry(0.25, 0.068, 0.10), mats.cyanGlow, 1.08);
-  visor.position.set(0, 0.14, -0.11);
+  // Sleek curved panoramic glowing visor (curved cylinder segment wrapping smoothly around eyes!)
+  const visor = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.148, 0.148, 0.064, 18, 1, true, Math.PI * 0.62, Math.PI * 0.76),
+    mats.cyanGlow
+  );
+  visor.position.set(0, 0.138, -0.008);
+  headRig.add(visor);
 
-  // Oversized DJ Headphones
+  // Oversized Studio DJ Headphones with Brass Yokes & Glowing Cyan/Gold EQ Rings
   const headbandArc = addOutlinedMesh(
     headRig,
-    new THREE.TorusGeometry(0.168, 0.024, 8, 18, Math.PI),
-    mats.charcoal,
-    1.08
+    new THREE.TorusGeometry(0.164, 0.020, 10, 22, Math.PI),
+    boardBrassMat,
+    1.03
   );
   headbandArc.position.set(0, 0.145, 0);
 
   for (const side of [-1, 1]) {
     const earCup = addOutlinedMesh(
       headRig,
-      new THREE.CylinderGeometry(0.078, 0.078, 0.072, 12),
+      new THREE.CylinderGeometry(0.072, 0.074, 0.066, 16),
       mats.orange,
-      1.09
+      1.03
     );
     earCup.rotation.z = Math.PI * 0.5;
-    earCup.position.set(side * 0.168, 0.135, 0);
+    earCup.position.set(side * 0.164, 0.135, 0);
 
     const eqRing = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.058, 0.058, 0.078, 12),
+      new THREE.TorusGeometry(0.052, 0.011, 8, 18),
       mats.headphoneEqGlow
     );
-    eqRing.rotation.z = Math.PI * 0.5;
-    eqRing.position.set(side * 0.172, 0.135, 0);
+    eqRing.rotation.y = Math.PI * 0.5;
+    eqRing.position.set(side * 0.200, 0.135, 0);
     headRig.add(eqRing);
   }
 
@@ -675,6 +731,7 @@ export function createCourierPlayer({ THREE, scene, loadTextureQueued = null }) 
   group.add(arrowAnchor);
 
   const arrowSpinGroup = new THREE.Group();
+  arrowSpinGroup.scale.setScalar(0.76);
   arrowAnchor.add(arrowSpinGroup);
 
   const arrowCoreMat = makeGlowMat(0x1aff9c, 0.98, false);
@@ -707,15 +764,29 @@ export function createCourierPlayer({ THREE, scene, loadTextureQueued = null }) 
   // ---------------------------------------------------------------------------
   // 4. SCROLLING NEON WAKE RIBBONS, SPARK PARTICLE POOL & GROUND DROP RING
   // ---------------------------------------------------------------------------
-  // Ground target ring right beneath rider for crisp rooftop & rail landing alignment
+  // Ground contact AO shadow + plasma projection ring directly under rider for crisp grounded hover presence
   const groundShadowRing = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.62, 0.68, 0.02, 20),
+    new THREE.CylinderGeometry(0.66, 0.72, 0.02, 24),
     makeGlowMat(0x00f0ff, 0.34, true)
   );
+  groundShadowRing.userData.skipWireframe = true;
   worldFxGroup.add(groundShadowRing);
 
-  // Dual Wake Ribbon Trails (N = 26 slices each)
-  const TRAIL_SLICES = 26;
+  const groundContactAo = new THREE.Mesh(
+    new THREE.CircleGeometry(0.76, 22),
+    new THREE.MeshBasicMaterial({
+      color: 0x020408,
+      transparent: true,
+      opacity: 0.62,
+      depthWrite: false,
+    })
+  );
+  groundContactAo.rotation.x = -Math.PI * 0.5;
+  groundContactAo.userData.skipWireframe = true;
+  worldFxGroup.add(groundContactAo);
+
+  // Dual Glowing Plasma Wake Ribbon Trails (N = 36 slices each)
+  const TRAIL_SLICES = 36;
   function createWakeRibbon(colorHex) {
     const vertCount = TRAIL_SLICES * 2;
     const positions = new Float32Array(vertCount * 3);
@@ -748,6 +819,7 @@ export function createCourierPlayer({ THREE, scene, loadTextureQueued = null }) 
     });
     const mesh = new THREE.Mesh(geo, mat);
     mesh.frustumCulled = false;
+    mesh.userData.skipWireframe = true;
     worldFxGroup.add(mesh);
 
     const history = [];
@@ -803,6 +875,7 @@ export function createCourierPlayer({ THREE, scene, loadTextureQueued = null }) 
     });
     sparkVisual = new THREE.Points(sparkGeo, sparkMat);
     sparkVisual.frustumCulled = false;
+    sparkVisual.userData.skipWireframe = true;
     worldFxGroup.add(sparkVisual);
   }
 
@@ -1679,10 +1752,13 @@ export function createCourierPlayer({ THREE, scene, loadTextureQueued = null }) 
       ? finiteOr(world.getGroundHeight(state.x, state.z, state.y), 0)
       : 0;
     const heightAboveGround = Math.max(0, state.y - dropGroundY);
-    groundShadowRing.position.set(state.x, dropGroundY + 0.04, state.z);
+    groundShadowRing.position.set(state.x, dropGroundY + 0.05, state.z);
     const ringScale = clamp(1.0 - heightAboveGround * 0.04, 0.45, 1.05);
     groundShadowRing.scale.set(ringScale, 1, ringScale);
     groundShadowRing.material.color.setHex(activeHex);
+    groundContactAo.position.set(state.x, dropGroundY + 0.035, state.z);
+    groundContactAo.scale.setScalar(clamp(1.15 - heightAboveGround * 0.06, 0.4, 1.15));
+    groundContactAo.material.opacity = clamp(0.64 - heightAboveGround * 0.08, 0.08, 0.64);
 
     // Update Twin Neon Wake Ribbons
     const rx = Math.cos(state.heading);
@@ -1714,9 +1790,10 @@ export function createCourierPlayer({ THREE, scene, loadTextureQueued = null }) 
       hist[0].rx = rx;
       hist[0].rz = rz;
 
-      const baseHalfW = state.isBoosting ? 0.105 : 0.068;
+      const baseHalfW = state.isBoosting ? 0.145 : 0.092;
       for (let i = 0; i < TRAIL_SLICES; i++) {
-        const fade = Math.pow(1.0 - i / (TRAIL_SLICES - 1), 1.45) * clamp(speedNorm, 0.05, 1.0);
+        const tFrac = i / (TRAIL_SLICES - 1);
+        const fade = Math.pow(1.0 - tFrac, 1.32) * clamp(speedNorm + 0.18, 0.18, 1.15);
         const w = baseHalfW * fade;
         const pNode = hist[i];
         const vi = i * 6;
@@ -1727,12 +1804,16 @@ export function createCourierPlayer({ THREE, scene, loadTextureQueued = null }) 
         rib.positions[vi + 4] = pNode.y;
         rib.positions[vi + 5] = pNode.z + pNode.rz * w;
 
-        rib.colors[vi] = tmpTrailColor.r * fade;
-        rib.colors[vi + 1] = tmpTrailColor.g * fade;
-        rib.colors[vi + 2] = tmpTrailColor.b * fade;
-        rib.colors[vi + 3] = tmpTrailColor.r * fade;
-        rib.colors[vi + 4] = tmpTrailColor.g * fade;
-        rib.colors[vi + 5] = tmpTrailColor.b * fade;
+        const hotCore = Math.max(0, 1.0 - tFrac * 3.5) * 0.45;
+        const cr = (tmpTrailColor.r + hotCore) * fade * 1.35;
+        const cg = (tmpTrailColor.g + hotCore) * fade * 1.35;
+        const cb = (tmpTrailColor.b + hotCore) * fade * 1.35;
+        rib.colors[vi] = cr;
+        rib.colors[vi + 1] = cg;
+        rib.colors[vi + 2] = cb;
+        rib.colors[vi + 3] = cr;
+        rib.colors[vi + 4] = cg;
+        rib.colors[vi + 5] = cb;
       }
       rib.posAttr.needsUpdate = true;
       rib.colAttr.needsUpdate = true;
@@ -1791,9 +1872,9 @@ export function createCourierPlayer({ THREE, scene, loadTextureQueued = null }) 
       const urgentPulse = 0.5 + 0.5 * Math.sin(elapsed * pulseRate);
       const scaleBump = 1.0 + urgentPulse * (isDropoff ? 0.14 : 0.09) + beatPulse * 0.06;
 
-      arrowAnchor.position.set(0, 3.4 + Math.sin(elapsed * 5.2) * 0.11, 0);
+      arrowAnchor.position.set(0, 3.25 + Math.sin(elapsed * 5.2) * 0.11, 0);
       arrowSpinGroup.rotation.set(closeTilt, localArrowYaw, 0);
-      arrowSpinGroup.scale.setScalar(scaleBump);
+      arrowSpinGroup.scale.setScalar(scaleBump * 0.74);
 
       if (isDropoff) {
         arrowCoreMat.color.setHex(urgentPulse > 0.55 ? 0xffe042 : 0xff6b1a);
@@ -1986,8 +2067,9 @@ export function createCourierPlayer({ THREE, scene, loadTextureQueued = null }) 
 
     const speedRatio = clamp(Math.abs(state.speed) / PHYSICS.BOOST_SPEED, 0, 1);
     const highEnergy = state.isBoosting || state.isGrinding || state.trickBoostTimer > 0;
-    const baseDist = lerp(6.5, 7.6, speedRatio) - (highEnergy ? 0.25 : 0);
-    const baseHeight = 2.72 + (!state.isGrounded && !state.isGrinding ? 0.35 : 0);
+    const isPortraitCam = typeof camera.aspect === 'number' && camera.aspect < 0.85;
+    const baseDist = lerp(6.5, 7.6, speedRatio) - (highEnergy ? 0.25 : 0) + (isPortraitCam ? 1.85 : 0);
+    const baseHeight = 2.72 + (!state.isGrounded && !state.isGrinding ? 0.35 : 0) + (isPortraitCam ? 0.42 : 0);
 
     const backX = -forwardX(state.camYaw);
     const backZ = -forwardZ(state.camYaw);
@@ -2051,11 +2133,12 @@ export function createCourierPlayer({ THREE, scene, loadTextureQueued = null }) 
     camera.up?.set?.(-Math.sin(state.camRoll), Math.cos(state.camRoll), 0);
     camera.lookAt?.(state.camLook.x, state.camLook.y, state.camLook.z);
 
-    // Speed-based FOV kick (62° -> 78° on boost/grind)
+    // Speed-based FOV kick (62° -> 78° on boost/grind, +5.5° horizontal breathing room on portrait mobile/Fold-8)
     if (typeof camera.fov === 'number') {
-      const targetFov = highEnergy
+      const portraitFovBoost = isPortraitCam ? 5.5 : 0.0;
+      const targetFov = (highEnergy
         ? lerp(73.0, 78.0, speedRatio)
-        : lerp(62.0, 72.5, clamp(Math.abs(state.speed) / PHYSICS.CRUISE_SPEED, 0, 1));
+        : lerp(62.0, 72.5, clamp(Math.abs(state.speed) / PHYSICS.CRUISE_SPEED, 0, 1))) + portraitFovBoost;
       const nextFov = lerp(camera.fov, targetFov, 1.0 - Math.exp(-7.5 * safeDt));
       if (Math.abs(nextFov - camera.fov) > 0.01) {
         camera.fov = nextFov;

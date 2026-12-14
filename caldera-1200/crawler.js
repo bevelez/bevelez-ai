@@ -214,77 +214,160 @@ export class ExpeditionCrawler {
       return tex;
     };
 
-    const rustA = loadGLBTex('./assets/wave1-v2/tex/cosmodrome_rust_steel.webp', true, 2.2);
-    const rustN = loadGLBTex('./assets/wave1-v2/tex/cosmodrome_rust_steel-n.webp', false, 2.2);
-    const rustR = loadGLBTex('./assets/wave1-v2/tex/cosmodrome_rust_steel-r.webp', false, 2.2);
-
-    const brushedA = loadGLBTex('./assets/classics-v2/tex/kronos_brushed_metal.webp', true, 2.4);
-    const brushedN = loadGLBTex('./assets/classics-v2/tex/kronos_brushed_metal-n.webp', false, 2.4);
-    const brushedR = loadGLBTex('./assets/classics-v2/tex/kronos_brushed_metal-r.webp', false, 2.4);
-
     const loader = new GLTFLoader();
-    loadGLBQueued(loader, './assets/wave3-v2/models/caldera_rover.glb')
+    loadGLBQueued(loader, './assets/craft-v3/caldera_crawler_v4.glb')
+      .catch(() => loadGLBQueued(loader, './assets/craft-v3/caldera_crawler_v3.glb'))
       .then((gltf) => {
         const model = gltf.scene;
 
-        // Bind museum-grade PBR maps & calibrate metallic/emissive response on every rover material
+        // Calibrate Blender 4.5 craft-v4 45.7K-tri Armored 6x6 Volcanic Crawler PBR & crisp 5-way material separation!
+        // Procedural 256x256 vulcanized rubber micro-grain + molded sidewall tread relief so tires read tactile at 1:1 Macro Wheel!
+        const rubberCanvas = document.createElement('canvas');
+        rubberCanvas.width = 256;
+        rubberCanvas.height = 256;
+        const rCtx = rubberCanvas.getContext('2d');
+        const rImg = rCtx.createImageData(256, 256);
+        for (let y = 0; y < 256; y++) {
+          for (let x = 0; x < 256; x++) {
+            const idx = (y * 256 + x) * 4;
+            const n1 = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453;
+            const grain = (n1 - Math.floor(n1));
+            const rib = Math.sin((x / 256) * Math.PI * 24.0) * 0.5 + 0.5;
+            const ring = Math.sin((y / 256) * Math.PI * 10.0) * 0.5 + 0.5;
+            const v = Math.max(0, Math.min(255, Math.round((grain * 0.58 + rib * 0.24 + ring * 0.18) * 255)));
+            rImg.data[idx] = v;
+            rImg.data[idx + 1] = v;
+            rImg.data[idx + 2] = v;
+            rImg.data[idx + 3] = 255;
+          }
+        }
+        rCtx.putImageData(rImg, 0, 0);
+        const rubberBumpTex = new THREE.CanvasTexture(rubberCanvas);
+        rubberBumpTex.wrapS = THREE.RepeatWrapping;
+        rubberBumpTex.wrapT = THREE.RepeatWrapping;
+        rubberBumpTex.repeat.set(8, 8);
+        rubberBumpTex.anisotropy = 4;
+        this.loadedTextures.push(rubberBumpTex);
+
+        const rubberRoughCanvas = document.createElement('canvas');
+        rubberRoughCanvas.width = 256;
+        rubberRoughCanvas.height = 256;
+        const rrCtx = rubberRoughCanvas.getContext('2d');
+        const rrImg = rrCtx.createImageData(256, 256);
+        for (let i = 0; i < rImg.data.length; i += 4) {
+          const rVal = Math.max(185, Math.min(252, Math.round(188 + (rImg.data[i] / 255) * 64)));
+          rrImg.data[i] = rVal;
+          rrImg.data[i + 1] = rVal;
+          rrImg.data[i + 2] = rVal;
+          rrImg.data[i + 3] = 255;
+        }
+        rrCtx.putImageData(rrImg, 0, 0);
+        const rubberRoughTex = new THREE.CanvasTexture(rubberRoughCanvas);
+        rubberRoughTex.wrapS = THREE.RepeatWrapping;
+        rubberRoughTex.wrapT = THREE.RepeatWrapping;
+        rubberRoughTex.repeat.set(8, 8);
+        rubberRoughTex.anisotropy = 4;
+        this.loadedTextures.push(rubberRoughTex);
+
+        const hubGunmetalMat = new THREE.MeshStandardMaterial({
+          name: 'crawler_hub_gunmetal',
+          color: 0x8696ac,
+          metalness: 0.74,
+          roughness: 0.26,
+          envMapIntensity: 2.45,
+        });
+        const smokedGlassMat = new THREE.MeshPhysicalMaterial({
+          name: 'crawler_ballistic_glass',
+          color: 0x1a3450,
+          emissive: new THREE.Color(0x0c2038),
+          emissiveIntensity: 0.36,
+          metalness: 0.32,
+          roughness: 0.03,
+          clearcoat: 1.0,
+          clearcoatRoughness: 0.02,
+          transparent: true,
+          opacity: 0.65,
+          depthWrite: false,
+          envMapIntensity: 3.6,
+        });
         model.traverse((child) => {
           if (!child.isMesh || !child.material) return;
           child.castShadow = true;
           child.receiveShadow = true;
+          const isWheelPart = (child.name && child.name.startsWith('Wheel')) || (child.parent && child.parent.name && child.parent.name.startsWith('Wheel'));
 
           const mats = Array.isArray(child.material) ? child.material : [child.material];
           for (let i = 0; i < mats.length; i++) {
             const mat = mats[i];
             const name = mat.name || '';
-            if (name === 'rover_ceramic_orange') {
-              mat.color.setHex(0xd64818);
-              mat.metalness = 0.14;
+            if (name === 'crawler_armor_ochre') {
+              if (isWheelPart) {
+                if (Array.isArray(child.material)) child.material[i] = hubGunmetalMat;
+                else child.material = hubGunmetalMat;
+                continue;
+              }
+              // Brushed weathered titanium-ochre expedition armor (clearly distinct from matte-black tires & cool steel!)
+              mat.color.setHex(0xa4784c);
+              mat.metalness = 0.42;
               mat.roughness = 0.42;
-              mat.normalMap = brushedN;
-              mat.normalScale = new THREE.Vector2(0.36, 0.36);
-              mat.roughnessMap = brushedR;
-              mat.envMapIntensity = 1.38;
-            } else if (name === 'rover_dark_steel') {
-              mat.color.setHex(0x3a3f48);
-              mat.map = rustA;
-              mat.normalMap = rustN;
-              mat.normalScale = new THREE.Vector2(0.75, 0.75);
-              mat.roughnessMap = rustR;
-              mat.metalness = 0.78;
-              mat.roughness = 0.64;
-              mat.envMapIntensity = 1.75;
-            } else if (name === 'wheel_titanium') {
-              mat.color.setHex(0x88919c);
-              mat.map = brushedA;
-              mat.normalMap = brushedN;
-              mat.normalScale = new THREE.Vector2(0.85, 0.85);
-              mat.roughnessMap = brushedR;
-              mat.metalness = 0.86;
-              mat.roughness = 0.46;
-              mat.envMapIntensity = 1.85;
-            } else if (name === 'rover_glass') {
-              mat.color.setHex(0x14222c);
-              mat.metalness = 0.26;
-              mat.roughness = 0.05;
-              mat.emissive = new THREE.Color(0x0d2834);
-              mat.emissiveIntensity = 0.35;
+              mat.envMapIntensity = 1.65;
+            } else if (name === 'crawler_gunmetal') {
+              // Crisp brushed cool titanium-gunmetal wheel arches, exo-cage, front winch bumper & double-wishbone A-arms!
+              mat.color.setHex(0x76869c);
+              mat.metalness = 0.56;
+              mat.roughness = 0.34;
               mat.envMapIntensity = 2.15;
+            } else if (name === 'crawler_rubber_tread') {
+              // Deep matte soot-black vulcanized rubber w/ molded micro-grain bump + roughness breakup (sharp contrast vs gunmetal!)
+              mat.color.setHex(0x0b0c0f);
+              mat.metalness = 0.02;
+              mat.roughness = 0.94;
+              mat.envMapIntensity = 0.28;
+              if (child.geometry && child.geometry.attributes && child.geometry.attributes.uv && !mat.bumpMap) {
+                mat.bumpMap = rubberBumpTex;
+                mat.bumpScale = 0.075;
+                if (!mat.roughnessMap) mat.roughnessMap = rubberRoughTex;
+              }
+            } else if (name === 'crawler_ballistic_glass') {
+              // Real recessed smoked mirror ballistic glass revealing dim amber cockpit HUD & crew headrests inside!
+              if (Array.isArray(child.material)) child.material[i] = smokedGlassMat;
+              else child.material = smokedGlassMat;
+              child.castShadow = false;
               this.roverGlassMeshes.push(child);
-            } else if (name === 'lightbar_glow') {
-              mat.color.setHex(0xffe6b8);
-              mat.metalness = 0.0;
-              mat.roughness = 0.12;
-              mat.emissive = new THREE.Color(1.18, 0.94, 0.54);
-              mat.emissiveIntensity = 0.92;
+              continue;
+            } else if (name === 'crawler_dash_amber') {
+              mat.color.setHex(0xffa438);
+              mat.emissive = new THREE.Color(1.45, 0.68, 0.14);
+              mat.emissiveIntensity = 1.25;
+              mat.roughness = 0.16;
+            } else if (name === 'crawler_thermal_glow') {
+              // Deep recessed industrial radiator core & subtle ember tail-grille
+              mat.color.setHex(0x280d06);
+              mat.emissive = new THREE.Color(0.88, 0.18, 0.025);
+              mat.emissiveIntensity = 0.44;
+              mat.metalness = 0.56;
+              mat.roughness = 0.42;
+            } else if (name === 'crawler_led_headlamp') {
+              mat.color.setHex(0xfff4da);
+              mat.emissive = new THREE.Color(1.75, 1.48, 1.02);
+              mat.emissiveIntensity = 1.25;
+              mat.roughness = 0.08;
               this.matLightbar = mat;
+            } else if (name === 'crawler_shock_red') {
+              // Vivid anodized copper-crimson helical coil-over shock springs gleaming crisply behind every 6x6 wheel!
+              mat.color.setHex(0xf6441a);
+              mat.emissive = new THREE.Color(0x3a0802);
+              mat.emissiveIntensity = 0.52;
+              mat.metalness = 0.64;
+              mat.roughness = 0.22;
+              mat.envMapIntensity = 2.0;
             }
             mat.needsUpdate = true;
           }
         });
 
         // Wrap each axle-centered wheel node `Wheel_0..5` in a steering & suspension knuckle pivot
-        // so all 6 wheels spin cleanly on X, steer on Y, and articulate vertically over Voronoi slabs!
+        // so all 6 deep-tread wheels spin cleanly on X, steer on Y, and articulate vertically over Voronoi slabs!
         this.glbWheels = new Array(6).fill(null);
         for (let i = 0; i < 6; i++) {
           const wheelObj = model.getObjectByName(`Wheel_${i}`);
@@ -308,13 +391,35 @@ export class ExpeditionCrawler {
         this._syncVisualTransform(0.016);
       })
       .catch((err) => {
-        console.error('[Caldera 1200] Failed to load caldera_rover.glb:', err);
+        console.error('[Caldera 1200] Failed to load caldera_crawler_v3.glb:', err);
       });
 
-    // Subtle warm magma rim light illuminating chassis steel & wheels from below without washing out ceramic orange
-    const roverRim = new THREE.PointLight(0xff8e3a, 0.88, 9.5, 1.6);
-    roverRim.position.set(0, 0.45, -1.8);
-    this.chassis.add(roverRim);
+    // Cinematic cool-vs-warm 3-point crawler lighting: warm 1200°C magma strictly underneath + cool steel-blue
+    // twilight key & wheel-well fill so Macro Wheel & Hero 3/4 showcase beadlocks, A-arms, shocks & smoked glass crisply!
+    const roverUnderMagma = new THREE.PointLight(0xff5a16, 2.2, 10.0, 1.45);
+    roverUnderMagma.position.set(0, 0.28, -0.35);
+    this.chassis.add(roverUnderMagma);
+
+    const roverFrontCool = new THREE.PointLight(0xd8ecff, 3.0, 11.5, 1.35);
+    roverFrontCool.position.set(0, 1.58, 3.25);
+    this.chassis.add(roverFrontCool);
+
+    const roverCoolKeyL = new THREE.PointLight(0x90c6fa, 5.6, 14.0, 1.25);
+    roverCoolKeyL.position.set(-3.05, 1.92, 1.30);
+    this.chassis.add(roverCoolKeyL);
+
+    const roverCoolKeyR = new THREE.PointLight(0x88bef2, 5.0, 14.0, 1.25);
+    roverCoolKeyR.position.set(3.05, 1.92, 1.30);
+    this.chassis.add(roverCoolKeyR);
+
+    // Focused wheel-well suspension bounce illuminating 6-spoke gunmetal hubs, wishbone A-arms & red coil-over springs!
+    const roverWellL = new THREE.PointLight(0xa4d4ff, 4.6, 8.2, 1.28);
+    roverWellL.position.set(-1.82, 0.94, 0.85);
+    this.chassis.add(roverWellL);
+
+    const roverWellR = new THREE.PointLight(0x9ed0ff, 4.2, 8.2, 1.28);
+    roverWellR.position.set(1.82, 0.94, 0.85);
+    this.chassis.add(roverWellR);
   }
 
   _buildCoreCanisters() {

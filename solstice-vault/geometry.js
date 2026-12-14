@@ -1270,28 +1270,37 @@ export function buildSolsticeTempleGeometryData() {
   }
 
   // Twin Cantilevered Brutalist Viewing Balconies at z = +-22
+  // (Wrapped in beginReplaceable so UV2 atlas remains bit-identical while floating slabs vanish cleanly at runtime!)
+  b.beginReplaceable();
   for (const sz of [-1, 1]) {
     for (const sx of [-1, 1]) {
       b.addChamferedSlab('concrete', composeMat4(sx * 8.6, 10.6, sz * 22), 7.2, 1.05, 3.6, 0.12, 0.94);
-      addBoxCollider(sx * 8.6, 10.6, sz * 22, 7.2, 1.15, 3.6);
       b.addChamferedSlab('trim', composeMat4(sx * 8.6, 11.45, sz * 22 - sz * 1.65), 6.8, 0.1, 0.1, 0.02, 0.1);
     }
   }
+  b.endReplaceable();
 
   // ------------------------------------------------------------------
-  // 4. CENTRAL SPLIT-MONOLITH SANCTUARY ARCHWAY + STEPPED TERRACE PLINTH (x = 0, z = 0)
+  // 4. CENTRAL TRIUMPHAL SANCTUARY ARCHWAY BASE + STEPPED TERRACE PLINTH (x = 0, z = 0)
+  // (Leaning brutalist trapezoids & bare lintel replaced cleanly by Classical Fluted Gate Pylons + Dentil Entablature!)
   // ------------------------------------------------------------------
   for (const sx of [-1, 1]) {
+    b.beginReplaceable();
     b.addMonolithBlade('concrete', sx, 1.25);
-    // Stepped water-breaking foundation plinth terrace grounding each monolith blade (keeps center gap clear!)
+    b.endReplaceable();
+    // Stepped water-breaking foundation plinth terrace grounding each classical pylon (keeps center gap clear!)
     b.addChamferedSlab('concrete', composeMat4(sx * 5.25, -0.35, 0), 4.35, 1.10, 6.40, 0.10, 0.85, { py: 1.05 }, { ny: true });
     b.addChamferedSlab('concrete', composeMat4(sx * 5.20, 0.34, 0), 3.78, 0.32, 5.68, 0.08, 0.88, { py: 1.05 }, { ny: true });
-    addBoxCollider(sx * 5.1, 4.8, 0, 3.2, 11.6, 5.4);
+    addBoxCollider(sx * 5.35, 4.9, 0, 3.1, 11.6, 5.2);
     pillarFoamPositions.push([sx * 5.2, 0.0, 2.65]);
+    b.beginReplaceable();
     b.addChamferedSlab('trim', composeMat4(sx * 3.45, 4.4, 0), 0.12, 8.8, 0.24, 0.02, 0.1);
+    b.endReplaceable();
   }
+  b.beginReplaceable();
   b.addChamferedSlab('concrete', composeMat4(0, 10.65, 0), 10.8, 1.15, 4.4, 0.14, 1.15);
-  addBoxCollider(0, 10.65, 0, 10.8, 1.25, 4.4);
+  b.endReplaceable();
+  addBoxCollider(0, 10.75, 0, 13.8, 1.65, 4.8);
 
   // ------------------------------------------------------------------
   // 5. FALLEN CARVED CORNICE RUBBLE CHUNKS & BROKEN FLUTED DRUMS ALONG WATER EDGES

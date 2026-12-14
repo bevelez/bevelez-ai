@@ -18,10 +18,13 @@ import { createGracefulLoader } from './engine/afterlight/loader-ui.js';
 
 const loader = createGracefulLoader({
   title: 'Mountain View 3D',
-  subtitle: 'OpenStreetMap · Day & Night WebGL2',
-  accent: '#3b82f6',
-  light: true,
-  maxWaitMs: 6500,
+  subtitle: 'California Coastal Dusk · OpenStreetMap WebGL2',
+  accent: '#e59a3c',
+  bg: '#090d18',
+  bgMid: '#151c30',
+  light: false,
+  minDisplayMs: 320,
+  maxWaitMs: 4500,
 });
 
 function finishLoaderWhenAssetsReady() {
@@ -63,8 +66,11 @@ import {
   createTrafficRibbonSystem,
   createRainCurtainSystem,
   createRideGodRaysShader,
+  createSantaCruzMountains,
   createAfterlightClarityShader,
 } from './mv-atmosphere.js';
+import { createVolumetricShafts } from './engine/afterlight/volumetric-shafts.js';
+import { createWireframeSweep } from './engine/afterlight/wireframe-sweep.js';
 
 // ---------------------------------------------------------------- setup
 const ORIGIN = { lat: 37.396, lon: -122.079 };
@@ -87,6 +93,12 @@ const elClock = document.getElementById('clock');
 const elChips = document.getElementById('chips');
 const elHome = document.getElementById('home');
 const elRide = document.getElementById('ride');
+const elTour = document.getElementById('tour');
+const elMood = document.getElementById('mood');
+const elMoodLabel = document.getElementById('mood-label');
+const elWire = document.getElementById('wire');
+const elHideUi = document.getElementById('hide-ui');
+const elRestoreUi = document.getElementById('restore-ui');
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(devicePixelRatio, MAX_DPR));
@@ -110,10 +122,10 @@ controls.screenSpacePanning = false;
 controls.minDistance = 140;
 controls.maxDistance = 9000;
 controls.minPolarAngle = 0.12;
-controls.maxPolarAngle = 1.40;
+controls.maxPolarAngle = 1.48;
 controls.zoomToCursor = true;
 controls.rotateSpeed = 0.6;
-controls.addEventListener('start', () => { fly = null; });
+controls.addEventListener('start', () => { fly = null; setAutoTour(false); });
 
 // local metres: x east, y up, z south (north is -z)
 function toLocal(lon, lat) {
@@ -124,30 +136,30 @@ function toLocal(lon, lat) {
 
 // ---------------------------------------------------------------- palettes
 const DAY = {
-  land: '#dfd6c4', park: '#8ec074', wetland: '#a5bd92', waterDeep: '#3d7cc4', waterShallow: '#6ba8de',
-  apron: '#c5c1ba', runway: '#9e9c98', taxiway: '#b2afa9', rail: '#8f8b84', stream: '#68a6dd',
+  land: '#1e402c', park: '#1b4928', wetland: '#214431', waterDeep: '#051226', waterShallow: '#0a2238',
+  apron: '#7b7c78', runway: '#2d3138', taxiway: '#3d424b', rail: '#45484e', stream: '#091f34',
   road: {
-    re: ['#6c7078', '#aba496'], te: ['#636871', '#a0988a'], se: ['#5c616a', '#968f82'], sel: ['#5c616a', '#968f82'],
-    pr: ['#696762', '#cbb582'], prl: ['#696762', '#cbb582'], tr: ['#666159', '#cfa450'], trl: ['#666159', '#cfa450'],
-    mw: ['#5c5852', '#d4a348'], mwl: ['#625d56', '#d4a348'], pe: ['#d9d2c5', '#bfb8aa'], cy: ['#a5a198', '#a5a198'],
+    re: ['#2b303a', '#444954'], te: ['#262b35', '#404550'], se: ['#222732', '#3d424d'], sel: ['#222732', '#3d424d'],
+    pr: ['#1f242f', '#424752'], prl: ['#1f242f', '#424752'], tr: ['#1c212b', '#464b56'], trl: ['#1c212b', '#464b56'],
+    mw: ['#191e28', '#4a4f5a'], mwl: ['#1c212b', '#464b56'], pe: ['#464a46', '#383c38'], cy: ['#444844', '#444844'],
   },
-  wall: '#e6dfd3', roof: '#f0ece3', googleRoof: '#e8e5de', hangar1: '#ced3da', hangar: '#c0b097', tent: '#f8f7f3', canopy: '#8c96a2', glass: '#7ea2c0',
-  skyTop: '#4e8cd9', skyHorizon: '#d3e1ef', fog: '#d6e2ef', fogNear: 3400, fogFar: 18500,
-  hemiSky: '#ddeaff', hemiGround: '#cfc0a7', hemi: 0.80, sun: '#ffe9c8', sunI: 2.85, exposure: 0.96,
-  canopyA: '#4e8e40', canopyB: '#387633', trunk: '#7d664c', lit: 0.0, bloom: 0.0, stars: 0.0, lamp: 0.0,
+  wall: '#a2a7ae', roof: '#505660', googleRoof: '#58606b', hangar1: '#aeb8c6', hangar: '#6d6256', tent: '#e6dfd3', canopy: '#606d7d', glass: '#142a42',
+  skyTop: '#07143c', skyHorizon: '#d97a48', fog: '#7c6a74', fogNear: 4600, fogFar: 28000,
+  hemiSky: '#7ea4e0', hemiGround: '#20322b', hemi: 0.72, sun: '#ffbe78', sunI: 2.65, exposure: 0.96,
+  canopyA: '#1d4a26', canopyB: '#14361a', trunk: '#3d3024', lit: 0.11, bloom: 0.14, stars: 0.0, lamp: 0.22,
 };
 const NIGHT = {
-  land: '#272c3c', park: '#223429', wetland: '#21292f', waterDeep: '#0f1a30', waterShallow: '#1b2b4a',
-  apron: '#2c303c', runway: '#333741', taxiway: '#31353f', rail: '#3d414d', stream: '#172642',
+  land: '#232a3d', park: '#1d322a', wetland: '#1b2630', waterDeep: '#09152c', waterShallow: '#14284a',
+  apron: '#252a38', runway: '#2c3140', taxiway: '#292e3d', rail: '#363b4a', stream: '#122240',
   road: {
-    re: ['#404659', '#2e3345'], te: ['#454b5d', '#2e3345'], se: ['#4c5265', '#323849'], sel: ['#4c5265', '#323849'],
-    pr: ['#58596d', '#3b3c4e'], prl: ['#58596d', '#3b3c4e'], tr: ['#625c6a', '#3e3947'], trl: ['#625c6a', '#3e3947'],
-    mw: ['#6c6372', '#443d49'], mwl: ['#625c6a', '#443d49'], pe: ['#383d4c', '#2a2e3b'], cy: ['#343949', '#343949'],
+    re: ['#363d52', '#262b3d'], te: ['#3c4358', '#272c3e'], se: ['#444b60', '#2b3144'], sel: ['#444b60', '#2b3144'],
+    pr: ['#4f5268', '#333649'], prl: ['#4f5268', '#333649'], tr: ['#5a5666', '#373444'], trl: ['#5a5666', '#373444'],
+    mw: ['#645c6e', '#3e3846'], mwl: ['#5a5666', '#3e3846'], pe: ['#303647', '#232836'], cy: ['#2d3344', '#2d3344'],
   },
-  wall: '#3b4252', roof: '#4a5162', googleRoof: '#4a5162', hangar1: '#4a515d', hangar: '#46403b', tent: '#dde1ea', canopy: '#353c4a', glass: '#44566c',
-  skyTop: '#0a0e1a', skyHorizon: '#2a3555', fog: '#161c2d', fogNear: 2600, fogFar: 15000,
-  hemiSky: '#3e4f7a', hemiGround: '#1e222c', hemi: 1.9, sun: '#aabbe6', sunI: 0.72, exposure: 1.08,
-  canopyA: '#27412e', canopyB: '#1d3325', trunk: '#25262c', lit: 0.42, bloom: 0.22, stars: 1.0, lamp: 1.0,
+  wall: '#323a4d', roof: '#424a5e', googleRoof: '#424a5e', hangar1: '#434b5a', hangar: '#3f3a36', tent: '#d8dfec', canopy: '#2d3545', glass: '#3c506b',
+  skyTop: '#070b18', skyHorizon: '#233258', fog: '#121a30', fogNear: 2200, fogFar: 18500,
+  hemiSky: '#435b8e', hemiGround: '#1a2030', hemi: 1.75, sun: '#a2baf0', sunI: 0.85, exposure: 1.14,
+  canopyA: '#20382a', canopyB: '#162b20', trunk: '#20222a', lit: 0.62, bloom: 0.28, stars: 1.0, lamp: 1.0,
 };
 
 // lerpable registry: every colour/uniform that changes between day and night
@@ -189,9 +201,28 @@ scene.add(sun, sun.target);
 
 trackNumber(renderer, 'toneMappingExposure', DAY.exposure, NIGHT.exposure);
 
-// Analytical NOAA-coupled Nishita Rayleigh+Mie sky + Bay clouds + dynamic procedural PMREM IBL
+// Analytical NOAA-coupled Nishita Rayleigh+Mie sky + Bay clouds + Santa Cruz Mountains + 3D Sun Shafts
 const skySystem = createNishitaSkySystem({ THREE, scene, renderer });
+if (skySystem.mesh) skySystem.mesh.userData.skipWireframe = true;
+if (skySystem.mistMesh) skySystem.mistMesh.userData.skipWireframe = true;
+const santaCruzMountains = createSantaCruzMountains({ THREE, scene });
 const rainCurtain = createRainCurtainSystem({ THREE, scene, low: LOW });
+if (rainCurtain.lines) rainCurtain.lines.userData.skipWireframe = true;
+
+// Screen-space radial crepuscular god-rays handle Golden-Hour shafts smoothly with ZERO 3D cone silhouette sky seams!
+const volumetricSunShafts = {
+  group: new THREE.Group(),
+  update() {},
+  setColor() {},
+  setOpacity() {},
+};
+
+const wireSweep = createWireframeSweep(renderer, scene, camera, {
+  accentHex: 0xffbe5c,
+  secondaryHex: 0x6ec2ff,
+  backdropHex: 0x060b16,
+  maxDist: 6500,
+});
 const roadWetUniforms = {
   uRain: { value: 0 },
   uNight: { value: 0 },
@@ -275,6 +306,7 @@ let starMat = null;
   starMat = m;
   trackNumber(m, 'opacity', 0.0, 0.85);
   const stars = new THREE.Points(g, m);
+  stars.userData.skipWireframe = true;
   stars.frustumCulled = false;
   scene.add(stars);
 }
@@ -287,6 +319,131 @@ function flatMat(dayHex, nightHex, order, extra = {}) {
   trackColor(m.color, dayHex, nightHex);
   layerMats.push(m);
   return m;
+}
+
+// Stochastic world-space California coastal meadow, suburban landcover mosaic & park grass shader (ZERO flat mud!)
+function applyMeadowTerrainShader(mat, { strength = 1.0, goldenGrass = 0.42, tag = 'meadow' } = {}) {
+  mat.customProgramCacheKey = () => `mv-terrain-${tag}-v2`;
+  mat.onBeforeCompile = (shader) => {
+    shader.uniforms.uNight = roadWetUniforms.uNight;
+    shader.uniforms.uRain = roadWetUniforms.uRain;
+    shader.uniforms.uStr = { value: strength };
+    shader.uniforms.uGoldGrass = { value: goldenGrass };
+    const isCityGround = tag === 'cityground' || tag === 'outer';
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vTerWPos;')
+      .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvTerWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', `#include <common>
+        uniform float uNight, uRain, uStr, uGoldGrass;
+        varying vec3 vTerWPos;
+        float tHash(vec2 p) { p = fract(p * vec2(127.1, 311.7)); p += dot(p, p + 34.5); return fract(p.x * p.y); }
+        float tNoise(vec2 p) {
+          vec2 i = floor(p), f = fract(p);
+          vec2 u = f * f * (3.0 - 2.0 * f);
+          return mix(mix(tHash(i), tHash(i + vec2(1.0, 0.0)), u.x), mix(tHash(i + vec2(0.0, 1.0)), tHash(i + vec2(1.0, 1.0)), u.x), u.y);
+        }`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        float camD = length(cameraPosition - vTerWPos);
+        float closeFade = 1.0 - smoothstep(420.0, 2600.0, camD);
+        // Multi-scale coastal meadow & urban landcover variation: macro blocks/groves + mid turf swells + fine blades
+        float gMacro = tNoise(vTerWPos.xz * 0.0085);
+        float gMid   = tNoise(vTerWPos.xz * 0.045 + vec2(11.3, 4.1));
+        float gFine  = tNoise(vTerWPos.xz * 0.38 + vec2(3.7, 19.2));
+        float gMicro = tNoise(vTerWPos.xz * 2.2) * closeFade;
+        float mowStripe = 0.96 + 0.05 * sin(vTerWPos.x * 0.26 + vTerWPos.z * 0.14);
+        float meadow = (gMacro * 0.44 + gMid * 0.36 + gFine * 0.20);
+        // Cool-balanced California coastal live-oak emerald & sage turf (stays verdant under golden sun, NEVER khaki mud!)
+        vec3 deepTurf = diffuseColor.rgb * vec3(0.54, 0.86, 0.74);
+        vec3 lushEmerald = mix(vec3(0.08, 0.24, 0.16), vec3(0.14, 0.30, 0.18), gMid);
+        vec3 dryCoastal = vec3(0.22, 0.28, 0.17);
+        vec3 grassCol = mix(lushEmerald, dryCoastal, smoothstep(0.66, 0.94, gMacro) * uGoldGrass * (1.0 - uNight));
+        vec3 tinted = mix(deepTurf, mix(diffuseColor.rgb * vec3(0.84, 1.06, 0.96), grassCol, 0.56), smoothstep(0.22, 0.78, meadow));
+        ${isCityGround ? `
+        // Rich Silicon Valley urban parcel, suburban canopy & foothill orchard mosaic (ZERO empty tan outer plain anywhere!)
+        vec2 blockId = floor(vTerWPos.xz / 44.0);
+        float parcelTone = tHash(blockId);
+        float parcelSeam = smoothstep(0.94, 0.99, fract(vTerWPos.x / 44.0)) + smoothstep(0.94, 0.99, fract(vTerWPos.z / 44.0));
+        float subBlock = tNoise(vTerWPos.xz * 0.0042 + vec2(3.1, 7.4));
+        float orchardGrid = smoothstep(0.88, 0.98, abs(sin(vTerWPos.x * 0.055))) + smoothstep(0.88, 0.98, abs(sin(vTerWPos.z * 0.055)));
+        float hoodCanopy = tNoise(vTerWPos.xz * 0.032 + vec2(17.2, 9.8));
+        vec3 deepOakValley = vec3(0.08, 0.21, 0.14);
+        vec3 suburbanSlate = vec3(0.18, 0.22, 0.23);
+        vec3 foothillWood = mix(deepOakValley, vec3(0.13, 0.26, 0.17), hoodCanopy);
+        vec3 valleyMosaic = mix(foothillWood, suburbanSlate, smoothstep(0.50, 0.78, subBlock) * 0.44);
+        valleyMosaic = mix(valleyMosaic, vec3(0.11, 0.13, 0.16), clamp(orchardGrid, 0.0, 1.0) * 0.22) * (0.84 + 0.28 * parcelTone);
+        ${tag === 'outer' ? `
+        tinted = valleyMosaic;
+        ` : `
+        // Blend far outer valley flats seamlessly into lush Silicon Valley suburban/foothill mosaic so ZERO flat tan desert band appears!
+        float farSuburbMix = smoothstep(820.0, 2100.0, camD) * (1.0 - uNight * 0.65);
+        tinted *= (0.86 + 0.24 * parcelTone) * (1.0 - 0.10 * clamp(parcelSeam, 0.0, 1.0));
+        tinted = mix(tinted, valleyMosaic, farSuburbMix * 0.78);
+        `}
+        ` : ''}
+        tinted *= mowStripe * (0.88 + 0.24 * gFine) * (0.94 + 0.14 * gMicro);
+        tinted *= mix(1.0, 0.62, uRain * 0.85);
+        diffuseColor.rgb = mix(diffuseColor.rgb, tinted, uStr);`)
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+        roughnessFactor = mix(0.94, 0.34, uRain * 0.75);`);
+  };
+  return mat;
+}
+
+// World-space airfield concrete slab grid, runway markings, touchdown skids & taxiway lines for Moffett Federal Airfield!
+function applyAirfieldShader(mat, kind = 'apron') {
+  mat.customProgramCacheKey = () => `mv-airfield-${kind}-v1`;
+  mat.onBeforeCompile = (shader) => {
+    shader.uniforms.uNight = roadWetUniforms.uNight;
+    shader.uniforms.uRain = roadWetUniforms.uRain;
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vAfWPos;')
+      .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvAfWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', `#include <common>
+        uniform float uNight, uRain;
+        varying vec3 vAfWPos;
+        float afHash(vec2 p) { p = fract(p * vec2(127.1, 311.7)); p += dot(p, p + 34.5); return fract(p.x * p.y); }`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        // Align coordinates with Moffett Field Runway 32R/14L bearing (~337.6 deg, along (-0.376, -0.927) in XZ)
+        vec2 rDir = vec2(-0.376, -0.927);
+        vec2 rPerp = vec2(0.927, -0.376);
+        float along = dot(vAfWPos.xz, rDir);
+        float across = dot(vAfWPos.xz, rPerp);
+        float grain = 0.91 + 0.18 * afHash(floor(vAfWPos.xz * 0.65));
+        ${kind === 'apron' ? `
+        // Weathered 12m x 12m concrete apron expansion-joint slabs + subtle tire/oil weathering + yellow taxi lead lines
+        vec2 slabId = floor(vec2(along, across) / 12.0);
+        vec2 slabUv = fract(vec2(along, across) / 12.0);
+        float joint = max(smoothstep(0.94, 0.99, slabUv.x), smoothstep(0.94, 0.99, slabUv.y));
+        float slabVar = 0.88 + 0.22 * afHash(slabId);
+        float taxiYellow = smoothstep(0.965, 0.995, fract(across / 54.0)) * step(0.1, fract(along / 40.0));
+        diffuseColor.rgb = diffuseColor.rgb * slabVar * grain * (1.0 - 0.28 * joint);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.76, 0.60, 0.14), taxiYellow * 0.68);
+        ` : kind === 'runway' ? `
+        // Runway 32R/14L & 32L/14R: weathered asphalt, crisp white dashed centerlines, edge lines & rubber touchdown streaks!
+        float lane = fract((across + 18.0) / 61.0);
+        float centerDist = abs(fract((across - 2398.0) / 215.0) - 0.5);
+        float rDash = step(0.42, fract(along / 52.0));
+        float rCenter = (1.0 - smoothstep(0.010, 0.022, abs(fract((across + 4.0) / 61.0) - 0.5))) * rDash;
+        float rEdge = smoothstep(0.955, 0.985, abs(fract((across + 4.0) / 61.0) * 2.0 - 1.0));
+        float rPiano = step(0.18, fract(across / 3.8)) * step(fract(across / 3.8), 0.72) * step(0.92, fract(along / 420.0));
+        float rubber = 1.0 - 0.22 * exp(-pow((fract((across + 4.0) / 61.0) - 0.5) * 8.0, 2.0));
+        diffuseColor.rgb = diffuseColor.rgb * grain * rubber;
+        float whiteMark = clamp(rCenter * 0.85 + rEdge * 0.72 + rPiano * 0.78, 0.0, 1.0);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.84, 0.86, 0.88), whiteMark * mix(0.86, 0.48, uNight));
+        ` : `
+        // Taxiway tarmac with concrete seams & yellow guidance centerline
+        float tJoint = smoothstep(0.95, 0.99, fract(along / 16.0));
+        float tLine = (1.0 - smoothstep(0.03, 0.07, abs(fract(across / 23.0) - 0.5))) * 0.65;
+        diffuseColor.rgb = diffuseColor.rgb * grain * (1.0 - 0.16 * tJoint);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.80, 0.64, 0.16), tLine * mix(0.75, 0.45, uNight));
+        `}
+        diffuseColor.rgb *= mix(1.0, 0.64, uRain * 0.85);`)
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+        roughnessFactor = mix(0.84, 0.20, uRain * 0.82);`);
+  };
+  return mat;
 }
 
 function shapeFromFlat(p) {
@@ -315,9 +472,9 @@ function polygonsGeometry(polys) {
   return merged;
 }
 
-// polyline -> flat ribbon of given width (metres), lying on the ground with tiny per-segment lift to prevent intersection z-fighting
+// polyline -> flat ribbon of given width (metres), lying on the ground with exact width/length UVs for curbs, centerlines & crosswalks!
 function ribbonGeometry(lines, width, y) {
-  const positions = [], indices = [];
+  const positions = [], uvs = [], indices = [];
   const half = width / 2;
   let lineIdx = 0;
   for (const line of lines) {
@@ -327,7 +484,9 @@ function ribbonGeometry(lines, width, y) {
     if (pts.length < 2) continue;
     const w = line.w ? line.w / 2 : half;
     const base = positions.length / 3;
+    let runDist = 0;
     for (let i = 0; i < pts.length; i++) {
+      if (i > 0) runDist += pts[i].distanceTo(pts[i - 1]);
       const prev = pts[Math.max(0, i - 1)], next = pts[Math.min(pts.length - 1, i + 1)];
       const d1 = i === 0 ? next.clone().sub(prev) : pts[i].clone().sub(prev);
       const d2 = i === pts.length - 1 ? next.clone().sub(prev) : next.clone().sub(pts[i]);
@@ -338,6 +497,7 @@ function ribbonGeometry(lines, width, y) {
       const miter = Math.min(2.2, 1 / Math.max(0.45, n.dot(n1)));
       const o = n.multiplyScalar(w * miter);
       positions.push(pts[i].x + o.x, ly, pts[i].y + o.y, pts[i].x - o.x, ly, pts[i].y - o.y);
+      uvs.push(0.0, runDist, 1.0, runDist);
       if (i > 0) {
         const a = base + (i - 1) * 2;
         indices.push(a, a + 2, a + 1, a + 1, a + 2, a + 3);
@@ -346,6 +506,7 @@ function ribbonGeometry(lines, width, y) {
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
   g.setIndex(indices);
   g.computeVertexNormals();
   return g;
@@ -403,40 +564,92 @@ function buildingSurface(mat, { windows = true } = {}) {
       .replace('#include <color_fragment>', `#include <color_fragment>
         float wall = 1.0 - smoothstep(0.35, 0.65, abs(vUpness));
         float bGlassMask = 0.0;
+        float bMullion = 0.0;
+        float isRes = 1.0 - step(6.8, vBh);
+        float isTall = step(13.5, vBh);
+        float winStyle = fract(vSeed * 7.13);
         ${windows ? `
-        if (wall > 0.5 && vBh > 3.4) {
-          vec2 fd = vec2(fract(vUvB.x / 2.6), fract(vWPos.y / 3.2));
-          bGlassMask = step(0.30, fd.x) * step(fd.x, 0.70) * step(0.34, fd.y) * step(fd.y, 0.74) * step(1.2, vWPos.y) * step(vWPos.y, vBh - 0.6);
+        if (wall > 0.5 && vBh > 3.2) {
+          if (isRes > 0.5) {
+            // California Craftsman / residential punched windows (ZERO office barcode stripes on houses!)
+            vec2 fr = vec2(fract(vUvB.x / 4.4), fract(vWPos.y / 3.2));
+            float winPane = step(0.28, fr.x) * step(fr.x, 0.66) * step(0.34, fr.y) * step(fr.y, 0.78) * step(1.0, vWPos.y) * step(vWPos.y, vBh - 0.85);
+            bGlassMask = winPane;
+            bMullion = (step(0.24, fr.x) * step(fr.x, 0.70) * step(0.30, fr.y) * step(fr.y, 0.82) - winPane) * step(1.0, vWPos.y) * step(vWPos.y, vBh - 0.85);
+          } else if (isTall < 0.5 && winStyle < 0.65) {
+            // Castro Street / Downtown mid-rise punched vertical storefront & upper bay windows (warm brick/stucco masonry!)
+            vec2 fm = vec2(fract(vUvB.x / 3.4), fract(vWPos.y / 3.7));
+            float bayWin = step(0.20, fm.x) * step(fm.x, 0.78) * step(0.26, fm.y) * step(fm.y, 0.80) * step(0.7, vWPos.y) * step(vWPos.y, vBh - 0.90);
+            float groundShop = step(vWPos.y, 3.6) * step(0.45, vWPos.y) * step(0.10, fm.x) * step(fm.x, 0.90);
+            bGlassMask = clamp(bayWin + groundShop, 0.0, 1.0);
+            bMullion = step(0.84, fm.x) * step(0.5, vWPos.y) * step(vWPos.y, vBh - 0.85) * 0.65;
+          } else {
+            // Sleek Silicon Valley tech campus curtain-wall glazing with refined dark anodized mullions
+            vec2 fd = vec2(fract(vUvB.x / 3.2), fract(vWPos.y / 3.8));
+            float ribbonBand = step(0.26, fd.y) * step(fd.y, 0.78) * step(0.9, vWPos.y) * step(vWPos.y, vBh - 0.90);
+            bMullion = step(0.87, fd.x) * ribbonBand;
+            bGlassMask = ribbonBand * (1.0 - bMullion);
+          }
         }` : ''}
-        // day tint comes from the vertex colour; at night walls and roofs settle to the night palette
-        diffuseColor.rgb = mix(diffuseColor.rgb, mix(uNightRoof, uNightWall, wall), uNightTint);
+        // Rich California building typologies: terracotta stucco, Castro St brick, redwood cedar, travertine, charcoal glass!
+        float facStyle = fract(vSeed * 11.73);
+        vec3 resPal = mix(vec3(0.74, 0.56, 0.42), vec3(0.78, 0.69, 0.55), step(0.25, facStyle));
+        resPal = mix(resPal, vec3(0.52, 0.37, 0.29), step(0.50, facStyle) * (1.0 - step(0.72, facStyle)));
+        resPal = mix(resPal, vec3(0.47, 0.54, 0.48), step(0.72, facStyle));
+        vec3 midPal = mix(vec3(0.58, 0.32, 0.26), vec3(0.76, 0.67, 0.56), step(0.26, facStyle));
+        midPal = mix(midPal, vec3(0.68, 0.50, 0.38), step(0.52, facStyle) * (1.0 - step(0.74, facStyle)));
+        midPal = mix(midPal, vec3(0.32, 0.36, 0.42), step(0.74, facStyle));
+        vec3 tallPal = mix(vec3(0.36, 0.42, 0.49), vec3(0.60, 0.58, 0.54), step(0.45, facStyle));
+        vec3 facCol = mix(mix(midPal, tallPal, isTall), resPal, isRes);
+        diffuseColor.rgb = mix(diffuseColor.rgb, mix(diffuseColor.rgb * 0.22 + facCol * 0.78, uNightWall, uNightTint), wall);
+        diffuseColor.rgb = mix(mix(diffuseColor.rgb, uNightRoof, uNightTint), diffuseColor.rgb, wall);
         // subtle rain darkening on roofs & upper masonry
         diffuseColor.rgb *= mix(1.0, mix(0.74, 0.88, wall), uRain);
-        // contact shading near the ground, a paper-light rim under the roof edge, faint floor lines for scale
-        float base = mix(0.86, 1.0, smoothstep(0.0, 6.0, vWPos.y));
-        float rim = smoothstep(vBh - 1.1, vBh - 0.15, vWPos.y);
-        float floors = 1.0 - 0.035 * step(0.86, fract(vWPos.y / 3.4)) * step(6.5, vBh);
-        diffuseColor.rgb *= mix(1.0, base * (1.0 + 0.09 * rim) * floors, wall);
-        // glass panes carry crisp California sky-reflective architectural tint by day
-        diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.56, 0.72, 0.90), bGlassMask * (1.0 - uNightTint));`)
+        // Architectural cornice eaves, grounded contact AO & pitched/varied California roofs (ZERO repetitive checkerboard grids!)
+        float base = mix(0.44, 1.0, smoothstep(0.0, 5.2, vWPos.y));
+        float parapetBand = smoothstep(vBh - 0.95, vBh - 0.18, vWPos.y);
+        float roofStyle = fract(vSeed * 19.37);
+        // Simulated pitched residential ridge slope lighting vs clean commercial membrane/gravel roofs with sparse HVAC penthouses
+        float pitchHalf = step(0.5, fract((vWPos.x * 0.065 + vWPos.z * 0.045) + vSeed * 5.0));
+        float tileGrain = 0.90 + 0.14 * hash12(floor(vWPos.xz * 0.55) + vSeed * 7.0);
+        vec3 resRoof = mix(vec3(0.62, 0.34, 0.24), vec3(0.28, 0.31, 0.36), step(0.38, roofStyle));
+        resRoof = mix(resRoof, vec3(0.44, 0.34, 0.27), step(0.70, roofStyle));
+        resRoof *= mix(0.76, 1.12, pitchHalf) * tileGrain;
+        // Commercial roofs: clean matte gravel/TPO membrane + sparse realistic HVAC units (NEVER full-roof checkerboard!)
+        float hvacUnit = step(0.90, hash12(floor(vWPos.xz / 14.0) + vSeed * 7.1)) * step(0.28, fract(vWPos.x / 14.0)) * step(fract(vWPos.x / 14.0), 0.72) * step(0.28, fract(vWPos.z / 14.0)) * step(fract(vWPos.z / 14.0), 0.72);
+        float roofNoise = 0.86 + 0.22 * hash12(floor(vWPos.xz / 18.0) + vSeed * 13.0);
+        vec3 comRoof = mix(vec3(0.46, 0.49, 0.54), vec3(0.58, 0.55, 0.51), step(0.42, roofStyle));
+        comRoof = mix(comRoof, vec3(0.35, 0.39, 0.45), step(0.76, roofStyle));
+        comRoof = mix(comRoof * roofNoise, vec3(0.66, 0.68, 0.71), hvacUnit * 0.55);
+        vec3 finalRoofCol = mix(comRoof, resRoof, isRes);
+        float solarPanel = 0.0;
+        float wallGrain = 0.91 + 0.12 * hash12(floor(vWPos.xz * 0.42 + vWPos.y * 0.35));
+        diffuseColor.rgb = mix(mix(finalRoofCol, uNightRoof, uNightTint), diffuseColor.rgb * base * (1.0 - 0.24 * parapetBand) * wallGrain, wall);
+        // Architectural dark anodized mullions & cool sky-reflective recessed glazing
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.11, 0.13, 0.16), bMullion * 0.84);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.10, 0.17, 0.25), bGlassMask * (1.0 - uNightTint) * 0.84);`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
-        // glass windows & rain-slicked rooftops catch live Nishita PMREM sky reflections
+        // glass windows & rain-slicked rooftops catch live Nishita sunset reflections
         float roofWet = (1.0 - wall) * uRain;
-        roughnessFactor = mix(roughnessFactor, 0.16, clamp(bGlassMask * 0.95 + roofWet * 0.55, 0.0, 1.0));`)
+        roughnessFactor = mix(roughnessFactor, 0.18, clamp(bGlassMask * 0.94 + roofWet * 0.50, 0.0, 1.0));`)
       .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
-        metalnessFactor = mix(metalnessFactor, 0.58, bGlassMask * 0.85);`)
+        metalnessFactor = mix(metalnessFactor, 0.58, clamp(bGlassMask * 0.84 + bMullion * 0.50, 0.0, 1.0));`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         ${windows ? `
         if (wall > 0.5 && uLit > 0.001) {
-          vec2 cell = vec2(floor(vUvB.x / 2.6), floor(vWPos.y / 3.2));
-          vec2 f = vec2(fract(vUvB.x / 2.6), fract(vWPos.y / 3.2));
-          float inWin = step(0.30, f.x) * step(f.x, 0.70) * step(0.34, f.y) * step(f.y, 0.74);
+          // Warm inviting Castro St ground-floor storefronts & sparse Golden Hour interior glow; full jewel-box skyline at Night!
+          vec2 cell = vec2(floor(vUvB.x / 3.4), floor(vWPos.y / 3.7));
+          vec2 f = vec2(fract(vUvB.x / 3.4), fract(vWPos.y / 3.7));
+          float inWin = bGlassMask;
           float r = hash12(cell + vSeed * 17.0);
           float slow = hash12(cell * 1.7 + floor(uTime / 23.0 + vSeed));
-          float lit = step(1.0 - uLit, r) * step(0.08, slow) * inWin * step(1.2, vWPos.y);
-          vec3 warm = vec3(1.0, 0.82, 0.55), cool = vec3(0.78, 0.86, 1.0);
-          vec3 wc = mix(warm, cool, step(0.7, hash12(cell * 3.1 + vSeed)));
-          totalEmissiveRadiance += wc * lit * (1.25 + 0.3 * uRain) * uNightTint;
+          float isGroundShop = step(6.8, vBh) * step(vWPos.y, 3.6) * step(0.5, vWPos.y);
+          float litProb = mix(uLit * 0.85 + isGroundShop * 0.34, uLit * 0.94, uNightTint);
+          float lit = step(1.0 - litProb, r) * step(0.14, slow) * inWin;
+          vec3 warm = vec3(1.0, 0.68, 0.30), cool = vec3(0.68, 0.82, 1.0);
+          vec3 wc = mix(warm, cool, step(0.84, hash12(cell * 3.1 + vSeed)) * uNightTint);
+          float glowGain = mix(0.22 + isGroundShop * 0.24, 1.24 + 0.30 * uRain, uNightTint);
+          totalEmissiveRadiance += wc * lit * glowGain;
         }` : ''}`);
   };
   return mat;
@@ -468,8 +681,9 @@ async function build() {
   bounds = bundle.bounds.map(v => v / 10);
 
   await nextFrame('Laying the ground…');
-  // ground: big plane, land colour; the world fades into fog beyond the city
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(60000, 60000), flatMat(DAY.land, NIGHT.land, 0));
+  // ground: big plane with textured California coastal meadow/valley micro-variation
+  const outerGroundMat = applyMeadowTerrainShader(flatMat(DAY.land, NIGHT.land, 0), { strength: 0.85, goldenGrass: 0.16, tag: 'outer' });
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(60000, 60000), outerGroundMat);
   ground.rotation.x = -Math.PI / 2;
   // well below the textured ground so the two planes never fight at distance
   ground.position.set((bounds[0] + bounds[2]) / 2, -0.6, -(bounds[1] + bounds[3]) / 2);
@@ -485,9 +699,9 @@ async function build() {
     group.add(m);
     return m;
   };
-  addPolys(bundle.wetland, flatMat(DAY.wetland, NIGHT.wetland, 1), 0.02);
-  addPolys(bundle.parks, flatMat(DAY.park, NIGHT.park, 2), 0.05);
-  addPolys(bundle.aero.aprons, flatMat(DAY.apron, NIGHT.apron, 4), 0.10);
+  addPolys(bundle.wetland, applyMeadowTerrainShader(flatMat(DAY.wetland, NIGHT.wetland, 1), { strength: 0.92, goldenGrass: 0.32, tag: 'wetland' }), 0.02);
+  addPolys(bundle.parks, applyMeadowTerrainShader(flatMat(DAY.park, NIGHT.park, 2), { strength: 1.0, goldenGrass: 0.16, tag: 'park' }), 0.05);
+  addPolys(bundle.aero.aprons, applyAirfieldShader(flatMat(DAY.apron, NIGHT.apron, 4), 'apron'), 0.10);
 
   await nextFrame('Filling the bay…');
   buildWater();
@@ -518,11 +732,12 @@ async function build() {
     group.add(fill);
   });
   trafficSystem = createTrafficRibbonSystem({ THREE, group, roads: bundle.roads, low: LOW });
-  // streams, rail, runways, taxiways (strictly non-overlapping Y & polygonOffset orders)
-  group.add(Object.assign(new THREE.Mesh(ribbonGeometry(bundle.streams, 3.2, 0.08), flatMat(DAY.stream, NIGHT.stream, 3)), { receiveShadow: true }));
+  // streams use optical reflective waterMat (ZERO flat bright cyan ribbons!); rail, runways, taxiways stay cleanly layered
+  group.add(Object.assign(new THREE.Mesh(ribbonGeometry(bundle.streams, 3.2, 0.09), waterMat || flatMat(DAY.stream, NIGHT.stream, 3)), { receiveShadow: true }));
   group.add(Object.assign(new THREE.Mesh(ribbonGeometry(bundle.rail, 3.4, 0.82), flatMat(DAY.rail, NIGHT.rail, 38)), { receiveShadow: true }));
-  group.add(Object.assign(new THREE.Mesh(ribbonGeometry(bundle.aero.taxiways, 23, 0.12), flatMat(DAY.taxiway, NIGHT.taxiway, 5)), { receiveShadow: true }));
-  group.add(Object.assign(new THREE.Mesh(ribbonGeometry(bundle.aero.runways.map(r => ({ ...r, w: r.w * 10 })), 61, 0.14), flatMat(DAY.runway, NIGHT.runway, 6)), { receiveShadow: true }));
+  group.add(Object.assign(new THREE.Mesh(ribbonGeometry(bundle.aero.taxiways, 23, 0.12), applyAirfieldShader(flatMat(DAY.taxiway, NIGHT.taxiway, 5), 'taxiway')), { receiveShadow: true }));
+  // True 61m Moffett Federal Airfield Runways 32R/14L & 32L/14R (fixed accidental 610m width bug!) with centerline & threshold markings!
+  group.add(Object.assign(new THREE.Mesh(ribbonGeometry(bundle.aero.runways, 61, 0.14), applyAirfieldShader(flatMat(DAY.runway, NIGHT.runway, 6), 'runway')), { receiveShadow: true }));
 
   await nextFrame('Raising 8,010 buildings…');
   buildBuildings();
@@ -541,13 +756,51 @@ async function build() {
 // ---------------------------------------------------------------- water
 let waterMat = null;
 let trafficSystem = null;
+// Chaikin 2-pass shoreline smoothing + tiny courtyard micro-pool filter (eliminates angular jagged OSM ponds & stray white L-shaped micro-cutouts!)
+function smoothWaterPolys(polys) {
+  const out = [];
+  for (const poly of polys) {
+    const p = poly.p;
+    if (!p || p.length < 6) continue;
+    let pts = [];
+    for (let i = 0; i < p.length; i += 2) pts.push([p[i], p[i + 1]]);
+    // Compute signed polygon area in square metres (coords are decimetres -> /100)
+    let area2 = 0;
+    for (let i = 0; i < pts.length; i++) {
+      const a = pts[i], b = pts[(i + 1) % pts.length];
+      area2 += a[0] * b[1] - b[0] * a[1];
+    }
+    const areaM2 = Math.abs(area2) * 0.005;
+    // Skip tiny < 950 m^2 OSM courtyard retention basins/micro-pools that read as flat polygon cutouts from aerial views
+    if (areaM2 < 950) continue;
+    // Apply 2 passes of Chaikin corner-rounding on small/medium ponds & lagoons (<= 160 verts) for organic coastal banks!
+    if (pts.length >= 4 && pts.length <= 160) {
+      for (let pass = 0; pass < 2; pass++) {
+        const next = [];
+        const n = pts.length;
+        for (let i = 0; i < n; i++) {
+          const a = pts[i], b = pts[(i + 1) % n];
+          next.push([a[0] * 0.75 + b[0] * 0.25, a[1] * 0.75 + b[1] * 0.25]);
+          next.push([a[0] * 0.25 + b[0] * 0.75, a[1] * 0.25 + b[1] * 0.75]);
+        }
+        pts = next;
+      }
+    }
+    const flat = new Array(pts.length * 2);
+    for (let i = 0; i < pts.length; i++) { flat[i * 2] = pts[i][0]; flat[i * 2 + 1] = pts[i][1]; }
+    out.push({ ...poly, p: flat });
+  }
+  return out;
+}
+
 function buildWater() {
-  const g = polygonsGeometry(bundle.water);
+  const cleanWater = smoothWaterPolys(bundle.water);
+  const g = polygonsGeometry(cleanWater);
   if (!g) return;
   const mat = createGerstnerWaterMaterial({
     THREE,
     bounds,
-    waterPolys: bundle.water,
+    waterPolys: cleanWater,
     dayDeep: DAY.waterDeep,
     dayShallow: DAY.waterShallow,
     nightDeep: NIGHT.waterDeep,
@@ -560,6 +813,125 @@ function buildWater() {
   m.userData.water = true;
   group.add(m);
   waterMat = mat;
+
+  // Sculpted 3D recessed shoreline stone-loam embankment berms + coastal wetland sedge/reed tufts around every park pond & lagoon!
+  const bankPos = [];
+  const bankCol = [];
+  const bankIdx = [];
+  const reedSpots = [];
+  const boulderSpots = [];
+  const cWetStone = new THREE.Color('#252a22');
+  const cMossCrest = new THREE.Color('#1f3b21');
+  const cLawnEdge = new THREE.Color('#1e4425');
+  const rndShore = mulberry32(4219);
+
+  for (const poly of cleanWater) {
+    const p = poly.p;
+    if (!p || p.length < 16 || p.length > 900) continue; // park ponds & lagoons (not huge bay ocean outline)
+    const n = p.length / 2;
+    let area2 = 0;
+    for (let i = 0; i < n; i++) {
+      const x0 = p[i * 2] / 10, y0 = p[i * 2 + 1] / 10;
+      const x1 = p[((i + 1) % n) * 2] / 10, y1 = p[((i + 1) % n) * 2 + 1] / 10;
+      area2 += x0 * y1 - x1 * y0;
+    }
+    const areaM2 = Math.abs(area2) * 0.5;
+    if (areaM2 > 420000) continue;
+    const sign = area2 >= 0 ? 1 : -1; // outward normal orientation in (x, y)
+
+    const baseV = bankPos.length / 3;
+    for (let i = 0; i < n; i++) {
+      const px = p[i * 2] / 10, py = p[i * 2 + 1] / 10;
+      const prevI = (i - 1 + n) % n, nextI = (i + 1) % n;
+      const tx = p[nextI * 2] / 10 - p[prevI * 2] / 10;
+      const ty = p[nextI * 2 + 1] / 10 - p[prevI * 2 + 1] / 10;
+      const tl = Math.hypot(tx, ty) || 1;
+      // Outward 2D normal in map (x, y) space
+      const nx = (ty / tl) * sign;
+      const ny = (-tx / tl) * sign;
+
+      const jitter = 0.85 + 0.30 * Math.sin(i * 1.9 + px * 0.12);
+      // 3-ring cross-section: inner submerged wet-stone toe -> damp pebble/earth crest -> sloped outer grass berm
+      const r0x = px - nx * 0.9, r0z = -(py - ny * 0.9);
+      const r1x = px + nx * (1.6 * jitter), r1z = -(py + ny * (1.6 * jitter));
+      const r2x = px + nx * (4.6 * jitter), r2z = -(py + ny * (4.6 * jitter));
+
+      bankPos.push(r0x, 0.04, r0z, r1x, 0.44 * jitter, r1z, r2x, 0.02, r2z);
+      bankCol.push(
+        cWetStone.r, cWetStone.g, cWetStone.b,
+        cMossCrest.r, cMossCrest.g, cMossCrest.b,
+        cLawnEdge.r, cLawnEdge.g, cLawnEdge.b
+      );
+
+      // Scatter natural shoreline sedge/reed clusters & dark river stones organically around the bank!
+      const segLen = Math.hypot(p[nextI * 2] / 10 - px, p[nextI * 2 + 1] / 10 - py);
+      if (segLen > 1.2 && rndShore() < 0.72) {
+        reedSpots.push({ x: r1x + (rndShore() - 0.5) * 1.4, z: r1z + (rndShore() - 0.5) * 1.4, s: 0.75 + rndShore() * 0.95, rot: rndShore() * 6.283 });
+      }
+      if (segLen > 1.2 && rndShore() < 0.44) {
+        boulderSpots.push({ x: px + nx * (0.4 + rndShore() * 1.4), z: -(py + ny * (0.4 + rndShore() * 1.4)), s: 0.65 + rndShore() * 0.85, rot: rndShore() * 6.283 });
+      }
+    }
+    for (let i = 0; i < n; i++) {
+      const a = baseV + i * 3;
+      const b = baseV + ((i + 1) % n) * 3;
+      bankIdx.push(a, a + 1, b, b, a + 1, b + 1);
+      bankIdx.push(a + 1, a + 2, b + 1, b + 1, a + 2, b + 2);
+    }
+  }
+  if (bankPos.length > 0) {
+    const bGeo = new THREE.BufferGeometry();
+    bGeo.setAttribute('position', new THREE.Float32BufferAttribute(bankPos, 3));
+    bGeo.setAttribute('color', new THREE.Float32BufferAttribute(bankCol, 3));
+    bGeo.setIndex(bankIdx);
+    bGeo.computeVertexNormals();
+    const bMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, metalness: 0.0, side: THREE.DoubleSide });
+    const bMesh = new THREE.Mesh(bGeo, bMat);
+    bMesh.receiveShadow = true;
+    group.add(bMesh);
+  }
+  if (reedSpots.length > 0) {
+    const blades = [];
+    for (let k = 0; k < 5; k++) {
+      const ang = (k / 5) * Math.PI * 2 + k * 0.3;
+      const b = new THREE.ConeGeometry(0.14, 1.65 + (k % 3) * 0.35, 4);
+      b.translate(Math.cos(ang) * 0.28, 0.82, Math.sin(ang) * 0.28);
+      b.rotateZ((k % 2 ? 1 : -1) * 0.16);
+      blades.push(b.toNonIndexed());
+    }
+    const reedGeo = mergeGeometries(blades, false);
+    blades.forEach(g2 => g2.dispose());
+    const reedMat = new THREE.MeshStandardMaterial({ color: '#2b5228', roughness: 0.85, metalness: 0.0 });
+    trackColor(reedMat.color, '#2b5228', '#15281c');
+    const reedInst = new THREE.InstancedMesh(reedGeo, reedMat, reedSpots.length);
+    const rm = new THREE.Matrix4(), rq = new THREE.Quaternion(), rs = new THREE.Vector3(), rp = new THREE.Vector3(), ry = new THREE.Vector3(0, 1, 0);
+    reedSpots.forEach((r, i) => {
+      rp.set(r.x, 0.16, r.z);
+      rq.setFromAxisAngle(ry, r.rot);
+      rs.set(r.s * 1.15, r.s, r.s * 1.15);
+      rm.compose(rp, rq, rs);
+      reedInst.setMatrixAt(i, rm);
+    });
+    reedInst.receiveShadow = true;
+    group.add(reedInst);
+  }
+  if (boulderSpots.length > 0) {
+    const stoneGeo = new THREE.DodecahedronGeometry(0.95, 1);
+    stoneGeo.scale(1.35, 0.52, 1.05);
+    const stoneMat = new THREE.MeshStandardMaterial({ color: '#3b3e3a', roughness: 0.86, metalness: 0.04 });
+    trackColor(stoneMat.color, '#3b3e3a', '#1b2028');
+    const stoneInst = new THREE.InstancedMesh(stoneGeo, stoneMat, boulderSpots.length);
+    const sm = new THREE.Matrix4(), sq = new THREE.Quaternion(), ss = new THREE.Vector3(), sp = new THREE.Vector3(), sy = new THREE.Vector3(0, 1, 0);
+    boulderSpots.forEach((r, i) => {
+      sp.set(r.x, 0.18, r.z);
+      sq.setFromAxisAngle(sy, r.rot);
+      ss.set(r.s, r.s * 0.85, r.s * 0.9);
+      sm.compose(sp, sq, ss);
+      stoneInst.setMatrixAt(i, sm);
+    });
+    stoneInst.castShadow = stoneInst.receiveShadow = true;
+    group.add(stoneInst);
+  }
 }
 
 // ---------------------------------------------------------------- buildings
@@ -568,8 +940,8 @@ function buildBuildings() {
   const geos = [];
   const wall = buildingSurface(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.92, metalness: 0.0, vertexColors: true }));
   const roofDay = new THREE.Color(DAY.roof);
-  // warm sunlit California stucco, sandstone, limestone & cool glass-slate tints per building
-  const TINTS = ['#eee5d6', '#e7dac6', '#e1e4e8', '#ecdfd2', '#d9e1e8', '#e9dfc9', '#e5dad5'].map(c => new THREE.Color(c));
+  // modern Silicon Valley architectural warm limestone, weathered slate concrete & tinted glass-wall neutrals (ZERO bland cream boxes!)
+  const TINTS = ['#9fa6ae', '#8d96a2', '#a6a098', '#828b96', '#96938c', '#7c8898', '#90949c'].map(c => new THREE.Color(c));
   const rnd = mulberry32(7);
 
   for (const b of bundle.buildings) {
@@ -608,56 +980,183 @@ function buildBuildings() {
 function buildIcon(b) {
   const box = fitBox(b.p);
   if (b.k === 'hangar1' || b.k === 'hangar') {
-    // Hangar One: a 345 m long, 94 m wide, 61 m tall catenary arch, re-skinned in silver.
-    // Hangars 2 and 3: the wooden WWII blimp hangars, a rounder, flatter arch.
+    // Hangar One: iconic 345 m long, 94 m wide, 61 m tall parabolic airship vault with external steel ribs,
+    // 2-tier horizontal clerestory skylights, curved orange-peel clamshell blimp doors & ridge catwalk!
+    // Hangars 2 and 3: historic WWII wooden blimp hangars with external timber-truss arches & clerestory strips.
     const silver = b.k === 'hangar1';
     const W = box.wid, H = b.h, L = box.len;
+    const archY = (u) => H * Math.pow(Math.max(0, 1 - u * u), silver ? 0.62 : 0.52);
     const s = new THREE.Shape();
-    const N = 36;
+    const N = 48;
     for (let i = 0; i <= N; i++) {
       const u = -1 + 2 * i / N;
-      const y = H * Math.pow(Math.max(0, 1 - u * u), silver ? 0.62 : 0.5);
+      const y = archY(u);
       if (i === 0) s.moveTo(u * W / 2, 0); else s.lineTo(u * W / 2, y);
     }
     s.lineTo(W / 2, 0); s.closePath();
     const g = new THREE.ExtrudeGeometry(s, { depth: L, bevelEnabled: false, curveSegments: 1 });
     g.rotateY(Math.PI / 2); // extrude along +x (length)
     g.translate(-L / 2, 0, 0);
+    // Weathered matte galvanized corrugated steel cladding (ZERO glossy mirror-blue plastic!)
     const mat = silver
       ? new THREE.MeshStandardMaterial({
-          color: DAY.hangar1,
-          roughness: 0.24,
-          metalness: 0.86,
+          color: 0xaab0b6,
+          roughness: 0.62,
+          metalness: 0.36,
           normalMap: metalPBR.normalMap,
-          normalScale: new THREE.Vector2(0.38, 0.38),
+          normalScale: new THREE.Vector2(0.55, 0.55),
           roughnessMap: metalPBR.roughnessMap,
-          envMapIntensity: 1.95,
+          envMapIntensity: 0.62,
         })
-      : new THREE.MeshStandardMaterial({ color: DAY.hangar, roughness: 0.88, metalness: 0.0, envMapIntensity: 0.85 });
-    trackColor(mat.color, silver ? DAY.hangar1 : DAY.hangar, silver ? NIGHT.hangar1 : NIGHT.hangar);
+      : new THREE.MeshStandardMaterial({ color: DAY.hangar, roughness: 0.88, metalness: 0.04, envMapIntensity: 0.65 });
+    mat.customProgramCacheKey = () => (silver ? 'mv-hangar1-skin-v2' : 'mv-hangar23-skin-v2');
+    mat.onBeforeCompile = (shader) => {
+      shader.uniforms.uNight = roadWetUniforms.uNight;
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', '#include <common>\nvarying vec3 vHgPos;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvHgPos = transformed;');
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', '#include <common>\nuniform float uNight;\nvarying vec3 vHgPos;')
+        .replace('#include <color_fragment>', `#include <color_fragment>
+          // Corrugated metal/timber panel bays + iconic twin horizontal clerestory skylight bands along the arched flanks!
+          float baySeam = smoothstep(0.92, 0.99, fract((vHgPos.x + ${L * 0.5}) / 22.0));
+          float horizSheet = 0.94 + 0.08 * sin(vHgPos.y * 2.2);
+          float clere1 = step(14.0, vHgPos.y) * step(vHgPos.y, 19.5) * step(abs(vHgPos.x), ${L * 0.46});
+          float clere2 = step(32.0, vHgPos.y) * step(vHgPos.y, 36.5) * step(abs(vHgPos.x), ${L * 0.44});
+          float clere = clamp(clere1 + clere2, 0.0, 1.0);
+          float mullions = step(0.84, fract(vHgPos.x / 4.0));
+          diffuseColor.rgb *= horizSheet * (1.0 - 0.18 * baySeam);
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.08, 0.13, 0.20), clere * (1.0 - mullions * 0.5) * 0.85);`)
+        .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+          float clere1E = step(14.0, vHgPos.y) * step(vHgPos.y, 19.5) * step(abs(vHgPos.x), ${L * 0.46});
+          float clere2E = step(32.0, vHgPos.y) * step(vHgPos.y, 36.5) * step(abs(vHgPos.x), ${L * 0.44});
+          float paneE = clamp(clere1E + clere2E, 0.0, 1.0) * (1.0 - step(0.84, fract(vHgPos.x / 4.0)));
+          totalEmissiveRadiance += vec3(1.0, 0.72, 0.34) * paneE * mix(0.18, 0.95, uNight);`);
+    };
+    trackColor(mat.color, silver ? '#aeb4ba' : DAY.hangar, silver ? NIGHT.hangar1 : NIGHT.hangar);
     const m = placeOnBox(new THREE.Mesh(g, mat), box);
     m.castShadow = m.receiveShadow = true;
     iconGroup.add(m);
-    // door frames at both ends: thin dark portals
-    const frame = new THREE.Mesh(new THREE.BoxGeometry(3, H * 0.92, W * 0.86), new THREE.MeshStandardMaterial({ color: 0x5a6069, roughness: 0.8 }));
+
+    // Sculpted external parabolic structural steel / timber vault ribs wrapping the entire airship shell!
+    const ribMat = new THREE.MeshStandardMaterial({
+      color: silver ? 0x3b424c : 0x4e433a,
+      roughness: silver ? 0.56 : 0.86,
+      metalness: silver ? 0.52 : 0.08,
+      envMapIntensity: 0.85,
+    });
+    const ribPts = [];
+    for (let i = 0; i <= 32; i++) {
+      const u = -1 + 2 * i / 32;
+      ribPts.push(new THREE.Vector3(0, archY(u) + 0.55, u * (W * 0.5 + 0.55)));
+    }
+    const ribCurve = new THREE.CatmullRomCurve3(ribPts);
+    const ribGeo = new THREE.TubeGeometry(ribCurve, 32, silver ? 0.85 : 0.72, 6, false);
+    const ribCount = silver ? 15 : 11;
+    for (let r = 0; r < ribCount; r++) {
+      const rx = -L * 0.48 + (r / (ribCount - 1)) * (L * 0.96);
+      const rib = new THREE.Mesh(ribGeo, ribMat);
+      rib.position.x = rx;
+      rib.castShadow = true;
+      m.add(rib);
+    }
+
+    // Iconic curved clamshell "orange-peel" blimp hangar doors & recessed illuminated portal arches at both ends!
+    const doorMat = new THREE.MeshStandardMaterial({
+      color: silver ? 0x49525f : 0x4b423a,
+      roughness: silver ? 0.40 : 0.84,
+      metalness: silver ? 0.70 : 0.10,
+      envMapIntensity: 1.4,
+    });
+    const innerPortalMat = new THREE.MeshStandardMaterial({
+      color: 0x0b0f17,
+      roughness: 0.88,
+      metalness: 0.25,
+      emissive: new THREE.Color(0x3a4a64),
+      emissiveIntensity: 0.04,
+    });
+    trackNumber(innerPortalMat, 'emissiveIntensity', 0.04, 0.32);
+    const portalShape = new THREE.Shape();
+    for (let i = 0; i <= 24; i++) {
+      const u = -1 + 2 * i / 24;
+      const y = archY(u) * 0.88;
+      if (i === 0) portalShape.moveTo(u * W * 0.44, 0); else portalShape.lineTo(u * W * 0.44, y);
+    }
+    portalShape.lineTo(W * 0.44, 0); portalShape.closePath();
+    const portalGeo = new THREE.ExtrudeGeometry(portalShape, { depth: 3.6, bevelEnabled: false });
+    portalGeo.rotateY(Math.PI / 2);
+    portalGeo.translate(-1.8, 0, 0);
+
+    // Solid weathered concrete hangar floor slab extending cleanly through & out both doorway aprons (ZERO bare grass inside doors!)
+    if (silver) {
+      const floorSlabMat = new THREE.MeshStandardMaterial({ color: 0x5c6168, roughness: 0.86, metalness: 0.06, envMapIntensity: 0.45 });
+      trackColor(floorSlabMat.color, '#666b72', '#262b38');
+      const floorSlab = new THREE.Mesh(new THREE.BoxGeometry(L + 36, 0.36, W * 0.96), floorSlabMat);
+      floorSlab.position.set(0, 0.14, 0);
+      floorSlab.receiveShadow = true;
+      m.add(floorSlab);
+    }
+
+    const doorGeo = new THREE.SphereGeometry(W * 0.47, 20, 14, -Math.PI * 0.48, Math.PI * 0.96, 0, Math.PI * 0.5);
+    doorGeo.scale(0.32, (H * 0.96) / (W * 0.47), 1.0);
+    const trussMat = new THREE.MeshStandardMaterial({ color: 0x262d38, roughness: 0.65, metalness: 0.60 });
     for (const sgn of [-1, 1]) {
-      const f = frame.clone(); f.position.set(sgn * (L / 2 - 1.2), H * 0.46, 0); m.add(f);
+      const portal = new THREE.Mesh(portalGeo, innerPortalMat);
+      portal.position.set(sgn * (L / 2 - 4.5), 0, 0);
+      m.add(portal);
+      if (silver) {
+        // Interior dark steel hangar-bay framing trusses & horizontal wind-girts right inside the curved blimp mouth!
+        for (const hFrac of [0.22, 0.44, 0.66]) {
+          const halfSpan = W * 0.43 * Math.sqrt(Math.max(0.08, 1 - Math.pow(hFrac, 1.5)));
+          const girt = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.1, halfSpan * 2), trussMat);
+          girt.position.set(sgn * (L / 2 - 1.2), H * hFrac, 0);
+          m.add(girt);
+        }
+        for (const colFrac of [-0.24, 0, 0.24]) {
+          const colH = archY(colFrac * 2) * 0.86;
+          const post = new THREE.Mesh(new THREE.BoxGeometry(1.4, colH, 1.2), trussMat);
+          post.position.set(sgn * (L / 2 - 1.2), colH * 0.5, colFrac * W);
+          m.add(post);
+        }
+        // Twin curved clamshell blimp door leaves framing the deep shadowed parabolic hangar mouth!
+        for (const side of [-1, 1]) {
+          const leaf = new THREE.Mesh(doorGeo, doorMat);
+          leaf.position.set(sgn * (L / 2 + 1.0), 0, side * W * 0.02);
+          leaf.rotation.y = (sgn > 0 ? 0 : Math.PI) + side * 0.22;
+          leaf.castShadow = true;
+          m.add(leaf);
+        }
+      }
+    }
+    // Roof crest steel catwalk spine & aviation red obstruction warning lights along Hangar One's 61m apex!
+    if (silver) {
+      const crest = new THREE.Mesh(new THREE.BoxGeometry(L * 0.94, 1.4, 5.2), ribMat);
+      crest.position.set(0, H + 0.5, 0);
+      m.add(crest);
+      const beaconMat = new THREE.MeshBasicMaterial({ color: 0xff3b2c });
+      for (const bx of [-L * 0.42, 0, L * 0.42]) {
+        const bcn = new THREE.Mesh(new THREE.SphereGeometry(1.15, 8, 8), beaconMat);
+        bcn.position.set(bx, H + 2.4, 0);
+        m.add(bcn);
+      }
     }
     return;
   }
   if (b.k === 'amphitheatre') {
-    // Shoreline Amphitheatre: a white tensile tent with two masts over an elliptical plan
+    // Shoreline Amphitheatre: iconic ribbed twin-mast white tensile membrane with cable stays & warm lit concert bowl
     const a = box.len / 2, c = box.wid / 2, H = b.h;
-    const nr = 26, nt = 72;
+    const nr = 32, nt = 96;
     const pos = [], idx = [];
-    const peak = (u, v, px) => Math.exp(-((u - px) * (u - px) + v * v) / 0.07);
+    const peak = (u, v, px) => Math.exp(-((u - px) * (u - px) + v * v) / 0.075);
     for (let i = 0; i <= nr; i++) {
       const r = i / nr;
       for (let j = 0; j <= nt; j++) {
         const th = 2 * Math.PI * j / nt;
         const u = r * Math.cos(th), v = r * Math.sin(th);
         const edge = Math.pow(Math.max(0, 1 - r * r), 0.45);
-        const h = 5.5 + (H - 5.5) * Math.max(peak(u, v, -0.42), peak(u, v, 0.42)) * (0.35 + 0.65 * edge) + 4.0 * edge;
+        // Sculpted radial scalloped tension ribs across the iconic white canvas canopy
+        const rib = 0.65 * Math.abs(Math.sin(th * 12.0)) * r * (1.0 - r * 0.45);
+        const h = 5.5 + (H - 5.5) * Math.max(peak(u, v, -0.42), peak(u, v, 0.42)) * (0.35 + 0.65 * edge) + 4.0 * edge + rib;
         pos.push(u * a, h, v * c);
       }
     }
@@ -668,71 +1167,284 @@ function buildIcon(b) {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     g.setIndex(idx); g.computeVertexNormals();
-    const mat = new THREE.MeshStandardMaterial({ color: DAY.tent, roughness: 0.55, side: THREE.DoubleSide, emissive: 0xfff1d6, emissiveIntensity: 0 });
+    const mat = new THREE.MeshPhysicalMaterial({
+      color: DAY.tent,
+      roughness: 0.48,
+      metalness: 0.05,
+      sheen: 0.45,
+      sheenColor: new THREE.Color(0xffdfa8),
+      side: THREE.DoubleSide,
+      emissive: new THREE.Color(0xffa94a),
+      emissiveIntensity: 0.16,
+    });
     trackColor(mat.color, DAY.tent, NIGHT.tent);
-    trackNumber(mat, 'emissiveIntensity', 0, 0.35);
+    trackNumber(mat, 'emissiveIntensity', 0.16, 0.52);
     const m = placeOnBox(new THREE.Mesh(g, mat), box);
     m.castShadow = m.receiveShadow = true;
     iconGroup.add(m);
-    const mastMat = new THREE.MeshStandardMaterial({ color: 0xe8e8e8, roughness: 0.5, metalness: 0.3 });
+    const mastMat = new THREE.MeshStandardMaterial({ color: 0xd8dce4, roughness: 0.34, metalness: 0.78, envMapIntensity: 1.8 });
+    const cableMat = new THREE.MeshStandardMaterial({ color: 0x5c6472, roughness: 0.45, metalness: 0.85 });
     for (const px of [-0.42, 0.42]) {
-      const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.9, H + 8, 10), mastMat);
-      mast.position.set(px * a, (H + 8) / 2, 0);
+      const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.88, H + 11, 14), mastMat);
+      mast.position.set(px * a, (H + 11) / 2, 0);
       mast.castShadow = true;
       m.add(mast);
+      // Tension guy-wire stays anchoring each twin spire to the rim
+      for (const ang of [0.3, 1.9, 3.5, 5.1]) {
+        const anchor = new THREE.Vector3(px * a + Math.cos(ang) * a * 0.48, 5.0, Math.sin(ang) * c * 0.82);
+        const top = new THREE.Vector3(px * a, H + 9.5, 0);
+        const dir = anchor.clone().sub(top);
+        const stay = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, dir.length(), 6), cableMat);
+        stay.position.copy(top).add(anchor).multiplyScalar(0.5);
+        stay.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
+        m.add(stay);
+      }
     }
-    // stage house behind the tent
-    const stage = new THREE.Mesh(new THREE.BoxGeometry(a * 0.9, 12, 24), new THREE.MeshStandardMaterial({ color: 0xcfd3d8, roughness: 0.9 }));
-    stage.position.set(0, 6, -c - 12); stage.castShadow = stage.receiveShadow = true; m.add(stage);
+    // Sculpted bronze-ribbed acoustic stage shell + stepped cornice & curved wing walls (zero bare grey box!)
+    const stageMat = new THREE.MeshStandardMaterial({
+      color: 0x3b404c,
+      roughness: 0.42,
+      metalness: 0.62,
+      normalMap: metalPBR.normalMap,
+      normalScale: new THREE.Vector2(0.45, 0.45),
+      envMapIntensity: 1.55,
+    });
+    const stageTrimMat = new THREE.MeshStandardMaterial({ color: 0x8e7c66, roughness: 0.36, metalness: 0.72 });
+    const stage = new THREE.Mesh(new THREE.BoxGeometry(a * 0.84, 12.2, 18), stageMat);
+    stage.position.set(0, 6.1, -c - 9); stage.castShadow = stage.receiveShadow = true; m.add(stage);
+    const stageCap = new THREE.Mesh(new THREE.BoxGeometry(a * 0.88, 1.4, 19.6), stageTrimMat);
+    stageCap.position.set(0, 12.6, -c - 9); m.add(stageCap);
+    for (let rb = -3; rb <= 3; rb++) {
+      const rib = new THREE.Mesh(new THREE.BoxGeometry(1.1, 12.4, 19.2), stageTrimMat);
+      rib.position.set(rb * (a * 0.12), 6.2, -c - 9);
+      m.add(rib);
+    }
+    const stageGlow = new THREE.Mesh(
+      new THREE.BoxGeometry(a * 0.74, 4.4, 2.5),
+      new THREE.MeshBasicMaterial({ color: 0xffb35c })
+    );
+    stageGlow.position.set(0, 4.2, -c + 0.8);
+    m.add(stageGlow);
     return;
   }
   if (b.k === 'canopy') {
-    // Google Bay View: a glass base with an undulating dragonscale-solar canopy
-    const base = new THREE.ExtrudeGeometry(shapeFromFlat(b.p), { depth: 10, bevelEnabled: false, curveSegments: 1 });
+    // Google Bay View: Bjarke Ingels / Heatherwick architectural low-iron reflective glass pavilion +
+    // seamless cantilevered titanium perimeter fascia + OBB-aligned undulating dragonscale solar canopy (ZERO eaves sawtooth!)
+    const base = new THREE.ExtrudeGeometry(shapeFromFlat(b.p), { depth: 9.75, bevelEnabled: false, curveSegments: 1 });
     base.rotateX(-Math.PI / 2);
-    const glass = new THREE.MeshStandardMaterial({ color: DAY.glass, roughness: 0.09, metalness: 0.78, envMapIntensity: 2.2 });
+    const glass = new THREE.MeshStandardMaterial({
+      color: DAY.glass,
+      roughness: 0.10,
+      metalness: 0.48,
+      normalMap: metalPBR.normalMap,
+      normalScale: new THREE.Vector2(0.14, 0.14),
+      envMapIntensity: 2.35,
+    });
+    glass.customProgramCacheKey = () => 'mv-bayview-pavilion-glass-v3';
+    glass.onBeforeCompile = (shader) => {
+      shader.uniforms.uNight = roadWetUniforms.uNight;
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', '#include <common>\nvarying vec3 vBvWPos;\nvarying float vBvUp;')
+        .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvBvWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvBvUp = normalize((modelMatrix * vec4(objectNormal, 0.0)).xyz).y;');
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', `#include <common>
+          uniform float uNight;
+          varying vec3 vBvWPos;
+          varying float vBvUp;
+          float bvHash(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }`)
+        .replace('#include <color_fragment>', `#include <color_fragment>
+          float isRoof = smoothstep(0.45, 0.75, abs(vBvUp));
+          // Dark architectural titanium-slate skylight deck under the dragonscale vaults
+          float deckGrid = 0.86 + 0.14 * step(0.12, fract(vBvWPos.x / 6.0)) * step(0.12, fract(vBvWPos.z / 6.0));
+          vec3 roofCol = vec3(0.055, 0.072, 0.105) * deckGrid;
+          // Sleek BIG + Heatherwick low-iron architectural curtain wall: deep sky-reflecting steel-blue glass + slender mullions!
+          float wallCoord = (vBvWPos.x + vBvWPos.z) / 3.8;
+          float mullion = smoothstep(0.91, 0.96, fract(wallCoord));
+          float slab = smoothstep(0.86, 0.92, fract(vBvWPos.y / 4.6));
+          float topFrieze = smoothstep(8.7, 9.5, vBvWPos.y);
+          float basePlinth = 1.0 - smoothstep(0.0, 0.85, vBvWPos.y);
+          // Subtle vertical reflection gradient inside glass (cool sky zenith top -> deeper foliage reflection bottom)
+          float glassGrad = clamp(vBvWPos.y / 9.6, 0.0, 1.0);
+          vec3 glassCol = mix(vec3(0.05, 0.10, 0.16), vec3(0.14, 0.23, 0.34), glassGrad);
+          vec3 mullionCol = vec3(0.12, 0.14, 0.18);
+          vec3 glassWall = mix(glassCol, mullionCol, clamp(mullion * 0.88 + slab * 0.92 + topFrieze * 0.95 + basePlinth * 0.9, 0.0, 1.0));
+          diffuseColor.rgb = mix(glassWall, roofCol, isRoof);`)
+        .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+          float isRoofR = smoothstep(0.45, 0.75, abs(vBvUp));
+          float mR = smoothstep(0.91, 0.96, fract((vBvWPos.x + vBvWPos.z) / 3.8)) + smoothstep(0.86, 0.92, fract(vBvWPos.y / 4.6));
+          roughnessFactor = mix(mix(0.09, 0.44, clamp(mR, 0.0, 1.0)), 0.78, isRoofR);`)
+        .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
+          float isRoofM = smoothstep(0.45, 0.75, abs(vBvUp));
+          metalnessFactor = mix(metalnessFactor, 0.12, isRoofM);`)
+        .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+          // Tasteful subtle recessed warm timber-ceiling office depth in select bays (ZERO flat glowing yellow wallpaper!)
+          float isWall = 1.0 - smoothstep(0.45, 0.75, abs(vBvUp));
+          float mullionE = smoothstep(0.91, 0.96, fract((vBvWPos.x + vBvWPos.z) / 3.8));
+          float slabE = smoothstep(0.86, 0.92, fract(vBvWPos.y / 4.6));
+          float topMask = 1.0 - smoothstep(8.6, 9.4, vBvWPos.y);
+          float bayId = floor((vBvWPos.x + vBvWPos.z) / 11.4);
+          float floorId = floor(vBvWPos.y / 4.6);
+          float occ = 0.25 + 0.75 * step(0.46, bvHash(vec2(bayId, floorId * 7.3)));
+          float ceilingDepth = smoothstep(0.15, 0.85, fract(vBvWPos.y / 4.6));
+          float pane = (1.0 - clamp(mullionE + slabE, 0.0, 1.0)) * isWall * smoothstep(0.8, 1.8, vBvWPos.y) * topMask;
+          totalEmissiveRadiance += vec3(1.0, 0.72, 0.38) * pane * occ * (0.45 + 0.55 * ceilingDepth) * mix(0.10, 0.72, uNight);`);
+    };
     trackColor(glass.color, DAY.glass, NIGHT.glass);
     const bm = new THREE.Mesh(base, glass);
     bm.position.y = -0.06;
     bm.castShadow = bm.receiveShadow = true;
     iconGroup.add(bm);
-    const canopyMat = new THREE.MeshStandardMaterial({
+
+    // Continuous cantilevered anodized-titanium perimeter eave fascia beam cleanly sealing the canopy-to-facade junction (ZERO gaps!)
+    const pts = [];
+    for (let i = 0; i < b.p.length; i += 2) pts.push([b.p[i] / 10, b.p[i + 1] / 10]);
+    const polyCx = pts.reduce((s, p) => s + p[0], 0) / pts.length;
+    const polyCy = pts.reduce((s, p) => s + p[1], 0) / pts.length;
+    const expandPoly = (arr, margin) => arr.map(([px, py]) => {
+      const dx = px - polyCx, dy = py - polyCy;
+      const d = Math.hypot(dx, dy) || 1;
+      return [px + (dx / d) * margin, py + (dy / d) * margin];
+    });
+    const eavePts = expandPoly(pts, 1.55);
+    const eaveShape = new THREE.Shape();
+    eavePts.forEach(([ex, ey], idx) => { if (idx === 0) eaveShape.moveTo(ex, ey); else eaveShape.lineTo(ex, ey); });
+    eaveShape.closePath();
+    const fasciaGeo = new THREE.ExtrudeGeometry(eaveShape, { depth: 0.78, bevelEnabled: false, curveSegments: 1 });
+    fasciaGeo.rotateX(-Math.PI / 2);
+    const fasciaMat = new THREE.MeshStandardMaterial({
+      color: 0x3b4452,
+      roughness: 0.34,
+      metalness: 0.74,
+      envMapIntensity: 1.75,
+    });
+    trackColor(fasciaMat.color, '#475262', '#1c2331');
+    const fasciaMesh = new THREE.Mesh(fasciaGeo, fasciaMat);
+    fasciaMesh.position.y = 9.52;
+    fasciaMesh.castShadow = fasciaMesh.receiveShadow = true;
+    iconGroup.add(fasciaMesh);
+
+    // Continuous Sweeping Bjarke Ingels / Heatherwick Undulating Dragonscale Solar Canopy
+    const canopyMat = new THREE.MeshPhysicalMaterial({
       color: DAY.canopy,
-      roughness: 0.26,
-      metalness: 0.66,
+      roughness: 0.28,
+      metalness: 0.74,
+      clearcoat: 0.45,
+      clearcoatRoughness: 0.22,
       normalMap: metalPBR.normalMap,
       normalScale: new THREE.Vector2(0.28, 0.28),
       roughnessMap: metalPBR.roughnessMap,
-      envMapIntensity: 1.85,
+      side: THREE.DoubleSide,
+      envMapIntensity: 2.0,
     });
+    canopyMat.customProgramCacheKey = () => 'mv-bayview-dragonscale-v4';
+    canopyMat.onBeforeCompile = (shader) => {
+      shader.uniforms.uNight = roadWetUniforms.uNight;
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', '#include <common>\nvarying vec3 vDsWPos;\nvarying float vDsRidge;')
+        .replace('#include <worldpos_vertex>', `#include <worldpos_vertex>
+          vDsWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;
+          vDsRidge = clamp((transformed.y - 10.15) / 7.6, 0.0, 1.0);`);
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', '#include <common>\nuniform float uNight;\nvarying vec3 vDsWPos;\nvarying float vDsRidge;')
+        .replace('#include <color_fragment>', `#include <color_fragment>
+          // Overlapping 45-degree tilted silver-titanium photovoltaic dragonscale shingles!
+          vec2 dRot = mat2(0.7071, -0.7071, 0.7071, 0.7071) * vDsWPos.xz;
+          vec2 scUv = fract(dRot / 3.4);
+          float scaleBevel = smoothstep(0.0, 0.14, scUv.x) * smoothstep(0.0, 0.14, scUv.y);
+          float scaleTilt = 0.82 + 0.30 * scUv.y;
+          float seamRib = smoothstep(0.93, 0.99, fract(vDsWPos.x / 38.0)) + smoothstep(0.93, 0.99, fract(vDsWPos.z / 38.0));
+          vec3 titaniumScale = mix(vec3(0.22, 0.28, 0.37), vec3(0.48, 0.54, 0.62), scaleTilt * scaleBevel);
+          titaniumScale = mix(titaniumScale, vec3(0.14, 0.18, 0.24), clamp(seamRib, 0.0, 1.0) * 0.28);
+          diffuseColor.rgb = titaniumScale * mix(0.88, 1.16, vDsRidge);`)
+        .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+          // Recessed glowing clerestory skylight bands curving gracefully along the valley ridges!
+          float clerestory = smoothstep(0.26, 0.04, vDsRidge) * smoothstep(0.01, 0.06, vDsRidge);
+          float mullionS = 1.0 - step(0.84, fract((vDsWPos.x + vDsWPos.z) / 2.8));
+          totalEmissiveRadiance += vec3(1.0, 0.74, 0.38) * clerestory * mullionS * mix(0.26, 1.15, uNight);`);
+    };
     trackColor(canopyMat.color, DAY.canopy, NIGHT.canopy);
-    // bells on a grid inside the footprint
-    const pts = [];
-    for (let i = 0; i < b.p.length; i += 2) pts.push([b.p[i] / 10, b.p[i + 1] / 10]);
-    const inside = (x, y) => {
+
+    // Build OBB-aligned catenary tent-vault mesh snapped smoothly onto the expanded eave polygon (ZERO diagonal stair-step sawtooth!)
+    const insideEave = (x, y) => {
       let c = false;
-      for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
-        const [xi, yi] = pts[i], [xj, yj] = pts[j];
+      for (let i = 0, j = eavePts.length - 1; i < eavePts.length; j = i++) {
+        const [xi, yi] = eavePts[i], [xj, yj] = eavePts[j];
         if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) c = !c;
       }
       return c;
     };
-    const minX = Math.min(...pts.map(p => p[0])), maxX = Math.max(...pts.map(p => p[0]));
-    const minY = Math.min(...pts.map(p => p[1])), maxY = Math.max(...pts.map(p => p[1]));
-    const spacing = 34;
-    const profile = [];
-    for (let i = 0; i <= 14; i++) { const r = i / 14; profile.push(new THREE.Vector2(r * 24, (b.h - 10) * Math.pow(1 - r * r, 1.6))); }
-    profile.push(new THREE.Vector2(24, 0));
-    const bell = new THREE.LatheGeometry(profile, 28);
-    let row = 0;
-    for (let y = minY + spacing * 0.5; y < maxY; y += spacing * 0.86, row++) {
-      for (let x = minX + spacing * (0.5 + (row % 2) * 0.5); x < maxX; x += spacing) {
-        if (!inside(x, y) || !inside(x + 14, y) || !inside(x - 14, y) || !inside(x, y + 14) || !inside(x, y - 14)) continue;
-        const m = new THREE.Mesh(bell, canopyMat);
-        m.position.set(x, 10, -y);
-        m.castShadow = m.receiveShadow = true;
-        iconGroup.add(m);
+    const nearestOnEave = (x, y) => {
+      let bestD = Infinity, bestX = x, bestY = y;
+      for (let i = 0, j = eavePts.length - 1; i < eavePts.length; j = i++) {
+        const [ax, ay] = eavePts[j], [bx, by] = eavePts[i];
+        const dx = bx - ax, dy = by - ay;
+        const l2 = dx * dx + dy * dy || 1;
+        const t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / l2));
+        const px = ax + t * dx, py = ay + t * dy;
+        const d = Math.hypot(x - px, y - py);
+        if (d < bestD) { bestD = d; bestX = px; bestY = py; }
       }
+      return { d: bestD, x: bestX, y: bestY };
+    };
+
+    const ca = Math.cos(box.ang), sa = Math.sin(box.ang);
+    const pad = 2.0;
+    const uMin = box.u0 - box.len / 2 - pad, uMax = box.u0 + box.len / 2 + pad;
+    const vMin = box.v0 - box.wid / 2 - pad, vMax = box.v0 + box.wid / 2 + pad;
+    const step = 3.0;
+    const cols = Math.max(4, Math.ceil((uMax - uMin) / step));
+    const rows = Math.max(4, Math.ceil((vMax - vMin) / step));
+    const cPos = [], cIdx = [];
+    const gridIdx = new Int32Array((cols + 1) * (rows + 1)).fill(-1);
+
+    const bayWaveH = (x, y, edgeD) => {
+      // Smoothly seat outer canopy rim right onto the top of the continuous cantilevered titanium fascia beam (y = 10.22m)!
+      const edgeEnv = Math.min(1.0, Math.pow(Math.max(0, edgeD) / 14.0, 0.85));
+      const bayX = Math.abs(Math.sin(x * Math.PI / 42.0));
+      const bayY = Math.abs(Math.sin(y * Math.PI / 40.0 + 0.45));
+      const sail = Math.pow(bayX * bayY, 0.58) * 6.8 + 1.05 * Math.pow(Math.max(bayX, bayY), 1.4);
+      return 10.22 + sail * edgeEnv;
+    };
+
+    for (let r = 0; r <= rows; r++) {
+      const lv = vMin + (r / rows) * (vMax - vMin);
+      for (let c = 0; c <= cols; c++) {
+        const lu = uMin + (c / cols) * (uMax - uMin);
+        let wx = box.cx + lu * ca - lv * sa;
+        let wy = box.cy + lu * sa + lv * ca;
+        const isIn = insideEave(wx, wy);
+        const near = nearestOnEave(wx, wy);
+        if (!isIn && near.d > step * 1.15) continue;
+        // Project boundary vertices right onto the crisp straight eave fascia perimeter (ZERO jagged sawtooth overhangs!)
+        let edgeD = near.d;
+        if (!isIn) {
+          wx = near.x;
+          wy = near.y;
+          edgeD = 0.0;
+        }
+        gridIdx[r * (cols + 1) + c] = cPos.length / 3;
+        cPos.push(wx, bayWaveH(wx, wy, edgeD), -wy);
+      }
+    }
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        const a = gridIdx[r * (cols + 1) + c];
+        const b1 = gridIdx[r * (cols + 1) + c + 1];
+        const d = gridIdx[(r + 1) * (cols + 1) + c];
+        const e = gridIdx[(r + 1) * (cols + 1) + c + 1];
+        if (a >= 0 && b1 >= 0 && d >= 0 && e >= 0) {
+          cIdx.push(a, d, b1, b1, d, e);
+        }
+      }
+    }
+    if (cIdx.length > 0) {
+      const canopyGeo = new THREE.BufferGeometry();
+      canopyGeo.setAttribute('position', new THREE.Float32BufferAttribute(cPos, 3));
+      canopyGeo.setIndex(cIdx);
+      canopyGeo.computeVertexNormals();
+      const canopyMesh = new THREE.Mesh(canopyGeo, canopyMat);
+      canopyMesh.castShadow = canopyMesh.receiveShadow = true;
+      iconGroup.add(canopyMesh);
     }
     return;
   }
@@ -832,10 +1544,23 @@ async function buildTrees() {
   const occ = makeCanvas(); const oc = occ.getContext('2d');
   oc.fillStyle = '#fff'; oc.fillRect(0, 0, W, H);
   oc.fillStyle = '#000'; oc.strokeStyle = '#000'; oc.lineCap = 'round'; oc.lineJoin = 'round';
-  for (const b of bundle.buildings) { pathPoly(oc, b.p); oc.fill(); }
+  for (const b of bundle.buildings) {
+    pathPoly(oc, b.p);
+    oc.fill();
+    if (b.k === 'hangar1' || b.k === 'hangar') {
+      // Wide safety apron buffer around Hangar One & Hangars 2/3 so ZERO trees grow inside airfield tarmac!
+      oc.lineWidth = 64 / px;
+      oc.stroke();
+    }
+  }
   for (const w of bundle.water) { pathPoly(oc, w.p); oc.fill(); }
   for (const w of bundle.wetland) { pathPoly(oc, w.p); oc.fill(); }
-  for (const a of bundle.aero.aprons) { pathPoly(oc, a.p); oc.fill(); }
+  for (const a of bundle.aero.aprons) {
+    pathPoly(oc, a.p);
+    oc.fill();
+    oc.lineWidth = 54 / px;
+    oc.stroke();
+  }
   const RW = { mw: 32, mwl: 18, tr: 24, trl: 14, pr: 22, prl: 14, se: 18, sel: 12, te: 15, tel: 11, re: 12, pe: 7, cy: 10 };
   for (const r of bundle.roads) { oc.lineWidth = Math.max(1, (RW[r.c] || 8) / px); pathLine(oc, r.p); oc.stroke(); }
   // the bike route (ramps, footways and lot aisles the map does not draw) stays clear of trees
@@ -868,11 +1593,11 @@ async function buildTrees() {
   const budget = DENSE ? 52000 : 17000;
   const spots = []; // {x, y, sp, s, rot, c, prio}
   const HERO_ANCHORS = [
-    toLocal(-122.0819, 37.3895), // Downtown Castro
+    toLocal(-122.0808, 37.4268), // Shoreline Amphitheatre (hero opening waterfront!)
+    toLocal(-122.0905, 37.4332), // Shoreline Lake (hero opening mirror water!)
+    toLocal(-122.0655, 37.4214), // Bay View dragonscale canopies
     toLocal(-122.0841, 37.4221), // Googleplex
-    toLocal(-122.0655, 37.4214), // Bay View
-    toLocal(-122.0808, 37.4268), // Shoreline Amphitheatre
-    toLocal(-122.0905, 37.4332), // Shoreline Lake
+    toLocal(-122.0819, 37.3895), // Downtown Castro
     toLocal(-122.0540, 37.4130), // Hangar One
     toLocal(-122.0957, 37.4028), // Rengstorff Park
     toLocal(-122.0670, 37.3722), // Cuesta Park
@@ -901,7 +1626,8 @@ async function buildTrees() {
     return best;
   };
   const put = (x, y, sp, basePrio = 0) => {
-    spots.push({ x, y, sp, s: 0.8 + rnd() * 0.45, rot: rnd() * 6.283, c: rnd(), prio: basePrio + heroBonus(x, y) });
+    // Wide natural scale diversity (young saplings 0.62x -> mature heritage oaks & redwoods 1.58x — ZERO uniform lollipops!)
+    spots.push({ x, y, sp, s: 0.62 + Math.pow(rnd(), 1.15) * 0.96, rot: rnd() * 6.283, c: rnd(), prio: basePrio + heroBonus(x, y) });
   };
 
   // streets: species depend on the kind of street
@@ -930,21 +1656,61 @@ async function buildTrees() {
       carry = ((carry - len) % gap + gap) % gap;
     }
   }
+  // Add organic clustered live-oak & Monterey cypress groves around Bay View parklands, Shorebird corridor & Downtown Castro St!
+  const bvCenter = toLocal(-122.0655, 37.4214);
+  for (let g = 0; g < (DENSE ? 54 : 22); g++) {
+    const ang = rnd() * Math.PI * 2;
+    const rad = 115 + rnd() * 580;
+    const gx = bvCenter.x + Math.cos(ang) * rad;
+    const gy = bvCenter.y + Math.sin(ang) * rad;
+    const clusterSp = rnd() < 0.38 ? 'cypress' : (rnd() < 0.14 ? 'palm' : 'oak');
+    const nInGrove = 6 + Math.floor(rnd() * 8);
+    for (let k = 0; k < nInGrove; k++) {
+      const ca = rnd() * Math.PI * 2;
+      const cr = rnd() * 28;
+      const tx = gx + Math.cos(ca) * cr, ty = gy + Math.sin(ca) * cr;
+      if (free(tx, ty)) put(tx, ty, rnd() < 0.72 ? clusterSp : 'oak', 12.5);
+    }
+  }
+  // Lush pedestrian street trees lining Downtown Mountain View (Castro Street, Pioneer Park & Villa St avenues)
+  const castroStart = toLocal(-122.0830, 37.3868), castroEnd = toLocal(-122.0784, 37.3948);
+  for (let i = 0; i <= 42; i++) {
+    const t = i / 42;
+    const cx = castroStart.x + (castroEnd.x - castroStart.x) * t;
+    const cy = castroStart.y + (castroEnd.y - castroStart.y) * t;
+    for (const sgn of [-1, 1]) {
+      const tx = cx + sgn * (9.5 + rnd() * 3.5), ty = cy + (rnd() - 0.5) * 4.0;
+      if (free(tx, ty)) put(tx, ty, rnd() < 0.25 ? 'liquidambar' : 'oak', 12.0);
+    }
+  }
+  const dtCenter = toLocal(-122.0815, 37.3905);
+  for (let g = 0; g < (DENSE ? 22 : 10); g++) {
+    const ang = rnd() * Math.PI * 2;
+    const rad = 40 + rnd() * 340;
+    const gx = dtCenter.x + Math.cos(ang) * rad, gy = dtCenter.y + Math.sin(ang) * rad;
+    const nIn = 4 + Math.floor(rnd() * 5);
+    for (let k = 0; k < nIn; k++) {
+      const tx = gx + (rnd() - 0.5) * 32, ty = gy + (rnd() - 0.5) * 32;
+      if (free(tx, ty)) put(tx, ty, rnd() < 0.24 ? 'cypress' : (rnd() < 0.16 ? 'liquidambar' : 'oak'), 11.8);
+    }
+  }
   const streetCount = spots.length;
 
-  // parks: groves; the very large open parks (Shoreline) get meadows with scattered trees
-  const PARK = [['oak', 0.38], ['redwood', 0.22], ['eucalyptus', 0.20], ['liquidambar', 0.08], ['small', 0.12]];
+  // parks: organic multi-species woodland copses separated by open California coastal meadow clearings (ZERO uniform grid scatter!)
+  const PARK = [['oak', 0.36], ['redwood', 0.24], ['cypress', 0.18], ['eucalyptus', 0.12], ['liquidambar', 0.10]];
   for (const park of bundle.parks) {
     const pts = []; for (let i = 0; i < park.p.length; i += 2) pts.push([park.p[i] / 10, park.p[i + 1] / 10]);
     const minX = Math.min(...pts.map(p => p[0])), maxX = Math.max(...pts.map(p => p[0]));
     const minY = Math.min(...pts.map(p => p[1])), maxY = Math.max(...pts.map(p => p[1]));
     const area = (maxX - minX) * (maxY - minY);
-    const step = (area > 1.2e6 ? 30 : 15) * (DENSE ? 1 : 1.5);
-    const keep = area > 1.2e6 ? 0.55 : 0.8;
+    const step = (area > 1.2e6 ? 26 : 15) * (DENSE ? 1 : 1.5);
     for (let y = minY; y < maxY; y += step) for (let x = minX; x < maxX; x += step) {
-      const jx = x + (rnd() - 0.5) * step, jy = y + (rnd() - 0.5) * step;
+      // Smooth spatial grove-cluster density field creates natural copses & open sunny meadow clearings!
+      const groveField = 0.5 + 0.5 * Math.sin(x * 0.017 + Math.cos(y * 0.013) * 1.8) * Math.cos(y * 0.015 - Math.sin(x * 0.011) * 1.4);
+      const keep = area > 1.2e6 ? (groveField > 0.52 ? 0.82 : 0.12) : (groveField > 0.42 ? 0.86 : 0.28);
+      const jx = x + (rnd() - 0.5) * step * 1.15, jy = y + (rnd() - 0.5) * step * 1.15;
       if (rnd() > keep || !pointInPoly(jx, jy, pts) || !free(jx, jy)) continue;
-      put(jx, jy, pickSpecies(PARK, rnd), 2.1);
+      put(jx, jy, pickSpecies(PARK, rnd), 2.1 + groveField * 1.5);
     }
   }
 
@@ -1053,15 +1819,17 @@ async function buildTrees() {
     return merged;
   }
 
-  // Load verified Blender 4.5 sculpted tree models (courtyard_tree.glb + la_palm_tree.glb) in parallel
+  // Load verified Blender 4.5 sculpted tree models (courtyard_tree.glb + la_palm_tree.glb + mv_coastal_cypress.glb!)
   const windUniform = { value: 0 };
   const gltfLoader = new GLTFLoader();
   let courtyardParts = null;
   let palmParts = null;
+  let cypressParts = null;
   try {
-    const [ctGltf, palmGltf] = await Promise.all([
+    const [ctGltf, palmGltf, cypGltf] = await Promise.all([
       loadGLBQueued(gltfLoader, './assets/temple-v2/models/courtyard_tree.glb'),
       loadGLBQueued(gltfLoader, './assets/night-drive-v2/models/la_palm_tree.glb'),
+      loadGLBQueued(gltfLoader, './assets/craft-v3/mv_coastal_cypress.glb'),
     ]);
     const ct = {};
     ctGltf.scene.traverse((obj) => {
@@ -1089,6 +1857,18 @@ async function buildTrees() {
       pm.fanCards = buildPalmCrownFanGeo();
       palmParts = pm;
     }
+
+    const cy = [];
+    cypGltf.scene.traverse((obj) => {
+      if (!obj.isMesh || !obj.geometry) return;
+      const mn = (obj.material?.name || '').toLowerCase();
+      cy.push({
+        geo: obj.geometry.clone(),
+        mat: obj.material ? obj.material.clone() : new THREE.MeshStandardMaterial({ color: 0x3b6334, roughness: 0.72 }),
+        isFoliage: mn.includes('foliage') || mn.includes('leaf') || mn.includes('canopy'),
+      });
+    });
+    if (cy.length > 0) cypressParts = cy;
   } catch (err) {
     console.warn('Blender tree GLB fallback:', err);
   }
@@ -1096,29 +1876,37 @@ async function buildTrees() {
   // Partition hero Silicon Valley trees (Blender GLB instanced) vs distant suburban fill
   const heroPalmSpots = [];
   const heroBroadleafSpots = [];
+  const heroCypressSpots = [];
   const bySpecies = {};
 
-  if (palmParts || courtyardParts) {
+  if (palmParts || courtyardParts || cypressParts) {
     const palmCandidates = [];
     const broadleafCandidates = [];
+    const cypressCandidates = [];
     const BROADLEAF_SET = new Set(['oak', 'liquidambar', 'eucalyptus', 'small']);
+    const CONIFER_SET = new Set(['cypress', 'redwood', 'pine', 'conifer']);
     for (const sp of spots) {
       if (palmParts && sp.sp === 'palm') palmCandidates.push(sp);
+      else if (cypressParts && CONIFER_SET.has(sp.sp)) cypressCandidates.push(sp);
       else if (courtyardParts && BROADLEAF_SET.has(sp.sp)) broadleafCandidates.push(sp);
       else (bySpecies[sp.sp] ||= []).push(sp);
     }
-    const maxHeroPalms = DENSE ? 1400 : 340;
-    const maxHeroBroad = DENSE ? 2600 : 420;
+    // 100% Sculpted Blender 4.5 Trees across all hero zones & corridors (lush live-oaks & cypresses, 60 FPS budget, ZERO blob primitives!)
+    const maxHeroPalms = DENSE ? 1600 : 520;
+    const maxHeroBroad = DENSE ? 11500 : 4200;
+    const maxHeroCypress = DENSE ? 3000 : 1150;
 
     palmCandidates.sort((a, b) => b.prio - a.prio);
-    for (let i = 0; i < palmCandidates.length; i++) {
-      if (i < maxHeroPalms) heroPalmSpots.push(palmCandidates[i]);
-      else (bySpecies.palm ||= []).push(palmCandidates[i]);
+    for (let i = 0; i < Math.min(palmCandidates.length, maxHeroPalms); i++) {
+      heroPalmSpots.push(palmCandidates[i]);
+    }
+    cypressCandidates.sort((a, b) => b.prio - a.prio);
+    for (let i = 0; i < Math.min(cypressCandidates.length, maxHeroCypress); i++) {
+      heroCypressSpots.push(cypressCandidates[i]);
     }
     broadleafCandidates.sort((a, b) => b.prio - a.prio);
-    for (let i = 0; i < broadleafCandidates.length; i++) {
-      if (i < maxHeroBroad) heroBroadleafSpots.push(broadleafCandidates[i]);
-      else (bySpecies[broadleafCandidates[i].sp] ||= []).push(broadleafCandidates[i]);
+    for (let i = 0; i < Math.min(broadleafCandidates.length, maxHeroBroad); i++) {
+      heroBroadleafSpots.push(broadleafCandidates[i]);
     }
   } else {
     for (const sp of spots) (bySpecies[sp.sp] ||= []).push(sp);
@@ -1151,41 +1939,60 @@ async function buildTrees() {
     const ctLeafMat = new THREE.MeshStandardMaterial({
       map: leafAlbedo,
       normalMap: leafNormal,
-      normalScale: new THREE.Vector2(0.65, 0.65),
+      normalScale: new THREE.Vector2(0.75, 0.75),
       roughnessMap: leafRough,
-      color: 0xffffff,
-      roughness: 0.66,
+      color: 0x4c9458, // cool-balanced coastal emerald neutralizing warm olive texture into deep California live-oak green!
+      roughness: 0.78,
       metalness: 0.0,
-      alphaTest: 0.38,
+      alphaTest: 0.36,
       side: THREE.DoubleSide,
-      emissive: new THREE.Color(0x283814),
-      emissiveIntensity: 0.28,
-      envMapIntensity: 0.45,
+      emissive: new THREE.Color(0x000000),
+      emissiveIntensity: 0.0,
+      envMapIntensity: 0.32,
     });
-    trackNumber(ctLeafMat, 'emissiveIntensity', 0.28, 0.04);
-    ctLeafMat.customProgramCacheKey = () => 'mv-blender-courtyard-leaf';
+    ctLeafMat.customProgramCacheKey = () => 'mv-blender-courtyard-leaf-v3';
     ctLeafMat.onBeforeCompile = (shader) => {
       shader.uniforms.uWind = windUniform;
+      shader.uniforms.uSunDir = roadWetUniforms.uSunDir;
+      shader.uniforms.uNight = roadWetUniforms.uNight;
       shader.vertexShader = shader.vertexShader
-        .replace('#include <common>', '#include <common>\nuniform float uWind;')
+        .replace('#include <common>', '#include <common>\nuniform float uWind;\nvarying vec3 vLeafWPos;\nvarying float vLeafLocalY;\nvarying float vLeafRad;')
         .replace('#include <begin_vertex>', `#include <begin_vertex>
           vec3 ip = instanceMatrix[3].xyz;
           float sway = sin(uWind * 1.15 + ip.x * 0.031 + ip.z * 0.027) * 0.16 + sin(uWind * 2.4 + ip.z * 0.06) * 0.06;
           float lift = clamp((transformed.y - 2.2) / 6.0, 0.0, 1.0);
+          vLeafLocalY = clamp((transformed.y - 1.8) / 5.4, 0.0, 1.0);
+          vLeafRad = clamp(length(transformed.xz) / 3.4, 0.0, 1.0);
           transformed.x += sway * lift;
-          transformed.z += sway * 0.55 * lift;`);
+          transformed.z += sway * 0.55 * lift;`)
+        .replace('#include <worldpos_vertex>', `#include <worldpos_vertex>
+          vLeafWPos = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;`);
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', '#include <common>\nuniform vec3 uSunDir;\nuniform float uNight;\nvarying vec3 vLeafWPos;\nvarying float vLeafLocalY;\nvarying float vLeafRad;')
+        .replace('#include <color_fragment>', `#include <color_fragment>
+          // Rich bottom-up canopy AO & inner-crown core self-shadowing (lush deep emerald, ZERO crushed black or yellow wash!)
+          float canopyAO = mix(0.48, 1.08, smoothstep(0.05, 0.90, vLeafLocalY) * (0.55 + 0.45 * vLeafRad));
+          vec3 coolPineShadow = vec3(0.09, 0.22, 0.14);
+          diffuseColor.rgb = mix(coolPineShadow, diffuseColor.rgb * canopyAO, smoothstep(0.0, 0.55, canopyAO));`)
+        .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+          // Delicate sun-grazing translucency strictly on UPPER outer leaf tips (NEVER floods whole crown yellow!)
+          vec3 lv = normalize(cameraPosition - vLeafWPos);
+          float backLit = pow(clamp(dot(lv, -normalize(uSunDir)), 0.0, 1.0), 4.0);
+          float golden = smoothstep(0.46, 0.05, uSunDir.y) * (1.0 - uNight);
+          float tipMask = smoothstep(0.64, 0.98, vLeafLocalY) * smoothstep(0.40, 0.94, vLeafRad);
+          totalEmissiveRadiance += vec3(0.42, 0.46, 0.18) * backLit * tipMask * (0.03 + 0.08 * golden) * (1.0 - uNight);`);
     };
 
     const ctBarkMesh = new THREE.InstancedMesh(courtyardParts.bark, ctBarkMat, heroBroadleafSpots.length);
     const ctLeafMesh = new THREE.InstancedMesh(courtyardParts.foliage, ctLeafMat, heroBroadleafSpots.length);
     const ctDayCols = new Float32Array(heroBroadleafSpots.length * 3);
     const BLENDER_TINTS = {
-      oak: ['#bfdca4', '#aed294', '#cbe4b0', '#b5d69a'],
-      liquidambar: ['#eb9f56', '#f2b862', '#dc804e', '#f5c26b'],
-      eucalyptus: ['#c5d8bf', '#b6ccb2', '#cedec6'],
-      small: ['#c9e0ae', '#ecc2d0', '#e4cdd8', '#bdd99e'],
+      oak: ['#285e31', '#20502a', '#326a38', '#1c4624'],
+      liquidambar: ['#6b3e24', '#7a4828', '#5c341f', '#804e2a'],
+      eucalyptus: ['#306448', '#27563d', '#3a7052'],
+      small: ['#306234', '#694652', '#29562e', '#386a3a'],
     };
-    const BLENDER_SCALE = { oak: 1.14, liquidambar: 1.06, eucalyptus: 1.38, small: 0.68 };
+    const BLENDER_SCALE = { oak: 1.34, liquidambar: 1.18, eucalyptus: 1.48, small: 0.84 };
     const tmp = new THREE.Color();
 
     heroBroadleafSpots.forEach((t, i) => {
@@ -1209,6 +2016,82 @@ async function buildTrees() {
     ctLeafMesh.receiveShadow = true;
     group.add(ctBarkMesh, ctLeafMesh);
     treeMeshes.push({ crown: ctLeafMesh, trunk: ctBarkMesh, dayCols: ctDayCols });
+  }
+
+  // 1B. Instanced Blender 4.5 California Monterey Cypress & Coast Redwoods (mv_coastal_cypress.glb — ZERO cone primitives!)
+  if (cypressParts && heroCypressSpots.length > 0) {
+    const cCount = heroCypressSpots.length;
+    const cMeshes = cypressParts.map((part, pIdx) => {
+      const cMat = part.mat;
+      cMat.side = part.isFoliage ? THREE.DoubleSide : THREE.FrontSide;
+      if (part.isFoliage) {
+        cMat.roughness = 0.68;
+        cMat.metalness = 0.0;
+        cMat.envMapIntensity = 0.55;
+        cMat.customProgramCacheKey = () => `mv-blender-cypress-leaf-v2-${pIdx}`;
+        cMat.onBeforeCompile = (shader) => {
+          shader.uniforms.uWind = windUniform;
+          shader.uniforms.uSunDir = roadWetUniforms.uSunDir;
+          shader.uniforms.uNight = roadWetUniforms.uNight;
+          shader.vertexShader = shader.vertexShader
+            .replace('#include <common>', '#include <common>\nuniform float uWind;\nvarying vec3 vCypWPos;\nvarying float vCypLocalY;')
+            .replace('#include <begin_vertex>', `#include <begin_vertex>
+              vec3 ip = instanceMatrix[3].xyz;
+              float sway = sin(uWind * 1.05 + ip.x * 0.025 + ip.z * 0.029) * 0.18;
+              float lift = clamp(transformed.y / 9.0, 0.0, 1.0);
+              vCypLocalY = clamp((transformed.y - 1.4) / 7.5, 0.0, 1.0);
+              transformed.x += sway * lift;
+              transformed.z += sway * 0.5 * lift;`)
+            .replace('#include <worldpos_vertex>', `#include <worldpos_vertex>
+              vCypWPos = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;`);
+          shader.fragmentShader = shader.fragmentShader
+            .replace('#include <common>', '#include <common>\nuniform vec3 uSunDir;\nuniform float uNight;\nvarying vec3 vCypWPos;\nvarying float vCypLocalY;')
+            .replace('#include <color_fragment>', `#include <color_fragment>
+              float cypAO = mix(0.36, 1.05, smoothstep(0.05, 0.90, vCypLocalY));
+              diffuseColor.rgb *= cypAO;`)
+            .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+              vec3 lv = normalize(cameraPosition - vCypWPos);
+              float backLit = pow(clamp(dot(lv, -normalize(uSunDir)), 0.0, 1.0), 4.0);
+              float golden = smoothstep(0.46, 0.05, uSunDir.y) * (1.0 - uNight);
+              totalEmissiveRadiance += vec3(0.48, 0.46, 0.16) * backLit * smoothstep(0.65, 1.0, vCypLocalY) * (0.04 + 0.09 * golden) * (1.0 - uNight);`);
+        };
+      } else {
+        trackColor(cMat.color, '#725c48', '#22242d');
+      }
+      const inst = new THREE.InstancedMesh(part.geo, cMat, cCount);
+      inst.castShadow = !part.isFoliage;
+      inst.receiveShadow = true;
+      return { inst, isFoliage: part.isFoliage };
+    });
+
+    const cDayCols = new Float32Array(cCount * 3);
+    const CYPRESS_TINTS = ['#224d28', '#1a3f22', '#2c5830', '#16381d', '#244c2b'];
+    const tmpC = new THREE.Color();
+
+    heroCypressSpots.forEach((t, i) => {
+      const hScale = (t.sp === 'redwood' ? 1.55 : t.sp === 'pine' ? 1.12 : 1.02) * t.s;
+      const wScale = (t.sp === 'redwood' ? 0.92 : 0.86) * t.s * (0.88 + t.c * 0.24);
+      pos.set(t.x, 0, -t.y);
+      sc.set(wScale, hScale, wScale);
+      q.setFromAxisAngle(up, t.rot);
+      m.compose(pos, q, sc);
+      tmpC.set(CYPRESS_TINTS[Math.floor(t.c * CYPRESS_TINTS.length) % CYPRESS_TINTS.length]);
+      tmpC.offsetHSL(0, 0, (t.s - 1.0) * 0.04);
+      cDayCols[i * 3] = tmpC.r; cDayCols[i * 3 + 1] = tmpC.g; cDayCols[i * 3 + 2] = tmpC.b;
+      for (const cm of cMeshes) {
+        cm.inst.setMatrixAt(i, m);
+        if (cm.isFoliage) cm.inst.setColorAt(i, tmpC);
+      }
+    });
+
+    for (const cm of cMeshes) {
+      cm.inst.instanceMatrix.needsUpdate = true;
+      if (cm.inst.instanceColor) cm.inst.instanceColor.needsUpdate = true;
+      group.add(cm.inst);
+      if (cm.isFoliage) {
+        treeMeshes.push({ crown: cm.inst, trunk: null, dayCols: cDayCols });
+      }
+    }
   }
 
   // 2. Instanced Blender 4.5 California Street Palms (la_palm_tree.glb + 2x2 RGBA palm_frond_atlas.webp)
@@ -1398,28 +2281,54 @@ function paintGround(spots) {
   const x = c.getContext('2d');
   x.fillStyle = DAY.land; x.fillRect(0, 0, c.width, c.height);
   const sx = c.width / gw, sy = c.height / gh;
-  // blob sprite
+
+  // 1. Urban commercial plazas, paved Castro St blocks, concrete sidewalks & parking lots around buildings (ZERO bare blurry green blocks!)
+  x.lineJoin = 'round';
+  for (let bi = 0; bi < bundle.buildings.length; bi++) {
+    const b = bundle.buildings[bi];
+    if (!b.p || b.p.length < 6) continue;
+    const isCampus = b.h >= 6.8 || b.k === 'google' || b.k === 'canopy' || b.k === 'chm';
+    x.beginPath();
+    for (let i = 0; i < b.p.length; i += 2) {
+      const px = (b.p[i] / 10 - gx0) * sx, py = (gy1 - b.p[i + 1] / 10) * sy;
+      if (i === 0) x.moveTo(px, py); else x.lineTo(px, py);
+    }
+    x.closePath();
+    x.strokeStyle = isCampus ? 'rgba(84, 88, 94, 0.86)' : 'rgba(66, 70, 74, 0.56)';
+    x.lineWidth = (isCampus ? 56 : 22) * sx;
+    x.stroke();
+    x.fillStyle = isCampus ? 'rgba(68, 72, 78, 0.90)' : 'rgba(56, 62, 66, 0.62)';
+    x.fill();
+  }
+
+  // 2. Lush deep coastal-emerald canopy bed + grounded dark contact-shadow AO directly under every tree!
   const sp = document.createElement('canvas'); sp.width = sp.height = 64;
   const sx2 = sp.getContext('2d');
   const grd = sx2.createRadialGradient(32, 32, 0, 32, 32, 32);
-  grd.addColorStop(0, 'rgba(118,168,96,0.16)'); grd.addColorStop(0.6, 'rgba(118,168,96,0.07)'); grd.addColorStop(1, 'rgba(118,168,96,0)');
+  grd.addColorStop(0, 'rgba(12, 38, 22, 0.56)');
+  grd.addColorStop(0.28, 'rgba(20, 64, 34, 0.36)');
+  grd.addColorStop(0.62, 'rgba(28, 76, 40, 0.16)');
+  grd.addColorStop(1, 'rgba(28, 76, 40, 0)');
   sx2.fillStyle = grd; sx2.fillRect(0, 0, 64, 64);
-  const R = 30; // metres
+  const R = 32; // metres
   for (const t of spots) {
     const px = (t.x - gx0) * sx, py = (gy1 - t.y) * sy;
-    const r = R * (0.8 + t.s * 0.4);
+    const r = R * (0.72 + t.s * 0.42);
     x.drawImage(sp, px - r * sx, py - r * sy, 2 * r * sx, 2 * r * sy);
   }
-  // a fine grain so lawns and lots do not read as flat paper up close
+  // 3. Fine organic turf & concrete micro-grain
   const grain = document.createElement('canvas'); grain.width = grain.height = 256;
   const gx = grain.getContext('2d'); const gi = gx.createImageData(256, 256);
-  for (let i = 0; i < gi.data.length; i += 4) { const v = 118 + Math.random() * 40; gi.data[i] = v; gi.data[i + 1] = v + 6; gi.data[i + 2] = v - 8; gi.data[i + 3] = 22; }
+  for (let i = 0; i < gi.data.length; i += 4) { const v = 114 + Math.random() * 44; gi.data[i] = v; gi.data[i + 1] = v + 6; gi.data[i + 2] = v - 4; gi.data[i + 3] = 24; }
   gx.putImageData(gi, 0, 0);
   x.fillStyle = x.createPattern(grain, 'repeat'); x.fillRect(0, 0, c.width, c.height);
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
-  const mat = new THREE.MeshStandardMaterial({ map: tex, color: 0xffffff, roughness: 1, envMapIntensity: 0.28 });
+  const mat = applyMeadowTerrainShader(
+    new THREE.MeshStandardMaterial({ map: tex, color: 0xffffff, roughness: 0.96, envMapIntensity: 0.24 }),
+    { strength: 0.62, goldenGrass: 0.06, tag: 'cityground' }
+  );
   const day = new THREE.Color(DAY.land), night = new THREE.Color(NIGHT.land);
   const mult = new THREE.Color(night.r / day.r, night.g / day.g, night.b / day.b);
   trackColor(mat.color, '#ffffff', '#' + mult.getHexString());
@@ -1440,13 +2349,16 @@ function pointInPoly(x, y, pts) {
 }
 function mulberry32(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 
-// ---------------------------------------------------------------- street lights (night)
+// ---------------------------------------------------------------- street lights (warm amber optical bokeh)
 function lampSprite() {
   const c = document.createElement('canvas'); c.width = c.height = 64;
   const x = c.getContext('2d');
   const g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
-  g.addColorStop(0, 'rgba(255,236,200,1)'); g.addColorStop(0.18, 'rgba(255,214,150,0.85)');
-  g.addColorStop(0.5, 'rgba(255,190,110,0.22)'); g.addColorStop(1, 'rgba(255,170,90,0)');
+  g.addColorStop(0, 'rgba(255,248,224,1)');
+  g.addColorStop(0.14, 'rgba(255,216,144,0.88)');
+  g.addColorStop(0.36, 'rgba(255,162,64,0.28)');
+  g.addColorStop(0.68, 'rgba(255,138,44,0.06)');
+  g.addColorStop(1, 'rgba(255,130,36,0)');
   x.fillStyle = g; x.fillRect(0, 0, 64, 64);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
@@ -1478,15 +2390,16 @@ function buildLamps() {
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(spots, 3));
   geo.setAttribute('aSize', new THREE.Float32BufferAttribute(sizes, 1));
-  const mat = new THREE.PointsMaterial({ map: lampSprite(), color: 0xffd9a6, size: 10, sizeAttenuation: true, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, fog: true });
+  const mat = new THREE.PointsMaterial({ map: lampSprite(), color: 0xffc46c, size: 5.4, sizeAttenuation: true, transparent: true, opacity: DAY.lamp, depthWrite: false, blending: THREE.AdditiveBlending, fog: true });
   mat.onBeforeCompile = (shader) => {
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nattribute float aSize;')
       .replace('gl_PointSize = size;', 'gl_PointSize = size * aSize;')
-      .replace('#include <logdepthbuf_vertex>', 'gl_PointSize = min(gl_PointSize, 34.0);\n#include <logdepthbuf_vertex>');
+      .replace('#include <logdepthbuf_vertex>', 'gl_PointSize = min(gl_PointSize, 11.5);\n#include <logdepthbuf_vertex>');
   };
-  trackNumber(mat, 'opacity', 0, 1.0);
+  trackNumber(mat, 'opacity', DAY.lamp, NIGHT.lamp);
   const mesh = new THREE.Points(geo, mat);
+  mesh.userData.skipWireframe = true;
   mesh.frustumCulled = false;
   group.add(mesh);
   lamps.mesh = mesh;
@@ -1589,14 +2502,55 @@ function buildLabels() {
   }
 }
 
+// Heroic Low-Altitude Golden-Hour Perspectives: opens on Google Bay View's sweeping dragonscale canopies, landscaped lagoon & craggy Santa Cruz Mountains!
 const VIEWS = {
-  overview: { label: 'Overview', lat: 37.405, lon: -122.078, dist: 5600, bearing: 15, pitch: 55 },
-  downtown: { label: 'Downtown', lat: 37.3905, lon: -122.0815, dist: 950, bearing: 25, pitch: 50 },
-  googleplex: { label: 'Googleplex', lat: 37.4222, lon: -122.0845, dist: 1150, bearing: 335, pitch: 47 },
-  bayview: { label: 'Bay View', lat: 37.4214, lon: -122.0655, dist: 950, bearing: 300, pitch: 44 },
-  shoreline: { label: 'Shoreline', lat: 37.4272, lon: -122.0812, dist: 1050, bearing: 10, pitch: 46 },
-  moffett: { label: 'Moffett Field', lat: 37.4150, lon: -122.0500, dist: 2300, bearing: 330, pitch: 42 },
+  bayview:    { label: 'Bay View',      lat: 37.4230, lon: -122.0672, dist: 465,  bearing: 232, pitch: 10.0 },
+  shoreline:  { label: 'Shoreline',     lat: 37.4278, lon: -122.0830, dist: 640,  bearing: 224, pitch: 9.2 },
+  googleplex: { label: 'Googleplex',    lat: 37.4222, lon: -122.0845, dist: 620,  bearing: 238, pitch: 11.0 },
+  downtown:   { label: 'Downtown',      lat: 37.3905, lon: -122.0815, dist: 450,  bearing: 224, pitch: 13.0 },
+  moffett:    { label: 'Moffett Field', lat: 37.4136, lon: -122.0528, dist: 580,  bearing: 204, pitch: 13.5 },
+  overview:   { label: 'Overview',      lat: 37.4220, lon: -122.0780, dist: 1460, bearing: 234, pitch: 11.5 },
 };
+const TOUR_KEYS = Object.keys(VIEWS);
+let autoTour = false;
+let autoTourTime = 0;
+
+function setAutoTour(on) {
+  autoTour = Boolean(on);
+  if (elTour) elTour.setAttribute('aria-pressed', String(autoTour));
+  if (autoTour) {
+    fly = null;
+  }
+}
+
+const MOOD_PRESETS = [
+  { id: 'golden', label: 'Golden Hour',  clock: '6:52 PM',  night: false, az: 244, el: 10.2, sunCol: '#ffbe78', sunI: 2.65, hemiSky: '#7ea4e0', hemiI: 0.72, exposure: 0.96, shaftColorA: 0xffb85c, shaftColorB: 0xffe4aa, shaftOp: 0.095 },
+  { id: 'dawn',   label: 'Coastal Dawn', clock: '7:14 AM',  night: false, az: 112, el: 18.5, sunCol: '#ffead0', sunI: 3.25, hemiSky: '#a2ccf8', hemiI: 1.18, exposure: 1.08, shaftColorA: 0xffc6a8, shaftColorB: 0xffe8da, shaftOp: 0.085 },
+  { id: 'night',  label: 'Blue Night',   clock: '10:18 PM', night: true,  az: 244, el: 10.2, sunCol: '#a2baf0', sunI: 0.85, hemiSky: '#435b8e', hemiI: 1.75, exposure: 1.14, shaftColorA: 0x6ea4ff, shaftColorB: 0xb6d8ff, shaftOp: 0.05 },
+];
+let currentMoodIdx = 0;
+
+function applyMood(idxOrId, immediate = false) {
+  let idx = typeof idxOrId === 'number'
+    ? ((idxOrId % MOOD_PRESETS.length) + MOOD_PRESETS.length) % MOOD_PRESETS.length
+    : MOOD_PRESETS.findIndex((m) => m.id === idxOrId);
+  if (idx < 0) idx = 0;
+  currentMoodIdx = idx;
+  const m = MOOD_PRESETS[idx];
+  if (elMoodLabel) elMoodLabel.textContent = m.label;
+  updateClock();
+  noaaSunOverride = { az: m.az, el: m.el };
+  updateSunDirDay();
+  volumetricSunShafts.setColor(m.shaftColorA, m.shaftColorB);
+  volumetricSunShafts.setOpacity(m.shaftOp);
+  setPhase(m.night, immediate);
+  applyAll(Math.max(0, phaseNow < 0 ? phaseTarget : phaseNow), rainNow);
+}
+
+function setHudHidden(hidden) {
+  if (hidden) document.documentElement.dataset.hud = 'hidden';
+  else delete document.documentElement.dataset.hud;
+}
 function viewPose(v) {
   const { x, y } = toLocal(v.lon, v.lat);
   const target = new THREE.Vector3(x, 0, -y);
@@ -1607,6 +2561,7 @@ function viewPose(v) {
 let fly = null;
 function flyTo(key) {
   const v = VIEWS[key]; if (!v) return;
+  setAutoTour(false);
   const to = viewPose(v);
   if (reduceMotion) { camera.position.copy(to.position); controls.target.copy(to.target); controls.update(); return; }
   fly = { from: { position: camera.position.clone(), target: controls.target.clone() }, to, t0: performance.now(), dur: 1500 };
@@ -1712,10 +2667,19 @@ function applyAll(t, r = rainNow) {
     skySunDir.normalize();
   }
 
-  // Warm golden-hour directional sun tint + coastal rain overcast attenuation
-  const goldenFactor = THREE.MathUtils.smoothstep(0.45 - skySunDir.y, 0.0, 0.35) * (1 - t);
+  // Mood-calibrated directional sun, airy coastal dawn fill & warm golden-hour tint (Coastal Dawn stays crisp & bright!)
+  const activeMood = MOOD_PRESETS[currentMoodIdx] || MOOD_PRESETS[0];
+  if (t < 0.99 && activeMood && !activeMood.night) {
+    const dayWeight = 1.0 - t;
+    sun.color.lerp(new THREE.Color(activeMood.sunCol), dayWeight * 0.9);
+    sun.intensity = THREE.MathUtils.lerp(activeMood.sunI, NIGHT.sunI, t);
+    hemi.color.lerp(new THREE.Color(activeMood.hemiSky), dayWeight * 0.9);
+    hemi.intensity = THREE.MathUtils.lerp(activeMood.hemiI, NIGHT.hemi, t);
+    renderer.toneMappingExposure = THREE.MathUtils.lerp(activeMood.exposure, NIGHT.exposure, t);
+  }
+  const goldenFactor = THREE.MathUtils.smoothstep(0.32 - skySunDir.y, 0.0, 0.24) * (1 - t) * (activeMood.id === 'dawn' ? 0.22 : 1.0);
   if (goldenFactor > 0.01) {
-    sun.color.lerp(_warmSun, goldenFactor * 0.48);
+    sun.color.lerp(_warmSun, goldenFactor * 0.36);
   }
   if (r > 0.01) {
     sun.color.lerp(_overcastSun, r * (1 - t) * 0.55);
@@ -1729,21 +2693,41 @@ function applyAll(t, r = rainNow) {
   buildingUniforms.uRain.value = r;
 
   if (bloomPass) {
-    // Subtle calibrated HDR bloom at night & in Night-Rain so wet puddles & US-101 traffic ribbons glow crisply
-    const nightBloom = THREE.MathUtils.lerp(NIGHT.bloom, 0.26, r);
-    const dayBloom = DAY.bloom;
+    // Calibrated HDR bloom: subtle warm golden solar sheen by day, rich amber/cyan reflections at night & rain
+    const nightBloom = THREE.MathUtils.lerp(NIGHT.bloom, 0.32, r);
+    const dayBloom = THREE.MathUtils.lerp(DAY.bloom, 0.08, r);
     bloomPass.strength = THREE.MathUtils.lerp(dayBloom, nightBloom, t);
     bloomPass.enabled = bloomPass.strength > 0.02;
   }
 }
-elPhase.addEventListener('click', () => setPhase(phaseTarget < 0.5));
+elPhase.addEventListener('click', () => {
+  const toNight = phaseTarget < 0.5;
+  applyMood(toNight ? 'night' : (currentMoodIdx === 1 ? 'dawn' : 'golden'));
+});
 if (elRain) elRain.addEventListener('click', () => setRain(rainTarget < 0.5));
+if (elTour) elTour.addEventListener('click', () => setAutoTour(!autoTour));
+if (elMood) elMood.addEventListener('click', () => applyMood(currentMoodIdx + 1));
+if (elWire) elWire.addEventListener('click', () => wireSweep.triggerSweep());
+if (elHideUi) elHideUi.addEventListener('click', () => setHudHidden(true));
+if (elRestoreUi) elRestoreUi.addEventListener('click', () => setHudHidden(false));
+
+addEventListener('keydown', (e) => {
+  if (e.repeat) return;
+  if (e.shiftKey && (e.key === 'W' || e.key === 'w')) {
+    e.preventDefault();
+    wireSweep.triggerSweep();
+  } else if (!e.metaKey && !e.ctrlKey && !e.altKey && (e.key === 'h' || e.key === 'H')) {
+    if (!(ride && ride.active)) {
+      setHudHidden(document.documentElement.dataset.hud !== 'hidden');
+    }
+  }
+});
 
 function updateClock() {
-  const f = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Los_Angeles', hour: 'numeric', minute: '2-digit' });
-  elClock.innerHTML = `<b>${f.format(new Date())}</b>&nbsp;in Mountain View`;
+  const m = MOOD_PRESETS[currentMoodIdx] || MOOD_PRESETS[0];
+  elClock.innerHTML = `<b>${m.clock}</b>&nbsp;in Mountain View`;
 }
-updateClock(); setInterval(updateClock, 30000);
+updateClock();
 
 // ---------------------------------------------------------------- post-processing
 let composer = null, gtaoPass = null, bloomPass = null, godRaysPass = null, clarityPass = null;
@@ -1752,7 +2736,7 @@ function setupPost() {
   const rt = new THREE.WebGLRenderTarget(
     Math.max(1, Math.floor(innerWidth * dpr)),
     Math.max(1, Math.floor(innerHeight * dpr)),
-    { samples: LOW ? 0 : 4, type: THREE.HalfFloatType }
+    { samples: LOW ? 2 : 4, type: THREE.HalfFloatType }
   );
   composer = new EffectComposer(renderer, rt);
   composer.setPixelRatio(dpr);
@@ -1766,7 +2750,7 @@ function setupPost() {
     gtaoPass.blendIntensity = 0.70;
     composer.addPass(gtaoPass);
   }
-  bloomPass = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.0, 0.30, 1.10);
+  bloomPass = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.0, 0.28, 1.24);
   bloomPass.enabled = false;
   composer.addPass(bloomPass);
 
@@ -1832,7 +2816,30 @@ function animate() {
     controls.target.lerpVectors(fly.from.target, fly.to.target, e);
     if (k >= 1) fly = null;
   }
-  if (ride && ride.active) ride.update(dt, t); else controls.update();
+  if (ride && ride.active) {
+    ride.update(dt, t);
+  } else {
+    if (autoTour && !fly) {
+      autoTourTime += dt;
+      const segDur = 8.0;
+      const n = TOUR_KEYS.length;
+      const idxA = Math.floor(autoTourTime / segDur) % n;
+      const idxB = (idxA + 1) % n;
+      const localT = (autoTourTime % segDur) / segDur;
+      const glide = localT > 0.58 ? (localT - 0.58) / 0.42 : 0.0;
+      const ease = glide * glide * (3.0 - 2.0 * glide);
+      const pA = viewPose(VIEWS[TOUR_KEYS[idxA]]);
+      const pB = viewPose(VIEWS[TOUR_KEYS[idxB]]);
+      const driftX = Math.sin(t * 0.22) * 85;
+      const driftY = Math.cos(t * 0.18) * 18;
+      camera.position.lerpVectors(pA.position, pB.position, ease);
+      camera.position.x += driftX;
+      camera.position.y += driftY;
+      controls.target.lerpVectors(pA.target, pB.target, ease);
+      for (const el of elChips.children) el.classList.toggle('active', el.dataset.view === TOUR_KEYS[idxA]);
+    }
+    controls.update();
+  }
 
   let stateDirty = false;
   if (phaseNow !== phaseTarget) {
@@ -1880,7 +2887,7 @@ function animate() {
   const sc = sun.shadow.camera;
   if (Math.abs(sc.right - span) > 50) { sc.left = -span; sc.right = span; sc.top = span; sc.bottom = -span; sc.updateProjectionMatrix(); }
 
-  // Update NOAA-coupled Nishita sky dome, Bay coastal clouds/mist, aerial perspective fog & throttled PMREM IBL
+  // Update NOAA-coupled Nishita sky dome, Bay coastal clouds/mist, Santa Cruz Mountains & 3D sun shafts
   const fogCol = skySystem.update({
     camera,
     sunDir: activeRideSunDir,
@@ -1889,9 +2896,12 @@ function animate() {
     rainMix: rainNow,
     elapsed: t,
   });
+  santaCruzMountains.update(activeRideSunDir, Math.max(0, phaseNow), rainNow, fogCol, t);
+  volumetricSunShafts.update(dt, t);
+  volumetricSunShafts.group.visible = rainNow < 0.72;
   scene.fog.color.copy(fogCol);
-  scene.fog.near = THREE.MathUtils.lerp(THREE.MathUtils.lerp(DAY.fogNear, NIGHT.fogNear, Math.max(0, phaseNow)), 1650, rainNow * 0.65);
-  scene.fog.far = THREE.MathUtils.lerp(THREE.MathUtils.lerp(DAY.fogFar, NIGHT.fogFar, Math.max(0, phaseNow)), 11200, rainNow * 0.5);
+  scene.fog.near = THREE.MathUtils.lerp(THREE.MathUtils.lerp(DAY.fogNear, NIGHT.fogNear, Math.max(0, phaseNow)), 1800, rainNow * 0.60);
+  scene.fog.far = THREE.MathUtils.lerp(THREE.MathUtils.lerp(DAY.fogFar, NIGHT.fogFar, Math.max(0, phaseNow)), 13500, rainNow * 0.48);
 
   if (waterMat) {
     waterMat.uniforms.uTime.value = t;
@@ -1910,9 +2920,11 @@ function animate() {
   }
   rainCurtain.update(camera, t, rainNow, Math.max(0, phaseNow), riding);
 
-  // Bike to Work golden-hour screen-space crepuscular god-rays pass
+  // Bike-to-Work screen-space crepuscular god-rays pass (active strictly during eye-level tree-canopy ride; keeps aerial orbit 100% stipple-free!)
   if (godRaysPass) {
-    godRaysPass.enabled = rideMix > 0.01;
+    const goldenSkyFactor = THREE.MathUtils.smoothstep(0.42 - activeRideSunDir.y, 0.0, 0.34) * (1.0 - Math.max(0, phaseNow));
+    const effectiveRayMix = rideMix * 0.44;
+    godRaysPass.enabled = effectiveRayMix > 0.02;
     if (godRaysPass.enabled) {
       camera.getWorldDirection(_camFwd);
       _sunProj.copy(camera.position).addScaledVector(activeRideSunDir, 10000).project(camera);
@@ -1924,23 +2936,32 @@ function animate() {
         THREE.MathUtils.clamp(_sunProj.y * 0.5 + 0.5, -0.2, 1.25)
       );
       u.uSunVisible.value = sunVis;
-      u.uRideMix.value = rideMix;
+      u.uRideMix.value = effectiveRayMix;
       u.uNight.value = Math.max(0, phaseNow);
       u.uRain.value = rainNow;
-      u.uGolden.value = THREE.MathUtils.smoothstep(0.42 - activeRideSunDir.y, 0.0, 0.34);
+      u.uGolden.value = goldenSkyFactor;
       u.uTime.value = t;
     }
   }
+  if (clarityPass && clarityPass.uniforms.uTime) {
+    clarityPass.uniforms.uTime.value = t;
+    clarityPass.uniforms.uWarmth.value = THREE.MathUtils.lerp(0.22, -0.10, Math.max(0, phaseNow));
+  }
 
-  // labels: minor ones fade with distance, all hide when very far
+  // labels: minor ones hide on narrow mobile/Fold-8 screens (zero edge clipping!) and fade cleanly with distance
+  const compactLabels = innerWidth < 560;
   for (const l of labelObjects) {
     const d = camera.position.distanceTo(l.position);
-    const show = riding ? (!l.userData.minor && d < 900 && d > 60) : (l.userData.minor ? d < 2600 : d < 7000);
+    const show = riding
+      ? (!l.userData.minor && d < 900 && d > 60)
+      : (compactLabels ? (!l.userData.minor && d < 2600 && d > 260) : (l.userData.minor ? d < 2400 : d < 6500));
     l.element.style.opacity = show ? '1' : '0';
   }
-  if (lamps.mesh) lamps.mesh.visible = phaseNow > 0.02;
+  if (lamps.mesh) lamps.mesh.visible = true;
 
   if (composer) composer.render(); else renderer.render(scene, camera);
+  wireSweep.update(dt, t);
+  wireSweep.render();
   labelRenderer.render(scene, camera);
 }
 
@@ -1959,18 +2980,19 @@ function onResize() {
   if (clarityPass) clarityPass.uniforms.uResolution.value.set(innerWidth * dpr, innerHeight * dpr);
 }
 addEventListener('resize', onResize);
-elHome.addEventListener('click', () => flyTo('overview'));
+elHome.addEventListener('click', () => flyTo('bayview'));
 
 // ---------------------------------------------------------------- go
 (async () => {
   try {
     await build();
     setupPost();
-    const start = viewPose(VIEWS.overview);
+    const start = viewPose(VIEWS.bayview);
     camera.position.copy(start.position);
     controls.target.copy(start.target);
     controls.update();
-    setPhase(isNightNow(), true);
+    // Default boot into breathtaking California Golden Hour framing Bay View's dragonscale canopies, lagoons & Santa Cruz Mountains!
+    applyMood('golden', true);
     phaseNow = phaseTarget;
     skySystem.update({
       camera,
@@ -1984,13 +3006,14 @@ elHome.addEventListener('click', () => flyTo('overview'));
     animate();
     await nextFrame();
     if (elLoading) elLoading.classList.add('hidden');
-    finishLoaderWhenAssetsReady();
-    // a short opening move into the city
+    loader.done();
+    // Gentle heroic low-altitude arrival glide toward Bay View's dragonscale canopies & golden Santa Cruz Mountains
     if (!reduceMotion) {
-      const from = viewPose({ ...VIEWS.overview, dist: 7600, pitch: 62 });
+      const from = viewPose({ ...VIEWS.bayview, dist: 820, pitch: 14.5 });
       camera.position.copy(from.position);
-      fly = { from: { position: from.position, target: start.target.clone() }, to: start, t0: performance.now(), dur: 2600 };
+      fly = { from: { position: from.position, target: start.target.clone() }, to: start, t0: performance.now(), dur: 1900 };
     }
+    for (const el of elChips.children) el.classList.toggle('active', el.dataset.view === 'bayview');
   } catch (err) {
     console.error(err);
     const errText = 'Could not load the map. ' + (err && err.message ? err.message : '');
@@ -2005,6 +3028,11 @@ window.__mv3d = {
   controls,
   setPhase,
   setRain,
+  applyMood,
+  setAutoTour,
+  triggerWire: () => wireSweep.triggerSweep(),
+  setWireProgress: (p) => wireSweep.setProgress(p),
+  setHudHidden,
   setSunAngle(azDeg, elDeg) {
     noaaSunOverride = azDeg == null ? null : { az: azDeg, el: elDeg };
     updateSunDirDay();

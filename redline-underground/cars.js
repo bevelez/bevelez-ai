@@ -124,10 +124,10 @@ export const RACER_SPECS = [
     id: 'player',
     modelKey: 'tiara',
     name: 'YOU // TIARA GT \'83',
-    paintColor: 0x0e4d8a,     // Deep Midnight-Sapphire Cobalt Pearlescent Clearcoat
-    metalness: 0.90,
-    roughness: 0.10,
-    iridescence: 0.62,
+    paintColor: 0x061f3d,     // Deep Midnight Bayside Metallic Sapphire (mirrors neon kanban streaks!)
+    metalness: 0.94,
+    roughness: 0.08,
+    iridescence: 0.48,
     iridescenceIOR: 1.38,
     iridescenceRange: [190, 420],
     accentColor: 0x32b8ff,
@@ -435,8 +435,9 @@ function createFlameOuterMaterial() {
         // vUv.y = 0 at exhaust tip, 1 at trailing plasma cone point
         float along = clamp(vUv.y, 0.0, 1.0);
         float pulse = 0.84 + 0.16 * sin(uTime * 54.0 - along * 16.0) * cos(uTime * 33.0 + along * 10.0);
-        float lenFade = smoothstep(0.0, 0.11, along) * pow(max(1.0 - along, 0.0001), 1.65);
-        float fres = pow(max(abs(dot(normalize(vNormal), normalize(vView))), 0.0001), 0.72);
+        // Smooth organic taper to exact 0.0 well before both UV edges (ZERO hard rectangular quad border!)
+        float lenFade = smoothstep(0.0, 0.18, along) * smoothstep(1.0, 0.56, along) * pow(max(1.0 - along, 0.0001), 1.65);
+        float fres = pow(max(abs(dot(normalize(vNormal), normalize(vView))), 0.0001), 1.45);
 
         // Sleek Meridian-Drive electric-cyan -> cobalt-sapphire -> deep electric-blue/violet N2O sheath!
         vec3 n2oSheath = mix(
@@ -449,8 +450,8 @@ function createFlameOuterMaterial() {
         vec3 col = mix(n2oSheath, popSheath, mixPop * 0.72);
 
         float total = clamp(uIntensity + uBackfire * 1.05, 0.0, 1.15);
-        float alpha = lenFade * fres * pulse * total * 0.92;
-        if (alpha < 0.008) discard;
+        float alpha = lenFade * fres * pulse * total * 0.86;
+        if (alpha < 0.006) discard;
         gl_FragColor = vec4(col, alpha);
       }
     `
@@ -470,9 +471,14 @@ function createFlameCoreMaterial() {
     },
     vertexShader: /* glsl */ `
       varying vec2 vUv;
+      varying vec3 vNormal;
+      varying vec3 vView;
       void main() {
         vUv = uv;
-        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        vec4 mv = modelViewMatrix * vec4(position, 1.0);
+        vNormal = normalize(normalMatrix * normal);
+        vView = normalize(-mv.xyz);
+        gl_Position = projectionMatrix * mv;
       }
     `,
     fragmentShader: /* glsl */ `
@@ -481,11 +487,14 @@ function createFlameCoreMaterial() {
       uniform float uIntensity;
       uniform float uBackfire;
       varying vec2 vUv;
+      varying vec3 vNormal;
+      varying vec3 vView;
 
       void main() {
         float along = clamp(vUv.y, 0.0, 1.0);
         float diamonds = 0.76 + 0.24 * sin(along * 28.0 - uTime * 68.0);
-        float lenFade = smoothstep(0.0, 0.08, along) * pow(max(1.0 - along, 0.0001), 2.05);
+        float lenFade = smoothstep(0.0, 0.14, along) * smoothstep(1.0, 0.52, along) * pow(max(1.0 - along, 0.0001), 1.95);
+        float fres = pow(max(abs(dot(normalize(vNormal), normalize(vView))), 0.0001), 1.25);
 
         vec3 n2oCore = mix(vec3(1.32, 1.44, 1.56), vec3(0.36, 0.82, 1.48), smoothstep(0.08, 0.74, along)) * diamonds;
         vec3 popCore = mix(vec3(1.46, 1.24, 0.68), vec3(1.36, 0.44, 0.14), smoothstep(0.10, 0.75, along)) * diamonds;
@@ -493,28 +502,76 @@ function createFlameCoreMaterial() {
         vec3 col = mix(n2oCore, popCore, mixPop * 0.72);
 
         float total = clamp(uIntensity + uBackfire * 1.1, 0.0, 1.15);
-        float alpha = lenFade * total * 0.94;
-        if (alpha < 0.008) discard;
+        float alpha = lenFade * fres * total * 0.90;
+        if (alpha < 0.006) discard;
         gl_FragColor = vec4(col, alpha);
       }
     `
   });
 }
 
+// Procedural metallic flake + fine raindrop bead clearcoat normal map for wet JDM paint
+let _rainFlakeNormTex = null;
+function getRainFlakeNormalTexture() {
+  if (_rainFlakeNormTex) return _rainFlakeNormTex;
+  const sz = 128;
+  const data = new Uint8Array(sz * sz * 4);
+  for (let y = 0; y < sz; y++) {
+    for (let x = 0; x < sz; x++) {
+      // Fine metallic flake micro-sparkle
+      const h1 = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453;
+      const h2 = Math.sin(x * 39.346 + y * 11.135) * 24634.6345;
+      let nx = ((h1 - Math.floor(h1)) - 0.5) * 0.24;
+      let ny = ((h2 - Math.floor(h2)) - 0.5) * 0.24;
+      // Add subtle beaded rain droplets on a 16px jittered grid
+      const cx = Math.floor(x / 16);
+      const cy = Math.floor(y / 16);
+      const rDrop = Math.sin(cx * 91.7 + cy * 37.3) * 43758.5453;
+      const fracR = rDrop - Math.floor(rDrop);
+      if (fracR > 0.48) {
+        const dx = ((x % 16) - (5.0 + (fracR * 6.0))) / 4.2;
+        const dy = ((y % 16) - (5.0 + ((fracR * 13.7) % 1) * 6.0)) / 4.2;
+        const d2 = dx * dx + dy * dy;
+        if (d2 < 1.0) {
+          const dome = Math.sqrt(Math.max(0.0, 1.0 - d2));
+          nx += dx * dome * 0.85;
+          ny += dy * dome * 0.85;
+        }
+      }
+      const len = Math.hypot(nx, ny, 1.0);
+      const o = (y * sz + x) * 4;
+      data[o + 0] = Math.min(255, Math.max(0, Math.round(((nx / len) * 0.5 + 0.5) * 255)));
+      data[o + 1] = Math.min(255, Math.max(0, Math.round(((ny / len) * 0.5 + 0.5) * 255)));
+      data[o + 2] = Math.min(255, Math.max(0, Math.round(((1.0 / len) * 0.5 + 0.5) * 255)));
+      data[o + 3] = 255;
+    }
+  }
+  const tex = new THREE.DataTexture(data, sz, sz, THREE.RGBAFormat);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(9, 9);
+  tex.needsUpdate = true;
+  _rainFlakeNormTex = tex;
+  return tex;
+}
+
 // Build complete PBR material set for a cloned Blender 4.5 `jdm_tuner_coupe.glb`
 function createCoupeMaterialSet(spec, giRuntime, carGIFrame, isTraffic = false) {
   const carbonTex = getCarbonTexture();
+  const rainFlakeNorm = getRainFlakeNormalTexture();
 
   const paintMat = new THREE.MeshPhysicalMaterial({
     color: spec.paintColor,
-    metalness: spec.metalness ?? (isTraffic ? 0.76 : 0.88),
-    roughness: spec.roughness ?? (isTraffic ? 0.20 : 0.12),
-    clearcoat: isTraffic ? 0.92 : 1.0,
-    clearcoatRoughness: isTraffic ? 0.07 : 0.025,
+    metalness: spec.metalness ?? (isTraffic ? 0.78 : 0.94),
+    roughness: spec.roughness ?? (isTraffic ? 0.18 : 0.08),
+    clearcoat: 1.0,
+    clearcoatRoughness: isTraffic ? 0.05 : 0.016,
+    clearcoatNormalMap: isTraffic ? null : rainFlakeNorm,
+    clearcoatNormalScale: new THREE.Vector2(0.11, 0.11),
     iridescence: spec.iridescence ?? 0.0,
-    iridescenceIOR: spec.iridescenceIOR ?? 1.35,
+    iridescenceIOR: spec.iridescenceIOR ?? 1.38,
     iridescenceThicknessRange: spec.iridescenceRange ?? [180, 380],
-    envMapIntensity: isTraffic ? 1.55 : 2.35
+    envMapIntensity: isTraffic ? 1.85 : 3.65
   });
   attachRedlineSHProbes(paintMat, giRuntime, carGIFrame, isTraffic ? 0.80 : 1.0);
 
@@ -1022,7 +1079,15 @@ function mountSketchfabCarGLB(gltf, modelKey, spec, root, chassis, mats, giRunti
   const frontPivots = [];
   const spinWheels = [];
   const rotorGlowMat = new THREE.MeshBasicMaterial({
-    color: new THREE.Color(1.65, 0.46, 0.08),
+    color: new THREE.Color(2.15, 0.42, 0.05),
+    transparent: true,
+    opacity: 0.0,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    side: THREE.DoubleSide
+  });
+  const rotorHotCoreMat = new THREE.MeshBasicMaterial({
+    color: new THREE.Color(2.65, 1.25, 0.24),
     transparent: true,
     opacity: 0.0,
     blending: THREE.AdditiveBlending,
@@ -1072,14 +1137,20 @@ function mountSketchfabCarGLB(gltf, modelKey, spec, root, chassis, mats, giRunti
       if (calNode) steerPivot.attach(calNode);
     }
 
-    // Subtle recessed glowing brake-rotor thermal ring inside wheel hub (flares orange-white on hard braking/drifts!)
-    const rOuter = (radius || cfg.wheelRadius) * 0.58;
-    const rInner = (radius || cfg.wheelRadius) * 0.28;
-    const rotorRing = new THREE.Mesh(new THREE.RingGeometry(rInner, rOuter, 20), rotorGlowMat);
+    // Dual-layer incandescent glowing ventilated brake rotor discs inside wheel hub (flares cherry-red -> orange-white!)
+    const rOuter = (radius || cfg.wheelRadius) * 0.64;
+    const rInner = (radius || cfg.wheelRadius) * 0.26;
+    const rotorRing = new THREE.Mesh(new THREE.RingGeometry(rInner, rOuter, 24), rotorGlowMat);
     rotorRing.rotation.y = Math.PI * 0.5;
-    rotorRing.position.x = wheelCenter.x >= 0 ? -0.025 : 0.025;
+    rotorRing.position.x = wheelCenter.x >= 0 ? -0.012 : 0.012;
     rotorRing.renderOrder = 2;
     steerPivot.add(rotorRing);
+
+    const rotorCore = new THREE.Mesh(new THREE.RingGeometry(rInner * 1.15, rOuter * 0.86, 24), rotorHotCoreMat);
+    rotorCore.rotation.y = Math.PI * 0.5;
+    rotorCore.position.x = wheelCenter.x >= 0 ? 0.015 : -0.015;
+    rotorCore.renderOrder = 3;
+    steerPivot.add(rotorCore);
 
     if (info.front) frontPivots.push(steerPivot);
     spinWheels.push(spinHub);
@@ -1102,7 +1173,8 @@ function mountSketchfabCarGLB(gltf, modelKey, spec, root, chassis, mats, giRunti
     spinWheels,
     wheelRadius,
     brakeMats,
-    rotorGlowMat
+    rotorGlowMat,
+    rotorHotCoreMat
   };
 }
 
@@ -1137,6 +1209,7 @@ export function createWidebodyTunerCar(spec = RACER_SPECS[0], giRuntime = null, 
   let spinWheels = [];
   let brakeMats = [];
   let rotorGlowMat = null;
+  let rotorHotCoreMat = null;
   let wheelRadius = cfg.wheelRadius;
   let glbMounted = false;
 
@@ -1155,6 +1228,7 @@ export function createWidebodyTunerCar(spec = RACER_SPECS[0], giRuntime = null, 
         wheelRadius = mounted.wheelRadius;
         brakeMats = mounted.brakeMats;
         rotorGlowMat = mounted.rotorGlowMat;
+        rotorHotCoreMat = mounted.rotorHotCoreMat;
       } else {
         const mounted = mountSculptedCoupeGLB(gltf, root, chassis, mats);
         frontPivots = mounted.frontPivots;
@@ -1180,6 +1254,7 @@ export function createWidebodyTunerCar(spec = RACER_SPECS[0], giRuntime = null, 
     outerFlame.position.set(exhaustXs[i], cfg.exhaustY, cfg.exhaustZ);
     outerFlame.visible = false;
     outerFlame.renderOrder = 3;
+    outerFlame.userData.skipWireframe = true;
     chassis.add(outerFlame);
     flameOuterCones.push(outerFlame);
 
@@ -1191,24 +1266,27 @@ export function createWidebodyTunerCar(spec = RACER_SPECS[0], giRuntime = null, 
     coreFlame.position.set(exhaustXs[i], cfg.exhaustY, cfg.exhaustZ + 0.02);
     coreFlame.visible = false;
     coreFlame.renderOrder = 4;
+    coreFlame.userData.skipWireframe = true;
     chassis.add(coreFlame);
     flameCoreCones.push(coreFlame);
 
-    // Crisp exhaust-tip plasma flare
-    const flare = createSoftFlareSprite(96, 206, 255, 0.86);
-    flare.position.set(exhaustXs[i], cfg.exhaustY + 0.01, cfg.exhaustZ + 0.08);
-    flare.scale.set(0.54, 0.46, 1);
+    // Subtle exhaust-tip plasma flare (strictly tight to muffler tip, zero cartoonish oval blob!)
+    const flare = createSoftFlareSprite(96, 206, 255, 0.55);
+    flare.position.set(exhaustXs[i], cfg.exhaustY + 0.01, cfg.exhaustZ + 0.04);
+    flare.scale.set(0.28, 0.24, 1);
     flare.visible = false;
+    flare.userData.skipWireframe = true;
     chassis.add(flare);
     exhaustFlares.push(flare);
   }
 
   // Tight grounded ruby-crimson taillight wet-road reflection bounce directly behind rear bumper
-  const tailRoadBounceMat = createRoadBounceDecal(240, 18, 24, 0.48, 0.17, spec.isPlayer ? 0.64 : 0.52);
-  const tailRoadBounce = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 2.6), tailRoadBounceMat);
+  const tailRoadBounceMat = createRoadBounceDecal(240, 18, 24, 0.34, 0.11, spec.isPlayer ? 0.38 : 0.32);
+  const tailRoadBounce = new THREE.Mesh(new THREE.PlaneGeometry(2.1, 2.0), tailRoadBounceMat);
   tailRoadBounce.rotation.x = -Math.PI * 0.5;
-  tailRoadBounce.position.set(0, 0.028, cfg.rearBumperZ + 0.48);
+  tailRoadBounce.position.set(0, 0.028, cfg.rearBumperZ + 0.38);
   tailRoadBounce.renderOrder = 2;
+  tailRoadBounce.userData.skipWireframe = true;
   root.add(tailRoadBounce);
 
   // Hero-exclusive Volumetric White Xenon Headlight Beams, Headlight Road Fan, N2O Road Bounce & Automotive Rim Lights!
@@ -1228,6 +1306,7 @@ export function createWidebodyTunerCar(spec = RACER_SPECS[0], giRuntime = null, 
       beam.rotation.x = -0.026;           // skim gracefully right above the wet obsidian road all the way out!
       beam.rotation.y = hx < 0 ? 0.065 : -0.065;
       beam.renderOrder = 3;
+      beam.userData.skipWireframe = true;
       chassis.add(beam);
     });
 
@@ -1237,14 +1316,16 @@ export function createWidebodyTunerCar(spec = RACER_SPECS[0], giRuntime = null, 
     headRoadBounce.rotation.x = -Math.PI * 0.5;
     headRoadBounce.position.set(0, 0.026, -10.2);
     headRoadBounce.renderOrder = 2;
+    headRoadBounce.userData.skipWireframe = true;
     root.add(headRoadBounce);
 
     // Focused electric-cyan/blue N2O exhaust wet-road bounce pool directly behind rear diffuser
-    boostRoadBounceMat = createRoadBounceDecal(56, 186, 255, 0.62, 0.24, 0.0);
-    const boostRoadBounce = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 4.6), boostRoadBounceMat);
+    boostRoadBounceMat = createRoadBounceDecal(56, 186, 255, 0.54, 0.20, 0.0);
+    const boostRoadBounce = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 4.2), boostRoadBounceMat);
     boostRoadBounce.rotation.x = -Math.PI * 0.5;
-    boostRoadBounce.position.set(0, 0.030, cfg.rearBumperZ + 1.55);
+    boostRoadBounce.position.set(0, 0.030, cfg.rearBumperZ + 1.45);
     boostRoadBounce.renderOrder = 2;
+    boostRoadBounce.userData.skipWireframe = true;
     root.add(boostRoadBounce);
 
     // Hero automotive cinema lights: cool top-rim key, rich crimson taillight glow, live N2O boost light
@@ -1261,22 +1342,11 @@ export function createWidebodyTunerCar(spec = RACER_SPECS[0], giRuntime = null, 
     root.add(boostRoadLight);
   }
 
-  // Subtle Understated Neon Underglow Rocker Strips tucked cleanly beneath the sculpted floor pan
-  const underglowMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(0, 0, 0) });
-  const ugLeft = new THREE.Mesh(new THREE.BoxGeometry(0.030, 0.016, 1.58), underglowMat);
-  ugLeft.position.set(-0.62, 0.148, 0.0);
-  const ugRight = new THREE.Mesh(new THREE.BoxGeometry(0.030, 0.016, 1.58), underglowMat);
-  ugRight.position.set(0.62, 0.148, 0.0);
-  const ugFront = new THREE.Mesh(new THREE.BoxGeometry(1.04, 0.016, 0.030), underglowMat);
-  ugFront.position.set(0, 0.148, -1.56);
-  const ugRear = new THREE.Mesh(new THREE.BoxGeometry(1.04, 0.016, 0.030), underglowMat);
-  ugRear.position.set(0, 0.148, 1.56);
-  chassis.add(ugLeft, ugRight, ugFront, ugRear);
-
+  // Diffuse Underglow Tarmac Bounce ONLY (NO exposed rigid ruler bars peeking under rocker panels!)
   let underglowLight = null;
   if (spec.isPlayer) {
-    underglowLight = new THREE.PointLight(0x28b8ff, 0.72, 7.5, 1.9);
-    underglowLight.position.set(0, 0.34, 0.1);
+    underglowLight = new THREE.PointLight(0x28b8ff, 0.65, 7.2, 1.9);
+    underglowLight.position.set(0, 0.30, 0.1);
     root.add(underglowLight);
   }
 
@@ -1289,11 +1359,9 @@ export function createWidebodyTunerCar(spec = RACER_SPECS[0], giRuntime = null, 
     const preset = UNDERGLOW_PRESETS[currentGlowIdx];
     activeGlowColor.copy(preset.color);
     activeGlowIntensity = spec.isPlayer ? preset.intensity : preset.intensity * 0.58;
-    underglowMat.color.copy(preset.color).multiplyScalar(preset.intensity > 0 ? 0.76 : 0.0);
-    ugLeft.visible = ugRight.visible = ugFront.visible = ugRear.visible = preset.intensity > 0;
     if (underglowLight) {
       underglowLight.color.set(preset.hex);
-      underglowLight.intensity = preset.intensity > 0 ? 0.74 : 0.0;
+      underglowLight.intensity = preset.intensity > 0 ? 0.65 : 0.0;
     }
     return preset;
   }
@@ -1323,32 +1391,36 @@ export function createWidebodyTunerCar(spec = RACER_SPECS[0], giRuntime = null, 
     const heave = THREE.MathUtils.clamp(state.heave || 0, -0.045, 0.025);
     chassis.rotation.z = rollRad;
     chassis.rotation.x = pitchRad;
-    chassis.position.y = heave;
+    // Planted coilover stance (-3.6cm drop) seats widebody rocker sills cleanly over grounded contact AO!
+    chassis.position.y = heave - 0.036;
 
     // Braking intensifies Sketchfab ruby-crimson taillights + wet-road crimson bounce + warm orange-white brake rotor glow
     const brk = typeof state.brake === 'number' ? THREE.MathUtils.clamp(state.brake, 0, 1) : (state.brake ? 1.0 : 0.0);
     const brakeHeat = THREE.MathUtils.clamp(state.brakeHeat ?? brk * Math.min(1, Math.abs(speed) / 34), 0, 1);
     lastBraking = brk;
 
-    mats._tailMat.color.setRGB(1.42 + brk * 0.65, 0.07 + brk * 0.05, 0.11 + brk * 0.04);
-    mats._rotorMat.emissive.setRGB(brakeHeat * 1.15, brakeHeat * 0.30, brakeHeat * 0.04);
+    mats._tailMat.color.setRGB(1.48 + brk * 0.72, 0.06 + brk * 0.05, 0.10 + brk * 0.04);
+    mats._rotorMat.emissive.setRGB(brakeHeat * 1.85, brakeHeat * 0.42, brakeHeat * 0.05);
     for (let i = 0; i < brakeMats.length; i++) {
       const bm = brakeMats[i];
       _emTmp.copy(bm.base).lerp(bm.boost, brk);
       bm.mat.emissive.copy(_emTmp);
     }
     if (rotorGlowMat) {
-      rotorGlowMat.opacity = brakeHeat * 0.72;
+      rotorGlowMat.opacity = Math.min(0.95, brakeHeat * 0.92);
+    }
+    if (rotorHotCoreMat) {
+      rotorHotCoreMat.opacity = Math.min(0.92, Math.max(0, brakeHeat - 0.18) * 1.05);
     }
 
-    tailRoadBounceMat.opacity = ((spec.isPlayer ? 0.62 : 0.48) + brk * 0.34) * (1.0 - (state.nitro || 0) * 0.35);
-    if (tailGlowLight) tailGlowLight.intensity = 1.85 + brk * 1.45;
+    tailRoadBounceMat.opacity = ((spec.isPlayer ? 0.36 : 0.28) + brk * 0.24) * (1.0 - (state.nitro || 0) * 0.35);
+    if (tailGlowLight) tailGlowLight.intensity = 1.65 + brk * 1.35;
     if (headBeamMat) headBeamMat.uniforms.uTime.value = time;
 
     // Dual-layer electric-blue/violet N2O Mach-diamond plasma plumes & upshift backfire pops
     const nitro = state.nitro || 0;
     const backfire = state.backfire || 0;
-    const activeFlame = nitro > 0.03 || backfire > 0.03;
+    const activeFlame = nitro > 0.08 || backfire > 0.12;
     const totalPower = Math.min(1.0, nitro + backfire * 0.85);
     flameOuterMat.uniforms.uTime.value = time;
     flameOuterMat.uniforms.uIntensity.value = nitro;
@@ -1363,15 +1435,15 @@ export function createWidebodyTunerCar(spec = RACER_SPECS[0], giRuntime = null, 
       const flare = exhaustFlares[i];
       outer.visible = activeFlame;
       core.visible = activeFlame;
-      flare.visible = activeFlame;
+      flare.visible = activeFlame && totalPower > 0.22;
       if (activeFlame) {
-        const flutter = Math.sin(time * 52 + i * 2.1) * 0.09;
-        const lenOuter = 0.54 + nitro * 0.92 + backfire * 0.52 + flutter;
-        const radOuter = 0.78 + nitro * 0.32 + backfire * 0.24;
+        const flutter = Math.sin(time * 52 + i * 2.1) * 0.08;
+        const lenOuter = 0.44 + nitro * 0.84 + backfire * 0.44 + flutter;
+        const radOuter = 0.72 + nitro * 0.26 + backfire * 0.20;
         outer.scale.set(radOuter, radOuter, lenOuter);
-        core.scale.set(radOuter * 0.92, radOuter * 0.92, lenOuter * 0.90);
-        const fScale = 0.36 + totalPower * 0.34 + flutter * 0.25;
-        flare.scale.set(fScale * 1.15, fScale * 0.92, 1);
+        core.scale.set(radOuter * 0.88, radOuter * 0.88, lenOuter * 0.86);
+        const fScale = 0.20 + totalPower * 0.20 + flutter * 0.12;
+        flare.scale.set(fScale * 1.05, fScale * 0.88, 1);
       }
     }
     if (boostRoadBounceMat) boostRoadBounceMat.opacity = nitro * 0.78 + backfire * 0.28;
@@ -1510,8 +1582,8 @@ export function createCarEffects(scene) {
         vLife = aLife;
         vColor = aColor;
         vec4 mv = modelViewMatrix * vec4(position, 1.0);
-        vCamFade = smoothstep(2.2, 6.2, -mv.z);
-        gl_PointSize = clamp(aSize * uPixelRatio * (255.0 / max(-mv.z, 2.4)), 1.0, 96.0);
+        vCamFade = smoothstep(2.0, 5.4, -mv.z);
+        gl_PointSize = clamp(aSize * uPixelRatio * (340.0 / max(-mv.z, 2.2)), 4.0, 148.0);
         gl_Position = projectionMatrix * mv;
       }
     `,
@@ -1536,17 +1608,21 @@ export function createCarEffects(scene) {
       void main() {
         if (vLife <= 0.01 || vCamFade <= 0.01) discard;
         vec2 d = gl_PointCoord - 0.5;
-        float r2 = dot(d, d);
+        // Soft horizontally widened backlit water-mist wisp (blends seamlessly into continuous spray plumes, ZERO polka dots!)
+        vec2 sd = vec2(d.x * 1.15, d.y * 1.35);
+        float r2 = dot(sd, sd);
         if (r2 > 0.25) discard;
-        float wisp = 0.55 + 0.45 * n2(gl_PointCoord * 5.5 + vec2(vLife * 2.7, vLife * 1.9));
-        float soft = exp(-r2 * 13.5) * wisp;
-        float a = soft * vLife * vCamFade * 0.17;
+        float wisp = 0.48 + 0.52 * n2(gl_PointCoord * 4.5 + vec2(vLife * 3.1, vLife * 2.2));
+        float radBase = max(1.0 - r2 * 4.0, 0.0);
+        float soft = (radBase > 1e-4 ? pow(radBase, 1.85) : 0.0) * wisp;
+        float a = soft * vLife * vCamFade * 0.26;
         gl_FragColor = vec4(vColor, a);
       }
     `
   });
   const smokePoints = new THREE.Points(smokeGeo, smokeMat);
   smokePoints.frustumCulled = false;
+  smokePoints.userData.skipWireframe = true;
   scene.add(smokePoints);
 
   // 2. Crisp Metallic Sparks (Guardrail Grind & Upshift Backfire Trails)
@@ -1577,6 +1653,7 @@ export function createCarEffects(scene) {
   });
   const sparkLines = new THREE.LineSegments(sparkGeo, sparkMat);
   sparkLines.frustumCulled = false;
+  sparkLines.userData.skipWireframe = true;
   scene.add(sparkLines);
 
   function spawnSmoke(worldPos, vel, size = 1.6, tintColor = null) {
@@ -1644,7 +1721,7 @@ export function createCarEffects(scene) {
       sp.pos.addScaledVector(sp.vel, dt);
 
       const f = Math.max(0, sp.life / sp.maxLife);
-      const stretch = 0.045;
+      const stretch = 0.011;
       sparkPos[base + 0] = sp.pos.x;
       sparkPos[base + 1] = sp.pos.y;
       sparkPos[base + 2] = sp.pos.z;

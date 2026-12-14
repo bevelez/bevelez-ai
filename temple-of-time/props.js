@@ -124,7 +124,7 @@ function extractWickCentroids(geometry) {
   return out;
 }
 
-// Soft procedural HDR candle flame glow sprite texture (additive warm teardrop + golden halo)
+// Refined tapered organic candle flame sprite texture (blue-violet oxygen base, slender incandescent tongue, soft amber halo)
 function createCandleFlameTexture() {
   const size = 128;
   const canvas = document.createElement('canvas');
@@ -133,26 +133,45 @@ function createCandleFlameTexture() {
   const ctx = canvas.getContext('2d');
   ctx.clearRect(0, 0, size, size);
 
-  // Outer warm amber aura
-  const halo = ctx.createRadialGradient(64, 72, 2, 64, 68, 56);
-  halo.addColorStop(0.0, 'rgba(255, 245, 200, 0.95)');
-  halo.addColorStop(0.22, 'rgba(255, 190, 86, 0.72)');
-  halo.addColorStop(0.55, 'rgba(255, 122, 32, 0.22)');
-  halo.addColorStop(1.0, 'rgba(255, 80, 10, 0.0)');
+  // Subtle soft outer warm-amber atmospheric halo (restrained so flames never look like fat blobs)
+  const halo = ctx.createRadialGradient(64, 78, 2, 64, 72, 46);
+  halo.addColorStop(0.0, 'rgba(255, 212, 128, 0.52)');
+  halo.addColorStop(0.32, 'rgba(255, 148, 52, 0.24)');
+  halo.addColorStop(0.72, 'rgba(220, 86, 18, 0.06)');
+  halo.addColorStop(1.0, 'rgba(180, 50, 5, 0.0)');
   ctx.fillStyle = halo;
   ctx.fillRect(0, 0, size, size);
 
-  // Crisp luminous teardrop core
+  // Slender sculpted teardrop outer orange-gold tongue tapering sharply to a fine wisp tip
   ctx.save();
-  ctx.translate(64, 72);
-  ctx.scale(0.52, 1.0);
-  const core = ctx.createRadialGradient(0, 2, 1, 0, -6, 30);
-  core.addColorStop(0.0, 'rgba(255, 255, 245, 1.0)');
-  core.addColorStop(0.45, 'rgba(255, 224, 130, 0.88)');
-  core.addColorStop(1.0, 'rgba(255, 140, 40, 0.0)');
-  ctx.fillStyle = core;
   ctx.beginPath();
-  ctx.arc(0, -4, 30, 0, Math.PI * 2);
+  ctx.moveTo(64, 20);
+  ctx.bezierCurveTo(73, 46, 80, 74, 75, 92);
+  ctx.quadraticCurveTo(64, 102, 53, 92);
+  ctx.bezierCurveTo(48, 74, 55, 46, 64, 20);
+  ctx.closePath();
+  const outerG = ctx.createLinearGradient(64, 20, 64, 98);
+  outerG.addColorStop(0.0, 'rgba(255, 132, 24, 0.0)');
+  outerG.addColorStop(0.18, 'rgba(255, 162, 42, 0.78)');
+  outerG.addColorStop(0.58, 'rgba(255, 220, 118, 0.95)');
+  outerG.addColorStop(0.86, 'rgba(255, 198, 92, 0.72)');
+  outerG.addColorStop(1.0, 'rgba(110, 140, 255, 0.16)');
+  ctx.fillStyle = outerG;
+  ctx.fill();
+
+  // Razor-slender incandescent cream-white inner flame core
+  ctx.beginPath();
+  ctx.moveTo(64, 38);
+  ctx.bezierCurveTo(70, 58, 72, 78, 69, 90);
+  ctx.quadraticCurveTo(64, 95, 59, 90);
+  ctx.bezierCurveTo(56, 78, 58, 58, 64, 38);
+  ctx.closePath();
+  const coreG = ctx.createLinearGradient(64, 38, 64, 93);
+  coreG.addColorStop(0.0, 'rgba(255, 245, 200, 0.15)');
+  coreG.addColorStop(0.32, 'rgba(255, 252, 232, 0.98)');
+  coreG.addColorStop(0.82, 'rgba(255, 236, 175, 0.90)');
+  coreG.addColorStop(1.0, 'rgba(95, 140, 255, 0.35)');
+  ctx.fillStyle = coreG;
   ctx.fill();
   ctx.restore();
 
@@ -162,37 +181,218 @@ function createCandleFlameTexture() {
   return tex;
 }
 
-// Build a crisp 3D beveled solid-gold Triforce crest (3 equilateral triangles!)
-function buildBeveledTriforce(totalWidth, depth, mat, bevel = 0.006) {
+// Build a high-relief carved 3D faceted solid-gold Triforce crest (3 beveled pyramidal-ridge triangles!)
+function buildBeveledTriforce(totalWidth, depth, mat, bevel = 0.008) {
   const grp = new THREE.Group();
-  const s = totalWidth * 0.485; // Slight 3% hairline groove between the 3 triangles so every piece gleams!
+  const s = totalWidth * 0.478; // Crisp carved groove separating the 3 sacred triangles
   const h = s * Math.sqrt(3) * 0.5;
   const fullH = totalWidth * Math.sqrt(3) * 0.5;
 
-  const makeTri = (cx, cy) => {
+  const makeFacetedTri = (cx, cy) => {
+    const triGrp = new THREE.Group();
+    // Base stepped beveled gold plinth
     const sh = new THREE.Shape();
     sh.moveTo(cx, cy + h * 0.5);
     sh.lineTo(cx - s * 0.5, cy - h * 0.5);
     sh.lineTo(cx + s * 0.5, cy - h * 0.5);
     sh.closePath();
-    const geo = new THREE.ExtrudeGeometry(sh, {
-      depth,
+    const baseGeo = new THREE.ExtrudeGeometry(sh, {
+      depth: depth * 0.55,
       bevelEnabled: true,
       bevelThickness: bevel,
-      bevelSize: bevel * 0.85,
+      bevelSize: bevel * 0.78,
       bevelSegments: 2,
     });
-    geo.translate(0, 0, -depth * 0.5);
-    const m = new THREE.Mesh(geo, mat);
-    m.castShadow = true;
-    m.receiveShadow = true;
-    return m;
+    baseGeo.translate(0, 0, -depth * 0.275);
+    const baseMesh = new THREE.Mesh(baseGeo, mat);
+    baseMesh.castShadow = true;
+    baseMesh.receiveShadow = true;
+    triGrp.add(baseMesh);
+
+    // Sculpted 3-facet raised pyramidal gold relief cap catching sharp directional specular splits!
+    const zBase = depth * 0.275 + bevel * 0.85;
+    const zApex = zBase + depth * 0.52;
+    const ax = cx, ay = cy + h * 0.44;
+    const bx = cx - s * 0.44, by = cy - h * 0.44;
+    const dx = cx + s * 0.44, dy = cy - h * 0.44;
+    const ox = cx, oy = cy - h * 0.14; // True centroid of equilateral triangle
+    const capPos = new Float32Array([
+      ax, ay, zBase,  bx, by, zBase,  ox, oy, zApex,
+      bx, by, zBase,  dx, dy, zBase,  ox, oy, zApex,
+      dx, dy, zBase,  ax, ay, zBase,  ox, oy, zApex,
+    ]);
+    const capGeo = new THREE.BufferGeometry();
+    capGeo.setAttribute('position', new THREE.BufferAttribute(capPos, 3));
+    capGeo.computeVertexNormals();
+    const capMesh = new THREE.Mesh(capGeo, mat);
+    capMesh.castShadow = true;
+    capMesh.receiveShadow = true;
+    triGrp.add(capMesh);
+    return triGrp;
   };
 
   // Top piece (Power), Bottom-Left (Wisdom), Bottom-Right (Courage)
-  grp.add(makeTri(0, fullH * 0.25));
-  grp.add(makeTri(-totalWidth * 0.25, -fullH * 0.25));
-  grp.add(makeTri( totalWidth * 0.25, -fullH * 0.25));
+  grp.add(makeFacetedTri(0, fullH * 0.25));
+  grp.add(makeFacetedTri(-totalWidth * 0.25, -fullH * 0.25));
+  grp.add(makeFacetedTri( totalWidth * 0.25, -fullH * 0.25));
+  return grp;
+}
+
+// Build museum-grade faceted crystal Spiritual Stones in ornate burnished-gold reliquary settings!
+function buildFacetedSpiritualStones(goldMat, antiqueBronzeMat) {
+  const grp = new THREE.Group();
+  grp.name = 'FacetedSpiritualStones';
+
+  const makeGemMats = (hex, emissiveHex) => {
+    const outer = new THREE.MeshPhysicalMaterial({
+      color: hex,
+      emissive: new THREE.Color(emissiveHex),
+      emissiveIntensity: 0.28,
+      roughness: 0.04,
+      metalness: 0.06,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.02,
+      reflectivity: 1.0,
+      ior: 1.77,
+      flatShading: true,
+      transparent: true,
+      opacity: 0.88,
+      envMapIntensity: 3.4,
+    });
+    const inner = new THREE.MeshStandardMaterial({
+      color: hex,
+      emissive: new THREE.Color(emissiveHex),
+      emissiveIntensity: 2.35,
+      roughness: 0.12,
+      metalness: 0.1,
+      flatShading: true,
+    });
+    return { outer, inner };
+  };
+
+  // Faceted hexagonal double-terminated crystal prism builder
+  const makeCrystalGeo = (r, hTop, hBot, sides = 6) => {
+    const pos = [];
+    const midY = 0.0;
+    for (let i = 0; i < sides; i++) {
+      const a0 = (i / sides) * Math.PI * 2;
+      const a1 = ((i + 1) / sides) * Math.PI * 2;
+      const x0 = Math.cos(a0) * r, z0 = Math.sin(a0) * r;
+      const x1 = Math.cos(a1) * r, z1 = Math.sin(a1) * r;
+      const rCrown = r * 0.56;
+      const yCrown = hTop * 0.56;
+      const cx0 = Math.cos(a0) * rCrown, cz0 = Math.sin(a0) * rCrown;
+      const cx1 = Math.cos(a1) * rCrown, cz1 = Math.sin(a1) * rCrown;
+      // Lower pavilion
+      pos.push(0, -hBot, 0, x1, midY, z1, x0, midY, z0);
+      // Girdle-to-crown bevel facet
+      pos.push(x0, midY, z0, x1, midY, z1, cx1, yCrown, cz1);
+      pos.push(x0, midY, z0, cx1, yCrown, cz1, cx0, yCrown, cz0);
+      // Crown-to-apex sharp star facet
+      pos.push(cx0, yCrown, cz0, cx1, yCrown, cz1, 0, hTop, 0);
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.computeVertexNormals();
+    return g;
+  };
+
+  const addCrystal = (parent, mats, geo, px, py, pz, rx, ry, rz, sc = 1.0) => {
+    const outer = new THREE.Mesh(geo, mats.outer);
+    outer.position.set(px, py, pz);
+    outer.rotation.set(rx, ry, rz);
+    outer.scale.setScalar(sc);
+    outer.castShadow = true;
+    parent.add(outer);
+
+    const core = new THREE.Mesh(geo, mats.inner);
+    core.position.set(px, py, pz);
+    core.rotation.set(rx, ry, rz);
+    core.scale.setScalar(sc * 0.52);
+    parent.add(core);
+  };
+
+  const addSettingProngs = (parent, radius, yBase, height, count, mat) => {
+    const prongGeo = new THREE.ConeGeometry(0.008, height, 5);
+    for (let i = 0; i < count; i++) {
+      const a = (i / count) * Math.PI * 2 + 0.3;
+      const p = new THREE.Mesh(prongGeo, mat);
+      p.position.set(Math.cos(a) * radius, yBase + height * 0.42, Math.sin(a) * radius);
+      p.rotation.z = Math.cos(a) * 0.24;
+      p.rotation.x = -Math.sin(a) * 0.24;
+      parent.add(p);
+    }
+  };
+
+  // 1. KOKIRI'S EMERALD (Left bowl [-1.14, 0.785, 0.82]) — Spiraling golden filigree & faceted emerald cluster
+  {
+    const emGrp = new THREE.Group();
+    emGrp.position.set(-1.14, 0.782, 0.82);
+    const emMats = makeGemMats(0x14e870, 0x0bc45c);
+    const emGeo = makeCrystalGeo(0.056, 0.135, 0.048, 6);
+    const bezel = new THREE.Mesh(new THREE.TorusGeometry(0.092, 0.015, 8, 24), goldMat);
+    bezel.rotation.x = Math.PI * 0.5;
+    bezel.position.y = 0.016;
+    emGrp.add(bezel);
+    const swirl = new THREE.Mesh(new THREE.TorusGeometry(0.068, 0.009, 8, 20, Math.PI * 1.45), antiqueBronzeMat);
+    swirl.rotation.set(0.32, 0.4, 0.25);
+    swirl.position.y = 0.045;
+    emGrp.add(swirl);
+    addSettingProngs(emGrp, 0.088, 0.015, 0.085, 6, goldMat);
+    addCrystal(emGrp, emMats, emGeo,  0.000, 0.056,  0.000,  0.08, 0.22, -0.06, 1.05);
+    addCrystal(emGrp, emMats, emGeo, -0.058, 0.036,  0.024,  0.22, 1.10,  0.46, 0.72);
+    addCrystal(emGrp, emMats, emGeo,  0.054, 0.038, -0.022, -0.18, 2.25, -0.44, 0.74);
+    const emSpark = new THREE.PointLight(0x22ff78, 1.45, 0.95, 2.0);
+    emSpark.position.set(0, 0.15, 0.04);
+    emGrp.add(emSpark);
+    grp.add(emGrp);
+  }
+
+  // 2. GORON'S RUBY (Front bowl [0.00, 0.338, 1.52]) — Golden claw tripod & crimson triad of faceted rubies
+  {
+    const rbGrp = new THREE.Group();
+    rbGrp.position.set(0.00, 0.338, 1.52);
+    const rbMats = makeGemMats(0xf21836, 0xd80e28);
+    const rbGeo = makeCrystalGeo(0.062, 0.125, 0.046, 8);
+    const bezel = new THREE.Mesh(new THREE.TorusGeometry(0.098, 0.016, 8, 24), goldMat);
+    bezel.rotation.x = Math.PI * 0.5;
+    bezel.position.y = 0.016;
+    rbGrp.add(bezel);
+    addSettingProngs(rbGrp, 0.094, 0.016, 0.095, 6, goldMat);
+    // Iconic triangular triad of bold faceted rubies
+    addCrystal(rbGrp, rbMats, rbGeo,  0.000, 0.058, -0.032, -0.18, 0.35,  0.00, 0.98);
+    addCrystal(rbGrp, rbMats, rbGeo, -0.056, 0.044,  0.038,  0.24, 1.05,  0.34, 0.84);
+    addCrystal(rbGrp, rbMats, rbGeo,  0.056, 0.044,  0.038,  0.24, 2.10, -0.34, 0.84);
+    const rbSpark = new THREE.PointLight(0xff2a44, 1.55, 0.95, 2.0);
+    rbSpark.position.set(0, 0.15, 0.05);
+    rbGrp.add(rbSpark);
+    grp.add(rbGrp);
+  }
+
+  // 3. ZORA'S SAPPHIRE (Right bowl [1.14, 0.785, 0.82]) — Ornate crescent wave gold bezel & marquise sapphire triad
+  {
+    const spGrp = new THREE.Group();
+    spGrp.position.set(1.14, 0.782, 0.82);
+    const spMats = makeGemMats(0x1f82ff, 0x1464e8);
+    const spGeo = makeCrystalGeo(0.054, 0.142, 0.048, 6);
+    const bezel = new THREE.Mesh(new THREE.TorusGeometry(0.092, 0.015, 8, 24), goldMat);
+    bezel.rotation.x = Math.PI * 0.5;
+    bezel.position.y = 0.016;
+    spGrp.add(bezel);
+    const crest = new THREE.Mesh(new THREE.TorusGeometry(0.082, 0.010, 8, 22, Math.PI * 1.15), goldMat);
+    crest.rotation.set(0.45, -0.35, -0.2);
+    crest.position.set(0, 0.042, -0.02);
+    spGrp.add(crest);
+    addSettingProngs(spGrp, 0.088, 0.015, 0.088, 6, goldMat);
+    addCrystal(spGrp, spMats, spGeo,  0.000, 0.062,  0.000,  0.06, 0.52,  0.04, 1.06);
+    addCrystal(spGrp, spMats, spGeo, -0.058, 0.036,  0.026,  0.24, 1.45,  0.48, 0.74);
+    addCrystal(spGrp, spMats, spGeo,  0.058, 0.036,  0.022,  0.20, 2.65, -0.48, 0.74);
+    const spSpark = new THREE.PointLight(0x389aff, 1.55, 0.95, 2.0);
+    spSpark.position.set(0, 0.15, 0.04);
+    spGrp.add(spSpark);
+    grp.add(spGrp);
+  }
+
   return grp;
 }
 
@@ -258,27 +458,29 @@ function buildCanonicalMasterSwordAndTriforce(materials) {
     envMapIntensity: 2.35,
   });
 
-  const goldMat = new THREE.MeshStandardMaterial({
-    color: 0xf7cb56,
+  const goldMat = new THREE.MeshPhysicalMaterial({
+    color: 0xf6c444,
     metalness: 0.96,
-    roughness: 0.17,
-    emissive: new THREE.Color(0x3a2203),
-    emissiveIntensity: 0.07, // Deep burnished metallic gold bevel contrast instead of flat yellow!
-    envMapIntensity: 2.65,
+    roughness: 0.16,
+    clearcoat: 0.35,
+    clearcoatRoughness: 0.14,
+    emissive: new THREE.Color(0x281602),
+    emissiveIntensity: 0.05, // Deep burnished metallic gold bevel contrast instead of flat yellow!
+    envMapIntensity: 3.15,
   });
 
   const antiqueBronzeMat = new THREE.MeshStandardMaterial({
-    color: 0x705834,
-    metalness: 0.86,
-    roughness: 0.36,
-    envMapIntensity: 1.55,
+    color: 0x5c4628,
+    metalness: 0.88,
+    roughness: 0.34,
+    envMapIntensity: 1.75,
   });
 
   const darkPlaqueMat = new THREE.MeshStandardMaterial({
-    color: 0x131317,
-    roughness: 0.88,
-    metalness: 0.14,
-    envMapIntensity: 0.24,
+    color: 0x0e0e12,
+    roughness: 0.84,
+    metalness: 0.18,
+    envMapIntensity: 0.28,
   });
 
   const jewelMat = new THREE.MeshStandardMaterial({
@@ -311,29 +513,43 @@ function buildCanonicalMasterSwordAndTriforce(materials) {
   frontPlaque.receiveShadow = true;
   root.add(frontPlaque);
 
-  // Sculpted 4-sided antique-bronze bevel frame catching grazing key light & casting micro-shadow into niche!
+  // Sculpted 2-tier antique-bronze & gold recessed architectural bevel frame + 4 forged brass corner studs!
   const frameBars = [
-    [0.49, 0.024, 0.036,  0.000, 0.942, 0.700], // top lip
-    [0.49, 0.024, 0.036,  0.000, 0.548, 0.700], // bottom sill
-    [0.024, 0.418, 0.036, -0.233, 0.745, 0.700], // left stile
-    [0.024, 0.418, 0.036,  0.233, 0.745, 0.700], // right stile
+    [0.50, 0.028, 0.044,  0.000, 0.944, 0.704, antiqueBronzeMat], // outer top cornice
+    [0.50, 0.028, 0.044,  0.000, 0.546, 0.704, antiqueBronzeMat], // outer bottom sill
+    [0.028, 0.426, 0.044, -0.236, 0.745, 0.704, antiqueBronzeMat], // outer left stile
+    [0.028, 0.426, 0.044,  0.236, 0.745, 0.704, antiqueBronzeMat], // outer right stile
+    [0.432, 0.011, 0.034,  0.000, 0.922, 0.709, goldMat], // inner burnished-gold lip
+    [0.432, 0.011, 0.034,  0.000, 0.568, 0.709, goldMat],
+    [0.011, 0.365, 0.034, -0.212, 0.745, 0.709, goldMat],
+    [0.011, 0.365, 0.034,  0.212, 0.745, 0.709, goldMat],
   ];
-  for (const [fw, fh, fd, fx, fy, fz] of frameBars) {
-    const bar = new THREE.Mesh(new THREE.BoxGeometry(fw, fh, fd), antiqueBronzeMat);
+  for (const [fw, fh, fd, fx, fy, fz, fmat] of frameBars) {
+    const bar = new THREE.Mesh(new THREE.BoxGeometry(fw, fh, fd), fmat);
     bar.position.set(fx, fy, fz);
     bar.castShadow = true;
     bar.receiveShadow = true;
     root.add(bar);
   }
+  const studGeo = new THREE.OctahedronGeometry(0.014, 0);
+  [[-0.236, 0.944], [0.236, 0.944], [-0.236, 0.546], [0.236, 0.546]].forEach(([sx, sy]) => {
+    const stud = new THREE.Mesh(studGeo, goldMat);
+    stud.position.set(sx, sy, 0.728);
+    stud.scale.set(1.0, 1.0, 0.55);
+    root.add(stud);
+  });
 
-  const frontTriforce = buildBeveledTriforce(0.40, 0.048, goldMat, 0.009);
-  frontTriforce.position.set(0.0, 0.752, 0.722);
+  const frontTriforce = buildBeveledTriforce(0.39, 0.056, goldMat, 0.009);
+  frontTriforce.position.set(0.0, 0.752, 0.718);
   root.add(frontTriforce);
 
-  const rearTriforce = buildBeveledTriforce(0.36, 0.034, goldMat, 0.006);
+  const rearTriforce = buildBeveledTriforce(0.36, 0.038, goldMat, 0.006);
   rearTriforce.position.set(0.0, 0.78, -0.668);
   rearTriforce.rotation.y = Math.PI;
   root.add(rearTriforce);
+
+  // Mount faceted crystalline reliquary Spiritual Stones inside the 3 golden offering bowls!
+  root.add(buildFacetedSpiritualStones(goldMat, antiqueBronzeMat));
 
   // Sculpted 2-tier recessed bronze-and-gold blade socket collar cradling the Master Sword in the stone altar!
   const socketPlinth = new THREE.Mesh(new THREE.BoxGeometry(0.29, 0.032, 0.165), antiqueBronzeMat);
@@ -932,26 +1148,10 @@ export async function loadTempleProps(materials, opts = {}) {
           geo.setAttribute('position', new THREE.BufferAttribute(clonedArr, 3));
           geo.computeBoundingBox();
           geo.computeBoundingSphere();
-        } else if (origMat === 'stone_ruby') {
-          const srcPos = srcMesh.geometry.attributes.position;
-          const clonedArr = new Float32Array(srcPos.array);
-          for (let vi = 0; vi < srcPos.count; vi++) {
-            clonedArr[vi * 3 + 1] -= 0.335;
-            clonedArr[vi * 3 + 2] += 0.18;
-          }
-          geo.setAttribute('position', new THREE.BufferAttribute(clonedArr, 3));
-          geo.computeBoundingBox();
-          geo.computeBoundingSphere();
-        } else if (origMat === 'stone_emerald' || origMat === 'stone_sapphire') {
-          // Nestle Emerald & Sapphire snugly inside their sculpted golden offering bowls (zero floating gap!)
-          const srcPos = srcMesh.geometry.attributes.position;
-          const clonedArr = new Float32Array(srcPos.array);
-          for (let vi = 0; vi < srcPos.count; vi++) {
-            clonedArr[vi * 3 + 1] -= 0.072;
-          }
-          geo.setAttribute('position', new THREE.BufferAttribute(clonedArr, 3));
-          geo.computeBoundingBox();
-          geo.computeBoundingSphere();
+        } else if (origMat === 'stone_ruby' || origMat === 'stone_emerald' || origMat === 'stone_sapphire') {
+          // Replaced by hand-crafted faceted crystalline reliquary jewels in buildFacetedSpiritualStones()!
+          mesh.visible = false;
+          mesh.castShadow = false;
         }
       }
 
@@ -1006,21 +1206,25 @@ export async function loadTempleProps(materials, opts = {}) {
       instRoot.add(heroSwordRig);
     }
 
-    // Attach shimmering candle flame sprites to every extracted candle wick!
+    // Attach organic varied tapered candle flame sprites to every extracted candle wick!
     if (tpl.wickCentroids.length > 0) {
       const isChandelier = p.model === 'wheel_chandelier.glb';
       for (let w = 0; w < tpl.wickCentroids.length; w++) {
         const wc = tpl.wickCentroids[w];
         const sp = new THREE.Sprite(flameMat);
-        sp.position.copy(wc);
-        const baseScale = isChandelier ? 0.24 : 0.16;
-        sp.scale.set(baseScale * 0.78, baseScale * 1.25, 1);
+        sp.position.set(wc.x, wc.y + 0.012, wc.z);
+        const seedF = Math.abs(Math.sin(w * 12.9898 + p.position[0] * 78.233 + p.position[2] * 37.719));
+        const baseScale = (isChandelier ? 0.22 : 0.145) * (0.82 + seedF * 0.34);
+        const slimW = 0.56 + (1.0 - seedF) * 0.18;
+        sp.scale.set(baseScale * slimW, baseScale * 1.38, 1);
         instRoot.add(sp);
         flameSprites.push({
           sprite: sp,
           baseScale,
-          baseY: wc.y,
-          phase: (w * 1.73 + p.position[0] * 3.1 + p.position[2] * 2.3),
+          slimW,
+          baseX: wc.x,
+          baseY: wc.y + 0.012,
+          phase: (w * 2.13 + p.position[0] * 3.7 + p.position[2] * 2.9),
         });
       }
     }
@@ -1037,6 +1241,74 @@ export async function loadTempleProps(materials, opts = {}) {
   // Add 4,000 Instanced Micro-Debris Scree Pieces
   const screeGroup = buildTempleScree(materials);
   group.add(screeGroup);
+
+  // Add Cycles-Baked Blender 4.5 Curled Sanctuary Ferns & Fluttering Morpho Butterflies (assets/craft-v3/)!
+  const craftV3Group = new THREE.Group();
+  craftV3Group.name = 'TempleCraftV3Botanicals';
+  group.add(craftV3Group);
+  const animatedButterflies = [];
+
+  loadGLBQueued(gltfLoader, './assets/craft-v3/curled_fern_cluster_v3.glb', { retries: 2 })
+    .then((gltf) => {
+      const tpl = gltf.scene;
+      tpl.traverse((o) => {
+        if (!o.isMesh) return;
+        o.castShadow = false;
+        o.receiveShadow = true;
+        if (o.material) {
+          o.material.side = THREE.DoubleSide;
+          o.material.envMapIntensity = 0.65;
+          o.material.roughness = Math.max(0.55, o.material.roughness ?? 0.68);
+        }
+      });
+      const fernSpots = [
+        // Sunlit collapsed breach rubble & broken pew crevices
+        [ 2.15, 0.0, -4.15, 0.85, 0.4], [ 3.85, 0.0, -5.85, 1.05, 1.9],
+        [ 4.45, 0.0, -2.55, 0.92, 3.1], [ 1.65, 0.0, -2.25, 0.72, 4.8],
+        // Gothic pier plinth bases & side aisle masonry crevices
+        [ 4.85, 0.0, -5.05, 0.96, 2.3], [ 4.82, 0.0,  0.45, 0.88, 0.9],
+        [-4.85, 0.0, -5.05, 0.86, 5.1], [-4.85, 0.0,  5.05, 0.78, 1.4],
+        [ 4.85, 0.0,  5.15, 0.84, 3.7], [-4.85, 0.0, -10.3, 0.92, 2.8],
+        [ 4.85, 0.0, -10.3, 0.96, 4.2],
+        // Shattered East lancet floor pools & apse chapel corners
+        [ 7.45, 0.0,  2.35, 1.10, 1.1], [ 7.35, 0.0, -2.85, 1.08, 3.6],
+        [-4.95, 0.42, -13.6, 0.82, 0.6], [ 4.95, 0.42, -13.6, 0.86, 2.5],
+      ];
+      fernSpots.forEach(([fx, fy, fz, sc, ry]) => {
+        const c = tpl.clone(true);
+        c.position.set(fx, fy, fz);
+        c.scale.setScalar(sc);
+        c.rotation.y = ry;
+        craftV3Group.add(c);
+      });
+    })
+    .catch(() => {});
+
+  loadGLBQueued(gltfLoader, './assets/craft-v3/butterfly_hero_v3.glb', { retries: 2 })
+    .then((gltf) => {
+      const tpl = gltf.scene;
+      tpl.traverse((o) => {
+        if (o.isMesh && o.material) {
+          o.material.side = THREE.DoubleSide;
+          o.material.emissive = new THREE.Color(0x284a68);
+          o.material.emissiveIntensity = 0.45;
+        }
+      });
+      const paths = [
+        { cx: 1.65, cy: 2.85, cz: -4.6, rx: 1.85, rz: 1.45, ry: 0.55, spd: 0.48, phase: 0.4, sc: 1.45 },
+        { cx: -0.65, cy: 3.15, cz: -14.8, rx: 1.55, rz: 1.25, ry: 0.42, spd: -0.42, phase: 2.3, sc: 1.35 },
+        { cx: 3.25, cy: 3.95, cz: -2.2, rx: 1.40, rz: 1.75, ry: 0.65, spd: 0.54, phase: 4.1, sc: 1.40 },
+      ];
+      paths.forEach((cfg) => {
+        const b = tpl.clone(true);
+        b.scale.setScalar(cfg.sc);
+        const wingL = b.getObjectByName('Wing_L');
+        const wingR = b.getObjectByName('Wing_R');
+        craftV3Group.add(b);
+        animatedButterflies.push({ root: b, wingL, wingR, cfg });
+      });
+    })
+    .catch(() => {});
 
   // Exact 1:1 Per-Vertex Baked Contact AO Binding from C++ GI v2!
   function bindContactAO(contactAO, manifest) {
@@ -1072,14 +1344,16 @@ export async function loadTempleProps(materials, opts = {}) {
 
   function update(time, cameraPos) {
     bannerFrameCounter++;
-    // Organic candle flame flicker
+    // Organic asymmetric candle flame flicker & gentle cathedral draft sway
     for (let i = 0; i < flameSprites.length; i++) {
       const f = flameSprites[i];
-      const flick = 1.0 + 0.14 * Math.sin(time * 9.5 + f.phase) + 0.08 * Math.cos(time * 16.3 + f.phase * 1.7);
-      const sx = f.baseScale * 0.78 * (0.94 + 0.12 * flick);
-      const sy = f.baseScale * 1.25 * flick;
+      const flick = 1.0 + 0.13 * Math.sin(time * 8.9 + f.phase) + 0.07 * Math.cos(time * 15.7 + f.phase * 1.7);
+      const draft = Math.sin(time * 4.4 + f.phase * 1.3) * 0.008;
+      const sx = f.baseScale * (f.slimW ?? 0.62) * (0.92 + 0.11 * flick);
+      const sy = f.baseScale * 1.38 * flick;
       f.sprite.scale.set(sx, sy, 1);
-      f.sprite.position.y = f.baseY + (flick - 1.0) * 0.015;
+      f.sprite.position.x = (f.baseX ?? f.sprite.position.x) + draft;
+      f.sprite.position.y = f.baseY + (flick - 1.0) * 0.012;
     }
 
     // Living multi-harmonic cathedral draft wave + subtle torsion billowing through all 8 Royal Triforce banners!
@@ -1106,6 +1380,23 @@ export async function loadTempleProps(materials, opts = {}) {
       }
       posAttr.needsUpdate = true;
       if (recomputeNormals) b.mesh.geometry.computeVertexNormals();
+    }
+
+    // Animate fluttering sanctuary morpho butterflies inside sunlit cathedral shafts
+    for (let i = 0; i < animatedButterflies.length; i++) {
+      const bf = animatedButterflies[i];
+      const { cx, cy, cz, rx, rz, ry, spd, phase } = bf.cfg;
+      const t = time * spd + phase;
+      const nx = cx + Math.cos(t) * rx + Math.sin(t * 2.1) * 0.25;
+      const ny = cy + Math.sin(t * 1.7) * ry;
+      const nz = cz + Math.sin(t) * rz;
+      const dx = -Math.sin(t) * rx * spd;
+      const dz = Math.cos(t) * rz * spd;
+      bf.root.position.set(nx, ny, nz);
+      bf.root.rotation.y = Math.atan2(dx, dz);
+      const flap = Math.sin(time * 13.5 + phase * 4.0) * 0.68;
+      if (bf.wingL) bf.wingL.rotation.z = flap;
+      if (bf.wingR) bf.wingR.rotation.z = -flap;
     }
 
     // Distance-cull micro-debris scree layers

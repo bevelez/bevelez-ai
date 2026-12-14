@@ -253,7 +253,15 @@ class MeshBuilder {
         verts.push([px, py, pz]);
         this.pos.push(px, py, pz);
         this.nrm.push(0, 0, 0); // accumulated smooth normals below
-        this.uv.push((px + pz) * s, py * s + (px - pz) * s * 0.35);
+        // Smooth triplanar-free cylindrical/spherical granite UVs (eliminates vertical diagonal UV stretching on macro boulders!)
+        const absUx = Math.abs(ux), absUy = Math.abs(uy), absUz = Math.abs(uz);
+        if (absUy >= absUx && absUy >= absUz) {
+          this.uv.push(px * s * 0.9, pz * s * 0.9);
+        } else if (absUx >= absUz) {
+          this.uv.push(pz * s * 0.9, py * s * 0.9);
+        } else {
+          this.uv.push(px * s * 0.9, py * s * 0.9);
+        }
       }
     }
 

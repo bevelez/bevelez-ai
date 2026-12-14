@@ -6,10 +6,17 @@ import { applyRoundEdgeMargins } from '../engine/afterlight/round-edge.js';
 import { createAfterlightPost } from '../engine/afterlight/afterlight-post.js';
 import { createUniversalCameraUI } from '../engine/afterlight/universal-camera.js';
 import { createGracefulLoader } from '../engine/afterlight/loader-ui.js';
+import { createWireframeSweep } from '../engine/afterlight/wireframe-sweep.js';
 import { fetchJSONQueued } from '../engine/afterlight/net-queue.js';
 import { loadGIBakeV2 } from '../tools/gi-baker/gi_loader_v2.js';
 
-import { LAYOUT, DECK_WET_PATCHES, VIEWPOINTS } from './config.js';
+import {
+  LAYOUT,
+  DECK_WET_PATCHES,
+  VIEWPOINTS,
+  AUTO_TOUR_STOPS,
+  ATMOSPHERE_PRESETS,
+} from './config.js';
 import { buildKomorebiArchitecture } from './architecture.js';
 import { createKomorebiMaterials } from './materials.js';
 import { buildKomorebiProps } from './props.js';
@@ -38,7 +45,7 @@ const renderer = new THREE.WebGLRenderer({
   powerPreference: 'high-performance',
   preserveDrawingBuffer: true,
 });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isMobile ? 1.25 : 2.0));
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isMobile ? 1.75 : 2.0));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -119,32 +126,68 @@ const atmosphere = createKomorebiAtmosphere(renderer, scene, materials, archData
 const audio = createKomorebiAudio();
 audio.setMuted(true);
 
-// 2. HalfFloat (RGBA16F) HDR Post-Processing Pipeline (ACES Filmic, Anti-Flicker Exposure, Clamped Unsharp)
+// 2. HalfFloat (RGBA16F) HDR Post-Processing Pipeline (AgX / ACES Filmic, Macro Bokeh DoF, Anti-Flicker Exposure)
 const post = createAfterlightPost(renderer, scene, camera, {
   isMobile,
-  exposureEV: 0.12,
+  exposureEV: 0.14,
   autoExposure: false,
-  bloomStrength: 0.16,
-  bloomThreshold: 1.25,
-  bloomKnee: 0.45,
-  lensDirtStrength: 0.18,
+  bloomStrength: 0.17,
+  bloomThreshold: 1.22,
+  bloomKnee: 0.44,
+  lensDirtStrength: 0.16,
   splitToneStrength: 0.30,
+  toneMapping: 'agx-punchy',
+  gradeWarmth: 0.06,
+  gradeSaturation: 1.06,
+  chromaticAberration: 0.0007,
   sharpness: defaultSharpness,
-  grainStrength: isMobile ? 0.010 : 0.014,
-  vignetteStrength: 0.30,
+  grainStrength: isMobile ? 0.009 : 0.013,
+  vignetteStrength: 0.28,
   focusDist: VIEWPOINTS[0].focusDist,
   aperture: 2.8,
   focalLengthMm: 35,
-  msaaSamples: isMobile ? 0 : 4,
+  dofEnabled: false,
+  dofMaxCoC: isMobile ? 9.5 : 13.5,
+  dofBokehHighlight: 0.58,
+  msaaSamples: isMobile ? 2 : 4,
 });
 
-// Runtime state shared with Universal Camera UI
+// 2b. Zero-Mutation Real-Time Architectural Wireframe Sweep (Shift+W + 1-tap WIRE button!)
+const wireSweep = createWireframeSweep(renderer, scene, camera, {
+  accentHex: 0xf28852,    // Vermilion-gold Kyoto Torii wireframe accent
+  secondaryHex: 0xffe098, // Warm backlit washi gold highlight
+  backdropHex: 0x0b0807,
+  maxDist: 56.0,
+  skipObjects: [
+    atmosphere.skyDome,
+    atmosphere.shaftsGroup,
+    atmosphere.steamMesh,
+    atmosphere.dustMotes,
+    atmosphere.driftInst,
+  ],
+});
+
+// Runtime state shared with Universal Camera UI & Editorial Companion Dock
 let giIntensity = 1.0;
+let giEnabledFlag = true;
+let activePresetId = 'dusk';
 let splitX = 0.0;
 let propsSystem = null;
 let isReady = false;
 let lastFootstepSurface = 'wet_stone';
+let hudHidden = false;
 const drawBufSize = new THREE.Vector2();
+
+// Auto Tour director state (smooth macro Bokeh DoF gliding across curated Kyoto stops!)
+let autoTourActive = false;
+let tourStopIdx = 0;
+let tourStopElapsed = 0.0;
+const tourFromPos = new THREE.Vector3();
+const tourToPos = new THREE.Vector3();
+const tourFromLook = new THREE.Vector3();
+const tourToLook = new THREE.Vector3();
+const tourCurPos = new THREE.Vector3();
+const tourCurLook = new THREE.Vector3();
 
 function isInsideDeckWetPatch(x, z) {
   for (let i = 0; i < DECK_WET_PATCHES.length; i++) {
@@ -244,7 +287,12 @@ const hideForReflection = [
 ];
 
 // 3. Zero-Chrome Full-Bleed Universal Camera UI (Entry bar + Explore + P 35mm Camera + Esc Drawer)
-const ui = createUniversalCameraUI({
+let ui = null;
+let dockEl = null;
+let tourCaptionEl = null;
+let restoreHudBtn = null;
+
+ui = createUniversalCameraUI({
   title: 'KOMOREBI',
   subtitle: 'Kyoto Onsen & Autumn Courtyard',
   canvas: renderer.domElement,
@@ -279,7 +327,9 @@ const ui = createUniversalCameraUI({
     }
   },
   onGiToggle(enabled) {
-    giIntensity = enabled ? 1.0 : 0.0;
+    giEnabledFlag = Boolean(enabled);
+    const p = ATMOSPHERE_PRESETS[activePresetId] || ATMOSPHERE_PRESETS.dusk;
+    giIntensity = giEnabledFlag ? (p.giScale ?? 1.0) : 0.0;
   },
   onGiWipeChange(val) {
     splitX = val;
@@ -298,10 +348,17 @@ const ui = createUniversalCameraUI({
       audio.setMuted(true);
     }
   },
+  onModeChange(mode) {
+    if (mode !== 'entry' && autoTourActive) {
+      setAutoTour(false);
+    }
+    if (ui && dockEl) updateCompanionDockVisibility();
+  },
   onViewpointChange(idx, vp) {
+    if (autoTourActive) setAutoTour(false);
     if (vp?.focusDist) {
-      ui.state.focusDist = vp.focusDist;
-      post.setOptions({ focusDist: vp.focusDist });
+      if (ui) ui.state.focusDist = vp.focusDist;
+      post.setOptions({ focusDist: vp.focusDist, dofEnabled: ui ? ui.getMode() === 'camera' : false });
     }
   },
   onCapture(filename) {
@@ -309,6 +366,195 @@ const ui = createUniversalCameraUI({
     return post.capturePNG(filename);
   },
 });
+
+// =========================================================================
+// 3b. Quiet Luxury Editorial Companion Dock (Auto Tour · Atmosphere · WIRE · H)
+// =========================================================================
+dockEl = document.createElement('div');
+dockEl.className = 'km-dock';
+dockEl.setAttribute('role', 'toolbar');
+dockEl.setAttribute('aria-label', 'Komorebi Showcase Controls');
+dockEl.innerHTML = `
+  <button type="button" class="km-btn" data-km="tour" title="Cinematic Auto Tour with Macro Bokeh DoF">
+    <span class="km-dot" aria-hidden="true"></span><span>Auto tour</span>
+  </button>
+  <span class="km-div" aria-hidden="true"></span>
+  <div class="km-seg" role="group" aria-label="Atmosphere Preset">
+    <button type="button" class="km-btn active" data-preset="dusk">Dusk</button>
+    <button type="button" class="km-btn" data-preset="dawn">Dawn</button>
+    <button type="button" class="km-btn" data-preset="moonlit">Moonlit</button>
+  </div>
+  <span class="km-div" aria-hidden="true"></span>
+  <button type="button" class="km-btn km-wire" data-km="wire" title="Live Wireframe Sweep (Shift+W)">WIRE</button>
+  <button type="button" class="km-btn" data-km="hide" title="Hide UI (H)">H</button>
+`;
+document.body.appendChild(dockEl);
+
+tourCaptionEl = document.createElement('div');
+tourCaptionEl.className = 'km-tour-caption';
+document.body.appendChild(tourCaptionEl);
+
+restoreHudBtn = document.createElement('button');
+restoreHudBtn.type = 'button';
+restoreHudBtn.className = 'km-restore-hud';
+restoreHudBtn.textContent = 'UI [H]';
+document.body.appendChild(restoreHudBtn);
+
+const tourBtn = dockEl.querySelector('[data-km="tour"]');
+const wireBtn = dockEl.querySelector('[data-km="wire"]');
+const hideBtn = dockEl.querySelector('[data-km="hide"]');
+const presetBtns = Array.from(dockEl.querySelectorAll('[data-preset]'));
+
+function updateCompanionDockVisibility() {
+  const mode = ui.getMode();
+  const hideForMode = mode === 'camera' || hudHidden;
+  dockEl.classList.toggle('km-hidden', hideForMode);
+  tourCaptionEl.classList.toggle('visible', autoTourActive && !hideForMode);
+  restoreHudBtn.classList.toggle('visible', hudHidden);
+  ui.root.classList.toggle('al-capture-hide', hudHidden);
+}
+
+function setHudHidden(hidden) {
+  hudHidden = Boolean(hidden);
+  updateCompanionDockVisibility();
+}
+
+function applyAtmosphere(presetId) {
+  const p = ATMOSPHERE_PRESETS[presetId] || ATMOSPHERE_PRESETS.dusk;
+  activePresetId = p.id;
+  atmosphere.applyAtmospherePreset(p);
+  water.setSunTint(p.waterSunTint);
+  giIntensity = giEnabledFlag ? (p.giScale ?? 1.0) : 0.0;
+  post.setOptions({
+    exposureEV: p.exposureEV,
+    gradeWarmth: p.gradeWarmth,
+    gradeSaturation: p.gradeSaturation,
+    shadowLift: p.shadowLift,
+    bloomStrength: p.bloomStrength,
+  });
+  ui.state.exposureEV = p.exposureEV;
+  for (const b of presetBtns) {
+    b.classList.toggle('active', b.dataset.preset === activePresetId);
+  }
+}
+
+function setAutoTour(active, stopIndex = null) {
+  autoTourActive = Boolean(active);
+  if (stopIndex !== null && Number.isFinite(stopIndex)) {
+    tourStopIdx = ((stopIndex | 0) % AUTO_TOUR_STOPS.length + AUTO_TOUR_STOPS.length) % AUTO_TOUR_STOPS.length;
+    tourStopElapsed = 0.0;
+  }
+  tourBtn.classList.toggle('active', autoTourActive);
+  if (autoTourActive) {
+    if (ui.getMode() !== 'entry') ui.setMode('entry', false);
+    const stop = AUTO_TOUR_STOPS[tourStopIdx];
+    tourCaptionEl.textContent = stop.label;
+    post.setOptions({
+      dofEnabled: Boolean(stop.dofEnabled),
+      focusDist: stop.focusDist,
+      aperture: stop.aperture,
+      focalLengthMm: stop.focalLengthMm,
+    });
+  } else {
+    post.setOptions({
+      dofEnabled: ui.getMode() === 'camera',
+      aperture: ui.state.aperture ?? 2.8,
+      focalLengthMm: ui.state.focalLengthMm ?? 35,
+    });
+    if (camera.fov !== 48 && ui.getMode() !== 'camera') {
+      camera.fov = 48;
+      camera.updateProjectionMatrix();
+    }
+  }
+  updateCompanionDockVisibility();
+}
+
+function updateAutoTour(dt) {
+  if (!autoTourActive || manualCamOverride) return;
+  const stop = AUTO_TOUR_STOPS[tourStopIdx];
+  tourStopElapsed += dt;
+  if (tourStopElapsed >= stop.duration) {
+    tourStopElapsed -= stop.duration;
+    tourStopIdx = (tourStopIdx + 1) % AUTO_TOUR_STOPS.length;
+    const nextStop = AUTO_TOUR_STOPS[tourStopIdx];
+    tourCaptionEl.textContent = nextStop.label;
+    post.setOptions({
+      dofEnabled: Boolean(nextStop.dofEnabled),
+      aperture: nextStop.aperture,
+      focalLengthMm: nextStop.focalLengthMm,
+    });
+  }
+  const cur = AUTO_TOUR_STOPS[tourStopIdx];
+  const rawT = Math.max(0, Math.min(1, tourStopElapsed / cur.duration));
+  // Silky smooth cubic ease-in-out glide
+  const t = rawT * rawT * (3.0 - 2.0 * rawT);
+
+  tourFromPos.set(cur.fromPos[0], cur.fromPos[1], cur.fromPos[2]);
+  tourToPos.set(cur.toPos[0], cur.toPos[1], cur.toPos[2]);
+  tourFromLook.set(cur.fromLook[0], cur.fromLook[1], cur.fromLook[2]);
+  tourToLook.set(cur.toLook[0], cur.toLook[1], cur.toLook[2]);
+
+  tourCurPos.lerpVectors(tourFromPos, tourToPos, t);
+  tourCurLook.lerpVectors(tourFromLook, tourToLook, t);
+  // Subtle organic floating cinema breath
+  tourCurPos.y += Math.sin(elapsed * 0.72) * 0.018;
+
+  if (Math.abs(camera.fov - cur.fov) > 0.05) {
+    camera.fov += (cur.fov - camera.fov) * Math.min(1, dt * 4.5);
+    camera.updateProjectionMatrix();
+  }
+  camera.position.copy(tourCurPos);
+  camera.lookAt(tourCurLook);
+  camera.updateMatrixWorld(true);
+  post.setFocusTarget(cur.focusDist, dt, 5.0);
+}
+
+function triggerWireInspect() {
+  if (wireSweep.active) {
+    wireSweep.setProgress(0.0);
+  } else {
+    wireSweep.triggerSweep();
+  }
+  wireBtn.classList.toggle('active', wireSweep.active);
+}
+
+tourBtn.addEventListener('click', () => setAutoTour(!autoTourActive));
+wireBtn.addEventListener('click', () => triggerWireInspect());
+hideBtn.addEventListener('click', () => setHudHidden(!hudHidden));
+restoreHudBtn.addEventListener('click', () => setHudHidden(false));
+for (const b of presetBtns) {
+  b.addEventListener('click', () => applyAtmosphere(b.dataset.preset));
+}
+
+// Cancel Auto Tour gracefully if user grabs the canvas directly
+renderer.domElement.addEventListener('pointerdown', () => {
+  if (autoTourActive) setAutoTour(false);
+});
+
+window.addEventListener('keydown', (e) => {
+  if (e.target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) return;
+  if (e.shiftKey && (e.key === 'W' || e.key === 'w')) {
+    e.preventDefault();
+    triggerWireInspect();
+    return;
+  }
+  if (!e.ctrlKey && !e.metaKey && !e.altKey) {
+    if (e.key === 'h' || e.key === 'H') {
+      e.preventDefault();
+      setHudHidden(!hudHidden);
+    } else if (e.key === 't' || e.key === 'T') {
+      e.preventDefault();
+      const ids = ['dusk', 'dawn', 'moonlit'];
+      const next = ids[(ids.indexOf(activePresetId) + 1) % ids.length];
+      applyAtmosphere(next);
+    } else if (autoTourActive && ['w', 'a', 's', 'd', 'W', 'A', 'S', 'D', 'p', 'P'].includes(e.key)) {
+      setAutoTour(false);
+    }
+  }
+});
+
+// Initialize default Golden Dusk atmosphere cleanly
+applyAtmosphere('dusk');
 
 // Handle viewport resize seamlessly
 function handleResize() {
@@ -387,7 +633,16 @@ let manualCamOverride = false;
 
 function renderOneFrame(dt) {
   elapsed += dt;
-  if (!manualCamOverride) ui.update(dt);
+  if (!manualCamOverride) {
+    if (autoTourActive) {
+      updateAutoTour(dt);
+    } else {
+      ui.update(dt);
+    }
+  }
+
+  wireSweep.update(dt, elapsed);
+  wireBtn.classList.toggle('active', wireSweep.active);
 
   renderer.getDrawingBufferSize(drawBufSize);
   const frameState = {
@@ -409,6 +664,8 @@ function renderOneFrame(dt) {
   // Render coplanar oblique-clipped planar mirror reflections before HDR main pass
   water.renderReflection(camera, hideForReflection);
   post.render(dt);
+  // Zero-mutation diagonal wireframe CAD sweep overlay (zero GPU cost when idle!)
+  wireSweep.render();
 }
 
 function animate(now) {
@@ -426,15 +683,42 @@ window.__KOMOREBI__ = {
   stats: null,
   ui,
   post,
+  wireSweep,
   camera,
   scene,
   getGroundHeight: getKomorebiGroundHeight,
   getLastFootstepSurface: () => lastFootstepSurface,
+  setAtmosphere(id) {
+    applyAtmosphere(id);
+    renderOneFrame(0.016);
+  },
+  setAutoTour(active, stopIdx = null, progress = 0.0) {
+    manualCamOverride = false;
+    setAutoTour(active, stopIdx);
+    if (active && Number.isFinite(progress)) {
+      const stop = AUTO_TOUR_STOPS[tourStopIdx];
+      tourStopElapsed = Math.max(0, Math.min(0.99, progress)) * stop.duration;
+    }
+    renderOneFrame(0.016);
+  },
+  setWireProgress(p) {
+    wireSweep.setProgress(p);
+    wireBtn.classList.toggle('active', wireSweep.active);
+    renderOneFrame(0.016);
+  },
+  triggerWireSweep() {
+    wireSweep.triggerSweep();
+    wireBtn.classList.toggle('active', wireSweep.active);
+    renderOneFrame(0.016);
+  },
   setViewpoint(idx) {
+    manualCamOverride = false;
+    setAutoTour(false);
     ui.setViewpoint(idx);
     renderOneFrame(0.016);
   },
   setMode(mode) {
+    if (mode !== 'entry') setAutoTour(false);
     ui.setMode(mode, false);
     renderOneFrame(0.016);
   },
@@ -455,9 +739,24 @@ window.__KOMOREBI__ = {
     manualCamOverride = false;
   },
   setChromeVisible(vis) {
-    ui.root.classList.toggle('al-capture-hide', !vis);
+    setHudHidden(!vis);
   },
   renderNow() {
     renderOneFrame(0.016);
   },
+};
+
+// Standard Afterlight v3 Director QA hook for automated multi-angle / wire / atmosphere audits
+window.__AFTERLIGHT_DIRECTOR__ = {
+  goToView: (idx) => {
+    if (idx < VIEWPOINTS.length) {
+      window.__KOMOREBI__.setViewpoint(idx);
+    } else {
+      window.__KOMOREBI__.setAutoTour(true, idx - VIEWPOINTS.length, 0.45);
+    }
+  },
+  setAutoTour: (on, stopIdx = null) => window.__KOMOREBI__.setAutoTour(on, stopIdx),
+  setAtmosphere: (id) => window.__KOMOREBI__.setAtmosphere(id),
+  setWireProgress: (p) => window.__KOMOREBI__.setWireProgress(p),
+  setHudVisible: (vis) => window.__KOMOREBI__.setChromeVisible(vis),
 };

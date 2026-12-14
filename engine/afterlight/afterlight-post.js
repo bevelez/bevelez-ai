@@ -1,11 +1,13 @@
-// afterlight-post.js — True HalfFloat (RGBA16F) HDR Post-Processing Pipeline for Three.js r170
+// afterlight-post.js — True HalfFloat (RGBA16F) HDR Cinema Post-Processing Pipeline for Three.js r170
 // Features:
 //   - Full-scene RGBA16F HDR target with WebGL2 4x MSAA (and exact hardware DepthTexture when DoF is active)
-//   - Restrained 5-mip separable Gaussian bloom (threshold 1.25, strength 0.18) + subtle optical lens dirt tint
+//   - Airtight HDR NaN/Inf Firewall (`clamp(max(c, 0.0), 0.0, 24.0)`) on EVERY pass so bloom/DoF never produce black boxes
+//   - Restrained 5-mip separable Gaussian bloom + subtle optical lens dirt tint
 //   - Photographic Exposure EV + optional stall-free GPU 1x1 auto-exposure eye adaptation
-//   - Circular Bokeh Depth-of-Field (24-tap rotated Vogel-disk CoC in linear HDR for Universal Camera mode)
-//   - ACES Filmic tone mapping + cool-shadow/warm-highlight split tone + 4 film stocks (Natural/Portra/CineStill/Tri-X)
-//   - Clamped Unsharp Mask (sharpness 0.90, clamped strictly to -18%/+24% of pixel value) + 35mm grain + optical vignette
+//   - Cinematic Circular Bokeh Depth-of-Field (rotated Vogel-disk CoC in linear HDR + foreground edge bleed + specular bokeh)
+//   - Selectable AgX / AgX Punchy (Blender 4.5 creamy highlight roll-off) & ACES Filmic tone mapping
+//   - Cool-shadow/warm-highlight split tone + 4 film stocks (Natural/Portra/CineStill/Tri-X) + atmosphere grade controls
+//   - Clamped Unsharp Mask + optional subtle radial optical CA + 35mm luminance-weighted grain + optical vignette
 
 import * as THREE from 'three';
 
@@ -17,42 +19,56 @@ const FULLSCREEN_VERT = /* glsl */ `
   }
 `;
 
-// 1. Bright-pass prefilter with soft knee & firefly clamp
+// Airtight WebGL2 / Metal HDR NaN & Inf Firewall:
+// - NaN / negative / -Inf -> 0.0 (never poisons bloom/DoF/blur into black boxes)
+// - +Inf -> 24.0 (extreme specular glint remains luminous instead of punching a black hole)
+// - Finite values -> clamp(max(c, 0.0), 0.0, 24.0)
+const HDR_FIREWALL_GLSL = /* glsl */ `
+  float alSafeHDRChan(float x) {
+    if (x >= 0.0 && x <= 65000.0) return clamp(max(x, 0.0), 0.0, 24.0);
+    if (x > 65000.0) return 24.0;
+    return 0.0;
+  }
+  vec3 alSanitizeHDR(vec3 c) {
+    vec3 safe = vec3(alSafeHDRChan(c.r), alSafeHDRChan(c.g), alSafeHDRChan(c.b));
+    return clamp(max(safe, vec3(0.0)), vec3(0.0), vec3(24.0));
+  }
+`;
+
+// 1. Bright-pass prefilter with HDR NaN/Inf firewall, soft knee & firefly clamp
 const BLOOM_PREFILTER_FRAG = /* glsl */ `
   precision highp float;
   uniform sampler2D tInput;
   uniform float uThreshold;
   uniform float uKnee;
   varying vec2 vUv;
+  ${HDR_FIREWALL_GLSL}
 
   void main() {
-    vec3 col = max(texture2D(tInput, vUv).rgb, vec3(0.0));
-    // Anti-firefly clamp to avoid shimmering micro-glints
-    float maxC = max(col.r, max(col.g, col.b));
-    if (maxC > 24.0) col *= (24.0 / maxC);
-
+    vec3 col = alSanitizeHDR(texture2D(tInput, vUv).rgb);
     float br = max(col.r, max(col.g, col.b));
     float soft = clamp(br - uThreshold + uKnee, 0.0, 2.0 * uKnee);
     soft = (soft * soft) / max(4.0 * uKnee, 1e-4);
     float contrib = max(soft, br - uThreshold) / max(br, 1e-4);
-    gl_FragColor = vec4(col * max(contrib, 0.0), 1.0);
+    gl_FragColor = vec4(alSanitizeHDR(col * max(contrib, 0.0)), 1.0);
   }
 `;
 
-// 2. Separable 9-tap Gaussian blur (used across 5 mip levels)
+// 2. Separable 9-tap Gaussian blur (used across 5 mip levels) with NaN/Inf firewall
 const SEPARABLE_BLUR_FRAG = /* glsl */ `
   precision highp float;
   uniform sampler2D tInput;
   uniform vec2 uDirection; // (1/w, 0) or (0, 1/h)
   varying vec2 vUv;
+  ${HDR_FIREWALL_GLSL}
 
   void main() {
-    vec3 sum = texture2D(tInput, vUv).rgb * 0.22702703;
-    sum += texture2D(tInput, vUv + uDirection * 1.38461538).rgb * 0.31621622;
-    sum += texture2D(tInput, vUv - uDirection * 1.38461538).rgb * 0.31621622;
-    sum += texture2D(tInput, vUv + uDirection * 3.23076923).rgb * 0.07027027;
-    sum += texture2D(tInput, vUv - uDirection * 3.23076923).rgb * 0.07027027;
-    gl_FragColor = vec4(max(sum, vec3(0.0)), 1.0);
+    vec3 sum = alSanitizeHDR(texture2D(tInput, vUv).rgb) * 0.22702703;
+    sum += alSanitizeHDR(texture2D(tInput, vUv + uDirection * 1.38461538).rgb) * 0.31621622;
+    sum += alSanitizeHDR(texture2D(tInput, vUv - uDirection * 1.38461538).rgb) * 0.31621622;
+    sum += alSanitizeHDR(texture2D(tInput, vUv + uDirection * 3.23076923).rgb) * 0.07027027;
+    sum += alSanitizeHDR(texture2D(tInput, vUv - uDirection * 3.23076923).rgb) * 0.07027027;
+    gl_FragColor = vec4(alSanitizeHDR(sum), 1.0);
   }
 `;
 
@@ -65,14 +81,15 @@ const BLOOM_COMBINE_FRAG = /* glsl */ `
   uniform sampler2D tMip3;
   uniform sampler2D tMip4;
   varying vec2 vUv;
+  ${HDR_FIREWALL_GLSL}
 
   void main() {
-    vec3 b0 = texture2D(tMip0, vUv).rgb * 0.14;
-    vec3 b1 = texture2D(tMip1, vUv).rgb * 0.20;
-    vec3 b2 = texture2D(tMip2, vUv).rgb * 0.24;
-    vec3 b3 = texture2D(tMip3, vUv).rgb * 0.23;
-    vec3 b4 = texture2D(tMip4, vUv).rgb * 0.19;
-    gl_FragColor = vec4(b0 + b1 + b2 + b3 + b4, 1.0);
+    vec3 b0 = alSanitizeHDR(texture2D(tMip0, vUv).rgb) * 0.14;
+    vec3 b1 = alSanitizeHDR(texture2D(tMip1, vUv).rgb) * 0.20;
+    vec3 b2 = alSanitizeHDR(texture2D(tMip2, vUv).rgb) * 0.24;
+    vec3 b3 = alSanitizeHDR(texture2D(tMip3, vUv).rgb) * 0.23;
+    vec3 b4 = alSanitizeHDR(texture2D(tMip4, vUv).rgb) * 0.19;
+    gl_FragColor = vec4(alSanitizeHDR(b0 + b1 + b2 + b3 + b4), 1.0);
   }
 `;
 
@@ -82,14 +99,15 @@ const LUM_DOWNSAMPLE_FRAG = /* glsl */ `
   uniform sampler2D tInput;
   uniform vec2 uTexelSize;
   varying vec2 vUv;
+  ${HDR_FIREWALL_GLSL}
 
   void main() {
     vec2 o = uTexelSize * 1.25;
     vec3 c =
-      max(texture2D(tInput, clamp(vUv + vec2(-o.x, -o.y), vec2(0.002), vec2(0.998))).rgb, vec3(0.0)) +
-      max(texture2D(tInput, clamp(vUv + vec2( o.x, -o.y), vec2(0.002), vec2(0.998))).rgb, vec3(0.0)) +
-      max(texture2D(tInput, clamp(vUv + vec2(-o.x,  o.y), vec2(0.002), vec2(0.998))).rgb, vec3(0.0)) +
-      max(texture2D(tInput, clamp(vUv + vec2( o.x,  o.y), vec2(0.002), vec2(0.998))).rgb, vec3(0.0));
+      alSanitizeHDR(texture2D(tInput, clamp(vUv + vec2(-o.x, -o.y), vec2(0.002), vec2(0.998))).rgb) +
+      alSanitizeHDR(texture2D(tInput, clamp(vUv + vec2( o.x, -o.y), vec2(0.002), vec2(0.998))).rgb) +
+      alSanitizeHDR(texture2D(tInput, clamp(vUv + vec2(-o.x,  o.y), vec2(0.002), vec2(0.998))).rgb) +
+      alSanitizeHDR(texture2D(tInput, clamp(vUv + vec2( o.x,  o.y), vec2(0.002), vec2(0.998))).rgb);
     c *= 0.25;
     // Clamp extreme specular fireflies before luminance integration
     float m = max(c.r, max(c.g, c.b));
@@ -108,6 +126,7 @@ const AUTO_EXPOSURE_FRAG = /* glsl */ `
   uniform float uKeyValue;
   uniform float uReset;
   varying vec2 vUv;
+  ${HDR_FIREWALL_GLSL}
 
   void main() {
     float logSum = 0.0;
@@ -117,7 +136,7 @@ const AUTO_EXPOSURE_FRAG = /* glsl */ `
         vec2 uv = (vec2(float(x), float(y)) + 0.5) / 5.0;
         vec2 dc = uv - 0.5;
         float w = exp(-dot(dc, dc) * 3.2);
-        vec3 c = max(texture2D(tScene, uv).rgb, vec3(0.0));
+        vec3 c = alSanitizeHDR(texture2D(tScene, uv).rgb);
         float lum = dot(c, vec3(0.2126, 0.7152, 0.0722));
         logSum += log2(clamp(lum, 0.025, 6.0)) * w;
         wSum += w;
@@ -126,16 +145,45 @@ const AUTO_EXPOSURE_FRAG = /* glsl */ `
     float avgLum = exp2(logSum / max(wSum, 1e-4));
     // Narrow smooth clamp [0.82, 1.22] prevents brightness pumping on camera motion
     float targetExp = clamp(uKeyValue / max(avgLum, 0.04), 0.82, 1.22);
-    float prevExp = texture2D(tPrevExp, vec2(0.5)).r;
+    float rawPrev = texture2D(tPrevExp, vec2(0.5)).r;
+    float prevExp = (rawPrev >= 0.2 && rawPrev <= 4.0) ? rawPrev : targetExp;
     float safeSpeed = clamp(uSpeed, 0.1, 1.2);
-    float alpha = (uReset > 0.5 || prevExp <= 0.001) ? 1.0 : (1.0 - exp(-uDelta * safeSpeed));
+    float alpha = (uReset > 0.5 || rawPrev <= 0.001) ? 1.0 : (1.0 - exp(-uDelta * safeSpeed));
     float adapted = mix(prevExp, targetExp, clamp(alpha, 0.0, 1.0));
     gl_FragColor = vec4(adapted, avgLum, 0.0, 1.0);
   }
 `;
 
-// 5. Circular Bokeh Depth-of-Field Pass (24-tap rotated Vogel-disk CoC in linear HDR)
-const BOKEH_DOF_FRAG = /* glsl */ `
+// 5. Film-Grade Zero-Noise 5-Pass Separated Near/Far Circular Bokeh Depth-of-Field
+//    Architecture (Jimenez / UE5 Circle-DoF + CoC-Adaptive Flood-Fill):
+//      Pass 5A (Half-Res): Karis-stabilized 2x2 prefilter + signed physical thin-lens CoC
+//      Pass 5B (Quarter-Res H+V): Separable max+Gaussian near-field CoC dilation (smooth foreground bleed)
+//      Pass 5C (Half-Res Far + Near): Deterministic 4-ring 61-tap (3-ring 37-tap mobile) concentric circular gather
+//      Pass 5D (Half-Res Flood-Fill): CoC-adaptive 13-tap isotropic circular fill eliminates 100% of halftone ring dots!
+//      Pass 5E (Full-Res Composite): 9-tap 3x3 tent upsample + razor-sharp full-res focus composite + CoC blur mask
+
+const DOF_COC_HELPER_GLSL = /* glsl */ `
+  float dofLinearDepth(float d, float nearZ, float farZ) {
+    float z = clamp(d, 0.0, 0.999999) * 2.0 - 1.0;
+    return (2.0 * nearZ * farZ) / max(farZ + nearZ - z * (farZ - nearZ), 1e-5);
+  }
+  // Signed CoC in full-res pixels: negative = near (foreground), positive = far (background)
+  float dofSignedCoC(float dist, float focusDist, float focalLengthMm, float aperture, float resY, float maxCoC) {
+    float f = focalLengthMm * 0.001;
+    float focus = max(focusDist, f + 0.15);
+    float signedMeters = (dist - focus) / max(dist, 0.08) * (f * f) / max(aperture * (focus - f), 1e-4);
+    float cocPx = (signedMeters / 0.024) * resY;
+    return clamp(cocPx, -maxCoC, maxCoC);
+  }
+  float dofEncodeCoC(float c, float maxCoC) {
+    return clamp(c / max(maxCoC, 1.0), -1.0, 1.0) * 0.5 + 0.5;
+  }
+  float dofDecodeCoC(float a, float maxCoC) {
+    return (a * 2.0 - 1.0) * maxCoC;
+  }
+`;
+
+const DOF_PREFILTER_FRAG = /* glsl */ `
   precision highp float;
   uniform sampler2D tScene;
   uniform sampler2D tDepth;
@@ -145,72 +193,343 @@ const BOKEH_DOF_FRAG = /* glsl */ `
   uniform float uFocusDist;
   uniform float uFocalLengthMm;
   uniform float uAperture;
+  uniform float uMaxCoC;
   varying vec2 vUv;
-
-  const float GOLDEN_ANGLE = 2.39996323;
-
-  float linearizeDepth(float d) {
-    float z = d * 2.0 - 1.0;
-    return (2.0 * uNear * uFar) / max(uFar + uNear - z * (uFar - uNear), 1e-5);
-  }
-
-  float ign(vec2 p) {
-    vec3 magic = vec3(0.06711056, 0.00583715, 52.9829189);
-    return fract(magic.z * fract(dot(p, magic.xy)));
-  }
-
-  float computeCoC(float dist) {
-    // Thin-lens physical circle of confusion (35mm full-frame 24mm vertical sensor)
-    float f = uFocalLengthMm * 0.001;
-    float focus = max(uFocusDist, f + 0.15);
-    float cocMeters = abs(dist - focus) / max(dist, 0.1) * (f * f) / max(uAperture * (focus - f), 1e-4);
-    float cocNorm = cocMeters / 0.024; // fraction of vertical sensor height
-    return clamp(cocNorm * uResolution.y, 0.0, 26.0);
-  }
+  ${HDR_FIREWALL_GLSL}
+  ${DOF_COC_HELPER_GLSL}
 
   void main() {
-    float centerDepth = linearizeDepth(texture2D(tDepth, vUv).r);
-    float centerCoC = computeCoC(centerDepth);
-    vec3 centerCol = texture2D(tScene, vUv).rgb;
+    vec2 hPx = 0.5 / max(uResolution, vec2(1.0));
+    vec2 uv0 = clamp(vUv + vec2(-hPx.x, -hPx.y), vec2(0.001), vec2(0.999));
+    vec2 uv1 = clamp(vUv + vec2( hPx.x, -hPx.y), vec2(0.001), vec2(0.999));
+    vec2 uv2 = clamp(vUv + vec2(-hPx.x,  hPx.y), vec2(0.001), vec2(0.999));
+    vec2 uv3 = clamp(vUv + vec2( hPx.x,  hPx.y), vec2(0.001), vec2(0.999));
 
-    if (centerCoC < 0.65) {
-      gl_FragColor = vec4(centerCol, 1.0);
+    vec3 col0 = alSanitizeHDR(texture2D(tScene, uv0).rgb);
+    vec3 col1 = alSanitizeHDR(texture2D(tScene, uv1).rgb);
+    vec3 col2 = alSanitizeHDR(texture2D(tScene, uv2).rgb);
+    vec3 col3 = alSanitizeHDR(texture2D(tScene, uv3).rgb);
+
+    float c0 = dofSignedCoC(dofLinearDepth(texture2D(tDepth, uv0).r, uNear, uFar), uFocusDist, uFocalLengthMm, uAperture, uResolution.y, uMaxCoC);
+    float c1 = dofSignedCoC(dofLinearDepth(texture2D(tDepth, uv1).r, uNear, uFar), uFocusDist, uFocalLengthMm, uAperture, uResolution.y, uMaxCoC);
+    float c2 = dofSignedCoC(dofLinearDepth(texture2D(tDepth, uv2).r, uNear, uFar), uFocusDist, uFocalLengthMm, uAperture, uResolution.y, uMaxCoC);
+    float c3 = dofSignedCoC(dofLinearDepth(texture2D(tDepth, uv3).r, uNear, uFar), uFocusDist, uFocalLengthMm, uAperture, uResolution.y, uMaxCoC);
+
+    float cMin = min(min(c0, c1), min(c2, c3));
+    float outCoC;
+    vec3 outCol;
+    if (cMin < -0.5) {
+      // Preserve foreground CoC & weight color toward foreground pixels so near-field never darkens on borders
+      outCoC = cMin;
+      float w0 = 1.0 / (1.0 + max(0.0, c0 - cMin) * 1.5);
+      float w1 = 1.0 / (1.0 + max(0.0, c1 - cMin) * 1.5);
+      float w2 = 1.0 / (1.0 + max(0.0, c2 - cMin) * 1.5);
+      float w3 = 1.0 / (1.0 + max(0.0, c3 - cMin) * 1.5);
+      outCol = (col0 * w0 + col1 * w1 + col2 * w2 + col3 * w3) / max(w0 + w1 + w2 + w3, 1e-4);
+    } else {
+      // Far/in-focus: gentle Karis stability weight suppresses sub-pixel shimmer while keeping bokeh orbs luminous
+      outCoC = (c0 + c1 + c2 + c3) * 0.25;
+      float w0 = 1.0 / (1.0 + max(col0.r, max(col0.g, col0.b)) * 0.06);
+      float w1 = 1.0 / (1.0 + max(col1.r, max(col1.g, col1.b)) * 0.06);
+      float w2 = 1.0 / (1.0 + max(col2.r, max(col2.g, col2.b)) * 0.06);
+      float w3 = 1.0 / (1.0 + max(col3.r, max(col3.g, col3.b)) * 0.06);
+      outCol = (col0 * w0 + col1 * w1 + col2 * w2 + col3 * w3) / max(w0 + w1 + w2 + w3, 1e-4);
+    }
+
+    gl_FragColor = vec4(alSanitizeHDR(outCol), dofEncodeCoC(outCoC, uMaxCoC));
+  }
+`;
+
+const DOF_NEAR_DILATE_FRAG = /* glsl */ `
+  precision highp float;
+  uniform sampler2D tInput;
+  uniform vec2  uDirection; // step per tap in UV space
+  uniform float uMaxCoC;
+  uniform float uFirstPass; // 1.0 = decode signed CoC from tHalf.a, 0.0 = read dilated .rg
+  varying vec2 vUv;
+
+  void main() {
+    float maxNear = 0.0;
+    float blurSum = 0.0;
+    float wSum = 0.0;
+    for (int k = -4; k <= 4; k++) {
+      float fk = float(k);
+      vec2 suv = clamp(vUv + uDirection * fk, vec2(0.001), vec2(0.999));
+      vec4 s = texture2D(tInput, suv);
+      float nVal = (uFirstPass > 0.5)
+        ? clamp(max(-((s.a * 2.0 - 1.0) * uMaxCoC), 0.0) / max(uMaxCoC, 1.0), 0.0, 1.0)
+        : s.r;
+      float falloff = 1.0 - abs(fk) * 0.14;
+      maxNear = max(maxNear, nVal * falloff);
+      float gw = exp(-(fk * fk) * 0.18);
+      blurSum += ((uFirstPass > 0.5) ? nVal : s.g) * gw;
+      wSum += gw;
+    }
+    gl_FragColor = vec4(clamp(maxNear, 0.0, 1.0), clamp(blurSum / max(wSum, 1e-4), 0.0, 1.0), 0.0, 1.0);
+  }
+`;
+
+// Deterministic 4-ring (61-tap desktop) or 3-ring (37-tap mobile) concentric circular bokeh gather — ZERO IGN stipple!
+function makeDofFarGatherFrag(rings = 4) {
+  const numRings = rings >= 4 ? 4 : 3;
+  const maxJ = numRings * 6;
+  return /* glsl */ `
+  precision highp float;
+  uniform sampler2D tHalf;
+  uniform vec2  uResolution;
+  uniform float uMaxCoC;
+  uniform float uBokehHighlight;
+  varying vec2 vUv;
+  ${HDR_FIREWALL_GLSL}
+  ${DOF_COC_HELPER_GLSL}
+
+  void main() {
+    vec4 center = texture2D(tHalf, vUv);
+    float centerCoC = dofDecodeCoC(center.a, uMaxCoC);
+    vec3 centerCol = alSanitizeHDR(center.rgb);
+
+    if (centerCoC <= 0.35) {
+      gl_FragColor = vec4(centerCol, 0.0);
       return;
     }
 
     vec2 invRes = 1.0 / max(uResolution, vec2(1.0));
-    float angle = ign(gl_FragCoord.xy) * 6.2831853;
-    float ca = cos(angle), sa = sin(angle);
-    mat2 rot = mat2(ca, -sa, sa, ca);
-
     vec3 acc = centerCol;
     float wSum = 1.0;
 
-    for (int i = 0; i < 24; i++) {
-      float r = sqrt((float(i) + 0.5) / 24.0);
-      float theta = float(i) * GOLDEN_ANGLE;
-      vec2 disk = rot * (vec2(cos(theta), sin(theta)) * r);
-      vec2 suv = clamp(vUv + disk * centerCoC * invRes, vec2(0.001), vec2(0.999));
+    for (int rIdx = 1; rIdx <= ${numRings}; rIdx++) {
+      float ringFrac = float(rIdx) / ${numRings}.0;
+      int segs = rIdx * 6;
+      float stepAng = 6.2831853 / float(segs);
+      float phaseOff = float(rIdx) * 0.3926991;
+      float sampleR = ringFrac * centerCoC;
+      // Gentle cat's-eye / soft optical rim roll-off so bokeh discs feel lens-real
+      float rimSoft = mix(1.0, 0.88, ringFrac * ringFrac);
+      for (int j = 0; j < ${maxJ}; j++) {
+        if (j >= segs) break;
+        float ang = float(j) * stepAng + phaseOff;
+        vec2 off = vec2(cos(ang), sin(ang)) * sampleR * invRes;
+        vec2 suv = clamp(vUv + off, vec2(0.001), vec2(0.999));
+        vec4 s = texture2D(tHalf, suv);
+        float sCoC = dofDecodeCoC(s.a, uMaxCoC);
+        if (sCoC > 0.10) {
+          vec3 sCol = alSanitizeHDR(s.rgb);
+          // Strict foreground-over-background rejection prevents ghostly edges around sharp subjects
+          float bgAccept = smoothstep(0.10, 1.35, sCoC) * smoothstep(centerCoC * 0.28, centerCoC * 0.85 + 0.45, sCoC + 0.55);
+          float discCov = smoothstep(sampleR - 1.35, sampleR + 0.95, sCoC + 0.65);
+          float luma = dot(sCol, vec3(0.2126, 0.7152, 0.0722));
+          float lumBoost = 1.0 + smoothstep(0.85, 5.5, luma) * (uBokehHighlight * 1.15);
+          float w = bgAccept * discCov * lumBoost * rimSoft;
+          acc += sCol * w;
+          wSum += w;
+        }
+      }
+    }
 
-      float sDepth = linearizeDepth(texture2D(tDepth, suv).r);
-      float sCoC = computeCoC(sDepth);
-      vec3 sCol = texture2D(tScene, suv).rgb;
+    gl_FragColor = vec4(alSanitizeHDR(acc / max(wSum, 1e-4)), clamp(centerCoC / max(uMaxCoC, 1.0), 0.0, 1.0));
+  }
+`;
+}
 
-      // Prevent sharp foreground from leaking harshly onto distant blurred background
-      float fgLeak = (sDepth < centerDepth - 0.12) ? smoothstep(0.0, centerCoC, sCoC) : 1.0;
-      // Subtle highlight bokeh brilliance weight
-      float lumBoost = 1.0 + clamp(dot(sCol, vec3(0.2126, 0.7152, 0.0722)) - 1.0, 0.0, 3.0) * 0.18;
-      float w = fgLeak * lumBoost;
+function makeDofNearGatherFrag(rings = 4) {
+  const numRings = rings >= 4 ? 4 : 3;
+  const maxJ = numRings * 6;
+  const totalTaps = numRings === 4 ? 61.0 : 37.0;
+  return /* glsl */ `
+  precision highp float;
+  uniform sampler2D tHalf;
+  uniform sampler2D tNearDilate;
+  uniform vec2  uResolution;
+  uniform float uMaxCoC;
+  uniform float uBokehHighlight;
+  varying vec2 vUv;
+  ${HDR_FIREWALL_GLSL}
+  ${DOF_COC_HELPER_GLSL}
 
-      acc += sCol * w;
+  void main() {
+    vec2 dil = texture2D(tNearDilate, vUv).rg;
+    float dilatedNear = max(dil.r, dil.g) * uMaxCoC;
+    if (dilatedNear <= 0.35) {
+      gl_FragColor = vec4(0.0, 0.0, 0.0, 0.0);
+      return;
+    }
+
+    vec2 invRes = 1.0 / max(uResolution, vec2(1.0));
+    vec4 center = texture2D(tHalf, vUv);
+    float cNear = max(-dofDecodeCoC(center.a, uMaxCoC), 0.0);
+    vec3 acc = vec3(0.0);
+    float wSum = 0.0;
+    float covSum = 0.0;
+
+    if (cNear > 0.20) {
+      vec3 cCol = alSanitizeHDR(center.rgb);
+      float w0 = smoothstep(0.20, 1.2, cNear);
+      acc += cCol * w0;
+      wSum += w0;
+      covSum += w0;
+    }
+
+    for (int rIdx = 1; rIdx <= ${numRings}; rIdx++) {
+      float ringFrac = float(rIdx) / ${numRings}.0;
+      int segs = rIdx * 6;
+      float stepAng = 6.2831853 / float(segs);
+      float phaseOff = float(rIdx) * 0.3926991;
+      float sampleR = ringFrac * dilatedNear;
+      float rimSoft = mix(1.0, 0.86, ringFrac * ringFrac);
+      for (int j = 0; j < ${maxJ}; j++) {
+        if (j >= segs) break;
+        float ang = float(j) * stepAng + phaseOff;
+        vec2 off = vec2(cos(ang), sin(ang)) * sampleR * invRes;
+        vec2 suv = clamp(vUv + off, vec2(0.001), vec2(0.999));
+        vec4 s = texture2D(tHalf, suv);
+        float sNear = max(-dofDecodeCoC(s.a, uMaxCoC), 0.0);
+        if (sNear > 0.25) {
+          float reach = smoothstep(sampleR - 1.35, sampleR + 0.85, sNear + 0.45);
+          if (reach > 0.001) {
+            vec3 sCol = alSanitizeHDR(s.rgb);
+            float luma = dot(sCol, vec3(0.2126, 0.7152, 0.0722));
+            float lumBoost = 1.0 + smoothstep(0.85, 5.5, luma) * (uBokehHighlight * 0.90);
+            acc += sCol * (reach * lumBoost * rimSoft);
+            wSum += reach * lumBoost * rimSoft;
+            covSum += reach;
+          }
+        }
+      }
+    }
+
+    if (wSum <= 1e-4) {
+      gl_FragColor = vec4(0.0, 0.0, 0.0, 0.0);
+      return;
+    }
+    vec3 nearCol = alSanitizeHDR(acc / wSum);
+    float nearAlpha = clamp((covSum / ${totalTaps.toFixed(1)}) * 2.15 * smoothstep(0.35, 2.4, dilatedNear), 0.0, 1.0);
+    gl_FragColor = vec4(nearCol, nearAlpha);
+  }
+`;
+}
+
+// Pass 5D: CoC-Adaptive 13-Tap Circular Flood-Fill Pass (Jimenez / UE5)
+// Smoothly fuses sparse concentric ring taps into 100% solid, velvety, dot-free optical bokeh discs!
+const DOF_FLOOD_FILL_FRAG = /* glsl */ `
+  precision highp float;
+  uniform sampler2D tInput;
+  uniform vec2  uHalfRes;
+  uniform float uMaxCoC;
+  uniform float uNumRings;
+  uniform float uIsNear;
+  varying vec2 vUv;
+  ${HDR_FIREWALL_GLSL}
+
+  void main() {
+    vec4 c = texture2D(tInput, vUv);
+    if (c.a <= 0.004) {
+      gl_FragColor = c;
+      return;
+    }
+
+    // Ring spacing in half-res texels = (0.5 * c.a * uMaxCoC) / uNumRings.
+    // Filtering at ~0.78x ring spacing completely bridges pinpoint glint dots without softening sharp edges!
+    float halfCoC = (c.a * uMaxCoC) * 0.5;
+    float fillR = clamp((halfCoC / max(uNumRings, 2.0)) * 0.85, 0.65, 3.2);
+    vec2 stepUv = fillR / max(uHalfRes, vec2(1.0));
+
+    vec3 accCol = alSanitizeHDR(c.rgb) * 0.22;
+    float accA = c.a * 0.22;
+    float wSum = 0.22;
+
+    // Inner ring (4 diagonal taps at 0.55 * fillR)
+    vec2 dIn = stepUv * 0.55;
+    for (int i = 0; i < 4; i++) {
+      float sx = (i == 0 || i == 2) ? -1.0 : 1.0;
+      float sy = (i < 2) ? -1.0 : 1.0;
+      vec4 s = texture2D(tInput, clamp(vUv + vec2(sx, sy) * dIn, vec2(0.001), vec2(0.999)));
+      float gate = (uIsNear > 0.5)
+        ? smoothstep(0.002, 0.04, s.a)
+        : (smoothstep(0.004, 0.05, s.a) * exp(-abs(s.a - c.a) * 4.5));
+      float w = 0.11 * gate;
+      accCol += alSanitizeHDR(s.rgb) * w;
+      accA += s.a * 0.11;
       wSum += w;
     }
 
-    gl_FragColor = vec4(acc / max(wSum, 1e-4), 1.0);
+    // Outer ring (8 octagonal circular taps at 1.0 * fillR)
+    for (int i = 0; i < 8; i++) {
+      float ang = float(i) * 0.78539816;
+      vec2 off = vec2(cos(ang), sin(ang)) * stepUv;
+      vec4 s = texture2D(tInput, clamp(vUv + off, vec2(0.001), vec2(0.999)));
+      float gate = (uIsNear > 0.5)
+        ? smoothstep(0.002, 0.04, s.a)
+        : (smoothstep(0.004, 0.05, s.a) * exp(-abs(s.a - c.a) * 4.5));
+      float w = 0.0425 * gate;
+      accCol += alSanitizeHDR(s.rgb) * w;
+      accA += s.a * 0.0425;
+      wSum += w;
+    }
+
+    vec3 outRgb = alSanitizeHDR(accCol / max(wSum, 1e-4));
+    float outA = (uIsNear > 0.5) ? clamp(accA, 0.0, 1.0) : c.a;
+    gl_FragColor = vec4(outRgb, outA);
   }
 `;
 
-// 6. HDR Tonemap Pass: Bloom + Optical Lens Dirt + Exposure + ACES Filmic + Split Tone + Film Stocks
+// Pass 5D: Full-Res 3x3 Tent Reconstruction + Razor-Sharp Focus Plane Composite + CoC Blur Mask
+const DOF_COMPOSITE_FRAG = /* glsl */ `
+  precision highp float;
+  uniform sampler2D tScene;
+  uniform sampler2D tDepth;
+  uniform sampler2D tFar;
+  uniform sampler2D tNear;
+  uniform vec2  uResolution;
+  uniform float uNear;
+  uniform float uFar;
+  uniform float uFocusDist;
+  uniform float uFocalLengthMm;
+  uniform float uAperture;
+  uniform float uMaxCoC;
+  varying vec2 vUv;
+  ${HDR_FIREWALL_GLSL}
+  ${DOF_COC_HELPER_GLSL}
+
+  // 9-tap 3x3 Tent reconstruction filter bridges concentric rings into a 100% continuous smooth disc
+  vec4 sampleTent(sampler2D tex, vec2 uv, vec2 halfTexel) {
+    vec4 s = texture2D(tex, uv) * 0.25;
+    s += texture2D(tex, clamp(uv + vec2( halfTexel.x,  0.0), vec2(0.001), vec2(0.999))) * 0.125;
+    s += texture2D(tex, clamp(uv + vec2(-halfTexel.x,  0.0), vec2(0.001), vec2(0.999))) * 0.125;
+    s += texture2D(tex, clamp(uv + vec2( 0.0,  halfTexel.y), vec2(0.001), vec2(0.999))) * 0.125;
+    s += texture2D(tex, clamp(uv + vec2( 0.0, -halfTexel.y), vec2(0.001), vec2(0.999))) * 0.125;
+    s += texture2D(tex, clamp(uv + vec2( halfTexel.x,  halfTexel.y), vec2(0.001), vec2(0.999))) * 0.0625;
+    s += texture2D(tex, clamp(uv + vec2(-halfTexel.x,  halfTexel.y), vec2(0.001), vec2(0.999))) * 0.0625;
+    s += texture2D(tex, clamp(uv + vec2( halfTexel.x, -halfTexel.y), vec2(0.001), vec2(0.999))) * 0.0625;
+    s += texture2D(tex, clamp(uv + vec2(-halfTexel.x, -halfTexel.y), vec2(0.001), vec2(0.999))) * 0.0625;
+    return s;
+  }
+
+  void main() {
+    vec3 sharpCol = alSanitizeHDR(texture2D(tScene, vUv).rgb);
+    float depth = dofLinearDepth(texture2D(tDepth, vUv).r, uNear, uFar);
+    float signedCoC = dofSignedCoC(depth, uFocusDist, uFocalLengthMm, uAperture, uResolution.y, uMaxCoC);
+
+    // 1.0 half-res texel = 2.0 full-res pixels
+    vec2 halfTexel = 2.0 / max(uResolution, vec2(2.0));
+    vec4 farSample = sampleTent(tFar, vUv, halfTexel);
+    vec4 nearSample = sampleTent(tNear, vUv, halfTexel);
+
+    // Smooth transition from tack-sharp full-res focal plane into creamy far bokeh
+    float farBlend = smoothstep(0.45, 2.8, max(signedCoC, 0.0)) * smoothstep(0.005, 0.06, farSample.a);
+    vec3 col = mix(sharpCol, alSanitizeHDR(farSample.rgb), farBlend);
+
+    // Smooth optical foreground bokeh over-blend (zero hard silhouette edge!)
+    float nearValid = smoothstep(0.004, 0.04, nearSample.a);
+    float nearBlend = clamp(max(nearSample.a, smoothstep(0.55, 2.6, max(-signedCoC, 0.0)) * nearValid), 0.0, 1.0) * nearValid;
+    col = mix(col, alSanitizeHDR(nearSample.rgb), nearBlend);
+
+    // Store CoC blur mask in alpha so final unsharp mask only sharpens in-focus areas!
+    float blurMask = clamp(max(farBlend, nearBlend), 0.0, 1.0);
+    gl_FragColor = vec4(alSanitizeHDR(col), blurMask);
+  }
+`;
+
+// 6. HDR Tonemap Pass: NaN Firewall + Bloom + Lens Dirt + Exposure + AgX / AgX Punchy / ACES + Split Tone + Film Stocks
 const TONEMAP_GRADE_FRAG = /* glsl */ `
   precision highp float;
   uniform sampler2D tScene;
@@ -221,8 +540,14 @@ const TONEMAP_GRADE_FRAG = /* glsl */ `
   uniform float uBloomStrength;
   uniform float uLensDirtStrength;
   uniform float uSplitToneStrength;
-  uniform int   uFilmStock; // 0: Natural, 1: Portra 400, 2: CineStill 800T, 3: Tri-X 400
+  uniform int   uFilmStock;    // 0: Natural, 1: Portra 400, 2: CineStill 800T, 3: Tri-X 400
+  uniform int   uToneMapping;  // 0: ACES Filmic, 1: AgX Base, 2: AgX Punchy
+  uniform float uGradeSaturation;
+  uniform float uGradeWarmth;
+  uniform float uShadowLift;
+  uniform float uDofActive;
   varying vec2 vUv;
+  ${HDR_FIREWALL_GLSL}
 
   float hash12(vec2 p) {
     vec3 p3 = fract(vec3(p.xyx) * 0.1031);
@@ -249,7 +574,7 @@ const TONEMAP_GRADE_FRAG = /* glsl */ `
     return vec3(1.06, 0.96, 0.86) * dust;
   }
 
-  // Stephen Hill fitted ACES RRT+ODT Filmic Tone Mapping (clean highlight desaturation)
+  // Stephen Hill fitted ACES RRT+ODT Filmic Tone Mapping
   vec3 acesFilmic(vec3 x) {
     const mat3 ACESInputMat = mat3(
       0.59719, 0.07600, 0.02840,
@@ -267,6 +592,47 @@ const TONEMAP_GRADE_FRAG = /* glsl */ `
     return clamp(ACESOutputMat * (a / b), 0.0, 1.0);
   }
 
+  // Blender 4.x / Troy Sobotka AgX Tone Mapping (zero hue skew, creamy white highlight roll-off)
+  vec3 agxDefaultContrastApprox(vec3 x) {
+    vec3 x2 = x * x;
+    vec3 x4 = x2 * x2;
+    return + 15.5     * x4 * x2
+           - 40.14    * x4 * x
+           + 31.96    * x4
+           - 6.868    * x2 * x
+           + 0.4298   * x2
+           + 0.1191   * x
+           - 0.00232;
+  }
+
+  vec3 agxTonemap(vec3 color, bool punchy) {
+    const mat3 AGX_INSET_MATRIX = mat3(
+      0.856627153315983,  0.137318972929847,  0.11189821299995,
+      0.0951212405381588, 0.761241990602591,  0.0767994186031903,
+      0.0482516061458583, 0.101439036467562,  0.811302368396859
+    );
+    const mat3 AGX_OUTSET_MATRIX = mat3(
+      1.1271005818144368,   -0.1413297634984383,  -0.14132976349843826,
+     -0.11060664309660323,   1.157823702216272,   -0.11060664309660294,
+     -0.016493938717834573, -0.016493938717834257, 1.2519364065950405
+    );
+    const float minEv = -12.47393;
+    const float maxEv = 4.026069;
+
+    vec3 v = max(AGX_INSET_MATRIX * color, vec3(1e-6));
+    v = clamp(log2(v), minEv, maxEv);
+    v = (v - minEv) / (maxEv - minEv);
+    v = clamp(agxDefaultContrastApprox(v), 0.0, 1.0);
+    v = clamp(AGX_OUTSET_MATRIX * v, 0.0, 1.0);
+    if (punchy) {
+      v = pow(max(v, vec3(0.0)), vec3(1.16));
+      float luma = dot(v, vec3(0.2126, 0.7152, 0.0722));
+      v = clamp(vec3(luma) + 1.18 * (v - vec3(luma)), 0.0, 1.0);
+    }
+    // Convert AgX display-encoded (~2.2) curve cleanly back to linear before downstream film/sRGB stage
+    return pow(clamp(v, 0.0, 1.0), vec3(2.2));
+  }
+
   vec3 linearToSRGB(vec3 c) {
     vec3 lo = c * 12.92;
     vec3 hi = 1.055 * pow(max(c, vec3(0.0)), vec3(1.0 / 2.4)) - 0.055;
@@ -274,8 +640,10 @@ const TONEMAP_GRADE_FRAG = /* glsl */ `
   }
 
   void main() {
-    vec3 hdr = max(texture2D(tScene, vUv).rgb, vec3(0.0));
-    vec3 bloom = max(texture2D(tBloom, vUv).rgb, vec3(0.0));
+    vec4 sceneSample = texture2D(tScene, vUv);
+    vec3 hdr = alSanitizeHDR(sceneSample.rgb);
+    float blurMask = uDofActive > 0.5 ? clamp(sceneSample.a, 0.0, 1.0) : 0.0;
+    vec3 bloom = alSanitizeHDR(texture2D(tBloom, vUv).rgb);
 
     // Restrained bloom + subtle optical lens dirt tint
     vec3 dirt = evalLensDirt(vUv) * uLensDirtStrength;
@@ -287,11 +655,20 @@ const TONEMAP_GRADE_FRAG = /* glsl */ `
     }
 
     // Photographic exposure EV * optional smooth auto-exposure
-    float autoMult = uUseAutoExp > 0.5 ? max(texture2D(tAutoExp, vec2(0.5)).r, 0.25) : 1.0;
-    hdr *= exp2(uExposureEV) * autoMult;
+    float rawAuto = texture2D(tAutoExp, vec2(0.5)).r;
+    float safeAuto = (rawAuto >= 0.25 && rawAuto <= 4.0) ? rawAuto : 1.0;
+    float autoMult = uUseAutoExp > 0.5 ? safeAuto : 1.0;
+    hdr = alSanitizeHDR(hdr * exp2(uExposureEV) * autoMult);
 
-    // ACES Filmic tone mapping
-    vec3 col = acesFilmic(hdr);
+    // Selected Filmic Tone Mapping (ACES Filmic | AgX Base | AgX Punchy)
+    vec3 col;
+    if (uToneMapping == 1) {
+      col = agxTonemap(hdr, false);
+    } else if (uToneMapping == 2) {
+      col = agxTonemap(hdr, true);
+    } else {
+      col = acesFilmic(hdr);
+    }
 
     // Subtle photographic split tone (cool slate shadows, warm ivory highlights)
     float luma = dot(col, vec3(0.2126, 0.7152, 0.0722));
@@ -300,10 +677,25 @@ const TONEMAP_GRADE_FRAG = /* glsl */ `
     vec3 splitTint = mix(coolShadow, warmHigh, smoothstep(0.12, 0.82, luma));
     col = mix(col, col * splitTint, uSplitToneStrength);
 
+    // Optional cinema atmosphere warmth, saturation & filmic shadow toe lift
+    if (abs(uGradeWarmth) > 0.001) {
+      vec3 wTint = uGradeWarmth > 0.0
+        ? mix(vec3(1.0), vec3(1.07, 1.01, 0.91), uGradeWarmth)
+        : mix(vec3(1.0), vec3(0.91, 0.98, 1.09), -uGradeWarmth);
+      col *= wTint;
+    }
+    if (abs(uGradeSaturation - 1.0) > 0.001) {
+      float gl = dot(col, vec3(0.2126, 0.7152, 0.0722));
+      col = mix(vec3(gl), col, uGradeSaturation);
+    }
+    if (uShadowLift > 0.0005) {
+      col = mix(vec3(uShadowLift * 0.92, uShadowLift * 0.96, uShadowLift * 1.08), col, 1.0 - uShadowLift);
+    }
+
     // Optional 35mm film stock response
     if (uFilmStock == 1) {
       // Portra 400: gentle warm midtones, lifted creamy shadow toe, soft highlight roll
-      col = mix(col, pow(col, vec3(0.96, 0.98, 1.02)) * vec3(1.03, 1.00, 0.96), 0.75);
+      col = mix(col, pow(max(col, vec3(0.0)), vec3(0.96, 0.98, 1.02)) * vec3(1.03, 1.00, 0.96), 0.75);
       col = mix(vec3(0.022, 0.018, 0.015), col, 0.97);
     } else if (uFilmStock == 2) {
       // CineStill 800T: cool tungsten shadow cast, vivid warm highlights
@@ -316,18 +708,19 @@ const TONEMAP_GRADE_FRAG = /* glsl */ `
       col = vec3(bw) * vec3(1.01, 1.00, 0.98);
     }
 
-    gl_FragColor = vec4(linearToSRGB(clamp(col, 0.0, 1.0)), 1.0);
+    gl_FragColor = vec4(linearToSRGB(clamp(col, 0.0, 1.0)), blurMask);
   }
 `;
 
-// 7. Final Output Pass: Clamped Unsharp Mask (-18%/+24% of pixel value) + 35mm Grain + Wide-Angle Vignette
+// 7. Final Output Pass: Clamped Unsharp Mask + Optional Optical CA + 35mm Grain + Wide-Angle Vignette
 const FINAL_SHARPEN_FRAG = /* glsl */ `
   precision highp float;
   uniform sampler2D tInput;
   uniform vec2  uResolution;
-  uniform float uSharpness;        // default 0.90
-  uniform float uGrainStrength;    // subtle luminance-weighted 35mm grain
-  uniform float uVignetteStrength; // gentle wide-angle optical vignette
+  uniform float uSharpness;            // default 0.70 desktop / 0.45 mobile
+  uniform float uGrainStrength;        // subtle luminance-weighted 35mm grain
+  uniform float uVignetteStrength;     // gentle wide-angle optical vignette
+  uniform float uChromaticAberration;  // optional edge optical CA (default 0.0)
   uniform float uTime;
   varying vec2 vUv;
 
@@ -337,24 +730,45 @@ const FINAL_SHARPEN_FRAG = /* glsl */ `
     return fract((p3.x + p3.y) * p3.z);
   }
 
+  vec3 safeSRGB(vec3 c) {
+    return vec3(
+      (c.r >= 0.0 && c.r <= 1.0) ? c.r : ((c.r > 1.0) ? 1.0 : 0.0),
+      (c.g >= 0.0 && c.g <= 1.0) ? c.g : ((c.g > 1.0) ? 1.0 : 0.0),
+      (c.b >= 0.0 && c.b <= 1.0) ? c.b : ((c.b > 1.0) ? 1.0 : 0.0)
+    );
+  }
+
   void main() {
     vec2 px = 1.0 / max(uResolution, vec2(1.0));
-    vec3 c = texture2D(tInput, vUv).rgb;
+    vec4 inSample = texture2D(tInput, vUv);
+    vec3 c = safeSRGB(inSample.rgb);
+    float blurMask = clamp(inSample.a, 0.0, 1.0);
 
-    // Clamped Unsharp Mask: 9-tap Gaussian neighborhood, detail clamped strictly to [-18%, +24%] of pixel value
-    if (uSharpness > 0.001) {
+    // Optional subtle radial optical chromatic aberration (strongest toward frame corners)
+    if (uChromaticAberration > 0.00005) {
+      vec2 dc = vUv - 0.5;
+      float r2 = dot(dc, dc);
+      vec2 shift = dc * (uChromaticAberration * (0.35 + 1.8 * r2));
+      float rCh = texture2D(tInput, clamp(vUv + shift, vec2(0.001), vec2(0.999))).r;
+      float bCh = texture2D(tInput, clamp(vUv - shift, vec2(0.001), vec2(0.999))).b;
+      c = safeSRGB(vec3(rCh, c.g, bCh));
+    }
+
+    // CoC-aware Clamped Unsharp Mask: razor-sharp on in-focus subject, zero noise amplification on creamy Bokeh!
+    float effSharpness = uSharpness * (1.0 - smoothstep(0.06, 0.48, blurMask));
+    if (effSharpness > 0.001) {
       vec3 blur =
         c * 0.25 +
-        (texture2D(tInput, vUv + vec2( px.x,  0.0)).rgb +
-         texture2D(tInput, vUv + vec2(-px.x,  0.0)).rgb +
-         texture2D(tInput, vUv + vec2( 0.0,  px.y)).rgb +
-         texture2D(tInput, vUv + vec2( 0.0, -px.y)).rgb) * 0.125 +
-        (texture2D(tInput, vUv + vec2( px.x,  px.y)).rgb +
-         texture2D(tInput, vUv + vec2(-px.x,  px.y)).rgb +
-         texture2D(tInput, vUv + vec2( px.x, -px.y)).rgb +
-         texture2D(tInput, vUv + vec2(-px.x, -px.y)).rgb) * 0.0625;
+        (safeSRGB(texture2D(tInput, vUv + vec2( px.x,  0.0)).rgb) +
+         safeSRGB(texture2D(tInput, vUv + vec2(-px.x,  0.0)).rgb) +
+         safeSRGB(texture2D(tInput, vUv + vec2( 0.0,  px.y)).rgb) +
+         safeSRGB(texture2D(tInput, vUv + vec2( 0.0, -px.y)).rgb)) * 0.125 +
+        (safeSRGB(texture2D(tInput, vUv + vec2( px.x,  px.y)).rgb) +
+         safeSRGB(texture2D(tInput, vUv + vec2(-px.x,  px.y)).rgb) +
+         safeSRGB(texture2D(tInput, vUv + vec2( px.x, -px.y)).rgb) +
+         safeSRGB(texture2D(tInput, vUv + vec2(-px.x, -px.y)).rgb)) * 0.0625;
 
-      vec3 detail = (c - blur) * uSharpness;
+      vec3 detail = (c - blur) * effSharpness;
       vec3 minDelta = -0.14 * c;
       vec3 maxDelta =  0.18 * c;
       c = clamp(c + clamp(detail, minDelta, maxDelta), 0.0, 1.0);
@@ -369,12 +783,13 @@ const FINAL_SHARPEN_FRAG = /* glsl */ `
       c *= vig;
     }
 
-    // Subtle luminance-weighted 35mm organic grain (peaks in midtones, quiet in blacks & highlights)
+    // Subtle luminance-weighted 35mm organic grain at true 24fps cinema cadence (peaks in midtones)
     if (uGrainStrength > 0.0005) {
       float luma = dot(c, vec3(0.2126, 0.7152, 0.0722));
       float midMask = 4.0 * luma * (1.0 - luma);
-      float n1 = hash12(gl_FragCoord.xy + fract(uTime * 17.31) * 419.0);
-      float n2 = hash12(gl_FragCoord.xy * 1.13 - fract(uTime * 11.73) * 283.0);
+      float frame24 = floor(uTime * 24.0) * 0.0416667;
+      float n1 = hash12(gl_FragCoord.xy + fract(frame24 * 17.31) * 419.0);
+      float n2 = hash12(gl_FragCoord.xy * 1.13 - fract(frame24 * 11.73) * 283.0);
       float grain = (n1 + n2 - 1.0) * uGrainStrength * (0.25 + 0.75 * midMask);
       c = clamp(c + grain, 0.0, 1.0);
     }
@@ -389,6 +804,125 @@ export const AFTERLIGHT_FILM_STOCKS = [
   { id: 2, key: 'cinestill800', label: 'CineStill 800T' },
   { id: 3, key: 'trix400',      label: 'Tri-X' },
 ];
+
+export const AFTERLIGHT_TONEMAPPERS = [
+  { id: 0, key: 'aces',       label: 'ACES Filmic' },
+  { id: 1, key: 'agx',        label: 'AgX' },
+  { id: 2, key: 'agx-punchy', label: 'AgX Punchy' },
+];
+
+export const CINEMA_POST_PRESETS = {
+  museum: {
+    toneMapping: 'agx-punchy',
+    bloomStrength: 0.16,
+    bloomThreshold: 1.15,
+    splitToneStrength: 0.32,
+    vignetteStrength: 0.34,
+    grainStrength: 0.014,
+    chromaticAberration: 0.0008,
+    gradeSaturation: 1.03,
+    gradeWarmth: 0.05,
+    shadowLift: 0.006,
+  },
+  sanctuary: {
+    toneMapping: 'agx-punchy',
+    bloomStrength: 0.22,
+    bloomThreshold: 1.08,
+    lensDirtStrength: 0.24,
+    splitToneStrength: 0.38,
+    vignetteStrength: 0.36,
+    grainStrength: 0.015,
+    chromaticAberration: 0.0009,
+    gradeSaturation: 1.04,
+    gradeWarmth: 0.12,
+    shadowLift: 0.008,
+  },
+  goldenHour: {
+    toneMapping: 'agx-punchy',
+    bloomStrength: 0.25,
+    bloomThreshold: 1.02,
+    lensDirtStrength: 0.28,
+    splitToneStrength: 0.44,
+    vignetteStrength: 0.38,
+    grainStrength: 0.014,
+    chromaticAberration: 0.001,
+    gradeSaturation: 1.06,
+    gradeWarmth: 0.26,
+    shadowLift: 0.008,
+  },
+  nocturne: {
+    toneMapping: 'agx',
+    bloomStrength: 0.24,
+    bloomThreshold: 0.98,
+    lensDirtStrength: 0.20,
+    splitToneStrength: 0.42,
+    vignetteStrength: 0.42,
+    grainStrength: 0.018,
+    chromaticAberration: 0.0011,
+    gradeSaturation: 1.04,
+    gradeWarmth: -0.18,
+    shadowLift: 0.010,
+  },
+  velocity: {
+    toneMapping: 'agx-punchy',
+    bloomStrength: 0.28,
+    bloomThreshold: 1.05,
+    lensDirtStrength: 0.26,
+    splitToneStrength: 0.36,
+    vignetteStrength: 0.40,
+    grainStrength: 0.013,
+    chromaticAberration: 0.0016,
+    gradeSaturation: 1.08,
+    gradeWarmth: -0.05,
+    shadowLift: 0.006,
+  },
+  abyssal: {
+    toneMapping: 'agx',
+    bloomStrength: 0.26,
+    bloomThreshold: 0.95,
+    lensDirtStrength: 0.18,
+    splitToneStrength: 0.30,
+    vignetteStrength: 0.48,
+    grainStrength: 0.016,
+    chromaticAberration: 0.0014,
+    gradeSaturation: 1.05,
+    gradeWarmth: -0.28,
+    shadowLift: 0.006,
+  },
+  volcanic: {
+    toneMapping: 'agx-punchy',
+    bloomStrength: 0.32,
+    bloomThreshold: 0.92,
+    lensDirtStrength: 0.28,
+    splitToneStrength: 0.35,
+    vignetteStrength: 0.44,
+    grainStrength: 0.016,
+    chromaticAberration: 0.0014,
+    gradeSaturation: 1.08,
+    gradeWarmth: 0.22,
+    shadowLift: 0.005,
+  },
+  alpine: {
+    toneMapping: 'agx',
+    bloomStrength: 0.18,
+    bloomThreshold: 1.18,
+    lensDirtStrength: 0.16,
+    splitToneStrength: 0.34,
+    vignetteStrength: 0.30,
+    grainStrength: 0.012,
+    chromaticAberration: 0.0008,
+    gradeSaturation: 1.04,
+    gradeWarmth: -0.08,
+    shadowLift: 0.006,
+  },
+};
+
+function resolveToneMappingId(val) {
+  if (typeof val === 'number') return Math.max(0, Math.min(2, val | 0));
+  if (val === 'agx') return 1;
+  if (val === 'agx-punchy' || val === 'agxPunchy') return 2;
+  return 0;
+}
 
 /**
  * Creates a true HalfFloat (RGBA16F) HDR Post-Processing pipeline for Afterlight WebGL2.
@@ -416,25 +950,37 @@ export function createAfterlightPost(renderer, scene, camera, opts = {}) {
     : true;
   const hdrType = halfFloatRenderable ? THREE.HalfFloatType : THREE.UnsignedByteType;
 
+  const presetDefaults = (opts.preset && CINEMA_POST_PRESETS[opts.preset]) ? CINEMA_POST_PRESETS[opts.preset] : {};
+  const mergedOpts = { ...presetDefaults, ...opts };
+
   const params = {
-    exposureEV:        opts.exposureEV        ?? 0.0,
-    autoExposure:      opts.autoExposure      ?? false,
-    autoExposureSpeed: Math.min(1.2, opts.autoExposureSpeed ?? 1.0),
-    autoExposureKey:   opts.autoExposureKey   ?? 0.18,
-    bloomStrength:     opts.bloomStrength     ?? 0.18,
-    bloomThreshold:    opts.bloomThreshold    ?? 1.25,
-    bloomKnee:         opts.bloomKnee         ?? 0.45,
-    lensDirtStrength:  opts.lensDirtStrength  ?? 0.22,
-    splitToneStrength: opts.splitToneStrength ?? 0.35,
-    sharpness:         opts.sharpness         ?? (isMobile ? 0.45 : 0.70),
-    grainStrength:     opts.grainStrength     ?? (isMobile ? 0.010 : 0.016),
-    vignetteStrength:  opts.vignetteStrength  ?? 0.36,
-    dofEnabled:        opts.dofEnabled        ?? false,
-    focusDist:         opts.focusDist         ?? 6.0,
-    aperture:          opts.aperture          ?? 2.8,
-    focalLengthMm:     opts.focalLengthMm     ?? 35.0,
-    filmStock:         opts.filmStock         ?? 0,
-    msaaSamples:       isMobile ? 0 : (opts.msaaSamples ?? 4),
+    exposureEV:          mergedOpts.exposureEV          ?? 0.0,
+    autoExposure:        mergedOpts.autoExposure        ?? false,
+    autoExposureSpeed:   Math.min(1.2, mergedOpts.autoExposureSpeed ?? 1.0),
+    autoExposureKey:     mergedOpts.autoExposureKey     ?? 0.18,
+    bloomStrength:       mergedOpts.bloomStrength       ?? 0.18,
+    bloomThreshold:      mergedOpts.bloomThreshold      ?? 1.25,
+    bloomKnee:           mergedOpts.bloomKnee           ?? 0.45,
+    lensDirtStrength:    mergedOpts.lensDirtStrength    ?? 0.22,
+    splitToneStrength:   mergedOpts.splitToneStrength   ?? 0.35,
+    sharpness:           mergedOpts.sharpness           ?? (isMobile ? 0.45 : 0.70),
+    grainStrength:       mergedOpts.grainStrength       ?? (isMobile ? 0.010 : 0.016),
+    vignetteStrength:    mergedOpts.vignetteStrength    ?? 0.36,
+    chromaticAberration: mergedOpts.chromaticAberration ?? 0.0,
+    dofEnabled:          mergedOpts.dofEnabled          ?? false,
+    focusDist:           mergedOpts.focusDist           ?? 6.0,
+    aperture:            mergedOpts.aperture            ?? 2.8,
+    focalLengthMm:       mergedOpts.focalLengthMm       ?? 35.0,
+    dofMaxCoC:           mergedOpts.dofMaxCoC           ?? (isMobile ? 18.0 : 26.0),
+    dofBokehHighlight:   mergedOpts.dofBokehHighlight   ?? 0.24,
+    filmStock:           mergedOpts.filmStock           ?? 0,
+    toneMapping:         resolveToneMappingId(mergedOpts.toneMapping ?? 'aces'),
+    gradeSaturation:     mergedOpts.gradeSaturation     ?? 1.0,
+    gradeWarmth:         mergedOpts.gradeWarmth         ?? 0.0,
+    shadowLift:          mergedOpts.shadowLift          ?? 0.0,
+    msaaSamples:         isMobile
+      ? (mergedOpts.mobileMsaaSamples ?? (isWebGL2 && halfFloatRenderable ? 2 : 0))
+      : (mergedOpts.msaaSamples ?? 4),
   };
 
   const fsGeo = new THREE.PlaneGeometry(2, 2);
@@ -465,8 +1011,9 @@ export function createAfterlightPost(renderer, scene, camera, opts = {}) {
   let width = Math.max(1, drawSize.x | 0);
   let height = Math.max(1, drawSize.y | 0);
 
-  // Full-res MSAA HDR target (samples = 0 on mobile to prevent HalfFloat MSAA OOM/flicker!)
-  const maxSamples = isMobile ? 0 : Math.min(params.msaaSamples, renderer.capabilities?.maxSamples ?? 0);
+  // Full-res MSAA HDR target (4x MSAA desktop; 2x MSAA on WebGL2 mobile when HalfFloat MSAA is supported!)
+  const hwMaxSamples = renderer.capabilities?.maxSamples ?? 0;
+  const maxSamples = Math.min(params.msaaSamples, hwMaxSamples);
   const hdrMsaaTarget = makeRT(width, height, {
     type: hdrType,
     depthBuffer: true,
@@ -485,7 +1032,18 @@ export function createAfterlightPost(renderer, scene, camera, opts = {}) {
     depthTexture: depthTex,
   });
 
-  // DoF output HDR target & Tonemapped sRGB target (8-bit UnsignedByte cuts mobile bandwidth in half!)
+  // Separated Near/Far Bokeh DoF targets (half-res gather + flood-fill + quarter-res near dilate + full-res composite)
+  const halfW = Math.max(1, width >> 1);
+  const halfH = Math.max(1, height >> 1);
+  const qtrW = Math.max(1, width >> 2);
+  const qtrH = Math.max(1, height >> 2);
+  const dofHalfTarget = makeRT(halfW, halfH, { type: hdrType });
+  const dofNearDilateA = makeRT(qtrW, qtrH, { type: hdrType });
+  const dofNearDilateB = makeRT(qtrW, qtrH, { type: hdrType });
+  const dofFarTarget = makeRT(halfW, halfH, { type: hdrType });
+  const dofFarFilled = makeRT(halfW, halfH, { type: hdrType });
+  const dofNearTarget = makeRT(halfW, halfH, { type: hdrType });
+  const dofNearFilled = makeRT(halfW, halfH, { type: hdrType });
   const dofTarget = makeRT(width, height, { type: hdrType });
   const tonemapTarget = makeRT(width, height, { type: THREE.UnsignedByteType });
 
@@ -575,7 +1133,8 @@ export function createAfterlightPost(renderer, scene, camera, opts = {}) {
     depthWrite: false,
   }));
 
-  const dofPass = makePass(new THREE.ShaderMaterial({
+  const dofRings = mergedOpts.dofRings ?? (isMobile ? 3 : 4);
+  const dofPrefilterPass = makePass(new THREE.ShaderMaterial({
     uniforms: {
       tScene:         { value: hdrDepthTarget.texture },
       tDepth:         { value: depthTex },
@@ -585,9 +1144,84 @@ export function createAfterlightPost(renderer, scene, camera, opts = {}) {
       uFocusDist:     { value: params.focusDist },
       uFocalLengthMm: { value: params.focalLengthMm },
       uAperture:      { value: params.aperture },
+      uMaxCoC:        { value: params.dofMaxCoC },
     },
     vertexShader: FULLSCREEN_VERT,
-    fragmentShader: BOKEH_DOF_FRAG,
+    fragmentShader: DOF_PREFILTER_FRAG,
+    depthTest: false,
+    depthWrite: false,
+  }));
+
+  const dofNearDilatePass = makePass(new THREE.ShaderMaterial({
+    uniforms: {
+      tInput:     { value: dofHalfTarget.texture },
+      uDirection: { value: new THREE.Vector2(1 / width, 0) },
+      uMaxCoC:    { value: params.dofMaxCoC },
+      uFirstPass: { value: 1.0 },
+    },
+    vertexShader: FULLSCREEN_VERT,
+    fragmentShader: DOF_NEAR_DILATE_FRAG,
+    depthTest: false,
+    depthWrite: false,
+  }));
+
+  const dofFarPass = makePass(new THREE.ShaderMaterial({
+    uniforms: {
+      tHalf:           { value: dofHalfTarget.texture },
+      uResolution:     { value: new THREE.Vector2(width, height) },
+      uMaxCoC:         { value: params.dofMaxCoC },
+      uBokehHighlight: { value: params.dofBokehHighlight },
+    },
+    vertexShader: FULLSCREEN_VERT,
+    fragmentShader: makeDofFarGatherFrag(dofRings),
+    depthTest: false,
+    depthWrite: false,
+  }));
+
+  const dofNearPass = makePass(new THREE.ShaderMaterial({
+    uniforms: {
+      tHalf:           { value: dofHalfTarget.texture },
+      tNearDilate:     { value: dofNearDilateB.texture },
+      uResolution:     { value: new THREE.Vector2(width, height) },
+      uMaxCoC:         { value: params.dofMaxCoC },
+      uBokehHighlight: { value: params.dofBokehHighlight },
+    },
+    vertexShader: FULLSCREEN_VERT,
+    fragmentShader: makeDofNearGatherFrag(dofRings),
+    depthTest: false,
+    depthWrite: false,
+  }));
+
+  const dofFloodFillPass = makePass(new THREE.ShaderMaterial({
+    uniforms: {
+      tInput:    { value: dofFarTarget.texture },
+      uHalfRes:  { value: new THREE.Vector2(halfW, halfH) },
+      uMaxCoC:   { value: params.dofMaxCoC },
+      uNumRings: { value: dofRings },
+      uIsNear:   { value: 0.0 },
+    },
+    vertexShader: FULLSCREEN_VERT,
+    fragmentShader: DOF_FLOOD_FILL_FRAG,
+    depthTest: false,
+    depthWrite: false,
+  }));
+
+  const dofCompositePass = makePass(new THREE.ShaderMaterial({
+    uniforms: {
+      tScene:         { value: hdrDepthTarget.texture },
+      tDepth:         { value: depthTex },
+      tFar:           { value: dofFarFilled.texture },
+      tNear:          { value: dofNearFilled.texture },
+      uResolution:    { value: new THREE.Vector2(width, height) },
+      uNear:          { value: camera.near ?? 0.1 },
+      uFar:           { value: camera.far ?? 250.0 },
+      uFocusDist:     { value: params.focusDist },
+      uFocalLengthMm: { value: params.focalLengthMm },
+      uAperture:      { value: params.aperture },
+      uMaxCoC:        { value: params.dofMaxCoC },
+    },
+    vertexShader: FULLSCREEN_VERT,
+    fragmentShader: DOF_COMPOSITE_FRAG,
     depthTest: false,
     depthWrite: false,
   }));
@@ -603,6 +1237,11 @@ export function createAfterlightPost(renderer, scene, camera, opts = {}) {
       uLensDirtStrength:  { value: params.lensDirtStrength },
       uSplitToneStrength: { value: params.splitToneStrength },
       uFilmStock:         { value: params.filmStock },
+      uToneMapping:       { value: params.toneMapping },
+      uGradeSaturation:   { value: params.gradeSaturation },
+      uGradeWarmth:       { value: params.gradeWarmth },
+      uShadowLift:        { value: params.shadowLift },
+      uDofActive:         { value: params.dofEnabled ? 1.0 : 0.0 },
     },
     vertexShader: FULLSCREEN_VERT,
     fragmentShader: TONEMAP_GRADE_FRAG,
@@ -612,12 +1251,13 @@ export function createAfterlightPost(renderer, scene, camera, opts = {}) {
 
   const finalPass = makePass(new THREE.ShaderMaterial({
     uniforms: {
-      tInput:            { value: tonemapTarget.texture },
-      uResolution:       { value: new THREE.Vector2(width, height) },
-      uSharpness:        { value: params.sharpness },
-      uGrainStrength:    { value: params.grainStrength },
-      uVignetteStrength: { value: params.vignetteStrength },
-      uTime:             { value: 0.0 },
+      tInput:               { value: tonemapTarget.texture },
+      uResolution:          { value: new THREE.Vector2(width, height) },
+      uSharpness:           { value: params.sharpness },
+      uGrainStrength:       { value: params.grainStrength },
+      uVignetteStrength:    { value: params.vignetteStrength },
+      uChromaticAberration: { value: params.chromaticAberration },
+      uTime:                { value: 0.0 },
     },
     vertexShader: FULLSCREEN_VERT,
     fragmentShader: FINAL_SHARPEN_FRAG,
@@ -627,19 +1267,26 @@ export function createAfterlightPost(renderer, scene, camera, opts = {}) {
 
   let elapsed = 0;
 
-  function setSize(w, h) {
-    const dpr = renderer.getPixelRatio ? renderer.getPixelRatio() : 1;
-    const nw = Math.max(1, Math.floor(w * dpr));
-    const nh = Math.max(1, Math.floor(h * dpr));
-    if (nw === width && nh === height) return;
+  function resizeAllTargets(nw, nh) {
     width = nw;
     height = nh;
+    const hw = Math.max(1, width >> 1);
+    const hh = Math.max(1, height >> 1);
+    const qw = Math.max(1, width >> 2);
+    const qh = Math.max(1, height >> 2);
 
     hdrMsaaTarget.setSize(width, height);
     hdrDepthTarget.setSize(width, height);
+    dofHalfTarget.setSize(hw, hh);
+    dofNearDilateA.setSize(qw, qh);
+    dofNearDilateB.setSize(qw, qh);
+    dofFarTarget.setSize(hw, hh);
+    dofFarFilled.setSize(hw, hh);
+    dofNearTarget.setSize(hw, hh);
+    dofNearFilled.setSize(hw, hh);
     dofTarget.setSize(width, height);
     tonemapTarget.setSize(width, height);
-    bloomCombined.setSize(Math.max(1, width >> 1), Math.max(1, height >> 1));
+    bloomCombined.setSize(hw, hh);
 
     for (let i = 0; i < BLOOM_MIPS; i++) {
       const mw = Math.max(1, width >> (i + 1));
@@ -648,20 +1295,55 @@ export function createAfterlightPost(renderer, scene, camera, opts = {}) {
       bloomB[i].setSize(mw, mh);
     }
 
-    dofPass.material.uniforms.uResolution.value.set(width, height);
+    dofPrefilterPass.material.uniforms.uResolution.value.set(width, height);
+    dofFarPass.material.uniforms.uResolution.value.set(width, height);
+    dofNearPass.material.uniforms.uResolution.value.set(width, height);
+    dofFloodFillPass.material.uniforms.uHalfRes.value.set(hw, hh);
+    dofCompositePass.material.uniforms.uResolution.value.set(width, height);
     finalPass.material.uniforms.uResolution.value.set(width, height);
   }
 
+  function setSize(w, h) {
+    const dpr = renderer.getPixelRatio ? renderer.getPixelRatio() : 1;
+    const nw = Math.max(1, Math.floor(w * dpr));
+    const nh = Math.max(1, Math.floor(h * dpr));
+    if (nw === width && nh === height) return;
+    resizeAllTargets(nw, nh);
+  }
+
+  function syncDofUniforms() {
+    dofPrefilterPass.material.uniforms.uFocusDist.value = params.focusDist;
+    dofPrefilterPass.material.uniforms.uFocalLengthMm.value = params.focalLengthMm;
+    dofPrefilterPass.material.uniforms.uAperture.value = params.aperture;
+    dofPrefilterPass.material.uniforms.uMaxCoC.value = params.dofMaxCoC;
+
+    dofNearDilatePass.material.uniforms.uMaxCoC.value = params.dofMaxCoC;
+
+    dofFarPass.material.uniforms.uMaxCoC.value = params.dofMaxCoC;
+    dofFarPass.material.uniforms.uBokehHighlight.value = params.dofBokehHighlight;
+
+    dofNearPass.material.uniforms.uMaxCoC.value = params.dofMaxCoC;
+    dofNearPass.material.uniforms.uBokehHighlight.value = params.dofBokehHighlight;
+
+    dofFloodFillPass.material.uniforms.uMaxCoC.value = params.dofMaxCoC;
+
+    dofCompositePass.material.uniforms.uFocusDist.value = params.focusDist;
+    dofCompositePass.material.uniforms.uFocalLengthMm.value = params.focalLengthMm;
+    dofCompositePass.material.uniforms.uAperture.value = params.aperture;
+    dofCompositePass.material.uniforms.uMaxCoC.value = params.dofMaxCoC;
+  }
+
   function setOptions(partial = {}) {
+    if (partial.toneMapping !== undefined) {
+      partial = { ...partial, toneMapping: resolveToneMappingId(partial.toneMapping) };
+    }
     Object.assign(params, partial);
     prefilterPass.material.uniforms.uThreshold.value = params.bloomThreshold;
     prefilterPass.material.uniforms.uKnee.value = params.bloomKnee;
     autoExpPass.material.uniforms.uSpeed.value = Math.min(1.2, params.autoExposureSpeed);
     autoExpPass.material.uniforms.uKeyValue.value = params.autoExposureKey;
 
-    dofPass.material.uniforms.uFocusDist.value = params.focusDist;
-    dofPass.material.uniforms.uFocalLengthMm.value = params.focalLengthMm;
-    dofPass.material.uniforms.uAperture.value = params.aperture;
+    syncDofUniforms();
 
     tonemapPass.material.uniforms.uExposureEV.value = params.exposureEV;
     tonemapPass.material.uniforms.uUseAutoExp.value = params.autoExposure ? 1.0 : 0.0;
@@ -669,12 +1351,34 @@ export function createAfterlightPost(renderer, scene, camera, opts = {}) {
     tonemapPass.material.uniforms.uLensDirtStrength.value = params.lensDirtStrength;
     tonemapPass.material.uniforms.uSplitToneStrength.value = params.splitToneStrength;
     tonemapPass.material.uniforms.uFilmStock.value = params.filmStock | 0;
+    tonemapPass.material.uniforms.uToneMapping.value = resolveToneMappingId(params.toneMapping);
+    tonemapPass.material.uniforms.uGradeSaturation.value = params.gradeSaturation;
+    tonemapPass.material.uniforms.uGradeWarmth.value = params.gradeWarmth;
+    tonemapPass.material.uniforms.uShadowLift.value = params.shadowLift;
+    tonemapPass.material.uniforms.uDofActive.value = params.dofEnabled ? 1.0 : 0.0;
 
     finalPass.material.uniforms.uSharpness.value = params.sharpness;
     finalPass.material.uniforms.uGrainStrength.value = params.grainStrength;
+    finalPass.material.uniforms.uChromaticAberration.value = params.chromaticAberration;
     // Wide-angle lenses naturally carry slightly stronger corner vignette
     const lensVigFactor = params.dofEnabled ? Math.min(1.45, Math.max(0.7, 35.0 / Math.max(params.focalLengthMm, 18.0))) : 1.0;
     finalPass.material.uniforms.uVignetteStrength.value = params.vignetteStrength * lensVigFactor;
+  }
+
+  function applyPreset(presetName, overrides = {}) {
+    const p = CINEMA_POST_PRESETS[presetName];
+    if (!p) return false;
+    setOptions({ ...p, ...overrides });
+    return true;
+  }
+
+  function setFocusTarget(targetDist, dt = 0.016, speed = 6.5) {
+    const safeTarget = Math.max(0.25, Number(targetDist) || params.focusDist);
+    const alpha = 1.0 - Math.exp(-Math.max(0.001, dt) * speed);
+    params.focusDist += (safeTarget - params.focusDist) * alpha;
+    dofPrefilterPass.material.uniforms.uFocusDist.value = params.focusDist;
+    dofCompositePass.material.uniforms.uFocusDist.value = params.focusDist;
+    return params.focusDist;
   }
 
   function render(dt = 0.016, overrideScene = scene, overrideCamera = camera) {
@@ -683,19 +1387,7 @@ export function createAfterlightPost(renderer, scene, camera, opts = {}) {
     // Keep drawing buffer dimensions synced automatically
     renderer.getDrawingBufferSize(drawSize);
     if ((drawSize.x | 0) !== width || (drawSize.y | 0) !== height) {
-      width = Math.max(1, drawSize.x | 0);
-      height = Math.max(1, drawSize.y | 0);
-      hdrMsaaTarget.setSize(width, height);
-      hdrDepthTarget.setSize(width, height);
-      dofTarget.setSize(width, height);
-      tonemapTarget.setSize(width, height);
-      bloomCombined.setSize(Math.max(1, width >> 1), Math.max(1, height >> 1));
-      for (let i = 0; i < BLOOM_MIPS; i++) {
-        bloomA[i].setSize(Math.max(1, width >> (i + 1)), Math.max(1, height >> (i + 1)));
-        bloomB[i].setSize(Math.max(1, width >> (i + 1)), Math.max(1, height >> (i + 1)));
-      }
-      dofPass.material.uniforms.uResolution.value.set(width, height);
-      finalPass.material.uniforms.uResolution.value.set(width, height);
+      resizeAllTargets(Math.max(1, drawSize.x | 0), Math.max(1, drawSize.y | 0));
     }
 
     const prevToneMapping = renderer.toneMapping;
@@ -709,15 +1401,64 @@ export function createAfterlightPost(renderer, scene, camera, opts = {}) {
     renderer.setRenderTarget(captureTarget);
     renderer.render(overrideScene, overrideCamera);
 
-    // 2. Optional Circular Bokeh Depth-of-Field in linear HDR
+    // 2. Optional Zero-Noise 4-Pass Separated Near/Far Circular Bokeh DoF in linear HDR
     let hdrColorTex = captureTarget.texture;
     if (params.dofEnabled) {
-      dofPass.material.uniforms.tScene.value = hdrDepthTarget.texture;
-      dofPass.material.uniforms.tDepth.value = depthTex;
-      dofPass.material.uniforms.uNear.value = overrideCamera.near ?? 0.1;
-      dofPass.material.uniforms.uFar.value = overrideCamera.far ?? 250.0;
+      const camNear = overrideCamera.near ?? 0.1;
+      const camFar = overrideCamera.far ?? 250.0;
+
+      // 2A. Half-res Karis-stabilized prefilter + signed CoC
+      dofPrefilterPass.material.uniforms.tScene.value = hdrDepthTarget.texture;
+      dofPrefilterPass.material.uniforms.tDepth.value = depthTex;
+      dofPrefilterPass.material.uniforms.uNear.value = camNear;
+      dofPrefilterPass.material.uniforms.uFar.value = camFar;
+      renderer.setRenderTarget(dofHalfTarget);
+      renderer.render(dofPrefilterPass.scene, fsCam);
+
+      // 2B. Separable quarter-res near-field CoC dilation (H -> V)
+      const dilateStepPx = Math.max(1.0, params.dofMaxCoC * 0.28);
+      dofNearDilatePass.material.uniforms.tInput.value = dofHalfTarget.texture;
+      dofNearDilatePass.material.uniforms.uDirection.value.set(dilateStepPx / width, 0.0);
+      dofNearDilatePass.material.uniforms.uFirstPass.value = 1.0;
+      renderer.setRenderTarget(dofNearDilateA);
+      renderer.render(dofNearDilatePass.scene, fsCam);
+
+      dofNearDilatePass.material.uniforms.tInput.value = dofNearDilateA.texture;
+      dofNearDilatePass.material.uniforms.uDirection.value.set(0.0, dilateStepPx / height);
+      dofNearDilatePass.material.uniforms.uFirstPass.value = 0.0;
+      renderer.setRenderTarget(dofNearDilateB);
+      renderer.render(dofNearDilatePass.scene, fsCam);
+
+      // 2C. Deterministic 4-ring circular Far-field + Near-field gathers (ZERO IGN stipple!)
+      dofFarPass.material.uniforms.tHalf.value = dofHalfTarget.texture;
+      renderer.setRenderTarget(dofFarTarget);
+      renderer.render(dofFarPass.scene, fsCam);
+
+      dofNearPass.material.uniforms.tHalf.value = dofHalfTarget.texture;
+      dofNearPass.material.uniforms.tNearDilate.value = dofNearDilateB.texture;
+      renderer.setRenderTarget(dofNearTarget);
+      renderer.render(dofNearPass.scene, fsCam);
+
+      // 2D. CoC-adaptive circular flood-fill pass eliminates 100% of halftone ring dots inside bright bokeh discs!
+      dofFloodFillPass.material.uniforms.tInput.value = dofFarTarget.texture;
+      dofFloodFillPass.material.uniforms.uIsNear.value = 0.0;
+      renderer.setRenderTarget(dofFarFilled);
+      renderer.render(dofFloodFillPass.scene, fsCam);
+
+      dofFloodFillPass.material.uniforms.tInput.value = dofNearTarget.texture;
+      dofFloodFillPass.material.uniforms.uIsNear.value = 1.0;
+      renderer.setRenderTarget(dofNearFilled);
+      renderer.render(dofFloodFillPass.scene, fsCam);
+
+      // 2E. Full-res 3x3 tent reconstruction + tack-sharp focal plane composite
+      dofCompositePass.material.uniforms.tScene.value = hdrDepthTarget.texture;
+      dofCompositePass.material.uniforms.tDepth.value = depthTex;
+      dofCompositePass.material.uniforms.tFar.value = dofFarFilled.texture;
+      dofCompositePass.material.uniforms.tNear.value = dofNearFilled.texture;
+      dofCompositePass.material.uniforms.uNear.value = camNear;
+      dofCompositePass.material.uniforms.uFar.value = camFar;
       renderer.setRenderTarget(dofTarget);
-      renderer.render(dofPass.scene, fsCam);
+      renderer.render(dofCompositePass.scene, fsCam);
       hdrColorTex = dofTarget.texture;
     }
 
@@ -772,10 +1513,11 @@ export function createAfterlightPost(renderer, scene, camera, opts = {}) {
       curExpTex = autoExpTargets[expIdx].texture;
     }
 
-    // 5. ACES Filmic Tonemap + Split Tone + Film Stock -> tonemapTarget
+    // 5. Filmic Tonemap (AgX / AgX Punchy / ACES) + Split Tone + Film Stock -> tonemapTarget
     tonemapPass.material.uniforms.tScene.value = hdrColorTex;
     tonemapPass.material.uniforms.tBloom.value = bloomCombined.texture;
     tonemapPass.material.uniforms.tAutoExp.value = curExpTex;
+    tonemapPass.material.uniforms.uDofActive.value = params.dofEnabled ? 1.0 : 0.0;
     renderer.setRenderTarget(tonemapTarget);
     renderer.render(tonemapPass.scene, fsCam);
 
@@ -808,6 +1550,13 @@ export function createAfterlightPost(renderer, scene, camera, opts = {}) {
     hdrMsaaTarget.dispose();
     hdrDepthTarget.dispose();
     depthTex.dispose();
+    dofHalfTarget.dispose();
+    dofNearDilateA.dispose();
+    dofNearDilateB.dispose();
+    dofFarTarget.dispose();
+    dofFarFilled.dispose();
+    dofNearTarget.dispose();
+    dofNearFilled.dispose();
     dofTarget.dispose();
     tonemapTarget.dispose();
     bloomCombined.dispose();
@@ -824,7 +1573,12 @@ export function createAfterlightPost(renderer, scene, camera, opts = {}) {
     bloomCombinePass.material.dispose();
     lumDownPass.material.dispose();
     autoExpPass.material.dispose();
-    dofPass.material.dispose();
+    dofPrefilterPass.material.dispose();
+    dofNearDilatePass.material.dispose();
+    dofFarPass.material.dispose();
+    dofNearPass.material.dispose();
+    dofFloodFillPass.material.dispose();
+    dofCompositePass.material.dispose();
     tonemapPass.material.dispose();
     finalPass.material.dispose();
   }
@@ -834,6 +1588,8 @@ export function createAfterlightPost(renderer, scene, camera, opts = {}) {
     render,
     setSize,
     setOptions,
+    applyPreset,
+    setFocusTarget,
     capturePNG,
     get size() { return { width, height }; },
     dispose,

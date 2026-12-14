@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Tape No. 14: HADAL — Deep-Sea SDF Sonar Survival | bevelez.ai</title>
-  <meta name="description" content="Tape No. 14: HADAL — Zero-Blender first-person deep-sea bathyscaphe survival inside a hybrid gl_FragDepth SDF raymarched megacavern with live sonar contour waves, 6-DOF analytic wall-sliding physics, volumetric floodlights, and stalking abyssal leviathans." />
+  <meta name="description" content="Tape No. 14: HADAL — Deep-sea bathyscaphe survival inside a hybrid gl_FragDepth SDF raymarched volcanic megacavern with dappled caustic shafts, bioluminescent jellyfish and siphonophores, live sonar contour waves, 6-DOF analytic wall-sliding physics, silky Tyndall floodlights, and stalking abyssal leviathans." />
   <meta name="theme-color" content="#02080d" />
   <link rel="canonical" href="https://bevelez.ai/hadal.html" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2302080d'/%3E%3Ccircle cx='32' cy='32' r='22' fill='none' stroke='%2345ecff' stroke-width='2.4'/%3E%3Ccircle cx='32' cy='32' r='12' fill='none' stroke='%23ffae3c' stroke-width='2.2' stroke-dasharray='5 4'/%3E%3Cline x1='32' y1='10' x2='32' y2='20' stroke='%2345ecff' stroke-width='2'/%3E%3Cline x1='32' y1='44' x2='32' y2='54' stroke='%2345ecff' stroke-width='2'/%3E%3Ccircle cx='32' cy='32' r='3' fill='%2345ecff'/%3E%3C/svg%3E" />
@@ -12,13 +12,13 @@
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="bevelez.ai" />
   <meta property="og:title" content="Tape No. 14: HADAL — Deep-Sea SDF Sonar Survival | bevelez.ai" />
-  <meta property="og:description" content="Zero polygons, zero Blender, zero textures. Pilot a pressurized bathyscaphe through impossible organic-monolith SDF megacaverns using expanding sonar-contour waves while slipping past stalking abyssal leviathans at 60fps." />
+  <meta property="og:description" content="Pilot a pressurized deep-sea bathyscaphe through volcanic basalt SDF megacaverns bathed in sunlit caustic shafts and drifting bioluminescent jellyfish using active sonar waves while slipping past stalking abyssal leviathans." />
   <meta property="og:url" content="https://bevelez.ai/hadal.html" />
   <meta property="og:image" content="https://bevelez.ai/assets/og-cover.jpg" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:site" content="@bevelez" />
-  <meta name="twitter:title" content="HADAL — Zero-Blender Deep-Sea SDF Sonar Survival" />
-  <meta name="twitter:description" content="Pure-code Three.js + GLSL3 hybrid gl_FragDepth SDF megacavern survival: 6-DOF analytic physics, expanding sonar contours, volumetric floodlights, breadcrumb tether buoys & stalking abyssal tendrils at 60fps." />
+  <meta name="twitter:title" content="HADAL — Deep-Sea SDF Sonar Survival" />
+  <meta name="twitter:description" content="Three.js WebGL2 + GLSL3 hybrid gl_FragDepth SDF volcanic megacavern survival: 6-DOF analytic physics, expanding sonar contours, Tyndall floodlights, bioluminescent jellyfish & siphonophores, breadcrumb tether buoys & stalking abyssal leviathans." />
   <meta name="twitter:image" content="https://bevelez.ai/assets/og-cover.jpg" />
 
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -37,17 +37,19 @@
   <style>
     :root {
       --bg: #02080d;
-      --glass: rgba(5, 14, 21, 0.56);
-      --glass-strong: rgba(5, 17, 26, 0.86);
-      --border: rgba(78, 224, 245, 0.19);
-      --border-strong: rgba(78, 224, 245, 0.5);
+      --glass: rgba(4, 13, 20, 0.56);
+      --glass-dock: rgba(5, 13, 20, 0.72);
+      --glass-strong: rgba(5, 17, 26, 0.88);
+      --border: rgba(86, 224, 244, 0.18);
+      --border-strong: rgba(86, 224, 244, 0.48);
+      --gold-border: rgba(240, 186, 86, 0.42);
       --cyan: #45ecff;
-      --cyan-bright: #adf8ff;
-      --amber: #ffae3c;
+      --cyan-bright: #b6f9ff;
+      --amber: #f4b24e;
       --green: #45f2a2;
       --danger: #ff473d;
       --ink: #eef7fa;
-      --muted: rgba(224, 242, 248, 0.62);
+      --muted: rgba(220, 240, 247, 0.62);
     }
 
     * {
@@ -67,6 +69,7 @@
       user-select: none;
       -webkit-user-select: none;
       touch-action: none;
+      overscroll-behavior: none;
     }
 
     #canvas-container {
@@ -82,16 +85,17 @@
       height: 100%;
     }
 
-    /* Subtle Bathyscaphe Optical Reticle */
+    /* Subtle Bathyscaphe Optical Reticle (visible primarily in Cockpit / Active Dive) */
     #viewport-reticle {
       position: fixed;
       top: 50%;
       left: 50%;
-      width: 48px;
-      height: 48px;
+      width: 44px;
+      height: 44px;
       transform: translate(-50%, -50%);
       z-index: 4;
       pointer-events: none;
+      opacity: 0;
       transition: opacity 0.25s ease;
     }
 
@@ -100,10 +104,10 @@
       background: rgba(173, 248, 255, 0.42);
     }
 
-    .ret-tick.t { top: 0; left: 50%; width: 1px; height: 9px; transform: translateX(-50%); }
-    .ret-tick.b { bottom: 0; left: 50%; width: 1px; height: 9px; transform: translateX(-50%); }
-    .ret-tick.l { left: 0; top: 50%; width: 9px; height: 1px; transform: translateY(-50%); }
-    .ret-tick.r { right: 0; top: 50%; width: 9px; height: 1px; transform: translateY(-50%); }
+    .ret-tick.t { top: 0; left: 50%; width: 1px; height: 8px; transform: translateX(-50%); }
+    .ret-tick.b { bottom: 0; left: 50%; width: 1px; height: 8px; transform: translateX(-50%); }
+    .ret-tick.l { left: 0; top: 50%; width: 8px; height: 1px; transform: translateY(-50%); }
+    .ret-tick.r { right: 0; top: 50%; width: 8px; height: 1px; transform: translateY(-50%); }
     .ret-dot {
       position: absolute;
       top: 50%;
@@ -156,12 +160,12 @@
     }
 
     .marker-diamond {
-      width: 18px;
-      height: 18px;
-      border: 1.6px solid var(--amber);
-      background: rgba(255, 174, 60, 0.12);
+      width: 16px;
+      height: 16px;
+      border: 1.5px solid var(--amber);
+      background: rgba(244, 178, 78, 0.12);
       transform: rotate(45deg);
-      box-shadow: 0 0 12px rgba(255, 174, 60, 0.55);
+      box-shadow: 0 0 12px rgba(244, 178, 78, 0.5);
     }
 
     .bell-marker .marker-diamond {
@@ -172,7 +176,7 @@
 
     .marker-tag {
       font-family: 'JetBrains Mono', monospace;
-      font-size: 0.55rem;
+      font-size: 0.54rem;
       font-weight: 700;
       letter-spacing: 0.08em;
       color: #ffd89b;
@@ -186,7 +190,7 @@
 
     .marker-dist {
       font-family: 'JetBrains Mono', monospace;
-      font-size: 0.54rem;
+      font-size: 0.52rem;
       color: var(--cyan-bright);
       text-shadow: 0 1px 6px rgba(0, 0, 0, 0.92);
     }
@@ -194,22 +198,23 @@
     /* Callout Toast & Proximity Threat Banner */
     #hud-toast {
       position: fixed;
-      top: 17%;
+      top: 15%;
       left: 50%;
       transform: translate(-50%, -8px);
       z-index: 14;
       pointer-events: none;
       font-family: 'JetBrains Mono', monospace;
-      font-size: 0.72rem;
+      font-size: 0.70rem;
       font-weight: 600;
       letter-spacing: 0.12em;
       text-transform: uppercase;
       padding: 7px 16px;
       border-radius: 999px;
-      background: rgba(4, 14, 21, 0.76);
+      background: rgba(4, 14, 21, 0.78);
       border: 1px solid rgba(69, 236, 255, 0.42);
       color: var(--cyan-bright);
       backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
       opacity: 0;
       transition: opacity 0.24s ease, transform 0.24s ease;
       white-space: nowrap;
@@ -226,12 +231,12 @@
     #hud-toast[data-tone="danger"] {
       border-color: rgba(255, 71, 61, 0.75);
       color: #ff9c94;
-      background: rgba(34, 8, 8, 0.82);
+      background: rgba(34, 8, 8, 0.84);
     }
 
     #hud-toast[data-tone="amber"] {
-      border-color: rgba(255, 174, 60, 0.65);
-      color: #ffe0a8;
+      border-color: rgba(244, 178, 78, 0.65);
+      color: #ffe2ac;
     }
 
     #hud-toast[data-tone="success"] {
@@ -241,24 +246,28 @@
 
     #hud-threat-banner {
       position: fixed;
-      top: 11.5%;
+      top: 10.5%;
       left: 50%;
       transform: translateX(-50%);
       z-index: 13;
       pointer-events: none;
       font-family: 'JetBrains Mono', monospace;
-      font-size: 0.66rem;
+      font-size: 0.65rem;
       font-weight: 700;
-      letter-spacing: 0.16em;
+      letter-spacing: 0.14em;
       text-transform: uppercase;
       padding: 4px 14px;
       border-radius: 999px;
-      background: rgba(48, 8, 8, 0.78);
+      background: rgba(48, 8, 8, 0.80);
       border: 1px solid rgba(255, 71, 61, 0.75);
       color: #ff766d;
       opacity: 0;
       transition: opacity 0.2s ease;
       animation: threatPulse 0.9s infinite alternate;
+      max-width: calc(100vw - 24px);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
 
     #hud-threat-banner.visible {
@@ -270,7 +279,7 @@
       to { box-shadow: 0 0 22px rgba(255, 71, 61, 0.7); }
     }
 
-    /* Main Glass Telemetry HUD */
+    /* Main Restrained Luxury Telemetry HUD */
     #hud-root {
       position: fixed;
       inset: 0;
@@ -279,7 +288,7 @@
       display: flex;
       flex-direction: column;
       justify-content: space-between;
-      padding: 16px 20px 18px;
+      padding: 14px 18px 16px;
       transition: opacity 0.3s ease;
     }
 
@@ -295,14 +304,14 @@
       display: grid;
       grid-template-columns: 1fr auto 1fr;
       align-items: flex-start;
-      gap: 12px;
+      gap: 10px;
     }
 
     .top-left,
     .top-right {
       display: flex;
       align-items: center;
-      gap: 7px;
+      gap: 6px;
       flex-wrap: wrap;
       pointer-events: auto;
     }
@@ -314,21 +323,23 @@
     .hud-pill {
       display: inline-flex;
       align-items: center;
-      gap: 6px;
+      gap: 5px;
       padding: 6px 11px;
-      border-radius: 999px;
+      border-radius: 3px;
       background: var(--glass);
       border: 1px solid var(--border);
-      backdrop-filter: blur(14px);
-      -webkit-backdrop-filter: blur(14px);
-      color: var(--ink);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      color: rgba(238, 247, 250, 0.88);
       text-decoration: none;
       font-family: 'JetBrains Mono', monospace;
-      font-size: 0.62rem;
-      letter-spacing: 0.08em;
+      font-size: 0.61rem;
+      font-weight: 500;
+      letter-spacing: 0.1em;
       text-transform: uppercase;
       cursor: pointer;
       transition: border-color 0.2s ease, background 0.2s ease, color 0.2s ease;
+      white-space: nowrap;
     }
 
     .hud-pill:hover {
@@ -337,70 +348,101 @@
       color: var(--cyan-bright);
     }
 
+    .hud-pill.wire-pill {
+      border-color: var(--gold-border);
+      color: #f6dfb2;
+    }
+
+    .hud-pill.wire-pill:hover,
+    .hud-pill.wire-pill.active {
+      border-color: rgba(244, 178, 78, 0.85);
+      background: rgba(244, 178, 78, 0.16);
+      color: #fff2d4;
+    }
+
+    /* Hide tactical dive-only pills & telemetry bars on Frame-0 Showcase so 92%+ of canvas shines! */
+    #hud-root:not(.active-dive) .dive-only {
+      display: none !important;
+    }
+
+    #hud-root:not(.active-dive) .mission-pod,
+    #hud-root:not(.active-dive) .hud-bottom {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none !important;
+      transform: translateY(-4px);
+    }
+
+    .mission-pod,
+    .hud-bottom {
+      transition: opacity 0.3s ease, transform 0.3s ease, visibility 0.3s ease;
+    }
+
     .mission-pod {
       display: flex;
       flex-direction: column;
       align-items: center;
-      padding: 8px 20px;
-      border-radius: 15px;
+      padding: 7px 18px;
+      border-radius: 10px;
       background: var(--glass);
       border: 1px solid var(--border);
-      backdrop-filter: blur(16px);
-      -webkit-backdrop-filter: blur(16px);
-      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.38);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
     }
 
     .mission-metrics {
       display: flex;
       align-items: baseline;
-      gap: 16px;
+      gap: 14px;
       font-family: 'JetBrains Mono', monospace;
     }
 
     #hud-depth {
-      font-size: 1.42rem;
+      font-size: 1.32rem;
       font-weight: 700;
       color: var(--cyan-bright);
       letter-spacing: 0.04em;
     }
 
     #hud-timer {
-      font-size: 0.88rem;
+      font-size: 0.86rem;
       font-weight: 500;
       color: var(--ink);
     }
 
     #hud-beacons {
-      font-size: 0.88rem;
+      font-size: 0.86rem;
       font-weight: 700;
       color: var(--amber);
     }
 
     .mission-sub {
-      margin-top: 3px;
+      margin-top: 2px;
       font-family: 'JetBrains Mono', monospace;
-      font-size: 0.58rem;
+      font-size: 0.56rem;
       letter-spacing: 0.12em;
       text-transform: uppercase;
       color: var(--muted);
     }
 
-    /* Bottom Telemetry Bar */
+    /* Bottom Telemetry Bar (Active Dive Only) */
     .hud-bottom {
       display: grid;
       grid-template-columns: 1fr auto 1fr;
       align-items: flex-end;
-      gap: 14px;
+      gap: 12px;
     }
 
     .vitals-pod {
       display: flex;
       gap: 14px;
-      padding: 9px 14px;
-      border-radius: 13px;
+      padding: 8px 14px;
+      border-radius: 10px;
       background: var(--glass);
       border: 1px solid var(--border);
       backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
       width: fit-content;
     }
 
@@ -408,14 +450,14 @@
       display: flex;
       flex-direction: column;
       gap: 4px;
-      min-width: 96px;
+      min-width: 92px;
     }
 
     .vital-head {
       display: flex;
       justify-content: space-between;
       font-family: 'JetBrains Mono', monospace;
-      font-size: 0.56rem;
+      font-size: 0.55rem;
       letter-spacing: 0.1em;
       color: var(--muted);
       text-transform: uppercase;
@@ -459,14 +501,15 @@
     .systems-pod {
       display: flex;
       align-items: center;
-      gap: 14px;
-      padding: 9px 16px;
-      border-radius: 13px;
+      gap: 12px;
+      padding: 8px 15px;
+      border-radius: 10px;
       background: var(--glass);
       border: 1px solid var(--border);
       backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
       font-family: 'JetBrains Mono', monospace;
-      font-size: 0.6rem;
+      font-size: 0.59rem;
       letter-spacing: 0.08em;
       text-transform: uppercase;
       color: var(--muted);
@@ -488,13 +531,14 @@
 
     .controls-hint {
       justify-self: end;
-      padding: 8px 13px;
-      border-radius: 12px;
+      padding: 7px 12px;
+      border-radius: 10px;
       background: var(--glass);
       border: 1px solid var(--border);
       backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
       font-family: 'JetBrains Mono', monospace;
-      font-size: 0.57rem;
+      font-size: 0.56rem;
       letter-spacing: 0.06em;
       color: var(--muted);
       text-align: right;
@@ -506,110 +550,145 @@
       font-weight: 500;
     }
 
-    /* Compact Lower-Third Floating Launch Card (Unobstructed Frame-0 Sunlit Fissure & Sonar!) */
-    #launch-banner {
+    /* ======================================================================
+       Luxury Editorial Floating Showcase Dock (Unobstructed 92%+ Canvas!)
+       Single compact translucent bottom bar with Auto tour, Curated Views & Dive CTA
+       ====================================================================== */
+    #showcase-dock {
       position: fixed;
       left: 50%;
-      bottom: 78px;
+      bottom: 20px;
       transform: translateX(-50%);
       z-index: 15;
-      width: min(620px, calc(100vw - 28px));
-      padding: 15px 20px;
-      border-radius: 16px;
-      background: rgba(4, 13, 20, 0.64);
-      border: 1px solid rgba(69, 236, 255, 0.34);
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 8px 12px 8px 18px;
+      border-radius: 3px;
+      background: var(--glass-dock);
+      border: 1px solid rgba(110, 224, 244, 0.22);
+      border-top: 2px solid rgba(244, 178, 78, 0.78);
       backdrop-filter: blur(16px);
       -webkit-backdrop-filter: blur(16px);
-      box-shadow: 0 16px 44px rgba(0, 0, 0, 0.52);
-      display: flex;
-      flex-direction: column;
-      gap: 9px;
-      transition: opacity 0.32s ease, transform 0.32s ease;
+      box-shadow: 0 16px 42px rgba(0, 0, 0, 0.52);
+      max-width: calc(100vw - 24px);
+      pointer-events: auto;
+      transition: opacity 0.3s ease, transform 0.3s ease, visibility 0.3s ease;
     }
 
-    #launch-banner.hidden {
+    #showcase-dock.hidden {
       opacity: 0;
       visibility: hidden;
       transform: translate(-50%, 14px);
       pointer-events: none;
     }
 
-    #launch-banner.hidden *,
+    #showcase-dock.hidden *,
     #finish-overlay:not(.visible) * {
       pointer-events: none !important;
     }
 
-    .launch-head {
+    .dock-brand {
       display: flex;
-      align-items: baseline;
-      justify-content: space-between;
-      gap: 12px;
-      flex-wrap: wrap;
+      flex-direction: column;
+      gap: 1px;
+      white-space: nowrap;
+      flex-shrink: 0;
     }
 
-    .launch-eyebrow {
-      font-family: 'JetBrains Mono', monospace;
-      font-size: 0.62rem;
-      letter-spacing: 0.14em;
-      color: var(--cyan);
-      text-transform: uppercase;
-    }
-
-    .launch-title {
+    .dock-title {
       font-family: 'Cormorant Garamond', Georgia, serif;
-      font-size: 2.1rem;
-      font-weight: 500;
-      letter-spacing: 0.06em;
-      line-height: 1;
-      color: var(--ink);
+      font-size: 1.48rem;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      line-height: 0.96;
+      color: #f6fbfe;
     }
 
-    .launch-desc {
-      font-size: 0.79rem;
-      line-height: 1.48;
-      color: rgba(232, 246, 250, 0.8);
+    .dock-meta {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.52rem;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: rgba(168, 228, 240, 0.64);
     }
 
-    .launch-desc strong {
-      color: var(--cyan-bright);
-    }
-
-    .launch-actions {
+    .dock-views {
       display: flex;
       align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      flex-wrap: wrap;
-      margin-top: 2px;
+      gap: 4px;
+      padding: 0 10px;
+      border-left: 1px solid rgba(120, 228, 244, 0.16);
+      border-right: 1px solid rgba(120, 228, 244, 0.16);
+    }
+
+    .view-btn {
+      appearance: none;
+      background: transparent;
+      border: 1px solid transparent;
+      border-radius: 2px;
+      padding: 5px 9px;
+      color: rgba(226, 244, 250, 0.68);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.58rem;
+      font-weight: 500;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      cursor: pointer;
+      white-space: nowrap;
+      outline: none;
+      transition: none;
+    }
+
+    .view-btn:focus-visible {
+      outline: 1px solid rgba(190, 246, 255, 0.85);
+      outline-offset: 1px;
+    }
+
+    .view-btn:hover {
+      color: #ffffff;
+      background: rgba(69, 236, 255, 0.10);
+    }
+
+    .view-btn.active {
+      color: #04131c;
+      background: rgba(190, 246, 255, 0.94);
+      border-color: rgba(190, 246, 255, 0.94);
+      font-weight: 600;
+    }
+
+    .view-btn.tour-btn {
+      color: rgba(246, 212, 146, 0.86);
+      border-color: rgba(244, 178, 78, 0.28);
+    }
+
+    .view-btn.tour-btn.active {
+      color: #161006;
+      background: linear-gradient(135deg, #f6cf78, #eca13e);
+      border-color: #f6cf78;
     }
 
     .primary-btn {
-      padding: 10px 22px;
-      border-radius: 999px;
-      border: 1px solid rgba(69, 236, 255, 0.78);
-      background: linear-gradient(135deg, rgba(69, 236, 255, 0.32), rgba(255, 174, 60, 0.24));
-      color: var(--cyan-bright);
+      padding: 8px 18px;
+      border-radius: 2px;
+      border: 1px solid rgba(94, 238, 255, 0.72);
+      background: linear-gradient(135deg, rgba(46, 216, 242, 0.26), rgba(244, 178, 78, 0.24));
+      color: #e6fcff;
       font-family: 'JetBrains Mono', monospace;
-      font-size: 0.72rem;
+      font-size: 0.64rem;
       font-weight: 600;
       letter-spacing: 0.12em;
       text-transform: uppercase;
       cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
       transition: transform 0.18s ease, background 0.18s ease, box-shadow 0.18s ease;
     }
 
     .primary-btn:hover {
       transform: translateY(-1px);
-      background: linear-gradient(135deg, rgba(69, 236, 255, 0.46), rgba(255, 174, 60, 0.34));
-      box-shadow: 0 6px 26px rgba(69, 236, 255, 0.28);
-    }
-
-    .launch-tip {
-      font-family: 'JetBrains Mono', monospace;
-      font-size: 0.6rem;
-      letter-spacing: 0.08em;
-      color: var(--muted);
-      text-transform: uppercase;
+      background: linear-gradient(135deg, rgba(69, 236, 255, 0.42), rgba(244, 178, 78, 0.34));
+      box-shadow: 0 6px 22px rgba(69, 236, 255, 0.26);
     }
 
     /* Extraction / Loss Debrief Overlay */
@@ -620,8 +699,9 @@
       display: flex;
       align-items: center;
       justify-content: center;
-      background: rgba(2, 8, 13, 0.6);
+      background: rgba(2, 8, 13, 0.62);
       backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
       opacity: 0;
       pointer-events: none;
       transition: opacity 0.3s ease;
@@ -635,9 +715,9 @@
     .finish-card {
       width: min(465px, calc(100vw - 28px));
       padding: 26px;
-      border-radius: 18px;
-      background: rgba(5, 15, 23, 0.9);
-      border: 1px solid rgba(69, 236, 255, 0.36);
+      border-radius: 14px;
+      background: rgba(5, 15, 23, 0.92);
+      border: 1px solid rgba(69, 236, 255, 0.34);
       box-shadow: 0 24px 64px rgba(0, 0, 0, 0.62);
       display: flex;
       flex-direction: column;
@@ -670,7 +750,7 @@
       font-size: 1.95rem;
       font-weight: 700;
       padding: 6px 14px;
-      border-radius: 12px;
+      border-radius: 10px;
       background: rgba(255, 255, 255, 0.04);
       border: 1px solid rgba(69, 236, 255, 0.25);
     }
@@ -683,7 +763,7 @@
 
     .fin-stat {
       padding: 11px 13px;
-      border-radius: 12px;
+      border-radius: 10px;
       background: rgba(255, 255, 255, 0.035);
       border: 1px solid rgba(78, 224, 245, 0.14);
     }
@@ -713,8 +793,8 @@
 
     #btn-show-hud {
       position: fixed;
-      right: 18px;
-      bottom: 18px;
+      right: 16px;
+      bottom: 16px;
       z-index: 20;
       opacity: 0;
       pointer-events: none;
@@ -722,7 +802,7 @@
     }
 
     #btn-show-hud.visible {
-      opacity: 0.88;
+      opacity: 0.9;
       pointer-events: auto;
     }
 
@@ -783,8 +863,8 @@
       align-items: center;
       justify-content: center;
       gap: 1px;
-      border-radius: 11px;
-      background: rgba(5, 16, 24, 0.72);
+      border-radius: 10px;
+      background: rgba(5, 16, 24, 0.74);
       border: 1px solid rgba(78, 224, 245, 0.36);
       backdrop-filter: blur(10px);
       -webkit-backdrop-filter: blur(10px);
@@ -825,7 +905,7 @@
     }
 
     .touch-btn.lamp-accent {
-      border-color: rgba(255, 174, 60, 0.52);
+      border-color: rgba(244, 178, 78, 0.52);
     }
 
     .touch-btn.lamp-accent .tb-icon {
@@ -840,10 +920,11 @@
     }
 
     .touch-btn.lamp-accent.pressed {
-      background: rgba(255, 174, 60, 0.32);
+      background: rgba(244, 178, 78, 0.32);
       border-color: #ffd89b;
     }
 
+    /* Responsive Tablet / Mobile Layout (0px horizontal overflow!) */
     @media (pointer: coarse), (max-width: 860px) {
       #hud-root.active-dive:not(.hud-hidden) ~ #touch-controls {
         display: flex;
@@ -851,14 +932,21 @@
       #hud-root {
         padding: max(10px, env(safe-area-inset-top)) 10px max(12px, env(safe-area-inset-bottom));
       }
-      #hud-root:not(.active-dive) .hud-bottom {
-        opacity: 0;
-        pointer-events: none;
-      }
       #hud-root.active-dive .hud-bottom {
-        margin-bottom: 126px;
+        margin-bottom: 124px;
       }
-      .hud-top,
+      .hud-top {
+        grid-template-columns: auto 1fr;
+        align-items: center;
+        gap: 6px;
+      }
+      #hud-root.active-dive .hud-top {
+        grid-template-columns: 1fr;
+        justify-items: center;
+      }
+      #hud-root:not(.active-dive) .mission-pod {
+        display: none;
+      }
       .hud-bottom {
         grid-template-columns: 1fr;
         justify-items: center;
@@ -866,32 +954,65 @@
       }
       .top-left,
       .top-right {
-        justify-content: center;
-        flex-wrap: wrap;
+        flex-wrap: nowrap;
         gap: 5px;
         max-width: 100%;
       }
+      #hud-root.active-dive .top-left,
+      #hud-root.active-dive .top-right {
+        justify-content: center;
+        flex-wrap: wrap;
+      }
       .hud-pill {
-        padding: 5px 9px;
-        font-size: 0.60rem;
+        padding: 5px 8px;
+        font-size: 0.56rem;
       }
       .mission-pod {
         max-width: calc(100vw - 20px);
-        padding: 6px 12px;
+        padding: 5px 12px;
       }
       .controls-hint {
         display: none;
       }
       #hud-threat-banner {
-        top: 132px;
+        top: 126px;
       }
       #hud-toast {
-        top: 162px;
+        top: 154px;
       }
-      #launch-banner {
-        bottom: max(16px, env(safe-area-inset-bottom));
+      #showcase-dock {
+        bottom: max(12px, env(safe-area-inset-bottom));
+        width: calc(100vw - 20px);
+        padding: 9px 11px;
+        gap: 8px;
+        flex-wrap: wrap;
+        justify-content: space-between;
       }
-      .title-card,
+      .dock-brand {
+        order: 1;
+      }
+      .primary-btn {
+        order: 2;
+        padding: 7px 14px;
+        font-size: 0.58rem;
+      }
+      .dock-views {
+        order: 3;
+        width: 100%;
+        justify-content: space-between;
+        padding: 7px 0 0;
+        border-left: none;
+        border-right: none;
+        border-top: 1px solid rgba(110, 224, 244, 0.14);
+        gap: 3px;
+      }
+      .view-btn {
+        flex: 1 1 auto;
+        text-align: center;
+        padding: 5px 4px;
+        font-size: 0.54rem;
+        letter-spacing: 0.04em;
+      }
       .finish-card {
         width: min(366px, calc(100vw - 24px));
         max-width: calc(100vw - 24px);
@@ -901,13 +1022,43 @@
       }
     }
 
-    /* Folded Samsung Galaxy Z Fold 8 narrow cover screen (344px / 320px) */
-    @media (max-width: 390px) {
+    /* Mobile & Folded Samsung Galaxy Z Fold 8 narrow cover screen (390px / 344px) */
+    @media (max-width: 480px) {
       #hud-root {
         padding: max(8px, env(safe-area-inset-top)) 8px max(10px, env(safe-area-inset-bottom));
       }
+      .lab-pill {
+        display: none;
+      }
+      .hud-pill {
+        padding: 4px 7px;
+        font-size: 0.53rem;
+        letter-spacing: 0.05em;
+      }
+      #showcase-dock {
+        width: calc(100vw - 16px);
+        padding: 8px 10px;
+        gap: 7px;
+      }
+      .dock-title {
+        font-size: 1.24rem;
+      }
+      .dock-meta {
+        font-size: 0.46rem;
+        letter-spacing: 0.1em;
+      }
+      .primary-btn {
+        padding: 7px 12px;
+        font-size: 0.55rem;
+        letter-spacing: 0.08em;
+      }
+      .view-btn {
+        padding: 5px 3px;
+        font-size: 0.50rem;
+        letter-spacing: 0.03em;
+      }
       #hud-root.active-dive .hud-bottom {
-        margin-bottom: 118px;
+        margin-bottom: 116px;
       }
       #touch-controls {
         left: 8px;
@@ -924,35 +1075,19 @@
         grid-template-rows: repeat(2, 43px);
         gap: 5px;
       }
-      .touch-btn {
-        border-radius: 10px;
-      }
-      .hud-top, .hud-bottom {
-        gap: 4px;
-      }
-      .top-left, .top-right {
-        gap: 4px;
-      }
-      .hud-pill {
-        padding: 4px 7px;
-        font-size: 0.54rem;
-        letter-spacing: 0.04em;
-      }
       .mission-pod {
         width: 100%;
         max-width: calc(100vw - 16px);
         padding: 4px 10px;
-        border-radius: 11px;
       }
       .mission-metrics { gap: 10px; }
-      #hud-depth { font-size: 1.08rem; }
-      #hud-timer, #hud-beacons { font-size: 0.74rem; }
-      .mission-sub { font-size: 0.50rem; letter-spacing: 0.07em; }
+      #hud-depth { font-size: 1.06rem; }
+      #hud-timer, #hud-beacons { font-size: 0.72rem; }
+      .mission-sub { font-size: 0.49rem; letter-spacing: 0.07em; }
       .vitals-pod {
         width: 100%;
         padding: 5px 9px;
         gap: 10px;
-        border-radius: 10px;
       }
       .vital-col { min-width: 0; flex: 1; }
       .systems-pod {
@@ -960,39 +1095,21 @@
         justify-content: space-between;
         padding: 5px 9px;
         gap: 5px;
-        font-size: 0.51rem;
-        border-radius: 10px;
+        font-size: 0.50rem;
         flex-wrap: nowrap;
       }
       .sys-item {
         white-space: nowrap;
       }
-      #launch-banner {
-        bottom: max(14px, env(safe-area-inset-bottom));
-        width: calc(100vw - 16px);
-        padding: 12px 13px;
-        gap: 7px;
-        border-radius: 14px;
-      }
-      .launch-eyebrow { font-size: 0.54rem; letter-spacing: 0.1em; }
-      .launch-title { font-size: 1.65rem; }
-      .launch-desc { font-size: 0.72rem; line-height: 1.42; }
-      .launch-actions { gap: 8px; }
-      .primary-btn { padding: 9px 18px; font-size: 0.65rem; letter-spacing: 0.1em; }
-      .launch-tip { font-size: 0.52rem; letter-spacing: 0.05em; }
       #hud-threat-banner {
-        top: 122px;
+        top: 118px;
         font-size: 0.54rem;
         letter-spacing: 0.08em;
         padding: 4px 10px;
-        max-width: calc(100vw - 16px);
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
       }
       #hud-toast {
-        top: 150px;
-        font-size: 0.60rem;
+        top: 146px;
+        font-size: 0.58rem;
         padding: 5px 12px;
       }
       .finish-card {
@@ -1003,9 +1120,18 @@
       .finish-actions { flex-wrap: wrap; }
     }
 
-    @media (max-width: 340px) {
-      #hud-root.active-dive .hud-bottom {
-        margin-bottom: 112px;
+    @media (max-width: 356px) {
+      .dock-meta {
+        display: none;
+      }
+      .view-btn {
+        padding: 5px 2px;
+        font-size: 0.46rem;
+        letter-spacing: 0.01em;
+      }
+      .hud-pill {
+        padding: 4px 6px;
+        font-size: 0.49rem;
       }
       .hadal-dpad {
         grid-template-columns: repeat(3, 33px);
@@ -1018,13 +1144,13 @@
         gap: 4px;
       }
       .systems-pod {
-        font-size: 0.47rem;
+        font-size: 0.46rem;
       }
     }
   </style>
 </head>
 <body>
-  <div id="canvas-container" aria-label="HADAL first-person deep-sea SDF sonar survival"></div>
+  <div id="canvas-container" aria-label="HADAL deep-sea SDF sonar survival"></div>
 
   <!-- Viewport Reticle & Proximity Salvage Lock Ring -->
   <div id="viewport-reticle" aria-hidden="true">
@@ -1043,17 +1169,17 @@
   <div id="hud-threat-banner" role="status">⚠ ABYSSAL CONTACT DETECTED — DIM LIGHTS [L]</div>
   <div id="hud-toast" aria-live="polite"></div>
 
-  <!-- Main Glass HUD -->
+  <!-- Main Restrained Editorial + Tactical Telemetry HUD -->
   <div id="hud-root">
     <header class="hud-top">
       <div class="top-left">
         <a class="hud-pill" href="./vault.html">← Archive</a>
-        <a class="hud-pill" href="./lab-gyroid-abyss.html">Gyroid Lab</a>
+        <a class="hud-pill lab-pill" href="./lab-gyroid-abyss.html">Gyroid Lab</a>
       </div>
 
       <div class="mission-pod">
         <div class="mission-metrics">
-          <span id="hud-depth">18M</span>
+          <span id="hud-depth">24M</span>
           <span id="hud-timer">00:00.00</span>
           <span id="hud-beacons">0 / 4</span>
         </div>
@@ -1061,10 +1187,11 @@
       </div>
 
       <div class="top-right">
-        <button id="btn-cam" class="hud-pill" type="button">CAM: COCKPIT [C]</button>
-        <button id="btn-lights" class="hud-pill" type="button">LIGHTS: HIGH [L]</button>
+        <button id="btn-cam" class="hud-pill dive-only" type="button">CAM: PROBE [C]</button>
+        <button id="btn-lights" class="hud-pill dive-only" type="button">LIGHTS: HIGH [L]</button>
+        <button id="btn-wire" class="hud-pill wire-pill" type="button" title="Live Wireframe Sweep (Shift+W)">WIRE</button>
         <button id="btn-mute" class="hud-pill" type="button">AUDIO: ON [M]</button>
-        <button id="btn-restart-top" class="hud-pill" type="button" title="Restart Dive (R)">↺ [R]</button>
+        <button id="btn-restart-top" class="hud-pill dive-only" type="button" title="Restart Dive (R)">↺ [R]</button>
         <button id="btn-hide-hud" class="hud-pill" type="button" title="Toggle HUD (H)">HUD [H]</button>
       </div>
     </header>
@@ -1097,7 +1224,7 @@
 
       <div class="controls-hint">
         <strong>WASD + MOUSE</strong> 6-DOF · <strong>Q / E</strong> VERT · <strong>SPACE</strong> SONAR<br />
-        <strong>L</strong> DIM LIGHTS · <strong>F</strong> TETHER BUOY · <strong>C</strong> PROBE CAM · <strong>R</strong> RESTART
+        <strong>L</strong> DIM LIGHTS · <strong>F</strong> TETHER BUOY · <strong>C</strong> PROBE CAM · <strong>SHIFT+W</strong> WIRE
       </div>
     </footer>
   </div>
@@ -1140,24 +1267,22 @@
     </div>
   </div>
 
-  <!-- Live Frame-0 Floating Dive Launch Briefing -->
-  <section id="launch-banner" aria-label="HADAL Dive Briefing">
-    <div class="launch-head">
-      <div>
-        <div class="launch-eyebrow">Cassette No. 14 // Zero-Polygon Hybrid gl_FragDepth SDF</div>
-        <h1 class="launch-title">HADAL</h1>
-      </div>
-      <span class="launch-tip">DSV HADAL-IV · 4 BLACK-BOX BEACONS</span>
+  <!-- Compact Luxury Editorial Bottom Showcase Dock (Unobstructed Frame-0 Canvas!) -->
+  <section id="showcase-dock" aria-label="HADAL Showcase Camera & Dive Launch">
+    <div class="dock-brand">
+      <h1 class="dock-title">HADAL</h1>
+      <div class="dock-meta">DSV HADAL-IV · SDF SONAR ABYSS</div>
     </div>
 
-    <p class="launch-desc">
-      Descend from the sunlit caustic fissure into pitch-dark organic gyroid megacaverns. Fire <strong>Active Sonar [SPACE]</strong> to map 160m of zero-polygon arches and reveal beacon echoes — <em>but</em> pings draw stalking abyssal leviathans. Drop golden tether buoys <strong>[F]</strong>, dim floodlights <strong>[L]</strong> to slip past silently, recover all <strong>4 beacons</strong>, and ascend to the extraction bell.
-    </p>
-
-    <div class="launch-actions">
-      <button id="btn-dive" class="primary-btn" type="button">Begin Dive [Play / WASD]</button>
-      <span class="launch-tip">6-DOF ANALYTIC SDF PHYSICS · CLICK OR PRESS ANY KEY</span>
+    <div class="dock-views" role="group" aria-label="Curated Camera Views">
+      <button id="btn-tour" class="view-btn tour-btn active" type="button" title="Toggle Macro Bokeh Auto Tour">Auto tour</button>
+      <button class="view-btn active" data-view="hero" type="button">Hero</button>
+      <button class="view-btn" data-view="macro" type="button">Macro</button>
+      <button class="view-btn" data-view="cathedral" type="button">Cathedral</button>
+      <button class="view-btn" data-view="cockpit" type="button">Cockpit</button>
     </div>
+
+    <button id="btn-dive" class="primary-btn" type="button">Begin Dive</button>
   </section>
 
   <!-- Debrief Overlay -->

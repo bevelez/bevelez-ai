@@ -291,6 +291,44 @@ body {
   }
 }
 
+/* Quiet Cinema Tour Caption (only visible during Auto Tour) */
+.tour-caption {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  align-self: center;
+  margin-top: auto;
+  margin-bottom: 10px;
+  padding: 6px 14px;
+  background: rgba(8, 10, 14, 0.82);
+  border: 1px solid rgba(217, 150, 34, 0.45);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  font-family: var(--font-mono);
+  font-size: 0.64rem;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: rgba(244, 241, 234, 0.94);
+  opacity: 0;
+  transform: translateY(6px);
+  pointer-events: none;
+  transition: opacity 0.35s ease, transform 0.35s ease;
+}
+
+body.is-touring:not(.is-driving):not(.ui-hidden) .tour-caption {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.tour-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--brass);
+  box-shadow: 0 0 8px rgba(217, 150, 34, 0.85);
+}
+
 /* ==========================================================================
    Bottom Cinema Letterbox Rail
    ========================================================================== */
@@ -951,13 +989,17 @@ a:focus-visible {
   }
 
   .mode-tab {
-    font-size: 0.62rem;
-    letter-spacing: 0.05em;
-    gap: 4px;
+    font-size: 0.58rem;
+    letter-spacing: 0.04em;
+    gap: 3px;
   }
 
   .mode-num {
-    font-size: 0.54rem;
+    font-size: 0.50rem;
+  }
+
+  .mode-rail {
+    gap: 4px;
   }
 
   .editorial-sheet {

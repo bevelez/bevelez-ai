@@ -26,7 +26,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./style.css?v=21" />
+  <link rel="stylesheet" href="./style.css?v=22" />
 
   <script type="importmap">
     {
@@ -137,6 +137,12 @@
       </button>
     </div>
 
+    <!-- Quiet Cinema Tour Caption (only visible during Auto Tour) -->
+    <div class="tour-caption" id="tour-caption" aria-live="polite" aria-hidden="true">
+      <span class="tour-dot" aria-hidden="true"></span>
+      <span id="tour-caption-text">AUTO TOUR · MOONLIT OVERLOOK</span>
+    </div>
+
     <!-- Bottom Cinema Letterbox Rail -->
     <footer class="cinema-bottom">
       <a class="featured-anchor" id="btn-style-compiler" href="/gemini-notebook-secret-menu/" title="Open Notebook Style Compiler: 39 styles for Gemini Notebook">
@@ -161,6 +167,10 @@
         <button class="mode-tab mode-tab-drive" id="btn-drive-mode" type="button" data-view="drive" role="tab" aria-selected="false" title="Take the DeLorean out across the moonlit valley viaduct">
           <span class="mode-num">03</span>
           <span>Drive</span>
+        </button>
+        <button class="mode-tab mode-tab-tour" id="btn-auto-tour" type="button" aria-pressed="false" title="Start macro Bokeh Auto Tour (T)">
+          <span class="mode-num">04</span>
+          <span>Tour</span>
         </button>
         <button class="mode-tab mode-tab-hide" id="btn-hide-ui" type="button" aria-pressed="false" title="Hide frame typography">
           <span id="hide-ui-label">Hide</span>
@@ -333,6 +343,6 @@
     })();
   </script>
 
-  <script type="module" src="./main.js?v=39"></script>
+  <script type="module" src="./main.js?v=40"></script>
 </body>
 </html>

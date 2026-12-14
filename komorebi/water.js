@@ -38,6 +38,7 @@ uniform sampler2D tReflection;
 uniform float uTime;
 uniform vec3  uSunDir;
 uniform vec3  uSunRadiance;
+uniform vec3  uSunTint;
 uniform vec4  uRipples[${MAX_RIPPLES}];
 uniform float uPlanarEnabled;
 uniform float uIsPool;
@@ -176,15 +177,15 @@ void main() {
   }
 
   // 5. Beer-Lambert Spectral Depth Absorption & Submerged Mineral Caustics
-  float depthMeters = uIsPool > 0.5 ? 0.82 : 0.58;
-  float opticalPath = depthMeters / max(NoV, 0.25);
-  // Pool: deep volcanic dark-jade mineral hot spring; Koi Pond: clear Kyoto dark-jade moss clarity
-  vec3 sigma = uIsPool > 0.5 ? vec3(2.45, 1.35, 1.55) : vec3(1.85, 1.25, 1.60);
-  vec3 transmittance = exp(-sigma * opticalPath * 0.72);
+  float depthMeters = uIsPool > 0.5 ? 0.82 : 0.44;
+  float opticalPath = depthMeters / max(NoV, 0.28);
+  // Pool: deep volcanic dark-jade mineral hot spring; Koi Pond: crystal-clear Kyoto turquoise-jade clarity!
+  vec3 sigma = uIsPool > 0.5 ? vec3(2.45, 1.35, 1.55) : vec3(1.55, 0.86, 1.05);
+  vec3 transmittance = exp(-sigma * opticalPath * 0.62);
 
   vec2 refrXz = xz + grad * 0.22;
-  float c1 = voronoiCaustic(refrXz * 2.1, t * 0.68);
-  float c2 = voronoiCaustic(refrXz * 3.1 + vec2(3.4, -1.9), t * 0.54);
+  float c1 = voronoiCaustic(refrXz * 2.2, t * 0.72);
+  float c2 = voronoiCaustic(refrXz * 3.3 + vec2(3.4, -1.9), t * 0.56);
   float caustic = c1 * 0.60 + c2 * 0.40;
 
   vec3 scatterCol;
@@ -193,37 +194,52 @@ void main() {
     float edgeD = min(min(xz.x - (-3.4), 3.6 - xz.x), min(xz.y - (-6.8), -1.0 - xz.y));
     float wallAO = mix(0.42, 1.0, smoothstep(0.0, 0.78, edgeD));
     float shallowShelf = 1.0 - smoothstep(0.0, 0.85, edgeD);
-    vec3 deepSlateJade = mix(vec3(0.014, 0.048, 0.044), vec3(0.024, 0.072, 0.064), shallowShelf);
-    scatterCol = deepSlateJade * wallAO * (indirectLit * 1.15 + uSunRadiance * 0.025)
-               + vec3(0.14, 0.30, 0.25) * caustic * 0.068 * wallAO;
+    vec3 deepSlateJade = mix(vec3(0.016, 0.056, 0.052), vec3(0.028, 0.088, 0.078), shallowShelf);
+    scatterCol = deepSlateJade * wallAO * (indirectLit * 1.18 + uSunRadiance * 0.028)
+               + vec3(0.18, 0.36, 0.30) * caustic * 0.095 * wallAO * uSunTint;
   } else {
-    // Deep mirror Kyoto koi pond with subtle moss-amber scatter
-    float shoreD = min(min(xz.x - (-8.6), 8.6 - xz.x), min(xz.y - 3.6, 10.6 - xz.y));
-    float shoreAO = mix(0.52, 1.0, smoothstep(0.0, 0.90, shoreD));
-    vec3 pondTint = vec3(0.020, 0.044, 0.034);
-    scatterCol = pondTint * shoreAO * (indirectLit * 1.22 + uSunRadiance * 0.048)
-               + vec3(0.42, 0.36, 0.20) * caustic * 0.072 * shoreAO;
+    // Clip cleanly to real organic pond banks (excluding NW/NE moss shelves -> ZERO glass-box wall seam!)
+    float dOuter = min(min(xz.x - (-8.6), 8.6 - xz.x), min(xz.y - 3.62, 10.58 - xz.y));
+    // Signed distance OUTSIDE NW (-8.6..-3.08, 2.0..5.42) & NE (4.58..8.6, 2.0..4.92) corner moss shelves
+    float dNwShelf = max(xz.x - (-3.08), xz.y - 5.42);
+    float dNeShelf = max(4.58 - xz.x, xz.y - 4.92);
+    float dSwShelf = max(xz.x - (-4.38), 8.58 - xz.y);
+    float dSeShelf = max(4.78 - xz.x, 7.58 - xz.y);
+    float shoreD = min(dOuter, min(min(dNwShelf, dNeShelf), min(dSwShelf, dSeShelf)));
+    if (shoreD < -0.06) discard;
+    float shoreAO = mix(0.26, 1.0, smoothstep(-0.02, 1.05, shoreD));
+    float shallowBank = 1.0 - smoothstep(0.0, 1.35, shoreD);
+    vec3 pondTint = mix(vec3(0.012, 0.048, 0.048), vec3(0.026, 0.088, 0.076), shallowBank);
+    scatterCol = pondTint * shoreAO * (indirectLit * 1.25 + uSunRadiance * 0.045)
+               + vec3(0.48, 0.44, 0.26) * uSunTint * caustic * 0.135 * shoreAO;
   }
 
   // 6. Physically-Calibrated Schlick Fresnel (IOR 1.333, F0 = 0.02)
   float fresnel = 0.02 + 0.98 * pow(clamp(1.0 - NoV, 0.0, 1.0), 5.0);
   float reflWeight = uIsPool > 0.5
     ? clamp(fresnel * 0.46 + 0.04, 0.04, 0.44)
-    : clamp(fresnel * 0.86 + 0.07, 0.07, 0.88);
+    : clamp(fresnel * 0.78 + 0.08, 0.08, 0.86);
 
-  // Subtle GGX solar sparkle on wave crests
+  // Subtle GGX solar/lunar sparkle on wave crests
   vec3 H = normalize(V + L);
-  float spec = pow(max(dot(N, H), 0.0), 360.0) * 1.4;
-  vec3 sunGlint = uSunRadiance * vec3(1.0, 0.86, 0.64) * spec * 0.16;
+  float spec = pow(max(dot(N, H), 0.0), 340.0) * 1.55;
+  vec3 sunGlint = uSunRadiance * uSunTint * spec * 0.18;
 
-  // Pool: rich mineral dark-jade depth (opaque-leaning thermal hot spring hides bright sunlit floor)
-  // Pond: clear Beer-Lambert translucency revealing real 3D swimming koi underneath!
+  // Pool: rich mineral dark-jade depth; Pond: physical Beer-Lambert water glazing OVER submerged koi & reflections!
   float absAlpha = 1.0 - dot(transmittance, vec3(0.333));
   float alpha = uIsPool > 0.5
-    ? clamp(mix(0.90, 0.99, max(reflWeight, absAlpha * 0.85)), 0.88, 0.99)
-    : clamp(mix(0.46, 0.96, max(reflWeight, absAlpha * 0.62)), 0.44, 0.97);
+    ? clamp(mix(0.89, 0.985, max(reflWeight, absAlpha * 0.85)), 0.87, 0.99)
+    : clamp(mix(0.46, 0.92, max(reflWeight * 0.94, absAlpha * 0.62)), 0.44, 0.93);
 
   vec3 finalCol = mix(scatterCol, reflCol, reflWeight) + sunGlint;
+
+  // Delicate shoreline / Torii-plinth meniscus highlight on koi pond
+  if (uIsPool < 0.5) {
+    float pL = length((xz - vec2(-1.60, 7.60)) / vec2(0.68, 0.62));
+    float pR = length((xz - vec2( 1.60, 7.60)) / vec2(0.68, 0.62));
+    float plinthRing = exp(-pow(min(pL, pR) - 1.0, 2.0) * 32.0) * (0.45 + 0.25 * sin(t * 2.2 + xz.x * 8.0));
+    finalCol = mix(finalCol, vec3(0.76, 0.86, 0.84) * uSunTint, clamp(plinthRing * 0.22, 0.0, 0.24));
+  }
 
   // Soft white splash ring where the interior tsukubai bamboo spout pours near NW pool corner
   if (uIsPool > 0.5) {
@@ -306,6 +322,7 @@ export function createKomorebiWater(renderer, scene, materials, opts = {}) {
     uTime:          { value: 0.0 },
     uSunDir:        { value: new THREE.Vector3(...SUN_CONFIG.sunDir).normalize() },
     uSunRadiance:   { value: new THREE.Vector3(...SUN_CONFIG.sunRadiance) },
+    uSunTint:       { value: new THREE.Vector3(1.0, 0.86, 0.64) },
     uRipples:       { value: ripples },
     uPlanarEnabled: { value: 1.0 },
     uGiIntensity:   { value: 1.0 },
@@ -353,7 +370,7 @@ export function createKomorebiWater(renderer, scene, materials, opts = {}) {
   const pondMesh = new THREE.Mesh(pondGeo, pondMat);
   pondMesh.name = 'CourtyardKoiPondWater';
   pondMesh.position.set((pond.minX + pond.maxX) * 0.5, waterY, (pond.minZ + pond.maxZ) * 0.5);
-  pondMesh.renderOrder = 2;
+  pondMesh.renderOrder = 4;
   scene.add(pondMesh);
 
   // Bind planar reflection target onto wet basalt deck puddles too!
@@ -507,6 +524,12 @@ export function createKomorebiWater(renderer, scene, materials, opts = {}) {
     }
   }
 
+  function setSunTint(rgb) {
+    if (Array.isArray(rgb) && rgb.length >= 3) {
+      sharedUniforms.uSunTint.value.set(rgb[0], rgb[1], rgb[2]);
+    }
+  }
+
   return {
     poolMesh,
     pondMesh,
@@ -515,6 +538,7 @@ export function createKomorebiWater(renderer, scene, materials, opts = {}) {
     bindGIBake,
     setEnabled,
     setSize,
+    setSunTint,
     update,
     renderReflection,
   };

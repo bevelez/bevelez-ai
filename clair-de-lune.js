@@ -1,12 +1,15 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { Reflector } from 'three/addons/objects/Reflector.js';
 import { CONSERVATORY_CONFIG } from './clair-de-lune/conservatory.js';
 import {
   buildConservatoryEnvironment,
   enhanceMaterialWithSHProbes
 } from './clair-de-lune/conservatory-materials.js';
 import { GLSL_SAMPLE_GI_LIGHTMAP } from './tools/gi-baker/gi_loader.js';
-import { createAfterlightPost } from './engine/afterlight/afterlight-post.js';
+import { createAfterlightPost, CINEMA_POST_PRESETS } from './engine/afterlight/afterlight-post.js';
+import { createVolumetricShafts, createAtmosphereMotes } from './engine/afterlight/volumetric-shafts.js';
+import { createWireframeSweep } from './engine/afterlight/wireframe-sweep.js';
 import { loadGLBQueued, loadTextureQueued } from './engine/afterlight/net-queue.js';
 import { createGracefulLoader } from './engine/afterlight/loader-ui.js';
 import { applyRoundEdgeMargins } from './engine/afterlight/round-edge.js';
@@ -274,16 +277,67 @@ const floorY = CONSERVATORY_CONFIG.floorY; // -1.55
 const PIANO_SCALE = 1.50;                  // Exact 1.50x architectural scale match with conservatory room
 const PIANO_POS_Z = -1.65;                 // Seated cleanly in central moonbeam pool (Z: -4.10 .. +0.01)
 
-// 3 Curated Museum-Grade Camera Perspectives:
-//   0: Hero Concert Grand & Moonlight (full soaring open Steinway lid + 88 keys + full moon + foreground candelabra)
-//   1: Close-Up Keyboard & Gold Harp Strings (flush 88 keys inside Y=0.730m keybed + gleaming gold harp & strings!)
-//   2: Wide Parisian Conservatory & Candelabras (full Haussmann salon, parquet, 3 arched windows, curtains, candelabras)
+// 5 Curated Museum-Grade Camera Perspectives (with shallow Bokeh DoF metadata for macro & water shots!):
+//   0: Sanctuary — Hero Concert Grand over rippling mirror-water sanctuary, moonbeams, full moon & botanicals
+//   1: Ivory Macro — Intimate shallow-DoF macro across ivory/ebony keys, parchment Debussy score & candlelight
+//   2: Gilded Harp — Macro close-up into burnished gold harp, taut strings & mirror obsidian lid
+//   3: Mirror Water — Low skimming reflection across floating magnolia petals & rippled water mirroring piano & moon
+//   4: Conservatory — Wide Parisian salon framing all arched windows, billowing sheer curtains & volumetric shafts
 const CAMERA_VIEWS = [
-  { pos: new THREE.Vector3(2.82, 0.54, 2.48), look: new THREE.Vector3(-0.08, -0.14, -1.78) },
-  { pos: new THREE.Vector3(1.12, 0.44, 0.88), look: new THREE.Vector3(-0.18, -0.36, -1.18) },
-  { pos: new THREE.Vector3(5.05, 1.24, 3.85), look: new THREE.Vector3(-0.88, 0.24, -2.68) }
+  {
+    name: 'Sanctuary',
+    pos: new THREE.Vector3(3.05, 0.36, 2.75),
+    look: new THREE.Vector3(-0.18, -0.34, -1.85),
+    fov: 43,
+    dof: false,
+    focusDist: 4.9,
+    aperture: 2.8,
+    focalLengthMm: 38
+  },
+  {
+    name: 'Ivory Macro',
+    pos: new THREE.Vector3(1.16, 0.16, 0.72),
+    look: new THREE.Vector3(-0.14, -0.42, -0.88),
+    fov: 36,
+    dof: true,
+    focusDist: 1.58,
+    aperture: 2.0,
+    focalLengthMm: 54
+  },
+  {
+    name: 'Gilded Harp',
+    pos: new THREE.Vector3(1.88, 0.56, -0.35),
+    look: new THREE.Vector3(-0.14, -0.18, -2.05),
+    fov: 37,
+    dof: true,
+    focusDist: 2.45,
+    aperture: 2.0,
+    focalLengthMm: 50
+  },
+  {
+    name: 'Mirror Water',
+    pos: new THREE.Vector3(3.55, -0.58, 2.55),
+    look: new THREE.Vector3(-0.28, -0.68, -2.05),
+    fov: 42,
+    dof: true,
+    focusDist: 4.45,
+    aperture: 2.2,
+    focalLengthMm: 42
+  },
+  {
+    name: 'Conservatory',
+    pos: new THREE.Vector3(4.95, 1.02, 3.88),
+    look: new THREE.Vector3(-0.78, 0.12, -2.55),
+    fov: 45,
+    dof: false,
+    focusDist: 7.4,
+    aperture: 4.0,
+    focalLengthMm: 32
+  }
 ];
 let currentViewIdx = 0;
+camera.fov = CAMERA_VIEWS[0].fov;
+camera.updateProjectionMatrix();
 camera.position.copy(CAMERA_VIEWS[0].pos);
 camera.lookAt(CAMERA_VIEWS[0].look);
 
@@ -297,31 +351,51 @@ const dprCap = isCoarsePointer ? 1.25 : 1.5;
 const cappedDpr = Math.min(window.devicePixelRatio || 1, dprCap);
 renderer.setPixelRatio(cappedDpr);
 renderer.setSize(window.innerWidth, window.innerHeight);
-renderer.toneMapping = THREE.NoToneMapping; // Handled in RGBA16F HDR by createAfterlightPost (ACES Filmic)
+renderer.toneMapping = THREE.NoToneMapping; // Handled in RGBA16F HDR by createAfterlightPost (AgX Punchy)
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 container.appendChild(renderer.domElement);
 
-// Afterlight RGBA16F HDR Post-Processing: ACES Filmic + Clamped Unsharp Mask + Restrained Bloom (<= 0.18)
+// Afterlight RGBA16F HDR Post-Processing: AgX Punchy + 4-Pass Zero-Noise Circular Bokeh DoF + 4x/2x MSAA
 const afterlightPost = createAfterlightPost(renderer, scene, camera, {
+  ...CINEMA_POST_PRESETS.nocturne,
+  toneMapping: 'agx-punchy',
   exposureEV: 0.14,
   autoExposure: false,
-  bloomStrength: 0.13,
-  bloomThreshold: 1.22,
-  bloomKnee: 0.36,
-  lensDirtStrength: 0.08,
-  splitToneStrength: 0.28,
-  sharpness: isCoarsePointer ? 0.42 : 0.56,
-  grainStrength: 0.011,
-  vignetteStrength: 0.24,
+  bloomStrength: 0.19,
+  bloomThreshold: 1.04,
+  bloomKnee: 0.34,
+  lensDirtStrength: 0.16,
+  splitToneStrength: 0.36,
+  sharpness: isCoarsePointer ? 0.36 : 0.48,
+  grainStrength: 0.010,
+  vignetteStrength: 0.34,
+  gradeSaturation: 1.08,
+  gradeWarmth: -0.04,
+  shadowLift: 0.002,
   dofEnabled: false,
-  msaaSamples: isCoarsePointer ? 0 : 4
+  focusDist: CAMERA_VIEWS[0].focusDist,
+  aperture: CAMERA_VIEWS[0].aperture,
+  focalLengthMm: CAMERA_VIEWS[0].focalLengthMm,
+  dofMaxCoC: isCoarsePointer ? 10.5 : 16.0,
+  dofBokehHighlight: 1.55,
+  msaaSamples: isCoarsePointer ? 2 : 4
+});
+
+// Real-time architectural wireframe inspect sweep (Shift+W or WIRE button)
+const wireSweep = createWireframeSweep(renderer, scene, camera, {
+  accentHex: 0x8ec8ff,
+  secondaryHex: 0xe6c37a,
+  backdropHex: 0x050914,
+  maxDist: 42.0
 });
 
 const sharedShaderUniforms = {
   uTime: { value: 0 },
   uResonance: { value: 0 },
-  uLastNoteX: { value: 0 }
+  uLastNoteX: { value: 0 },
+  uRippleTime: { value: 99.0 },
+  uRippleOrigin: { value: new THREE.Vector2(0.0, PIANO_POS_Z + 0.55) }
 };
 
 // ============================================================================
@@ -335,7 +409,7 @@ const loadTracker = {
   texturesLoaded: 0,
   texturesTotal: 7,
   modelsLoaded: 0,
-  modelsTotal: 3
+  modelsTotal: 6
 };
 
 function loadPbrTex(filename, { isColor = false, repeat = [1, 1], flipY = true, onLoaded = null } = {}) {
@@ -357,7 +431,8 @@ function loadPbrTex(filename, { isColor = false, repeat = [1, 1], flipY = true, 
   return tex;
 }
 
-// Create a smooth initial fallback PMREM so piano lacquer gleams immediately before WebP arrives
+// Build a high-contrast dark Parisian conservatory PMREM (near-black room walls sliced strictly by crisp arched window mullions, full moon & warm 2200K candle flames!)
+// This makes piano-black Steinway clearcoat lacquer read as TRUE LIQUID JET-BLACK MIRROR OBSIDIAN (NEVER blue-grey plastic!)
 function buildParisMoonlightPMREM(skyTexture = null) {
   const pmrem = new THREE.PMREMGenerator(renderer);
   const envScene = new THREE.Scene();
@@ -381,46 +456,57 @@ function buildParisMoonlightPMREM(skyTexture = null) {
       varying vec3 vDir;
       void main() {
         vec3 d = normalize(vDir);
-        vec3 baseCol = mix(vec3(0.015, 0.022, 0.042), vec3(0.055, 0.088, 0.175), smoothstep(-0.25, 0.72, d.y));
+        float az = atan(d.x, -d.z);
+        float el = asin(clamp(d.y, -1.0, 1.0));
 
-        if (uHasTex > 0.5) {
-          float az = atan(d.x, -d.z);
-          float el = asin(clamp(d.y, -1.0, 1.0));
-          // Seamless mirrored horizontal mapping of paris_moonlight_sky.webp
+        // Pitch-dark chiaroscuro Parisian conservatory walls & coffered ceiling (ZERO flat blue-grey wash!)
+        vec3 baseCol = vec3(0.0025, 0.0038, 0.0085) * (0.65 + 0.35 * smoothstep(-0.2, 0.8, d.y));
+
+        // 3 Crisp Arched Back French Windows (-Z wall) + 2 Left French Windows (-X wall) with dark wooden mullion grilles!
+        float backMask = smoothstep(0.35, 0.65, -d.z) * smoothstep(-0.02, 0.04, el) * smoothstep(0.68, 0.56, el);
+        float backBay = smoothstep(0.24, 0.16, abs(mod(az + 0.52, 0.68) - 0.34)) * step(abs(az), 1.05);
+        float backMullionV = smoothstep(0.018, 0.032, abs(fract(az * 5.6) - 0.5));
+        float backMullionH = smoothstep(0.016, 0.028, abs(fract(el * 7.2) - 0.5));
+        float backPane = backMask * backBay * backMullionV * backMullionH;
+
+        float leftMask = smoothstep(0.45, 0.72, -d.x) * smoothstep(-0.02, 0.04, el) * smoothstep(0.64, 0.52, el);
+        float leftBay = smoothstep(0.26, 0.18, abs(mod(d.z + 0.35, 0.65) - 0.325));
+        float leftMullionV = smoothstep(0.018, 0.032, abs(fract(d.z * 5.0) - 0.5));
+        float leftMullionH = smoothstep(0.016, 0.028, abs(fract(el * 7.2) - 0.5));
+        float leftPane = leftMask * leftBay * leftMullionV * leftMullionH;
+
+        float winMask = clamp(backPane + leftPane * 0.78, 0.0, 1.0);
+        vec3 winSkyCol = vec3(0.38, 0.58, 0.96);
+        if (uHasTex > 0.5 && winMask > 0.01) {
           float uRaw = 0.605 + (az + 0.34) / 1.92;
           float uTri = abs(mod(uRaw + 1.0, 2.0) - 1.0);
           float vClamped = clamp(0.755 + (el - 0.19) / 1.08, 0.04, 0.98);
           vec3 texCol = texture2D(tSky, vec2(uTri, vClamped)).rgb;
-          // Boost lunar sky luminance cleanly in linear space for crisp lacquer reflections
-          float skyMask = smoothstep(-0.14, 0.12, d.y);
           float lum = dot(texCol, vec3(0.2126, 0.7152, 0.0722));
-          vec3 hdrSky = texCol * (1.25 + smoothstep(0.45, 0.92, lum) * 2.8);
-          baseCol = mix(baseCol, hdrSky, skyMask * 0.88);
+          winSkyCol = texCol * (1.45 + smoothstep(0.42, 0.90, lum) * 3.8);
         }
+        baseCol += winSkyCol * winMask * 1.65;
 
-        // Luminous silver-blue moonlit French window reflections from back-left (-X, +Y, -Z)
-        vec3 moonWindowDir = normalize(vec3(-0.34, 0.24, -0.91));
-        baseCol += vec3(0.42, 0.60, 0.96) * pow(max(dot(d, moonWindowDir), 0.0), 4.0);
-        baseCol += vec3(0.85, 1.02, 1.35) * pow(max(dot(d, moonWindowDir), 0.0), 22.0);
+        // Razor-crisp full moon specular catchlight
+        vec3 moonWindowDir = normalize(vec3(-0.36, 0.19, -0.91));
+        baseCol += vec3(1.45, 1.75, 2.25) * pow(max(dot(d, moonWindowDir), 0.0), 96.0);
 
-        // Soft left-side French window reflection lobe
-        vec3 leftWinDir = normalize(vec3(-0.92, 0.24, -0.30));
-        baseCol += vec3(0.28, 0.44, 0.78) * pow(max(dot(d, leftWinDir), 0.0), 4.5);
-
-        // Warm amber candlelight reflections from flanking 5-branch brass candelabras
-        vec3 candleRightDir = normalize(vec3(0.68, 0.12, -0.72));
-        vec3 candleFrontRight = normalize(vec3(0.82, 0.08, 0.10));
-        baseCol += vec3(0.95, 0.56, 0.20) * pow(max(dot(d, candleRightDir), 0.0), 7.0);
-        baseCol += vec3(0.75, 0.42, 0.14) * pow(max(dot(d, candleFrontRight), 0.0), 9.0);
+        // Tight pinpoint 2200K warm golden candle flame specular streaks on jet-black lacquer!
+        vec3 candleRightDir = normalize(vec3(0.76, 0.08, -0.64));
+        vec3 candleFrontRight = normalize(vec3(0.84, 0.04, 0.14));
+        vec3 candleLeftDir = normalize(vec3(-0.84, 0.08, -0.52));
+        baseCol += vec3(3.4, 1.75, 0.48) * pow(max(dot(d, candleRightDir), 0.0), 54.0);
+        baseCol += vec3(3.2, 1.60, 0.42) * pow(max(dot(d, candleFrontRight), 0.0), 64.0);
+        baseCol += vec3(2.2, 1.15, 0.32) * pow(max(dot(d, candleLeftDir), 0.0), 54.0);
 
         gl_FragColor = vec4(baseCol, 1.0);
       }
     `
   });
 
-  const envSphere = new THREE.Mesh(new THREE.SphereGeometry(20, 32, 20), envMat);
+  const envSphere = new THREE.Mesh(new THREE.SphereGeometry(20, 40, 24), envMat);
   envScene.add(envSphere);
-  const envTex = pmrem.fromScene(envScene, 0.025).texture;
+  const envTex = pmrem.fromScene(envScene, 0.012).texture;
   envSphere.geometry.dispose();
   envMat.dispose();
   pmrem.dispose();
@@ -428,7 +514,7 @@ function buildParisMoonlightPMREM(skyTexture = null) {
 }
 
 scene.environment = buildParisMoonlightPMREM(null);
-scene.environmentIntensity = 0.72;
+scene.environmentIntensity = 0.44;
 
 // Visible Parisian Nocturnal Sky Dome using paris_moonlight_sky.webp
 const parisSkyMat = new THREE.ShaderMaterial({
@@ -489,18 +575,34 @@ const parisSkyMat = new THREE.ShaderMaterial({
         col = mix(col, skySample, zenithFade);
       }
 
-      // Subtle distant nocturnal Parisian garden cypress & mansard skyline along the very bottom panes
-      float horizonLine = -0.025
-        + 0.052 * pow(max(0.0, sin(az * 10.0 + 0.8)), 2.8)
-        + 0.036 * pow(max(0.0, sin(az * 19.0 - 1.4)), 3.2);
+      // Seamless nocturnal misty lakeside vista outside all 5 French windows (ZERO black void trench!)
+      float horizonLine = 0.032
+        + 0.038 * pow(max(0.0, sin(az * 7.0 + 0.6)), 2.4)
+        + 0.026 * pow(max(0.0, sin(az * 15.0 - 1.2)), 2.8)
+        + 0.014 * sin(az * 29.0 + 2.1);
       if (d.y < horizonLine) {
-        float sil = smoothstep(horizonLine, horizonLine - 0.018, d.y);
-        vec3 silCol = mix(vec3(0.012, 0.020, 0.046), vec3(0.055, 0.088, 0.165), smoothstep(-0.12, 0.03, d.y));
-        col = mix(col, silCol, sil * 0.88);
+        // Layered misty nocturnal cypress hills receding cleanly behind the shimmering moonlit lake
+        float hillMask = smoothstep(horizonLine, horizonLine - 0.014, d.y);
+        vec3 hillCol = mix(vec3(0.018, 0.034, 0.072), vec3(0.048, 0.078, 0.155), smoothstep(-0.02, 0.06, d.y));
+        col = mix(col, hillCol, hillMask * 0.92);
+
+        // Continuous shimmering moonlit lake water extending seamlessly down past all window sills (zero black gap!)
+        if (d.y < 0.008) {
+          float lakeMask = smoothstep(0.008, -0.022, d.y);
+          float moonAzDiff = abs(az + 0.39);
+          float depthT = clamp((-d.y) / 0.35, 0.0, 1.0);
+          float wave = sin(d.y * 240.0 + uTime * 1.45 + sin(az * 38.0) * 1.5) * 0.5 + 0.5;
+          float wave2 = cos(d.y * 410.0 - uTime * 2.05 + az * 26.0) * 0.5 + 0.5;
+          float shimmer = exp(-moonAzDiff * moonAzDiff * 18.0) * (0.38 + 0.62 * wave * wave2);
+          float mistGlow = exp(-depthT * 3.2) * 0.45;
+          vec3 lakeDeep = mix(vec3(0.032, 0.062, 0.135), vec3(0.016, 0.032, 0.074), depthT);
+          vec3 lakeBase = lakeDeep + vec3(0.58, 0.78, 1.18) * (shimmer * 1.05 + mistGlow * 0.24);
+          col = mix(col, lakeBase, lakeMask * 0.96);
+        }
       }
 
       // Delicate harmonic resonance breath
-      col *= (0.97 + uResonance * 0.06);
+      col *= (0.98 + uResonance * 0.07);
       gl_FragColor = vec4(col, 1.0);
     }
   `
@@ -508,6 +610,7 @@ const parisSkyMat = new THREE.ShaderMaterial({
 
 const parisSkyDome = new THREE.Mesh(new THREE.SphereGeometry(94, 48, 32), parisSkyMat);
 parisSkyDome.name = 'paris_moonlight_sky_dome';
+parisSkyDome.userData.skipWireframe = true;
 parisSkyDome.frustumCulled = false;
 scene.add(parisSkyDome);
 
@@ -529,14 +632,14 @@ const parisSkyTex = loadPbrTex('paris_moonlight_sky.webp', {
 });
 
 // ============================================================================
-// 5. LIGHTING — SILVER-BLUE MOONLIGHT + WARM CANDLELIGHT COUNTERPOINT
+// 5. LIGHTING — DRAMATIC CHIAROSCURO: STRONG MOONLIGHT + WARM 2200K CANDLE POOLS
 // ============================================================================
-const ambientLight = new THREE.AmbientLight(0x131d38, 0.14);
+const ambientLight = new THREE.AmbientLight(0x0c1428, 0.028);
 scene.add(ambientLight);
 
-// Direct silver-blue moonlight slanting through the arched French windows onto parquet & Steinway lid!
+// Strong motivated silver-blue moonlight pouring through the French window mullions, casting sharp shadow patterns!
 const moonDirVec = new THREE.Vector3(...CONSERVATORY_CONFIG.moonDir).normalize();
-const overheadKeyLight = new THREE.DirectionalLight(0xc2dcff, 2.05);
+const overheadKeyLight = new THREE.DirectionalLight(0xbcd8ff, 4.85);
 overheadKeyLight.position.copy(moonDirVec).multiplyScalar(17.5).add(new THREE.Vector3(0.0, 0.3, -1.5));
 overheadKeyLight.target.position.set(0.0, floorY + 0.85, PIANO_POS_Z);
 overheadKeyLight.castShadow = true;
@@ -547,25 +650,28 @@ overheadKeyLight.shadow.camera.top = 8.2;
 overheadKeyLight.shadow.camera.bottom = -8.2;
 overheadKeyLight.shadow.camera.near = 1.5;
 overheadKeyLight.shadow.camera.far = 34.0;
-overheadKeyLight.shadow.bias = -0.00038;
-overheadKeyLight.shadow.normalBias = 0.018;
-overheadKeyLight.shadow.radius = 4.5;
+overheadKeyLight.shadow.bias = -0.00032;
+overheadKeyLight.shadow.normalBias = 0.016;
+overheadKeyLight.shadow.radius = 2.4;
 scene.add(overheadKeyLight);
 scene.add(overheadKeyLight.target);
 
-// Cool moonlit architectural fill from left-front window bounce so dark Steinway curves separate cleanly
-const subtleRimLight = new THREE.DirectionalLight(0x7aa4ea, 0.36);
+// Subtle cool nocturnal separation rim (kept restrained so room shadows stay deep chiaroscuro!)
+const subtleRimLight = new THREE.DirectionalLight(0x6b94de, 0.18);
 subtleRimLight.position.set(5.8, 4.4, 4.2);
 scene.add(subtleRimLight);
 
-// Intimate warm golden candlelight pools across the Steinway keyboard, music desk & gold harp
-// (positioned carefully so glossy open lid & ivory keys glow warmly with ZERO pinpoint glare blobs!)
-const warmFallboardLight = new THREE.PointLight(0xffbe6a, 1.55, 5.8, 1.65);
-warmFallboardLight.position.set(0.42, floorY + 2.04, PIANO_POS_Z + 1.88);
+// Tight downward SpotLight aimed strictly onto the open Debussy sheet music & ivory keys
+// (keeps surrounding ebony cheek blocks pure mirror jet-black obsidian — ZERO broad plastic glare!)
+const warmFallboardLight = new THREE.SpotLight(0xffac48, 3.2, 5.4, Math.PI * 0.23, 0.74, 1.75);
+warmFallboardLight.position.set(0.55, floorY + 2.65, PIANO_POS_Z + 1.55);
+warmFallboardLight.target.position.set(0.0, floorY + 1.12, PIANO_POS_Z + 1.28);
 scene.add(warmFallboardLight);
+scene.add(warmFallboardLight.target);
 
-const harpGlowLight = new THREE.PointLight(0xedc276, 1.35, 5.4, 1.6);
-harpGlowLight.position.set(1.18, floorY + 1.52, PIANO_POS_Z - 0.35);
+// Intimate warm golden candlelight bounce inside the cast-iron gold harp & spruce soundboard
+const harpGlowLight = new THREE.PointLight(0xffb452, 2.4, 3.6, 1.85);
+harpGlowLight.position.set(0.65, floorY + 1.62, PIANO_POS_Z - 0.35);
 scene.add(harpGlowLight);
 
 // Dynamic candelabra point lights (populated when candelabras are mounted)
@@ -692,6 +798,9 @@ const placeholderLacquerMat = new THREE.MeshStandardMaterial({ color: 0x050608, 
 const conservatory = buildConservatoryEnvironment(renderer, sharedShaderUniforms, {
   hammeredBrassMat: placeholderBrassMat,
   lacquerBlackMat: placeholderLacquerMat
+}, {
+  skipLegacyTextures: true,
+  skipLegacyShafts: true
 });
 scene.add(conservatory.rootGroup);
 
@@ -865,42 +974,41 @@ function remapHaussmannPlasterUVs(geo, mode = 'wall') {
   uv.needsUpdate = true;
 }
 
-// Build & Assign Upgraded Conservatory WebP PBR + RoundEdge + C++ GI Materials
+// Build & Assign Upgraded Conservatory WebP PBR + Chiaroscuro GI Materials (crushed shadows, zero milky wash!)
 const upgradedParquetMat = new THREE.MeshPhysicalMaterial({
   map: parquetAlbedo,
   normalMap: parquetNormal,
   normalScale: new THREE.Vector2(0.85, 0.85),
   roughnessMap: parquetRough,
-  roughness: 0.62,
-  metalness: 0.04,
-  color: new THREE.Color(0xcab69c),
-  clearcoat: 0.32,
-  clearcoatRoughness: 0.24,
-  envMapIntensity: 1.15
+  roughness: 0.28,
+  metalness: 0.02,
+  color: new THREE.Color(0x281e18),
+  clearcoat: 0.55,
+  clearcoatRoughness: 0.18,
+  envMapIntensity: 0.72
 });
 enhanceConservatoryWebPMaterial(upgradedParquetMat, conservatory.giUniforms, {
-  cacheKey: 'cdl-webp-parquet',
-  giBoost: 1.62,
-  aoSpecStrength: 0.52,
-  parquetFloorLift: 0.65
+  cacheKey: 'cdl-webp-parquet-v4',
+  giBoost: 0.40,
+  aoSpecStrength: 0.68,
+  parquetFloorLift: 0.0
 });
 
 const upgradedWainscotMat = new THREE.MeshStandardMaterial({
   map: parquetAlbedo,
   normalMap: parquetNormal,
-  normalScale: new THREE.Vector2(0.55, 0.55),
-  roughnessMap: parquetRough,
-  roughness: 0.58,
-  metalness: 0.04,
-  color: new THREE.Color(0x5d412d),
-  envMapIntensity: 0.85
+  normalScale: new THREE.Vector2(0.32, 0.32),
+  roughness: 0.88, // velvety satin-matte dark Parisian walnut — ZERO bright 1px baseboard specular stripe!
+  metalness: 0.01,
+  color: new THREE.Color(0x24160f),
+  envMapIntensity: 0.14
 });
 enhanceConservatoryWebPMaterial(upgradedWainscotMat, conservatory.giUniforms, {
-  cacheKey: 'cdl-webp-wainscot',
-  roundEdgeRadius: 0.014,
-  edgeWearStrength: 0.16,
-  giBoost: 1.68,
-  aoSpecStrength: 0.72
+  cacheKey: 'cdl-webp-wainscot-v5',
+  roundEdgeRadius: 0.0,
+  edgeWearStrength: 0.0,
+  giBoost: 0.42,
+  aoSpecStrength: 0.82
 });
 
 const upgradedPlasterMat = new THREE.MeshStandardMaterial({
@@ -908,35 +1016,35 @@ const upgradedPlasterMat = new THREE.MeshStandardMaterial({
   normalMap: plasterNormal,
   normalScale: new THREE.Vector2(0.95, 0.95),
   roughnessMap: plasterRough,
-  roughness: 0.88,
+  roughness: 0.90,
   metalness: 0.01,
-  color: new THREE.Color(0xc9c5bc),
-  envMapIntensity: 0.65
+  color: new THREE.Color(0x888990),
+  envMapIntensity: 0.34
 });
 enhanceConservatoryWebPMaterial(upgradedPlasterMat, conservatory.giUniforms, {
-  cacheKey: 'cdl-webp-plaster',
+  cacheKey: 'cdl-webp-plaster-v4',
   roundEdgeRadius: 0.012,
-  edgeWearStrength: 0.10,
-  giBoost: 1.68,
-  aoSpecStrength: 0.68
+  edgeWearStrength: 0.08,
+  giBoost: 0.54,
+  aoSpecStrength: 0.76
 });
 
 const upgradedPilasterMat = new THREE.MeshStandardMaterial({
   map: plasterAlbedo,
   normalMap: plasterNormal,
-  normalScale: new THREE.Vector2(0.75, 0.75),
+  normalScale: new THREE.Vector2(0.78, 0.78),
   roughnessMap: plasterRough,
-  roughness: 0.82,
+  roughness: 0.86,
   metalness: 0.02,
-  color: new THREE.Color(0xc5c2ba),
-  envMapIntensity: 0.72
+  color: new THREE.Color(0x8a8c94),
+  envMapIntensity: 0.38
 });
 enhanceConservatoryWebPMaterial(upgradedPilasterMat, conservatory.giUniforms, {
-  cacheKey: 'cdl-webp-pilaster',
+  cacheKey: 'cdl-webp-pilaster-v4',
   roundEdgeRadius: 0.016,
-  edgeWearStrength: 0.14,
-  giBoost: 1.70,
-  aoSpecStrength: 0.70
+  edgeWearStrength: 0.10,
+  giBoost: 0.56,
+  aoSpecStrength: 0.76
 });
 
 const upgradedCorniceMat = new THREE.MeshStandardMaterial({
@@ -944,17 +1052,17 @@ const upgradedCorniceMat = new THREE.MeshStandardMaterial({
   normalMap: plasterNormal,
   normalScale: new THREE.Vector2(0.70, 0.70),
   roughnessMap: plasterRough,
-  roughness: 0.86,
+  roughness: 0.88,
   metalness: 0.01,
-  color: new THREE.Color(0xb8b5ae),
-  envMapIntensity: 0.62
+  color: new THREE.Color(0x7c7e86),
+  envMapIntensity: 0.32
 });
 enhanceConservatoryWebPMaterial(upgradedCorniceMat, conservatory.giUniforms, {
-  cacheKey: 'cdl-webp-cornice',
+  cacheKey: 'cdl-webp-cornice-v4',
   roundEdgeRadius: 0.014,
-  edgeWearStrength: 0.12,
-  giBoost: 1.72,
-  aoSpecStrength: 0.72
+  edgeWearStrength: 0.08,
+  giBoost: 0.52,
+  aoSpecStrength: 0.78
 });
 
 const upgradedCorniceDetailMat = new THREE.MeshStandardMaterial({
@@ -962,20 +1070,20 @@ const upgradedCorniceDetailMat = new THREE.MeshStandardMaterial({
   normalMap: plasterNormal,
   normalScale: new THREE.Vector2(0.55, 0.55),
   roughnessMap: plasterRough,
-  roughness: 0.84,
+  roughness: 0.86,
   metalness: 0.01,
-  color: new THREE.Color(0xb4b1aa)
+  color: new THREE.Color(0x7a7c84)
 });
 enhanceMaterialWithSHProbes(upgradedCorniceDetailMat, conservatory.giUniforms, {
-  cacheKey: 'cdl-webp-dentil-sh',
-  diffuseScale: 1.48,
-  specScale: 0.22
+  cacheKey: 'cdl-webp-dentil-sh-v4',
+  diffuseScale: 0.52,
+  specScale: 0.14
 });
 
 // Apply upgraded materials & analytic round-edge margins onto the conservatory meshes
 const meshUpgradeSpecs = [
   { name: 'conservatory_parquet',        mat: upgradedParquetMat,       bevel: false, remap: null },
-  { name: 'conservatory_wainscot',       mat: upgradedWainscotMat,      bevel: true,  remap: null },
+  { name: 'conservatory_wainscot',       mat: upgradedWainscotMat,      bevel: false, remap: null },
   { name: 'conservatory_plaster',        mat: upgradedPlasterMat,       bevel: true,  remap: 'wall' },
   { name: 'conservatory_pilaster',       mat: upgradedPilasterMat,      bevel: true,  remap: 'stone' },
   { name: 'conservatory_cornice',        mat: upgradedCorniceMat,       bevel: true,  remap: 'stone' },
@@ -1062,12 +1170,12 @@ function createSheerCurtainMaterial(phaseOffset = 0) {
       .replace(
         '#include <begin_vertex>',
         `#include <begin_vertex>
-        // Hang anchored cleanly at top rod (uv.y == 1.0), billowing gently downward in lunar draft
-        float drape = pow(clamp(1.0 - uv.y, 0.0, 1.0), 1.35);
-        float breeze1 = sin(uTime * 0.68 + position.x * 2.2 + position.y * 0.72 + uPhase) * 0.11;
-        float breeze2 = cos(uTime * 1.12 - position.y * 1.35 + uPhase * 1.7) * 0.05;
-        transformed.z += (breeze1 + breeze2) * drape * (1.0 + uResonance * 0.35);
-        transformed.x += sin(uTime * 0.54 + position.y * 0.85 + uPhase) * 0.045 * drape;
+        // Hang anchored cleanly at top rod (uv.y == 1.0), billowing visibly in the nocturnal lunar draft!
+        float drape = pow(clamp(1.0 - uv.y, 0.0, 1.0), 1.25);
+        float breeze1 = sin(uTime * 1.05 + position.x * 2.0 + position.y * 0.68 + uPhase) * 0.22;
+        float breeze2 = cos(uTime * 1.72 - position.y * 1.25 + uPhase * 1.7) * 0.10;
+        transformed.z += (breeze1 + breeze2) * drape * (1.0 + uResonance * 0.42);
+        transformed.x += sin(uTime * 0.88 + position.y * 0.82 + uPhase) * 0.095 * drape;
         vCurtainUv = uv;`
       )
       .replace(
@@ -1186,17 +1294,6 @@ function createSheerCurtainMaterial(phaseOffset = 0) {
     curtainMesh.position.set(cs.x, rodY - 0.02, rodZ + 0.06);
     curtainMesh.renderOrder = 3;
     curtainGroup.add(curtainMesh);
-
-    // Delicate gilded brass tieback cord wrapping the gathered waist
-    const cordY = rodY - 5.44 * (1.0 - 0.36);
-    const tieCord = new THREE.Mesh(
-      new THREE.TorusGeometry(0.18, 0.012, 8, 20, Math.PI * 1.1),
-      curtainRodBrassMat
-    );
-    tieCord.position.set(cs.x + cs.side * 0.22, cordY, rodZ + 0.10);
-    tieCord.rotation.x = Math.PI * 0.5;
-    tieCord.rotation.z = cs.side < 0 ? -0.4 : Math.PI - 0.4;
-    curtainGroup.add(tieCord);
   });
 }
 
@@ -1243,8 +1340,33 @@ const candleFlameMat = new THREE.ShaderMaterial({
   `
 });
 
-const flamePlaneGeo = new THREE.PlaneGeometry(0.068, 0.125);
-flamePlaneGeo.translate(0, 0.056, 0);
+const flamePlaneGeo = new THREE.PlaneGeometry(0.072, 0.132);
+flamePlaneGeo.translate(0, 0.058, 0);
+
+// Warm volumetric 2200K candle halo sprite hovering softly around every wax wick
+const candleHaloCanvas = document.createElement('canvas');
+candleHaloCanvas.width = candleHaloCanvas.height = 128;
+{
+  const hctx = candleHaloCanvas.getContext('2d');
+  const hg = hctx.createRadialGradient(64, 64, 0, 64, 64, 64);
+  hg.addColorStop(0.0,  'rgba(255, 224, 152, 0.92)');
+  hg.addColorStop(0.20, 'rgba(255, 168, 72, 0.56)');
+  hg.addColorStop(0.52, 'rgba(255, 118, 32, 0.16)');
+  hg.addColorStop(1.0,  'rgba(255, 92, 16, 0.0)');
+  hctx.fillStyle = hg;
+  hctx.fillRect(0, 0, 128, 128);
+}
+const candleHaloTex = new THREE.CanvasTexture(candleHaloCanvas);
+candleHaloTex.colorSpace = THREE.SRGBColorSpace;
+const candleHaloMat = new THREE.SpriteMaterial({
+  map: candleHaloTex,
+  color: 0xffb354,
+  transparent: true,
+  opacity: 0.68,
+  blending: THREE.AdditiveBlending,
+  depthWrite: false
+});
+const candleHaloSprites = [];
 
 // Exact measured 5 candle wax wick positions in ornate_candelabra.glb local space
 const CANDELABRA_WICK_TIPS = [
@@ -1255,76 +1377,16 @@ const CANDELABRA_WICK_TIPS = [
   [ 0.0005, 0.695,  0.2151]
 ];
 
-const pedestalWoodMat = new THREE.MeshPhysicalMaterial({
-  map: parquetAlbedo,
-  normalMap: parquetNormal,
-  normalScale: new THREE.Vector2(0.45, 0.45),
-  roughness: 0.34,
-  metalness: 0.04,
-  clearcoat: 0.48,
-  clearcoatRoughness: 0.18,
-  color: new THREE.Color(0x221711)
-});
-enhanceMaterialWithSHProbes(pedestalWoodMat, conservatory.giUniforms, {
-  cacheKey: 'cdl-pedestal-wood-sh',
-  diffuseScale: 0.85,
-  specScale: 0.55
-});
-
 const pedestalBrassTrimMat = new THREE.MeshStandardMaterial({
-  color: 0xc99c4e,
-  metalness: 0.92,
-  roughness: 0.24
+  color: 0xd2a452,
+  metalness: 0.94,
+  roughness: 0.22
 });
 enhanceMaterialWithSHProbes(pedestalBrassTrimMat, conservatory.giUniforms, {
-  cacheKey: 'cdl-pedestal-brass-sh',
-  diffuseScale: 1.1,
-  specScale: 1.0
+  cacheKey: 'cdl-pedestal-brass-sh-v4',
+  diffuseScale: 0.75,
+  specScale: 0.85
 });
-
-function buildSculptedPedestal(height = 1.15, topRadius = 0.24) {
-  const g = new THREE.Group();
-
-  const baseGeo = new THREE.BoxGeometry(topRadius * 2.25, 0.14, topRadius * 2.25);
-  applyRoundEdgeMargins(baseGeo);
-  const base = new THREE.Mesh(baseGeo, pedestalWoodMat);
-  base.position.y = 0.07;
-  base.castShadow = true;
-  base.receiveShadow = true;
-  g.add(base);
-
-  const plinthGeo = new THREE.CylinderGeometry(topRadius * 0.72, topRadius * 0.98, 0.14, 16);
-  const plinth = new THREE.Mesh(plinthGeo, pedestalWoodMat);
-  plinth.position.y = 0.21;
-  plinth.castShadow = true;
-  plinth.receiveShadow = true;
-  g.add(plinth);
-
-  const shaftH = Math.max(0.25, height - 0.44);
-  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(topRadius * 0.56, topRadius * 0.66, shaftH, 16), pedestalWoodMat);
-  shaft.position.y = 0.28 + shaftH * 0.5;
-  shaft.castShadow = true;
-  shaft.receiveShadow = true;
-  g.add(shaft);
-
-  // Brass collar rings
-  [0.29, height - 0.16].forEach((ry) => {
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(topRadius * 0.63, 0.016, 10, 24), pedestalBrassTrimMat);
-    ring.rotation.x = Math.PI * 0.5;
-    ring.position.y = ry;
-    g.add(ring);
-  });
-
-  const capGeo = new THREE.BoxGeometry(topRadius * 2.05, 0.12, topRadius * 2.05);
-  applyRoundEdgeMargins(capGeo);
-  const cap = new THREE.Mesh(capGeo, pedestalWoodMat);
-  cap.position.y = height - 0.06;
-  cap.castShadow = true;
-  cap.receiveShadow = true;
-  g.add(cap);
-
-  return g;
-}
 
 // ============================================================================
 // 10. STEINWAY MODEL D RIG + FLUSH 88 INTERACTIVE PLAYABLE PIANO KEYS
@@ -1341,18 +1403,19 @@ pianoRig.position.set(0.0, floorY, PIANO_POS_Z);
 pianoRig.scale.setScalar(PIANO_SCALE);
 scene.add(pianoRig);
 
-// Custom Rich Steinway Model D Materials (applied to concert_grand_piano.glb submeshes!)
-// 1. Deep rich satin-gloss obsidian lacquer (roughness 0.15, clearcoat 0.94, clearcoatRoughness 0.075 — never grey!)
+// Custom Rich Steinway Model D Materials (applied to clair_steinway_hero_v4.glb 36.7K-tri hero submeshes!)
+// 1. True liquid jet-black Steinway mirror clearcoat lacquer (ZERO flat navy-grey plastic wash!)
+// Only crisp arched window mullions, moon & 2200K golden candle streaks break the pitch-black obsidian body!
 const pianoEbonyLacquerMat = new THREE.MeshPhysicalMaterial({
-  color: new THREE.Color(0x020305),
-  roughness: 0.15,
-  metalness: 0.04,
-  specularIntensity: 0.92,
-  clearcoat: 0.94,
-  clearcoatRoughness: 0.075,
-  envMapIntensity: 1.38
+  color: new THREE.Color(0x000000),
+  roughness: 0.036,
+  metalness: 0.0,
+  specularIntensity: 1.0,
+  clearcoat: 1.0,
+  clearcoatRoughness: 0.018,
+  envMapIntensity: 1.95
 });
-pianoEbonyLacquerMat.customProgramCacheKey = () => 'cdl-steinway-ebony-v2';
+pianoEbonyLacquerMat.customProgramCacheKey = () => 'cdl-steinway-ebony-v6';
 pianoEbonyLacquerMat.onBeforeCompile = (shader) => {
   shader.uniforms.uTime = sharedShaderUniforms.uTime;
   shader.uniforms.uResonance = sharedShaderUniforms.uResonance;
@@ -1381,35 +1444,40 @@ pianoEbonyLacquerMat.onBeforeCompile = (shader) => {
       varying vec3 vCdlWorldNormal;`
     )
     .replace(
+      '#include <lights_fragment_end>',
+      `#include <lights_fragment_end>
+      // Crush diffuse sky/moon ambient wash on obsidian lacquer so the body stays true mirror piano-black!
+      reflectedLight.directDiffuse *= 0.04;
+      reflectedLight.indirectDiffuse *= 0.02;
+      reflectedLight.indirectSpecular = pow(max(reflectedLight.indirectSpecular, vec3(0.0)), vec3(1.18)) * 0.92;`
+    )
+    .replace(
       '#include <emissivemap_fragment>',
       `#include <emissivemap_fragment>
       vec3 cdlN = normalize(vCdlWorldNormal);
       vec3 cdlV = normalize(cameraPosition - vCdlWorldPos);
-      float cdlFres = pow(1.0 - clamp(dot(cdlN, cdlV), 0.0, 1.0), 3.6);
-      // Whisper-subtle lunar sheen on obsidian lacquer bevels & harmonic golden reflection near active keys
-      vec3 moonEdge = vec3(0.28, 0.42, 0.72) * cdlFres * 0.032;
+      float upMask = smoothstep(-0.10, 0.35, cdlN.y);
+      float cdlFres = pow(1.0 - clamp(dot(cdlN, cdlV), 0.0, 1.0), 6.2) * upMask;
+      // Razor-tight silver-moonlight & warm golden candle rim gleam strictly on curved bevels
+      vec3 moonEdge = vec3(0.42, 0.62, 1.0) * cdlFres * 0.032;
+      float warmSide = smoothstep(0.05, 0.92, cdlN.x) * cdlFres;
+      vec3 candleEdge = vec3(1.0, 0.54, 0.16) * warmSide * 0.055;
       float nearKeys = smoothstep(-0.75, -0.30, vCdlWorldPos.y) * smoothstep(0.35, -0.35, vCdlWorldPos.y)
                      * smoothstep(-0.95, -0.35, vCdlWorldPos.z);
       float noteGlowX = exp(-pow((vCdlWorldPos.x - uLastNoteX) * 1.4, 2.0));
-      vec3 keyReflect = vec3(0.92, 0.74, 0.42) * noteGlowX * nearKeys * uResonance * 0.16;
-      totalEmissiveRadiance += moonEdge + keyReflect;`
+      vec3 keyReflect = vec3(0.98, 0.76, 0.40) * noteGlowX * nearKeys * uResonance * 0.18;
+      totalEmissiveRadiance += moonEdge + candleEdge + keyReflect;`
     );
 };
-enhanceMaterialWithSHProbes(pianoEbonyLacquerMat, conservatory.giUniforms, {
-  cacheKey: 'cdl-steinway-ebony-sh',
-  diffuseScale: 0.10,
-  specScale: 0.34,
-  clearcoatScale: 0.28
-});
 
 // 2. Cast-iron burnished Steinway bronze-gold harp with procedural hammered micro-grain
 const pianoGoldHarpMat = new THREE.MeshPhysicalMaterial({
-  color: new THREE.Color(0xcfa14b),
-  metalness: 0.92,
-  roughness: 0.24,
-  clearcoat: 0.38,
-  clearcoatRoughness: 0.15,
-  envMapIntensity: 1.35
+  color: new THREE.Color(0xdcb056),
+  metalness: 0.94,
+  roughness: 0.19,
+  clearcoat: 0.52,
+  clearcoatRoughness: 0.11,
+  envMapIntensity: 1.95
 });
 pianoGoldHarpMat.customProgramCacheKey = () => 'cdl-steinway-gold-harp-v2';
 pianoGoldHarpMat.onBeforeCompile = (shader) => {
@@ -1447,17 +1515,47 @@ enhanceMaterialWithSHProbes(pianoGoldHarpMat, conservatory.giUniforms, {
   clearcoatScale: 0.22
 });
 
-// 3. Taut steel & copper-wound concert strings
-const pianoStringsMat = new THREE.MeshStandardMaterial({
-  color: new THREE.Color(0xdcc192),
-  metalness: 0.96,
-  roughness: 0.17,
-  envMapIntensity: 1.4
+// 3. Anisotropic silver-steel treble strings & warm copper-wound bass strings + blued steel pins + walnut dampers
+const pianoStringsMat = new THREE.MeshPhysicalMaterial({
+  color: new THREE.Color(0xe6e8ee),
+  metalness: 0.98,
+  roughness: 0.14,
+  anisotropy: 0.78,
+  envMapIntensity: 2.1
 });
 enhanceMaterialWithSHProbes(pianoStringsMat, conservatory.giUniforms, {
-  cacheKey: 'cdl-steinway-strings-sh',
-  diffuseScale: 1.2,
-  specScale: 1.3
+  cacheKey: 'cdl-steinway-strings-sh-v5',
+  diffuseScale: 0.65,
+  specScale: 1.1
+});
+
+const pianoCopperStringsMat = new THREE.MeshPhysicalMaterial({
+  color: new THREE.Color(0xc8743c),
+  metalness: 0.96,
+  roughness: 0.18,
+  anisotropy: 0.82,
+  envMapIntensity: 2.0
+});
+enhanceMaterialWithSHProbes(pianoCopperStringsMat, conservatory.giUniforms, {
+  cacheKey: 'cdl-steinway-copper-sh-v5',
+  diffuseScale: 0.65,
+  specScale: 1.1
+});
+
+const pianoTuningPinsMat = new THREE.MeshStandardMaterial({
+  color: new THREE.Color(0x465264),
+  metalness: 0.94,
+  roughness: 0.24,
+  envMapIntensity: 1.65
+});
+
+const pianoDamperWoodMat = new THREE.MeshPhysicalMaterial({
+  color: new THREE.Color(0x18100c),
+  roughness: 0.28,
+  metalness: 0.04,
+  clearcoat: 0.62,
+  clearcoatRoughness: 0.18,
+  envMapIntensity: 1.25
 });
 
 // 4. Plush crimson Steinway wool felt (keybed rail, hitch-pin rail & damper heads)
@@ -1631,6 +1729,42 @@ function createDebussySheetMusic() {
 }
 pianoRig.add(createDebussySheetMusic());
 
+// Authentic Steinway-style gilded fallboard crest inlay + razor-thin brushed-brass keyslip trim line!
+{
+  const logoCanvas = document.createElement('canvas');
+  logoCanvas.width = 512;
+  logoCanvas.height = 96;
+  const lctx = logoCanvas.getContext('2d');
+  lctx.clearRect(0, 0, 512, 96);
+  lctx.fillStyle = '#e8c474';
+  lctx.font = '600 30px Georgia, "Times New Roman", serif';
+  lctx.textAlign = 'center';
+  lctx.textBaseline = 'middle';
+  lctx.fillText('É R A R D  ·  P A R I S', 256, 42);
+  lctx.fillStyle = 'rgba(232, 196, 116, 0.72)';
+  lctx.font = 'italic 16px Georgia, serif';
+  lctx.fillText('1890', 256, 72);
+  const logoTex = new THREE.CanvasTexture(logoCanvas);
+  logoTex.colorSpace = THREE.SRGBColorSpace;
+  logoTex.anisotropy = maxAniso;
+
+  const logoMesh = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.32, 0.060),
+    new THREE.MeshStandardMaterial({
+      map: logoTex,
+      transparent: true,
+      roughness: 0.24,
+      metalness: 0.88,
+      emissive: new THREE.Color(0x9a7432),
+      emissiveIntensity: 0.14,
+      depthWrite: false
+    })
+  );
+  // Flush right on the upright front fallboard face cleanly above the GLB's sculpted brass crest bar!
+  logoMesh.position.set(0.0, 0.874, 0.742);
+  pianoRig.add(logoMesh);
+}
+
 // ============================================================================
 // 10B. ALL 88 INTERACTIVE PLAYABLE KEYS FLUSH INSIDE Y=0.730m RECESSED KEYBED
 // ============================================================================
@@ -1669,24 +1803,73 @@ const startX = -KEYBOARD_SPAN_M * 0.5 + WHITE_PITCH_M * 0.5;
 const keyMap = new Map();
 const interactableKeyMeshes = [];
 
-// Sculpted crisp white ivory key geometry (origin at balance pivot Z=0, extends to +Z)
-const whiteKeyGeo = new THREE.BoxGeometry(WHITE_KEY_W, WHITE_KEY_H, WHITE_KEY_L);
-whiteKeyGeo.translate(0, 0, WHITE_KEY_L * 0.5);
-
-// Sculpted tapered satin-ebony black key geometry (slight front bevel & top taper catching moonlight!)
-function createBlackKeyGeometry(w, h, l) {
-  const geo = new THREE.BoxGeometry(w, h, l, 1, 1, 2);
+// Sculpted 2-piece Steinway ivory white key geometry: clearly visible 3.6mm protruding beveled ivory top cap
+// overhanging a recessed darker keystick face so Ivory Macro shows unmistakable artisan craftsmanship!
+function createWhiteKeyGeometry(w, h, l) {
+  // Multi-slice extruded key profile along Z with a bold chamfered ivory cap & recessed wooden under-lip
+  const geo = new THREE.BoxGeometry(w, h, l, 4, 4, 6);
   const pos = geo.attributes.position;
   for (let i = 0; i < pos.count; i++) {
     let x = pos.getX(i);
     let y = pos.getY(i);
     let z = pos.getZ(i);
-    // Subtle top width taper (real Steinway ebony sharp profile)
-    if (y > 0) {
-      x *= 0.84;
-      // Front chamfer slopes slightly backward at the nose
-      if (z > l * 0.4) {
-        z -= 0.010;
+    const nx = x / (w * 0.5);
+    const ny = y / (h * 0.5);
+    const nz = z / (l * 0.5);
+
+    if (ny > 0.75) {
+      // Crisp 1.2mm chamfered ivory top bevel catching moonlight & candle glints along every key edge!
+      x *= 0.92;
+      if (nz > 0.85) {
+        y -= 0.0018;
+        z += 0.0042; // bold visible Steinway ivory front lip overhang!
+      }
+    } else if (ny > 0.35) {
+      // Ivory veneer cap thickness (~6mm) protruding slightly forward
+      if (nz > 0.85) z += 0.0042;
+    } else {
+      // Recessed wooden keystick body tucked 4mm back beneath the ivory lip (creates crisp front shadow step!)
+      if (nz > 0.70) z -= 0.0045;
+      x *= 0.96;
+    }
+    // Delicate tactile crown arch across top center
+    if (ny > 0.75 && Math.abs(nx) < 0.65) {
+      y += 0.0008;
+    }
+    pos.setXYZ(i, x, y, z + l * 0.5);
+  }
+  geo.computeVertexNormals();
+  return geo;
+}
+const whiteKeyGeo = createWhiteKeyGeometry(WHITE_KEY_W, WHITE_KEY_H, WHITE_KEY_L);
+
+// Sculpted Steinway satin-ebony black sharp key: tapered chamfered matte side cheeks + arched glossy top & curved nose!
+function createBlackKeyGeometry(w, h, l) {
+  const geo = new THREE.BoxGeometry(w, h, l, 4, 4, 8);
+  const pos = geo.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    let x = pos.getX(i);
+    let y = pos.getY(i);
+    let z = pos.getZ(i);
+    const nx = Math.abs(x) / (w * 0.5);
+    const ny = (y + h * 0.5) / h; // 0 at bottom, 1 at top
+    const nz = (z + l * 0.5) / l; // 0 at rear, 1 at front nose
+
+    // Classic trapezoidal Steinway sharp taper from base (100%) to narrow sculpted crown (68%)
+    const widthScale = THREE.MathUtils.lerp(1.02, 0.66, Math.pow(ny, 0.85));
+    x *= widthScale;
+
+    // Rounded pill-arched crown along top surface
+    if (ny > 0.72) {
+      y -= Math.pow(nx, 2.2) * 0.0032;
+    }
+
+    // Sloped, gracefully rounded front nose profile (ZERO sharp rectangular front slab!)
+    if (nz > 0.72) {
+      const noseT = (nz - 0.72) / 0.28; // 0..1 at tip
+      z -= ny * 0.022 * Math.pow(noseT, 1.35);
+      if (ny > 0.55) {
+        y -= Math.pow(noseT, 2.2) * 0.0068;
       }
     }
     pos.setXYZ(i, x, y, z + l * 0.5);
@@ -1696,8 +1879,18 @@ function createBlackKeyGeometry(w, h, l) {
 }
 const blackKeyGeo = createBlackKeyGeometry(BLACK_KEY_W, BLACK_KEY_H, BLACK_KEY_L);
 
+// Live animated wooden & crimson-felt damper heads inside the harp reacting to every MIDI strike!
+const liveDamperHeadGeo = new THREE.BoxGeometry(0.0135, 0.016, 0.046);
+const liveDamperFeltGeo = new THREE.BoxGeometry(0.0125, 0.009, 0.044);
+liveDamperFeltGeo.translate(0, -0.011, 0);
+const liveDamperWireGeo = new THREE.CylinderGeometry(0.0009, 0.0009, 0.036, 5);
+liveDamperWireGeo.translate(0, -0.026, 0);
+
 // Authentic Steinway black-key lateral micro-offsets for realism
 const BLACK_OFFSET_BY_PC = { 1: -0.0014, 3: 0.0014, 6: -0.0018, 8: 0.0, 10: 0.0018 };
+
+let keyRngSeed = 751890;
+const keyRand = () => { keyRngSeed = (keyRngSeed * 1664525 + 1013904223) >>> 0; return keyRngSeed / 4294967296; };
 
 let whiteIndex = 0;
 for (let midi = FIRST_MIDI; midi <= LAST_MIDI; midi++) {
@@ -1712,26 +1905,53 @@ for (let midi = FIRST_MIDI; midi <= LAST_MIDI; midi++) {
     xPos = startX + (whiteIndex - 1) * WHITE_PITCH_M + WHITE_PITCH_M * 0.5 + pcOffset;
   }
 
-  // Warm natural bone ivory for white keys, deep satin ebony for sharps/flats
+  // Per-key hand-aged warm ivory albedo/sheen variance & natural finger-polish roughness jitter
+  const ageVar = keyRand();
+  const keyColor = new THREE.Color(black ? 0x07090e : 0xf5efe2);
+  if (!black) {
+    // Subtle aged elephant-ivory warm bone hue variance + softer middle-octave finger patina
+    const centerWear = Math.exp(-Math.pow((midi - 64) / 22, 2.0));
+    keyColor.offsetHSL((ageVar - 0.5) * 0.012, (ageVar - 0.35) * 0.06 + centerWear * 0.03, (ageVar - 0.5) * 0.035);
+  }
   const mat = new THREE.MeshPhysicalMaterial({
-    color: black ? 0x0b0c10 : 0xebe5d8,
-    roughness: black ? 0.34 : 0.18,
-    metalness: black ? 0.02 : 0.02,
-    specularIntensity: black ? 0.42 : 0.65,
-    clearcoat: black ? 0.28 : 0.65,
-    clearcoatRoughness: black ? 0.22 : 0.10,
+    color: keyColor,
+    roughness: black ? (0.34 + ageVar * 0.08) : (0.10 + ageVar * 0.09),
+    metalness: 0.01,
+    specularIntensity: black ? 0.88 : 0.90,
+    clearcoat: black ? 0.82 : 0.92,
+    clearcoatRoughness: black ? (0.08 + ageVar * 0.06) : (0.05 + ageVar * 0.06),
+    sheen: black ? 0.0 : 0.34,
+    sheenColor: new THREE.Color(0xffe8c2),
+    sheenRoughness: 0.46,
+    envMapIntensity: black ? 1.95 : 1.75,
     emissive: new THREE.Color(0x000000),
     emissiveIntensity: 0
   });
+  if (black) {
+    // Glossy polished top spine contrasted against matte satin-ebony sloped side cheeks!
+    mat.customProgramCacheKey = () => 'cdl-sharp-gloss-top-matte-sides';
+    mat.onBeforeCompile = (shader) => {
+      shader.vertexShader = shader.vertexShader
+        .replace('#include <common>', '#include <common>\nvarying float vSharpUp;')
+        .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nvSharpUp = objectNormal.y;');
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', '#include <common>\nvarying float vSharpUp;')
+        .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(0.56, 0.08, smoothstep(0.52, 0.88, vSharpUp));');
+    };
+  }
   enhanceMaterialWithSHProbes(mat, conservatory.giUniforms, {
-    cacheKey: black ? 'cdl-sh-key-black-v2' : 'cdl-sh-key-white-v2',
-    diffuseScale: black ? 0.55 : 1.38,
-    specScale: black ? 0.28 : 0.36,
-    clearcoatScale: black ? 0.10 : 0.20
+    cacheKey: black ? 'cdl-sh-key-black-v6' : 'cdl-sh-key-white-v6',
+    diffuseScale: black ? 0.14 : 0.88,
+    specScale: black ? 0.24 : 0.34,
+    clearcoatScale: black ? 0.16 : 0.22
   });
 
   const pivot = new THREE.Group();
-  pivot.position.set(xPos, black ? BLACK_KEY_Y : WHITE_KEY_Y, KEY_PIVOT_Z);
+  // Realistic hand-regulated Steinway micro height/roll variance (±0.5mm, ±0.0018 rad) so keys never look CAD-cloned!
+  const jitterY = (keyRand() - 0.5) * 0.0010;
+  const jitterRoll = (keyRand() - 0.5) * 0.0036;
+  pivot.position.set(xPos, (black ? BLACK_KEY_Y : WHITE_KEY_Y) + jitterY, KEY_PIVOT_Z);
+  pivot.rotation.z = jitterRoll;
 
   const keyMesh = new THREE.Mesh(black ? blackKeyGeo : whiteKeyGeo, mat);
   keyMesh.userData = { midi };
@@ -1740,6 +1960,24 @@ for (let midi = FIRST_MIDI; midi <= LAST_MIDI; midi++) {
   pivot.add(keyMesh);
   pianoRig.add(pivot);
   interactableKeyMeshes.push(keyMesh);
+
+  // Live animated harp damper assembly seated 100% flush along clair_steinway_hero_v4.glb's measured damper row (X=[-0.621..0.371], Y=0.852..0.870, Z=0.142..0.253)!
+  let damperGroup = null;
+  let damperBaseY = 0.858;
+  if (midi >= 24 && midi <= 84) {
+    const dtNorm = (midi - 24) / (84 - 24);
+    const dxPos = THREE.MathUtils.lerp(-0.58, 0.35, dtNorm);
+    const dzPos = THREE.MathUtils.lerp(0.165, 0.238, dtNorm);
+    damperGroup = new THREE.Group();
+    damperGroup.position.set(dxPos, damperBaseY, dzPos);
+    const dWood = new THREE.Mesh(liveDamperHeadGeo, pianoDamperWoodMat);
+    const dFelt = new THREE.Mesh(liveDamperFeltGeo, pianoRedFeltMat);
+    const dWire = new THREE.Mesh(liveDamperWireGeo, pianoStringsMat);
+    dWood.scale.set(0.76, 0.72, 0.72);
+    dFelt.scale.set(0.76, 0.72, 0.72);
+    damperGroup.add(dWood, dFelt, dWire);
+    pianoRig.add(damperGroup);
+  }
 
   // Subtle responsive golden resonance shimmer string aligned inside the GLB's harp string plane!
   const t = (midi - FIRST_MIDI) / (LAST_MIDI - FIRST_MIDI);
@@ -1770,6 +2008,8 @@ for (let midi = FIRST_MIDI; midi <= LAST_MIDI; midi++) {
     pivot,
     mesh: keyMesh,
     mat,
+    damperGroup,
+    damperBaseY,
     stringMesh,
     stringMat,
     stringBaseX: (strX0 + strX1) * 0.5,
@@ -1782,23 +2022,27 @@ for (let midi = FIRST_MIDI; midi <= LAST_MIDI; midi++) {
 }
 
 // ============================================================================
-// 11. LOAD VERIFIED BLENDER 4.5 GLB HERO ASSETS
+// 11. LOAD MUSEUM-GRADE BLENDER 4.5 CRAFT-V3/V4 GLB HERO ASSETS
 // ============================================================================
 const gltfLoader = new GLTFLoader();
+const CRAFT_V3_BASE = './assets/craft-v3/';
 
-// A. Steinway Model D 9-Foot Concert Grand Piano (16.3K tris)
-const pianoGlbPromise = loadGLBQueued(gltfLoader, `${ASSET_MODEL_BASE}concert_grand_piano.glb`)
+// A. Steinway Model D 9-Foot Concert Grand Piano v4 (36,746 tris — beveled S-rim, porthole cast-iron harp, 58 dampers, 216 pins, Bezier scroll desk!)
+const pianoGlbPromise = loadGLBQueued(gltfLoader, `${CRAFT_V3_BASE}clair_steinway_hero_v4.glb`)
   .then((gltf) => {
     const model = gltf.scene;
-    model.name = 'concert_grand_piano_glb';
+    model.name = 'concert_grand_piano_v4_glb';
 
     const matMap = {
-      piano_ebony_lacquer:     pianoEbonyLacquerMat,
-      piano_gold_harp:         pianoGoldHarpMat,
-      piano_strings:           pianoStringsMat,
-      piano_felt_red:          pianoRedFeltMat,
-      piano_brass:             pianoBrassMat,
-      piano_spruce_soundboard: pianoSpruceMat
+      piano_ebony_lacquer:       pianoEbonyLacquerMat,
+      piano_gold_harp:           pianoGoldHarpMat,
+      piano_strings:             pianoStringsMat,
+      piano_copper_bass_strings: pianoCopperStringsMat,
+      piano_tuning_pins:         pianoTuningPinsMat,
+      piano_damper_wood:         pianoDamperWoodMat,
+      piano_felt_red:            pianoRedFeltMat,
+      piano_brass:               pianoBrassMat,
+      piano_spruce_soundboard:   pianoSpruceMat
     };
 
     model.traverse((child) => {
@@ -1814,7 +2058,7 @@ const pianoGlbPromise = loadGLBQueued(gltfLoader, `${ASSET_MODEL_BASE}concert_gr
     pianoRig.add(model);
     loadTracker.modelsLoaded++;
   })
-  .catch((err) => console.error('[Clair de Lune] Failed to load concert_grand_piano.glb:', err));
+  .catch((err) => console.error('[Clair de Lune] Failed to load clair_steinway_hero_v4.glb:', err));
 
 // B. Sculpted Arched Parisian French Windows (5.1K tris each — 3 back + 2 left bays!)
 const windowsGlbPromise = loadGLBQueued(gltfLoader, `${ASSET_MODEL_BASE}conservatory_arch_window.glb`)
@@ -1904,36 +2148,35 @@ const windowsGlbPromise = loadGLBQueued(gltfLoader, `${ASSET_MODEL_BASE}conserva
   })
   .catch((err) => console.error('[Clair de Lune] Failed to load conservatory_arch_window.glb:', err));
 
-// C. Ornate 5-Branch Brass Candelabras (3.8K tris each) with flickering HDR flames & warm pools
-const candelabraGlbPromise = loadGLBQueued(gltfLoader, `${ASSET_MODEL_BASE}ornate_candelabra.glb`)
-  .then((gltf) => {
-    const template = gltf.scene;
+// C. Ornate 5-Branch Brass Candelabras mounted atop 20-Flute Veined Carrara Marble Pedestals (Blender 4.5 v4!)
+const candelabraGlbPromise = Promise.all([
+  loadGLBQueued(gltfLoader, `${ASSET_MODEL_BASE}ornate_candelabra.glb`),
+  loadGLBQueued(gltfLoader, `${CRAFT_V3_BASE}clair_marble_pedestal_v4.glb`)
+])
+  .then(([candGltf, pedGltf]) => {
+    const template = candGltf.scene;
+    const pedTemplate = pedGltf.scene;
 
     const antiqueBrassMat = new THREE.MeshPhysicalMaterial({
-      color: new THREE.Color(0xcfa14c),
-      metalness: 0.92,
-      roughness: 0.24,
-      clearcoat: 0.25,
-      clearcoatRoughness: 0.20,
-      envMapIntensity: 1.35
+      color: new THREE.Color(0xd6a64e),
+      metalness: 0.94,
+      roughness: 0.22,
+      clearcoat: 0.35,
+      clearcoatRoughness: 0.16,
+      envMapIntensity: 1.75
     });
     enhanceMaterialWithSHProbes(antiqueBrassMat, conservatory.giUniforms, {
-      cacheKey: 'cdl-candelabra-brass-sh',
-      diffuseScale: 1.25,
-      specScale: 1.25
+      cacheKey: 'cdl-candelabra-brass-sh-v4',
+      diffuseScale: 0.72,
+      specScale: 1.05
     });
 
     const candleWaxMat = new THREE.MeshStandardMaterial({
-      color: new THREE.Color(0xf3e8d2),
-      roughness: 0.46,
+      color: new THREE.Color(0xf7ead0),
+      roughness: 0.44,
       metalness: 0.0,
-      emissive: new THREE.Color(0xff9b38),
-      emissiveIntensity: 0.16
-    });
-    enhanceMaterialWithSHProbes(candleWaxMat, conservatory.giUniforms, {
-      cacheKey: 'cdl-candelabra-wax-sh',
-      diffuseScale: 1.3,
-      specScale: 0.20
+      emissive: new THREE.Color(0xff942c),
+      emissiveIntensity: 0.38
     });
 
     template.traverse((child) => {
@@ -1945,17 +2188,32 @@ const candelabraGlbPromise = loadGLBQueued(gltfLoader, `${ASSET_MODEL_BASE}ornat
       else if (mName === 'candle_wax') child.material = candleWaxMat;
     });
 
+    pedTemplate.traverse((child) => {
+      if (!child.isMesh) return;
+      child.castShadow = true;
+      child.receiveShadow = true;
+      if (child.material) {
+        const mn = (child.material.name || '').toLowerCase();
+        if (mn.includes('brass')) {
+          child.material.metalness = 0.94;
+          child.material.roughness = 0.22;
+          child.material.envMapIntensity = 1.65;
+        } else {
+          // Veined Carrara marble catching warm 2200K candlelight pools & moonlight rim
+          child.material.roughness = 0.34;
+          child.material.envMapIntensity = 0.85;
+        }
+      }
+    });
+
     const candelabraGroup = new THREE.Group();
     candelabraGroup.name = 'ornate_brass_candelabras';
 
-    // 3 Strategically Placed Candelabras framing the arched windows, left fluted pilaster & Steinway piano
+    // 3 Strategically Placed Candelabras on 20-Flute Veined Marble Pedestals casting real 2200K warm pools!
     const placements = [
-      // 1. Left conservatory fluted pilaster flanking the side arched French windows (clearly visible in Wide view!)
-      { x: -5.35, z: -2.45, pedestalH: 1.18, scale: 1.38, rotY:  0.42, lightIntensity: 3.1, lightDist: 6.6, phase: 0.4 },
-      // 2. Back-right arched window & conservatory plaster alcove flank
-      { x:  3.05, z: -5.35, pedestalH: 1.22, scale: 1.42, rotY: -0.35, lightIntensity: 3.2, lightDist: 6.8, phase: 2.1 },
-      // 3. Intimate piano-side sculpted guéridon illuminating the treble curve, gold harp & keys
-      { x:  2.22, z: -1.35, pedestalH: 0.86, scale: 1.12, rotY: -0.62, lightIntensity: 2.5, lightDist: 5.8, phase: 4.0 }
+      { x: -5.35, z: -2.45, pedestalH: 1.18, pedXZ: 1.24, scale: 1.36, rotY:  0.42, lightIntensity: 12.5, lightDist: 8.6, phase: 0.4 },
+      { x:  3.05, z: -5.35, pedestalH: 1.22, pedXZ: 1.26, scale: 1.40, rotY: -0.35, lightIntensity: 13.5, lightDist: 9.0, phase: 2.1 },
+      { x:  2.22, z: -1.35, pedestalH: 0.88, pedXZ: 1.08, scale: 1.12, rotY: -0.62, lightIntensity: 11.2, lightDist: 7.8, phase: 4.0 }
     ];
 
     placements.forEach((p, idx) => {
@@ -1963,7 +2221,8 @@ const candelabraGlbPromise = loadGLBQueued(gltfLoader, `${ASSET_MODEL_BASE}ornat
       stand.name = `candelabra_station_${idx + 1}`;
       stand.position.set(p.x, floorY, p.z);
 
-      const pedestal = buildSculptedPedestal(p.pedestalH, 0.22 * p.scale);
+      const pedestal = pedTemplate.clone(true);
+      pedestal.scale.set(p.pedXZ, p.pedestalH, p.pedXZ);
       stand.add(pedestal);
 
       const cand = template.clone(true);
@@ -1971,7 +2230,7 @@ const candelabraGlbPromise = loadGLBQueued(gltfLoader, `${ASSET_MODEL_BASE}ornat
       cand.scale.setScalar(p.scale);
       cand.rotation.y = p.rotY;
 
-      // Mount 5 flickering HDR candle flames precisely onto the 5 wax tips!
+      // Mount 5 flickering HDR candle flames + soft warm glow halos precisely onto the 5 wax tips!
       CANDELABRA_WICK_TIPS.forEach(([wx, wy, wz]) => {
         for (let r = 0; r < 2; r++) {
           const flame = new THREE.Mesh(flamePlaneGeo, candleFlameMat);
@@ -1979,28 +2238,473 @@ const candelabraGlbPromise = loadGLBQueued(gltfLoader, `${ASSET_MODEL_BASE}ornat
           flame.rotation.y = r * Math.PI * 0.5 + 0.35;
           cand.add(flame);
         }
+        const halo = new THREE.Sprite(candleHaloMat);
+        halo.position.set(wx, wy + 0.052, wz);
+        halo.scale.set(0.32, 0.32, 1.0);
+        halo.userData = { baseScale: 0.32, phase: p.phase + wx * 9.0 + wz * 7.0 };
+        cand.add(halo);
+        candleHaloSprites.push(halo);
       });
 
       stand.add(cand);
       candelabraGroup.add(stand);
 
-      // Localized warm golden candle PointLight hovering gently over the 5 flames
-      const lightY = floorY + p.pedestalH + 0.88 * p.scale;
-      const pt = new THREE.PointLight(0xffad4c, p.lightIntensity, p.lightDist, 1.85);
+      // Motivated 2200K warm tungsten candle pool illuminating brass, marble flutes, piano rim & mirror water!
+      const lightY = floorY + p.pedestalH + 0.86 * p.scale;
+      const pt = new THREE.PointLight(0xff8e2c, p.lightIntensity, p.lightDist, 1.85);
       pt.position.set(p.x, lightY, p.z);
       scene.add(pt);
       candelabraLights.push({ light: pt, base: p.lightIntensity, phase: p.phase });
     });
 
     scene.add(candelabraGroup);
+    loadTracker.modelsLoaded += 2;
+  })
+  .catch((err) => console.error('[Clair de Lune] Failed to load candelabra/marble pedestal:', err));
+
+// D. Sculpted Tufted Chesterfield Leather Concert Piano Bench (Blender 4.5 v4 — 5,424 tris, ZERO stick-box bench!)
+const benchGlbPromise = loadGLBQueued(gltfLoader, `${CRAFT_V3_BASE}clair_piano_bench_v4.glb`)
+  .then((gltf) => {
+    const bench = gltf.scene;
+    bench.name = 'concert_piano_bench_v4';
+    bench.traverse((child) => {
+      if (!child.isMesh) return;
+      child.castShadow = true;
+      child.receiveShadow = true;
+      const mn = (child.material?.name || '').toLowerCase();
+      if (mn.includes('ebony') || mn.includes('lacquer')) {
+        child.material = pianoEbonyLacquerMat;
+      } else if (mn.includes('brass')) {
+        child.material = pianoBrassMat;
+      } else if (child.material) {
+        // Supple dark tufted Chesterfield calfskin catching moonlight & candle sheen
+        child.material.roughness = 0.42;
+        child.material.envMapIntensity = 1.25;
+      }
+    });
+    bench.scale.setScalar(1.30);
+    bench.position.set(-0.08, floorY, PIANO_POS_Z + 2.38);
+    bench.rotation.y = 0.11;
+    scene.add(bench);
     loadTracker.modelsLoaded++;
   })
-  .catch((err) => console.error('[Clair de Lune] Failed to load ornate_candelabra.glb:', err));
+  .catch((err) => console.error('[Clair de Lune] Failed to load clair_piano_bench_v4.glb:', err));
 
-Promise.allSettled([pianoGlbPromise, windowsGlbPromise, candelabraGlbPromise]).then(() => {
+// E. Real Blender 4.5 Conservatory Botanicals + Moonlit Exterior Cherry Silhouettes (ZERO 8-tri plastic ferns!)
+const botanicalGroup = new THREE.Group();
+botanicalGroup.name = 'conservatory_botanicals';
+scene.add(botanicalGroup);
+
+const botanicalsGlbPromise = Promise.all([
+  loadGLBQueued(gltfLoader, `${CRAFT_V3_BASE}conservatory_fern_urn.glb`),
+  loadGLBQueued(gltfLoader, `${CRAFT_V3_BASE}curled_fern_cluster_v3.glb`),
+  loadGLBQueued(gltfLoader, `${CRAFT_V3_BASE}mossy_boulder_cluster_v3.glb`),
+  loadGLBQueued(gltfLoader, `${CRAFT_V3_BASE}ancient_cherry_tree_v3.glb`)
+])
+  .then(([urnGltf, fernGltf, boulderGltf, treeGltf]) => {
+    const prepOrganic = (root, isFoliageDark = true) => {
+      root.traverse((ch) => {
+        if (!ch.isMesh) return;
+        ch.castShadow = true;
+        ch.receiveShadow = true;
+        if (ch.material) {
+          const mn = (ch.material.name || '').toLowerCase();
+          if (mn.includes('fern') || mn.includes('leaf') || mn.includes('foliage') || mn.includes('blossom')) {
+            ch.material.side = THREE.DoubleSide;
+            if (isFoliageDark) ch.material.envMapIntensity = 0.65;
+          } else {
+            ch.material.envMapIntensity = 0.72;
+          }
+        }
+      });
+    };
+    prepOrganic(urnGltf.scene, true);
+    prepOrganic(fernGltf.scene, true);
+    prepOrganic(boulderGltf.scene, false);
+    prepOrganic(treeGltf.scene, true);
+
+    // 3 Museum-grade Veined Marble & Brass Fern Urns flanking the sanctuary & foreground bokeh!
+    [
+      { x: -3.25, z: -4.75, scale: 1.05, rotY: 0.45 },
+      { x:  3.35, z: -3.15, scale: 0.98, rotY: -0.65 },
+      { x: -2.75, z:  1.25, scale: 0.92, rotY: 1.15 }
+    ].forEach((u, idx) => {
+      const urn = urnGltf.scene.clone(true);
+      urn.name = `conservatory_fern_urn_${idx + 1}`;
+      urn.position.set(u.x, floorY, u.z);
+      urn.scale.setScalar(u.scale);
+      urn.rotation.y = u.rotY;
+      botanicalGroup.add(urn);
+    });
+
+    // Enchanted damp-conservatory curled ferns & wet mossy boulders creeping along the French window alcoves
+    [
+      { x: -6.35, z: -5.95, scale: 1.25, rotY: 0.8 },
+      { x: -6.55, z: -1.65, scale: 1.10, rotY: 1.9 },
+      { x:  1.15, z: -6.55, scale: 1.05, rotY: -0.5 },
+      { x:  4.25, z: -5.85, scale: 1.20, rotY: 2.3 }
+    ].forEach((f, idx) => {
+      const fc = fernGltf.scene.clone(true);
+      fc.name = `conservatory_floor_fern_${idx + 1}`;
+      fc.position.set(f.x, floorY, f.z);
+      fc.scale.setScalar(f.scale);
+      fc.rotation.y = f.rotY;
+      botanicalGroup.add(fc);
+    });
+
+    [
+      { x: -6.65, z: -6.20, scale: 0.85, rotY: 0.4 },
+      { x:  4.45, z: -6.15, scale: 0.78, rotY: 2.1 }
+    ].forEach((b, idx) => {
+      const mb = boulderGltf.scene.clone(true);
+      mb.name = `conservatory_mossy_boulder_${idx + 1}`;
+      mb.position.set(b.x, floorY - 0.04, b.z);
+      mb.scale.setScalar(b.scale);
+      mb.rotation.y = b.rotY;
+      botanicalGroup.add(mb);
+    });
+
+    // Silhouetted moonlit cherry trees outside the arched French windows framing (never covering!) the full moon
+    [
+      { x: -7.1, y: floorY - 0.4, z: -10.8, scale: 1.18, rotY: 0.6 },
+      { x:  4.2, y: floorY - 0.4, z: -11.2, scale: 1.15, rotY: -1.2 },
+      { x: -11.2, y: floorY - 0.4, z: -3.2, scale: 1.18, rotY: 1.8 }
+    ].forEach((t, idx) => {
+      const tr = treeGltf.scene.clone(true);
+      tr.name = `exterior_moonlit_tree_${idx + 1}`;
+      tr.position.set(t.x, t.y, t.z);
+      tr.scale.setScalar(t.scale);
+      tr.rotation.y = t.rotY;
+      botanicalGroup.add(tr);
+    });
+
+    loadTracker.modelsLoaded++;
+  })
+  .catch((err) => console.error('[Clair de Lune] Failed to load Blender botanicals:', err));
+
+Promise.allSettled([pianoGlbPromise, windowsGlbPromise, candelabraGlbPromise, benchGlbPromise, botanicalsGlbPromise]).then(() => {
   clairLoader.setProgress(0.96, 'Illuminating moonlit conservatory…');
   clairLoader.done();
 });
+
+// ============================================================================
+// 11B. FLOODED MIRROR-WATER SANCTUARY FLOOR (Planar Reflector + Harmonic Ripples)
+// ============================================================================
+const MirrorWaterShader = {
+  name: 'ClairMirrorWaterShader',
+  uniforms: {
+    color:         { value: null },
+    tDiffuse:      { value: null },
+    textureMatrix: { value: null },
+    uTime:         sharedShaderUniforms.uTime,
+    uResonance:    sharedShaderUniforms.uResonance,
+    uRippleTime:   sharedShaderUniforms.uRippleTime,
+    uRippleOrigin: sharedShaderUniforms.uRippleOrigin,
+    uMoonTint:     { value: new THREE.Color(0x9ac6ff) },
+    uWarmTint:     { value: new THREE.Color(0xffb866) }
+  },
+  vertexShader: /* glsl */`
+    uniform mat4 textureMatrix;
+    varying vec4 vUv;
+    varying vec3 vWorldPos;
+    void main() {
+      vUv = textureMatrix * vec4(position, 1.0);
+      vec4 wp = modelMatrix * vec4(position, 1.0);
+      vWorldPos = wp.xyz;
+      gl_Position = projectionMatrix * viewMatrix * wp;
+    }
+  `,
+  fragmentShader: /* glsl */`
+    uniform vec3 color;
+    uniform sampler2D tDiffuse;
+    uniform float uTime;
+    uniform float uResonance;
+    uniform float uRippleTime;
+    uniform vec2 uRippleOrigin;
+    uniform vec3 uMoonTint;
+    uniform vec3 uWarmTint;
+    varying vec4 vUv;
+    varying vec3 vWorldPos;
+
+    float wHash(vec2 p) {
+      return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
+    }
+    float wNoise(vec2 p) {
+      vec2 i = floor(p);
+      vec2 f = fract(p);
+      vec2 u = f * f * (3.0 - 2.0 * f);
+      return mix(
+        mix(wHash(i), wHash(i + vec2(1.0, 0.0)), u.x),
+        mix(wHash(i + vec2(0.0, 1.0)), wHash(i + vec2(1.0, 1.0)), u.x),
+        u.y
+      );
+    }
+    float wFbm(vec2 p) {
+      float v = 0.0;
+      float a = 0.5;
+      mat2 rot = mat2(0.8, 0.6, -0.6, 0.8);
+      for (int i = 0; i < 4; i++) {
+        v += a * wNoise(p);
+        p = rot * p * 2.04;
+        a *= 0.5;
+      }
+      return v;
+    }
+
+    float waterHeight(vec2 xz) {
+      // Silky layered capillary ripples drifting across the moonlit sanctuary floor
+      float h = 0.0;
+      h += sin(xz.x * 3.8 + xz.y * 2.4 + uTime * 0.92) * 0.0022;
+      h += cos(xz.x * 6.4 - xz.y * 5.2 - uTime * 1.24) * 0.0014;
+      h += (wNoise(xz * 3.4 + vec2(uTime * 0.24, -uTime * 0.19)) - 0.5) * 0.0032;
+
+      // Concentric harmonic ripple ring radiating from struck piano chords
+      vec2 dr = xz - uRippleOrigin;
+      float dist = length(dr);
+      float waveR = uRippleTime * 1.45;
+      float ringEnv = exp(-pow(dist - waveR, 2.0) * 3.6) * exp(-uRippleTime * 0.52) * smoothstep(0.0, 0.25, dist);
+      h += sin((dist - waveR) * 18.0) * ringEnv * 0.0065;
+
+      // Crisp repeating raindrop & floating-petal meniscus ripple rings across the dark obsidian water!
+      vec2 rCell = floor(xz * 0.72);
+      vec2 rLoc = fract(xz * 0.72) - 0.5;
+      float rSeed = wHash(rCell);
+      float rAge = fract(uTime * 0.44 + rSeed);
+      vec2 rCtr = (vec2(wHash(rCell + 11.3), wHash(rCell + 37.9)) - 0.5) * 0.40;
+      float rD = length(rLoc - rCtr);
+      float rRad = rAge * 0.44;
+      float rRing = exp(-pow((rD - rRad) * 18.0, 2.0)) * (1.0 - rAge);
+      h += sin((rD - rRad) * 42.0) * rRing * 0.0062;
+
+      // Gentle ambient pulse ring around piano casters
+      float pDist = length(xz - vec2(0.0, -1.65));
+      h += sin(pDist * 8.5 - uTime * 1.6) * exp(-pDist * 0.55) * (0.0018 + uResonance * 0.0046);
+      return h;
+    }
+
+    void main() {
+      vec2 xz = vWorldPos.xz;
+      // Organic flooded-conservatory obsidian mirror basin feathering softly into wet espresso oak near far room walls
+      float edgeNoise = wFbm(xz * 0.58 + vec2(2.3, -1.1));
+      float dBack = smoothstep(-7.35, -5.85, xz.y + (edgeNoise - 0.5) * 0.85);
+      float dLeft = smoothstep(-7.50, -5.90, xz.x + (edgeNoise - 0.5) * 0.85);
+      float dRight = smoothstep(7.2, 4.2, xz.x + (edgeNoise - 0.5) * 1.25);
+      float dFront = smoothstep(7.4, 4.4, xz.y + (edgeNoise - 0.5) * 1.25);
+      float puddlePool = dBack * dLeft * dRight * dFront;
+      float outerPuddles = smoothstep(0.46, 0.72, wFbm(xz * 0.72 + vec2(-0.8, 3.1))) * 0.65;
+      float wetMask = clamp(max(puddlePool, outerPuddles * dBack * dLeft), 0.0, 1.0);
+      if (wetMask < 0.01) discard;
+
+      // Analytic ripple normal gradient
+      float eps = 0.036;
+      float h0 = waterHeight(xz);
+      float hx = waterHeight(xz + vec2(eps, 0.0)) - h0;
+      float hz = waterHeight(xz + vec2(0.0, eps)) - h0;
+      vec3 N = normalize(vec3(-hx * 28.0, 1.0, -hz * 28.0));
+
+      vec4 projUv = vUv;
+      projUv.xy += N.xz * 0.14 * projUv.w;
+
+      // Distance-aware mirror reflection: razor-sharp tight at contact around piano & pedestals, gently softening with distance!
+      float contactProx = min(
+        length(xz - vec2(0.0, -1.65)) * 0.45,
+        min(length(xz - vec2(2.22, -1.35)), length(xz - vec2(-0.08, 0.73)))
+      );
+      float distBlur = mix(0.0004, 0.0034, smoothstep(0.35, 3.6, contactProx));
+      vec2 blur = vec2(distBlur) * projUv.w;
+      vec3 refl = texture2DProj(tDiffuse, projUv).rgb * 0.44;
+      refl += texture2DProj(tDiffuse, projUv + vec4( blur.x,  blur.y, 0.0, 0.0)).rgb * 0.14;
+      refl += texture2DProj(tDiffuse, projUv + vec4(-blur.x,  blur.y, 0.0, 0.0)).rgb * 0.14;
+      refl += texture2DProj(tDiffuse, projUv + vec4( blur.x, -blur.y, 0.0, 0.0)).rgb * 0.14;
+      refl += texture2DProj(tDiffuse, projUv + vec4(-blur.x, -blur.y, 0.0, 0.0)).rgb * 0.14;
+      refl = clamp(max(refl, vec3(0.0)), vec3(0.0), vec3(4.5));
+      // Deep obsidian water reflection curve: crush broad pale-blue vinyl flood so ONLY crisp windows, moon, piano & 2200K candles gleam!
+      refl = pow(refl, vec3(1.62)) * 0.54;
+
+      vec3 V = normalize(cameraPosition - vWorldPos);
+      float ndv = clamp(dot(N, V), 0.0, 1.0);
+      float fresnel = mix(0.10, 0.88, pow(1.0 - ndv, 3.9));
+
+      // Narrow, razor-crisp lunar glitter path strictly aligned under the full moon window (NO broad pale-blue puddle!)
+      vec3 Lmoon = normalize(vec3(-0.36, 0.28, -0.89));
+      vec3 Hmoon = normalize(Lmoon + V);
+      float moonCorridor = exp(-pow((xz.x + 0.55) * 0.78, 2.0));
+      float moonSpec = pow(max(dot(N, Hmoon), 0.0), 310.0) * 1.95 * (0.20 + 0.80 * moonCorridor);
+
+      vec3 Lcandle = normalize(vec3(2.22, -0.1, -1.35) - vWorldPos);
+      vec3 Hcandle = normalize(Lcandle + V);
+      float candleDist = length(vec3(2.22, -0.1, -1.35) - vWorldPos);
+      float candleSpec = pow(max(dot(N, Hcandle), 0.0), 92.0) * (2.8 / (1.0 + candleDist * candleDist * 0.24));
+
+      // Grounded dark contact AO beneath the Steinway body, tufted bench & fluted marble pedestals
+      float pianoContact = 1.0 - 0.72 * exp(-dot(xz - vec2(-0.08, -1.65), xz - vec2(-0.08, -1.65)) * 0.72);
+      float benchContact = 1.0 - 0.56 * exp(-dot(xz - vec2(-0.08, 0.73), xz - vec2(-0.08, 0.73)) * 3.2);
+      float pedContact   = 1.0 - 0.62 * exp(-dot(xz - vec2(2.22, -1.35), xz - vec2(2.22, -1.35)) * 5.4);
+      float contactAO = pianoContact * benchContact * pedContact;
+
+      // Deep abyssal midnight-indigo liquid depth tint (true dark mirror water, ZERO pale blue vinyl!)
+      vec3 waterTint = vec3(0.0004, 0.0010, 0.0026) * (0.65 + 0.35 * wetMask);
+      float reflGain = mix(0.18, 0.84, fresnel) * contactAO;
+      vec3 col = waterTint + refl * color * reflGain + uMoonTint * moonSpec * 0.92 + uWarmTint * candleSpec * 1.05;
+      float alpha = clamp(wetMask * mix(0.72, 0.95, fresnel), 0.0, 0.95);
+      gl_FragColor = vec4(col, alpha);
+    }
+  `
+};
+
+const mirrorWaterGeo = new THREE.PlaneGeometry(15.2, 15.2);
+const mirrorWaterScale = isCoarsePointer ? 0.42 : 0.68;
+const mirrorWater = new Reflector(mirrorWaterGeo, {
+  clipBias: 0.005,
+  textureWidth: Math.max(256, Math.floor(window.innerWidth * mirrorWaterScale * cappedDpr)),
+  textureHeight: Math.max(256, Math.floor(window.innerHeight * mirrorWaterScale * cappedDpr)),
+  color: 0xdceaff,
+  shader: MirrorWaterShader
+});
+mirrorWater.name = 'sanctuary_mirror_water';
+mirrorWater.rotation.x = -Math.PI * 0.5;
+mirrorWater.position.set(0.2, floorY + 0.014, 0.1);
+mirrorWater.material.transparent = true;
+mirrorWater.material.depthWrite = false;
+mirrorWater.material.polygonOffset = true;
+mirrorWater.material.polygonOffsetFactor = -1;
+mirrorWater.material.polygonOffsetUnits = -2;
+mirrorWater.renderOrder = 1;
+mirrorWater.userData.skipWireframe = true;
+scene.add(mirrorWater);
+
+// ============================================================================
+// 11C. DRAMATIC VOLUMETRIC MOONLIGHT GOD RAYS (Motivated directly by the full moon!)
+// ============================================================================
+const moonBeamDir = new THREE.Vector3(0.18, -0.58, 0.79).normalize();
+const volumetricMoonShafts = createVolumetricShafts({
+  name: 'clair_volumetric_moonbeams',
+  preset: 'moonlight',
+  radialSegments: 32,
+  shafts: [
+    // Back Window 1 -> luminous silver-blue diagonal shaft sweeping down behind bass rim (clear of piano front cheeks!)
+    { origin: [-4.55, 2.95, -7.05], dir: moonBeamDir, length: 9.2, topRadius: 0.52, bottomRadius: 1.25, opacity: 0.48, color: 0x8cc6ff, secondaryColor: 0xeef6ff, seed: 1.2 },
+    // Back Window 2 -> Hero crisp full-moon god-ray pouring from moon window across open harp & lid without washing front lacquer!
+    { origin: [-1.05, 3.05, -7.05], dir: new THREE.Vector3(0.14, -0.60, 0.78).normalize(), length: 9.4, topRadius: 0.56, bottomRadius: 1.32, opacity: 0.58, color: 0x9cd2ff, secondaryColor: 0xf7fbff, seed: 2.7 },
+    // Back Window 3 -> illuminates right mirror water & floating petals
+    { origin: [ 2.45, 2.90, -7.05], dir: moonBeamDir, length: 8.8, topRadius: 0.48, bottomRadius: 1.18, opacity: 0.36, color: 0x84bcfa, secondaryColor: 0xe2f0ff, seed: 4.1 },
+    // Left Window 1 -> side-raking beam grazing curtains & upper pilaster
+    { origin: [-7.25, 2.80, -4.15], dir: new THREE.Vector3(0.76, -0.52, 0.38).normalize(), length: 8.6, topRadius: 0.48, bottomRadius: 1.15, opacity: 0.36, color: 0x88c0f8, secondaryColor: 0xe4f2ff, seed: 5.8 },
+    // Left Window 2 -> foreground rim moonbeam over botanical urn
+    { origin: [-7.25, 2.65, -0.35], dir: new THREE.Vector3(0.78, -0.50, 0.36).normalize(), length: 7.8, topRadius: 0.44, bottomRadius: 1.05, opacity: 0.30, color: 0x82b8f4, secondaryColor: 0xdcedff, seed: 7.3 }
+  ]
+});
+scene.add(volumetricMoonShafts.group);
+
+// Prevent additive volumetric cones from flooding the planar mirror-water reflector as a flat pale-blue patch!
+{
+  const origBeforeRender = mirrorWater.onBeforeRender;
+  mirrorWater.onBeforeRender = function (r, s, c, g, m, grp) {
+    const prevVis = volumetricMoonShafts.group.visible;
+    volumetricMoonShafts.group.visible = false;
+    origBeforeRender.call(this, r, s, c, g, m, grp);
+    volumetricMoonShafts.group.visible = prevVis;
+  };
+}
+
+// ============================================================================
+// 11D. FLOATING GLOWING MAGNOLIA PETALS & MOONLIT FIREFLIES
+// ============================================================================
+const sanctuaryFireflies = createAtmosphereMotes({
+  name: 'clair_moonlit_fireflies',
+  preset: 'fireflies',
+  count: 140,
+  center: [0.0, 0.35, -1.6],
+  bounds: [11.5, 4.6, 10.5],
+  colorA: 0xffe4a0,
+  colorB: 0x9cd0ff,
+  size: 16.0,
+  opacity: 0.78,
+  twinkle: 0.92,
+  swirl: 0.55
+});
+scene.add(sanctuaryFireflies.points);
+
+// Sculpted gently cupped magnolia petal geometry for water-floating & falling petals
+function createPetalGeometry() {
+  const geo = new THREE.PlaneGeometry(0.082, 0.125, 4, 5);
+  const pos = geo.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i);
+    const y = pos.getY(i);
+    const nx = x / 0.041;
+    const ny = y / 0.0625;
+    // Teardrop outline taper
+    const taper = Math.max(0.06, Math.cos(ny * Math.PI * 0.46) * (0.85 + 0.25 * (1.0 - ny)));
+    const sx = x * taper;
+    // Gentle botanical cup curvature
+    const cupZ = (nx * nx * 0.011) + (ny * ny * 0.014);
+    pos.setXYZ(i, sx, y, cupZ);
+  }
+  geo.rotateX(-Math.PI * 0.5);
+  geo.computeVertexNormals();
+  return geo;
+}
+
+const petalGeo = createPetalGeometry();
+const petalMat = new THREE.MeshPhysicalMaterial({
+  color: new THREE.Color(0xf6f0e6),
+  roughness: 0.36,
+  metalness: 0.0,
+  sheen: 0.75,
+  sheenColor: new THREE.Color(0xb8dcff),
+  emissive: new THREE.Color(0x9ab8e8),
+  emissiveIntensity: 0.24,
+  side: THREE.DoubleSide
+});
+
+const WATER_PETAL_COUNT = 52;
+const FALLING_PETAL_COUNT = 28;
+const TOTAL_PETALS = WATER_PETAL_COUNT + FALLING_PETAL_COUNT;
+const petalInstanced = new THREE.InstancedMesh(petalGeo, petalMat, TOTAL_PETALS);
+petalInstanced.name = 'floating_magnolia_petals';
+petalInstanced.userData.skipWireframe = true;
+petalInstanced.renderOrder = 2;
+
+const petalData = [];
+const petalDummy = new THREE.Object3D();
+const petalTint = new THREE.Color();
+let pSeed = 189003;
+const pRand = () => { pSeed = (pSeed * 1664525 + 1013904223) >>> 0; return pSeed / 4294967296; };
+
+for (let i = 0; i < TOTAL_PETALS; i++) {
+  const isFloating = i < WATER_PETAL_COUNT;
+  let x, y, z;
+  if (isFloating) {
+    // Ring of floating petals drifting around piano & in the foreground mirror water
+    const ang = pRand() * Math.PI * 2;
+    const rad = 1.65 + pRand() * 4.4;
+    x = Math.cos(ang) * rad - 0.15;
+    z = PIANO_POS_Z + Math.sin(ang) * rad * 0.92 + 0.65;
+    y = floorY + 0.022;
+  } else {
+    x = -4.2 + pRand() * 7.8;
+    y = floorY + 0.6 + pRand() * 5.2;
+    z = -5.4 + pRand() * 7.6;
+  }
+  const scale = (0.72 + pRand() * 0.78) * (isFloating ? 1.05 : 0.92);
+  petalData.push({
+    isFloating,
+    baseX: x,
+    baseY: y,
+    baseZ: z,
+    rotY: pRand() * Math.PI * 2,
+    phase: pRand() * Math.PI * 2,
+    speed: 0.14 + pRand() * 0.22,
+    scale
+  });
+  petalTint.setHex(pRand() > 0.35 ? 0xf8f3eb : 0xe4eeff);
+  petalInstanced.setColorAt(i, petalTint);
+}
+petalInstanced.instanceColor.needsUpdate = true;
+scene.add(petalInstanced);
+
+// (Legacy procedural urns & boxy bench removed — replaced cleanly in Section 11D-E with Blender 4.5 v4 GLBs!)
 
 // ============================================================================
 // 12. FLOATING MOONLIT DUST MOTES & RISING HARMONIC NOTE PARTICLES
@@ -2186,12 +2890,20 @@ function triggerPianoKey(midi, velocity = 0.55, durationSec = 2.6, silent = fals
       keyObj.worldX,
       0.45
     );
+    // Launch a concentric harmonic ripple ring across the mirror-water floor!
+    if (sharedShaderUniforms.uRippleTime.value > 0.35) {
+      sharedShaderUniforms.uRippleTime.value = 0.0;
+      sharedShaderUniforms.uRippleOrigin.value.set(
+        keyObj.worldX * 0.7,
+        PIANO_POS_Z + 0.65 + (Math.random() - 0.5) * 0.45
+      );
+    }
     spawnNoteParticles(keyObj.worldX, velocity);
   }
 }
 
 // ============================================================================
-// 13. SEQUENCER & MINIMALIST CONTROLS
+// 13. SEQUENCER, AUTO TOUR, ATMOSPHERE PRESETS, WIRE SWEEP & MINIMALIST CONTROLS
 // ============================================================================
 let hasBegun = false;
 let scoreIndex = 0;
@@ -2200,6 +2912,63 @@ let isTouchPerformMode = false;
 let tempoMultiplier = 1.0;
 let stepTimeout = null;
 let lockCameraForVerify = false;
+let autoTourActive = false;
+let autoTourTime = 0.0;
+let currentMoodIdx = 0;
+
+const ATMOSPHERE_MOODS = [
+  {
+    name: 'Moonlight',
+    moonColor: 0xbcd8ff,
+    moonIntensity: 4.85,
+    rimColor: 0x6b94de,
+    rimIntensity: 0.18,
+    fogHex: 0x050812,
+    fogDensity: 0.0125,
+    shaftA: 0x92c8ff,
+    shaftB: 0xf0f8ff,
+    shaftOpacity: 1.0,
+    waterMoon: 0x9ac6ff,
+    waterWarm: 0xffa644,
+    postWarmth: -0.04,
+    exposureEV: 0.14,
+    candleMult: 1.0
+  },
+  {
+    name: 'Candlelit',
+    moonColor: 0x8aaad8,
+    moonIntensity: 2.35,
+    rimColor: 0xffa44a,
+    rimIntensity: 0.24,
+    fogHex: 0x0a070c,
+    fogDensity: 0.0135,
+    shaftA: 0xffbd72,
+    shaftB: 0xffe4b6,
+    shaftOpacity: 0.85,
+    waterMoon: 0x8eaad8,
+    waterWarm: 0xffb454,
+    postWarmth: 0.24,
+    exposureEV: 0.16,
+    candleMult: 1.42
+  },
+  {
+    name: 'Blue Dawn',
+    moonColor: 0xaadfff,
+    moonIntensity: 5.20,
+    rimColor: 0xb6a4f8,
+    rimIntensity: 0.26,
+    fogHex: 0x081022,
+    fogDensity: 0.0145,
+    shaftA: 0x9ce0ff,
+    shaftB: 0xf4e8ff,
+    shaftOpacity: 1.15,
+    waterMoon: 0xaadfff,
+    waterWarm: 0xffc482,
+    postWarmth: -0.12,
+    exposureEV: 0.18,
+    candleMult: 0.82
+  }
+];
 
 const whisperPrompt = document.getElementById('whisper-prompt');
 const harmonicLabel = document.getElementById('harmonic-label');
@@ -2209,6 +2978,89 @@ const statusDot = document.getElementById('status-dot');
 const btnMode = document.getElementById('btn-mode');
 const btnCamera = document.getElementById('btn-camera');
 const btnGI = document.getElementById('btn-gi');
+const btnTour = document.getElementById('btn-tour');
+const btnMood = document.getElementById('btn-mood');
+const btnWire = document.getElementById('btn-wire');
+const btnHud = document.getElementById('btn-hud');
+const btnHudRestore = document.getElementById('btn-hud-restore');
+
+function applyAtmosphereMood(idx) {
+  currentMoodIdx = ((idx % ATMOSPHERE_MOODS.length) + ATMOSPHERE_MOODS.length) % ATMOSPHERE_MOODS.length;
+  const m = ATMOSPHERE_MOODS[currentMoodIdx];
+  overheadKeyLight.color.setHex(m.moonColor);
+  overheadKeyLight.intensity = m.moonIntensity;
+  subtleRimLight.color.setHex(m.rimColor);
+  subtleRimLight.intensity = m.rimIntensity;
+  scene.fog.color.setHex(m.fogHex);
+  scene.fog.density = m.fogDensity;
+  volumetricMoonShafts.setColor(m.shaftA, m.shaftB);
+  volumetricMoonShafts.setOpacity(0.50 * m.shaftOpacity);
+  MirrorWaterShader.uniforms.uMoonTint.value.setHex(m.waterMoon);
+  MirrorWaterShader.uniforms.uWarmTint.value.setHex(m.waterWarm);
+  afterlightPost.setOptions({
+    gradeWarmth: m.postWarmth,
+    exposureEV: m.exposureEV
+  });
+  if (btnMood) btnMood.textContent = m.name;
+}
+
+function updateViewButtonUI() {
+  if (!btnCamera) return;
+  const v = CAMERA_VIEWS[currentViewIdx];
+  const idxNum = String(currentViewIdx + 1).padStart(2, '0');
+  btnCamera.textContent = `${idxNum} ${v.name}`;
+}
+
+function setAutoTour(active) {
+  autoTourActive = Boolean(active);
+  if (btnTour) btnTour.classList.toggle('active', autoTourActive);
+  if (autoTourActive) {
+    lockCameraForVerify = false;
+    autoTourTime = currentViewIdx * 7.5;
+  }
+}
+
+function setHudHidden(hidden) {
+  document.body.classList.toggle('hud-hidden', Boolean(hidden));
+}
+
+if (btnTour) {
+  btnTour.addEventListener('click', (e) => {
+    e.stopPropagation();
+    setAutoTour(!autoTourActive);
+  });
+}
+
+if (btnMood) {
+  btnMood.addEventListener('click', (e) => {
+    e.stopPropagation();
+    applyAtmosphereMood(currentMoodIdx + 1);
+  });
+}
+
+if (btnWire) {
+  btnWire.addEventListener('click', (e) => {
+    e.stopPropagation();
+    wireSweep.triggerSweep();
+  });
+}
+
+if (btnHud) {
+  btnHud.addEventListener('click', (e) => {
+    e.stopPropagation();
+    setHudHidden(true);
+  });
+}
+
+if (btnHudRestore) {
+  btnHudRestore.addEventListener('click', (e) => {
+    e.stopPropagation();
+    setHudHidden(false);
+  });
+}
+
+applyAtmosphereMood(0);
+updateViewButtonUI();
 
 function updateGIButtonUI(enabled) {
   if (!btnGI) return;
@@ -2241,6 +3093,23 @@ window.__clairGI = {
   getMeta: () => conservatory.state.meta
 };
 
+// Compute aspect-compensated camera pose so Mobile 390x844 & Fold-8 344x882 frame the ENTIRE Steinway + bench + candelabras!
+const _portraitViewDir = new THREE.Vector3();
+function computeResponsivePose(posIn, lookIn, fovIn, outPos, outLook = null) {
+  const aspect = window.innerWidth / Math.max(1, window.innerHeight);
+  outPos.copy(posIn);
+  if (outLook) outLook.copy(lookIn);
+  if (aspect < 0.88) {
+    const pullFactor = THREE.MathUtils.clamp((0.96 / Math.max(aspect, 0.36)) - 1.0, 0.0, 1.65);
+    _portraitViewDir.subVectors(posIn, lookIn);
+    outPos.copy(lookIn).addScaledVector(_portraitViewDir, 1.0 + pullFactor * 0.64);
+    outPos.y += pullFactor * 0.24;
+    if (outLook) outLook.x -= pullFactor * 0.22;
+    return fovIn + pullFactor * 8.5;
+  }
+  return fovIn;
+}
+
 // Non-intrusive verification & QA hook
 window.__clairVerify = {
   getLoadState: () => ({
@@ -2252,15 +3121,30 @@ window.__clairVerify = {
     keyCount: keyMap.size
   }),
   setView: (idx, instant = true) => {
+    setAutoTour(false);
     currentViewIdx = ((idx % CAMERA_VIEWS.length) + CAMERA_VIEWS.length) % CAMERA_VIEWS.length;
+    updateViewButtonUI();
+    const v = CAMERA_VIEWS[currentViewIdx];
+    afterlightPost.setOptions({
+      dofEnabled: Boolean(v.dof),
+      focusDist: v.focusDist,
+      aperture: v.aperture,
+      focalLengthMm: v.focalLengthMm
+    });
     if (instant) {
       lockCameraForVerify = true;
-      const v = CAMERA_VIEWS[currentViewIdx];
-      camera.position.copy(v.pos);
+      const rPos = new THREE.Vector3();
+      camera.fov = computeResponsivePose(v.pos, v.look, v.fov, rPos);
+      camera.updateProjectionMatrix();
+      camera.position.copy(rPos);
       currentLookAt.copy(v.look);
       camera.lookAt(currentLookAt);
     }
   },
+  setAutoTour,
+  setMood: applyAtmosphereMood,
+  triggerWire: () => wireSweep.triggerSweep(),
+  setWireProgress: (p) => wireSweep.setProgress(p),
   setCustomCamera: (px, py, pz, lx, ly, lz) => {
     lockCameraForVerify = true;
     camera.position.set(px, py, pz);
@@ -2339,9 +3223,12 @@ btnMode.addEventListener('click', () => {
   }
 });
 
-btnCamera.addEventListener('click', () => {
+btnCamera.addEventListener('click', (e) => {
+  e.stopPropagation();
+  setAutoTour(false);
   lockCameraForVerify = false;
   currentViewIdx = (currentViewIdx + 1) % CAMERA_VIEWS.length;
+  updateViewButtonUI();
 });
 
 document.getElementById('slider-felt').addEventListener('input', (e) => {
@@ -2412,6 +3299,18 @@ const KEYBOARD_TO_MIDI = {
 window.addEventListener('keydown', (e) => {
   if (e.repeat) return;
 
+  if (e.shiftKey && (e.key === 'W' || e.key === 'w')) {
+    e.preventDefault();
+    wireSweep.triggerSweep();
+    return;
+  }
+
+  if (e.shiftKey && (e.key === 'H' || e.key === 'h')) {
+    e.preventDefault();
+    setHudHidden(!document.body.classList.contains('hud-hidden'));
+    return;
+  }
+
   if (e.key === 'g' || e.key === 'G') {
     toggleGI();
     if (hasBegun && !e.shiftKey && e.key === 'g') {
@@ -2440,6 +3339,8 @@ window.addEventListener('keydown', (e) => {
 // ============================================================================
 const clock = new THREE.Clock();
 const currentLookAt = new THREE.Vector3().copy(CAMERA_VIEWS[0].look);
+const _camTargetPos = new THREE.Vector3();
+const _camTargetLook = new THREE.Vector3();
 let elapsed = 0;
 
 function animate() {
@@ -2456,14 +3357,63 @@ function animate() {
     Math.min(1, dt * 4.5)
   );
   sharedShaderUniforms.uTime.value = elapsed;
+  sharedShaderUniforms.uRippleTime.value = Math.min(25.0, sharedShaderUniforms.uRippleTime.value + dt);
 
-  // Animate all 88 piano keys & vibrating golden harp resonance strings
+  // Update volumetric moonlight god rays, drifting moonlit fireflies & floating magnolia petals!
+  volumetricMoonShafts.update(dt, elapsed);
+  sanctuaryFireflies.update(dt, elapsed);
+
+  const isMacroView = (currentViewIdx === 1 || currentViewIdx === 2);
+  for (let i = 0; i < TOTAL_PETALS; i++) {
+    const p = petalData[i];
+    let pScale = p.scale;
+    if (p.isFloating) {
+      // Unmistakable graceful nocturnal water-current drift & gentle rotation across the dark obsidian mirror floor
+      const driftX = p.baseX + Math.sin(elapsed * (p.speed * 2.4) + p.phase) * 0.34;
+      const driftZ = p.baseZ + Math.cos(elapsed * (p.speed * 1.9) + p.phase) * 0.28;
+      const bobY = p.baseY + Math.sin(elapsed * 1.55 + p.phase * 1.7) * 0.005;
+      petalDummy.position.set(driftX, bobY, driftZ);
+      petalDummy.rotation.set(
+        Math.sin(elapsed * 1.1 + p.phase) * 0.07,
+        p.rotY + elapsed * 0.16,
+        Math.cos(elapsed * 0.95 + p.phase) * 0.07
+      );
+    } else {
+      const fallCycle = ((p.baseY - floorY - elapsed * (0.42 + p.speed * 0.55)) % 5.6 + 5.6) % 5.6;
+      const y = floorY + 0.08 + fallCycle;
+      const swayX = p.baseX + Math.sin(elapsed * 1.15 + p.phase) * 0.52;
+      const swayZ = p.baseZ + Math.cos(elapsed * 0.92 + p.phase * 1.3) * 0.44;
+      petalDummy.position.set(swayX, y, swayZ);
+      petalDummy.rotation.set(
+        Math.sin(elapsed * 1.6 + p.phase) * 0.72,
+        p.rotY + elapsed * 0.72,
+        Math.cos(elapsed * 1.3 + p.phase) * 0.65
+      );
+      // Cull near-plane falling petals in macro views so NO petal ever smears across the keyboard/fallboard lens!
+      const camDistSq = petalDummy.position.distanceToSquared(camera.position);
+      if (camDistSq < (isMacroView ? 4.8 : 1.6)) {
+        pScale = 0.0;
+      }
+    }
+    petalDummy.scale.setScalar(pScale);
+    petalDummy.updateMatrix();
+    petalInstanced.setMatrixAt(i, petalDummy.matrix);
+  }
+  petalInstanced.instanceMatrix.needsUpdate = true;
+
+  // Animate all 88 piano keys, live lifting harp damper heads & vibrating golden resonance strings!
   keyMap.forEach((k) => {
     k.depress = k.depress > 0.001 ? THREE.MathUtils.lerp(k.depress, 0, dt * 7.8) : 0;
     k.glow = k.glow > 0.001 ? THREE.MathUtils.lerp(k.glow, 0, dt * 2.2) : 0;
 
     // Realistic Steinway key dip cleanly inside the recessed Y=0.730m keybed (zero clipping!)
-    k.pivot.rotation.x = k.depress * 0.040;
+    k.pivot.rotation.x = k.depress * 0.042;
+
+    // Live lifting wooden/crimson-felt damper head inside the Gilded Harp whenever a note sounds!
+    if (k.damperGroup) {
+      const liftAmt = Math.max(k.depress, k.glow * 0.65);
+      k.damperGroup.position.y = k.damperBaseY + liftAmt * 0.024;
+    }
 
     // Subtle warm golden ivory/ebony reflection on struck key
     k.mat.emissive.setHex(0xdcb876);
@@ -2490,42 +3440,104 @@ function animate() {
     noteMoteGeo.attributes.aLife.needsUpdate = true;
   }
 
-  // Organic multi-frequency candelabra & fallboard flicker + restrained bloom (strictly <= 0.18!)
+  // Organic multi-frequency candelabra 2200K flicker, flame halo breathing & restrained HDR bloom
   const res = sharedShaderUniforms.uResonance.value;
-  const candleFlicker = Math.sin(elapsed * 4.7) * 0.06 + Math.sin(elapsed * 11.3) * 0.035;
-  warmFallboardLight.intensity = 1.52 + res * 0.32 + candleFlicker;
-  harpGlowLight.intensity = 1.32 + res * 0.45;
+  const mood = ATMOSPHERE_MOODS[currentMoodIdx];
+  const candleFlicker = Math.sin(elapsed * 4.7) * 0.12 + Math.sin(elapsed * 11.3) * 0.06;
+  warmFallboardLight.intensity = (3.2 + res * 0.52 + candleFlicker) * mood.candleMult;
+  harpGlowLight.intensity = (2.4 + res * 0.65) * mood.candleMult;
 
   for (let i = 0; i < candelabraLights.length; i++) {
     const cl = candelabraLights[i];
-    const fl = Math.sin(elapsed * 5.1 + cl.phase) * 0.14 + Math.cos(elapsed * 12.7 + cl.phase * 1.9) * 0.07;
-    cl.light.intensity = cl.base + fl;
+    const fl = Math.sin(elapsed * 5.4 + cl.phase) * 0.72 + Math.cos(elapsed * 13.1 + cl.phase * 1.9) * 0.38;
+    cl.light.intensity = (cl.base + fl) * mood.candleMult;
+  }
+  for (let i = 0; i < candleHaloSprites.length; i++) {
+    const sp = candleHaloSprites[i];
+    const pulse = 1.0 + Math.sin(elapsed * 6.2 + sp.userData.phase) * 0.09 + Math.cos(elapsed * 14.3 + sp.userData.phase) * 0.04;
+    const sc = sp.userData.baseScale * pulse * (0.92 + 0.14 * mood.candleMult);
+    sp.scale.set(sc, sc, 1.0);
   }
 
-  // Keep Afterlight bloom restrained (strictly <= 0.18)
+  // Keep Afterlight bloom lush yet NaN-safe & restrained
   afterlightPost.setOptions({
-    bloomStrength: Math.min(0.18, 0.135 + res * 0.042)
+    bloomStrength: Math.min(0.24, 0.18 + res * 0.045)
   });
 
-  // Smooth camera transition & subtle cursor parallax (unless locked for deterministic capture)
+  // Smooth camera transition, dreamy Auto tour with zero-noise macro Bokeh DoF, & full portrait framing!
   if (!lockCameraForVerify) {
-    const view = CAMERA_VIEWS[currentViewIdx];
-    const aspect = window.innerWidth / window.innerHeight;
-    const mobileBackoff = aspect < 1.0 ? (1.0 - aspect) * 3.0 : 0;
+    const targetPos = _camTargetPos;
+    const targetLook = _camTargetLook;
+    let targetFov = 42;
+    let targetDof = false;
+    let targetFocusDist = 4.6;
+    let targetAperture = 2.8;
+    let targetFocalMm = 40;
 
-    const targetX = view.pos.x + pointer.x * 0.18;
-    const targetY = view.pos.y + pointer.y * 0.12;
-    const targetZ = view.pos.z + mobileBackoff;
+    if (autoTourActive) {
+      autoTourTime += dt;
+      const segDur = 7.5;
+      const n = CAMERA_VIEWS.length;
+      const rawIdx = Math.floor(autoTourTime / segDur) % n;
+      const nextIdx = (rawIdx + 1) % n;
+      const localT = (autoTourTime % segDur) / segDur;
+      const glide = localT > 0.62 ? (localT - 0.62) / 0.38 : 0.0;
+      const ease = glide * glide * (3.0 - 2.0 * glide);
 
-    camera.position.x = THREE.MathUtils.lerp(camera.position.x, targetX, dt * 4);
-    camera.position.y = THREE.MathUtils.lerp(camera.position.y, targetY, dt * 4);
-    camera.position.z = THREE.MathUtils.lerp(camera.position.z, targetZ, dt * 4);
+      const vA = CAMERA_VIEWS[rawIdx];
+      const vB = CAMERA_VIEWS[nextIdx];
+      targetPos.lerpVectors(vA.pos, vB.pos, ease);
+      targetLook.lerpVectors(vA.look, vB.look, ease);
+      targetPos.x += Math.sin(elapsed * 0.38) * 0.16;
+      targetPos.y += Math.cos(elapsed * 0.29) * 0.06;
 
-    currentLookAt.lerp(view.look, dt * 5);
+      const baseFov = THREE.MathUtils.lerp(vA.fov, vB.fov, ease);
+      targetFov = computeResponsivePose(targetPos, targetLook, baseFov, targetPos, targetLook);
+      targetDof = Boolean(ease < 0.5 ? vA.dof : vB.dof);
+      // Track live distance during transitions so hero piano never goes accidentally blurry mid-glide!
+      targetFocusDist = glide > 0.01 ? camera.position.distanceTo(targetLook) : THREE.MathUtils.lerp(vA.focusDist, vB.focusDist, ease);
+      targetAperture = THREE.MathUtils.lerp(vA.aperture, vB.aperture, ease);
+      targetFocalMm = THREE.MathUtils.lerp(vA.focalLengthMm, vB.focalLengthMm, ease);
+
+      if (rawIdx !== currentViewIdx) {
+        currentViewIdx = rawIdx;
+        updateViewButtonUI();
+      }
+    } else {
+      const view = CAMERA_VIEWS[currentViewIdx];
+      targetPos.set(
+        view.pos.x + pointer.x * 0.18,
+        view.pos.y + pointer.y * 0.12,
+        view.pos.z
+      );
+      targetLook.copy(view.look);
+      targetFov = computeResponsivePose(targetPos, targetLook, view.fov, targetPos, targetLook);
+      targetDof = Boolean(view.dof);
+      targetFocusDist = view.focusDist;
+      targetAperture = view.aperture;
+      targetFocalMm = view.focalLengthMm;
+    }
+
+    camera.position.lerp(targetPos, Math.min(1, dt * (autoTourActive ? 2.6 : 4.0)));
+    currentLookAt.lerp(targetLook, Math.min(1, dt * (autoTourActive ? 3.2 : 5.0)));
     camera.lookAt(currentLookAt);
+
+    if (Math.abs(camera.fov - targetFov) > 0.05) {
+      camera.fov = THREE.MathUtils.lerp(camera.fov, targetFov, Math.min(1, dt * 3.5));
+      camera.updateProjectionMatrix();
+    }
+
+    afterlightPost.setOptions({
+      dofEnabled: targetDof,
+      aperture: targetAperture,
+      focalLengthMm: targetFocalMm
+    });
+    afterlightPost.setFocusTarget(targetFocusDist, dt, 5.5);
   }
 
   afterlightPost.render(dt);
+  wireSweep.update(dt, elapsed);
+  wireSweep.render();
 }
 
 animate();
@@ -2539,6 +3551,15 @@ window.addEventListener('resize', () => {
   renderer.setPixelRatio(dpr);
   renderer.setSize(w, h);
   afterlightPost.setSize(w, h);
+  if (mirrorWater && mirrorWater.getRenderTarget) {
+    const rt = mirrorWater.getRenderTarget();
+    if (rt && rt.setSize) {
+      rt.setSize(
+        Math.max(256, Math.floor(w * mirrorWaterScale * dpr)),
+        Math.max(256, Math.floor(h * mirrorWaterScale * dpr))
+      );
+    }
+  }
   dustMat.uniforms.uPixelRatio.value = dpr;
   noteMoteMat.uniforms.uPixelRatio.value = dpr;
 });

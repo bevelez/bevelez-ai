@@ -68,53 +68,112 @@ const AREA_THEMES = Object.freeze([
     index: 0,
     id: 'phosphor-lattice',
     name: 'PHOSPHOR LATTICE',
-    primaryHex: 0x00f0ff,
-    secondaryHex: 0x1d4ed8,
-    accentHex: 0x8ef9ff,
-    fogHex: 0x030714,
-    ambientHex: 0x102848,
-    rimHex: 0x00d8ff,
+    primaryHex: 0x3ce8ff,
+    secondaryHex: 0x1a3d7c,
+    accentHex: 0xf4cf84,
+    fogHex: 0x050a16,
+    ambientHex: 0x162642,
+    rimHex: 0x62dcff,
+    warmth: 0.62,
   },
   {
     index: 1,
     id: 'fourier-cathedral',
     name: 'FOURIER CATHEDRAL',
-    primaryHex: 0xffd166,
-    secondaryHex: 0xff2a85,
-    accentHex: 0xfff1bf,
-    fogHex: 0x110518,
-    ambientHex: 0x341530,
-    rimHex: 0xff9e44,
+    primaryHex: 0xf4c96b,
+    secondaryHex: 0xd93878,
+    accentHex: 0xfff0c8,
+    fogHex: 0x110716,
+    ambientHex: 0x351b2c,
+    rimHex: 0xffb357,
+    warmth: 0.92,
   },
   {
     index: 2,
     id: 'subspace-conduit',
     name: 'SUBSPACE CONDUIT',
-    primaryHex: 0x1affb2,
-    secondaryHex: 0x9d4edd,
-    accentHex: 0x9effdf,
-    fogHex: 0x041216,
-    ambientHex: 0x123238,
-    rimHex: 0x1affb2,
+    primaryHex: 0x26f0ba,
+    secondaryHex: 0x6d3cc8,
+    accentHex: 0xd4ffef,
+    fogHex: 0x041218,
+    ambientHex: 0x122f38,
+    rimHex: 0x38f5c4,
+    warmth: 0.45,
   },
   {
     index: 3,
     id: 'singularity-core',
     name: 'SINGULARITY CORE',
-    primaryHex: 0xff2a6d,
-    secondaryHex: 0xe8f9ff,
-    accentHex: 0xff85a9,
-    fogHex: 0x14030c,
-    ambientHex: 0x381024,
-    rimHex: 0xff477e,
+    primaryHex: 0xff3b74,
+    secondaryHex: 0xe6be72,
+    accentHex: 0xffe4ec,
+    fogHex: 0x14050e,
+    ambientHex: 0x3a1426,
+    rimHex: 0xff7096,
+    warmth: 0.78,
   },
 ]);
 
+const ATMOSPHERE_PRESETS = Object.freeze({
+  gilded: {
+    key: 'gilded',
+    label: 'Gilded Vitrine',
+    primaryHex: 0xe8c074,
+    secondaryHex: 0x163466,
+    accentHex: 0x7beeff,
+    fogHex: 0x02050d,
+    ambientHex: 0x0f182c,
+    rimHex: 0x74d8ff,
+    keyHex: 0xffe4b8,
+    warmth: 0.84,
+    overrideArea: false,
+  },
+  phosphor: {
+    key: 'phosphor',
+    label: 'Phosphor Cyan',
+    primaryHex: 0x00f0ff,
+    secondaryHex: 0x1b45b0,
+    accentHex: 0xb2fbff,
+    fogHex: 0x030815,
+    ambientHex: 0x102848,
+    rimHex: 0x00e0ff,
+    keyHex: 0xd6f4ff,
+    warmth: 0.34,
+    overrideArea: true,
+  },
+  fourier: {
+    key: 'fourier',
+    label: 'Fourier Gold',
+    primaryHex: 0xffd166,
+    secondaryHex: 0xc92c6d,
+    accentHex: 0xfff2c9,
+    fogHex: 0x120816,
+    ambientHex: 0x381e2c,
+    rimHex: 0xffa94d,
+    keyHex: 0xffdfb0,
+    warmth: 0.96,
+    overrideArea: true,
+  },
+  singularity: {
+    key: 'singularity',
+    label: 'Singularity',
+    primaryHex: 0xff3370,
+    secondaryHex: 0x4b2166,
+    accentHex: 0xffd8a8,
+    fogHex: 0x14040d,
+    ambientHex: 0x3a1226,
+    rimHex: 0xff6294,
+    keyHex: 0xffe6f0,
+    warmth: 0.76,
+    overrideArea: true,
+  },
+});
+
 const TARGET_CORRIDOR_LENGTH = 1200.0;
 const SPLINE_TABLE_STEPS = 1200; // 1.0m station resolution around 1200m closed loop
-const GATE_COUNT = 28;
-const GATE_SPACING = 12.0;
-const STAR_MOTE_COUNT = 360;
+const GATE_COUNT = 16;
+const GATE_SPACING = 11.5;
+const STAR_MOTE_COUNT = 340;
 const SALVO_POOL_SIZE = 28;
 const SALVO_SEGMENTS = 20;
 const VULCAN_POOL_SIZE = 16;
@@ -123,7 +182,7 @@ const SHARD_POOL_SIZE = 96;
 const BOLT_POOL_SIZE = 64;
 const WAKE_SEGMENTS = 16;
 
-export function createHarmonicWorld({ THREE, scene, renderer = null, loadTextureQueued = null }) {
+export function createHarmonicWorld({ THREE, scene, renderer = null, loadTextureQueued = null, loadGLBQueued = null, GLTFLoader = null }) {
   if (!THREE) {
     throw new Error('createHarmonicWorld requires { THREE, scene }');
   }
@@ -135,35 +194,70 @@ export function createHarmonicWorld({ THREE, scene, renderer = null, loadTexture
   const sdfHorizon = createSdfHorizonSystem({ THREE, scene });
   let pmremEnv = createSynestheticPmrem({ THREE, scene, renderer });
 
-  // Verified 2K WebP brushed titanium micro-normal & roughness maps via 503-proof queue
-  const brushedPBR = (() => {
+  // Verified 2K WebP brushed titanium & champagne-brass PBR maps via 503-proof queue
+  const pbrAssets = (() => {
     if (typeof THREE.TextureLoader !== 'function' || (!renderer?.capabilities && typeof document === 'undefined')) {
-      return {};
+      return { titanium: {}, brass: {}, bokehTex: null };
     }
     const maxAniso = Math.min(8, renderer?.capabilities?.getMaxAnisotropy?.() || 4);
     const loader = typeof loadTextureQueued === 'function' ? null : new THREE.TextureLoader();
-    const loadTex = (url) => {
+    const loadTex = (url, srgb = false, repX = 2.5, repY = 2.5) => {
       if (typeof loadTextureQueued === 'function') {
         const t = loadTextureQueued(url, {
-          srgb: false,
+          srgb,
           wrapS: THREE.RepeatWrapping,
           wrapT: THREE.RepeatWrapping,
           anisotropy: maxAniso,
         });
-        t.repeat.set(2.5, 2.5);
+        t.repeat.set(repX, repY);
         return t;
       }
       const t = loader.load(url, undefined, undefined, () => {});
       t.wrapS = t.wrapT = THREE.RepeatWrapping;
-      t.repeat.set(2.5, 2.5);
+      t.repeat.set(repX, repY);
       t.anisotropy = maxAniso;
+      if (srgb && THREE.SRGBColorSpace) t.colorSpace = THREE.SRGBColorSpace;
       return t;
     };
+
+    // Soft circular optical bokeh sprite texture (eliminates boxy square PointsMaterial pixels!)
+    let bokehTex = null;
+    if (typeof document !== 'undefined' && typeof THREE.CanvasTexture === 'function') {
+      const c = document.createElement('canvas');
+      c.width = 64;
+      c.height = 64;
+      const ctx = c.getContext('2d');
+      if (ctx) {
+        const g = ctx.createRadialGradient(32, 32, 2, 32, 32, 30);
+        g.addColorStop(0.0, 'rgba(255, 250, 236, 1.0)');
+        g.addColorStop(0.28, 'rgba(255, 232, 184, 0.78)');
+        g.addColorStop(0.62, 'rgba(130, 224, 255, 0.34)');
+        g.addColorStop(0.84, 'rgba(255, 214, 138, 0.14)');
+        g.addColorStop(1.0, 'rgba(0, 0, 0, 0.0)');
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, 64, 64);
+        bokehTex = new THREE.CanvasTexture(c);
+        if (THREE.SRGBColorSpace) bokehTex.colorSpace = THREE.SRGBColorSpace;
+      }
+    }
+
     return {
-      normalMap: loadTex('./assets/classics-v2/tex/kronos_brushed_metal-n.webp'),
-      normalScale: new THREE.Vector2(0.72, 0.72),
+      titanium: {
+        normalMap: loadTex('./assets/classics-v2/tex/kronos_brushed_metal-n.webp', false, 2.5, 2.5),
+        roughnessMap: loadTex('./assets/classics-v2/tex/kronos_brushed_metal-r.webp', false, 2.5, 2.5),
+        normalScale: new THREE.Vector2(0.68, 0.68),
+      },
+      brass: {
+        map: loadTex('./assets/classics-v2/tex/airship_brass_riveted.webp', true, 3.0, 1.0),
+        normalMap: loadTex('./assets/classics-v2/tex/airship_brass_riveted-n.webp', false, 3.0, 1.0),
+        roughnessMap: loadTex('./assets/classics-v2/tex/airship_brass_riveted-r.webp', false, 3.0, 1.0),
+        normalScale: new THREE.Vector2(0.65, 0.65),
+      },
+      bokehTex,
     };
   })();
+  const brushedPBR = pbrAssets.titanium;
+  const brassPBR = pbrAssets.brass;
 
   const group = new THREE.Group();
   group.name = 'HarmonicLockWorld';
@@ -652,42 +746,52 @@ export function createHarmonicWorld({ THREE, scene, renderer = null, loadTexture
 
   const ambientLight =
     typeof THREE.AmbientLight === 'function'
-      ? new THREE.AmbientLight(AREA_THEMES[0].ambientHex, 1.35)
+      ? new THREE.AmbientLight(ATMOSPHERE_PRESETS.gilded.ambientHex, 0.62)
       : null;
   if (ambientLight) lightingGroup.add(ambientLight);
 
   const hemiLight =
     typeof THREE.HemisphereLight === 'function'
-      ? new THREE.HemisphereLight(0x88e8ff, 0x09061a, 0.95)
+      ? new THREE.HemisphereLight(0x8ac8ff, 0x090e1c, 0.68)
       : null;
   if (hemiLight) lightingGroup.add(hemiLight);
 
+  // Warm champagne-gold museum vitrine key light + cool sapphire rim kicker
   const keyDirLight =
     typeof THREE.DirectionalLight === 'function'
-      ? new THREE.DirectionalLight(0xffffff, 1.4)
+      ? new THREE.DirectionalLight(0xffe4b8, 2.68)
       : null;
   if (keyDirLight) {
-    keyDirLight.position.set(18, 36, 24);
+    keyDirLight.position.set(22, 34, 24);
     lightingGroup.add(keyDirLight);
+  }
+
+  const rimDirLight =
+    typeof THREE.DirectionalLight === 'function'
+      ? new THREE.DirectionalLight(0x5ed8ff, 1.55)
+      : null;
+  if (rimDirLight) {
+    rimDirLight.position.set(-28, -10, -24);
+    lightingGroup.add(rimDirLight);
   }
 
   const playerPointLight =
     typeof THREE.PointLight === 'function'
-      ? new THREE.PointLight(0x00f0ff, 2.4, 42, 1.6)
+      ? new THREE.PointLight(0xffd27a, 3.2, 46, 1.5)
       : null;
   if (playerPointLight) lightingGroup.add(playerPointLight);
 
   const bossPointLight =
     typeof THREE.PointLight === 'function'
-      ? new THREE.PointLight(0xff2a6d, 0, 85, 1.4)
+      ? new THREE.PointLight(0xff3b74, 0, 90, 1.4)
       : null;
   if (bossPointLight) lightingGroup.add(bossPointLight);
 
   if (scene && !scene.fog && typeof THREE.FogExp2 === 'function') {
-    scene.fog = new THREE.FogExp2(AREA_THEMES[0].fogHex, 0.0046);
+    scene.fog = new THREE.FogExp2(ATMOSPHERE_PRESETS.gilded.fogHex, 0.0062);
   }
 
-  // --- A. Continuous 1200m Spline Laser Guide Rails ---
+  // --- A. Refined Horizon-Faded Spline Guide Filaments (zero far-loop Slinky tangle!) ---
   const corridorGroup = new THREE.Group();
   corridorGroup.name = 'MegastructureCorridor';
   group.add(corridorGroup);
@@ -697,14 +801,12 @@ export function createHarmonicWorld({ THREE, scene, renderer = null, loadTexture
   const railSecondaryMats = [];
 
   const railOffsets = [
-    { x: -11.6, y: -6.8, primary: true, opacity: 0.62 },
-    { x: 11.6, y: -6.8, primary: true, opacity: 0.62 },
-    { x: -11.6, y: 6.8, primary: false, opacity: 0.42 },
-    { x: 11.6, y: 6.8, primary: false, opacity: 0.42 },
-    { x: -5.2, y: -7.1, primary: false, opacity: 0.48 },
-    { x: 5.2, y: -7.1, primary: false, opacity: 0.48 },
-    { x: 0.0, y: -7.25, primary: true, opacity: 0.36 },
-    { x: 0.0, y: 7.25, primary: false, opacity: 0.26 },
+    { x: -12.4, y: -6.8, primary: true, opacity: 0.34 },
+    { x: 12.4, y: -6.8, primary: true, opacity: 0.34 },
+    { x: -12.4, y: 6.8, primary: false, opacity: 0.24 },
+    { x: 12.4, y: 6.8, primary: false, opacity: 0.24 },
+    { x: -5.4, y: -7.6, primary: false, opacity: 0.22 },
+    { x: 5.4, y: -7.6, primary: false, opacity: 0.22 },
   ];
 
   {
@@ -717,55 +819,68 @@ export function createHarmonicWorld({ THREE, scene, renderer = null, loadTexture
         pts.push([tmpRailVec.x, tmpRailVec.y, tmpRailVec.z]);
       }
       const geom = makeLineLoopGeometry(pts, true);
-      const hex = spec.primary ? AREA_THEMES[0].primaryHex : AREA_THEMES[0].secondaryHex;
-      const { line, mat } = makeLine(geom, hex, spec.opacity, true);
+      const hex = spec.primary ? ATMOSPHERE_PRESETS.gilded.primaryHex : ATMOSPHERE_PRESETS.gilded.accentHex;
+      const mat = new THREE.LineBasicMaterial({
+        color: hex,
+        transparent: true,
+        opacity: spec.opacity,
+        fog: true,
+        depthWrite: false,
+      });
+      const line = new THREE.Line(geom, mat);
       corridorGroup.add(line);
       if (spec.primary) railPrimaryMats.push(mat);
       else railSecondaryMats.push(mat);
     }
   }
 
-  // --- B. Station-Quantized Morphing Architectural Megastructure Gates ---
-  // Shared reusable BufferGeometries across the 28 active corridor gates!
+  // --- B. Precision-Machined Horological Obsidian, Brushed-Brass & Crystal Gates ---
   const sharedGateGeoms = {
-    // Area 0: PHOSPHOR LATTICE — Octagonal vector monolith double-frame + floor/ceiling grid rungs
-    a0OuterLattice: makeDoublePolygonStrutGeometry(8, 13.2, 16.4, 0, -1.2, 0),
-    a0InnerOct: makeRegularPolygonGeometry(8, 12.6, 0.45, Math.PI / 8),
-    a0FloorGrid: makeSegmentsGeometry([
-      [-11.6, -6.8, 0], [11.6, -6.8, 0],
-      [-11.6, 6.8, 0], [11.6, 6.8, 0],
-      [-9.5, -6.8, -3.0], [9.5, -6.8, -3.0],
-      [-9.5, -6.8, 3.0], [9.5, -6.8, 3.0],
-      [-13.2, -5.5, 0], [-13.2, 5.5, 0],
-      [13.2, -5.5, 0], [13.2, 5.5, 0],
-    ]),
+    // Shared precision horological architecture rings (real 3D silky 64-seg beveled torus & crystal segments!)
+    obsidianStator: typeof THREE.TorusGeometry === 'function' ? new THREE.TorusGeometry(14.2, 0.48, 12, 64) : new THREE.BoxGeometry(1, 1, 1),
+    brassEscapement: typeof THREE.TorusGeometry === 'function' ? new THREE.TorusGeometry(13.05, 0.16, 10, 64) : new THREE.BoxGeometry(1, 1, 1),
+    brassInnerHairline: typeof THREE.TorusGeometry === 'function' ? new THREE.TorusGeometry(12.25, 0.055, 8, 64) : new THREE.BoxGeometry(1, 1, 1),
+    crystalArc: typeof THREE.TorusGeometry === 'function' ? new THREE.TorusGeometry(13.58, 0.23, 10, 24, Math.PI * 0.24) : new THREE.BoxGeometry(1, 1, 1),
+    gearToothLug: typeof THREE.CylinderGeometry === 'function' ? new THREE.CylinderGeometry(0.16, 0.22, 0.82, 8) : new THREE.BoxGeometry(0.32, 0.86, 0.42),
+    claspCollar: typeof THREE.CylinderGeometry === 'function' ? new THREE.CylinderGeometry(0.32, 0.36, 0.56, 8) : new THREE.BoxGeometry(0.46, 0.62, 0.72),
+    flutedColumn: typeof THREE.CylinderGeometry === 'function' ? new THREE.CylinderGeometry(0.34, 0.44, 5.4, 12) : new THREE.BoxGeometry(0.6, 5.4, 0.6),
+    columnCap: typeof THREE.CylinderGeometry === 'function' ? new THREE.CylinderGeometry(0.56, 0.46, 0.34, 12) : new THREE.BoxGeometry(0.9, 0.34, 0.9),
+    lightShaftPlane: new THREE.PlaneGeometry(3.4, 10.5),
 
-    // Area 1: FOURIER CATHEDRAL — Parametric 3D Fourier ribbon arch + rotating rose-window ring
-    a1FourierArch: makeFourierCurveGeometry({
-      samples: 84,
-      r1: 14.8,
-      r2: 2.35,
-      r3: 1.05,
-      freq2: 3,
-      freq3: 5,
-      zAmp: 1.85,
-      zFreq: 4,
-      openBottom: true,
-    }),
+    // Area 0: PHOSPHOR LATTICE — Silky 64-segment circular champagne-brass & sapphire harmonic filaments (zero angular 10-gon chords!)
+    a0OuterLattice: makeRegularPolygonGeometry(64, 14.95, -0.45, 0),
+    a0InnerOct: makeRegularPolygonGeometry(64, 12.02, 0.32, 0),
+
+    // Area 1: FOURIER CATHEDRAL — Sculpted 3D tubular brass Fourier arch + rotating rose-window
+    a1FourierTube: (() => {
+      if (typeof THREE.TubeGeometry !== 'function' || typeof THREE.CatmullRomCurve3 !== 'function') {
+        return new THREE.BoxGeometry(1, 1, 1);
+      }
+      const pts = [];
+      for (let i = 0; i <= 48; i++) {
+        const theta = lerp(-Math.PI * 0.78, Math.PI * 0.78, i / 48) + Math.PI * 0.5;
+        const x = 13.6 * Math.cos(theta) + 1.55 * Math.cos(3 * theta) + 0.55 * Math.cos(5 * theta);
+        const y = 13.6 * Math.sin(theta) - 1.55 * Math.sin(3 * theta) + 0.55 * Math.sin(5 * theta);
+        const z = 1.15 * Math.sin(4 * theta);
+        pts.push(new THREE.Vector3(x, y, z));
+      }
+      return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 48, 0.17, 6, false);
+    })(),
     a1RoseWindow: makeFourierCurveGeometry({
-      samples: 96,
-      r1: 14.2,
-      r2: 1.9,
-      r3: 1.25,
+      samples: 72,
+      r1: 12.5,
+      r2: 1.45,
+      r3: 0.75,
       freq2: 5,
       freq3: 7,
-      zAmp: 0.6,
+      zAmp: 0.45,
       zFreq: 6,
       openBottom: false,
     }),
 
-    // Area 2: SUBSPACE CONDUIT — Hexagonal accelerator ring + counter-rotating 6-blade iris gate
-    a2HexTunnel: makeDoublePolygonStrutGeometry(6, 13.0, 15.8, 0.9, -1.5, Math.PI / 18),
+    // Area 2: SUBSPACE CONDUIT — Sculpted hexagonal aperture iris blades + crystal rails
+    a2HexTunnel: makeDoublePolygonStrutGeometry(6, 12.8, 15.0, 0.7, -1.1, Math.PI / 18),
+    a2IrisBlade: new THREE.BoxGeometry(3.8, 0.42, 0.24),
     a2IrisRing: (() => {
       const segs = [];
       for (let i = 0; i < 6; i++) {
@@ -773,19 +888,19 @@ export function createHarmonicWorld({ THREE, scene, renderer = null, loadTexture
         const a1 = a0 + 0.42;
         const a2 = a0 + 0.85;
         segs.push(
-          [Math.cos(a0) * 15.4, Math.sin(a0) * 15.4, 0],
-          [Math.cos(a1) * 11.9, Math.sin(a1) * 11.9, 0.65],
-          [Math.cos(a1) * 11.9, Math.sin(a1) * 11.9, 0.65],
-          [Math.cos(a2) * 15.4, Math.sin(a2) * 15.4, 0]
+          [Math.cos(a0) * 14.4, Math.sin(a0) * 14.4, 0],
+          [Math.cos(a1) * 11.7, Math.sin(a1) * 11.7, 0.55],
+          [Math.cos(a1) * 11.7, Math.sin(a1) * 11.7, 0.55],
+          [Math.cos(a2) * 14.4, Math.sin(a2) * 14.4, 0]
         );
       }
       return makeSegmentsGeometry(segs);
     })(),
 
-    // Area 3: SINGULARITY CORE — Colossal concentric 3-axis gyroscope cathedral rings
-    a3GyroOuter: makeDoublePolygonStrutGeometry(16, 16.5, 18.2, -0.4, 0.4, Math.PI / 16),
-    a3GyroMid: makeRegularPolygonGeometry(24, 15.0, 0, 0),
-    a3GyroInner: makeDoublePolygonStrutGeometry(12, 13.4, 14.4, -0.8, 0.8, 0),
+    // Area 3: SINGULARITY CORE — Sculpted triple-gimbal horological brass/obsidian rings
+    a3GyroOuter: typeof THREE.TorusGeometry === 'function' ? new THREE.TorusGeometry(15.2, 0.22, 8, 40) : new THREE.BoxGeometry(1, 1, 1),
+    a3GyroMid: typeof THREE.TorusGeometry === 'function' ? new THREE.TorusGeometry(13.9, 0.16, 8, 36) : new THREE.BoxGeometry(1, 1, 1),
+    a3GyroInner: makeDoublePolygonStrutGeometry(12, 12.4, 13.3, -0.5, 0.5, 0),
   };
 
   const gatesGroup = new THREE.Group();
@@ -793,48 +908,129 @@ export function createHarmonicWorld({ THREE, scene, renderer = null, loadTexture
   corridorGroup.add(gatesGroup);
 
   const gatePrimaryMat = new THREE.LineBasicMaterial({
-    color: AREA_THEMES[0].primaryHex,
+    color: ATMOSPHERE_PRESETS.gilded.primaryHex,
     transparent: true,
-    opacity: 0.82,
-    blending: ADDITIVE,
+    opacity: 0.14,
+    fog: true,
     depthWrite: false,
   });
   const gateSecondaryMat = new THREE.LineBasicMaterial({
-    color: AREA_THEMES[0].secondaryHex,
+    color: ATMOSPHERE_PRESETS.gilded.secondaryHex,
     transparent: true,
-    opacity: 0.64,
-    blending: ADDITIVE,
+    opacity: 0.12,
+    fog: true,
     depthWrite: false,
   });
   const gateAccentMat = new THREE.LineBasicMaterial({
-    color: AREA_THEMES[0].accentHex,
+    color: ATMOSPHERE_PRESETS.gilded.accentHex,
     transparent: true,
-    opacity: 0.72,
-    blending: ADDITIVE,
+    opacity: 0.18,
+    fog: true,
     depthWrite: false,
   });
-  const gateNodePillarMat = applyThinFilmIridescence(
-    new THREE.MeshStandardMaterial({
+
+  const PhysicalOrStd = typeof THREE.MeshPhysicalMaterial === 'function'
+    ? THREE.MeshPhysicalMaterial
+    : THREE.MeshStandardMaterial;
+
+  // Precision-machined dark obsidian clearcoat stator material (true obsidian-black lacquer, zero blue plastic!)
+  const gateObsidianMat = applyThinFilmIridescence(
+    new PhysicalOrStd({
       ...brushedPBR,
-      color: 0x050d1e,
-      emissive: AREA_THEMES[0].primaryHex,
-      emissiveIntensity: 0.28,
-      roughness: 0.16,
-      metalness: 0.96,
-      envMapIntensity: 1.55,
+      color: 0x0a0d14,
+      emissive: 0x040710,
+      emissiveIntensity: 0.08,
+      roughness: 0.14,
+      metalness: 0.92,
+      ...(typeof THREE.MeshPhysicalMaterial === 'function' ? { clearcoat: 1.0, clearcoatRoughness: 0.06 } : {}),
+      envMapIntensity: 1.85,
     }),
     sharedShaderUniforms,
     {
-      strength: 0.85,
-      fresnelPower: 2.5,
-      filmThickness: 2.1,
-      phaseOffset: 0.15,
-      scanFreq: 8.0,
-      cacheKey: 'hl-gate-pillar',
+      strength: 0.48,
+      fresnelPower: 3.1,
+      filmThickness: 1.9,
+      phaseOffset: 0.12,
+      warmBias: 0.62,
+      cacheKey: 'hl-gate-obsidian-v2',
     }
   );
 
-  const pillarBoxGeom = new THREE.BoxGeometry(0.55, 2.4, 0.55);
+  // Luxury Swiss brushed champagne-brass horological gear/ring material
+  const gateBrassMat = applyThinFilmIridescence(
+    new PhysicalOrStd({
+      ...brassPBR,
+      color: 0xdab268,
+      emissive: 0x5c3e10,
+      emissiveIntensity: 0.32,
+      roughness: 0.24,
+      metalness: 0.94,
+      ...(typeof THREE.MeshPhysicalMaterial === 'function' ? { clearcoat: 0.55, clearcoatRoughness: 0.14 } : {}),
+      envMapIntensity: 2.15,
+    }),
+    sharedShaderUniforms,
+    {
+      strength: 0.72,
+      fresnelPower: 2.5,
+      filmThickness: 1.9,
+      phaseOffset: 0.48,
+      warmBias: 0.82,
+      cacheKey: 'hl-gate-brass',
+    }
+  );
+
+  // Refractive sapphire-crystal glass arc segments with subtle caustic rim glints
+  const gateCrystalArcMat = createIridescentWingMaterial({
+    THREE,
+    sharedUniforms: sharedShaderUniforms,
+    primaryHex: 0x5ee4ff,
+    secondaryHex: 0xf4cc7a,
+    opacity: 0.52,
+  });
+
+  // Warm golden volumetric radial light shafts streaming inward from arch apertures
+  const gateShaftMat = typeof THREE.ShaderMaterial === 'function'
+    ? new THREE.ShaderMaterial({
+        uniforms: {
+          uTime: sharedShaderUniforms.uIridescenceTime,
+          uBeatPulse: sharedShaderUniforms.uBeatPulse,
+          uColor: { value: new THREE.Color(0xf4c872) },
+          uAccent: { value: new THREE.Color(0x66e6ff) },
+          uOpacity: { value: 0.085 },
+        },
+        transparent: true,
+        depthWrite: false,
+        blending: ADDITIVE,
+        side: DOUBLE_SIDE,
+        vertexShader: /* glsl */ `
+          varying vec2 vUv;
+          void main() {
+            vUv = uv;
+            gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+          }
+        `,
+        fragmentShader: /* glsl */ `
+          precision highp float;
+          uniform float uTime;
+          uniform float uBeatPulse;
+          uniform vec3 uColor;
+          uniform vec3 uAccent;
+          uniform float uOpacity;
+          varying vec2 vUv;
+          void main() {
+            float edgeX = sin(clamp(vUv.x, 0.0, 1.0) * 3.14159265);
+            float radial = pow(edgeX, 2.2) * smoothstep(0.0, 0.35, vUv.y) * pow(1.0 - vUv.y, 1.45);
+            float shimmer = 0.82 + 0.18 * sin(vUv.x * 16.0 + uTime * 2.2 + vUv.y * 5.0);
+            vec3 col = mix(uColor, uAccent, vUv.y * 0.35);
+            float a = clamp(radial * shimmer * uOpacity * (0.85 + 0.42 * uBeatPulse), 0.0, 0.42);
+            gl_FragColor = vec4(col, a);
+          }
+        `,
+      })
+    : new THREE.MeshBasicMaterial({ color: 0xf4c872, transparent: true, opacity: 0.14, depthWrite: false, blending: ADDITIVE, side: DOUBLE_SIDE });
+
+  // Compatibility alias for palette tinting
+  const gateNodePillarMat = gateObsidianMat;
   const LineSegCls = THREE.LineSegments || THREE.Line;
 
   const corridorGates = [];
@@ -843,40 +1039,107 @@ export function createHarmonicWorld({ THREE, scene, renderer = null, loadTexture
     const pulseNode = new THREE.Group();
     root.add(pulseNode);
 
-    // Area 0 sub-assembly
+    // --- Shared Precision Horological Frame (Machined Obsidian + Brushed Brass + Refractive Crystal) ---
+    const statorRing = new THREE.Mesh(sharedGateGeoms.obsidianStator, gateObsidianMat);
+    pulseNode.add(statorRing);
+
+    const escapementRotor = new THREE.Group();
+    escapementRotor.add(new THREE.Mesh(sharedGateGeoms.brassEscapement, gateBrassMat));
+    escapementRotor.add(new THREE.Mesh(sharedGateGeoms.brassInnerHairline, gateBrassMat));
+    // 12 precision beveled horological gear teeth / balance lugs around escapement ring
+    for (let tIdx = 0; tIdx < 12; tIdx++) {
+      const ang = (tIdx / 12) * Math.PI * 2;
+      const lug = new THREE.Mesh(sharedGateGeoms.gearToothLug, tIdx % 3 === 0 ? gateBrassMat : gateObsidianMat);
+      const rad = tIdx % 3 === 0 ? 13.45 : 13.08;
+      lug.position.set(Math.cos(ang) * rad, Math.sin(ang) * rad, tIdx % 3 === 0 ? 0.18 : 0.0);
+      lug.rotation.z = ang + Math.PI * 0.5;
+      if (tIdx % 3 === 0) lug.scale.set(1.25, 1.35, 1.35);
+      escapementRotor.add(lug);
+    }
+    pulseNode.add(escapementRotor);
+
+    // 4 Refractive Crystal Glass Arc Segments with Gold Clasps
+    const crystalGroup = new THREE.Group();
+    for (let q = 0; q < 4; q++) {
+      const arcAngle = q * (Math.PI * 0.5) + Math.PI * 0.13;
+      const arcMesh = new THREE.Mesh(sharedGateGeoms.crystalArc, gateCrystalArcMat);
+      arcMesh.rotation.z = arcAngle;
+      crystalGroup.add(arcMesh);
+
+      const clasp = new THREE.Mesh(sharedGateGeoms.claspCollar, gateBrassMat);
+      const ca = arcAngle + Math.PI * 0.12;
+      clasp.position.set(Math.cos(ca) * 13.6, Math.sin(ca) * 13.6, 0.05);
+      clasp.rotation.z = ca + Math.PI * 0.5;
+      crystalGroup.add(clasp);
+    }
+    pulseNode.add(crystalGroup);
+
+    // Warm Golden Volumetric Radial Light Shafts on every alternate gate (clean airy depth, skipWireframe!)
+    let shaftGroup = null;
+    if (i % 2 === 0) {
+      shaftGroup = new THREE.Group();
+      shaftGroup.userData.skipWireframe = true;
+      for (let sIdx = 0; sIdx < 4; sIdx++) {
+        const sa = sIdx * (Math.PI * 0.5) + Math.PI * 0.25;
+        const shaft = new THREE.Mesh(sharedGateGeoms.lightShaftPlane, gateShaftMat);
+        shaft.userData.skipWireframe = true;
+        shaft.position.set(Math.cos(sa) * 10.6, Math.sin(sa) * 10.6, -0.4);
+        shaft.rotation.z = sa + Math.PI * 0.5;
+        shaft.rotation.x = 0.24;
+        shaftGroup.add(shaft);
+      }
+      pulseNode.add(shaftGroup);
+    }
+
+    // Area 0 sub-assembly: Sculpted Fluted Obsidian-and-Brass Side Resonator Columns + Silky 64-seg Harmonic Filaments
     const area0 = new THREE.Group();
-    area0.add(new LineSegCls(sharedGateGeoms.a0OuterLattice, gatePrimaryMat));
+    area0.add(new THREE.Line(sharedGateGeoms.a0OuterLattice, gatePrimaryMat));
     area0.add(new THREE.Line(sharedGateGeoms.a0InnerOct, gateAccentMat));
-    area0.add(new LineSegCls(sharedGateGeoms.a0FloorGrid, gateSecondaryMat));
-    const leftPillar = new THREE.Mesh(pillarBoxGeom, gateNodePillarMat);
-    leftPillar.position.set(-13.4, 0, 0);
-    const rightPillar = new THREE.Mesh(pillarBoxGeom, gateNodePillarMat);
-    rightPillar.position.set(13.4, 0, 0);
-    area0.add(leftPillar, rightPillar);
+    for (const side of [-1, 1]) {
+      const colHolder = new THREE.Group();
+      colHolder.position.set(side * 13.35, 0, 0);
+      const flute = new THREE.Mesh(sharedGateGeoms.flutedColumn, gateObsidianMat);
+      const topCap = new THREE.Mesh(sharedGateGeoms.columnCap, gateBrassMat);
+      topCap.position.y = 2.75;
+      const botCap = new THREE.Mesh(sharedGateGeoms.columnCap, gateBrassMat);
+      botCap.position.y = -2.75;
+      const midCollar = new THREE.Mesh(sharedGateGeoms.columnCap, gateBrassMat);
+      midCollar.scale.set(1.08, 0.55, 1.08);
+      colHolder.add(flute, topCap, botCap, midCollar);
+      area0.add(colHolder);
+    }
     pulseNode.add(area0);
 
-    // Area 1 sub-assembly (Fourier Cathedral)
+    // Area 1 sub-assembly (Fourier Cathedral): 3D Tubular Brass Epicycle Arch + Rose Window
     const area1 = new THREE.Group();
-    const archLine = new THREE.Line(sharedGateGeoms.a1FourierArch, gatePrimaryMat);
-    const roseRotor = new THREE.Line(sharedGateGeoms.a1RoseWindow, gateSecondaryMat);
-    area1.add(archLine, roseRotor);
+    const archTube = new THREE.Mesh(sharedGateGeoms.a1FourierTube, gateBrassMat);
+    const roseRotor = new THREE.Line(sharedGateGeoms.a1RoseWindow, gateAccentMat);
+    area1.add(archTube, roseRotor);
     area1.visible = false;
     pulseNode.add(area1);
 
-    // Area 2 sub-assembly (Subspace Conduit)
+    // Area 2 sub-assembly (Subspace Conduit): Articulated Titanium/Brass Iris Aperture Blades
     const area2 = new THREE.Group();
     const hexFrame = new LineSegCls(sharedGateGeoms.a2HexTunnel, gatePrimaryMat);
-    const irisA = new LineSegCls(sharedGateGeoms.a2IrisRing, gateSecondaryMat);
+    const irisA = new THREE.Group();
+    irisA.add(new LineSegCls(sharedGateGeoms.a2IrisRing, gateSecondaryMat));
+    for (let b = 0; b < 6; b++) {
+      const ba = (b / 6) * Math.PI * 2;
+      const blade = new THREE.Mesh(sharedGateGeoms.a2IrisBlade, b % 2 === 0 ? gateBrassMat : gateObsidianMat);
+      blade.position.set(Math.cos(ba) * 12.1, Math.sin(ba) * 12.1, 0.35);
+      blade.rotation.z = ba + Math.PI * 0.32;
+      irisA.add(blade);
+    }
     const irisB = new LineSegCls(sharedGateGeoms.a2IrisRing, gateAccentMat);
     irisB.rotation.z = Math.PI / 6;
     area2.add(hexFrame, irisA, irisB);
     area2.visible = false;
     pulseNode.add(area2);
 
-    // Area 3 sub-assembly (Singularity Core Gyroscopes)
+    // Area 3 sub-assembly (Singularity Core): Monumental Brushed-Brass & Obsidian Gimbal Rings
     const area3 = new THREE.Group();
-    const gyroOuter = new LineSegCls(sharedGateGeoms.a3GyroOuter, gatePrimaryMat);
-    const gyroMid = new THREE.Line(sharedGateGeoms.a3GyroMid, gateSecondaryMat);
+    const gyroOuter = new THREE.Mesh(sharedGateGeoms.a3GyroOuter, gateBrassMat);
+    const gyroMid = new THREE.Mesh(sharedGateGeoms.a3GyroMid, gateObsidianMat);
     const gyroInner = new LineSegCls(sharedGateGeoms.a3GyroInner, gateAccentMat);
     area3.add(gyroOuter, gyroMid, gyroInner);
     area3.visible = false;
@@ -887,6 +1150,9 @@ export function createHarmonicWorld({ THREE, scene, renderer = null, loadTexture
       index: i,
       root,
       pulseNode,
+      escapementRotor,
+      crystalGroup,
+      shaftGroup,
       assemblies: [area0, area1, area2, area3],
       roseRotor,
       irisA,
@@ -898,14 +1164,14 @@ export function createHarmonicWorld({ THREE, scene, renderer = null, loadTexture
     });
   }
 
-  // --- C. Synesthetic Corridor Particle Star-Streams ---
+  // --- C. Floating Luminous Optical Bokeh Motes (soft circular depth motes, zero square pixels!) ---
   const rng = makeRng(909124);
   const starMoteOffsets = [];
   const starPositions = new Float32Array(STAR_MOTE_COUNT * 3);
   for (let i = 0; i < STAR_MOTE_COUNT; i++) {
     const angle = rng() * Math.PI * 2;
-    const rad = 9.8 + rng() * 16.5;
-    const localDist = i * (260.0 / STAR_MOTE_COUNT);
+    const rad = 9.4 + rng() * 13.5;
+    const localDist = i * (240.0 / STAR_MOTE_COUNT);
     const ox = Math.cos(angle) * rad;
     const oy = Math.sin(angle) * rad * 0.72;
     starMoteOffsets.push({
@@ -913,7 +1179,7 @@ export function createHarmonicWorld({ THREE, scene, renderer = null, loadTexture
       ox,
       oy,
       driftPhase: rng() * Math.PI * 2,
-      speedMul: 0.65 + rng() * 0.85,
+      speedMul: 0.45 + rng() * 0.65,
     });
     corridorToWorld(localDist, ox, oy, scratchPt);
     starPositions[i * 3] = scratchPt.x;
@@ -928,41 +1194,100 @@ export function createHarmonicWorld({ THREE, scene, renderer = null, loadTexture
   const starMat =
     typeof THREE.PointsMaterial === 'function'
       ? new THREE.PointsMaterial({
-          color: AREA_THEMES[0].accentHex,
-          size: 0.42,
+          color: 0xffdf9a,
+          map: pbrAssets.bokehTex || null,
+          size: pbrAssets.bokehTex ? 0.54 : 0.28,
           transparent: true,
-          opacity: 0.78,
+          opacity: 0.56,
+          alphaTest: 0.01,
           blending: ADDITIVE,
           depthWrite: false,
+          sizeAttenuation: true,
         })
-      : new THREE.MeshBasicMaterial({ color: AREA_THEMES[0].accentHex });
+      : new THREE.MeshBasicMaterial({ color: 0xffdf9a });
   const starPoints =
     typeof THREE.Points === 'function'
       ? new THREE.Points(starGeom, starMat)
       : new THREE.Group();
+  starPoints.userData.skipWireframe = true;
   corridorGroup.add(starPoints);
 
-  // --- Area State & Smooth Morphing ---
+  // --- Area State, Atmosphere Presets & Smooth Morphing ---
   let currentAreaIndex = 0;
+  let currentAtmosphereKey = 'gilded';
   let areaWeights = [1, 0, 0, 0];
-  let blendedPrimaryHex = AREA_THEMES[0].primaryHex;
-  let blendedSecondaryHex = AREA_THEMES[0].secondaryHex;
-  let blendedAccentHex = AREA_THEMES[0].accentHex;
-  let blendedFogHex = AREA_THEMES[0].fogHex;
+  let blendedPrimaryHex = ATMOSPHERE_PRESETS.gilded.primaryHex;
+  let blendedSecondaryHex = ATMOSPHERE_PRESETS.gilded.secondaryHex;
+  let blendedAccentHex = ATMOSPHERE_PRESETS.gilded.accentHex;
+  let blendedFogHex = ATMOSPHERE_PRESETS.gilded.fogHex;
+  let blendedWarmth = ATMOSPHERE_PRESETS.gilded.warmth;
 
-  function applyPaletteHexes(primaryHex, secondaryHex, accentHex, fogHex, ambientHex, rimHex) {
+  function resolveTargetTheme() {
+    const areaT = AREA_THEMES[currentAreaIndex] || AREA_THEMES[0];
+    const preset = ATMOSPHERE_PRESETS[currentAtmosphereKey] || ATMOSPHERE_PRESETS.gilded;
+    if (preset.overrideArea) return preset;
+    // In Gilded Vitrine mode: Area 0 opens in warm luxury champagne-obsidian vitrine,
+    // and Areas 1-3 keep their dramatic chromatic evolution enriched with champagne-gold warmth!
+    if (currentAreaIndex === 0) return preset;
+    return {
+      ...areaT,
+      keyHex: preset.keyHex,
+      warmth: Math.max(areaT.warmth, 0.72),
+    };
+  }
+
+  function applyPaletteHexes(primaryHex, secondaryHex, accentHex, fogHex, ambientHex, rimHex, keyHex = 0xffe4b8) {
     setColorSafe(gatePrimaryMat.color, primaryHex);
     setColorSafe(gateSecondaryMat.color, secondaryHex);
     setColorSafe(gateAccentMat.color, accentHex);
-    setColorSafe(gateNodePillarMat.emissive, primaryHex);
+    setColorSafe(gateObsidianMat.emissive, 0x040710);
     setColorSafe(starMat.color, accentHex);
+    if (gateShaftMat?.uniforms?.uColor) {
+      setColorSafe(gateShaftMat.uniforms.uColor.value, primaryHex);
+      setColorSafe(gateShaftMat.uniforms.uAccent.value, accentHex);
+    }
+    if (gateCrystalArcMat?.uniforms?.uPrimary) {
+      setColorSafe(gateCrystalArcMat.uniforms.uPrimary.value, accentHex);
+      setColorSafe(gateCrystalArcMat.uniforms.uSecondary.value, primaryHex);
+    }
 
     for (const m of railPrimaryMats) setColorSafe(m.color, primaryHex);
-    for (const m of railSecondaryMats) setColorSafe(m.color, secondaryHex);
+    for (const m of railSecondaryMats) setColorSafe(m.color, accentHex);
 
     if (ambientLight) setColorSafe(ambientLight.color, ambientHex);
     if (hemiLight) setColorSafe(hemiLight.color, rimHex);
+    if (keyDirLight) setColorSafe(keyDirLight.color, keyHex);
+    if (rimDirLight) setColorSafe(rimDirLight.color, rimHex);
     if (scene?.fog?.color) setColorSafe(scene.fog.color, fogHex);
+    if (scene?.background && typeof scene.background.setHex === 'function') {
+      scene.background.setHex(fogHex);
+    }
+  }
+
+  function setAtmospherePreset(key) {
+    const nextKey = ATMOSPHERE_PRESETS[key] ? key : 'gilded';
+    currentAtmosphereKey = nextKey;
+    const target = resolveTargetTheme();
+    blendedPrimaryHex = target.primaryHex;
+    blendedSecondaryHex = target.secondaryHex;
+    blendedAccentHex = target.accentHex;
+    blendedFogHex = target.fogHex;
+    blendedWarmth = target.warmth ?? 0.72;
+    applyPaletteHexes(
+      blendedPrimaryHex,
+      blendedSecondaryHex,
+      blendedAccentHex,
+      blendedFogHex,
+      target.ambientHex,
+      target.rimHex,
+      target.keyHex || 0xffe4b8
+    );
+    pmremEnv?.markDirty?.();
+    return ATMOSPHERE_PRESETS[currentAtmosphereKey];
+  }
+
+  function getAtmospherePreset() {
+    return ATMOSPHERE_PRESETS[currentAtmosphereKey] || ATMOSPHERE_PRESETS.gilded;
   }
 
   function updateGateAreaMorph() {
@@ -1019,30 +1344,38 @@ export function createHarmonicWorld({ THREE, scene, renderer = null, loadTexture
       gate.stationIndex = st;
 
       const parity = st & 1 ? 1 : -1;
-      const waveBeat = beatPulse * (0.055 + 0.03 * Math.sin(st * 0.75 - elapsed * 4.0));
+      const waveBeat = beatPulse * (0.042 + 0.022 * Math.sin(st * 0.75 - elapsed * 4.0));
       gate.pulseNode.scale.setScalar(finiteOr(1.0 + waveBeat, 1));
+
+      // Counter-rotating precision Swiss escapement ring & refractive crystal arcs!
+      if (gate.escapementRotor) {
+        gate.escapementRotor.rotation.z = elapsed * 0.24 * parity + st * 0.26;
+      }
+      if (gate.crystalGroup) {
+        gate.crystalGroup.rotation.z = -elapsed * 0.14 * parity + st * 0.18;
+      }
 
       if (gate.assemblies[1].visible) {
         gate.roseRotor.rotation.z = elapsed * 0.55 * parity + st * 0.28;
       }
       if (gate.assemblies[2].visible) {
-        gate.irisA.rotation.z = elapsed * 1.15 * parity + st * 0.2;
-        gate.irisB.rotation.z = -elapsed * 1.15 * parity + Math.PI / 6;
-        const irisBreathe = 0.93 + 0.09 * beatPulse;
+        gate.irisA.rotation.z = elapsed * 0.85 * parity + st * 0.2;
+        gate.irisB.rotation.z = -elapsed * 0.85 * parity + Math.PI / 6;
+        const irisBreathe = 0.94 + 0.07 * beatPulse;
         gate.irisA.scale.setScalar(irisBreathe);
       }
       if (gate.assemblies[3].visible) {
-        gate.gyroOuter.rotation.z = elapsed * 0.48 * parity;
-        gate.gyroMid.rotation.x = Math.sin(elapsed * 0.7 + st * 0.4) * 0.32;
-        gate.gyroMid.rotation.y = Math.cos(elapsed * 0.6 + st * 0.3) * 0.32;
-        gate.gyroInner.rotation.z = -elapsed * 0.95 * parity;
+        gate.gyroOuter.rotation.z = elapsed * 0.42 * parity;
+        gate.gyroMid.rotation.x = Math.sin(elapsed * 0.65 + st * 0.4) * 0.28;
+        gate.gyroMid.rotation.y = Math.cos(elapsed * 0.55 + st * 0.3) * 0.28;
+        gate.gyroInner.rotation.z = -elapsed * 0.85 * parity;
       }
     }
   }
   layoutGatesAtDist(0, 0, 0);
 
   // --------------------------------------------------------------------------
-  // 3. 3-STAGE EVOLVING PLAYER VECTOR CRAFT + ION WAKES + BARREL ROLL SHIELD
+  // 3. MUSEUM-GRADE 3-STAGE EVOLVING INTERCEPTOR CRAFT + BOKEH THRUSTER PLUMES
   // --------------------------------------------------------------------------
   const playerGroup = new THREE.Group();
   playerGroup.name = 'PlayerVectorCraft';
@@ -1053,242 +1386,530 @@ export function createHarmonicWorld({ THREE, scene, renderer = null, loadTexture
   playerGroup.add(craftTiltNode);
   craftTiltNode.add(craftRollNode);
 
+  // Luxury brushed titanium / obsidian clearcoat lacquer
   const hullMat = applyThinFilmIridescence(
-    new THREE.MeshStandardMaterial({
+    new PhysicalOrStd({
       ...brushedPBR,
-      color: 0x061024,
-      emissive: 0x04223d,
-      emissiveIntensity: 0.22,
+      color: 0x0e1628,
+      emissive: 0x071a30,
+      emissiveIntensity: 0.20,
       roughness: 0.14,
-      metalness: 0.96,
-      envMapIntensity: 1.65,
+      metalness: 0.94,
+      ...(typeof THREE.MeshPhysicalMaterial === 'function' ? { clearcoat: 1.0, clearcoatRoughness: 0.06 } : {}),
+      envMapIntensity: 2.1,
     }),
     sharedShaderUniforms,
     {
-      strength: 1.38,
-      fresnelPower: 2.3,
-      filmThickness: 2.6,
+      strength: 1.05,
+      fresnelPower: 2.5,
+      filmThickness: 2.4,
       phaseOffset: 0.08,
-      scanFreq: 14.0,
-      cacheKey: 'hl-player-hull',
+      warmBias: 0.36,
+      scanFreq: 12.0,
+      cacheKey: 'hl-player-hull-v3',
     }
   );
-  const canopyMat = applyThinFilmIridescence(
-    new THREE.MeshStandardMaterial({
-      ...(brushedPBR.normalMap ? { normalMap: brushedPBR.normalMap, normalScale: new THREE.Vector2(0.18, 0.18) } : {}),
-      color: 0xc2fbff,
-      emissive: 0x00d8ff,
-      emissiveIntensity: 1.25,
-      roughness: 0.06,
-      metalness: 0.42,
+  // Brushed champagne-brass gold-inlaid seams, intake collars & horological rings
+  const craftGoldMat = applyThinFilmIridescence(
+    new PhysicalOrStd({
+      ...brassPBR,
+      color: 0xe6bf72,
+      emissive: 0x6b4612,
+      emissiveIntensity: 0.42,
+      roughness: 0.20,
+      metalness: 0.96,
+      ...(typeof THREE.MeshPhysicalMaterial === 'function' ? { clearcoat: 0.72, clearcoatRoughness: 0.10 } : {}),
       envMapIntensity: 2.45,
     }),
     sharedShaderUniforms,
     {
-      strength: 1.55,
-      fresnelPower: 1.95,
-      filmThickness: 3.1,
-      phaseOffset: 0.42,
-      scanFreq: 18.0,
-      cacheKey: 'hl-player-canopy',
+      strength: 0.85,
+      fresnelPower: 2.3,
+      filmThickness: 2.1,
+      phaseOffset: 0.65,
+      warmBias: 0.85,
+      scanFreq: 14.0,
+      cacheKey: 'hl-player-gold-v3',
     }
   );
+  // Smoked sapphire optical glass canopy (deep jewel refraction, zero flat matte baby-blue!)
+  const canopyMat = applyThinFilmIridescence(
+    new PhysicalOrStd({
+      color: 0x0b2a46,
+      emissive: 0x0c3c66,
+      emissiveIntensity: 0.45,
+      roughness: 0.04,
+      metalness: 0.14,
+      ...(typeof THREE.MeshPhysicalMaterial === 'function' ? { clearcoat: 1.0, clearcoatRoughness: 0.03, transmission: 0.68, ior: 1.9, thickness: 0.85 } : {}),
+      envMapIntensity: 2.8,
+    }),
+    sharedShaderUniforms,
+    {
+      strength: 1.25,
+      fresnelPower: 2.1,
+      filmThickness: 2.8,
+      phaseOffset: 0.42,
+      warmBias: 0.28,
+      scanFreq: 16.0,
+      cacheKey: 'hl-player-canopy-v4',
+    }
+  );
+  // Museum-grade refractive faceted sapphire & citrine crystal glass (for 36K-tri Orrery + interceptor jewel accents!)
+  const sapphireJewelMat = new PhysicalOrStd({
+    color: 0x104c8a,
+    emissive: 0x0b3c72,
+    emissiveIntensity: 0.48,
+    roughness: 0.025,
+    metalness: 0.05,
+    flatShading: true,
+    transparent: false,
+    ...(typeof THREE.MeshPhysicalMaterial === 'function' ? {
+      transmission: 0.94,
+      ior: 2.38,
+      dispersion: 1.0,
+      thickness: 1.85,
+      attenuationColor: new THREE.Color(0x1da2f2),
+      attenuationDistance: 2.4,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.02,
+      specularIntensity: 1.0,
+    } : {}),
+    envMapIntensity: 4.2,
+  });
+  const citrineJewelMat = new PhysicalOrStd({
+    color: 0x6e420e,
+    emissive: 0x442406,
+    emissiveIntensity: 0.26,
+    roughness: 0.035,
+    metalness: 0.05,
+    flatShading: true,
+    ...(typeof THREE.MeshPhysicalMaterial === 'function' ? {
+      transmission: 0.88,
+      ior: 2.15,
+      dispersion: 0.72,
+      thickness: 1.5,
+      attenuationColor: new THREE.Color(0xe8a43c),
+      attenuationDistance: 2.0,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.02,
+    } : {}),
+    envMapIntensity: 2.8,
+  });
+  const jewelFilamentMat = new THREE.MeshStandardMaterial({
+    color: 0xfff0c4,
+    emissive: 0xffcc5e,
+    emissiveIntensity: 3.4,
+    roughness: 0.12,
+    metalness: 0.25,
+  });
   const craftWireCyanMat = new THREE.LineBasicMaterial({
-    color: 0x00f0ff,
+    color: 0x74eaff,
     transparent: true,
-    opacity: 0.95,
+    opacity: 0.68,
     blending: ADDITIVE,
     depthWrite: false,
   });
-  const craftGoldMat = applyThinFilmIridescence(
-    new THREE.MeshStandardMaterial({
-      ...brushedPBR,
-      color: 0x3b2608,
-      emissive: 0xffc857,
-      emissiveIntensity: 1.05,
-      roughness: 0.16,
-      metalness: 0.96,
-      envMapIntensity: 2.45,
-    }),
-    sharedShaderUniforms,
-    {
-      strength: 1.48,
-      fresnelPower: 2.15,
-      filmThickness: 2.85,
-      phaseOffset: 0.65,
-      scanFreq: 16.0,
-      cacheKey: 'hl-player-gold',
-    }
-  );
   const craftSeraphWingMat = createIridescentWingMaterial({
     THREE,
     sharedUniforms: sharedShaderUniforms,
-    primaryHex: 0x7df9ff,
-    secondaryHex: 0xffd166,
-    opacity: 0.54,
+    primaryHex: 0x74ecff,
+    secondaryHex: 0xf4cb78,
+    opacity: 0.62,
   });
   const craftHaloMat = new THREE.LineBasicMaterial({
-    color: 0xffd166,
+    color: 0xf4cb78,
     transparent: true,
-    opacity: 0.92,
+    opacity: 0.76,
     blending: ADDITIVE,
     depthWrite: false,
   });
+  // Soft luminous bokeh thruster plume shader (replaces boxy exhaust diamonds!)
+  const thrusterPlumeMat = typeof THREE.ShaderMaterial === 'function'
+    ? new THREE.ShaderMaterial({
+        uniforms: {
+          uTime: sharedShaderUniforms.uIridescenceTime,
+          uBeatPulse: sharedShaderUniforms.uBeatPulse,
+          uPrimary: { value: new THREE.Color(0x5ae8ff) },
+          uGold: { value: new THREE.Color(0xffd478) },
+        },
+        transparent: true,
+        depthWrite: false,
+        blending: ADDITIVE,
+        side: DOUBLE_SIDE,
+        vertexShader: /* glsl */ `
+          varying vec2 vUv;
+          varying vec3 vNormalV;
+          varying vec3 vViewPos;
+          void main() {
+            vUv = uv;
+            vNormalV = normalize(normalMatrix * normal);
+            vec4 mv = modelViewMatrix * vec4(position, 1.0);
+            vViewPos = -mv.xyz;
+            gl_Position = projectionMatrix * mv;
+          }
+        `,
+        fragmentShader: /* glsl */ `
+          precision highp float;
+          uniform float uTime;
+          uniform float uBeatPulse;
+          uniform vec3 uPrimary;
+          uniform vec3 uGold;
+          varying vec2 vUv;
+          varying vec3 vNormalV;
+          varying vec3 vViewPos;
+          void main() {
+            float axial = clamp(1.0 - vUv.y, 0.0, 1.0);
+            float core = pow(abs(dot(normalize(vNormalV), normalize(vViewPos))), 1.4);
+            float shock = 0.72 + 0.28 * sin(axial * 22.0 - uTime * 28.0);
+            float fade = smoothstep(0.0, 0.18, axial) * pow(1.0 - axial, 1.55);
+            vec3 col = mix(vec3(1.0, 0.96, 0.85), mix(uGold, uPrimary, axial * 0.85), axial);
+            float a = clamp(fade * core * shock * (0.78 + 0.35 * uBeatPulse), 0.0, 0.92);
+            gl_FragColor = vec4(col * 1.45, a);
+          }
+        `,
+      })
+    : new THREE.MeshBasicMaterial({ color: 0x62e8ff, transparent: true, opacity: 0.7, blending: ADDITIVE, depthWrite: false });
 
-  // --- Stage 1: VECTOR DART (Always-on sleek swept-wing delta interceptor) ---
+  const craftThrusterPlumes = [];
+
+  // --- Stage 1: VECTOR DART — Blender 4.5 25.8K-tri Fabergé / Swiss Haute-Horlogerie Star-Interceptor (`harmonic_interceptor_v3.glb`)
+  //     with graceful procedural fallback before GLB resolves + synced twin multi-ring harmonic plasma thruster plumes! ---
   const stage1Group = new THREE.Group();
   stage1Group.name = 'EvolutionStage1_VectorDart';
   craftRollNode.add(stage1Group);
 
+  const stage1FallbackHull = new THREE.Group();
+  stage1FallbackHull.name = 'Stage1ProceduralFallback';
+  stage1Group.add(stage1FallbackHull);
+
+  const heroInterceptorGlbRoot = new THREE.Group();
+  heroInterceptorGlbRoot.name = 'HeroBlenderInterceptor';
+  stage1Group.add(heroInterceptorGlbRoot);
+  const heroPlasmaCoreMats = [];
+  const thrusterShockRings = [];
+
   {
-    // Forward nose cone pointing along local -Z
-    const noseCone = new THREE.Mesh(new THREE.ConeGeometry(0.68, 3.3, 4), hullMat);
+    // Procedural fallback hull (hidden automatically the instant 25.8K-tri `harmonic_interceptor_v3.glb` mounts!)
+    const noseCone = new THREE.Mesh(new THREE.ConeGeometry(0.64, 3.65, 12), hullMat);
     noseCone.rotation.x = -Math.PI * 0.5;
-    noseCone.rotation.y = Math.PI * 0.25;
-    noseCone.position.set(0, 0, -0.55);
-    stage1Group.add(noseCone);
+    noseCone.scale.set(1.12, 1.0, 0.56);
+    noseCone.position.set(0, 0.02, -0.75);
+    stage1FallbackHull.add(noseCone);
 
-    // Cockpit crystal prism
-    const canopy = new THREE.Mesh(new THREE.OctahedronGeometry(0.46, 0), canopyMat);
-    canopy.scale.set(0.75, 0.58, 1.9);
-    canopy.position.set(0, 0.26, -0.35);
-    stage1Group.add(canopy);
+    const aftCowling = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.64, 1.78, 16), hullMat);
+    aftCowling.rotation.x = Math.PI * 0.5;
+    aftCowling.scale.set(1.24, 1.0, 0.52);
+    aftCowling.position.set(0, 0.02, 0.56);
+    stage1FallbackHull.add(aftCowling);
 
-    // Swept delta wings (port & starboard)
-    const wingPlateGeom = new THREE.BoxGeometry(1.75, 0.09, 1.45);
-    const leftWing = new THREE.Mesh(wingPlateGeom, hullMat);
-    leftWing.position.set(-1.05, -0.04, 0.38);
-    leftWing.rotation.set(0, 0.42, -0.11);
-    const rightWing = new THREE.Mesh(wingPlateGeom, hullMat);
-    rightWing.position.set(1.05, -0.04, 0.38);
-    rightWing.rotation.set(0, -0.42, 0.11);
-    stage1Group.add(leftWing, rightWing);
+    const canopy = new THREE.Mesh(new THREE.OctahedronGeometry(0.46, 1), canopyMat);
+    canopy.scale.set(0.76, 0.48, 2.05);
+    canopy.position.set(0, 0.30, -0.38);
+    stage1FallbackHull.add(canopy);
 
-    // Twin engine nacelles + glowing exhaust cores at local +Z
-    const nacelleGeom = new THREE.CylinderGeometry(0.18, 0.24, 1.35, 6);
-    const exhaustGeom = new THREE.OctahedronGeometry(0.22, 0);
+    // Twin multi-ring harmonic plasma exhaust plumes & inner plasma core glows aligned 1:1 with GLB aft exit (X=±0.56, Y=-0.05, Z=+1.52)!
+    const plumeConeGeom = new THREE.ConeGeometry(0.20, 2.25, 24, 1, true);
+    const innerJetGeom = new THREE.ConeGeometry(0.145, 1.28, 24, 1, true);
+    const innerJetMat = new THREE.MeshBasicMaterial({
+      color: 0x72f0ff,
+      transparent: true,
+      opacity: 0.44,
+      blending: ADDITIVE,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    });
+    const shockRingMat = new THREE.MeshBasicMaterial({
+      color: 0x9cf6ff,
+      transparent: true,
+      opacity: 0.46,
+      blending: ADDITIVE,
+      depthWrite: false,
+    });
+    const shockRingGoldMat = new THREE.MeshBasicMaterial({
+      color: 0xffe092,
+      transparent: true,
+      opacity: 0.38,
+      blending: ADDITIVE,
+      depthWrite: false,
+    });
+    const innerPlasmaCoreMat = new THREE.MeshBasicMaterial({
+      color: 0xd8fcff,
+      transparent: true,
+      opacity: 0.92,
+      blending: ADDITIVE,
+      depthWrite: false,
+    });
     for (const side of [-1, 1]) {
-      const nac = new THREE.Mesh(nacelleGeom, hullMat);
-      nac.rotation.x = Math.PI * 0.5;
-      nac.position.set(side * 0.52, -0.06, 0.72);
-      const flare = new THREE.Mesh(exhaustGeom, canopyMat);
-      flare.position.set(side * 0.52, -0.06, 1.42);
-      stage1Group.add(nac, flare);
-    }
+      // Glowing recessed plasma throat disc inside the open 12-blade brass turbine nozzle
+      const throatDisc = new THREE.Mesh(new THREE.CircleGeometry(0.16, 24), innerPlasmaCoreMat);
+      throatDisc.position.set(side * 0.56, -0.05, 1.48);
+      throatDisc.userData.skipWireframe = true;
+      stage1Group.add(throatDisc);
 
-    // Crisp phosphor-cyan vector wireframe skeleton over the delta interceptor
-    const dartWireSegs = [
-      // Spine & nose
-      [0, 0.18, -2.25], [0, 0.42, 0.95],
-      [0, 0.18, -2.25], [-0.55, -0.06, 1.35],
-      [0, 0.18, -2.25], [0.55, -0.06, 1.35],
-      // Swept delta leading & trailing edges
-      [0, 0.08, -1.65], [-2.05, -0.16, 1.15],
-      [-2.05, -0.16, 1.15], [-0.52, -0.06, 1.42],
-      [0, 0.08, -1.65], [2.05, -0.16, 1.15],
-      [2.05, -0.16, 1.15], [0.52, -0.06, 1.42],
-      // Wingtip vertical stabilizers
-      [-2.05, -0.16, 1.15], [-1.85, 0.42, 1.35],
-      [2.05, -0.16, 1.15], [1.85, 0.42, 1.35],
-      [-0.52, -0.06, 1.42], [0.52, -0.06, 1.42],
-    ];
-    stage1Group.add(new LineSegCls(makeSegmentsGeometry(dartWireSegs), craftWireCyanMat));
+      // Cohesive inner sapphire afterburner jet core + subtle recessed Mach shock rings (no detached floating O-rings!)
+      const innerJet = new THREE.Mesh(innerJetGeom, innerJetMat);
+      innerJet.userData.skipWireframe = true;
+      innerJet.rotation.x = Math.PI * 0.5;
+      innerJet.position.set(side * 0.56, -0.05, 2.12);
+      stage1Group.add(innerJet);
+      craftThrusterPlumes.push(innerJet);
+
+      if (typeof THREE.TorusGeometry === 'function') {
+        for (let rIdx = 0; rIdx < 2; rIdx++) {
+          const rRad = 0.145 - rIdx * 0.042;
+          const sRing = new THREE.Mesh(
+            new THREE.TorusGeometry(rRad, 0.0085, 8, 28),
+            rIdx === 1 ? shockRingGoldMat : shockRingMat
+          );
+          sRing.position.set(side * 0.56, -0.05, 1.56 + rIdx * 0.22);
+          sRing.userData.skipWireframe = true;
+          stage1Group.add(sRing);
+          thrusterShockRings.push({ mesh: sRing, baseZ: 1.56 + rIdx * 0.22, idx: rIdx });
+        }
+      }
+
+      const plume = new THREE.Mesh(plumeConeGeom, thrusterPlumeMat);
+      plume.userData.skipWireframe = true;
+      plume.rotation.x = Math.PI * 0.5;
+      plume.position.set(side * 0.56, -0.05, 2.62);
+      stage1Group.add(plume);
+      craftThrusterPlumes.push(plume);
+    }
   }
 
-  // --- Stage 2: HARMONIC VALKYRIE (Unfolded forward canards + 4 orbiting wing-pods) ---
+  // --- Stage 2: HARMONIC VALKYRIE (4 Orbiting 48-Facet Brilliant-Cut Sapphire & Citrine Gem Pods Clear of Gull Wingtips!) ---
   const stage2Group = new THREE.Group();
   stage2Group.name = 'EvolutionStage2_HarmonicValkyrie';
   stage2Group.visible = false;
   craftRollNode.add(stage2Group);
+
+  const stage2LegacyExtras = new THREE.Group();
+  stage2Group.add(stage2LegacyExtras);
 
   const stage2PodOrbitNode = new THREE.Group();
   stage2Group.add(stage2PodOrbitNode);
   const wingPodMeshes = [];
 
   {
-    const canardGeom = new THREE.BoxGeometry(1.15, 0.07, 0.55);
+    const canardGeom = new THREE.BoxGeometry(1.22, 0.075, 0.52);
     const leftCanard = new THREE.Mesh(canardGeom, craftGoldMat);
-    leftCanard.position.set(-0.78, 0.05, -0.92);
-    leftCanard.rotation.set(0, -0.45, 0.14);
+    leftCanard.position.set(-0.82, 0.06, -1.02);
+    leftCanard.rotation.set(0, -0.45, 0.12);
     const rightCanard = new THREE.Mesh(canardGeom, craftGoldMat);
-    rightCanard.position.set(0.78, 0.05, -0.92);
-    rightCanard.rotation.set(0, 0.45, -0.14);
+    rightCanard.position.set(0.82, 0.06, -1.02);
+    rightCanard.rotation.set(0, 0.45, -0.12);
 
-    const dorsalFin = new THREE.Mesh(new THREE.ConeGeometry(0.22, 1.25, 4), craftGoldMat);
-    dorsalFin.position.set(0, 0.58, 0.55);
-    dorsalFin.rotation.x = -0.55;
-    stage2Group.add(leftCanard, rightCanard, dorsalFin);
+    const dorsalFin = new THREE.Mesh(new THREE.ConeGeometry(0.20, 1.28, 4), craftGoldMat);
+    dorsalFin.position.set(0, 0.62, 0.58);
+    dorsalFin.rotation.x = -0.52;
+    stage2LegacyExtras.add(leftCanard, rightCanard, dorsalFin);
 
-    const canardWire = makeSegmentsGeometry([
-      [0, 0.1, -1.45], [-1.38, 0.16, -0.72],
-      [-1.38, 0.16, -0.72], [-0.45, 0.04, -0.62],
-      [0, 0.1, -1.45], [1.38, 0.16, -0.72],
-      [1.38, 0.16, -0.72], [0.45, 0.04, -0.62],
-    ]);
-    stage2Group.add(new LineSegCls(canardWire, craftHaloMat));
-
-    // 4 Orbiting Crystalline Wing-Pods
-    const podOctGeom = new THREE.OctahedronGeometry(0.28, 0);
-    const podRingGeom = makeRegularPolygonGeometry(6, 0.44, 0, 0);
+    // 4 Gimbal-Yoked 48-Facet Brilliant-Cut Sapphire Resonator Pods structurally anchored to the gull wingtips (ZERO free-floating pods!)
+    const podGemCrownGeom = new THREE.CylinderGeometry(0.11, 0.21, 0.13, 12);
+    const podGemPavilionGeom = new THREE.CylinderGeometry(0.21, 0.01, 0.28, 12);
+    const podGemTableGeom = new THREE.CylinderGeometry(0.01, 0.11, 0.09, 12);
+    const podFilamentGeom = new THREE.CylinderGeometry(0.020, 0.020, 0.28, 8);
+    const podBezelGeom = typeof THREE.TorusGeometry === 'function'
+      ? new THREE.TorusGeometry(0.32, 0.026, 12, 36)
+      : makeRegularPolygonGeometry(32, 0.34, 0, 0);
+    const podClaspGeom = typeof THREE.TorusGeometry === 'function'
+      ? new THREE.TorusGeometry(0.215, 0.016, 8, 24)
+      : null;
+    const podCollarGeom = new THREE.CylinderGeometry(0.048, 0.056, 0.08, 12);
     const podCoords = [
-      [-2.35, 0.65, 0.25],
-      [2.35, 0.65, 0.25],
-      [-2.15, -0.72, 0.55],
-      [2.15, -0.72, 0.55],
+      [-2.56, 0.46, 0.50],
+      [2.56, 0.46, 0.50],
+      [-2.42, -0.46, 0.74],
+      [2.42, -0.46, 0.74],
     ];
+    const wingTipRoots = [
+      [-2.02, -0.02, 0.54],
+      [2.02, -0.02, 0.54],
+      [-1.98, -0.08, 0.70],
+      [1.98, -0.08, 0.70],
+    ];
+    const yokeUp = new THREE.Vector3(0, 1, 0);
     for (let i = 0; i < 4; i++) {
       const podHolder = new THREE.Group();
       podHolder.position.set(podCoords[i][0], podCoords[i][1], podCoords[i][2]);
-      const crystal = new THREE.Mesh(podOctGeom, craftGoldMat);
-      crystal.scale.set(0.85, 0.85, 1.55);
-      const ring = new THREE.Line(podRingGeom, craftWireCyanMat);
+      podHolder.scale.setScalar(0.86);
+      const gemMat = sapphireJewelMat;
+      const crystal = new THREE.Group();
+      const crown = new THREE.Mesh(podGemCrownGeom, gemMat);
+      crown.position.y = 0.065;
+      const table = new THREE.Mesh(podGemTableGeom, gemMat);
+      table.position.y = 0.175;
+      const pav = new THREE.Mesh(podGemPavilionGeom, gemMat);
+      pav.position.y = -0.14;
+      const innerFilament = new THREE.Mesh(podFilamentGeom, jewelFilamentMat);
+      crystal.add(crown, table, pav, innerFilament);
+      if (podClaspGeom) {
+        const clasp = new THREE.Mesh(podClaspGeom, craftGoldMat);
+        clasp.rotation.x = Math.PI * 0.5;
+        crystal.add(clasp);
+      }
+      crystal.rotation.x = Math.PI * 0.5;
+      const ring = typeof THREE.TorusGeometry === 'function'
+        ? new THREE.Mesh(podBezelGeom, craftGoldMat)
+        : new THREE.Line(podBezelGeom, craftWireCyanMat);
       podHolder.add(crystal, ring);
       stage2PodOrbitNode.add(podHolder);
+
+      // Sculpted brushed-brass gimbal yoke arm rigidly anchoring the pod's outer bezel ring to the gull wingtip!
+      const pStart = new THREE.Vector3(...wingTipRoots[i]);
+      const pCenter = new THREE.Vector3(...podCoords[i]);
+      const dir = pCenter.clone().sub(pStart);
+      const fullLen = dir.length();
+      const unitDir = dir.clone().normalize();
+      // Terminate cleanly into the outer brass bezel ring edge (radius 0.32 * 0.86 = 0.275)
+      const armLen = Math.max(0.18, fullLen - 0.26);
+      const pEnd = pStart.clone().addScaledVector(unitDir, armLen);
+      const pMid = pStart.clone().add(pEnd).multiplyScalar(0.5);
+      const yokeArm = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.042, armLen + 0.04, 10), craftGoldMat);
+      yokeArm.position.copy(pMid);
+      yokeArm.quaternion.setFromUnitVectors(yokeUp, unitDir);
+      const rootCollar = new THREE.Mesh(podCollarGeom, hullMat);
+      rootCollar.position.copy(pStart);
+      rootCollar.quaternion.setFromUnitVectors(yokeUp, unitDir);
+      const ringCollar = new THREE.Mesh(podCollarGeom, craftGoldMat);
+      ringCollar.scale.setScalar(0.85);
+      ringCollar.position.copy(pEnd);
+      ringCollar.quaternion.setFromUnitVectors(yokeUp, unitDir);
+      stage2PodOrbitNode.add(yokeArm, rootCollar, ringCollar);
+
       wingPodMeshes.push({ holder: podHolder, crystal, ring, basePos: podCoords[i] });
     }
   }
 
-  // --- Stage 3: SYNESTHETIC SERAPH (Radiant Halo Ring + 6 Articulated Light-Wings) ---
+  // --- Stage 3: SYNESTHETIC SERAPH (Structurally Pylon-Mounted Dorsal Horological Astrolabe Crown — ZERO floating arc!) ---
   const stage3Group = new THREE.Group();
   stage3Group.name = 'EvolutionStage3_SynestheticSeraph';
   stage3Group.visible = false;
   craftRollNode.add(stage3Group);
 
   const seraphHaloGroup = new THREE.Group();
-  seraphHaloGroup.position.set(0, 0.62, 1.18);
+  seraphHaloGroup.position.set(0, 0.14, 0.52);
   stage3Group.add(seraphHaloGroup);
+  const stage3LegacyWings = new THREE.Group();
+  stage3Group.add(stage3LegacyWings);
   const seraphWings = [];
 
   {
-    seraphHaloGroup.add(new THREE.Line(makeRegularPolygonGeometry(8, 1.55, 0, 0), craftHaloMat));
-    seraphHaloGroup.add(
-      new THREE.Line(makeRegularPolygonGeometry(16, 1.85, -0.08, Math.PI / 16), craftWireCyanMat)
-    );
+    if (typeof THREE.TorusGeometry === 'function') {
+      // Twin-pylon-mounted 116° dorsal horological astrolabe collector arch bolted cleanly to the rear fuselage spine!
+      const arcStart = Math.PI * 0.18;
+      const arcSpan = Math.PI * 0.64;
+      const haloOuter = new THREE.Mesh(new THREE.TorusGeometry(1.78, 0.028, 12, 64, arcSpan), craftGoldMat);
+      haloOuter.rotation.z = arcStart;
+      const haloInner = new THREE.Mesh(new THREE.TorusGeometry(1.60, 0.018, 10, 64, arcSpan - 0.06), hullMat);
+      haloInner.rotation.z = arcStart + 0.03;
+      seraphHaloGroup.add(haloOuter, haloInner);
+      for (let m = 0; m < 7; m++) {
+        const ma = arcStart + 0.04 + (m / 6) * (arcSpan - 0.08);
+        const tick = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.018, 0.18, 8), craftGoldMat);
+        tick.position.set(Math.cos(ma) * 1.69, Math.sin(ma) * 1.69, 0);
+        tick.rotation.z = ma + Math.PI * 0.5;
+        seraphHaloGroup.add(tick);
+      }
+      // Twin swept brushed-brass structural pylons + machined mounting bases anchoring both ends of the crown into the dorsal spine!
+      const pUp = new THREE.Vector3(0, 1, 0);
+      const footCollarGeom = new THREE.CylinderGeometry(0.065, 0.085, 0.12, 12);
+      const tipCollarGeom = new THREE.CylinderGeometry(0.045, 0.055, 0.10, 10);
+      for (const side of [-1, 1]) {
+        const endAng = side > 0 ? arcStart + 0.02 : arcStart + arcSpan - 0.02;
+        const topPt = new THREE.Vector3(Math.cos(endAng) * 1.72, Math.sin(endAng) * 1.72, 0.0);
+        // Anchor squarely inside the dorsal fuselage shoulder / twin-tail root fairing (z = 0.52 -> local z = 0)
+        const basePt = new THREE.Vector3(side * 0.72, 0.12, 0.06);
+        const pVec = topPt.clone().sub(basePt);
+        const pLen = pVec.length();
+        const pDir = pVec.clone().normalize();
+        const pylon = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.046, pLen + 0.06, 12), craftGoldMat);
+        pylon.position.copy(basePt).add(topPt).multiplyScalar(0.5);
+        pylon.quaternion.setFromUnitVectors(pUp, pDir);
+        // Secondary diagonal shear brace tying inner arc back toward central dorsal ridge for authentic aerospace truss rigidity
+        const innerBraceTop = new THREE.Vector3(Math.cos(endAng + (side > 0 ? 0.14 : -0.14)) * 1.62, Math.sin(endAng + (side > 0 ? 0.14 : -0.14)) * 1.62, -0.02);
+        const innerBraceBase = new THREE.Vector3(side * 0.44, 0.24, -0.34);
+        const bVec = innerBraceTop.clone().sub(innerBraceBase);
+        const brace = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.024, bVec.length(), 8), hullMat);
+        brace.position.copy(innerBraceBase).add(innerBraceTop).multiplyScalar(0.5);
+        brace.quaternion.setFromUnitVectors(pUp, bVec.clone().normalize());
 
-    // 6 Articulated Light-Wings (3 starboard, 3 port)
-    const wingBladeGeom = new THREE.ConeGeometry(0.32, 2.65, 4);
-    const wingOutlineGeom = makeSegmentsGeometry([
-      [0, 0, 0], [0, 2.6, 0],
-      [-0.28, 0.55, 0], [0, 2.6, 0],
-      [0.28, 0.55, 0], [0, 2.6, 0],
-    ]);
-    const wingAngles = [0.58, 0.12, -0.36];
+        const footCollar = new THREE.Mesh(footCollarGeom, hullMat);
+        footCollar.position.copy(basePt);
+        footCollar.quaternion.setFromUnitVectors(pUp, pDir);
+        const tipCollar = new THREE.Mesh(tipCollarGeom, craftGoldMat);
+        tipCollar.position.copy(topPt);
+        tipCollar.quaternion.setFromUnitVectors(pUp, pDir);
+        seraphHaloGroup.add(pylon, brace, footCollar, tipCollar);
+      }
+    }
+
+    // Legacy Stage 3 crystal wings (hidden automatically once 25.8K-tri `harmonic_interceptor_v3.glb` mounts!)
+    const wingBladeGeom = new THREE.ConeGeometry(0.30, 2.75, 4);
+    const wingSparGeom = new THREE.BoxGeometry(0.075, 1.65, 0.09);
+    const wingRootGeom = new THREE.BoxGeometry(0.24, 0.36, 0.24);
+    const wingAngles = [0.58, 0.14, -0.34];
     for (let tier = 0; tier < 3; tier++) {
       for (const side of [-1, 1]) {
         const pivot = new THREE.Group();
-        pivot.position.set(side * 0.65, 0.18 - tier * 0.12, 0.62 + tier * 0.22);
+        pivot.position.set(side * 0.72, 0.20 - tier * 0.12, 0.62 + tier * 0.24);
+        const rootHinge = new THREE.Mesh(wingRootGeom, craftGoldMat);
+        const spar = new THREE.Mesh(wingSparGeom, craftGoldMat);
+        spar.position.set(0, 0.88, 0);
         const blade = new THREE.Mesh(wingBladeGeom, craftSeraphWingMat);
-        blade.scale.set(0.45, 1.0, 1.35);
-        blade.position.set(0, 1.35, 0);
-        const edge = new LineSegCls(wingOutlineGeom, tier === 1 ? craftHaloMat : craftWireCyanMat);
-        pivot.add(blade, edge);
-        // Fan wings outward to port (-X) and starboard (+X)
+        blade.scale.set(0.46, 1.0, 1.38);
+        blade.position.set(0, 1.42, 0);
+        pivot.add(rootHinge, spar, blade);
         const baseZ = -side * (Math.PI * 0.42 - wingAngles[tier] * 0.55);
-        pivot.rotation.set(-0.28 - tier * 0.1, side * 0.18, baseZ);
-        stage3Group.add(pivot);
+        pivot.rotation.set(-0.24 - tier * 0.09, side * 0.18, baseZ);
+        stage3LegacyWings.add(pivot);
         seraphWings.push({ pivot, side, tier, baseZ });
       }
     }
+  }
+
+  // Load `@blender-craft`'s 25.8K-tri sculpted Fabergé / Swiss Haute-Horlogerie Star-Interceptor GLB!
+  if (typeof GLTFLoader === 'function' && (renderer?.capabilities || typeof document !== 'undefined')) {
+    try {
+      const shipLoader = new GLTFLoader();
+      const shipPromise = typeof loadGLBQueued === 'function'
+        ? loadGLBQueued(shipLoader, './assets/craft-v3/harmonic_interceptor_v3.glb')
+        : new Promise((resolve, reject) => shipLoader.load('./assets/craft-v3/harmonic_interceptor_v3.glb', resolve, undefined, reject));
+      shipPromise.then((gltf) => {
+        if (!gltf?.scene) return;
+        const shipRoot = gltf.scene;
+        shipRoot.traverse((n) => {
+          if (!n.isMesh || !n.material) return;
+          const upgradeMat = (m) => {
+            if (!m) return m;
+            if (m.name === 'accent_sapphire_gem') return sapphireJewelMat;
+            if (m.name === 'thruster_plasma_core') {
+              m.emissive = m.emissive || new THREE.Color(0x52ecff);
+              if (m.emissive.getHex() === 0x000000) m.emissive.setHex(0x52ecff);
+              m.emissiveIntensity = 3.2;
+              heroPlasmaCoreMats.push(m);
+              return m;
+            }
+            if (m.name === 'canopy_smoked_sapphire') {
+              if ('envMapIntensity' in m) m.envMapIntensity = 2.9;
+              if ('clearcoat' in m) m.clearcoat = 1.0;
+              return m;
+            }
+            if ('envMapIntensity' in m) m.envMapIntensity = 2.4;
+            return m;
+          };
+          if (Array.isArray(n.material)) {
+            n.material = n.material.map(upgradeMat);
+          } else {
+            n.material = upgradeMat(n.material);
+          }
+        });
+        heroInterceptorGlbRoot.add(shipRoot);
+        stage1FallbackHull.visible = false;
+        stage2LegacyExtras.visible = false;
+        stage3LegacyWings.visible = false;
+      }).catch(() => {});
+    } catch (_) {}
   }
 
   // --- Barrel Roll Hexagonal Wireframe Deflector Sphere ---
@@ -1706,13 +2327,107 @@ export function createHarmonicWorld({ THREE, scene, renderer = null, loadTexture
     depthWrite: false,
   });
 
-  // Phase 1: Outer Rotating Icosahedral Wireframe Cage
-  const bossCageOuter = new THREE.Mesh(
-    new THREE.IcosahedronGeometry(5.6, 1),
-    bossCageWireMat
-  );
+  // Phase 1: Sculpted Horological Brushed-Brass & Obsidian Gimbal Orrery Cage
+  const bossCageOuter = new THREE.Group();
+  const bossProceduralRings = new THREE.Group();
+  bossProceduralRings.add(new THREE.Mesh(new THREE.IcosahedronGeometry(5.5, 1), bossCageWireMat));
+  if (typeof THREE.TorusGeometry === 'function') {
+    const orreryRingA = new THREE.Mesh(new THREE.TorusGeometry(6.1, 0.24, 10, 48), craftGoldMat);
+    const orreryRingB = new THREE.Mesh(new THREE.TorusGeometry(5.35, 0.20, 10, 44), hullMat);
+    orreryRingB.rotation.x = Math.PI * 0.42;
+    const orreryRingC = new THREE.Mesh(new THREE.TorusGeometry(4.6, 0.14, 8, 40), craftGoldMat);
+    orreryRingC.rotation.y = Math.PI * 0.38;
+    bossProceduralRings.add(orreryRingA, orreryRingB, orreryRingC);
+    for (let k = 0; k < 12; k++) {
+      const ka = (k / 12) * Math.PI * 2;
+      const lug = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.72, 0.36), k % 2 === 0 ? craftGoldMat : hullMat);
+      lug.position.set(Math.cos(ka) * 6.1, Math.sin(ka) * 6.1, 0);
+      lug.rotation.z = ka + Math.PI * 0.5;
+      bossProceduralRings.add(lug);
+    }
+  }
+  bossCageOuter.add(bossProceduralRings);
+
+  // Showcase & Boss Centerpiece Blender 4.5 Horological Orrery (`assets/craft-v3/harmonic_orrery_rings.glb`)
+  const showcaseOrreryRoot = new THREE.Group();
+  showcaseOrreryRoot.name = 'ShowcaseHorologicalOrrery';
+  showcaseOrreryRoot.visible = false;
+  const showcaseOrreryLight = typeof THREE.PointLight === 'function'
+    ? new THREE.PointLight(0xffdf9a, 4.2, 24, 1.5)
+    : null;
+  if (showcaseOrreryLight) {
+    showcaseOrreryLight.position.set(0, 2.4, -2.5);
+    showcaseOrreryRoot.add(showcaseOrreryLight);
+  }
+  group.add(showcaseOrreryRoot);
+
+  const orreryAnimHandles = [];
+  function registerOrreryInstance(gltfScene, parentGroup, scaleScalar = 2.2, yOffset = -2.1, hideCradle = true) {
+    const holder = new THREE.Group();
+    const inst = gltfScene.clone(true);
+    const parts = { outer: null, mid: null, inner: null, core: null };
+    inst.traverse((n) => {
+      if (n.name === 'Resonator_Outer') parts.outer = n;
+      else if (n.name === 'Resonator_Mid') parts.mid = n;
+      else if (n.name === 'Resonator_Inner') parts.inner = n;
+      else if (n.name === 'Crystal_Core') parts.core = n;
+      if (n.isMesh && n.material) {
+        // Preserve Blender 4.5 high-jewelry multi-material sub-meshes (curved brass prongs, internal golden filament,
+        // 1024px engraved bronze rings & obsidian inlays) while upgrading ONLY `orrery_crystal_prism` (96-facet core + 12 ring gems)
+        // to physical refractive sapphire crystal glass!
+        if (Array.isArray(n.material)) {
+          n.material = n.material.map((m) => {
+            if (m && m.name === 'orrery_crystal_prism') return sapphireJewelMat;
+            if (m && 'envMapIntensity' in m) m.envMapIntensity = 2.4;
+            return m;
+          });
+        } else if (n.material.name === 'orrery_crystal_prism') {
+          n.material = sapphireJewelMat;
+        } else if ('envMapIntensity' in n.material) {
+          n.material.envMapIntensity = 2.4;
+        }
+      }
+    });
+    if (hideCradle && (parts.outer || parts.mid || parts.inner || parts.core)) {
+      // Reparent the 4 sculpted horological resonator rings + crystal core directly into holder at origin
+      // (OrreryBaseCradle is their parent in the GLB — hiding it directly would hide its children!)
+      const pivot = new THREE.Group();
+      pivot.scale.setScalar(scaleScalar);
+      [parts.outer, parts.mid, parts.inner, parts.core].forEach((part) => {
+        if (!part) return;
+        part.position.set(0, 0, 0);
+        pivot.add(part);
+      });
+      holder.add(pivot);
+    } else {
+      inst.scale.setScalar(scaleScalar);
+      inst.position.set(0, yOffset * scaleScalar, 0);
+      holder.add(inst);
+    }
+    parentGroup.add(holder);
+    orreryAnimHandles.push({ holder, parts });
+    return holder;
+  }
+
+  if (typeof GLTFLoader === 'function' && (renderer?.capabilities || typeof document !== 'undefined')) {
+    try {
+      const gltfLoader = new GLTFLoader();
+      const loadPromise = typeof loadGLBQueued === 'function'
+        ? loadGLBQueued(gltfLoader, './assets/craft-v3/harmonic_orrery_rings.glb')
+        : new Promise((resolve, reject) => gltfLoader.load('./assets/craft-v3/harmonic_orrery_rings.glb', resolve, undefined, reject));
+      loadPromise.then((gltf) => {
+        if (!gltf?.scene) return;
+        // 1. Mount museum-grade 14.5K-tri Blender Horological Orrery as SERAPH-IX's outer resonator sculpture!
+        registerOrreryInstance(gltf.scene, bossCageOuter, 2.55, -2.10, true);
+        bossProceduralRings.visible = false;
+        // 2. Mount floating Horological Orrery centerpiece inside the corridor ahead of the interceptor during Title Showcase!
+        registerOrreryInstance(gltf.scene, showcaseOrreryRoot, 2.35, -2.10, true);
+      }).catch(() => {});
+    } catch (_) {}
+  }
+
   const bossCageInner = new THREE.Mesh(
-    new THREE.OctahedronGeometry(3.9, 0),
+    new THREE.OctahedronGeometry(3.8, 0),
     bossCageWireMat
   );
   bossGroup.add(bossCageOuter, bossCageInner);
@@ -2612,12 +3327,13 @@ export function createHarmonicWorld({ THREE, scene, renderer = null, loadTexture
       const goal = a === currentAreaIndex ? 1 : 0;
       areaWeights[a] = lerp(areaWeights[a], goal, morphRate);
     }
-    const targetTheme = AREA_THEMES[currentAreaIndex];
+    const targetTheme = resolveTargetTheme();
     const colorBlend = clamp(safeDt * 3.4, 0.03, 1);
     blendedPrimaryHex = lerpHex(blendedPrimaryHex, targetTheme.primaryHex, colorBlend);
     blendedSecondaryHex = lerpHex(blendedSecondaryHex, targetTheme.secondaryHex, colorBlend);
     blendedAccentHex = lerpHex(blendedAccentHex, targetTheme.accentHex, colorBlend);
     blendedFogHex = lerpHex(blendedFogHex, targetTheme.fogHex, colorBlend);
+    blendedWarmth = lerp(blendedWarmth, targetTheme.warmth ?? 0.72, colorBlend);
 
     applyPaletteHexes(
       blendedPrimaryHex,
@@ -2625,13 +3341,15 @@ export function createHarmonicWorld({ THREE, scene, renderer = null, loadTexture
       blendedAccentHex,
       blendedFogHex,
       targetTheme.ambientHex,
-      targetTheme.rimHex
+      targetTheme.rimHex,
+      targetTheme.keyHex || 0xffe4b8
     );
     updateGateAreaMorph();
 
-    gatePrimaryMat.opacity = clamp(0.68 + 0.26 * beatPulse, 0, 1);
-    gateAccentMat.opacity = clamp(0.56 + 0.32 * beatPulse, 0, 1);
-    gateNodePillarMat.emissiveIntensity = 1.05 + 0.85 * beatPulse;
+    gatePrimaryMat.opacity = clamp(0.32 + 0.15 * beatPulse, 0, 0.68);
+    gateAccentMat.opacity = clamp(0.36 + 0.18 * beatPulse, 0, 0.72);
+    gateObsidianMat.emissiveIntensity = 0.06 + 0.08 * beatPulse;
+    gateBrassMat.emissiveIntensity = 0.22 + 0.20 * beatPulse;
 
     // --- B. Corridor Gates & Streaming Star-Motes ---
     const corridorDist = finiteOr(simState?.corridorDist, lastCorridorDist);
@@ -2714,6 +3432,7 @@ export function createHarmonicWorld({ THREE, scene, renderer = null, loadTexture
       secondaryHex: blendedSecondaryHex,
       accentHex: blendedAccentHex,
       fogHex: blendedFogHex,
+      warmth: blendedWarmth,
       elapsed: t,
       beatPulse,
       overdrive: overdriveFactor,
@@ -2726,14 +3445,35 @@ export function createHarmonicWorld({ THREE, scene, renderer = null, loadTexture
       primaryHex: blendedPrimaryHex,
       secondaryHex: blendedSecondaryHex,
       accentHex: blendedAccentHex,
+      warmth: blendedWarmth,
       overdrive: overdriveFactor,
       elapsed: t,
     });
 
     if (playerPointLight) {
-      playerPointLight.position.copy(playerWorldPosLive);
+      playerPointLight.position.set(
+        playerWorldPosLive.x + playerUpLive.x * 2.2 - playerForwardLive.x * 1.4,
+        playerWorldPosLive.y + playerUpLive.y * 2.2 - playerForwardLive.y * 1.4,
+        playerWorldPosLive.z + playerUpLive.z * 2.2 - playerForwardLive.z * 1.4
+      );
       setColorSafe(playerPointLight.color, blendedPrimaryHex);
-      playerPointLight.intensity = 2.1 + 0.9 * beatPulse;
+      playerPointLight.intensity = 2.9 + 0.85 * beatPulse;
+    }
+
+    for (let p = 0; p < craftThrusterPlumes.length; p++) {
+      const pl = craftThrusterPlumes[p];
+      const flameStretch = 0.88 + 0.32 * beatPulse + 0.25 * overdriveFactor;
+      pl.scale.set(1.0 + 0.1 * beatPulse, flameStretch, 1.0 + 0.1 * beatPulse);
+    }
+    for (let r = 0; r < thrusterShockRings.length; r++) {
+      const sr = thrusterShockRings[r];
+      const phase = ((t * 2.8 - sr.idx * 0.31) % 1 + 1) % 1;
+      const pulseScale = 0.92 + 0.22 * beatPulse + Math.sin(t * 5.2 + sr.idx) * 0.06;
+      sr.mesh.scale.setScalar(pulseScale);
+      sr.mesh.position.z = sr.baseZ + phase * 0.14;
+    }
+    for (let m = 0; m < heroPlasmaCoreMats.length; m++) {
+      heroPlasmaCoreMats[m].emissiveIntensity = 2.6 + 1.55 * beatPulse + 0.9 * overdriveFactor;
     }
 
     // Responsive Star Fox banking & climb pitch
@@ -2773,31 +3513,61 @@ export function createHarmonicWorld({ THREE, scene, renderer = null, loadTexture
     const invuln = Math.max(0, finiteOr(player.invulnTimer, 0));
     playerGroup.visible = invuln > 0 ? Math.sin(t * 42) > -0.25 : true;
 
-    // 3-Stage Visual Evolution Forms (1: Vector Dart, 2: Harmonic Valkyrie, 3: Synesthetic Seraph)
-    const evoStage = clamp(
-      Math.round(finiteOr(player.evolutionStage ?? player.stage ?? 1, 1)),
-      1,
-      3
-    );
+    // 3-Stage Visual Evolution Forms (Showcase reveals Form III luxury silhouette; gameplay strictly tracks Evolution Cubes!)
+    const isTitleShowcase = simState?.phase === 'title';
+    const evoStage = isTitleShowcase
+      ? 3
+      : clamp(Math.round(finiteOr(player.evolutionStage ?? player.stage ?? 1, 1)), 1, 3);
     stage1Group.visible = true;
     stage2Group.visible = evoStage >= 2;
     stage3Group.visible = evoStage >= 3;
 
+    // Animate Blender 4.5 Horological Orrery sculpture (floating ahead of craft in Title Showcase + on Boss SERAPH-IX!)
+    if (orreryAnimHandles.length > 0) {
+      showcaseOrreryRoot.visible = isTitleShowcase;
+      if (isTitleShowcase) {
+        sampleCorridorInto(corridorDist + 15.5, scratchPt, scratchTan, scratchRight, scratchUp);
+        showcaseOrreryRoot.position.set(
+          scratchPt.x + scratchUp.x * 0.85,
+          scratchPt.y + scratchUp.y * 0.85,
+          scratchPt.z + scratchUp.z * 0.85
+        );
+        applyCorridorBasis(showcaseOrreryRoot, scratchRight, scratchUp, scratchTan);
+      }
+      for (let i = 0; i < orreryAnimHandles.length; i++) {
+        const { parts } = orreryAnimHandles[i];
+        if (parts.outer) parts.outer.rotation.z = t * 0.42;
+        if (parts.mid) {
+          parts.mid.rotation.y = -t * 0.68;
+          parts.mid.rotation.x = Math.sin(t * 0.55) * 0.35;
+        }
+        if (parts.inner) {
+          parts.inner.rotation.x = t * 0.92;
+          parts.inner.rotation.z = -t * 0.52;
+        }
+        if (parts.core) {
+          parts.core.rotation.y = t * 1.45;
+          parts.core.scale.setScalar(1.0 + 0.14 * beatPulse);
+        }
+      }
+    }
+
     if (stage2Group.visible) {
-      stage2PodOrbitNode.rotation.z = Math.sin(t * 1.5) * 0.14;
+      // Keep gimbal-yoked pods rigidly bolted to the gull wingtips while inner faceted sapphire tourbillons spin smoothly!
+      stage2PodOrbitNode.rotation.z = 0;
       for (let i = 0; i < wingPodMeshes.length; i++) {
         const pod = wingPodMeshes[i];
         pod.crystal.rotation.z = t * 3.8 + bp * Math.PI * 2;
         pod.crystal.rotation.x = t * 2.1 + i;
-        pod.ring.rotation.z = -t * 4.5;
-        const bob = 1.0 + 0.18 * beatPulse;
-        pod.holder.scale.setScalar(bob);
+        pod.ring.rotation.z = -t * 1.8;
+        pod.holder.scale.setScalar(0.86);
       }
     }
 
     if (stage3Group.visible) {
-      seraphHaloGroup.rotation.z = t * 1.25 + bp * 0.4;
-      seraphHaloGroup.scale.setScalar(0.95 + 0.12 * beatPulse);
+      // Rigidly bolted twin-pylon dorsal astrolabe collector arch (zero detached floating sway!)
+      seraphHaloGroup.rotation.z = 0;
+      seraphHaloGroup.scale.setScalar(1.0);
       for (const sw of seraphWings) {
         const flap = Math.sin(bp * Math.PI * 2 + sw.tier * 0.55) * 0.11;
         sw.pivot.rotation.z = sw.baseZ - sw.side * flap;
@@ -3265,11 +4035,29 @@ export function createHarmonicWorld({ THREE, scene, renderer = null, loadTexture
     return pmremEnv;
   }
 
+  function getPlayerWorldAnchor() {
+    return {
+      pos: playerWorldPosLive.clone(),
+      right: playerRightLive.clone(),
+      up: playerUpLive.clone(),
+      forward: playerForwardLive.clone(),
+    };
+  }
+
+  function getShowcaseOrreryWorldPos() {
+    if (!showcaseOrreryRoot.visible) return null;
+    return showcaseOrreryRoot.position.clone();
+  }
+
   return {
     group,
     sampleCorridor,
     corridorToWorld,
     setArea,
+    setAtmospherePreset,
+    getAtmospherePreset,
+    getPlayerWorldAnchor,
+    getShowcaseOrreryWorldPos,
     getTargetScreenProjections,
     triggerSalvoVfx,
     triggerVulcanVfx,

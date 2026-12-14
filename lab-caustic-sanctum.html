@@ -2,24 +2,21 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Caustic Sanctum — Afterlight Flooded Travertine Water Temple | bevelez.ai</title>
-  <meta name="description" content="Caustic Sanctum — Interactive WebGL2 flooded classical travertine sanctuary with Blender 4.5 Corinthian columns, marble oracle statues, C++ 3-bounce GI, half-res planar mirror water, delicate caustics, and ACES Filmic clarity." />
-  <meta name="theme-color" content="#0d0b09" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Caustic Sanctum — Chromatic Dispersion Water Sanctuary | bevelez.ai</title>
+  <meta name="description" content="Caustic Sanctum — Interactive WebGL2 museum vitrine featuring multi-wavelength RGB chromatic dispersion caustics across carved wet travertine arches and submerged temple tiles, planar mirror reflections, volumetric skylight god-rays, and suspended bokeh dust." />
+  <meta name="theme-color" content="#0b0907" />
   <link rel="canonical" href="https://bevelez.ai/lab-caustic-sanctum.html" />
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230d0b09'/%3E%3Ccircle cx='32' cy='23' r='11' fill='none' stroke='%23ffd27d' stroke-width='2.6'/%3E%3Cpath d='M16 44 Q32 36 48 44' fill='none' stroke='%2378d9d2' stroke-width='2.2'/%3E%3Cpath d='M22 50 Q32 45 42 50' fill='none' stroke='%23ffd27d' stroke-width='1.8' opacity='0.75'/%3E%3Cline x1='32' y1='12' x2='32' y2='39' stroke='%23ffd27d' stroke-width='1.6' opacity='0.6'/%3E%3C/svg%3E" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230d0b09'/%3E%3Ccircle cx='32' cy='23' r='11' fill='none' stroke='%23ffd27d' stroke-width='2.6'/%3E%3Cpath d='M16 44 Q32 36 48 44' fill='none' stroke='%235eead4' stroke-width='2.2'/%3E%3Cpath d='M22 50 Q32 45 42 50' fill='none' stroke='%23ffd27d' stroke-width='1.8' opacity='0.78'/%3E%3C/svg%3E" />
 
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="bevelez.ai" />
-  <meta property="og:title" content="Caustic Sanctum — Zero-Blender Brutalist Water Temple | bevelez.ai" />
-  <meta property="og:description" content="Zero Blender, zero models, zero textures. Orbit a sunlit flooded brutalist concrete cathedral with live planar mirror water, projected Voronoi caustics, and volumetric skylight sunbeams at 60fps." />
+  <meta property="og:title" content="Caustic Sanctum — Chromatic Dispersion Water Sanctuary | bevelez.ai" />
+  <meta property="og:description" content="Real-time WebGL2 multi-wavelength chromatic dispersion caustics dancing across carved wet travertine arches and submerged marble mosaic tiles with volumetric shafts and bokeh particles." />
   <meta property="og:url" content="https://bevelez.ai/lab-caustic-sanctum.html" />
   <meta property="og:image" content="https://bevelez.ai/assets/og-cover.jpg" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:site" content="@bevelez" />
-  <meta name="twitter:title" content="Caustic Sanctum — Zero-Blender Brutalist Water Temple" />
-  <meta name="twitter:description" content="Pure-code Three.js + GLSL flooded brutalist cathedral: live planar mirror reflections, interactive ripple caustics, Nishita sky & volumetric god-rays at 60fps." />
-  <meta name="twitter:image" content="https://bevelez.ai/assets/og-cover.jpg" />
 
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -36,23 +33,22 @@
 
   <style>
     :root {
-      --bg: #0c0b0a;
-      --glass: rgba(14, 13, 12, 0.56);
-      --glass-strong: rgba(14, 13, 12, 0.78);
-      --border: rgba(255, 224, 174, 0.18);
-      --border-strong: rgba(255, 214, 146, 0.42);
-      --gold: #f6c978;
-      --gold-bright: #ffe4ab;
-      --teal: #6cd6cc;
-      --ink: #f5f1e8;
-      --muted: rgba(245, 241, 232, 0.62);
+      --bg: #0a0907;
+      --glass: rgba(12, 11, 10, 0.56);
+      --glass-strong: rgba(14, 13, 11, 0.82);
+      --border: rgba(255, 224, 174, 0.16);
+      --border-hi: rgba(247, 202, 122, 0.52);
+      --accent: #f4c97a;
+      --accent-bright: #ffe6b2;
+      --teal: #5ce8d8;
+      --ink: #f6f2ea;
+      --muted: rgba(244, 238, 226, 0.62);
+      --serif: 'Cormorant Garamond', Georgia, serif;
+      --sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      --mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
     }
 
-    * {
-      box-sizing: border-box;
-      margin: 0;
-      padding: 0;
-    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
 
     html, body {
       width: 100%;
@@ -60,32 +56,27 @@
       overflow: hidden;
       background: var(--bg);
       color: var(--ink);
-      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      font-family: var(--sans);
       -webkit-font-smoothing: antialiased;
       user-select: none;
       -webkit-user-select: none;
       touch-action: none;
     }
 
-    #canvas-container {
+    #stage {
       position: fixed;
       inset: 0;
       z-index: 1;
       cursor: grab;
     }
-
-    #canvas-container:active {
-      cursor: grabbing;
-    }
-
-    #canvas-container canvas {
+    #stage:active { cursor: grabbing; }
+    #stage canvas {
       display: block;
       width: 100%;
       height: 100%;
     }
 
-    /* Glassmorphic Architectural HUD */
-    #hud-root {
+    #hud {
       position: fixed;
       inset: 0;
       z-index: 10;
@@ -93,141 +84,108 @@
       display: flex;
       flex-direction: column;
       justify-content: space-between;
-      padding: 20px 24px 22px;
-      transition: opacity 0.35s ease, transform 0.35s ease;
+      padding: max(16px, env(safe-area-inset-top)) 22px max(18px, env(safe-area-inset-bottom));
+      transition: opacity 0.35s cubic-bezier(0.22, 1, 0.36, 1), transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
     }
-
-    #hud-root.hud-hidden {
-      opacity: 0;
-      transform: translateY(6px);
-    }
-
-    #hud-root.hud-hidden * {
-      pointer-events: none !important;
-    }
+    #hud.hidden { opacity: 0; transform: translateY(6px); }
+    #hud.hidden * { pointer-events: none !important; }
 
     .hud-top {
       display: flex;
-      align-items: flex-start;
+      align-items: center;
       justify-content: space-between;
-      gap: 16px;
+      gap: 12px;
+      flex-wrap: wrap;
     }
-
-    .top-left {
+    .hud-group {
       display: flex;
-      flex-direction: column;
-      gap: 10px;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
       pointer-events: auto;
     }
 
-    .nav-row {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      flex-wrap: wrap;
-    }
-
-    .glass-pill {
+    .pill {
+      appearance: none;
       display: inline-flex;
       align-items: center;
-      gap: 8px;
-      padding: 7px 14px;
+      gap: 7px;
+      padding: 7px 13px;
       border-radius: 999px;
       background: var(--glass);
       border: 1px solid var(--border);
-      backdrop-filter: blur(14px);
-      -webkit-backdrop-filter: blur(14px);
+      backdrop-filter: blur(16px) saturate(140%);
+      -webkit-backdrop-filter: blur(16px) saturate(140%);
       color: var(--ink);
       text-decoration: none;
-      font-family: 'JetBrains Mono', monospace;
-      font-size: 0.69rem;
+      font-family: var(--mono);
+      font-size: 0.65rem;
       letter-spacing: 0.08em;
       text-transform: uppercase;
       cursor: pointer;
-      transition: border-color 0.2s ease, background 0.2s ease, transform 0.2s ease, color 0.2s ease;
+      white-space: nowrap;
+      transition: background 0.2s ease, border-color 0.2s ease, color 0.2s ease, transform 0.16s ease;
     }
-
-    .glass-pill:hover {
-      border-color: var(--border-strong);
+    .pill:hover {
       background: var(--glass-strong);
-      color: var(--gold-bright);
-    }
-
-    .cta-pill {
-      background: linear-gradient(135deg, rgba(246, 201, 120, 0.22), rgba(108, 214, 204, 0.14));
-      border-color: rgba(246, 201, 120, 0.52);
-      color: var(--gold-bright);
-      font-weight: 600;
-      box-shadow: 0 6px 24px rgba(0, 0, 0, 0.34), inset 0 1px 0 rgba(255, 240, 208, 0.16);
-    }
-
-    .cta-pill:hover {
-      background: linear-gradient(135deg, rgba(246, 201, 120, 0.34), rgba(108, 214, 204, 0.22));
-      border-color: var(--gold-bright);
+      border-color: var(--border-hi);
+      color: var(--accent-bright);
       transform: translateY(-1px);
     }
+    .pill.active {
+      background: rgba(244, 201, 122, 0.20);
+      border-color: var(--border-hi);
+      color: var(--accent-bright);
+    }
+    .pill.cta {
+      background: linear-gradient(135deg, rgba(244, 201, 122, 0.24), rgba(92, 232, 216, 0.14));
+      border-color: rgba(244, 201, 122, 0.48);
+      color: var(--accent-bright);
+      font-weight: 500;
+    }
 
-    .title-card {
-      padding: 12px 16px;
-      border-radius: 14px;
+    .brand-lockup {
+      display: inline-flex;
+      align-items: baseline;
+      gap: 10px;
+      padding: 6px 15px;
+      border-radius: 999px;
       background: var(--glass);
       border: 1px solid var(--border);
       backdrop-filter: blur(16px);
       -webkit-backdrop-filter: blur(16px);
-      max-width: 340px;
     }
-
-    .eyebrow {
-      font-family: 'JetBrains Mono', monospace;
-      font-size: 0.62rem;
+    .brand-idx {
+      font-family: var(--mono);
+      font-size: 0.60rem;
       letter-spacing: 0.14em;
       text-transform: uppercase;
-      color: var(--gold);
-      margin-bottom: 3px;
+      color: var(--accent);
     }
-
-    .work-title {
-      font-family: 'Cormorant Garamond', Georgia, serif;
-      font-size: 1.72rem;
+    .brand-title {
+      font-family: var(--serif);
+      font-size: 1.18rem;
       font-weight: 500;
       letter-spacing: 0.03em;
-      line-height: 1.05;
       color: var(--ink);
+      line-height: 1;
     }
 
-    .work-sub {
-      margin-top: 5px;
-      font-size: 0.72rem;
-      line-height: 1.4;
-      color: var(--muted);
-    }
-
-    .top-right {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      pointer-events: auto;
-      flex-wrap: wrap;
-      justify-content: flex-end;
-    }
-
-    .telemetry-chip {
+    .fps-chip {
       display: inline-flex;
       align-items: center;
-      gap: 10px;
-      padding: 7px 12px;
+      gap: 7px;
+      padding: 7px 11px;
       border-radius: 999px;
       background: var(--glass);
       border: 1px solid var(--border);
       backdrop-filter: blur(14px);
-      -webkit-backdrop-filter: blur(14px);
-      font-family: 'JetBrains Mono', monospace;
-      font-size: 0.64rem;
-      letter-spacing: 0.08em;
+      font-family: var(--mono);
+      font-size: 0.62rem;
+      letter-spacing: 0.07em;
       color: var(--muted);
     }
-
-    .telemetry-chip .dot {
+    .fps-dot {
       width: 6px;
       height: 6px;
       border-radius: 50%;
@@ -235,137 +193,92 @@
       box-shadow: 0 0 8px var(--teal);
     }
 
-    /* Bottom Controls Dock */
     .hud-bottom {
       display: flex;
-      align-items: flex-end;
-      justify-content: space-between;
-      gap: 16px;
-      flex-wrap: wrap;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      pointer-events: none;
     }
 
-    .controls-dock {
+    .tune-drawer {
       pointer-events: auto;
-      display: flex;
+      width: min(460px, calc(100vw - 24px));
+      padding: 15px 18px;
+      border-radius: 16px;
+      background: rgba(11, 10, 9, 0.82);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(22px) saturate(150%);
+      -webkit-backdrop-filter: blur(22px) saturate(150%);
+      box-shadow: 0 20px 54px rgba(0, 0, 0, 0.58), inset 0 1px 0 rgba(255, 240, 212, 0.08);
+      display: none;
       flex-direction: column;
       gap: 12px;
-      padding: 14px 18px;
-      border-radius: 16px;
-      background: var(--glass);
-      border: 1px solid var(--border);
-      backdrop-filter: blur(18px);
-      -webkit-backdrop-filter: blur(18px);
-      width: min(410px, 100%);
-      box-shadow: 0 12px 36px rgba(0, 0, 0, 0.36);
     }
+    .tune-drawer.open { display: flex; }
 
-    .dock-header {
+    .drawer-head {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 8px;
+      gap: 10px;
     }
-
-    .dock-title {
-      font-family: 'JetBrains Mono', monospace;
-      font-size: 0.62rem;
-      letter-spacing: 0.1em;
+    .drawer-label {
+      font-family: var(--mono);
+      font-size: 0.61rem;
+      letter-spacing: 0.12em;
       text-transform: uppercase;
-      color: var(--gold);
-      min-width: 0;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
+      color: var(--accent);
+    }
+    .drawer-hint {
+      font-family: var(--mono);
+      font-size: 0.56rem;
+      letter-spacing: 0.06em;
+      color: var(--muted);
     }
 
-    .dock-toggle-btn {
-      appearance: none;
-      padding: 5px 10px;
-      border-radius: 999px;
-      border: 1px solid rgba(246, 201, 120, 0.45);
-      background: rgba(246, 201, 120, 0.14);
-      color: var(--gold-bright);
-      font-family: 'JetBrains Mono', monospace;
-      font-size: 0.58rem;
-      font-weight: 600;
-      letter-spacing: 0.08em;
-      text-transform: uppercase;
-      cursor: pointer;
-      white-space: nowrap;
-      flex-shrink: 0;
-      transition: background 0.18s ease, border-color 0.18s ease;
-    }
-
-    .dock-toggle-btn:hover {
-      background: rgba(246, 201, 120, 0.26);
-      border-color: var(--gold-bright);
-    }
-
-    .dock-body {
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-    }
-
-    .controls-dock.collapsed {
-      padding: 9px 13px;
-      gap: 0;
-    }
-
-    .controls-dock.collapsed .dock-body {
-      display: none;
-    }
-
-    .mood-bar {
+    .preset-grid {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
       gap: 6px;
     }
-
-    .mood-btn {
-      padding: 7px 8px;
+    .seg-btn {
+      appearance: none;
+      padding: 6px 8px;
       border-radius: 9px;
       border: 1px solid rgba(255, 224, 174, 0.14);
       background: rgba(255, 255, 255, 0.03);
       color: var(--muted);
-      font-family: 'JetBrains Mono', monospace;
-      font-size: 0.64rem;
+      font-family: var(--mono);
+      font-size: 0.60rem;
       letter-spacing: 0.06em;
       text-transform: uppercase;
       cursor: pointer;
-      transition: all 0.2s ease;
+      transition: all 0.18s ease;
+    }
+    .seg-btn:hover { color: var(--ink); border-color: rgba(255, 224, 174, 0.34); }
+    .seg-btn.active {
+      background: rgba(244, 201, 122, 0.22);
+      border-color: rgba(244, 201, 122, 0.62);
+      color: var(--accent-bright);
     }
 
-    .mood-btn:hover {
-      border-color: rgba(255, 224, 174, 0.35);
-      color: var(--ink);
-    }
-
-    .mood-btn.active {
-      background: rgba(246, 201, 120, 0.2);
-      border-color: rgba(246, 201, 120, 0.6);
-      color: var(--gold-bright);
-    }
-
-    .slider-group {
+    .slider-row {
       display: flex;
       flex-direction: column;
       gap: 5px;
     }
-
-    .slider-head {
+    .slider-meta {
       display: flex;
       justify-content: space-between;
-      align-items: center;
-      font-family: 'JetBrains Mono', monospace;
-      font-size: 0.65rem;
-      letter-spacing: 0.08em;
+      font-family: var(--mono);
+      font-size: 0.61rem;
+      letter-spacing: 0.07em;
       text-transform: uppercase;
       color: var(--muted);
     }
-
-    .slider-val {
-      color: var(--gold-bright);
+    .slider-meta strong {
+      color: var(--accent-bright);
       font-weight: 500;
     }
 
@@ -375,382 +288,2160 @@
       width: 100%;
       height: 4px;
       border-radius: 999px;
-      background: rgba(255, 240, 212, 0.16);
+      background: rgba(255, 236, 204, 0.16);
       outline: none;
       cursor: pointer;
       touch-action: pan-x;
     }
-
     input[type="range"]::-webkit-slider-thumb {
       -webkit-appearance: none;
       appearance: none;
-      width: 14px;
-      height: 14px;
+      width: 13px;
+      height: 13px;
       border-radius: 50%;
-      background: var(--gold-bright);
-      border: 2px solid #1b1712;
-      box-shadow: 0 0 10px rgba(246, 201, 120, 0.65);
-      transition: transform 0.15s ease;
+      background: var(--accent-bright);
+      border: 2px solid #1a150f;
+      box-shadow: 0 0 10px rgba(244, 201, 122, 0.65);
     }
 
-    input[type="range"]::-webkit-slider-thumb:hover {
-      transform: scale(1.16);
-    }
-
-    .dock-footer {
-      display: flex;
+    .vitrine-bar {
+      pointer-events: auto;
+      display: inline-flex;
       align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      padding-top: 4px;
-      border-top: 1px solid rgba(255, 224, 174, 0.1);
+      gap: 6px;
+      padding: 6px 8px;
+      border-radius: 999px;
+      background: var(--glass);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(20px) saturate(145%);
+      -webkit-backdrop-filter: blur(20px) saturate(145%);
+      box-shadow: 0 14px 40px rgba(0, 0, 0, 0.52), inset 0 1px 0 rgba(255, 240, 212, 0.08);
+      max-width: calc(100vw - 16px);
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    .vitrine-bar::-webkit-scrollbar { display: none; }
+
+    .bar-sep {
+      width: 1px;
+      height: 16px;
+      background: rgba(255, 224, 174, 0.16);
+      flex-shrink: 0;
     }
 
-    .hint-text {
-      font-family: 'JetBrains Mono', monospace;
-      font-size: 0.6rem;
-      letter-spacing: 0.06em;
+    .bar-btn {
+      appearance: none;
+      padding: 6px 11px;
+      border-radius: 999px;
+      border: 1px solid transparent;
+      background: transparent;
       color: var(--muted);
-      line-height: 1.45;
-    }
-
-    .mini-btn {
-      padding: 5px 10px;
-      border-radius: 8px;
-      border: 1px solid rgba(108, 214, 204, 0.35);
-      background: rgba(108, 214, 204, 0.12);
-      color: #b7f5ef;
-      font-family: 'JetBrains Mono', monospace;
+      font-family: var(--mono);
       font-size: 0.62rem;
-      letter-spacing: 0.06em;
+      letter-spacing: 0.07em;
       text-transform: uppercase;
       cursor: pointer;
       white-space: nowrap;
-      transition: all 0.2s ease;
+      flex-shrink: 0;
+      transition: all 0.18s ease;
     }
-
-    .mini-btn:hover {
-      background: rgba(108, 214, 204, 0.24);
+    .bar-btn:hover { color: var(--ink); background: rgba(255, 255, 255, 0.06); }
+    .bar-btn.active {
+      background: rgba(244, 201, 122, 0.22);
+      border-color: rgba(244, 201, 122, 0.50);
+      color: var(--accent-bright);
+    }
+    .bar-btn.accent-teal {
+      background: rgba(92, 232, 216, 0.14);
+      border-color: rgba(92, 232, 216, 0.36);
+      color: #b8fbf3;
+    }
+    .bar-btn.accent-teal:hover {
+      background: rgba(92, 232, 216, 0.26);
       border-color: var(--teal);
     }
 
-    .stack-badges {
-      pointer-events: none;
-      display: flex;
-      gap: 6px;
-      flex-wrap: wrap;
-      justify-content: flex-end;
-    }
-
-    .stack-tag {
-      padding: 5px 10px;
-      border-radius: 999px;
-      background: rgba(12, 11, 10, 0.45);
-      border: 1px solid rgba(255, 224, 174, 0.12);
-      backdrop-filter: blur(10px);
-      font-family: 'JetBrains Mono', monospace;
-      font-size: 0.59rem;
-      letter-spacing: 0.08em;
-      color: rgba(245, 241, 232, 0.58);
-      text-transform: uppercase;
-    }
-
-    /* Floating Restore HUD Pill when hidden with H */
-    #btn-show-hud {
+    #btn-restore {
       position: fixed;
-      right: 20px;
-      bottom: 20px;
+      right: 16px;
+      bottom: max(16px, env(safe-area-inset-bottom));
       z-index: 20;
       opacity: 0;
       pointer-events: none;
       transition: opacity 0.25s ease;
     }
+    #btn-restore.visible { opacity: 0.9; pointer-events: auto; }
 
-    #btn-show-hud.visible {
-      opacity: 0.85;
-      pointer-events: auto;
-    }
-
-    #gi-split-labels {
+    #toast {
       position: fixed;
-      inset: 0;
-      z-index: 9;
-      pointer-events: none;
-      opacity: 0;
-      transition: opacity 0.22s ease;
-    }
-
-    #gi-split-labels.visible {
-      opacity: 1;
-    }
-
-    .gi-split-tag {
-      position: absolute;
-      top: 74px;
-      padding: 5px 12px;
+      top: 68px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-6px);
+      z-index: 18;
+      padding: 6px 14px;
       border-radius: 999px;
-      background: rgba(12, 11, 10, 0.72);
-      border: 1px solid rgba(255, 224, 174, 0.34);
-      backdrop-filter: blur(10px);
-      font-family: 'JetBrains Mono', monospace;
-      font-size: 0.62rem;
-      font-weight: 600;
-      letter-spacing: 0.12em;
+      background: rgba(12, 11, 9, 0.86);
+      border: 1px solid var(--border-hi);
+      backdrop-filter: blur(12px);
+      font-family: var(--mono);
+      font-size: 0.64rem;
+      letter-spacing: 0.09em;
       text-transform: uppercase;
+      color: var(--accent-bright);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.24s ease, transform 0.24s ease;
+      max-width: calc(100vw - 24px);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
+    #toast.visible { opacity: 1; transform: translateX(-50%) translateY(0); }
 
-    .gi-split-tag.left {
-      right: calc(50% + 14px);
-      color: var(--muted);
-    }
-
-    .gi-split-tag.right {
-      left: calc(50% + 14px);
-      color: var(--gold-bright);
-    }
-
-    .hint-text-mobile {
-      display: none;
-      font-family: 'JetBrains Mono', monospace;
-      font-size: 0.54rem;
-      letter-spacing: 0.05em;
-      color: var(--muted);
-      line-height: 1.4;
-    }
-
-    @media (pointer: coarse), (max-width: 900px) {
-      .kb-hint, .hint-text { display: none; }
-      .hint-text-mobile { display: inline; }
-    }
+    @media (pointer: coarse), (max-width: 900px) { .kb-only { display: none; } }
 
     @media (max-width: 720px) {
-      #hud-root {
-        padding: max(10px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom));
-      }
-      .hud-top {
-        flex-direction: column;
-        align-items: stretch;
-        gap: 8px;
-      }
-      .top-right {
-        flex-wrap: wrap;
-        gap: 6px;
-        justify-content: flex-start;
-      }
-      .glass-pill {
-        padding: 6px 10px;
-        font-size: 0.58rem;
-      }
-      .title-card {
-        display: none;
-      }
-      .stack-badges {
-        display: none;
-      }
-      .controls-dock {
-        width: 100%;
-        padding: 12px 14px;
-      }
+      #hud { padding: max(10px, env(safe-area-inset-top)) 10px max(12px, env(safe-area-inset-bottom)); }
+      .hud-top { gap: 6px; }
+      .hud-group { gap: 5px; }
+      .fps-chip, .brand-idx { display: none; }
+      .brand-lockup { padding: 5px 11px; }
+      .brand-title { font-size: 0.98rem; }
+      .pill { padding: 5px 9px; font-size: 0.56rem; }
+      .vitrine-bar { padding: 5px 6px; gap: 3px; }
+      .bar-btn { padding: 5px 8px; font-size: 0.55rem; }
     }
 
-    /* Folded Samsung Galaxy Z Fold 8 narrow cover-screen polish (390px, 344px & 320px) */
     @media (max-width: 390px) {
-      #hud-root {
-        padding: max(8px, env(safe-area-inset-top)) 8px max(10px, env(safe-area-inset-bottom));
-      }
-      .hud-top {
-        gap: 6px;
-      }
-      .nav-row {
-        gap: 6px;
-      }
-      .top-right {
-        gap: 5px;
-      }
-      .glass-pill {
-        padding: 5px 8px;
-        font-size: 0.53rem;
-        letter-spacing: 0.05em;
-        gap: 5px;
-      }
-      .telemetry-chip {
-        padding: 5px 9px;
-        font-size: 0.53rem;
-        gap: 6px;
-      }
-      .controls-dock {
-        padding: 10px 11px;
-        gap: 9px;
-        border-radius: 14px;
-      }
-      .controls-dock.collapsed {
-        padding: 8px 11px;
-      }
-      .dock-body {
-        gap: 9px;
-      }
-      .dock-title {
-        font-size: 0.54rem;
-        letter-spacing: 0.07em;
-      }
-      .dock-toggle-btn {
-        padding: 4px 8px;
-        font-size: 0.52rem;
-      }
-      .mood-bar {
-        gap: 4px;
-      }
-      .mood-btn {
-        padding: 6px 4px;
-        font-size: 0.54rem;
-        letter-spacing: 0.03em;
-      }
-      .slider-head {
-        font-size: 0.58rem;
-      }
-      .dock-footer {
-        gap: 8px;
-      }
-      .hint-text {
-        font-size: 0.52rem;
-        min-width: 0;
-        flex: 1;
-      }
-      .mini-btn {
-        padding: 5px 8px;
-        font-size: 0.54rem;
-        flex-shrink: 0;
-      }
-      .gi-split-tag {
-        top: 86px;
-        padding: 4px 8px;
-        font-size: 0.50rem;
-        letter-spacing: 0.06em;
-      }
-      .gi-split-tag.left {
-        right: calc(50% + 6px);
-      }
-      .gi-split-tag.right {
-        left: calc(50% + 6px);
-      }
+      #hud { padding: max(8px, env(safe-area-inset-top)) 8px max(10px, env(safe-area-inset-bottom)); }
+      .pill { padding: 4px 7px; font-size: 0.52rem; letter-spacing: 0.04em; }
+      .brand-title { font-size: 0.88rem; }
+      .bar-btn { padding: 5px 6px; font-size: 0.51rem; letter-spacing: 0.03em; }
+      .bar-sep { height: 12px; }
+      .pill.cta { display: none; }
     }
 
     @media (max-width: 350px) {
-      #hud-root {
-        padding: max(8px, env(safe-area-inset-top)) 6px max(8px, env(safe-area-inset-bottom));
-      }
-      .glass-pill {
-        padding: 4px 7px;
-        font-size: 0.50rem;
-      }
-      .telemetry-chip {
-        padding: 4px 7px;
-        font-size: 0.50rem;
-      }
-      .mood-btn {
-        padding: 5px 3px;
-        font-size: 0.50rem;
-        letter-spacing: 0.01em;
-      }
-      .controls-dock {
-        padding: 9px 10px;
-      }
-      .controls-dock.collapsed {
-        padding: 7px 10px;
-      }
-      .dock-toggle-btn {
-        padding: 4px 7px;
-        font-size: 0.49rem;
-      }
+      #hud { padding: max(7px, env(safe-area-inset-top)) 6px max(8px, env(safe-area-inset-bottom)); }
+      .pill { padding: 4px 6px; font-size: 0.49rem; }
+      .bar-btn { padding: 4px 5px; font-size: 0.48rem; }
     }
   </style>
 </head>
 <body>
-  <div id="al-pre-loader" aria-hidden="true" style="position:fixed;inset:0;z-index:9999;background:radial-gradient(circle at 50% 42%,#211c15 0%,#100e0b 76%);pointer-events:none;"></div>
-  <div id="canvas-container" aria-label="Caustic Sanctum interactive 3D brutalist water temple"></div>
+  <div id="stage" aria-label="Caustic Sanctum real-time WebGL2 chromatic dispersion water sanctuary"></div>
+  <div id="toast" role="status" aria-live="polite"></div>
 
-  <div id="gi-split-labels" aria-hidden="true">
-    <span class="gi-split-tag left">DIRECT SUN ONLY</span>
-    <span class="gi-split-tag right">C++ 3-BOUNCE GI</span>
-  </div>
-
-  <div id="hud-root">
+  <div id="hud">
     <header class="hud-top">
-      <div class="top-left">
-        <div class="nav-row">
-          <a class="glass-pill" href="./vault.html">← Archive</a>
-          <div class="telemetry-chip">
-            <span class="dot"></span>
-            <span id="stat-fps">60 FPS</span>
-            <span>·</span>
-            <span id="stat-draws">-- DRAWS</span>
-          </div>
+      <div class="hud-group">
+        <a class="pill" href="./vault.html">← Archive</a>
+        <div class="brand-lockup">
+          <span class="brand-idx">Lab 01</span>
+          <span class="brand-title">Caustic Sanctum</span>
         </div>
-        <div class="title-card">
-          <div class="eyebrow">Afterlight Shader Lab // 02</div>
-          <h1 class="work-title">Caustic Sanctum</h1>
-          <p class="work-sub">
-            Flooded classical travertine sanctuary — Blender 4.5 Corinthian colonnades &amp; oracle statues, C++ 3-bounce GI, Fresnel mineral basin &amp; skylight god-rays.
-          </p>
-        </div>
+        <span class="fps-chip"><span class="fps-dot"></span><span id="fps-val">60 FPS</span></span>
       </div>
 
-      <div class="top-right">
-        <button id="btn-gi" class="glass-pill" type="button" title="Toggle C++ Multi-Bounce GI Comparison (G)">GI: C++ 3-BOUNCE<span class="kb-hint"> [G]</span></button>
-        <a class="glass-pill cta-pill" href="./solstice-vault.html">Solstice Vault →</a>
-        <button id="btn-hide-hud" class="glass-pill" type="button" title="Toggle HUD (H)">HUD<span class="kb-hint"> [H]</span></button>
+      <div class="hud-group">
+        <button id="btn-tour" class="pill active" type="button">Auto Tour</button>
+        <button id="btn-wire" class="pill" type="button">Wire<span class="kb-only"> [W]</span></button>
+        <a class="pill cta" href="./solstice-vault.html">Solstice Vault →</a>
+        <button id="btn-hide" class="pill" type="button" title="Toggle HUD (H)">HUD<span class="kb-only"> [H]</span></button>
       </div>
     </header>
 
     <footer class="hud-bottom">
-      <section class="controls-dock" id="controls-dock" aria-label="Lighting and Caustic Controls">
-        <div class="dock-header">
-          <span class="dock-title">Caustic Sanctum · Lighting Lab</span>
-          <button id="btn-dock-toggle" class="dock-toggle-btn" type="button" aria-expanded="true" aria-controls="dock-body">Controls ▾</button>
+      <section id="tune-drawer" class="tune-drawer" aria-label="Optical Dispersion and Sanctuary Controls">
+        <div class="drawer-head">
+          <span class="drawer-label">Chromatic Dispersion Optics</span>
+          <span class="drawer-hint">Click water to ripple · Drag to orbit</span>
         </div>
 
-        <div class="dock-body" id="dock-body">
-          <div class="mood-bar" role="group" aria-label="Lighting Mood Presets">
-            <button class="mood-btn active" type="button" data-mood="golden">Golden Hour</button>
-            <button class="mood-btn" type="button" data-mood="storm">Storm Rain</button>
-            <button class="mood-btn" type="button" data-mood="midnight">Midnight Moon</button>
-          </div>
+        <div class="preset-grid" role="group" aria-label="Lighting Atmosphere">
+          <button class="seg-btn active" type="button" data-mood="golden">Golden Oculus</button>
+          <button class="seg-btn" type="button" data-mood="azure">Azure Noon</button>
+          <button class="seg-btn" type="button" data-mood="moonlit">Moonlit Bath</button>
+        </div>
 
-          <div class="slider-group">
-            <div class="slider-head">
-              <label for="sun-slider">Sunbeam Angle</label>
-              <span class="slider-val" id="sun-val">28°</span>
-            </div>
-            <input id="sun-slider" type="range" min="12" max="76" step="1" value="28" />
-          </div>
+        <div class="slider-row">
+          <div class="slider-meta"><span>Sunbeam Angle</span><strong id="val-sun">34°</strong></div>
+          <input id="sl-sun" type="range" min="16" max="74" step="1" value="34" />
+        </div>
 
-          <div class="slider-group">
-            <div class="slider-head">
-              <label for="caustic-slider">Caustic Shimmer</label>
-              <span class="slider-val" id="caustic-val">25%</span>
-            </div>
-            <input id="caustic-slider" type="range" min="0" max="1.6" step="0.01" value="0.25" />
-          </div>
+        <div class="slider-row">
+          <div class="slider-meta"><span>Chromatic Dispersion</span><strong id="val-disp">72%</strong></div>
+          <input id="sl-disp" type="range" min="0" max="1.6" step="0.02" value="0.72" />
+        </div>
 
-          <div class="dock-footer">
-            <span class="hint-text">DRAG ORBIT · CLICK WATER RIPPLE · G GI SPLIT · H HIDE</span>
-            <span class="hint-text-mobile">DRAG ORBIT · TAP WATER RIPPLE</span>
-            <button id="btn-ripple" class="mini-btn" type="button">Pulse Ripple</button>
-          </div>
+        <div class="slider-row">
+          <div class="slider-meta"><span>Basin Depth &amp; Clarity</span><strong id="val-depth">2.1 m</strong></div>
+          <input id="sl-depth" type="range" min="0.8" max="4.2" step="0.05" value="2.1" />
         </div>
       </section>
 
-      <div class="stack-badges">
-        <span class="stack-tag">C++ 3-Bounce GI</span>
-        <span class="stack-tag">Blender 4.5 · 2K PBR</span>
-        <span class="stack-tag">Schlick Fresnel Basin</span>
-        <span class="stack-tag">ACES Filmic + Clarity</span>
-      </div>
+      <nav class="vitrine-bar" aria-label="Sanctuary Views and Controls">
+        <button class="bar-btn active" type="button" data-view="0">Nave</button>
+        <button class="bar-btn" type="button" data-view="1">Macro</button>
+        <button class="bar-btn" type="button" data-view="2">Oculus</button>
+        <button class="bar-btn" type="button" data-view="3">Pool</button>
+        <span class="bar-sep"></span>
+        <button id="btn-ripple" class="bar-btn accent-teal" type="button">Ripple</button>
+        <button id="btn-tune" class="bar-btn" type="button" aria-expanded="false">Tune ▴</button>
+      </nav>
     </footer>
   </div>
 
-  <button id="btn-show-hud" class="glass-pill" type="button">Show HUD<span class="kb-hint"> [H]</span></button>
+  <button id="btn-restore" class="pill" type="button">Show HUD<span class="kb-only"> [H]</span></button>
 
-  <script type="module" src="./solstice-vault/lab-main.js"></script>
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+    import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+    import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+    import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+    import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+    import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+
+    // =========================================================================
+    // CAUSTIC SANCTUM v2 — Chiaroscuro Flooded Classical Travertine Sanctuary
+    // Razor-Crisp Multi-Wavelength RGB Chromatic Dispersion Caustics +
+    // Enclosed Vaulted Travertine Arches + Planar Mirror Water + Volumetric Shafts
+    // =========================================================================
+
+    const stage = document.getElementById('stage');
+    const hud = document.getElementById('hud');
+    const toast = document.getElementById('toast');
+    const fpsEl = document.getElementById('fps-val');
+    const btnTour = document.getElementById('btn-tour');
+    const btnWire = document.getElementById('btn-wire');
+    const btnHide = document.getElementById('btn-hide');
+    const btnRestore = document.getElementById('btn-restore');
+    const btnTune = document.getElementById('btn-tune');
+    const btnRipple = document.getElementById('btn-ripple');
+    const tuneDrawer = document.getElementById('tune-drawer');
+    const slSun = document.getElementById('sl-sun');
+    const slDisp = document.getElementById('sl-disp');
+    const slDepth = document.getElementById('sl-depth');
+    const valSun = document.getElementById('val-sun');
+    const valDisp = document.getElementById('val-disp');
+    const valDepth = document.getElementById('val-depth');
+    const viewBtns = Array.from(document.querySelectorAll('[data-view]'));
+    const moodBtns = Array.from(document.querySelectorAll('[data-mood]'));
+
+    const isCoarse = Boolean(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+    const renderer = new THREE.WebGLRenderer({
+      antialias: false,
+      powerPreference: 'high-performance',
+      stencil: false,
+    });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isCoarse ? 1.2 : 1.25));
+    renderer.setSize(window.innerWidth, window.innerHeight, false);
+    renderer.localClippingEnabled = true;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.NoToneMapping;
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    stage.appendChild(renderer.domElement);
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x0b0d10);
+    const camera = new THREE.PerspectiveCamera(47, window.innerWidth / window.innerHeight, 0.25, 220);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.055;
+    controls.minDistance = 4.2;
+    controls.maxDistance = 30.0;
+    controls.minPolarAngle = 0.22;
+    controls.maxPolarAngle = Math.PI * 0.484;
+
+    const MAX_RIPPLES = 12;
+    const rippleArray = Array.from({ length: MAX_RIPPLES }, () => new THREE.Vector4(0, 0, -999, 0));
+    let rippleCursor = 0;
+
+    const MOODS = {
+      golden: {
+        name: 'Golden Oculus',
+        sunElev: 48,
+        sunAzim: 0.36,
+        sunColor: new THREE.Color(0xfff1d6),
+        sunIntensity: 5.8,
+        skyTop: new THREE.Color(0x3a84cc),
+        skyHorizon: new THREE.Color(0xffd7a4),
+        fogColor: new THREE.Color(0x070d16),
+        waterShallow: new THREE.Color(0x16b8b0),
+        waterDeep: new THREE.Color(0x020f1a),
+        beamColor: new THREE.Color(0xffe9be),
+        causticTint: new THREE.Color(0xfff5dc),
+        ambientSky: new THREE.Color(0x3e6fa8),
+        ambientGround: new THREE.Color(0x081a28),
+        brazierGlow: 1.0,
+        exposure: 1.04,
+      },
+      azure: {
+        name: 'Azure Noon',
+        sunElev: 58,
+        sunAzim: 0.26,
+        sunColor: new THREE.Color(0xf2faff),
+        sunIntensity: 4.6,
+        skyTop: new THREE.Color(0x0a4278),
+        skyHorizon: new THREE.Color(0x7ac7e0),
+        fogColor: new THREE.Color(0x0a131a),
+        waterShallow: new THREE.Color(0x16d6ce),
+        waterDeep: new THREE.Color(0x021d2d),
+        beamColor: new THREE.Color(0xb6f2ff),
+        causticTint: new THREE.Color(0xe6ffff),
+        ambientSky: new THREE.Color(0x5d8eb0),
+        ambientGround: new THREE.Color(0x123e46),
+        brazierGlow: 0.42,
+        exposure: 1.00,
+      },
+      moonlit: {
+        name: 'Moonlit Bath',
+        sunElev: 40,
+        sunAzim: -0.48,
+        sunColor: new THREE.Color(0x88c4ff),
+        sunIntensity: 2.9,
+        skyTop: new THREE.Color(0x030812),
+        skyHorizon: new THREE.Color(0x16314e),
+        fogColor: new THREE.Color(0x060a12),
+        waterShallow: new THREE.Color(0x169eb5),
+        waterDeep: new THREE.Color(0x020c18),
+        beamColor: new THREE.Color(0x7acaff),
+        causticTint: new THREE.Color(0xaeeeff),
+        ambientSky: new THREE.Color(0x274568),
+        ambientGround: new THREE.Color(0x081a24),
+        brazierGlow: 1.85,
+        exposure: 1.14,
+      },
+    };
+
+    const state = {
+      mood: 'golden',
+      sunElev: 34,
+      sunAzim: 0.44,
+      dispersion: 0.72,
+      depth: 2.1,
+      autoTour: true,
+      activeView: 0,
+      wireframe: false,
+      hudHidden: false,
+      dofStrength: 0.24,
+    };
+
+    const shared = {
+      uTime: { value: 0 },
+      uSunDir: { value: new THREE.Vector3(0.4, 0.56, -0.72).normalize() },
+      uSunColor: { value: MOODS.golden.sunColor.clone() },
+      uCausticTint: { value: MOODS.golden.causticTint.clone() },
+      uDispersion: { value: state.dispersion },
+      uWaterDepth: { value: state.depth },
+      uWaterShallow: { value: MOODS.golden.waterShallow.clone() },
+      uWaterDeep: { value: MOODS.golden.waterDeep.clone() },
+      uFogColor: { value: MOODS.golden.fogColor.clone() },
+      uBeamColor: { value: MOODS.golden.beamColor.clone() },
+      uRipples: { value: rippleArray },
+      uWireMix: { value: 0.0 },
+    };
+
+    // -------------------------------------------------------------------------
+    // 1) Procedural 1024px Irregular Roman Opus Quadratum Wall Ashlar PBR (Varying Course Heights & Block Lengths!)
+    // 2) Dedicated 1024px Fluted 4-Drum Classical Roman Marble Column PBR (ZERO vertical brick seams + crisp Doric flutes!)
+    // 3) Seamless Carved Monolithic Travertine PBR (for Dais, Capitals, Bases & Brazier Pedestals!)
+    // -------------------------------------------------------------------------
+    function makeTravertineTextures() {
+      const size = 1024;
+      const hash = (x, y) => {
+        const n = Math.sin(x * 127.1 + y * 311.7) * 43758.5453123;
+        return n - Math.floor(n);
+      };
+      const vnoise = (x, y) => {
+        const ix = Math.floor(x), iy = Math.floor(y);
+        const fx = x - ix, fy = y - iy;
+        const ux = fx * fx * (3 - 2 * fx), uy = fy * fy * (3 - 2 * fy);
+        return hash(ix, iy) * (1 - ux) * (1 - uy) + hash(ix + 1, iy) * ux * (1 - uy)
+             + hash(ix, iy + 1) * (1 - ux) * uy + hash(ix + 1, iy + 1) * ux * uy;
+      };
+      const fbm = (x, y) => {
+        let v = 0, a = 0.5;
+        for (let i = 0; i < 4; i++) { v += a * vnoise(x, y); x = x * 2.02 + 13.7; y = y * 2.01 + 7.1; a *= 0.5; }
+        return v;
+      };
+      const wrap = (c, srgb) => {
+        const t = new THREE.CanvasTexture(c);
+        t.wrapS = t.wrapT = THREE.RepeatWrapping;
+        t.anisotropy = 8;
+        if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+        return t;
+      };
+
+      // --- A. Irregular Roman Opus Quadratum Ashlar Walls (non-uniform course heights + varied block widths + subtle mortar!) ---
+      const aC = document.createElement('canvas'), bC = document.createElement('canvas'), rC = document.createElement('canvas');
+      aC.width = bC.width = rC.width = size; aC.height = bC.height = rC.height = size;
+      const aCtx = aC.getContext('2d'), bCtx = bC.getContext('2d'), rCtx = rC.getContext('2d');
+      const aImg = aCtx.createImageData(size, size), bImg = bCtx.createImageData(size, size), rImg = rCtx.createImageData(size, size);
+
+      // 5 irregular course heights summing to 1.0 (monumental tall lower courses + varied upper courses -> ZERO uniform brick grid!)
+      const rowEdges = [0.0, 0.25, 0.43, 0.66, 0.82, 1.0];
+      const rowCols = [
+        [0.0, 0.36, 0.68, 1.0],
+        [0.0, 0.22, 0.56, 0.84, 1.0],
+        [0.0, 0.42, 0.74, 1.0],
+        [0.0, 0.18, 0.48, 0.79, 1.0],
+        [0.0, 0.31, 0.63, 1.0],
+      ];
+
+      for (let y = 0; y < size; y++) {
+        const v = y / size;
+        let row = 0;
+        while (row < rowEdges.length - 2 && v >= rowEdges[row + 1]) row++;
+        const r0 = rowEdges[row], r1 = rowEdges[row + 1], rH = r1 - r0;
+        const rv = (v - r0) / rH;
+        const cols = rowCols[row];
+        for (let x = 0; x < size; x++) {
+          const u = x / size;
+          let cIdx = 0;
+          while (cIdx < cols.length - 2 && u >= cols[cIdx + 1]) cIdx++;
+          const c0 = cols[cIdx], c1 = cols[cIdx + 1], cW = c1 - c0;
+          const cu = (u - c0) / cW;
+
+          // Subtle dry-laid Roman ashlar joints in pixel-consistent world metric (NO cartoon thick black grid!)
+          const dH = Math.min(v - r0, r1 - v);
+          const dV = Math.min(u - c0, c1 - u);
+          const grooveH = Math.max(0, 1.0 - dH / 0.0028);
+          const grooveV = Math.max(0, 1.0 - dV / 0.0024);
+          const seam = Math.max(grooveH, grooveV * 0.88);
+          const edgeAO = Math.max(Math.max(0, 1.0 - dH / 0.014), Math.max(0, 1.0 - dV / 0.012)) * 0.22;
+
+          // Distinct quarry-stone tonal diversity per block (cool ivory, buff travertine, pale grey-taupe, warm ochre stone!)
+          const bId = hash(row * 17.0 + 7.0, cIdx * 23.0 + 3.0);
+          const bId2 = hash(row * 11.0 + 2.0, cIdx * 13.0 + 5.0);
+          const bLum = (bId - 0.5) * 52;
+          const bWarm = (bId2 - 0.5) * 24;
+
+          const bu = u + bId * 4.1, bv = v + bId2 * 3.3;
+          const warp = fbm(bu * 4.5, bv * 4.5) * 0.16;
+          const bands = Math.sin((bv * 18.0 + warp * 8.5) * Math.PI) * 0.5 + 0.5;
+          const fine = fbm(bu * 22.0, bv * 38.0);
+          const pit = Math.max(0, fbm(bu * 48.0, bv * 78.0) - 0.65) * 3.6;
+
+          const lum = (176 + bands * 22 + (fine - 0.5) * 28 - pit * 50 + bLum) * (1.0 - edgeAO) - seam * 66;
+          const idx = (y * size + x) * 4;
+          aImg.data[idx]     = Math.min(255, Math.max(12, (lum + bWarm * 0.6) * 0.98));
+          aImg.data[idx + 1] = Math.min(255, Math.max(12, lum * 0.95));
+          aImg.data[idx + 2] = Math.min(255, Math.max(12, (lum - bWarm * 0.6) * 0.89));
+          aImg.data[idx + 3] = 255;
+
+          const h = Math.min(255, Math.max(0, 162 + bands * 22 + (fine - 0.5) * 40 - pit * 102 - seam * 128 - edgeAO * 42));
+          bImg.data[idx] = bImg.data[idx + 1] = bImg.data[idx + 2] = h; bImg.data[idx + 3] = 255;
+
+          const rg = Math.min(255, Math.max(40, 178 + pit * 56 + seam * 54 - bands * 24 + (bId - 0.5) * 32));
+          rImg.data[idx] = rImg.data[idx + 1] = rImg.data[idx + 2] = rg; rImg.data[idx + 3] = 255;
+        }
+      }
+      aCtx.putImageData(aImg, 0, 0); bCtx.putImageData(bImg, 0, 0); rCtx.putImageData(rImg, 0, 0);
+
+      // --- B. Dedicated 1024px Fluted 4-Drum Classical Roman Column Marble PBR (ZERO vertical brick joints + crisp 20 Doric flutes!) ---
+      const cA = document.createElement('canvas'), cN = document.createElement('canvas'), cR = document.createElement('canvas');
+      cA.width = cN.width = cR.width = size; cA.height = cN.height = cR.height = size;
+      const cACtx = cA.getContext('2d'), cNCtx = cN.getContext('2d'), cRCtx = cR.getContext('2d');
+      const cAImg = cACtx.createImageData(size, size), cNImg = cNCtx.createImageData(size, size), cRImg = cRCtx.createImageData(size, size);
+
+      const nFlutes = 20.0;
+      const nDrums = 4.0; // Authentic Roman 4 tall monolithic carved drums — ZERO vertical brick joints!
+      for (let y = 0; y < size; y++) {
+        const v = y / size;
+        const drumId = Math.floor(v * nDrums);
+        const dv = (v * nDrums) - drumId;
+        const dDrum = Math.min(dv, 1.0 - dv);
+        // Fine recessed horizontal drum bedding seam (4 tall drums across full column shaft)
+        const drumSeam = Math.max(0, 1.0 - dDrum / 0.0085);
+        const drumEdgeAO = Math.max(0, 1.0 - dDrum / 0.036) * 0.16;
+        // Subtle per-drum stone shift (different marble block per drum!)
+        const drumShift = (hash(drumId * 13.3 + 5.1, 7.7) - 0.5) * 26;
+        // Flute fade cleanly at top/bottom apophyge ends of shaft
+        const fluteEndMask = Math.min(1.0, Math.min(v * 20.0, (1.0 - v) * 20.0));
+
+        for (let x = 0; x < size; x++) {
+          const u = x / size;
+          // Exact 20 concave Doric flutes with crisp sharp raised arris ridges + tangent-space normal slope!
+          const phase = u * nFlutes * Math.PI;
+          const s = Math.sin(phase);
+          const c = Math.cos(phase);
+          const absS = Math.abs(s);
+          // Concave flute trough (0 at sharp arris ridge, 1 deep in flute channel center)
+          const fluteDepth = Math.pow(absS, 0.72) * fluteEndMask;
+          // Derivative d(height)/d(u) for razor-crisp lit flute arrises & deep shadowed flute channels!
+          const dHeightDu = -Math.sign(s) * c * Math.pow(Math.max(absS, 0.04), -0.28) * 0.72 * fluteEndMask;
+
+          const marbleWarp = fbm(u * 6.0 + drumId * 2.3, v * 5.0 + drumId * 1.7) * 0.18;
+          const vein = Math.sin((u * 8.0 + v * 14.0 + marbleWarp * 9.0) * Math.PI) * 0.5 + 0.5;
+          const grain = fbm(u * 26.0, v * 34.0);
+          const pit = Math.max(0, fbm(u * 52.0, v * 68.0) - 0.68) * 3.0;
+
+          // Architectural flute cavity AO + crisp bright sunlit arris lip catchlight!
+          const arrisHighlight = Math.pow(Math.max(0, 1.0 - absS * 2.4), 2.0) * 22.0 * fluteEndMask;
+          const fluteAO = 1.0 - fluteDepth * 0.28;
+          const lum = ((180 + vein * 18 + (grain - 0.5) * 22 - pit * 36 + drumShift + arrisHighlight) * fluteAO) * (1.0 - drumEdgeAO) - drumSeam * 62;
+
+          const idx = (y * size + x) * 4;
+          cAImg.data[idx]     = Math.min(255, Math.max(14, lum * 0.98));
+          cAImg.data[idx + 1] = Math.min(255, Math.max(14, lum * 0.95));
+          cAImg.data[idx + 2] = Math.min(255, Math.max(14, lum * 0.90));
+          cAImg.data[idx + 3] = 255;
+
+          // True Tangent-Space Normal Map carving unmistakable 3D concave Doric flutes + drum seam bevel!
+          const nx = Math.max(-0.88, Math.min(0.88, dHeightDu * 0.78 + (grain - 0.5) * 0.12));
+          const ny = Math.max(-0.75, Math.min(0.75, (dv < 0.5 ? -drumSeam : drumSeam) * 0.65 + (vein - 0.5) * 0.08));
+          const nz = Math.sqrt(Math.max(0.05, 1.0 - nx * nx - ny * ny));
+          cNImg.data[idx]     = Math.round((nx * 0.5 + 0.5) * 255);
+          cNImg.data[idx + 1] = Math.round((ny * 0.5 + 0.5) * 255);
+          cNImg.data[idx + 2] = Math.round((nz * 0.5 + 0.5) * 255);
+          cNImg.data[idx + 3] = 255;
+
+          const rg = Math.min(255, Math.max(42, 166 + fluteDepth * 38 + drumSeam * 48 + pit * 40 - vein * 22));
+          cRImg.data[idx] = cRImg.data[idx + 1] = cRImg.data[idx + 2] = rg; cRImg.data[idx + 3] = 255;
+        }
+      }
+      cACtx.putImageData(cAImg, 0, 0); cNCtx.putImageData(cNImg, 0, 0); cRCtx.putImageData(cRImg, 0, 0);
+
+      // --- C. Seamless Carved Monolithic Travertine PBR (for Dais, Capitals, Bases & Brazier Pedestals — ZERO brick seams!) ---
+      const sA = document.createElement('canvas'), sB = document.createElement('canvas');
+      sA.width = sB.width = 512; sA.height = sB.height = 512;
+      const sACtx = sA.getContext('2d'), sBCtx = sB.getContext('2d');
+      const sAImg = sACtx.createImageData(512, 512), sBImg = sBCtx.createImageData(512, 512);
+      for (let y = 0; y < 512; y++) {
+        const v = y / 512;
+        for (let x = 0; x < 512; x++) {
+          const u = x / 512;
+          const w = fbm(u * 5.0, v * 5.0) * 0.16;
+          const b = Math.sin((v * 14.0 + w * 8.0) * Math.PI) * 0.5 + 0.5;
+          const f = fbm(u * 18.0, v * 28.0);
+          const p = Math.max(0, fbm(u * 40.0, v * 62.0) - 0.67) * 3.4;
+          const lum = 182 + b * 20 + (f - 0.5) * 24 - p * 44;
+          const idx = (y * 512 + x) * 4;
+          sAImg.data[idx] = Math.min(255, Math.max(18, lum * 0.99));
+          sAImg.data[idx + 1] = Math.min(255, Math.max(18, lum * 0.96));
+          sAImg.data[idx + 2] = Math.min(255, Math.max(18, lum * 0.90));
+          sAImg.data[idx + 3] = 255;
+          const hh = Math.min(255, Math.max(0, 152 + b * 24 + (f - 0.5) * 36 - p * 92));
+          sBImg.data[idx] = sBImg.data[idx + 1] = sBImg.data[idx + 2] = hh; sBImg.data[idx + 3] = 255;
+        }
+      }
+      sACtx.putImageData(sAImg, 0, 0); sBCtx.putImageData(sBImg, 0, 0);
+
+      return {
+        map: wrap(aC, true), bumpMap: wrap(bC, false), roughnessMap: wrap(rC, false),
+        colMap: wrap(cA, true), colNormalMap: wrap(cN, false), colRoughMap: wrap(cR, false),
+        sculptMap: wrap(sA, true), sculptBumpMap: wrap(sB, false),
+      };
+    }
+    const travTex = makeTravertineTextures();
+
+    // -------------------------------------------------------------------------
+    // Atmospheric Sky Dome + Real-Time PMREM IBL (Makes Brushed Gold Gleam!)
+    // -------------------------------------------------------------------------
+    const skyMat = new THREE.ShaderMaterial({
+      side: THREE.BackSide,
+      depthWrite: false,
+      uniforms: {
+        uTime: shared.uTime,
+        uSunDir: shared.uSunDir,
+        uSkyTop: { value: MOODS.golden.skyTop.clone() },
+        uSkyHorizon: { value: MOODS.golden.skyHorizon.clone() },
+        uSunColor: shared.uSunColor,
+      },
+      vertexShader: /* glsl */ `
+        varying vec3 vDir;
+        void main() { vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }
+      `,
+      fragmentShader: /* glsl */ `
+        uniform float uTime;
+        uniform vec3 uSunDir;
+        uniform vec3 uSkyTop;
+        uniform vec3 uSkyHorizon;
+        uniform vec3 uSunColor;
+        varying vec3 vDir;
+        float h2(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+        float ns(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y);}
+        void main() {
+          vec3 d = normalize(vDir);
+          float up = clamp(d.y, 0.0, 1.0);
+          vec3 col = mix(uSkyHorizon, uSkyTop, pow(up, 0.52));
+          if (d.y > 0.02) {
+            vec2 cuv = d.xz / (d.y + 0.25) * 1.1 + vec2(uTime * 0.01, 0.0);
+            float cl = smoothstep(0.45, 0.82, ns(cuv) * 0.65 + ns(cuv * 2.4) * 0.35);
+            col = mix(col, mix(uSkyHorizon, uSunColor * 1.35, 0.55), cl * smoothstep(0.02, 0.25, d.y) * 0.52);
+          }
+          float sd = max(dot(d, normalize(uSunDir)), 0.0);
+          col += uSunColor * pow(sd, 12.0) * 0.5 + uSunColor * pow(sd, 140.0) * 2.4;
+          col = mix(uSkyTop * 0.35, col, smoothstep(-0.2, 0.05, d.y));
+          gl_FragColor = vec4(col, 1.0);
+        }
+      `,
+    });
+    scene.add(new THREE.Mesh(new THREE.SphereGeometry(160, 40, 24), skyMat));
+
+    const pmremGen = new THREE.PMREMGenerator(renderer);
+    const envScene = new THREE.Scene();
+    envScene.add(new THREE.Mesh(new THREE.SphereGeometry(40, 24, 16), skyMat));
+    let envRT = null;
+    function refreshIBL() {
+      const next = pmremGen.fromScene(envScene, 0.02);
+      if (envRT) envRT.dispose();
+      envRT = next;
+      scene.environment = envRT.texture;
+    }
+
+    // -------------------------------------------------------------------------
+    // Razor-Crisp Multi-Wavelength RGB Chromatic Dispersion Caustic Kernel
+    // Tight realistic jewel filaments with delicate prism edge fringes (NO muddy stripes!)
+    // -------------------------------------------------------------------------
+    const CAUSTIC_GLSL = /* glsl */ `
+      float cHash(vec2 p) {
+        p = fract(p * vec2(123.34, 456.21));
+        p += dot(p, p + 45.32);
+        return fract(p.x * p.y);
+      }
+
+      // Razor-sharp optical wave-refraction caustic lace (tight cusps!)
+      float causticLace(vec2 uv, float t) {
+        vec2 p = uv * 1.55;
+        vec2 i = floor(p);
+        vec2 f = fract(p);
+        float d1 = 8.0, d2 = 8.0;
+        for (int y = -1; y <= 1; y++) {
+          for (int x = -1; x <= 1; x++) {
+            vec2 o = vec2(float(x), float(y));
+            float h = cHash(i + o);
+            vec2 pt = o + 0.5 + 0.37 * sin(t * 0.92 + 6.2831 * vec2(h, fract(h * 17.3)));
+            float d = length(pt - f);
+            if (d < d1) { d2 = d1; d1 = d; }
+            else if (d < d2) { d2 = d; }
+          }
+        }
+        float web1 = exp(-clamp(d2 - d1, 0.0, 1.0) * 16.5);
+
+        // Secondary rotated interfering wave layer for jewel convergence nodes
+        vec2 p2 = mat2(0.76, -0.65, 0.65, 0.76) * uv * 2.25 + vec2(t * 0.24, -t * 0.19);
+        vec2 i2 = floor(p2), f2 = fract(p2);
+        float e1 = 8.0, e2 = 8.0;
+        for (int y = -1; y <= 1; y++) {
+          for (int x = -1; x <= 1; x++) {
+            vec2 o = vec2(float(x), float(y));
+            float h = cHash(i2 + o + 31.7);
+            vec2 pt = o + 0.5 + 0.36 * cos(t * 1.12 + 6.2831 * vec2(h, fract(h * 23.1)));
+            float d = length(pt - f2);
+            if (d < e1) { e2 = e1; e1 = d; }
+            else if (d < e2) { e2 = d; }
+          }
+        }
+        float web2 = exp(-clamp(e2 - e1, 0.0, 1.0) * 17.5);
+        float node = pow(web1 * web2, 0.75) * 2.2;
+        return clamp(web1 * 0.68 + web2 * 0.56 + node, 0.0, 2.8);
+      }
+
+      vec2 evalRippleDeflect(vec2 xz, float t, vec4 ripples[${MAX_RIPPLES}]) {
+        vec2 off = vec2(0.0);
+        for (int i = 0; i < ${MAX_RIPPLES}; i++) {
+          vec4 rp = ripples[i];
+          float age = t - rp.z;
+          if (age > 0.0 && age < 6.5 && rp.w > 0.01) {
+            vec2 d = xz - rp.xy;
+            float dist = length(d) + 1e-4;
+            float front = age * 3.6;
+            float env = exp(-abs(dist - front) * 0.9) * exp(-age * 0.52) * rp.w;
+            off += (d / dist) * (cos((dist - front) * 5.0) * env * 0.24);
+          }
+        }
+        return off;
+      }
+
+      // True Multi-Wavelength Spectral Dispersion: refined physical refractive sunlight + subtle delicate prism fringe!
+      vec3 evalChromaticCaustics(vec3 wp, vec3 sunDir, float t, float disp, vec4 ripples[${MAX_RIPPLES}]) {
+        vec2 sunProj = sunDir.xz / max(sunDir.y, 0.34);
+        vec2 uv = (wp.xz - sunProj * wp.y * 0.58) * 0.38 + evalRippleDeflect(wp.xz, t, ripples);
+        vec2 dispDir = normalize(sunProj + vec2(0.15, 0.22));
+        // Physically restrained spectral dispersion (delicate optical edge fringe, zero neon rainbow stripes!)
+        float spread = disp * 0.0115 * (1.0 + clamp(abs(wp.y), 0.0, 2.5) * 0.16);
+
+        float cR = causticLace(uv - dispDir * spread * 1.12, t * 0.99);
+        float cG = causticLace(uv, t);
+        float cB = causticLace(uv + dispDir * spread * 1.18, t * 1.01);
+        float core = min(min(cR, cG), cB);
+        vec3 prism = vec3(cR, cG, cB);
+        return mix(vec3(core), prism, 0.48) * 1.05;
+      }
+    `;
+
+    // -------------------------------------------------------------------------
+    // Carved Wet Travertine Material (Subtle Bounced Caustics + Wet Line + Moss)
+    // -------------------------------------------------------------------------
+    function createSanctumStoneMaterial(opts = {}) {
+      const matCfg = {
+        color: opts.color ?? 0xe8d9c0,
+        map: opts.map ?? travTex.map,
+        roughness: opts.roughness ?? 0.80,
+        metalness: opts.metalness ?? 0.04,
+        envMapIntensity: 0.55,
+      };
+      if (opts.normalMap) {
+        matCfg.normalMap = opts.normalMap;
+        matCfg.normalScale = new THREE.Vector2(opts.normalScale ?? 1.45, opts.normalScale ?? 1.45);
+      } else {
+        matCfg.bumpMap = opts.bumpMap ?? travTex.bumpMap;
+        matCfg.bumpScale = opts.bumpScale ?? 0.11;
+      }
+      if (opts.roughnessMap !== null) {
+        matCfg.roughnessMap = opts.roughnessMap ?? travTex.roughnessMap;
+      }
+      const mat = new THREE.MeshStandardMaterial(matCfg);
+
+      mat.onBeforeCompile = (shader) => {
+        shader.uniforms.uTime = shared.uTime;
+        shader.uniforms.uSunDir = shared.uSunDir;
+        shader.uniforms.uCausticTint = shared.uCausticTint;
+        shader.uniforms.uDispersion = shared.uDispersion;
+        shader.uniforms.uWaterShallow = shared.uWaterShallow;
+        shader.uniforms.uWaterDeep = shared.uWaterDeep;
+        shader.uniforms.uRipples = shared.uRipples;
+        shader.uniforms.uWireMix = shared.uWireMix;
+
+        shader.vertexShader = shader.vertexShader
+          .replace('#include <common>', `#include <common>\nvarying vec3 vWPos;\nvarying vec3 vWNorm;`)
+          .replace(
+            '#include <worldpos_vertex>',
+            `#include <worldpos_vertex>\nvec4 _swp = modelMatrix * vec4(transformed, 1.0);\nvWPos = _swp.xyz;\nvWNorm = normalize(mat3(modelMatrix) * objectNormal);`
+          );
+
+        shader.fragmentShader = shader.fragmentShader
+          .replace(
+            '#include <common>',
+            `#include <common>
+            uniform float uTime;
+            uniform vec3 uSunDir;
+            uniform vec3 uCausticTint;
+            uniform float uDispersion;
+            uniform vec3 uWaterShallow;
+            uniform vec3 uWaterDeep;
+            uniform vec4 uRipples[${MAX_RIPPLES}];
+            uniform float uWireMix;
+            varying vec3 vWPos;
+            varying vec3 vWNorm;
+            ${CAUSTIC_GLSL}`
+          )
+          .replace(
+            '#include <color_fragment>',
+            `#include <color_fragment>
+            // Anti-tiling world-space stone block diversity, vertical water seepage streaks & architectural crevice/intrados AO!
+            vec2 wBlockId = floor(vec2((vWPos.x + vWPos.z) * 0.42, vWPos.y * 0.55));
+            float wBlockTone = fract(sin(dot(wBlockId, vec2(127.1, 311.7))) * 43758.5453) - 0.5;
+            float macroPatch = sin(vWPos.x * 0.24 + cos(vWPos.z * 0.21) * 1.9) * cos(vWPos.y * 0.31 - vWPos.x * 0.19);
+            float microStain = sin(vWPos.x * 1.15 - vWPos.y * 1.85) * cos(vWPos.z * 1.35 + vWPos.y * 0.95);
+            float dampStreak = pow(0.5 + 0.5 * sin(vWPos.x * 2.1 + vWPos.z * 2.3 + sin(vWPos.y * 0.9) * 0.8), 2.5);
+            float sootCorner = smoothstep(5.5, 13.5, abs(vWPos.x)) * 0.36 + smoothstep(9.0, 22.0, -vWPos.z) * 0.32;
+            // Deep architectural AO in arch intrados (downward-facing undersides) and wall-to-ceiling cornice junctions!
+            float intradosAO = 1.0 - smoothstep(0.05, -0.78, vWNorm.y) * 0.44;
+            float corniceAO = 1.0 - smoothstep(9.6, 11.4, vWPos.y) * smoothstep(4.6, 8.2, length(vWPos.xz)) * 0.44;
+            diffuseColor.rgb *= (0.90 + 0.18 * macroPatch + 0.14 * wBlockTone + 0.06 * microStain) * (1.0 - clamp(sootCorner, 0.0, 0.56)) * intradosAO * corniceAO;
+
+            // Organic rising capillary damp staining & verdigris moss climbing 0..2.4m above waterline (breaks up lower wall tiling!)
+            float tideWave = 0.45 + 0.32 * sin(vWPos.x * 0.85 + cos(vWPos.z * 0.72) * 1.6) + 0.16 * cos(vWPos.z * 1.9 - vWPos.x * 1.4);
+            float wetZone = 1.0 - smoothstep(-0.08, tideWave + 0.65, vWPos.y);
+            float risingDamp = (1.0 - smoothstep(0.2, 2.35, vWPos.y)) * dampStreak * 0.38;
+            float algaeRim = smoothstep(-0.06, tideWave * 0.65, vWPos.y) * (1.0 - smoothstep(tideWave * 0.85, tideWave + 0.75, vWPos.y));
+            float mossN = sin(vWPos.x * 1.9 + vWPos.z * 1.6) * cos(vWPos.z * 2.2 - vWPos.x * 1.3);
+            float mossM = algaeRim * smoothstep(-0.10, 0.58, mossN + 0.32) * (1.0 - abs(vWNorm.y) * 0.42);
+            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.045, 0.14, 0.11), mossM * 0.72);
+            diffuseColor.rgb *= mix(1.0, 0.48, clamp(wetZone + risingDamp, 0.0, 1.0));
+
+            // Dramatic Pantheon Chiaroscuro: sunlit warm-ivory oculus pool vs deep cool twilight slate-indigo outer vaults!
+            float oculusR = length(vWPos.xz);
+            float centerLight = exp(-oculusR * oculusR * 0.0115);
+            float oculusRimGlow = smoothstep(5.6, 4.1, oculusR) * smoothstep(9.8, 11.5, vWPos.y);
+            vec3 tempGrade = mix(vec3(0.24, 0.38, 0.58), vec3(1.06, 1.00, 0.92), smoothstep(0.14, 0.80, centerLight + oculusRimGlow));
+            diffuseColor.rgb *= tempGrade * mix(0.46, 1.08, clamp(centerLight + oculusRimGlow, 0.0, 1.0));`
+          )
+          .replace(
+            '#include <roughnessmap_fragment>',
+            `#include <roughnessmap_fragment>
+            float _tideR = 0.22 + 0.11 * sin(vWPos.x * 1.35 + cos(vWPos.z * 1.15) * 1.4);
+            float _wetR = 1.0 - smoothstep(-0.06, _tideR + 0.32, vWPos.y);
+            roughnessFactor = mix(roughnessFactor, 0.14, _wetR * 0.85);`
+          )
+          .replace(
+            '#include <dithering_fragment>',
+            `
+            // Subtle cool slate-blue skylight bounce into deep outer shadows + delicate grazing sunlit rim strictly on inner oculus bevel!
+            float _ocR = length(vWPos.xz);
+            float _outerMask = smoothstep(4.5, 11.5, _ocR);
+            gl_FragColor.rgb += vec3(0.014, 0.028, 0.052) * _outerMask * (0.4 + 0.6 * clamp(vWNorm.y * 0.5 + 0.5, 0.0, 1.0));
+            float _ocRim = smoothstep(5.1, 4.3, _ocR) * smoothstep(10.6, 11.6, vWPos.y) * smoothstep(-0.45, 0.25, vWNorm.y);
+            gl_FragColor.rgb += vec3(0.95, 0.88, 0.72) * _ocRim * 0.18;
+
+            // Physically grounded caustics STRICTLY within 1.25m of waterline & submerged surfaces (ZERO dry ceiling/column wallpaper!)
+            if (vWPos.y < 1.32) {
+              vec3 projPos = vec3(vWPos.x + vWNorm.x * vWPos.y * 0.36, vWPos.y, vWPos.z + vWNorm.z * vWPos.y * 0.36);
+              vec3 cSpec = evalChromaticCaustics(projPos, uSunDir, uTime, uDispersion, uRipples);
+              float oculusPool = exp(-dot(vWPos.xz, vWPos.xz) * 0.018);
+              float towardCenter = clamp(dot(normalize(-vec3(vWPos.x, 0.0, vWPos.z) + vec3(0.0, -0.45, 0.0)), vWNorm) * 0.65 + 0.35, 0.0, 1.0);
+              float sunGate = clamp(dot(vWNorm, normalize(uSunDir)) * 0.35 + 0.65, 0.2, 1.0);
+              float aboveBounce = smoothstep(-0.02, 0.08, vWPos.y) * smoothstep(1.25, 0.05, vWPos.y) * exp(-max(vWPos.y, 0.0) * 2.4) * towardCenter * sunGate;
+              float belowDirect = (1.0 - smoothstep(-0.06, 0.05, vWPos.y)) * (0.28 + 0.72 * clamp(vWNorm.y, 0.0, 1.0));
+
+              vec3 bounceTint = uCausticTint * mix(uWaterShallow, vec3(1.0, 0.94, 0.82), 0.58);
+              gl_FragColor.rgb += cSpec * bounceTint * (aboveBounce * 0.11 + belowDirect * 0.56) * (0.10 + 1.05 * oculusPool);
+            }
+
+            if (vWPos.y < 0.0) {
+              float dSub = clamp(-vWPos.y, 0.0, 3.8);
+              vec3 trans = exp(-dSub * vec3(0.58, 0.20, 0.14));
+              gl_FragColor.rgb = mix(uWaterDeep * 0.85, gl_FragColor.rgb * trans, 0.80);
+            }
+
+            if (uWireMix > 0.005) {
+              vec3 wf = abs(fract(vWPos * 0.75 - 0.5) - 0.5) / max(fwidth(vWPos * 0.75), vec3(0.002));
+              float line = 1.0 - min(min(wf.x, wf.y), wf.z);
+              gl_FragColor.rgb = mix(gl_FragColor.rgb, mix(gl_FragColor.rgb * 0.25, vec3(1.0, 0.82, 0.44) * 1.45, smoothstep(0.15, 0.95, line)), uWireMix);
+            }
+            #include <dithering_fragment>`
+          );
+      };
+      return mat;
+    }
+
+    const stoneMat = createSanctumStoneMaterial({ color: 0xdad5cc, bumpScale: 0.15, roughness: 0.82 });
+    // Dedicated fluted 4-drum Roman column material (ZERO vertical brick joints + crisp tangent-space Doric flutes!)
+    const columnMat = createSanctumStoneMaterial({
+      color: 0xe0dad0,
+      map: travTex.colMap,
+      normalMap: travTex.colNormalMap,
+      normalScale: 1.85,
+      roughnessMap: travTex.colRoughMap,
+      roughness: 0.76,
+    });
+    // Dedicated seamless carved marble/travertine for Dais, Capitals, Attic Bases & Brazier Pedestals!
+    const sculptStoneMat = createSanctumStoneMaterial({
+      color: 0xe2dcd2,
+      map: travTex.sculptMap,
+      bumpMap: travTex.sculptBumpMap,
+      bumpScale: 0.08,
+      roughnessMap: null,
+      roughness: 0.70,
+    });
+    const darkMarbleMat = createSanctumStoneMaterial({ color: 0x334648, map: travTex.sculptMap, bumpMap: travTex.sculptBumpMap, bumpScale: 0.05, roughnessMap: null, roughness: 0.34, metalness: 0.10 });
+    const goldMat = new THREE.MeshStandardMaterial({
+      color: 0xe8be76,
+      roughness: 0.22,
+      metalness: 0.94,
+      envMapIntensity: 1.65,
+    });
+    const bronzeDarkMat = new THREE.MeshStandardMaterial({
+      color: 0x4b3b28,
+      roughness: 0.34,
+      metalness: 0.84,
+      envMapIntensity: 1.25,
+    });
+
+    // -------------------------------------------------------------------------
+    // Smooth Continuous Carved Travertine Architecture (Preserves Smooth Curved Normals + True 3D Flutes!)
+    // -------------------------------------------------------------------------
+    function prepGeo(geo, matrix = null, keepUVs = false) {
+      // CRITICAL: Compute smooth vertex normals on indexed mesh BEFORE toNonIndexed() AND sanitize pole normals (ZERO NaN)!
+      const src = geo.clone();
+      if (!src.attributes.normal) src.computeVertexNormals();
+      if (matrix) src.applyMatrix4(matrix);
+      const g = src.index ? src.toNonIndexed() : src;
+      if (src !== g) src.dispose();
+      for (const k of Object.keys(g.attributes)) {
+        if (k !== 'position' && k !== 'normal' && k !== 'uv') g.deleteAttribute(k);
+      }
+      const nrm = g.attributes.normal;
+      for (let i = 0; i < nrm.count; i++) {
+        const nx = nrm.getX(i), ny = nrm.getY(i), nz = nrm.getZ(i);
+        const len = Math.hypot(nx, ny, nz);
+        if (!Number.isFinite(len) || len < 1e-4) {
+          nrm.setXYZ(i, 0, 1, 0);
+        } else if (Math.abs(len - 1.0) > 1e-3) {
+          nrm.setXYZ(i, nx / len, ny / len, nz / len);
+        }
+      }
+      if (!keepUVs || !g.attributes.uv) {
+        const pos = g.attributes.position;
+        const uvs = new Float32Array(pos.count * 2);
+        // Large 11.8m world repeat (0.085) eliminates repetitive brick wall tiling completely!
+        for (let i = 0; i < pos.count; i++) {
+          const ax = Math.abs(nrm.getX(i)), ay = Math.abs(nrm.getY(i)), az = Math.abs(nrm.getZ(i));
+          if (ay > ax && ay > az) { uvs[i * 2] = pos.getX(i) * 0.085; uvs[i * 2 + 1] = pos.getZ(i) * 0.085; }
+          else if (ax > az) { uvs[i * 2] = pos.getZ(i) * 0.085; uvs[i * 2 + 1] = pos.getY(i) * 0.085; }
+          else { uvs[i * 2] = pos.getX(i) * 0.085; uvs[i * 2 + 1] = pos.getY(i) * 0.085; }
+        }
+        g.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+      }
+      return g;
+    }
+
+    // True smooth extruded semicircular Roman arch spandrel (zero blocky segments!)
+    function createSmoothRomanArchWall(span, wallH, archRadius, depth, cx, baseY, cz, rotY, parts) {
+      const halfW = span * 0.5;
+      const shape = new THREE.Shape();
+      shape.moveTo(-halfW, 0);
+      shape.lineTo(-archRadius, 0);
+      shape.absarc(0, 0, archRadius, Math.PI, 0, true);
+      shape.lineTo(halfW, 0);
+      shape.lineTo(halfW, wallH);
+      shape.lineTo(-halfW, wallH);
+      shape.closePath();
+
+      const g = new THREE.ExtrudeGeometry(shape, {
+        depth,
+        bevelEnabled: true,
+        bevelThickness: 0.08,
+        bevelSize: 0.07,
+        bevelSegments: 2,
+        curveSegments: 32,
+      });
+      g.translate(0, 0, -depth * 0.5);
+      const m = new THREE.Matrix4().compose(
+        new THREE.Vector3(cx, baseY, cz),
+        new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), rotY),
+        new THREE.Vector3(1, 1, 1)
+      );
+      parts.push(prepGeo(g, m));
+      g.dispose();
+
+      // Carved stone molding cornice lip across top
+      const lip = new THREE.BoxGeometry(span + 0.12, 0.42, depth + 0.36);
+      const lm = new THREE.Matrix4().compose(
+        new THREE.Vector3(cx, baseY + wallH, cz),
+        new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), rotY),
+        new THREE.Vector3(1, 1, 1)
+      );
+      parts.push(prepGeo(lip, lm));
+      lip.dispose();
+    }
+
+    function createFlutedColumn(cx, cz, baseY, height, radius, shaftParts, trimParts) {
+      const m = new THREE.Matrix4();
+      // Molded Attic classical column base (seamless monolithic marble — ZERO brick grid!)
+      trimParts.push(prepGeo(new THREE.BoxGeometry(radius * 2.95, 0.36, radius * 2.95), m.makeTranslation(cx, baseY + 0.18, cz)));
+      const baseProfile = [
+        new THREE.Vector2(radius * 1.44, 0.36),
+        new THREE.Vector2(radius * 1.46, 0.50),
+        new THREE.Vector2(radius * 1.32, 0.62),
+        new THREE.Vector2(radius * 1.16, 0.74),
+        new THREE.Vector2(radius * 1.24, 0.86),
+        new THREE.Vector2(radius * 1.16, 0.96),
+        new THREE.Vector2(radius * 1.00, 1.08),
+      ];
+      const baseLathe = new THREE.LatheGeometry(baseProfile, 48);
+      baseLathe.computeVertexNormals();
+      trimParts.push(prepGeo(baseLathe, m.makeTranslation(cx, baseY, cz)));
+      baseLathe.dispose();
+
+      // True 3D Sculpted 120-Seg Classical 4-Drum Fluted Column Shaft (20 deep concave Doric flutes + 1:1 aligned flute normal map!)
+      const shaftH = height - 2.38;
+      const shaft = new THREE.CylinderGeometry(radius * 0.88, radius * 1.0, shaftH, 120, 20, false);
+      const pos = shaft.attributes.position;
+      const uvAttr = shaft.attributes.uv;
+      for (let i = 0; i < pos.count; i++) {
+        const vx = pos.getX(i), vy = pos.getY(i), vz = pos.getZ(i);
+        const r = Math.hypot(vx, vz);
+        if (r > 0.05) {
+          const ang = Math.atan2(vz, vx);
+          const uCyl = (ang / (Math.PI * 2) + 1.0) % 1.0;
+          const ny = (vy + shaftH * 0.5) / shaftH;
+          const entasis = Math.sin(ny * Math.PI) * 0.032 * radius;
+          const fluteMask = Math.min(1, Math.max(0, Math.min(ny * 18.0, (1.0 - ny) * 18.0)));
+          // Exact 1:1 alignment with 20-flute normal map (sin(uCyl * 20 * PI)!)
+          const fluteDepth = Math.pow(Math.abs(Math.sin(uCyl * 20.0 * Math.PI)), 0.72);
+          const fl = fluteDepth * 0.095 * radius * fluteMask;
+          // 4 tall authentic Roman stone drums (ONLY 3 fine horizontal drum joints — ZERO vertical seams!)
+          const drumF = (ny * 4.0) % 1.0;
+          const drumGroove = (ny > 0.05 && ny < 0.95 && (drumF < 0.014 || drumF > 0.986)) ? 0.020 * radius : 0.0;
+          const newR = r + entasis - fl - drumGroove;
+          pos.setX(i, (vx / r) * newR);
+          pos.setZ(i, (vz / r) * newR);
+          // Exact 0..1 cylindrical UVs matching our 20-flute 4-drum normal/albedo map 1:1!
+          uvAttr.setXY(i, uCyl, ny);
+        }
+      }
+      shaft.computeVertexNormals();
+      shaftParts.push(prepGeo(shaft, m.makeTranslation(cx, baseY + 1.08 + shaftH * 0.5, cz), true));
+      shaft.dispose();
+
+      // Sculpted Classical Molded Capital (seamless carved travertine — ZERO brick seams!)
+      const capY = baseY + 1.08 + shaftH;
+      const capProfile = [
+        new THREE.Vector2(radius * 0.88, 0.00),
+        new THREE.Vector2(radius * 0.96, 0.05),
+        new THREE.Vector2(radius * 0.89, 0.11),
+        new THREE.Vector2(radius * 0.95, 0.17),
+        new THREE.Vector2(radius * 0.92, 0.21),
+        new THREE.Vector2(radius * 1.01, 0.26),
+        new THREE.Vector2(radius * 1.12, 0.36),
+        new THREE.Vector2(radius * 1.28, 0.52),
+        new THREE.Vector2(radius * 1.40, 0.68),
+        new THREE.Vector2(radius * 1.43, 0.78),
+        new THREE.Vector2(radius * 1.34, 0.86),
+      ];
+      const capLathe = new THREE.LatheGeometry(capProfile, 48);
+      capLathe.computeVertexNormals();
+      trimParts.push(prepGeo(capLathe, m.makeTranslation(cx, capY, cz)));
+      capLathe.dispose();
+      trimParts.push(prepGeo(new THREE.BoxGeometry(radius * 2.66, 0.18, radius * 2.66), m.makeTranslation(cx, capY + 0.95, cz)));
+      trimParts.push(prepGeo(new THREE.BoxGeometry(radius * 2.86, 0.16, radius * 2.86), m.makeTranslation(cx, capY + 1.12, cz)));
+      trimParts.push(prepGeo(new THREE.BoxGeometry(radius * 2.98, 0.10, radius * 2.98), m.makeTranslation(cx, capY + 1.25, cz)));
+    }
+
+    function buildSanctuary() {
+      const travParts = [];
+      const colShaftParts = [];
+      const sculptParts = [];
+      const darkParts = [];
+      const goldParts = [];
+      const bronzeParts = [];
+      const m = new THREE.Matrix4();
+
+      const baseY = -2.15;
+      const colH = 9.4;
+      const xCol = 6.8;
+      const zCols = [-15.0, -9.0, -3.0, 3.0, 9.0, 15.0];
+
+      // 1. Twin Fluted Classical Colonnades (dedicated 4-drum fluted shafts + carved monolithic capitals/bases!)
+      for (const z of zCols) {
+        createFlutedColumn(-xCol, z, baseY, colH, 0.72, colShaftParts, sculptParts);
+        createFlutedColumn( xCol, z, baseY, colH, 0.72, colShaftParts, sculptParts);
+      }
+      for (let i = 0; i < zCols.length - 1; i++) {
+        const mz = (zCols[i] + zCols[i + 1]) * 0.5;
+        createSmoothRomanArchWall(6.0, 4.1, 2.35, 1.35, -xCol, baseY + colH - 0.1, mz, Math.PI * 0.5, travParts);
+        createSmoothRomanArchWall(6.0, 4.1, 2.35, 1.35,  xCol, baseY + colH - 0.1, mz, Math.PI * 0.5, travParts);
+      }
+
+      // 2. Monumental Transverse Sanctuary Archways framing the Flooded Nave
+      createSmoothRomanArchWall(15.2, 6.4, 5.2, 1.6, 0, 5.0, -9.0, 0, travParts);
+      createSmoothRomanArchWall(15.2, 6.4, 5.2, 1.6, 0, 5.0,  9.0, 0, travParts);
+
+      // 3. Enclosed Shadowed Outer Gallery Walls with Tall Arched Clerestory Windows (Creates Rich Chiaroscuro!)
+      for (const sx of [-1, 1]) {
+        const wx = sx * 13.4;
+        // Submerged stepped travertine bench & gallery deck
+        travParts.push(prepGeo(new THREE.BoxGeometry(4.8, 2.45, 38.0), m.makeTranslation(sx * 11.4, -1.1, 0)));
+        travParts.push(prepGeo(new THREE.BoxGeometry(4.0, 0.42, 36.0), m.makeTranslation(sx * 11.7, 0.22, 0)));
+        // Lower solid stone dado wall
+        travParts.push(prepGeo(new THREE.BoxGeometry(1.3, 4.2, 38.0), m.makeTranslation(wx, 1.8, 0)));
+        // Clerestory arched window bays along side walls
+        for (let i = 0; i < zCols.length - 1; i++) {
+          const mz = (zCols[i] + zCols[i + 1]) * 0.5;
+          createSmoothRomanArchWall(6.0, 5.4, 1.75, 1.3, wx, 6.2, mz, Math.PI * 0.5, travParts);
+          // Stone mullions between lower dado and arch springing
+          travParts.push(prepGeo(new THREE.BoxGeometry(1.3, 2.5, 2.5), m.makeTranslation(wx, 5.0, zCols[i])));
+        }
+        travParts.push(prepGeo(new THREE.BoxGeometry(1.3, 2.5, 2.5), m.makeTranslation(wx, 5.0, zCols[zCols.length - 1])));
+        // Side-aisle roof slabs closing side light leaks
+        travParts.push(prepGeo(new THREE.BoxGeometry(7.6, 1.0, 38.0), m.makeTranslation(sx * 10.2, 11.6, 0)));
+        // Outer Shadowed Ambulatory Gallery Walls & Cloister Bays behind EVERY side window (ZERO flat beige voids!)
+        const ambX = sx * 20.6;
+        travParts.push(prepGeo(new THREE.BoxGeometry(1.4, 15.0, 44.0), m.makeTranslation(ambX, 5.2, -2.0)));
+        travParts.push(prepGeo(new THREE.BoxGeometry(8.5, 1.0, 44.0), m.makeTranslation(sx * 17.0, 12.2, -2.0)));
+        for (const z of zCols) {
+          createFlutedColumn(sx * 16.8, z, baseY, 10.2, 0.64, colShaftParts, sculptParts);
+        }
+      }
+
+      // 4. Grand Shadowed Apse Vault & Recessed Ambulatory Gallery (NO flat tan slits!)
+      createSmoothRomanArchWall(27.5, 9.8, 4.6, 2.2, 0, 2.4, -17.5, 0, travParts);
+      for (const sx of [-1, 1]) {
+        travParts.push(prepGeo(new THREE.BoxGeometry(9.2, 4.8, 2.2), m.makeTranslation(sx * 9.2, 0.2, -17.5)));
+      }
+      // Curved enclosed deep travertine apse sanctuary behind z = -17.5 with dramatic backlit sanctuary colonnade
+      for (let k = -4; k <= 4; k++) {
+        const a = (k / 4.2) * Math.PI * 0.52;
+        const px = Math.sin(a) * 11.2;
+        const pz = -17.5 - Math.cos(a) * 9.4;
+        travParts.push(prepGeo(
+          new THREE.BoxGeometry(3.8, 15.0, 1.6),
+          new THREE.Matrix4().compose(
+            new THREE.Vector3(px, 5.2, pz),
+            new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), -a),
+            new THREE.Vector3(1, 1, 1)
+          )
+        ));
+        if (Math.abs(k) <= 2) {
+          createFlutedColumn(Math.sin(a) * 7.6, -17.5 - Math.cos(a) * 6.4, baseY, 9.2, 0.58, colShaftParts, sculptParts);
+        }
+      }
+      // Solid shadowed apse back enclosure & vault cap (ambient golden glow enters from high clerestory skylight!)
+      travParts.push(prepGeo(new THREE.BoxGeometry(28.0, 15.5, 1.6), m.makeTranslation(0, 5.2, -28.0)));
+      travParts.push(prepGeo(new THREE.BoxGeometry(28.0, 1.2, 13.0), m.makeTranslation(0, 12.1, -22.8)));
+      travParts.push(prepGeo(new THREE.BoxGeometry(28.0, 1.2, 10.0), m.makeTranslation(0, 11.8, 17.5)));
+
+      // 5. Coffered Vaulted Ceiling Slab with Monumental Circular Skylight Oculus centered at (0, 11.6, 0)
+      const roofShape = new THREE.Shape();
+      roofShape.moveTo(-14, -18);
+      roofShape.lineTo(14, -18);
+      roofShape.lineTo(14, 18);
+      roofShape.lineTo(-14, 18);
+      roofShape.closePath();
+      const oculusHole = new THREE.Path();
+      oculusHole.absarc(0, 0, 4.6, 0, Math.PI * 2, true);
+      roofShape.holes.push(oculusHole);
+      const roofGeo = new THREE.ExtrudeGeometry(roofShape, { depth: 1.15, bevelEnabled: false, curveSegments: 64 });
+      roofGeo.rotateX(Math.PI * 0.5);
+      travParts.push(prepGeo(roofGeo, m.makeTranslation(0, 12.2, 0)));
+      roofGeo.dispose();
+
+      travParts.push(prepGeo(new THREE.TorusGeometry(4.65, 0.42, 20, 72).rotateX(Math.PI / 2), m.makeTranslation(0, 11.2, 0)));
+      goldParts.push(prepGeo(new THREE.TorusGeometry(4.42, 0.11, 16, 72).rotateX(Math.PI / 2), m.makeTranslation(0, 11.02, 0)));
+
+      // 6. Silky-Smooth 128-Segment Sculpted Classical Stepped Fountain Dais & Beveled Chalice Basin (ZERO facets!)
+      const daisProfile = [
+        new THREE.Vector2(0.0, -2.15),
+        new THREE.Vector2(3.65, -2.15),
+        new THREE.Vector2(3.55, -1.78),
+        new THREE.Vector2(3.15, -1.72),
+        new THREE.Vector2(3.05, -1.35),
+        new THREE.Vector2(2.62, -1.26),
+        new THREE.Vector2(2.48, -0.92),
+        new THREE.Vector2(2.05, -0.84),
+        new THREE.Vector2(1.88, -0.18),
+        new THREE.Vector2(1.42,  0.04),
+        new THREE.Vector2(1.52,  0.22),
+        new THREE.Vector2(2.10,  0.54),
+        new THREE.Vector2(2.16,  0.65),
+        new THREE.Vector2(1.96,  0.68),
+        new THREE.Vector2(1.76,  0.46),
+        new THREE.Vector2(0.0,   0.38),
+      ];
+      const daisLathe = new THREE.LatheGeometry(daisProfile, 128);
+      daisLathe.computeVertexNormals();
+      sculptParts.push(prepGeo(daisLathe));
+      daisLathe.dispose();
+      // Beveled inlaid dark-marble & brushed-gold molding collars wrapping the smooth stepped dais
+      darkParts.push(prepGeo(new THREE.TorusGeometry(2.58, 0.08, 16, 96).rotateX(Math.PI / 2), m.makeTranslation(0, -1.26, 0)));
+      goldParts.push(prepGeo(new THREE.TorusGeometry(2.06, 0.055, 18, 96).rotateX(Math.PI / 2), m.makeTranslation(0, 0.65, 0)));
+      goldParts.push(prepGeo(new THREE.TorusGeometry(1.48, 0.045, 16, 80).rotateX(Math.PI / 2), m.makeTranslation(0, 0.08, 0)));
+
+      // 7. Classical Sculpted Lathe Bronze Sanctuary Braziers flanking the nave (ZERO sharp unmolded box tops!)
+      const brazierSpots = [
+        [-5.2, -3.0], [5.2, -3.0],
+        [-5.2,  3.0], [5.2,  3.0],
+        [-5.2,  9.0], [5.2,  9.0],
+      ];
+      const brazPedProfile = [
+        new THREE.Vector2(0.0,  -2.15),
+        new THREE.Vector2(0.72, -2.15),
+        new THREE.Vector2(0.68, -1.78),
+        new THREE.Vector2(0.54, -1.66),
+        new THREE.Vector2(0.46,  0.18),
+        new THREE.Vector2(0.56,  0.34),
+        new THREE.Vector2(0.64,  0.46),
+        new THREE.Vector2(0.58,  0.58),
+        new THREE.Vector2(0.44,  0.64),
+        new THREE.Vector2(0.0,   0.64),
+      ];
+      for (const [bx, bz] of brazierSpots) {
+        const bp = new THREE.LatheGeometry(brazPedProfile, 36);
+        bp.computeVertexNormals();
+        sculptParts.push(prepGeo(bp, m.makeTranslation(bx, 0, bz)));
+        bp.dispose();
+        bronzeParts.push(prepGeo(new THREE.CylinderGeometry(0.48, 0.22, 0.34, 36), m.makeTranslation(bx, 0.80, bz)));
+        goldParts.push(prepGeo(new THREE.TorusGeometry(0.48, 0.038, 14, 40).rotateX(Math.PI / 2), m.makeTranslation(bx, 0.97, bz)));
+        goldParts.push(prepGeo(new THREE.TorusGeometry(0.58, 0.028, 12, 36).rotateX(Math.PI / 2), m.makeTranslation(bx, 0.56, bz)));
+      }
+
+      const travMesh = new THREE.Mesh(mergeGeometries(travParts, false), stoneMat);
+      travMesh.castShadow = true; travMesh.receiveShadow = true;
+      scene.add(travMesh); travParts.forEach((g) => g.dispose());
+
+      const colMesh = new THREE.Mesh(mergeGeometries(colShaftParts, false), columnMat);
+      colMesh.castShadow = true; colMesh.receiveShadow = true;
+      scene.add(colMesh); colShaftParts.forEach((g) => g.dispose());
+
+      const sculptMesh = new THREE.Mesh(mergeGeometries(sculptParts, false), sculptStoneMat);
+      sculptMesh.castShadow = true; sculptMesh.receiveShadow = true;
+      scene.add(sculptMesh); sculptParts.forEach((g) => g.dispose());
+
+      const darkMesh = new THREE.Mesh(mergeGeometries(darkParts, false), darkMarbleMat);
+      darkMesh.castShadow = true; darkMesh.receiveShadow = true;
+      scene.add(darkMesh); darkParts.forEach((g) => g.dispose());
+
+      const goldMesh = new THREE.Mesh(mergeGeometries(goldParts, false), goldMat);
+      goldMesh.castShadow = true; goldMesh.receiveShadow = true;
+      scene.add(goldMesh); goldParts.forEach((g) => g.dispose());
+
+      const bronzeMesh = new THREE.Mesh(mergeGeometries(bronzeParts, false), bronzeDarkMat);
+      bronzeMesh.castShadow = true; bronzeMesh.receiveShadow = true;
+      scene.add(bronzeMesh); bronzeParts.forEach((g) => g.dispose());
+
+      // Hero Centerpiece: Blender 4.5 144-Seg Engraved Bronze Celestial Armillary GLB (zero double-render overhead!)
+      const armillary = new THREE.Group();
+      armillary.position.set(0, 1.94, 0);
+      const fallbackRings = new THREE.Group();
+      const ringA = new THREE.Mesh(new THREE.TorusGeometry(1.22, 0.044, 24, 128), goldMat);
+      const ringB = new THREE.Mesh(new THREE.TorusGeometry(0.92, 0.034, 20, 112), goldMat);
+      const ringC = new THREE.Mesh(new THREE.TorusGeometry(0.62, 0.026, 18, 96), goldMat);
+      const coreOrb = new THREE.Mesh(
+        new THREE.SphereGeometry(0.32, 48, 36),
+        new THREE.MeshPhysicalMaterial({
+          color: 0x168a92,
+          emissive: 0x0a383c,
+          emissiveIntensity: 0.85,
+          roughness: 0.05,
+          metalness: 0.15,
+          clearcoat: 1.0,
+          clearcoatRoughness: 0.02,
+          iridescence: 0.9,
+          iridescenceIOR: 1.48,
+          envMapIntensity: 2.2,
+        })
+      );
+      fallbackRings.add(ringA, ringB, ringC, coreOrb);
+      armillary.add(fallbackRings);
+      scene.add(armillary);
+
+      // Load upgraded 37K-tri Blender 4.5 Celestial Armillary GLB (144-seg engraved bronze + lapis globe + sun corona) + Curled Ferns!
+      const gltfLoader = new GLTFLoader();
+      let glbNodes = null;
+      gltfLoader.load('./assets/craft-v3/celestial_armillary_v3.glb', (gltf) => {
+        const root = gltf.scene;
+        root.scale.setScalar(0.92);
+        root.position.set(0, -1.56, 0);
+        const rOuter = root.getObjectByName('Ring_Outer');
+        const rMid = root.getObjectByName('Ring_Mid');
+        const rInner = root.getObjectByName('Ring_Inner');
+        root.traverse((n) => {
+          if (n.isMesh && n.material) {
+            n.castShadow = true; n.receiveShadow = true;
+            n.material.envMapIntensity = 1.95;
+          }
+        });
+        fallbackRings.visible = false;
+        armillary.add(root);
+        glbNodes = { rOuter, rMid, rInner };
+      }, undefined, () => {});
+
+      gltfLoader.load('./assets/craft-v3/curled_fern_cluster_v3.glb', (gltf) => {
+        const proto = gltf.scene;
+        const spots = [[-7.6, 8.2], [7.6, 8.2], [-7.6, 2.2], [7.6, 2.2], [-7.6, -4.0], [7.6, -4.0]];
+        spots.forEach(([fx, fz], idx) => {
+          const c = proto.clone(true);
+          c.position.set(fx, 0.14, fz);
+          c.rotation.y = idx * 1.15;
+          c.scale.setScalar(0.75 + (idx % 3) * 0.15);
+          scene.add(c);
+        });
+      }, undefined, () => {});
+
+      // Animated Organic Turbulent Oil-Brazier Flames (crossed shader cards w/ dancing jagged tongues, blue base & ember core — ZERO solid paper cones!)
+      const flameMat = new THREE.ShaderMaterial({
+        transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+        uniforms: { uTime: shared.uTime, uGlow: { value: 1.0 } },
+        vertexShader: /* glsl */ `
+          uniform float uTime;
+          varying vec2 vUv;
+          varying float vPhase;
+          void main() {
+            vUv = uv;
+            vec3 p = position;
+            #ifdef USE_INSTANCING
+              vec4 wp0 = modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+              vPhase = wp0.x * 1.7 + wp0.z * 2.3;
+              float sway = pow(uv.y, 1.55);
+              p.x += sin(uTime * 6.8 + vPhase + uv.y * 4.2) * 0.08 * sway;
+              p.z += cos(uTime * 5.6 + vPhase * 1.3 + uv.y * 3.8) * 0.06 * sway;
+              gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(p, 1.0);
+            #else
+              vPhase = 0.0;
+              gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
+            #endif
+          }
+        `,
+        fragmentShader: /* glsl */ `
+          uniform float uTime;
+          uniform float uGlow;
+          varying vec2 vUv;
+          varying float vPhase;
+          float fHash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+          float fNoise(vec2 p){
+            vec2 i = floor(p), f = fract(p);
+            f = f * f * (3.0 - 2.0 * f);
+            return mix(mix(fHash(i), fHash(i + vec2(1.0, 0.0)), f.x),
+                       mix(fHash(i + vec2(0.0, 1.0)), fHash(i + vec2(1.0, 1.0)), f.x), f.y);
+          }
+          void main() {
+            vec2 uv = vUv;
+            float t = uTime * 3.8 + vPhase * 2.7;
+            // Multi-octave upward turbulent flame licks carving organic dancing silhouette
+            float n1 = fNoise(vec2(uv.x * 4.5 + vPhase, uv.y * 4.2 - t));
+            float n2 = fNoise(vec2(uv.x * 9.5 - vPhase, uv.y * 8.4 - t * 1.65));
+            float turb = (n1 * 0.65 + n2 * 0.35 - 0.5) * 0.42;
+
+            float x = (uv.x - 0.5) * 2.0 + turb * smoothstep(0.05, 0.85, uv.y);
+            float y = uv.y;
+            // Natural teardrop envelope wider at bottom, tapering to sinuous flickering licks
+            float width = mix(0.62, 0.04, pow(clamp(y, 0.0, 1.0), 0.72)) * (0.82 + 0.35 * n1);
+            float shape = smoothstep(width, width * 0.12, abs(x)) * smoothstep(0.0, 0.14, y) * smoothstep(1.0, 0.25 + n2 * 0.25, y);
+
+            float blueBase = smoothstep(0.24, 0.03, y) * smoothstep(0.45, 0.0, abs(x));
+            float hotCore = smoothstep(0.68, 0.12, y) * smoothstep(width * 0.55, 0.0, abs(x));
+            vec3 col = mix(vec3(1.9, 0.28, 0.03), vec3(3.2, 1.35, 0.22), smoothstep(0.18, 0.75, shape));
+            col = mix(col, vec3(3.8, 2.75, 1.35), hotCore * 0.72);
+            col = mix(col, vec3(0.28, 0.58, 1.85), blueBase * 0.55);
+
+            float a = shape * 0.78;
+            if (a < 0.015) discard;
+            gl_FragColor = vec4(col * a * uGlow, a);
+          }
+        `,
+      });
+      // Crossed 3-vane organic billboard cluster per brazier + glowing ember coal disc inside each bronze bowl
+      const p1 = new THREE.PlaneGeometry(0.68, 0.92, 2, 8); p1.translate(0, 0.46, 0);
+      const p2 = p1.clone().rotateY(Math.PI / 3);
+      const p3 = p1.clone().rotateY((Math.PI * 2) / 3);
+      const flameGeo = mergeGeometries([p1, p2, p3], false);
+      p1.dispose(); p2.dispose(); p3.dispose();
+      const flames = new THREE.InstancedMesh(flameGeo, flameMat, brazierSpots.length);
+      const coalGeo = new THREE.CylinderGeometry(0.32, 0.26, 0.08, 20);
+      const coalMat = new THREE.MeshStandardMaterial({ color: 0x1a0b05, emissive: 0xff5a14, emissiveIntensity: 1.9, roughness: 0.85 });
+      const coals = new THREE.InstancedMesh(coalGeo, coalMat, brazierSpots.length);
+      const dummy = new THREE.Object3D();
+      brazierSpots.forEach(([bx, bz], i) => {
+        dummy.position.set(bx, 0.90, bz);
+        dummy.rotation.set(0, i * 0.7, 0);
+        dummy.scale.set(0.92 + (i % 3) * 0.08, 0.86 + (i % 2) * 0.20, 0.92 + (i % 3) * 0.08);
+        dummy.updateMatrix();
+        flames.setMatrixAt(i, dummy.matrix);
+        dummy.position.set(bx, 0.92, bz);
+        dummy.rotation.set(0, 0, 0);
+        dummy.scale.set(1, 1, 1);
+        dummy.updateMatrix();
+        coals.setMatrixAt(i, dummy.matrix);
+      });
+      scene.add(coals);
+      scene.add(flames);
+
+      return { flameMat, armillary, ringA, ringB, ringC, getGlbNodes: () => glbNodes };
+    }
+    const arch = buildSanctuary();
+
+    // -------------------------------------------------------------------------
+    // Submerged Opus Sectile Marble Mosaic Floor with Razor-Crisp Chromatic Caustics
+    // -------------------------------------------------------------------------
+    const floorMat = new THREE.ShaderMaterial({
+      uniforms: {
+        uTime: shared.uTime,
+        uSunDir: shared.uSunDir,
+        uSunColor: shared.uSunColor,
+        uCausticTint: shared.uCausticTint,
+        uDispersion: shared.uDispersion,
+        uWaterDepth: shared.uWaterDepth,
+        uWaterShallow: shared.uWaterShallow,
+        uWaterDeep: shared.uWaterDeep,
+        uRipples: shared.uRipples,
+        uWireMix: shared.uWireMix,
+      },
+      vertexShader: /* glsl */ `
+        varying vec3 vWorldPos;
+        void main() {
+          vec4 wp = modelMatrix * vec4(position, 1.0);
+          vWorldPos = wp.xyz;
+          gl_Position = projectionMatrix * viewMatrix * wp;
+        }
+      `,
+      fragmentShader: /* glsl */ `
+        uniform float uTime;
+        uniform vec3 uSunDir;
+        uniform vec3 uSunColor;
+        uniform vec3 uCausticTint;
+        uniform float uDispersion;
+        uniform float uWaterDepth;
+        uniform vec3 uWaterShallow;
+        uniform vec3 uWaterDeep;
+        uniform vec4 uRipples[${MAX_RIPPLES}];
+        uniform float uWireMix;
+        varying vec3 vWorldPos;
+        ${CAUSTIC_GLSL}
+
+        void main() {
+          vec2 p = vWorldPos.xz;
+          float r = length(p);
+          float ang = atan(p.y, p.x);
+
+          // Rich dark verde-antico & veined Roman cream marble opus sectile sanctuary tiles
+          vec2 tile = p * 0.52;
+          vec2 tf = fract(tile);
+          vec2 tid = floor(tile);
+          float grout = smoothstep(0.03, 0.052, min(min(tf.x, 1.0 - tf.x), min(tf.y, 1.0 - tf.y)));
+          float checker = mod(tid.x + tid.y, 2.0);
+          float vein = sin(p.x * 2.5 + sin(p.y * 2.1) * 1.3) * 0.5 + 0.5;
+
+          vec3 cream = mix(vec3(0.46, 0.41, 0.33), vec3(0.62, 0.56, 0.46), vein);
+          vec3 verde = mix(vec3(0.07, 0.14, 0.14), vec3(0.12, 0.22, 0.21), vein);
+          vec3 tileCol = mix(cream, verde, checker * 0.78);
+
+          // Gold-inlaid solar compass rings around central dais
+          float ring1 = smoothstep(0.14, 0.0, abs(r - 4.4));
+          float ring2 = smoothstep(0.12, 0.0, abs(r - 6.3));
+          float star = smoothstep(0.06, 0.0, abs(sin(ang * 8.0))) * smoothstep(6.8, 3.2, r);
+          tileCol = mix(tileCol, vec3(0.76, 0.62, 0.36), max(ring1, ring2) * 0.78 + star * 0.48);
+          tileCol *= mix(0.32, 1.0, grout);
+
+          // Focused sunlit central oculus impact hotspot fading dramatically into deep dark indigo-emerald water in far nave!
+          float oculusCore = exp(-dot(p, p) * 0.068);
+          float oculusSpot = exp(-dot(p, p) * 0.020);
+          float navePool = exp(-abs(p.x) * 0.22) * exp(-max(abs(p.y) - 3.5, 0.0) * 0.14);
+          float lightPool = clamp(oculusSpot * 1.25 + oculusCore * 1.15 + navePool * 0.20, 0.03, 2.20);
+
+          // Depth- & Distance-Varied Chromatic Dispersion Caustics + Blazing Sunlit Caustic Hotspot where Oculus Beam Strikes Pool!
+          float scaleVar = mix(1.22, 0.68, smoothstep(2.5, 13.5, r));
+          vec3 caustics = evalChromaticCaustics(vec3(p.x * scaleVar, -uWaterDepth * (0.82 + 0.32 * smoothstep(3.0, 12.0, r)), p.y * scaleVar), uSunDir, uTime, uDispersion, uRipples);
+          vec3 litFloor = tileCol * (0.08 + 0.66 * lightPool) * mix(vec3(0.32, 0.64, 0.82), uSunColor, 0.52);
+          litFloor += caustics * uCausticTint * (1.55 * pow(max(lightPool, 1e-4), 1.18)) * mix(uWaterShallow * 1.35, vec3(1.0, 0.96, 0.84), 0.55);
+          // Intense golden-cyan caustic convergence pool directly around & beneath the sunlit armillary dais!
+          litFloor += mix(uSunColor, vec3(0.75, 1.0, 0.96), 0.42) * oculusCore * (0.35 + caustics * 1.35) * 1.15;
+
+          // Deeper mineral emerald-sapphire absorption toward far shadowed nave
+          float farDark = 1.0 - smoothstep(7.5, 21.0, r) * 0.68;
+          vec3 absorption = exp(-max(uWaterDepth, 0.4) * vec3(0.66, 0.24, 0.16));
+          vec3 col = mix(uWaterDeep * 0.65, litFloor * absorption * farDark, 0.88);
+
+          if (uWireMix > 0.005) {
+            vec2 wf = abs(fract(p * 0.52 - 0.5) - 0.5) / max(fwidth(p * 0.52), vec2(0.002));
+            col = mix(col, mix(col * 0.3, vec3(0.35, 0.95, 0.92) * 1.4, smoothstep(0.2, 0.95, 1.0 - min(wf.x, wf.y))), uWireMix);
+          }
+          gl_FragColor = vec4(clamp(col, 0.0, 12.0), 1.0);
+        }
+      `,
+    });
+    const floorMesh = new THREE.Mesh(new THREE.PlaneGeometry(40, 52, 1, 1).rotateX(-Math.PI / 2), floorMat);
+    floorMesh.position.y = -2.1;
+    scene.add(floorMesh);
+
+    // -------------------------------------------------------------------------
+    // Half-Res Planar Mirror Reflection + Crystal Mineral Water Surface (y = 0)
+    // -------------------------------------------------------------------------
+    function makeReflSize() {
+      const dpr = Math.min(window.devicePixelRatio || 1, isCoarse ? 1.1 : 1.2);
+      return { w: Math.max(384, Math.floor(window.innerWidth * dpr * 0.52)), h: Math.max(384, Math.floor(window.innerHeight * dpr * 0.52)) };
+    }
+    const rSz = makeReflSize();
+    const reflectionRT = new THREE.WebGLRenderTarget(rSz.w, rSz.h, {
+      type: THREE.HalfFloatType,
+      minFilter: THREE.LinearFilter,
+      magFilter: THREE.LinearFilter,
+      format: THREE.RGBAFormat,
+    });
+    const BIAS = new THREE.Matrix4().set(0.5,0,0,0.5, 0,0.5,0,0.5, 0,0,0.5,0.5, 0,0,0,1);
+    const texMatrix = new THREE.Matrix4();
+    const reflCam = new THREE.PerspectiveCamera();
+
+    const waterMat = new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      uniforms: {
+        tReflection: { value: reflectionRT.texture },
+        uTexMatrix: { value: texMatrix },
+        uTime: shared.uTime,
+        uSunDir: shared.uSunDir,
+        uSunColor: shared.uSunColor,
+        uDispersion: shared.uDispersion,
+        uWaterDepth: shared.uWaterDepth,
+        uWaterShallow: shared.uWaterShallow,
+        uWaterDeep: shared.uWaterDeep,
+        uFogColor: shared.uFogColor,
+        uRipples: shared.uRipples,
+        uWireMix: shared.uWireMix,
+      },
+      vertexShader: /* glsl */ `
+        uniform mat4 uTexMatrix;
+        varying vec4 vProjUv;
+        varying vec3 vWorldPos;
+        void main() {
+          vec4 wp = modelMatrix * vec4(position, 1.0);
+          vWorldPos = wp.xyz;
+          vProjUv = uTexMatrix * wp;
+          gl_Position = projectionMatrix * viewMatrix * wp;
+        }
+      `,
+      fragmentShader: /* glsl */ `
+        uniform sampler2D tReflection;
+        uniform float uTime;
+        uniform vec3 uSunDir;
+        uniform vec3 uSunColor;
+        uniform float uDispersion;
+        uniform float uWaterDepth;
+        uniform vec3 uWaterShallow;
+        uniform vec3 uWaterDeep;
+        uniform vec3 uFogColor;
+        uniform vec4 uRipples[${MAX_RIPPLES}];
+        uniform float uWireMix;
+        varying vec4 vProjUv;
+        varying vec3 vWorldPos;
+
+        float waveH(vec2 p, float t) {
+          float w = sin(p.x * 1.15 + t * 1.15 + cos(p.y * 0.85) * 0.5) * 0.016
+                  + sin(p.y * 1.85 - t * 1.35 + p.x * 0.42) * 0.012
+                  + cos((p.x - p.y) * 3.1 + t * 1.95) * 0.0068
+                  + sin((p.x * 2.3 + p.y * 2.8) - t * 2.3) * 0.0038;
+          for (int i = 0; i < ${MAX_RIPPLES}; i++) {
+            vec4 rp = uRipples[i];
+            float age = t - rp.z;
+            if (age > 0.0 && age < 6.5 && rp.w > 0.01) {
+              float d = length(p - rp.xy);
+              float front = age * 3.6;
+              float env = exp(-abs(d - front) * 0.95) * exp(-age * 0.52) * rp.w;
+              w += sin((d - front) * 5.4) * env * 0.055;
+            }
+          }
+          return w;
+        }
+
+        void main() {
+          vec2 p = vWorldPos.xz;
+          float eps = 0.065;
+          float hC = waveH(p, uTime);
+          vec3 N = normalize(vec3(hC - waveH(p + vec2(eps, 0.0), uTime), eps * 1.28, hC - waveH(p + vec2(0.0, eps), uTime)));
+
+          vec3 V = normalize(cameraPosition - vWorldPos);
+          float ndv = clamp(dot(N, V), 0.001, 0.999);
+          // Unmistakable physical Fresnel liquid water mirror reflecting vaulted arches, columns, armillary & brazier flames!
+          float fresnel = clamp(0.14 + 0.86 * pow(max(1.0 - ndv, 1e-4), 3.1), 0.14, 0.95);
+
+          vec2 proj = vProjUv.xy / max(vProjUv.w, 1e-4);
+          vec2 distUV = N.xz * 0.062;
+          // Soft 4-tap filtered planar reflection + HDR clamp kills the 24px blocky white staircase glitch on lower dais step!
+          vec2 rUv = clamp(proj + distUV, 0.006, 0.994);
+          vec2 blur = vec2(0.0022, 0.0028);
+          vec3 refl = (
+            min(max(texture2D(tReflection, clamp(rUv + vec2( blur.x,  blur.y), 0.004, 0.996)).rgb, 0.0), vec3(2.2)) +
+            min(max(texture2D(tReflection, clamp(rUv + vec2(-blur.x,  blur.y), 0.004, 0.996)).rgb, 0.0), vec3(2.2)) +
+            min(max(texture2D(tReflection, clamp(rUv + vec2( blur.x, -blur.y), 0.004, 0.996)).rgb, 0.0), vec3(2.2)) +
+            min(max(texture2D(tReflection, clamp(rUv + vec2(-blur.x, -blur.y), 0.004, 0.996)).rgb, 0.0), vec3(2.2))
+          ) * 0.25;
+
+          // Subtle shimmering ripple speculars + organic physical normal-driven sunlit shimmer where oculus beam strikes water!
+          vec3 H = normalize(normalize(uSunDir) + V);
+          vec3 Hbeam = normalize(normalize(vec3(0.08, 0.96, 0.24)) + V);
+          float ndh = max(dot(N, H), 1e-4);
+          float ndhBeam = max(dot(N, Hbeam), 1e-4);
+          float daisGuard = smoothstep(1.9, 3.6, length(p));
+          float beamHitPool = exp(-dot(p, p) * 0.068);
+          // Irregular physical wave-facet sparkle (ZERO regular sine-cosine dot grid!)
+          float rippleGlint = smoothstep(0.010, 0.032, length(N.xz)) * 0.20;
+          float organicSpark = pow(ndhBeam, 96.0) * 1.45 + pow(ndhBeam, 22.0) * 0.35 + pow(clamp(length(N.xz) * 28.0, 0.0, 1.0), 3.0) * 0.42;
+          float spec = (pow(ndh, 340.0) * 1.65 + pow(ndh, 68.0) * 0.10) * daisGuard
+                     + beamHitPool * organicSpark * smoothstep(1.5, 2.5, length(p));
+
+          // Crisp shimmering shoreline meniscus rings lapping central dais & flanking bench walls
+          float pedRing = exp(-abs(length(p) - 1.98) * 6.5) * (0.65 + 0.35 * sin(atan(p.y, p.x) * 9.0 + uTime * 2.2));
+          float benchRing = exp(-abs(abs(p.x) - 9.15) * 4.8) * 0.55;
+          vec3 meniscus = mix(uWaterShallow, vec3(1.0, 0.97, 0.88), 0.58) * clamp(pedRing * 1.35 + benchRing, 0.0, 1.2) * 0.52;
+
+          float farDeep = smoothstep(6.5, 19.0, length(p));
+          vec3 waterBody = mix(uWaterDeep * 0.55, uWaterShallow * 0.24, (0.34 + rippleGlint + beamHitPool * 0.55) * (1.0 - farDeep * 0.65));
+          vec3 col = mix(waterBody, refl * (1.16 - 0.16 * (1.0 - daisGuard)), fresnel)
+                   + mix(uSunColor, vec3(1.0, 0.98, 0.90), 0.35) * spec
+                   + mix(uSunColor, uWaterShallow, 0.45) * beamHitPool * 0.24
+                   + meniscus + uWaterShallow * rippleGlint * 0.30 * (1.0 - farDeep * 0.55);
+
+          float dist = length(cameraPosition - vWorldPos);
+          float fogArg = dist * 0.022;
+          col = mix(col, uFogColor, clamp(1.0 - exp(-(fogArg * fogArg)), 0.0, 0.72));
+
+          float alpha = clamp(mix(0.40, 0.96, fresnel) + farDeep * 0.18 + clamp(uWaterDepth - 1.5, 0.0, 2.6) * 0.04 + pedRing * 0.22 + spec * 0.20, 0.38, 0.97);
+          if (uWireMix > 0.005) {
+            vec2 wf = abs(fract(p * 0.5 - 0.5) - 0.5) / max(fwidth(p * 0.5), vec2(0.002));
+            col = mix(col, vec3(0.38, 0.96, 0.92) * 1.35, smoothstep(0.2, 0.95, 1.0 - min(wf.x, wf.y)) * uWireMix);
+            alpha = mix(alpha, 0.88, uWireMix * 0.55);
+          }
+          gl_FragColor = vec4(clamp(col, 0.0, 12.0), alpha);
+        }
+      `,
+    });
+    const waterMesh = new THREE.Mesh(new THREE.PlaneGeometry(40, 52, 1, 1).rotateX(-Math.PI / 2), waterMat);
+    waterMesh.position.y = 0.0;
+    waterMesh.renderOrder = 2;
+    scene.add(waterMesh);
+
+    // -------------------------------------------------------------------------
+    // Dramatic Volumetric Pantheon Oculus God-Ray Shaft (Undisputed Brightest Focal Mass!)
+    // -------------------------------------------------------------------------
+    const beamMat = new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      side: THREE.DoubleSide,
+      uniforms: {
+        uTime: shared.uTime,
+        uBeamColor: shared.uBeamColor,
+        uDispersion: shared.uDispersion,
+      },
+      vertexShader: /* glsl */ `
+        varying vec2 vUv;
+        varying vec3 vNormalW;
+        varying vec3 vWorldPos;
+        void main() {
+          vUv = uv;
+          vec4 wp = modelMatrix * vec4(position, 1.0);
+          vWorldPos = wp.xyz;
+          vNormalW = normalize(mat3(modelMatrix) * normal);
+          gl_Position = projectionMatrix * viewMatrix * wp;
+        }
+      `,
+      fragmentShader: /* glsl */ `
+        uniform float uTime;
+        uniform vec3 uBeamColor;
+        uniform float uDispersion;
+        varying vec2 vUv;
+        varying vec3 vNormalW;
+        varying vec3 vWorldPos;
+        void main() {
+          vec3 V = normalize(cameraPosition - vWorldPos);
+          float fres = pow(max(abs(dot(normalize(vNormalW), V)), 1e-4), 1.65);
+          // Luminous all the way from open sunlit oculus down to kiss the water surface around the armillary (zero mid-air cutoff!)
+          float vy = max(vUv.y, 1e-4);
+          float vertFade = smoothstep(0.0, 0.09, vy) * smoothstep(1.0, 0.88, vy) * (0.58 + 0.52 * pow(vy, 1.15));
+          float rayA = 0.5 + 0.5 * sin(vUv.x * 37.699 + uTime * 0.25 + vy * 1.8);
+          float rayB = 0.5 + 0.5 * cos(vUv.x * 25.132 - uTime * 0.18 - vy * 1.2);
+          float rays = 0.38 + 0.62 * pow(max(clamp(rayA * 0.55 + rayB * 0.45, 0.0, 1.0), 1e-4), 1.6);
+          vec3 prism = vec3(
+            0.5 + 0.5 * sin(vUv.x * 12.56 + 0.0),
+            0.5 + 0.5 * sin(vUv.x * 12.56 + 2.1),
+            0.5 + 0.5 * sin(vUv.x * 12.56 + 4.2)
+          );
+          vec3 coreSun = mix(uBeamColor, vec3(1.0, 0.98, 0.92), 0.42);
+          vec3 col = mix(coreSun, coreSun * (0.86 + prism * 0.32), uDispersion * 0.22);
+          float alpha = fres * vertFade * rays * 0.24;
+          gl_FragColor = vec4(col * alpha * 2.05, alpha);
+        }
+      `,
+    });
+
+    const beamGroup = new THREE.Group();
+    const shaftSpecs = [
+      { topR: 4.35, botR: 6.2, h: 12.2, x: 0.0,   z: 0.0,   y: 5.75 },
+      { topR: 3.10, botR: 4.6, h: 12.2, x: 0.20,  z: -0.15, y: 5.75 },
+      { topR: 2.05, botR: 3.2, h: 12.2, x: -0.24, z: 0.18,  y: 5.75 },
+      { topR: 1.15, botR: 1.9, h: 12.2, x: 0.10,  z: 0.06,  y: 5.75 },
+    ];
+    for (const s of shaftSpecs) {
+      const msh = new THREE.Mesh(new THREE.CylinderGeometry(s.topR, s.botR, s.h, 40, 1, true), beamMat);
+      msh.position.set(s.x, s.y, s.z);
+      msh.renderOrder = 3;
+      beamGroup.add(msh);
+    }
+    // Translucent sunlit atmospheric veil inside the open circular oculus (reveals bright blue sky dome above — ZERO opaque white lid!)
+    const oculusGlowMat = new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+      uniforms: { uBeamColor: shared.uBeamColor },
+      vertexShader: /* glsl */ `varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+      fragmentShader: /* glsl */ `
+        uniform vec3 uBeamColor; varying vec2 vUv;
+        void main() {
+          float r = length(vUv * 2.0 - 1.0);
+          if (r > 1.0) discard;
+          // Subtle sunlit atmospheric shimmer inside the open oculus ring so carved dark stone & vivid blue sky read crisply!
+          float rimHaze = smoothstep(1.0, 0.25, r) * smoothstep(0.0, 0.65, r);
+          vec3 col = mix(vec3(0.32, 0.72, 1.12), uBeamColor, smoothstep(0.3, 0.92, r));
+          gl_FragColor = vec4(col * rimHaze * 0.22, rimHaze * 0.18);
+        }
+      `,
+    });
+    const oculusDisc = new THREE.Mesh(new THREE.CircleGeometry(4.55, 64), oculusGlowMat);
+    oculusDisc.rotation.x = Math.PI * 0.5;
+    oculusDisc.position.set(0, 11.45, 0);
+    oculusDisc.renderOrder = 3;
+    scene.add(oculusDisc);
+    scene.add(beamGroup);
+
+    // -------------------------------------------------------------------------
+    // Suspended Sunlit Dust Motes & Underwater Rising Bubble Bokeh (2,400 GPU Sprites)
+    // -------------------------------------------------------------------------
+    function createBokehParticles() {
+      const count = 2400;
+      const positions = new Float32Array(count * 3);
+      const seeds = new Float32Array(count * 3);
+      for (let i = 0; i < count; i++) {
+        const isBubble = i < 900;
+        if (isBubble) {
+          const ang = Math.random() * Math.PI * 2;
+          const rad = 1.6 + Math.pow(Math.random(), 0.72) * 10.0;
+          positions[i * 3] = Math.cos(ang) * rad;
+          positions[i * 3 + 1] = -2.0 + Math.random() * 1.85;
+          positions[i * 3 + 2] = Math.sin(ang) * rad * 1.2;
+          seeds[i * 3] = Math.random() * 6.2831;
+          seeds[i * 3 + 1] = 0.7 + Math.random() * 1.4;
+          seeds[i * 3 + 2] = 1.0;
+        } else {
+          // Fine solid sunlit golden dust motes strictly inside the central oculus sunbeam cone (ZERO hollow rings in dry air!)
+          const ang = Math.random() * Math.PI * 2;
+          const rad = Math.pow(Math.random(), 0.65) * 5.8;
+          positions[i * 3] = Math.cos(ang) * rad;
+          positions[i * 3 + 1] = 0.6 + Math.random() * 9.8;
+          positions[i * 3 + 2] = Math.sin(ang) * rad;
+          seeds[i * 3] = Math.random() * 6.2831;
+          seeds[i * 3 + 1] = 0.35 + Math.random() * 0.75;
+          seeds[i * 3 + 2] = 0.0;
+        }
+      }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+      geo.setAttribute('aSeed', new THREE.BufferAttribute(seeds, 3));
+
+      const mat = new THREE.ShaderMaterial({
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        uniforms: {
+          uTime: shared.uTime,
+          uBeamColor: shared.uBeamColor,
+          uWaterShallow: shared.uWaterShallow,
+          uPixelRatio: { value: renderer.getPixelRatio() },
+        },
+        vertexShader: /* glsl */ `
+          attribute vec3 aSeed;
+          uniform float uTime;
+          uniform float uPixelRatio;
+          varying float vType;
+          varying float vAlpha;
+          varying float vPhase;
+          void main() {
+            vec3 p = position;
+            float ph = aSeed.x, sz = aSeed.y;
+            vType = aSeed.z; vPhase = ph;
+            if (vType > 0.5) {
+              p.y = -2.0 + mod(p.y + 2.0 + uTime * (0.20 + fract(ph) * 0.22), 1.88);
+              p.x += sin(uTime * 1.1 + ph) * 0.14;
+              p.z += cos(uTime * 0.9 + ph * 1.3) * 0.14;
+            } else {
+              p.x += sin(uTime * 0.26 + ph) * 0.36;
+              p.y += cos(uTime * 0.21 + ph * 1.6) * 0.24;
+              p.z += sin(uTime * 0.23 + ph * 0.8) * 0.36;
+            }
+            vec4 mv = modelViewMatrix * vec4(p, 1.0);
+            float dist = max(-mv.z, 0.8);
+            // Tiny delicate sunlit motes in dry air (max 8px); underwater bubbles strictly submerged below y=-0.08
+            float maxPt = vType > 0.5 ? 16.0 : 8.5;
+            gl_PointSize = clamp((sz * (vType > 0.5 ? 16.0 : 12.0) * uPixelRatio) / dist, 1.4, maxPt);
+            gl_Position = projectionMatrix * mv;
+            float focus = vType > 0.5 ? (1.0 - smoothstep(-0.22, -0.05, p.y)) : exp(-dot(p.xz, p.xz) * 0.032);
+            vAlpha = smoothstep(28.0, 4.5, dist) * smoothstep(1.2, 3.0, dist) * focus;
+          }
+        `,
+        fragmentShader: /* glsl */ `
+          uniform float uTime;
+          uniform vec3 uBeamColor;
+          uniform vec3 uWaterShallow;
+          varying float vType;
+          varying float vAlpha;
+          varying float vPhase;
+          void main() {
+            vec2 uv = gl_PointCoord * 2.0 - 1.0;
+            float r = length(uv);
+            if (r > 1.0) discard;
+            float tw = 0.58 + 0.42 * sin(uTime * 2.1 + vPhase * 4.0);
+            float shape = vType > 0.5
+              ? (smoothstep(1.0, 0.18, r) * 0.45 + exp(-pow((r - 0.72) * 5.2, 2.0)) * 0.45)
+              : exp(-r * r * 5.2); // Pure soft solid golden dust mote in dry air — ZERO hollow bubble rings!
+            vec3 col = vType > 0.5
+              ? mix(uWaterShallow * 1.25, vec3(0.84, 0.99, 1.0), 0.52)
+              : mix(uBeamColor, vec3(1.0, 0.96, 0.84), 0.48);
+            float a = shape * vAlpha * tw * (vType > 0.5 ? 0.52 : 0.62);
+            gl_FragColor = vec4(col * a * 1.45, a);
+          }
+        `,
+      });
+      const pts = new THREE.Points(geo, mat);
+      pts.renderOrder = 4;
+      scene.add(pts);
+      return mat;
+    }
+    const bokehMat = createBokehParticles();
+
+    // -------------------------------------------------------------------------
+    // Chiaroscuro Pantheon Lighting Rig (Bright Oculus Key + Cool Slate Fill + Strictly Local Brazier Pools!)
+    // -------------------------------------------------------------------------
+    const sunLight = new THREE.DirectionalLight(MOODS.golden.sunColor, MOODS.golden.sunIntensity);
+    sunLight.castShadow = true;
+    sunLight.shadow.mapSize.set(2048, 2048);
+    sunLight.shadow.camera.near = 4;
+    sunLight.shadow.camera.far = 52;
+    sunLight.shadow.camera.left = -15;
+    sunLight.shadow.camera.right = 15;
+    sunLight.shadow.camera.top = 15;
+    sunLight.shadow.camera.bottom = -15;
+    sunLight.shadow.bias = -0.0004;
+    sunLight.shadow.normalBias = 0.028;
+    scene.add(sunLight);
+
+    const hemiLight = new THREE.HemisphereLight(MOODS.golden.ambientSky, MOODS.golden.ambientGround, 0.50);
+    scene.add(hemiLight);
+
+    // Focused sunlit cyan-turquoise caustic bounce strictly beneath the central oculus pool
+    const bounceLight = new THREE.PointLight(0x28d6cc, 4.4, 15, 1.8);
+    bounceLight.position.set(0, 1.3, 0);
+    scene.add(bounceLight);
+
+    // Strictly LOCAL 2700K sanctuary brazier pools (short 8.5m radius -> warm amber fire accents contrasting cool slate vaults!)
+    const warmL = new THREE.PointLight(0xff9238, 4.8, 8.5, 1.85);
+    warmL.position.set(-5.2, 1.45, 3.0);
+    scene.add(warmL);
+    const warmR = new THREE.PointLight(0xff9238, 4.8, 8.5, 1.85);
+    warmR.position.set(5.2, 1.45, 3.0);
+    scene.add(warmR);
+
+    // -------------------------------------------------------------------------
+    // HalfFloat HDR Post-Processing (IEEE-754 Pre-Bloom NaN Firewall + Restrained Bloom + Macro DoF + ACES)
+    // -------------------------------------------------------------------------
+    const renderTarget = new THREE.WebGLRenderTarget(window.innerWidth, window.innerHeight, {
+      type: THREE.HalfFloatType,
+      minFilter: THREE.LinearFilter,
+      magFilter: THREE.LinearFilter,
+      format: THREE.RGBAFormat,
+      samples: isCoarse ? 2 : 4,
+    });
+    const composer = new EffectComposer(renderer, renderTarget);
+    composer.addPass(new RenderPass(scene, camera));
+
+    // Pre-Bloom IEEE-754 NaN/Inf Sanitize Firewall (100% prevents black bloom tiles on Metal!)
+    const hdrSanitizePass = new ShaderPass({
+      uniforms: { tDiffuse: { value: null } },
+      vertexShader: /* glsl */ `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+      fragmentShader: /* glsl */ `
+        uniform sampler2D tDiffuse;
+        varying vec2 vUv;
+        void main() {
+          vec4 s = texture2D(tDiffuse, vUv);
+          float r = (s.r >= 0.0 && s.r <= 18.0) ? s.r : (s.r > 18.0 ? 18.0 : 0.0);
+          float g = (s.g >= 0.0 && s.g <= 18.0) ? s.g : (s.g > 18.0 ? 18.0 : 0.0);
+          float b = (s.b >= 0.0 && s.b <= 18.0) ? s.b : (s.b > 18.0 ? 18.0 : 0.0);
+          gl_FragColor = vec4(r, g, b, 1.0);
+        }
+      `,
+    });
+    composer.addPass(hdrSanitizePass);
+
+    const bloomPass = new UnrealBloomPass(
+      new THREE.Vector2(window.innerWidth, window.innerHeight),
+      0.20,
+      0.34,
+      1.32
+    );
+    composer.addPass(bloomPass);
+
+    const cinemaPass = new ShaderPass({
+      uniforms: {
+        tDiffuse: { value: null },
+        uTime: shared.uTime,
+        uExposure: { value: MOODS.golden.exposure },
+        uDofStrength: { value: state.dofStrength },
+        uResolution: { value: new THREE.Vector2(window.innerWidth, window.innerHeight) },
+      },
+      vertexShader: /* glsl */ `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+      fragmentShader: /* glsl */ `
+        uniform sampler2D tDiffuse;
+        uniform float uTime;
+        uniform float uExposure;
+        uniform float uDofStrength;
+        uniform vec2 uResolution;
+        varying vec2 vUv;
+
+        vec3 safeHdr(vec3 c) {
+          c = mix(c, vec3(0.0), bvec3(isnan(c.x) || isinf(c.x), isnan(c.y) || isinf(c.y), isnan(c.z) || isinf(c.z)));
+          return clamp(max(c, vec3(0.0)), vec3(0.0), vec3(16.0));
+        }
+        vec3 acesFilmic(vec3 x) {
+          const float a = 2.51, b = 0.03, c = 2.43, d = 0.59, e = 0.14;
+          return clamp((x * (a * x + b)) / (x * (c * x + d) + e), 0.0, 1.0);
+        }
+        void main() {
+          vec2 uv = vUv;
+          vec2 centered = uv - 0.5;
+          float r2 = dot(centered, centered);
+          float coc = smoothstep(0.10, 0.48, r2) * uDofStrength * 2.4;
+          vec2 px = (1.0 / max(uResolution, vec2(1.0))) * coc;
+          vec3 col = safeHdr(texture2D(tDiffuse, uv).rgb);
+          if (coc > 0.05) {
+            vec3 acc = col * 0.36;
+            acc += safeHdr(texture2D(tDiffuse, uv + vec2( px.x,  px.y)).rgb) * 0.16;
+            acc += safeHdr(texture2D(tDiffuse, uv + vec2(-px.x,  px.y)).rgb) * 0.16;
+            acc += safeHdr(texture2D(tDiffuse, uv + vec2( px.x, -px.y)).rgb) * 0.16;
+            acc += safeHdr(texture2D(tDiffuse, uv + vec2(-px.x, -px.y)).rgb) * 0.16;
+            col = acc;
+          }
+          col *= uExposure;
+          col = acesFilmic(col);
+          col *= clamp(1.0 - r2 * 0.44, 0.58, 1.0);
+          float grain = (fract(sin(dot(uv * uResolution + fract(uTime) * 113.0, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) * 0.0048;
+          col = clamp(col + grain, 0.0, 1.0);
+          gl_FragColor = vec4(pow(col, vec3(1.0 / 2.2)), 1.0);
+        }
+      `,
+    });
+    composer.addPass(cinemaPass);
+
+    // -------------------------------------------------------------------------
+    // Curated Museum Vitrine Views & Auto Tour Director Orbit
+    // -------------------------------------------------------------------------
+    const VIEWS = [
+      { name: 'Nave Vista',     pos: new THREE.Vector3(-4.4, 3.25, 14.4), target: new THREE.Vector3(0.0, 2.75, -1.8), dof: 0.18 },
+      { name: 'Armillary Macro',pos: new THREE.Vector3(3.35, 2.42, 5.15), target: new THREE.Vector3(0.0, 1.85, 0.0),  dof: 0.42 },
+      { name: 'Oculus Vault',   pos: new THREE.Vector3(-5.0, 1.55, 8.2),  target: new THREE.Vector3(0.0, 9.4, 0.0),   dof: 0.22 },
+      { name: 'Sanctuary Pool', pos: new THREE.Vector3(4.9, 1.25, 11.4),  target: new THREE.Vector3(-0.2, 1.6, -3.5), dof: 0.30 },
+    ];
+    camera.position.copy(VIEWS[0].pos);
+    controls.target.copy(VIEWS[0].target);
+    controls.update();
+
+    let tourTimer = 0, camLerpTarget = null, camLookTarget = null;
+
+    function selectView(idx) {
+      state.activeView = idx;
+      setAutoTour(false);
+      camLerpTarget = VIEWS[idx].pos.clone();
+      camLookTarget = VIEWS[idx].target.clone();
+      viewBtns.forEach((b) => b.classList.toggle('active', Number(b.dataset.view) === idx));
+      showToast(`View · ${VIEWS[idx].name}`);
+    }
+    function setAutoTour(on) {
+      state.autoTour = Boolean(on);
+      btnTour.classList.toggle('active', state.autoTour);
+      btnTour.textContent = state.autoTour ? 'Auto Tour' : 'Free Orbit';
+    }
+
+    function updateSunVectors() {
+      const elevRad = THREE.MathUtils.degToRad(state.sunElev);
+      const azim = state.sunAzim;
+      shared.uSunDir.value.set(
+        Math.cos(elevRad) * Math.sin(azim),
+        Math.sin(elevRad),
+        -Math.cos(elevRad) * Math.cos(azim)
+      ).normalize();
+      sunLight.position.copy(shared.uSunDir.value).multiplyScalar(32);
+      beamGroup.rotation.set(
+        Math.atan2(shared.uSunDir.value.z, Math.max(shared.uSunDir.value.y, 0.25)) * 0.38,
+        0,
+        -Math.atan2(shared.uSunDir.value.x, Math.max(shared.uSunDir.value.y, 0.25)) * 0.38
+      );
+      refreshIBL();
+    }
+
+    function applyMood(key) {
+      const m = MOODS[key] || MOODS.golden;
+      state.mood = key;
+      state.sunElev = m.sunElev;
+      state.sunAzim = m.sunAzim;
+      slSun.value = String(m.sunElev);
+      valSun.textContent = `${m.sunElev}°`;
+
+      shared.uSunColor.value.copy(m.sunColor);
+      shared.uCausticTint.value.copy(m.causticTint);
+      shared.uWaterShallow.value.copy(m.waterShallow);
+      shared.uWaterDeep.value.copy(m.waterDeep);
+      shared.uFogColor.value.copy(m.fogColor);
+      shared.uBeamColor.value.copy(m.beamColor);
+      skyMat.uniforms.uSkyTop.value.copy(m.skyTop);
+      skyMat.uniforms.uSkyHorizon.value.copy(m.skyHorizon);
+
+      sunLight.color.copy(m.sunColor);
+      sunLight.intensity = m.sunIntensity;
+      hemiLight.color.copy(m.ambientSky);
+      hemiLight.groundColor.copy(m.ambientGround);
+      bounceLight.color.copy(m.waterShallow);
+      warmL.intensity = warmR.intensity = 2.6 * m.brazierGlow + 1.2;
+      arch.flameMat.uniforms.uGlow.value = 0.72 + m.brazierGlow * 0.55;
+      cinemaPass.uniforms.uExposure.value = m.exposure;
+
+      updateSunVectors();
+      moodBtns.forEach((b) => b.classList.toggle('active', b.dataset.mood === key));
+    }
+
+    function addRipple(x, z, strength = 1.2) {
+      rippleArray[rippleCursor].set(x, z, shared.uTime.value, strength);
+      rippleCursor = (rippleCursor + 1) % MAX_RIPPLES;
+    }
+
+    let toastTid = null;
+    function showToast(msg) {
+      toast.textContent = msg;
+      toast.classList.add('visible');
+      clearTimeout(toastTid);
+      toastTid = setTimeout(() => toast.classList.remove('visible'), 1700);
+    }
+
+    const raycaster = new THREE.Raycaster();
+    const waterPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+    const ndc = new THREE.Vector2();
+    const hitPt = new THREE.Vector3();
+    let downPos = null;
+
+    renderer.domElement.addEventListener('pointerdown', (e) => {
+      downPos = { x: e.clientX, y: e.clientY };
+      camLerpTarget = null; camLookTarget = null;
+      if (state.autoTour) setAutoTour(false);
+    });
+    window.addEventListener('pointerup', (e) => {
+      if (downPos && e.target === renderer.domElement) {
+        if (Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y) < 7) {
+          const rect = renderer.domElement.getBoundingClientRect();
+          ndc.set(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1);
+          raycaster.setFromCamera(ndc, camera);
+          if (raycaster.ray.intersectPlane(waterPlane, hitPt) && hitPt.lengthSq() < 600) {
+            addRipple(hitPt.x, hitPt.z, 1.35);
+          }
+        }
+      }
+      downPos = null;
+    });
+
+    viewBtns.forEach((b) => b.addEventListener('click', () => selectView(Number(b.dataset.view))));
+    moodBtns.forEach((b) => b.addEventListener('click', () => {
+      applyMood(b.dataset.mood);
+      addRipple(0, 3.0, 1.15);
+      showToast(`Atmosphere · ${MOODS[b.dataset.mood].name}`);
+    }));
+    btnTour.addEventListener('click', () => { setAutoTour(!state.autoTour); showToast(state.autoTour ? 'Auto Tour Active' : 'Free Orbit Active'); });
+    btnWire.addEventListener('click', () => { state.wireframe = !state.wireframe; btnWire.classList.toggle('active', state.wireframe); showToast(state.wireframe ? 'Architectural Wireframe Overlay' : 'PBR Travertine Shading'); });
+    btnRipple.addEventListener('click', () => addRipple((Math.random() - 0.5) * 6.0, (Math.random() - 0.5) * 8.0, 1.4));
+    btnTune.addEventListener('click', () => {
+      const open = !tuneDrawer.classList.contains('open');
+      tuneDrawer.classList.toggle('open', open);
+      btnTune.classList.toggle('active', open);
+      btnTune.setAttribute('aria-expanded', String(open));
+      btnTune.textContent = open ? 'Tune ▾' : 'Tune ▴';
+    });
+
+    function toggleHud(force) {
+      state.hudHidden = typeof force === 'boolean' ? force : !state.hudHidden;
+      hud.classList.toggle('hidden', state.hudHidden);
+      btnRestore.classList.toggle('visible', state.hudHidden);
+    }
+    btnHide.addEventListener('click', () => toggleHud(true));
+    btnRestore.addEventListener('click', () => toggleHud(false));
+
+    slSun.addEventListener('input', () => { state.sunElev = parseFloat(slSun.value); valSun.textContent = `${Math.round(state.sunElev)}°`; updateSunVectors(); });
+    slDisp.addEventListener('input', () => { state.dispersion = parseFloat(slDisp.value); shared.uDispersion.value = state.dispersion; valDisp.textContent = `${Math.round(state.dispersion * 100)}%`; });
+    slDepth.addEventListener('input', () => { state.depth = parseFloat(slDepth.value); shared.uWaterDepth.value = state.depth; valDepth.textContent = `${state.depth.toFixed(1)} m`; floorMesh.position.y = -state.depth; });
+
+    window.addEventListener('keydown', (e) => {
+      if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
+      const k = e.key.toLowerCase();
+      if (k === 'h') toggleHud();
+      else if (k === 'w') btnWire.click();
+      else if (k === ' ') { e.preventDefault(); addRipple(0, 2.5, 1.45); }
+      else if (k === '1') selectView(0);
+      else if (k === '2') selectView(1);
+      else if (k === '3') selectView(2);
+      else if (k === '4') selectView(3);
+    });
+
+    window.addEventListener('resize', () => {
+      const w = window.innerWidth, h = window.innerHeight;
+      camera.aspect = w / h; camera.updateProjectionMatrix();
+      renderer.setSize(w, h, false); composer.setSize(w, h);
+      cinemaPass.uniforms.uResolution.value.set(w, h);
+      const sz = makeReflSize(); reflectionRT.setSize(sz.w, sz.h);
+      bokehMat.uniforms.uPixelRatio.value = renderer.getPixelRatio();
+    });
+
+    applyMood('golden');
+    addRipple(-1.1, 4.4, 1.15);
+    addRipple(1.6, -1.4, 0.95);
+
+    const _rUp = new THREE.Vector3(), _rFwd = new THREE.Vector3(), _rLook = new THREE.Vector3();
+    const reflClipPlanes = [new THREE.Plane(new THREE.Vector3(0, 1, 0), 0.02)];
+    function renderPlanarReflection() {
+      reflCam.copy(camera);
+      reflCam.position.y = -camera.position.y;
+      camera.getWorldDirection(_rFwd); _rFwd.y = -_rFwd.y;
+      _rUp.copy(camera.up).applyQuaternion(camera.quaternion); _rUp.y = -_rUp.y;
+      reflCam.up.copy(_rUp);
+      _rLook.copy(reflCam.position).add(_rFwd);
+      reflCam.lookAt(_rLook);
+      reflCam.updateMatrixWorld(); reflCam.updateProjectionMatrix();
+      texMatrix.copy(BIAS).multiply(reflCam.projectionMatrix).multiply(reflCam.matrixWorldInverse);
+      waterMesh.visible = false; floorMesh.visible = false;
+      renderer.clippingPlanes = reflClipPlanes;
+      renderer.setRenderTarget(reflectionRT); renderer.clear(); renderer.render(scene, reflCam);
+      renderer.setRenderTarget(null);
+      renderer.clippingPlanes = [];
+      waterMesh.visible = true; floorMesh.visible = true;
+    }
+
+    let prevMs = performance.now(), elapsed = 0, fpsFrames = 0, fpsAccum = 0, nextDrip = 2.6;
+
+    function animate(nowMs) {
+      requestAnimationFrame(animate);
+      const dt = Math.min(0.05, Math.max(0.001, (nowMs - prevMs) * 0.001));
+      prevMs = nowMs; elapsed += dt; shared.uTime.value = elapsed;
+
+      if (elapsed > nextDrip) {
+        addRipple((Math.random() - 0.5) * 6.5, (Math.random() - 0.5) * 8.5, 0.9);
+        nextDrip = elapsed + 2.8 + Math.random() * 2.0;
+      }
+
+      // Gentle celestial armillary sculpture rotation (animates Blender 4.5 GLB rings + fallback)
+      const gNodes = arch.getGlbNodes();
+      if (gNodes) {
+        if (gNodes.rOuter) gNodes.rOuter.rotation.y = elapsed * 0.18;
+        if (gNodes.rMid)   gNodes.rMid.rotation.x = 0.35 + elapsed * 0.26;
+        if (gNodes.rInner) gNodes.rInner.rotation.z = -elapsed * 0.36;
+      } else {
+        arch.ringA.rotation.x = 0.48 + elapsed * 0.24;
+        arch.ringA.rotation.y = elapsed * 0.16;
+        arch.ringB.rotation.y = -elapsed * 0.34;
+        arch.ringB.rotation.z = 0.55 + elapsed * 0.18;
+        arch.ringC.rotation.x = -elapsed * 0.42;
+      }
+      arch.armillary.position.y = 1.94;
+
+      shared.uWireMix.value += ((state.wireframe ? 1 : 0) - shared.uWireMix.value) * Math.min(1, dt * 6);
+
+      if (state.autoTour) {
+        tourTimer += dt;
+        const shotIdx = Math.floor(tourTimer / 9.0) % VIEWS.length;
+        if (shotIdx !== state.activeView) {
+          state.activeView = shotIdx;
+          viewBtns.forEach((b) => b.classList.toggle('active', Number(b.dataset.view) === shotIdx));
+        }
+        const v = VIEWS[shotIdx];
+        const ph = (tourTimer % 9.0) / 9.0;
+        const desired = new THREE.Vector3(
+          v.pos.x + Math.sin(ph * Math.PI * 2 + shotIdx) * 0.95,
+          v.pos.y + Math.sin(ph * Math.PI * 1.5) * 0.20,
+          v.pos.z - Math.sin(ph * Math.PI) * 0.7
+        );
+        camera.position.lerp(desired, Math.min(1, dt * 1.35));
+        controls.target.lerp(v.target, Math.min(1, dt * 1.6));
+        state.dofStrength += (v.dof - state.dofStrength) * Math.min(1, dt * 2.2);
+      } else if (camLerpTarget && camLookTarget) {
+        camera.position.lerp(camLerpTarget, Math.min(1, dt * 3.8));
+        controls.target.lerp(camLookTarget, Math.min(1, dt * 4.2));
+        state.dofStrength += (VIEWS[state.activeView].dof - state.dofStrength) * Math.min(1, dt * 2.5);
+        if (camera.position.distanceTo(camLerpTarget) < 0.08) { camLerpTarget = null; camLookTarget = null; }
+      }
+
+      controls.update();
+      if (camera.position.y < 0.55) camera.position.y = 0.55;
+      cinemaPass.uniforms.uDofStrength.value = state.dofStrength;
+      bounceLight.intensity = 4.8 + Math.sin(elapsed * 2.4) * 0.5 + Math.cos(elapsed * 3.8) * 0.3;
+
+      renderPlanarReflection();
+      composer.render();
+
+      fpsFrames++; fpsAccum += dt;
+      if (fpsAccum >= 0.5) {
+        fpsEl.textContent = `${Math.round(fpsFrames / fpsAccum)} FPS`;
+        fpsFrames = 0; fpsAccum = 0;
+      }
+    }
+
+    window.__CAUSTIC_LAB__ = { state, selectView, applyMood, addRipple, toggleHud };
+    requestAnimationFrame(animate);
+  </script>
 </body>
 </html>

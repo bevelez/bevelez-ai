@@ -6,7 +6,8 @@
 
 import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
-import { loadTextureQueued } from '../engine/afterlight/net-queue.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { loadGLBQueued, loadTextureQueued } from '../engine/afterlight/net-queue.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { Pass, FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
@@ -262,8 +263,9 @@ export function evalMacroTopologyCPU(x, z, isLab) {
   // Natural narrow basalt land-bridge pinch near x = -18 on ch1 so player has tactical route choices
   const bridgePinch = (1.0 - smoothstep(4.0, 9.5, Math.abs(x + 18.0))) * (1.0 - smoothstep(5.0, 12.0, Math.abs(z - 24.0)));
 
+  const basinMask = 1.0 - smoothstep(64.0, 82.0, r);
   const lavaMask = clamp(
-    Math.max(ch1, Math.max(ch2, ch3)) * (1.0 - safeClear) * (1.0 - bridgePinch * 0.85) * (1.0 - rawRim),
+    Math.max(ch1, Math.max(ch2, ch3)) * (1.0 - safeClear) * (1.0 - bridgePinch * 0.85) * basinMask * (1.0 - rawRim),
     0.0,
     1.0
   );
@@ -464,8 +466,9 @@ vec3 evalMacroTopology(vec2 xz, float isLab) {
   );
 
   float bridgePinch = (1.0 - smoothstep(4.0, 9.5, abs(x + 18.0))) * (1.0 - smoothstep(5.0, 12.0, abs(z - 24.0)));
+  float basinMask = 1.0 - smoothstep(64.0, 82.0, r);
   float lavaMask = clamp(
-    max(ch1, max(ch2, ch3)) * (1.0 - safeClear) * (1.0 - bridgePinch * 0.85) * (1.0 - rawRim),
+    max(ch1, max(ch2, ch3)) * (1.0 - safeClear) * (1.0 - bridgePinch * 0.85) * basinMask * (1.0 - rawRim),
     0.0, 1.0
   );
 
@@ -475,19 +478,19 @@ vec3 evalMacroTopology(vec2 xz, float isLab) {
   return vec3(baseY, lavaMask, rawRim);
 }
 
-// Physical 1200°C Blackbody Radiation Curve (crisp cinematic HDR — triggers selective bloom only on white-hot cores!)
+// Physical 1200°C Blackbody Radiation Curve (true HDR molten crimson -> vermilion -> blazing incandescent amber-gold!)
 vec3 blackbodyMagma(float t) {
-  float x = clamp(t, 0.0, 1.25);
-  vec3 c0 = vec3(0.012, 0.006, 0.006);   // Cool basalt char
-  vec3 c1 = vec3(0.38, 0.014, 0.002);    // 550°C deep crimson
-  vec3 c2 = vec3(1.45, 0.18, 0.008);     // 850°C molten vermilion
-  vec3 c3 = vec3(2.65, 0.78, 0.050);     // 1050°C blazing orange-gold
-  vec3 c4 = vec3(4.05, 2.65, 1.05);      // 1200°C crisp incandescent white-gold
+  float x = clamp(t, 0.0, 1.35);
+  vec3 c0 = vec3(0.008, 0.004, 0.004);   // Cool obsidian char
+  vec3 c1 = vec3(0.55, 0.018, 0.003);    // 600°C deep blood crimson
+  vec3 c2 = vec3(1.75, 0.18, 0.008);     // 860°C molten vermilion (triggers subtle HDR bloom)
+  vec3 c3 = vec3(3.65, 0.92, 0.055);     // 1080°C blazing volcanic orange
+  vec3 c4 = vec3(5.60, 2.55, 0.52);      // 1220°C razor incandescent amber-gold fissure core!
 
   vec3 col = mix(c0, c1, smoothstep(0.10, 0.34, x));
-  col = mix(col, c2, smoothstep(0.34, 0.60, x));
-  col = mix(col, c3, smoothstep(0.60, 0.86, x));
-  col = mix(col, c4, smoothstep(0.86, 1.15, x));
+  col = mix(col, c2, smoothstep(0.34, 0.58, x));
+  col = mix(col, c3, smoothstep(0.58, 0.86, x));
+  col = mix(col, c4, smoothstep(0.86, 1.18, x));
   return col;
 }
 `;
@@ -560,7 +563,8 @@ void main() {
   float underMask = smoothstep(0.02, -0.28, elev);
   float lavaAzimuth = 0.65 + 0.35 * sin(atan(dir.z, dir.x) * 4.0 + uTime * 0.4);
   vec3 envLavaUnder = vec3(2.4, 0.52, 0.05) * lavaAzimuth * (1.0 + uEruption * 0.7);
-  float fillRing = exp(-pow((elev + 0.16) * 5.2, 2.0));
+  float fillD = (elev + 0.16) * 5.2;
+  float fillRing = exp(-fillD * fillD);
   envLavaUnder += vec3(3.8, 0.96, 0.14) * fillRing;
   vec3 visAshUnder = vec3(0.065, 0.026, 0.024) + vec3(0.18, 0.048, 0.014) * fillRing * (1.0 + uEruption * 0.5);
   vec3 undersideLava = mix(visAshUnder, envLavaUnder, uIsEnvMap);
@@ -752,12 +756,13 @@ vec3 sampleTriplanarNormal(sampler2D tex, vec3 p, vec3 w, float scale) {
   return wx * w.x + wy * w.y + wz * w.z;
 }
 
-// Fast height function for 10-step tangent-space POM inner loop & normal taps (locked 60fps!)
-float evalPomHeightFast(vec2 xz, float crackWidth, float lavaMask, float cryoMask) {
+  // Fast height function for 10-step tangent-space POM inner loop & normal taps (locked 60fps!)
+float evalPomHeightFast(vec2 xz, float crackWidth, float lavaMask, float cryoMask, float rimMask) {
+  float rimQuiet = 1.0 - smoothstep(0.03, 0.34, rimMask);
   float macroEdge = voronoiEdgeFast(xz * uFractureScale);
-  float plateH = smoothstep(crackWidth * 0.25, crackWidth + 0.085, macroEdge);
+  float plateH = mix(0.84, smoothstep(crackWidth * 0.25, crackWidth + 0.085, macroEdge), rimQuiet);
   float microEdge = voronoiEdgeFast(xz * uFractureScale * 2.85 + vec2(4.1, 9.7));
-  float microCrack = smoothstep(0.025, 0.11, microEdge);
+  float microCrack = mix(0.75, smoothstep(0.025, 0.11, microEdge), rimQuiet);
   float grain = valueNoise2D(xz * 1.65) * 0.14 + valueNoise2D(xz * 5.2) * 0.05;
 
   float rockH = plateH * (0.74 + 0.14 * microCrack + grain);
@@ -791,8 +796,12 @@ void main() {
   float crackWidth = mix(0.020, 0.135, clamp(localHeat * 0.82 + collapse * 0.45, 0.0, 1.0)) * (1.0 - cryo * 0.65);
 
   // --- 10-STEP TANGENT-SPACE PARALLAX OCCLUSION MAPPING (POM) ---
+  // Suppress XZ POM & glowing Voronoi seams cleanly on steep crater rim walls AND elevated North Extraction Ramp!
+  float rampQuiet = 1.0 - smoothstep(-58.0, -72.0, vWorldPos.z) * (1.0 - smoothstep(13.0, 23.0, abs(vWorldPos.x)));
+  float elevQuiet = smoothstep(4.2, 0.85, vWorldPos.y);
+  float rimQuiet = (1.0 - smoothstep(0.03, 0.34, vRimMask)) * rampQuiet * mix(0.22, 1.0, elevQuiet);
   vec3 Vts = vec3(dot(V, T), dot(V, B), max(dot(V, Nmacro), 0.18));
-  float pomScale = mix(0.42, 0.56, uIsLab) * (1.0 - vRimMask * 0.55);
+  float pomScale = mix(0.42, 0.56, uIsLab) * rimQuiet;
   vec2 maxOffset = -(Vts.xy / (Vts.z + 0.18)) * pomScale;
   float offLen = length(maxOffset);
   if (offLen > 1.25) maxOffset *= (1.25 / offLen);
@@ -801,7 +810,7 @@ void main() {
   float stepDepth = 1.0 / 10.0;
   vec2 dUV = maxOffset * stepDepth;
   vec2 curXZ = vWorldPos.xz;
-  float curH = evalPomHeightFast(curXZ, crackWidth, vLavaMask, cryo);
+  float curH = evalPomHeightFast(curXZ, crackWidth, vLavaMask, cryo, vRimMask);
   float prevH = curH;
   vec2 prevXZ = curXZ;
 
@@ -811,57 +820,75 @@ void main() {
     prevXZ = curXZ;
     curXZ += dUV;
     curLayer -= stepDepth;
-    curH = evalPomHeightFast(curXZ, crackWidth, vLavaMask, cryo);
+    curH = evalPomHeightFast(curXZ, crackWidth, vLavaMask, cryo, vRimMask);
   }
   float afterD = curH - curLayer;
   float beforeD = prevH - (curLayer + stepDepth);
   float weight = clamp(afterD / (afterD - beforeD + 1e-4), 0.0, 1.0);
   vec2 pomXZ = mix(curXZ, prevXZ, weight);
 
-  // Exact Voronoi tectonic slab evaluation at converged POM coordinate
-  VoronoiHit vh = evalVoronoi(pomXZ, uFractureScale);
+  // Multi-scale domain-warped tectonic Voronoi (mega basalt shields + fractured fault zones — ZERO uniform honeycomb grid!)
+  vec2 orgWarp = vec2(
+    fbm2(pomXZ * 0.085 + vec2(3.1, 1.7)) - 0.5,
+    fbm2(pomXZ * 0.085 + vec2(8.4, 5.2)) - 0.5
+  ) * mix(3.4, 1.05, uIsLab);
+  vec2 warpedXZ = pomXZ + orgWarp;
+  VoronoiHit vh = evalVoronoi(warpedXZ, uFractureScale);
+  float macroEdge = voronoiEdgeFast(warpedXZ * uFractureScale * 0.44 + vec2(2.3, -4.1));
+  float fineEdge = voronoiEdgeFast(warpedXZ * uFractureScale * 2.45 + vec2(4.1, 9.7));
+  // Broad dark mega-shields suppress secondary seams while active fault zones fracture into multi-scale plates!
+  float shieldZone = smoothstep(0.30, 0.72, fbm2(pomXZ * 0.042 + vec2(11.3, 6.7)));
+  float effectiveEdge = mix(min(vh.edgeDist, macroEdge * 1.15), macroEdge * 1.35, shieldZone * 0.72);
   vec4 cellState = texture2D(uStateTex, worldToStateUV(vh.cellCenter));
-  float plateHeat = clamp(max(max(state.r, cellState.r * 0.92), uAmbientHeat) + pyroZone * 0.78 + uEruption * 0.3, 0.0, 1.25);
+  float plateHeat = clamp(max(max(state.r, cellState.r * 0.92), uAmbientHeat) + pyroZone * 0.78 + uEruption * 0.35, 0.0, 1.30);
 
-  // Analytical 3-tap tangent-space micro normal on converged POM surface
+  // Analytical 3-tap tangent-space micro normal on converged POM surface (cleanly fades on steep rim cliffs!)
   float nEps = mix(0.08, 0.045, uIsLab);
-  float hC = evalPomHeightFast(pomXZ, crackWidth, vLavaMask, cryo);
-  float hR = evalPomHeightFast(pomXZ + vec2(nEps, 0.0), crackWidth, vLavaMask, cryo);
-  float hU = evalPomHeightFast(pomXZ + vec2(0.0, nEps), crackWidth, vLavaMask, cryo);
-  float bumpStrength = mix(1.18, 0.65, cryo * 0.7);
+  float hC = evalPomHeightFast(pomXZ, crackWidth, vLavaMask, cryo, vRimMask);
+  float hR = evalPomHeightFast(pomXZ + vec2(nEps, 0.0), crackWidth, vLavaMask, cryo, vRimMask);
+  float hU = evalPomHeightFast(pomXZ + vec2(0.0, nEps), crackWidth, vLavaMask, cryo, vRimMask);
+  float bumpStrength = mix(1.18, 0.65, cryo * 0.7) * mix(0.18, 1.0, rimQuiet);
   vec3 microN = normalize(vec3((hC - hR) * bumpStrength / nEps, (hC - hU) * bumpStrength / nEps, 1.0));
   vec3 N = normalize(T * microN.x + B * microN.y + Nmacro * microN.z);
 
-  float microEdge = voronoiEdgeFast(pomXZ * uFractureScale * 2.85 + vec2(4.1, 9.7));
+  float microEdge = fineEdge;
   float basaltGrain = fbm4(pomXZ * 1.15 + vh.cellId * 5.0);
   float fineGrit = valueNoise2D(pomXZ * 7.8);
 
-  // Fissure mask: 1.0 inside deep glowing cracks, 0.0 on top of solid rock slabs
-  // Suppress honeycomb cracks on towering dark volcanic rim cliffs so mountains stay moody & photoreal!
-  float rimQuiet = 1.0 - smoothstep(0.05, 0.42, vRimMask);
-  float crackMask = (1.0 - smoothstep(crackWidth * 0.22, crackWidth + 0.055, vh.edgeDist)) * rimQuiet;
-  float secondaryCrack = (1.0 - smoothstep(0.012, 0.052, microEdge)) * smoothstep(0.38, 0.92, plateHeat) * rimQuiet;
+  // Sharp incised multi-scale fissures: blazing narrow magma veins splitting broad pitch-dark basalt shields!
+  float majorCrack = (1.0 - smoothstep(crackWidth * 0.16, crackWidth * 0.78 + 0.022, macroEdge)) * rimQuiet;
+  float medCrack = (1.0 - smoothstep(crackWidth * 0.14, crackWidth * 0.64 + 0.018, effectiveEdge)) * rimQuiet;
+  float secondaryCrack = (1.0 - smoothstep(0.008, 0.036, microEdge)) * smoothstep(0.32, 0.85, plateHeat) * (1.0 - shieldZone * 0.65) * rimQuiet;
   float openMagma = clamp(vLavaMask * (1.0 - smoothstep(0.18, 0.52, cryo)), 0.0, 1.0);
-  float fissureTotal = clamp(max(crackMask, secondaryCrack * 0.68), 0.0, 1.0);
+  float fissureTotal = clamp(max(max(majorCrack, medCrack * 0.88), secondaryCrack * 0.65), 0.0, 1.0);
 
-  // Convective turbulent lava surface flow inside open fissures & magma channels
+  // Convective turbulent lava surface flow + gnarled cooling dark pahoehoe slag rafts inside magma rivers!
   vec2 flowUV = pomXZ * 0.24 + vec2(uTime * 0.055, -uTime * 0.042);
-  float warp = fbm2(flowUV * 1.4 - vec2(0.0, uTime * 0.08));
-  float magmaFlow = fbm4(flowUV + vec2(warp * 1.35, -warp * 1.15));
+  float warp = fbm2(flowUV * 1.45 - vec2(0.0, uTime * 0.08));
+  float magmaFlow = fbm4(flowUV + vec2(warp * 1.45, -warp * 1.25));
+  float ropeFolds = fbm4(flowUV * 2.6 + vec2(magmaFlow * 1.8, -uTime * 0.05));
+  // Narrow sinuous glowing incandescent braided veins weaving between dark cooling basalt slag rafts!
+  float riverVein = pow(clamp(1.0 - abs(magmaFlow * 2.0 - 1.0), 0.0, 1.0), 2.4);
+  float riverMicroVein = pow(clamp(1.0 - abs(ropeFolds * 2.0 - 1.0), 0.0, 1.0), 3.2);
   float magmaPulse = 0.88 + 0.12 * sin(uTime * 2.4 + vh.cellId * 12.0 + warp * 5.0);
 
-  // Effective Blackbody Temperature at this pixel
-  float crackTemp = fissureTotal * (0.28 + plateHeat * 0.84 + collapse * 0.38) * magmaPulse;
-  // Lab outer moat cools toward dark crimson slag crust so basalt columns stand out starkly!
+  // Effective Blackbody Temperature: pitch-charcoal basalt shields contrasting blazing 1200°C HDR fault fissures & arterial rivers!
+  float riftField = smoothstep(0.24, 0.72, fbm2(pomXZ * 0.046 + vec2(3.7, 2.1)));
+  float hotOverride = smoothstep(0.22, 0.68, state.r + collapse * 0.65 + pyroZone * 0.8 + uEruption * 0.45);
+  float riftHeatGate = clamp(max(majorCrack * 0.95, riftField * 0.92 + hotOverride), 0.0, 1.0);
+  float crackTemp = fissureTotal * riftHeatGate * (0.64 + plateHeat * 0.62 + collapse * 0.42 + uEruption * 0.25) * magmaPulse;
   float moatCool = uIsLab * smoothstep(14.5, 19.5, length(pomXZ));
-  float channelTemp = openMagma * (0.64 + magmaFlow * 0.48 + uEruption * 0.16) * (1.0 - moatCool * 0.42);
-  // Dark solidifying pahoehoe slag rafts floating inside molten rivers for photoreal texture
-  float slagRaft = smoothstep(0.46, 0.74, magmaFlow) * openMagma * (1.0 - uEruption * 0.45);
-  channelTemp = mix(channelTemp, 0.22, slagRaft * 0.76);
-  // Tire ruts expose faint glowing ember seams in hot volcanic ash!
-  float rutEmber = tireRut * smoothstep(0.28, 0.85, plateHeat + 0.22) * (0.45 + 0.55 * fineGrit) * 0.46;
-  // Sparse dark-red volcanic fissure veins deep on rim cliff bases
-  float rimVeins = vRimMask * (1.0 - smoothstep(0.015, 0.055, voronoiEdgeFast(pomXZ * 0.09 + vec2(0.0, vWorldPos.y * 0.14)))) * smoothstep(24.0, 4.0, vWorldPos.y) * (0.36 + uEruption * 0.35);
+  // Dark solidifying pahoehoe slag rafts float inside open channels, split by blazing 1200°C crimson-amber veins!
+  float slagRaft = smoothstep(0.28, 0.58, magmaFlow * 0.72 + ropeFolds * 0.28) * openMagma * (1.0 - uEruption * 0.35);
+  float braidedCore = clamp(riverVein * 0.98 + riverMicroVein * 0.62, 0.0, 1.0);
+  float channelTemp = openMagma * (0.48 + braidedCore * 0.82 + uEruption * 0.22) * (1.0 - moatCool * 0.42);
+  channelTemp = mix(channelTemp, 0.16 + ropeFolds * 0.18, slagRaft * 0.78);
+  // Tire ruts expose crisp glowing hot volcanic ember trails right behind the 6x6 wheels!
+  float rutEmber = tireRut * smoothstep(0.14, 0.78, plateHeat + 0.32) * (0.45 + 0.55 * fineGrit) * 0.74;
+  // Subtle natural deep magma vents only along lower caldera cliff base (ZERO Voronoi or flat lava wall stripes!)
+  float rimAz = atan(vWorldPos.z, vWorldPos.x);
+  float cliffVeinNoise = fbm4(vec2(rimAz * 22.0 + fbm2(vec2(vWorldPos.y * 0.14, rimAz * 6.0)) * 2.2, vWorldPos.y * 0.18));
+  float rimVeins = smoothstep(0.18, 0.58, vRimMask) * smoothstep(0.78, 0.91, cliffVeinNoise) * smoothstep(12.0, 1.5, vWorldPos.y) * (0.42 + uEruption * 0.50);
 
   float rawTemp = max(max(crackTemp, channelTemp), max(rutEmber, rimVeins));
   // Cryo-Foam quenches temperature immediately — except thin glowing thaw warning cracks when cryo is fading (0.15..0.38)!
@@ -903,12 +930,12 @@ void main() {
     vec3 rockFine = texture2D(uRockAlbedo, rotXZ * (bScale * 2.1)).rgb;
     rockSRGB = mix(rockSRGB, rockSRGB * 0.66 + rockFine * 0.34, detailFade * triW.y);
     float rockLum = dot(rockSRGB, vec3(0.299, 0.587, 0.114));
-    vec3 volcanicRockLin = mix(vec3(0.016, 0.017, 0.022), vec3(0.098, 0.088, 0.084), smoothstep(0.14, 0.82, rockLum));
+    vec3 volcanicRockLin = mix(vec3(0.008, 0.009, 0.012), vec3(0.036, 0.033, 0.035), smoothstep(0.14, 0.82, rockLum));
     float rockRough = sampleTriplanar(uRockRough, basaltPos, triW, bScale).r;
 
-    // 2. Oxidized ferric rust-steel crust blended along fractured rims, ridges & crater walls
+    // 2. Dark volcanic charcoal-iron slag blended along fractured rims & crater walls (ZERO salmon-brown wash!)
     vec3 slagSRGB = sampleTriplanar(uSlagAlbedo, basaltPos, triW, sScale);
-    vec3 slagLin = pow(max(slagSRGB, vec3(0.001)), vec3(2.2)) * vec3(0.30, 0.18, 0.14);
+    vec3 slagLin = pow(max(slagSRGB, vec3(0.001)), vec3(2.2)) * vec3(0.10, 0.075, 0.070);
     float slagRough = sampleTriplanar(uSlagRough, basaltPos, triW, sScale).r;
 
     float slagWeight = clamp(
@@ -938,16 +965,19 @@ void main() {
   float NvdotV = max(dot(Nv, V), 0.001);
   float NvdotH = max(dot(Nv, H), 0.0);
 
-  vec3 basaltAlbedo = mix(vec3(0.024, 0.025, 0.030), vec3(0.068, 0.062, 0.065), basaltGrain);
-  basaltAlbedo = mix(basaltAlbedo, vec3(0.015, 0.014, 0.017), vh.cellId * 0.45);
+  // Deep charred volcanic basalt charcoal slabs (high chiaroscuro contrast against incandescent 1200°C fissures!)
+  vec3 basaltAlbedo = mix(vec3(0.009, 0.010, 0.014), vec3(0.028, 0.026, 0.030), basaltGrain);
+  basaltAlbedo = mix(basaltAlbedo, vec3(0.006, 0.006, 0.009), vh.cellId * 0.45 * rimQuiet);
   if (hasAnyPBR > 0.5) {
-    // Fuse crisp crusted basalt strata & ferric slag detail while keeping bold Voronoi slab contrast!
-    vec3 photoBasalt = basaltTexLin * mix(0.76, 1.36, basaltGrain) * mix(1.12, 0.60, vh.cellId * 0.52);
+    vec3 photoBasalt = basaltTexLin * mix(0.75, 1.28, basaltGrain) * mix(1.0, mix(1.08, 0.62, vh.cellId * 0.48), rimQuiet);
     basaltAlbedo = mix(basaltAlbedo, photoBasalt, 0.88);
   }
-  // Ash dust settles lightly on flat upper plateaus; tire ruts darken compacted volcanic ash
+  // Dark volcanic obsidian strata banding on crater rim cliffs
+  float cliffStrata = smoothstep(0.32, 0.72, fbm4(vec2(atan(vWorldPos.z, vWorldPos.x) * 14.0, vWorldPos.y * 0.26)));
+  basaltAlbedo = mix(basaltAlbedo, vec3(0.012, 0.012, 0.016) * (0.72 + 0.65 * cliffStrata), smoothstep(0.08, 0.45, vRimMask) * 0.85);
+  // Subtle dark volcanic soot settling on plateaus; tire ruts darken compacted basalt ash
   float ashDust = smoothstep(0.72, 0.96, Nv.y) * smoothstep(0.35, 0.85, fineGrit) * (1.0 - fissureTotal);
-  basaltAlbedo = mix(basaltAlbedo, vec3(0.092, 0.084, 0.080), ashDust * 0.34);
+  basaltAlbedo = mix(basaltAlbedo, vec3(0.036, 0.034, 0.036), ashDust * 0.28);
   basaltAlbedo *= (1.0 - tireRut * 0.42);
 
   // Cryo-quenched obsidian glass: jet-black glassy volcanic rock with icy blue-white frost veins!
@@ -967,19 +997,19 @@ void main() {
   float alpha = roughness * roughness;
   float alpha2 = alpha * alpha;
   float denom = NvdotH * NvdotH * (alpha2 - 1.0) + 1.0;
-  float D = alpha2 / (3.14159 * denom * denom + 1e-4);
+  float D = min(alpha2 / (3.14159 * denom * denom + 1e-4), 14.0);
   vec3 F0 = mix(vec3(0.044), vec3(0.068, 0.085, 0.10), obsidianMask);
   vec3 F = fresnelSchlick(max(dot(H, V), 0.0), F0);
-  vec3 specSun = (D * F) * NvdotL * vec3(2.2, 0.88, 0.42) * 0.48;
+  vec3 specSun = (D * F) * NvdotL * vec3(2.2, 0.88, 0.42) * 0.48 * (1.0 - openMagma * 0.88);
 
-  // Ambient hemisphere IBL: cool dusk indigo sky on top + incandescent lava bounce from fissures!
-  vec3 skyIrradiance = mix(vec3(0.16, 0.075, 0.045), vec3(0.08, 0.11, 0.20), clamp(Nv.y * 0.5 + 0.5, 0.0, 1.0));
-  vec3 diffSun = rockAlbedo * NvdotL * vec3(1.55, 0.62, 0.30) * poreAO;
-  vec3 diffAmb = rockAlbedo * skyIrradiance * (0.55 + 0.45 * smoothstep(0.0, 0.25, vh.edgeDist)) * poreAO;
+  // Ambient hemisphere IBL: cool twilight steel-indigo sky on top + restrained warm lava reflection on steep bevels!
+  vec3 skyIrradiance = mix(vec3(0.075, 0.036, 0.024), vec3(0.075, 0.105, 0.185), clamp(Nv.y * 0.5 + 0.5, 0.0, 1.0));
+  vec3 diffSun = rockAlbedo * NvdotL * vec3(0.92, 0.42, 0.24) * poreAO;
+  vec3 diffAmb = rockAlbedo * skyIrradiance * (0.52 + 0.48 * smoothstep(0.0, 0.25, effectiveEdge)) * poreAO;
 
-  // Local fissure rim bounce-light: bevel walls & vesicular pores near glowing cracks catch fiery orange light!
-  float fissureBounceMask = smoothstep(crackWidth + 0.20, crackWidth * 0.35, vh.edgeDist) * (1.0 - fissureTotal * 0.45) * rimQuiet;
-  vec3 fissureBounce = vec3(1.18, 0.25, 0.025) * fissureBounceMask * plateHeat * (1.0 - obsidianMask) * (0.35 + 0.65 * (1.0 - Nv.y));
+  // Tight razor-close fissure lip bounce ONLY along actively incandescent faults (ZERO wide salmon-brown mud halo!)
+  float fissureBounceMask = smoothstep(crackWidth * 0.90 + 0.065, crackWidth * 0.18, effectiveEdge) * (1.0 - fissureTotal * 0.4) * rimQuiet * riftHeatGate;
+  vec3 fissureBounce = vec3(1.15, 0.22, 0.018) * fissureBounceMask * (0.35 + 0.65 * plateHeat) * (1.0 - obsidianMask) * (0.28 + 0.72 * (1.0 - Nv.y));
 
   // Specular sky/lava reflection on glossy quenched obsidian glass & fractured basalt cleavage facets
   vec3 R = reflect(-V, N);
@@ -987,18 +1017,30 @@ void main() {
   vec3 envRefl = mix(vec3(0.45, 0.13, 0.03), vec3(0.10, 0.17, 0.34), smoothstep(-0.1, 0.5, Rv.y));
   vec3 specEnv = fresnelSchlick(NvdotV, F0) * envRefl * (1.0 - roughness) * 1.15;
 
-  // Crawler Dual Headlight Cones + crisp under-chassis contact AO shadow on basalt!
+  // Crawler Dual Headlight Cones + Heavy 6-Wheel Grounded Contact AO Shadow on Basalt & Slag!
   vec3 headlightContrib = vec3(0.0);
   float rigShadow = 1.0;
+  float wheelContactAO = 1.0;
   if (uHeadlightOn > 0.5) {
     vec2 relRig = vWorldPos.xz - uRigPos.xz;
     vec2 fwd2 = normalize(uRigFwd.xz + vec2(1e-5, 0.0));
     vec2 rgt2 = vec2(-fwd2.y, fwd2.x);
     float locF = dot(relRig, fwd2);
     float locR = dot(relRig, rgt2);
-    // Elliptical underbody contact shadow directly beneath the 6x6 chassis & tires
-    float boxAO = length(vec2(locR / 1.85, locF / 2.85));
-    rigShadow = mix(0.28, 1.0, smoothstep(0.65, 1.25, boxAO));
+    // Heavy elliptical underbody contact shadow directly beneath the 6x6 chassis
+    float boxAO = length(vec2(locR / 1.95, locF / 2.95));
+    rigShadow = mix(0.14, 1.0, smoothstep(0.55, 1.22, boxAO));
+    // Explicit pitch-dark 6-tire contact footprints at FL/FR (+1.96), ML/MR (+0.02), RL/RR (-1.91)
+    float wSide = abs(locR) - 1.52;
+    float wFront = locF - 1.96;
+    float wMid = locF - 0.02;
+    float wRear = locF + 1.91;
+    float d2F = (wSide * wSide) / 0.42 + (wFront * wFront) / 0.55;
+    float d2M = (wSide * wSide) / 0.42 + (wMid * wMid) / 0.55;
+    float d2R = (wSide * wSide) / 0.42 + (wRear * wRear) / 0.55;
+    float minW2 = min(d2F, min(d2M, d2R));
+    wheelContactAO = 1.0 - 0.92 * exp(-minW2 * 2.1);
+    rigShadow = min(rigShadow, wheelContactAO);
 
     vec3 toFrag = vWorldPos - (uRigPos + vec3(0.0, 1.45, 0.0) + uRigFwd * 2.1);
     float distH = length(toFrag);
@@ -1006,8 +1048,8 @@ void main() {
     float cone = smoothstep(0.76, 0.96, dot(dirH, normalize(uRigFwd - vec3(0.0, 0.16, 0.0))));
     float atten = 1.0 / (1.0 + distH * distH * 0.0045);
     float hNdotL = max(dot(Nv, -dirH), 0.0);
-    vec3 hLightCol = vec3(1.85, 2.05, 2.35);
-    headlightContrib = (rockAlbedo * hNdotL + F * 0.24) * hLightCol * cone * atten * 1.65;
+    vec3 hLightCol = vec3(1.38, 0.96, 0.54);
+    headlightContrib = (rockAlbedo * hNdotL + F * 0.06) * hLightCol * cone * atten * 1.12;
   }
 
   // Active Cryo-Foam impact glow flash on surface
@@ -1018,8 +1060,8 @@ void main() {
     cryoFlash = vec3(0.18, 0.82, 1.35) * ring;
   }
 
-  // Physical Blackbody Magma Emission (HDR -> triggers selective UnrealBloomPass!)
-  vec3 magmaEmission = blackbodyMagma(finalTemp) * smoothstep(0.14, 0.30, finalTemp);
+  // Physical Blackbody Magma Emission (damped right beneath heavy rubber tire contact patches so wheels NEVER float!)
+  vec3 magmaEmission = blackbodyMagma(finalTemp) * smoothstep(0.14, 0.30, finalTemp) * mix(0.24, 1.0, wheelContactAO);
   // Subtle icy subsurface gleam inside freshly quenched Cryo-Foam obsidian fissures
   vec3 cryoVeins = vec3(0.12, 0.56, 0.96) * obsidianMask * (1.0 - smoothstep(0.01, 0.085, microEdge)) * (0.25 + 0.50 * cryo);
 
@@ -1033,15 +1075,16 @@ void main() {
 
   // =========================================================================
   // MODE B: REFRACTIVE GLACIER MODE (Flip uGlacierMode -> 1.0)
-  // Deep refractive glacial blue ice plates + layered parallax cracks + cyan SSS + frost sparkles!
+  // Deep refractive glacial blue ice plates on basin + stratified arctic rock/snow mountain cliffs (ZERO cliff Voronoi wallpaper!)
   // =========================================================================
   vec3 finalColor = volcanicColor;
   if (uGlacierMode > 0.001) {
-    // Three parallax refracted depth layers inside translucent sapphire glacier ice!
+    float iceRimCliff = smoothstep(0.06, 0.38, vRimMask);
+    // Three parallax refracted depth layers STRICTLY on basin glacier floor (gated by rimQuiet!)
     vec2 refrRay = -(Vts.xy / (Vts.z + 0.28));
-    float iceCrack1 = 1.0 - smoothstep(0.012, 0.075, voronoiEdgeFast((pomXZ + refrRay * 0.34) * uFractureScale * 1.45));
-    float iceCrack2 = 1.0 - smoothstep(0.010, 0.068, voronoiEdgeFast((pomXZ + refrRay * 0.74) * uFractureScale * 2.15 + vec2(7.3, 2.1)));
-    float iceCrack3 = 1.0 - smoothstep(0.016, 0.088, vh.edgeDist);
+    float iceCrack1 = (1.0 - smoothstep(0.012, 0.070, voronoiEdgeFast((pomXZ + refrRay * 0.34) * uFractureScale * 1.45))) * rimQuiet;
+    float iceCrack2 = (1.0 - smoothstep(0.010, 0.062, voronoiEdgeFast((pomXZ + refrRay * 0.74) * uFractureScale * 2.15 + vec2(7.3, 2.1)))) * rimQuiet;
+    float iceCrack3 = (1.0 - smoothstep(0.014, 0.075, effectiveEdge)) * rimQuiet;
     float deepCracks = clamp(iceCrack3 + iceCrack1 * 0.55 + iceCrack2 * 0.38, 0.0, 1.0);
 
     // Rich deep sapphire-cobalt glacier body -> turquoise-cyan subsurface glow in fissures!
@@ -1049,9 +1092,8 @@ void main() {
     float frostCover = smoothstep(0.15, 0.65, cryo);
     vec3 deepGlacier = vec3(0.010, 0.055, 0.145);
     vec3 midGlacier = vec3(0.028, 0.175, 0.34);
-    vec3 brightCyanSSS = vec3(0.14, 0.88, 1.42);
 
-    vec3 iceBase = mix(deepGlacier, midGlacier, smoothstep(0.04, 0.38, vh.edgeDist));
+    vec3 iceBase = mix(deepGlacier, midGlacier, smoothstep(0.04, 0.38, effectiveEdge) * rimQuiet);
     // Deep internal parallax fracture layers glowing cool sapphire-cyan beneath the surface
     iceBase += vec3(0.05, 0.38, 0.72) * iceCrack1 * 0.42;
     iceBase += vec3(0.02, 0.22, 0.48) * iceCrack2 * 0.32;
@@ -1059,8 +1101,18 @@ void main() {
     float snowMask = clamp(frostCover * 0.82 + smoothstep(0.72, 0.94, basaltGrain) * 0.22 * (1.0 - deepCracks), 0.0, 1.0);
     iceBase = mix(iceBase, vec3(0.46, 0.66, 0.78), snowMask * 0.58);
 
+    // Stratified arctic slate-basalt cliffs + horizontal wind-packed snow ledges & glacial couloirs on outer crater mountains!
+    float gAz = atan(vWorldPos.z, vWorldPos.x);
+    float rockStrata = fbm4(vec2(gAz * 24.0, vWorldPos.y * 0.24));
+    float couloirSnow = smoothstep(0.48, 0.78, fbm4(vec2(gAz * 16.0 + 3.4, vWorldPos.y * 0.09))) * smoothstep(0.25, 0.78, N.y);
+    float ledgeSnow = smoothstep(0.54, 0.86, N.y + (rockStrata - 0.5) * 0.28);
+    vec3 arcticCliffRock = mix(vec3(0.024, 0.040, 0.072), vec3(0.085, 0.120, 0.175), rockStrata);
+    vec3 arcticCliffSnow = vec3(0.48, 0.66, 0.82);
+    vec3 arcticMountain = mix(arcticCliffRock, arcticCliffSnow, clamp(ledgeSnow * 0.72 + couloirSnow * 0.48, 0.0, 0.86));
+    iceBase = mix(iceBase, arcticMountain, iceRimCliff);
+
     // Sharp icy Fresnel specular reflection of arctic twilight + aurora
-    float iceRough = mix(0.08 + 0.07 * fineGrit, 0.44, snowMask);
+    float iceRough = mix(mix(0.08 + 0.07 * fineGrit, 0.44, snowMask), 0.72, iceRimCliff);
     float ia = iceRough * iceRough;
     float ia2 = ia * ia;
     float iden = NdotH * NdotH * (ia2 - 1.0) + 1.0;
@@ -1074,10 +1126,10 @@ void main() {
     vec2 spHash = hash22(spCell);
     vec3 facetN = normalize(N + vec3(spHash.x - 0.5, 0.0, spHash.y - 0.5) * 0.58);
     float glint = pow(max(dot(reflect(-V, facetN), L), 0.0), 72.0) * smoothstep(0.72, 0.98, hash21(spCell + 3.1));
-    vec3 frostSparkle = vec3(1.35, 1.95, 2.55) * glint * (0.4 + 0.75 * snowMask);
+    vec3 frostSparkle = vec3(1.35, 1.95, 2.55) * glint * (0.4 + 0.75 * snowMask) * rimQuiet;
 
-    // Glowing turquoise glacial crevasses (triggers crisp selective HDR bloom without whiteout glare!)
-    float glowCore = clamp((iceCrack3 * (0.35 + meltFactor * 0.85) + openMagma * (0.65 - moatCool * 0.45)) * (1.0 - frostCover * 0.82), 0.0, 1.15);
+    // Glowing turquoise glacial crevasses strictly on basin ice (ZERO glowing lines on mountain wall!)
+    float glowCore = clamp((iceCrack3 * (0.35 + meltFactor * 0.85) + openMagma * (0.65 - moatCool * 0.45)) * (1.0 - frostCover * 0.82) * rimQuiet, 0.0, 1.15);
     vec3 crevasseGlow = mix(vec3(0.12, 0.68, 1.12), vec3(0.62, 1.55, 2.15), smoothstep(0.58, 1.08, glowCore)) * smoothstep(0.22, 0.95, glowCore) * 0.62;
 
     vec3 iceColor = iceBase * (0.36 + 0.68 * NdotL) + iceSpec + frostSparkle + crevasseGlow + cryoFlash;
@@ -1094,13 +1146,18 @@ void main() {
     finalColor += ringCol * ring * 0.55;
   }
 
-  // Atmospheric volcanic ash / arctic mist distance aerial perspective (clean twilight contrast!)
-  float fogRate = mix(0.0040, 0.0072, uIsLab);
-  float fogAmt = 1.0 - exp(-dist * dist * fogRate * fogRate * 1.15);
-  vec3 volFogCol = mix(vec3(0.11, 0.045, 0.042), vec3(0.22, 0.075, 0.042), uEruption);
+  // Atmospheric volcanic smoke & twilight ash aerial perspective (rich smoky depth separating near crags from distant caldera rim!)
+  float fogRate = mix(0.0046, 0.0072, uIsLab);
+  float fogAmt = 1.0 - exp(-dist * dist * fogRate * fogRate * 1.25);
+  float lowSmoke = (1.0 - uIsLab) * exp(-max(vWorldPos.y + 1.5, 0.0) * 0.065) * smoothstep(28.0, 128.0, dist) * 0.44;
+  float totalFog = clamp(fogAmt + lowSmoke * (1.0 - fogAmt), 0.0, 0.90);
+  vec3 volFogCol = mix(vec3(0.115, 0.044, 0.038), vec3(0.28, 0.085, 0.040), uEruption);
+  vec3 smokeHorizonTint = mix(vec3(0.16, 0.056, 0.032), vec3(0.07, 0.055, 0.085), smoothstep(2.0, 34.0, vWorldPos.y));
+  volFogCol = mix(volFogCol, smokeHorizonTint, 0.55);
   vec3 iceFogCol = vec3(0.045, 0.125, 0.235);
   vec3 fogCol = mix(volFogCol, iceFogCol, uGlacierMode);
-  finalColor = mix(finalColor, fogCol, clamp(fogAmt, 0.0, 0.86));
+  finalColor = mix(finalColor, fogCol, totalFog);
+  finalColor = clamp(max(finalColor, vec3(0.0)), vec3(0.0), vec3(24.0));
 
   gl_FragColor = vec4(finalColor, 1.0);
 }
@@ -1154,7 +1211,8 @@ void main() {
       uFocusPos.z + offset.y + cos(swirl * 0.85) * (0.8 + cycle * 2.2)
     );
     scale = (0.045 + fract(aSeed.w * 13.7) * 0.095) * (1.0 + uEruption * 0.45);
-    alpha = smoothstep(0.0, 0.14, cycle) * (1.0 - smoothstep(0.68, 1.0, cycle));
+    float camDist = length(cameraPosition - worldCenter);
+    alpha = smoothstep(0.0, 0.14, cycle) * (1.0 - smoothstep(0.68, 1.0, cycle)) * smoothstep(3.6, 8.8, camDist);
     heat = 0.55 + 0.55 * sin(uTime * 4.5 + aSeed.w * 19.0) * 0.5 + 0.3;
   }
 
@@ -1276,6 +1334,8 @@ const VOLCANIC_POST_SHADER = {
     uInvProjection: { value: new THREE.Matrix4() },
     uCamMatrixWorld: { value: new THREE.Matrix4() },
     uCameraPos: { value: new THREE.Vector3() },
+    uBokehStrength: { value: 0.0 },
+    uBokehFocusUv: { value: new THREE.Vector2(0.5, 0.5) },
   },
   vertexShader: /* glsl */ `
     varying vec2 vUv;
@@ -1305,7 +1365,14 @@ const VOLCANIC_POST_SHADER = {
     uniform mat4 uInvProjection;
     uniform mat4 uCamMatrixWorld;
     uniform vec3 uCameraPos;
+    uniform float uBokehStrength;
+    uniform vec2 uBokehFocusUv;
     varying vec2 vUv;
+
+    vec3 safeHDR(vec3 c) {
+      vec3 clean = mix(c, vec3(0.0), step(vec3(1e5), abs(c)));
+      return clamp(max(clean, vec3(0.0)), vec3(0.0), vec3(24.0));
+    }
 
     float hash12(vec2 p) {
       vec3 p3 = fract(vec3(p.xyx) * 0.1031);
@@ -1384,10 +1451,30 @@ const VOLCANIC_POST_SHADER = {
       float r2 = dot(fromCenter, fromCenter);
       vec2 caOff = fromCenter * (uChroma + uThermalDanger * 0.0030) * r2 * 2.4;
 
-      float cr = texture2D(tDiffuse, clamp(shimmerUV + caOff, 0.001, 0.999)).r;
-      float cg = texture2D(tDiffuse, shimmerUV).g;
-      float cb = texture2D(tDiffuse, clamp(shimmerUV - caOff, 0.001, 0.999)).b;
+      float cr = safeHDR(texture2D(tDiffuse, clamp(shimmerUV + caOff, 0.001, 0.999)).rgb).r;
+      float cg = safeHDR(texture2D(tDiffuse, shimmerUV).rgb).g;
+      float cb = safeHDR(texture2D(tDiffuse, clamp(shimmerUV - caOff, 0.001, 0.999)).rgb).b;
       vec3 hdr = vec3(cr, cg, cb);
+
+      // Optional smooth depth-softened Circular Bokeh DoF during Macro Wheel (clamped highlights -> ZERO dot rosettes on embers!)
+      if (uBokehStrength > 0.01) {
+        vec2 fDelta = (shimmerUV - uBokehFocusUv) * vec2(aspect * 0.65, 1.0);
+        float coc = smoothstep(0.24, 0.62, length(fDelta)) * uBokehStrength;
+        if (coc > 0.004) {
+          vec3 bSum = hdr * 2.0;
+          float wSum = 2.0;
+          vec2 rad = vec2(coc * 0.0052 / max(aspect, 0.5), coc * 0.0052);
+          for (int k = 0; k < 18; k++) {
+            float ring = k < 6 ? 0.45 : 0.95;
+            float ang = k < 6 ? (float(k) * 1.04719755) : (float(k - 6) * 0.52359877 + 0.2618);
+            vec2 off = vec2(cos(ang), sin(ang)) * ring * rad;
+            vec3 sc = min(safeHDR(texture2D(tDiffuse, clamp(shimmerUV + off, 0.002, 0.998)).rgb), vec3(1.8));
+            bSum += sc;
+            wSum += 1.0;
+          }
+          hdr = bSum / max(wSum, 1e-4);
+        }
+      }
 
       // --- VOLUMETRIC VOLCANIC DUSK ASH-SHAFTS CATCHING WARM MAGMA UNDERGLOW ---
       vec3 rd;
@@ -1502,10 +1589,12 @@ const VOLCANIC_POST_SHADER = {
       float vig = smoothstep(0.96, 0.22, length(fromCenter * vec2(1.12, 1.0)));
       mapped *= mix(0.72, 1.0, vig);
 
-      // Exact linear -> sRGB transfer + anti-banding dither
+      // Exact linear -> sRGB transfer + subtle 35mm organic film grain & anti-banding dither
       vec3 srgb = linearToSRGB(mapped);
-      float dither = (hash12(gl_FragCoord.xy + fract(uTime * 17.3)) - 0.5) / 255.0;
-      gl_FragColor = vec4(clamp(srgb + dither, 0.0, 1.0), 1.0);
+      float g1 = hash12(gl_FragCoord.xy + fract(uTime * 17.3) * 317.0);
+      float g2 = hash12(gl_FragCoord.xy * 1.13 - fract(uTime * 11.7) * 211.0);
+      float grain = (g1 + g2 - 1.0) * 0.0075;
+      gl_FragColor = vec4(clamp(srgb + grain, 0.0, 1.0), 1.0);
     }
   `,
 };
@@ -1616,7 +1705,7 @@ export class VolcanicTerrainSystem {
     this.worldSize = this.isLab ? LAB_WORLD_SIZE : CALDERA_WORLD_SIZE;
     this.gridRes = 256; // 256x256 dynamic crust DataTexture (65,536 cells)
     this.fractureScale = options.fractureScale ?? (this.isLab ? 0.30 : 0.165);
-    this.ambientHeat = options.ambientHeat ?? (this.isLab ? 0.36 : 0.34);
+    this.ambientHeat = options.ambientHeat ?? (this.isLab ? 0.36 : 0.17);
     this.glacierMode = 0.0;
     this.targetGlacierMode = 0.0;
     this.eruptionPulse = 0.0;
@@ -1656,10 +1745,475 @@ export class VolcanicTerrainSystem {
     this._initSkyAndPMREM();
     this._initLights();
     this._initTerrainMesh();
+    if (!this.isLab) {
+      this._initObsidianCrags();
+      this._initVolcanicSmokePlumes();
+    }
     this._initEmbers();
     this._initPostProcessing();
     this.seedInitialHotspots();
     this._flushStateTexture();
+  }
+
+  // True 6-Sided Beveled Hexagonal Organ-Pipe Basalt Cliff Massifs (Icelandic Reynisdrangar / Giant's Causeway)
+  // World-space triplanar 2K vesicular volcanic PBR (anisotropy 8), horizontal cooling-joint notches, deep -5m bedrock roots (ZERO wood-grain planks or hovering cuts!)
+  _initObsidianCrags() {
+    this.cragGroup = new THREE.Group();
+    this.cragObstacles = [];
+    this.scene.add(this.cragGroup);
+
+    // Build a single sculpted asymmetric cluster of 15 true 6-sided chamfered hexagonal basalt columns
+    const positions = [];
+    const normals = [];
+    const jointData = []; // x = normalized height along column, y = edge bevel factor, z = column seed
+
+    const pushTri = (a, b, c, na, nb, nc, ja, jb, jc) => {
+      positions.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]);
+      normals.push(na[0], na[1], na[2], nb[0], nb[1], nb[2], nc[0], nc[1], nc[2]);
+      jointData.push(ja[0], ja[1], ja[2], jb[0], jb[1], jb[2], jc[0], jc[1], jc[2]);
+    };
+
+    const addHexColumn = (cx, cz, radius, topH, baseY, yaw, seed, tiltX, tiltZ) => {
+      // 12-vertex chamfered hexagonal cross-section (6 crisp flat faces + 6 narrow chamfered bevel edges!)
+      const ring = [];
+      const bevelAng = 0.085;
+      for (let s = 0; s < 6; s++) {
+        const a0 = yaw + (s / 6) * Math.PI * 2;
+        const aPrev = a0 - bevelAng;
+        const aNext = a0 + bevelAng;
+        const rCorner = radius * (0.97 + 0.06 * Math.sin(seed * 7.3 + s * 2.1));
+        ring.push([Math.cos(aPrev) * rCorner, Math.sin(aPrev) * rCorner, 1.0]);
+        ring.push([Math.cos(aNext) * rCorner, Math.sin(aNext) * rCorner, 1.0]);
+      }
+      const N = ring.length; // 12
+      // 4 subtle natural columnar fracture tiers (fine horizontal cooling joints — ZERO stacked cardboard-box belts!)
+      const tierFracs = [0.0, 0.28, 0.294, 0.58, 0.594, 0.84, 0.854, 1.0];
+      const tierScales = [1.02, 1.00, 0.986, 0.996, 0.982, 0.992, 0.978, 0.985];
+      const capTiltX = (Math.sin(seed * 11.7) * 0.08);
+      const capTiltZ = (Math.cos(seed * 17.3) * 0.08);
+
+      const getPt = (ti, vi) => {
+        const f = tierFracs[ti];
+        const sc = tierScales[ti];
+        const rx = ring[vi][0] * sc;
+        const rz = ring[vi][1] * sc;
+        const h = baseY + f * (topH - baseY) + (ti === tierFracs.length - 1 ? rx * capTiltX + rz * capTiltZ : 0.0);
+        const shiftX = cx + f * tiltX;
+        const shiftZ = cz + f * tiltZ;
+        return [shiftX + rx, h, shiftZ + rz];
+      };
+
+      for (let ti = 0; ti < tierFracs.length - 1; ti++) {
+        const f0 = tierFracs[ti];
+        const f1 = tierFracs[ti + 1];
+        const isNotch = (ti === 1 || ti === 3 || ti === 5);
+        for (let vi = 0; vi < N; vi++) {
+          const vn = (vi + 1) % N;
+          const p00 = getPt(ti, vi);
+          const p10 = getPt(ti, vn);
+          const p01 = getPt(ti + 1, vi);
+          const p11 = getPt(ti + 1, vn);
+          // Flat-shaded crisp prismatic facet normal per face & bevel strip
+          const ux = p10[0] - p00[0], uy = p10[1] - p00[1], uz = p10[2] - p00[2];
+          const vx = p01[0] - p00[0], vy = p01[1] - p00[1], vz = p01[2] - p00[2];
+          let nx = uy * vz - uz * vy;
+          let ny = uz * vx - ux * vz;
+          let nz = ux * vy - uy * vx;
+          const nl = Math.hypot(nx, ny, nz) || 1.0;
+          nx /= nl; ny /= nl; nz /= nl;
+          // Ensure outward facing normal AND matching CCW front-face winding (ZERO back-face culled hollow columns!)
+          const mx = (p00[0] + p10[0]) * 0.5 - cx;
+          const mz = (p00[2] + p10[2]) * 0.5 - cz;
+          const flipWinding = (nx * mx + nz * mz) < 0;
+          if (flipWinding) { nx = -nx; ny = -ny; nz = -nz; }
+          const n = [nx, ny, nz];
+          const isBevel = (vi % 2 === 0) ? 1.0 : 0.0;
+          const j0 = [f0, isBevel + (isNotch ? 2.0 : 0.0), seed];
+          const j1 = [f1, isBevel + (isNotch ? 2.0 : 0.0), seed];
+          if (flipWinding) {
+            pushTri(p00, p11, p10, n, n, n, j0, j1, j0);
+            pushTri(p00, p01, p11, n, n, n, j0, j1, j1);
+          } else {
+            pushTri(p00, p10, p11, n, n, n, j0, j0, j1);
+            pushTri(p00, p11, p01, n, n, n, j0, j1, j1);
+          }
+        }
+      }
+
+      // Slanted cleaved hexagonal top cap (explicitly verify +Y outward winding!)
+      const topTi = tierFracs.length - 1;
+      const topCenter = [cx + tiltX, topH + 0.06, cz + tiltZ];
+      const capN = new THREE.Vector3(-capTiltX, 1.0, -capTiltZ).normalize();
+      const cn = [capN.x, capN.y, capN.z];
+      const jc = [1.0, 0.2, seed];
+      for (let vi = 0; vi < N; vi++) {
+        const vn = (vi + 1) % N;
+        const pa = getPt(topTi, vn);
+        const pb = getPt(topTi, vi);
+        const crossY = (pa[2] - topCenter[2]) * (pb[0] - topCenter[0]) - (pa[0] - topCenter[0]) * (pb[2] - topCenter[2]);
+        if (crossY >= 0) pushTri(topCenter, pa, pb, cn, cn, cn, jc, jc, jc);
+        else pushTri(topCenter, pb, pa, cn, cn, cn, jc, jc, jc);
+      }
+    };
+
+    // Pack 15 tight interlocking hexagonal organ-pipe basalt columns (stepped cathedral spire silhouette + deep -5m bedrock roots!)
+    const hexSpecs = [
+      // [x, z, radius, height, seed]
+      [0.0, 0.0, 1.05, 11.4, 1.1],
+      [1.72, 0.25, 0.96, 10.2, 2.3],
+      [-1.68, 0.35, 0.98, 9.6, 3.7],
+      [0.82, 1.55, 0.94, 8.9, 4.9],
+      [-0.86, 1.58, 0.92, 8.2, 5.4],
+      [0.85, -1.52, 0.95, 9.8, 6.2],
+      [-0.88, -1.48, 0.93, 9.1, 7.8],
+      [2.65, -1.15, 0.88, 7.2, 8.5],
+      [-2.58, -1.12, 0.90, 6.9, 9.1],
+      [2.55, 1.65, 0.86, 6.2, 10.4],
+      [-2.50, 1.72, 0.88, 5.8, 11.2],
+      [0.08, 2.88, 0.84, 4.9, 12.6],
+      [-0.12, -2.84, 0.86, 5.6, 13.8],
+      [3.42, 0.28, 0.80, 4.4, 14.3],
+      [-3.38, 0.32, 0.82, 4.1, 15.7],
+    ];
+    for (const [hx, hz, hr, hh, hs] of hexSpecs) {
+      addHexColumn(
+        hx, hz, hr, hh, -5.2,
+        0.15 + Math.sin(hs * 3.1) * 0.08,
+        hs,
+        Math.sin(hs * 4.7) * 0.14,
+        Math.cos(hs * 5.3) * 0.14
+      );
+    }
+
+    const colGeo = new THREE.BufferGeometry();
+    colGeo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    colGeo.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+    colGeo.setAttribute('aJoint', new THREE.Float32BufferAttribute(jointData, 3));
+
+    this.basaltColUniforms = {
+      uRockAlbedo: this.terrainUniforms.uRockAlbedo,
+      uRockNormal: this.terrainUniforms.uRockNormal,
+      uRockRough: this.terrainUniforms.uRockRough,
+      uHasRockPBR: this.terrainUniforms.uHasRockPBR,
+      uSunDir: this.terrainUniforms.uSunDir,
+      uGlacierMode: this.terrainUniforms.uGlacierMode,
+      uEruption: this.terrainUniforms.uEruption,
+    };
+
+    const colMat = new THREE.ShaderMaterial({
+      uniforms: this.basaltColUniforms,
+      vertexShader: /* glsl */ `
+        attribute vec3 aJoint;
+        varying vec3 vWorldPos;
+        varying vec3 vWorldN;
+        varying vec3 vJoint;
+        void main() {
+          vJoint = aJoint;
+          vec4 lp = vec4(position, 1.0);
+          vec3 ln = normal;
+          #ifdef USE_INSTANCING
+            lp = instanceMatrix * lp;
+            ln = mat3(instanceMatrix) * ln;
+          #endif
+          vec4 wp = modelMatrix * lp;
+          vWorldPos = wp.xyz;
+          vWorldN = normalize(mat3(modelMatrix) * ln);
+          gl_Position = projectionMatrix * viewMatrix * wp;
+        }
+      `,
+      fragmentShader: /* glsl */ `
+        precision highp float;
+        uniform sampler2D uRockAlbedo;
+        uniform sampler2D uRockNormal;
+        uniform sampler2D uRockRough;
+        uniform float uHasRockPBR;
+        uniform vec3 uSunDir;
+        uniform float uGlacierMode;
+        uniform float uEruption;
+        varying vec3 vWorldPos;
+        varying vec3 vWorldN;
+        varying vec3 vJoint;
+        ${GLSL_SHARED_MATH}
+        void main() {
+          vec3 N = normalize(vWorldN);
+          vec3 V = normalize(cameraPosition - vWorldPos);
+          vec3 L = normalize(uSunDir);
+          float dist = length(cameraPosition - vWorldPos);
+
+          // Crisp multi-scale world-space triplanar 2K vesicular basalt sampling (ZERO smooth plastic slabs, ZERO stretched wood grain!)
+          vec3 triW = pow(abs(N), vec3(4.0));
+          triW /= max(dot(triW, vec3(1.0)), 0.0001);
+          float sc = 0.24;
+          float sc2 = 0.78;
+          vec3 albX = texture2D(uRockAlbedo, vWorldPos.zy * sc).rgb;
+          vec3 albY = texture2D(uRockAlbedo, vWorldPos.xz * sc).rgb;
+          vec3 albZ = texture2D(uRockAlbedo, vWorldPos.xy * sc).rgb;
+          vec3 texSRGB = albX * triW.x + albY * triW.y + albZ * triW.z;
+          float texLum = dot(texSRGB, vec3(0.299, 0.587, 0.114));
+
+          // Multi-octave rock chisel normal perturbation (keeps 6-sided hex prism planes crisp while carving tactile stone relief!)
+          vec3 nX = texture2D(uRockNormal, vWorldPos.zy * sc).xyz * 2.0 - 1.0;
+          vec3 nY = texture2D(uRockNormal, vWorldPos.xz * sc).xyz * 2.0 - 1.0;
+          vec3 nZ = texture2D(uRockNormal, vWorldPos.xy * sc).xyz * 2.0 - 1.0;
+          vec3 nX2 = texture2D(uRockNormal, vWorldPos.zy * sc2 + 0.37).xyz * 2.0 - 1.0;
+          vec3 nY2 = texture2D(uRockNormal, vWorldPos.xz * sc2 + 0.37).xyz * 2.0 - 1.0;
+          vec3 nZ2 = texture2D(uRockNormal, vWorldPos.xy * sc2 + 0.37).xyz * 2.0 - 1.0;
+          vec3 nMacro = vec3(0.0, nX.y, nX.x) * triW.x + vec3(nY.x, 0.0, nY.y) * triW.y + vec3(nZ.x, nZ.y, 0.0) * triW.z;
+          vec3 nFine  = vec3(0.0, nX2.y, nX2.x) * triW.x + vec3(nY2.x, 0.0, nY2.y) * triW.y + vec3(nZ2.x, nZ2.y, 0.0) * triW.z;
+
+          // Fine hairline cooling-joint fractures (NOT thick dark stacked-box horizontal stripes!)
+          float jointSeam = smoothstep(0.022, 0.0, abs(fract(vWorldPos.y * 0.24 + vJoint.z * 0.17) - 0.5)) * (1.0 - abs(N.y));
+          float isNotch = step(1.5, vJoint.y);
+          float isBevel = step(0.5, mod(vJoint.y, 2.0));
+          float isCap = smoothstep(0.58, 0.86, N.y);
+          float vertBevel = isBevel * (1.0 - isCap);
+
+          vec3 bumpW = normalize(nMacro * 0.85 + nFine * 0.55 + N * 1.45);
+          vec3 Np = normalize(mix(N, bumpW, uHasRockPBR * mix(0.62, 0.84, isCap)));
+
+          float grit = fbm2(vWorldPos.xz * 0.95 + vec2(vWorldPos.y * 0.42, vJoint.z));
+          float vStriation = fbm2(vec2(dot(vWorldPos.xz, vec2(0.76, 0.65)) * 1.65 + vJoint.z * 1.3, vWorldPos.y * 0.26));
+          float colTone = 0.84 + 0.34 * fract(sin(vJoint.z * 19.73) * 43758.5453);
+
+          // True Icelandic Svartifoss / Giant's Causeway near-black glassy obsidian-basalt (#0d0f15 .. #242834 — ZERO tan sandstone, ZERO pale grey!)
+          vec3 basaltDark = vec3(0.007, 0.008, 0.012);
+          vec3 basaltMid  = vec3(0.022, 0.025, 0.032);
+          float rockMix = clamp(mix(grit * 0.68 + vStriation * 0.32, texLum, uHasRockPBR * 0.62), 0.0, 1.0);
+          vec3 colAlb = mix(basaltDark, basaltMid, smoothstep(0.16, 0.86, rockMix)) * colTone;
+          colAlb *= (1.0 - jointSeam * 0.38) * (1.0 - isNotch * 0.24);
+          // Natural deep obsidian-slate caps matching column body (ZERO glowing pale blue caps AND ZERO pitch-black lid cutouts!)
+          colAlb *= mix(1.0, 0.78, isCap);
+          // Subtle glassy obsidian mineral catch strictly on narrow vertical chamfer edges
+          colAlb += vec3(0.008, 0.010, 0.014) * vertBevel;
+
+          // Strong opposing directional lights across 360 deg so EVERY adjacent 60-deg hex face separates crisply in value & temperature!
+          vec3 Lcool  = normalize(vec3(-0.74, 0.34, 0.56));
+          vec3 Lcool2 = normalize(vec3( 0.66, 0.30, -0.58));
+          float ndl = max(dot(Np, L), 0.0);
+          float ndCool  = max(dot(Np, Lcool), 0.0);
+          float ndCool2 = max(dot(Np, Lcool2), 0.0);
+          // True flat-normal hexagonal plane step contrast (guarantees velvet-black / dark-charcoal / cool-slate adjacent vertical facets!)
+          float facePlaneA = clamp(dot(N, Lcool) * 0.5 + 0.5, 0.0, 1.0);
+          float facePlaneB = clamp(dot(N, Lcool2) * 0.5 + 0.5, 0.0, 1.0);
+          float faceFacet = mix(0.28, 1.0, max(facePlaneA, facePlaneB * 0.68));
+
+          vec3 H = normalize(L + V);
+          vec3 Hcool = normalize(Lcool + V);
+          vec3 Hcool2 = normalize(Lcool2 + V);
+          float ndh = max(dot(Np, H), 0.0);
+          float ndhCool = max(dot(Np, Hcool), 0.0);
+          float ndhCool2 = max(dot(Np, Hcool2), 0.0);
+          float ndv = max(dot(Np, V), 0.001);
+
+          // Tight obsidian-glass specular highlights strictly on vertical facets & bevels (suppressed on flat top caps!)
+          float specPow = mix(48.0, 92.0, vertBevel);
+          float specWarm = pow(max(ndh, 0.0001), specPow) * mix(0.22, 0.62, vertBevel) * (1.0 - isCap * 0.90);
+          float specCool = (pow(max(ndhCool, 0.0001), mix(28.0, 58.0, vertBevel))
+                         +  pow(max(ndhCool2, 0.0001), mix(32.0, 62.0, vertBevel)) * 0.52)
+                         * mix(0.22, 0.54, vertBevel) * (1.0 - isCap * 0.92);
+          float fres = pow(max(1.0 - ndv, 0.0001), 4.4);
+          // Suppress grazing upward-view Fresnel sky-sheen on top hex caps so tops NEVER glow pale grey-blue!
+          float sideFres = fres * (1.0 - isCap * 0.92);
+
+          // Volcanic Dusk: restrained warm grazing key + crisp cool cobalt-slate sky rim; Glacier Rift: deep wet arctic slate (NO pale grey caps!)
+          vec3 warmKeyCol = mix(vec3(0.54, 0.24, 0.12), vec3(0.28, 0.42, 0.60), uGlacierMode);
+          vec3 coolKeyCol = mix(vec3(0.30, 0.48, 0.84), vec3(0.34, 0.62, 0.94), uGlacierMode);
+          vec3 skyAmb = mix(vec3(0.018, 0.024, 0.044), vec3(0.024, 0.050, 0.095), uGlacierMode);
+
+          // Lava under-bounce falls off cleanly to 0.0 by 1/3 column height (y <= 5.6m) — upper 2/3 & top caps stay pure obsidian!
+          float lowerThird = smoothstep(5.6, 0.0, vWorldPos.y) * (1.0 - uGlacierMode);
+          float underAngle = clamp(0.45 - Np.y * 0.75, 0.0, 1.0);
+          vec3 lavaUnder = vec3(1.55, 0.30, 0.028) * lowerThird * underAngle * (0.45 + 0.55 * uEruption);
+          vec3 iceUnder = vec3(0.08, 0.38, 0.68) * smoothstep(5.2, 0.0, vWorldPos.y) * underAngle * uGlacierMode * 0.26;
+
+          // Ultra-subtle grazing frost glint strictly on Glacier Rift cap rim (keeps cap interior deep dark obsidian-slate!)
+          float capFrostRim = uGlacierMode * isCap * fres * 0.04;
+
+          float capDiffMask = 1.0 - isCap * 0.30;
+          vec3 col = colAlb * (skyAmb * mix(faceFacet, 0.76, isCap) + warmKeyCol * ndl * 0.88 * capDiffMask + coolKeyCol * (ndCool * 1.32 + ndCool2 * 0.72) * capDiffMask)
+                   + warmKeyCol * specWarm * 0.30
+                   + coolKeyCol * specCool * 0.32
+                   + mix(vec3(0.12, 0.21, 0.40), vec3(0.16, 0.40, 0.66), uGlacierMode) * sideFres * (0.20 + 0.38 * vertBevel)
+                   + vec3(0.22, 0.38, 0.58) * capFrostRim
+                   + colAlb * (lavaUnder * 5.2 + iceUnder * 2.2) + lavaUnder * 0.036;
+
+          // Deep cool-charcoal volcanic haze (keeps foreground/midground Svartifoss columns crisp obsidian-slate, NEVER warm brown wash!)
+          float fogAmt = 1.0 - exp(-dist * dist * 0.0024 * 0.0024 * 1.05);
+          float lowSmoke = exp(-max(vWorldPos.y + 1.5, 0.0) * 0.12) * smoothstep(54.0, 155.0, dist) * 0.18;
+          float totalFog = clamp(fogAmt + lowSmoke * (1.0 - fogAmt), 0.0, 0.38);
+          vec3 volFogCol = mix(vec3(0.022, 0.018, 0.028), vec3(0.075, 0.032, 0.024), uEruption);
+          vec3 iceFogCol = vec3(0.024, 0.068, 0.140);
+          col = mix(col, mix(volFogCol, iceFogCol, uGlacierMode), totalFog);
+          col = clamp(max(col, vec3(0.0)), vec3(0.0), vec3(18.0));
+          gl_FragColor = vec4(col, 1.0);
+        }
+      `,
+    });
+
+    const placements = [];
+    const dummy = new THREE.Object3D();
+    // Asymmetric irregular volcanic obsidian cliff massifs ringing perimeter (14..23m monumental hex organ-pipe silhouettes!)
+    const massifSeeds = [
+      // [angleDeg, radius, baseSX, baseSY, subCount]
+      [18, 84, 1.65, 1.75, 3],
+      [48, 87, 1.35, 1.45, 2],
+      [76, 83, 1.75, 2.05, 3],
+      [104, 85, 1.85, 2.15, 3],
+      [132, 83, 1.65, 1.85, 3],
+      [165, 86, 1.45, 1.55, 2],
+      [198, 84, 1.70, 1.95, 3],
+      [228, 83, 1.35, 1.45, 2],
+      [312, 84, 1.65, 1.85, 3],
+      [344, 86, 1.40, 1.50, 2],
+    ];
+    for (let m = 0; m < massifSeeds.length; m++) {
+      const [deg, baseR, baseSX, baseSY, subCount] = massifSeeds[m];
+      const baseAng = (deg * Math.PI) / 180.0;
+      for (let j = 0; j < subCount; j++) {
+        const angOff = (j - (subCount - 1) * 0.5) * 0.082 + Math.sin(m * 5.1 + j * 2.7) * 0.022;
+        const r = baseR + (j === 1 ? -3.0 : j * 2.4);
+        const ang = baseAng + angOff;
+        const x = Math.cos(ang) * r;
+        const z = Math.sin(ang) * r;
+        // Keep North Extraction Ramp corridor wide open!
+        if (z < -48 && Math.abs(x) < 32) continue;
+        const subScale = j === 0 ? 1.0 : (j === 1 ? 0.74 : 0.58);
+        const sx = baseSX * subScale * (0.90 + ((m * 3 + j) % 4) * 0.08);
+        const sy = baseSY * subScale * (0.88 + ((m * 7 + j * 3) % 5) * 0.08);
+        const sz = sx * (0.82 + ((m + j * 2) % 3) * 0.12);
+        const footR = sx * 3.8;
+        const dirX = Math.cos(ang);
+        const dirZ = Math.sin(ang);
+        const hCenter = evalMacroTopologyCPU(x, z, false).baseY;
+        const hInner = evalMacroTopologyCPU(x - dirX * footR, z - dirZ * footR, false).baseY;
+        const hSideA = evalMacroTopologyCPU(x - dirZ * footR * 0.8, z + dirX * footR * 0.8, false).baseY;
+        const hSideB = evalMacroTopologyCPU(x + dirZ * footR * 0.8, z - dirX * footR * 0.8, false).baseY;
+        const minFootH = Math.min(hCenter, hInner, hSideA, hSideB);
+        // Deep -2.4m embed on top of -5.2m column root skirt -> ZERO hovering cuts ever!
+        dummy.position.set(x, minFootH - 2.4, z);
+        dummy.rotation.set(0, ang + j * 1.37 + m * 0.91, 0);
+        dummy.scale.set(sx, sy, sz);
+        dummy.updateMatrix();
+        placements.push(dummy.matrix.clone());
+        this.cragObstacles.push({ x, z, r: footR + 2.5 });
+      }
+    }
+
+    const inst = new THREE.InstancedMesh(colGeo, colMat, placements.length);
+    for (let k = 0; k < placements.length; k++) {
+      inst.setMatrixAt(k, placements[k]);
+    }
+    inst.instanceMatrix.needsUpdate = true;
+    inst.castShadow = true;
+    inst.receiveShadow = true;
+    inst.frustumCulled = false;
+    this.cragGroup.add(inst);
+  }
+
+  // Rising Volumetric Volcanic Smoke & Fumarole Plumes rim-lit from below by 1200°C magma & above by dusk sun!
+  _initVolcanicSmokePlumes() {
+    const PLUME_COUNT = 42;
+    const baseGeo = new THREE.PlaneGeometry(1, 1);
+    const geo = new THREE.InstancedBufferGeometry();
+    geo.index = baseGeo.index;
+    geo.attributes.position = baseGeo.attributes.position;
+    geo.attributes.uv = baseGeo.attributes.uv;
+    baseGeo.dispose();
+
+    const offsets = new Float32Array(PLUME_COUNT * 4);
+    for (let i = 0; i < PLUME_COUNT; i++) {
+      if (i < 16) {
+        // Channel-anchored rising volcanic fumarole plumes along active magma rivers
+        const x = -58 + (i / 15) * 116;
+        const z = 34.0 + Math.sin(x * 0.055) * 14.0 + Math.cos(x * 0.025) * 6.0;
+        offsets[i * 4 + 0] = x;
+        offsets[i * 4 + 1] = 0.5 + (i % 3) * 1.8;
+        offsets[i * 4 + 2] = z;
+        offsets[i * 4 + 3] = (i * 0.17) % 1.0;
+      } else {
+        const k = i - 16;
+        const ang = (k / (PLUME_COUNT - 16)) * Math.PI * 2.0 + (k % 3) * 0.25;
+        const dist = 30.0 + (k % 4) * 17.5;
+        offsets[i * 4 + 0] = Math.cos(ang) * dist;
+        offsets[i * 4 + 1] = 1.5 + (k % 3) * 3.0;
+        offsets[i * 4 + 2] = Math.sin(ang) * dist;
+        offsets[i * 4 + 3] = k / (PLUME_COUNT - 16);
+      }
+    }
+    geo.setAttribute('aPlume', new THREE.InstancedBufferAttribute(offsets, 4));
+    geo.instanceCount = PLUME_COUNT;
+
+    this.smokeUniforms = {
+      uTime: { value: 0 },
+      uEruption: { value: 0 },
+      uGlacierMode: { value: 0 }
+    };
+
+    const smokeMat = new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.NormalBlending,
+      uniforms: this.smokeUniforms,
+      vertexShader: /* glsl */ `
+        attribute vec4 aPlume;
+        uniform float uTime;
+        varying vec2 vUv;
+        varying float vCycle;
+        varying float vHeight;
+        void main() {
+          vUv = uv;
+          float cyc = fract(aPlume.w + uTime * 0.022);
+          vCycle = cyc;
+          vec3 center = aPlume.xyz;
+          center.y += cyc * 34.0;
+          center.x += sin(uTime * 0.24 + aPlume.w * 19.0) * (3.0 + cyc * 9.0);
+          center.z += cos(uTime * 0.19 + aPlume.w * 13.0) * (3.0 + cyc * 7.0);
+          vHeight = clamp(center.y / 38.0, 0.0, 1.0);
+          float sz = mix(18.0, 44.0, cyc);
+          vec3 camRight = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]);
+          vec3 camUp = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
+          vec3 wp = center + (camRight * position.x + camUp * position.y) * sz;
+          gl_Position = projectionMatrix * viewMatrix * vec4(wp, 1.0);
+        }
+      `,
+      fragmentShader: /* glsl */ `
+        precision highp float;
+        uniform float uTime;
+        uniform float uEruption;
+        uniform float uGlacierMode;
+        varying vec2 vUv;
+        varying float vCycle;
+        varying float vHeight;
+        ${GLSL_SHARED_MATH}
+        void main() {
+          vec2 d = vUv * 2.0 - 1.0;
+          float r2 = dot(d, d);
+          if (r2 > 1.0) discard;
+          float n1 = fbm2(vUv * 3.4 + vec2(uTime * 0.04, -uTime * 0.07));
+          float n2 = fbm2(vUv * 6.8 - vec2(uTime * 0.05, uTime * 0.06));
+          float billow = smoothstep(0.24, 0.85, n1 * 0.65 + n2 * 0.35);
+          float soft = pow(max(1.0 - r2, 0.0001), 1.75) * billow;
+          float lifeFade = smoothstep(0.0, 0.18, vCycle) * (1.0 - smoothstep(0.58, 1.0, vCycle));
+          // Deep charcoal volcanic ash illuminated from BELOW by blazing magma orange & rim-lit on edges!
+          float underLit = smoothstep(0.55, -0.45, d.y) * (1.0 - vHeight * 0.65);
+          float rimLit = smoothstep(0.25, 0.88, r2) * smoothstep(-0.3, 0.7, d.y);
+          vec3 ashBase = vec3(0.036, 0.028, 0.034);
+          vec3 magmaUnder = vec3(1.15, 0.28, 0.045) * (0.45 + 0.55 * uEruption);
+          vec3 duskRim = vec3(0.58, 0.24, 0.14);
+          vec3 volCol = ashBase + magmaUnder * underLit * 0.72 + duskRim * rimLit * 0.35;
+          vec3 iceCol = vec3(0.26, 0.42, 0.58);
+          vec3 col = mix(volCol, iceCol, uGlacierMode);
+          float a = soft * lifeFade * mix(0.42, 0.14, uGlacierMode);
+          if (a < 0.003) discard;
+          gl_FragColor = vec4(col, a);
+        }
+      `
+    });
+    this.smokeMesh = new THREE.Mesh(geo, smokeMat);
+    this.smokeMesh.frustumCulled = false;
+    this.smokeMesh.renderOrder = 2;
+    this.smokeMesh.userData.skipWireframe = true;
+    this.scene.add(this.smokeMesh);
   }
 
   _initSkyAndPMREM() {
@@ -1741,9 +2295,12 @@ export class VolcanicTerrainSystem {
     this.scene.add(this.sunLight);
     this.scene.add(this.sunLight.target);
 
-    // Underside molten magma hemisphere bounce + dusk indigo skylight
-    this.hemiLight = new THREE.HemisphereLight(0x3a528a, 0xff4d12, 1.35);
+    // Restrained underside magma bounce + dusk indigo skylight (keeps rubber tires dark matte without red lug edge bleed!)
+    this.hemiLight = new THREE.HemisphereLight(0x3a528a, 0xa8300c, 0.88);
     this.scene.add(this.hemiLight);
+    if (!this.isLab) {
+      this.scene.fog = new THREE.FogExp2(0x1a0a0c, 0.0052);
+    }
   }
 
   _initTerrainMesh() {
@@ -1938,8 +2495,8 @@ export class VolcanicTerrainSystem {
     this.renderPass = new RenderPass(this.scene, this.camera);
     this.composer.addPass(this.renderPass);
 
-    // Restrained selective HDR UnrealBloomPass (<= 0.24 so 1200°C blackbody magma glows cleanly with crisp basalt edges!)
-    this.bloomPass = new UnrealBloomPass(new THREE.Vector2(Math.floor(w * 0.5), Math.floor(h * 0.5)), 0.20, 0.28, 1.48);
+    // Selective HDR UnrealBloomPass tuned so blazing 1200°C blackbody magma veins & rivers glow crisply against dark basalt!
+    this.bloomPass = new UnrealBloomPass(new THREE.Vector2(Math.floor(w * 0.5), Math.floor(h * 0.5)), 0.26, 0.34, 1.32);
     this.composer.addPass(this.bloomPass);
 
     // Merged Volcanic Post Pass (Volumetric Dusk Ash-Shafts + Magma Underglow + Heat-Haze + Eye-Adapted AgX + sRGB)
@@ -2324,10 +2881,17 @@ export class VolcanicTerrainSystem {
       mix(0.56, 0.92, this.glacierMode)
     );
     this.hemiLight.groundColor.setRGB(
-      mix(1.0, 0.10, this.glacierMode),
-      mix(0.30, 0.52, this.glacierMode),
-      mix(0.06, 0.78, this.glacierMode)
+      mix(0.72, 0.10, this.glacierMode),
+      mix(0.20, 0.52, this.glacierMode),
+      mix(0.05, 0.78, this.glacierMode)
     );
+    if (this.scene.fog) {
+      this.scene.fog.color.setRGB(
+        mix(0.11, 0.045, this.glacierMode),
+        mix(0.044, 0.125, this.glacierMode),
+        mix(0.048, 0.235, this.glacierMode)
+      );
+    }
 
     // Update crust state grid smoothly at 25Hz (every 0.04s)
     this._stateAccum += safeDt;
@@ -2383,6 +2947,11 @@ export class VolcanicTerrainSystem {
     this.emberUniforms.uTime.value = this.time;
     this.emberUniforms.uGlacierMode.value = this.glacierMode;
     this.emberUniforms.uEruption.value = this.eruptionPulse;
+    if (this.smokeUniforms) {
+      this.smokeUniforms.uTime.value = this.time;
+      this.smokeUniforms.uEruption.value = this.eruptionPulse;
+      this.smokeUniforms.uGlacierMode.value = this.glacierMode;
+    }
 
     // Project volcanic dusk sun into screen UV for depth-occluded ash-shafts
     this.camera.updateMatrixWorld();

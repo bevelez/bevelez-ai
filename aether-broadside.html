@@ -1184,8 +1184,303 @@
     }
 
     /* ==========================================================================
-       5. TITLE COMMISSION OVERLAY & VICTORY / SCUTTLED DISPATCH MODAL
+       5. LIVE SHOWCASE OVERLAY (92%+ OPEN CANVAS) & QUIET LUXURY EDITORIAL DOCK
        ========================================================================== */
+    body[data-phase="title"]:not([data-view="cad"]) .top-admiralty-bar,
+    body[data-phase="title"]:not([data-view="cad"]) #boiler-panel,
+    body[data-phase="title"]:not([data-view="cad"]) .right-tactical-stack,
+    body[data-phase="title"]:not([data-view="cad"]) .bottom-helm-deck,
+    body[data-phase="title"]:not([data-view="cad"]) #admiralty-toast {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    body[data-ui-hidden="true"] .top-admiralty-bar,
+    body[data-ui-hidden="true"] #boiler-panel,
+    body[data-ui-hidden="true"] .right-tactical-stack,
+    body[data-ui-hidden="true"] .bottom-helm-deck,
+    body[data-ui-hidden="true"] #showcase-header,
+    body[data-ui-hidden="true"] #editorial-dock,
+    body[data-ui-hidden="true"] #admiralty-toast {
+      opacity: 0 !important;
+      visibility: hidden !important;
+      pointer-events: none !important;
+    }
+
+    #btn-restore-ui {
+      position: fixed;
+      right: 16px;
+      bottom: 16px;
+      z-index: 45;
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+      background: rgba(12, 13, 17, 0.78);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 1px solid rgba(244, 200, 103, 0.34);
+      color: #f4efe4;
+      transition: opacity 220ms var(--anatomy-ease);
+    }
+
+    body[data-ui-hidden="true"] #btn-restore-ui {
+      opacity: 0.88;
+      visibility: visible;
+      pointer-events: auto;
+    }
+
+    /* Floating Top-Left Showcase Title Lockup — Zero Modal Backdrop, Zero Blur Box! */
+    #showcase-header {
+      position: fixed;
+      top: 20px;
+      left: 22px;
+      z-index: 30;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 7px;
+      max-width: min(440px, calc(100vw - 44px));
+      padding: 2px 4px;
+      pointer-events: none;
+      transition: opacity 280ms var(--anatomy-ease), transform 280ms var(--anatomy-ease), visibility 280ms;
+    }
+
+    #showcase-header::before {
+      content: "";
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: min(860px, 100vw);
+      height: 320px;
+      background: radial-gradient(ellipse at 0% 0%, rgba(6, 10, 20, 0.76) 0%, rgba(6, 10, 20, 0.40) 38%, rgba(6, 10, 20, 0) 70%);
+      pointer-events: none;
+      z-index: -1;
+    }
+
+    body[data-phase="playing"] #showcase-header,
+    body[data-phase="victory"] #showcase-header,
+    body[data-phase="defeat"] #showcase-header,
+    body[data-view="cad"] #showcase-header {
+      opacity: 0;
+      visibility: hidden;
+      transform: translateY(-10px);
+      pointer-events: none;
+    }
+
+    .showcase-top-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      pointer-events: auto;
+    }
+
+    .showcase-archive-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      height: 24px;
+      padding: 0 9px;
+      border-radius: 2px;
+      border: 1px solid rgba(255, 244, 224, 0.18);
+      background: rgba(11, 13, 18, 0.54);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      color: rgba(246, 240, 228, 0.88);
+      font-family: var(--anatomy-mono);
+      font-size: 9.5px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      text-decoration: none;
+      transition: background 150ms ease, border-color 150ms ease;
+    }
+
+    .showcase-archive-pill:hover {
+      background: rgba(18, 20, 28, 0.78);
+      border-color: rgba(244, 200, 103, 0.45);
+    }
+
+    .showcase-kicker {
+      font-family: var(--anatomy-mono);
+      font-size: 9.5px;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: #fde4a6;
+      text-shadow: 0 1px 12px rgba(6, 9, 18, 0.92), 0 0 3px rgba(6, 9, 18, 0.88);
+    }
+
+    .showcase-title {
+      font-family: var(--anatomy-serif);
+      font-size: clamp(32px, 4.1vw, 50px);
+      font-weight: 600;
+      font-style: italic;
+      line-height: 0.98;
+      letter-spacing: 0.01em;
+      color: #fdf8ef;
+      text-shadow: 0 4px 24px rgba(6, 9, 18, 0.82), 0 1px 4px rgba(6, 9, 18, 0.92);
+    }
+
+    .showcase-subtitle {
+      font-family: var(--anatomy-mono);
+      font-size: 10px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: rgba(252, 248, 240, 0.94);
+      text-shadow: 0 1px 12px rgba(6, 9, 18, 0.92), 0 0 3px rgba(6, 9, 18, 0.86);
+    }
+
+    .showcase-cta-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-top: 4px;
+      pointer-events: auto;
+    }
+
+    .cta-primary-btn {
+      height: 36px;
+      padding: 0 18px;
+      border-radius: 2px;
+      border: 1px solid rgba(248, 214, 134, 0.85);
+      background: linear-gradient(180deg, rgba(224, 171, 68, 0.96), rgba(168, 118, 26, 0.96));
+      color: #0e0d0a;
+      font-family: var(--anatomy-mono);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.13em;
+      text-transform: uppercase;
+      cursor: pointer;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 248, 220, 0.45);
+      transition: filter 150ms ease, transform 90ms ease;
+      white-space: nowrap;
+    }
+
+    .cta-primary-btn:hover {
+      filter: brightness(1.09);
+      transform: translateY(-1px);
+    }
+
+    .cta-primary-btn:active {
+      transform: translateY(1px);
+    }
+
+    .showcase-cta-hint {
+      font-family: var(--anatomy-mono);
+      font-size: 9.5px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: rgba(250, 244, 234, 0.86);
+      text-shadow: 0 1px 12px rgba(6, 9, 18, 0.92), 0 0 3px rgba(6, 9, 18, 0.82);
+    }
+
+    /* Quiet Luxury Editorial Bottom Dock (Quiet Luxury Editorial Aesthetic) */
+    #editorial-dock {
+      position: fixed;
+      left: 50%;
+      bottom: 18px;
+      transform: translateX(-50%);
+      z-index: 32;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 10px;
+      border-radius: 3px;
+      background: rgba(11, 12, 16, 0.80);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 244, 224, 0.14);
+      border-top: 1.5px solid rgba(224, 171, 68, 0.72);
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.52);
+      max-width: calc(100vw - 24px);
+      pointer-events: auto;
+      transition: opacity 260ms var(--anatomy-ease), transform 260ms var(--anatomy-ease), visibility 260ms;
+    }
+
+    body[data-phase="playing"] #editorial-dock,
+    body[data-phase="victory"] #editorial-dock,
+    body[data-phase="defeat"] #editorial-dock,
+    body[data-view="cad"] #editorial-dock {
+      opacity: 0;
+      visibility: hidden;
+      transform: translate(-50%, 14px);
+      pointer-events: none;
+    }
+
+    .dock-sep {
+      width: 1px;
+      height: 18px;
+      background: rgba(255, 244, 224, 0.13);
+      flex: none;
+    }
+
+    .dock-views {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+    }
+
+    .dock-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      height: 28px;
+      padding: 0 9px;
+      border: 1px solid transparent;
+      border-radius: 2px;
+      background: transparent;
+      color: rgba(244, 238, 226, 0.72);
+      font-family: var(--anatomy-mono);
+      font-size: 10px;
+      font-weight: 500;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 150ms ease, color 150ms ease, border-color 150ms ease;
+    }
+
+    .dock-btn:hover {
+      background: rgba(255, 255, 255, 0.08);
+      color: #fff;
+    }
+
+    .dock-btn[data-active="true"] {
+      background: rgba(246, 234, 206, 0.94);
+      color: #12100c;
+      font-weight: 600;
+    }
+
+    .dock-btn.dock-pill-outline {
+      border-color: rgba(255, 244, 224, 0.14);
+      background: rgba(255, 255, 255, 0.03);
+    }
+
+    .dock-btn.dock-pill-outline:hover {
+      border-color: rgba(244, 200, 103, 0.45);
+      background: rgba(244, 200, 103, 0.10);
+    }
+
+    .dock-btn.dock-pill-outline[data-active="true"] {
+      background: rgba(219, 163, 60, 0.22);
+      border-color: rgba(244, 200, 103, 0.85);
+      color: #f8d686;
+    }
+
+    .dock-dot {
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      background: rgba(244, 238, 226, 0.35);
+      flex: none;
+    }
+
+    .dock-btn[data-active="true"] .dock-dot {
+      background: #f4c867;
+      box-shadow: 0 0 7px #f4c867;
+    }
+
+    /* Dispatch Modal Backdrop (Victory / Scuttled Only) */
     .modal-backdrop {
       position: fixed;
       inset: 0;
@@ -1253,65 +1548,12 @@
       margin-bottom: 18px;
     }
 
-    .briefing-grid {
-      display: grid;
-      grid-template-columns: repeat(2, 1fr);
-      gap: 10px;
-      margin-bottom: 22px;
-    }
-
-    .briefing-cell {
-      padding: 10px 12px;
-      border-radius: 4px;
-      background: rgba(255, 255, 255, 0.03);
-      border: 1px solid rgba(255, 255, 255, 0.09);
-    }
-
-    .briefing-cell h4 {
-      font-family: var(--anatomy-mono);
-      font-size: 10px;
-      letter-spacing: 0.09em;
-      text-transform: uppercase;
-      color: #f4c867;
-      margin-bottom: 4px;
-    }
-
-    .briefing-cell p {
-      font-size: 12px;
-      line-height: 1.45;
-      color: #b4b7be;
-    }
-
     .modal-actions {
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 12px;
       flex-wrap: wrap;
-    }
-
-    .cta-primary-btn {
-      height: 42px;
-      padding: 0 24px;
-      border-radius: 4px;
-      border: 1px solid #f4c867;
-      background: linear-gradient(180deg, #dba33c, #a8761c);
-      color: #0e0e10;
-      font-family: var(--anatomy-mono);
-      font-size: 12px;
-      font-weight: 700;
-      letter-spacing: 0.12em;
-      text-transform: uppercase;
-      cursor: pointer;
-      transition: filter 150ms ease, transform 90ms ease;
-    }
-
-    .cta-primary-btn:hover {
-      filter: brightness(1.08);
-    }
-
-    .cta-primary-btn:active {
-      transform: translateY(1px);
     }
 
     /* Dispatch Summary Metrics */
@@ -1594,6 +1836,40 @@
         padding: 16px 14px;
       }
       .dispatch-metrics { grid-template-columns: repeat(2, 1fr); }
+      #showcase-header {
+        top: max(12px, env(safe-area-inset-top));
+        left: 12px;
+        right: 12px;
+        max-width: calc(100vw - 24px);
+        gap: 5px;
+      }
+      .showcase-kicker { font-size: 8.5px; letter-spacing: 0.12em; }
+      .showcase-title { font-size: clamp(26px, 7.6vw, 34px); }
+      .showcase-subtitle { font-size: 8.5px; }
+      .showcase-cta-hint { display: none; }
+      .cta-primary-btn { height: 32px; padding: 0 14px; font-size: 10px; }
+      #editorial-dock {
+        left: 8px;
+        right: 8px;
+        bottom: max(10px, env(safe-area-inset-bottom));
+        transform: none;
+        width: auto;
+        max-width: calc(100vw - 16px);
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 4px;
+        padding: 6px 6px;
+      }
+      body[data-phase="playing"] #editorial-dock,
+      body[data-phase="victory"] #editorial-dock,
+      body[data-phase="defeat"] #editorial-dock,
+      body[data-view="cad"] #editorial-dock {
+        transform: translateY(14px);
+      }
+      .dock-sep { display: none; }
+      .dock-views { flex-wrap: wrap; justify-content: center; gap: 3px; }
+      .dock-btn { height: 25px; padding: 0 7px; font-size: 8.5px; letter-spacing: 0.05em; }
+      #btn-combat-wire, #btn-combat-sky { display: none; }
     }
 
     /* Folded Samsung Galaxy Z Fold 8 narrow cover screen (344px / 320px) */
@@ -1704,11 +1980,14 @@
       .briefing-cell p { font-size: 10px; line-height: 1.3; }
       .modal-actions { gap: 7px; flex-wrap: wrap; padding-top: 2px; }
       .modal-actions .adm-btn { height: 32px; font-size: 9px; padding: 0 9px; }
-      .cta-primary-btn { height: 34px; padding: 0 16px; font-size: 10.5px; letter-spacing: 0.1em; }
+      .cta-primary-btn { height: 31px; padding: 0 12px; font-size: 9.5px; letter-spacing: 0.09em; }
+      #showcase-header { left: 10px; right: 10px; max-width: calc(100vw - 20px); }
+      #editorial-dock { left: 6px; right: 6px; max-width: calc(100vw - 12px); padding: 5px; gap: 3px; }
+      .dock-btn { height: 23px; padding: 0 5.5px; font-size: 7.5px; letter-spacing: 0.04em; }
     }
   </style>
 </head>
-<body class="iso" data-theme="dark" data-view="3d">
+<body class="iso" data-theme="dark" data-view="3d" data-phase="title" data-ui-hidden="false">
   <!-- Fullscreen Three.js Viewport -->
   <div id="three-stage" aria-label="Aether Broadside 3D & Isometric X-Ray Viewport"></div>
   <div id="screen-flash"></div>
@@ -1742,6 +2021,12 @@
       <div id="tactical-time-badge" class="tactical-time-pill" title="Tactical time dilation active during CAD X-Ray Schematic inspection">
         <span><span class="desktop-only">TACTICAL TIME </span>0.5x</span>
       </div>
+      <button id="btn-combat-sky" class="adm-btn" type="button" title="Cycle Sky Atmosphere Preset (Golden Tempest / Dawn Sunbreak / Aether Squall)">
+        <span id="combat-sky-label">GOLDEN</span>
+      </button>
+      <button id="btn-combat-wire" class="adm-btn" type="button" title="Architectural Wireframe Inspect Sweep (Shift+W)">
+        <span>WIRE</span>
+      </button>
       <button id="btn-view-mode" class="adm-btn" type="button" data-mode="3d" title="Toggle 3D Gunnery Helm and Isometric CAD X-Ray Schematic (Tab)">
         <span id="view-mode-dot" class="lamp-dot" data-on="true"></span>
         <span class="kbd-chip">TAB</span>
@@ -2078,45 +2363,42 @@
     </div>
   </footer>
 
-  <!-- 5A. TITLE COMMISSION OVERLAY -->
-  <div id="title-overlay" class="modal-backdrop" data-hidden="false">
-    <div class="admiralty-plate-modal">
-      <span class="modal-corner-stamp tl">FIG. 08 // AETHERIC BROADSIDE</span>
-      <span class="modal-corner-stamp tr">ADMIRALTY CHARTER · 1889</span>
-
-      <div class="commission-kicker">TAPE NO. 08 · ROYAL AETHER-STEAM COMMISSION</div>
-      <h1 class="commission-heading">Aether Broadside</h1>
-      <p class="commission-lead">
-        Take the quarterdeck of <em>H.M.A.S. Flying Dutchman</em> across a storm-wracked cloud archipelago.
-        Trim three square-rigged masts to the shifting gale, balance <strong>15.5 bar</strong> of Scotch marine aether-steam,
-        and shatter four hostile waves culminating in the armored flagship <em>HMS Leviathan</em>.
-      </p>
-
-      <div class="briefing-grid">
-        <div class="briefing-cell">
-          <h4>Helm, Tacking &amp; Strata</h4>
-          <p><span class="desktop-only"><strong>W / S</strong> Throttle · <strong>A / D</strong> Rudder · <strong>R / F</strong> Climb/Descend Strata</span><span class="touch-only">Use <strong>PORT / STBD</strong> Rudder, <strong>SLOW / FULL</strong> Throttle &amp; <strong>LOW / MID / HIGH</strong> Strata</span> (offsetting enemy altitude cuts incoming hit accuracy by 40%).</p>
-        </div>
-        <div class="briefing-cell">
-          <h4>6-Gun Brass Broadsides</h4>
-          <p><span class="desktop-only">Drag mouse to look abeam · <strong>Q</strong> Port / <strong>E</strong> Starboard volley · <strong>1</strong> Roundshot · <strong>2</strong> Chainshot · <strong>3</strong> Aether-Shell.</span><span class="touch-only">Drag sky to look abeam · Tap <strong>FIRE PORT / STBD</strong> &amp; switch <strong>Roundshot / Chainshot / Aether-Shell</strong>.</span></p>
-        </div>
-        <div class="briefing-cell">
-          <h4>15.5-Bar Scotch Boiler</h4>
-          <p><span class="desktop-only">Route steam pips between Propulsion, Sponsons &amp; Ordnance. Press <strong>O</strong> for <strong>19.5-Bar Overpressure</strong> or <strong>V</strong> to Vent Steam &amp; douse fires.</span><span class="touch-only">Tap <strong>19.5B</strong> for Overpressure surge, <strong>VENT</strong> to douse fires &amp; leaks, or <strong>BOILER</strong> to allocate steam pips.</span></p>
-        </div>
-        <div class="briefing-cell">
-          <h4>Isometric CAD Damage Control</h4>
-          <p><span class="desktop-only">Press <strong>TAB</strong> mid-battle for live <strong>0.5x X-Ray Blueprint Mode</strong> — click any internal subsystem or callout pin to dispatch your 2 Engineer Crews.</span><span class="touch-only">Tap <strong>X-RAY CAD</strong> mid-battle for live <strong>0.5x Blueprint Mode</strong> — tap any subsystem pin to dispatch Engineer Crews.</span></p>
-        </div>
-      </div>
-
-      <div class="modal-actions">
-        <a id="link-title-archive" class="adm-btn" href="./vault.html">← Return to Archive</a>
-        <button id="btn-weigh-anchor" class="cta-primary-btn" type="button">WEIGH ANCHOR</button>
-      </div>
+  <!-- 5A. OPEN LIVE SHOWCASE HEADER + QUIET LUXURY EDITORIAL DOCK (92%+ OPEN CANVAS) -->
+  <section id="showcase-header" aria-label="Aether Broadside Live Showcase">
+    <div class="showcase-top-row">
+      <a id="link-title-archive" class="showcase-archive-pill" href="./vault.html">← Archive</a>
+      <span class="showcase-kicker">FIG. 08 · 1889 ADMIRALTY PLATE</span>
     </div>
-  </div>
+    <h1 class="showcase-title">Aether Broadside</h1>
+    <div class="showcase-subtitle">H.M.A.S. Flying Dutchman · 15.5-Bar Sky Frigate</div>
+    <div class="showcase-cta-row">
+      <button id="btn-weigh-anchor" class="cta-primary-btn" type="button">WEIGH ANCHOR</button>
+      <span class="showcase-cta-hint">Enter / Space · 4-Wave Naval Combat</span>
+    </div>
+  </section>
+
+  <nav id="editorial-dock" aria-label="Showcase Camera & Visual Inspector Dock">
+    <button id="btn-dock-tour" class="dock-btn dock-pill-outline" type="button" data-active="true" title="Toggle Smooth Cinematic Auto Tour">
+      <span class="dock-dot"></span>
+      <span>Auto tour</span>
+    </button>
+    <span class="dock-sep" aria-hidden="true"></span>
+    <div class="dock-views" role="group" aria-label="Camera Views">
+      <button class="dock-btn" type="button" data-view-id="hero" data-active="true">Hero Soar</button>
+      <button class="dock-btn" type="button" data-view-id="macro" data-active="false">Brass Macro</button>
+      <button class="dock-btn" type="button" data-view-id="panorama" data-active="false">Panorama</button>
+      <button class="dock-btn" type="button" data-view-id="helm" data-active="false">Helm</button>
+    </div>
+    <span class="dock-sep" aria-hidden="true"></span>
+    <button id="btn-dock-sky" class="dock-btn dock-pill-outline" type="button" title="Cycle Atmosphere Preset">
+      <span id="dock-sky-label">Golden Tempest</span>
+    </button>
+    <button id="btn-dock-cad" class="dock-btn dock-pill-outline" type="button" title="Isometric X-Ray CAD Schematic (Tab)">X-RAY CAD</button>
+    <button id="btn-dock-wire" class="dock-btn dock-pill-outline" type="button" title="Architectural Wireframe Sweep (Shift+W)">WIRE</button>
+    <button id="btn-dock-hide" class="dock-btn" type="button" title="Hide UI (H)">H</button>
+  </nav>
+
+  <button id="btn-restore-ui" class="adm-btn" type="button" title="Restore Interface (H)">SHOW UI [H]</button>
 
   <!-- 5B. VICTORY / SHIP SCUTTLED ADMIRALTY DISPATCH MODAL -->
   <div id="dispatch-modal" class="modal-backdrop" data-hidden="true">

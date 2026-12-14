@@ -66,29 +66,183 @@ export const FLOOR_WET_PATCHES = [
   [ 6.2, -9.8, 2.0, 2.6],
 ];
 
-// 4 Curated Architectural Viewpoints matching user brief
+// 4 Curated Architectural Viewpoints (compact labels fit 100% cleanly on Fold-8 344px with ZERO mid-word clipping!)
 export const COSMODROME_VIEWPOINTS = [
   {
-    label: 'Bay 04 Floor',
+    label: 'Bay Floor',
     position: [-4.85, 2.55, 19.8],
     lookAt: [0.65, 4.75, -3.0],
+    focusDist: 10.5,
   },
   {
-    label: '5-Engine Nozzle Bay',
+    label: 'Nozzles',
     position: [4.95, 2.15, 17.2],
     lookAt: [-0.35, 3.95, 9.0],
+    focusDist: 6.2,
   },
   {
-    label: 'Gantry Catwalk',
+    label: 'Catwalk',
     position: [-9.55, 8.65, 13.8],
     lookAt: [1.55, 4.45, -3.6],
+    focusDist: 14.0,
   },
   {
-    label: 'Flooded Flame Trench',
+    label: 'Trench',
     position: [2.25, 0.88, 16.8],
     lookAt: [-0.25, 3.55, -5.0],
+    focusDist: 8.5,
   },
 ];
+
+// Curated Auto Tour director stops (low-angle monumental glides + macro Bokeh DoF showcases!)
+export const COSMODROME_TOUR_STOPS = [
+  {
+    id: 'tour-bay04-hero',
+    label: 'Bay 04 Monumental Low-Angle',
+    fromPos: [-4.95, 1.85, 20.1],
+    toPos:   [-3.45, 2.45, 18.4],
+    fromLook:[ 0.45, 4.65, -2.5],
+    toLook:  [ 0.25, 4.85, -4.5],
+    fov: 50,
+    dofEnabled: false,
+    focusDist: 10.5,
+    aperture: 4.0,
+    focalLengthMm: 35,
+    duration: 7.5,
+  },
+  {
+    id: 'tour-nozzles-macro',
+    label: '5-Engine Inconel Nozzles · Macro f/1.8',
+    fromPos: [ 3.75, 2.28, 14.95],
+    toPos:   [ 2.55, 2.65, 15.65],
+    fromLook:[ 0.15, 3.55, 11.40],
+    toLook:  [-0.25, 3.72, 11.20],
+    fov: 38,
+    dofEnabled: true,
+    focusDist: 4.1,
+    aperture: 1.8,
+    focalLengthMm: 65,
+    duration: 7.2,
+  },
+  {
+    id: 'tour-flame-trench',
+    label: 'Flooded Flame Trench Obsidian Mirror',
+    fromPos: [ 2.15, 0.78, 17.6],
+    toPos:   [-1.15, 0.92, 15.8],
+    fromLook:[-0.10, 3.25, -4.0],
+    toLook:  [ 0.25, 3.65, -6.0],
+    fov: 48,
+    dofEnabled: true,
+    focusDist: 7.2,
+    aperture: 2.5,
+    focalLengthMm: 42,
+    duration: 7.4,
+  },
+  {
+    id: 'tour-gantry-catwalk',
+    label: 'High Gantry Catwalk & Crane',
+    fromPos: [-9.65, 8.75, 14.2],
+    toPos:   [-9.45, 8.35,  6.8],
+    fromLook:[ 1.35, 4.55, -3.4],
+    toLook:  [ 1.65, 4.35, -7.2],
+    fov: 50,
+    dofEnabled: true,
+    focusDist: 12.8,
+    aperture: 3.2,
+    focalLengthMm: 38,
+    duration: 7.4,
+  },
+  {
+    id: 'tour-cryo-umbilical-macro',
+    label: 'Cryo LOX Manifold & Energia Hull · Macro f/2.0',
+    fromPos: [-5.35, 1.92,  2.25],
+    toPos:   [-4.95, 2.45, -1.65],
+    fromLook:[-1.35, 3.15, -3.40],
+    toLook:  [ 0.35, 4.15, -5.40],
+    fov: 42,
+    dofEnabled: true,
+    focusDist: 4.8,
+    aperture: 2.0,
+    focalLengthMm: 52,
+    duration: 6.8,
+  },
+];
+
+// Live Hangar Lighting / Atmosphere Presets (Golden Steppe Sun · Cryo Purge Surge · True High-Contrast Night Shift!)
+export const COSMODROME_PRESETS = {
+  steppe: {
+    id: 'steppe',
+    label: 'Steppe',
+    bgHex: 0x0a0b0d,
+    sunColor: 0xffdca2,
+    sunIntensity: 6.20,
+    hemiSky: 0x4c6b98,
+    hemiGround: 0x221b16,
+    hemiIntensity: 0.18,
+    skyGain: 1.38,
+    skyTint: [1.0, 1.0, 1.0],
+    shaftGain: 1.0,
+    shaftTint: [1.0, 1.0, 1.0],
+    cryoGain: 1.0,
+    strobeGain: 1.0,
+    stripGain: 1.0,
+    accentGain: 1.0,
+    nightPoolGain: 0.0,
+    giScale: 1.48,
+    exposureEV: 0.52,
+    gradeWarmth: 0.04,
+    gradeSaturation: 1.06,
+    bloomStrength: 0.16,
+  },
+  cryo: {
+    id: 'cryo',
+    label: 'Cryo Surge',
+    bgHex: 0x080c12,
+    sunColor: 0xffe4bc,
+    sunIntensity: 5.40,
+    hemiSky: 0x628ec0,
+    hemiGround: 0x1c242e,
+    hemiIntensity: 0.24,
+    skyGain: 1.22,
+    skyTint: [0.88, 0.96, 1.12],
+    shaftGain: 1.25,
+    shaftTint: [0.95, 0.98, 1.12],
+    cryoGain: 1.65,
+    strobeGain: 1.35,
+    stripGain: 1.35,
+    accentGain: 1.15,
+    nightPoolGain: 0.2,
+    giScale: 1.36,
+    exposureEV: 0.48,
+    gradeWarmth: -0.06,
+    gradeSaturation: 1.08,
+    bloomStrength: 0.19,
+  },
+  night: {
+    id: 'night',
+    label: 'Night Shift',
+    bgHex: 0x020408,
+    sunColor: 0x2a4f96,
+    sunIntensity: 0.05,      // Kill daytime skylight sun completely!
+    hemiSky: 0x0b162a,
+    hemiGround: 0x05070b,
+    hemiIntensity: 0.04,     // True pitch-dark industrial chiaroscuro!
+    skyGain: 0.035,
+    skyTint: [0.12, 0.22, 0.52],
+    shaftGain: 0.03,         // Kill golden skylight shafts completely!
+    shaftTint: [0.22, 0.44, 0.95],
+    cryoGain: 1.15,
+    strobeGain: 3.4,         // Blazing amber/crimson rotating warning strobes!
+    stripGain: 3.8,          // Electric 6500K cyan catwalk strip light pools!
+    accentGain: 3.4,         // High-contrast localized sodium bulkhead worklamps!
+    nightPoolGain: 1.18,     // Dedicated nocturnal practical pools carving out the booster, floor & nozzles!
+    giScale: 0.12,           // Suppress warm daytime GI bounce -> pure nocturnal contrast!
+    exposureEV: -0.50,       // Balanced dark cinema nocturnal exposure keeping darkened concrete floor legible!
+    gradeWarmth: -0.22,
+    gradeSaturation: 1.12,
+    bloomStrength: 0.26,
+  },
+};
 
 export const WALK_BOUNDS = {
   minX: -11.4,
@@ -150,12 +304,14 @@ export function buildHeroPlacements() {
 
   // -------------------------------------------------------------------------
   // 2. OVERHEAD SAFETY-ORANGE GANTRY CRANE HOOK BLOCK
-  //    Suspended directly beneath the overhead steel bridge girder (Y=12.15) above booster interstage!
+  //    Top of hoist trolley rides FLUSH against underside of twin girders (Y=7.90 + 4.315 = 12.215m),
+  //    positioned East along the crane rail at X=+3.55 so "BAY 04 // BURAN-ENERGIA LAUNCH ASSEMBLY"
+  //    stays 100% unobstructed from Bay Floor, Catwalk, Mobile 390, and Fold-8 344!
   // -------------------------------------------------------------------------
   add(
     'gantry_crane_hook',
     'gantry_crane_hook.glb',
-    [0.0, 7.90, L.craneZ],
+    [3.55, 7.90, L.craneZ],
     [0, 0, 0],
     [1, 1, 1],
     {
@@ -229,7 +385,7 @@ export function buildHeroPlacements() {
   add(
     'scissor_lift_west_nozzle',
     'scissor_lift_platform.glb',
-    [-6.15, 0.0, 9.6],
+    [-7.35, 0.0, 10.6], // Separated >11m from cryo_gantry_west at [-6.65, 0, -0.8] -> ZERO interpenetration!
     [0, 1.18, 0],
     [1, 1, 1],
     { albedo: [0.76, 0.44, 0.10] }

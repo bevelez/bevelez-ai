@@ -9,8 +9,8 @@ export const CREEK_SPACING = 215.0;
 export const CREEK_OFFSET = -155.0;
 export const MOGUL_SPACING = 68.0;
 
-export const TRACK_TEX_SIZE = 256;
-export const TRACK_WORLD_SPAN = 54.0; // 256 / 54 => ~0.21m/texel, crisply resolves twin skis + central track
+export const TRACK_TEX_SIZE = 512;
+export const TRACK_WORLD_SPAN = 44.0; // 512 / 44 => ~0.086m/texel, razor-sharp twin skis + central paddle cleats!
 
 function smoothstep(edge0, edge1, x) {
   const t = Math.max(0.0, Math.min(1.0, (x - edge0) / (edge1 - edge0)));
@@ -266,7 +266,7 @@ export class SnowTrackBuffer {
     this._dirty = false;
   }
 
-  reset(x, z) {
+  reset(x, z, heading = 0) {
     this.data.fill(0);
     this.center.set(x, z);
     const cellScale = this.size / this.worldSpan;
@@ -274,7 +274,31 @@ export class SnowTrackBuffer {
     this._lastCellZ = Math.floor(z * cellScale);
     this._initialized = true;
     this._ribPhase = 0;
+    // Pre-stamp 18m of curved carved approach tracks behind the sled so frame 1 already shows deep powder trenches!
+    this._preStampApproach(x, z, heading);
     this.texture.needsUpdate = true;
+  }
+
+  _preStampApproach(x, z, heading) {
+    const step = 0.24;
+    const steps = 76;
+    for (let i = steps; i >= 0; i--) {
+      const dist = i * step;
+      const sampleZ = z + Math.cos(heading) * dist;
+      const sway = Math.sin(dist * 0.24) * 0.85 * Math.min(1.0, dist / 6.0);
+      const sampleX = x + Math.sin(heading) * dist + Math.cos(heading) * sway;
+      const fwdX = -Math.sin(heading);
+      const fwdZ = -Math.cos(heading);
+      const rightX = Math.cos(heading);
+      const rightZ = -Math.sin(heading);
+      this._ribPhase += step;
+      const ribPulse = Math.pow(0.5 + 0.5 * Math.sin(this._ribPhase * 15.5), 1.5);
+
+      const skiLat = 0.62;
+      this._stampGroove(sampleX - rightX * skiLat, sampleZ - rightZ * skiLat, 0.20, 0.88, 0.72, 0.0, 0.0);
+      this._stampGroove(sampleX + rightX * skiLat, sampleZ + rightZ * skiLat, 0.20, 0.88, 0.72, 0.0, 0.0);
+      this._stampGroove(sampleX - fwdX * 0.75, sampleZ - fwdZ * 0.75, 0.34, 1.0, 0.90, ribPulse, 0.0);
+    }
   }
 
   _clearRow(tz) {
@@ -295,11 +319,11 @@ export class SnowTrackBuffer {
     }
   }
 
-  _stampCircle(wx, wz, radius, depth, berm, rib, iceScratch) {
+  _stampGroove(wx, wz, radius, depth, berm, rib, iceScratch) {
     const scale = this.size / this.worldSpan;
     const cx = wx * scale;
     const cz = wz * scale;
-    const rTex = Math.ceil((radius + 0.55) * scale);
+    const rTex = Math.ceil((radius * 1.92 + 0.22) * scale);
     const invR = 1.0 / radius;
     const size = this.size;
     const data = this.data;
@@ -316,15 +340,19 @@ export class SnowTrackBuffer {
 
         const d = Math.hypot(dx, dz);
         const normD = d * invR;
-        if (normD > 1.85) continue;
+        if (normD > 1.88) continue;
 
         const idx = (tz * size + tx) * 4;
 
-        // Trench compression core
+        // Sharp carved trench compression core — actively clears prior white berm inside trench!
         if (normD < 1.0) {
-          const core = (1.0 - normD * normD);
+          const core = Math.pow(1.0 - normD * normD, 0.72);
           const dVal = Math.min(255, Math.round(core * depth * 255));
           if (dVal > data[idx]) data[idx] = dVal;
+
+          // Carve down any pre-existing snow berm where ski or paddle track slices through
+          const maxBermHere = Math.round((1.0 - core) * 70);
+          if (data[idx + 1] > maxBermHere) data[idx + 1] = maxBermHere;
 
           if (rib > 0.0) {
             const rVal = Math.min(255, Math.round(core * rib * 255));
@@ -337,9 +365,9 @@ export class SnowTrackBuffer {
           }
         }
 
-        // Raised displaced powder berm hugging the trench shoulders
-        if (berm > 0.0 && normD > 0.72 && normD < 1.82) {
-          const bDist = (normD - 1.24) / 0.55;
+        // Raised displaced powder berm strictly outside trench shoulder (never overwriting deeper grooves!)
+        if (berm > 0.0 && normD > 0.92 && normD < 1.86 && data[idx] < 95) {
+          const bDist = (normD - 1.34) / 0.50;
           const bShape = Math.max(0.0, 1.0 - bDist * bDist);
           const bVal = Math.min(255, Math.round(bShape * berm * 255));
           if (bVal > data[idx + 1]) data[idx + 1] = bVal;
@@ -390,13 +418,13 @@ export class SnowTrackBuffer {
       const rightX = Math.cos(heading);
       const rightZ = -Math.sin(heading);
 
-      // Sub-step along sled travel so high speed leaves continuous trenches with zero gaps
-      const distStep = Math.max(0.28, speed * dt);
-      const subSteps = Math.min(7, Math.max(1, Math.ceil(distStep / 0.34)));
+      // Sub-step along sled travel so high speed leaves razor-continuous trenches + distinct paddle cleats
+      const distStep = Math.max(0.20, speed * dt);
+      const subSteps = Math.min(10, Math.max(1, Math.ceil(distStep / 0.22)));
 
       const snowWeight = Math.max(0.0, 1.0 - iceFactor * 0.92);
       const iceWeight = iceFactor;
-      const carveBoost = 1.0 + driftFactor * 0.45;
+      const carveBoost = 1.0 + driftFactor * 0.42;
 
       for (let s = 0; s < subSteps; s++) {
         const backOff = (s / subSteps) * distStep;
@@ -404,46 +432,46 @@ export class SnowTrackBuffer {
         const bz = z - fwdZ * backOff;
 
         this._ribPhase += distStep / subSteps;
-        const ribPulse = 0.5 + 0.5 * Math.sin(this._ribPhase * 11.5);
+        const ribPulse = Math.pow(0.5 + 0.5 * Math.sin(this._ribPhase * 15.5), 1.55);
 
-        // Twin front ski grooves aligned directly under sculpted sport_snowmobile.glb skis
-        const skiFwd = 1.02;
-        const skiLat = 0.57;
+        // Twin crisp narrow front ski grooves aligned directly under sculpted skis (cleanly outside central track!)
+        const skiFwd = 1.14;
+        const skiLat = 0.63;
         const lsx = bx + fwdX * skiFwd - rightX * skiLat;
         const lsz = bz + fwdZ * skiFwd - rightZ * skiLat;
         const rsx = bx + fwdX * skiFwd + rightX * skiLat;
         const rsz = bz + fwdZ * skiFwd + rightZ * skiLat;
 
-        this._stampCircle(
+        this._stampGroove(
           lsx,
           lsz,
-          0.32,
-          0.62 * snowWeight * carveBoost,
-          0.55 * snowWeight * carveBoost,
+          0.20,
+          0.90 * snowWeight * carveBoost,
+          0.74 * snowWeight * carveBoost,
           0.0,
           0.95 * iceWeight
         );
-        this._stampCircle(
+        this._stampGroove(
           rsx,
           rsz,
-          0.32,
-          0.62 * snowWeight * carveBoost,
-          0.55 * snowWeight * carveBoost,
+          0.20,
+          0.90 * snowWeight * carveBoost,
+          0.74 * snowWeight * carveBoost,
           0.0,
           0.95 * iceWeight
         );
 
-        // Central deep-lug snowmobile track trench (-0.82m aft)
-        const tx = bx - fwdX * 0.85;
-        const tz = bz - fwdZ * 0.85;
-        this._stampCircle(
+        // Central deep-lug 2.75" mountain paddle-track trench (-0.82m aft)
+        const tx = bx - fwdX * 0.82;
+        const tz = bz - fwdZ * 0.82;
+        this._stampGroove(
           tx,
           tz,
-          0.48,
-          0.94 * snowWeight * carveBoost,
-          0.85 * snowWeight * carveBoost,
+          0.35,
+          1.0 * snowWeight * carveBoost,
+          0.88 * snowWeight * carveBoost,
           ribPulse * snowWeight,
-          0.65 * iceWeight
+          0.70 * iceWeight
         );
       }
     }
@@ -625,6 +653,7 @@ function createAlpineSkyDome(initialPreset, fallbackSkyTex) {
   const mesh = new THREE.Mesh(skyGeo, skyMat);
   mesh.frustumCulled = false;
   mesh.renderOrder = -10;
+  mesh.userData.skipWireframe = true;
   return { mesh, uniforms: skyUniforms };
 }
 
@@ -633,56 +662,58 @@ function createAlpineSkyDome(initialPreset, fallbackSkyTex) {
 // -----------------------------------------------------------------------------
 
 function createAlpineMountainRing(initialPreset) {
-  const segs = 320;
-  const rings = 14;
-  const innerR = 460;
-  const outerR = 980;
+  const segs = 480;
+  const rings = 24;
+  const innerR = 410;
+  const outerR = 1120;
 
   const positions = [];
   const uvs = [];
   const indices = [];
 
   function ridgeNoise(a, layer) {
-    const s1 = Math.abs(Math.sin(a * 3.0 + layer * 1.7));
-    const s2 = Math.abs(Math.sin(a * 7.0 - layer * 2.3 + 0.6));
-    const s3 = Math.abs(Math.sin(a * 15.0 + layer * 0.9 + 1.4));
-    const s4 = Math.abs(Math.sin(a * 31.0 - layer * 3.1));
-    const s5 = Math.abs(Math.sin(a * 63.0 + layer * 4.7));
+    // Broad sweeping Teton / Dolomite alpine massifs (wide sculptural pyramidal shoulders — ZERO sawtooth teeth!)
+    const r1 = 1.0 - Math.abs(Math.sin(a * 2.5 + layer * 1.7));
+    const r2 = 1.0 - Math.abs(Math.sin(a * 5.0 - layer * 2.1 + 0.7));
+    const r3 = 1.0 - Math.abs(Math.sin(a * 9.5 + layer * 1.1 + 1.4));
+    const r4 = 1.0 - Math.abs(Math.sin(a * 19.0 - layer * 2.9 + 0.4));
+    const r5 = 1.0 - Math.abs(Math.sin(a * 37.0 + layer * 4.3));
     return (
-      (1.0 - s1) * 0.42 +
-      (1.0 - s2) * 0.27 +
-      (1.0 - s3) * 0.16 +
-      (1.0 - s4) * 0.10 +
-      (1.0 - s5) * 0.05
+      Math.pow(r1, 1.35) * 0.46 +
+      Math.pow(r2, 1.45) * 0.28 +
+      Math.pow(r3, 1.55) * 0.14 +
+      Math.pow(r4, 1.55) * 0.08 +
+      Math.pow(r5, 1.50) * 0.04
     );
   }
 
   for (let r = 0; r <= rings; r++) {
     const rt = r / rings;
     const radius = innerR + (outerR - innerR) * rt;
-    // Envelope peaks sharply around rt=0.58 and tapers into the valley floor & horizon
-    const env = Math.sin(rt * Math.PI);
-    const peakEnvelope = Math.pow(env, 0.85);
+    // Broad pyramidal foothills + majestic distant glacial massif (natural alpine aspect ratio!)
+    const foothillEnv = Math.exp(-Math.pow((rt - 0.30) / 0.22, 2.0));
+    const summitEnv = Math.exp(-Math.pow((rt - 0.68) / 0.26, 2.0));
+    const edgeTaper = Math.sin(rt * Math.PI);
 
     for (let s = 0; s <= segs; s++) {
       const st = s / segs;
       const angle = st * Math.PI * 2.0;
 
-      // Extra dramatic peaks framing the forward (-Z) alpine vista
-      const forwardBoost = 1.0 + 0.38 * Math.pow(Math.max(0.0, -Math.cos(angle)), 1.6);
-      const n1 = ridgeNoise(angle, 1.0);
-      const n2 = ridgeNoise(angle * 1.35 + rt * 1.6, 2.4);
-      const h =
-        (n1 * 0.68 + n2 * 0.32) *
-        245.0 *
-        peakEnvelope *
-        forwardBoost -
-        36.0;
+      // Towering framed glacial massif down the forward (-Z) valley corridor
+      const forwardBoost = 1.0 + 0.42 * Math.pow(Math.max(0.0, -Math.cos(angle)), 1.5);
+      const warpA = angle + Math.sin(angle * 4.0 + rt * 3.0) * 0.035;
+      const nFoot = ridgeNoise(warpA * 1.08 + 0.9, 1.2);
+      const nPeak = ridgeNoise(warpA, 2.6);
+      const nSub = ridgeNoise(warpA * 1.35 - rt * 1.6, 4.1);
+
+      const footH = (nFoot * 0.78 + nSub * 0.22) * 124.0 * foothillEnv * forwardBoost;
+      const peakH = (nPeak * 0.76 + nSub * 0.24) * 242.0 * summitEnv * forwardBoost;
+      const h = Math.max(footH, peakH) * Math.pow(edgeTaper, 0.48) - 34.0;
 
       const x = Math.sin(angle) * radius;
       const z = Math.cos(angle) * radius;
       positions.push(x, h, z);
-      uvs.push(st * 12.0, rt);
+      uvs.push(st * 18.0, rt);
     }
   }
 
@@ -709,8 +740,8 @@ function createAlpineMountainRing(initialPreset) {
     uSunColor: { value: initialPreset.sunColor.clone() },
     uFogColor: { value: initialPreset.fogColor.clone() },
     uHorizonColor: { value: initialPreset.skyHorizon.clone() },
-    uShadowColor: { value: new THREE.Color(0x28436b) },
-    uFogAmount: { value: 0.38 },
+    uShadowColor: { value: new THREE.Color(0x233d68) },
+    uFogAmount: { value: 0.36 },
   };
 
   const mat = new THREE.ShaderMaterial({
@@ -719,8 +750,10 @@ function createAlpineMountainRing(initialPreset) {
       varying vec3 vNormalW;
       varying vec3 vLocalPos;
       varying float vDist;
+      varying vec2 vMtnUv;
       void main() {
         vLocalPos = position;
+        vMtnUv = uv;
         vNormalW = normalize(mat3(modelMatrix) * normal);
         vec4 mv = modelViewMatrix * vec4(position, 1.0);
         vDist = length(mv.xyz);
@@ -738,6 +771,7 @@ function createAlpineMountainRing(initialPreset) {
       varying vec3 vNormalW;
       varying vec3 vLocalPos;
       varying float vDist;
+      varying vec2 vMtnUv;
 
       float hash21(vec2 p) {
         p = fract(p * vec2(127.1, 311.7));
@@ -745,32 +779,97 @@ function createAlpineMountainRing(initialPreset) {
         return fract(p.x * p.y);
       }
 
+      float vnoise(vec2 p) {
+        vec2 i = floor(p);
+        vec2 f = fract(p);
+        vec2 u = f * f * (3.0 - 2.0 * f);
+        return mix(
+          mix(hash21(i), hash21(i + vec2(1.0, 0.0)), u.x),
+          mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), u.x),
+          u.y
+        );
+      }
+
+      float fbmRock(vec2 p) {
+        float v = 0.0;
+        float a = 0.5;
+        mat2 rot = mat2(0.8, 0.6, -0.6, 0.8);
+        for (int i = 0; i < 4; i++) {
+          v += a * vnoise(p);
+          p = rot * p * 2.08 + vec2(5.2, 1.3);
+          a *= 0.5;
+        }
+        return v;
+      }
+
+      float ridgedRock(vec2 p) {
+        float v = 0.0;
+        float a = 0.54;
+        float w = 1.0;
+        mat2 rot = mat2(0.8, 0.6, -0.6, 0.8);
+        for (int i = 0; i < 4; i++) {
+          float n = 1.0 - abs(vnoise(p) * 2.0 - 1.0);
+          n = n * n * w;
+          w = clamp(n * 1.8, 0.18, 1.0);
+          v += a * n;
+          p = rot * p * 2.12 + vec2(3.9, 7.1);
+          a *= 0.48;
+        }
+        return v;
+      }
+
       void main() {
         vec3 N = normalize(vNormalW);
         vec3 sunD = normalize(uSunDir);
 
-        // Steep cliff faces show dark alpine granite; gentle ridges & high peaks carry thick snow
-        float rockMask = smoothstep(0.68, 0.36, N.y);
-        float altSnow = smoothstep(10.0, 95.0, vLocalPos.y);
-        float snowWeight = clamp(mix(1.0 - rockMask, 1.0, altSnow * 0.42), 0.0, 1.0);
+        // 3-tap finite-difference ridged-FBM granite crag relief (sharp Teton / Matterhorn facets, zero smooth cones!)
+        float az = atan(vLocalPos.z, vLocalPos.x);
+        vec2 strataUv = vec2(az * 42.0, vLocalPos.y * 0.042);
+        float epsA = 0.095;
+        float epsY = 0.095;
+        float hC = ridgedRock(strataUv) * 0.68 + fbmRock(strataUv * 2.6 + vec2(4.2, -1.8)) * 0.32;
+        float hA = ridgedRock(strataUv + vec2(epsA, 0.0)) * 0.68 + fbmRock((strataUv + vec2(epsA, 0.0)) * 2.6 + vec2(4.2, -1.8)) * 0.32;
+        float hY = ridgedRock(strataUv + vec2(0.0, epsY)) * 0.68 + fbmRock((strataUv + vec2(0.0, epsY)) * 2.6 + vec2(4.2, -1.8)) * 0.32;
 
-        vec3 granite = vec3(0.11, 0.14, 0.19);
-        vec3 snowAlb = vec3(0.76, 0.82, 0.90);
+        vec3 tangA = normalize(vec3(cos(az), 0.0, -sin(az)));
+        vec3 bitangY = normalize(cross(N, tangA));
+        vec3 rockN = normalize(N + tangA * ((hC - hA) * 5.8) + bitangY * ((hC - hY) * 4.4));
+
+        float f1 = fbmRock(strataUv * 0.85);
+        float f2 = ridgedRock(vec2(az * 78.0 + f1 * 2.4, vLocalPos.y * 0.085));
+
+        // Heavily snow-draped winter Teton / Chamonix alpine peaks (~75% glacial snowfields, hanging snow-slopes & white-rose cornices punctuated by cold blue-slate granite arêtes!)
+        float slopeSteep = smoothstep(0.68, 0.20, rockN.y + (hC - 0.48) * 0.24);
+        float couloir = smoothstep(0.36, 0.72, f2) * smoothstep(0.05, 0.52, rockN.y);
+        float upperSnow = smoothstep(20.0, 95.0, vLocalPos.y) * smoothstep(0.22, 0.66, f1);
+        float ridgeCornice = smoothstep(0.45, 0.80, hC) * smoothstep(32.0, 120.0, vLocalPos.y);
+        float snowWeight = clamp(0.44 + (1.0 - slopeSteep) * 0.54 + couloir * 0.46 + upperSnow * 0.42 + ridgeCornice * 0.34, 0.18, 0.96);
+
+        // Cold blue-slate alpine granite (ZERO dry reddish-brown desert rock!) + crisp pure winter snowfields
+        vec3 graniteDark = vec3(0.045, 0.068, 0.118);
+        vec3 graniteMid  = vec3(0.135, 0.172, 0.235);
+        vec3 granite = mix(graniteDark, graniteMid, smoothstep(0.20, 0.82, hC));
+        vec3 snowAlb = mix(vec3(0.76, 0.85, 0.96), vec3(0.98, 0.98, 1.00), smoothstep(0.22, 0.78, f1));
         vec3 albedo = mix(granite, snowAlb, snowWeight);
 
-        float ndl = max(dot(N, sunD), 0.0);
-        // Alpenglow hits upper snow-capped horns with warm rose-gold while lower shadow walls stay cool blue
-        float ridgeSun = ndl * smoothstep(-10.0, 70.0, vLocalPos.y);
-        vec3 direct = uSunColor * (0.28 + 0.72 * ridgeSun) * ndl * 0.82;
-        vec3 ambient = mix(uShadowColor * 0.55, uShadowColor * 0.92, N.y * 0.5 + 0.5);
+        float ndl = max(dot(rockN, sunD), 0.0);
+        // Soft rose-ivory winter alpenglow on snowy peaks against deep sapphire-blue alpine shadows!
+        float highPeak = smoothstep(14.0, 120.0, vLocalPos.y);
+        vec3 alpenglowSun = mix(uSunColor, vec3(1.22, 0.90, 0.78), highPeak * 0.55);
+        vec3 direct = alpenglowSun * (0.36 + 0.96 * highPeak) * ndl * 1.16;
+        vec3 alpineBlueShadow = mix(uShadowColor, vec3(0.24, 0.38, 0.62), 0.48);
+        vec3 ambient = mix(alpineBlueShadow * 0.46, alpineBlueShadow * 0.92, rockN.y * 0.5 + 0.5);
 
         vec3 col = albedo * (ambient + direct);
 
-        // Aerial perspective atmospheric mist
-        float aerial = clamp((vDist - 360.0) / 720.0, 0.0, 1.0);
-        float mist = clamp(aerial * (0.45 + uFogAmount * 0.55) + smoothstep(35.0, -32.0, vLocalPos.y) * 0.65, 0.0, 0.96);
-        vec3 fogTint = mix(uFogColor, uHorizonColor, 0.38);
-        col = mix(col, fogTint, mist);
+        // Soft winter aerial-perspective lavender-peach alpine haze uniting peaks seamlessly with the snow valley!
+        float valleyBank = smoothstep(54.0, -14.0, vLocalPos.y + (f1 - 0.5) * 24.0);
+        float cloudWisp = smoothstep(0.30, 0.78, fbmRock(vec2(az * 14.0, vLocalPos.y * 0.025 + 2.7)));
+        vec3 mistCol = mix(uFogColor * 1.06, mix(uHorizonColor, vec3(0.84, 0.82, 0.92), 0.32), 0.56);
+
+        float aerial = clamp((vDist - 360.0) / 1050.0, 0.0, 1.0);
+        float mist = clamp(0.18 + aerial * (0.34 + uFogAmount * 0.34) + valleyBank * (0.38 + 0.32 * cloudWisp), 0.0, 0.82);
+        col = mix(col, mistCol, mist);
 
         gl_FragColor = vec4(col, 1.0);
       }
@@ -810,6 +909,9 @@ function createSnowTerrainMesh(trackBuffer, initialPreset, snowFallbacks) {
     uHeadlightPos: { value: new THREE.Vector3(0, 2, 0) },
     uHeadlightDir: { value: new THREE.Vector3(0, -0.1, -1) },
     uHeadlightStrength: { value: 1.0 },
+    uSledPos: { value: new THREE.Vector3(0, 0, 0) },
+    uSledFwd: { value: new THREE.Vector2(0, -1) },
+    uSledRight: { value: new THREE.Vector2(1, 0) },
     uTime: { value: 0 },
   };
 
@@ -899,7 +1001,7 @@ function createSnowTerrainMesh(trackBuffer, initialPreset, snowFallbacks) {
           float bankCarve = creekOut.y;
 
           float edge = max(0.0, absDx - halfW);
-          float bankBase = pow(edge, 1.24) * 0.145;
+          float bankBase = edge > 0.0001 ? pow(edge, 1.24) * 0.145 : 0.0;
           float bankDrift = edge > 0.0 ? sin(x * 0.062 + z * 0.048) * min(edge * 0.11, 2.2) : 0.0;
 
           float rollers = (sin(x * 0.095 + z * 0.075) * 0.40 +
@@ -921,7 +1023,8 @@ function createSnowTerrainMesh(trackBuffer, initialPreset, snowFallbacks) {
           float h = wpSnowHeightRaw(x, z, creekOut);
           trkOut = wpSampleTrack(vec2(x, z));
           float snowWeight = 1.0 - creekOut.x;
-          float trenchDisp = (-trkOut.r * 0.28 + trkOut.g * 0.15 - trkOut.b * 0.055) * snowWeight;
+          float bermPure = trkOut.g * (1.0 - smoothstep(0.06, 0.34, trkOut.r));
+          float trenchDisp = (-trkOut.r * 0.44 + bermPure * 0.24 - trkOut.b * 0.09) * snowWeight;
           return h + trenchDisp;
         }
         `
@@ -975,6 +1078,9 @@ function createSnowTerrainMesh(trackBuffer, initialPreset, snowFallbacks) {
         uniform vec3 uHeadlightPos;
         uniform vec3 uHeadlightDir;
         uniform float uHeadlightStrength;
+        uniform vec3 uSledPos;
+        uniform vec2 uSledFwd;
+        uniform vec2 uSledRight;
         uniform float uTime;
 
         varying vec3 vWorldPos;
@@ -1073,11 +1179,29 @@ function createSnowTerrainMesh(trackBuffer, initialPreset, snowFallbacks) {
           freshSnow = pbrSnow * mix(vec3(0.76, 0.81, 0.88), vec3(0.86, 0.89, 0.94), windDriftTex);
         }
 
-        // Ambient-shadowed track trench trough + crisp horizontal paddle rib bands + bright displaced snow berm
-        float trenchShade = clamp(wpTrk.r * 0.92 + wpTrk.b * 0.34, 0.0, 1.0);
-        vec3 troughCol = vec3(0.22, 0.37, 0.62);
-        vec3 snowCol = mix(freshSnow, troughCol, trenchShade * 0.84);
-        snowCol = mix(snowCol, vec3(0.87, 0.91, 0.96), wpTrk.g * 0.46);
+        // Crisp carved dual ski ruts + deep shadowed paddle-track trench + sunlit outer snow berms (ZERO white wash over trough!)
+        float bermMask = wpTrk.g * (1.0 - smoothstep(0.06, 0.30, wpTrk.r));
+        float trenchDepth = smoothstep(0.06, 0.72, wpTrk.r);
+        float cleatRib = wpTrk.b * smoothstep(0.18, 0.65, wpTrk.r);
+        vec3 troughCol = vec3(0.085, 0.185, 0.42);
+        vec3 cleatShadowCol = vec3(0.05, 0.12, 0.30);
+        vec3 snowCol = mix(freshSnow, troughCol, trenchDepth * 0.86);
+        snowCol = mix(snowCol, cleatShadowCol, cleatRib * 0.52);
+        // Sunlit raised outer powder berms strictly flanking the grooves
+        snowCol = mix(snowCol, vec3(0.95, 0.94, 0.96), bermMask * 0.58);
+
+        // Tight twin-ski + rear-track sapphire contact AO shadow directly under the snowmobile (grounds skis cleanly!)
+        vec2 relSled = vWorldPos.xz - uSledPos.xz;
+        float locF = dot(relSled, uSledFwd);
+        float locR = dot(relSled, uSledRight);
+        float sledAirFade = 1.0 - smoothstep(0.15, 1.35, max(0.0, uSledPos.y - vWorldPos.y));
+        float chassisEll = length(vec2(locR / 0.82, (locF + 0.12) / 1.55));
+        float skiSide = abs(locR) - 0.54;
+        float skiFront = locF - 1.04;
+        float skiEll = (skiSide * skiSide) / 0.065 + (skiFront * skiFront) / 0.42;
+        float trackEll = (locR * locR) / 0.18 + ((locF + 0.85) * (locF + 0.85)) / 0.58;
+        float sledAO = (0.48 * exp(-chassisEll * chassisEll * 1.8) + 0.62 * exp(-min(skiEll, trackEll) * 2.2)) * sledAirFade;
+        snowCol = mix(snowCol, vec3(0.09, 0.18, 0.38), clamp(sledAO, 0.0, 0.78));
 
         // Frozen alpine creek: glossy dark midnight blue-black ice with organic domain-warped parallax hairline fractures
         vec3 wpViewDirW = normalize(cameraPosition - vWorldPos);
@@ -1125,16 +1249,17 @@ function createSnowTerrainMesh(trackBuffer, initialPreset, snowFallbacks) {
         /* glsl */ `
         #include <normal_fragment_maps>
         {
-          // Wind-rippled alpine_snow_packed-n.webp micro-normals + crisp carved snowmobile trench normals
-          vec4 trkR = wpSampleTrackFrag(vWorldPos.xz + vec2(0.22, 0.0));
-          vec4 trkL = wpSampleTrackFrag(vWorldPos.xz - vec2(0.22, 0.0));
-          vec4 trkF = wpSampleTrackFrag(vWorldPos.xz + vec2(0.0, 0.22));
-          vec4 trkB = wpSampleTrackFrag(vWorldPos.xz - vec2(0.0, 0.22));
+          // Wind-rippled alpine_snow_packed-n.webp micro-normals + razor-crisp carved snowmobile trench & paddle cleat normals!
+          float trkStep = 0.11;
+          vec4 trkR = wpSampleTrackFrag(vWorldPos.xz + vec2(trkStep, 0.0));
+          vec4 trkL = wpSampleTrackFrag(vWorldPos.xz - vec2(trkStep, 0.0));
+          vec4 trkF = wpSampleTrackFrag(vWorldPos.xz + vec2(0.0, trkStep));
+          vec4 trkB = wpSampleTrackFrag(vWorldPos.xz - vec2(0.0, trkStep));
 
-          float hR = -trkR.r * 0.42 + trkR.g * 0.24 - trkR.b * 0.14;
-          float hL = -trkL.r * 0.42 + trkL.g * 0.24 - trkL.b * 0.14;
-          float hF = -trkF.r * 0.42 + trkF.g * 0.24 - trkF.b * 0.14;
-          float hB = -trkB.r * 0.42 + trkB.g * 0.24 - trkB.b * 0.14;
+          float hR = -trkR.r * 0.52 + trkR.g * (1.0 - trkR.r) * 0.30 - trkR.b * 0.24;
+          float hL = -trkL.r * 0.52 + trkL.g * (1.0 - trkL.r) * 0.30 - trkL.b * 0.24;
+          float hF = -trkF.r * 0.52 + trkF.g * (1.0 - trkF.r) * 0.30 - trkF.b * 0.24;
+          float hB = -trkB.r * 0.52 + trkB.g * (1.0 - trkB.r) * 0.30 - trkB.b * 0.24;
 
           float snowMaskN = 1.0 - smoothstep(0.04, 0.72, vIceMask);
           vec3 pbrBumpW = vec3(0.0);
@@ -1158,7 +1283,7 @@ function createSnowTerrainMesh(trackBuffer, initialPreset, snowFallbacks) {
             pbrBumpW = vec3((n0 - nx) * 0.18, 0.0, (n0 - nz) * 0.18);
           }
 
-          vec3 worldBump = (pbrBumpW + vec3((hL - hR) * 1.45, 0.0, (hB - hF) * 1.45)) * snowMaskN;
+          vec3 worldBump = (pbrBumpW + vec3((hL - hR) * 4.25, 0.0, (hB - hF) * 4.25)) * snowMaskN;
           vec3 viewBump = (viewMatrix * vec4(worldBump, 0.0)).xyz;
           normal = normalize(normal + viewBump);
         }
@@ -1187,30 +1312,30 @@ function createSnowTerrainMesh(trackBuffer, initialPreset, snowFallbacks) {
             float atten = 1.0 / (1.0 + lDist * lDist * 0.0022);
             vec3 Hled = normalize(Lh + Vw);
 
-            // Fine foreground crystal sparkle
-            vec2 gScaled = vWorldPos.xz * 28.0;
+            // Fine foreground crystal sparkle (glittering alpenglow diamonds & LED snow facets!)
+            vec2 gScaled = vWorldPos.xz * 30.0;
             vec2 gCell = floor(gScaled);
             vec2 gFrac = fract(gScaled);
             vec2 rnd = wpHash22(gCell);
-            float pin = smoothstep(0.26, 0.035, length(gFrac - (0.2 + rnd * 0.6)));
+            float pin = smoothstep(0.28, 0.035, length(gFrac - (0.2 + rnd * 0.6)));
             if (pin > 0.01) {
-              vec3 crystalN = normalize(Nw + vec3((rnd.x - 0.5) * 1.35, 0.0, (rnd.y - 0.5) * 1.35));
-              float sunGlint = pow(max(dot(crystalN, Hsun), 0.0), 68.0) * pin * step(0.70, wpHash21(gCell + 11.7));
-              float ledGlint = pow(max(dot(crystalN, Hled), 0.0), 46.0) * pin * spot * atten * step(0.62, wpHash21(gCell + 29.3));
-              totalEmissiveRadiance += mix(uSunColor, vec3(1.0, 0.97, 0.92), 0.45) * sunGlint * 1.85 * glintFade;
-              totalEmissiveRadiance += vec3(1.0, 0.92, 0.76) * ledGlint * 1.95 * uHeadlightStrength * glintFade;
+              vec3 crystalN = normalize(Nw + vec3((rnd.x - 0.5) * 1.45, 0.0, (rnd.y - 0.5) * 1.45));
+              float sunGlint = pow(max(dot(crystalN, Hsun), 0.0), 56.0) * pin * step(0.62, wpHash21(gCell + 11.7));
+              float ledGlint = pow(max(dot(crystalN, Hled), 0.0), 42.0) * pin * spot * atten * step(0.56, wpHash21(gCell + 29.3));
+              totalEmissiveRadiance += mix(uSunColor, vec3(1.0, 0.97, 0.94), 0.48) * sunGlint * 2.45 * glintFade;
+              totalEmissiveRadiance += vec3(1.0, 0.92, 0.76) * ledGlint * 2.35 * uHeadlightStrength * glintFade;
             }
 
             // Mid-field frost facet twinkle
-            vec2 gScaled2 = vWorldPos.xz * 14.5 + vec2(4.7, 9.2);
+            vec2 gScaled2 = vWorldPos.xz * 15.5 + vec2(4.7, 9.2);
             vec2 gCell2 = floor(gScaled2);
             vec2 gFrac2 = fract(gScaled2);
             vec2 rnd2 = wpHash22(gCell2 + 73.1);
-            float pin2 = smoothstep(0.22, 0.03, length(gFrac2 - (0.22 + rnd2 * 0.56)));
+            float pin2 = smoothstep(0.24, 0.03, length(gFrac2 - (0.22 + rnd2 * 0.56)));
             if (pin2 > 0.01) {
-              vec3 crystalN2 = normalize(Nw + vec3((rnd2.x - 0.5) * 1.15, 0.0, (rnd2.y - 0.5) * 1.15));
-              float sunGlint2 = pow(max(dot(crystalN2, Hsun), 0.0), 82.0) * pin2 * step(0.78, wpHash21(gCell2 + 41.3));
-              totalEmissiveRadiance += vec3(0.98, 0.94, 0.90) * sunGlint2 * 1.35 * glintFade;
+              vec3 crystalN2 = normalize(Nw + vec3((rnd2.x - 0.5) * 1.25, 0.0, (rnd2.y - 0.5) * 1.25));
+              float sunGlint2 = pow(max(dot(crystalN2, Hsun), 0.0), 72.0) * pin2 * step(0.72, wpHash21(gCell2 + 41.3));
+              totalEmissiveRadiance += vec3(1.0, 0.95, 0.90) * sunGlint2 * 1.85 * glintFade;
             }
           }
 
@@ -1479,8 +1604,8 @@ export class AlpineTerrainSystem {
     tu.uHorizonColor.value.copy(s.skyHorizon);
   }
 
-  resetTracks(x, z) {
-    this.trackBuffer.reset(x, z);
+  resetTracks(x, z, heading = 0) {
+    this.trackBuffer.reset(x, z, heading);
   }
 
   update(dt, elapsed, sledState, headlightPos, headlightDir) {
@@ -1535,11 +1660,14 @@ export class AlpineTerrainSystem {
     this.terrain.mesh.position.set(snapX, 0, snapZ);
     this.terrain.uniforms.uGridOrigin.value.set(snapX, snapZ);
 
-    // Update sled headlight projection uniforms on terrain
+    // Update sled headlight projection & contact AO uniforms on terrain
     this.terrain.uniforms.uHeadlightPos.value.copy(headlightPos);
     this.terrain.uniforms.uHeadlightDir.value.copy(headlightDir);
     this.terrain.uniforms.uHeadlightStrength.value =
       0.85 + this.activeState.headlightBeamAlpha * 0.65;
+    this.terrain.uniforms.uSledPos.value.set(sledState.x, sledState.y, sledState.z);
+    this.terrain.uniforms.uSledFwd.value.set(-Math.sin(sledState.heading), -Math.cos(sledState.heading));
+    this.terrain.uniforms.uSledRight.value.set(Math.cos(sledState.heading), -Math.sin(sledState.heading));
 
     // Follow sky dome & distant mountain peaks seamlessly with sled
     this.sky.mesh.position.set(sledState.x, sledState.y, sledState.z);

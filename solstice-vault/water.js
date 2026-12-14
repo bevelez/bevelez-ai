@@ -17,11 +17,11 @@ export function createPlanarWater(renderer, scene, temple) {
 
   function getHalfResSize() {
     const isCoarse = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
-    const dpr = Math.min(window.devicePixelRatio || 1, isCoarse ? 1.25 : 1.5);
-    const scale = isCoarse ? 0.42 : 0.5;
+    const dpr = Math.min(window.devicePixelRatio || 1, isCoarse ? 1.5 : 2.0);
+    const scale = isCoarse ? 0.52 : 0.65;
     return {
-      w: Math.max(256, Math.floor(window.innerWidth * dpr * scale)),
-      h: Math.max(256, Math.floor(window.innerHeight * dpr * scale))
+      w: Math.max(320, Math.floor(window.innerWidth * dpr * scale)),
+      h: Math.max(320, Math.floor(window.innerHeight * dpr * scale))
     };
   }
 
@@ -227,6 +227,10 @@ export function createPlanarWater(renderer, scene, temple) {
         float dFgLeft = length(xz - vec2(-9.60, 21.8)) - 0.80;
         d = min(d, min(dFgRight, dFgLeft));
 
+        // 7. Hero Celestial Armillary Stepped Meridian Island Dais at (0, -16.0), R = 3.56m
+        float dArmillaryDais = length(xz - vec2(0.0, -16.0)) - 3.56;
+        d = min(d, dArmillaryDais);
+
         return d;
       }
 
@@ -234,18 +238,26 @@ export function createPlanarWater(renderer, scene, temple) {
         vec2 xz = vWorldPos.xz;
         float t = uTime;
 
-        // 1. Calm architectural capillary micro-ripples (subtle, fine organic water surface)
-        float calmAmp = mix(0.0125, 0.026, uRainAmount);
+        // 1. Living multi-octave organic capillary wind-ripples (silk-ripple Mediterranean sanctuary sweet spot!)
+        float calmAmp = mix(0.0185, 0.036, uRainAmount);
         vec2 grad = vec2(0.0);
-        grad.x += cos(xz.x * 0.72 + xz.y * 0.38 + t * 0.78) * 0.52 + cos(xz.x * 1.65 - xz.y * 1.25 - t * 1.15) * 0.32;
-        grad.y += sin(xz.y * 0.78 - xz.x * 0.45 + t * 0.72) * 0.52 + sin(xz.y * 1.75 + xz.x * 1.15 - t * 1.08) * 0.32;
+        grad.x += cos(xz.x * 0.64 + xz.y * 0.34 + t * 0.74) * 0.46
+                + cos(xz.x * 1.52 - xz.y * 1.18 - t * 1.12) * 0.32
+                + cos(xz.x * 3.15 + xz.y * 2.25 + t * 1.65) * 0.22;
+        grad.y += sin(xz.y * 0.70 - xz.x * 0.42 + t * 0.68) * 0.46
+                + sin(xz.y * 1.68 + xz.x * 1.08 - t * 1.05) * 0.32
+                + sin(xz.y * 3.35 - xz.x * 2.10 + t * 1.58) * 0.22;
         grad *= calmAmp;
 
-        // High-frequency fine micro-ripple shimmer
-        float n0 = wNoise2(xz * 1.55 + vec2(t * 0.22, -t * 0.16));
-        float nx = wNoise2((xz + vec2(0.07, 0.0)) * 1.55 + vec2(t * 0.22, -t * 0.16));
-        float nz = wNoise2((xz + vec2(0.0, 0.07)) * 1.55 + vec2(t * 0.22, -t * 0.16));
-        grad += vec2(n0 - nx, n0 - nz) * mix(0.042, 0.082, uRainAmount);
+        // Dual-octave scrolling fine capillary micro-ripple shimmer
+        float n0 = wNoise2(xz * 1.65 + vec2(t * 0.24, -t * 0.18));
+        float nx = wNoise2((xz + vec2(0.06, 0.0)) * 1.65 + vec2(t * 0.24, -t * 0.18));
+        float nz = wNoise2((xz + vec2(0.0, 0.06)) * 1.65 + vec2(t * 0.24, -t * 0.18));
+        float m0 = wNoise2(xz * 4.20 + vec2(-t * 0.35, t * 0.28));
+        float mx = wNoise2((xz + vec2(0.04, 0.0)) * 4.20 + vec2(-t * 0.35, t * 0.28));
+        float mz = wNoise2((xz + vec2(0.0, 0.04)) * 4.20 + vec2(-t * 0.35, t * 0.28));
+        grad += vec2(n0 - nx, n0 - nz) * mix(0.072, 0.125, uRainAmount);
+        grad += vec2(m0 - mx, m0 - mz) * mix(0.036, 0.068, uRainAmount);
 
         // 2. Interactive expanding concentric ripple impulses (pointer clicks + drone downwash!)
         float rippleFoam = 0.0;
@@ -262,7 +274,7 @@ export function createPlanarWater(renderer, scene, temple) {
               float env = exp(-pow((dist - radius) / bandWidth, 2.0)) * exp(-age * 0.58) * smoothstep(0.0, 0.07, age) * rp.w;
               float phase = (dist - radius) * 4.8;
               float dWave = cos(phase) * env;
-              grad += normalize(diff + vec2(0.0001)) * dWave * 0.19;
+              grad += normalize(diff + vec2(0.0001)) * dWave * 0.20;
               rippleFoam += max(0.0, sin(phase)) * env * 0.30;
             }
           }
@@ -275,37 +287,48 @@ export function createPlanarWater(renderer, scene, temple) {
 
         // 4. Analytical shoreline distance & delicate capillary meniscus hugging piers & walkways
         float shoreDist = architecturalShoreSDF(xz);
-        float shoreWave = sin(shoreDist * 10.5 - t * 1.8) * exp(-max(shoreDist, 0.0) * 2.8) * 0.018;
-        grad += vec2(shoreWave, shoreWave * 0.7);
+        float shoreWave = sin(shoreDist * 11.2 - t * 1.85) * exp(-max(shoreDist, 0.0) * 2.5) * 0.026;
+        grad += vec2(shoreWave, shoreWave * 0.72);
 
         vec3 N = normalize(vec3(-grad.x, 1.0, -grad.y));
         vec3 V = normalize(cameraPosition - vWorldPos);
         vec3 L = normalize(uSunDir);
+        float ndv = max(dot(N, V), 0.0);
+        float camDist = length(cameraPosition - vWorldPos);
 
-        // 5. Calm half-res planar reflection (subtle micro-ripple distortion + soft-knee highlight compression)
+        // 5. Distance- & slope-softened 5-tap anisotropic planar mirror reflection
         vec2 projUv = vProjUv.xy / max(vProjUv.w, 0.0001);
-        float distortScale = 0.044;
-        vec2 reflUv = clamp(projUv + N.xz * distortScale, vec2(0.002), vec2(0.998));
-        vec3 reflCol = texture2D(tReflection, reflUv).rgb;
-        // Soft-knee tame bright sky/oculus reflection hotspots so water NEVER blinds like chrome
-        vec3 calmRefl = reflCol / (1.0 + reflCol * 0.34);
+        float distortScale = mix(0.044, 0.074, uRainAmount);
+        vec2 reflUv = clamp(projUv + N.xz * distortScale, vec2(0.004), vec2(0.996));
+        float blurR = clamp(0.0008 + smoothstep(10.0, 56.0, camDist) * 0.0036 + length(grad) * 0.022, 0.0008, 0.0052);
+        vec2 bx = vec2(blurR * 0.65, 0.0);
+        vec2 by = vec2(0.0, blurR * 1.48);
+        vec3 reflCol = texture2D(tReflection, reflUv).rgb * 0.36
+                     + texture2D(tReflection, clamp(reflUv + bx, vec2(0.003), vec2(0.997))).rgb * 0.14
+                     + texture2D(tReflection, clamp(reflUv - bx, vec2(0.003), vec2(0.997))).rgb * 0.14
+                     + texture2D(tReflection, clamp(reflUv + by, vec2(0.003), vec2(0.997))).rgb * 0.18
+                     + texture2D(tReflection, clamp(reflUv - by, vec2(0.003), vec2(0.997))).rgb * 0.18;
+        reflCol = clamp(max(reflCol, vec3(0.0)), vec3(0.0), vec3(18.0));
+        vec3 calmRefl = reflCol / (1.0 + reflCol * 0.22);
 
-        // 6. Darker translucent architectural mineral-water refraction + Beer-Lambert extinction + shadow-masked subtle caustics
+        // 6. Deep Beer-Lambert architectural mineral-water refraction + steep-angle-only floor caustics
         vec3 refrDir = refract(-V, N, 0.75);
-        float basinDepth = mix(1.38, 0.78, 1.0 - smoothstep(6.0, 12.0, length(xz)));
-        vec2 floorXZ = xz + refrDir.xz * (basinDepth / max(-refrDir.y, 0.25));
+        float basinDepth = mix(1.42, 0.84, 1.0 - smoothstep(6.0, 12.0, length(xz)));
+        vec2 floorXZ = xz + refrDir.xz * (basinDepth / max(-refrDir.y, 0.28));
 
-        // Subtle stone slab grid on submerged mineral-darkened floor
         vec2 tile = fract(floorXZ / 4.0);
         float grout = smoothstep(0.0, 0.018, tile.x) * smoothstep(1.0, 0.982, tile.x)
                     * smoothstep(0.0, 0.018, tile.y) * smoothstep(1.0, 0.982, tile.y);
         float floorNoise = wNoise2(floorXZ * 0.45);
-        vec3 floorBase = mix(uWaterDeepTint, uWaterTint * 1.45, floorNoise * 0.55 + 0.28) * mix(0.66, 1.0, grout);
+        vec3 floorBase = mix(uWaterDeepTint, uWaterTint * 1.38, floorNoise * 0.55 + 0.25) * mix(0.66, 1.0, grout);
 
-        // Shadow-masked subtle submerged floor shimmer (strictly sunlit patches only!)
+        // Floor caustics strictly attenuated by steep viewing angle + Beer-Lambert depth + Midnight restraint
+        // (ZERO artificial cyan webs painted flat onto grazing Midnight or Golden mirror water!)
+        float steepViewMask = smoothstep(0.24, 0.66, ndv);
+        float moodCausticMul = mix(1.0, 0.32, clamp(uMood - 1.0, 0.0, 1.0));
         float sunFloorVis = sampleWaterSunShadow(vec3(floorXZ.x, 0.14, floorXZ.y));
         vec3 floorCaustics = vec3(0.0);
-        if (sunFloorVis > 0.02 && uCausticIntensity > 0.001) {
+        if (sunFloorVis > 0.02 && uCausticIntensity > 0.001 && steepViewMask > 0.01) {
           vec2 fWarp = vec2(
             sin(floorXZ.y * 0.54 + t * 0.68) * 0.30 + cos(floorXZ.x * 0.38 - t * 0.50) * 0.20,
             cos(floorXZ.x * 0.56 - t * 0.64) * 0.30 + sin(floorXZ.y * 0.40 + t * 0.54) * 0.20
@@ -315,48 +338,46 @@ export function createPlanarWater(renderer, scene, temple) {
           float cR = wVoronoiCaustic(cA + vec2(0.007, 0.0), t) * 0.56 + wVoronoiCaustic(cB + vec2(0.005, 0.0), t * 1.15) * 0.44;
           float cG = wVoronoiCaustic(cA, t) * 0.56 + wVoronoiCaustic(cB, t * 1.15) * 0.44;
           float cB2 = wVoronoiCaustic(cA - vec2(0.007, 0.0), t) * 0.56 + wVoronoiCaustic(cB - vec2(0.005, 0.0), t * 1.15) * 0.44;
-          floorCaustics = pow(max(vec3(cR, cG, cB2), vec3(0.0)), vec3(1.18)) * uCausticColor * uCausticIntensity * sunFloorVis * 0.56;
+          floorCaustics = pow(max(vec3(cR, cG, cB2), vec3(0.0)), vec3(1.18))
+            * uCausticColor * uCausticIntensity * sunFloorVis * steepViewMask * moodCausticMul * 0.82;
         }
 
-        // Deep architectural mineral-water Beer-Lambert extinction + subtle translucent body scatter
         float surfSunVis = sampleWaterSunShadow(vec3(xz.x, 0.12, xz.y));
-        float opticalDist = min(basinDepth / max(abs(V.y), 0.28), 3.6);
-        vec3 absorption = exp(-opticalDist * vec3(0.88, 0.42, 0.38));
-        vec3 mineralScatter = mix(uWaterDeepTint * 1.35, uWaterTint * 1.55, 0.28 + 0.72 * surfSunVis);
-        vec3 refrCol = mix(mineralScatter, (floorBase + floorCaustics) * absorption, 0.74);
+        float opticalDist = min(basinDepth / max(abs(V.y), 0.28), 3.8);
+        vec3 absorption = exp(-opticalDist * vec3(1.06, 0.56, 0.48));
+        vec3 mineralScatter = mix(uWaterDeepTint * 1.25, uWaterTint * 1.45, 0.24 + 0.76 * surfSunVis);
+        vec3 refrCol = mix(mineralScatter, (floorBase + floorCaustics) * absorption, 0.72);
 
-        // 7. Physically accurate Schlick Fresnel (F0 = 0.02, IOR 1.333) — calm natural reflection, zero mirror glare!
-        float ndv = max(dot(N, V), 0.0);
-        float F0 = 0.02;
-        float fresnel = F0 + (1.0 - F0) * pow(1.0 - ndv, 5.0);
-        float reflWeight = clamp(fresnel * 0.78, 0.02, 0.62);
-        calmRefl *= mix(0.66, 0.80, fresnel);
+        // 7. Physically grounded Schlick Fresnel
+        float F0 = 0.032;
+        float fresnel = F0 + (1.0 - F0) * pow(1.0 - ndv, 4.2);
+        float reflWeight = clamp(fresnel * 0.86, 0.09, 0.80);
+        calmRefl *= mix(0.84, 0.98, fresnel);
         vec3 waterCol = mix(refrCol, calmRefl, reflWeight);
 
-        // 8. Restrained shadow-masked GGX sun shimmer (zero blinding white specular sheet!)
+        // 8. Restrained shadow-masked GGX sun shimmer across capillary ripple facets
         if (surfSunVis > 0.02) {
           vec3 H = normalize(L + V);
           float ndh = max(dot(N, H), 0.0);
           float ndl = max(dot(N, L), 0.0);
-          float alpha = mix(0.055, 0.095, uRainAmount);
+          float alpha = mix(0.062, 0.105, uRainAmount);
           float a2 = alpha * alpha;
           float denom = (ndh * ndh * (a2 - 1.0) + 1.0);
           float D = a2 / max(3.14159265 * denom * denom, 0.0001);
-          vec3 specCol = uCausticColor * D * ndl * surfSunVis * 0.048 * clamp(0.45 + rippleFoam * 1.1, 0.45, 1.55);
-          waterCol += min(specCol, vec3(0.42));
+          vec3 specCol = uCausticColor * D * ndl * surfSunVis * 0.056 * clamp(0.45 + rippleFoam * 1.1, 0.45, 1.55);
+          waterCol += min(specCol, vec3(0.45));
         }
 
-        // 9. Crisp architectural shoreline contact shadow + subtle ripple crest sheen (zero artificial grey border)
-        float shoreAO = mix(0.54, 1.0, smoothstep(0.0, 0.68, max(shoreDist, 0.0)));
+        // 9. Crisp architectural shoreline contact shadow + subtle ripple crest sheen
+        float shoreAO = mix(0.50, 1.0, smoothstep(0.0, 0.72, max(shoreDist, 0.0)));
         waterCol *= shoreAO;
 
         float foamAlpha = clamp(rippleFoam * 0.24, 0.0, 0.32);
         vec3 foamTint = mix(vec3(0.48, 0.52, 0.48), uCausticColor * 0.58 + vec3(0.12), 0.35);
-        foamTint *= mix(1.0, 0.50, clamp(uMood - 1.0, 0.0, 1.0));
+        foamTint *= mix(1.0, 0.48, clamp(uMood - 1.0, 0.0, 1.0));
         waterCol = mix(waterCol, foamTint, foamAlpha * 0.24);
 
         // 10. Exponential atmospheric horizon fog matching scene.fog seamlessly
-        float camDist = length(cameraPosition - vWorldPos);
         float fogFactor = 1.0 - exp(-pow(camDist * uFogDensity, 2.0));
         waterCol = mix(waterCol, uFogColor, clamp(fogFactor, 0.0, 1.0));
 
@@ -371,6 +392,7 @@ export function createPlanarWater(renderer, scene, temple) {
   const waterMesh = new THREE.Mesh(waterGeo, waterMat);
   waterMesh.position.y = 0.0;
   waterMesh.receiveShadow = false;
+  waterMesh.userData.skipWireframe = true;
   scene.add(waterMesh);
 
   // Interactive ripple ring buffer (up to 16 simultaneous active expanding rings)

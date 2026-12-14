@@ -70,7 +70,7 @@ function makeRubbleChunkGeo(seed = 23) {
     if (ny < -0.025) ny = -0.025 + (ny + 0.025) * 0.25; // natural flat resting underside
     pos.setXYZ(i, nx, ny + 0.032, nz);
   }
-  const flat = geo.toNonIndexed();
+  const flat = geo.index ? geo.toNonIndexed() : geo.clone();
   geo.dispose();
   flat.computeVertexNormals();
   return flat;

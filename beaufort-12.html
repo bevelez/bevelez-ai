@@ -592,24 +592,21 @@
       transform: scaleX(1);
     }
 
-    /* Live Frame-0 Attract Title Overlay (lower-left cinematic framing keeping SAR-12 hydrofoil unobstructed!) */
+    /* Live Frame-0 Attract Editorial Lockup (restrained editorial luxury — 92%+ unobstructed canvas!) */
     #title-overlay {
       position: fixed;
-      inset: 0;
+      left: 24px;
+      bottom: 76px;
       z-index: 20;
-      display: flex;
-      align-items: flex-end;
-      justify-content: flex-start;
-      padding: 28px 28px 86px;
       pointer-events: none;
-      background: linear-gradient(90deg, rgba(4, 9, 16, 0.62) 0%, rgba(4, 9, 16, 0.22) 44%, rgba(4, 9, 16, 0.0) 76%);
-      transition: opacity 0.38s ease, visibility 0.38s ease;
+      max-width: min(390px, calc(100vw - 48px));
+      transition: opacity 0.36s ease, transform 0.36s ease, visibility 0.36s ease;
     }
 
     #debrief-overlay {
       position: fixed;
       inset: 0;
-      z-index: 20;
+      z-index: 25;
       display: flex;
       align-items: center;
       justify-content: center;
@@ -622,82 +619,178 @@
       opacity: 0;
       visibility: hidden;
       pointer-events: none;
+      transform: translateY(10px);
     }
 
     .hero-card {
       pointer-events: auto;
-      width: min(440px, 100%);
-      padding: 26px 28px 24px;
-      border-radius: 20px;
-      background: rgba(7, 13, 22, 0.70);
-      backdrop-filter: blur(20px) saturate(150%);
-      -webkit-backdrop-filter: blur(20px) saturate(150%);
-      border: 1px solid rgba(195, 228, 248, 0.20);
-      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.54), inset 0 1px 0 rgba(255, 255, 255, 0.10);
+      width: 100%;
+      padding: 0;
+      border-radius: 0;
+      background: transparent;
+      border: none;
+      box-shadow: none;
       text-align: left;
       display: flex;
       flex-direction: column;
       align-items: flex-start;
-      gap: 14px;
+      gap: 8px;
+      text-shadow: 0 2px 18px rgba(3, 8, 16, 0.88);
     }
 
     #debrief-overlay .hero-card {
       width: min(500px, 100%);
+      padding: 26px 28px 24px;
+      border-radius: 20px;
+      background: rgba(7, 13, 22, 0.78);
+      backdrop-filter: blur(20px) saturate(150%);
+      -webkit-backdrop-filter: blur(20px) saturate(150%);
+      border: 1px solid rgba(195, 228, 248, 0.22);
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.54), inset 0 1px 0 rgba(255, 255, 255, 0.10);
       text-align: center;
       align-items: center;
+      gap: 14px;
+      text-shadow: none;
     }
 
     .tape-kicker {
       font-family: var(--mono);
-      font-size: 0.68rem;
-      letter-spacing: 0.18em;
+      font-size: 0.62rem;
+      letter-spacing: 0.20em;
       text-transform: uppercase;
       color: var(--emerald);
     }
 
     .hero-title {
       font-family: var(--serif);
-      font-size: clamp(2.35rem, 6vw, 3.35rem);
+      font-size: clamp(2.1rem, 4.4vw, 3.1rem);
       font-weight: 600;
-      line-height: 0.98;
+      line-height: 0.96;
       letter-spacing: 0.04em;
       color: var(--ink);
     }
     .hero-title span {
       display: block;
       font-family: var(--mono);
-      font-size: 0.84rem;
+      font-size: 0.70rem;
       font-weight: 500;
-      letter-spacing: 0.32em;
-      color: #ff7e52;
-      margin-top: 8px;
+      letter-spacing: 0.30em;
+      color: #ff9c6e;
+      margin-top: 6px;
     }
 
     .hero-copy {
-      font-size: 0.88rem;
-      line-height: 1.56;
-      color: rgba(215, 232, 245, 0.82);
-      max-width: 420px;
+      font-size: 0.80rem;
+      line-height: 1.48;
+      color: rgba(226, 238, 248, 0.82);
+      max-width: 340px;
+    }
+
+    .hero-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-top: 4px;
+      flex-wrap: wrap;
     }
 
     .primary-btn {
-      padding: 13px 32px;
+      padding: 9px 22px;
       border-radius: 999px;
-      border: 1px solid rgba(255, 178, 132, 0.65);
-      background: linear-gradient(135deg, #f2521d, #c92d14);
+      border: 1px solid rgba(255, 186, 144, 0.58);
+      background: linear-gradient(135deg, rgba(242, 82, 29, 0.94), rgba(198, 44, 20, 0.94));
       color: #fff9f5;
       font-family: var(--mono);
-      font-size: 0.82rem;
+      font-size: 0.70rem;
       font-weight: 700;
       letter-spacing: 0.14em;
       text-transform: uppercase;
       cursor: pointer;
-      box-shadow: 0 12px 32px rgba(240, 72, 25, 0.42);
+      box-shadow: 0 8px 26px rgba(240, 72, 25, 0.36);
       transition: transform 0.18s ease, box-shadow 0.18s ease;
     }
     .primary-btn:hover {
-      transform: translateY(-2px);
-      box-shadow: 0 16px 38px rgba(246, 86, 32, 0.58);
+      transform: translateY(-1px);
+      box-shadow: 0 12px 32px rgba(246, 86, 32, 0.54);
+    }
+
+    /* Hide heavy gameplay telemetry during serene Cinema Attract mode so 92%+ of ocean shines! */
+    #hud-root:not(.is-playing) .compass-cluster,
+    #hud-root:not(.is-playing) .hud-bottom {
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(6px);
+      transition: opacity 0.28s ease, transform 0.28s ease;
+    }
+    #hud-root.is-playing .compass-cluster,
+    #hud-root.is-playing .hud-bottom {
+      opacity: 1;
+      transform: translateY(0);
+      transition: opacity 0.28s ease, transform 0.28s ease;
+    }
+
+    /* Restrained Luxury Bottom Cinema Dock (editorial gallery style) */
+    #cinema-dock {
+      position: fixed;
+      left: 50%;
+      bottom: 16px;
+      transform: translateX(-50%);
+      z-index: 22;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 10px;
+      border-radius: 999px;
+      background: rgba(6, 12, 20, 0.66);
+      backdrop-filter: blur(18px) saturate(150%);
+      -webkit-backdrop-filter: blur(18px) saturate(150%);
+      border: 1px solid rgba(188, 224, 246, 0.18);
+      box-shadow: 0 14px 40px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+      max-width: calc(100vw - 20px);
+      transition: opacity 0.28s ease, transform 0.28s ease;
+    }
+    #hud-root.hud-hidden ~ #cinema-dock,
+    #hud-root.hud-hidden ~ #title-overlay,
+    #hud-root.is-playing ~ #cinema-dock {
+      opacity: 0;
+      pointer-events: none;
+      transform: translate(-50%, 14px);
+    }
+    #hud-root.hud-hidden ~ #title-overlay {
+      transform: translateY(12px);
+    }
+    .dock-pill {
+      pointer-events: auto;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 6px 11px;
+      border-radius: 999px;
+      border: 1px solid transparent;
+      background: rgba(255, 255, 255, 0.04);
+      color: rgba(232, 244, 252, 0.88);
+      font-family: var(--mono);
+      font-size: 0.64rem;
+      letter-spacing: 0.07em;
+      text-transform: uppercase;
+      white-space: nowrap;
+      cursor: pointer;
+      transition: background 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+    }
+    .dock-pill:hover {
+      background: rgba(255, 255, 255, 0.11);
+      color: #ffffff;
+    }
+    .dock-pill.active {
+      background: rgba(59, 232, 196, 0.16);
+      border-color: rgba(59, 232, 196, 0.52);
+      color: var(--emerald);
+    }
+    .dock-sep {
+      width: 1px;
+      height: 16px;
+      background: rgba(200, 226, 245, 0.16);
+      flex-shrink: 0;
     }
 
     .keys-strip {
@@ -785,27 +878,29 @@
 
     @media (max-width: 780px) {
       #hud-root { padding: max(10px, env(safe-area-inset-top)) 10px max(12px, env(safe-area-inset-bottom)); }
-      .hud-top { grid-template-columns: 1fr; justify-items: center; gap: 6px; }
-      .top-left, .top-right { justify-content: center; flex-wrap: wrap; gap: 5px; max-width: 100%; }
-      .pill { padding: 5px 9px; font-size: 0.62rem; }
+      .hud-top { display: flex; align-items: center; justify-content: space-between; flex-wrap: nowrap; gap: 6px; }
+      #hud-root.is-playing .hud-top { display: grid; grid-template-columns: 1fr; justify-items: center; gap: 6px; }
+      #hud-root:not(.is-playing) .compass-cluster { display: none; }
+      .top-left, .top-right { justify-content: flex-start; flex-wrap: nowrap; gap: 5px; max-width: 100%; }
+      #hud-root:not(.is-playing) .top-right #btn-cam { display: none; }
+      .pill { padding: 5px 9px; font-size: 0.60rem; white-space: nowrap; }
       .compass-bar { width: min(300px, calc(100vw - 24px)); }
       .hud-bottom { justify-content: center; flex-wrap: wrap; gap: 8px; }
-      #title-overlay, #debrief-overlay { padding: 14px 12px; }
-      .hero-card, .debrief-card {
-        width: min(366px, calc(100vw - 24px));
-        max-height: calc(100dvh - 28px);
-        overflow-y: auto;
-        padding: 18px 16px;
-      }
-      .keys-strip { display: none; }
+      #title-overlay { left: 14px; right: 14px; bottom: 68px; max-width: none; }
+      .hero-copy { display: none; }
+      .keys-strip, .touch-hint-strip { display: none; }
+      #cinema-dock { bottom: max(12px, env(safe-area-inset-bottom)); padding: 4px 6px; gap: 4px; max-width: calc(100vw - 16px); }
+      .dock-pill { padding: 5px 7px; font-size: 0.54rem; letter-spacing: 0.04em; }
+      .dock-prefix, .kb-dock { display: none; }
+      .dock-sep { display: none; }
     }
 
     /* Folded Samsung Galaxy Z Fold 8 narrow cover screen (344px / 320px) */
     @media (max-width: 390px) {
       #hud-root { padding: max(8px, env(safe-area-inset-top)) 8px max(10px, env(safe-area-inset-bottom)); }
-      .hud-top { gap: 5px; }
+      .hud-top { gap: 4px; }
       .top-left, .top-right { gap: 4px; }
-      .pill { padding: 4px 7px; font-size: 0.55rem; letter-spacing: 0.04em; gap: 4px; }
+      .pill { padding: 4px 7px; font-size: 0.54rem; letter-spacing: 0.04em; gap: 4px; }
       .compass-bar { width: calc(100vw - 16px); height: 26px; padding: 0 10px; }
       .compass-hdg, .compass-sos { font-size: 0.56rem; }
       .compass-sos { padding: 1px 6px; }
@@ -828,24 +923,13 @@
       .speed-unit { font-size: 0.56rem; }
       #hud-foil { font-size: 0.50rem; padding: 2px 5px; letter-spacing: 0.05em; }
       .boost-label { font-size: 0.50rem; letter-spacing: 0.05em; }
-      #title-overlay {
-        padding: 10px 10px max(14px, env(safe-area-inset-bottom));
-        align-items: flex-end;
-        justify-content: center;
-      }
+      #title-overlay { left: 12px; right: 12px; bottom: 64px; }
       #debrief-overlay { padding: 10px; }
-      .hero-card, .debrief-card {
-        width: calc(100vw - 20px);
-        max-height: calc(100dvh - 20px);
-        padding: 15px 14px 14px;
-        gap: 10px;
-        border-radius: 16px;
-      }
-      .tape-kicker { font-size: 0.56rem; letter-spacing: 0.11em; }
-      .hero-title { font-size: clamp(1.85rem, 9.5vw, 2.25rem); }
-      .hero-title span { font-size: 0.68rem; letter-spacing: 0.22em; margin-top: 5px; }
-      .hero-copy { font-size: 0.78rem; line-height: 1.46; }
-      .primary-btn { padding: 10px 20px; font-size: 0.72rem; letter-spacing: 0.11em; }
+      .tape-kicker { font-size: 0.54rem; letter-spacing: 0.12em; }
+      .hero-title { font-size: clamp(1.72rem, 8.8vw, 2.15rem); }
+      .hero-title span { font-size: 0.62rem; letter-spacing: 0.22em; margin-top: 4px; }
+      .primary-btn { padding: 8px 16px; font-size: 0.64rem; letter-spacing: 0.10em; }
+      .dock-pill { padding: 5px 7px; font-size: 0.52rem; }
       .co-main { font-size: 0.76rem; }
       .co-sub { font-size: 0.56rem; letter-spacing: 0.05em; }
       #callout-banner { padding: 7px 12px; max-width: calc(100vw - 16px); }
@@ -961,28 +1045,33 @@
     </div>
   </div>
 
-  <!-- Instant-Boot Live Attract Title Overlay -->
+  <!-- Instant-Boot Live Editorial Title Lockup (Unobstructed 92%+ Ocean Canvas) -->
   <section id="title-overlay" aria-label="Beaufort 12 Stormfoil Launch">
     <div class="hero-card">
-      <span class="tape-kicker">Cassette No. 10 · Blender 4.5 + GLSL Ocean</span>
+      <span class="tape-kicker">Tape No. 10 · North Atlantic Stormfoil</span>
       <h1 class="hero-title">
         BEAUFORT 12
         <span>STORMFOIL</span>
       </h1>
       <p class="hero-copy">
-        Pilot SAR-12 across 6-meter backlit Gerstner swells. Launch off emerald crests, pitch-match down-slopes for chain multipliers, dodge lightning-lit cargo containers, and winch SOS flares aboard before the squall closes.
+        Carve backlit 6-meter emerald swells aboard SAR-12, launch off breaking crests, and winch SOS flares before the squall closes.
       </p>
-      <button class="primary-btn" id="btn-start" type="button">Take Command</button>
-      <div class="touch-hint-strip">TOUCH RUDDER · FOIL TRIM · SURGE BOOST · COCKPIT CAM</div>
-      <div class="keys-strip">
-        <span><kbd>WASD</kbd> / <kbd>Arrows</kbd> Steer &amp; Trim</span>
-        <span><kbd>Shift</kbd> Surge Boost</span>
-        <span><kbd>C</kbd> Rain-Wiper Cockpit</span>
-        <span><kbd>H</kbd> Clean Cam</span>
-        <span><kbd>R</kbd> Restart</span>
+      <div class="hero-actions">
+        <button class="primary-btn" id="btn-start" type="button">Take Command</button>
       </div>
     </div>
   </section>
+
+  <!-- Restrained Luxury Bottom Cinema Dock (Auto Tour, Curated Views, Storm Sky, Lightning, Wireframe) -->
+  <nav id="cinema-dock" aria-label="Cinema Director Controls">
+    <button class="dock-pill active" id="btn-autotour" type="button">Tour</button>
+    <button class="dock-pill" id="btn-view" type="button"><span class="dock-prefix">View: </span>Storm 3/4</button>
+    <span class="dock-sep" aria-hidden="true"></span>
+    <button class="dock-pill" id="btn-sky" type="button"><span class="dock-prefix">Sky: </span>Storm Break</button>
+    <button class="dock-pill" id="btn-bolt" type="button">Bolt<span class="kb-dock"> [L]</span></button>
+    <span class="dock-sep" aria-hidden="true"></span>
+    <button class="dock-pill" id="btn-wire" type="button">Wire</button>
+  </nav>
 
   <!-- 60-Second Sortie Debrief Overlay -->
   <section id="debrief-overlay" class="hidden" aria-label="Sortie Telemetry Summary">

@@ -197,6 +197,17 @@ export const StylizedCompositeShader = {
 
     varying vec2 vUv;
 
+    float kSafeChan(float x) {
+      if (x >= 0.0 && x <= 65000.0) return clamp(max(x, 0.0), 0.0, 24.0);
+      if (x > 65000.0) return 24.0;
+      return 0.0;
+    }
+
+    vec3 kSanitizeHDR(vec3 c) {
+      vec3 s = vec3(kSafeChan(c.r), kSafeChan(c.g), kSafeChan(c.b));
+      return clamp(max(s, vec3(0.0)), vec3(0.0), vec3(24.0));
+    }
+
     float getLinearDepth(vec2 uv) {
       float d = texture2D(tDepth, uv).r;
       return (uCameraNear * uCameraFar) / (uCameraFar - d * (uCameraFar - uCameraNear));
@@ -236,7 +247,7 @@ export const StylizedCompositeShader = {
     void main() {
       vec2 uv = getShockwaveUV(vUv);
       vec4 baseTex = sampleColorAberration(uv);
-      vec3 color = baseTex.rgb;
+      vec3 color = clamp(kSanitizeHDR(baseTex.rgb), 0.0, 1.0);
 
       if (uUseDepthNormal > 0.5) {
         vec2 texel = (1.0 / uResolution) * uEdgeWidth;
@@ -422,8 +433,10 @@ export function initPostProcessing(renderer, scene, camera, width, height, optio
   composer.addPass(renderPass);
 
   const BASE_EXPOSURE_EV = 0.14;
-  const BASE_BLOOM_STRENGTH = 0.20; // Calibrated <= 0.24: crisp neon accents, zero washout
-  const BASE_BLOOM_THRESHOLD = 1.18;
+  const BASE_BLOOM_STRENGTH = 0.21; // Calibrated <= 0.25: crisp neon accents, zero washout
+  const BASE_BLOOM_THRESHOLD = 1.08;
+  let moodExposureEV = BASE_EXPOSURE_EV;
+  let moodBloomStrength = BASE_BLOOM_STRENGTH;
 
   let afterlight = null;
   try {
@@ -432,12 +445,21 @@ export function initPostProcessing(renderer, scene, camera, width, height, optio
       bloomStrength: isLowTier ? 0.0 : BASE_BLOOM_STRENGTH,
       bloomThreshold: BASE_BLOOM_THRESHOLD,
       bloomKnee: 0.42,
-      lensDirtStrength: 0.12,
-      splitToneStrength: 0.22,
-      sharpness: isLowTier ? 0.45 : 0.85,
-      grainStrength: 0.008,
-      vignetteStrength: 0.20,
-      msaaSamples: isLowTier ? 0 : 4
+      lensDirtStrength: 0.14,
+      splitToneStrength: 0.24,
+      toneMapping: 'agx-punchy',
+      sharpness: isLowTier ? 0.45 : 0.78,
+      grainStrength: 0.010,
+      vignetteStrength: 0.22,
+      chromaticAberration: 0.0005,
+      msaaSamples: isLowTier ? 2 : 4,
+      dofEnabled: false,
+      dofSamples: isLowTier ? 12 : 24,
+      dofMaxCoC: 7.2,
+      dofBokehHighlight: 1.55,
+      focusDist: 10.0,
+      focalLengthMm: 46,
+      aperture: 2.8
     });
   } catch (err) {
     console.warn('[kronos] Afterlight HDR post init fallback:', err);
@@ -529,10 +551,11 @@ export function initPostProcessing(renderer, scene, camera, width, height, optio
     compositePass.uniforms.uShockwaveCenter.value.copy(impact.shockwaveCenter);
     if (afterlight) {
       const pulse = Math.max(0, Math.min(1, impact.shockwavePulse));
-      const dynamicBloom = isLowTier ? 0.0 : Math.min(0.24, BASE_BLOOM_STRENGTH + pulse * 0.038);
+      const dynamicBloom = isLowTier ? 0.0 : Math.min(0.28, moodBloomStrength + pulse * 0.045);
       afterlight.setOptions({
         bloomStrength: dynamicBloom,
-        exposureEV: BASE_EXPOSURE_EV + pulse * 0.12
+        exposureEV: moodExposureEV + pulse * 0.11,
+        chromaticAberration: Math.min(0.006, 0.0005 + impact.chromaticAberration * 0.14)
       });
       bloomPass.strength = dynamicBloom;
     }
@@ -714,13 +737,43 @@ export function initPostProcessing(renderer, scene, camera, width, height, optio
     };
   }
 
+  function setDof({ enabled = false, focusDist = 9.0, aperture = 2.6, focalLengthMm = 50, dt = 0.016, snap = false } = {}) {
+    if (!afterlight) return;
+    const allow = Boolean(enabled && !isLowTier);
+    afterlight.setOptions({
+      dofEnabled: allow,
+      aperture,
+      focalLengthMm,
+      ...(allow && snap && Number.isFinite(focusDist) ? { focusDist } : {})
+    });
+    if (allow && !snap && Number.isFinite(focusDist)) {
+      afterlight.setFocusTarget(focusDist, dt, 14.0);
+    }
+  }
+
+  function setAtmosphereGrade({ exposureEV, bloomStrength, warmth, saturation, splitToneStrength } = {}) {
+    if (Number.isFinite(exposureEV)) moodExposureEV = exposureEV;
+    if (Number.isFinite(bloomStrength)) moodBloomStrength = bloomStrength;
+    if (!afterlight) return;
+    const patch = {};
+    if (Number.isFinite(exposureEV)) patch.exposureEV = exposureEV;
+    if (Number.isFinite(bloomStrength)) patch.bloomStrength = isLowTier ? 0.0 : bloomStrength;
+    if (Number.isFinite(warmth)) patch.gradeWarmth = warmth;
+    if (Number.isFinite(saturation)) patch.gradeSaturation = saturation;
+    if (Number.isFinite(splitToneStrength)) patch.splitToneStrength = splitToneStrength;
+    afterlight.setOptions(patch);
+  }
+
   return {
     composer,
     depthNormalTarget,
+    afterlight,
     render,
     update,
     onResize,
     setSize: onResize,
+    setDof,
+    setAtmosphereGrade,
     triggerImpact,
     getState,
     tagSceneLayers

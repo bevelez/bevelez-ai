@@ -94,6 +94,129 @@
       color: rgba(244, 239, 230, 0.54);
     }
     @keyframes pre-spin { to { transform: rotate(360deg); } }
+
+    .temple-top-actions {
+      position: fixed;
+      right: 14px;
+      top: 14px;
+      z-index: 26;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      pointer-events: auto;
+    }
+    .temple-ctrl-btn {
+      font: 600 10px/1 'JetBrains Mono', ui-monospace, monospace;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: rgba(244, 239, 230, 0.92);
+      background: rgba(8, 8, 10, 0.74);
+      padding: 7px 11px;
+      border-radius: 2px;
+      border: 1px solid rgba(240, 200, 110, 0.34);
+      cursor: pointer;
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      transition: border-color 0.2s ease, background 0.2s ease, color 0.2s ease;
+    }
+    .temple-ctrl-btn:hover,
+    .temple-ctrl-btn.is-active {
+      border-color: rgba(240, 200, 110, 0.92);
+      background: rgba(240, 200, 110, 0.18);
+      color: #fff8e6;
+    }
+    #temple-tour-caption {
+      position: fixed;
+      left: 50%;
+      top: 18px;
+      transform: translate(-50%, -6px);
+      z-index: 25;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 14px;
+      background: rgba(8, 8, 10, 0.78);
+      border: 1px solid rgba(240, 200, 110, 0.42);
+      border-radius: 2px;
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      font: 500 10px/1 'JetBrains Mono', ui-monospace, monospace;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: rgba(248, 240, 222, 0.94);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.35s ease, transform 0.35s ease;
+      max-width: calc(100vw - 24px);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    #temple-tour-caption.is-visible {
+      opacity: 1;
+      transform: translate(-50%, 0);
+    }
+    #temple-tour-caption .tour-dot {
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      background: #f0c869;
+      box-shadow: 0 0 8px rgba(240, 200, 105, 0.9);
+      flex-shrink: 0;
+    }
+    #asset-credit {
+      position: fixed;
+      right: 14px;
+      bottom: 8px;
+      z-index: 25;
+      font: 500 9.5px/1.2 'JetBrains Mono', ui-monospace, monospace;
+      letter-spacing: 0.06em;
+      color: rgba(244, 239, 230, 0.78);
+      background: rgba(8, 8, 10, 0.56);
+      padding: 3px 8px;
+      border-radius: 2px;
+      border: 1px solid rgba(255, 244, 224, 0.12);
+      text-decoration: none;
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85);
+      pointer-events: auto;
+    }
+    .al-entry-bar #asset-credit.is-docked-mobile {
+      position: static;
+      display: block;
+      width: 100%;
+      margin-top: 6px;
+      padding: 4px 0 0;
+      background: transparent;
+      border: 0;
+      border-top: 1px solid rgba(255, 244, 224, 0.08);
+      border-radius: 0;
+      text-align: center;
+      font-size: 8px;
+      letter-spacing: 0.05em;
+      color: rgba(244, 239, 230, 0.54);
+      text-shadow: none;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    @media (max-width: 720px) {
+      .temple-top-actions {
+        right: 10px;
+        top: 10px;
+      }
+      .temple-ctrl-btn {
+        padding: 6px 9px;
+        font-size: 9px;
+      }
+      #temple-tour-caption {
+        top: 46px;
+        font-size: 9px;
+      }
+      /* Keep top vault & chandelier 100% unobstructed on mobile/Fold-8; credit docks cleanly inside bottom bar */
+      body > #asset-credit {
+        display: none;
+      }
+    }
   </style>
 </head>
 <body>
@@ -103,9 +226,16 @@
     <div class="pre-title">Temple of Time</div>
     <div class="pre-sub">5-Bounce C++ GI · Blender 4.5</div>
   </div>
-  <button id="btn-temple-wire" type="button" aria-label="Trigger real-time wireframe sweep" title="Live Wireframe Sweep (Shift+W)" style="position:fixed;right:14px;top:14px;z-index:26;font:600 10px/1 'JetBrains Mono',ui-monospace,monospace;letter-spacing:0.14em;text-transform:uppercase;color:rgba(244,239,230,0.92);background:rgba(8,8,10,0.72);padding:7px 11px;border-radius:2px;border:1px solid rgba(240,200,110,0.34);cursor:pointer;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);pointer-events:auto;">WIRE</button>
+  <div class="temple-top-actions">
+    <button id="btn-temple-tour" class="temple-ctrl-btn" type="button" aria-pressed="false" aria-label="Toggle cinematic macro Auto Tour" title="Cinematic Macro Auto Tour (T)">AUTO TOUR</button>
+    <button id="btn-temple-wire" class="temple-ctrl-btn" type="button" aria-label="Trigger real-time wireframe sweep" title="Live Wireframe Sweep (Shift+W)">WIRE</button>
+  </div>
+  <div id="temple-tour-caption" aria-live="polite" aria-hidden="true">
+    <span class="tour-dot" aria-hidden="true"></span>
+    <span id="temple-tour-caption-text">AUTO TOUR · GRAND NAVE</span>
+  </div>
   <!-- Attribution: Master Sword 3D model by Yogensia (Sketchfab, CC BY-NC-SA 4.0) -->
-  <a id="asset-credit" href="https://sketchfab.com/3d-models/master-sword-0f2d744404234389897d156d02131919" target="_blank" rel="noopener noreferrer" aria-label="3D Asset Credit — Master Sword by Yogensia on Sketchfab" style="position:fixed;right:14px;bottom:8px;z-index:25;font:500 9.5px/1.2 'JetBrains Mono',ui-monospace,monospace;letter-spacing:0.06em;color:rgba(244,239,230,0.88);background:rgba(8,8,10,0.62);padding:3px 8px;border-radius:2px;border:1px solid rgba(255,244,224,0.12);text-decoration:none;text-shadow:0 1px 2px rgba(0,0,0,0.85);pointer-events:auto;">Master Sword by Yogensia (modified · CC BY-NC-SA 4.0)</a>
+  <a id="asset-credit" href="https://sketchfab.com/3d-models/master-sword-0f2d744404234389897d156d02131919" target="_blank" rel="noopener noreferrer" aria-label="3D Asset Credit — Master Sword by Yogensia on Sketchfab">Master Sword by Yogensia (modified · CC BY-NC-SA 4.0)</a>
   <script type="module" src="./temple-of-time/main.js"></script>
 </body>
 </html>
