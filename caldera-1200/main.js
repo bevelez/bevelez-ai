@@ -130,7 +130,7 @@ const terrain = new VolcanicTerrainSystem(renderer, scene, camera, {
 const crawler = new ExpeditionCrawler(scene);
 const audio = new VolcanicAudio({ isLab: false });
 
-// --- Live Real-Time Lit <-> Wireframe Sweep (`Shift+W` / mobile `WIRE`) ---
+// --- Live Real-Time Lit <-> Wireframe Sweep (`X` / mobile `WIRE`) ---
 const wireframeSweep = createWireframeSweep(renderer, scene, camera, {
   accentHex: 0xff8832,
   secondaryHex: 0x42e2ff,
@@ -795,8 +795,9 @@ minimalHud = mountMinimalHUD({
     syncToolbarLabels();
   },
   onWireframeToggle: (active) => {
-    if (active && !wireframeSweep.active) wireframeSweep.triggerSweep();
-    else if (!active && wireframeSweep.active) wireframeSweep.setProgress(0);
+    const next = typeof active === 'boolean' ? active : !wireframeSweep.active;
+    if (next && !wireframeSweep.active) wireframeSweep.triggerSweep();
+    else if (!next && wireframeSweep.active) wireframeSweep.setProgress(0);
     syncDirectorDock();
   },
   extraActions: [
@@ -867,7 +868,7 @@ window.addEventListener('pointerup', () => {
 });
 
 window.addEventListener('keydown', (e) => {
-  if (!e.repeat && e.shiftKey && e.code === 'KeyW') {
+  if (!e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && e.code === 'KeyX') {
     e.preventDefault();
     triggerWireSweep();
     return;

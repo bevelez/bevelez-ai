@@ -451,7 +451,7 @@ export function mountMinimalHUD(options = {}) {
     const wBtn = document.createElement('button');
     wBtn.type = 'button';
     wBtn.className = 'al-mhud-btn';
-    wBtn.innerHTML = `<span>Wireframe Sweep</span><span>Shift+W</span>`;
+    wBtn.innerHTML = `<span>Wireframe Sweep</span><span>X</span>`;
     wBtn.addEventListener('click', () => onWireframeToggle());
     drawer.appendChild(wBtn);
   }

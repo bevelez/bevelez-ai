@@ -746,8 +746,8 @@ const START_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyE', 'Spa
 window.addEventListener('keydown', (e) => {
   const code = e.code;
 
-  // Live Real-Time Wireframe Sweep (Shift+W) works in BOTH Showcase & Active Dive!
-  if (e.shiftKey && code === 'KeyW') {
+  // Live Real-Time Wireframe Sweep (X) works in BOTH Showcase & Active Dive!
+  if (!e.ctrlKey && !e.metaKey && !e.altKey && code === 'KeyX') {
     e.preventDefault();
     wireSweep.triggerSweep();
     return;

@@ -4181,7 +4181,7 @@ if (dom.tourBtn) {
 
 window.addEventListener('keydown', (e) => {
   if (e.target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) return;
-  if (e.shiftKey && e.code === 'KeyW') {
+  if (!e.ctrlKey && !e.metaKey && !e.altKey && e.code === 'KeyX') {
     e.preventDefault();
     wireframeSweep.triggerSweep();
     return;
@@ -4541,7 +4541,7 @@ const bokehMat = new THREE.ShaderMaterial({
 });
 bokehScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), bokehMat));
 
-// Zero-Mutation Real-Time Lit <-> Wireframe Inspect Sweep (Shift+W or setWireframeSweep(0..1))
+// Zero-Mutation Real-Time Lit <-> Wireframe Inspect Sweep (X or setWireframeSweep(0..1))
 skyDome.userData.skipWireframe = true;
 moonGroup.userData.skipWireframe = true;
 morningSunGlow.userData.skipWireframe = true;

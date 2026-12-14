@@ -1,56 +1,193 @@
-# bevelez.ai — Interactive 3D Portfolio & Cassette Archive
+<div align="center">
 
-Interactive **Three.js**, **Web Audio** and **Google Gemini / Lyria 3.5** works by **Brandon Edward Velez** ([bevelez.ai](https://bevelez.ai)), built with zero-bundler ES modules.
+<a href="https://bevelez.ai">
+  <img src="./assets/readme/hero_banner.jpg" alt="bevelez.ai — 12 Real-Time 60 FPS WebGL2 Worlds & Open-Source 3D Pipeline Lab" width="100%" />
+</a>
 
-## The Cassette Archive (`vault.html`)
+<br />
 
-A 3D gallery (`vault.html`, `vault.js`) rendering **nine interactive works** as floating, rotatable cassette tapes with bespoke procedural `1024×480` canvas cover art, 360° orbit/reel controls, light/dark room modes, and a single shared offscreen `WebGLRenderer` + PMREM environment pipeline:
+### **Flashy demos are the hook — learning how real-time 3D actually works is the goal.**
+*Zero gatekeeping. Pure zero-bundler WebGL2 / Three.js running live at 60 FPS in your browser — built 100% with Google.*
 
-1. **No. 01 — Clair de Lune (`clair-de-lune.html`, `clair-de-lune.js`)**
-   - Intimate nocturnal study of Claude Debussy's *Clair de Lune* for dark-felt grand piano in D♭ major—listen as the piano performs automatically or play directly across the keys.
-2. **No. 02 — Passacaglia in G Minor (`passacaglia.html`, `passacaglia.js`, `passacaglia-scenes.js`)**
-   - A visual story of a life told through spatio-temporal 3D Fourier line sculptures flowing across eight movements of Handel's *Passacaglia* (HWV 432/6).
-3. **No. 03 — Night Drive (`index.html`, `main.js`, `audio.js`, `radio.js`, `roads/`)**
-   - Endless midnight highway cruiser serving as the site homepage across **6 bespoke road worlds**:
-     1. *Outrun Palms* — Synthwave neon grid, palm boulevards, and retro horizon sun.
-     2. *FF7 Mako Reactor 01* — Sector 1 causeway and towering Mako reactor complex.
-     3. *Shinra HQ / Midgar Expressway* — Upper-plate steel megastructure and Shinra headquarters spire.
-     4. *The Drive — LA Dusk Sixth Street Viaduct* (`roads/the-drive.js`) — Synth-noir Los Angeles River viaduct arches, DTLA dusk skyline, and palm-lined expressway.
-     5. *Windmill Sunset — Mojave Pass & Ivanpah Solar* (`roads/windmill.js`) — Golden-hour desert mountain pass with spinning wind-farm turbines and heliostat solar tower arrays.
-     6. *Ambient Tunnel — Subsea Megatunnel* (`roads/tunnel.js`) — High-speed glass-and-concrete subsea tube with sweeping sodium/cyan light ribs and oceanic caustics.
-   - **32-Bar Outrun Radio & Lyria 3.5 Studio**: Road-synchronized procedural Web Audio synthwave, chillwave, progressive techno, and Lo-Fi FF7 MIDI radio stations (`MIDNIGHT CRUISE`, `BOMBING MISSION`, `SHINRA INC.`, `NEON COAST`, `SUNSET INTERSTATE`, and `CHROME HORIZON` in `radio.js` & `audio.js`), plus live 44.1 kHz stereo soundtrack generation via the Gemini Interactions API (`lyria-3.5` / `lyria-3-clip-preview`).
-4. **No. 04 — Mountain View 3D (`mountain-view.html`, `mountain-view.js`, `mv-ride.js`)**
-   - Day-and-night 3D digital twin of Mountain View, CA (~8,000 OpenStreetMap buildings, streets, parks, creeks, Moffett Field, the Googleplex, and Shoreline Amphitheatre) with lit windows after dark and a first-person bike commute mode up the Stevens Creek Trail.
-5. **No. 05 — DJ Kronos (`kronos.html`, `kronos.js`)**
-   - Cel-shaded 3D rhythm arena brawler scored at 92 BPM with Lyria 3.5 boss tracks, modular beat-locked combat (`combat/`), skeletal rigging & beat-warping (`anim/`), arena/character builders (`models/`), audio clocking (`audio/clock.js`), and custom `.glb` fighters.
-6. **No. 06 — The Flying Dutchman (`flying-dutchman.html`)**
-   - Interactive 2D isometric SVG & 3D CAD anatomy figure of an 1889 steampunk aether-galleon with clickable exploding assemblies, light/dark themes, and full 3D orbit, pan, and zoom.
-7. **No. 07 — Pirate Frequency (`pirate-frequency.html`, `pirate-frequency.js`, `pirate-frequency/`)**
-   - Cel-shaded 3D hoverboard courier score-attack across nocturnal Mountain View (`107.7 FM`), carving streets and grinding neon overpass & Castro Street rails to race bootleg cassette drops before sign-off while tricks on the `118 BPM` beat dynamically un-mute all 4 funk/breakbeat Pirate Radio stems (`DRUMS`, `BASS`, `RHODES`, `LEAD`).
-8. **No. 08 — Aether Broadside (`aether-broadside.html`, `aether-broadside.js`, `aether-broadside/`)**
-   - 1889 steampunk cloud-sea airship naval duel aboard *H.M.A.S. Flying Dutchman* across four squadron waves (culminating in *HMS Leviathan*): tack storm winds, balance the 15.5-bar Scotch marine aether-boiler, unleash 6-gun port & starboard broadsides, and toggle live between 3D Gunnery Helm and Isometric X-Ray CAD Damage Control (with `0.5x` tactical time dilation and filtered `6/8` orchestral-clockwork audio) to dispatch repair crews and vent steam.
-9. **No. 09 — Harmonic Lock (`harmonic-lock.html`, `harmonic-lock.js`, `harmonic-lock/`)**
-   - `124 BPM` synesthetic 3D spline rail-shooter (*Rez* × *Star Fox 64*) flying a 3-stage evolving vector craft (*Vector Dart* → *Valkyrie* → *Seraph*) through four morphing architectural & 3D Fourier megastructures (*Phosphor Lattice*, *Fourier Cathedral*, *Subspace Conduit*, *Singularity Core*), featuring an 8-slot quantized musical paint-lock reticle (`4.0x` Full Harmonic Octet), barrel-roll bolt deflection, Overdrive resonance waves, and the 3-phase *SERAPH-IX* boss.
+<p>
+  <a href="https://notebook.google.com/notebook/dab92462-08b1-4a42-aeb9-a021a3f63d20/artifact/c965deb4-e7c5-4c2e-a1a5-43d646e6eb7a">
+    <img src="https://img.shields.io/badge/▶_Watch_Cinematic_How--To_(5:28)-Gemini_Notebook-f4ca78?style=for-the-badge&labelColor=0d1017" alt="Watch Cinematic How-To Video" />
+  </a>
+  <a href="https://bevelez.ai">
+    <img src="https://img.shields.io/badge/✦_Play_Live_3D_Site-bevelez.ai-68f0df?style=for-the-badge&labelColor=0d1017" alt="Play Live on bevelez.ai" />
+  </a>
+  <a href="https://notebook.google.com/notebook/dab92462-08b1-4a42-aeb9-a021a3f63d20">
+    <img src="https://img.shields.io/badge/📘_5--Chapter_3D_Course-Gemini_Notebook-7ab3ff?style=for-the-badge&labelColor=0d1017" alt="Open 5-Chapter Gemini Notebook Course" />
+  </a>
+  <a href="https://bevelez.ai/3d-secret-sauce/">
+    <img src="https://img.shields.io/badge/⚙_16.6ms_Pipeline_Guide-Interactive-6be8b1?style=for-the-badge&labelColor=0d1017" alt="Interactive 16.6ms 3D Pipeline Guide" />
+  </a>
+</p>
 
-## Offline Scripts & Asset Pipelines
+</div>
 
-- **`generate_lyria_track.py`** — CLI script to generate a custom 44.1 kHz stereo MP3 (`assets/lyria-cyberpunk.mp3`) using Google's `lyria-3.5` model via the Gemini Interactions API.
-- **`scripts/build_road_drive.py`, `scripts/build_road_windmill.py` & `scripts/build_road_tunnel.py`** — Offline procedural glTF 2.0 `.glb` builders compiling road segment and landmark geometry (`assets/models/night-drive-city.glb`, `assets/models/night-drive-windmill.glb`, and `assets/models/night-drive-tunnel.glb`) for *Night Drive* Roads 4–6.
-- **`scripts/build_mv_map.py` & `scripts/build_mv_ride.py`** — Offline builders that compile OpenStreetMap geometry and route data into `assets/mountain-view-map.json` and `assets/mountain-view-ride.json` (powering both *Mountain View 3D* and *Pirate Frequency*).
-- **`tools/character-pipeline/`** — Python 3D character pipeline for *DJ Kronos* (background cleanup, 3D mesh generation, texture projection, skeletal rig fitting, and locomotion clip authoring).
+---
 
-## Local Preview
+## 1. Learn the 3D Pipeline (Free Videos, Notebook & Interactive Guide)
+
+> **Prompt tricks expire in weeks — understanding light, PBR materials, UVs, and the 16.6ms GPU frame pipeline lasts forever.**
+
+| Start Learning | Format | What You'll Learn | Open Free |
+| :--- | :--- | :--- | :--- |
+| **Inside the 16.6 Millisecond Frame** | `5:28` Cinematic Video | Visual cinematic tour of how real-time 60 FPS browser 3D comes alive | **[Watch in Gemini Notebook ↗](https://notebook.google.com/notebook/dab92462-08b1-4a42-aeb9-a021a3f63d20/artifact/c965deb4-e7c5-4c2e-a1a5-43d646e6eb7a)** |
+| **How the 16.6ms 3D Pipeline Works** | `1:28` Quick Short | Fast bite-sized intro to the 6 sequential rendering stages | **[Watch Short Video ↗](https://notebook.google.com/notebook/dab92462-08b1-4a42-aeb9-a021a3f63d20/artifact/34729843-9f83-45c6-8201-c3f31169045a)** |
+| **16.6ms Real-Time 3D Pipeline** | `10:10` Full Explainer | Deep dive into multi-bounce GI, PBR roughness, UV bugs, `tanh` physics & 60 FPS GPU budgets | **[Watch Full Explainer ↗](https://notebook.google.com/notebook/dab92462-08b1-4a42-aeb9-a021a3f63d20/artifact/792f93eb-2f77-4e07-a469-8a0d2d98e330)** |
+| **Full 5-Chapter 3D Course + Mind Map** | Interactive Notebook | Ask questions, explore all 5 open-source chapters & interactive Mind Map | **[Open Gemini Notebook ↗](https://notebook.google.com/notebook/dab92462-08b1-4a42-aeb9-a021a3f63d20)** |
+| **Interactive 16.6ms Pipeline Explorer** | Web Guide | Interactive 6-stage frame explorer, 4 real bug receipts & 100-pt graphics audit | **[bevelez.ai/3d-secret-sauce/ ↗](https://bevelez.ai/3d-secret-sauce/)** |
+| **Read All 5 Course Chapters on GitHub** | Open-Source Markdown | Browse the complete 5,400-word curriculum directly in this repository | **[`3d-secret-sauce/curriculum/`](./3d-secret-sauce/curriculum/)** |
+
+---
+
+## 2. Inspect Every Triangle Live — Press `X` Anywhere
+
+Open any world on **[bevelez.ai](https://bevelez.ai)** and press **`X`** on desktop (or tap **`Wire`** on the homepage / the bottom-right **sliders icon → `Wireframe Sweep`** on mobile) to sweep live between lit PBR rendering and pure wireframe geometry:
+
+<a href="https://bevelez.ai/temple-of-time.html">
+  <img src="./assets/readme/wireframe_sweep_demo.jpg" alt="Real-time Lit to Wireframe X-Ray Sweep in Temple of Time and Moonlit Overlook" width="100%" />
+</a>
+
+---
+
+## 3. Inside One 16.6ms Frame & Built 100% With Google
+
+<a href="https://bevelez.ai/3d-secret-sauce/">
+  <img src="./assets/readme/pipeline_16ms_visual.jpg" alt="Inside One 16.6 Millisecond Frame — 6-Stage Real-Time WebGL2 Pipeline and Full Google Stack" width="100%" />
+</a>
+
+---
+
+## 4. Curated Top 12 Interactive 3D Worlds (Click Any Card to Launch Live)
+
+*Every world below runs at 60 FPS with original stereo scores from **Google Flow Music (Lyria 3.5)**, minimalist `Afterlight`-style controls (`H` clean canvas · `X` live wireframe), and zero bundler required. View all 24 worlds (including 12 Archive Experiments & GLSL Shader Labs) inside **[bevelez.ai/vault.html](https://bevelez.ai/vault.html)**.*
+
+<table>
+  <tr>
+    <td width="33.3%" align="center" valign="top">
+      <a href="https://bevelez.ai">
+        <img src="./assets/readme/world_01_overlook.jpg" alt="01 Moonlit Overlook" width="100%" /><br />
+        <strong>01 · Moonlit Overlook</strong>
+      </a><br />
+      <sub>Homepage · DeLorean <code>03 DRIVE</code> Pacejka drift &amp; <code>02 SIDE STREET</code></sub>
+    </td>
+    <td width="33.3%" align="center" valign="top">
+      <a href="https://bevelez.ai/temple-of-time.html">
+        <img src="./assets/readme/world_02_temple.jpg" alt="02 Temple of Time" width="100%" /><br />
+        <strong>02 · Temple of Time</strong>
+      </a><br />
+      <sub>5-bounce C++ Baked GI · stained-glass shafts &amp; temporal HDR</sub>
+    </td>
+    <td width="33.3%" align="center" valign="top">
+      <a href="https://bevelez.ai/komorebi.html">
+        <img src="./assets/readme/world_03_komorebi.jpg" alt="03 Komorebi" width="100%" /><br />
+        <strong>03 · Komorebi</strong>
+      </a><br />
+      <sub>Baked GI Kyoto pavilion · shoji transmittance &amp; stone-lantern bounce</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="33.3%" align="center" valign="top">
+      <a href="https://bevelez.ai/cosmodrome.html">
+        <img src="./assets/readme/world_04_cosmodrome.jpg" alt="04 Cosmodrome Bay 4" width="100%" /><br />
+        <strong>04 · Cosmodrome Bay 4</strong>
+      </a><br />
+      <sub>Baked GI brutalist hangar · cryo-vapor &amp; warm/cyan chiaroscuro</sub>
+    </td>
+    <td width="33.3%" align="center" valign="top">
+      <a href="https://bevelez.ai/redline-underground.html">
+        <img src="./assets/readme/world_05_redline.jpg" alt="05 Redline Underground" width="100%" /><br />
+        <strong>05 · Redline Underground</strong>
+      </a><br />
+      <sub>Wet Tokyo asphalt · twin cyan N2O &amp; ruby brake bounce · <code>tanh</code> drift</sub>
+    </td>
+    <td width="33.3%" align="center" valign="top">
+      <a href="https://bevelez.ai/whitepine.html">
+        <img src="./assets/readme/world_06_whitepine.jpg" alt="06 Whitepine Ridge" width="100%" /><br />
+        <strong>06 · Whitepine Ridge</strong>
+      </a><br />
+      <sub>Groomed corduroy snow micro-normals · moving ski chairlift &amp; mist</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="33.3%" align="center" valign="top">
+      <a href="https://bevelez.ai/caldera-1200.html">
+        <img src="./assets/readme/world_07_caldera.jpg" alt="07 Caldera 1200" width="100%" /><br />
+        <strong>07 · Caldera 1200</strong>
+      </a><br />
+      <sub>1200°C molten lava fissures casting real dynamic basalt underglow</sub>
+    </td>
+    <td width="33.3%" align="center" valign="top">
+      <a href="https://bevelez.ai/beaufort-12.html">
+        <img src="./assets/readme/world_08_beaufort.jpg" alt="08 Beaufort 12" width="100%" /><br />
+        <strong>08 · Beaufort 12</strong>
+      </a><br />
+      <sub>Gerstner storm swells · backlit emerald subsurface scattering</sub>
+    </td>
+    <td width="33.3%" align="center" valign="top">
+      <a href="https://bevelez.ai/hadal.html">
+        <img src="./assets/readme/world_09_hadal.jpg" alt="09 Hadal Trench" width="100%" /><br />
+        <strong>09 · Hadal Trench</strong>
+      </a><br />
+      <sub>Abyssal depth fog · volumetric light shafts &amp; Fresnel jellyfish</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="33.3%" align="center" valign="top">
+      <a href="https://bevelez.ai/flying-dutchman.html">
+        <img src="./assets/readme/world_10_dutchman.jpg" alt="10 The Flying Dutchman" width="100%" /><br />
+        <strong>10 · The Flying Dutchman</strong>
+      </a><br />
+      <sub>1889 steampunk aether-galleon · emerald lantern bounce &amp; 3D CAD anatomy</sub>
+    </td>
+    <td width="33.3%" align="center" valign="top">
+      <a href="https://bevelez.ai/solstice-vault.html">
+        <img src="./assets/readme/world_11_solstice.jpg" alt="11 Solstice Vault" width="100%" /><br />
+        <strong>11 · Solstice Vault</strong>
+      </a><br />
+      <sub>Subterranean stone dome · 4 warm bronze braziers &amp; living ripples</sub>
+    </td>
+    <td width="33.3%" align="center" valign="top">
+      <a href="https://bevelez.ai/clair-de-lune.html">
+        <img src="./assets/readme/world_12_clair.jpg" alt="12 Clair de Lune" width="100%" /><br />
+        <strong>12 · Clair de Lune</strong>
+      </a><br />
+      <sub>Nocturnal grand piano · clearcoat candlelight reflection &amp; playable keys</sub>
+    </td>
+  </tr>
+</table>
+
+---
+
+## 5. Borrow the Core Engine (`engine/afterlight/`)
+
+Every module is plain zero-dependency ES Modules — drop straight into your own Three.js projects:
+
+| Module | Purpose |
+| :--- | :--- |
+| [`engine/afterlight/wireframe-sweep.js`](./engine/afterlight/wireframe-sweep.js) | Zero-mutation diagonal Lit ↔ Wireframe X-Ray sweep (`KeyX`) |
+| [`engine/afterlight/lyria-audio.js`](./engine/afterlight/lyria-audio.js) | Equal-power 3.0s crossfade studio stereo loop player + lazy user-gesture decode |
+| [`engine/afterlight/minimal-hud.js`](./engine/afterlight/minimal-hud.js) | Radical minimalist `Afterlight`-style corner drawer (`Balanced 60 FPS / Ultra`, `Sound`, `Wireframe`, `H`) |
+| [`engine/afterlight/afterlight-post.js`](./engine/afterlight/afterlight-post.js) | Calibrated ACES Filmic + selective bloom pipeline (`2x` Balanced / `4x` Ultra MSAA) |
+
+---
+
+## 6. Run Locally (Zero Build Step)
 
 ```bash
 python3 -m http.server 8765 --bind 127.0.0.1
 ```
 
-Then open **http://127.0.0.1:8765** in your browser.
+Open **http://127.0.0.1:8765** (or **http://127.0.0.1:8765/3d-secret-sauce/** for the interactive 16.6ms pipeline guide).
 
-## Baking a Lyria 3.5 Soundtrack to Disk
+- **Related Drop:** **[Notebook Style Compiler](https://bevelez.ai/gemini-notebook-secret-menu/)** — 39 free visual styles & 1,872 clickable examples for Gemini Notebook.
+- **Asset & Soundtrack Credits:** See **[CREDITS.md](./CREDITS.md)** for full CC-licensed hero model attributions and Google Flow Music (Lyria 3.5) notes.
 
-You can generate and save `assets/lyria-cyberpunk.mp3` either from the **✦ LYRIA 3.5** button in the top bar of Night Drive, or via terminal:
+---
 
-```bash
-GEMINI_API_KEY="your_gemini_api_key" python3 generate_lyria_track.py
-```
+<div align="center">
+  <sub><strong>Project by <a href="https://x.com/bevelez">@bevelez</a> (Brandon Edward Velez)</strong> · Open Source &amp; Free for Everyone · Built 100% with Google</sub>
+</div>

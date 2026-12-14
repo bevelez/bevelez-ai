@@ -4,7 +4,7 @@
 //   - Curated Macro & Establishing Views with automatic Bokeh DoF rack-focus pulls (`post`)
 //   - Silky `Auto tour` cinema camera (smooth eased transitions + living parallax dwell; yields on user drag)
 //   - Live Atmosphere / Time-of-Day presets (syncs post, sky dome, volumetric shafts & custom callbacks)
-//   - Live `Shift+W` / 1-tap mobile `WIRE` diagonal wireframe sweep
+//   - Live `X` / 1-tap mobile `WIRE` diagonal wireframe sweep
 //   - Clean `H` Hide-UI toggle + guaranteed 0px horizontal overflow down to 344px Galaxy Z Fold-8 cover screens!
 
 import * as THREE from 'three';
@@ -330,7 +330,7 @@ function easeInOutCubic(t) {
  *   - Curated Macro/Wide Views with automatic Bokeh DoF focus pulls
  *   - Smooth `Auto tour` director camera that gracefully yields to user drag/keys
  *   - Live Atmosphere / Time-of-Day preset switching
- *   - Live `Shift+W` & 1-tap mobile `WIRE` wireframe sweep
+ *   - Live `X` & 1-tap mobile `WIRE` wireframe sweep
  *   - Quiet glassmorphic bottom pill dock + `H` Hide-UI toggle (0px mobile overflow at 390px & 344px)
  *
  * @param {object} opts
@@ -565,7 +565,7 @@ export function createDirectorRig(opts = {}) {
       wireBtn = document.createElement('button');
       wireBtn.type = 'button';
       wireBtn.className = 'al-dir-btn al-dir-wire';
-      wireBtn.title = 'Live Wireframe Inspect Sweep (Shift+W)';
+      wireBtn.title = 'Live Wireframe Inspect Sweep (X)';
       wireBtn.textContent = 'WIRE';
       wireBtn.addEventListener('click', () => triggerWire());
       utilGroup.appendChild(wireBtn);
@@ -737,7 +737,7 @@ export function createDirectorRig(opts = {}) {
     const tag = (e.target?.tagName || '').toLowerCase();
     if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
 
-    if (e.shiftKey && (e.key === 'W' || e.key === 'w')) {
+    if (!e.ctrlKey && !e.metaKey && !e.altKey && (e.code === 'KeyX' || e.key === 'x' || e.key === 'X')) {
       e.preventDefault();
       triggerWire();
       return;

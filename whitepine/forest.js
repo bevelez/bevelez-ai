@@ -1532,15 +1532,15 @@ export class AlpineForestSystem {
       let lateralOffset;
 
       if (j === 0 && r4 > 0.58 && sliceIdx > 6) {
-        // Tempting Slalom Sentinel Spruce inside outer glade shoulder (never blocks center launch!)
+        // Framing Slalom Sentinel Spruce planted cleanly on the outer snowbank berm (NEVER inside groomed corduroy!)
         side = r2 > 0.5 ? 1 : -1;
-        lateralOffset = side * (8.0 + r3 * Math.max(3.5, hW - 10.6));
+        lateralOffset = side * (hW + 1.4 + r3 * 3.2);
       } else if (j < 4) {
-        // Lush framing alpine treeline hugging both snowbank ridges cleanly outside the riding lane
-        lateralOffset = side * (hW + 2.8 + r2 * 13.5);
+        // Lush framing alpine treeline well clear of the riding lane & 4m bough canopy overhang
+        lateralOffset = side * (hW + 4.4 + r2 * 13.5);
       } else {
         // Deep majestic alpine spruce forest climbing both snowy valley walls
-        lateralOffset = side * (hW + 14.5 + r2 * 38.0);
+        lateralOffset = side * (hW + 16.0 + r2 * 38.0);
       }
 
       let x = cX + lateralOffset;
@@ -1604,7 +1604,7 @@ export class AlpineForestSystem {
       rec.y = y;
       rec.z = z;
       rec.height = height;
-      rec.trunkR = Math.max(0.42, scaleXZ * 0.46);
+      rec.trunkR = Math.max(1.25, scaleXZ * 1.15);
       rec.nearMissed = false;
       rec.sliceKey = sliceIdx;
     }
@@ -1754,8 +1754,8 @@ export class AlpineForestSystem {
     let collision = null;
     const nearMisses = [];
 
-    const sledRad = 0.85;
-    const nearMissDist = 3.8;
+    const sledRad = 0.95;
+    const nearMissDist = 5.2;
 
     for (let i = 0; i < this.maxTrees; i++) {
       const t = this.trees[i];
@@ -1862,11 +1862,11 @@ export class AlpineForestSystem {
       const t = this.trees[i];
       if (!t.active) continue;
       const ahead = sledZ - t.z;
-      if (ahead < 0.5 || ahead > 28.0) continue;
+      if (ahead < -1.0 || ahead > 44.0) continue;
       const dx = sledX - t.x;
-      if (Math.abs(dx) > 5.5) continue;
-      const weight = (1.0 - ahead / 28.0) * (1.0 - Math.abs(dx) / 5.5);
-      steerPush += (dx >= 0 ? 1 : -1) * weight * 2.2;
+      if (Math.abs(dx) > 7.8) continue;
+      const weight = (1.0 - Math.max(0, ahead) / 44.0) * (1.0 - Math.abs(dx) / 7.8);
+      steerPush += (dx >= 0 ? 1 : -1) * weight * 3.8;
     }
     return steerPush;
   }

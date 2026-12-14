@@ -448,7 +448,7 @@ async function init() {
     }
   }
 
-  // 2b. Zero-Mutation Aerospace Amber-Orange / Telemetry-Cyan CAD Wireframe Sweep (Shift+W + WIRE!)
+  // 2b. Zero-Mutation Aerospace Amber-Orange / Telemetry-Cyan CAD Wireframe Sweep (X + WIRE!)
   const wireSweep = createWireframeSweep(renderer, scene, camera, {
     accentHex: 0xf08a38,    // Buran-Energia safety-orange aerospace CAD highlight
     secondaryHex: 0x78c8ff, // Cryo telemetry cyan architectural grid rim
@@ -703,7 +703,7 @@ async function init() {
   });
   window.addEventListener('keydown', (e) => {
     if (e.target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) return;
-    if (e.shiftKey && (e.key === 'W' || e.key === 'w')) {
+    if (!e.ctrlKey && !e.metaKey && !e.altKey && (e.code === 'KeyX' || e.key === 'x' || e.key === 'X')) {
       e.preventDefault();
       triggerWireInspect();
       return;

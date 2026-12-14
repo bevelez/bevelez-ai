@@ -983,7 +983,7 @@ class ThermosphereGame {
     this.craft = new SupersonicCraft(this.scene, this.sunDir);
     this.audio = new ThermosphereAudio();
 
-    // Real-time Lit <-> Wireframe Inspect Sweep (`Shift+W` / `WIRE` button)
+    // Real-time Lit <-> Wireframe Inspect Sweep (`X` / `WIRE` button)
     this.wireSweep = createWireframeSweep(this.renderer, this.scene, this.camera, {
       accentHex: this.currentPreset.wireAccent,
       secondaryHex: this.currentPreset.wireSecondary,
@@ -1203,8 +1203,8 @@ class ThermosphereGame {
     window.addEventListener('keydown', (e) => {
       const code = e.code;
 
-      // Live Wireframe Inspect Sweep (`Shift+W`) MUST trigger BEFORE flight keys!
-      if (code === 'KeyW' && e.shiftKey) {
+      // Live Wireframe Inspect Sweep (`X`) MUST trigger BEFORE flight keys!
+      if (!e.ctrlKey && !e.metaKey && !e.altKey && code === 'KeyX') {
         e.preventDefault();
         this.triggerWireframeSweep();
         return;

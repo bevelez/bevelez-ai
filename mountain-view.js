@@ -2739,7 +2739,7 @@ if (elRestoreUi) elRestoreUi.addEventListener('click', () => setHudHidden(false)
 
 addEventListener('keydown', (e) => {
   if (e.repeat) return;
-  if (e.shiftKey && (e.key === 'W' || e.key === 'w')) {
+  if (!e.ctrlKey && !e.metaKey && !e.altKey && (e.code === 'KeyX' || e.key === 'x' || e.key === 'X')) {
     e.preventDefault();
     wireSweep.triggerSweep();
   } else if (!e.metaKey && !e.ctrlKey && !e.altKey && (e.key === 'h' || e.key === 'H')) {

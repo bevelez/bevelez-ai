@@ -287,7 +287,7 @@ const touchInput = { left: false, right: false, throttle: false, brake: false, d
 
 const DRIVE_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);
 window.addEventListener('keydown', (e) => {
-  if (e.shiftKey && e.code === 'KeyW') {
+  if (!e.ctrlKey && !e.metaKey && !e.altKey && e.code === 'KeyX') {
     e.preventDefault();
     if (!e.repeat) wireSweep.triggerSweep();
     return;

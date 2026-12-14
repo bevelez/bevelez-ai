@@ -8,6 +8,7 @@ import {
   WEATHER_PRESETS,
   getTerrainInfo,
   getTrailCenterX,
+  getTrailHalfWidth,
   getTrailSlopeX,
 } from './terrain.js';
 import { AlpineForestSystem } from './forest.js';
@@ -835,7 +836,7 @@ class WhitepinePowderRun {
     this.sharpenPass.uniforms.uSharpness.value = 0.76;
     this.composer.addPass(this.sharpenPass);
 
-    // Live Diagonal Wireframe Sweep (`Shift+W` / mobile `WIRE`) — glacial cyan + alpenglow amber laser line!
+    // Live Diagonal Wireframe Sweep (`X` / mobile `WIRE`) — glacial cyan + alpenglow amber laser line!
     this.wireframeSweep = createWireframeSweep(this.renderer, this.scene, this.camera, {
       color: 0x7ad4ff,
       lineColor: 0xff9a52,
@@ -1147,7 +1148,7 @@ class WhitepinePowderRun {
 
       this.audio.unlock();
 
-      if (e.shiftKey && e.code === 'KeyW') {
+      if (!e.ctrlKey && !e.metaKey && !e.altKey && e.code === 'KeyX') {
         e.preventDefault();
         this.toggleWireframeSweep();
         return;
@@ -1576,13 +1577,15 @@ class WhitepinePowderRun {
       driftInput = this.keys.drift || this.touch.drift;
       turboInput = (this.keys.turbo || this.touch.turbo) && s.boost > 0.04;
     } else {
-      // Frame-0 Attract Mode & Post-Finish Scenic Glide: buttery autonomous powder carving!
+      // Frame-0 Attract Mode & Post-Finish Scenic Glide: buttery autonomous powder carving cleanly inside groomed corduroy!
       const lookZ = s.z - 22.0;
       const nextGate = this.snowFX.flareGates.getNextGateAhead(s.z);
-      const carveSway = Math.sin(elapsed * 0.78) * 5.8;
+      const safeHalf = Math.max(3.2, getTrailHalfWidth(lookZ) - 5.2);
+      const carveSway = THREE.MathUtils.clamp(Math.sin(elapsed * 0.68) * 3.6, -safeHalf, safeHalf);
       let targetX = getTrailCenterX(lookZ) + carveSway;
       if (nextGate && s.z - nextGate.z < 52.0) {
-        targetX = THREE.MathUtils.lerp(targetX, nextGate.x, 0.72);
+        const clampedGateX = getTrailCenterX(nextGate.z) + THREE.MathUtils.clamp(nextGate.x - getTrailCenterX(nextGate.z), -safeHalf, safeHalf);
+        targetX = THREE.MathUtils.lerp(targetX, clampedGateX, 0.72);
       }
 
       const desiredHeading = Math.atan2(-(targetX - s.x), 22.0);
@@ -1591,7 +1594,7 @@ class WhitepinePowderRun {
       while (headingDiff < -Math.PI) headingDiff += Math.PI * 2;
 
       const treeAvoid = this.forestSystem.getAutopilotAvoidance(s.x, s.z);
-      steerInput = THREE.MathUtils.clamp(headingDiff * 2.2 - treeAvoid * 0.45, -1, 1);
+      steerInput = THREE.MathUtils.clamp(headingDiff * 2.2 - treeAvoid * 1.15, -1, 1);
       throttleInput = this.mode === 'finished' ? 0.25 : 0.76;
       driftInput = Math.abs(steerInput) > 0.42;
       turboInput = false;
@@ -2363,7 +2366,7 @@ class WhitepinePowderRun {
 
     this.composer.render();
 
-    // 7d) Live Diagonal Wireframe Sweep Overlay (if active via Shift+W or mobile WIRE pill!)
+    // 7d) Live Diagonal Wireframe Sweep Overlay (if active via X or mobile WIRE pill!)
     if (this.wireframeSweep) {
       this.wireframeSweep.update(dt, this._elapsed);
       if (this.wireframeSweep.active) {

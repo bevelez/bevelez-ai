@@ -416,7 +416,7 @@ try {
     }
     composer.addPass(stormOpticsPass);
 
-    // Real-time Lit <-> Wireframe Inspect Sweep (Shift+W / WIRE button, zero GPU cost when idle!)
+    // Real-time Lit <-> Wireframe Inspect Sweep (X / WIRE button, zero GPU cost when idle!)
     wireframeSweep = createWireframeSweep(renderer, scene, camera, {
       accentHex: 0x7ec8ff,
       secondaryHex: 0xf4c867,
@@ -2311,7 +2311,7 @@ function bindUiControls() {
     const code = ev.code || '';
     keysHeld.add(code);
 
-    if (code === 'KeyW' && ev.shiftKey) {
+    if (!ev.ctrlKey && !ev.metaKey && !ev.altKey && code === 'KeyX') {
       ev.preventDefault?.();
       triggerWireSweep();
       return;

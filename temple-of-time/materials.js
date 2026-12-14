@@ -900,7 +900,7 @@ if (uWetCount > 0) {`;
   //     - Honed ancient marble bevels (roughness ~0.34-0.50) vs rough chiseled cavities (~0.88-0.94)
   //     - Deep architectural crevice AO, overhanging cornice undercut & base grounded contact shadow
   //     - Cool sapphire-violet cathedral shadow trough vs blazing warm golden sunbeam highlights
-  //     - Preserves uGiIntensity, uSplitX, and Shift+W wireframe sweep 100% intact!
+  //     - Preserves uGiIntensity, uSplitX, and X wireframe sweep 100% intact!
   // =========================================================================
   {
     const basePedCompile = glb.pedestal_stone.onBeforeCompile;

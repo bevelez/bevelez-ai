@@ -602,7 +602,7 @@ if (btnWire) {
 function handleKey(e, down) {
   const k = e.key.toLowerCase();
   // Wireframe sweep shortcut works cleanly without exiting attract mode!
-  if (down && e.shiftKey && k === 'w') {
+  if (down && !e.ctrlKey && !e.metaKey && !e.altKey && k === 'x') {
     wireSweep.triggerSweep();
     if (btnWire) btnWire.classList.toggle('active', wireSweep.active);
     return;

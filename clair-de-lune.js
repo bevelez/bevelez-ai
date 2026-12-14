@@ -400,7 +400,7 @@ const afterlightPost = createAfterlightPost(renderer, scene, camera, {
   msaaSamples: qualityTier === 'ultra' ? (isCoarsePointer ? 2 : 4) : 2
 });
 
-// Real-time architectural wireframe inspect sweep (Shift+W or WIRE button)
+// Real-time architectural wireframe inspect sweep (X or WIRE button)
 const wireSweep = createWireframeSweep(renderer, scene, camera, {
   accentHex: 0x8ec8ff,
   secondaryHex: 0xe6c37a,
@@ -3433,7 +3433,7 @@ const KEYBOARD_TO_MIDI = {
 window.addEventListener('keydown', (e) => {
   if (e.repeat) return;
 
-  if (e.shiftKey && (e.key === 'W' || e.key === 'w')) {
+  if (!e.ctrlKey && !e.metaKey && !e.altKey && (e.code === 'KeyX' || e.key === 'x' || e.key === 'X')) {
     e.preventDefault();
     wireSweep.triggerSweep();
     return;

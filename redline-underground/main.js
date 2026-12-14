@@ -684,7 +684,7 @@ function renderPlanarReflection(planeY) {
   if (city.rainMesh) city.rainMesh.visible = prevRainVis;
 }
 
-// --- Live Real-Time Lit <-> Wireframe Inspect Sweep (`Shift+W` / mobile `WIRE`) ---
+// --- Live Real-Time Lit <-> Wireframe Inspect Sweep (`X` / mobile `WIRE`) ---
 const wireframeSweep = createWireframeSweep(renderer, scene, camera, {
   accentHex: 0x38e4ff,
   secondaryHex: 0xff3b7a,
@@ -882,7 +882,7 @@ window.addEventListener('keydown', (e) => {
   }
   audio.unlock();
 
-  if (!e.repeat && e.shiftKey && e.code === 'KeyW') {
+  if (!e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && e.code === 'KeyX') {
     e.preventDefault();
     triggerWireSweep();
     return;
@@ -1162,11 +1162,11 @@ function updateCamera(dt, time, state) {
     snapCamera = true;
   }
 
-  // Subtle high-speed tarmac micro-vibration strictly during live player racing (ZERO jitter in attract mode!)
-  const shakeAmt = state.mode === 'racing' ? (spdRatio * 0.011 + p.nitroActive * 0.022) : 0.0;
-  if (shakeAmt > 0.001) {
-    camTargetPos.x += Math.sin(time * 57.3) * shakeAmt;
-    camTargetPos.y += Math.cos(time * 73.1) * shakeAmt;
+  // Glass-smooth chase camera with ultra-subtle N2O micro-rumble only at peak boost (ZERO bounce/jitter!)
+  const shakeAmt = state.mode === 'racing' ? (p.nitroActive * 0.0025) : 0.0;
+  if (shakeAmt > 0.0005) {
+    camTargetPos.x += Math.sin(time * 43.0) * shakeAmt;
+    camTargetPos.y += Math.cos(time * 51.0) * shakeAmt;
   }
 
   if (!camInit || snapCamera) {
@@ -1176,9 +1176,9 @@ function updateCamera(dt, time, state) {
     camRollCur = targetCamRoll;
     camInit = true;
   } else {
-    // 2nd-order critically damped chase spring (carries genuine drift inertia without rubber-band bounce!)
-    const stiffness = state.mode === 'attract' ? 38.0 : 62.0;
-    const damping = 2.0 * Math.sqrt(stiffness) * 0.98;
+    // Over-damped cinema chase spring (silky drift tracking with ZERO rubber-band bounce!)
+    const stiffness = state.mode === 'attract' ? 42.0 : 68.0;
+    const damping = 2.0 * Math.sqrt(stiffness) * 1.15;
     const subDt = Math.min(dt, 0.033);
     _camDelta.subVectors(camTargetPos, camPosCur);
     camVel.x += (_camDelta.x * stiffness - camVel.x * damping) * subDt;
@@ -1186,9 +1186,9 @@ function updateCamera(dt, time, state) {
     camVel.z += (_camDelta.z * stiffness - camVel.z * damping) * subDt;
     camPosCur.addScaledVector(camVel, subDt);
 
-    // Clamp max spring lag distance so 190 MPH N2O never falls behind the car
+    // Clamp max spring lag distance so 190 MPH N2O stays locked cleanly behind the car
     _camDelta.subVectors(camPosCur, camTargetPos);
-    const maxLag = state.mode === 'attract' ? 1.85 : 1.25;
+    const maxLag = state.mode === 'attract' ? 1.25 : 0.90;
     if (_camDelta.lengthSq() > maxLag * maxLag) {
       _camDelta.setLength(maxLag);
       camPosCur.copy(camTargetPos).add(_camDelta);
@@ -1583,6 +1583,9 @@ window.__redlineDebug = {
     planarEveryNFrames: qualityTier === 'ultra' ? 1 : 2,
   }),
   startRace: () => launchNewRace(),
+  setAttractNitro: (on) => {
+    race.player._forceAttractNitro = on === null ? null : Boolean(on);
+  },
   setQuality: (tier) => applyQualityTier(tier),
   setView: (idx = 0) => setDirectorView(idx),
   toggleAutoTour: () => toggleAutoTour(),

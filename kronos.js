@@ -3068,7 +3068,7 @@ const kronosRainData = (() => {
   return { pts, pos, vel, attr, mat, count };
 })();
 
-// 6. Live Architectural Wireframe Sweep (`Shift+W` / mobile `WIRE` button)
+// 6. Live Architectural Wireframe Sweep (`X` / mobile `WIRE` button)
 const kronosWireSweep = createWireframeSweep(renderer, scene, camera, {
   accentHex: 0x24e5ff,
   secondaryHex: 0xffe042,

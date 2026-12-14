@@ -270,7 +270,7 @@ try {
   afterlightPost = null;
 }
 
-// Zero-Mutation Real-Time Lit <-> Wireframe Inspect Sweep (`Shift+W` or `WIRE` button)
+// Zero-Mutation Real-Time Lit <-> Wireframe Inspect Sweep (`X` or `WIRE` button)
 let wireframeSweep = null;
 try {
   wireframeSweep = createWireframeSweep(renderer, scene, camera, {
@@ -1332,7 +1332,7 @@ win.addEventListener?.('keydown', (e) => {
   const key = e.key || '';
 
   // Global shortcuts (work cleanly in BOTH Showcase & Gameplay!)
-  if (e.shiftKey && code === 'KeyW') {
+  if (!e.ctrlKey && !e.metaKey && !e.altKey && code === 'KeyX') {
     e.preventDefault?.();
     triggerWireframeSweep();
     return;

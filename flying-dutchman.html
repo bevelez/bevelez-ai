@@ -5623,7 +5623,7 @@ if (dockWireBtn) {
 }
 window.addEventListener("keydown", (event) => {
   const k = event.key.toLowerCase();
-  if (event.shiftKey && k === "w") {
+  if (!event.ctrlKey && !event.metaKey && !event.altKey && k === "x") {
     event.preventDefault();
     if (renderer3d && renderer3d.wireSweep) {
       renderer3d.wireSweep.triggerSweep();

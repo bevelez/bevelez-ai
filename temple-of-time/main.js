@@ -702,7 +702,7 @@ async function init() {
     },
   });
 
-  // Interactive [E] Song of Time, [T] Macro Bokeh Auto Tour & [Shift+W] Live Hyrule-Gold Wireframe Sweep!
+  // Interactive [E] Song of Time, [T] Macro Bokeh Auto Tour & [X] Live Hyrule-Gold Wireframe Sweep!
   let autoTourTime = 0;
   let autoTourManualStop = -1;
   let autoTourWireTriggered = false;
@@ -806,7 +806,7 @@ async function init() {
 
   window.addEventListener('keydown', (e) => {
     if (e.target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) return;
-    if (e.shiftKey && e.code === 'KeyW') {
+    if (!e.ctrlKey && !e.metaKey && !e.altKey && e.code === 'KeyX') {
       e.preventDefault();
       wireframeSweep?.triggerSweep();
       return;
@@ -857,7 +857,7 @@ async function init() {
   scene.add(props.group);
   materials.bindGIBake(giBake);
 
-  // Zero-mutation real-time Lit <-> Glowing Hyrule Gold/Cyan Architectural Wireframe Sweep (Shift+W or setWireframeSweep)
+  // Zero-mutation real-time Lit <-> Glowing Hyrule Gold/Cyan Architectural Wireframe Sweep (X or setWireframeSweep)
   skyBundle.skyDome.userData.skipWireframe = true;
   volumetrics.group.userData.skipWireframe = true;
   wireframeSweep = createWireframeSweep(renderer, scene, camera, {

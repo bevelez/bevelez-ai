@@ -169,7 +169,7 @@ function applyQualityTier(nextTier, nextDpr) {
   }
 }
 
-// 2b. Zero-Mutation Real-Time Architectural Wireframe Sweep (Shift+W + 1-tap WIRE button!)
+// 2b. Zero-Mutation Real-Time Architectural Wireframe Sweep (X + 1-tap WIRE button!)
 const wireSweep = createWireframeSweep(renderer, scene, camera, {
   accentHex: 0xf28852,    // Vermilion-gold Kyoto Torii wireframe accent
   secondaryHex: 0xffe098, // Warm backlit washi gold highlight
@@ -513,7 +513,7 @@ renderer.domElement.addEventListener('pointerdown', () => {
 
 window.addEventListener('keydown', (e) => {
   if (e.target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) return;
-  if (e.shiftKey && (e.key === 'W' || e.key === 'w')) {
+  if (!e.ctrlKey && !e.metaKey && !e.altKey && (e.code === 'KeyX' || e.key === 'x' || e.key === 'X')) {
     e.preventDefault();
     triggerWireInspect();
     return;

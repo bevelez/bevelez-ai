@@ -2335,7 +2335,7 @@ function bindControls() {
       return;
     }
 
-    if (code === 'KeyW' && ev.shiftKey && !ev.repeat) {
+    if (!ev.repeat && !ev.ctrlKey && !ev.metaKey && !ev.altKey && code === 'KeyX') {
       ev.preventDefault?.();
       triggerWireSweep();
       return;

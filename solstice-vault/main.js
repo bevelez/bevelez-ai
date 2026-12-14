@@ -126,7 +126,7 @@ const post = createSanctumComposer(renderer, scene, camera, {
   vignette: 0.26
 });
 
-// Live Architectural Wireframe Sweep (Solstice Gold #f6c978 / Celestial Cyan #72f0e4 — Shift+W or WIRE button!)
+// Live Architectural Wireframe Sweep (Solstice Gold #f6c978 / Celestial Cyan #72f0e4 — X or WIRE button!)
 const wireSweep = createWireframeSweep(renderer, scene, camera, {
   accentHex: 0xf6c978,
   secondaryHex: 0x72f0e4,
@@ -562,8 +562,8 @@ window.addEventListener('keydown', (e) => {
   const code = e.code;
   const key = e.key.toLowerCase();
 
-  // Shift+W -> Live Architectural Wireframe Sweep (checked FIRST so it never launches flight!)
-  if (e.shiftKey && code === 'KeyW') {
+  // X -> Live Architectural Wireframe Sweep (checked FIRST so it never launches flight!)
+  if (!e.ctrlKey && !e.metaKey && !e.altKey && code === 'KeyX') {
     if (e.repeat) return;
     e.preventDefault();
     triggerWireframeInspect();
@@ -971,7 +971,7 @@ const minimalHud = mountMinimalHUD({
   renderTitle: true,
   ctaLabel: 'Launch Flight',
   onCta: () => startRun(false),
-  hints: 'W Launch · 1–3 Light · G GI · ⇧W Wire · M Sound · H Hide',
+  hints: 'W Launch · 1–3 Light · G GI · X Wire · M Sound · H Hide',
   viewpoints: [
     { label: 'Nave', onSelect: () => { tourAutoPlay = false; setTourStop(0, false); } },
     { label: 'Armillary', onSelect: () => { tourAutoPlay = false; setTourStop(1, false); } },

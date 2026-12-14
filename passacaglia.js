@@ -3589,7 +3589,7 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'Space') {
     e.preventDefault();
     togglePlayback();
-  } else if (e.code === 'KeyW' && e.shiftKey) {
+  } else if (!e.ctrlKey && !e.metaKey && !e.altKey && e.code === 'KeyX') {
     e.preventDefault();
     triggerWireframe();
   } else if (e.code === 'KeyH') {

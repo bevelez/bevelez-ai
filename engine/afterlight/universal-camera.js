@@ -1491,7 +1491,7 @@ export function createUniversalCameraUI(opts = {}) {
     <div class="al-drawer-quick-col">
       <button type="button" class="al-drawer-row-btn" data-action="open-camera"><span>35mm Camera</span><span>P</span></button>
       ${typeof opts.onAutoTourToggle === 'function' ? `<button type="button" class="al-drawer-row-btn" data-action="toggle-tour"><span>Auto Tour</span><span data-tour-state>Off · T</span></button>` : ''}
-      ${typeof opts.onWireframeToggle === 'function' ? `<button type="button" class="al-drawer-row-btn" data-action="toggle-wire"><span>Wireframe Sweep</span><span>Shift+W</span></button>` : ''}
+      ${typeof opts.onWireframeToggle === 'function' ? `<button type="button" class="al-drawer-row-btn" data-action="toggle-wire"><span>Wireframe Sweep</span><span>X</span></button>` : ''}
       <button type="button" class="al-drawer-row-btn" data-action="toggle-sound"><span>Soundtrack &amp; Foley</span><span data-s-state>Off · M</span></button>
     </div>
 
