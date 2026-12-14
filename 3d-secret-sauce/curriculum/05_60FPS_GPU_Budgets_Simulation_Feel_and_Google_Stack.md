@@ -78,4 +78,4 @@ Everything in this course and on [bevelez.ai](https://bevelez.ai) was built end-
 - **Interactive 16.6ms Pipeline Explorer & 100-Point Graphics Audit:** https://bevelez.ai/3d-secret-sauce/
 - **Read Every Line of Source Code on GitHub:** https://github.com/bevelez/bevelez-ai
 
-*Project by Brandon Edward Velez (`@bevelez`). Zero gatekeeping. Learn deeply, inspect every triangle, and build worlds that inspire people.*
+*Project by Brandon Edward Velez (`@bevelez`). Open source and free for everyone — explore, inspect every triangle, and have fun building worlds that inspire people.*

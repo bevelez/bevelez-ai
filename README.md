@@ -6,8 +6,8 @@
 
 <br />
 
-### **Flashy demos are the hook — learning how real-time 3D actually works is the goal.**
-*Zero gatekeeping. Pure zero-bundler WebGL2 / Three.js running live at 60 FPS in your browser — built 100% with Google.*
+### **Curious how all these 3D browser worlds actually work under the hood? Come explore it live.**
+*Open-source, beginner-friendly 3D pipeline guide + 12 playable WebGL2 worlds running at 60 FPS in your browser — built 100% with Google.*
 
 <p>
   <a href="https://notebook.google.com/notebook/dab92462-08b1-4a42-aeb9-a021a3f63d20/artifact/c965deb4-e7c5-4c2e-a1a5-43d646e6eb7a">
@@ -30,7 +30,7 @@
 
 ## 1. Learn the 3D Pipeline (Free Videos, Notebook & Interactive Guide)
 
-> **Prompt tricks expire in weeks — understanding light, PBR materials, UVs, and the 16.6ms GPU frame pipeline lasts forever.**
+> **Whether you're brand new to 3D or already building scenes of your own, understanding light, PBR materials, UVs, and the 16.6ms GPU pipeline makes everything click — across every tool and model.**
 
 | Start Learning | Format | What You'll Learn | Open Free |
 | :--- | :--- | :--- | :--- |

@@ -1,6 +1,6 @@
 # Chapter 1: Inside the 16.6 Millisecond Frame — How Real-Time Browser 3D Actually Works
 
-> **Why this curriculum exists:** AI models evolve every few weeks. Clever prompt tricks and hacky skills expire almost as fast as they go viral. What **never** expires is understanding how the real-time 3D rendering pipeline works. Once you understand geometry, light physics, PBR materials, GPU budgets, and visual debugging, you can direct *any* AI model or engine like a Graphics Director for the rest of your career.
+> **Why this curriculum exists:** Watching everyone build creative 3D worlds in the browser right now is awesome — and if you've ever felt curious or unsure about what's actually going on behind the screen, you're in the right place. Models and tools keep getting better every few weeks, and learning the foundational 3D rendering pipeline (geometry, light physics, PBR materials, GPU frame budgets, and visual debugging) lets you understand how it all fits together and create even cooler worlds with any tool you love.
 
 ---
 

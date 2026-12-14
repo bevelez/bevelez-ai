@@ -7,7 +7,7 @@ license: MIT
 
 # The 3D Secret Sauce — Real-Time 60 FPS Browser 3D Craft Skill
 
-> **Zero gatekeeping. Show the receipts.** Drop this file into Antigravity, Gemini, or any AI coding assistant whenever you build Three.js, WebGL2, or WebGPU scenes so the model stops producing flat, untextured, 12 FPS prototypes and starts shipping museum-grade 60 FPS worlds.
+> **Open source & free for everyone.** Share this reference with Antigravity, Gemini, or any AI coding assistant whenever you're building Three.js, WebGL2, or WebGPU scenes to help dial in lighting, materials, physics, and smooth 60 FPS performance.
 
 ---
 
