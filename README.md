@@ -20,7 +20,7 @@
     <img src="https://img.shields.io/badge/📘_5--Chapter_3D_Course-Gemini_Notebook-7ab3ff?style=for-the-badge&labelColor=0d1017" alt="Open 5-Chapter Gemini Notebook Course" />
   </a>
   <a href="https://bevelez.ai/3d-secret-sauce/">
-    <img src="https://img.shields.io/badge/⚙_16.6ms_Pipeline_Guide-Interactive-6be8b1?style=for-the-badge&labelColor=0d1017" alt="Interactive 16.6ms 3D Pipeline Guide" />
+    <img src="https://img.shields.io/badge/⚙_Interactive_3D_Guide-Learn_How_It_Works-6be8b1?style=for-the-badge&labelColor=0d1017" alt="Interactive 3D Guide" />
   </a>
 </p>
 
@@ -38,7 +38,7 @@
 | **How the 16.6ms 3D Pipeline Works** | `1:28` Quick Short | Fast bite-sized intro to the 6 sequential rendering stages | **[Watch Short Video ↗](https://notebook.google.com/notebook/dab92462-08b1-4a42-aeb9-a021a3f63d20/artifact/34729843-9f83-45c6-8201-c3f31169045a)** |
 | **16.6ms Real-Time 3D Pipeline** | `10:10` Full Explainer | Deep dive into multi-bounce GI, PBR roughness, UV bugs, `tanh` physics & 60 FPS GPU budgets | **[Watch Full Explainer ↗](https://notebook.google.com/notebook/dab92462-08b1-4a42-aeb9-a021a3f63d20/artifact/792f93eb-2f77-4e07-a469-8a0d2d98e330)** |
 | **Full 5-Chapter 3D Course + Mind Map** | Interactive Notebook | Ask questions, explore all 5 open-source chapters & interactive Mind Map | **[Open Gemini Notebook ↗](https://notebook.google.com/notebook/dab92462-08b1-4a42-aeb9-a021a3f63d20)** |
-| **Interactive 16.6ms Pipeline Explorer** | Web Guide | Interactive 6-stage frame explorer, 4 real bug receipts & 100-pt graphics audit | **[bevelez.ai/3d-secret-sauce/ ↗](https://bevelez.ai/3d-secret-sauce/)** |
+| **Interactive 3D Guide** | Web Guide | Visual 6-stage pipeline explorer, 4 real bug fixes & interactive 100-pt audit | **[bevelez.ai/3d-secret-sauce/ ↗](https://bevelez.ai/3d-secret-sauce/)** |
 | **Read All 5 Course Chapters on GitHub** | Open-Source Markdown | Browse the complete 5,400-word curriculum directly in this repository | **[`3d-secret-sauce/curriculum/`](./3d-secret-sauce/curriculum/)** |
 
 ---
