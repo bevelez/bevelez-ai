@@ -981,10 +981,25 @@ export function createHydrofoil() {
     glbExterior.add(tLens);
   }
 
-  // Subtle warm 2700K practical cockpit point light spill (Storm Passage craft — NO solid glowing butter block!)
-  const trimCabinLight = new THREE.PointLight(0xff9c3c, 1.35, 9.5, 1.8);
-  trimCabinLight.position.set(0, 1.08, 0.18);
-  glbExterior.add(trimCabinLight);
+  // Dynamic Warm 2700K Cabin Lantern + Upper Sail Wash + Red Distress-Flare Bounce PointLights (@BeyondTheBoxCN)
+  const trimCabinLight = new THREE.PointLight(0xffa442, 4.2, 16.0, 1.5);
+  trimCabinLight.position.set(0, 1.45, 0.25);
+  root.add(trimCabinLight);
+
+  // Secondary warm amber mast/sail spill illuminating the lower wet carbon crossbeam & wing-sail curve
+  const trimSailGlowLight = new THREE.PointLight(0xff8e36, 3.4, 15.0, 1.6);
+  trimSailGlowLight.position.set(0.35, 3.65, -0.35);
+  root.add(trimSailGlowLight);
+
+  // Dynamic red distress-flare bounce light illuminating wet carbon hull, wing-sail & bow crests!
+  const flareBounceLight = new THREE.PointLight(0xff3824, 5.2, 26.0, 1.45);
+  flareBounceLight.position.set(2.4, 3.2, -3.6);
+  root.add(flareBounceLight);
+
+  // Practical masthead strobe bounce casting sharp periodic crimson/amber pulse across the upper wing-sail
+  const mastBounceLight = new THREE.PointLight(0xff4a2a, 2.2, 16.0, 1.6);
+  mastBounceLight.position.set(0.15, 9.6, -0.45);
+  root.add(mastBounceLight);
 
   let glbLoaded = false;
   let isCockpitMode = false;
@@ -1277,10 +1292,16 @@ export function createHydrofoil() {
     // Spin open-array marine radar scanner
     radarGroup.rotation.y += dt * 3.8;
 
-    // Coast-Guard double-flash rescue mast strobe
+    // Coast-Guard double-flash rescue mast strobe + real upper-sail bounce light
     const strobeCycle = time % 1.4;
     const pulse = (strobeCycle < 0.09 || (strobeCycle > 0.22 && strobeCycle < 0.31)) ? 1.0 : 0.14;
     mastStrobeMat.color.setRGB(2.0 * pulse, 1.55 * pulse, 0.72 * pulse);
+    mastBounceLight.intensity = 0.65 + pulse * 5.8;
+
+    // Warm 2700K cabin lantern subtle shipboard electrical warmth flicker
+    const cabinFlicker = 0.92 + 0.08 * Math.sin(time * 7.3) * Math.cos(time * 3.9);
+    trimCabinLight.intensity = (3.8 + stormIntensity * 1.8) * cabinFlicker;
+    trimSailGlowLight.intensity = (2.8 + stormIntensity * 1.4) * cabinFlicker;
 
     // Waterjet turbine glow intensifies crisply during Surge Boost without over-blooming
     const glow = 0.65 + boostFactor * 1.55;
@@ -1295,10 +1316,32 @@ export function createHydrofoil() {
     searchlightMat.uniforms.uIntensity.value = baseBeam * (0.65 + stormIntensity * 0.65);
   }
 
+  const _localFlareDir = new THREE.Vector3();
+  const _invBoatQuat = new THREE.Quaternion();
+  function updateFlareBounce(worldFlarePos, distToFlare, time, stormIntensity = 0.8) {
+    if (!worldFlarePos) return;
+    _localFlareDir.subVectors(worldFlarePos, root.position);
+    _invBoatQuat.copy(root.quaternion).invert();
+    _localFlareDir.applyQuaternion(_invBoatQuat);
+    const len = Math.max(0.01, _localFlareDir.length());
+    _localFlareDir.divideScalar(len);
+    // Position the dynamic red distress-flare bounce light on the flare-facing side of the trimaran
+    flareBounceLight.position.set(
+      THREE.MathUtils.clamp(_localFlareDir.x * 5.2, -5.0, 5.0),
+      2.6 + THREE.MathUtils.clamp(_localFlareDir.y * 3.8, -0.5, 4.5),
+      THREE.MathUtils.clamp(_localFlareDir.z * 5.6, -5.8, 3.8)
+    );
+    const flicker = 0.78 + 0.22 * Math.sin(time * 21.0) * Math.cos(time * 11.3);
+    // Strong proximity surge when closing in on the flare + ambient red storm-flare sky-bounce on wet carbon
+    const prox = Math.max(0.28, 1.0 - THREE.MathUtils.smoothstep(distToFlare, 18, 290));
+    flareBounceLight.intensity = (4.2 + prox * 14.5) * (0.75 + stormIntensity * 0.35) * flicker;
+  }
+
   return {
     root,
     setCockpitMode,
     updateVisuals,
+    updateFlareBounce,
     swapHeroGLB: (url) => mountHeroGLB(url, true)
   };
 }
@@ -1568,42 +1611,298 @@ export function createSpraySystem(maxParticles = 680) {
 }
 
 /**
- * Procedural SOS Distress Rescue Flare Buoy + Rising Ember Smoke + Winch-Lock Ring.
+ * Sculpted Maritime Lattice Spar Beacon (Weathered Steel Float Drum + Striped Spar Mast +
+ * 4-Legged Open Steel Lattice Tower + Octahedral Radar Reflector Crown + Pulsing Nautical Strobe).
+ */
+let _sharedBeaconMats = null;
+function getBeaconMaterials() {
+  if (_sharedBeaconMats) return _sharedBeaconMats;
+  const steelDark = new THREE.MeshPhysicalMaterial({
+    color: 0x1a222b,
+    metalness: 0.74,
+    roughness: 0.42,
+    clearcoat: 0.65,
+    clearcoatRoughness: 0.16,
+    envMapIntensity: 1.45
+  });
+  const hullRed = new THREE.MeshPhysicalMaterial({
+    color: 0xb62a1c,
+    metalness: 0.36,
+    roughness: 0.36,
+    clearcoat: 0.85,
+    clearcoatRoughness: 0.12,
+    envMapIntensity: 1.55
+  });
+  const stripeWhite = new THREE.MeshPhysicalMaterial({
+    color: 0xdce4ec,
+    metalness: 0.18,
+    roughness: 0.34,
+    clearcoat: 0.82,
+    clearcoatRoughness: 0.14,
+    envMapIntensity: 1.45
+  });
+  const hazardAmber = new THREE.MeshPhysicalMaterial({
+    color: 0xd68918,
+    metalness: 0.34,
+    roughness: 0.38,
+    clearcoat: 0.82,
+    clearcoatRoughness: 0.14,
+    envMapIntensity: 1.5
+  });
+  const radarAlum = new THREE.MeshPhysicalMaterial({
+    color: 0x9aa8b6,
+    metalness: 0.88,
+    roughness: 0.24,
+    clearcoat: 0.6,
+    clearcoatRoughness: 0.12,
+    side: THREE.DoubleSide,
+    envMapIntensity: 1.85
+  });
+  const rubberFender = new THREE.MeshStandardMaterial({
+    color: 0x14181e,
+    roughness: 0.84,
+    metalness: 0.08
+  });
+  const glassDome = new THREE.MeshPhysicalMaterial({
+    color: 0xffe4cc,
+    metalness: 0.05,
+    roughness: 0.08,
+    transparent: true,
+    opacity: 0.48,
+    clearcoat: 1.0,
+    clearcoatRoughness: 0.04
+  });
+  _sharedBeaconMats = { steelDark, hullRed, stripeWhite, hazardAmber, radarAlum, rubberFender, glassDome };
+  return _sharedBeaconMats;
+}
+
+function buildMaritimeLatticeBeacon({ isRescue = false, seed = 0, addPointLight = false } = {}) {
+  const mats = getBeaconMaterials();
+  const group = new THREE.Group();
+  const primaryMat = isRescue ? mats.hullRed : (seed % 2 === 0 ? mats.hullRed : mats.hazardAmber);
+  const accentMat = mats.stripeWhite;
+
+  // 1. Heavy steel cylindrical float drum with submerged ballast skirt & beveled top deck
+  const drumPts = [
+    new THREE.Vector2(0.01, -1.65),
+    new THREE.Vector2(0.68, -1.45),
+    new THREE.Vector2(0.95, -0.78),
+    new THREE.Vector2(1.42, -0.32),
+    new THREE.Vector2(1.48, 0.16),
+    new THREE.Vector2(1.36, 0.48),
+    new THREE.Vector2(1.16, 0.56),
+    new THREE.Vector2(0.01, 0.58)
+  ];
+  const drumGeo = new THREE.LatheGeometry(drumPts, 16);
+  const drumMesh = new THREE.Mesh(drumGeo, primaryMat);
+  drumMesh.castShadow = true;
+  drumMesh.receiveShadow = true;
+  group.add(drumMesh);
+
+  // Dark waterline antifouling collar & heavy black marine rubber fender ring
+  const fender = new THREE.Mesh(
+    new THREE.TorusGeometry(1.47, 0.14, 10, 20).rotateX(Math.PI * 0.5),
+    mats.rubberFender
+  );
+  fender.position.y = 0.04;
+  group.add(fender);
+
+  // High-visibility painted stripe ring around upper float skirt
+  const skirtBand = new THREE.Mesh(
+    new THREE.CylinderGeometry(1.36, 1.44, 0.24, 16, 1, true),
+    accentMat
+  );
+  skirtBand.position.y = 0.34;
+  group.add(skirtBand);
+
+  // 2. Open 4-Legged Tapered Steel Lattice Tower (3.4m tall, industrial cross-bracing)
+  const towerH = isRescue ? 3.85 : 3.25;
+  const baseR = 0.92;
+  const topR = 0.34;
+  const legGeo = new THREE.CylinderGeometry(0.042, 0.056, towerH * 1.04, 6);
+  const strutMat = mats.steelDark;
+
+  const legPositions = [];
+  for (let i = 0; i < 4; i++) {
+    const a = (i * Math.PI) * 0.5 + Math.PI * 0.25;
+    const x0 = Math.cos(a) * baseR;
+    const z0 = Math.sin(a) * baseR;
+    const x1 = Math.cos(a) * topR;
+    const z1 = Math.sin(a) * topR;
+    legPositions.push({ x0, z0, x1, z1 });
+
+    const p0 = new THREE.Vector3(x0, 0.52, z0);
+    const p1 = new THREE.Vector3(x1, 0.52 + towerH, z1);
+    const mid = new THREE.Vector3().addVectors(p0, p1).multiplyScalar(0.5);
+    const dir = new THREE.Vector3().subVectors(p1, p0);
+    const leg = new THREE.Mesh(legGeo, i % 2 === 0 ? primaryMat : strutMat);
+    leg.position.copy(mid);
+    leg.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.clone().normalize());
+    group.add(leg);
+  }
+
+  // Horizontal lattice rings + diagonal X cross-bracing across 3 tiers
+  const tiers = [0.0, 0.34, 0.68, 1.0];
+  const barGeo = new THREE.CylinderGeometry(0.024, 0.024, 1.0, 5);
+  const addBar = (aVec, bVec, mat) => {
+    const d = new THREE.Vector3().subVectors(bVec, aVec);
+    const len = d.length();
+    if (len < 0.01) return;
+    const m = new THREE.Mesh(barGeo, mat);
+    m.position.addVectors(aVec, bVec).multiplyScalar(0.5);
+    m.scale.set(1, len, 1);
+    m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize());
+    group.add(m);
+  };
+
+  for (let t = 0; t < tiers.length - 1; t++) {
+    const fA = tiers[t];
+    const fB = tiers[t + 1];
+    const yA = 0.52 + fA * towerH;
+    const yB = 0.52 + fB * towerH;
+    for (let i = 0; i < 4; i++) {
+      const l1 = legPositions[i];
+      const l2 = legPositions[(i + 1) % 4];
+      const vA1 = new THREE.Vector3(THREE.MathUtils.lerp(l1.x0, l1.x1, fA), yA, THREE.MathUtils.lerp(l1.z0, l1.z1, fA));
+      const vA2 = new THREE.Vector3(THREE.MathUtils.lerp(l2.x0, l2.x1, fA), yA, THREE.MathUtils.lerp(l2.z0, l2.z1, fA));
+      const vB1 = new THREE.Vector3(THREE.MathUtils.lerp(l1.x0, l1.x1, fB), yB, THREE.MathUtils.lerp(l1.z0, l1.z1, fB));
+      const vB2 = new THREE.Vector3(THREE.MathUtils.lerp(l2.x0, l2.x1, fB), yB, THREE.MathUtils.lerp(l2.z0, l2.z1, fB));
+      // Horizontal perimeter rail at tier top
+      addBar(vB1, vB2, strutMat);
+      // Alternating diagonal X brace
+      addBar(vA1, vB2, strutMat);
+      if (t < 2) addBar(vA2, vB1, strutMat);
+    }
+  }
+
+  // 3. Striped Center Spar Mast rising through lattice core
+  const stripeCount = 5;
+  const segH = (towerH + 0.55) / stripeCount;
+  for (let s = 0; s < stripeCount; s++) {
+    const seg = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.115 - s * 0.008, 0.125 - s * 0.008, segH + 0.01, 10),
+      s % 2 === 0 ? primaryMat : accentMat
+    );
+    seg.position.y = 0.62 + (s + 0.5) * segH;
+    group.add(seg);
+  }
+
+  // 4. Upper Service Platform Gallery & Safety Rail Ring
+  const deckY = 0.52 + towerH;
+  const platform = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.44, 0.09, 12), mats.steelDark);
+  platform.position.y = deckY;
+  group.add(platform);
+
+  const railRing = new THREE.Mesh(
+    new THREE.TorusGeometry(0.46, 0.022, 6, 16).rotateX(Math.PI * 0.5),
+    accentMat
+  );
+  railRing.position.y = deckY + 0.36;
+  group.add(railRing);
+
+  // 5. Octahedral Metallic Radar Reflector Crown (3 intersecting perpendicular aluminum plates)
+  const radarY = deckY + 0.72;
+  const radarPlateGeo = new THREE.PlaneGeometry(0.56, 0.56);
+  const pXY = new THREE.Mesh(radarPlateGeo, mats.radarAlum);
+  pXY.position.y = radarY;
+  pXY.rotation.z = Math.PI * 0.25;
+  const pZY = new THREE.Mesh(radarPlateGeo, mats.radarAlum);
+  pZY.position.y = radarY;
+  pZY.rotation.y = Math.PI * 0.5;
+  pZY.rotation.x = Math.PI * 0.25;
+  const pXZ = new THREE.Mesh(radarPlateGeo, mats.radarAlum);
+  pXZ.position.y = radarY;
+  pXZ.rotation.x = Math.PI * 0.5;
+  pXZ.rotation.z = Math.PI * 0.25;
+  group.add(pXY, pZY, pXZ);
+
+  // 6. Nautical Fresnel Strobe Lantern Housing at Mast Apex
+  const strobeY = deckY + 1.24;
+  const lanternBase = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.19, 0.14, 12), mats.steelDark);
+  lanternBase.position.y = strobeY - 0.11;
+  group.add(lanternBase);
+
+  const lanternCap = new THREE.Mesh(new THREE.ConeGeometry(0.19, 0.12, 12), mats.steelDark);
+  lanternCap.position.y = strobeY + 0.20;
+  group.add(lanternCap);
+
+  const lanternGlass = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.22, 12), mats.glassDome);
+  lanternGlass.position.y = strobeY + 0.04;
+  group.add(lanternGlass);
+
+  const isRedStrobe = isRescue || (seed % 2 === 0);
+  const strobeMat = new THREE.MeshBasicMaterial({
+    color: isRedStrobe ? new THREE.Color(4.5, 0.75, 0.35) : new THREE.Color(4.8, 2.6, 0.45)
+  });
+  const strobeCore = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 10), strobeMat);
+  strobeCore.position.y = strobeY + 0.04;
+  group.add(strobeCore);
+
+  // Soft additive nautical strobe halo billboard
+  const haloMat = new THREE.ShaderMaterial({
+    glslVersion: THREE.GLSL3,
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    uniforms: {
+      uColor: { value: isRedStrobe ? new THREE.Color(1.0, 0.22, 0.12) : new THREE.Color(1.0, 0.62, 0.14) },
+      uPulse: { value: 1.0 }
+    },
+    vertexShader: /* glsl */ `
+      out vec2 vUv;
+      void main() {
+        vUv = uv;
+        vec4 mv = modelViewMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+        mv.xy += position.xy * 2.15;
+        gl_Position = projectionMatrix * mv;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      uniform vec3 uColor;
+      uniform float uPulse;
+      in vec2 vUv;
+      out vec4 fragColor;
+      void main() {
+        vec2 p = vUv * 2.0 - 1.0;
+        float r2 = dot(p, p);
+        if (r2 > 1.0) discard;
+        float g = exp(-r2 * 6.5) * 1.35 + exp(-r2 * 2.4) * 0.32;
+        fragColor = vec4(uColor * g * uPulse, 1.0);
+      }
+    `
+  });
+  const strobeHalo = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), haloMat);
+  strobeHalo.position.y = strobeY + 0.04;
+  strobeHalo.userData.skipWireframe = true;
+  group.add(strobeHalo);
+
+  let strobeLight = null;
+  if (addPointLight) {
+    strobeLight = new THREE.PointLight(isRedStrobe ? 0xff3b24 : 0xffaa2b, 5.0, 22.0, 1.6);
+    strobeLight.position.y = strobeY + 0.12;
+    group.add(strobeLight);
+  }
+
+  group.userData.isLifeRaft = true;
+  group.userData.isBeacon = true;
+  group.userData.strobeMat = strobeMat;
+  group.userData.strobeHaloMat = haloMat;
+  group.userData.strobeLight = strobeLight;
+  group.userData.isRedStrobe = isRedStrobe;
+  group.userData.strobePhase = seed * 1.17;
+  return group;
+}
+
+/**
+ * Procedural SOS Distress Rescue Lattice Spar Beacon + Parachute Magnesium Flare + Smoke + Winch-Lock Ring.
  */
 export function createFlareBuoy() {
   const root = new THREE.Group();
   root.name = 'sos-flare-buoy';
 
-  // Sculpted LatheGeometry floating rescue buoy / survival pod
-  const buoyPts = [
-    new THREE.Vector2(0.01, -0.75),
-    new THREE.Vector2(1.05, -0.52),
-    new THREE.Vector2(1.48, -0.10),
-    new THREE.Vector2(1.42, 0.38),
-    new THREE.Vector2(1.02, 0.72),
-    new THREE.Vector2(0.45, 0.88),
-    new THREE.Vector2(0.32, 1.55),
-    new THREE.Vector2(0.18, 2.20),
-    new THREE.Vector2(0.01, 2.25)
-  ];
-  const buoyGeo = new THREE.LatheGeometry(buoyPts, 20);
-  const buoyMat = new THREE.MeshPhysicalMaterial({
-    color: 0xf24a16,
-    metalness: 0.15,
-    roughness: 0.24,
-    clearcoat: 0.95,
-    clearcoatRoughness: 0.08
-  });
-  const buoyMesh = new THREE.Mesh(buoyGeo, buoyMat);
-  root.add(buoyMesh);
-
-  // High-visibility white collar band
-  const collar = new THREE.Mesh(
-    new THREE.TorusGeometry(1.36, 0.16, 10, 22).rotateX(Math.PI * 0.5),
-    new THREE.MeshPhysicalMaterial({ color: 0xf0f4f8, roughness: 0.25, clearcoat: 0.9 })
-  );
-  collar.position.y = 0.22;
-  root.add(collar);
+  // Sculpted Coast Guard SAR Lattice Navigation Spar Beacon (replaces chunky red dome!)
+  const sparBeacon = buildMaritimeLatticeBeacon({ isRescue: true, seed: 0, addPointLight: true });
+  root.add(sparBeacon);
 
   // Photoreal Coast Guard Parachute Magnesium SOS Flare (ZERO arcade laser beam or dotted spiral!)
   const chuteRig = new THREE.Group();
@@ -1794,9 +2093,20 @@ export function createFlareBuoy() {
   function update(time, winchProgress, stormIntensity, distToBoat = 200) {
     const flicker = 0.84 + 0.16 * Math.sin(time * 25.0) * Math.cos(time * 13.7);
     flareCoreMat.color.setRGB(8.2 * flicker, 2.2 * flicker, 1.6 * flicker);
-    pointLight.intensity = 20 * flicker;
+    pointLight.intensity = 28 * flicker;
     flareGlowMat.uniforms.uTime.value = time;
     smokeMat.uniforms.uTime.value = time;
+
+    // Pulse SAR spar beacon's nautical apex strobe cleanly (double-flash Coast Guard rhythm)
+    if (sparBeacon.userData.strobeHaloMat) {
+      const cyc = (time + 0.4) % 1.8;
+      const p = (cyc < 0.12 || (cyc > 0.26 && cyc < 0.38)) ? 1.0 : 0.12;
+      sparBeacon.userData.strobeHaloMat.uniforms.uPulse.value = p;
+      sparBeacon.userData.strobeMat.color.setRGB(5.2 * p, 0.82 * p, 0.36 * p);
+      if (sparBeacon.userData.strobeLight) {
+        sparBeacon.userData.strobeLight.intensity = 1.2 + p * 8.5;
+      }
+    }
 
     // Gentle parachute pendulum sway & slow altitude drift cycle
     const chuteCycle = ((time * 0.032) % 1.0);
@@ -1968,81 +2278,12 @@ function getContainerMaterials(colorIndex) {
 }
 
 export function createShippingContainer(colorIndex = 0) {
-  const group = new THREE.Group();
-
-  // Alternate 1-in-3 hazards as realistic octagonal matte Hypalon Coast Guard SOLAS life-rafts (ZERO glossy toy tops or rigid grey X-sticks!)
+  // Alternate 1-in-3 floating markers as sculpted maritime lattice spar beacons with radar reflector crowns & pulsing strobes!
   if (colorIndex % 3 === 0) {
-    group.userData.isLifeRaft = true;
-    const hypalonOrange = new THREE.MeshPhysicalMaterial({
-      color: 0xd94816,
-      roughness: 0.72,
-      metalness: 0.02,
-      clearcoat: 0.14,
-      clearcoatRoughness: 0.42
-    });
-    const canopyOrange = new THREE.MeshPhysicalMaterial({
-      color: 0xc84314,
-      roughness: 0.78,
-      metalness: 0.0,
-      clearcoat: 0.10,
-      clearcoatRoughness: 0.48
-    });
-    const darkHypalon = new THREE.MeshStandardMaterial({ color: 0x181e24, roughness: 0.82, metalness: 0.06 });
-    const solasTape = new THREE.MeshStandardMaterial({ color: 0xe4ebf2, emissive: 0x1e2630, emissiveIntensity: 0.22, roughness: 0.42 });
-
-    // Faceted octagonal double-chamber inflated Hypalon buoyancy tubes
-    const lowerTube = new THREE.Mesh(new THREE.TorusGeometry(1.68, 0.34, 10, 8).rotateX(Math.PI * 0.5), darkHypalon);
-    lowerTube.position.y = 0.08;
-    group.add(lowerTube);
-    const upperTube = new THREE.Mesh(new THREE.TorusGeometry(1.64, 0.33, 10, 8).rotateX(Math.PI * 0.5), hypalonOrange);
-    upperTube.position.y = 0.54;
-    group.add(upperTube);
-
-    // Pitched 8-panel inflatable SOLAS survival tent canopy (realistic faceted ribs, NOT a shiny ball!)
-    const tentPts = [
-      new THREE.Vector2(1.64, 0.56),
-      new THREE.Vector2(1.52, 1.18),
-      new THREE.Vector2(1.08, 1.62),
-      new THREE.Vector2(0.42, 1.84),
-      new THREE.Vector2(0.01, 1.88)
-    ];
-    const canopyGeo = new THREE.LatheGeometry(tentPts, 8);
-    canopyGeo.computeVertexNormals();
-    const canopy = new THREE.Mesh(canopyGeo, canopyOrange);
-    group.add(canopy);
-
-    // Dark recessed arched boarding hatchway opening on one octagonal facet + inflatable boarding ramp
-    const hatch = new THREE.Mesh(new THREE.PlaneGeometry(0.86, 0.68), darkHypalon);
-    hatch.position.set(0, 1.02, 1.38);
-    hatch.rotation.x = -0.24;
-    group.add(hatch);
-    const ramp = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.16, 0.52), darkHypalon);
-    ramp.position.set(0, 0.32, 1.92);
-    ramp.rotation.x = 0.22;
-    group.add(ramp);
-
-    // Flush angled retro-reflective SOLAS tape patches seated directly onto 4 alternating tent panels (ZERO floating X-stick!)
-    const patchGeo = new THREE.PlaneGeometry(0.48, 0.14);
-    for (let k = 0; k < 4; k++) {
-      const a = (k * Math.PI) * 0.5 + Math.PI * 0.25;
-      const patch = new THREE.Mesh(patchGeo, solasTape);
-      patch.position.set(Math.sin(a) * 1.12, 1.46, Math.cos(a) * 1.12);
-      patch.lookAt(Math.sin(a) * 3.0, 2.55, Math.cos(a) * 3.0);
-      group.add(patch);
-    }
-
-    // Small flush waterproof apex locator LED dome
-    const beaconBase = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.14, 0.08, 10), darkHypalon);
-    beaconBase.position.y = 1.90;
-    group.add(beaconBase);
-    const beacon = new THREE.Mesh(
-      new THREE.SphereGeometry(0.08, 10, 8),
-      new THREE.MeshBasicMaterial({ color: new THREE.Color(2.2, 2.3, 2.4) })
-    );
-    beacon.position.y = 1.96;
-    group.add(beacon);
-    return group;
+    return buildMaritimeLatticeBeacon({ isRescue: false, seed: colorIndex, addPointLight: false });
   }
+
+  const group = new THREE.Group();
 
   const { body, frame } = getContainerGeometries();
   const { paintMat, frameMat } = getContainerMaterials(colorIndex);

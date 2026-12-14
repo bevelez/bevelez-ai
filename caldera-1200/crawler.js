@@ -129,6 +129,10 @@ export class ExpeditionCrawler {
     this.wheelSpin = 0.0;
     this.pitch = 0.0;
     this.roll = 0.0;
+    this.pitchVel = 0.0;
+    this.rollVel = 0.0;
+    this.heaveVel = 0.0;
+    this.lateralSlip = 0.0;
     this.chassisHeave = 0.0;
     this.diffLock = false;
 
@@ -151,6 +155,7 @@ export class ExpeditionCrawler {
       ...w,
       worldPos: new THREE.Vector3(),
       suspY: 0.0,
+      suspVel: 0.0,
       groundY: 0.0,
       heat: 0.0,
       onLava: false,
@@ -394,32 +399,21 @@ export class ExpeditionCrawler {
         console.error('[Caldera 1200] Failed to load caldera_crawler_v3.glb:', err);
       });
 
-    // Cinematic cool-vs-warm 3-point crawler lighting: warm 1200°C magma strictly underneath + cool steel-blue
-    // twilight key & wheel-well fill so Macro Wheel & Hero 3/4 showcase beadlocks, A-arms, shocks & smoked glass crisply!
-    const roverUnderMagma = new THREE.PointLight(0xff5a16, 2.2, 10.0, 1.45);
-    roverUnderMagma.position.set(0, 0.28, -0.35);
-    this.chassis.add(roverUnderMagma);
+    // Dual-temperature chiaroscuro crawler lighting: 2 blazing dynamic flickering 1200°C magma underglow PointLights
+    // + 1 crisp cool volcanic-night twilight key (lean 3-light rig -> locked 60 FPS on Metal WebGL2!)
+    this.magmaUnderBelly = new THREE.PointLight(0xff6414, 18.5, 17.5, 1.42);
+    this.magmaUnderBelly.position.set(0, 0.28, -0.35);
+    this.chassis.add(this.magmaUnderBelly);
 
-    const roverFrontCool = new THREE.PointLight(0xd8ecff, 3.0, 11.5, 1.35);
-    roverFrontCool.position.set(0, 1.58, 3.25);
-    this.chassis.add(roverFrontCool);
+    this.magmaUnderFront = new THREE.PointLight(0xff781e, 14.0, 14.5, 1.42);
+    this.magmaUnderFront.position.set(0, 0.36, 2.05);
+    this.chassis.add(this.magmaUnderFront);
 
-    const roverCoolKeyL = new THREE.PointLight(0x90c6fa, 5.6, 14.0, 1.25);
-    roverCoolKeyL.position.set(-3.05, 1.92, 1.30);
-    this.chassis.add(roverCoolKeyL);
+    this.magmaUnderRear = null;
 
-    const roverCoolKeyR = new THREE.PointLight(0x88bef2, 5.0, 14.0, 1.25);
-    roverCoolKeyR.position.set(3.05, 1.92, 1.30);
-    this.chassis.add(roverCoolKeyR);
-
-    // Focused wheel-well suspension bounce illuminating 6-spoke gunmetal hubs, wishbone A-arms & red coil-over springs!
-    const roverWellL = new THREE.PointLight(0xa4d4ff, 4.6, 8.2, 1.28);
-    roverWellL.position.set(-1.82, 0.94, 0.85);
-    this.chassis.add(roverWellL);
-
-    const roverWellR = new THREE.PointLight(0x9ed0ff, 4.2, 8.2, 1.28);
-    roverWellR.position.set(1.82, 0.94, 0.85);
-    this.chassis.add(roverWellR);
+    const roverCoolKey = new THREE.PointLight(0x98ccff, 6.2, 16.0, 1.25);
+    roverCoolKey.position.set(-2.4, 2.25, 2.15);
+    this.chassis.add(roverCoolKey);
   }
 
   _buildCoreCanisters() {
@@ -527,6 +521,10 @@ export class ExpeditionCrawler {
     this.steerAngle = 0;
     this.pitch = 0;
     this.roll = 0;
+    this.pitchVel = 0;
+    this.rollVel = 0;
+    this.heaveVel = 0;
+    this.lateralSlip = 0;
     this.chassisHeave = 0;
     this.hullHeat = 0;
     this.underCrustTempC = 420;
@@ -540,6 +538,7 @@ export class ExpeditionCrawler {
     this.setCoresLoaded(0);
     for (const ws of this.wheelStates) {
       ws.suspY = 0;
+      ws.suspVel = 0;
       ws.groundY = y;
       ws.heat = 0;
       ws.onLava = false;
@@ -577,10 +576,15 @@ export class ExpeditionCrawler {
     this.diffLock = Boolean(input.diffLock);
     const wantCryo = Boolean(input.fireCryo);
 
-    // 1. Steering (crisp responsive turn-in with heavy rig feel)
-    const maxSteer = 0.54;
-    const targetSteer = steerInput * maxSteer;
-    this.steerAngle += (targetSteer - this.steerAngle) * Math.min(1.0, safeDt * 8.5);
+    // 1. Progressive Speed-Sensitive 6x6 Steering (nimble low-speed crawl -> planted high-speed stability)
+    const speedNorm = clamp(Math.abs(this.speed) / 18.0, 0, 1);
+    const shapedSteer = Math.sign(steerInput) * Math.pow(Math.abs(steerInput), 1.22);
+    const maxSteer = 0.58 - speedNorm * 0.27; // 0.58 rad slow -> 0.31 rad fast
+    const targetSteer = shapedSteer * maxSteer;
+    const steerRate = Math.abs(targetSteer) > Math.abs(this.steerAngle)
+      ? (6.4 - speedNorm * 1.8)
+      : (9.2 - speedNorm * 1.4);
+    this.steerAngle += (targetSteer - this.steerAngle) * Math.min(1.0, safeDt * steerRate);
 
     // 2. Sample terrain beneath all 6 wheel contact patches
     const sinH = Math.sin(this.heading);
@@ -651,15 +655,21 @@ export class ExpeditionCrawler {
     }
     this.speed = clamp(this.speed, -maxRevSpeed, maxFwdSpeed);
 
-    // 6x6 Ackermann + rear-axle counter-steer turning
-    const turnSpeedFactor = clamp(Math.abs(this.speed) / 3.2, 0.22, 1.0);
+    // 6x6 Ackermann + rear-axle counter-steer turning with realistic volcanic-dust lateral slip & counter-steer recovery
+    const turnSpeedFactor = clamp(Math.abs(this.speed) / 3.0, 0.24, 1.0);
     const steerDir = this.speed >= -0.2 ? 1.0 : -1.0;
-    const yawRate = this.steerAngle * 2.15 * turnSpeedFactor * steerDir;
+    const gripFactor = this.diffLock ? 1.15 : (lavaWheelCount > 0 ? 0.68 : 0.94);
+    const yawRate = this.steerAngle * 2.18 * turnSpeedFactor * steerDir * gripFactor;
     this.heading += yawRate * safeDt;
 
-    // Advance position & softly contain inside outer caldera walls
-    const nextX = this.position.x + Math.sin(this.heading) * this.speed * safeDt;
-    const nextZ = this.position.z + Math.cos(this.heading) * this.speed * safeDt;
+    // Lateral slip-angle buildup proportional to cornering load on loose basalt slag (smooth counter-steer recovery)
+    const desiredSlip = clamp(-yawRate * clamp(Math.abs(this.speed) / 14.0, 0, 1) * (this.diffLock ? 0.14 : 0.26), -0.26, 0.26);
+    this.lateralSlip += (desiredSlip - this.lateralSlip) * Math.min(1.0, safeDt * 5.2);
+
+    // Advance position along heading + subtle lateral slip vector & softly deflect along outer caldera walls
+    const travelAng = this.heading + this.lateralSlip;
+    const nextX = this.position.x + Math.sin(travelAng) * this.speed * safeDt;
+    const nextZ = this.position.z + Math.cos(travelAng) * this.speed * safeDt;
     const nextSample = terrain.sampleTerrain(nextX, nextZ, this._tmpSample);
     const nextR = Math.sqrt(nextX * nextX + nextZ * nextZ);
 
@@ -668,19 +678,63 @@ export class ExpeditionCrawler {
       this.position.x = nextX;
       this.position.z = nextZ;
     } else {
-      this.speed *= -0.25;
-      this.shakeImpulse = Math.max(this.shakeImpulse, 0.45);
+      // Soft radial wall deflection rather than hard reverse-pinning
+      const radLen = Math.max(0.001, nextR);
+      const nx = -nextX / radLen;
+      const nz = -nextZ / radLen;
+      this.position.x += nx * 0.35;
+      this.position.z += nz * 0.35;
+      this.speed *= 0.58;
+      this.lateralSlip *= 0.4;
+      this.shakeImpulse = Math.max(this.shakeImpulse, 0.38);
     }
 
-    // Vertical spring-damper height tracking across the 6 wheel contact heights
+    // Second-order heavy spring-damper suspension for vertical chassis heave, pitch & roll over lava crust ridges!
     const targetY = avgGroundY;
-    this.position.y += (targetY - this.position.y) * Math.min(1.0, safeDt * 11.0);
+    const heaveErr = targetY - this.position.y;
+    this.heaveVel += (heaveErr * 84.0 - this.heaveVel * 13.5) * safeDt;
+    this.position.y += this.heaveVel * safeDt;
+    // Clamp max compression so chassis never clips through sudden Voronoi ledges
+    if (this.position.y < targetY - 0.36) {
+      this.position.y = targetY - 0.36;
+      this.heaveVel = Math.max(0, this.heaveVel);
+    }
 
-    // Target chassis pitch & roll + acceleration squat/dive
-    const targetPitch = -Math.atan(forwardSlope) - throttle * 0.045;
-    const targetRoll = Math.atan(lateralSlope) + this.steerAngle * clamp(this.speed / 16, -1, 1) * 0.09;
-    this.pitch += (targetPitch - this.pitch) * Math.min(1.0, safeDt * 8.0);
-    this.roll += (targetRoll - this.roll) * Math.min(1.0, safeDt * 8.0);
+    const brakeDive = (throttle < -0.05 && this.speed > 1.0) ? 0.068 : 0.0;
+    const accelSquat = (throttle > 0.05) ? -throttle * (this.diffLock ? 0.065 : 0.048) : 0.0;
+    const targetPitch = -Math.atan(forwardSlope) + accelSquat + brakeDive;
+    const cornerRoll = this.steerAngle * clamp(this.speed / 13.5, -1, 1) * 0.135;
+    const targetRoll = Math.atan(lateralSlope) + cornerRoll;
+
+    this.pitchVel += ((targetPitch - this.pitch) * 52.0 - this.pitchVel * 10.2) * safeDt;
+    this.rollVel += ((targetRoll - this.roll) * 48.0 - this.rollVel * 9.8) * safeDt;
+    this.pitch = clamp(this.pitch + this.pitchVel * safeDt, -0.52, 0.52);
+    this.roll = clamp(this.roll + this.rollVel * safeDt, -0.48, 0.48);
+
+    // Dynamic flickering 1200°C orange-gold magma underglow PointLights reacting to crust temperature & Cryo-Foam!
+    const t = terrain.time || 0;
+    const heatNorm = clamp((this.underCrustTempC - 280) / 880, 0.25, 1.35);
+    const eruptBoost = 1.0 + (terrain.eruptionPulse || 0) * 0.75;
+    const glacierAtten = 1.0 - (terrain.glacierMode || 0) * 0.78;
+    const f1 = 0.80 + 0.16 * Math.sin(t * 14.3) + 0.10 * Math.cos(t * 23.1);
+    const f2 = 0.82 + 0.14 * Math.cos(t * 11.7 + 1.8) + 0.09 * Math.sin(t * 19.4);
+    const f3 = 0.78 + 0.18 * Math.sin(t * 16.9 + 3.4);
+    if (this.magmaUnderBelly) {
+      this.magmaUnderBelly.intensity = (16.0 + heatNorm * 13.5 + lavaWheelCount * 2.8) * f1 * eruptBoost * glacierAtten;
+    }
+    if (this.magmaUnderRear) {
+      this.magmaUnderRear.intensity = (8.2 + heatNorm * 8.0 + lavaWheelCount * 1.8) * f3 * eruptBoost * glacierAtten;
+    }
+    if (this.magmaUnderFront) {
+      const cryoMix = clamp(this.cryoImpactActive * 0.95, 0, 1);
+      this.magmaUnderFront.color.setRGB(
+        1.0 * (1.0 - cryoMix) + 0.22 * cryoMix,
+        0.44 * (1.0 - cryoMix) + 0.84 * cryoMix,
+        0.09 * (1.0 - cryoMix) + 1.0 * cryoMix
+      );
+      const baseFront = (11.5 + heatNorm * 9.0) * f2 * eruptBoost * glacierAtten;
+      this.magmaUnderFront.intensity = baseFront * (1.0 - cryoMix * 0.45) + cryoMix * 16.5;
+    }
 
     // Spin Wheel_0..5 proportionally to exact ground travel distance
     this.wheelSpin += (this.speed / WHEEL_RADIUS) * safeDt;
@@ -818,8 +872,10 @@ export class ExpeditionCrawler {
     for (let i = 0; i < 6; i++) {
       const ws = this.wheelStates[i];
       const relGround = ws.groundY - this.position.y;
-      const desiredSusp = clamp(relGround, -0.32, 0.36);
-      ws.suspY += (desiredSusp - ws.suspY) * Math.min(1.0, dt * 16.0);
+      const desiredSusp = clamp(relGround, -0.36, 0.40);
+      // Articulated wheel coil-over spring-damper over uneven lava crust ridges
+      ws.suspVel += ((desiredSusp - ws.suspY) * 140.0 - ws.suspVel * 17.5) * dt;
+      ws.suspY = clamp(ws.suspY + ws.suspVel * dt, -0.38, 0.42);
 
       const glbW = this.glbWheels[i];
       if (glbW) {

@@ -30,23 +30,23 @@ export const LIGHTING_MOODS = Object.freeze({
     id: 'golden',
     label: 'Golden Hour',
     moodIndex: 0.0,
-    defaultElevation: 26,
-    azimuthDeg: 34,
-    sunColor: new THREE.Color(0xffc56c),
-    sunIntensity: 6.15,
-    hemiSky: new THREE.Color(0x3a5c8a),
-    hemiGround: new THREE.Color(0x1f1710),
-    hemiIntensity: 0.28,
-    fogColor: new THREE.Color(0xb08c62),
-    fogDensity: 0.0050,
-    causticColor: new THREE.Color(0xffda88),
-    beamColor: new THREE.Color(0xffcb6c),
-    beamOpacity: 0.48,
-    waterTint: new THREE.Color(0x114446),
-    waterDeepTint: new THREE.Color(0x051a20),
-    giTint: new THREE.Color(1.02, 0.94, 0.84),
-    exposureBias: 1.06,
-    envIntensity: 0.56,
+    defaultElevation: 23,
+    azimuthDeg: 38,
+    sunColor: new THREE.Color(0xffba54),
+    sunIntensity: 6.75,
+    hemiSky: new THREE.Color(0x244982),
+    hemiGround: new THREE.Color(0x0c1424),
+    hemiIntensity: 0.22,
+    fogColor: new THREE.Color(0x9a7852),
+    fogDensity: 0.0052,
+    causticColor: new THREE.Color(0xffd47a),
+    beamColor: new THREE.Color(0xffc052),
+    beamOpacity: 0.62,
+    waterTint: new THREE.Color(0x0e3d42),
+    waterDeepTint: new THREE.Color(0x041620),
+    giTint: new THREE.Color(1.04, 0.92, 0.80),
+    exposureBias: 1.08,
+    envIntensity: 0.52,
     rainAmount: 0.0
   },
   storm: {
@@ -1305,13 +1305,13 @@ function createSunbeamMaterial(sharedUniforms) {
         float hg = (1.0 - g * g) / (4.0 * 3.14159265 * pow(max(1.0 + g * g - 2.0 * g * cosTheta, 0.06), 1.5));
         float phaseBoost = clamp(0.68 + hg * 1.85, 0.62, 1.85);
 
-        // 8-step IGN-jittered shadow-soft volumetric march STRICTLY INWARD through the sunlit skylight cone!
+        // 4-step IGN-jittered shadow-soft volumetric march STRICTLY INWARD through the sunlit skylight cone!
         float jitter = ign(gl_FragCoord.xy + fract(uTime * 0.61) * 19.0);
         float marchDepth = mix(0.6, 3.2, ndv);
         float volSum = 0.0;
 
-        for (int i = 0; i < 8; i++) {
-          float frac = (float(i) + jitter) / 8.0;
+        for (int i = 0; i < 4; i++) {
+          float frac = (float(i) + jitter) / 4.0;
           vec3 sp = vWorldPos + rayDir * (frac * marchDepth);
           float floorMask = smoothstep(-0.15, 2.2, sp.y);
           float shVis = sampleShadowVis(sp);
@@ -1324,7 +1324,7 @@ function createSunbeamMaterial(sharedUniforms) {
 
           volSum += lit * mist * floorMask;
         }
-        float volFactor = volSum / 8.0;
+        float volFactor = volSum * 0.25;
 
         // Subtle fine & broad multi-band Tyndall crepuscular striations along shaft UV
         float streakFine = 0.66 + 0.34 * noise(vec2(vUv.x * 24.0 + uTime * 0.04, vUv.y * 3.0 - uTime * 0.045));
@@ -2500,6 +2500,80 @@ export function createSanctumTemple(renderer, scene, options = {}) {
   bounceLight.position.set(0, 2.2, 0);
   scene.add(bounceLight);
 
+  // Flickering Warm Amber Sanctuary Braziers flanking the Central Triumphal Arch Pillars & Statues!
+  const brazierGroup = new THREE.Group();
+  const brazierBronzeMat = new THREE.MeshStandardMaterial({
+    color: 0x3b2d1e,
+    roughness: 0.36,
+    metalness: 0.86,
+    envMapIntensity: 1.15
+  });
+  const brazierEmberMat = new THREE.MeshBasicMaterial({
+    color: new THREE.Color(3.4, 1.35, 0.28)
+  });
+
+  // Soft warm radial ember halo sprite (zero external texture fetch!)
+  const bHaloCanvas = document.createElement('canvas');
+  bHaloCanvas.width = 64;
+  bHaloCanvas.height = 64;
+  const bhCtx = bHaloCanvas.getContext('2d');
+  const bhGrad = bhCtx.createRadialGradient(32, 32, 2, 32, 32, 32);
+  bhGrad.addColorStop(0.0, 'rgba(255, 224, 148, 0.95)');
+  bhGrad.addColorStop(0.28, 'rgba(255, 138, 42, 0.55)');
+  bhGrad.addColorStop(0.65, 'rgba(214, 76, 18, 0.16)');
+  bhGrad.addColorStop(1.0, 'rgba(180, 48, 8, 0.0)');
+  bhCtx.fillStyle = bhGrad;
+  bhCtx.fillRect(0, 0, 64, 64);
+  const bHaloTex = new THREE.CanvasTexture(bHaloCanvas);
+  bHaloTex.colorSpace = THREE.SRGBColorSpace;
+
+  const brazierPlacements = [
+    { x: -5.25, y: 0.72, z:  2.75, phase: 0.0 },
+    { x:  5.25, y: 0.72, z:  2.75, phase: 1.9 },
+    { x: -5.25, y: 0.72, z: -2.75, phase: 3.4 },
+    { x:  5.25, y: 0.72, z: -2.75, phase: 5.1 }
+  ];
+  const brazierHalos = [];
+  const brazierBaseGeo = new THREE.CylinderGeometry(0.22, 0.34, 0.88, 12);
+  const brazierBowlGeo = new THREE.CylinderGeometry(0.46, 0.24, 0.28, 14);
+  const brazierEmberGeo = new THREE.SphereGeometry(0.32, 12, 8);
+  for (const bp of brazierPlacements) {
+    const unit = new THREE.Group();
+    unit.position.set(bp.x, bp.y, bp.z);
+    const ped = new THREE.Mesh(brazierBaseGeo, brazierBronzeMat);
+    ped.position.y = 0.44;
+    const bowl = new THREE.Mesh(brazierBowlGeo, brazierBronzeMat);
+    bowl.position.y = 0.96;
+    const embers = new THREE.Mesh(brazierEmberGeo, brazierEmberMat);
+    embers.scale.set(1.0, 0.36, 1.0);
+    embers.position.y = 1.08;
+    const haloMat = new THREE.SpriteMaterial({
+      map: bHaloTex,
+      transparent: true,
+      opacity: 0.82,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    });
+    const halo = new THREE.Sprite(haloMat);
+    halo.position.y = 1.42;
+    halo.scale.set(1.75, 2.05, 1.0);
+    halo.userData.skipWireframe = true;
+    halo.userData.phase = bp.phase;
+    brazierHalos.push(halo);
+    unit.add(ped, bowl, embers, halo);
+    brazierGroup.add(unit);
+  }
+  scene.add(brazierGroup);
+
+  // 2 High-Impact Warm Amber Brazier PointLights casting dynamic firelight across the central triumphal arch pillars & statues!
+  const brazierLightWest = new THREE.PointLight(0xff8e2e, 7.8, 22, 1.75);
+  brazierLightWest.position.set(-5.25, 2.35, 0.4);
+  scene.add(brazierLightWest);
+
+  const brazierLightEast = new THREE.PointLight(0xff8e2e, 7.8, 22, 1.75);
+  brazierLightEast.position.set(5.25, 2.35, 0.4);
+  scene.add(brazierLightEast);
+
   scene.fog = new THREE.FogExp2(initialMood.fogColor.getHex(), initialMood.fogDensity);
 
   // ------------------------------------------------------------------
@@ -2771,6 +2845,20 @@ export function createSanctumTemple(renderer, scene, options = {}) {
       } else {
         const shimmer = 1.0 + 0.06 * Math.sin(elapsedTime * 2.4) + 0.04 * Math.cos(elapsedTime * 3.9);
         bounceLight.intensity = (currentMood.id === 'golden' ? 3.2 : currentMood.id === 'midnight' ? 2.4 : 2.2) * shimmer;
+      }
+
+      // Organic multi-frequency warm amber brazier firelight flicker on central triumphal arch pillars & statues
+      const brazierBase = currentMood.id === 'golden' ? 7.8 : currentMood.id === 'midnight' ? 9.2 : 6.2;
+      const flW = 1.0 + Math.sin(elapsedTime * 6.3) * 0.14 + Math.cos(elapsedTime * 14.7) * 0.08 + Math.sin(elapsedTime * 23.1) * 0.04;
+      const flE = 1.0 + Math.sin(elapsedTime * 5.9 + 2.1) * 0.14 + Math.cos(elapsedTime * 13.4 + 1.3) * 0.08 + Math.sin(elapsedTime * 21.7 + 0.7) * 0.04;
+      brazierLightWest.intensity = brazierBase * flW;
+      brazierLightEast.intensity = brazierBase * flE;
+      for (let i = 0; i < brazierHalos.length; i++) {
+        const h = brazierHalos[i];
+        const ph = h.userData.phase || 0;
+        const pulse = 1.0 + Math.sin(elapsedTime * 7.2 + ph) * 0.11 + Math.cos(elapsedTime * 16.3 + ph) * 0.05;
+        h.scale.set(1.70 * pulse, 2.02 * (0.94 + 0.12 * pulse), 1.0);
+        h.material.opacity = THREE.MathUtils.clamp(0.76 * pulse, 0.55, 0.96);
       }
     },
     dispose() {
@@ -3432,7 +3520,10 @@ export function createSanctumComposer(renderer, scene, camera, options = {}) {
   renderer.outputColorSpace = THREE.SRGBColorSpace;
 
   const isCoarsePointer = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
-  const dprCap = isCoarsePointer ? 1.75 : 2.0;
+  let qualityTier = options.qualityTier === 'ultra' ? 'ultra' : 'balanced';
+  let dprCap = qualityTier === 'ultra'
+    ? (isCoarsePointer ? 1.75 : 2.0)
+    : (isCoarsePointer ? 1.15 : 1.25);
 
   const gl = renderer.getContext?.();
   const isWebGL2 = renderer.capabilities?.isWebGL2 ?? (typeof WebGL2RenderingContext !== 'undefined' && gl instanceof WebGL2RenderingContext);
@@ -3442,9 +3533,14 @@ export function createSanctumComposer(renderer, scene, camera, options = {}) {
         : Boolean(gl.getExtension('EXT_color_buffer_half_float')))
     : true;
   const hdrType = halfFloatRenderable ? THREE.HalfFloatType : THREE.UnsignedByteType;
-  const maxSamples = isCoarsePointer
-    ? Math.min(2, renderer.capabilities?.maxSamples ?? 0)
-    : Math.min(4, renderer.capabilities?.maxSamples ?? 0);
+  const hwMaxSamples = renderer.capabilities?.maxSamples ?? 0;
+  // Balanced uses Real FXAA 3.11 (0x HDR MSAA -> eliminates expensive Apple TBDR RGBA16F resolve!), Ultra uses 4x MSAA
+  const getSamplesForTier = (tier) => (
+    tier === 'ultra'
+      ? Math.min(isCoarsePointer ? 2 : 4, hwMaxSamples)
+      : 0
+  );
+  let activeSamples = getSamplesForTier(qualityTier);
 
   const drawSize = new THREE.Vector2();
   renderer.getDrawingBufferSize(drawSize);
@@ -3464,11 +3560,11 @@ export function createSanctumComposer(renderer, scene, camera, options = {}) {
     depthTexture: rtOpts.depthTexture ?? null
   });
 
-  // 1. Desktop WebGL2 4x MSAA (2x mobile) RGBA16F HDR primary target
-  const hdrMsaaTarget = makeRT(width, height, {
+  // 1. WebGL2 MSAA (2x Balanced 60fps / 4x Ultra) RGBA16F HDR primary target
+  let hdrMsaaTarget = makeRT(width, height, {
     type: hdrType,
     depthBuffer: true,
-    samples: maxSamples
+    samples: activeSamples
   });
 
   // 2. Depth-textured HDR target + 4-Pass Zero-Noise Separated Near/Far Bokeh DoF targets
@@ -3712,13 +3808,33 @@ export function createSanctumComposer(renderer, scene, camera, options = {}) {
     clarityPass.uniforms.uResolution.value.set(width, height);
   }
 
-  function resize(w, h) {
-    const dpr = Math.min(window.devicePixelRatio || 1, dprCap);
+  function resize(w, h, dprOverride = null) {
+    const dpr = typeof dprOverride === 'number'
+      ? dprOverride
+      : Math.min(window.devicePixelRatio || 1, dprCap);
     renderer.setPixelRatio(dpr);
     renderer.setSize(w, h, false);
     opticsPass.uniforms.uResolution.value.set(w, h);
     renderer.getDrawingBufferSize(drawSize);
     syncBufferSizes(drawSize.x, drawSize.y);
+  }
+
+  function setQuality(tier, dprOverride = null) {
+    qualityTier = tier === 'ultra' ? 'ultra' : 'balanced';
+    dprCap = qualityTier === 'ultra'
+      ? (isCoarsePointer ? 1.75 : 2.0)
+      : (isCoarsePointer ? 1.15 : 1.25);
+    const nextSamples = getSamplesForTier(qualityTier);
+    if (nextSamples !== activeSamples) {
+      activeSamples = nextSamples;
+      hdrMsaaTarget.dispose();
+      hdrMsaaTarget = makeRT(width, height, {
+        type: hdrType,
+        depthBuffer: true,
+        samples: activeSamples
+      });
+    }
+    resize(window.innerWidth, window.innerHeight, dprOverride);
   }
 
   function setGiSplitX(splitX) {
@@ -3893,6 +4009,7 @@ export function createSanctumComposer(renderer, scene, camera, options = {}) {
     clarityPass,
     dofState,
     setDof,
+    setQuality,
     resize,
     setGiSplitX,
     updateExposure,

@@ -490,10 +490,12 @@ class PowderPlumePool {
     this.uniforms = {
       uTopColor: { value: new THREE.Color(0xf6dfd4) },
       uShadowColor: { value: new THREE.Color(0x5272a0) },
-      uSunDir: { value: new THREE.Vector3(-0.35, 0.25, -0.9).normalize() },
-      uSunColor: { value: new THREE.Color(0xffbe88) },
+      uSunDir: { value: new THREE.Vector3(-0.36, 0.155, -0.92).normalize() },
+      uSunColor: { value: new THREE.Color(0xffb26b) },
       uIceColor: { value: new THREE.Color(0x9ce2ff) },
       uFlareColor: { value: new THREE.Color(0xff7828) },
+      uBrakeLightPos: { value: new THREE.Vector3(0, -100, 0) },
+      uBrakeLightIntensity: { value: 0.0 },
     };
 
     const mat = new THREE.ShaderMaterial({
@@ -505,6 +507,8 @@ class PowderPlumePool {
         attribute vec4 aState;
 
         uniform vec3 uSunDir;
+        uniform vec3 uBrakeLightPos;
+        uniform float uBrakeLightIntensity;
 
         varying vec2 vUv;
         varying float vAlpha;
@@ -512,6 +516,7 @@ class PowderPlumePool {
         varying float vLife;
         varying float vBacklit;
         varying float vSeed;
+        varying float vBrakeGlow;
 
         void main() {
           vUv = uv;
@@ -538,10 +543,15 @@ class PowderPlumePool {
           float fwdScatter = max(0.0, dot(toP, normalize(uSunDir)));
           vBacklit = fwdScatter * fwdScatter;
 
+          // Volumetric crimson brake-taillight bounce lighting through the kicking snow plume behind the sled!
+          float distBrake = length(aPosSize.xyz - uBrakeLightPos);
+          vBrakeGlow = exp(-distBrake * 0.42) * smoothstep(9.5, 1.5, distBrake) * uBrakeLightIntensity;
+
           vec4 mvCenter = modelViewMatrix * vec4(aPosSize.xyz, 1.0);
           float camDist = max(0.01, -mvCenter.z);
-          // Tight lens-clearance fade so roostertails right behind the rear flap (2.4..5m) billow at 100% presence!
-          vAlpha *= smoothstep(0.75, 2.15, camDist);
+          // Smooth near-camera lens fade (eliminates close-up polka-dot clump blobs while keeping full roostertail behind sled!)
+          float nearFade = vKind > 2.5 ? smoothstep(2.6, 5.4, camDist) : smoothstep(1.5, 3.4, camDist);
+          vAlpha *= nearFade;
           mvCenter.xy += rotPos;
           gl_Position = projectionMatrix * mvCenter;
         }
@@ -559,6 +569,7 @@ class PowderPlumePool {
         varying float vLife;
         varying float vBacklit;
         varying float vSeed;
+        varying float vBrakeGlow;
 
         float plHash(vec2 p) {
           p = fract(p * vec2(127.1, 311.7));
@@ -597,14 +608,16 @@ class PowderPlumePool {
           vec2 nSeed = vec2(sin(vSeed * 1.7) * 9.3, cos(vSeed * 2.3) * 7.1);
 
           if (vKind > 2.5) {
-            // Crisp airborne roostertail snow-clump / sparkling powder-spray droplet (zero polar pinwheel!)
+            // Crisp airborne roostertail snow-clump / sparkling powder-spray droplet (zero dark blue dots!)
             float n = plFbm(c * 6.5 + nSeed);
             float rad = r + (n - 0.52) * 0.16;
-            float core = smoothstep(0.42, 0.10, rad);
+            float core = smoothstep(0.42, 0.08, rad);
             if (core < 0.01) discard;
-            vec3 clumpCol = mix(uShadowColor * 1.15, uTopColor * 1.14, smoothstep(-0.32, 0.38, c.y + (n - 0.5) * 0.25));
-            clumpCol += uSunColor * (0.26 + 0.42 * vBacklit) * smoothstep(0.14, 0.42, r);
-            gl_FragColor = vec4(clumpCol, core * vAlpha);
+            vec3 brightSnow = mix(uTopColor * 1.16, vec3(1.0, 0.96, 0.92), 0.38);
+            vec3 clumpCol = mix(mix(uShadowColor, uTopColor, 0.55) * 1.22, brightSnow, smoothstep(-0.32, 0.35, c.y + (n - 0.5) * 0.25));
+            clumpCol += uSunColor * (0.30 + 0.48 * vBacklit) * smoothstep(0.10, 0.42, r);
+            clumpCol += vec3(1.42, 0.14, 0.10) * vBrakeGlow * 0.78;
+            gl_FragColor = vec4(clumpCol, core * vAlpha * 0.78);
             return;
           }
 
@@ -633,7 +646,9 @@ class PowderPlumePool {
           float topShade = smoothstep(-0.36, 0.38, c.y + (fbm - 0.5) * 0.32);
           float rimGlow = smoothstep(0.14, 0.45, r) * (0.24 + 0.62 * vBacklit);
           vec3 powderCol = mix(uShadowColor, uTopColor, topShade);
-          powderCol += uSunColor * rimGlow * 0.42;
+          powderCol += uSunColor * rimGlow * 0.48;
+          // Volumetric ruby-crimson taillight glow scattering through the powder plume behind the sled!
+          powderCol += vec3(1.38, 0.12, 0.08) * vBrakeGlow * (0.55 + 0.45 * (1.0 - r * 1.6));
 
           gl_FragColor = vec4(powderCol, density * vAlpha);
         }
@@ -678,7 +693,7 @@ class PowderPlumePool {
     this.stateAttr.needsUpdate = true;
   }
 
-  update(dt, windX, windZ, sunColor, hemiSky, sunDir = null) {
+  update(dt, windX, windZ, sunColor, hemiSky, sunDir = null, brakePos = null, brakeIntensity = 0) {
     // Rich backlit alpenglow top tone + deep sapphire underside so airborne roostertail stands out crisply against snow!
     this.uniforms.uTopColor.value
       .copy(sunColor)
@@ -689,6 +704,8 @@ class PowderPlumePool {
       .lerp(new THREE.Color(0x3f6090), 0.62);
     this.uniforms.uSunColor.value.copy(sunColor);
     if (sunDir) this.uniforms.uSunDir.value.copy(sunDir).normalize();
+    if (brakePos) this.uniforms.uBrakeLightPos.value.copy(brakePos);
+    this.uniforms.uBrakeLightIntensity.value = brakeIntensity;
 
     const drag = Math.exp(-dt * 1.95);
 
@@ -1347,7 +1364,9 @@ export class AlpineSnowFXSystem {
       windZ * 0.6,
       weatherState.sunColor,
       weatherState.hemiSky,
-      weatherState.sunDir
+      weatherState.sunDir,
+      anchors.brakeLightPos,
+      anchors.brakeLightIntensity || 0
     );
     const gateCleared = this.flareGates.update(dt, elapsed, sledState.x, sledState.z);
 

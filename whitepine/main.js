@@ -17,6 +17,11 @@ import { AlpineAudioEngine } from './audio.js';
 import { createWhitepineV2Assets } from './v2-assets.js';
 import { createGracefulLoader } from '../engine/afterlight/loader-ui.js';
 import { createWireframeSweep } from '../engine/afterlight/wireframe-sweep.js';
+import {
+  mountMinimalHUD,
+  getRecommendedPixelRatio,
+  getSavedQualityTier,
+} from '../engine/afterlight/minimal-hud.js';
 
 const whitepineLoader = createGracefulLoader({
   title: 'Whitepine',
@@ -128,7 +133,7 @@ const AlpineVolumetricRaysShader = {
         float tNear = 2.2;
         float tFar = min(sceneDist, 74.0);
         if (tFar > tNear + 0.5) {
-          const int STEPS = 22;
+          const int STEPS = 11;
           float stepLen = (tFar - tNear) / float(STEPS);
           float trans = 1.0;
           vec3 drift = vec3(uTime * 1.4, -uTime * 0.35, uTime * 0.8);
@@ -167,7 +172,7 @@ const AlpineVolumetricRaysShader = {
         float distSun = length(toSun);
         // Clamp march span so rays remain sleek & diagonal even when sun sits near/past viewport edge
         vec2 marchVec = toSun * min(1.0, 0.62 / max(distSun, 1e-4));
-        const int RSTEPS = 16;
+        const int RSTEPS = 10;
         vec2 stepUv = marchVec / float(RSTEPS);
 
         float decay = 1.0;
@@ -334,6 +339,9 @@ const AlpineOpticsShader = {
     uBokehStrength: { value: 0.0 },
     uBokehFocusUv: { value: new THREE.Vector2(0.5, 0.48) },
     uFocusDist: { value: 6.5 },
+    uSunScreenPos: { value: new THREE.Vector2(0.32, 0.72) },
+    uSunFlareVis: { value: 1.0 },
+    uSunColor: { value: new THREE.Color(0xffb26b) },
   },
   vertexShader: /* glsl */ `
     varying vec2 vUv;
@@ -357,6 +365,9 @@ const AlpineOpticsShader = {
     uniform float uBokehStrength;
     uniform vec2 uBokehFocusUv;
     uniform float uFocusDist;
+    uniform vec2 uSunScreenPos;
+    uniform float uSunFlareVis;
+    uniform vec3 uSunColor;
 
     varying vec2 vUv;
 
@@ -525,6 +536,35 @@ const AlpineOpticsShader = {
         col *= (1.0 - goggleRim * 0.48);
       }
 
+      // Subtle Depth-Occluded Anisotropic Golden-Hour Ridge Sun-Star Lens Flare & Warm Apricot Corona!
+      if (uSunFlareVis > 0.01 && uSunScreenPos.x > -0.25 && uSunScreenPos.x < 1.25 && uSunScreenPos.y > -0.15 && uSunScreenPos.y < 1.25) {
+        vec2 sunClamped = clamp(uSunScreenPos, vec2(0.01), vec2(0.99));
+        // 5-tap sky visibility check around projected sun so pine crowns & mountain ridges physically eclipse the sun-star!
+        float sVis = 0.0;
+        sVis += smoothstep(0.994, 0.9992, texture2D(tDepth, sunClamped).r);
+        sVis += smoothstep(0.994, 0.9992, texture2D(tDepth, clamp(sunClamped + vec2(0.012, 0.0), 0.01, 0.99)).r);
+        sVis += smoothstep(0.994, 0.9992, texture2D(tDepth, clamp(sunClamped - vec2(0.012, 0.0), 0.01, 0.99)).r);
+        sVis += smoothstep(0.994, 0.9992, texture2D(tDepth, clamp(sunClamped + vec2(0.0, 0.018), 0.01, 0.99)).r);
+        sVis += smoothstep(0.994, 0.9992, texture2D(tDepth, clamp(sunClamped - vec2(0.0, 0.018), 0.01, 0.99)).r);
+        float sunOccl = (sVis * 0.2) * uSunFlareVis;
+        if (sunOccl > 0.01) {
+          vec2 dSun = vec2((uv.x - uSunScreenPos.x) * uAspect, uv.y - uSunScreenPos.y);
+          float distS = length(dSun);
+          // Warm apricot solar halo + sleek horizontal anamorphic lens streak + delicate 6-point aperture star!
+          float halo = exp(-distS * 3.8) * 0.34 + exp(-distS * 14.0) * 0.52;
+          float anamorphic = exp(-abs(dSun.y) * 58.0) * exp(-abs(dSun.x) * 2.4) * 0.42;
+          float ang = atan(dSun.y, dSun.x);
+          float star = pow(max(0.0, abs(cos(ang * 3.0))), 18.0) * exp(-distS * 7.8) * 0.36;
+          // Subtle warm internal optical ghost ring opposite lens axis
+          vec2 ghostPos = vec2(1.0 - uSunScreenPos.x, 1.0 - uSunScreenPos.y);
+          float gDist = length(vec2((uv.x - ghostPos.x) * uAspect, uv.y - ghostPos.y));
+          float ghostRing = exp(-pow((gDist - 0.14) * 28.0, 2.0)) * 0.055;
+          vec3 flareCol = mix(uSunColor, vec3(1.0, 0.86, 0.62), 0.45);
+          col += flareCol * (halo + anamorphic + star) * sunOccl * 0.85;
+          col += vec3(1.0, 0.72, 0.46) * ghostRing * sunOccl;
+        }
+      }
+
       // Real-time GPU Eye-Adaptation + ACES Filmic HDR Tone Mapping (zero snow highlight clip!)
       float adaptedExp = texture2D(tExposure, vec2(0.5)).r;
       float activeExp = (adaptedExp > 0.05 && adaptedExp < 4.0) ? adaptedExp : uExposure;
@@ -633,14 +673,16 @@ class WhitepinePowderRun {
     );
 
     this._isCoarsePointer = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
-    this._dprCap = this._isCoarsePointer ? 1.25 : 1.5;
+    this._qualityTier = getSavedQualityTier();
+    this._dprCap = getRecommendedPixelRatio(this._qualityTier);
 
-    // WebGL2 Renderer: capped DPR (<= 1.25 mobile / <= 1.5 desktop), NoToneMapping (handled in AlpineOpticsShaderPass)
+    // WebGL2 Renderer: DPR strictly managed via Afterlight Quality Tier (<= 1.5 Balanced 60 FPS / <= 2.0 Ultra)
     this.renderer = new THREE.WebGLRenderer({
-      antialias: !this._isCoarsePointer,
+      antialias: false,
       powerPreference: 'high-performance',
+      stencil: false,
     });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, this._dprCap));
+    this.renderer.setPixelRatio(this._dprCap);
     this.renderer.setSize(window.innerWidth, window.innerHeight);
     this.renderer.toneMapping = THREE.NoToneMapping;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -651,8 +693,9 @@ class WhitepinePowderRun {
     // HalfFloat HDR Scene Target (with Hardware DepthTexture for Volumetric Alpenglow Shafts!)
     const rtW = Math.max(2, Math.floor(window.innerWidth * this.renderer.getPixelRatio()));
     const rtH = Math.max(2, Math.floor(window.innerHeight * this.renderer.getPixelRatio()));
-    const halfW = Math.max(2, Math.floor(rtW * 0.5));
-    const halfH = Math.max(2, Math.floor(rtH * 0.5));
+    const volScale = this._qualityTier === 'ultra' ? 0.45 : 0.30;
+    const halfW = Math.max(2, Math.floor(rtW * volScale));
+    const halfH = Math.max(2, Math.floor(rtH * volScale));
 
     this.sceneDepthTex = new THREE.DepthTexture(rtW, rtH);
     this.sceneDepthTex.type = THREE.UnsignedIntType;
@@ -770,10 +813,10 @@ class WhitepinePowderRun {
     this.volCompositePass.uniforms.uFar.value = this.camera.far;
     this.composer.addPass(this.volCompositePass);
 
-    // Strictly restrained selective alpine bloom (threshold >= 1.15, strength <= 0.20):
+    // Strictly restrained selective alpine bloom (half-res mip pyramid for locked 60 FPS, threshold >= 1.15, strength <= 0.20):
     // Sunlit snow & falling flakes stay crisp; only warm LED headlamps, ruby brake bar & flare gates bloom!
     this.bloomPass = new UnrealBloomPass(
-      new THREE.Vector2(window.innerWidth, window.innerHeight),
+      new THREE.Vector2(Math.floor(window.innerWidth * 0.5), Math.floor(window.innerHeight * 0.5)),
       0.17,
       0.28,
       1.18
@@ -824,7 +867,9 @@ class WhitepinePowderRun {
 
     // Core Alpine Systems
     this.terrainSystem = new AlpineTerrainSystem(this.scene, this.renderer, this.v2Assets);
+    this.terrainSystem.setQualityTier(this._qualityTier);
     this.forestSystem = new AlpineForestSystem(this.scene, this.v2Assets);
+    this.forestSystem.setQualityTier(this._qualityTier);
     this.sled = new MountainSled(this.scene, this.v2Assets);
     this.snowFX = new AlpineSnowFXSystem(this.scene, this.sled);
     this.audio = new AlpineAudioEngine();
@@ -868,6 +913,8 @@ class WhitepinePowderRun {
       roll: 0,
       speed: 24,
       steerAngle: 0,
+      carveSlip: 0,
+      carveSlipVel: 0,
       grounded: true,
       driftFactor: 0,
       turboActive: false,
@@ -895,6 +942,7 @@ class WhitepinePowderRun {
 
     this._shakeAmt = 0;
     this._camPos = new THREE.Vector3();
+    this._camVel = new THREE.Vector3();
     this._camLook = new THREE.Vector3();
     this._cameraOverride = null;
     this._paused = false;
@@ -903,9 +951,11 @@ class WhitepinePowderRun {
     this._elapsed = 0;
     this._fpsFrames = 0;
     this._fpsAccum = 0;
+    this._frameParity = 0;
     this._fps = 60;
 
     this._cacheUI();
+    this._mountAfterlightHUD();
     this._bindEvents();
     this._resetSledPosition(0);
     this._syncCameraInstant();
@@ -1027,6 +1077,54 @@ class WhitepinePowderRun {
     };
   }
 
+  _mountAfterlightHUD() {
+    this.minimalHud = mountMinimalHUD({
+      renderBack: false,
+      renderTitle: false,
+      viewpoints: this.directorViews.map((v, idx) => ({
+        label: v.label,
+        onSelect: () => {
+          this.autoTourActive = false;
+          this.directorViewIdx = idx;
+          if (this.mode === 'playing') {
+            this.setCameraMode(v.id === 'fpv' ? 'fpv' : 'chase');
+          }
+        },
+      })),
+      onQualityChange: (tier, dpr) => {
+        this._qualityTier = tier;
+        this._dprCap = dpr;
+        this.terrainSystem.setQualityTier(tier);
+        this.forestSystem.setQualityTier(tier);
+        this._onResize();
+      },
+      onSoundToggle: () => {
+        this.audio.unlock();
+        this.toggleAudio();
+      },
+      onWireframeToggle: () => this.toggleWireframeSweep(),
+      extraActions: [
+        {
+          label: 'Cycle Weather',
+          badge: 'B',
+          onClick: () => {
+            this.audio.unlock();
+            this.cycleWeather();
+          },
+        },
+        {
+          label: 'Restart Run',
+          badge: 'R',
+          onClick: () => {
+            this.audio.unlock();
+            this.restartRun();
+          },
+        },
+      ],
+      bindCleanCanvasKey: true,
+    });
+  }
+
   _bindEvents() {
     window.addEventListener('resize', () => this._onResize());
 
@@ -1064,10 +1162,6 @@ class WhitepinePowderRun {
       }
       if (e.code === 'KeyB') {
         this.cycleWeather();
-        return;
-      }
-      if (e.code === 'KeyH') {
-        this.toggleHud();
         return;
       }
       if (e.code === 'KeyM') {
@@ -1208,21 +1302,23 @@ class WhitepinePowderRun {
   _onResize() {
     const w = window.innerWidth;
     const h = window.innerHeight;
-    const dpr = Math.min(window.devicePixelRatio || 1, this._dprCap);
+    const dpr = getRecommendedPixelRatio(this._qualityTier);
+    this._dprCap = dpr;
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
     this.renderer.setPixelRatio(dpr);
     this.renderer.setSize(w, h);
     const rtW = Math.max(2, Math.floor(w * dpr));
     const rtH = Math.max(2, Math.floor(h * dpr));
-    const halfW = Math.max(2, Math.floor(rtW * 0.5));
-    const halfH = Math.max(2, Math.floor(rtH * 0.5));
+    const volScale = this._qualityTier === 'ultra' ? 0.45 : 0.30;
+    const halfW = Math.max(2, Math.floor(rtW * volScale));
+    const halfH = Math.max(2, Math.floor(rtH * volScale));
     this.sceneRT.setSize(rtW, rtH);
     this.volRT.setSize(halfW, halfH);
     this.volCompositePass.uniforms.uHalfTexel.value.set(1 / halfW, 1 / halfH);
     this.composer.setPixelRatio(dpr);
     this.composer.setSize(w, h);
-    this.bloomPass.setSize(w, h);
+    this.bloomPass.setSize(Math.floor(w * 0.5), Math.floor(h * 0.5));
     this.opticsPass.uniforms.uAspect.value = w / h;
     this.opticsPass.uniforms.uResolution.value.set(rtW, rtH);
     this.sharpenPass.uniforms.uResolution.value.set(rtW, rtH);
@@ -1320,6 +1416,8 @@ class WhitepinePowderRun {
     s.pitch = -0.11;
     s.roll = 0;
     s.steerAngle = 0;
+    s.carveSlip = 0;
+    s.carveSlipVel = 0;
     s.grounded = true;
     s.driftFactor = 0;
     s.turboActive = false;
@@ -1406,11 +1504,13 @@ class WhitepinePowderRun {
     if (this.ui.audioBtn) {
       this.ui.audioBtn.classList.toggle('muted', muted);
     }
+    this.minimalHud?.syncSoundUI?.();
     this._syncToolbarLabels();
   }
 
   toggleHud() {
     this.hudHidden = !this.hudHidden;
+    this.minimalHud?.toggleCleanCanvas?.(this.hudHidden);
     this.ui.hudRoot?.classList.toggle('hud-hidden', this.hudHidden);
     this.ui.showHudBtn?.classList.toggle('visible', this.hudHidden);
   }
@@ -1499,11 +1599,17 @@ class WhitepinePowderRun {
 
     s.braking = brakeInput;
 
-    // Smooth steering & deep-powder drift state
-    const steerRate = driftInput ? 9.5 : 7.2;
-    s.steerAngle = THREE.MathUtils.lerp(s.steerAngle, steerInput, Math.min(1, dt * steerRate));
+    // Weighted Progressive Speed-Sensitive Carving Steering & 2nd-Order Damped Carve Slip Dynamics!
+    // Gentle non-linear ramp for micro-corrections, crisp counter-steer snap when reversing lean!
+    const reversingSteer = steerInput !== 0 && Math.sign(steerInput) !== Math.sign(s.steerAngle);
+    const highSpdDamp = 1.0 - THREE.MathUtils.smoothstep(s.speed, 30.0, 54.0) * 0.28;
+    const steerRackRate = (reversingSteer ? 11.5 : (driftInput ? 8.2 : 6.4)) * (0.85 + 0.15 * highSpdDamp);
+    s.steerAngle = THREE.MathUtils.lerp(s.steerAngle, steerInput, 1.0 - Math.exp(-dt * steerRackRate));
+    // Subtle progressive curve so light inputs carve cleanly without twitchy snaps
+    const progSteer = Math.sign(s.steerAngle) * Math.pow(Math.abs(s.steerAngle), 1.18);
+
     const targetDrift = driftInput && s.grounded && s.speed > 10 ? 1.0 : 0.0;
-    s.driftFactor = THREE.MathUtils.lerp(s.driftFactor, targetDrift, Math.min(1, dt * 8.0));
+    s.driftFactor = THREE.MathUtils.lerp(s.driftFactor, targetDrift, 1.0 - Math.exp(-dt * 7.2));
 
     // Turbo surge & Boost charge management
     s.turboActive = turboInput && this.mode === 'playing';
@@ -1511,7 +1617,7 @@ class WhitepinePowderRun {
       s.boost = Math.max(0, s.boost - dt * 0.34);
     } else {
       const carveRecharge =
-        (s.driftFactor * 0.16 + (Math.abs(s.steerAngle) > 0.35 ? 0.05 : 0.02)) * dt;
+        (s.driftFactor * 0.16 + Math.abs(s.carveSlip) * 0.22 + (Math.abs(s.steerAngle) > 0.35 ? 0.05 : 0.02)) * dt;
       s.boost = Math.min(1.0, s.boost + carveRecharge);
     }
 
@@ -1519,17 +1625,27 @@ class WhitepinePowderRun {
     const info = getTerrainInfo(s.x, s.z);
     s.iceFactor = info.iceFactor;
 
-    // Steering yaw authority (enhanced when leaning deep with Space drift, slightly looser on ice)
-    const speedAuthority = THREE.MathUtils.clamp(s.speed / 12.0, 0.35, 1.15);
+    // 2nd-order damped snow-carve slip buildup & smooth counter-steer recovery!
+    const carveLoad = progSteer * THREE.MathUtils.clamp(s.speed / 26.0, 0.25, 1.25);
+    const slipGain = (0.14 + s.driftFactor * 0.26 + s.iceFactor * 0.22) * (s.grounded ? 1.0 : 0.15);
+    const targetSlip = THREE.MathUtils.clamp(carveLoad * slipGain, -0.44, 0.44);
+    const omegaS = s.driftFactor > 0.25 ? 4.8 : 5.8;
+    const zetaS = 0.84;
+    const slipAcc = omegaS * omegaS * (targetSlip - s.carveSlip) - 2.0 * zetaS * omegaS * s.carveSlipVel;
+    s.carveSlipVel += slipAcc * dt;
+    s.carveSlip = THREE.MathUtils.clamp(s.carveSlip + s.carveSlipVel * dt, -0.46, 0.46);
+
+    // Steering yaw authority (progressive speed-sensitive carving with silky counter-steer recovery)
+    const speedAuthority = THREE.MathUtils.clamp(s.speed / 12.5, 0.36, 1.12) * highSpdDamp;
     const turnRate =
-      (1.52 + s.driftFactor * 0.56) *
-      (s.grounded ? 1.0 : 0.32) *
-      (1.0 - s.iceFactor * 0.22);
-    s.heading += s.steerAngle * turnRate * speedAuthority * dt;
+      (1.48 + s.driftFactor * 0.52 + Math.abs(s.carveSlip) * 0.35) *
+      (s.grounded ? 1.0 : 0.30) *
+      (1.0 - s.iceFactor * 0.20);
+    s.heading += progSteer * turnRate * speedAuthority * dt;
 
     // Keep sled naturally oriented generally downhill (-Z) without spinning backwards
     const trailSlopeHeading = Math.atan2(getTrailSlopeX(s.z), 1.0);
-    const maxYawDev = 1.12;
+    const maxYawDev = 1.14;
     const relYaw = s.heading - trailSlopeHeading;
     if (relYaw > maxYawDev) s.heading = trailSlopeHeading + maxYawDev;
     if (relYaw < -maxYawDev) s.heading = trailSlopeHeading - maxYawDev;
@@ -1549,18 +1665,17 @@ class WhitepinePowderRun {
       const engineAccel = s.turboActive ? 34.0 : throttleInput >= 0 ? 19.5 * throttleInput : 24.0 * throttleInput;
       const slopeAssist = Math.max(0, -info.normal.z * fwdZ - info.normal.x * fwdX) * 26.0;
       const drag = 0.011 * vFwd * Math.abs(vFwd) + 0.14 * vFwd;
-      const carveDrag = s.driftFactor * Math.abs(s.steerAngle) * 3.8;
+      const carveDrag = (s.driftFactor * 0.7 + Math.abs(s.carveSlip) * 1.4) * Math.abs(progSteer) * 3.2;
 
       vFwd += (engineAccel + slopeAssist - drag - carveDrag) * dt;
       vFwd = THREE.MathUtils.clamp(vFwd, 7.5, maxSpeed);
 
-      // Lateral carving grip:
-      // Powder = crisp carve bite; Space Drift = deep sweeping powder slide; Frozen Creek = glossy low-grip ice slide!
-      let latGrip = 5.8;
+      // Lateral carving grip: smooth progressive slip-angle washout + crisp counter-steer recovery
+      let latGrip = 5.6;
       if (s.iceFactor > 0.25) {
-        latGrip = THREE.MathUtils.lerp(5.8, 1.08, s.iceFactor);
+        latGrip = THREE.MathUtils.lerp(5.6, 1.15, s.iceFactor);
       } else if (s.driftFactor > 0.1) {
-        latGrip = THREE.MathUtils.lerp(5.8, 2.75, s.driftFactor);
+        latGrip = THREE.MathUtils.lerp(5.6, 2.55, s.driftFactor);
       }
       vLat *= Math.exp(-latGrip * dt);
     } else {
@@ -1572,21 +1687,27 @@ class WhitepinePowderRun {
     s.vx = fwdX * vFwd + rightX * vLat;
     s.vz = fwdZ * vFwd + rightZ * vLat;
 
-    // Smooth alpine halfpipe snowbank berm redirection (curves sled naturally back into the skiable powder glade!)
-    const bermLimit = info.trailHalfWidth - 1.5;
+    // Soft Sculpted Halfpipe Snowbank Berm Deflection (ZERO sticky wall-pinning!)
+    // Smoothly banks sled back onto the groomed corduroy run with velocity deflection along the berm slope!
+    const bermLimit = info.trailHalfWidth - 1.35;
     const wallExcess = Math.abs(info.offsetFromCenter) - bermLimit;
     if (wallExcess > 0) {
       const pushDir = info.offsetFromCenter > 0 ? -1 : 1; // -1 = push left (-X), +1 = push right (+X)
-      s.vx += pushDir * (11.0 + wallExcess * 12.0) * dt;
-      // Note: fwdX = -sin(heading), so positive heading turns LEFT (-X = pushDir -1) and negative heading turns RIGHT (+X = pushDir +1)!
-      const targetBankHeading = trailSlopeHeading - pushDir * 0.44;
+      // Gently redirect any outward velocity component back along the groomed run without losing momentum or pinning!
+      const outwardVx = s.vx * (-pushDir);
+      if (outwardVx > 0) {
+        s.vx += pushDir * outwardVx * Math.min(1.0, dt * (7.5 + wallExcess * 2.2));
+      }
+      s.vx += pushDir * (12.5 + wallExcess * 15.0) * dt;
+      const targetBankHeading = trailSlopeHeading - pushDir * Math.min(0.46, 0.18 + wallExcess * 0.08);
       s.heading = THREE.MathUtils.lerp(
         s.heading,
         targetBankHeading,
-        Math.min(1, dt * (2.6 + wallExcess * 0.55))
+        1.0 - Math.exp(-dt * (3.2 + wallExcess * 0.75))
       );
-      if (wallExcess > 3.2) {
-        s.x = info.trailCenterX + Math.sign(info.offsetFromCenter) * (bermLimit + 3.2);
+      s.carveSlip *= Math.exp(-dt * 4.0);
+      if (wallExcess > 3.6) {
+        s.x = info.trailCenterX + Math.sign(info.offsetFromCenter) * (bermLimit + 3.6);
       }
     }
 
@@ -1670,11 +1791,11 @@ class WhitepinePowderRun {
       : THREE.MathUtils.clamp(s.vy * 0.028, -0.35, 0.38);
 
     const slopeRoll = Math.atan2(rSkiY - lSkiY, 1.24);
-    const carveLean = s.steerAngle * (this.mode === 'attract' ? 0.11 : (0.18 + s.driftFactor * 0.16));
-    const targetRoll = THREE.MathUtils.clamp(slopeRoll + carveLean, -0.48, 0.48);
+    const carveLean = s.steerAngle * (this.mode === 'attract' ? 0.12 : (0.20 + s.driftFactor * 0.16)) + s.carveSlip * 0.34;
+    const targetRoll = THREE.MathUtils.clamp(slopeRoll + carveLean, -0.52, 0.52);
 
-    s.pitch = THREE.MathUtils.lerp(s.pitch, targetPitch, Math.min(1, dt * 10.0));
-    s.roll = THREE.MathUtils.lerp(s.roll, targetRoll, Math.min(1, dt * 9.0));
+    s.pitch = THREE.MathUtils.lerp(s.pitch, targetPitch, 1.0 - Math.exp(-dt * 9.5));
+    s.roll = THREE.MathUtils.lerp(s.roll, targetRoll, 1.0 - Math.exp(-dt * 8.5));
 
     // Spatial Collision & < 3.8m Tree-Slalom Near-Miss Detection
     const { collision, nearMisses } = this.forestSystem.checkSledInteractions(
@@ -1795,6 +1916,7 @@ class WhitepinePowderRun {
     const fwdX = -Math.sin(s.heading);
     const fwdZ = -Math.cos(s.heading);
     this._camPos.set(s.x - fwdX * 6.4, s.y + 2.55, s.z - fwdZ * 6.4);
+    this._camVel.set(0, 0, 0);
     this._camLook.set(s.x + fwdX * 14.0, s.y + 1.0, s.z + fwdZ * 14.0);
     this.camera.position.copy(this._camPos);
     this.camera.lookAt(this._camLook);
@@ -1937,12 +2059,12 @@ class WhitepinePowderRun {
     const targetFpv = this.cameraMode === 'fpv' ? 1.0 : 0.0;
     this.fpvBlend = THREE.MathUtils.lerp(this.fpvBlend, targetFpv, Math.min(1, dt * 9.0));
 
-    // Low Powder Chase Cam (cinematic 3/4 framing showing sled, leaning rider, roostertail & carved snow trenches!)
+    // Low Powder Chase Cam (silk-smooth 2nd-order critically damped spring chase swinging outside deep carves!)
     const speedRatio = THREE.MathUtils.clamp((s.speed - 16) / 34, 0, 1);
     const attractOrbit = this.mode === 'attract' ? 1.65 + Math.sin(elapsed * 0.5) * 0.85 : 0;
-    const backDist = (this.mode === 'attract' ? 5.9 : 5.45) + speedRatio * 0.95 + s.driftFactor * 0.45;
+    const backDist = (this.mode === 'attract' ? 5.9 : 5.45) + speedRatio * 0.98 + s.driftFactor * 0.48 + Math.abs(s.carveSlip || 0) * 0.55;
     const camHeight = (this.mode === 'attract' ? 2.55 : 2.38) + (s.grounded ? 0 : 0.42);
-    const lateralSwing = -s.steerAngle * (0.95 + s.driftFactor * 0.55) + attractOrbit;
+    const lateralSwing = -(s.steerAngle * 0.85 + (s.carveSlip || 0) * 2.25) * (1.0 + s.driftFactor * 0.42) + attractOrbit;
 
     let chaseX = s.x - fwdX * backDist + rightX * lateralSwing;
     let chaseZ = s.z - fwdZ * backDist + rightZ * lateralSwing;
@@ -1957,22 +2079,34 @@ class WhitepinePowderRun {
     const groundAtCam = getTerrainInfo(chaseX, chaseZ).y;
     const chaseY = Math.max(groundAtCam + 1.55, s.y + camHeight);
 
-    const chaseLookX = s.x + fwdX * (this.mode === 'attract' ? 8.5 : 13.5);
-    const chaseLookY = s.y + (this.mode === 'attract' ? 0.72 : 0.92);
-    const chaseLookZ = s.z + fwdZ * (this.mode === 'attract' ? 8.5 : 13.5);
+    const chaseLookX = s.x + fwdX * (this.mode === 'attract' ? 8.5 : 13.8);
+    const chaseLookY = s.y + (this.mode === 'attract' ? 0.72 : 0.94);
+    const chaseLookZ = s.z + fwdZ * (this.mode === 'attract' ? 8.5 : 13.8);
 
-    // Smooth Chase follow, then enforce post-lerp pine canopy clearance so trees never clip the lens!
-    const followSmooth = 1.0 - Math.exp(-dt * 8.5);
-    this._camPos.x = THREE.MathUtils.lerp(this._camPos.x, chaseX, followSmooth);
-    this._camPos.y = THREE.MathUtils.lerp(this._camPos.y, chaseY, followSmooth);
-    this._camPos.z = THREE.MathUtils.lerp(this._camPos.z, chaseZ, followSmooth);
+    // Critically damped 2nd-order spring chase follow (silky velocity matching with zero rigid twitch!)
+    const springOmega = 10.5;
+    const springZeta = 0.92;
+    const dxC = chaseX - this._camPos.x;
+    const dyC = chaseY - this._camPos.y;
+    const dzC = chaseZ - this._camPos.z;
+    // Guard against huge reset teleports
+    if (dxC * dxC + dyC * dyC + dzC * dzC > 900) {
+      this._camPos.set(chaseX, chaseY, chaseZ);
+      this._camVel.set(0, 0, 0);
+    } else {
+      this._camVel.x += (springOmega * springOmega * dxC - 2.0 * springZeta * springOmega * this._camVel.x) * dt;
+      this._camVel.y += (springOmega * springOmega * dyC - 2.0 * springZeta * springOmega * this._camVel.y) * dt;
+      this._camVel.z += (springOmega * springOmega * dzC - 2.0 * springZeta * springOmega * this._camVel.z) * dt;
+      this._camPos.addScaledVector(this._camVel, dt);
+    }
     const postClear = this.forestSystem.nudgeCameraClear(this._camPos.x, this._camPos.z);
     this._camPos.x = postClear.x;
     this._camPos.z = postClear.z;
 
-    this._camLook.x = THREE.MathUtils.lerp(this._camLook.x, chaseLookX, followSmooth * 1.25);
-    this._camLook.y = THREE.MathUtils.lerp(this._camLook.y, chaseLookY, followSmooth * 1.25);
-    this._camLook.z = THREE.MathUtils.lerp(this._camLook.z, chaseLookZ, followSmooth * 1.25);
+    const lookSmooth = 1.0 - Math.exp(-dt * 10.5);
+    this._camLook.x = THREE.MathUtils.lerp(this._camLook.x, chaseLookX, lookSmooth);
+    this._camLook.y = THREE.MathUtils.lerp(this._camLook.y, chaseLookY, lookSmooth);
+    this._camLook.z = THREE.MathUtils.lerp(this._camLook.z, chaseLookZ, lookSmooth);
 
     // Blend cleanly between Low Powder Chase & Helmet/Windshield FPV Cam
     this.camera.position.lerpVectors(this._camPos, anchors.fpvEyePos, this.fpvBlend);
@@ -2083,6 +2217,7 @@ class WhitepinePowderRun {
     this._lastTime = now;
     const dt = Math.min(0.05, Math.max(0.001, rawDt));
     this._elapsed += dt;
+    this._frameParity++;
 
     // FPS tracker
     this._fpsFrames++;
@@ -2103,13 +2238,15 @@ class WhitepinePowderRun {
     // 2) Camera Tracking (Low Powder Chase <-> Frost-Rim Helmet FPV)
     this._updateCamera(dt, this._elapsed, anchors);
 
-    // 3) Update Alpine Terrain, Deformable Snow Tracks, Sky, Mountains & Shadows
+    // 3) Update Alpine Terrain, Deformable Snow Tracks, Sky, Mountains, Valley Mist & Shadows
     this.terrainSystem.update(
       dt,
       this._elapsed,
       this.sledState,
       anchors.headlightPos,
-      anchors.headlightDir
+      anchors.headlightDir,
+      anchors.brakeLightPos,
+      anchors.brakeLightIntensity || 0
     );
     const weatherState = this.terrainSystem.activeState;
 
@@ -2182,23 +2319,28 @@ class WhitepinePowderRun {
       vu.uHasShadowMap.value = 1.0;
     }
 
-    this._fsQuad.material = this.volMat;
-    this.renderer.setRenderTarget(this.volRT);
-    this.renderer.render(this._fsScene, this._fsCam);
+    const runFullRate = this._qualityTier === 'ultra' || this._frameParity <= 4;
+    if (runFullRate || (this._frameParity & 1) === 1) {
+      this._fsQuad.material = this.volMat;
+      this.renderer.setRenderTarget(this.volRT);
+      this.renderer.render(this._fsScene, this._fsCam);
+    }
 
     // 7b) Real-Time 1x1 Ping-Pong GPU Eye-Adaptation Auto-Exposure (Zero Readback Stall!)
-    const prevExpIdx = this._expIdx;
-    this._expIdx = 1 - this._expIdx;
-    const eu = this.expMat.uniforms;
-    eu.tPrevExp.value = this._expRTs[prevExpIdx].texture;
-    eu.uDt.value = dt;
-    eu.uFirstFrame.value = this._firstExpFrame ? 1.0 : 0.0;
-    eu.uWeatherBias.value = weatherState.exposure;
-    this._firstExpFrame = false;
+    if (runFullRate || (this._frameParity & 1) === 0) {
+      const prevExpIdx = this._expIdx;
+      this._expIdx = 1 - this._expIdx;
+      const eu = this.expMat.uniforms;
+      eu.tPrevExp.value = this._expRTs[prevExpIdx].texture;
+      eu.uDt.value = runFullRate ? dt : dt * 2.0;
+      eu.uFirstFrame.value = this._firstExpFrame ? 1.0 : 0.0;
+      eu.uWeatherBias.value = weatherState.exposure;
+      this._firstExpFrame = false;
 
-    this._fsQuad.material = this.expMat;
-    this.renderer.setRenderTarget(this._expRTs[this._expIdx]);
-    this.renderer.render(this._fsScene, this._fsCam);
+      this._fsQuad.material = this.expMat;
+      this.renderer.setRenderTarget(this._expRTs[this._expIdx]);
+      this.renderer.render(this._fsScene, this._fsCam);
+    }
 
     this.renderer.setRenderTarget(null);
 
@@ -2215,6 +2357,9 @@ class WhitepinePowderRun {
     opt.uFpv.value = this.fpvBlend;
     opt.uBlizzard.value = weatherState.snowIntensity;
     opt.uTime.value = this._elapsed;
+    opt.uSunScreenPos.value.copy(vu.uSunScreenPos.value);
+    opt.uSunFlareVis.value = vu.uSunInFront.value * vu.uShaftFade.value;
+    opt.uSunColor.value.copy(weatherState.sunColor);
 
     this.composer.render();
 

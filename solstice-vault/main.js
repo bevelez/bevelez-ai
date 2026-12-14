@@ -22,6 +22,11 @@ import {
 import { createSanctumAudio } from './audio.js';
 import { createGracefulLoader } from '../engine/afterlight/loader-ui.js';
 import { createWireframeSweep } from '../engine/afterlight/wireframe-sweep.js';
+import {
+  mountMinimalHUD,
+  getSavedQualityTier,
+  getRecommendedPixelRatio
+} from '../engine/afterlight/minimal-hud.js';
 
 const solsticeLoader = createGracefulLoader({
   title: 'Solstice Vault',
@@ -78,18 +83,20 @@ const elFinMedalTag = document.getElementById('fin-medal-tag');
 const elFinTopSpeed = document.getElementById('fin-top-speed');
 const elFinSkimSec = document.getElementById('fin-skim-sec');
 
-// --- Renderer (High-DPI Crisp Antialiased Canvas + 4x MSAA Offscreen HDR Pipeline) ---
+// --- Renderer (Balanced 60 FPS DPR 1.5 + 2x MSAA default; Ultra DPR 2.0 + 4x MSAA via HUD Drawer) ---
+let qualityTier = getSavedQualityTier();
 const renderer = new THREE.WebGLRenderer({
-  antialias: true,
+  antialias: false,
   powerPreference: 'high-performance',
   stencil: false
 });
 const isCoarsePointer = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
-const dprCap = isCoarsePointer ? 1.75 : 2.0;
-renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, dprCap));
+renderer.setPixelRatio(qualityTier === 'ultra' ? getRecommendedPixelRatio('ultra') : Math.min(getRecommendedPixelRatio('balanced'), 1.25));
 renderer.setSize(window.innerWidth, window.innerHeight, false);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.autoUpdate = qualityTier === 'ultra';
+renderer.shadowMap.needsUpdate = true;
 renderer.toneMapping = THREE.NoToneMapping;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 container.appendChild(renderer.domElement);
@@ -98,18 +105,19 @@ container.appendChild(renderer.domElement);
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.26, 520);
 
-// --- Temple, Celestial Armillary Observatory, Planar Mirror Water, Circuit Gates & 4x MSAA Composer ---
+// --- Temple, Celestial Armillary Observatory, Planar Mirror Water, Circuit Gates & Adaptive MSAA Composer ---
 const temple = createSanctumTemple(renderer, scene, {
   initialMood: 'golden',
   causticIntensity: 0.58
 });
 const observatory = createCelestialObservatory(scene, temple);
-const water = createPlanarWater(renderer, scene, temple);
+const water = createPlanarWater(renderer, scene, temple, { qualityTier });
 const circuit = createCircuitGateMeshes(scene, temple);
 // Keep museum observatory pure & unobstructed during Auto Tour; ignite all 10 gates instantly on Launch Flight!
 circuit.setVisible(false);
 
 const post = createSanctumComposer(renderer, scene, camera, {
+  qualityTier,
   bloomStrength: 0.18,
   bloomThreshold: 1.12,
   sharpness: isCoarsePointer ? 0.26 : 0.34,
@@ -331,6 +339,7 @@ function syncMoodUI(moodKey) {
 
 function setMoodWithUI(moodKey, flash = true) {
   temple.setMood(moodKey, false);
+  renderer.shadowMap.needsUpdate = true;
   syncMoodUI(moodKey);
   water.addRipple(0, -16.0, 1.15);
   water.addRipple(0, 2.0, 0.90);
@@ -353,6 +362,7 @@ function setTourStop(idx, snap = false) {
 
 function enterTourMode(snap = false) {
   phase = 'tour';
+  document.body.classList.remove('sv-racing');
   hudRoot.classList.remove('is-racing');
   container.classList.remove('racing-cursor');
   clearTouchFlightInputs();
@@ -416,6 +426,7 @@ function startRun(requestLock = false) {
   skimTimeSec = 0;
   dropletIntensity = 0;
   phase = 'racing';
+  document.body.classList.add('sv-racing');
   hudRoot.classList.add('is-racing');
   container.classList.add('racing-cursor');
   clearTouchFlightInputs();
@@ -448,6 +459,7 @@ function startRun(requestLock = false) {
 
 function completeLap() {
   phase = 'finished';
+  document.body.classList.remove('sv-racing');
   hudRoot.classList.remove('is-racing');
   container.classList.remove('racing-cursor');
   clearTouchFlightInputs();
@@ -496,7 +508,8 @@ function syncGiUI() {
 function toggleHud(forceState) {
   hudHidden = typeof forceState === 'boolean' ? forceState : !hudHidden;
   hudRoot.classList.toggle('hud-hidden', hudHidden);
-  if (btnShowHud) btnShowHud.classList.toggle('visible', hudHidden);
+  if (btnShowHud) btnShowHud.classList.toggle('visible', hudHidden && phase === 'racing');
+  if (minimalHud) minimalHud.toggleCleanCanvas(hudHidden);
   updateModeCameraUI();
   syncGiUI();
 }
@@ -587,6 +600,8 @@ window.addEventListener('keydown', (e) => {
     drone.toggleMode();
     updateModeCameraUI();
     showSplitFlash(drone.getMode() === 'arcade' ? 'ARCADE AUTO-LEVEL' : 'PRO ACRO 6-DOF', false);
+  } else if (key === 'm' && phase !== 'racing') {
+    audio.toggleMute();
   } else if (key === 'c' && phase === 'racing') {
     camMode = camMode === 'fpv' ? 'chase' : 'fpv';
     updateModeCameraUI();
@@ -915,19 +930,94 @@ function updateNextGateMarker() {
   }
 }
 
-// --- Resize Handling ---
+// --- Resize & Quality Tier Handling ---
 const _drawSize = new THREE.Vector2();
+function applyQualityTier(nextTier, dpr) {
+  qualityTier = nextTier === 'ultra' ? 'ultra' : 'balanced';
+  const targetDpr = qualityTier === 'ultra'
+    ? (dpr ?? getRecommendedPixelRatio('ultra'))
+    : Math.min(dpr ?? getRecommendedPixelRatio('balanced'), 1.25);
+  renderer.shadowMap.autoUpdate = qualityTier === 'ultra';
+  renderer.shadowMap.needsUpdate = true;
+  post.setQuality(qualityTier, targetDpr);
+  water.setQuality(qualityTier);
+  renderer.getDrawingBufferSize(_drawSize);
+  temple.syncViewportWidth(_drawSize.x);
+}
+
 function handleResize() {
   const w = window.innerWidth;
   const h = window.innerHeight;
   camera.aspect = w / h;
   camera.updateProjectionMatrix();
-  post.resize(w, h);
+  const targetDpr = qualityTier === 'ultra'
+    ? getRecommendedPixelRatio('ultra')
+    : Math.min(getRecommendedPixelRatio('balanced'), 1.25);
+  post.resize(w, h, targetDpr);
   water.resize();
   renderer.getDrawingBufferSize(_drawSize);
   temple.syncViewportWidth(_drawSize.x);
 }
 window.addEventListener('resize', handleResize);
+
+// Mount Radical Minimalist Afterlight HUD (95-100% pure canvas in Tour mode + Quality/Sound/Viewpoints Drawer)
+const MOOD_CYCLE = ['golden', 'storm', 'midnight'];
+const minimalHud = mountMinimalHUD({
+  title: 'Solstice Vault',
+  eyebrow: 'NO. XII · ASTRONOMICAL OBSERVATORY',
+  backHref: './vault.html',
+  backLabel: 'Archive',
+  renderBack: true,
+  renderTitle: true,
+  ctaLabel: 'Launch Flight',
+  onCta: () => startRun(false),
+  hints: 'W Launch · 1–3 Light · G GI · ⇧W Wire · M Sound · H Hide',
+  viewpoints: [
+    { label: 'Nave', onSelect: () => { tourAutoPlay = false; setTourStop(0, false); } },
+    { label: 'Armillary', onSelect: () => { tourAutoPlay = false; setTourStop(1, false); } },
+    { label: 'Oculus', onSelect: () => { tourAutoPlay = false; setTourStop(2, false); } },
+    { label: 'Colonnade', onSelect: () => { tourAutoPlay = false; setTourStop(3, false); } },
+    { label: 'Gallery', onSelect: () => { tourAutoPlay = false; setTourStop(4, false); } }
+  ],
+  onQualityChange: (tier, dpr) => applyQualityTier(tier, dpr),
+  onSoundToggle: () => audio.toggleMute(),
+  onWireframeToggle: () => triggerWireframeInspect(),
+  extraActions: [
+    {
+      label: 'Atmosphere',
+      badge: 'Golden',
+      onClick: (btn) => {
+        const curIdx = MOOD_CYCLE.indexOf(temple.getMood().id);
+        const nextId = MOOD_CYCLE[(curIdx + 1) % MOOD_CYCLE.length];
+        setMoodWithUI(nextId, true);
+        const badge = btn.querySelector('span:last-child');
+        if (badge) badge.textContent = nextId.charAt(0).toUpperCase() + nextId.slice(1);
+      }
+    },
+    {
+      label: 'GI Mode',
+      badge: '3-Bounce',
+      onClick: (btn) => {
+        const nextGi = temple.cycleGiMode();
+        syncGiUI();
+        showSplitFlash(nextGi.short, nextGi.id !== 'direct');
+        const badge = btn.querySelector('span:last-child');
+        if (badge) badge.textContent = nextGi.id === 'full' ? '3-Bounce' : nextGi.id === 'split' ? 'Split' : 'Direct';
+      }
+    },
+    {
+      label: 'Auto Tour',
+      badge: 'On',
+      onClick: (btn) => {
+        tourAutoPlay = !tourAutoPlay;
+        syncTourUI();
+        const badge = btn.querySelector('span:last-child');
+        if (badge) badge.textContent = tourAutoPlay ? 'On' : 'Paused';
+      }
+    }
+  ],
+  bindCleanCanvasKey: false
+});
 
 // Init UI state
 updateBestDisplay();
@@ -995,6 +1085,7 @@ Promise.allSettled([
 // --- Main Animation Loop ---
 let prevTime = performance.now();
 let elapsed = 0;
+let shadowTick = 0;
 
 function animate(now) {
   requestAnimationFrame(animate);
@@ -1002,6 +1093,10 @@ function animate(now) {
   const dt = Math.min(0.05, Math.max(0.001, (now - prevTime) * 0.001));
   prevTime = now;
   elapsed += dt;
+  shadowTick++;
+  if (qualityTier !== 'ultra' && (shadowTick % 4 === 0 || shadowTick <= 3)) {
+    renderer.shadowMap.needsUpdate = true;
+  }
 
   // 1. Step 6-DOF Drone Physics
   prevDronePos.copy(drone.position);

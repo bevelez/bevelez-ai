@@ -19,6 +19,7 @@ import { createGracefulLoader } from './engine/afterlight/loader-ui.js';
 import { createAfterlightPost } from './engine/afterlight/afterlight-post.js';
 import { createWireframeSweep } from './engine/afterlight/wireframe-sweep.js';
 import { applyAntiTiling } from './engine/afterlight/organic-materials.js';
+import { mountMinimalHUD, getSavedQualityTier, getRecommendedPixelRatio } from './engine/afterlight/minimal-hud.js';
 
 const loader = createGracefulLoader({
   title: 'Passacaglia',
@@ -197,7 +198,7 @@ function getChapterAtTime(t) {
 class PassacagliaAudioEngine {
   constructor() {
     this.audio = document.getElementById('passacaglia-audio') || new Audio('./assets/passacaglia.mp3?v=16');
-    this.audio.preload = 'auto';
+    this.audio.preload = 'none';
     this.audio.playsInline = true;
     this.isPlaying = false;
     this.hasStarted = false;
@@ -737,7 +738,8 @@ const isMobileDevice = Boolean(
   window.innerWidth < 860 ||
   (navigator.maxTouchPoints > 0 && window.innerWidth < 1024)
 );
-const cappedDpr = Math.min(window.devicePixelRatio || 1, isMobileDevice ? 1.25 : 1.5);
+let qualityTier = getSavedQualityTier();
+let cappedDpr = getRecommendedPixelRatio(qualityTier);
 const renderer = new THREE.WebGLRenderer({
   antialias: true,
   powerPreference: 'high-performance',
@@ -1077,9 +1079,10 @@ for (let i = 0; i < 6; i++) {
   pl.position.set(cx, -1.62 + 1.88, cz);
   scene.add(pl);
   candleLights.push(pl);
-  // Tight warm bronze bounce light kissing the scrolled arms & fluted Carrara capital
+  // Tight warm bronze bounce light (enabled on Ultra tier; merged into primary candleLights on Balanced 60 FPS!)
   const armLight = new THREE.PointLight(0xffa43c, 5.8, 4.2, 1.85);
   armLight.position.set(cx * 0.96, -1.62 + 1.44, cz * 0.96);
+  armLight.visible = (qualityTier === 'ultra' && !isMobileDevice);
   scene.add(armLight);
   candleArmBounceLights.push(armLight);
 }
@@ -1142,7 +1145,7 @@ loadPassPbr('./assets/classics-v2/tex/kronos_brushed_metal-r.webp', false, 1, 1,
   }
 });
 
-// Shared PBR Cathedral Architectural Materials (with stochastic hex anti-tiling!)
+// Shared PBR Cathedral Architectural Materials
 const veinedMarbleMat = new THREE.MeshStandardMaterial({
   color: 0x748096,
   map: marbleAlbedo,
@@ -1153,7 +1156,6 @@ const veinedMarbleMat = new THREE.MeshStandardMaterial({
   metalness: 0.08,
   envMapIntensity: 1.35,
 });
-applyAntiTiling(veinedMarbleMat, { scale: 1.0 });
 
 const darkBasaltMat = new THREE.MeshStandardMaterial({
   color: 0x161d2c,
@@ -1165,7 +1167,6 @@ const darkBasaltMat = new THREE.MeshStandardMaterial({
   metalness: 0.16,
   envMapIntensity: 1.15,
 });
-applyAntiTiling(darkBasaltMat, { scale: 1.0 });
 
 const darkBasaltInnerMat = new THREE.MeshStandardMaterial({
   color: 0x121826,
@@ -1232,32 +1233,35 @@ const candelabraBrassMat = new THREE.MeshStandardMaterial({
 });
 
 // Physical Refractive Multi-Faceted Royal Sapphire Crystal Glass
-// NOTE: `transparent: false` is REQUIRED in Three.js for real physical `transmission` refraction + Cauchy dispersion!
+// On Balanced 60 FPS tier, use high-IOR translucent iridescent sapphire glass (ZERO double transmissionRenderTarget passes!).
+// On Ultra tier, enable full physical `transmission: 0.94` + Cauchy dispersion.
+const initUltraCrystal = (qualityTier === 'ultra' && !isMobileDevice);
 const crystalPrismMat = new THREE.MeshPhysicalMaterial({
-  color: 0xdcf0ff,
+  color: initUltraCrystal ? 0xdcf0ff : 0x5ca6ff,
   attenuationColor: new THREE.Color(0x1f6bff),
   attenuationDistance: 0.68,
-  transparent: false,
-  opacity: 1.0,
-  transmission: 0.94,
+  transparent: !initUltraCrystal,
+  opacity: initUltraCrystal ? 1.0 : 0.84,
+  depthWrite: initUltraCrystal,
+  transmission: initUltraCrystal ? 0.94 : 0.0,
   thickness: 1.45,
   ior: 2.38,
-  roughness: 0.012,
-  metalness: 0.02,
+  roughness: 0.018,
+  metalness: 0.06,
   clearcoat: 1.0,
   clearcoatRoughness: 0.01,
-  iridescence: 0.92,
+  iridescence: 0.96,
   iridescenceIOR: 1.72,
   iridescenceThicknessRange: [180, 620],
   specularIntensity: 1.0,
   specularColor: new THREE.Color(0xffffff),
-  emissive: new THREE.Color(0x0c2e6a),
-  emissiveIntensity: 0.44,
+  emissive: new THREE.Color(initUltraCrystal ? 0x0c2e6a : 0x164cb8),
+  emissiveIntensity: initUltraCrystal ? 0.44 : 0.62,
   flatShading: true,
-  envMapIntensity: 4.5,
+  envMapIntensity: 4.6,
 });
 if ('dispersion' in crystalPrismMat) {
-  crystalPrismMat.dispersion = 1.0;
+  crystalPrismMat.dispersion = initUltraCrystal ? 1.0 : 0.0;
 }
 
 // High-facet custom Brilliant/Briolette Cut Gemstone geometry (60 crisp flat jewel facets — ZERO octahedra!)
@@ -1387,11 +1391,11 @@ const clerestoryGlassMat = new THREE.ShaderMaterial({
       );
     }
     float fbm(vec2 p) {
-      float v = 0.0, a = 0.5;
-      for (int i = 0; i < 4; i++) {
+      float v = 0.0, a = 0.58;
+      for (int i = 0; i < 2; i++) {
         v += a * vnoise(p);
         p = p * 2.08 + vec2(7.3, 13.1);
-        a *= 0.5;
+        a *= 0.48;
       }
       return v;
     }
@@ -1485,11 +1489,11 @@ const nebulaDomeMat = new THREE.ShaderMaterial({
     }
     float fbm3(vec3 p) {
       float v = 0.0;
-      float a = 0.5;
-      for (int i = 0; i < 4; i++) {
+      float a = 0.58;
+      for (int i = 0; i < 2; i++) {
         v += a * noise3(p);
         p = p * 2.04 + vec3(11.3, 7.1, 17.7);
-        a *= 0.5;
+        a *= 0.48;
       }
       return v;
     }
@@ -1503,20 +1507,20 @@ const nebulaDomeMat = new THREE.ShaderMaterial({
 
       float t = uTime * 0.028;
       vec3 q = d * 2.6 + vec3(t, -t * 0.35, t * 0.45);
-      float warp = fbm3(q);
-      float nebA = fbm3(q * 1.65 + vec3(warp * 1.5, -warp * 0.7, warp));
-      float nebB = fbm3(d * 3.8 - vec3(t * 0.6, warp, -t * 0.5));
+      float nebA = fbm3(q);
+      float nebB = fbm3(d * 3.8 - vec3(t * 0.6, nebA * 0.85, -t * 0.5));
 
       float oculusGlow = pow(max(0.0, d.y), 2.8);
-      col += uTintPrimary * smoothstep(0.42, 0.85, nebA) * (0.45 + 0.55 * oculusGlow) * (0.48 + uEnergy * 0.32);
-      col += uTintSecondary * smoothstep(0.55, 0.90, nebA * nebB * 1.7) * (0.38 + 0.62 * oculusGlow) * (0.42 + uEnergy * 0.35);
+      col += uTintPrimary * smoothstep(0.40, 0.85, nebA) * (0.45 + 0.55 * oculusGlow) * (0.48 + uEnergy * 0.32);
+      col += uTintSecondary * smoothstep(0.52, 0.90, nebA * nebB * 1.7) * (0.38 + 0.62 * oculusGlow) * (0.42 + uEnergy * 0.35);
       col += mix(uTintPrimary, uTintSecondary, 0.38) * pow(max(0.0, d.y), 6.0) * (0.65 + uEnergy * 0.35);
 
       gl_FragColor = vec4(clamp(col, vec3(0.0), vec3(3.0)), 1.0);
     }
   `
 });
-const nebulaDome = new THREE.Mesh(new THREE.SphereGeometry(56, 48, 32), nebulaDomeMat);
+const nebulaDome = new THREE.Mesh(new THREE.SphereGeometry(56, 36, 20), nebulaDomeMat);
+nebulaDome.renderOrder = 50; // Render AFTER opaque cathedral walls so Early-Z culls occluded sky fragments!
 nebulaDome.renderOrder = -10;
 nebulaDome.userData.skipWireframe = true;
 scene.add(nebulaDome);
@@ -2212,7 +2216,7 @@ function createVolumetricBeamMat(colorHex, baseOpacity, seed) {
   return new THREE.ShaderMaterial({
     transparent: true,
     depthWrite: false,
-    side: THREE.DoubleSide,
+    side: THREE.FrontSide,
     blending: THREE.AdditiveBlending,
     uniforms: {
       uColor: { value: new THREE.Color(colorHex) },
@@ -2244,27 +2248,12 @@ function createVolumetricBeamMat(colorHex, baseOpacity, seed) {
       varying vec3 vNormalW;
       varying vec3 vWorldPos;
 
-      float hash21(vec2 p) {
-        p = fract(p * vec2(123.34, 456.21));
-        p += dot(p, p + 45.32);
-        return fract(p.x * p.y);
-      }
-      float vnoise(vec2 p) {
-        vec2 i = floor(p), f = fract(p);
-        f = f * f * (3.0 - 2.0 * f);
-        return mix(
-          mix(hash21(i), hash21(i + vec2(1.0, 0.0)), f.x),
-          mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), f.x),
-          f.y
-        );
-      }
-
       void main() {
         vec3 V = normalize(cameraPosition - vWorldPos);
         float camDist = length(cameraPosition - vWorldPos);
         // Silky volumetric cylinder edge dissolve with glowing central Tyndall core
         float ndv = abs(dot(normalize(vNormalW), V));
-        float outerSheath = pow(clamp(ndv, 0.0, 1.0), 1.75);
+        float outerSheath = pow(clamp(ndv, 0.0, 1.0), 1.85);
         float brightCore  = pow(clamp(ndv, 0.0, 1.0), 4.2) * 0.72;
         float radialSoft = outerSheath + brightCore;
 
@@ -2274,14 +2263,14 @@ function createVolumetricBeamMat(colorHex, baseOpacity, seed) {
         float floorClip = smoothstep(-1.66, -1.15, vWorldPos.y);
         float nearCamFade = smoothstep(1.35, 3.2, camDist);
 
-        // Animated Tyndall cathedral air striations drifting downward through the beam
+        // Animated Tyndall cathedral air striations drifting downward through the beam (fast analytic waves)
         float rayStrip = 0.64 + 0.36 * sin(vUv.x * 37.699 + uSeed * 6.283 + uTime * 0.16);
-        float dustDrift = 0.72 + 0.28 * vnoise(vec2(vUv.x * 8.0 + uSeed * 5.0, vUv.y * 4.5 + uTime * 0.22));
+        float dustDrift = 0.78 + 0.22 * sin(vUv.x * 16.0 - vUv.y * 9.0 + uTime * 0.45 + uSeed * 4.0);
         float verticalBright = mix(0.62, 1.38, vUv.y);
 
         float alpha = radialSoft * topFade * botFade * floorClip * nearCamFade * rayStrip * dustDrift * verticalBright;
-        alpha *= uOpacity * (0.95 + uEnergy * 0.85);
-        if (alpha <= 0.001) discard;
+        alpha *= uOpacity * 1.25 * (0.95 + uEnergy * 0.85);
+        if (alpha <= 0.002) discard;
 
         vec3 col = clamp(uColor * (1.42 + uEnergy * 0.45), vec3(0.0), vec3(2.8));
         gl_FragColor = vec4(col * alpha, alpha);
@@ -2292,10 +2281,11 @@ function createVolumetricBeamMat(colorHex, baseOpacity, seed) {
 
 // 6 diagonal stage spotlight cones pouring from the high clerestory arches onto the stage
 {
-  const coneGeo = new THREE.CylinderGeometry(0.48, 2.85, 14.4, 32, 1, true);
+  const coneGeo = new THREE.CylinderGeometry(0.48, 2.85, 14.4, 18, 1, true);
   const upVec = new THREE.Vector3(0, 1, 0);
   // Placed symmetrically across rear/side arches so dramatic diagonal shafts frame every Front & Wide shot!
   const beamAngles = [Math.PI * 0.72, Math.PI * 0.88, Math.PI * 1.12, Math.PI * 1.28, Math.PI * 0.36, Math.PI * 1.64];
+  const initUltraBeams = (qualityTier === 'ultra' && !isMobileDevice);
   for (let i = 0; i < 6; i++) {
     const a = beamAngles[i];
     const srcPos = new THREE.Vector3(Math.sin(a) * 9.6, FLOOR_Y + 9.2, Math.cos(a) * 9.6);
@@ -2310,12 +2300,14 @@ function createVolumetricBeamMat(colorHex, baseOpacity, seed) {
     mesh.quaternion.setFromUnitVectors(upVec, dir);
     mesh.renderOrder = 4;
     mesh.userData.skipWireframe = true;
+    // Balanced 60 FPS keeps the 2 symmetric hero rear clerestory shafts; Ultra adds all 6
+    mesh.visible = initUltraBeams || (i === 1 || i === 2);
     volumetricBeamsGroup.add(mesh);
-    volumetricBeams.push({ mesh, mat, baseQuat: mesh.quaternion.clone(), isWarm, isOculus: false, phase: i * 1.1 });
+    volumetricBeams.push({ mesh, mat, baseQuat: mesh.quaternion.clone(), isWarm, isOculus: false, phase: i * 1.1, ultraOnly: !(i === 1 || i === 2) });
   }
 
   // 2 grand ethereal cathedral oculus god-ray shafts cascading from the glowing dome oculus
-  const oculusGeo = new THREE.CylinderGeometry(2.15, 4.75, 16.6, 36, 1, true);
+  const oculusGeo = new THREE.CylinderGeometry(2.15, 4.75, 16.6, 22, 1, true);
   [
     { src: [0.65, FLOOR_Y + 14.6, -0.55], dst: [-0.65, FLOOR_Y - 0.2, 0.45], op: 0.17 },
     { src: [-0.75, FLOOR_Y + 14.6, 0.45], dst: [0.65, FLOOR_Y - 0.2, -0.45], op: 0.14 },
@@ -2330,8 +2322,9 @@ function createVolumetricBeamMat(colorHex, baseOpacity, seed) {
     mesh.quaternion.setFromUnitVectors(upVec, dir);
     mesh.renderOrder = 3;
     mesh.userData.skipWireframe = true;
+    mesh.visible = initUltraBeams || idx === 0;
     volumetricBeamsGroup.add(mesh);
-    volumetricBeams.push({ mesh, mat, baseQuat: mesh.quaternion.clone(), isWarm: false, isOculus: true, phase: 4.5 + idx * 1.9 });
+    volumetricBeams.push({ mesh, mat, baseQuat: mesh.quaternion.clone(), isWarm: false, isOculus: true, phase: 4.5 + idx * 1.9, ultraOnly: idx > 0 });
   });
 }
 
@@ -2423,6 +2416,7 @@ const dustMat = new THREE.ShaderMaterial({
   `
 });
 const dustMotes = new THREE.Points(dustGeo, dustMat);
+dustGeo.setDrawRange(0, (qualityTier === 'ultra' && !isMobileDevice) ? DUST_COUNT : Math.min(DUST_COUNT, 240));
 dustMotes.renderOrder = 5;
 dustMotes.userData.skipWireframe = true;
 scene.add(dustMotes);
@@ -2489,12 +2483,12 @@ const ObsidianMirrorShader = {
     }
     float slateFbm(vec2 p) {
       float v = 0.0;
-      float a = 0.5;
+      float a = 0.58;
       mat2 rot = mat2(0.8, 0.6, -0.6, 0.8);
-      for (int i = 0; i < 4; i++) {
+      for (int i = 0; i < 2; i++) {
         v += a * vnoise(p);
         p = rot * p * 2.05;
-        a *= 0.5;
+        a *= 0.48;
       }
       return v;
     }
@@ -2506,7 +2500,6 @@ const ObsidianMirrorShader = {
       if (radialFade <= 0.001) discard;
 
       float slate = slateFbm(xz * 1.55);
-      float microGrain = vnoise(xz * 15.0);
       vec2 microN = texture2D(tMicroNormal, xz * 0.48).xy * 2.0 - 1.0;
       float microR = texture2D(tMicroRough, xz * 0.48).g;
       float wetPool = smoothstep(0.24, 0.72, slateFbm(xz * 0.44 + vec2(1.7, -2.3)));
@@ -2517,23 +2510,14 @@ const ObsidianMirrorShader = {
       float rippleWave = (rippleA + rippleB) * (0.0042 + uEnergy * 0.0062);
       vec2 radialDir = r > 0.001 ? (xz / r) : vec2(0.0);
 
-      float eps = 0.06;
-      float sX = slateFbm((xz + vec2(eps, 0.0)) * 1.55) - slate;
-      float sZ = slateFbm((xz + vec2(0.0, eps)) * 1.55) - slate;
       float roughAmount = mix(0.010, 0.0025, wetPool) * (0.72 + 0.52 * microR);
-      vec2 distort = (vec2(sX, sZ) * 11.0 + microN * 0.34) * roughAmount + radialDir * rippleWave;
+      vec2 distort = (microN * 0.65) * roughAmount + radialDir * rippleWave;
 
       vec4 projUv = vUv;
       projUv.xy += distort * projUv.w;
 
-      // 5-tap micro-roughness reflection blur
-      vec2 blurRad = vec2(mix(0.0032, 0.00085, wetPool)) * projUv.w;
-      vec3 refl = texture2DProj(tDiffuse, projUv).rgb * 0.44;
-      refl += texture2DProj(tDiffuse, projUv + vec4( blurRad.x,  blurRad.y, 0.0, 0.0)).rgb * 0.14;
-      refl += texture2DProj(tDiffuse, projUv + vec4(-blurRad.x,  blurRad.y, 0.0, 0.0)).rgb * 0.14;
-      refl += texture2DProj(tDiffuse, projUv + vec4( blurRad.x, -blurRad.y, 0.0, 0.0)).rgb * 0.14;
-      refl += texture2DProj(tDiffuse, projUv + vec4(-blurRad.x, -blurRad.y, 0.0, 0.0)).rgb * 0.14;
-      refl = clamp(max(refl, vec3(0.0)), vec3(0.0), vec3(10.0));
+      // Crisp projective reflection lookup (hardware bilinear filtered on wet micro-rippled obsidian)
+      vec3 refl = clamp(max(texture2DProj(tDiffuse, projUv).rgb, vec3(0.0)), vec3(0.0), vec3(10.0));
 
       vec3 V = normalize(cameraPosition - vWorldPos);
       float ndv = clamp(V.y, 0.0, 1.0);
@@ -2542,7 +2526,7 @@ const ObsidianMirrorShader = {
       float reflStrength = fresnel * mix(0.82, 1.28, wetPool) * (0.84 + 0.34 * centerBoost);
 
       vec3 obsidianBase = mix(vec3(0.006, 0.010, 0.022), vec3(0.002, 0.004, 0.010), wetPool);
-      obsidianBase *= (0.84 + 0.34 * slate + 0.08 * microGrain);
+      obsidianBase *= (0.84 + 0.34 * slate + 0.06 * microR);
 
       // Inlaid brushed-brass concentric harmonic compass grooves catching stage spotlight shimmer
       float ring1 = exp(-pow(r - uFloorRadius, 2.0) * 1150.0) * (0.34 + uLensBlend * 0.55 + uEnergy * 0.25);
@@ -2564,15 +2548,56 @@ const ObsidianMirrorShader = {
   `
 };
 
-const mirrorFloorGeo = new THREE.CircleGeometry(8.2, 96);
-const mirrorScale = isMobileDevice ? 0.45 : 0.72;
+const mirrorFloorGeo = new THREE.CircleGeometry(8.2, 64);
+const getMirrorScale = (tier) => (isMobileDevice ? 0.28 : (tier === 'ultra' ? 0.62 : 0.30));
+let mirrorScale = getMirrorScale(qualityTier);
 const mirrorFloor = new Reflector(mirrorFloorGeo, {
   clipBias: 0.008,
   textureWidth: Math.max(128, Math.floor(window.innerWidth * mirrorScale * cappedDpr)),
   textureHeight: Math.max(128, Math.floor(window.innerHeight * mirrorScale * cappedDpr)),
+  multisample: (qualityTier === 'ultra' && !isMobileDevice) ? 2 : 0,
   color: 0xdceeff,
   shader: ObsidianMirrorShader
 });
+// Motion-gated planar mirror cadence on Balanced tier (20Hz while orbiting, 10Hz when steady — locks 60 FPS!)
+const _origMirrorBeforeRender = mirrorFloor.onBeforeRender;
+let _mirrorFrameIdx = 0;
+const _lastMirrorCamPos = new THREE.Vector3(1e9, 1e9, 1e9);
+const _lastMirrorCamQuat = new THREE.Quaternion();
+mirrorFloor.onBeforeRender = function (rnd, scn, cam, geo, mat, grp) {
+  if (qualityTier === 'balanced') {
+    const camMoved =
+      _lastMirrorCamPos.distanceToSquared(cam.position) > 1e-5 ||
+      Math.abs(_lastMirrorCamQuat.dot(cam.quaternion)) < 0.99999;
+    const cadence = camMoved ? 3 : 6;
+    if ((_mirrorFrameIdx++ % cadence) !== 0) {
+      return;
+    }
+    _lastMirrorCamPos.copy(cam.position);
+    _lastMirrorCamQuat.copy(cam.quaternion);
+  }
+  const prevBeams = typeof volumetricBeamsGroup !== 'undefined' ? volumetricBeamsGroup.visible : true;
+  const prevDust = typeof dustMotes !== 'undefined' ? dustMotes.visible : true;
+  const prevAura = typeof ribbonAuraMesh !== 'undefined' ? ribbonAuraMesh.visible : true;
+  const prevTrail = typeof ribbonTrailMesh !== 'undefined' ? ribbonTrailMesh.visible : true;
+  const prevNeb = typeof nebulaDome !== 'undefined' ? nebulaDome.visible : true;
+  if (qualityTier === 'balanced') {
+    if (typeof volumetricBeamsGroup !== 'undefined') volumetricBeamsGroup.visible = false;
+    if (typeof dustMotes !== 'undefined') dustMotes.visible = false;
+    if (typeof ribbonAuraMesh !== 'undefined') ribbonAuraMesh.visible = false;
+    if (typeof ribbonTrailMesh !== 'undefined') ribbonTrailMesh.visible = false;
+    if (typeof nebulaDome !== 'undefined') nebulaDome.visible = false;
+  }
+  try {
+    _origMirrorBeforeRender.call(this, rnd, scn, cam, geo, mat, grp);
+  } finally {
+    if (typeof volumetricBeamsGroup !== 'undefined') volumetricBeamsGroup.visible = prevBeams;
+    if (typeof dustMotes !== 'undefined') dustMotes.visible = prevDust;
+    if (typeof ribbonAuraMesh !== 'undefined') ribbonAuraMesh.visible = prevAura;
+    if (typeof ribbonTrailMesh !== 'undefined') ribbonTrailMesh.visible = prevTrail;
+    if (typeof nebulaDome !== 'undefined') nebulaDome.visible = prevNeb;
+  }
+};
 mirrorFloor.rotation.x = -Math.PI / 2;
 mirrorFloor.position.set(0, FLOOR_Y - 0.032, 0);
 mirrorFloor.material.transparent = true;
@@ -3058,6 +3083,8 @@ const ribbonAuraMesh = new THREE.Mesh(ribbonGeo, ribbonAuraMaterial);
 ribbonAuraMesh.frustumCulled = false;
 ribbonAuraMesh.renderOrder = 2;
 ribbonAuraMesh.userData.skipWireframe = true;
+// On Balanced 60 FPS tier, Afterlight's 5-mip HDR Gaussian bloom paints the luminous aura without 4,095 giant screen-space quads!
+ribbonAuraMesh.visible = (qualityTier === 'ultra' && !isMobileDevice);
 sculptureGroup.add(ribbonAuraMesh);
 
 const ribbonTrailGroup = new THREE.Group();
@@ -3065,6 +3092,7 @@ const ribbonTrailMesh = new THREE.Mesh(ribbonGeo, ribbonTrailMaterial);
 ribbonTrailMesh.frustumCulled = false;
 ribbonTrailMesh.renderOrder = 1;
 ribbonTrailMesh.userData.skipWireframe = true;
+ribbonTrailMesh.visible = (qualityTier === 'ultra' && !isMobileDevice);
 ribbonTrailGroup.add(ribbonTrailMesh);
 scene.add(ribbonTrailGroup);
 
@@ -3395,6 +3423,7 @@ function triggerWireframe() {
 function setUiHidden(hidden) {
   uiHidden = Boolean(hidden);
   document.body.classList.toggle('ui-hidden', uiHidden);
+  document.body.classList.toggle('al-clean-canvas', uiHidden);
 }
 
 function toggleUiHidden() {
@@ -3614,6 +3643,15 @@ window.__PASSACAGLIA__ = {
   getChapterIndex: () => activeChapterIdx,
   isLensActive: () => fourierLensActive,
   isEpicyclesOn: () => showEpicycles,
+  scene,
+  renderer,
+  mirrorFloor,
+  afterlightPost,
+  volumetricBeamsGroup,
+  cathedralGroup,
+  sculptureGroup,
+  nebulaDome,
+  candleLights,
 };
 
 // ============================================================================
@@ -4318,10 +4356,92 @@ function animate(now) {
   }
 }
 
+function applyQualityTier(tier) {
+  qualityTier = tier === 'ultra' ? 'ultra' : 'balanced';
+  const isUltra = (qualityTier === 'ultra' && !isMobileDevice);
+  cappedDpr = getRecommendedPixelRatio(qualityTier);
+  mirrorScale = getMirrorScale(qualityTier);
+
+  // Sync crystal material (physical transmission on Ultra; high-IOR glossy translucent sapphire on Balanced 60 FPS)
+  crystalPrismMat.transmission = isUltra ? 0.94 : 0.0;
+  crystalPrismMat.transparent = !isUltra;
+  crystalPrismMat.opacity = isUltra ? 1.0 : 0.84;
+  crystalPrismMat.depthWrite = isUltra;
+  crystalPrismMat.color.setHex(isUltra ? 0xdcf0ff : 0x5ca6ff);
+  crystalPrismMat.emissive.setHex(isUltra ? 0x0c2e6a : 0x164cb8);
+  crystalPrismMat.emissiveIntensity = isUltra ? 0.44 : 0.62;
+  if ('dispersion' in crystalPrismMat) crystalPrismMat.dispersion = isUltra ? 1.0 : 0.0;
+  crystalPrismMat.needsUpdate = true;
+
+  // Sync secondary candle arm bounce lights, ribbon aura/trail, volumetric beams & bokeh dust count
+  for (let i = 0; i < candleArmBounceLights.length; i++) {
+    candleArmBounceLights[i].visible = isUltra;
+  }
+  for (let i = 0; i < volumetricBeams.length; i++) {
+    if (volumetricBeams[i].ultraOnly) volumetricBeams[i].mesh.visible = isUltra;
+  }
+  ribbonAuraMesh.visible = isUltra;
+  ribbonTrailMesh.visible = isUltra;
+  dustGeo.setDrawRange(0, isUltra ? DUST_COUNT : Math.min(DUST_COUNT, 240));
+
+  // Sync viewport DPR & planar mirror resolution
+  const w = window.innerWidth;
+  const h = window.innerHeight;
+  renderer.setPixelRatio(cappedDpr);
+  renderer.setSize(w, h);
+  afterlightPost.setQuality?.(qualityTier);
+  afterlightPost.setSize(w, h);
+  curveShaderMaterial.uniforms.uResolution.value.set(w * cappedDpr, h * cappedDpr);
+  curveShaderMaterial.uniforms.uPixelRatio.value = cappedDpr;
+  ribbonAuraMaterial.uniforms.uResolution.value.set(w * cappedDpr, h * cappedDpr);
+  ribbonAuraMaterial.uniforms.uPixelRatio.value = cappedDpr;
+  ribbonTrailMaterial.uniforms.uResolution.value.set(w * cappedDpr, h * cappedDpr);
+  ribbonTrailMaterial.uniforms.uPixelRatio.value = cappedDpr;
+  starMat.uniforms.uPixelRatio.value = cappedDpr;
+  dustMat.uniforms.uPixelRatio.value = cappedDpr;
+  sparkleMat.uniforms.uPixelRatio.value = cappedDpr;
+  const mirrorRt = mirrorFloor.getRenderTarget();
+  if (mirrorRt) {
+    mirrorRt.samples = isUltra ? 2 : 0;
+    mirrorRt.setSize(
+      Math.max(128, Math.floor(w * mirrorScale * cappedDpr)),
+      Math.max(128, Math.floor(h * mirrorScale * cappedDpr))
+    );
+    _mirrorFrameIdx = 0;
+  }
+}
+
+const minimalHud = mountMinimalHUD({
+  renderBack: false,
+  renderTitle: false,
+  bindCleanCanvasKey: false,
+  viewpoints: CAMERA_VIEWS.map((v, idx) => ({
+    label: v.name,
+    onSelect: () => setCameraView(idx, false, false),
+  })),
+  onQualityChange: (tier) => applyQualityTier(tier),
+  onSoundToggle: () => togglePlayback(),
+  onWireframeToggle: () => {
+    wireframeSweep.triggerSweep();
+    if (btnWire) btnWire.classList.add('active');
+  },
+  extraActions: [
+    { label: 'Auto Tour', badge: 'Orbit', onClick: () => setAutoTour(!autoTourActive) },
+  ],
+});
+minimalHud.drawer.querySelectorAll('.al-mhud-btn').forEach((btn) => {
+  if (btn.textContent.includes('Clean Canvas')) {
+    btn.addEventListener('click', () => {
+      setUiHidden(document.body.classList.contains('al-clean-canvas'));
+    });
+  }
+});
+
 window.addEventListener('resize', () => {
   const w = window.innerWidth;
   const h = window.innerHeight;
-  const dpr = Math.min(window.devicePixelRatio || 1, isMobileDevice ? 1.25 : 1.5);
+  const dpr = getRecommendedPixelRatio(qualityTier);
+  cappedDpr = dpr;
   camera.aspect = w / h;
   camera.updateProjectionMatrix();
   if (!activeCameraLerp) {

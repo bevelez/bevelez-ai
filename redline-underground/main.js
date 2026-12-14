@@ -20,6 +20,11 @@ import { createUndergroundAudio } from './audio.js';
 import { createStreetRace, TOTAL_LAPS } from './race.js';
 import { createGracefulLoader } from '../engine/afterlight/loader-ui.js';
 import { createWireframeSweep } from '../engine/afterlight/wireframe-sweep.js';
+import {
+  mountMinimalHUD,
+  getRecommendedPixelRatio,
+  getSavedQualityTier
+} from '../engine/afterlight/minimal-hud.js';
 
 const redlineLoader = createGracefulLoader({
   title: 'Redline Underground',
@@ -38,19 +43,6 @@ const finishOverlay = document.getElementById('finish-overlay');
 
 const btnStart = document.getElementById('btn-start');
 const btnRestartFinish = document.getElementById('btn-restart-finish');
-const btnCam = document.getElementById('btn-cam');
-const btnGlow = document.getElementById('btn-glow');
-const btnMute = document.getElementById('btn-mute');
-const btnMusic = document.getElementById('btn-music');
-const btnHideHud = document.getElementById('btn-hide-hud');
-const btnShowHud = document.getElementById('btn-show-hud');
-const btnRestart = document.getElementById('btn-restart');
-const btnAutoTour = document.getElementById('btn-auto-tour');
-const btnViewPreset = document.getElementById('btn-view-preset');
-const btnAtmosPreset = document.getElementById('btn-atmos-preset');
-const btnWireSweep = document.getElementById('btn-wire-sweep');
-const elViewLabel = document.getElementById('dock-view-label');
-const elAtmosLabel = document.getElementById('dock-atmos-label');
 
 const elPosNum = document.getElementById('hud-pos-num');
 const elPosOrd = document.getElementById('hud-pos-ord');
@@ -64,16 +56,13 @@ const elSpeed = document.getElementById('hud-speed');
 const elGear = document.getElementById('hud-gear');
 const elNitroFill = document.getElementById('nitro-fill');
 const elNitroPct = document.getElementById('nitro-pct');
-const elGlowDot = document.getElementById('glow-dot');
-const elGlowName = document.getElementById('glow-name');
-const elCamLabel = document.getElementById('hud-cam-label');
 
 const elDriftLive = document.getElementById('drift-live');
 const elDriftPts = document.getElementById('drift-pts');
 const elPopupStack = document.getElementById('style-popups');
-const elCenterBanner = document.getElementById('center-banner');
-const elCenterBannerMain = document.getElementById('center-banner-main');
-const elCenterBannerSub = document.getElementById('center-banner-sub');
+const elCuePill = document.getElementById('race-cue-pill');
+const elCueMain = document.getElementById('race-cue-main');
+const elCueSub = document.getElementById('race-cue-sub');
 
 const tachCanvas = document.getElementById('tach-canvas');
 const tachCtx = tachCanvas ? tachCanvas.getContext('2d') : null;
@@ -97,9 +86,9 @@ const renderer = new THREE.WebGLRenderer({
   powerPreference: 'high-performance',
   stencil: false
 });
-const isCoarsePointer = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
-const dprCap = isCoarsePointer ? 1.25 : 1.5;
-let currentDpr = Math.min(window.devicePixelRatio || 1, dprCap);
+let qualityTier = getSavedQualityTier();
+let currentDpr = qualityTier === 'ultra' ? getRecommendedPixelRatio('ultra') : Math.min(getRecommendedPixelRatio('balanced'), 1.25);
+let frameParity = 0;
 renderer.setPixelRatio(currentDpr);
 renderer.setSize(window.innerWidth, window.innerHeight, false);
 renderer.toneMapping = THREE.NoToneMapping;
@@ -116,17 +105,20 @@ const road = createUndergroundRoad(scene, giRuntime, v2Assets);
 const city = createMidnightCity(renderer, scene, road.track, giRuntime, v2Assets);
 const audio = createUndergroundAudio();
 
-// HUD Feedback Helpers
-let bannerTimeout = null;
-function showCenterBanner(mainText, subText = '', durationMs = 1700, isGo = false) {
-  if (!elCenterBanner) return;
-  elCenterBannerMain.textContent = mainText;
-  elCenterBannerSub.textContent = subText;
-  elCenterBanner.classList.toggle('is-go', isGo);
-  elCenterBanner.classList.add('visible');
-  clearTimeout(bannerTimeout);
-  bannerTimeout = setTimeout(() => {
-    elCenterBanner.classList.remove('visible');
+// HUD Feedback Helpers (Corner Micro-Pill Race Cues — zero center-screen banners!)
+let cueTimeout = null;
+function showCornerCue(mainText, subText = '', durationMs = 1550, accent = 'cyan') {
+  if (!elCuePill) return;
+  if (elCueMain) elCueMain.textContent = mainText;
+  if (elCueSub) {
+    elCueSub.textContent = subText;
+    elCueSub.style.display = subText ? 'block' : 'none';
+  }
+  elCuePill.classList.remove('accent-cyan', 'accent-emerald', 'accent-magenta', 'accent-amber');
+  elCuePill.classList.add(`accent-${accent}`, 'visible');
+  clearTimeout(cueTimeout);
+  cueTimeout = setTimeout(() => {
+    elCuePill.classList.remove('visible');
   }, durationMs);
 }
 
@@ -178,12 +170,12 @@ function showFinishScreen(summary) {
 
 const race = createStreetRace(scene, road, audio, {
   onStylePopup: pushStylePopup,
-  onBanner: (main, sub) => showCenterBanner(main, sub, 1900, false),
+  onBanner: (main, sub) => showCornerCue(main, sub, 1900, 'cyan'),
   onCountdown: (step) => {
     if (step === 'go') {
-      showCenterBanner('REDLINE!', '3 LAPS // MIDNIGHT CIRCUIT', 1100, true);
+      showCornerCue('REDLINE!', '3 LAPS · MIDNIGHT CIRCUIT', 1200, 'emerald');
     } else {
-      showCenterBanner(step, 'REV ENGINE ON THE GRID', 760, false);
+      showCornerCue(`START IN ${step}`, 'HOLD THROTTLE ON THE GRID', 760, 'amber');
     }
   },
   onFinish: showFinishScreen
@@ -311,12 +303,12 @@ class EyeAdaptationPass extends Pass {
 }
 
 // --- Post-Processing: HalfFloat HDR EffectComposer + Eye Adaptation + Restrained Bloom + ACES Filmic + Clamped Unsharp Mask ---
-function createHalfFloatRT() {
+function createHalfFloatRT(tier = qualityTier) {
   const w = Math.max(1, Math.floor(window.innerWidth * currentDpr));
   const h = Math.max(1, Math.floor(window.innerHeight * currentDpr));
   return new THREE.WebGLRenderTarget(w, h, {
     type: THREE.HalfFloatType,
-    samples: isCoarsePointer ? 2 : 4,
+    samples: tier === 'ultra' ? 4 : 2,
     minFilter: THREE.LinearFilter,
     magFilter: THREE.LinearFilter,
     format: THREE.RGBAFormat
@@ -636,8 +628,10 @@ composer.addPass(clarityPass);
 
 // --- Real-Time Planar Wet-Asphalt Mirror Reflection Pass (Half-Res HalfFloat, Zero Camera Clip!) ---
 function createPlanarReflectRT() {
-  const rw = Math.max(256, Math.floor(window.innerWidth * currentDpr * 0.5));
-  const rh = Math.max(256, Math.floor(window.innerHeight * currentDpr * 0.5));
+  const reflScale = qualityTier === 'ultra' ? 0.55 : 0.34;
+  const maxW = qualityTier === 'ultra' ? 1280 : 640;
+  const rw = Math.min(maxW, Math.max(256, Math.floor(window.innerWidth * currentDpr * reflScale)));
+  const rh = Math.max(180, Math.floor(rw * (window.innerHeight / Math.max(1, window.innerWidth))));
   return new THREE.WebGLRenderTarget(rw, rh, {
     type: THREE.HalfFloatType,
     minFilter: THREE.LinearFilter,
@@ -714,16 +708,9 @@ let directorViewIdx = 0;
 let autoTourActive = false;
 let autoTourTimer = 0;
 let bokehSmooth = 0.0;
-let hudHidden = false;
+let minimalHud = null;
 
 function syncDirectorDock() {
-  if (btnAutoTour) btnAutoTour.classList.toggle('is-active', autoTourActive);
-  if (elViewLabel) elViewLabel.textContent = DIRECTOR_VIEWS[directorViewIdx]?.label || 'HERO CHASE';
-  if (elAtmosLabel) {
-    const p = REDLINE_ATMOSPHERES[city.getAtmosphereIndex()] || REDLINE_ATMOSPHERES[0];
-    elAtmosLabel.textContent = p.name;
-  }
-  if (btnWireSweep) btnWireSweep.classList.toggle('is-active', wireframeSweep.active);
   // Keep Macro Drift & Gantry Tele 100% cinema-unobstructed; always keep title hidden once race starts!
   if (titleOverlay) {
     if (race.getMode() === 'attract') {
@@ -739,25 +726,26 @@ function toggleAutoTour() {
   autoTourActive = !autoTourActive;
   autoTourTimer = 0;
   if (autoTourActive && directorViewIdx === 0) {
-    directorViewIdx = 1; // immediately showcase Macro Wheel Drift when user clicks Auto tour!
+    directorViewIdx = 1; // immediately showcase Macro Wheel Drift when user activates Auto tour
   }
+  showCornerCue(autoTourActive ? 'CINEMA TOUR ON' : 'CINEMA TOUR OFF', 'AUTO CAMERA CUTS', 1100, 'cyan');
   syncDirectorDock();
 }
 
-function cycleDirectorView() {
+function setDirectorView(idx) {
   autoTourActive = false;
-  directorViewIdx = (directorViewIdx + 1) % DIRECTOR_VIEWS.length;
+  directorViewIdx = ((idx % DIRECTOR_VIEWS.length) + DIRECTOR_VIEWS.length) % DIRECTOR_VIEWS.length;
   if (race.getMode() === 'racing') {
     cameraMode = DIRECTOR_VIEWS[directorViewIdx].id === 'hood' ? 1 : 0;
-    if (elCamLabel) elCamLabel.textContent = cameraMode === 0 ? 'CHASE' : 'HOOD';
   }
+  camInit = false;
   syncDirectorDock();
 }
 
 function cycleAtmosphere() {
   const next = city.setAtmosphere(city.getAtmosphereIndex() + 1, road.asphaltMat);
   syncDirectorDock();
-  showCenterBanner(next.name, 'ATMOSPHERE PRESET', 950, false);
+  showCornerCue(next.name, 'ATMOSPHERE PRESET', 1100, 'magenta');
 }
 
 function triggerWireSweep() {
@@ -767,6 +755,35 @@ function triggerWireSweep() {
     wireframeSweep.triggerSweep();
   }
   syncDirectorDock();
+  return wireframeSweep.active;
+}
+
+function applyQualityTier(tier) {
+  qualityTier = tier === 'ultra' ? 'ultra' : 'balanced';
+  currentDpr = qualityTier === 'ultra' ? getRecommendedPixelRatio('ultra') : Math.min(getRecommendedPixelRatio('balanced'), 1.25);
+  const w = window.innerWidth;
+  const h = Math.max(1, window.innerHeight);
+
+  renderer.setPixelRatio(currentDpr);
+  renderer.setSize(w, h, false);
+
+  const oldRT1 = composer.renderTarget1;
+  const oldRT2 = composer.renderTarget2;
+  composerRT = createHalfFloatRT(qualityTier);
+  composer.reset(composerRT);
+  if (oldRT1) oldRT1.dispose();
+  if (oldRT2 && oldRT2 !== oldRT1) oldRT2.dispose();
+  composer.setPixelRatio(currentDpr);
+  composer.setSize(w, h);
+  bloomPass.setSize(Math.floor(w * 0.5), Math.floor(h * 0.5));
+  opticsPass.uniforms.uAspect.value = w / h;
+  clarityPass.uniforms.uResolution.value.set(Math.floor(w * currentDpr), Math.floor(h * currentDpr));
+
+  const reflScale = qualityTier === 'ultra' ? 0.55 : 0.34;
+  const maxW = qualityTier === 'ultra' ? 1280 : 640;
+  const rw = Math.min(maxW, Math.max(256, Math.floor(w * currentDpr * reflScale)));
+  const rh = Math.max(180, Math.floor(rw * (h / Math.max(1, w))));
+  reflectRT.setSize(rw, rh);
 }
 
 function clearTouchState() {
@@ -785,15 +802,6 @@ function getPlayerInput() {
   return { throttle, brake, steer, handbrake, nitro };
 }
 
-function syncUnderglowBadge(preset) {
-  if (!preset) return;
-  if (elGlowDot) {
-    elGlowDot.style.background = preset.hex;
-    elGlowDot.style.boxShadow = preset.intensity > 0 ? `0 0 10px ${preset.hex}` : 'none';
-  }
-  if (elGlowName) elGlowName.textContent = preset.name;
-}
-
 function launchNewRace() {
   autoTourActive = false;
   directorViewIdx = 0;
@@ -808,21 +816,65 @@ function launchNewRace() {
 
 function toggleCamera() {
   cameraMode = (cameraMode + 1) % 2;
-  if (elCamLabel) elCamLabel.textContent = cameraMode === 0 ? 'CHASE' : 'HOOD';
-  showCenterBanner(cameraMode === 0 ? 'LOW TUNER CHASE' : 'HOOD / BUMPER CAM', 'PRESS C TO SWITCH', 900, false);
+  showCornerCue(cameraMode === 0 ? 'TUNER CHASE CAM' : 'HOOD / BUMPER CAM', 'PRESS C TO SWITCH', 950, 'cyan');
 }
 
-function toggleHudVisibility() {
-  hudHidden = !hudHidden;
-  document.body.classList.toggle('hud-hidden', hudHidden);
-  if (hudRoot) hudRoot.classList.toggle('hud-hidden', hudHidden);
-  if (btnShowHud) btnShowHud.classList.toggle('visible', hudHidden);
-}
-
-function syncAudioButtons() {
-  if (btnMute) btnMute.classList.toggle('is-off', audio.isMuted());
-  if (btnMusic) btnMusic.classList.toggle('is-off', !audio.isMusicEnabled() || audio.isMuted());
-}
+minimalHud = mountMinimalHUD({
+  renderBack: false,
+  renderTitle: false,
+  viewpoints: DIRECTOR_VIEWS.map((v, idx) => ({
+    label: v.label,
+    onSelect: () => {
+      audio.unlock();
+      setDirectorView(idx);
+    }
+  })),
+  onQualityChange: (tier) => {
+    applyQualityTier(tier);
+    showCornerCue(tier === 'ultra' ? 'ULTRA 4× MSAA' : 'BALANCED 60 FPS', 'QUALITY PRESET', 1100, 'cyan');
+  },
+  onSoundToggle: () => {
+    audio.unlock();
+    audio.toggleMute();
+    return !audio.isMuted();
+  },
+  onWireframeToggle: () => {
+    audio.unlock();
+    return triggerWireSweep();
+  },
+  extraActions: [
+    {
+      label: 'Atmosphere',
+      onClick: () => {
+        audio.unlock();
+        cycleAtmosphere();
+      }
+    },
+    {
+      label: 'Underglow [U]',
+      onClick: () => {
+        audio.unlock();
+        const preset = race.cycleUnderglow();
+        showCornerCue(`UNDERGLOW · ${preset.name}`, 'PRESS U TO CYCLE', 950, 'magenta');
+      }
+    },
+    {
+      label: 'Cinema Tour',
+      onClick: () => {
+        audio.unlock();
+        toggleAutoTour();
+      }
+    },
+    {
+      label: 'Restart Race [R]',
+      onClick: () => {
+        audio.unlock();
+        launchNewRace();
+      }
+    }
+  ],
+  bindCleanCanvasKey: true
+});
 
 window.addEventListener('keydown', (e) => {
   if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) {
@@ -848,18 +900,14 @@ window.addEventListener('keydown', (e) => {
   if (!e.repeat) {
     if (e.code === 'KeyU') {
       const preset = race.cycleUnderglow();
-      syncUnderglowBadge(preset);
-      showCenterBanner(`UNDERGLOW: ${preset.name}`, 'PRESS U TO CYCLE', 850, false);
+      showCornerCue(`UNDERGLOW · ${preset.name}`, 'PRESS U TO CYCLE', 950, 'magenta');
     } else if (e.code === 'KeyC') {
       toggleCamera();
-    } else if (e.code === 'KeyH') {
-      toggleHudVisibility();
     } else if (e.code === 'KeyM') {
       audio.toggleMute();
-      syncAudioButtons();
     } else if (e.code === 'KeyB') {
       audio.toggleMusic();
-      syncAudioButtons();
+      showCornerCue(audio.isMusicEnabled() ? 'LYRIA SCORE ON' : 'LYRIA SCORE OFF', 'WANGAN MIDNIGHT', 950, 'cyan');
     } else if (e.code === 'KeyR') {
       launchNewRace();
     }
@@ -877,23 +925,8 @@ window.addEventListener('blur', () => {
 });
 
 // Button click handlers
-if (btnStart) btnStart.addEventListener('click', launchNewRace);
-if (btnRestartFinish) btnRestartFinish.addEventListener('click', launchNewRace);
-if (btnRestart) btnRestart.addEventListener('click', launchNewRace);
-if (btnCam) btnCam.addEventListener('click', () => { audio.unlock(); toggleCamera(); });
-if (btnGlow) btnGlow.addEventListener('click', () => {
-  audio.unlock();
-  const preset = race.cycleUnderglow();
-  syncUnderglowBadge(preset);
-});
-if (btnMute) btnMute.addEventListener('click', () => { audio.toggleMute(); syncAudioButtons(); });
-if (btnMusic) btnMusic.addEventListener('click', () => { audio.toggleMusic(); syncAudioButtons(); });
-if (btnHideHud) btnHideHud.addEventListener('click', toggleHudVisibility);
-if (btnShowHud) btnShowHud.addEventListener('click', toggleHudVisibility);
-if (btnAutoTour) btnAutoTour.addEventListener('click', () => { audio.unlock(); toggleAutoTour(); });
-if (btnViewPreset) btnViewPreset.addEventListener('click', () => { audio.unlock(); cycleDirectorView(); });
-if (btnAtmosPreset) btnAtmosPreset.addEventListener('click', () => { audio.unlock(); cycleAtmosphere(); });
-if (btnWireSweep) btnWireSweep.addEventListener('click', () => { audio.unlock(); triggerWireSweep(); });
+if (btnStart) btnStart.addEventListener('click', () => { audio.unlock(); launchNewRace(); });
+if (btnRestartFinish) btnRestartFinish.addEventListener('click', () => { audio.unlock(); launchNewRace(); });
 
 // Multi-touch Mobile Controls Binding (Pointer Events + pointer capture)
 document.querySelectorAll('[data-touch]').forEach((btn) => {
@@ -922,13 +955,17 @@ document.querySelectorAll('[data-touch]').forEach((btn) => {
   btn.addEventListener('lostpointercapture', onUp);
 });
 
-// --- Dynamic Camera Rig (Attract Cam, Low Tuner Chase Cam, Rain-Streaked Hood Cam) ---
+// --- Dynamic Camera Rig (Spring-Damped Drift Chase Cam, Cinema Views, Rain-Streaked Hood Cam) ---
 const camPosCur = new THREE.Vector3();
 const camLookCur = new THREE.Vector3();
+const camVel = new THREE.Vector3();
 const camTargetPos = new THREE.Vector3();
 const camTargetLook = new THREE.Vector3();
+const _camUp = new THREE.Vector3(0, 1, 0);
+const _camDelta = new THREE.Vector3();
 let camInit = false;
-let currentFov = 58;
+let currentFov = 56;
+let camRollCur = 0;
 let lensRainSmooth = 0.07;
 let debugCameraOverride = 'none'; // 'none' | 'closeup' | 'rear_closeup'
 const _chaseDir = new THREE.Vector3();
@@ -941,26 +978,27 @@ function updateCamera(dt, time, state) {
   const p = state.player;
   const s = p.sample;
   const spdRatio = THREE.MathUtils.clamp(Math.abs(p.speed) / 88, 0, 1);
+  let snapCamera = false;
+  let targetCamRoll = 0.0;
 
-  // True ground velocity vector (falls back cleanly to track tangent at very low speed)
+  // True ground travel velocity vector (cleanly decoupled from drifted car nose!)
   if (p.worldVel.lengthSq() > 9.0) {
     _velDir.copy(p.worldVel).normalize();
   } else {
     _velDir.copy(s.tangent).normalize();
   }
 
-  // Velocity-vector chase axis with ~38% damped chassis-yaw follow so drifts visibly showcase the car's flank & counter-steer!
-  _chaseDir.copy(_velDir).lerp(p.worldForward, 0.38).normalize();
+  // Velocity-anchored chase axis with restrained 28% chassis-yaw bias so deep drifts reveal the full 3/4 wet flank!
+  _chaseDir.copy(_velDir).lerp(p.worldForward, 0.28).normalize();
   if (!chaseDirInit || !camInit) {
     _chaseDirSmooth.copy(_chaseDir);
     chaseDirInit = true;
   } else {
-    const dirRate = state.mode === 'attract' ? 4.8 : 6.2;
+    const dirRate = state.mode === 'attract' ? 4.4 : 5.4;
     _chaseDirSmooth.lerp(_chaseDir, 1 - Math.exp(-dt * dirRate)).normalize();
   }
 
   if (debugCameraOverride === 'closeup') {
-    // Low automotive hero 3/4 front-side close-up always placed toward the open center of the road (never clips barriers!)
     const sideSign = p.lateral > 0 ? -1 : 1;
     camTargetPos.copy(p.worldPos)
       .addScaledVector(p.worldForward, 4.15)
@@ -970,9 +1008,8 @@ function updateCamera(dt, time, state) {
       .addScaledVector(p.worldForward, -0.35)
       .addScaledVector(s.up, 0.56);
     currentFov = 46;
-    camInit = false;
+    snapCamera = true;
   } else if (debugCameraOverride === 'rear_closeup') {
-    // Low rear-3/4 showcase framing twin exhausts, crimson taillights, wet puddle reflections & sculpted widebody haunches!
     const sideSign = p.lateral > 0 ? -1 : 1;
     camTargetPos.copy(p.worldPos)
       .addScaledVector(p.worldForward, -4.15)
@@ -982,14 +1019,13 @@ function updateCamera(dt, time, state) {
       .addScaledVector(p.worldForward, 0.55)
       .addScaledVector(s.up, 0.58);
     currentFov = 48;
-    camInit = false;
+    snapCamera = true;
   } else if (state.mode === 'attract' || state.mode === 'finished') {
-    // Auto tour director smoothly cycles curated cinema shots every 5.2s
     if (autoTourActive) {
       autoTourTimer += dt;
       if (autoTourTimer >= 5.2) {
         autoTourTimer = 0;
-        directorViewIdx = (directorViewIdx + 1) % 4; // cycle chase -> macro -> gantry -> skim
+        directorViewIdx = (directorViewIdx + 1) % 4;
         syncDirectorDock();
       }
     }
@@ -998,10 +1034,9 @@ function updateCamera(dt, time, state) {
     const aspect = window.innerWidth / Math.max(1, window.innerHeight);
     const isPortrait = aspect < 0.85;
     const maxCamLat = road.track.halfWidth - 2.3;
-    const driftBlend = THREE.MathUtils.smoothstep(Math.abs(p.slipAngle), 0.06, 0.24);
+    const driftBlend = THREE.MathUtils.smoothstep(Math.abs(p.slipAngle), 0.05, 0.24);
 
     if (view.id === 'macro') {
-      // MACRO WHEEL-DRIFT CLOSE-UP: Zero-lag rear-3/4 mount centering the ENTIRE Tiara GT '83 (nose to rear bumper + hot rotors)!
       const sideSign = p.lateral > 0.5 ? -1 : 1;
       const macroOrbit = Math.sin(time * 0.42) * 0.22;
       const sideOff = sideSign * (isPortrait ? 3.85 : 3.25);
@@ -1014,12 +1049,8 @@ function updateCamera(dt, time, state) {
         .addScaledVector(s.up, 0.56);
       const targetFov = isPortrait ? 54 : 44;
       currentFov = THREE.MathUtils.lerp(currentFov, targetFov, 1 - Math.exp(-dt * 4.5));
-      // Lock directly to car-relative position so 110 MPH drift velocity NEVER crops rear bumper or pushes car off-frame!
-      camPosCur.copy(camTargetPos);
-      camLookCur.copy(camTargetLook);
-      camInit = true;
+      snapCamera = true;
     } else if (view.id === 'gantry') {
-      // TOKYO GANTRY TELEPHOTO: Zero-lag front-3/4 tracking shot framing the full car squarely in center-right under steel trusses!
       const sideSign = p.lateral > 0 ? -1 : 1;
       const latOff = sideSign * (isPortrait ? 2.15 : 3.25);
       const aheadDist = isPortrait ? 8.2 : 7.6;
@@ -1032,12 +1063,9 @@ function updateCamera(dt, time, state) {
         .addScaledVector(s.up, 0.68);
       const targetFov = isPortrait ? 50 : 40;
       currentFov = THREE.MathUtils.lerp(currentFov, targetFov, 1 - Math.exp(-dt * 4.2));
-      camPosCur.copy(camTargetPos);
-      camLookCur.copy(camTargetLook);
-      camInit = true;
+      snapCamera = true;
       opticsPass.uniforms.uBokehFocusUv.value.set(0.5, 0.50);
     } else if (view.id === 'skim') {
-      // LOW WET REFLECTION SKIM: Bumper-height tarmac skim mirroring vivid neon streaks & ruby taillight ribbons!
       const sideSign = p.lateral > 0 ? -1 : 1;
       const backDist = isPortrait ? 6.2 : 4.8;
       const latOff = sideSign * (isPortrait ? 0.65 : 1.35);
@@ -1060,14 +1088,15 @@ function updateCamera(dt, time, state) {
         .addScaledVector(p.worldUp, 0.92);
       const targetFov = isPortrait ? 78 : 72;
       currentFov = THREE.MathUtils.lerp(currentFov, targetFov, 1 - Math.exp(-dt * 6.5));
+      snapCamera = true;
     } else {
-      // HERO CHASE: Responsive portrait-safe framing so hero JDM tuner is NEVER cropped on 390px / 344px mobile!
+      // HERO CHASE: Sweeps outside drift apex to show gleaming 3/4 wet clearcoat profile & skyline focal tower!
       const straightSweep = isPortrait ? (Math.sin(time * 0.34) * 0.22) : (1.36 + Math.sin(time * 0.34) * 0.24);
-      const driftSweep = -Math.sign(p.slipAngle || 1) * (isPortrait ? 0.55 : (1.48 + Math.abs(p.slipAngle) * 2.2));
+      const driftSweep = -Math.sign(p.slipAngle || 1) * (isPortrait ? 0.60 : (1.58 + Math.abs(p.slipAngle) * 2.55));
       const desiredSweep = THREE.MathUtils.lerp(straightSweep, driftSweep, driftBlend);
       const clampedLat = THREE.MathUtils.clamp(p.lateral + desiredSweep, -maxCamLat, maxCamLat) - p.lateral;
-      const heightBob = (isPortrait ? 1.54 : 1.38) + Math.sin(time * 0.40) * 0.05 + driftBlend * 0.10;
-      const backDist = (isPortrait ? 5.65 : 4.25) + Math.cos(time * 0.34) * 0.14 + p.nitroActive * 0.34 + driftBlend * 0.36;
+      const heightBob = (isPortrait ? 1.54 : 1.38) + Math.sin(time * 0.40) * 0.04 + driftBlend * 0.12;
+      const backDist = (isPortrait ? 5.65 : 4.35) + Math.cos(time * 0.34) * 0.12 + p.nitroActive * 0.38 + driftBlend * 0.42;
 
       camTargetPos.copy(p.worldPos)
         .addScaledVector(_chaseDirSmooth, -backDist)
@@ -1076,26 +1105,32 @@ function updateCamera(dt, time, state) {
 
       camTargetLook.copy(p.worldPos)
         .addScaledVector(_chaseDirSmooth, isPortrait ? 14.0 : 17.5)
-        .addScaledVector(s.right, -clampedLat * 0.20)
-        .addScaledVector(s.up, isPortrait ? 0.72 : 0.84);
+        .addScaledVector(s.right, -clampedLat * 0.22)
+        .addScaledVector(s.up, isPortrait ? 0.72 : 0.86);
 
-      const targetFov = (isPortrait ? 65 : 53) + spdRatio * 4.0 + p.nitroActive * 5.8 + driftBlend * 2.2;
+      const targetFov = (isPortrait ? 65 : 53) + spdRatio * 4.2 + p.nitroActive * 6.5 + driftBlend * 2.4;
       currentFov = THREE.MathUtils.lerp(currentFov, targetFov, 1 - Math.exp(-dt * 4.5));
+      targetCamRoll = THREE.MathUtils.clamp(-p.slipAngle * 0.075, -0.042, 0.042);
       opticsPass.uniforms.uBokehFocusUv.value.set(0.5, 0.44);
     }
 
     const desiredBokeh = view.bokeh || 0.0;
     bokehSmooth = THREE.MathUtils.lerp(bokehSmooth, desiredBokeh, 1 - Math.exp(-dt * 4.5));
   } else if (cameraMode === 0) {
-    // Low Tuner Chase Cam: portrait-responsive framing so 390px / 344px active race frames the ENTIRE car cleanly above HUD!
+    // Low Tuner Spring-Damped Chase Cam: swings gracefully outside the drift apex + widens FOV smoothly on N2O boost!
     const aspect = window.innerWidth / Math.max(1, window.innerHeight);
     const isPortrait = aspect < 0.85;
-    const driftSwing = THREE.MathUtils.clamp(-p.slipAngle * (isPortrait ? 1.25 : 2.4), -1.05, 1.05);
-    const maxCamLat = road.track.halfWidth - 2.3;
-    const clampedLat = THREE.MathUtils.clamp(p.lateral + driftSwing, -maxCamLat, maxCamLat) - p.lateral;
+    const absSlip = Math.abs(p.slipAngle);
+    const driftApexSwing = THREE.MathUtils.clamp(
+      -p.slipAngle * (isPortrait ? 1.45 : 3.05) - p.steerSmoothed * 0.32,
+      isPortrait ? -1.05 : -1.68,
+      isPortrait ? 1.05 : 1.68
+    );
+    const maxCamLat = road.track.halfWidth - 2.25;
+    const clampedLat = THREE.MathUtils.clamp(p.lateral + driftApexSwing, -maxCamLat, maxCamLat) - p.lateral;
 
-    const backDist = (isPortrait ? 6.45 : 4.72) + spdRatio * 0.45 + p.nitroActive * 0.62 + Math.abs(p.slipAngle) * 0.75;
-    const camHeight = (isPortrait ? 1.82 : 1.50) + p.nitroActive * 0.06;
+    const backDist = (isPortrait ? 6.45 : 4.78) + spdRatio * 0.48 + p.nitroActive * 0.72 + absSlip * 0.92;
+    const camHeight = (isPortrait ? 1.82 : 1.48) + absSlip * 0.14 + p.nitroActive * 0.05;
 
     camTargetPos.copy(p.worldPos)
       .addScaledVector(_chaseDirSmooth, -backDist)
@@ -1104,11 +1139,13 @@ function updateCamera(dt, time, state) {
 
     camTargetLook.copy(p.worldPos)
       .addScaledVector(_chaseDirSmooth, isPortrait ? 13.0 : 16.5)
-      .addScaledVector(s.right, -clampedLat * 0.16)
+      .addScaledVector(s.right, -clampedLat * 0.22 + p.slipAngle * 1.4)
       .addScaledVector(s.up, isPortrait ? 0.56 : 0.88);
 
-    const targetFov = (isPortrait ? 66 : 58) + spdRatio * 7.5 + p.nitroActive * 10.5;
-    currentFov = THREE.MathUtils.lerp(currentFov, targetFov, 1 - Math.exp(-dt * 6.5));
+    // Smooth speed & N2O FOV expansion (56° -> 64° cruising -> ~73.5° N2O surge!)
+    const targetFov = (isPortrait ? 64 : 56) + spdRatio * 8.0 + p.nitroActive * 9.5 + absSlip * 3.8;
+    currentFov = THREE.MathUtils.lerp(currentFov, targetFov, 1 - Math.exp(-dt * 5.2));
+    targetCamRoll = THREE.MathUtils.clamp(-p.slipAngle * 0.088 - p.steerSmoothed * 0.022, -0.054, 0.054);
   } else {
     // Rain-Streaked Hood / Bumper Cam (skimming crisply over the vented carbon hood!)
     camTargetPos.copy(p.worldPos)
@@ -1119,29 +1156,52 @@ function updateCamera(dt, time, state) {
       .addScaledVector(p.worldForward, 28.0)
       .addScaledVector(p.worldUp, 0.92);
 
-    const targetFov = 72 + spdRatio * 7.0 + p.nitroActive * 11.0;
+    const targetFov = 72 + spdRatio * 7.0 + p.nitroActive * 10.5;
     currentFov = THREE.MathUtils.lerp(currentFov, targetFov, 1 - Math.exp(-dt * 7.5));
+    targetCamRoll = THREE.MathUtils.clamp(-p.slipAngle * 0.055, -0.036, 0.036);
+    snapCamera = true;
   }
 
-  // Subtle high-speed tarmac vibration strictly during live player racing (ZERO jitter in cinema attract mode!)
-  const shakeAmt = state.mode === 'racing' ? (spdRatio * 0.014 + p.nitroActive * 0.028) : 0.0;
+  // Subtle high-speed tarmac micro-vibration strictly during live player racing (ZERO jitter in attract mode!)
+  const shakeAmt = state.mode === 'racing' ? (spdRatio * 0.011 + p.nitroActive * 0.022) : 0.0;
   if (shakeAmt > 0.001) {
     camTargetPos.x += Math.sin(time * 57.3) * shakeAmt;
     camTargetPos.y += Math.cos(time * 73.1) * shakeAmt;
   }
 
-  if (!camInit || cameraMode === 1) {
+  if (!camInit || snapCamera) {
     camPosCur.copy(camTargetPos);
     camLookCur.copy(camTargetLook);
+    camVel.set(0, 0, 0);
+    camRollCur = targetCamRoll;
     camInit = true;
   } else {
-    // Frame-rate independent butter-smooth exponential damping (zero step-size jitter!)
-    const smoothPos = 1 - Math.exp(-dt * (state.mode === 'attract' ? 7.5 : 11.5));
+    // 2nd-order critically damped chase spring (carries genuine drift inertia without rubber-band bounce!)
+    const stiffness = state.mode === 'attract' ? 38.0 : 62.0;
+    const damping = 2.0 * Math.sqrt(stiffness) * 0.98;
+    const subDt = Math.min(dt, 0.033);
+    _camDelta.subVectors(camTargetPos, camPosCur);
+    camVel.x += (_camDelta.x * stiffness - camVel.x * damping) * subDt;
+    camVel.y += (_camDelta.y * stiffness - camVel.y * damping) * subDt;
+    camVel.z += (_camDelta.z * stiffness - camVel.z * damping) * subDt;
+    camPosCur.addScaledVector(camVel, subDt);
+
+    // Clamp max spring lag distance so 190 MPH N2O never falls behind the car
+    _camDelta.subVectors(camPosCur, camTargetPos);
+    const maxLag = state.mode === 'attract' ? 1.85 : 1.25;
+    if (_camDelta.lengthSq() > maxLag * maxLag) {
+      _camDelta.setLength(maxLag);
+      camPosCur.copy(camTargetPos).add(_camDelta);
+    }
+
     const smoothLook = 1 - Math.exp(-dt * (state.mode === 'attract' ? 9.5 : 14.5));
-    camPosCur.lerp(camTargetPos, smoothPos);
     camLookCur.lerp(camTargetLook, smoothLook);
+    camRollCur = THREE.MathUtils.lerp(camRollCur, targetCamRoll, 1 - Math.exp(-dt * 7.0));
   }
 
+  // Apply gentle drift horizon roll via camera up vector
+  _camUp.set(0, 1, 0).addScaledVector(s.right, Math.sin(camRollCur)).normalize();
+  camera.up.copy(_camUp);
   camera.position.copy(camPosCur);
   camera.lookAt(camLookCur);
 
@@ -1409,16 +1469,14 @@ function updateHud(state) {
   drawMinimap(state);
 }
 
-// Initialize badge & editorial dock
-syncUnderglowBadge(race.player.visual.getUnderglowData().preset);
-syncAudioButtons();
+// Initialize minimal HUD sync
 syncDirectorDock();
 
 // --- Resize Handler ---
 function handleResize() {
   const w = window.innerWidth;
   const h = Math.max(1, window.innerHeight);
-  currentDpr = Math.min(window.devicePixelRatio || 1, dprCap);
+  currentDpr = getRecommendedPixelRatio(qualityTier);
   renderer.setPixelRatio(currentDpr);
   renderer.setSize(w, h, false);
   camera.aspect = w / h;
@@ -1430,8 +1488,10 @@ function handleResize() {
   opticsPass.uniforms.uAspect.value = w / h;
   clarityPass.uniforms.uResolution.value.set(Math.floor(w * currentDpr), Math.floor(h * currentDpr));
 
-  const rw = Math.max(256, Math.floor(w * currentDpr * 0.5));
-  const rh = Math.max(256, Math.floor(h * currentDpr * 0.5));
+  const reflScale = qualityTier === 'ultra' ? 0.55 : 0.34;
+  const maxW = qualityTier === 'ultra' ? 1280 : 640;
+  const rw = Math.min(maxW, Math.max(256, Math.floor(w * currentDpr * reflScale)));
+  const rh = Math.max(180, Math.floor(rw * (h / Math.max(1, w))));
   reflectRT.setSize(rw, rh);
 }
 window.addEventListener('resize', handleResize);
@@ -1445,6 +1505,7 @@ function animate(now) {
   const dt = Math.min((now - lastNow) * 0.001, 0.05);
   lastNow = now;
   elapsed += dt;
+  frameParity++;
 
   const input = getPlayerInput();
   const state = race.update(dt, elapsed, input);
@@ -1461,8 +1522,10 @@ function animate(now) {
   const tunnelBlendVal = state.player.tunnelBlend ?? (state.player.inTunnel ? 1.0 : 0.0);
   city.update(elapsed, camera.position, state.player.worldVel, tunnelBlendVal);
 
-  // Real-time planar mirror reflection pass mirroring cars, taillights, kanban & skyline into wet asphalt puddles!
-  renderPlanarReflection(state.player.worldPos.y + 0.02);
+  // Real-time planar mirror reflection pass (every 2nd frame in Balanced 60 FPS tier, every frame in Ultra!)
+  if (qualityTier === 'ultra' || (frameParity & 1) === 1 || frameParity <= 4) {
+    renderPlanarReflection(state.player.worldPos.y + 0.02);
+  }
 
   // Update Eye-Adaptation, Bokeh DoF, ACES Filmic Optics & Clamped Unsharp Clarity Pass
   if (state.mode === 'racing') {
@@ -1482,7 +1545,6 @@ function animate(now) {
   composer.render(dt);
   wireframeSweep.update(dt, elapsed);
   wireframeSweep.render();
-  if (btnWireSweep) btnWireSweep.classList.toggle('is-active', wireframeSweep.active);
 }
 
 // Lightweight read-only telemetry / inspection hook (non-intrusive)
@@ -1516,14 +1578,13 @@ window.__redlineDebug = {
     bloomStrength: bloomPass.strength,
     bloomThreshold: bloomPass.threshold,
     sharpness: clarityPass.uniforms.uSharpness.value,
+    qualityTier,
+    dpr: currentDpr,
+    planarEveryNFrames: qualityTier === 'ultra' ? 1 : 2,
   }),
   startRace: () => launchNewRace(),
-  setView: (idx = 0) => {
-    autoTourActive = false;
-    directorViewIdx = ((idx % DIRECTOR_VIEWS.length) + DIRECTOR_VIEWS.length) % DIRECTOR_VIEWS.length;
-    camInit = false;
-    syncDirectorDock();
-  },
+  setQuality: (tier) => applyQualityTier(tier),
+  setView: (idx = 0) => setDirectorView(idx),
   toggleAutoTour: () => toggleAutoTour(),
   setAtmosphere: (idx = 0) => {
     city.setAtmosphere(idx, road.asphaltMat);
@@ -1557,7 +1618,7 @@ window.__redlineDebug = {
     camInit = false;
     chaseDirInit = false;
   },
-  toggleHud: () => toggleHudVisibility(),
+  toggleHud: () => (minimalHud ? minimalHud.toggleCleanCanvas() : false),
 };
 
 v2Assets.allReadyPromise.finally(() => {

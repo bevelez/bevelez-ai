@@ -493,13 +493,13 @@ function attachAlpineWindSway(
           {
             vec3 wn = normalize(vSnowWorldN);
             vec3 Vw = normalize(cameraPosition - vSnowWorldPos);
-            // Soft pillowy normal wrap: bright winter powder crown + alpine blue-shadowed underside + warm alpenglow grazing rim
-            float topMask = smoothstep(-0.30, 0.72, wn.y);
-            vec3 underCol = vec3(0.50, 0.64, 0.86);
-            vec3 crownCol = vec3(1.06, 1.03, 1.04);
+            // Soft pillowy normal wrap: warm apricot-gold winter powder crown + deep cool indigo-azure shadowed underside + sunlit rim!
+            float topMask = smoothstep(-0.28, 0.72, wn.y);
+            vec3 underCol = vec3(0.40, 0.56, 0.84);
+            vec3 crownCol = vec3(1.10, 1.03, 0.98);
             diffuseColor.rgb *= mix(underCol, crownCol, topMask);
-            float velvetRim = pow(1.0 - clamp(dot(wn, Vw), 0.0, 1.0), 2.4);
-            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.0, 0.92, 0.88), velvetRim * 0.28);
+            float velvetRim = pow(1.0 - clamp(dot(wn, Vw), 0.0, 1.0), 2.3);
+            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.04, 0.88, 0.74), velvetRim * 0.38);
           }
           `
         )
@@ -615,6 +615,618 @@ function attachFallenLogSnowShader(material, barkUniforms) {
 }
 
 // -----------------------------------------------------------------------------
+// Live Overhead Alpine Ski Chairlift System (Weathered Steel Lattice Pylons,
+// Catenary Twin Haul Cables & Slowly Gliding Swaying 2-Seater Chair Carriers)
+// -----------------------------------------------------------------------------
+
+function getChairliftCenterX(z) {
+  // Runs cleanly along the scenic right alpine slope flank well outside the riding corridor
+  return getTrailCenterX(z) + getTrailHalfWidth(z) + 10.6 + Math.sin(z * 0.0065) * 2.2;
+}
+
+class AlpineChairliftSystem {
+  constructor(scene) {
+    this.scene = scene;
+    this.group = new THREE.Group();
+    scene.add(this.group);
+
+    this.pylonSpacing = 54.0;
+    this.numPylons = 6; // spans ~324m continuously along the alpine slope
+    this.cableHalfSpread = 2.65; // uphill vs downhill return haul cables
+    this.towerHeight = 13.4;
+    this.cableSpeed = 3.85; // authentic alpine fixed-grip quad/double pace (~3.85 m/s)
+
+    // Shared weathered galvanized alpine steel & alpine safety materials
+    const steelMat = new THREE.MeshStandardMaterial({
+      color: 0x5c6876,
+      roughness: 0.56,
+      metalness: 0.72,
+      envMapIntensity: 1.05,
+    });
+    const darkIronMat = new THREE.MeshStandardMaterial({
+      color: 0x262e38,
+      roughness: 0.48,
+      metalness: 0.78,
+      envMapIntensity: 0.95,
+    });
+    const concreteMat = new THREE.MeshStandardMaterial({
+      color: 0x707884,
+      roughness: 0.88,
+      metalness: 0.04,
+    });
+    const accentOrangeMat = new THREE.MeshStandardMaterial({
+      color: 0xe84e18,
+      emissive: new THREE.Color(0x521806),
+      emissiveIntensity: 0.45,
+      roughness: 0.36,
+      metalness: 0.25,
+    });
+    const seatCobaltMat = new THREE.MeshStandardMaterial({
+      color: 0x1a56b8,
+      roughness: 0.48,
+      metalness: 0.14,
+    });
+    const seatWoodMat = new THREE.MeshStandardMaterial({
+      color: 0x6b4528,
+      roughness: 0.74,
+      metalness: 0.04,
+    });
+    const sheaveRubberMat = new THREE.MeshStandardMaterial({
+      color: 0x1c2028,
+      roughness: 0.78,
+      metalness: 0.22,
+    });
+    const beaconMat = new THREE.MeshStandardMaterial({
+      color: 0xffd088,
+      emissive: new THREE.Color(0xff6b20),
+      emissiveIntensity: 2.2,
+      roughness: 0.18,
+    });
+
+    // Shared geometries for lattice steel pylons
+    const plinthGeo = new THREE.BoxGeometry(1.75, 2.8, 1.75);
+    const legGeo = new THREE.CylinderGeometry(0.095, 0.145, this.towerHeight, 8);
+    const braceGeo = new THREE.BoxGeometry(1.15, 0.085, 0.085);
+    const crossArmGeo = new THREE.BoxGeometry(this.cableHalfSpread * 2 + 1.15, 0.36, 0.42);
+    const gussetGeo = new THREE.BoxGeometry(2.15, 0.14, 0.14);
+    const sheaveBeamGeo = new THREE.BoxGeometry(0.24, 0.22, 2.35);
+    const pulleyGeo = new THREE.CylinderGeometry(0.25, 0.25, 0.12, 12);
+    pulleyGeo.rotateZ(Math.PI * 0.5);
+    const signGeo = new THREE.BoxGeometry(0.68, 0.68, 0.10);
+    const beaconGeo = new THREE.SphereGeometry(0.14, 8, 8);
+
+    this.pylons = [];
+    this._basePylonIdx = null;
+
+    for (let i = 0; i < this.numPylons; i++) {
+      const pGrp = new THREE.Group();
+
+      // Concrete frost foundation embedded into slope snowpack
+      const plinth = new THREE.Mesh(plinthGeo, concreteMat);
+      plinth.position.y = 0.2;
+      pGrp.add(plinth);
+
+      // 4 tapered steel lattice corner chords forming authentic alpine ski-lift pylon
+      const legOffsets = [
+        [-0.44, -0.44, 0.022, -0.022],
+        [ 0.44, -0.44, 0.022,  0.022],
+        [-0.44,  0.44, -0.022, -0.022],
+        [ 0.44,  0.44, -0.022,  0.022],
+      ];
+      for (const [lx, lz, rx, rz] of legOffsets) {
+        const leg = new THREE.Mesh(legGeo, steelMat);
+        leg.position.set(lx, this.towerHeight * 0.5 + 0.6, lz);
+        leg.rotation.set(rx, 0, rz);
+        pGrp.add(leg);
+      }
+
+      // Horizontal & diagonal X-lattice steel bracing rungs climbing the pylon
+      for (let tier = 0; tier < 6; tier++) {
+        const ty = 2.0 + tier * 1.92;
+        const tScale = 1.0 - tier * 0.065;
+        for (const zSide of [-1, 1]) {
+          const diag = new THREE.Mesh(braceGeo, steelMat);
+          diag.position.set(0, ty, zSide * 0.36 * tScale);
+          diag.scale.set(tScale, 1, 1);
+          diag.rotation.z = (tier % 2 === 0 ? 1 : -1) * 0.68;
+          pGrp.add(diag);
+        }
+        for (const xSide of [-1, 1]) {
+          const diagS = new THREE.Mesh(braceGeo, steelMat);
+          diagS.position.set(xSide * 0.36 * tScale, ty, 0);
+          diagS.scale.set(tScale, 1, 1);
+          diagS.rotation.y = Math.PI * 0.5;
+          diagS.rotation.z = (tier % 2 === 0 ? -1 : 1) * 0.68;
+          pGrp.add(diagS);
+        }
+      }
+
+      // Top galvanized T-bar steel crossarm + diagonal gusset braces
+      const topY = this.towerHeight + 0.55;
+      const crossArm = new THREE.Mesh(crossArmGeo, steelMat);
+      crossArm.position.y = topY;
+      pGrp.add(crossArm);
+
+      for (const side of [-1, 1]) {
+        const gus = new THREE.Mesh(gussetGeo, steelMat);
+        gus.position.set(side * 1.35, topY - 0.82, 0);
+        gus.rotation.z = side * 0.56;
+        pGrp.add(gus);
+
+        // Sheave roller battery housing + 4 grooved haul pulleys per side
+        const sBeam = new THREE.Mesh(sheaveBeamGeo, darkIronMat);
+        sBeam.position.set(side * this.cableHalfSpread, topY - 0.16, 0);
+        pGrp.add(sBeam);
+
+        for (let w = 0; w < 4; w++) {
+          const pul = new THREE.Mesh(pulleyGeo, sheaveRubberMat);
+          pul.position.set(side * this.cableHalfSpread, topY - 0.38, -0.84 + w * 0.56);
+          pGrp.add(pul);
+        }
+      }
+
+      // High-visibility alpine orange pylon sign plate + summit obstruction marker
+      const signPlate = new THREE.Mesh(signGeo, accentOrangeMat);
+      signPlate.position.set(0, topY - 1.25, 0.42);
+      pGrp.add(signPlate);
+
+      const beacon = new THREE.Mesh(beaconGeo, beaconMat);
+      beacon.position.set(0, topY + 0.45, 0);
+      pGrp.add(beacon);
+
+      this.group.add(pGrp);
+      this.pylons.push({
+        group: pGrp,
+        idx: 0,
+        x: 0,
+        y: 0,
+        z: 0,
+        sheaveY: 0,
+      });
+    }
+
+    // Twin overhead catenary steel haul cables (left = downhill return, right = uphill ascent)
+    // Built as slim 3D segmented tubular cables updated whenever pylons advance
+    this.cableSegsPerSpan = 12;
+    this.cableTotalPts = (this.numPylons - 1) * this.cableSegsPerSpan + 1;
+    const cableMat = new THREE.LineBasicMaterial({
+      color: 0x1e2836,
+      transparent: true,
+      opacity: 0.92,
+    });
+    this.cableLines = [];
+    for (let c = 0; c < 2; c++) {
+      const posArr = new Float32Array(this.cableTotalPts * 3);
+      const cGeo = new THREE.BufferGeometry();
+      cGeo.setAttribute('position', new THREE.BufferAttribute(posArr, 3));
+      const line = new THREE.Line(cGeo, cableMat);
+      line.frustumCulled = false;
+      this.group.add(line);
+      this.cableLines.push({ line, posArr });
+    }
+
+    // Also add subtle thicker steel cable ribbon meshes so cables read cleanly against bright golden-hour sky!
+    const cableTubeMat = new THREE.MeshStandardMaterial({
+      color: 0x222c3a,
+      roughness: 0.38,
+      metalness: 0.85,
+      side: THREE.DoubleSide,
+    });
+    this.cableRibbons = [];
+    for (let c = 0; c < 2; c++) {
+      const vCount = this.cableTotalPts * 2;
+      const rPos = new Float32Array(vCount * 3);
+      const rIdx = [];
+      for (let s = 0; s < this.cableTotalPts - 1; s++) {
+        const a = s * 2;
+        const b = a + 1;
+        const d = a + 2;
+        const e = a + 3;
+        rIdx.push(a, d, b, b, d, e);
+      }
+      const rGeo = new THREE.BufferGeometry();
+      rGeo.setAttribute('position', new THREE.BufferAttribute(rPos, 3));
+      rGeo.setIndex(rIdx);
+      const rMesh = new THREE.Mesh(rGeo, cableTubeMat);
+      rMesh.frustumCulled = false;
+      this.group.add(rMesh);
+      this.cableRibbons.push({ mesh: rMesh, posArr: rPos });
+    }
+
+    // 14 Slowly Gliding Swaying 2-Seater Alpine Chairlift Carriers (7 per cable side)
+    const gripGeo = new THREE.BoxGeometry(0.18, 0.24, 0.32);
+    const hangerGeo = new THREE.CylinderGeometry(0.036, 0.042, 2.75, 8);
+    const armGeo = new THREE.CylinderGeometry(0.036, 0.036, 0.72, 8);
+    armGeo.rotateZ(Math.PI * 0.5);
+    const seatGeo = new THREE.BoxGeometry(1.55, 0.10, 0.58);
+    const backGeo = new THREE.BoxGeometry(1.55, 0.62, 0.09);
+    const barGeo = new THREE.BoxGeometry(1.58, 0.045, 0.045);
+    const footGeo = new THREE.BoxGeometry(1.25, 0.04, 0.14);
+
+    this.carriers = [];
+    const perSide = 7;
+    for (let sideIdx = 0; sideIdx < 2; sideIdx++) {
+      const sideSign = sideIdx === 0 ? -1 : 1; // -1 = downhill carrier, +1 = uphill carrier
+      for (let k = 0; k < perSide; k++) {
+        const root = new THREE.Group();
+        const pivot = new THREE.Group(); // sways from top cable grip
+        root.add(pivot);
+
+        const grip = new THREE.Mesh(gripGeo, darkIronMat);
+        pivot.add(grip);
+
+        const hanger = new THREE.Mesh(hangerGeo, darkIronMat);
+        hanger.position.set(0, -1.38, 0);
+        pivot.add(hanger);
+
+        const arm = new THREE.Mesh(armGeo, darkIronMat);
+        arm.position.set(0, -2.55, 0);
+        pivot.add(arm);
+
+        const seat = new THREE.Mesh(seatGeo, (k + sideIdx) % 2 === 0 ? seatCobaltMat : accentOrangeMat);
+        seat.position.set(0, -2.76, 0.08);
+        pivot.add(seat);
+
+        const back = new THREE.Mesh(backGeo, seatWoodMat);
+        back.position.set(0, -2.42, -0.22);
+        back.rotation.x = -0.14;
+        pivot.add(back);
+
+        const bar = new THREE.Mesh(barGeo, darkIronMat);
+        bar.position.set(0, -2.44, 0.36);
+        pivot.add(bar);
+
+        const foot = new THREE.Mesh(footGeo, steelMat);
+        foot.position.set(0, -3.32, 0.24);
+        pivot.add(foot);
+
+        this.group.add(root);
+        this.carriers.push({
+          root,
+          pivot,
+          sideSign,
+          fracOffset: k / perSide,
+          phase: (k * 2.13 + sideIdx * 3.7),
+        });
+      }
+    }
+  }
+
+  _evalCablePoint(z, sideSign, outVec) {
+    const u = -z / this.pylonSpacing;
+    const i0 = Math.floor(u);
+    const t = u - i0;
+    const z0 = -i0 * this.pylonSpacing;
+    const z1 = -(i0 + 1) * this.pylonSpacing;
+
+    const x0 = getChairliftCenterX(z0) + sideSign * this.cableHalfSpread;
+    const x1 = getChairliftCenterX(z1) + sideSign * this.cableHalfSpread;
+    const y0 = getSnowHeight(getChairliftCenterX(z0), z0) + this.towerHeight + 0.16;
+    const y1 = getSnowHeight(getChairliftCenterX(z1), z1) + this.towerHeight + 0.16;
+
+    // Realistic parabolic catenary cable sag between consecutive towers
+    const sag = 1.72 * 4.0 * t * (1.0 - t);
+    outVec.set(
+      THREE.MathUtils.lerp(x0, x1, t),
+      THREE.MathUtils.lerp(y0, y1, t) - sag,
+      THREE.MathUtils.lerp(z0, z1, t)
+    );
+    return outVec;
+  }
+
+  _rebuildPylonsAndCables(baseIdx) {
+    this._basePylonIdx = baseIdx;
+    for (let i = 0; i < this.numPylons; i++) {
+      const pIdx = baseIdx + i;
+      const z = -pIdx * this.pylonSpacing;
+      const x = getChairliftCenterX(z);
+      const y = getSnowHeight(x, z);
+      const p = this.pylons[i];
+      p.idx = pIdx;
+      p.x = x;
+      p.y = y;
+      p.z = z;
+      p.sheaveY = y + this.towerHeight + 0.16;
+      p.group.position.set(x, y - 0.55, z);
+
+      // Align pylon crossarm cleanly perpendicular to lift line heading
+      const nextX = getChairliftCenterX(z - 12.0);
+      const yaw = Math.atan2(nextX - x, -12.0);
+      p.group.rotation.y = yaw;
+    }
+
+    const tmp = new THREE.Vector3();
+    for (let c = 0; c < 2; c++) {
+      const sideSign = c === 0 ? -1 : 1;
+      const lineObj = this.cableLines[c];
+      const ribObj = this.cableRibbons[c];
+      let ptr = 0;
+      for (let span = 0; span < this.numPylons - 1; span++) {
+        const zStart = this.pylons[span].z;
+        const zEnd = this.pylons[span + 1].z;
+        const segs = this.cableSegsPerSpan;
+        const endStep = span === this.numPylons - 2 ? segs : segs - 1;
+        for (let s = 0; s <= endStep; s++) {
+          const t = s / segs;
+          const z = THREE.MathUtils.lerp(zStart, zEnd, t);
+          this._evalCablePoint(z, sideSign, tmp);
+          lineObj.posArr[ptr * 3] = tmp.x;
+          lineObj.posArr[ptr * 3 + 1] = tmp.y;
+          lineObj.posArr[ptr * 3 + 2] = tmp.z;
+
+          // Slim 7cm 3D cable ribbon so catenary silhouette reads crisply against sky!
+          const rOff = ptr * 6;
+          ribObj.posArr[rOff] = tmp.x;
+          ribObj.posArr[rOff + 1] = tmp.y - 0.038;
+          ribObj.posArr[rOff + 2] = tmp.z;
+          ribObj.posArr[rOff + 3] = tmp.x;
+          ribObj.posArr[rOff + 4] = tmp.y + 0.038;
+          ribObj.posArr[rOff + 5] = tmp.z;
+          ptr++;
+        }
+      }
+      lineObj.line.geometry.attributes.position.needsUpdate = true;
+      ribObj.mesh.geometry.attributes.position.needsUpdate = true;
+      ribObj.mesh.geometry.computeVertexNormals();
+    }
+  }
+
+  update(elapsed, sledZ, windStrength) {
+    const baseIdx = Math.floor(-(sledZ + 48.0) / this.pylonSpacing);
+    if (baseIdx !== this._basePylonIdx) {
+      this._rebuildPylonsAndCables(baseIdx);
+    }
+
+    const spanLen = (this.numPylons - 1) * this.pylonSpacing;
+    const zNear = this.pylons[0].z;
+    const tmp = new THREE.Vector3();
+    const tmpAhead = new THREE.Vector3();
+
+    for (let i = 0; i < this.carriers.length; i++) {
+      const c = this.carriers[i];
+      // Side -1 glides downhill (-Z), side +1 glides steadily uphill (+Z)
+      const travel = (elapsed * this.cableSpeed) / spanLen;
+      let u = c.sideSign < 0
+        ? (c.fracOffset + travel) % 1.0
+        : (c.fracOffset - travel) % 1.0;
+      if (u < 0) u += 1.0;
+
+      const z = zNear - u * spanLen;
+      this._evalCablePoint(z, c.sideSign, tmp);
+      this._evalCablePoint(z - 1.2, c.sideSign, tmpAhead);
+      c.root.position.copy(tmp);
+      // Orient carrier along cable travel direction
+      const yaw = Math.atan2(tmpAhead.x - tmp.x, tmpAhead.z - tmp.z);
+      c.root.rotation.y = c.sideSign < 0 ? yaw : yaw + Math.PI;
+
+      // Gentle authentic mountain-wind pendulum sway
+      const swayAmp = 0.042 + windStrength * 0.095;
+      c.pivot.rotation.z = Math.sin(elapsed * 1.85 + c.phase) * swayAmp;
+      c.pivot.rotation.x = Math.cos(elapsed * 1.32 + c.phase * 1.6) * (swayAmp * 0.52);
+    }
+  }
+}
+
+// -----------------------------------------------------------------------------
+// Translucent Diamond-Mesh Orange & Cobalt Alpine Trail Safety Netting
+// Automatically planted along the outside snowbank berm of sharp switchbacks!
+// -----------------------------------------------------------------------------
+
+function getTrailCurvatureX(z) {
+  return (
+    -Math.sin(z * 0.0082) * (32.0 * 0.0082 * 0.0082) -
+    Math.sin(z * 0.0036 + 1.25) * (24.0 * 0.0036 * 0.0036) -
+    Math.cos(z * 0.0165 - 0.45) * (8.5 * 0.0165 * 0.0165)
+  );
+}
+
+class AlpineSafetyNetSystem {
+  constructor(scene) {
+    this.scene = scene;
+    this.group = new THREE.Group();
+    scene.add(this.group);
+
+    this.zoneSpacing = 34.0;
+    this.numSlots = 7;
+    this.postsPerNet = 6;
+    this.netSpan = 21.0;
+
+    this.uniforms = {
+      uTime: { value: 0 },
+      uWindStrength: { value: 0.45 },
+    };
+
+    const poleGeo = new THREE.CylinderGeometry(0.036, 0.044, 2.55, 8);
+    poleGeo.translate(0, 1.0, 0);
+    const tipBandGeo = new THREE.CylinderGeometry(0.042, 0.042, 0.22, 8);
+
+    const orangePoleMat = new THREE.MeshStandardMaterial({
+      color: 0xff5a16,
+      emissive: new THREE.Color(0x4a1604),
+      emissiveIntensity: 0.35,
+      roughness: 0.36,
+      metalness: 0.25,
+    });
+    const cobaltPoleMat = new THREE.MeshStandardMaterial({
+      color: 0x1a72ff,
+      emissive: new THREE.Color(0x061f52),
+      emissiveIntensity: 0.35,
+      roughness: 0.36,
+      metalness: 0.25,
+    });
+    const whiteReflectMat = new THREE.MeshStandardMaterial({
+      color: 0xf4f8ff,
+      emissive: new THREE.Color(0x3a485e),
+      emissiveIntensity: 0.45,
+      roughness: 0.24,
+      metalness: 0.12,
+    });
+
+    const makeNetMat = (rgb) =>
+      new THREE.ShaderMaterial({
+        transparent: true,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+        uniforms: {
+          uTime: this.uniforms.uTime,
+          uWindStrength: this.uniforms.uWindStrength,
+          uColor: { value: new THREE.Color(rgb[0], rgb[1], rgb[2]) },
+        },
+        vertexShader: /* glsl */ `
+          uniform float uTime;
+          uniform float uWindStrength;
+          varying vec2 vUv;
+          varying vec3 vWorldPos;
+          void main() {
+            vUv = uv;
+            vec3 p = position;
+            // Subtle alpine wind ripple perpendicular to curved net plane (anchored firmly at each pole!)
+            float bay = sin(uv.x * 5.0 * 3.14159265);
+            float ripple = sin(uTime * 4.4 + uv.x * 16.0) * 0.085 * (0.4 + uWindStrength) * abs(bay) * smoothstep(0.0, 0.25, uv.y);
+            p += normal * ripple;
+            vec4 wp = modelMatrix * vec4(p, 1.0);
+            vWorldPos = wp.xyz;
+            gl_Position = projectionMatrix * viewMatrix * wp;
+          }
+        `,
+        fragmentShader: /* glsl */ `
+          precision highp float;
+          uniform vec3 uColor;
+          varying vec2 vUv;
+          varying vec3 vWorldPos;
+          void main() {
+            // Crisp translucent diagonal diamond-mesh alpine B-net weave + top/bottom reinforced ropes!
+            vec2 grid = vec2(vUv.x * 46.0, vUv.y * 7.5);
+            float d1 = abs(fract(grid.x + grid.y) - 0.5);
+            float d2 = abs(fract(grid.x - grid.y) - 0.5);
+            float strand = max(smoothstep(0.11, 0.045, d1), smoothstep(0.11, 0.045, d2));
+            float topRope = smoothstep(0.91, 0.96, vUv.y);
+            float midRope = smoothstep(0.032, 0.010, abs(vUv.y - 0.50)) * 0.65;
+            float botRope = smoothstep(0.09, 0.03, vUv.y);
+            float rope = max(topRope, max(midRope, botRope));
+            // Faint translucent wind-sheen inside open diamond cells
+            float cellFill = 0.085;
+            float alpha = clamp(strand * 0.78 + rope * 0.92 + cellFill, 0.0, 0.94);
+            // Distance fade to prevent distant sub-pixel Moire
+            float dist = length(cameraPosition - vWorldPos);
+            alpha *= (1.0 - smoothstep(105.0, 185.0, dist));
+            if (alpha < 0.02) discard;
+
+            vec3 col = mix(uColor * 0.96, mix(uColor, vec3(1.0, 0.96, 0.92), 0.35), rope * 0.65 + smoothstep(0.4, 1.0, vUv.y) * 0.22);
+            gl_FragColor = vec4(col, alpha);
+          }
+        `,
+      });
+
+    this.orangeNetMat = makeNetMat([1.08, 0.38, 0.09]);
+    this.cobaltNetMat = makeNetMat([0.14, 0.52, 1.12]);
+
+    this.slots = [];
+    this._slotKeys = new Array(this.numSlots).fill(null);
+
+    for (let i = 0; i < this.numSlots; i++) {
+      const isOrange = i % 2 === 0;
+      const grp = new THREE.Group();
+      const posts = [];
+      for (let p = 0; p < this.postsPerNet; p++) {
+        const postGrp = new THREE.Group();
+        const pole = new THREE.Mesh(poleGeo, isOrange ? orangePoleMat : cobaltPoleMat);
+        postGrp.add(pole);
+        const band = new THREE.Mesh(tipBandGeo, whiteReflectMat);
+        band.position.y = 1.92;
+        postGrp.add(band);
+        grp.add(postGrp);
+        posts.push(postGrp);
+      }
+
+      // Segmented terrain-conforming netting ribbon spanning all 6 posts
+      const segsX = (this.postsPerNet - 1) * 4;
+      const netGeo = new THREE.PlaneGeometry(1, 1, segsX, 2);
+      const netMesh = new THREE.Mesh(netGeo, isOrange ? this.orangeNetMat : this.cobaltNetMat);
+      netMesh.frustumCulled = false;
+      netMesh.renderOrder = 4;
+      grp.add(netMesh);
+
+      this.group.add(grp);
+      this.slots.push({
+        group: grp,
+        posts,
+        netMesh,
+        segsX,
+        active: false,
+      });
+    }
+  }
+
+  _populateSlot(slotIdx, zoneIdx) {
+    this._slotKeys[slotIdx] = zoneIdx;
+    const slot = this.slots[slotIdx];
+    const centerZ = -zoneIdx * this.zoneSpacing - 18.0;
+    const curv = getTrailCurvatureX(centerZ);
+
+    // Only mount alpine safety netting on real sweeping curves (and clear of frozen creeks & launch!)
+    const creek = getCreekInfo(getTrailCenterX(centerZ), centerZ);
+    if (zoneIdx < 1 || Math.abs(curv) < 0.00095 || creek.bankCarve > 0.25) {
+      slot.group.visible = false;
+      slot.active = false;
+      return;
+    }
+
+    // Outside of curve catches wide carvers cleanly right along the snowbank berm shoulder
+    const outSide = curv > 0 ? -1 : 1;
+    slot.group.visible = true;
+    slot.active = true;
+
+    const zStart = centerZ + this.netSpan * 0.5;
+    const zEnd = centerZ - this.netSpan * 0.5;
+
+    // Plant slalom flex-poles directly along the curved outer snowbank berm
+    for (let p = 0; p < this.postsPerNet; p++) {
+      const t = p / (this.postsPerNet - 1);
+      const pz = THREE.MathUtils.lerp(zStart, zEnd, t);
+      const px = getTrailCenterX(pz) + outSide * (getTrailHalfWidth(pz) - 0.55);
+      const py = getSnowHeight(px, pz);
+      slot.posts[p].position.set(px, py - 0.12, pz);
+      // Slight authentic outward slalom-pole lean
+      slot.posts[p].rotation.z = -outSide * 0.12;
+    }
+
+    // Conform diamond-mesh net ribbon cleanly to the curved outer snowbank terrain!
+    const pos = slot.netMesh.geometry.attributes.position;
+    const cols = slot.segsX + 1;
+    const netH = 1.72;
+    for (let iy = 0; iy <= 2; iy++) {
+      const vy = iy / 2; // 0 = top in PlaneGeometry? PlaneGeometry goes y from +0.5 down to -0.5
+      const heightOff = (1.0 - vy) * netH + 0.18;
+      for (let ix = 0; ix < cols; ix++) {
+        const t = ix / slot.segsX;
+        const nz = THREE.MathUtils.lerp(zStart, zEnd, t);
+        const nx = getTrailCenterX(nz) + outSide * (getTrailHalfWidth(nz) - 0.55) + outSide * heightOff * 0.12;
+        const ny = getSnowHeight(nx, nz) + heightOff;
+        const vIdx = iy * cols + ix;
+        pos.setXYZ(vIdx, nx, ny, nz);
+      }
+    }
+    pos.needsUpdate = true;
+    slot.netMesh.geometry.computeVertexNormals();
+  }
+
+  update(elapsed, sledZ, windStrength) {
+    this.uniforms.uTime.value = elapsed;
+    this.uniforms.uWindStrength.value = windStrength;
+
+    const startZone = Math.floor(-(sledZ + 20.0) / this.zoneSpacing);
+    for (let i = 0; i < this.numSlots; i++) {
+      const zIdx = startZone + i;
+      const slot = ((zIdx % this.numSlots) + this.numSlots) % this.numSlots;
+      if (this._slotKeys[slot] !== zIdx) {
+        this._populateSlot(slot, zIdx);
+      }
+    }
+  }
+}
+
+// -----------------------------------------------------------------------------
 // Streaming Sculpted Blender 4.5 Alpine Spruce Forest System
 // Only 3 InstancedMesh Draw Calls for 312 Full 8.8K-tri Snow-Laden Spruces!
 // -----------------------------------------------------------------------------
@@ -644,15 +1256,15 @@ export class AlpineForestSystem {
       uFrostAmount: { value: 0.45 },
     };
 
-    // Slice streaming configuration: 52 slices * 4.8m = 250m rolling alpine forest corridor!
-    this.sliceStep = 4.8;
-    this.numSlices = 52;
-    this.treesPerSlice = 6;
+    // Slice streaming configuration: 42 slices * 5.5m = 231m rolling alpine forest corridor (60 FPS budget!)
+    this.sliceStep = 5.5;
+    this.numSlices = 42;
+    this.treesPerSlice = 5;
     this.bouldersPerSlice = 1;
 
-    this.maxTrees = this.numSlices * this.treesPerSlice; // 312 lush sculpted Blender spruces!
-    this.maxBoulders = this.numSlices * this.bouldersPerSlice; // 52 granite boulders
-    this.maxLogs = 26; // 1 fallen snow log every 2nd slice
+    this.maxTrees = this.numSlices * this.treesPerSlice; // 210 lush sculpted Blender spruces!
+    this.maxBoulders = this.numSlices * this.bouldersPerSlice; // 42 granite boulders
+    this.maxLogs = 21; // 1 fallen snow log every 2nd slice
 
     // InstancedMesh handles for sculpted spruce parts (populated once alpine_spruce_snow.glb loads)
     this.trunkMesh = null;
@@ -698,14 +1310,19 @@ export class AlpineForestSystem {
 
     this.boulderMesh = new THREE.InstancedMesh(boulderGeo, boulderMat, this.maxBoulders);
     this.logMesh = new THREE.InstancedMesh(logGeo, logMat, this.maxLogs);
-    this.boulderMesh.castShadow = true;
+    this._qualityTier = 'balanced';
+    this.boulderMesh.castShadow = false;
     this.boulderMesh.receiveShadow = true;
-    this.logMesh.castShadow = true;
+    this.logMesh.castShadow = false;
     this.logMesh.receiveShadow = true;
     this.boulderMesh.frustumCulled = false;
     this.logMesh.frustumCulled = false;
     scene.add(this.boulderMesh);
     scene.add(this.logMesh);
+
+    // Live Alpine Environmental Anchors: Overhead Ski Chairlift + Switchback Diamond-Mesh Safety Netting!
+    this.chairlift = new AlpineChairliftSystem(scene);
+    this.safetyNets = new AlpineSafetyNetSystem(scene);
 
     // Active collision & slalom metadata
     this.trees = new Array(this.maxTrees);
@@ -840,7 +1457,8 @@ export class AlpineForestSystem {
 
     this.trunkMesh.castShadow = true;
     this.trunkMesh.receiveShadow = true;
-    this.boughMesh.castShadow = true;
+    // Balanced 60 FPS budget skips casting 312x474 alpha-tested bough shadow cards (trunks + treeline ground AO carry shadows cleanly!); Ultra enables full needle shadows!
+    this.boughMesh.castShadow = this._qualityTier === 'ultra';
     this.boughMesh.receiveShadow = true;
     this.boughMesh.customDepthMaterial = boughDepthMat;
     this.snowCapMesh.castShadow = false; // bough + bark already cast complete spruce shadow silhouette
@@ -866,6 +1484,14 @@ export class AlpineForestSystem {
 
   isLoaded() {
     return this._glbLoaded;
+  }
+
+  setQualityTier(tier) {
+    this._qualityTier = tier === 'ultra' ? 'ultra' : 'balanced';
+    const fullShadows = this._qualityTier === 'ultra';
+    if (this.boughMesh) this.boughMesh.castShadow = fullShadows;
+    if (this.boulderMesh) this.boulderMesh.castShadow = fullShadows;
+    if (this.logMesh) this.logMesh.castShadow = fullShadows;
   }
 
   _setTreeInstance(idx, matrix, boughTint, snowTint) {
@@ -917,7 +1543,16 @@ export class AlpineForestSystem {
         lateralOffset = side * (hW + 14.5 + r2 * 38.0);
       }
 
-      const x = cX + lateralOffset;
+      let x = cX + lateralOffset;
+      // Keep the overhead alpine ski chairlift haul corridor cleanly clear of spruce canopies!
+      const liftX = getChairliftCenterX(z);
+      if (Math.abs(x - liftX) < 5.6) {
+        x = liftX + (x >= liftX ? 6.2 : -6.2);
+        // If pushing inward puts it too close to the riding corridor, move cleanly outside the lift instead
+        if (Math.abs(x - cX) < hW + 2.6) {
+          x = liftX + 6.4;
+        }
+      }
       const creek = getCreekInfo(x, z);
 
       // Keep frozen alpine creek ice completely clear of tree trunks!
@@ -1052,13 +1687,15 @@ export class AlpineForestSystem {
   }
 
   populateAround(sledZ) {
-    const startSlice = Math.floor(-(sledZ + 30.0) / this.sliceStep);
+    const startSlice = Math.floor(-(sledZ + 18.0) / this.sliceStep);
     for (let i = 0; i < this.numSlices; i++) {
       const sliceIdx = startSlice + i;
       const slot = ((sliceIdx % this.numSlices) + this.numSlices) % this.numSlices;
       this._populateSlice(slot, sliceIdx);
     }
     this._markDirty();
+    if (this.chairlift) this.chairlift.update(0, sledZ, 0.42);
+    if (this.safetyNets) this.safetyNets.update(0, sledZ, 0.42);
   }
 
   _markDirty() {
@@ -1093,7 +1730,7 @@ export class AlpineForestSystem {
     }
 
     // Stream new forward slices ahead of the sled as it rockets downhill
-    const startSlice = Math.floor(-(sledZ + 30.0) / this.sliceStep);
+    const startSlice = Math.floor(-(sledZ + 18.0) / this.sliceStep);
     let dirty = false;
     for (let i = 0; i < this.numSlices; i++) {
       const sliceIdx = startSlice + i;
@@ -1104,6 +1741,10 @@ export class AlpineForestSystem {
       }
     }
     if (dirty) this._markDirty();
+
+    // Update live gliding alpine ski chairlift & switchback safety netting
+    if (this.chairlift) this.chairlift.update(elapsed, sledZ, windStrength);
+    if (this.safetyNets) this.safetyNets.update(elapsed, sledZ, windStrength);
   }
 
   /**

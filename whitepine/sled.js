@@ -327,11 +327,11 @@ export class MountainSled {
     // High-Res 512x256 Dual-Dial TFT Motorsport Cockpit Display Texture (bound directly to Blender's raised 7" TFT pod `snowmobile_dash_cyan`!)
     this.dashDisplay = new CockpitDashDisplay();
 
-    // Warm LED SpotLight mounted to nose for dynamic near-field pine trunk & glittering snow illumination
+    // Warm LED SpotLight + near-field Headlamp Bounce PointLight + Dynamic Crimson Brake-Tail PointLight!
     this.spotLight = new THREE.SpotLight(
-      0xffe6be,
-      26.0,
-      62.0,
+      0xffe4b6,
+      28.0,
+      66.0,
       Math.PI * 0.25,
       0.60,
       1.32
@@ -343,9 +343,21 @@ export class MountainSled {
     this.chassis.add(this.spotTarget);
     this.spotLight.target = this.spotTarget;
 
+    // Warm forward snow-powder headlamp bounce PointLight illuminating snow crests, safety nets & pine trunks ahead
+    this.headlampBounceLight = new THREE.PointLight(0xffdca0, 7.2, 22.0, 1.65);
+    this.headlampBounceLight.position.set(0, 0.68, -2.55);
+    this.chassis.add(this.headlampBounceLight);
+
+    // Dynamic crimson brake-tail PointLight casting red glow onto snow grooves & kicking roostertail plume behind!
+    this.brakeTailLight = new THREE.PointLight(0xff1e16, 2.8, 15.5, 1.55);
+    this.brakeTailLight.position.set(0, 0.56, 1.95);
+    this.chassis.add(this.brakeTailLight);
+    this._brakeGlowNorm = 0.35;
+
     // Reusable world anchor vectors
     this._headlightWorldPos = new THREE.Vector3();
     this._headlightWorldDir = new THREE.Vector3();
+    this._brakeLightWorldPos = new THREE.Vector3();
     this._rearTrackWorldPos = new THREE.Vector3();
     this._leftSkiWorldPos = new THREE.Vector3();
     this._rightSkiWorldPos = new THREE.Vector3();
@@ -636,14 +648,15 @@ export class MountainSled {
       Math.min(1, dt * 10)
     );
 
-    // Real articulated steering on Handlebar_Steer, Ski_L, Ski_R matching carve input!
+    // Real articulated steering on Handlebar_Steer, Ski_L, Ski_R matching carve input + counter-steer drift slip!
     // Positive steerAngle = left turn -> positive +Y rotation turns local -Z forward toward -X (left).
-    const steerAng = state.steerAngle * 0.46;
+    const slipAng = state.carveSlip || 0;
+    const steerAng = THREE.MathUtils.clamp(state.steerAngle * 0.44 - slipAng * 0.42, -0.52, 0.52);
     if (this.handlebarNode) {
       this.handlebarNode.rotation.y = steerAng;
     }
 
-    const skiEdgeBank = -state.steerAngle * 0.12;
+    const skiEdgeBank = -(state.steerAngle * 0.12 + slipAng * 0.14);
     const skiPitch = state.grounded ? 0.01 : 0.18;
     const skiJounce = bumpBounce * 0.055;
 
@@ -674,13 +687,24 @@ export class MountainSled {
       this.riderNode.position.y = this._riderBasePos.y + riderBob;
     }
 
-    // Crimson rear LED brake bar spikes bright when braking or carving hard
-    const brakeGlow = state.braking || state.driftFactor > 0.35 ? 4.4 : 2.4;
+    // Crimson rear LED brake bar + real dynamic crimson PointLight: restrained taillight glow when cruising, bold ruby spike when braking or hard carving!
+    const hardBrake = state.braking ? 1.0 : 0.0;
+    const carveGlow = Math.min(0.45, Math.max(0, state.driftFactor - 0.18) * 0.55 + Math.abs(state.carveSlip || 0) * 0.85);
+    const targetBrakeNorm = THREE.MathUtils.clamp(0.16 + Math.max(hardBrake * 0.84, carveGlow), 0.16, 1.0);
+    this._brakeGlowNorm = THREE.MathUtils.lerp(this._brakeGlowNorm, targetBrakeNorm, Math.min(1, dt * 12));
+
+    const brakeGlow = 2.0 + this._brakeGlowNorm * 3.8;
     this.brakeLightMat.emissiveIntensity = THREE.MathUtils.lerp(
       this.brakeLightMat.emissiveIntensity,
       brakeGlow,
       Math.min(1, dt * 12)
     );
+    if (this.brakeTailLight) {
+      this.brakeTailLight.intensity = 1.4 + this._brakeGlowNorm * 8.6;
+    }
+    if (this.headlampBounceLight) {
+      this.headlampBounceLight.intensity = state.turboActive ? 9.8 : 7.2;
+    }
 
     // Refresh diegetic amber cockpit dash at ~20Hz
     this._dashTimer += dt;
@@ -703,6 +727,9 @@ export class MountainSled {
       .set(0, -0.09, -1.0)
       .transformDirection(this.chassis.matrixWorld)
       .normalize();
+    this._brakeLightWorldPos
+      .set(0, 0.56, 1.95)
+      .applyMatrix4(this.chassis.matrixWorld);
 
     // Particle spawn points for roostertail & twin ski carving spray
     this._rearTrackWorldPos
@@ -726,6 +753,8 @@ export class MountainSled {
     return {
       headlightPos: this._headlightWorldPos,
       headlightDir: this._headlightWorldDir,
+      brakeLightPos: this._brakeLightWorldPos,
+      brakeLightIntensity: this._brakeGlowNorm,
       rearTrackPos: this._rearTrackWorldPos,
       leftSkiPos: this._leftSkiWorldPos,
       rightSkiPos: this._rightSkiWorldPos,

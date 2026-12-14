@@ -61,6 +61,13 @@
       </div>
 
       <nav class="top-controls" aria-label="Site controls">
+        <a class="frame-action frame-action-work" href="./vault.html" style="text-decoration:none;" title="Explore the Curated Top 12 3D Showcase">
+          <span>Showcase</span>
+          <span class="action-meta">12</span>
+        </a>
+
+        <span class="ctrl-rule hide-sm" aria-hidden="true"></span>
+
         <button id="btn-work-drawer" class="frame-action frame-action-work" type="button" aria-expanded="false" aria-controls="work-drawer">
           <span>Index</span>
           <span class="action-meta">05</span>
@@ -69,13 +76,13 @@
         <span class="ctrl-rule" aria-hidden="true"></span>
 
         <div class="audio-strip" role="group" aria-label="Ambient soundscape">
-          <button id="btn-audio-toggle" class="frame-action" type="button" aria-pressed="false" title="Play or pause ambient rain and soundscape">
+          <button id="btn-audio-toggle" class="frame-action" type="button" aria-pressed="false" title="Play or pause Lyria orchestral score and rain">
             <span id="audio-icon" aria-hidden="true">&#9654;</span>
             <span id="audio-label">Sound</span>
           </button>
           <canvas id="audio-visualizer" width="48" height="16" aria-hidden="true"></canvas>
           <button id="btn-soundscape-next" class="frame-action frame-action-track" type="button" title="Switch ambient soundscape">
-            <span id="soundscape-name">Twilight Courtyard</span>
+            <span id="soundscape-name">Moonlit Valley</span>
           </button>
         </div>
 
@@ -121,7 +128,7 @@
       <div class="drive-callout" id="drive-callout"></div>
 
       <div class="drive-controls">
-        <span class="drive-hint">DRAG OR A / D TO STEER</span>
+        <span class="drive-hint">W / S THROTTLE &middot; A / D OR DRAG TO STEER &middot; SHIFT BOOST</span>
         <div class="drive-btns">
           <button id="btn-drive-boost" class="drive-btn drive-btn-boost" type="button">BOOST</button>
           <button id="btn-drive-exit" class="drive-btn" type="button">PARK CAR</button>
@@ -234,8 +241,8 @@
       <a class="index-row" href="./vault.html">
         <span class="row-num">05</span>
         <span class="row-body">
-          <span class="row-title">The 3D Archive</span>
-          <span class="row-sub">All 20 interactive worlds &amp; pure-code shader labs</span>
+          <span class="row-title">The 3D Showcase</span>
+          <span class="row-sub">Curated Top 12 interactive 3D worlds &amp; coastal drives</span>
         </span>
         <span class="row-arrow" aria-hidden="true">&rarr;</span>
       </a>
@@ -245,7 +252,6 @@
       <a href="https://github.com/bevelez" target="_blank" rel="noopener noreferrer">GitHub</a>
       <a href="https://x.com/bevelez" target="_blank" rel="noopener noreferrer">@bevelez</a>
       <a href="https://www.linkedin.com/in/bevelez/" target="_blank" rel="noopener noreferrer">LinkedIn</a>
-      <a href="https://bevelez.me/Home" target="_blank" rel="noopener noreferrer">bevelez.me &#8599;</a>
     </nav>
   </aside>
 
@@ -276,8 +282,8 @@
       <a class="index-row" href="./vault.html">
         <span class="row-num">02</span>
         <span class="row-body">
-          <span class="row-title">The 3D Archive</span>
-          <span class="row-sub">20 interactive worlds, lighting studies &amp; shaders</span>
+          <span class="row-title">The 3D Showcase</span>
+          <span class="row-sub">Curated Top 12 interactive 3D worlds &amp; lighting studies</span>
         </span>
         <span class="row-arrow" aria-hidden="true">&rarr;</span>
       </a>
@@ -343,6 +349,6 @@
     })();
   </script>
 
-  <script type="module" src="./main.js?v=40"></script>
+  <script type="module" src="./main.js?v=41"></script>
 </body>
 </html>

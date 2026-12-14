@@ -12,16 +12,20 @@ const BIAS_MATRIX = new THREE.Matrix4().set(
   0.0, 0.0, 0.0, 1.0
 );
 
-export function createPlanarWater(renderer, scene, temple) {
+export function createPlanarWater(renderer, scene, temple, options = {}) {
   const shared = temple.sharedUniforms;
+  let qualityTier = options.qualityTier === 'ultra' ? 'ultra' : 'balanced';
+  let frameIndex = 0;
+  let forceNextRender = true;
 
   function getHalfResSize() {
     const isCoarse = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
-    const dpr = Math.min(window.devicePixelRatio || 1, isCoarse ? 1.5 : 2.0);
-    const scale = isCoarse ? 0.52 : 0.65;
+    const dprCap = qualityTier === 'ultra' ? (isCoarse ? 1.75 : 2.0) : (isCoarse ? 1.15 : 1.25);
+    const dpr = Math.min(window.devicePixelRatio || 1, dprCap);
+    const scale = qualityTier === 'ultra' ? (isCoarse ? 0.50 : 0.62) : 0.36;
     return {
-      w: Math.max(320, Math.floor(window.innerWidth * dpr * scale)),
-      h: Math.max(320, Math.floor(window.innerHeight * dpr * scale))
+      w: Math.max(256, Math.floor(window.innerWidth * dpr * scale)),
+      h: Math.max(256, Math.floor(window.innerHeight * dpr * scale))
     };
   }
 
@@ -238,26 +242,26 @@ export function createPlanarWater(renderer, scene, temple) {
         vec2 xz = vWorldPos.xz;
         float t = uTime;
 
-        // 1. Living multi-octave organic capillary wind-ripples (silk-ripple Mediterranean sanctuary sweet spot!)
-        float calmAmp = mix(0.0185, 0.036, uRainAmount);
+        // 1. Living multi-octave organic capillary wind-ripples (living shallow sanctuary water, never rigid chrome!)
+        float calmAmp = mix(0.0245, 0.042, uRainAmount);
         vec2 grad = vec2(0.0);
-        grad.x += cos(xz.x * 0.64 + xz.y * 0.34 + t * 0.74) * 0.46
-                + cos(xz.x * 1.52 - xz.y * 1.18 - t * 1.12) * 0.32
-                + cos(xz.x * 3.15 + xz.y * 2.25 + t * 1.65) * 0.22;
-        grad.y += sin(xz.y * 0.70 - xz.x * 0.42 + t * 0.68) * 0.46
-                + sin(xz.y * 1.68 + xz.x * 1.08 - t * 1.05) * 0.32
-                + sin(xz.y * 3.35 - xz.x * 2.10 + t * 1.58) * 0.22;
+        grad.x += cos(xz.x * 0.64 + xz.y * 0.34 + t * 0.78) * 0.44
+                + cos(xz.x * 1.58 - xz.y * 1.22 - t * 1.18) * 0.34
+                + cos(xz.x * 3.45 + xz.y * 2.45 + t * 1.78) * 0.22;
+        grad.y += sin(xz.y * 0.70 - xz.x * 0.42 + t * 0.72) * 0.44
+                + sin(xz.y * 1.72 + xz.x * 1.12 - t * 1.10) * 0.34
+                + sin(xz.y * 3.60 - xz.x * 2.20 + t * 1.66) * 0.22;
         grad *= calmAmp;
 
-        // Dual-octave scrolling fine capillary micro-ripple shimmer
-        float n0 = wNoise2(xz * 1.65 + vec2(t * 0.24, -t * 0.18));
-        float nx = wNoise2((xz + vec2(0.06, 0.0)) * 1.65 + vec2(t * 0.24, -t * 0.18));
-        float nz = wNoise2((xz + vec2(0.0, 0.06)) * 1.65 + vec2(t * 0.24, -t * 0.18));
-        float m0 = wNoise2(xz * 4.20 + vec2(-t * 0.35, t * 0.28));
-        float mx = wNoise2((xz + vec2(0.04, 0.0)) * 4.20 + vec2(-t * 0.35, t * 0.28));
-        float mz = wNoise2((xz + vec2(0.0, 0.04)) * 4.20 + vec2(-t * 0.35, t * 0.28));
-        grad += vec2(n0 - nx, n0 - nz) * mix(0.072, 0.125, uRainAmount);
-        grad += vec2(m0 - mx, m0 - mz) * mix(0.036, 0.068, uRainAmount);
+        // Triple-octave scrolling capillary micro-ripple distortion across the flooded stone floor
+        float n0 = wNoise2(xz * 1.75 + vec2(t * 0.26, -t * 0.19));
+        float nx = wNoise2((xz + vec2(0.06, 0.0)) * 1.75 + vec2(t * 0.26, -t * 0.19));
+        float nz = wNoise2((xz + vec2(0.0, 0.06)) * 1.75 + vec2(t * 0.26, -t * 0.19));
+        float m0 = wNoise2(xz * 4.85 + vec2(-t * 0.38, t * 0.30));
+        float mx = wNoise2((xz + vec2(0.04, 0.0)) * 4.85 + vec2(-t * 0.38, t * 0.30));
+        float mz = wNoise2((xz + vec2(0.0, 0.04)) * 4.85 + vec2(-t * 0.38, t * 0.30));
+        grad += vec2(n0 - nx, n0 - nz) * mix(0.088, 0.140, uRainAmount);
+        grad += vec2(m0 - mx, m0 - mz) * mix(0.048, 0.082, uRainAmount);
 
         // 2. Interactive expanding concentric ripple impulses (pointer clicks + drone downwash!)
         float rippleFoam = 0.0;
@@ -298,7 +302,7 @@ export function createPlanarWater(renderer, scene, temple) {
 
         // 5. Distance- & slope-softened 5-tap anisotropic planar mirror reflection
         vec2 projUv = vProjUv.xy / max(vProjUv.w, 0.0001);
-        float distortScale = mix(0.044, 0.074, uRainAmount);
+        float distortScale = mix(0.056, 0.088, uRainAmount);
         vec2 reflUv = clamp(projUv + N.xz * distortScale, vec2(0.004), vec2(0.996));
         float blurR = clamp(0.0008 + smoothstep(10.0, 56.0, camDist) * 0.0036 + length(grad) * 0.022, 0.0008, 0.0052);
         vec2 bx = vec2(blurR * 0.65, 0.0);
@@ -409,6 +413,12 @@ export function createPlanarWater(renderer, scene, temple) {
   function resize() {
     const sz = getHalfResSize();
     reflectionRT.setSize(sz.w, sz.h);
+    forceNextRender = true;
+  }
+
+  function setQuality(tier) {
+    qualityTier = tier === 'ultra' ? 'ultra' : 'balanced';
+    resize();
   }
 
   function renderReflection(mainCamera, extraHideList = []) {
@@ -425,6 +435,15 @@ export function createPlanarWater(renderer, scene, temple) {
       const rz = (Math.random() - 0.5) * 86;
       addRipple(rx, rz, 0.45 + Math.random() * 0.35);
     }
+
+    // Balanced 60 FPS cadence: render planar reflection every 3rd frame at 0.36x resolution (every frame in Ultra)
+    const cadence = qualityTier === 'ultra' ? 1 : 3;
+    const shouldRender = forceNextRender || (frameIndex % cadence === 0);
+    frameIndex++;
+    if (!shouldRender) {
+      return;
+    }
+    forceNextRender = false;
 
     // Mirror mainCamera cleanly across horizontal plane y = 0 (preserves right-handedness det = +1!)
     _camPos.setFromMatrixPosition(mainCamera.matrixWorld);
@@ -504,6 +523,7 @@ export function createPlanarWater(renderer, scene, temple) {
     reflectionRT,
     addRipple,
     renderReflection,
+    setQuality,
     resize,
     dispose() {
       reflectionRT.dispose();

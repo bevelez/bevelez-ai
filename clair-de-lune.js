@@ -14,6 +14,12 @@ import { loadGLBQueued, loadTextureQueued } from './engine/afterlight/net-queue.
 import { createGracefulLoader } from './engine/afterlight/loader-ui.js';
 import { applyRoundEdgeMargins } from './engine/afterlight/round-edge.js';
 import { createSimulatedBanner } from './engine/afterlight/scree-cloth.js';
+import {
+  mountMinimalHUD,
+  getSavedQualityTier,
+  getRecommendedPixelRatio
+} from './engine/afterlight/minimal-hud.js';
+import { createLyriaSoundtrack } from './engine/afterlight/lyria-audio.js';
 
 const clairLoader = createGracefulLoader({
   title: 'Clair de Lune',
@@ -21,7 +27,8 @@ const clairLoader = createGracefulLoader({
   accent: '#d8c598',
   bg: '#080b14',
   bgMid: '#131b2e',
-  maxWaitMs: 6500
+  minShowMs: 120,
+  maxWaitMs: 1800
 });
 
 // ============================================================================
@@ -257,6 +264,15 @@ class DarkFeltPianoEngine {
 
 const pianoEngine = new DarkFeltPianoEngine();
 
+// Optional gentle Lyria nocturnal strings pad (off until toggled via Sound FAB or M — never fights Debussy's felt piano!)
+const nocturneStrings = createLyriaSoundtrack({
+  src: './assets/audio/overlook.mp3',
+  volume: 0.16,
+  label: 'Nocturnal Strings · Lyria',
+  autoStartOnGesture: false,
+  bindHotkey: true
+});
+
 // ============================================================================
 // 3. SCENE, CAMERAS & AFTERLIGHT HDR POST-PROCESSING PIPELINE
 // ============================================================================
@@ -342,21 +358,23 @@ camera.position.copy(CAMERA_VIEWS[0].pos);
 camera.lookAt(CAMERA_VIEWS[0].look);
 
 const renderer = new THREE.WebGLRenderer({
-  antialias: true,
+  antialias: false,
   powerPreference: 'high-performance',
   preserveDrawingBuffer: false
 });
 const isCoarsePointer = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
-const dprCap = isCoarsePointer ? 1.25 : 1.5;
-const cappedDpr = Math.min(window.devicePixelRatio || 1, dprCap);
+let qualityTier = getSavedQualityTier();
+let cappedDpr = qualityTier === 'ultra' ? getRecommendedPixelRatio('ultra') : Math.min(getRecommendedPixelRatio('balanced'), 1.25);
 renderer.setPixelRatio(cappedDpr);
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.toneMapping = THREE.NoToneMapping; // Handled in RGBA16F HDR by createAfterlightPost (AgX Punchy)
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.autoUpdate = qualityTier === 'ultra';
+renderer.shadowMap.needsUpdate = true;
 container.appendChild(renderer.domElement);
 
-// Afterlight RGBA16F HDR Post-Processing: AgX Punchy + 4-Pass Zero-Noise Circular Bokeh DoF + 4x/2x MSAA
+// Afterlight RGBA16F HDR Post-Processing: AgX Punchy + 4-Pass Zero-Noise Circular Bokeh DoF + 2x/4x MSAA
 const afterlightPost = createAfterlightPost(renderer, scene, camera, {
   ...CINEMA_POST_PRESETS.nocturne,
   toneMapping: 'agx-punchy',
@@ -379,7 +397,7 @@ const afterlightPost = createAfterlightPost(renderer, scene, camera, {
   focalLengthMm: CAMERA_VIEWS[0].focalLengthMm,
   dofMaxCoC: isCoarsePointer ? 10.5 : 16.0,
   dofBokehHighlight: 1.55,
-  msaaSamples: isCoarsePointer ? 2 : 4
+  msaaSamples: qualityTier === 'ultra' ? (isCoarsePointer ? 2 : 4) : 2
 });
 
 // Real-time architectural wireframe inspect sweep (Shift+W or WIRE button)
@@ -394,6 +412,7 @@ const sharedShaderUniforms = {
   uTime: { value: 0 },
   uResonance: { value: 0 },
   uLastNoteX: { value: 0 },
+  uCandleFlicker: { value: 1.0 },
   uRippleTime: { value: 99.0 },
   uRippleOrigin: { value: new THREE.Vector2(0.0, PIANO_POS_Z + 0.55) }
 };
@@ -673,6 +692,12 @@ scene.add(warmFallboardLight.target);
 const harpGlowLight = new THREE.PointLight(0xffb452, 2.4, 3.6, 1.85);
 harpGlowLight.position.set(0.65, floorY + 1.62, PIANO_POS_Z - 0.35);
 scene.add(harpGlowLight);
+
+// Dynamic warm 2200K candelabra bounce dancing across obsidian piano lacquer & moonlit puddle floor
+const candleBounceBasePos = new THREE.Vector3(1.88, floorY + 1.08, PIANO_POS_Z + 0.28);
+const candleLacquerBounceLight = new THREE.PointLight(0xff8c2a, 6.2, 9.6, 1.72);
+candleLacquerBounceLight.position.copy(candleBounceBasePos);
+scene.add(candleLacquerBounceLight);
 
 // Dynamic candelabra point lights (populated when candelabras are mounted)
 const candelabraLights = [];
@@ -1420,6 +1445,7 @@ pianoEbonyLacquerMat.onBeforeCompile = (shader) => {
   shader.uniforms.uTime = sharedShaderUniforms.uTime;
   shader.uniforms.uResonance = sharedShaderUniforms.uResonance;
   shader.uniforms.uLastNoteX = sharedShaderUniforms.uLastNoteX;
+  shader.uniforms.uCandleFlicker = sharedShaderUniforms.uCandleFlicker;
   shader.vertexShader = shader.vertexShader
     .replace(
       '#include <common>',
@@ -1440,6 +1466,7 @@ pianoEbonyLacquerMat.onBeforeCompile = (shader) => {
       uniform float uTime;
       uniform float uResonance;
       uniform float uLastNoteX;
+      uniform float uCandleFlicker;
       varying vec3 vCdlWorldPos;
       varying vec3 vCdlWorldNormal;`
     )
@@ -1458,10 +1485,10 @@ pianoEbonyLacquerMat.onBeforeCompile = (shader) => {
       vec3 cdlV = normalize(cameraPosition - vCdlWorldPos);
       float upMask = smoothstep(-0.10, 0.35, cdlN.y);
       float cdlFres = pow(1.0 - clamp(dot(cdlN, cdlV), 0.0, 1.0), 6.2) * upMask;
-      // Razor-tight silver-moonlight & warm golden candle rim gleam strictly on curved bevels
-      vec3 moonEdge = vec3(0.42, 0.62, 1.0) * cdlFres * 0.032;
+      // Razor-tight cool silver-moonlight vs dancing warm golden candelabra rim gleam strictly on curved bevels
+      vec3 moonEdge = vec3(0.46, 0.68, 1.0) * cdlFres * 0.036;
       float warmSide = smoothstep(0.05, 0.92, cdlN.x) * cdlFres;
-      vec3 candleEdge = vec3(1.0, 0.54, 0.16) * warmSide * 0.055;
+      vec3 candleEdge = vec3(1.0, 0.56, 0.16) * warmSide * 0.072 * uCandleFlicker;
       float nearKeys = smoothstep(-0.75, -0.30, vCdlWorldPos.y) * smoothstep(0.35, -0.35, vCdlWorldPos.y)
                      * smoothstep(-0.95, -0.35, vCdlWorldPos.z);
       float noteGlowX = exp(-pow((vCdlWorldPos.x - uLastNoteX) * 1.4, 2.0));
@@ -2254,7 +2281,14 @@ const candelabraGlbPromise = Promise.all([
       const pt = new THREE.PointLight(0xff8e2c, p.lightIntensity, p.lightDist, 1.85);
       pt.position.set(p.x, lightY, p.z);
       scene.add(pt);
-      candelabraLights.push({ light: pt, base: p.lightIntensity, phase: p.phase });
+      candelabraLights.push({
+        light: pt,
+        base: p.lightIntensity,
+        baseX: p.x,
+        baseY: lightY,
+        baseZ: p.z,
+        phase: p.phase
+      });
     });
 
     scene.add(candelabraGroup);
@@ -2553,7 +2587,9 @@ const MirrorWaterShader = {
 };
 
 const mirrorWaterGeo = new THREE.PlaneGeometry(15.2, 15.2);
-const mirrorWaterScale = isCoarsePointer ? 0.42 : 0.68;
+let mirrorWaterScale = qualityTier === 'ultra' ? (isCoarsePointer ? 0.48 : 0.66) : 0.36;
+let mirrorFrameCounter = 0;
+let forceMirrorRefresh = true;
 const mirrorWater = new Reflector(mirrorWaterGeo, {
   clipBias: 0.005,
   textureWidth: Math.max(256, Math.floor(window.innerWidth * mirrorWaterScale * cappedDpr)),
@@ -2597,9 +2633,15 @@ const volumetricMoonShafts = createVolumetricShafts({
 scene.add(volumetricMoonShafts.group);
 
 // Prevent additive volumetric cones from flooding the planar mirror-water reflector as a flat pale-blue patch!
+// Balanced 60 FPS tier renders mirror water every 3rd frame at 0.36x scale (every frame at 0.66x in Ultra)!
 {
   const origBeforeRender = mirrorWater.onBeforeRender;
   mirrorWater.onBeforeRender = function (r, s, c, g, m, grp) {
+    const cadence = qualityTier === 'ultra' ? 1 : 3;
+    const shouldRender = forceMirrorRefresh || (mirrorFrameCounter % cadence === 0);
+    mirrorFrameCounter++;
+    if (!shouldRender) return;
+    forceMirrorRefresh = false;
     const prevVis = volumetricMoonShafts.group.visible;
     volumetricMoonShafts.group.visible = false;
     origBeforeRender.call(this, r, s, c, g, m, grp);
@@ -3021,8 +3063,100 @@ function setAutoTour(active) {
 }
 
 function setHudHidden(hidden) {
-  document.body.classList.toggle('hud-hidden', Boolean(hidden));
+  const h = Boolean(hidden);
+  document.body.classList.toggle('hud-hidden', h);
+  if (minimalHud) minimalHud.toggleCleanCanvas(h);
 }
+
+function applyQualityTier(nextTier, nextDpr) {
+  qualityTier = nextTier === 'ultra' ? 'ultra' : 'balanced';
+  cappedDpr = qualityTier === 'ultra'
+    ? (typeof nextDpr === 'number' ? nextDpr : getRecommendedPixelRatio('ultra'))
+    : Math.min(typeof nextDpr === 'number' ? nextDpr : getRecommendedPixelRatio('balanced'), 1.25);
+  mirrorWaterScale = qualityTier === 'ultra' ? (isCoarsePointer ? 0.48 : 0.66) : 0.36;
+  forceMirrorRefresh = true;
+  renderer.shadowMap.autoUpdate = qualityTier === 'ultra';
+  renderer.shadowMap.needsUpdate = true;
+  renderer.setPixelRatio(cappedDpr);
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  afterlightPost.setQuality(qualityTier);
+  afterlightPost.setMsaaSamples(qualityTier === 'ultra' ? (isCoarsePointer ? 2 : 4) : 2);
+  afterlightPost.setSize(window.innerWidth, window.innerHeight);
+  if (mirrorWater && mirrorWater.getRenderTarget) {
+    const rt = mirrorWater.getRenderTarget();
+    if (rt && rt.setSize) {
+      rt.setSize(
+        Math.max(256, Math.floor(window.innerWidth * mirrorWaterScale * cappedDpr)),
+        Math.max(256, Math.floor(window.innerHeight * mirrorWaterScale * cappedDpr))
+      );
+    }
+  }
+  dustMat.uniforms.uPixelRatio.value = cappedDpr;
+  noteMoteMat.uniforms.uPixelRatio.value = cappedDpr;
+}
+
+let minimalHud = null;
+minimalHud = mountMinimalHUD({
+  title: 'Clair de Lune',
+  backHref: './vault.html',
+  backLabel: 'Archive',
+  renderBack: true,
+  renderTitle: false,
+  viewpoints: CAMERA_VIEWS.map((v, idx) => ({
+    label: v.name,
+    onSelect: () => {
+      setAutoTour(false);
+      lockCameraForVerify = false;
+      currentViewIdx = idx;
+      updateViewButtonUI();
+    }
+  })),
+  onQualityChange: (tier, dpr) => applyQualityTier(tier, dpr),
+  onSoundToggle: () => nocturneStrings.toggleMute(),
+  onWireframeToggle: () => wireSweep.triggerSweep(),
+  extraActions: [
+    {
+      label: 'Atmosphere',
+      badge: 'Moonlight',
+      onClick: (btn) => {
+        applyAtmosphereMood(currentMoodIdx + 1);
+        const badge = btn.querySelector('span:last-child');
+        if (badge) badge.textContent = ATMOSPHERE_MOODS[currentMoodIdx].name;
+      }
+    },
+    {
+      label: 'Auto Tour',
+      badge: 'Off',
+      onClick: (btn) => {
+        setAutoTour(!autoTourActive);
+        const badge = btn.querySelector('span:last-child');
+        if (badge) badge.textContent = autoTourActive ? 'On' : 'Off';
+      }
+    },
+    {
+      label: 'Perform Mode',
+      badge: 'Auto',
+      onClick: (btn) => {
+        ensureStarted();
+        isTouchPerformMode = !isTouchPerformMode;
+        clearTimeout(stepTimeout);
+        if (!isTouchPerformMode && isPlayingScore) playCurrentScoreStep();
+        const badge = btn.querySelector('span:last-child');
+        if (badge) badge.textContent = isTouchPerformMode ? 'Touch' : 'Auto';
+      }
+    },
+    {
+      label: 'GI 3-Bounce',
+      badge: 'On',
+      onClick: (btn) => {
+        const next = toggleGI();
+        const badge = btn.querySelector('span:last-child');
+        if (badge) badge.textContent = next ? 'On' : 'Direct';
+      }
+    }
+  ],
+  bindCleanCanvasKey: false
+});
 
 if (btnTour) {
   btnTour.addEventListener('click', (e) => {
@@ -3440,17 +3574,31 @@ function animate() {
     noteMoteGeo.attributes.aLife.needsUpdate = true;
   }
 
-  // Organic multi-frequency candelabra 2200K flicker, flame halo breathing & restrained HDR bloom
+  // Organic multi-frequency candelabra 2200K flicker, spatial dancing candle bounce on lacquer & moonlit puddle floor!
   const res = sharedShaderUniforms.uResonance.value;
   const mood = ATMOSPHERE_MOODS[currentMoodIdx];
-  const candleFlicker = Math.sin(elapsed * 4.7) * 0.12 + Math.sin(elapsed * 11.3) * 0.06;
+  const candleWave = 1.0 + Math.sin(elapsed * 5.2) * 0.14 + Math.cos(elapsed * 12.7) * 0.08 + Math.sin(elapsed * 21.4) * 0.04;
+  sharedShaderUniforms.uCandleFlicker.value = candleWave;
+  const candleFlicker = (candleWave - 1.0) * 1.1;
   warmFallboardLight.intensity = (3.2 + res * 0.52 + candleFlicker) * mood.candleMult;
-  harpGlowLight.intensity = (2.4 + res * 0.65) * mood.candleMult;
+  harpGlowLight.intensity = (2.5 + res * 0.68 + candleFlicker * 0.5) * mood.candleMult;
+
+  candleLacquerBounceLight.intensity = (6.2 * candleWave + res * 1.2) * mood.candleMult;
+  candleLacquerBounceLight.position.set(
+    candleBounceBasePos.x + Math.sin(elapsed * 3.8) * 0.032,
+    candleBounceBasePos.y + Math.cos(elapsed * 6.4) * 0.022,
+    candleBounceBasePos.z + Math.cos(elapsed * 4.3) * 0.028
+  );
 
   for (let i = 0; i < candelabraLights.length; i++) {
     const cl = candelabraLights[i];
-    const fl = Math.sin(elapsed * 5.4 + cl.phase) * 0.72 + Math.cos(elapsed * 13.1 + cl.phase * 1.9) * 0.38;
+    const fl = Math.sin(elapsed * 5.4 + cl.phase) * 0.95 + Math.cos(elapsed * 13.1 + cl.phase * 1.9) * 0.48;
     cl.light.intensity = (cl.base + fl) * mood.candleMult;
+    cl.light.position.set(
+      cl.baseX + Math.sin(elapsed * 4.1 + cl.phase) * 0.024,
+      cl.baseY + Math.cos(elapsed * 7.2 + cl.phase) * 0.016,
+      cl.baseZ + Math.cos(elapsed * 4.7 + cl.phase) * 0.024
+    );
   }
   for (let i = 0; i < candleHaloSprites.length; i++) {
     const sp = candleHaloSprites[i];
@@ -3535,6 +3683,9 @@ function animate() {
     afterlightPost.setFocusTarget(targetFocusDist, dt, 5.5);
   }
 
+  if (qualityTier !== 'ultra' && (mirrorFrameCounter <= 4 || mirrorFrameCounter % 12 === 0)) {
+    renderer.shadowMap.needsUpdate = true;
+  }
   afterlightPost.render(dt);
   wireSweep.update(dt, elapsed);
   wireSweep.render();
@@ -3545,21 +3696,22 @@ animate();
 window.addEventListener('resize', () => {
   const w = window.innerWidth;
   const h = window.innerHeight;
-  const dpr = Math.min(window.devicePixelRatio || 1, dprCap);
+  cappedDpr = getRecommendedPixelRatio(qualityTier);
+  forceMirrorRefresh = true;
   camera.aspect = w / h;
   camera.updateProjectionMatrix();
-  renderer.setPixelRatio(dpr);
+  renderer.setPixelRatio(cappedDpr);
   renderer.setSize(w, h);
   afterlightPost.setSize(w, h);
   if (mirrorWater && mirrorWater.getRenderTarget) {
     const rt = mirrorWater.getRenderTarget();
     if (rt && rt.setSize) {
       rt.setSize(
-        Math.max(256, Math.floor(w * mirrorWaterScale * dpr)),
-        Math.max(256, Math.floor(h * mirrorWaterScale * dpr))
+        Math.max(256, Math.floor(w * mirrorWaterScale * cappedDpr)),
+        Math.max(256, Math.floor(h * mirrorWaterScale * cappedDpr))
       );
     }
   }
-  dustMat.uniforms.uPixelRatio.value = dpr;
-  noteMoteMat.uniforms.uPixelRatio.value = dpr;
+  dustMat.uniforms.uPixelRatio.value = cappedDpr;
+  noteMoteMat.uniforms.uPixelRatio.value = cappedDpr;
 });

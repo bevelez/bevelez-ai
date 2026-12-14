@@ -60,3 +60,9 @@ export {
   loadTextureQueued,
   mapWithConcurrency,
 } from './net-queue.js';
+export { createLyriaSoundtrack } from './lyria-audio.js';
+export {
+  getSavedQualityTier,
+  getRecommendedPixelRatio,
+  mountMinimalHUD,
+} from './minimal-hud.js';

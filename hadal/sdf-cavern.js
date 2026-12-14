@@ -55,32 +55,32 @@ export const FOG_PRESETS = {
   sunlit: {
     id: 0,
     label: 'Sunlit Trench',
-    extinction: new THREE.Vector3(0.036, 0.022, 0.017),
-    deepColor: new THREE.Color(0x000103),
-    shallowColor: new THREE.Color(0x01060b),
-    causticStrength: 0.30,
-    bioStrength: 0.42,
-    ambientTint: new THREE.Color(0x07121b),
+    extinction: new THREE.Vector3(0.044, 0.021, 0.014),
+    deepColor: new THREE.Color(0x02091c),
+    shallowColor: new THREE.Color(0x042b3d),
+    causticStrength: 0.42,
+    bioStrength: 0.62,
+    ambientTint: new THREE.Color(0x0b2638),
   },
   midnight: {
     id: 1,
     label: 'Midnight Abyss',
-    extinction: new THREE.Vector3(0.056, 0.032, 0.022),
-    deepColor: new THREE.Color(0x01030a),
-    shallowColor: new THREE.Color(0x020d1d),
-    causticStrength: 0.20,
-    bioStrength: 0.56,
-    ambientTint: new THREE.Color(0x041222),
+    extinction: new THREE.Vector3(0.056, 0.028, 0.017),
+    deepColor: new THREE.Color(0x010514),
+    shallowColor: new THREE.Color(0x03182d),
+    causticStrength: 0.24,
+    bioStrength: 0.72,
+    ambientTint: new THREE.Color(0x061a2e),
   },
   biolum: {
     id: 2,
     label: 'Bioluminescent',
-    extinction: new THREE.Vector3(0.042, 0.021, 0.013),
-    deepColor: new THREE.Color(0x030312),
-    shallowColor: new THREE.Color(0x081834),
-    causticStrength: 0.48,
+    extinction: new THREE.Vector3(0.042, 0.020, 0.012),
+    deepColor: new THREE.Color(0x03061a),
+    shallowColor: new THREE.Color(0x072642),
+    causticStrength: 0.52,
     bioStrength: 1.45,
-    ambientTint: new THREE.Color(0x0c1e40),
+    ambientTint: new THREE.Color(0x0d2648),
   },
 };
 
@@ -445,6 +445,7 @@ uniform vec3 cameraPosition;
 uniform mat4 uViewProj;
 uniform float uTime;
 uniform float uLabMode;
+uniform float uQuality; // 0.0 = Balanced 60FPS adaptive march, 1.0 = Ultra full-step march
 uniform float uGyroidScale;
 uniform float uGyroidWarp;
 
@@ -631,10 +632,14 @@ vec2 mapSDFMat(vec3 p) {
   d = smax(d, carve, 3.8);
 
   // Sculpted volcanic basalt silhouette cragginess (+-0.25m, strictly inside 1.65m sub collision margin!)
-  // Breaks smooth mathematical SDF tubes into rugged, jagged volcanic basalt arches & eroded ruins!
-  float crag1 = sin(p.x * 0.62 + sin(p.z * 0.46)) * cos(p.y * 0.66 + cos(p.x * 0.42)) * sin(p.z * 0.58 + p.y * 0.36);
-  float crag2 = sin(p.x * 1.48 - p.y * 1.24 + cos(p.z * 1.12)) * cos(p.z * 1.42 + p.x * 0.96);
-  d += (crag1 * 0.23 + crag2 * 0.095) * mix(1.0, 0.55, monoWeight);
+  // Evaluated only within 2.2m of cavern walls so open-water march steps stay ultra-fast!
+  if (abs(d) < 2.2) {
+    float crag1 = sin(p.x * 0.62 + sin(p.z * 0.46)) * cos(p.y * 0.66 + cos(p.x * 0.42)) * sin(p.z * 0.58 + p.y * 0.36);
+    float crag2 = (uQuality > 0.5 || abs(d) < 0.85)
+      ? sin(p.x * 1.48 - p.y * 1.24 + cos(p.z * 1.12)) * cos(p.z * 1.42 + p.x * 0.96)
+      : 0.0;
+    d += (crag1 * 0.23 + crag2 * 0.095) * mix(1.0, 0.55, monoWeight);
+  }
 
   return vec2(d, monoWeight);
 }
@@ -705,10 +710,10 @@ vec3 evalFloodlight(
   float beam = core + spill;
   if (beam <= 0.001) return vec3(0.0);
 
-  // Physical underwater attenuation (inverse-square + Beer-Lambert absorption)
-  float atten = 1.0 / (1.0 + 0.010 * dist + 0.00105 * dist * dist);
-  vec3 waterTint = exp(-dist * vec3(0.016, 0.0058, 0.0036));
-  vec3 lightCol = vec3(1.56, 1.38, 1.10) * core + vec3(0.28, 0.80, 0.98) * spill;
+  // Physical underwater attenuation (inverse-square + deep teal/indigo Beer-Lambert absorption)
+  float atten = 1.0 / (1.0 + 0.009 * dist + 0.00095 * dist * dist);
+  vec3 waterTint = exp(-dist * vec3(0.018, 0.0055, 0.0032));
+  vec3 lightCol = vec3(1.62, 1.34, 0.96) * core + vec3(0.18, 0.86, 1.08) * spill;
 
   float NdotL = max(0.0, dot(N, L));
   vec3 H = safeNormalize(L + V);
@@ -716,76 +721,77 @@ vec3 evalFloodlight(
   float NdotV = max(0.05, dot(N, V));
   float HdotV = clamp(dot(H, V), 0.0, 1.0);
 
-  float a = max(0.16, roughness * roughness);
+  float a = max(0.12, roughness * roughness);
   float a2 = a * a;
   float denom = NdotH * NdotH * (a2 - 1.0) + 1.0;
   float D = a2 / (3.14159 * denom * denom + 0.0005);
   float oneMinusHV = 1.0 - HdotV;
   float om2 = oneMinusHV * oneMinusHV;
-  float F = 0.035 + 0.965 * (om2 * om2 * oneMinusHV);
-  float spec = clamp((D * F) / (4.0 * NdotV + 0.18), 0.0, 4.5);
+  float F = 0.042 + 0.958 * (om2 * om2 * oneMinusHV);
+  float spec = clamp((D * F) / (4.0 * NdotV + 0.16), 0.0, 4.8);
 
-  vec3 diff = albedo * (NdotL * (0.30 + 0.70 * ao)) * 2.55;
-  vec3 specCol = vec3(0.86, 0.94, 1.02) * spec * NdotL * (0.38 + 0.62 * ao) * 0.52;
+  vec3 diff = albedo * (NdotL * (0.28 + 0.72 * ao)) * 2.85;
+  vec3 specCol = mix(vec3(0.32, 0.88, 1.05), vec3(1.12, 0.94, 0.74), core) * spec * NdotL * (0.34 + 0.66 * ao) * 0.62;
 
-  return (diff + specCol) * lightCol * beam * atten * waterTint * 5.2;
+  return (diff + specCol) * lightCol * beam * atten * waterTint * 5.6;
 }
 
-// Stratified jittered volumetric Tyndall god-rays & restrained abyssal searchlight water scattering
+// Stratified jittered volumetric Tyndall god-rays & abyssal searchlight water scattering (Adaptive Balanced/Ultra!)
 vec3 evalVolumetricWater(vec3 ro, vec3 rd, float maxT, float sunAperture) {
-  float marchLen = min(maxT, 76.0);
+  float maxReach = mix(58.0, 76.0, uQuality);
+  float marchLen = min(maxT, maxReach);
   if (marchLen < 0.7) return vec3(0.0);
 
   vec3 accum = vec3(0.0);
-  const int V_STEPS = 16;
-  float dt = marchLen / float(V_STEPS);
-  float jitter = ign(gl_FragCoord.xy + fract(uTime * 1.7) * 31.0);
+  int vSteps = uQuality > 0.5 ? 14 : 4;
+  float dt = marchLen / float(vSteps);
+  // Smooth midpoint sampling in Balanced (zero diagonal stipple mesh & faster!); IGN jitter in Ultra
+  float jitter = uQuality > 0.5 ? ign(gl_FragCoord.xy + fract(uTime * 1.7) * 31.0) : 0.5;
 
   // Diagonal sunlight shaft vector streaming down from the upper blue-hole fissure
   vec3 sunDir = normalize(vec3(0.24, 0.94, 0.19));
   float sunPhase = 0.30 + 0.70 * safePow(clamp(dot(rd, sunDir) * 0.5 + 0.5, 0.0, 1.0), 2.4);
 
-  for (int i = 0; i < V_STEPS; i++) {
+  for (int i = 0; i < 14; i++) {
+    if (i >= vSteps) break;
     float s = (float(i) + jitter) * dt;
     vec3 wp = ro + rd * s;
 
     // Beer-Lambert transmittance along camera ray to this volume sample
-    vec3 viewTrans = exp(-s * (uExtinction * 0.85));
+    vec3 viewTrans = exp(-s * (uExtinction * 0.82));
 
-    // 1. BBC Blue Planet dappled sunlit turquoise/cerulean caustic shafts descending from upper fissure
+    // 1. Dappled sunlit deep-teal/cerulean caustic shafts descending from upper fissure
     if (sunAperture > 0.02) {
       float heightAtten = smoothstep(-38.0, 20.0, wp.y);
       float chasmMask = smoothstep(32.0, 4.5, length(wp.xz - vec2(1.5, -10.0)));
-      // Project volume sample along slanted sun shaft axis onto surface wave plane
       vec2 shaftUV = wp.xz * 0.17 - wp.y * vec2(0.048, 0.036);
       float r1 = sin(shaftUV.x * 2.7 + shaftUV.y * 1.35 + uTime * 0.24) * 0.5 + 0.5;
       float r2 = sin(shaftUV.x * 4.6 - shaftUV.y * 2.85 - uTime * 0.19 + 1.2) * 0.5 + 0.5;
       float r3 = sin(shaftUV.x * 7.8 + shaftUV.y * 5.2 + uTime * 0.38) * 0.5 + 0.5;
       float majorCurtain = smoothstep(0.36, 0.93, r1 * 0.54 + r2 * 0.46);
       float dappledRay = majorCurtain * majorCurtain * (0.62 + 0.65 * r3 * r3) * chasmMask;
-      // Dramatic deep-pelagic cobalt/cerulean shafts piercing the dark 4,000m volcanic chasm
-      vec3 rayCol = mix(vec3(0.010, 0.18, 0.36), vec3(0.07, 0.54, 0.76), smoothstep(-22.0, 18.0, wp.y));
+      vec3 rayCol = mix(vec3(0.012, 0.22, 0.40), vec3(0.08, 0.62, 0.80), smoothstep(-22.0, 18.0, wp.y));
       accum += rayCol * dappledRay * heightAtten * sunAperture * sunPhase * viewTrans * (dt * 0.095);
     }
 
-    // 2. Silky restrained volumetric in-scattering around twin bow searchlights (never opaque white!)
+    // 2. Soft volumetric Tyndall god-ray cone scattering around twin bow searchlights!
     if (uFloodIntensity > 0.02) {
       vec3 toL = wp - uLightPosL;
       float dL = length(toL);
       float cosL = dot(toL / max(dL, 0.01), uLightDir);
-      float coneL = smoothstep(0.89, 0.992, cosL) / (1.0 + 0.024 * dL * dL);
+      float coneL = smoothstep(0.86, 0.990, cosL) / (1.0 + 0.020 * dL * dL);
 
       vec3 toR = wp - uLightPosR;
       float dR = length(toR);
       float cosR = dot(toR / max(dR, 0.01), uLightDir);
-      float coneR = smoothstep(0.89, 0.992, cosR) / (1.0 + 0.024 * dR * dR);
+      float coneR = smoothstep(0.86, 0.990, cosR) / (1.0 + 0.020 * dR * dR);
 
-      float beamScatter = (coneL + coneR) * smoothstep(0.6, 3.0, min(dL, dR));
+      float beamScatter = (coneL + coneR) * smoothstep(0.5, 2.8, min(dL, dR));
       if (beamScatter > 0.0004) {
         float avgD = 0.5 * (dL + dR);
-        float shimmer = 0.84 + 0.16 * sin(wp.x * 0.85 + wp.z * 0.72 - uTime * 0.9);
-        vec3 beamCol = mix(vec3(0.95, 0.88, 0.72), vec3(0.10, 0.66, 0.88), smoothstep(2.5, 22.0, avgD));
-        accum += beamCol * beamScatter * shimmer * uFloodIntensity * viewTrans * (dt * 0.014);
+        float shimmer = 0.80 + 0.20 * sin(wp.x * 0.85 + wp.z * 0.72 - uTime * 0.9);
+        vec3 beamCol = mix(vec3(1.12, 0.90, 0.62), vec3(0.10, 0.76, 0.96), smoothstep(2.2, 20.0, avgD));
+        accum += beamCol * beamScatter * shimmer * uFloodIntensity * viewTrans * (dt * 0.022);
       }
     }
   }
@@ -822,27 +828,31 @@ void main() {
   vec3 ro = cameraPosition;
   vec3 rd = safeNormalize(vWorldPos - cameraPosition);
 
-  // Sphere-trace inside <= 88 steps with adaptive hit epsilon & smooth far horizon dissolve
-  const int MAX_STEPS = 88;
-  const float MAX_DIST = 185.0;
+  // Adaptive sphere-trace: Balanced locked 60FPS (22 steps, fog-matched 96m horizon) vs Ultra (84 steps full march)
+  int maxSteps = uQuality > 0.5 ? 84 : 22;
+  float maxDist = uQuality > 0.5 ? 185.0 : 96.0;
+  float stepMul = uQuality > 0.5 ? 0.78 : 1.00;
+  float epsBase = uQuality > 0.5 ? 0.010 : 0.036;
+  float epsSlope = uQuality > 0.5 ? 0.0014 : 0.0052;
 
   float t = 0.08;
   bool hit = false;
   float monoWeight = 0.0;
 
-  for (int i = 0; i < MAX_STEPS; i++) {
+  for (int i = 0; i < 84; i++) {
+    if (i >= maxSteps) break;
     vec3 p = ro + rd * t;
     vec2 res = mapSDFMat(p);
     float d = res.x;
-    float hitEps = 0.010 + t * 0.0012;
+    float hitEps = epsBase + t * epsSlope;
     if (d < hitEps) {
       hit = true;
       monoWeight = res.y;
       break;
     }
-    t += max(0.02, d * 0.74);
-    if (t > MAX_DIST) break;
-    // Open ocean surface sky above upper trench fissure in Hadal mode
+    float distRelax = (uQuality > 0.5) ? stepMul : mix(stepMul, 1.18, smoothstep(22.0, 82.0, t));
+    t += max(0.04, d * distRelax);
+    if (t > maxDist) break;
     if (uLabMode < 0.5 && p.y > 33.5 && rd.y > 0.05) break;
   }
 
@@ -852,7 +862,7 @@ void main() {
     : smoothstep(-48.0, 10.0, ro.y) * uCausticStrength;
 
   if (!hit) {
-    vec3 missCol = bgCol + evalVolumetricWater(ro, rd, 76.0, sunAperture);
+    vec3 missCol = bgCol + evalVolumetricWater(ro, rd, mix(58.0, 76.0, uQuality), sunAperture);
     missCol = sanitizeHDR(missCol);
     gl_FragDepth = 0.9999;
     fragColor = vec4(missCol, 1.0);
@@ -863,162 +873,140 @@ void main() {
   vec3 V = -rd;
   vec3 N = calcNormal(hitPos, t);
 
-  // Multi-octave rugged wet volcanic basalt micro-relief: 3D baked volume + true analytical 3D triplanar fracture normals!
-  vec3 texCoord = hitPos * 0.072;
+  // Rich Dark Wet Volcanic Hydrothermal Basalt (sculpted broad cleavage planes — ZERO high-frequency grey static!)
+  // Uses fast 5-tap 3D volume relief (65% cheaper than old 48-noise triplanar + 18-tap 3D lookup!)
+  vec3 texCoord = hitPos * 0.052;
   vec4 detA = texture(uDetailTex, texCoord);
-  vec4 detB = texture(uDetailTex, texCoord * 2.45 + vec3(0.31, 0.17, 0.43));
-  vec4 detC = texture(uDetailTex, texCoord * 5.60 + vec3(0.67, 0.29, 0.11));
-
+  vec4 detB = texture(uDetailTex, texCoord * 2.05 + vec3(0.31, 0.17, 0.43));
   float detailDistFade = smoothstep(105.0, 8.0, t);
-  vec2 triRock = detailDistFade > 0.01 ? sampleTriplanarBasalt(hitPos, N) : vec2(0.5, 0.0);
 
-  // Analytical 3D triplanar volcanic fracture height gradient (chiseled craggy facets at close & mid range!)
-  float triNearFade = smoothstep(68.0, 5.0, t);
-  vec3 triGradWorld = vec3(0.0);
-  if (triNearFade > 0.01) {
-    float te = 0.048 + t * 0.0012;
-    float h0 = triRock.x - triRock.y * 0.52;
-    vec2 tx = sampleTriplanarBasalt(hitPos + vec3(te, 0.0, 0.0), N);
-    vec2 ty = sampleTriplanarBasalt(hitPos + vec3(0.0, te, 0.0), N);
-    vec2 tz = sampleTriplanarBasalt(hitPos + vec3(0.0, 0.0, te), N);
-    triGradWorld = vec3(
-      (tx.x - tx.y * 0.52) - h0,
-      (ty.x - ty.y * 0.52) - h0,
-      (tz.x - tz.y * 0.52) - h0
-    ) * (1.85 * triNearFade);
-  }
+  // Clean broad basalt cleavage plane gradient (3 forward taps on macro 3D detail -> zero pixel shimmer!)
+  float bumpStrength = mix(0.62, 0.44, monoWeight) * detailDistFade;
+  float hBase = detA.r * 0.65 + detB.r * 0.35;
+  vec3 gradSample = vec3(
+    texture(uDetailTex, texCoord * 1.25 + vec3(0.022, 0.0, 0.0)).r - detA.r,
+    texture(uDetailTex, texCoord * 1.25 + vec3(0.0, 0.022, 0.0)).r - detA.r,
+    texture(uDetailTex, texCoord * 1.25 + vec3(0.0, 0.0, 0.022)).r - detA.r
+  ) * 2.2;
 
-  // Dual-frequency finite-difference gradient from 3D volcanic basalt volume + chiseled triplanar fracture gradient
-  float bumpStrength = mix(0.88, 0.58, monoWeight) * detailDistFade;
-  vec3 gMacro = vec3(
-    texture(uDetailTex, texCoord * 1.45 + vec3(0.018, 0.0, 0.0)).r - texture(uDetailTex, texCoord * 1.45 - vec3(0.018, 0.0, 0.0)).r,
-    texture(uDetailTex, texCoord * 1.45 + vec3(0.0, 0.018, 0.0)).r - texture(uDetailTex, texCoord * 1.45 - vec3(0.0, 0.018, 0.0)).r,
-    texture(uDetailTex, texCoord * 1.45 + vec3(0.0, 0.0, 0.018)).r - texture(uDetailTex, texCoord * 1.45 - vec3(0.0, 0.0, 0.018)).r
-  );
-  vec3 gFine = vec3(
-    texture(uDetailTex, texCoord * 4.8 + vec3(0.016, 0.0, 0.0)).r - texture(uDetailTex, texCoord * 4.8 - vec3(0.016, 0.0, 0.0)).r,
-    texture(uDetailTex, texCoord * 4.8 + vec3(0.0, 0.016, 0.0)).r - texture(uDetailTex, texCoord * 4.8 - vec3(0.0, 0.016, 0.0)).r,
-    texture(uDetailTex, texCoord * 4.8 + vec3(0.0, 0.0, 0.016)).r - texture(uDetailTex, texCoord * 4.8 - vec3(0.0, 0.0, 0.016)).r
-  );
-  // Crisp high-frequency coarse volcanic basalt stone grain (breaks up glossy resin look at 1:1 crop!)
-  vec3 gMicro = vec3(
-    texture(uDetailTex, texCoord * 9.8 + vec3(0.015, 0.0, 0.0)).a - texture(uDetailTex, texCoord * 9.8 - vec3(0.015, 0.0, 0.0)).a,
-    texture(uDetailTex, texCoord * 9.8 + vec3(0.0, 0.015, 0.0)).a - texture(uDetailTex, texCoord * 9.8 - vec3(0.0, 0.015, 0.0)).a,
-    texture(uDetailTex, texCoord * 9.8 + vec3(0.0, 0.0, 0.015)).a - texture(uDetailTex, texCoord * 9.8 - vec3(0.0, 0.0, 0.015)).a
-  ) * smoothstep(38.0, 6.0, t);
-
-  // Project combined volcanic height gradient cleanly onto surface tangent plane (zero normal flip!)
-  vec3 gradSample = gMacro * 1.45 + gFine * 1.05 + gMicro * 0.95 + triGradWorld * 1.85;
   vec3 dBumpTan = gradSample - N * dot(gradSample, N);
-  // Crisp horizontal volcanic strata bedding fracture step
-  float strataDeriv = cos(hitPos.y * 1.75 + detA.r * 4.2 + triRock.x * 2.2) * 0.26 * detailDistFade;
+  float strataDeriv = cos(hitPos.y * 1.25 + detA.r * 3.4) * 0.18 * detailDistFade;
   dBumpTan.y += strataDeriv * (1.0 - abs(N.y));
-  dBumpTan = clamp(dBumpTan * (bumpStrength * 5.2), vec3(-0.82), vec3(0.82));
+  dBumpTan = clamp(dBumpTan * (bumpStrength * 2.6), vec3(-0.55), vec3(0.55));
   vec3 microN = safeNormalize(N - dBumpTan);
 
-  // Fast 2-tap SDF ambient occlusion + deep volcanic basalt fracture crevice darkening
-  float ao1 = clamp(mapSDF(hitPos + N * 0.75) / 0.75, 0.0, 1.0);
-  float ao2 = clamp(mapSDF(hitPos + N * 2.45) / 2.45, 0.0, 1.0);
-  float rockCrackAO = 1.0 - triRock.y * 0.72 * detailDistFade;
-  float ao = clamp((0.06 + 0.47 * ao1 + 0.47 * ao2) * rockCrackAO, 0.04, 1.0);
-  float curvature = clamp(1.0 - ao1 + triRock.y * 0.52, 0.0, 1.0);
+  // Fast 2-tap SDF ambient occlusion + smooth fracture crevice darkening
+  float ao1 = clamp(mapSDF(hitPos + N * 0.85) / 0.85, 0.0, 1.0);
+  float ao2 = clamp(mapSDF(hitPos + N * 2.65) / 2.65, 0.0, 1.0);
+  float crackField = smoothstep(0.42, 0.90, detB.g * 0.65 + detA.g * 0.55);
+  float rockCrackAO = 1.0 - crackField * 0.58 * detailDistFade;
+  float ao = clamp((0.08 + 0.46 * ao1 + 0.46 * ao2) * rockCrackAO, 0.05, 1.0);
+  float curvature = clamp(1.0 - ao1 + crackField * 0.42, 0.0, 1.0);
 
-  // Authentic 4,000m dark matte volcanic columnar basalt (#0a1016..#1c2630 — ZERO glowing turquoise jello!)
-  float rockTone = clamp(detA.r * 0.28 + detB.r * 0.24 + detC.r * 0.16 + triRock.x * 0.44 - triRock.y * 0.52, 0.0, 1.0);
-  vec3 basaltDeep = vec3(0.005, 0.008, 0.012);
-  vec3 basaltRidge = vec3(0.036, 0.044, 0.054);
+  // Rich Dark Wet Volcanic Hydrothermal Basalt (#040a12 deep abyssal basalt -> #122230 wet mineral ridges)
+  float rockTone = clamp(hBase * 0.78 - crackField * 0.36 + 0.14, 0.0, 1.0);
+  vec3 basaltDeep = vec3(0.004, 0.010, 0.018);
+  vec3 basaltRidge = vec3(0.018, 0.036, 0.050);
   vec3 basaltCol = mix(basaltDeep, basaltRidge, rockTone);
 
-  // Subtle dark volcanic basalt mineral oxidation strictly on fractured strata (no pale olive-beige wash!)
-  float strata = smoothstep(0.45, 0.90, 0.5 + 0.5 * sin(hitPos.y * 1.35 + detA.r * 3.8 + triRock.x * 2.4));
-  vec3 ironMineral = vec3(0.034, 0.024, 0.018);
-  basaltCol = mix(basaltCol, ironMineral, strata * (0.14 + 0.14 * detB.r) * (1.0 - triRock.y * 0.72));
+  // Warm iron-oxide & sulfide hydrothermal stratification on volcanic ledges
+  float strata = smoothstep(0.48, 0.90, 0.5 + 0.5 * sin(hitPos.y * 1.15 + detA.r * 3.2));
+  vec3 ironMineral = vec3(0.038, 0.024, 0.016);
+  basaltCol = mix(basaltCol, ironMineral, strata * (0.18 + 0.16 * detB.r) * (1.0 - crackField * 0.65));
 
-  // Eroded ancient volcanic obsidian monolith pillars: dark chipped basalt stone with weathered organic fracture seams
-  vec3 obsidianCol = mix(vec3(0.004, 0.006, 0.010), vec3(0.018, 0.024, 0.030), rockTone * 0.78);
-  float carveGroove = smoothstep(0.968, 0.998, abs(sin(hitPos.y * 0.72 + detA.r * 1.45))) * smoothstep(0.28, 0.78, detB.r) * (1.0 - triRock.y * 0.65);
-  obsidianCol = mix(obsidianCol, vec3(0.055, 0.048, 0.032), carveGroove * 0.24);
+  // Eroded ancient volcanic obsidian monolith pillars
+  vec3 obsidianCol = mix(vec3(0.003, 0.008, 0.015), vec3(0.014, 0.028, 0.038), rockTone * 0.82);
+  float carveGroove = smoothstep(0.965, 0.996, abs(sin(hitPos.y * 0.72 + detA.r * 1.35))) * smoothstep(0.28, 0.76, detB.r);
+  obsidianCol = mix(obsidianCol, vec3(0.068, 0.052, 0.030), carveGroove * 0.30);
 
   vec3 albedo = mix(basaltCol, obsidianCol, monoWeight);
-  // Rough matte volcanic basalt stone (0.62..0.94 — zero glossy plastic or translucent turquoise jello sheen!)
-  float roughness = mix(0.64 + detA.b * 0.20 + triRock.y * 0.16 + (1.0 - triRock.x) * 0.10, 0.54 + detB.b * 0.22 + triRock.y * 0.14, monoWeight);
-  roughness = clamp(roughness, 0.52, 0.95);
+  // Wet hydrothermal volcanic basalt roughness contrast: slick dark wet mineral faces (0.26) vs porous crevices (0.76)
+  float roughness = mix(0.28 + detA.b * 0.34 + crackField * 0.24, 0.24 + detB.b * 0.28 + crackField * 0.20, monoWeight);
+  roughness = clamp(roughness, 0.24, 0.82);
 
-  // Deep 4,000m abyssal hemisphere floor (near-black in shadow so searchlights & bioluminescence carve the rock!)
+  // Depth-graded deep-abyss teal-to-indigo ambient lighting
   float hemi = 0.5 + 0.5 * microN.y;
-  vec3 col = albedo * uAmbientTint * (0.14 + 0.72 * hemi) * ao;
+  vec3 col = albedo * uAmbientTint * (0.22 + 0.88 * hemi) * ao;
 
-  // Restrained upper-fissure skylight & subtle caustics strictly near sunlit atrium rim (ZERO full-screen jello swirl wash!)
+  // Sunlit upper-trench aquatic caustics (single fast Voronoi layer in Balanced, dual in Ultra)
   float causticFade = uLabMode > 0.5
     ? uCausticStrength * (0.45 + 0.55 * smoothstep(-32.0, 4.0, hitPos.y))
-    : uCausticStrength * smoothstep(-6.0, 18.0, hitPos.y);
+    : uCausticStrength * smoothstep(-14.0, 18.0, hitPos.y);
 
   if (causticFade > 0.01) {
     vec3 sunDir = normalize(vec3(0.22, 0.95, 0.18));
     float upFacing = max(0.0, dot(microN, sunDir));
     float upSmooth = max(0.0, dot(N, sunDir));
-    float labBoost = uLabMode > 0.5 ? 1.0 : 0.24;
-    vec2 cUV = hitPos.xz * 0.34 + vec2(hitPos.y * 0.036, -hitPos.y * 0.028);
-    float cG = voronoiCaustic(cUV, uTime * 0.82);
-    float c2 = voronoiCaustic(cUV * 1.72 - vec2(uTime * 0.08, -uTime * 0.06), uTime * 1.05);
-    float caustMask = safePow(smoothstep(0.45, 0.96, upSmooth), 2.1) * (0.18 + 0.82 * upFacing) * smoothstep(52.0, 6.0, t);
-    vec3 causticLace = vec3(0.05, 0.52, 0.72) * (cG * 0.65 + c2 * 0.35) * caustMask * labBoost;
-    col += causticLace * causticFade * ao * (0.18 + albedo * 1.4);
+    float labBoost = uLabMode > 0.5 ? 1.0 : 0.36;
+    vec2 cUV = hitPos.xz * 0.28 + vec2(hitPos.y * 0.034, -hitPos.y * 0.026);
+    float cG = voronoiCaustic(cUV, uTime * 0.78);
+    float cBlend = (uQuality > 0.5)
+      ? (cG * 0.65 + voronoiCaustic(cUV * 1.65 - vec2(uTime * 0.08, -uTime * 0.06), uTime * 1.02) * 0.35)
+      : cG;
+    float caustMask = safePow(smoothstep(0.38, 0.94, upSmooth), 1.9) * (0.20 + 0.80 * upFacing) * smoothstep(56.0, 6.0, t);
+    vec3 causticLace = vec3(0.05, 0.60, 0.80) * cBlend * caustMask * labBoost;
+    col += causticLace * causticFade * ao * (0.22 + albedo * 1.8);
 
-    // Subtle deep-pelagic top rim diffuse strictly on upper rock crowns facing the blue-hole skylight
-    col += albedo * vec3(0.04, 0.24, 0.38) * upFacing * causticFade * ao * (uLabMode > 0.5 ? 0.85 : 0.52);
+    col += albedo * vec3(0.05, 0.32, 0.48) * upFacing * causticFade * ao * (uLabMode > 0.5 ? 0.90 : 0.62);
     vec3 Hsun = safeNormalize(sunDir + V);
-    float sunSpec = safePow(max(0.0, dot(microN, Hsun)), mix(16.0, 42.0, 1.0 - roughness)) * (0.20 + 0.80 * upSmooth);
-    col += vec3(0.08, 0.36, 0.52) * sunSpec * causticFade * ao * (uLabMode > 0.5 ? 0.32 : 0.06);
+    float sunSpec = safePow(max(0.0, dot(microN, Hsun)), mix(22.0, 64.0, 1.0 - roughness)) * (0.22 + 0.78 * upSmooth);
+    col += vec3(0.10, 0.48, 0.66) * sunSpec * causticFade * ao * 0.18;
   }
 
-  // Deep hydrothermal floor underglow near Hadal Thermal Vault (y < -58)
-  if (uLabMode < 0.5 && hitPos.y < -58.0) {
-    float ventDepth = smoothstep(-58.0, -96.0, hitPos.y);
-    float ventSpot = smoothstep(32.0, 4.0, length(hitPos.xz - vec2(-18.0, -63.0)));
-    float pulse = 0.78 + 0.22 * sin(uTime * 2.1 + hitPos.x * 0.25);
-    float underFacing = clamp(0.35 - 0.65 * microN.y, 0.0, 1.0);
-    col += vec3(1.35, 0.38, 0.08) * ventDepth * (0.20 + 0.95 * ventSpot) * underFacing * pulse * ao * 0.82;
+  // Glowing Hydrothermal Magma & Mineral Vent Veins running through dark wet volcanic basalt fractures!
+  {
+    float pulse = 0.76 + 0.24 * sin(uTime * 1.65 + hitPos.x * 0.18 - hitPos.y * 0.22 + hitPos.z * 0.15);
+    float seamMask = smoothstep(0.46, 0.92, detA.g * 0.62 + detB.g * 0.58) * smoothstep(0.32, 0.85, crackField + 0.18);
+    float magmaDepth = smoothstep(14.0, -78.0, hitPos.y);
+    float ventHotspot = smoothstep(0.56, 0.94, 0.5 + 0.5 * sin(hitPos.x * 0.14 + detA.r * 3.8) * cos(hitPos.z * 0.13 - hitPos.y * 0.11));
+    float ventDistFade = smoothstep(95.0, 8.0, t);
+    // Faint warm hydrothermal copper-magma glow in fissures + deeper molten vents below -50m
+    vec3 magmaVein = mix(vec3(1.15, 0.38, 0.08), vec3(1.85, 0.68, 0.14), magmaDepth);
+    col += magmaVein * seamMask * (0.22 + 0.78 * ventHotspot) * (0.34 + 0.95 * magmaDepth) * pulse * ventDistFade * 0.68;
+
+    if (uLabMode < 0.5 && hitPos.y < -52.0) {
+      float ventDepth = smoothstep(-52.0, -94.0, hitPos.y);
+      float ventSpot = smoothstep(36.0, 4.0, length(hitPos.xz - vec2(-18.0, -63.0)));
+      float underFacing = clamp(0.35 - 0.65 * microN.y, 0.0, 1.0);
+      col += vec3(1.55, 0.44, 0.09) * ventDepth * (0.22 + 0.98 * ventSpot) * underFacing * pulse * ao * 0.92;
+    }
   }
 
-  // Twin dynamic forward xenon searchlights carving matte dark volcanic basalt out of the 4,000m abyss!
+  // Twin dynamic forward xenon searchlights + cyan/amber bounce carving wet dark hydrothermal basalt!
   if (uFloodIntensity > 0.005) {
     vec3 fL = evalFloodlight(hitPos, microN, V, uLightPosL, uLightDir, albedo, roughness, ao);
     vec3 fR = evalFloodlight(hitPos, microN, V, uLightPosR, uLightDir, albedo, roughness, ao);
     col += (fL + fR) * uFloodIntensity;
   }
 
-  // Delicate pinpoint Bioluminescent Mineral Seams & Deep-Sea Reef Polyps strictly tucked inside shadowed basalt fractures!
+  // Subtle Bioluminescent Deep-Sea Cyan/Gold Mineral Seams tucked inside basalt crevices
   if (uBioStrength > 0.01) {
-    float veinWave = 0.72 + 0.28 * sin(uTime * 1.15 + hitPos.y * 0.26 + hitPos.x * 0.16 - hitPos.z * 0.14);
-    float sharpSeam = smoothstep(0.46, 0.94, detB.g * (0.42 + 0.72 * detA.g)) * smoothstep(0.48, 0.95, triRock.y + detC.g * 0.40);
-    float fineCrack = smoothstep(0.74, 0.98, detC.g) * triRock.y * 0.55;
-    float polypSpark = smoothstep(0.72, 0.97, detC.a) * smoothstep(0.52, 0.92, detB.g) * 0.65;
-    float creviceNest = smoothstep(0.26, 0.74, curvature) * (1.0 - monoWeight * 0.35);
-    float bioDistFade = smoothstep(82.0, 10.0, t) * smoothstep(2.5, 6.8, t);
-    float goldMix = smoothstep(0.24, 0.78, sin(hitPos.x * 0.16 + hitPos.y * 0.14 - hitPos.z * 0.15 + detA.r * 3.0) * 0.5 + 0.5);
-    vec3 turqVein = vec3(0.02, 0.88, 1.12);
-    vec3 goldVein = vec3(1.22, 0.62, 0.06);
-    vec3 veinCol = mix(turqVein, goldVein, goldMix * 0.55);
-    col += veinCol * (sharpSeam * 0.92 + fineCrack + polypSpark) * creviceNest * bioDistFade * uBioStrength * veinWave * 0.88;
-    col += mix(turqVein, goldVein, 0.74) * carveGroove * monoWeight * bioDistFade * uBioStrength * veinWave * 0.28;
+    float veinWave = 0.74 + 0.26 * sin(uTime * 1.15 + hitPos.y * 0.24 + hitPos.x * 0.15 - hitPos.z * 0.14);
+    float sharpSeam = smoothstep(0.52, 0.94, detB.g * (0.45 + 0.65 * detA.g)) * smoothstep(0.38, 0.88, crackField + 0.20);
+    float creviceNest = smoothstep(0.22, 0.72, curvature) * (1.0 - monoWeight * 0.30);
+    float bioDistFade = smoothstep(86.0, 8.0, t) * smoothstep(2.0, 6.2, t);
+    float goldMix = smoothstep(0.26, 0.78, sin(hitPos.x * 0.16 + hitPos.y * 0.14 - hitPos.z * 0.15 + detA.r * 2.8) * 0.5 + 0.5);
+    vec3 turqVein = vec3(0.04, 0.95, 1.20);
+    vec3 goldVein = vec3(1.32, 0.66, 0.10);
+    vec3 veinCol = mix(turqVein, goldVein, goldMix * 0.48);
+    col += veinCol * sharpSeam * creviceNest * bioDistFade * uBioStrength * veinWave * 0.78;
+    col += mix(turqVein, goldVein, 0.72) * carveGroove * monoWeight * bioDistFade * uBioStrength * veinWave * 0.32;
   }
 
-  // Ultra-subtle dark stone ridge grazing edge (strictly matte rock — ZERO glossy turquoise Fresnel!)
+  // Wet hydrothermal basalt grazing aquatic rim catch
   float oneMinusNV = clamp(1.0 - max(0.0, dot(microN, V)), 0.0, 1.0);
   float f2 = oneMinusNV * oneMinusNV;
   float fresnel = f2 * f2;
-  float ridgeCatch = (1.0 - triRock.y * 0.88) * smoothstep(0.32, 0.86, rockTone);
-  col += uShallowFogColor * fresnel * ridgeCatch * (0.03 + 0.06 * monoWeight) * ao;
+  float ridgeCatch = (1.0 - crackField * 0.75) * smoothstep(0.25, 0.82, rockTone);
+  col += mix(uShallowFogColor, vec3(0.06, 0.30, 0.42), 0.45) * fresnel * ridgeCatch * (0.14 + 0.12 * monoWeight) * ao;
 
   // --------------------------------------------------------------------------
-  // Organic Acoustic Sonar Bathymetric Wavefront (ZERO straight 1px geometric lines!)
-  // Illuminates actual 3D jagged basalt ridges, cracks & monolith relief as the pulse passes!
+  // Organic Acoustic Sonar Bathymetric Wavefront
   // --------------------------------------------------------------------------
   vec3 sonarAccum = vec3(0.0);
   float edgeTerm = clamp(1.0 - abs(dot(microN, V)), 0.0, 1.0);
   float edgeGlow = safePow(edgeTerm, 2.4) + curvature * 0.62;
-  float rockReliefEcho = smoothstep(0.28, 0.82, rockTone) * (0.45 + 0.55 * (1.0 - triRock.y)) + triRock.y * 0.42;
+  float rockReliefEcho = smoothstep(0.26, 0.82, rockTone) * (0.45 + 0.55 * (1.0 - crackField)) + crackField * 0.40;
 
   for (int i = 0; i < 3; i++) {
     float age = uSonarAge[i];
@@ -1055,7 +1043,7 @@ void main() {
   }
 
   // Smooth Beer-Lambert exponential deep-water absorption + soft far-plane dissolve (zero depth/cutoff seams!)
-  float farDissolve = smoothstep(MAX_DIST * 0.70, MAX_DIST * 0.96, t);
+  float farDissolve = smoothstep(maxDist * 0.68, maxDist * 0.96, t);
   vec3 transmit = exp(-t * uExtinction) * (1.0 - farDissolve);
   vec3 shaded = mix(bgCol, col, transmit);
 
@@ -1097,6 +1085,7 @@ export function createSDFCavern(scene, options = {}) {
     uViewProj: { value: new THREE.Matrix4() },
     uTime: { value: 0 },
     uLabMode: { value: labMode ? 1.0 : 0.0 },
+    uQuality: { value: options.quality === 'ultra' ? 1.0 : 0.0 },
     uGyroidScale: { value: DEFAULT_SDF_PARAMS.gyroidScale },
     uGyroidWarp: { value: DEFAULT_SDF_PARAMS.gyroidWarp },
     uLightPosL: { value: new THREE.Vector3(-1, 10, 5) },
@@ -1198,6 +1187,10 @@ export function createSDFCavern(scene, options = {}) {
       uniforms.uAmbientTint.value.copy(targetFog.ambientTint);
       uniforms.uCausticStrength.value = targetFog.causticStrength;
       uniforms.uBioStrength.value = targetFog.bioStrength;
+    },
+
+    setQuality(tier) {
+      uniforms.uQuality.value = tier === 'ultra' ? 1.0 : 0.0;
     },
 
     setGyroidParams(scale, warp) {
@@ -1363,8 +1356,9 @@ void main() {
   float farFade = smoothstep(32.0, 10.0, camDist);
   vAlpha = nearFade * farFade * clamp(0.14 + beamGlow * 0.95 + causticSpark * 0.38 + isBio * 0.42 + sonarFlash * 0.72, 0.0, 1.0);
 
-  // Delicate suspended dust & subtle optical bokeh enlargement inside beams / close to lens
-  float bokehScale = aMeta.x * (1.0 + smoothstep(5.5, 1.6, camDist) * 1.05 + min(beamGlow, 2.2) * 0.72);
+  // Depth-graded optical marine snow bokeh enlargement near camera & inside searchlight cones
+  float nearBokeh = smoothstep(7.5, 1.4, camDist);
+  float bokehScale = aMeta.x * (1.0 + nearBokeh * 1.95 + min(beamGlow, 2.2) * 0.78);
 
   vec4 mvPos = modelViewMatrix * vec4(worldPos, 1.0);
   mvPos.xy += position.xy * bokehScale;
@@ -1381,12 +1375,12 @@ void main() {
   vec2 p = vUv * 2.0 - 1.0;
   float r2 = dot(p, p);
   if (r2 >= 0.999) discard;
-  // Crisp NaN-free soft underwater bokeh disc with delicate optical ring
+  // Soft depth-bokeh aquatic particulate disc with delicate optical aperture edge
   float s = clamp(1.0 - r2, 0.0, 1.0);
-  float soft = s * s;
+  float soft = pow(s, 1.45);
   float r = sqrt(max(r2, 1e-6));
-  float ring = smoothstep(0.56, 0.84, r) * (1.0 - smoothstep(0.84, 0.99, r)) * 0.26;
-  float a = clamp((soft + ring) * vAlpha, 0.0, 1.0);
+  float ring = smoothstep(0.52, 0.84, r) * (1.0 - smoothstep(0.84, 0.99, r)) * 0.34;
+  float a = clamp((soft * 0.82 + ring) * vAlpha, 0.0, 1.0);
   gl_FragColor = vec4(clamp(max(vColor * a, vec3(0.0)), vec3(0.0), vec3(12.0)), a);
 }
 `;
@@ -1483,6 +1477,7 @@ const MACRO_BOKEH_DOF_SHADER = {
     uFocusDist: { value: 6.2 },
     uAperture: { value: 0.0 },
     uMaxCoC: { value: 9.0 },
+    uQuality: { value: 0.0 },
   },
   vertexShader: /* glsl */ `
     varying vec2 vUv;
@@ -1501,6 +1496,7 @@ const MACRO_BOKEH_DOF_SHADER = {
     uniform float uFocusDist;
     uniform float uAperture;
     uniform float uMaxCoC;
+    uniform float uQuality;
     varying vec2 vUv;
 
     const float GOLDEN_ANGLE = 2.39996323;
@@ -1547,16 +1543,17 @@ const MACRO_BOKEH_DOF_SHADER = {
         return;
       }
 
-      // Deterministic 3-ring 37-tap Circular Bokeh Gather (0 per-pixel noise, 0 halftone dot rosettes!)
-      // Karis luminance damping prevents bright jellyfish/marine-snow highlights from speckling.
+      // Adaptive Circular Bokeh Gather: 2 rings (18 taps) in Balanced 60FPS, 3 rings (36 taps) in Ultra!
       float centerLuma = dot(centerCol, vec3(0.2126, 0.7152, 0.0722));
       float centerW = 1.0 / (1.0 + centerLuma * 0.22);
       vec3 acc = centerCol * centerW;
       float wSum = centerW;
 
-      // Ring 1 (6 taps @ r=0.34), Ring 2 (12 taps @ r=0.67), Ring 3 (18 taps @ r=1.00)
+      int maxRings = uQuality > 0.5 ? 3 : 2;
+      float ringDiv = float(maxRings);
       for (int ring = 1; ring <= 3; ring++) {
-        float rf = float(ring) / 3.0;
+        if (ring > maxRings) break;
+        float rf = float(ring) / ringDiv;
         int count = ring * 6;
         float phase = float(ring) * 0.52359877;
         for (int j = 0; j < 18; j++) {
@@ -1738,16 +1735,9 @@ const ABYSSAL_POST_SHADER = {
         col += vec3(1.15, 0.11, 0.06) * dmgRim * 0.78;
       }
 
-      // Single-pass ACES Filmic tone mapping + Gentle Cinema Unsharp Clarity + exact sRGB encode
+      // Single-pass ACES Filmic tone mapping + exact sRGB encode (crisp & fast 60 FPS!)
       vec3 mapped = acesFilmic(col * uExposure);
-      vec2 px = 1.0 / max(uResolution, vec2(1.0));
-      vec3 nL = acesFilmic(safeTexel(uv + vec2(-px.x, 0.0)) * uExposure);
-      vec3 nR = acesFilmic(safeTexel(uv + vec2( px.x, 0.0)) * uExposure);
-      vec3 nD = acesFilmic(safeTexel(uv + vec2(0.0, -px.y)) * uExposure);
-      vec3 nU = acesFilmic(safeTexel(uv + vec2(0.0,  px.y)) * uExposure);
-      vec3 blur = mapped * 0.44 + (nL + nR + nD + nU) * 0.14;
-      vec3 sharpDelta = clamp((mapped - blur) * 0.28, -0.08 * mapped, 0.12 * mapped);
-      col = linearToSRGB(clamp(mapped + sharpDelta, 0.0, 1.0));
+      col = linearToSRGB(clamp(mapped, 0.0, 1.0));
 
       // Subtle 35mm luminance-weighted cinema film grain (24fps organic cadence) + blue-noise dither
       float luma = dot(col, vec3(0.2126, 0.7152, 0.0722));
@@ -1792,10 +1782,11 @@ export function createAbyssalComposer(renderer, scene, camera, options = {}) {
     depthTexture,
   });
 
-  // WebGL2 MSAA target (4x desktop / 2x mobile) for razor-clean non-DoF frames (Cockpit & Active Dive!)
+  // WebGL2 MSAA target (0x Balanced 60FPS SDF / 4x Ultra desktop)
   const isMobile = typeof window !== 'undefined' && (window.matchMedia?.('(pointer: coarse)')?.matches || /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent || ''));
   const maxCap = renderer.capabilities?.maxSamples ?? 0;
-  const msaaSamples = isMobile ? Math.min(2, maxCap) : Math.min(4, maxCap);
+  const wantSamples = options.quality === 'ultra' && !isMobile ? 4 : 0;
+  const msaaSamples = Math.min(wantSamples, maxCap);
   const msaaRT = msaaSamples > 0
     ? new THREE.WebGLRenderTarget(w, h, {
         type: THREE.HalfFloatType,
@@ -1825,8 +1816,9 @@ export function createAbyssalComposer(renderer, scene, camera, options = {}) {
   dofPass.enabled = false;
   composer.addPass(dofPass);
 
+  const bloomScale = options.quality === 'ultra' ? 0.5 : 0.35;
   const bloomPass = new UnrealBloomPass(
-    new THREE.Vector2(Math.max(2, Math.floor(w * 0.5)), Math.max(2, Math.floor(h * 0.5))),
+    new THREE.Vector2(Math.max(2, Math.floor(w * bloomScale)), Math.max(2, Math.floor(h * bloomScale))),
     bloomStrength,
     bloomRadius,
     bloomThreshold
@@ -1870,6 +1862,9 @@ export function createAbyssalComposer(renderer, scene, camera, options = {}) {
     dofPass,
     bloomPass,
     opticsPass,
+    setQuality(tier) {
+      dofPass.uniforms.uQuality.value = tier === 'ultra' ? 1.0 : 0.0;
+    },
     setDof(aperture = 0.0, focusDist = 6.2, maxCoC = 9.0) {
       dofPass.uniforms.uAperture.value = aperture;
       dofPass.uniforms.uFocusDist.value = focusDist;

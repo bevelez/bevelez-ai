@@ -121,6 +121,7 @@ import {
 } from './kronos-sfx.js?v=20261019g';
 import { createGracefulLoader } from './engine/afterlight/loader-ui.js';
 import { createWireframeSweep } from './engine/afterlight/wireframe-sweep.js';
+import { getRecommendedPixelRatio } from './engine/afterlight/minimal-hud.js';
 
 const kronosLoader = createGracefulLoader({
   title: 'DJ Kronos',
@@ -244,15 +245,23 @@ class KronosAudioEngine {
     this._customObjectUrl = null;
     this.customChart = null;
 
-    this.tracks = {
-      'flow': new Audio('./assets/kronos-flow.mp3?v=8'),
-      'inst-1': new Audio('./assets/kronos-lyria-inst-1.mp3?v=8'),
-      'inst-2': new Audio('./assets/kronos-lyria-inst-2.mp3?v=8')
+    // Zero cold-load audio fetches (eliminates net::ERR_ABORTED on page boot):
+    // Create empty preload="none" audio elements and attach src lazily ONLY on user Play/Select!
+    this.trackUrls = {
+      'flow': './assets/kronos-flow.mp3?v=8',
+      'inst-1': './assets/kronos-lyria-inst-1.mp3?v=8',
+      'inst-2': './assets/kronos-lyria-inst-2.mp3?v=8'
     };
+    this.tracks = {
+      'flow': new Audio(),
+      'inst-1': new Audio(),
+      'inst-2': new Audio()
+    };
+    this._trackLoaded = { 'flow': false, 'inst-1': false, 'inst-2': false };
 
     Object.values(this.tracks).forEach((el) => {
       el.loop = true;
-      el.preload = 'metadata';
+      el.preload = 'none';
       el.crossOrigin = 'anonymous';
     });
 
@@ -686,6 +695,21 @@ class KronosAudioEngine {
     return await this.play();
   }
 
+  ensureTrackSrc(key) {
+    const k = key === 'custom' ? 'flow' : key;
+    const el = this.tracks[k];
+    if (!el) return null;
+    if (!this._trackLoaded[k] && !(k === 'flow' && this._customObjectUrl)) {
+      const url = this.trackUrls[k];
+      if (url) {
+        el.preload = 'auto';
+        el.src = url;
+        this._trackLoaded[k] = true;
+      }
+    }
+    return el;
+  }
+
   async play() {
     this.userGestureUnlocked = true;
     this.initContext();
@@ -693,7 +717,7 @@ class KronosAudioEngine {
       this.ctx.resume().catch(() => {});
     }
     const trackKey = this.activeTrackKey === 'custom' ? 'flow' : this.activeTrackKey;
-    const activeEl = this.tracks[trackKey];
+    const activeEl = this.ensureTrackSrc(trackKey);
     if (!activeEl) {
       this.isPlaying = false;
       return false;
@@ -735,20 +759,23 @@ class KronosAudioEngine {
     this.initContext();
     const prevKey = this.activeTrackKey === 'custom' ? 'flow' : this.activeTrackKey;
     const prevEl = this.tracks[prevKey];
-    const nextEl = this.tracks[key];
+    const nextEl = this.ensureTrackSrc(key);
     if (!nextEl) return false;
 
     if (key === 'flow' && this._customObjectUrl) {
       URL.revokeObjectURL(this._customObjectUrl);
       this._customObjectUrl = null;
       this.customChart = null;
-      this.tracks.flow.src = './assets/kronos-flow.mp3?v=8';
+      this.tracks.flow.src = this.trackUrls.flow;
+      this._trackLoaded.flow = true;
     }
 
     const chart = KRONOS_TRACK_CHARTS[key] || KRONOS_TRACK_CHARTS.flow;
     const currentPos = prevEl ? prevEl.currentTime : 0;
     this.activeTrackKey = key;
-    nextEl.currentTime = currentPos % (nextEl.duration || chart.loopDuration || KRONOS_LOOP_DURATION);
+    try {
+      nextEl.currentTime = currentPos % (nextEl.duration || chart.loopDuration || KRONOS_LOOP_DURATION);
+    } catch (e) {}
 
     if (this.isPlaying) {
       Object.entries(this.tracks).forEach(([k, el]) => {
@@ -986,7 +1013,7 @@ const renderer = new THREE.WebGLRenderer({
 const _initW = Math.max(1, window.innerWidth || 1280);
 const _initH = Math.max(1, window.innerHeight || 800);
 const IS_COARSE_POINTER = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
-renderer.setPixelRatio(IS_LOW_TIER ? 1 : Math.min(window.devicePixelRatio || 1, IS_COARSE_POINTER ? 1.25 : 1.5));
+renderer.setPixelRatio(IS_LOW_TIER ? 1 : getRecommendedPixelRatio('balanced'));
 renderer.setSize(_initW, _initH);
 renderer.shadowMap.enabled = !IS_LOW_TIER;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -4038,6 +4065,10 @@ function buildDeferredInstancedCrowd() {
       });
     };
 
+    // Frame-sliced crowd spawning (1-2 skinned clones per animation frame with graceful try/catch
+    // so Safari & mobile NEVER block the main thread or blank out during cold boot!)
+    const spawnQueue = [];
+
     // 1. Perimeter barricade crowd (6 sculpted anime streetwear dancers — West & East flanks)
     const activeAngles = IS_LOW_TIER ? crowdAngles.filter((_, idx) => idx % 2 === 0) : crowdAngles;
     activeAngles.forEach((ang, i) => {
@@ -4046,19 +4077,39 @@ function buildDeferredInstancedCrowd() {
       const x = Math.sin(ang) * r;
       const z = -Math.cos(ang) * r + 0.5;
       const rotY = Math.atan2(-x, 1.68 - z);
-      spawnSculptedSpectator(crowdRoot, x, 0, z, rotY, (i % 2 === 0 ? 0.94 : 0.86), i, false);
+      spawnQueue.push(() => spawnSculptedSpectator(crowdRoot, x, 0, z, rotY, (i % 2 === 0 ? 0.94 : 0.86), i, false));
     });
 
     // 2. Upper-left VIP steel catwalk balcony crowd (5 sculpted anime streetwear fans leaning on rail!)
     const balconyRoot = new THREE.Group();
     balconyRoot.position.set(-9.8, 0, -2.6);
     balconyRoot.rotation.y = 1.15;
-    const balconyBx = [-0.25, 0.55, 1.38, 2.22, 3.05];
-    balconyBx.forEach((bx, b) => {
-      spawnSculptedSpectator(balconyRoot, bx, 3.98, 3.68, 0.06 * (b - 2), (b % 2 === 0 ? 0.84 : 0.78), b + 10, true);
-    });
     crowdRoot.add(balconyRoot);
-  }).catch(() => {});
+    const balconyBx = IS_LOW_TIER ? [-0.25, 1.38, 3.05] : [-0.25, 0.55, 1.38, 2.22, 3.05];
+    balconyBx.forEach((bx, b) => {
+      spawnQueue.push(() => spawnSculptedSpectator(balconyRoot, bx, 3.98, 3.68, 0.06 * (b - 2), (b % 2 === 0 ? 0.84 : 0.78), b + 10, true));
+    });
+
+    const clonesPerFrame = IS_LOW_TIER ? 1 : 2;
+    let qIdx = 0;
+    const drainCrowdSlice = () => {
+      const limit = Math.min(spawnQueue.length, qIdx + clonesPerFrame);
+      while (qIdx < limit) {
+        try {
+          spawnQueue[qIdx]();
+        } catch (err) {
+          console.warn('Kronos crowd spectator fallback:', err);
+        }
+        qIdx++;
+      }
+      if (qIdx < spawnQueue.length) {
+        requestAnimationFrame(drainCrowdSlice);
+      }
+    };
+    requestAnimationFrame(drainCrowdSlice);
+  }).catch((err) => {
+    console.warn('Kronos deferred crowd skipped gracefully:', err);
+  });
 
   _bootTiming.afterCrowd = performance.now();
 }
@@ -7440,7 +7491,7 @@ function syncViewportResize() {
   const isPhone = w <= 600 || IS_LOW_TIER;
   camera.aspect = w / h;
   camera.updateProjectionMatrix();
-  renderer.setPixelRatio(isPhone ? 1.0 : Math.min(window.devicePixelRatio || 1, IS_COARSE_POINTER ? 1.25 : 1.5));
+  renderer.setPixelRatio(isPhone ? 1.0 : getRecommendedPixelRatio('balanced'));
   renderer.shadowMap.enabled = !isPhone;
   renderer.setSize(w, h);
   renderer.getSize(_rendererSizeVec);

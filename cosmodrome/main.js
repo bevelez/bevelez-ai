@@ -14,6 +14,7 @@ import { createAfterlightPost } from '../engine/afterlight/afterlight-post.js';
 import { createUniversalCameraUI } from '../engine/afterlight/universal-camera.js';
 import { createGracefulLoader } from '../engine/afterlight/loader-ui.js';
 import { createWireframeSweep } from '../engine/afterlight/wireframe-sweep.js';
+import { getSavedQualityTier, getRecommendedPixelRatio } from '../engine/afterlight/minimal-hud.js';
 
 import {
   SUN_DIR,
@@ -138,13 +139,14 @@ function createSkyAndIBL(renderer, skyTexture) {
 // ============================================================================
 // Lighting Setup (4096² PCFSoftShadowMap Sun aligned 1:1 with C++ GI v2)
 // ============================================================================
-function createHangarLights(scene, isMobile = false) {
+function createHangarLights(scene, isMobile = false, quality = 'balanced') {
+  const isUltra = quality === 'ultra';
   // Primary Golden-Steppe Afternoon Sun (aligned strictly with SUN_DIR = [0.48, 0.80, 0.36]!)
   const sunLight = new THREE.DirectionalLight(0xffdca2, 6.20);
   sunLight.position.set(SUN_DIR[0] * 48, SUN_DIR[1] * 48 + 4.0, SUN_DIR[2] * 48 + 1.0);
   sunLight.target.position.set(0.0, 2.0, 1.0);
   sunLight.castShadow = true;
-  const shadowRes = isMobile ? 2048 : 4096;
+  const shadowRes = isMobile ? 1024 : (isUltra ? 4096 : 2048);
   sunLight.shadow.mapSize.set(shadowRes, shadowRes);
   sunLight.shadow.camera.near = 8.0;
   sunLight.shadow.camera.far = 96.0;
@@ -162,15 +164,17 @@ function createHangarLights(scene, isMobile = false) {
   const hemiLight = new THREE.HemisphereLight(0x4c6b98, 0x221b16, 0.18);
   scene.add(hemiLight);
 
-  // Restrained localized warm sodium bulkhead accent lights in deep North/West recesses
+  // Restrained localized warm sodium bulkhead accent lights (keep 2 primary in Balanced, all 4 in Ultra!)
   const accentLights = [];
   for (let i = 0; i < HANGAR_ACCENT_LIGHTS.length; i++) {
     const cfg = HANGAR_ACCENT_LIGHTS[i];
     const pt = new THREE.PointLight(cfg.color, cfg.intensity, cfg.distance, 1.9);
     pt.position.set(cfg.pos[0], cfg.pos[1], cfg.pos[2]);
     pt.castShadow = false;
+    const ultraOnly = (i === 1 || i === 3);
+    if (ultraOnly) pt.visible = isUltra;
     scene.add(pt);
-    accentLights.push({ light: pt, baseIntensity: cfg.intensity, phase: i * 2.13 });
+    accentLights.push({ light: pt, baseIntensity: cfg.intensity, phase: i * 2.13, ultraOnly });
   }
 
   let accentGain = 1.0;
@@ -179,16 +183,23 @@ function createHangarLights(scene, isMobile = false) {
     accentGain = g;
   }
 
+  function setQuality(tier) {
+    const u = tier === 'ultra';
+    for (let i = 0; i < accentLights.length; i++) {
+      if (accentLights[i].ultraOnly) accentLights[i].light.visible = u;
+    }
+  }
+
   function update(time) {
-    // Subtle aged fluorescent/sodium ballast hum on one West catwalk lamp
     for (let i = 0; i < accentLights.length; i++) {
       const a = accentLights[i];
+      if (!a.light.visible) continue;
       const hum = 1.0 + 0.03 * Math.sin(time * 5.2 + a.phase);
       a.light.intensity = a.baseIntensity * accentGain * hum;
     }
   }
 
-  return { sunLight, hemiLight, accentLights, setAccentGain, update };
+  return { sunLight, hemiLight, accentLights, setAccentGain, setQuality, update };
 }
 
 // ============================================================================
@@ -324,18 +335,19 @@ async function init() {
     /Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '')
   );
   const defaultSharpness = isMobile ? 0.45 : 0.72;
+  let activeQuality = getSavedQualityTier();
 
   const renderer = new THREE.WebGLRenderer({
     canvas,
-    antialias: false, // MSAA runs natively inside createAfterlightPost() RGBA16F HDR target on desktop!
+    antialias: false, // MSAA runs natively inside createAfterlightPost() RGBA16F HDR target!
     powerPreference: 'high-performance',
     preserveDrawingBuffer: true, // Crisp HUD-free PNG captures in Universal Camera!
   });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isMobile ? 1.75 : 2.0));
+  renderer.setPixelRatio(getRecommendedPixelRatio(activeQuality));
   renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.type = THREE.PCFShadowMap; // Hardware WebGL2 PCF for smooth 60 FPS!
   renderer.shadowMap.autoUpdate = false; // Static sun + static hangar: shadow map rendered once after GLB load!
 
   const scene = new THREE.Scene();
@@ -383,11 +395,11 @@ async function init() {
   scene.add(skyBundle.skyDome);
   scene.environment = skyBundle.envMap;
 
-  const lights = createHangarLights(scene, isMobile);
+  const lights = createHangarLights(scene, isMobile, activeQuality);
   const arch = buildCosmodromeArchitecture(materials);
   scene.add(arch.group);
 
-  const water = createCosmodromeWater(renderer, { isMobile });
+  const water = createCosmodromeWater(renderer, { isMobile, quality: activeQuality });
   scene.add(water.trenchWaterMesh);
   materials.setFloorPlanarReflect(water.floorReflectTexture);
 
@@ -396,9 +408,10 @@ async function init() {
 
   const audio = createCosmodromeAudio();
 
-  // 2. HalfFloat RGBA16F HDR Post-Processing (AgX / ACES Filmic, Macro Bokeh DoF, Anti-Flicker Exposure)
+  // 2. HalfFloat RGBA16F HDR Post-Processing (AgX Punchy, 2x MSAA Balanced / 4x Ultra, Macro Bokeh DoF)
   const post = createAfterlightPost(renderer, scene, camera, {
     isMobile,
+    quality: activeQuality,
     exposureEV: 0.56,
     autoExposure: false,
     bloomStrength: 0.17,
@@ -419,8 +432,21 @@ async function init() {
     dofEnabled: false,
     dofMaxCoC: isMobile ? 9.5 : 13.5,
     dofBokehHighlight: 0.62,
-    msaaSamples: isMobile ? 2 : 4,
   });
+
+  function applyQualityTier(nextTier, nextDpr) {
+    activeQuality = nextTier === 'ultra' ? 'ultra' : 'balanced';
+    const dpr = typeof nextDpr === 'number' ? nextDpr : getRecommendedPixelRatio(activeQuality);
+    renderer.setPixelRatio(dpr);
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    post.setQuality(activeQuality);
+    post.setSize(window.innerWidth, window.innerHeight);
+    water.setQuality(activeQuality);
+    lights.setQuality(activeQuality);
+    if (activeQuality !== 'ultra' && ui?.getMode?.() !== 'camera') {
+      post.setOptions({ dofEnabled: false });
+    }
+  }
 
   // 2b. Zero-Mutation Aerospace Amber-Orange / Telemetry-Cyan CAD Wireframe Sweep (Shift+W + WIRE!)
   const wireSweep = createWireframeSweep(renderer, scene, camera, {
@@ -452,9 +478,7 @@ async function init() {
   const tourCurLook = new THREE.Vector3();
 
   let ui = null;
-  let dockEl = null;
   let tourCaptionEl = null;
-  let restoreHudBtn = null;
 
   ui = createUniversalCameraUI({
     canvas,
@@ -462,10 +486,18 @@ async function init() {
     scene,
     camera,
     post,
+    quality: activeQuality,
     title: 'Cosmodrome Bay 4',
-    subtitle: 'Afterlight · 5-Bounce C++ GI v2',
-    archiveHref: './index.html',
+    subtitle: 'Buran-Energia Hangar · 5-Bounce GI',
+    archiveHref: './vault.html',
     initialMode: 'entry',
+    presets: [
+      { id: 'steppe', label: 'Steppe' },
+      { id: 'cryo', label: 'Cryo' },
+      { id: 'night', label: 'Night' },
+    ],
+    activePreset: 'steppe',
+    hints: '1–4 Views · T Lighting · P Camera · M Sound · H Clean Canvas',
     exploreFov: baseFov,
     moveSpeed: 3.9,
     eyeHeight: 1.66,
@@ -482,13 +514,21 @@ async function init() {
     bounds: WALK_BOUNDS,
     getGroundHeight: getCosmodromeGroundHeight,
     constrainPosition: constrainWalkPosition,
+    onQualityChange: applyQualityTier,
+    onPresetChange: (presetId) => applyAtmosphere(presetId),
+    onAutoTourToggle: (on) => setAutoTour(on),
+    onWireframeToggle: () => triggerWireInspect(),
+    onCleanCanvasChange: (clean) => {
+      hudHidden = clean;
+      updateTourCaptionVisibility();
+    },
     onFootstep: (pos, info) => {
       const onCatwalk = pos.y > 5.0;
       const inTrenchWater = pos.y < -0.05;
       const onFloorPuddle = !onCatwalk && pos.y <= 0.04 && isInsideFloorWetPatch(pos.x, pos.z);
       const surface = onCatwalk ? 'steel_catwalk' : (inTrenchWater || onFloorPuddle) ? 'puddle' : 'concrete';
       lastFootstepSurface = surface;
-      if (audioActive) {
+      if (!audio.isMuted()) {
         const intensity = (info.land ? 1.3 : 1.0) * (info.sprint ? 1.2 : info.crouch ? 0.52 : 0.94);
         audio.playFootstep(surface, intensity);
       }
@@ -511,24 +551,20 @@ async function init() {
     },
     onAudioToggle: (enabled) => {
       audioActive = enabled;
-      if (enabled) {
-        audio.init();
-        if (audio.isMuted()) audio.toggleMute();
-      } else {
-        if (!audio.isMuted()) audio.toggleMute();
-      }
+      audio.setMuted(!enabled);
     },
     onModeChange: (mode) => {
       if (mode !== 'entry' && autoTourActive) {
         setAutoTour(false);
       }
-      if (mode === 'explore' && audioActive) {
+      if (mode === 'explore' && !audio.isMuted()) {
         audio.init();
       }
-      if (ui && dockEl) updateCompanionDockVisibility();
+      updateTourCaptionVisibility();
     },
     onViewpointChange: (idx, vp) => {
       if (autoTourActive) setAutoTour(false);
+      water.invalidate();
       if (vp?.focusDist) {
         if (ui) ui.state.focusDist = vp.focusDist;
         post.setOptions({ focusDist: vp.focusDist, dofEnabled: ui ? ui.getMode() === 'camera' : false });
@@ -536,56 +572,21 @@ async function init() {
     },
   });
 
-  // =========================================================================
-  // 3b. Quiet Luxury Editorial Companion Dock (Auto Tour · Mood · WIRE · H)
-  // =========================================================================
-  dockEl = document.createElement('div');
-  dockEl.className = 'cd-dock';
-  dockEl.setAttribute('role', 'toolbar');
-  dockEl.setAttribute('aria-label', 'Cosmodrome Showcase Controls');
-  dockEl.innerHTML = `
-    <button type="button" class="cd-btn" data-cd="tour" title="Cinematic Auto Tour with Macro Bokeh DoF">
-      <span class="cd-dot" aria-hidden="true"></span><span>Auto tour</span>
-    </button>
-    <span class="cd-div" aria-hidden="true"></span>
-    <div class="cd-seg" role="group" aria-label="Hangar Atmosphere Preset">
-      <button type="button" class="cd-btn active" data-preset="steppe">Steppe</button>
-      <button type="button" class="cd-btn" data-preset="cryo">Cryo</button>
-      <button type="button" class="cd-btn" data-preset="night">Night</button>
-    </div>
-    <span class="cd-div" aria-hidden="true"></span>
-    <button type="button" class="cd-btn cd-wire" data-cd="wire" title="Live CAD Wireframe Sweep (Shift+W)">WIRE</button>
-    <button type="button" class="cd-btn" data-cd="hide" title="Hide UI (H)">H</button>
-  `;
-  document.body.appendChild(dockEl);
-
   tourCaptionEl = document.createElement('div');
   tourCaptionEl.className = 'cd-tour-caption';
   document.body.appendChild(tourCaptionEl);
 
-  restoreHudBtn = document.createElement('button');
-  restoreHudBtn.type = 'button';
-  restoreHudBtn.className = 'cd-restore-hud';
-  restoreHudBtn.textContent = 'UI [H]';
-  document.body.appendChild(restoreHudBtn);
-
-  const tourBtn = dockEl.querySelector('[data-cd="tour"]');
-  const wireBtn = dockEl.querySelector('[data-cd="wire"]');
-  const hideBtn = dockEl.querySelector('[data-cd="hide"]');
-  const presetBtns = Array.from(dockEl.querySelectorAll('[data-preset]'));
-
-  function updateCompanionDockVisibility() {
+  function updateTourCaptionVisibility() {
+    if (!tourCaptionEl) return;
     const mode = ui.getMode();
     const hideForMode = mode === 'camera' || hudHidden;
-    dockEl.classList.toggle('cd-hidden', hideForMode);
     tourCaptionEl.classList.toggle('visible', autoTourActive && !hideForMode);
-    restoreHudBtn.classList.toggle('visible', hudHidden);
-    ui.root.classList.toggle('al-capture-hide', hudHidden);
   }
 
   function setHudHidden(hidden) {
     hudHidden = Boolean(hidden);
-    updateCompanionDockVisibility();
+    ui.setCleanCanvas(hudHidden);
+    updateTourCaptionVisibility();
   }
 
   function applyAtmosphere(presetId) {
@@ -616,9 +617,7 @@ async function init() {
       bloomStrength: p.bloomStrength,
     });
     ui.state.exposureEV = p.exposureEV;
-    for (const b of presetBtns) {
-      b.classList.toggle('active', b.dataset.preset === activePresetId);
-    }
+    ui.setActivePreset(activePresetId);
   }
 
   function setAutoTour(active, stopIndex = null) {
@@ -627,13 +626,13 @@ async function init() {
       tourStopIdx = ((stopIndex | 0) % COSMODROME_TOUR_STOPS.length + COSMODROME_TOUR_STOPS.length) % COSMODROME_TOUR_STOPS.length;
       tourStopElapsed = 0.0;
     }
-    tourBtn.classList.toggle('active', autoTourActive);
+    ui.setAutoTourActive(autoTourActive);
     if (autoTourActive) {
       if (ui.getMode() !== 'entry') ui.setMode('entry', false);
       const stop = COSMODROME_TOUR_STOPS[tourStopIdx];
       tourCaptionEl.textContent = stop.label;
       post.setOptions({
-        dofEnabled: Boolean(stop.dofEnabled),
+        dofEnabled: activeQuality === 'ultra' && Boolean(stop.dofEnabled),
         focusDist: stop.focusDist,
         aperture: stop.aperture,
         focalLengthMm: stop.focalLengthMm,
@@ -649,7 +648,7 @@ async function init() {
         camera.updateProjectionMatrix();
       }
     }
-    updateCompanionDockVisibility();
+    updateTourCaptionVisibility();
   }
 
   function updateAutoTour(dt) {
@@ -662,7 +661,7 @@ async function init() {
       const nextStop = COSMODROME_TOUR_STOPS[tourStopIdx];
       tourCaptionEl.textContent = nextStop.label;
       post.setOptions({
-        dofEnabled: Boolean(nextStop.dofEnabled),
+        dofEnabled: activeQuality === 'ultra' && Boolean(nextStop.dofEnabled),
         aperture: nextStop.aperture,
         focalLengthMm: nextStop.focalLengthMm,
       });
@@ -696,16 +695,9 @@ async function init() {
     } else {
       wireSweep.triggerSweep();
     }
-    wireBtn.classList.toggle('active', wireSweep.active);
+    ui.setWireframeActive(wireSweep.active);
   }
 
-  tourBtn.addEventListener('click', () => setAutoTour(!autoTourActive));
-  wireBtn.addEventListener('click', () => triggerWireInspect());
-  hideBtn.addEventListener('click', () => setHudHidden(!hudHidden));
-  restoreHudBtn.addEventListener('click', () => setHudHidden(false));
-  for (const b of presetBtns) {
-    b.addEventListener('click', () => applyAtmosphere(b.dataset.preset));
-  }
   canvas.addEventListener('pointerdown', () => {
     if (autoTourActive) setAutoTour(false);
   });
@@ -717,10 +709,7 @@ async function init() {
       return;
     }
     if (!e.ctrlKey && !e.metaKey && !e.altKey) {
-      if (e.key === 'h' || e.key === 'H') {
-        e.preventDefault();
-        setHudHidden(!hudHidden);
-      } else if (e.key === 't' || e.key === 'T') {
+      if (e.key === 't' || e.key === 'T') {
         e.preventDefault();
         const ids = ['steppe', 'cryo', 'night'];
         applyAtmosphere(ids[(ids.indexOf(activePresetId) + 1) % ids.length]);
@@ -815,16 +804,19 @@ async function init() {
     const h = window.innerHeight;
     camera.aspect = w / Math.max(1, h);
     camera.updateProjectionMatrix();
+    renderer.setPixelRatio(getRecommendedPixelRatio(activeQuality));
     renderer.setSize(w, h);
     post.setSize(w, h);
+    water.invalidate();
   };
   window.addEventListener('resize', handleResize);
 
+  const reflectorExtraHide = props?.screeGroup ? [props.screeGroup] : [];
   const clock = new THREE.Clock();
   let elapsed = 0;
   let manualCameraOverride = false;
 
-  function renderOneFrame(dt) {
+  function renderOneFrame(dt, forceReflect = false) {
     elapsed += dt;
     if (!manualCameraOverride) {
       if (autoTourActive) {
@@ -834,7 +826,7 @@ async function init() {
       }
     }
     wireSweep.update(dt, elapsed);
-    wireBtn.classList.toggle('active', wireSweep.active);
+    ui.setWireframeActive(wireSweep.active);
 
     lights.update(elapsed);
     props?.update(elapsed, camera.position);
@@ -851,14 +843,17 @@ async function init() {
       height: drawSize.y,
     });
 
-    // High-Res 4x MSAA Planar Mirror Reflections in Flooded Flame Trench + Floor Puddles!
-    water.renderReflections(scene, camera, arch.floorMeshes, {
-      time: elapsed,
-      giIntensity,
-      splitX,
-    });
+    // Staggered Planar Mirror Reflections in Flooded Flame Trench + Floor Puddles!
+    water.renderReflections(
+      scene,
+      camera,
+      arch.floorMeshes,
+      { time: elapsed, giIntensity, splitX },
+      reflectorExtraHide,
+      forceReflect
+    );
 
-    // Final RGBA16F HDR 4x MSAA + Bloom + Optional Macro Bokeh DoF + AgX + Clamped Unsharp Mask!
+    // Final RGBA16F HDR MSAA + Bloom + Optional Macro Bokeh DoF + AgX Punchy + Clamped Unsharp Mask!
     post.render(dt, scene, camera);
     // Zero-Mutation Aerospace CAD Wireframe Sweep (zero GPU cost when idle!)
     wireSweep.render();
@@ -867,11 +862,11 @@ async function init() {
   function animate() {
     requestAnimationFrame(animate);
     const dt = Math.min(0.05, Math.max(0.001, clock.getDelta()));
-    renderOneFrame(dt);
+    renderOneFrame(dt, false);
   }
 
   // Immediate crisp first frame & shadow bake before revealing live hangar!
-  renderOneFrame(0.016);
+  renderOneFrame(0.016, true);
   dismissAllLoaders();
   materials.texturesReady.then(() => { renderer.shadowMap.needsUpdate = true; }).catch(() => {});
   animate();
@@ -890,7 +885,8 @@ async function init() {
     atlasStats: arch.atlasStats,
     getGroundHeight: getCosmodromeGroundHeight,
     getLastFootstepSurface: () => lastFootstepSurface,
-    setAtmosphere: (id) => { applyAtmosphere(id); renderOneFrame(0.016); },
+    setQuality: (q) => ui.setQuality(q),
+    setAtmosphere: (id) => { applyAtmosphere(id); renderOneFrame(0.016, true); },
     setAutoTour: (active, stopIdx = null, progress = 0.0) => {
       manualCameraOverride = false;
       setAutoTour(active, stopIdx);
@@ -898,20 +894,20 @@ async function init() {
         const stop = COSMODROME_TOUR_STOPS[tourStopIdx];
         tourStopElapsed = Math.max(0, Math.min(0.99, progress)) * stop.duration;
       }
-      renderOneFrame(0.016);
+      renderOneFrame(0.016, true);
     },
     setWireProgress: (p) => {
       wireSweep.setProgress(p);
-      wireBtn.classList.toggle('active', wireSweep.active);
-      renderOneFrame(0.016);
+      ui.setWireframeActive(wireSweep.active);
+      renderOneFrame(0.016, true);
     },
     triggerWireSweep: () => {
       wireSweep.triggerSweep();
-      wireBtn.classList.toggle('active', wireSweep.active);
-      renderOneFrame(0.016);
+      ui.setWireframeActive(wireSweep.active);
+      renderOneFrame(0.016, true);
     },
-    setChromeVisible: (vis) => { setHudHidden(!vis); renderOneFrame(0.016); },
-    setViewpoint: (idx) => { manualCameraOverride = false; setAutoTour(false); ui.setViewpoint(idx); renderOneFrame(0.016); },
+    setChromeVisible: (vis) => { setHudHidden(!vis); renderOneFrame(0.016, true); },
+    setViewpoint: (idx) => { manualCameraOverride = false; setAutoTour(false); ui.setViewpoint(idx); renderOneFrame(0.016, true); },
     setCamera: (pos, lookAt, fov = 52) => {
       manualCameraOverride = true;
       camera.fov = fov;
@@ -919,16 +915,16 @@ async function init() {
       camera.position.set(pos[0], pos[1], pos[2]);
       camera.lookAt(lookAt[0], lookAt[1], lookAt[2]);
       camera.updateMatrixWorld(true);
-      renderOneFrame(0.016);
+      renderOneFrame(0.016, true);
     },
     releaseCamera: () => { manualCameraOverride = false; ui.syncFootFromCamera(false); },
-    setMode: (m) => { if (m !== 'entry') setAutoTour(false); ui.setMode(m, false); renderOneFrame(0.016); },
-    setSplitX: (x) => { ui.setSplitX(x); renderOneFrame(0.016); },
-    setFocalLength: (mm) => { ui.setFocalLength(mm); renderOneFrame(0.016); },
-    setAperture: (f) => { ui.setAperture(f); renderOneFrame(0.016); },
-    setFocusDist: (d) => { ui.state.focusDist = d; post.setOptions({ focusDist: d }); renderOneFrame(0.016); },
-    setExposureEV: (ev) => { ui.setExposureEV(ev); renderOneFrame(0.016); },
-    renderNow: () => renderOneFrame(0.016),
+    setMode: (m) => { if (m !== 'entry') setAutoTour(false); ui.setMode(m, false); renderOneFrame(0.016, true); },
+    setSplitX: (x) => { ui.setSplitX(x); renderOneFrame(0.016, true); },
+    setFocalLength: (mm) => { ui.setFocalLength(mm); renderOneFrame(0.016, true); },
+    setAperture: (f) => { ui.setAperture(f); renderOneFrame(0.016, true); },
+    setFocusDist: (d) => { ui.state.focusDist = d; post.setOptions({ focusDist: d }); renderOneFrame(0.016, true); },
+    setExposureEV: (ev) => { ui.setExposureEV(ev); renderOneFrame(0.016, true); },
+    renderNow: () => renderOneFrame(0.016, true),
   };
 
   // Standard Afterlight v3 Director QA hook for automated multi-angle / wire / atmosphere audits

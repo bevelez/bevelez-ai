@@ -3,7 +3,7 @@ import { createGracefulLoader } from './engine/afterlight/loader-ui.js';
 
 const vaultLoader = createGracefulLoader({
   title: 'The Archive',
-  subtitle: '28 Curated Works · Obsidian Vitrine Gallery',
+  subtitle: '12 Flagship Works · 24 Curated Cassettes · Obsidian Vitrine Gallery',
   light: false,
   accent: '#e6be70',
   bg: '#07080b',
@@ -15,14 +15,14 @@ vaultLoader.setProgress(0.24, 'Illuminating obsidian vitrines…');
 
 // ============================================================================
 // 1. CURATED CASSETTE ARCHIVE — 2-ACROSS VERTICAL GRID OF 3D TAPES
-//    Categories: 'game' | 'shader-demo' | 'external-link'
-//    To add a new External Gemini 4 URL in 10 seconds, duplicate any entry in
-//    the EXTERNAL DISPATCHES section below with `external: true`.
+//    Tiers: Curated Showcase (12 flagship works) + Archive & Labs (12 works)
+//    Categories: 'game' | 'shader-demo'
 // ============================================================================
 const TAPES = [
-  // ── FLAGSHIP BAKED MULTI-BOUNCE GI + BLENDER SCULPTED SHOWCASES (NO. 20, 18, 19)
+  // ── CURATED SHOWCASE (12 FLAGSHIP WORKS IN PREMIUM ORDER) ──────────────────
   {
     id: '20',
+    showcase: true,
     category: 'game',
     creatorTag: 'BAKED GI · GEMINI 4',
     giShowcase: true,
@@ -43,6 +43,7 @@ const TAPES = [
   },
   {
     id: '18',
+    showcase: true,
     category: 'game',
     creatorTag: 'BAKED GI · GEMINI 4',
     giShowcase: true,
@@ -63,6 +64,7 @@ const TAPES = [
   },
   {
     id: '19',
+    showcase: true,
     category: 'game',
     creatorTag: 'BAKED GI · GEMINI 4',
     giShowcase: true,
@@ -81,187 +83,9 @@ const TAPES = [
     sheenColor: 0xa2bddb,
     artStyle: 'cosmodrome'
   },
-
-  // ── ARCHIVE CLASSICS (NO. 01–09) ──────────────────────────────────────────
-  {
-    id: '01',
-    category: 'game',
-    indexMeta: 'No. 01 — Claude Debussy, 1890',
-    title: 'Clair de Lune',
-    desc: 'An intimate nocturnal study for dark felt grand piano in D♭ major. Listen as the piano performs, or play directly across the keys.',
-    unlocked: true,
-    url: './clair-de-lune.html',
-    ctaLabel: 'Enter Clair de Lune',
-    shellColor: 0x1e2942,
-    shellAttenuation: 0x0b101d,
-    ribColor: 0x151d30,
-    hubColor: 0xe8dfd1,
-    artStyle: 'clair'
-  },
-  {
-    id: '02',
-    category: 'game',
-    indexMeta: 'No. 02 — G. F. Handel, HWV 432/6',
-    title: 'Passacaglia in G Minor',
-    desc: 'A visual story of a life told through intricate 3D Fourier line sculptures that flow across eight movements of Handel’s Passacaglia.',
-    unlocked: true,
-    url: './passacaglia.html',
-    ctaLabel: 'Enter Passacaglia',
-    shellColor: 0x241d34,
-    shellAttenuation: 0x0c0816,
-    ribColor: 0x1a1426,
-    hubColor: 0xf4e8d1,
-    artStyle: 'passacaglia'
-  },
-  {
-    id: '03',
-    category: 'game',
-    indexMeta: 'No. 03 — Architectural Twilight Courtyard',
-    title: 'Obsidian Courtyard',
-    desc: 'Monolithic basalt reflecting basin, kinetic brass astrolabe, procedural felt-piano & rain soundscapes, and a quiet lantern-lit back alley.',
-    unlocked: true,
-    url: './index.html',
-    ctaLabel: 'Enter the Courtyard',
-    shellColor: 0x1b1c22,
-    shellAttenuation: 0x0b0c10,
-    ribColor: 0x14151a,
-    hubColor: 0xd99622,
-    artStyle: 'drive'
-  },
-  {
-    id: '04',
-    category: 'game',
-    indexMeta: 'No. 04 — The City in 3D, Day & Night',
-    title: 'Mountain View 3D',
-    desc: 'Mountain View, CA as a 3D map you can orbit, by day and by night: every street, park and creek, 8,000 buildings, trees along the blocks, Moffett Field, the Googleplex and the Shoreline tent, with the windows and street lights coming on after dark. Press Ride for a first-person bike commute up the Stevens Creek Trail to Gradient Canopy.',
-    unlocked: true,
-    url: './mountain-view.html',
-    ctaLabel: 'Open the Map',
-    shellColor: 0x142624,
-    shellAttenuation: 0x071211,
-    ribColor: 0x0e1c1a,
-    hubColor: 0xefe9dc,
-    artStyle: 'mountainview'
-  },
-  {
-    id: '05',
-    category: 'game',
-    indexMeta: 'No. 05 — Rhythm Arena Brawler, Lyria 3.5 Score',
-    title: 'DJ Kronos',
-    desc: 'A cel-shaded 3D rhythm brawler. Punch, kick and weave on the beat of a 92 BPM Lyria 3.5 boss track, clear three waves of the Hype Crew, then face DJ Kronos in the cypher.',
-    unlocked: true,
-    url: './kronos.html',
-    ctaLabel: 'Enter the Cypher',
-    shellColor: 0x1a1210,
-    shellAttenuation: 0x090504,
-    ribColor: 0x120c0a,
-    hubColor: 0xffe042,
-    artStyle: 'kronos'
-  },
-  {
-    id: '06',
-    category: 'game',
-    indexMeta: 'No. 06 — Aetheric Nautical Rig, 1889 · 2D & 3D CAD',
-    title: 'The Flying Dutchman',
-    desc: 'An interactive isometric & 3D steampunk galleon anatomy figure: three square-rigged masts, a 15.5 bar Scotch marine aether-boiler, twin sidewheel levitation sponsons, six broadside brass cannons and a shrouded stern Kort propulsor. Switch between Light and Dark mode, click any assembly to explode the rig, or 3D orbit, pan and zoom around the ship.',
-    unlocked: true,
-    url: './flying-dutchman.html',
-    ctaLabel: 'Board the Dutchman',
-    shellColor: 0x102422,
-    shellAttenuation: 0x05100f,
-    ribColor: 0x0b1918,
-    hubColor: 0xe6c886,
-    artStyle: 'dutchman',
-    dualTheme3D: true
-  },
-  {
-    id: '07',
-    category: 'game',
-    indexMeta: 'No. 07 — 107.7 FM Mountain View · 118 BPM',
-    title: 'Pirate Frequency',
-    desc: 'A cel-shaded hoverboard courier run across dusk Mountain View. Carve city blocks, grind neon highway overpasses and Castro Street rails, and land bootleg cassette drops on the 118 BPM beat to un-mute all four funk and breakbeat broadcast stems before sign-off.',
-    unlocked: true,
-    url: './pirate-frequency.html',
-    ctaLabel: 'Start Broadcast',
-    shellColor: 0xd9480f,
-    shellAttenuation: 0x6e1d04,
-    ribColor: 0xa63208,
-    hubColor: 0xffe042,
-    artStyle: 'pirate'
-  },
-  {
-    id: '08',
-    category: 'game',
-    indexMeta: 'No. 08 — Cloud-Sea Gunnery & CAD, 1889 · 6/8',
-    title: 'Aether Broadside',
-    desc: 'Command the 1889 aether-steam galleon across four cloud-sea naval waves: balance the 15.5-bar Scotch boiler across propulsion, lift and ordnance, unleash six-gun port and starboard brass broadsides, and toggle live into isometric X-ray CAD view to dispatch repair crews and vent steam.',
-    unlocked: true,
-    url: './aether-broadside.html',
-    ctaLabel: 'Weigh Anchor',
-    shellColor: 0x16322c,
-    shellAttenuation: 0x071512,
-    ribColor: 0x0f241f,
-    hubColor: 0xe0bc75,
-    artStyle: 'broadside'
-  },
-  {
-    id: '09',
-    category: 'game',
-    indexMeta: 'No. 09 — Synesthetic Rail-Shooter · 124 BPM',
-    title: 'Harmonic Lock',
-    desc: 'Fly a three-form evolving vector craft through four architectural and Fourier spline megastructures, sweeping an eight-slot paint-lock reticle so every homing salvo and detonation plays quantized 16th-note percussion and synth harmony against SERAPH-IX.',
-    unlocked: true,
-    url: './harmonic-lock.html',
-    ctaLabel: 'Initiate Sync',
-    shellColor: 0x0f3d63,
-    shellAttenuation: 0x04182b,
-    ribColor: 0x0a2b46,
-    hubColor: 0x00f0ff,
-    artStyle: 'harmonic'
-  },
-
-  // ── FLAGSHIP GEMINI 4 GAMES — BLENDER 4.5 + AFTERLIGHT PBR (NO. 10–17) ──────
-  {
-    id: '10',
-    category: 'game',
-    creatorTag: 'GEMINI 4',
-    indexMeta: 'No. 10 — Open-Ocean Storm Hydrofoil Rescue',
-    title: 'BEAUFORT 12: STORMFOIL',
-    desc: 'Pilot the SAR-12 search-and-rescue hydrofoil across six-meter lightning-lit Gerstner ocean swells through a rain-lashed wiper cockpit lens. Ride backlit emerald crests, dodge drifting cargo, and winch crimson SOS flare buoys in a Force-12 squall.',
-    unlocked: true,
-    url: './beaufort-12.html',
-    ctaLabel: 'Launch SAR-12',
-    stackBadges: ['Blender 4.5', 'WebGL2', 'Gerstner', 'Volumetrics'],
-    secondaryLinks: [
-      { label: 'Glass Tide Lab', url: './lab-glass-tide.html', title: 'Open the Glass Tide open-ocean shader lab', isLab: true }
-    ],
-    shellColor: 0x0b3642,
-    shellAttenuation: 0x03141b,
-    ribColor: 0x082630,
-    hubColor: 0x5ff5d2,
-    iridescenceAccent: 0x42f5d4,
-    artStyle: 'beaufort'
-  },
-  {
-    id: '11',
-    category: 'game',
-    creatorTag: 'GEMINI 4',
-    indexMeta: 'No. 11 — Orbital-to-Canyon Mach-1 Slalom',
-    title: 'THERMOSPHERE',
-    desc: 'Drop from orbital darkness through incandescent re-entry plasma into golden-hour volumetric cloud rivers and a Mach-1 stratified red-rock canyon slalom. Skim sandstone walls for ground-effect multipliers and snap a Prandtl-Glauert vapor cone.',
-    unlocked: true,
-    url: './thermosphere.html',
-    ctaLabel: 'Initiate Re-Entry',
-    stackBadges: ['Blender 4.5', 'WebGL2', 'Rayleigh/Mie', 'Mach-1'],
-    shellColor: 0x1a284e,
-    shellAttenuation: 0x080f24,
-    ribColor: 0x121d38,
-    hubColor: 0xff9b4a,
-    iridescenceAccent: 0xffa452,
-    artStyle: 'thermosphere'
-  },
   {
     id: '12',
+    showcase: true,
     category: 'game',
     creatorTag: 'GEMINI 4',
     indexMeta: 'No. 12 — Flooded Brutalist FPV Time-Trial',
@@ -282,46 +106,65 @@ const TAPES = [
     artStyle: 'solstice'
   },
   {
-    id: '13',
+    id: '01',
+    showcase: true,
     category: 'game',
-    creatorTag: 'GEMINI 4',
-    indexMeta: 'No. 13 — Wet-Viaduct Vehicular Combat',
-    title: 'BLACK ASPHALT: WRECKAGE',
-    desc: 'Rain-lashed nocturnal brutalist viaduct arena combat where tire hydroplaning, shattering concrete pillars, and flaming wreckage mirror cleanly across black-glass puddles. Drift dry ribs, strip rival armor, and survive the Juggernaut Rig.',
+    indexMeta: 'No. 01 — Claude Debussy, 1890',
+    title: 'CLAIR DE LUNE',
+    desc: 'An intimate nocturnal study for dark felt grand piano in D♭ major. Listen as the piano performs, or play directly across the keys.',
     unlocked: true,
-    url: './black-asphalt.html',
-    ctaLabel: 'Ignite Interceptor',
-    stackBadges: ['Blender 4.5', 'Planar Wet', 'Destruction', 'C++ GI'],
-    shellColor: 0x241016,
-    shellAttenuation: 0x0b0406,
-    ribColor: 0x18090e,
-    hubColor: 0xff3b52,
-    iridescenceAccent: 0xff465e,
-    artStyle: 'asphalt'
+    url: './clair-de-lune.html',
+    ctaLabel: 'Enter Clair de Lune',
+    shellColor: 0x1e2942,
+    shellAttenuation: 0x0b101d,
+    ribColor: 0x151d30,
+    hubColor: 0xe8dfd1,
+    artStyle: 'clair'
   },
   {
-    id: '14',
+    id: '16',
+    showcase: true,
     category: 'game',
     creatorTag: 'GEMINI 4',
-    indexMeta: 'No. 14 — Abyssal SDF Sonar Survival',
-    title: 'HADAL',
-    desc: 'Pilot a dual-floodlight deep-sea bathyscaphe through zero-polygon organic-monolith SDF megacaverns. Fire expanding cyan-amber sonar contour waves to map twisting gyroid tunnels and recover black-box beacons in the crushing dark.',
+    frostedShell: true,
+    indexMeta: 'No. 16 — Alpenglow Alpine Powder Snowmobile',
+    title: 'WHITEPINE',
+    desc: 'Carve a turbo mountain sled through an alpenglow alpine pine forest as a live falling-snow blizzard sweeps across frozen creek crossings. Cut persistent deformable track trenches through deep drifts, throw glowing powder roostertails, and thread backcountry timber gates.',
     unlocked: true,
-    url: './hadal.html',
-    ctaLabel: 'Descend 10,900m',
-    stackBadges: ['Blender 4.5', 'SDF Raymarch', 'Sonar', '6-DOF'],
-    secondaryLinks: [
-      { label: 'Gyroid Abyss', url: './lab-gyroid-abyss.html', title: 'Open the Gyroid Abyss SDF cavern & sonar shader lab', isLab: true }
-    ],
-    shellColor: 0x071e2d,
-    shellAttenuation: 0x020911,
-    ribColor: 0x04141f,
-    hubColor: 0x2df2ff,
-    iridescenceAccent: 0x25ebff,
-    artStyle: 'hadal'
+    url: './whitepine.html',
+    ctaLabel: 'Drop Into Powder',
+    stackBadges: ['Blender 4.5', 'WebGL2', 'Snow Trails', 'Blizzard'],
+    shellColor: 0x5c90ba,
+    shellAttenuation: 0x1b3f60,
+    ribColor: 0x376285,
+    hubColor: 0xe6f7ff,
+    iridescenceAccent: 0x9ce6ff,
+    sheenColor: 0xffc6b2,
+    artStyle: 'whitepine'
+  },
+  {
+    id: '17',
+    showcase: true,
+    category: 'game',
+    creatorTag: 'GEMINI 4',
+    indexMeta: 'No. 17 — Wet-Neon Midnight Street Circuit',
+    title: 'REDLINE UNDERGROUND',
+    desc: 'Tear a widebody JDM tuner coupe across a rain-soaked midnight downtown circuit lined with glowing neon chevron turn walls, elevated overpasses, and illuminated tunnels. Chain handbrake hairpins, near-miss traffic passes, and slipstream drafts to fire blue-white N2O bursts and live customizable underglow.',
+    unlocked: true,
+    url: './redline-underground.html',
+    ctaLabel: 'Hit The Streets',
+    stackBadges: ['Blender 4.5', 'WebGL2', 'Street Race', 'Underglow'],
+    shellColor: 0x26164a,
+    shellAttenuation: 0x0c0620,
+    ribColor: 0x190e33,
+    hubColor: 0x3ef5ff,
+    iridescenceAccent: 0x45f2ff,
+    sheenColor: 0xff3ea5,
+    artStyle: 'underground'
   },
   {
     id: '15',
+    showcase: true,
     category: 'game',
     creatorTag: 'GEMINI 4',
     indexMeta: 'No. 15 — Living Volcanic Basalt Crawler',
@@ -342,48 +185,211 @@ const TAPES = [
     artStyle: 'caldera'
   },
   {
-    id: '16',
+    id: '10',
+    showcase: true,
     category: 'game',
     creatorTag: 'GEMINI 4',
-    frostedShell: true,
-    indexMeta: 'No. 16 — Alpenglow Alpine Powder Snowmobile',
-    title: 'WHITEPINE: POWDER RUN',
-    desc: 'Carve a turbo mountain sled through an alpenglow alpine pine forest as a live falling-snow blizzard sweeps across frozen creek crossings. Cut persistent deformable track trenches through deep drifts, throw glowing powder roostertails, and thread backcountry timber gates.',
+    indexMeta: 'No. 10 — Open-Ocean Storm Hydrofoil Rescue',
+    title: 'BEAUFORT 12',
+    desc: 'Pilot the SAR-12 search-and-rescue hydrofoil across six-meter lightning-lit Gerstner ocean swells through a rain-lashed wiper cockpit lens. Ride backlit emerald crests, dodge drifting cargo, and winch crimson SOS flare buoys in a Force-12 squall.',
     unlocked: true,
-    url: './whitepine.html',
-    ctaLabel: 'Drop Into Powder',
-    stackBadges: ['Blender 4.5', 'WebGL2', 'Snow Trails', 'Blizzard'],
-    shellColor: 0x5c90ba,
-    shellAttenuation: 0x1b3f60,
-    ribColor: 0x376285,
-    hubColor: 0xe6f7ff,
-    iridescenceAccent: 0x9ce6ff,
-    sheenColor: 0xffc6b2,
-    artStyle: 'whitepine'
+    url: './beaufort-12.html',
+    ctaLabel: 'Launch SAR-12',
+    stackBadges: ['Blender 4.5', 'WebGL2', 'Gerstner', 'Volumetrics'],
+    secondaryLinks: [
+      { label: 'Glass Tide Lab', url: './lab-glass-tide.html', title: 'Open the Glass Tide open-ocean shader lab', isLab: true }
+    ],
+    shellColor: 0x0b3642,
+    shellAttenuation: 0x03141b,
+    ribColor: 0x082630,
+    hubColor: 0x5ff5d2,
+    iridescenceAccent: 0x42f5d4,
+    artStyle: 'beaufort'
   },
   {
-    id: '17',
+    id: '14',
+    showcase: true,
     category: 'game',
     creatorTag: 'GEMINI 4',
-    indexMeta: 'No. 17 — Wet-Neon Midnight Street Circuit',
-    title: 'REDLINE UNDERGROUND',
-    desc: 'Tear a widebody JDM tuner coupe across a rain-soaked midnight downtown circuit lined with glowing neon chevron turn walls, elevated overpasses, and illuminated tunnels. Chain handbrake hairpins, near-miss traffic passes, and slipstream drafts to fire blue-white N2O bursts and live customizable underglow.',
+    indexMeta: 'No. 14 — Abyssal SDF Sonar Survival',
+    title: 'HADAL',
+    desc: 'Pilot a dual-floodlight deep-sea bathyscaphe through zero-polygon organic-monolith SDF megacaverns. Fire expanding cyan-amber sonar contour waves to map twisting gyroid tunnels and recover black-box beacons in the crushing dark.',
     unlocked: true,
-    url: './redline-underground.html',
-    ctaLabel: 'Hit The Streets',
-    stackBadges: ['Blender 4.5', 'WebGL2', 'Street Race', 'Underglow'],
-    shellColor: 0x26164a,
-    shellAttenuation: 0x0c0620,
-    ribColor: 0x190e33,
-    hubColor: 0x3ef5ff,
-    iridescenceAccent: 0x45f2ff,
-    sheenColor: 0xff3ea5,
-    artStyle: 'underground'
+    url: './hadal.html',
+    ctaLabel: 'Descend 10,900m',
+    stackBadges: ['Blender 4.5', 'SDF Raymarch', 'Sonar', '6-DOF'],
+    secondaryLinks: [
+      { label: 'Gyroid Abyss', url: './lab-gyroid-abyss.html', title: 'Open the Gyroid Abyss SDF cavern & sonar shader lab', isLab: true }
+    ],
+    shellColor: 0x071e2d,
+    shellAttenuation: 0x020911,
+    ribColor: 0x04141f,
+    hubColor: 0x2df2ff,
+    iridescenceAccent: 0x25ebff,
+    artStyle: 'hadal'
+  },
+  {
+    id: '06',
+    showcase: true,
+    category: 'game',
+    indexMeta: 'No. 06 — Aetheric Nautical Rig, 1889 · 2D & 3D CAD',
+    title: 'THE FLYING DUTCHMAN',
+    desc: 'An interactive isometric & 3D steampunk galleon anatomy figure: three square-rigged masts, a 15.5 bar Scotch marine aether-boiler, twin sidewheel levitation sponsons, six broadside brass cannons and a shrouded stern Kort propulsor. Switch between Light and Dark mode, click any assembly to explode the rig, or 3D orbit, pan and zoom around the ship.',
+    unlocked: true,
+    url: './flying-dutchman.html',
+    ctaLabel: 'Board the Dutchman',
+    shellColor: 0x102422,
+    shellAttenuation: 0x05100f,
+    ribColor: 0x0b1918,
+    hubColor: 0xe6c886,
+    artStyle: 'dutchman',
+    dualTheme3D: true
+  },
+  {
+    id: '03',
+    showcase: true,
+    category: 'game',
+    indexMeta: 'No. 03 — Emerald Valley Overlook & Viaduct Run',
+    title: 'MOONLIT OVERLOOK · MERIDIAN DRIVE',
+    desc: 'An open moonlit cliffside overlook poised above an emerald coastal valley with cascading lunar god-rays, an ivy-draped back street, and a driveable brushed-steel coupe ready to launch across the elevated Meridian viaduct.',
+    unlocked: true,
+    url: './index.html',
+    ctaLabel: 'Visit the Overlook',
+    stackBadges: ['WebGL2 PBR', 'Moonlit Valley', 'Meridian Drive', 'Lyria Score'],
+    secondaryLinks: [
+      { label: 'Meridian Drive', url: './index.html#drive', title: 'Launch directly into Meridian Drive mode' }
+    ],
+    shellColor: 0x162220,
+    shellAttenuation: 0x08100f,
+    ribColor: 0x101918,
+    hubColor: 0xe2b866,
+    iridescenceAccent: 0x8ad8c4,
+    artStyle: 'drive'
   },
 
-  // ── GEMINI 4 LABS — PURE-SHADER INTERACTIVE STUDIES (LAB 01–04) ─────────────
+  // ── ARCHIVE & LABS (12 WORKS — DJ KRONOS AT THE VERY BOTTOM) ───────────────
+  {
+    id: '13',
+    showcase: false,
+    category: 'game',
+    creatorTag: 'GEMINI 4',
+    indexMeta: 'No. 13 — Golden-Hour US 1 / LA Coastal Viaduct Drive',
+    title: 'PACIFIC COAST VIADUCT',
+    desc: 'Cruise a golden-hour Los Angeles concrete viaduct and Pacific Coast Highway overlook bathed in warm amber sunset light, sweeping coastal cliffs, glinting ocean swells, and expressive high-speed drift physics with zero arcade clutter.',
+    unlocked: true,
+    url: './black-asphalt.html',
+    ctaLabel: 'Drive Pacific Coast',
+    stackBadges: ['Blender 4.5', 'Golden Hour', 'US 1 Viaduct', 'WebGL2 PBR'],
+    shellColor: 0x3b2218,
+    shellAttenuation: 0x170c08,
+    ribColor: 0x291610,
+    hubColor: 0xffb35c,
+    iridescenceAccent: 0xff9b4a,
+    sheenColor: 0xffd28a,
+    artStyle: 'asphalt'
+  },
+  {
+    id: '04',
+    showcase: false,
+    category: 'game',
+    indexMeta: 'No. 04 — The City in 3D, Day & Night',
+    title: 'MOUNTAIN VIEW',
+    desc: 'Mountain View, CA as a 3D map you can orbit, by day and by night: every street, park and creek, 8,000 buildings, trees along the blocks, Moffett Field, the Googleplex and the Shoreline tent, with the windows and street lights coming on after dark. Press Ride for a first-person bike commute up the Stevens Creek Trail to Gradient Canopy.',
+    unlocked: true,
+    url: './mountain-view.html',
+    ctaLabel: 'Open the Map',
+    shellColor: 0x142624,
+    shellAttenuation: 0x071211,
+    ribColor: 0x0e1c1a,
+    hubColor: 0xefe9dc,
+    artStyle: 'mountainview'
+  },
+  {
+    id: '07',
+    showcase: false,
+    category: 'game',
+    indexMeta: 'No. 07 — 107.7 FM Coastal Broadcast · 118 BPM',
+    title: 'PIRATE FREQUENCY',
+    desc: 'A dusk coastal hoverboard courier run around a moonlit granite lighthouse cove and neon highway rails. Carve blocks, grind steel rails, and land bootleg cassette drops on the 118 BPM beat to un-mute all four funk and breakbeat broadcast stems before sign-off.',
+    unlocked: true,
+    url: './pirate-frequency.html',
+    ctaLabel: 'Start Broadcast',
+    shellColor: 0xd9480f,
+    shellAttenuation: 0x6e1d04,
+    ribColor: 0xa63208,
+    hubColor: 0xffe042,
+    artStyle: 'pirate'
+  },
+  {
+    id: '08',
+    showcase: false,
+    category: 'game',
+    indexMeta: 'No. 08 — Cloud-Sea Gunnery & CAD, 1889 · 6/8',
+    title: 'AETHER BROADSIDE',
+    desc: 'Command the 1889 aether-steam galleon across four cloud-sea naval waves: balance the 15.5-bar Scotch boiler across propulsion, lift and ordnance, unleash six-gun port and starboard brass broadsides, and toggle live into isometric X-ray CAD view to dispatch repair crews and vent steam.',
+    unlocked: true,
+    url: './aether-broadside.html',
+    ctaLabel: 'Weigh Anchor',
+    shellColor: 0x16322c,
+    shellAttenuation: 0x071512,
+    ribColor: 0x0f241f,
+    hubColor: 0xe0bc75,
+    artStyle: 'broadside'
+  },
+  {
+    id: '02',
+    showcase: false,
+    category: 'game',
+    indexMeta: 'No. 02 — G. F. Handel, HWV 432/6',
+    title: 'PASSACAGLIA IN G MINOR',
+    desc: 'A visual story of a life told through intricate 3D Fourier line sculptures that flow across eight movements of Handel’s Passacaglia.',
+    unlocked: true,
+    url: './passacaglia.html',
+    ctaLabel: 'Enter Passacaglia',
+    shellColor: 0x241d34,
+    shellAttenuation: 0x0c0816,
+    ribColor: 0x1a1426,
+    hubColor: 0xf4e8d1,
+    artStyle: 'passacaglia'
+  },
+  {
+    id: '09',
+    showcase: false,
+    category: 'game',
+    indexMeta: 'No. 09 — Synesthetic Rail-Shooter · 124 BPM',
+    title: 'HARMONIC LOCK',
+    desc: 'Fly a three-form evolving vector craft through four architectural and Fourier spline megastructures, sweeping an eight-slot paint-lock reticle so every homing salvo and detonation plays quantized 16th-note percussion and synth harmony against SERAPH-IX.',
+    unlocked: true,
+    url: './harmonic-lock.html',
+    ctaLabel: 'Initiate Sync',
+    shellColor: 0x0f3d63,
+    shellAttenuation: 0x04182b,
+    ribColor: 0x0a2b46,
+    hubColor: 0x00f0ff,
+    artStyle: 'harmonic'
+  },
+  {
+    id: '11',
+    showcase: false,
+    category: 'game',
+    creatorTag: 'GEMINI 4',
+    indexMeta: 'No. 11 — Orbital-to-Canyon Mach-1 Slalom',
+    title: 'THERMOSPHERE',
+    desc: 'Drop from orbital darkness through incandescent re-entry plasma into golden-hour volumetric cloud rivers and a Mach-1 stratified red-rock canyon slalom. Skim sandstone walls for ground-effect multipliers and snap a Prandtl-Glauert vapor cone.',
+    unlocked: true,
+    url: './thermosphere.html',
+    ctaLabel: 'Initiate Re-Entry',
+    stackBadges: ['Blender 4.5', 'WebGL2', 'Rayleigh/Mie', 'Mach-1'],
+    shellColor: 0x1a284e,
+    shellAttenuation: 0x080f24,
+    ribColor: 0x121d38,
+    hubColor: 0xff9b4a,
+    iridescenceAccent: 0xffa452,
+    artStyle: 'thermosphere'
+  },
   {
     id: 'lab-01',
+    showcase: false,
     category: 'shader-demo',
     creatorTag: 'GEMINI 4',
     prismaticShell: true,
@@ -395,7 +401,7 @@ const TAPES = [
     ctaLabel: 'Open Glass Tide Lab',
     stackBadges: ['Pure GLSL', 'Gerstner', 'Nishita PMREM', 'Wiper Lens'],
     secondaryLinks: [
-      { label: 'Beaufort 12', url: './beaufort-12.html', title: 'Launch Beaufort 12: Stormfoil' }
+      { label: 'Beaufort 12', url: './beaufort-12.html', title: 'Launch Beaufort 12' }
     ],
     shellColor: 0x17444b,
     shellAttenuation: 0x061b20,
@@ -405,29 +411,8 @@ const TAPES = [
     artStyle: 'lab-glass-tide'
   },
   {
-    id: 'lab-02',
-    category: 'shader-demo',
-    creatorTag: 'GEMINI 4',
-    prismaticShell: true,
-    indexMeta: 'LAB 02 — Pure-Shader Study · Feeds No. 12',
-    title: 'CAUSTIC SANCTUM',
-    desc: 'Flooded Brutalist Mirror Water & Projected Voronoi Caustics Lab. Orbit an init-time CSG concrete cathedral, sweep skylight sunbeams through overhead oculi, and ripple coplanar mirror water with real-time projected caustics.',
-    unlocked: true,
-    url: './lab-caustic-sanctum.html',
-    ctaLabel: 'Open Caustic Sanctum',
-    stackBadges: ['Pure GLSL', 'Planar Mirror', 'Voronoi Caustics', 'CSG'],
-    secondaryLinks: [
-      { label: 'Solstice Vault', url: './solstice-vault.html', title: 'Launch Solstice Vault' }
-    ],
-    shellColor: 0x3f372d,
-    shellAttenuation: 0x181410,
-    ribColor: 0x2c251d,
-    hubColor: 0xffe4a8,
-    iridescenceAccent: 0xffdf99,
-    artStyle: 'lab-caustic-sanctum'
-  },
-  {
     id: 'lab-03',
+    showcase: false,
     category: 'shader-demo',
     creatorTag: 'GEMINI 4',
     prismaticShell: true,
@@ -450,6 +435,7 @@ const TAPES = [
   },
   {
     id: 'lab-04',
+    showcase: false,
     category: 'shader-demo',
     creatorTag: 'GEMINI 4',
     prismaticShell: true,
@@ -470,105 +456,44 @@ const TAPES = [
     iridescenceAccent: 0x70e5ff,
     artStyle: 'lab-magma-fracture'
   },
-
-  // ── EXTERNAL DISPATCHES & BENCHMARKS (OPEN SAFELY IN NEW TAB) ─────────────
-  // Drop in any future external Gemini 4 deployment, AI Studio applet, or shader
-  // link here by copying an entry below with `external: true`.
   {
-    id: 'ext-01',
-    category: 'external-link',
-    external: true,
-    indexMeta: 'Dispatch 01 — Frontier AI Workbench',
-    title: 'Google AI Studio',
-    desc: 'Frontier Gemini & Lyria prototyping workbench powering interactive applets, generative audio experiments, and rapid one-shot 3D shader exploration.',
+    id: 'lab-02',
+    showcase: false,
+    category: 'shader-demo',
+    creatorTag: 'GEMINI 4',
+    prismaticShell: true,
+    indexMeta: 'LAB 02 — Pure-Shader Study · Feeds No. 12',
+    title: 'CAUSTIC SANCTUM',
+    desc: 'Flooded Brutalist Mirror Water & Projected Voronoi Caustics Lab. Orbit an init-time CSG concrete cathedral, sweep skylight sunbeams through overhead oculi, and ripple coplanar mirror water with real-time projected caustics.',
     unlocked: true,
-    url: 'https://aistudio.google.com',
-    ctaLabel: 'Open AI Studio',
-    stackBadges: ['Gemini', 'Lyria', 'AI Applets'],
-    shellColor: 0x1b2336,
-    shellAttenuation: 0x090d17,
-    ribColor: 0x121826,
-    hubColor: 0x82b4ff,
-    iridescenceAccent: 0x82b4ff,
-    artStyle: 'dispatch',
-    dispatchCode: 'EXT 01',
-    dispatchHeader: 'EXTERNAL DISPATCH  ·  FRONTIER AI WORKBENCH',
-    dispatchHost: 'AISTUDIO.GOOGLE.COM',
-    dispatchAccent: '#7eb6ff',
-    dispatchSubAccent: '#e2c286',
-    dispatchLines: ['GEMINI MODELS', 'LYRIA AUDIO', 'LIVE APPLETS']
+    url: './lab-caustic-sanctum.html',
+    ctaLabel: 'Open Caustic Sanctum',
+    stackBadges: ['Pure GLSL', 'Planar Mirror', 'Voronoi Caustics', 'CSG'],
+    secondaryLinks: [
+      { label: 'Solstice Vault', url: './solstice-vault.html', title: 'Launch Solstice Vault' }
+    ],
+    shellColor: 0x3f372d,
+    shellAttenuation: 0x181410,
+    ribColor: 0x2c251d,
+    hubColor: 0xffe4a8,
+    iridescenceAccent: 0xffdf99,
+    artStyle: 'lab-caustic-sanctum'
   },
   {
-    id: 'ext-02',
-    category: 'external-link',
-    external: true,
-    indexMeta: 'Dispatch 02 — AI 3D Game Showcase Directory',
-    title: 'Vibecode.game',
-    desc: 'Community showcase and discovery hub tracking browser-native AI-built 3D games, zero-install web arcades, and X launch dispatches.',
+    id: '05',
+    showcase: false,
+    category: 'game',
+    indexMeta: 'No. 05 — Rhythm Arena Brawler · Archive Vault',
+    title: 'DJ KRONOS',
+    desc: 'A cel-shaded 3D rhythm brawler. Punch, kick and weave on the beat of a 92 BPM Lyria boss track, clear three waves of the Hype Crew, then face DJ Kronos in the cypher.',
     unlocked: true,
-    url: 'https://vibecode.game/',
-    ctaLabel: 'Visit Vibecode.game',
-    stackBadges: ['AI Games', 'Directory', 'Browser 3D'],
-    shellColor: 0x241933,
-    shellAttenuation: 0x0d0815,
-    ribColor: 0x191124,
-    hubColor: 0xd7a8ff,
-    iridescenceAccent: 0xd7a8ff,
-    artStyle: 'dispatch',
-    dispatchCode: 'EXT 02',
-    dispatchHeader: 'EXTERNAL DISPATCH  ·  AI 3D GAME DIRECTORY',
-    dispatchHost: 'VIBECODE.GAME',
-    dispatchAccent: '#d6a4ff',
-    dispatchSubAccent: '#65f2df',
-    dispatchLines: ['WEB ARCADES', 'AI-BUILT 3D', 'SHOWCASE HUB']
-  },
-  {
-    id: 'ext-03',
-    category: 'external-link',
-    external: true,
-    indexMeta: 'Dispatch 03 — Three.js AI Showcase Hub',
-    title: 'ThreeJSAI',
-    desc: 'Curated directory of frontier LLM-engineered Three.js scenes, pure-code graphics benchmarks, and zero-asset interactive browser experiments.',
-    unlocked: true,
-    url: 'https://threejsai.com/',
-    ctaLabel: 'Visit ThreeJSAI',
-    stackBadges: ['Three.js', 'AI Demos', 'Benchmarks'],
-    shellColor: 0x142b29,
-    shellAttenuation: 0x061211,
-    ribColor: 0x0d1f1d,
-    hubColor: 0x62f2df,
-    iridescenceAccent: 0x62f2df,
-    artStyle: 'dispatch',
-    dispatchCode: 'EXT 03',
-    dispatchHeader: 'EXTERNAL DISPATCH  ·  THREE.JS AI BENCHMARKS',
-    dispatchHost: 'THREEJSAI.COM',
-    dispatchAccent: '#62f2df',
-    dispatchSubAccent: '#f0c574',
-    dispatchLines: ['THREE.JS + AI', 'ZERO-ASSET 3D', 'SHADER BENCH']
-  },
-  {
-    id: 'ext-04',
-    category: 'external-link',
-    external: true,
-    indexMeta: 'Dispatch 04 — Official WebGPU & TSL Reference',
-    title: 'Three.js WebGPU / TSL',
-    desc: 'Official Three.js Shading Language (TSL) and WebGPU examples — including Raging Sea, Procedural Terrain, Volume Cloud, and Earth shader references.',
-    unlocked: true,
-    url: 'https://threejs.org/examples/#webgpu_tsl_raging_sea',
-    ctaLabel: 'Open TSL Examples',
-    stackBadges: ['WebGPU', 'TSL', 'Raging Sea'],
-    shellColor: 0x26221b,
-    shellAttenuation: 0x0f0d0a,
-    ribColor: 0x1a1712,
-    hubColor: 0xf0c574,
-    iridescenceAccent: 0xf0c574,
-    artStyle: 'dispatch',
-    dispatchCode: 'EXT 04',
-    dispatchHeader: 'EXTERNAL DISPATCH  ·  OFFICIAL WEBGPU / TSL',
-    dispatchHost: 'THREEJS.ORG/EXAMPLES',
-    dispatchAccent: '#f0c574',
-    dispatchSubAccent: '#7eb6ff',
-    dispatchLines: ['TSL SHADERS', 'RAGING SEA', 'VOLUME CLOUDS']
+    url: './kronos.html',
+    ctaLabel: 'Enter the Cypher',
+    shellColor: 0x1a1210,
+    shellAttenuation: 0x090504,
+    ribColor: 0x120c0a,
+    hubColor: 0xffe042,
+    artStyle: 'kronos'
   }
 ];
 
@@ -582,7 +507,7 @@ function getStagePixelRatio() {
   const dpr = Number.isFinite(window.devicePixelRatio) && window.devicePixelRatio > 0
     ? window.devicePixelRatio
     : 1;
-  return Math.min(dpr, isMobile ? 1.25 : 2);
+  return Math.min(dpr, isMobile ? 1.25 : 1.5);
 }
 
 let sharedRenderW = 520;
@@ -1138,24 +1063,24 @@ function drawNightDriveArtwork(ctx) {
 
   ctx.fillStyle = '#d99622';
   ctx.font = '500 17px "JetBrains Mono", monospace';
-  ctx.fillText('ARCHITECTURAL STUDY  ·  TWILIGHT BASIN & ALLEYWAY', 56, 62);
+  ctx.fillText('EMERALD VALLEY OVERLOOK  ·  MERIDIAN VIADUCT DRIVE', 56, 62);
 
   ctx.fillStyle = '#f5f4f0';
-  ctx.font = 'italic 600 66px "Cormorant Garamond", "Georgia", serif';
-  ctx.fillText('Obsidian Courtyard', 54, 132);
+  ctx.font = 'italic 600 62px "Cormorant Garamond", "Georgia", serif';
+  ctx.fillText('Moonlit Overlook', 54, 132);
 
   ctx.fillStyle = '#d99622';
   ctx.font = '500 16px "JetBrains Mono", monospace';
-  ctx.fillText('SIDE A', 56, 245);
+  ctx.fillText('MERIDIAN DRIVE', 56, 245);
   ctx.fillStyle = 'rgba(245, 244, 240, 0.68)';
   ctx.font = '400 15px "JetBrains Mono", monospace';
-  ctx.fillText('FELT PIANO & RAIN', 56, 270);
+  ctx.fillText('LYRIA STUDIO SCORE', 56, 270);
   ctx.fillText('THREE.JS PBR', 56, 294);
 
   ctx.fillStyle = '#d99622';
   ctx.fillText('NO. 03', 56, 436);
   ctx.textAlign = 'right';
-  ctx.fillText('MATTE OBSIDIAN · 60 FPS', 968, 436);
+  ctx.fillText('MOONLIT OVERLOOK · 60 FPS', 968, 436);
   ctx.textAlign = 'left';
 
   ctx.strokeStyle = 'rgba(217, 150, 34, 0.46)';
@@ -2993,28 +2918,28 @@ function drawBlackAsphaltArtwork(ctx) {
   }
 
   // Editorial Typography
-  ctx.fillStyle = '#ff4b66';
+  ctx.fillStyle = '#ffb35c';
   ctx.font = '500 16px "JetBrains Mono", monospace';
-  ctx.fillText('GEMINI 4  ·  WET-VIADUCT VEHICULAR COMBAT ARENA', 56, 62);
+  ctx.fillText('GOLDEN HOUR  ·  US 1 / LOS ANGELES COASTAL VIADUCT', 56, 62);
 
   ctx.fillStyle = '#faf4f5';
-  ctx.font = 'italic 600 60px "Cormorant Garamond", "Georgia", serif';
-  ctx.fillText('Black Asphalt', 54, 128);
+  ctx.font = 'italic 600 52px "Cormorant Garamond", "Georgia", serif';
+  ctx.fillText('Pacific Coast Viaduct', 54, 128);
 
   ctx.fillStyle = '#ffae42';
   ctx.font = '500 15px "JetBrains Mono", monospace';
-  ctx.fillText('WRECKAGE', 56, 242);
+  ctx.fillText('SUNSET DRIVE', 56, 242);
   ctx.fillStyle = 'rgba(250, 244, 245, 0.76)';
   ctx.font = '400 14px "JetBrains Mono", monospace';
-  ctx.fillText('PLANAR PUDDLES', 56, 268);
-  ctx.fillText('HYDROPLANE', 56, 292);
-  ctx.fillText('CSG ARENA', 56, 316);
+  ctx.fillText('COASTAL CLIFFS', 56, 268);
+  ctx.fillText('EXPRESS DRIFT', 56, 292);
+  ctx.fillText('LA VIADUCT', 56, 316);
 
-  ctx.fillStyle = '#ff4b66';
+  ctx.fillStyle = '#ffb35c';
   ctx.font = '500 15px "JetBrains Mono", monospace';
   ctx.fillText('NO. 13', 56, 436);
   ctx.textAlign = 'right';
-  ctx.fillText('GEMINI 4 · DESTRUCTION', 968, 436);
+  ctx.fillText('US 1 SUNSET · COASTAL DRIVE', 968, 436);
   ctx.textAlign = 'left';
 
   ctx.strokeStyle = 'rgba(255, 75, 102, 0.62)';
@@ -6686,7 +6611,7 @@ function buildCassetteInstance(tape, stageEl) {
   itemScene.environment = sharedEnvTexture;
 
   const isGiShowcase = Boolean(tape.giShowcase);
-  const isGemini4 = Boolean(tape.creatorTag && (tape.creatorTag.includes('GEMINI 4') || tape.creatorTag.includes('NEON 4')));
+  const isGemini4 = Boolean(tape.creatorTag && tape.creatorTag.includes('GEMINI 4'));
   const isLab = Boolean(tape.prismaticShell);
   const isFrosted = Boolean(tape.frostedShell);
   const accentHex = tape.iridescenceAccent || tape.hubColor || 0xe6be70;
@@ -7108,7 +7033,7 @@ let isPlayingAnim = true;
 let isRewinding = false;
 let isAutoOrbit = true;
 let isDarkRoom = document.body.classList.contains('theme-dark');
-let activeFilter = 'all';
+let activeFilter = 'showcase';
 
 function escapeHtml(str) {
   return String(str)
@@ -7119,25 +7044,23 @@ function escapeHtml(str) {
 }
 
 function isGemini4Tape(tape) {
-  return Boolean(tape.creatorTag && (tape.creatorTag.includes('GEMINI 4') || tape.creatorTag.includes('NEON 4')));
+  return Boolean(tape.creatorTag && tape.creatorTag.includes('GEMINI 4'));
 }
 
 function matchesFilter(tape, filterKey) {
+  if (filterKey === 'showcase') return Boolean(tape.showcase);
+  if (filterKey === 'archive') return !tape.showcase;
   if (filterKey === 'gi') return Boolean(tape.giShowcase);
-  if (filterKey === 'games') return tape.category === 'game';
-  if (filterKey === 'gemini4' || filterKey === 'neon4') return isGemini4Tape(tape);
   if (filterKey === 'labs') return tape.category === 'shader-demo';
-  if (filterKey === 'external') return tape.category === 'external-link';
   return true;
 }
 
 const FILTER_SUMMARIES = {
-  all: 'Twenty-eight cassettes — twenty playable worlds, four shader labs & four external dispatches',
+  showcase: 'Twelve flagship interactive 3D worlds — Baked Multi-Bounce GI, Blender 4.5 craft & nocturnal salons',
+  archive: 'Twelve archive worlds & pure-GLSL shader labs — from Pacific Coast Viaduct to DJ Kronos',
   gi: 'Flagship Baked Multi-Bounce GI · WebGL2, Blender 4.5 & Universal Camera Showcases (No. 18–20)',
-  games: 'Cassettes No. 01–20 — led by Baked Multi-Bounce GI & Blender 4.5 playable 3D works',
-  gemini4: 'Baked Multi-Bounce GI showcases, Blender 4.5 3D games & interactive GLSL shader labs',
-  labs: 'Interactive GLSL studies & material labs engineered for Gemini 4',
-  external: 'Curated frontier AI 3D showcases & WebGPU / Three.js benchmarks'
+  labs: 'Four pure-GLSL interactive shader & material studies',
+  all: 'All twenty-four curated interactive 3D worlds & shader labs on sculpted cassette'
 };
 
 const tapeItems = TAPES.map((tape, idx) => {
@@ -7391,7 +7314,7 @@ const tapeItems = TAPES.map((tape, idx) => {
 });
 
 function updateFilterCounts() {
-  const keys = ['all', 'gi', 'games', 'gemini4', 'labs', 'external'];
+  const keys = ['showcase', 'archive', 'gi', 'labs', 'all'];
   keys.forEach((key) => {
     const count = TAPES.filter((t) => matchesFilter(t, key)).length;
     const badge = document.querySelector(`[data-count-for="${key}"]`);
@@ -7401,26 +7324,23 @@ function updateFilterCounts() {
 
 function filterFromHash(hashStr) {
   const cleaned = String(hashStr || '').replace(/^#/, '').trim().toLowerCase();
+  if (cleaned === 'archive' || cleaned === 'archive-labs') return 'archive';
   if (cleaned === 'gi' || cleaned === 'cpp-gi' || cleaned === 'c++-gi' || cleaned === 'global-illumination') return 'gi';
-  if (cleaned === 'gemini4' || cleaned === 'gemini-4' || cleaned === 'neon4' || cleaned === 'neon-4') return 'gemini4';
-  if (cleaned === 'labs' || cleaned === 'gemini4-labs' || cleaned === 'neon4-labs' || cleaned === 'shader-labs') return 'labs';
-  if (cleaned === 'games') return 'games';
-  if (cleaned === 'external' || cleaned === 'external-links' || cleaned === 'dispatches') return 'external';
-  return 'all';
+  if (cleaned === 'labs' || cleaned === 'gemini4-labs' || cleaned === 'shader-labs') return 'labs';
+  if (cleaned === 'all' || cleaned === 'games') return 'all';
+  return 'showcase';
 }
 
 function hashForFilter(filterKey) {
+  if (filterKey === 'archive') return '#archive';
   if (filterKey === 'gi') return '#gi';
-  if (filterKey === 'gemini4') return '#gemini4';
   if (filterKey === 'labs') return '#labs';
-  if (filterKey === 'games') return '#games';
-  if (filterKey === 'external') return '#external';
+  if (filterKey === 'all') return '#all';
   return '';
 }
 
 function applyFilter(filterKey, { syncHash = false } = {}) {
-  const normalized = filterKey === 'neon4' ? 'gemini4' : filterKey;
-  const nextFilter = ['all', 'gi', 'games', 'gemini4', 'labs', 'external'].includes(normalized) ? normalized : 'all';
+  const nextFilter = ['showcase', 'archive', 'gi', 'labs', 'all'].includes(filterKey) ? filterKey : 'showcase';
   activeFilter = nextFilter;
 
   const visibleItems = [];

@@ -1,4 +1,4 @@
-// BLACK ASPHALT: WRECKAGE — Offline C++20 Multi-Bounce GI Scene Exporter (Zero-Dep ESM for Apple JSC `-m`)
+// PACIFIC COAST VIADUCT — Offline C++20 Multi-Bounce GI Scene Exporter (Zero-Dep ESM for Apple JSC `-m`)
 // Exports the EXACT static brutalist viaduct concrete megastructure, non-overlapping 1024^2 UV2 lightmap
 // charts, flooded tarmac floor deck, steel fixtures, and emissive overhead sodium-vapor floodlight strips
 // into a GIB1 binary scene for `tools/gi-baker/gi_baker`.

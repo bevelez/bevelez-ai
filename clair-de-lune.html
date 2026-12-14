@@ -52,11 +52,11 @@
       background: radial-gradient(circle at 50% 54%, transparent 66%, rgba(4, 6, 12, 0.14) 100%);
     }
 
-    /* Quiet architectural hairline interaction hint tucked cleanly into bottom-left status (zero center bubble!) */
+    /* Quiet architectural hairline interaction hint tucked cleanly above bottom-left title (zero text collision!) */
     .whisper-prompt {
       position: fixed;
-      left: 36px;
-      bottom: 58px;
+      left: 26px;
+      bottom: 132px;
       z-index: 6;
       pointer-events: none;
       transition: opacity 0.7s ease, transform 0.7s ease;
@@ -78,7 +78,9 @@
     }
 
     body.hud-hidden .ui,
-    body.hud-hidden .whisper-prompt {
+    body.hud-hidden .whisper-prompt,
+    body.al-clean-canvas .ui,
+    body.al-clean-canvas .whisper-prompt {
       opacity: 0;
       pointer-events: none;
     }
@@ -142,7 +144,7 @@
       border-bottom-color: var(--brass);
     }
 
-    /* Minimalist Architectural Overlay */
+    /* Minimalist Architectural Overlay — Afterlight Standard (95%+ Pure Moonlit Canvas) */
     .ui {
       position: fixed;
       inset: 0;
@@ -150,44 +152,43 @@
       pointer-events: none;
       display: flex;
       flex-direction: column;
-      justify-content: space-between;
-      padding: 28px 36px;
+      justify-content: flex-end;
+      padding: 24px 128px 20px 26px;
     }
 
     .top-bar {
       display: flex;
       align-items: baseline;
-      justify-content: space-between;
-      gap: 20px;
+      justify-content: flex-start;
+      gap: 16px;
+      margin-bottom: 10px;
     }
 
     .piece-header {
-      pointer-events: auto;
+      pointer-events: none;
+      text-shadow: 0 2px 18px rgba(0, 0, 0, 0.78);
     }
 
     .piece-title {
       font-family: 'Cormorant Garamond', Georgia, serif;
-      font-size: 1.75rem;
+      font-size: clamp(1.55rem, 2.8vw, 2.05rem);
       font-weight: 500;
       font-style: italic;
       color: var(--ivory);
-      line-height: 1.05;
+      line-height: 1.02;
     }
 
     .piece-sub {
       font-family: 'JetBrains Mono', monospace;
-      font-size: 0.64rem;
-      letter-spacing: 0.1em;
+      font-size: 0.58rem;
+      letter-spacing: 0.12em;
       text-transform: uppercase;
       color: var(--muted);
-      margin-top: 5px;
+      margin-top: 4px;
     }
 
     .top-nav {
-      pointer-events: auto;
-      display: flex;
-      align-items: center;
-      gap: 18px;
+      display: none;
     }
 
     .nav-link {
@@ -217,11 +218,13 @@
     /* Minimal Bottom Bar */
     .bottom-bar {
       display: flex;
+      flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
-      gap: 24px;
+      gap: 14px 24px;
       border-top: 1px solid var(--faint);
-      padding-top: 16px;
+      padding-top: 12px;
+      max-width: min(820px, calc(100vw - 148px));
     }
 
     .left-status {
@@ -492,7 +495,7 @@
   <button id="btn-hud-restore" class="hud-restore-pill" type="button" title="Show interface (Shift+H)">Show UI</button>
 
   <div class="whisper-prompt" id="whisper-prompt">
-    <div class="whisper-text">Click any key to play · Shift+W Wireframe</div>
+    <div class="whisper-text">Click any key to play · Space advance chord · M ambient strings</div>
   </div>
 
   <div class="ui">
@@ -502,28 +505,14 @@
         <div class="piece-sub">Claude Debussy · Suite bergamasque, L. 75</div>
       </div>
 
-      <nav class="top-nav">
-        <button id="btn-camera" class="nav-pill active" type="button" title="Cycle curated sanctuary and macro viewpoints">
-          01 Sanctuary
-        </button>
-        <button id="btn-tour" class="nav-pill" type="button" title="Dreamy cinema Auto tour with macro Bokeh DoF">
-          Tour
-        </button>
-        <button id="btn-mood" class="nav-pill" type="button" title="Switch nocturnal lighting atmosphere">
-          Moonlight
-        </button>
-        <button id="btn-wire" class="nav-pill" type="button" title="Live architectural wireframe sweep (Shift+W)">
-          Wire
-        </button>
-        <button id="btn-gi" class="nav-link active" type="button" title="Toggle C++ 3-Bounce Moonlight Global Illumination (G)">
-          GI 3-Bounce
-        </button>
-        <button id="btn-mode" class="nav-link" type="button" title="Switch between automatic performance and playing each chord by touch">
-          Auto
-        </button>
-        <button id="btn-hud" class="nav-link" type="button" title="Hide interface (Shift+H)">
-          Hide
-        </button>
+      <nav class="top-nav" aria-hidden="true">
+        <button id="btn-camera" class="nav-pill active" type="button">01 Sanctuary</button>
+        <button id="btn-tour" class="nav-pill" type="button">Tour</button>
+        <button id="btn-mood" class="nav-pill" type="button">Moonlight</button>
+        <button id="btn-wire" class="nav-pill" type="button">Wire</button>
+        <button id="btn-gi" class="nav-link active" type="button">GI 3-Bounce</button>
+        <button id="btn-mode" class="nav-link" type="button">Auto</button>
+        <button id="btn-hud" class="nav-link" type="button">Hide</button>
         <a href="./vault.html" class="nav-link">Archive</a>
       </nav>
     </header>
@@ -556,6 +545,6 @@
     </footer>
   </div>
 
-  <script type="module" src="./clair-de-lune.js?v=10"></script>
+  <script type="module" src="./clair-de-lune.js?v=11"></script>
 </body>
 </html>

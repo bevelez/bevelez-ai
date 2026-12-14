@@ -77,14 +77,9 @@ float wNoise(vec2 p) {
 }
 
 float wFbm(vec2 p) {
-  float v = 0.0, a = 0.5;
-  mat2 rot = mat2(0.8, 0.6, -0.6, 0.8);
-  for (int i = 0; i < 3; i++) {
-    v += a * wNoise(p);
-    p = rot * p * 2.1 + vec2(9.2, 13.4);
-    a *= 0.48;
-  }
-  return v;
+  float v = 0.62 * wNoise(p);
+  p = mat2(0.8, 0.6, -0.6, 0.8) * p * 2.1 + vec2(9.2, 13.4);
+  return v + 0.38 * wNoise(p);
 }
 
 float voronoiCaustic(vec2 uv, float t) {
@@ -119,13 +114,14 @@ void main() {
   vec2 xz = vWorldPos.xz;
   float t = uTime;
 
-  // 1. Calm multi-layer gentle FBM micro-capillary ripples (livelier thermal convection on steaming onsen bath!)
+  // 1. Calm gentle FBM micro-capillary ripples (2-octave fast analytic-grade surface!)
   float eps = 0.045;
   float wScale = uIsPool > 0.5 ? 2.6 : 1.55;
-  float h0 = wFbm(xz * wScale + vec2(t * 0.14, -t * 0.10)) + 0.38 * wFbm(xz * wScale * 2.3 - vec2(t * 0.21, t * 0.16));
-  float hx = wFbm((xz + vec2(eps, 0.0)) * wScale + vec2(t * 0.14, -t * 0.10)) + 0.38 * wFbm((xz + vec2(eps, 0.0)) * wScale * 2.3 - vec2(t * 0.21, t * 0.16));
-  float hz = wFbm((xz + vec2(0.0, eps)) * wScale + vec2(t * 0.14, -t * 0.10)) + 0.38 * wFbm((xz + vec2(0.0, eps)) * wScale * 2.3 - vec2(t * 0.21, t * 0.16));
-  vec2 grad = vec2(hx - h0, hz - h0) / eps * (uIsPool > 0.5 ? 0.022 : 0.016);
+  vec2 drift = vec2(t * 0.14, -t * 0.10);
+  float h0 = wFbm(xz * wScale + drift);
+  float hx = wFbm((xz + vec2(eps, 0.0)) * wScale + drift);
+  float hz = wFbm((xz + vec2(0.0, eps)) * wScale + drift);
+  vec2 grad = vec2(hx - h0, hz - h0) / eps * (uIsPool > 0.5 ? 0.024 : 0.018);
 
   // 2. Concentric expanding ripples (bamboo kakehi overflow, koi wakes, raindrops, wading!)
   for (int i = 0; i < ${MAX_RIPPLES}; i++) {
@@ -184,9 +180,7 @@ void main() {
   vec3 transmittance = exp(-sigma * opticalPath * 0.62);
 
   vec2 refrXz = xz + grad * 0.22;
-  float c1 = voronoiCaustic(refrXz * 2.2, t * 0.72);
-  float c2 = voronoiCaustic(refrXz * 3.3 + vec2(3.4, -1.9), t * 0.56);
-  float caustic = c1 * 0.60 + c2 * 0.40;
+  float caustic = voronoiCaustic(refrXz * 2.45, t * 0.68);
 
   vec3 scatterCol;
   if (uIsPool > 0.5) {
@@ -277,8 +271,9 @@ export function createKomorebiWater(renderer, scene, materials, opts = {}) {
     : true;
   const rtType = halfFloatOk ? THREE.HalfFloatType : THREE.UnsignedByteType;
 
-  const maxDim = isMobile ? 512 : 1024;
-  const reflScale = isMobile ? 0.45 : 0.72;
+  let qualityTier = opts.quality === 'ultra' ? 'ultra' : 'balanced';
+  let maxDim = qualityTier === 'ultra' ? (isMobile ? 640 : 1024) : (isMobile ? 448 : 720);
+  let reflScale = qualityTier === 'ultra' ? (isMobile ? 0.50 : 0.70) : (isMobile ? 0.34 : 0.40);
   const computeReflSize = (w, h) => {
     let rw = Math.max(128, Math.floor(w * reflScale));
     let rh = Math.max(128, Math.floor(h * reflScale));
@@ -291,17 +286,22 @@ export function createKomorebiWater(renderer, scene, materials, opts = {}) {
     return [rw, rh];
   };
 
-  const maxSamples = isMobile ? 0 : Math.min(4, renderer.capabilities?.maxSamples ?? 0);
+  const resolveReflSamples = (tier) => {
+    if (isMobile || tier !== 'ultra') return 0; // Balanced 60 FPS skips MSAA inside reflection RT (5-tap water filter softens ripples!)
+    return Math.min(2, renderer.capabilities?.maxSamples ?? 0);
+  };
+  let curSamples = resolveReflSamples(qualityTier);
   const [reflW, reflH] = computeReflSize(drawSize.x, drawSize.y);
-  const reflRT = new THREE.WebGLRenderTarget(reflW, reflH, {
+  const makeReflRT = (w, h, samples) => new THREE.WebGLRenderTarget(w, h, {
     type: rtType,
     format: THREE.RGBAFormat,
     minFilter: THREE.LinearFilter,
     magFilter: THREE.LinearFilter,
     depthBuffer: true,
     stencilBuffer: false,
-    samples: maxSamples,
+    samples,
   });
+  let reflRT = makeReflRT(reflW, reflH, curSamples);
 
   // Dummy 3D texture before GI v2 finishes loading
   const dummyCubeData = new Uint8Array(6 * 4).fill(64);
@@ -390,6 +390,34 @@ export function createKomorebiWater(renderer, scene, materials, opts = {}) {
 
   let enabled = true;
   let nextAutoDrip = 0.6;
+  let frameCounter = 0;
+  let hasRenderedOnce = false;
+  const lastCamPos = new THREE.Vector3(1e9, 1e9, 1e9);
+  const lastCamQuat = new THREE.Quaternion();
+
+  function setQuality(tier = 'balanced') {
+    qualityTier = tier === 'ultra' ? 'ultra' : 'balanced';
+    maxDim = qualityTier === 'ultra' ? (isMobile ? 640 : 1024) : (isMobile ? 448 : 720);
+    reflScale = qualityTier === 'ultra' ? (isMobile ? 0.50 : 0.70) : (isMobile ? 0.34 : 0.40);
+    const nextSamples = resolveReflSamples(qualityTier);
+    renderer.getDrawingBufferSize(drawSize);
+    const [rw, rh] = computeReflSize(drawSize.x, drawSize.y);
+    if (nextSamples !== curSamples) {
+      const oldRT = reflRT;
+      curSamples = nextSamples;
+      reflRT = makeReflRT(rw, rh, curSamples);
+      sharedUniforms.tReflection.value = reflRT.texture;
+      if (enabled) materials.setPlanarReflect(reflRT.texture);
+      oldRT.dispose();
+    } else if (reflRT.width !== rw || reflRT.height !== rh) {
+      reflRT.setSize(rw, rh);
+    }
+    hasRenderedOnce = false;
+  }
+
+  function invalidate() {
+    hasRenderedOnce = false;
+  }
 
   function addRipple(x, z, strength = 0.7) {
     ripples[rippleCursor].set(x, z, lastTime, strength);
@@ -409,12 +437,14 @@ export function createKomorebiWater(renderer, scene, materials, opts = {}) {
     enabled = Boolean(on);
     sharedUniforms.uPlanarEnabled.value = enabled ? 1.0 : 0.0;
     materials.setPlanarReflect(enabled ? reflRT.texture : null);
+    hasRenderedOnce = false;
   }
 
   function setSize(w, h) {
     const [rw, rh] = computeReflSize(w, h);
     if (reflRT.width !== rw || reflRT.height !== rh) {
       reflRT.setSize(rw, rh);
+      hasRenderedOnce = false;
     }
     sharedUniforms.uResolution.value.set(w, h);
   }
@@ -435,12 +465,28 @@ export function createKomorebiWater(renderer, scene, materials, opts = {}) {
     }
   }
 
-  function renderReflection(camera, hideList = []) {
+  function renderReflection(camera, hideList = [], force = false) {
     if (!enabled) return;
     camera.updateMatrixWorld();
     cameraWorldPos.setFromMatrixPosition(camera.matrixWorld);
     // Only reflect when viewer is above the water plane
     if (cameraWorldPos.y <= waterY + 0.02) return;
+
+    frameCounter++;
+    if (!force && hasRenderedOnce && qualityTier !== 'ultra') {
+      const movedSq = lastCamPos.distanceToSquared(cameraWorldPos);
+      const rotDelta = 1.0 - Math.abs(lastCamQuat.dot(camera.quaternion));
+      const camChanged = movedSq > (0.005 * 0.005) || rotDelta > 0.000015;
+      // Balanced 60 FPS cadence: max every 2nd frame while moving, every 4th frame when still
+      if (camChanged) {
+        if ((frameCounter % 2) !== 0) return;
+      } else {
+        if ((frameCounter % 4) !== 0) return;
+      }
+    }
+    hasRenderedOnce = true;
+    lastCamPos.copy(cameraWorldPos);
+    lastCamQuat.copy(camera.quaternion);
 
     view.subVectors(reflectorWorldPos, cameraWorldPos);
     if (view.dot(normal) > 0) return;
@@ -533,10 +579,12 @@ export function createKomorebiWater(renderer, scene, materials, opts = {}) {
   return {
     poolMesh,
     pondMesh,
-    reflRT,
+    get reflRT() { return reflRT; },
     addRipple,
     bindGIBake,
     setEnabled,
+    setQuality,
+    invalidate,
     setSize,
     setSunTint,
     update,

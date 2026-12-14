@@ -12,6 +12,7 @@ import { loadTextureQueued } from './engine/afterlight/net-queue.js';
 import { createGracefulLoader } from './engine/afterlight/loader-ui.js';
 import { createAfterlightPost } from './engine/afterlight/afterlight-post.js';
 import { createWireframeSweep } from './engine/afterlight/wireframe-sweep.js';
+import { mountMinimalHUD, getSavedQualityTier, getRecommendedPixelRatio } from './engine/afterlight/minimal-hud.js';
 
 const loader = createGracefulLoader({
   title: 'Pirate Frequency',
@@ -207,8 +208,8 @@ const isCoarsePointer = Boolean(
   win.matchMedia?.('(pointer: coarse)')?.matches ||
   /Mobi|Android|iPhone|iPad/i.test(win.navigator?.userAgent || '')
 );
-const MAX_DPR = isCoarsePointer ? 1.25 : 1.5;
-const getCappedDpr = () => Math.min(Number(win.devicePixelRatio) || 1, MAX_DPR);
+let qualityTier = getSavedQualityTier();
+const getCappedDpr = () => getRecommendedPixelRatio(qualityTier);
 const getViewportSize = () => ({
   w: Math.max(1, Number(win.innerWidth) || 1440),
   h: Math.max(1, Number(win.innerHeight) || 900)
@@ -450,6 +451,7 @@ function toggleHideUi(forceState = null) {
   uiHidden = forceState === null ? !uiHidden : Boolean(forceState);
   if (uiHidden) setViewsMenuOpen(false);
   syncBodyModeClass();
+  if (doc?.body) doc.body.classList.toggle('al-clean-canvas', uiHidden);
   return uiHidden;
 }
 
@@ -1282,6 +1284,46 @@ function toggleAudioMute() {
     audio.stop();
   }
   updateAudioButtonUi();
+  if (typeof win.dispatchEvent === 'function' && typeof CustomEvent === 'function') {
+    win.dispatchEvent(new CustomEvent('bevelez:lyria-audio', { detail: { playing: audio.isPlaying && !isMuted } }));
+  }
+}
+
+// Mount Afterlight Minimal HUD bottom-right drawer (Quality, Sound, Viewpoints, Wireframe & Clean Canvas H)
+let minimalHud = null;
+if (doc?.body) {
+  minimalHud = mountMinimalHUD({
+    renderBack: false,
+    renderTitle: false,
+    bindCleanCanvasKey: false,
+    viewpoints: SHOWCASE_VIEWS.map((v, idx) => ({
+      label: v.shortLabel || v.name,
+      onSelect: () => {
+        if (game.phase !== 'title') enterShowcase();
+        setShowcaseView(idx, { stopAutoTour: true, snapImmediate: false });
+      },
+    })),
+    onQualityChange: (tier, dpr) => {
+      qualityTier = tier;
+      const { w, h } = getViewportSize();
+      renderer.setPixelRatio?.(dpr);
+      renderer.setSize?.(w, h);
+      afterlightPost?.setSize?.(w, h);
+    },
+    onSoundToggle: () => toggleAudioMute(),
+    onWireframeToggle: () => triggerWireframeSweep(),
+    extraActions: [
+      { label: 'Trigger Storm', badge: 'Flash', onClick: () => world?.triggerLightning?.(1.15) },
+      { label: 'Auto Tour', badge: 'Orbit', onClick: () => setAutoTour(!showcase.autoTour) },
+    ],
+  });
+  minimalHud.drawer.querySelectorAll('.al-mhud-btn').forEach((btn) => {
+    if (btn.textContent.includes('Clean Canvas')) {
+      btn.addEventListener('click', () => {
+        toggleHideUi(doc.body.classList.contains('al-clean-canvas'));
+      });
+    }
+  });
 }
 
 win.addEventListener?.('keydown', (e) => {

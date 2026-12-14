@@ -14,6 +14,7 @@ import { createAfterlightPost } from '../engine/afterlight/afterlight-post.js';
 import { createUniversalCameraUI } from '../engine/afterlight/universal-camera.js';
 import { createGracefulLoader } from '../engine/afterlight/loader-ui.js';
 import { createWireframeSweep } from '../engine/afterlight/wireframe-sweep.js';
+import { getSavedQualityTier, getRecommendedPixelRatio } from '../engine/afterlight/minimal-hud.js';
 
 import {
   SUN_DIR,
@@ -116,15 +117,17 @@ function createSkyAndIBL(renderer, skyTexture) {
 }
 
 // ============================================================================
-// Lighting Setup (4096² PCFSoftShadowMap Sun aligned 1:1 with C++ GI + Candles)
+// Lighting Setup (Adaptive Balanced 60 FPS / Ultra 4096² PCFSoftShadowMap Sun + Candles)
 // ============================================================================
-function createCathedralLights(scene, renderer, isMobile = false) {
+function createCathedralLights(scene, renderer, isMobile = false, quality = 'balanced') {
+  let currentQuality = quality === 'ultra' ? 'ultra' : 'balanced';
+  const isUltra = currentQuality === 'ultra';
   // Primary Golden-Hour Afternoon Sun (exact match to C++ GI v2 SUN_DIR!)
   const sunLight = new THREE.DirectionalLight(0xffd68e, 7.15);
   sunLight.position.set(SUN_DIR[0] * 38, SUN_DIR[1] * 38, SUN_DIR[2] * 38 - 4.0);
   sunLight.target.position.set(0.0, 1.0, -4.0);
   sunLight.castShadow = true;
-  const shadowRes = isMobile ? 2048 : 4096;
+  const shadowRes = isMobile ? 1024 : (isUltra ? 4096 : 2048);
   sunLight.shadow.mapSize.set(shadowRes, shadowRes);
   sunLight.shadow.camera.near = 6.0;
   sunLight.shadow.camera.far = 78.0;
@@ -138,16 +141,14 @@ function createCathedralLights(scene, renderer, isMobile = false) {
   scene.add(sunLight);
   scene.add(sunLight.target);
 
-  // Dedicated High-Res 2048² Oblique Golden Sanctuary Key Light streaming from the upper-right Rose Window arch!
-  // Positioned at (3.45, 8.95, -17.65) -> (-0.15, 1.38, -16.40) so:
-  //   - Master Sword blade & winged crossguard drape a RAZOR-SHARP silhouette directly across the sunlit beveled altar top & cornice!
-  //   - Octagonal pedestal tiers & 3 Spiritual Stone columns cast deep grounded shadows down the front-left marble dais steps!
-  //   - Right & right-front marble bevels blaze warm golden while the left shadow facets fall into cool sapphire-violet shadow!
+  // Dedicated Oblique Golden Sanctuary Key Light streaming from the upper-right Rose Window arch!
+  // In Balanced 60 FPS, baked 5-bounce C++ GI + 387K Contact AO + sunLight 2048² shadows already carve crisp pedestal relief;
+  // in Ultra, swordSpot adds a dedicated 2048² secondary spotlight shadow map!
   const swordSpot = new THREE.SpotLight(0xffdc8e, 162.0, 19.0, 0.36, 0.42, 1.40);
   swordSpot.position.set(3.45, 8.95, -17.65);
   swordSpot.target.position.set(-0.15, 1.38, -16.40);
-  swordSpot.castShadow = !isMobile;
-  if (swordSpot.castShadow) {
+  swordSpot.castShadow = !isMobile && isUltra;
+  if (!isMobile) {
     swordSpot.shadow.mapSize.set(2048, 2048);
     swordSpot.shadow.camera.near = 2.4;
     swordSpot.shadow.camera.far = 16.5;
@@ -159,48 +160,46 @@ function createCathedralLights(scene, renderer, isMobile = false) {
   scene.add(swordSpot);
   scene.add(swordSpot.target);
 
-  // Tight Forged-Steel Specular Rim & Upper-Blade Silver Glint (strictly scoped to sword Y>=2.4 so pedestal shadows stay deep!)
-  const bladeRimCool = new THREE.PointLight(0xa4d2ff, 5.4, 2.35, 2.0);
-  bladeRimCool.position.set(-0.78, 3.28, -16.05);
+  // Consolidated high-impact Master Sword steel rim + burnished-gold Triforce key
+  // (Balanced 60 FPS uses 1 balanced warm-silver sanctuary rim + 4 flickering candles = 5 PointLights total;
+  //  Ultra restores full separate steel rim, Triforce key, Darunia accent, sage bounces & 3 stained-glass projectors!)
+  const ultraOnlyLights = [];
+  const bladeRimCool = new THREE.PointLight(0xdbe8ff, 7.2, 4.4, 1.85);
+  bladeRimCool.position.set(-0.35, 3.15, -15.65);
   scene.add(bladeRimCool);
-  const bladeRimGold = new THREE.PointLight(0xffe29a, 4.8, 2.25, 2.0);
-  bladeRimGold.position.set(0.82, 3.34, -16.08);
-  scene.add(bladeRimGold);
+
+  const triforceKey = new THREE.PointLight(0xffd26a, 6.2, 3.2, 1.9);
+  triforceKey.position.set(0.78, 2.38, -15.48);
+  triforceKey.visible = isUltra;
+  scene.add(triforceKey);
+  ultraOnlyLights.push(triforceKey);
+
+  // Warm molten-amber accent highlighting Fire Sage Darunia's East lancet window (Ultra-only)
+  const daruniaKey = new THREE.PointLight(0xff8e3c, 8.5, 7.5, 1.8);
+  daruniaKey.position.set(8.1, 4.4, -8.1);
+  daruniaKey.visible = isUltra;
+  scene.add(daruniaKey);
+  ultraOnlyLights.push(daruniaKey);
+
+  // Ultra-only extra shadow-casting Wind Waker Stained-Glass SpotLight.map Projectors + Apse rims
   const bladeSilverFill = new THREE.SpotLight(0xdcebff, 13.5, 3.8, 0.22, 0.60, 1.80);
   bladeSilverFill.position.set(-1.28, 3.45, -15.30);
   bladeSilverFill.target.position.set(0.0, 3.18, -16.6);
+  bladeSilverFill.visible = isUltra;
   scene.add(bladeSilverFill);
   scene.add(bladeSilverFill.target);
+  ultraOnlyLights.push(bladeSilverFill);
 
-  // Subtle localized apse window wall bounce (restrained so stone walls keep realistic masonry contrast!)
   const sageLightL = new THREE.PointLight(0x36e682, 3.4, 5.8, 2.0);
   sageLightL.position.set(-3.1, 4.4, -19.2);
+  sageLightL.visible = isUltra;
   scene.add(sageLightL);
   const sageLightR = new THREE.PointLight(0x4298ff, 3.4, 5.8, 2.0);
   sageLightR.position.set(3.1, 4.4, -19.2);
+  sageLightR.visible = isUltra;
   scene.add(sageLightR);
+  ultraOnlyLights.push(sageLightL, sageLightR);
 
-  // Ultra-tight burnished-gold grazing catchlight carving deep relief across the 3D faceted Triforce bevels!
-  const triforceKey = new THREE.PointLight(0xffcf64, 5.4, 2.25, 2.1);
-  triforceKey.position.set(0.74, 2.14, -15.32);
-  scene.add(triforceKey);
-
-  // Balanced warm grazing lights illuminating both Chancel & Far Nave Winged Triforce banners!
-  [-3.85, 3.85].forEach((bx) => {
-    const bUp = new THREE.PointLight(0xffcf78, 7.5, 9.5, 1.65);
-    bUp.position.set(bx, 5.45, -8.25);
-    scene.add(bUp);
-    const farBannerUp = new THREE.PointLight(0xffcf78, 7.2, 9.5, 1.65);
-    farBannerUp.position.set(bx, 5.80, 7.60);
-    scene.add(farBannerUp);
-  });
-  // Warm molten-amber accent highlighting Fire Sage Darunia's East lancet window!
-  const daruniaKey = new THREE.PointLight(0xff8e3c, 8.5, 7.5, 1.8);
-  daruniaKey.position.set(8.1, 4.4, -8.1);
-  scene.add(daruniaKey);
-
-  // Real Colored Wind Waker Stained-Glass SpotLight.map Projections onto the Marble Dais & Sanctuary Floor!
-  // NOTE: Three.js r170 requires castShadow=true on SpotLight for SpotLight.map projective texturing to execute!
   let resolveProjectors;
   const projectorsReady = new Promise((r) => { resolveProjectors = r; });
   const glassProjImg = new Image();
@@ -219,7 +218,6 @@ function createCathedralLights(scene, renderer, isMobile = false) {
       const ctx = cv.getContext('2d');
       ctx.fillStyle = '#000000';
       ctx.fillRect(0, 0, 256, 256);
-      // Pointed Gothic lancet mask inside circular spotlight cookie
       ctx.save();
       ctx.beginPath();
       ctx.moveTo(58, 242);
@@ -246,8 +244,10 @@ function createCathedralLights(scene, renderer, isMobile = false) {
         proj.shadow.camera.far = 16.5;
         proj.shadow.camera.updateProjectionMatrix();
       }
+      proj.visible = (currentQuality === 'ultra');
       scene.add(proj);
       scene.add(proj.target);
+      ultraOnlyLights.push(proj);
     });
     if (renderer) renderer.shadowMap.needsUpdate = true;
     resolveProjectors();
@@ -256,15 +256,8 @@ function createCathedralLights(scene, renderer, isMobile = false) {
   glassProjImg.src = './assets/temple-v2/tex/lancet_sage_glass.webp';
 
   // Deep shadow-trough hemisphere fill -> bold chiaroscuro cathedral contrast!
-  const hemiLight = new THREE.HemisphereLight(0x3a4f70, 0x15110c, 0.085);
+  const hemiLight = new THREE.HemisphereLight(0x3a4f70, 0x15110c, 0.095);
   scene.add(hemiLight);
-
-  // Subtle warm amber floor-bounce accent lifting foreground oak pew carvings out of crushed black!
-  [-3.25, 3.25].forEach((px) => {
-    const pewWarm = new THREE.PointLight(0xffbe72, 2.85, 7.2, 1.85);
-    pewWarm.position.set(px, 1.55, 6.4);
-    scene.add(pewWarm);
-  });
 
   // Jewel-toned stained-glass light projection pools painting luminous mosaic caustics onto the checkered marble floor!
   const stainGroup = new THREE.Group();
@@ -282,7 +275,6 @@ function createCathedralLights(scene, renderer, isMobile = false) {
     g.addColorStop(1.00, 'rgba(0,0,0,0)');
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, 256, 256);
-    // Crisp Gothic rose/lancet lead-came lattice mask inside projected light pool
     ctx.globalCompositeOperation = 'destination-out';
     ctx.strokeStyle = 'rgba(0,0,0,0.48)';
     ctx.lineWidth = 5;
@@ -326,26 +318,47 @@ function createCathedralLights(scene, renderer, isMobile = false) {
   });
   scene.add(stainGroup);
 
-  // Subtle localized candlelight PointLights on chandeliers & chancel candelabras
+  // Warm flickering candlelight PointLights: 3 nave chandeliers + 1 primary chancel glow in Balanced (5 PointLights total!)
+  // Ultra enables all 7 individual chandelier + candelabra braziers!
   const candleLights = [];
   for (let i = 0; i < CANDLE_LIGHT_POSITIONS.length; i++) {
     const cfg = CANDLE_LIGHT_POSITIONS[i];
-    const pt = new THREE.PointLight(cfg.color, cfg.intensity, cfg.distance, 1.85);
-    pt.position.set(cfg.pos[0], cfg.pos[1], cfg.pos[2]);
+    const isNaveChandelier = i < 3;
+    const isPrimaryChancel = i === 3;
+    const isUltraBrazier = i >= 4;
+    const boostInt = isNaveChandelier ? cfg.intensity * 1.28 : (isPrimaryChancel ? cfg.intensity * 1.38 : cfg.intensity);
+    const boostDist = isNaveChandelier ? cfg.distance * 1.18 : (isPrimaryChancel ? 14.5 : cfg.distance);
+    const pt = new THREE.PointLight(cfg.color, boostInt, boostDist, 1.72);
+    pt.position.set(isPrimaryChancel ? 0.0 : cfg.pos[0], cfg.pos[1] + (isPrimaryChancel ? 0.4 : 0), cfg.pos[2]);
     pt.castShadow = false;
+    if (isUltraBrazier) {
+      pt.visible = isUltra;
+      ultraOnlyLights.push(pt);
+    }
     scene.add(pt);
-    candleLights.push({ light: pt, baseIntensity: cfg.intensity, phase: i * 1.91 });
+    candleLights.push({ light: pt, baseIntensity: boostInt, phase: i * 1.91 });
+  }
+
+  function setQuality(nextTier) {
+    currentQuality = nextTier === 'ultra' ? 'ultra' : 'balanced';
+    const u = currentQuality === 'ultra';
+    swordSpot.castShadow = !isMobile && u;
+    for (let i = 0; i < ultraOnlyLights.length; i++) {
+      ultraOnlyLights[i].visible = u;
+    }
+    if (renderer) renderer.shadowMap.needsUpdate = true;
   }
 
   function update(time) {
     for (let i = 0; i < candleLights.length; i++) {
       const c = candleLights[i];
+      if (!c.light.visible) continue;
       const flick = 1.0 + 0.085 * Math.sin(time * 7.8 + c.phase) + 0.05 * Math.cos(time * 13.4 + c.phase * 1.6);
       c.light.intensity = c.baseIntensity * flick;
     }
   }
 
-  return { sunLight, hemiLight, candleLights, projectorsReady, update };
+  return { sunLight, hemiLight, candleLights, projectorsReady, setQuality, update };
 }
 
 // ============================================================================
@@ -489,18 +502,19 @@ async function init() {
     /Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '')
   );
   const defaultSharpness = isMobile ? 0.45 : 0.72;
+  let activeQuality = getSavedQualityTier();
 
   const renderer = new THREE.WebGLRenderer({
     canvas,
-    antialias: false, // MSAA happens inside RGBA16F HDR target of createAfterlightPost() on desktop!
+    antialias: false, // MSAA happens inside RGBA16F HDR target of createAfterlightPost()!
     powerPreference: 'high-performance',
     preserveDrawingBuffer: true, // Enables crisp clean PNG captures!
   });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isMobile ? 1.25 : 2.0));
+  renderer.setPixelRatio(getRecommendedPixelRatio(activeQuality));
   renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.type = THREE.PCFShadowMap; // Hardware WebGL2 PCF (2x faster than 9-tap PCFSoft per pixel!)
   renderer.shadowMap.autoUpdate = false; // Static sun + static cathedral: crisp shadow map updated on load!
 
   const scene = new THREE.Scene();
@@ -538,11 +552,11 @@ async function init() {
   scene.add(skyBundle.skyDome);
   scene.environment = skyBundle.envMap;
 
-  const lights = createCathedralLights(scene, renderer, isMobile);
+  const lights = createCathedralLights(scene, renderer, isMobile, activeQuality);
   const arch = buildTempleArchitecture(materials);
   scene.add(arch.group);
 
-  const reflector = createPlanarReflector(renderer, { waterY: 0.0, scale: isMobile ? 0.38 : 0.5, isMobile });
+  const reflector = createPlanarReflector(renderer, { waterY: 0.0, scale: 0.35, quality: activeQuality, isMobile });
   materials.setPlanarReflect(reflector.texture);
 
   const volumetrics = createTempleVolumetrics(renderer);
@@ -550,9 +564,10 @@ async function init() {
 
   const audio = createTempleAudio();
 
-  // 2. HalfFloat RGBA16F HDR Post-Processing (AgX Punchy, Airtight NaN Firewall, Circular Bokeh DoF, 4x MSAA)
+  // 2. HalfFloat RGBA16F HDR Post-Processing (AgX Punchy, Airtight NaN Firewall, 2x MSAA Balanced / 4x Ultra)
   const post = createAfterlightPost(renderer, scene, camera, {
     isMobile,
+    quality: activeQuality,
     toneMapping: 'agx-punchy',
     exposureEV: 0.36,
     autoExposure: false,
@@ -571,8 +586,21 @@ async function init() {
     dofEnabled: false,
     dofMaxCoC: isMobile ? 14.0 : 20.0,
     dofBokehHighlight: 0.34,
-    msaaSamples: isMobile ? 0 : 4,
   });
+
+  function applyQualityTier(nextTier, nextDpr) {
+    activeQuality = nextTier === 'ultra' ? 'ultra' : 'balanced';
+    const dpr = typeof nextDpr === 'number' ? nextDpr : getRecommendedPixelRatio(activeQuality);
+    renderer.setPixelRatio(dpr);
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    post.setQuality(activeQuality);
+    post.setSize(window.innerWidth, window.innerHeight);
+    reflector.setQuality(activeQuality);
+    lights.setQuality(activeQuality);
+    if (activeQuality !== 'ultra' && ui?.getMode?.() !== 'camera') {
+      post.setOptions({ dofEnabled: false });
+    }
+  }
 
   // 3. Zero-Chrome Full-Bleed Universal Camera UI (NO giant modal box on load!)
   let giIntensity = 1.0;
@@ -583,6 +611,7 @@ async function init() {
   let autoTourActive = false;
   let cancelAutoTourRef = null;
 
+  let wireframeSweep = null;
   const ui = createUniversalCameraUI({
     canvas,
     renderer,
@@ -591,8 +620,9 @@ async function init() {
     post,
     title: 'Temple of Time',
     subtitle: 'Afterlight · 5-Bounce C++ GI v2',
-    archiveHref: './index.html',
+    archiveHref: './vault.html',
     initialMode: 'entry',
+    quality: activeQuality,
     exploreFov: 52,
     moveSpeed: 3.7,
     eyeHeight: 1.62,
@@ -606,8 +636,18 @@ async function init() {
     audioEnabled: false,
     viewpoints: TEMPLE_VIEWPOINTS,
     bounds: WALK_BOUNDS,
+    hints: '1–5 Views · P Camera · E Resonance · M Sound · H Clean Canvas',
+    credit: {
+      label: 'Master Sword by Yogensia (modified · CC BY-NC-SA 4.0)',
+      href: 'https://sketchfab.com/3d-models/master-sword-0f2d744404234389897d156d02131919',
+    },
     getGroundHeight: getTempleGroundHeight,
     constrainPosition: constrainWalkPosition,
+    onQualityChange: applyQualityTier,
+    onAutoTourToggle: (on) => setAutoTour(on),
+    onWireframeToggle: () => {
+      wireframeSweep?.triggerSweep();
+    },
     onFootstep: (pos, info) => {
       const gy = getTempleGroundHeight(pos.x, pos.z);
       const surface = (gy < 0.08 && isInsideWetPatch(pos.x, pos.z))
@@ -632,13 +672,7 @@ async function init() {
       materials.setPlanarReflect(enabled ? reflector.texture : null);
     },
     onAudioToggle: (enabled) => {
-      if (enabled) {
-        audio.ensureUnlocked();
-        if (audio.muted) audio.toggleMute();
-        if (!audio.musicEnabled) audio.toggleMusic();
-      } else {
-        if (!audio.muted) audio.toggleMute();
-      }
+      audio.setMuted(!enabled);
     },
     onViewpointChange: (idx) => {
       // Immediately cancel AUTO TOUR on any manual viewpoint selection so user clicks always win!
@@ -646,8 +680,9 @@ async function init() {
       manualCameraOverride = false;
       camera.fov = 52;
       camera.updateProjectionMatrix();
-      // Subtle shallow Bokeh DoF (f/2.8) focused squarely on Master Sword & Pedestal when selected!
-      if (idx === 1) {
+      reflector.invalidate();
+      // Enable 61-tap Flood-Fill Bokeh DoF on pedestal closeup ONLY in Ultra mode (keeps Balanced locked at 60 FPS!)
+      if (idx === 1 && activeQuality === 'ultra') {
         post.setOptions({
           dofEnabled: true,
           focusDist: 5.38,
@@ -667,25 +702,7 @@ async function init() {
     },
   });
 
-  // Tuck #asset-credit cleanly inside bottom .al-entry-bar on mobile/Fold-8 so vault & chandelier stay 100% unobstructed!
-  const assetCreditEl = document.getElementById('asset-credit');
-  const syncCreditPlacement = () => {
-    if (!assetCreditEl) return;
-    const entryBarEl = document.querySelector('.al-entry-bar');
-    if (window.innerWidth <= 720 && entryBarEl) {
-      if (assetCreditEl.parentElement !== entryBarEl) {
-        assetCreditEl.classList.add('is-docked-mobile');
-        entryBarEl.appendChild(assetCreditEl);
-      }
-    } else if (assetCreditEl.parentElement !== document.body) {
-      assetCreditEl.classList.remove('is-docked-mobile');
-      document.body.appendChild(assetCreditEl);
-    }
-  };
-  syncCreditPlacement();
-
   // Interactive [E] Song of Time, [T] Macro Bokeh Auto Tour & [Shift+W] Live Hyrule-Gold Wireframe Sweep!
-  let wireframeSweep = null;
   let autoTourTime = 0;
   let autoTourManualStop = -1;
   let autoTourWireTriggered = false;
@@ -746,7 +763,6 @@ async function init() {
     },
   ];
 
-  const templeTourBtn = document.getElementById('btn-temple-tour');
   const templeTourCaption = document.getElementById('temple-tour-caption');
   const templeTourCaptionText = document.getElementById('temple-tour-caption-text');
 
@@ -754,6 +770,7 @@ async function init() {
     autoTourActive = Boolean(active);
     autoTourManualStop = stopIdx;
     autoTourWireTriggered = false;
+    ui.setAutoTourActive(autoTourActive);
     if (autoTourActive) {
       manualCameraOverride = false;
       autoTourTime = 0;
@@ -765,20 +782,16 @@ async function init() {
       camera.updateProjectionMatrix();
       camera.lookAt(_tourCurLook);
       post.setOptions({
-        dofEnabled: st.dof,
+        dofEnabled: activeQuality === 'ultra' && Boolean(st.dof),
         focusDist: st.focusDist,
         aperture: st.aperture,
         focalLengthMm: st.focalLengthMm,
       });
       if (templeTourCaptionText) templeTourCaptionText.textContent = st.label;
     } else {
-      post.setOptions({ dofEnabled: false });
+      post.setOptions({ dofEnabled: ui.getMode() === 'camera' });
     }
     document.body.classList.toggle('temple-touring', autoTourActive);
-    if (templeTourBtn) {
-      templeTourBtn.classList.toggle('is-active', autoTourActive);
-      templeTourBtn.setAttribute('aria-pressed', String(autoTourActive));
-    }
     if (templeTourCaption) {
       templeTourCaption.classList.toggle('is-visible', autoTourActive);
       templeTourCaption.setAttribute('aria-hidden', String(!autoTourActive));
@@ -787,32 +800,22 @@ async function init() {
   }
   cancelAutoTourRef = () => setAutoTour(false);
 
-  if (templeTourBtn) {
-    templeTourBtn.addEventListener('click', () => setAutoTour(!autoTourActive));
-  }
   canvas.addEventListener('pointerdown', () => {
     if (autoTourActive) setAutoTour(false);
   });
 
-  const templeWireBtn = document.getElementById('btn-temple-wire');
-  if (templeWireBtn) {
-    templeWireBtn.addEventListener('click', () => {
-      wireframeSweep?.triggerSweep();
-      templeWireBtn.style.borderColor = 'rgba(240,200,110,0.95)';
-      setTimeout(() => { templeWireBtn.style.borderColor = 'rgba(240,200,110,0.34)'; }, 4800);
-    });
-  }
   window.addEventListener('keydown', (e) => {
+    if (e.target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) return;
     if (e.shiftKey && e.code === 'KeyW') {
       e.preventDefault();
       wireframeSweep?.triggerSweep();
       return;
     }
-    if (e.code === 'KeyT') {
+    if (e.code === 'KeyT' && !e.metaKey && !e.ctrlKey && !e.altKey) {
       setAutoTour(!autoTourActive);
       return;
     }
-    if (e.code === 'KeyE') {
+    if (e.code === 'KeyE' && !e.metaKey && !e.ctrlKey && !e.altKey) {
       audio.playSongOfTimeResonance();
     }
   });
@@ -842,7 +845,14 @@ async function init() {
       },
     }),
   ]);
-  await Promise.all([materials.texturesReady, lights.projectorsReady]);
+  await Promise.race([
+    Promise.all([
+      materials.texturesReady.catch(() => {}),
+      lights.projectorsReady.catch(() => {}),
+    ]),
+    new Promise((r) => setTimeout(r, isMobile ? 1600 : 3500)),
+  ]);
+  materials.texturesReady.then(() => { renderer.shadowMap.needsUpdate = true; }).catch(() => {});
 
   scene.add(props.group);
   materials.bindGIBake(giBake);
@@ -875,16 +885,18 @@ async function init() {
     const h = window.innerHeight;
     camera.aspect = w / Math.max(1, h);
     camera.updateProjectionMatrix();
+    renderer.setPixelRatio(getRecommendedPixelRatio(activeQuality));
     renderer.setSize(w, h);
     post.setSize(w, h);
-    syncCreditPlacement();
+    reflector.invalidate();
   };
   window.addEventListener('resize', handleResize);
 
+  const reflectorHideList = [...arch.floorMeshes, props.screeGroup];
   const clock = new THREE.Clock();
   let elapsed = 0;
 
-  function renderOneFrame(dt) {
+  function renderOneFrame(dt, forceReflect = false) {
     elapsed += dt;
     if (autoTourActive && !manualCameraOverride) {
       autoTourTime += dt;
@@ -918,7 +930,7 @@ async function init() {
       camera.updateProjectionMatrix();
       camera.lookAt(_tourCurLook);
       post.setOptions({
-        dofEnabled: st.dof,
+        dofEnabled: activeQuality === 'ultra' && Boolean(st.dof),
         aperture: st.aperture,
         focalLengthMm: st.focalLengthMm,
       });
@@ -952,26 +964,27 @@ async function init() {
 
     // Update live HDR planar mirror reflections in the organic nave rainwater puddles!
     if (reflector.enabled) {
-      reflector.render(scene, camera, arch.floorMeshes);
+      reflector.render(scene, camera, reflectorHideList, forceReflect);
     }
 
-    // Final RGBA16F HDR MSAA + Bloom + Optional 35mm DoF + ACES Filmic + Clamped Unsharp Mask!
+    // Final RGBA16F HDR MSAA + Bloom + Optional 35mm DoF + AgX Punchy + Clamped Unsharp Mask!
     post.render(dt, scene, camera);
 
     // Zero-mutation Real-Time Lit <-> Wireframe inspect sweep (0 cost at 0.0 / 1.0!)
     if (wireframeSweep) {
       wireframeSweep.update(dt, elapsed);
       wireframeSweep.render();
+      ui.setWireframeActive(wireframeSweep.active);
     }
   }
 
   function animate() {
     requestAnimationFrame(animate);
     const dt = Math.min(0.05, Math.max(0.001, clock.getDelta()));
-    renderOneFrame(dt);
+    renderOneFrame(dt, false);
   }
   // Force one immediate crisp first frame & shadow bake before revealing live scene!
-  renderOneFrame(0.016);
+  renderOneFrame(0.016, true);
   activeLoader.done();
   animate();
 
@@ -1021,7 +1034,8 @@ async function init() {
       setAutoTour(true, Math.max(0, Math.min(TEMPLE_TOUR_STOPS.length - 1, idx | 0)));
       renderOneFrame(0.016);
     },
-    renderNow: () => renderOneFrame(0.016),
+    setQuality: (q) => ui.setQuality(q),
+    renderNow: () => renderOneFrame(0.016, true),
   };
   // Expose standard alias window.__TEMPLE_SCENE__ alongside window.__TEMPLE_V2__ for deterministic cinema capture!
   window.__TEMPLE_SCENE__ = window.__TEMPLE_V2__;

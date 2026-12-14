@@ -88,15 +88,27 @@
     #hud-root.hud-hidden,
     body.hud-hidden #hud-root,
     body.hud-hidden #title-overlay,
-    body.hud-hidden #director-dock {
+    body.hud-hidden #director-dock,
+    body.al-clean-canvas #hud-root,
+    body.al-clean-canvas #title-overlay,
+    body.al-clean-canvas #hud-toast,
+    body.al-clean-canvas #touch-controls {
       opacity: 0 !important;
       pointer-events: none !important;
     }
     #hud-root.hud-hidden * { pointer-events: none !important; }
     #hud-root.attract-mode .hud-bottom,
     #hud-root.attract-mode .compass-cluster {
+      display: none !important;
       opacity: 0;
       pointer-events: none;
+    }
+    /* Minimalist Afterlight standard: secondary pills & dock live inside bottom-right glass drawer */
+    #director-dock,
+    .hud-top .top-right,
+    #btn-show-hud,
+    .magma-lab-top {
+      display: none !important;
     }
     .hud-bottom, .compass-cluster {
       transition: opacity 0.32s ease;
@@ -439,25 +451,27 @@
     /* Center Toast */
     #hud-toast {
       position: fixed;
-      top: 90px;
+      top: 18px;
       left: 50%;
       transform: translateX(-50%) translateY(-6px);
       z-index: 25;
-      padding: 8px 18px;
+      padding: 7px 16px;
       border-radius: 999px;
-      background: rgba(15, 9, 11, 0.88);
+      background: rgba(15, 9, 11, 0.84);
       backdrop-filter: blur(14px);
-      border: 1px solid rgba(255, 148, 86, 0.52);
+      border: 1px solid rgba(255, 148, 86, 0.42);
       font-family: var(--mono);
-      font-size: 0.70rem;
+      font-size: 0.66rem;
       letter-spacing: 0.08em;
       text-transform: uppercase;
       color: var(--amber);
+      display: none;
       opacity: 0;
       pointer-events: none;
       transition: opacity 0.22s ease, transform 0.22s ease;
     }
     #hud-toast.visible {
+      display: block;
       opacity: 1;
       transform: translateX(-50%) translateY(0);
     }
@@ -487,6 +501,7 @@
       backdrop-filter: blur(6px);
     }
     #title-overlay.hidden, #debrief-overlay.hidden {
+      display: none !important;
       opacity: 0;
       visibility: hidden;
       pointer-events: none;
@@ -562,10 +577,16 @@
     }
 
     .hero-copy {
-      font-size: 0.78rem;
-      line-height: 1.44;
-      color: rgba(242, 224, 212, 0.82);
-      text-shadow: 0 2px 12px rgba(0, 0, 0, 0.9);
+      display: none;
+    }
+    .hero-inline-hints {
+      font-family: var(--mono);
+      font-size: 0.61rem;
+      letter-spacing: 0.11em;
+      text-transform: uppercase;
+      color: rgba(242, 224, 212, 0.64);
+      text-shadow: 0 2px 10px rgba(0, 0, 0, 0.85);
+      margin-top: 2px;
     }
 
     .primary-btn {
@@ -993,7 +1014,7 @@
     <header class="hud-top">
       <div class="top-left">
         <a class="pill" href="./vault.html">← Archive</a>
-        <a class="pill" href="./lab-magma-fracture.html">Magma Lab</a>
+        <a class="pill magma-lab-top" href="./lab-magma-fracture.html">Magma Lab</a>
       </div>
 
       <div class="compass-cluster">
@@ -1120,11 +1141,9 @@
   <div id="title-overlay">
     <div class="hero-card">
       <span class="tape-kicker">TAPE NO. 15 · VOLCANIC BASALT &amp; MAGMA</span>
-      <h1 class="hero-title">CALDERA 1200<span>6×6 VOLCANIC EXTRACTION</span></h1>
-      <p class="hero-copy">
-        Armored 6×6 crawler over 1200°C fracturing Voronoi basalt &amp; obsidian cliffs · Cryo-Foam lava quenching.
-      </p>
-      <button class="primary-btn" id="btn-launch" type="button">LAUNCH EXTRACTION</button>
+      <h1 class="hero-title">Caldera 1200<span>6×6 VOLCANIC EXTRACTION</span></h1>
+      <button class="primary-btn" id="btn-launch" type="button">Launch Extraction</button>
+      <div class="hero-inline-hints">WASD Drive · Space Cryo · Shift Lock · C Cam · H Clean</div>
     </div>
   </div>
 

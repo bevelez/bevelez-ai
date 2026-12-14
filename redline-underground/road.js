@@ -512,15 +512,19 @@ function createWetAsphaltMaterial(startDist, totalLength, giRuntime, v2Assets = 
         float puddleRim = smoothstep(0.42, 0.58, wetField) * (1.0 - smoothstep(0.60, 0.76, wetField)) * mix(1.0, 0.35, vTunnel);
         float puddle = smoothstep(0.52, 0.76, wetField) * mix(1.0, 0.38, vTunnel);
 
-        // Wet damp asphalt (0.24..0.44 stretched sheen) smoothly feathering into rippled standing puddles (0.05..0.09)
-        float baseRough = clamp(mix(0.32, 0.48, roughMapVal) - wheelTracks * 0.08, 0.22, 0.50);
-        float dampRough = mix(baseRough, 0.22, dampMask * 0.65);
-        float roughness = mix(dampRough, 0.058, puddle);
+        // Wet damp asphalt (0.28..0.56 textured grit breakup) smoothly contrasting against glassy mirror puddles (0.042..0.075)!
+        float baseRough = clamp(mix(0.36, 0.58, roughMapVal) - wheelTracks * 0.11, 0.24, 0.60);
+        float dampRough = mix(baseRough, 0.20, dampMask * 0.68);
+        float roughness = mix(dampRough, 0.042, puddle);
 
         // Rich dark rain-soaked Shutoko charcoal asphalt with darkened capillary wet-ring around every puddle!
         vec3 dryAlbedo = asphaltTex * vec3(0.14, 0.16, 0.20) * (0.80 + 0.34 * tarPatch) + vec3(0.003, 0.005, 0.008);
-        dryAlbedo *= mix(1.0, 0.74, wheelTracks * 0.48);
-        vec3 baseCol = dryAlbedo * mix(1.0, 0.56, dampMask) * mix(1.0, 0.68, puddleRim) * mix(1.0, 0.58, puddle);
+        dryAlbedo *= mix(1.0, 0.72, wheelTracks * 0.52);
+        vec3 baseCol = dryAlbedo * mix(1.0, 0.54, dampMask) * mix(1.0, 0.65, puddleRim) * mix(1.0, 0.54, puddle);
+
+        // Grounded dark contact ambient occlusion welding BOTH concrete Jersey guardrail bases firmly into the wet tarmac!
+        float guardrailContactAO = 1.0 - 0.78 * smoothstep(0.84, 0.97, absX);
+        baseCol *= guardrailContactAO;
 
         // --- Refined Weathered Midnight Highway Markings (Subtle Wet Thermoplastics) ---
         float centerDouble = smoothstep(0.015, 0.007, abs(absX - 0.024));
@@ -594,14 +598,15 @@ function createWetAsphaltMaterial(startDist, totalLength, giRuntime, v2Assets = 
         vec3 nFine = texture(uAsphaltNormalMap, uvFine).xyz * 2.0 - 1.0;
         vec3 nMacro = texture(uAsphaltNormalMap, uvMacro).xyz * 2.0 - 1.0;
         vec2 nXY = nFine.xy * 0.72 + nMacro.xy * 0.36;
-        // Preserve crisp stone micro-grain on wet film, ripple actively inside rain puddles (NEVER dead-flat glass!)
-        float stoneBump = mix(1.15, 0.32, puddle) * (1.0 - dampMask * 0.10) * detailFade;
+        // Preserve crisp stone micro-grain on wet film + longitudinal worn tire-groove micro-normals + active raindrop ripples!
+        float stoneBump = mix(1.22, 0.26, puddle) * (1.0 - dampMask * 0.08) * detailFade;
+        float tireGrooveMicro = (cos(x * 168.0) * 0.55 + cos(x * 310.0 + 1.1) * 0.32) * wheelTracks * (1.0 - puddle * 0.65) * 0.075 * detailFade;
         vec3 ripSplash = rainRipplesAndSplash(vWorldPos.xz * 0.92, uTime);
-        vec2 ripGrad = ripSplash.xy * (0.42 * dampMask + 1.05 * puddle) * (1.0 - vTunnel) * detailFade;
+        vec2 ripGrad = ripSplash.xy * (0.42 * dampMask + 1.08 * puddle) * (1.0 - vTunnel) * detailFade;
         float splashCrown = ripSplash.z * (0.35 * dampMask + 0.95 * puddle) * (1.0 - vTunnel) * smoothstep(65.0, 6.0, viewDist);
         vec3 N = normalize(
           N0
-          + R_axis * (nXY.x * stoneBump + ripGrad.x)
+          + R_axis * (nXY.x * stoneBump + tireGrooveMicro + ripGrad.x)
           + T_axis * (nXY.y * stoneBump + ripGrad.y)
         );
 
@@ -672,8 +677,8 @@ function createWetAsphaltMaterial(startDist, totalLength, giRuntime, v2Assets = 
           lampSpecAccum += lampColL * (specL * 1.62 + sheenL * 0.30) + lampColR * (specR * 1.62 + sheenR * 0.30);
         }
 
-        // Wet mirror modulation: continuous dark wet sheen + glassy liquid puddles (blacked cleanly inside tire contact AO!)
-        float aoSpecMask = mix(0.06, 1.0, carShadow);
+        // Wet mirror modulation: continuous dark wet sheen + glassy liquid puddles (blacked cleanly inside tire & barrier contact AO!)
+        float aoSpecMask = mix(0.06, 1.0, carShadow) * mix(0.28, 1.0, guardrailContactAO);
         float wetSheen = (0.14 + 0.34 * dampMask + 0.62 * puddle) * fresnel * aoSpecMask;
         float puddleSpecBoost = (0.48 + 0.58 * dampMask + 0.96 * puddle) * aoSpecMask;
 

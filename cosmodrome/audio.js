@@ -1,31 +1,51 @@
-// COSMODROME BAY 4 — Procedural Surface-Aware Spatial Web Audio Engine
-// Generates cavernous brutalist hangar wind resonance, distant metallic structural groans,
-// echoing skylight water drips, and dynamic surface-aware footsteps (concrete / rainwater puddle / steel catwalk).
+// COSMODROME BAY 4 — Lyria Monumental Score + Deep Acoustic Hangar Foley Engine
+// - Equal-power crossfade stereo Google Flow Music (Lyria) score (`./assets/audio/cosmodrome.mp3`)
+// - Deep, restrained acoustic hangar foley (ZERO synthetic beeps or harsh sawtooth oscillators!):
+//     * 48m brutalist concrete vault convolution reverb (2.8s air-damped tail)
+//     * Cavernous low-pressure sub-wind draft across shattered skylight bays
+//     * Periodic pressurized cryo-steam vent hiss (LOX/LH2 manifold release)
+//     * Distant structural steel truss settling creak (bandpass-filtered noise resonance)
+//     * Subtle skylight water drips & surface-aware concrete / puddle / steel catwalk bootsteps
+
+import { createLyriaSoundtrack } from '../engine/afterlight/lyria-audio.js';
 
 export function createCosmodromeAudio() {
   let ctx = null;
   let masterGain = null;
   let reverbNode = null;
   let noiseBuffer = null;
+  let pinkBuffer = null;
   let enabled = false;
-  let muted = false;
+  let muted = true;
   let nextDripTime = 0;
+  let nextCryoHissTime = 0;
   let nextCreakTime = 0;
 
-  function buildNoiseBuffer(audioCtx) {
-    const len = audioCtx.sampleRate * 2;
-    const buf = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
-    const data = buf.getChannelData(0);
-    for (let i = 0; i < len; i++) {
-      data[i] = Math.random() * 2 - 1;
+  function buildNoiseBuffers(audioCtx) {
+    const len = audioCtx.sampleRate * 4;
+    const white = audioCtx.createBuffer(2, len, audioCtx.sampleRate);
+    const pink = audioCtx.createBuffer(2, len, audioCtx.sampleRate);
+    for (let ch = 0; ch < 2; ch++) {
+      const wd = white.getChannelData(ch);
+      const pd = pink.getChannelData(ch);
+      let b0 = 0, b1 = 0, b2 = 0, brown = 0;
+      for (let i = 0; i < len; i++) {
+        const w = Math.random() * 2 - 1;
+        wd[i] = w;
+        b0 = 0.997 * b0 + w * 0.029;
+        b1 = 0.985 * b1 + w * 0.032;
+        b2 = 0.950 * b2 + w * 0.048;
+        brown = brown * 0.985 + w * 0.015;
+        pd[i] = (b0 + b1 + b2 + brown * 1.4) * 0.52;
+      }
     }
-    return buf;
+    return { white, pink };
   }
 
-  // Synthesize cavernous 48m brutalist concrete cathedral impulse response (2.8s lush tail)
+  // Synthesize cavernous 48m brutalist concrete cathedral impulse response (2.8s damped tail)
   function buildHangarReverb(audioCtx) {
     const rate = audioCtx.sampleRate;
-    const duration = 2.75;
+    const duration = 2.8;
     const len = Math.floor(rate * duration);
     const ir = audioCtx.createBuffer(2, len, rate);
     for (let ch = 0; ch < 2; ch++) {
@@ -35,9 +55,8 @@ export function createCosmodromeAudio() {
         const t = i / len;
         const env = Math.pow(1 - t, 2.35) * (i < rate * 0.025 ? i / (rate * 0.025) : 1);
         const white = Math.random() * 2 - 1;
-        // Progressive high-frequency air damping inside concrete vault
-        lp = lp * 0.72 + white * 0.28;
-        data[i] = lp * env * 0.55;
+        lp = lp * 0.74 + white * 0.26;
+        data[i] = lp * env * 0.52;
       }
     }
     const conv = audioCtx.createConvolver();
@@ -52,126 +71,212 @@ export function createCosmodromeAudio() {
     }
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
     if (!AudioCtx) return;
-    ctx = new AudioCtx();
-    noiseBuffer = buildNoiseBuffer(ctx);
 
-    masterGain = ctx.createGain();
-    masterGain.gain.value = muted ? 0.0 : 0.72;
-    masterGain.connect(ctx.destination);
+    try {
+      ctx = new AudioCtx();
+      const bufs = buildNoiseBuffers(ctx);
+      noiseBuffer = bufs.white;
+      pinkBuffer = bufs.pink;
 
-    reverbNode = buildHangarReverb(ctx);
-    const reverbWet = ctx.createGain();
-    reverbWet.gain.value = 0.55;
-    reverbNode.connect(reverbWet);
-    reverbWet.connect(masterGain);
+      masterGain = ctx.createGain();
+      masterGain.gain.value = muted ? 0.0001 : 0.68;
+      masterGain.connect(ctx.destination);
 
-    // Continuous cavernous wind resonance whistling through collapsed skylight bays & clerestory louvers
-    const windSrc = ctx.createBufferSource();
-    windSrc.buffer = noiseBuffer;
-    windSrc.loop = true;
+      reverbNode = buildHangarReverb(ctx);
+      const reverbWet = ctx.createGain();
+      reverbWet.gain.value = 0.54;
+      reverbNode.connect(reverbWet);
+      reverbWet.connect(masterGain);
 
-    const windLP = ctx.createBiquadFilter();
-    windLP.type = 'bandpass';
-    windLP.frequency.value = 185;
-    windLP.Q.value = 2.6;
+      // 1. Deep Cavernous Sub-Wind Draft across shattered roof bays & blast-door plenum (pure filtered noise!)
+      const subSrc = ctx.createBufferSource();
+      subSrc.buffer = pinkBuffer;
+      subSrc.loop = true;
 
-    const windLFO = ctx.createOscillator();
-    windLFO.frequency.value = 0.085;
-    const windLFOGain = ctx.createGain();
-    windLFOGain.gain.value = 72;
-    windLFO.connect(windLFOGain);
-    windLFOGain.connect(windLP.frequency);
-    windLFO.start();
+      const subLP = ctx.createBiquadFilter();
+      subLP.type = 'lowpass';
+      subLP.frequency.value = 115;
+      subLP.Q.value = 1.6;
 
-    const windGain = ctx.createGain();
-    windGain.gain.value = 0.11;
-    windSrc.connect(windLP);
-    windLP.connect(windGain);
-    windGain.connect(masterGain);
-    windGain.connect(reverbNode);
-    windSrc.start();
+      const subLfo = ctx.createOscillator();
+      subLfo.frequency.value = 0.065;
+      const subLfoG = ctx.createGain();
+      subLfoG.gain.value = 34;
+      subLfo.connect(subLfoG);
+      subLfoG.connect(subLP.frequency);
+      subLfo.start();
 
-    // Subtle deep sub-bass architectural air pressure hum (42 Hz brutalist hall room mode)
-    const humOsc = ctx.createOscillator();
-    humOsc.type = 'sine';
-    humOsc.frequency.value = 42.5;
-    const humGain = ctx.createGain();
-    humGain.gain.value = 0.028;
-    humOsc.connect(humGain);
-    humGain.connect(masterGain);
-    humOsc.start();
+      const subGain = ctx.createGain();
+      subGain.gain.value = 0.14;
+      subSrc.connect(subLP);
+      subLP.connect(subGain);
+      subGain.connect(masterGain);
+      subGain.connect(reverbNode);
+      subSrc.start();
 
-    enabled = true;
-    nextDripTime = ctx.currentTime + 1.2;
-    nextCreakTime = ctx.currentTime + 5.5;
+      // 2. High-Vault Steppe Draft Air Current (soft bandpass whistle through shattered clerestory)
+      const windSrc = ctx.createBufferSource();
+      windSrc.buffer = pinkBuffer;
+      windSrc.loop = true;
+
+      const windBp = ctx.createBiquadFilter();
+      windBp.type = 'bandpass';
+      windBp.frequency.value = 225;
+      windBp.Q.value = 2.1;
+
+      const windLFO = ctx.createOscillator();
+      windLFO.frequency.value = 0.085;
+      const windLFOGain = ctx.createGain();
+      windLFOGain.gain.value = 64;
+      windLFO.connect(windLFOGain);
+      windLFOGain.connect(windBp.frequency);
+      windLFO.start();
+
+      const windGain = ctx.createGain();
+      windGain.gain.value = 0.072;
+      windSrc.connect(windBp);
+      windBp.connect(windGain);
+      windGain.connect(masterGain);
+      windGain.connect(reverbNode);
+      windSrc.start();
+
+      enabled = true;
+      nextDripTime = ctx.currentTime + 2.4;
+      nextCryoHissTime = ctx.currentTime + 4.8;
+      nextCreakTime = ctx.currentTime + 10.5;
+    } catch {
+      enabled = false;
+    }
   }
 
-  function playWaterDrip() {
-    if (!ctx || muted) return;
-    const now = ctx.currentTime;
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    const baseFreq = 920 + Math.random() * 680;
-    osc.type = 'sine';
-    osc.frequency.setValueAtTime(baseFreq * 0.72, now);
-    osc.frequency.exponentialRampToValueAtTime(baseFreq * 1.48, now + 0.055);
-    gain.gain.setValueAtTime(0.0001, now);
-    gain.gain.linearRampToValueAtTime(0.055 + Math.random() * 0.035, now + 0.005);
-    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.09);
+  function applyFoleyMute(nextMuted) {
+    muted = Boolean(nextMuted);
+    if (!muted) init();
+    if (masterGain && ctx) {
+      const now = ctx.currentTime;
+      masterGain.gain.cancelScheduledValues(now);
+      masterGain.gain.setTargetAtTime(muted ? 0.0001 : 0.68, now, 0.14);
+    }
+  }
 
-    osc.connect(gain);
+  // Studio Lyria Bay 04 Monument Score (lazy-loaded strictly on first user gesture or M!)
+  const lyria = createLyriaSoundtrack({
+    src: './assets/audio/cosmodrome.mp3',
+    volume: 0.58,
+    label: 'Bay 04 Monument · Lyria',
+    autoStartOnGesture: true,
+    bindHotkey: true,
+    onPlayingChange: (playing, lyriaMuted, state) => {
+      if (state === 'loading') return;
+      if (playing || (!lyriaMuted && state === 'missing')) {
+        applyFoleyMute(false);
+      } else if (lyriaMuted) {
+        applyFoleyMute(true);
+      }
+    },
+  });
+
+  // Periodic Pressurized Cryo-Steam Vent Hiss (LOX/LH2 manifold relief valve -> reverberant hiss!)
+  function playCryoSteamHiss() {
+    if (!ctx || !noiseBuffer || muted) return;
+    const now = ctx.currentTime;
+    const dur = 1.6 + Math.random() * 1.4;
+
+    const src = ctx.createBufferSource();
+    src.buffer = noiseBuffer;
+
+    const hp = ctx.createBiquadFilter();
+    hp.type = 'highpass';
+    hp.frequency.value = 1150;
+
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.setValueAtTime(2600 + Math.random() * 900, now);
+    bp.frequency.exponentialRampToValueAtTime(1450, now + dur);
+    bp.Q.value = 1.25;
+
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.linearRampToValueAtTime(0.048 + Math.random() * 0.022, now + 0.14);
+    gain.gain.setValueAtTime(0.042, now + dur * 0.55);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+
+    src.connect(hp);
+    hp.connect(bp);
+    bp.connect(gain);
     gain.connect(masterGain);
     gain.connect(reverbNode);
-    osc.start(now);
-    osc.stop(now + 0.11);
+    src.start(now, Math.random() * 1.2, dur + 0.08);
   }
 
-  function playMetallicCreak() {
-    if (!ctx || muted) return;
+  // Restrained echoing skylight water drop into flooded flame trench (filtered impulse, zero beep!)
+  function playWaterDrip() {
+    if (!ctx || !noiseBuffer || muted) return;
     const now = ctx.currentTime;
-    // Distant steel crane / rocket cradle thermal settling groan
-    const osc = ctx.createOscillator();
-    const mod = ctx.createOscillator();
-    const modGain = ctx.createGain();
-    const filter = ctx.createBiquadFilter();
+    const src = ctx.createBufferSource();
+    src.buffer = noiseBuffer;
+
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    const f0 = 1080 + Math.random() * 520;
+    bp.frequency.setValueAtTime(f0, now);
+    bp.frequency.exponentialRampToValueAtTime(f0 * 1.45, now + 0.036);
+    bp.Q.value = 9.0;
+
     const gain = ctx.createGain();
-
-    const f0 = 78 + Math.random() * 55;
-    osc.type = 'sawtooth';
-    osc.frequency.setValueAtTime(f0, now);
-    osc.frequency.exponentialRampToValueAtTime(f0 * (0.82 + Math.random() * 0.25), now + 1.8);
-
-    mod.frequency.value = 4.2 + Math.random() * 3.0;
-    modGain.gain.value = 8.0;
-    mod.connect(modGain);
-    modGain.connect(osc.frequency);
-
-    filter.type = 'bandpass';
-    filter.frequency.value = 340 + Math.random() * 240;
-    filter.Q.value = 6.5;
-
     gain.gain.setValueAtTime(0.0001, now);
-    gain.gain.linearRampToValueAtTime(0.022, now + 0.45);
-    gain.gain.exponentialRampToValueAtTime(0.0001, now + 1.9);
+    gain.gain.linearRampToValueAtTime(0.042 + Math.random() * 0.020, now + 0.003);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.052);
 
-    osc.connect(filter);
-    filter.connect(gain);
+    src.connect(bp);
+    bp.connect(gain);
     gain.connect(reverbNode);
-    osc.start(now);
-    mod.start(now);
-    osc.stop(now + 2.0);
-    mod.stop(now + 2.0);
+    src.start(now, Math.random() * 2.0, 0.06);
+  }
+
+  // Distant steel bridge-crane / gantry thermal settling creak (bandpass-filtered noise stress resonance, ZERO raw sawtooth!)
+  function playMetallicCreak() {
+    if (!ctx || !pinkBuffer || muted) return;
+    const now = ctx.currentTime;
+    const dur = 1.8 + Math.random() * 0.9;
+
+    const src = ctx.createBufferSource();
+    src.buffer = pinkBuffer;
+
+    const bp1 = ctx.createBiquadFilter();
+    bp1.type = 'bandpass';
+    const f0 = 165 + Math.random() * 85;
+    bp1.frequency.setValueAtTime(f0, now);
+    bp1.frequency.exponentialRampToValueAtTime(f0 * (0.78 + Math.random() * 0.14), now + dur);
+    bp1.Q.value = 18.0;
+
+    const bp2 = ctx.createBiquadFilter();
+    bp2.type = 'bandpass';
+    bp2.frequency.setValueAtTime(f0 * 2.38, now);
+    bp2.frequency.exponentialRampToValueAtTime(f0 * 2.05, now + dur);
+    bp2.Q.value = 14.0;
+
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, now);
+    g.gain.linearRampToValueAtTime(0.065, now + 0.42);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+
+    src.connect(bp1);
+    src.connect(bp2);
+    bp1.connect(g);
+    bp2.connect(g);
+    g.connect(reverbNode);
+    src.start(now, Math.random() * 1.5, dur + 0.1);
   }
 
   // Surface-aware echoing industrial bootsteps: dusty concrete, rainwater puddles, or hollow clanging steel catwalk!
   function playFootstep(surface = 'concrete', intensity = 1.0) {
-    if (!ctx || muted) return;
+    if (!ctx || !noiseBuffer || muted) return;
     const now = ctx.currentTime;
     const gainScale = Math.max(0.25, Math.min(1.6, typeof intensity === 'number' ? intensity : 1.0));
     const jitter = 0.92 + Math.random() * 0.16;
 
     if (surface === 'puddle') {
-      // Wet rainwater splash burst + heavy industrial boot heel slap
       const src = ctx.createBufferSource();
       src.buffer = noiseBuffer;
       const bp = ctx.createBiquadFilter();
@@ -181,14 +286,13 @@ export function createCosmodromeAudio() {
       bp.Q.value = 1.4;
       const g = ctx.createGain();
       g.gain.setValueAtTime(0.0001, now);
-      g.gain.linearRampToValueAtTime(0.22 * gainScale, now + 0.012);
+      g.gain.linearRampToValueAtTime(0.20 * gainScale, now + 0.012);
       g.gain.exponentialRampToValueAtTime(0.0001, now + 0.22);
       src.connect(bp);
       bp.connect(g);
       g.connect(masterGain);
       g.connect(reverbNode);
-      src.start(now);
-      src.stop(now + 0.25);
+      src.start(now, Math.random() * 1.5, 0.25);
 
       const heel = ctx.createOscillator();
       heel.type = 'sine';
@@ -196,7 +300,7 @@ export function createCosmodromeAudio() {
       heel.frequency.exponentialRampToValueAtTime(38, now + 0.075);
       const hg = ctx.createGain();
       hg.gain.setValueAtTime(0.0001, now);
-      hg.gain.linearRampToValueAtTime(0.11 * gainScale, now + 0.005);
+      hg.gain.linearRampToValueAtTime(0.10 * gainScale, now + 0.005);
       hg.gain.exponentialRampToValueAtTime(0.0001, now + 0.09);
       heel.connect(hg);
       hg.connect(masterGain);
@@ -204,32 +308,44 @@ export function createCosmodromeAudio() {
       heel.start(now);
       heel.stop(now + 0.10);
     } else if (surface === 'steel_catwalk') {
-      // Hollow metallic steel catwalk grate clang (resonant twin metallic partials + heavy boot strike)
-      const freqs = [245 + Math.random() * 22, 610 + Math.random() * 48, 1280 + Math.random() * 90];
-      for (let i = 0; i < freqs.length; i++) {
-        const osc = ctx.createOscillator();
-        osc.type = i === 0 ? 'triangle' : 'sine';
-        osc.frequency.value = freqs[i] * jitter;
-        const g = ctx.createGain();
-        const amp = (i === 0 ? 0.12 : i === 1 ? 0.065 : 0.032) * gainScale;
-        g.gain.setValueAtTime(0.0001, now);
-        g.gain.linearRampToValueAtTime(amp, now + 0.004);
-        g.gain.exponentialRampToValueAtTime(0.0001, now + 0.25 - i * 0.04);
-        osc.connect(g);
-        g.connect(masterGain);
-        g.connect(reverbNode);
-        osc.start(now);
-        osc.stop(now + 0.29);
-      }
+      // Resonant metallic grate footstep using filtered noise impulse + damped low clang
+      const src = ctx.createBufferSource();
+      src.buffer = noiseBuffer;
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.value = (560 + Math.random() * 65) * jitter;
+      bp.Q.value = 8.5;
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, now);
+      g.gain.linearRampToValueAtTime(0.20 * gainScale, now + 0.004);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + 0.21);
+      src.connect(bp);
+      bp.connect(g);
+      g.connect(masterGain);
+      g.connect(reverbNode);
+      src.start(now, Math.random() * 1.5, 0.24);
+
+      const thud = ctx.createOscillator();
+      thud.type = 'triangle';
+      thud.frequency.setValueAtTime(215 * jitter, now);
+      thud.frequency.exponentialRampToValueAtTime(92, now + 0.08);
+      const tg = ctx.createGain();
+      tg.gain.setValueAtTime(0.0001, now);
+      tg.gain.linearRampToValueAtTime(0.095 * gainScale, now + 0.004);
+      tg.gain.exponentialRampToValueAtTime(0.0001, now + 0.16);
+      thud.connect(tg);
+      tg.connect(masterGain);
+      tg.connect(reverbNode);
+      thud.start(now);
+      thud.stop(now + 0.18);
     } else {
-      // Heavy echoing dusty concrete boot strike (low heel thud + gritty hangar dust scuff)
       const osc = ctx.createOscillator();
       osc.type = 'sine';
       osc.frequency.setValueAtTime((112 + Math.random() * 22) * jitter, now);
       osc.frequency.exponentialRampToValueAtTime(40, now + 0.085);
       const og = ctx.createGain();
       og.gain.setValueAtTime(0.0001, now);
-      og.gain.linearRampToValueAtTime(0.175 * gainScale, now + 0.005);
+      og.gain.linearRampToValueAtTime(0.165 * gainScale, now + 0.005);
       og.gain.exponentialRampToValueAtTime(0.0001, now + 0.11);
       osc.connect(og);
       og.connect(masterGain);
@@ -245,14 +361,13 @@ export function createCosmodromeAudio() {
       hp.Q.value = 1.9;
       const gg = ctx.createGain();
       gg.gain.setValueAtTime(0.0001, now);
-      gg.gain.linearRampToValueAtTime(0.082 * gainScale, now + 0.008);
+      gg.gain.linearRampToValueAtTime(0.078 * gainScale, now + 0.008);
       gg.gain.exponentialRampToValueAtTime(0.0001, now + 0.08);
       grit.connect(hp);
       hp.connect(gg);
       gg.connect(masterGain);
       gg.connect(reverbNode);
-      grit.start(now);
-      grit.stop(now + 0.095);
+      grit.start(now, Math.random() * 1.5, 0.095);
     }
   }
 
@@ -261,28 +376,47 @@ export function createCosmodromeAudio() {
     const now = ctx.currentTime;
     if (now >= nextDripTime) {
       playWaterDrip();
-      nextDripTime = now + 1.8 + Math.random() * 3.4;
+      nextDripTime = now + 2.8 + Math.random() * 4.4;
+    }
+    if (now >= nextCryoHissTime) {
+      playCryoSteamHiss();
+      nextCryoHissTime = now + 9.0 + Math.random() * 7.5;
     }
     if (now >= nextCreakTime) {
       playMetallicCreak();
-      nextCreakTime = now + 8.5 + Math.random() * 11.0;
+      nextCreakTime = now + 13.0 + Math.random() * 12.0;
+    }
+  }
+
+  function setMuted(nextMuted) {
+    const m = Boolean(nextMuted);
+    applyFoleyMute(m);
+    if (m) {
+      lyria.setMuted(true);
+    } else {
+      lyria.start();
     }
   }
 
   function toggleMute() {
-    if (!ctx) init();
-    muted = !muted;
-    if (masterGain && ctx) {
-      masterGain.gain.setTargetAtTime(muted ? 0.0 : 0.72, ctx.currentTime, 0.06);
-    }
+    const nextMuted = !muted;
+    setMuted(nextMuted);
     return muted;
   }
 
   return {
+    lyria,
     init,
     update,
     playFootstep,
+    setMuted,
     toggleMute,
-    isMuted: () => muted
+    isMuted: () => muted,
+    dispose() {
+      lyria.dispose();
+      if (ctx) {
+        try { ctx.close(); } catch { /* noop */ }
+      }
+    },
   };
 }

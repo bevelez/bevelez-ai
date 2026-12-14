@@ -11,11 +11,18 @@ All custom WebGL2 engines, shaders, lighting rigs, C++ multi-bounce GI bakes, ph
   - *License:* [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/) (modified: scaled, positioned in pedestal, paired with custom WebGL2 PBR lighting, faceted Spiritual Stones & real-time wireframe sweep)
   - *License file:* `assets/temple-v2/models/master_sword_yogensia_license.txt`
 
-- **Redline Underground & Black Asphalt — Hero & Rival Street Cars and Urban Streetlamps (All `CC BY 4.0` in `assets/redline-sketchfab/`):**
+- **Redline Underground — Hero & Rival Street Cars and Urban Streetlamps (All `CC BY 4.0` in `assets/redline-sketchfab/`):**
   - *Hero Widebody Tuner (`tiara_gt_83.glb`):* [Tiara GT '83 Tuned](https://sketchfab.com/3d-models/tiara-gt-83-tuned-low-poly-model-59a0eaaa2af144b2956957e7032d0221) by **Daniel Zhabotinsky** ([Sketchfab](https://sketchfab.com/DanielZhabotinsky)) — [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) (modified: web texture optimization, dynamic clearcoat PBR, animated steering/drifting wheels, volumetric lights & N2O plumes)
-  - *Rival / Selectable Coupe A (`mazda_rx7_fd.glb`):* [Mazda RX-7 FD](https://sketchfab.com/3d-models/mazda-rx-7-fd-d35ff630df614771b82e7b2f59035b1e) by **Lexyc16** ([Sketchfab](https://sketchfab.com/Lexyc16)) — [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) (modified: web texture optimization, midnight wet-asphalt & viaduct combat PBR shading)
-  - *Hero / Rival Coupe B (`porsche_930_turbo.glb`):* [Porsche 911 (930) Turbo 1975](https://sketchfab.com/3d-models/porsche-911-930-turbo-1975-de1ffd344c41481892511f7fd332c136) by **Lexyc16** ([Sketchfab](https://sketchfab.com/Lexyc16)) — [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) (modified: web texture optimization, wet-asphalt & brutalist viaduct clearcoat PBR shading)
+  - *Rival Coupe A (`mazda_rx7_fd.glb`):* [Mazda RX-7 FD](https://sketchfab.com/3d-models/mazda-rx-7-fd-d35ff630df614771b82e7b2f59035b1e) by **Lexyc16** ([Sketchfab](https://sketchfab.com/Lexyc16)) — [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) (modified: web texture optimization, midnight wet-asphalt clearcoat PBR shading)
+  - *Rival Coupe B (`porsche_930_turbo.glb`):* [Porsche 911 (930) Turbo 1975](https://sketchfab.com/3d-models/porsche-911-930-turbo-1975-de1ffd344c41481892511f7fd332c136) by **Lexyc16** ([Sketchfab](https://sketchfab.com/Lexyc16)) — [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) (modified: web texture optimization, midnight street-racing rival clearcoat PBR shading)
   - *Urban Highway Street Light Pole (`street_light_pole.glb`):* [Street Light Pole (Game Ready)](https://sketchfab.com/3d-models/street-light-pole-low-poly-game-ready-free-df766545c1af4184b7f0291147b21b5d) by **marcosnegrao** ([Sketchfab](https://sketchfab.com/marcosnegrao)) — [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) (modified: instanced along midnight circuit with volumetric rain light cones)
+
+---
+
+## Original Studio Soundtracks & Acoustic Audio
+
+- **Google Flow Music (Lyria) Instrumental Studio Scores:**
+  - Original stereo instrumental soundtracks generated and mastered with **Google Flow Music (Lyria)** for `bevelez.ai` worlds, delivered through `engine/afterlight/lyria-audio.js` with equal-power seamless crossfade looping and lazy gesture-triggered decoding alongside physically filtered Web Audio acoustic foley.
 
 ---
 

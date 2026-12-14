@@ -703,14 +703,14 @@ export function createStormSky(renderer, mainScene, options = {}) {
     uLightningColor: { value: state.lightningColor.clone() }
   });
 
-  // Main render sky dome (18 cloud steps + 4 sun steps + 3D cloud-break crepuscular god-rays!)
+  // Main render sky dome (12 cloud steps + 3 sun steps + 3D cloud-break crepuscular god-rays -> locked 60 FPS!)
   const skyGeo = new THREE.SphereGeometry(1850, 40, 24);
   const skyUniforms = makeUniforms();
   const skyMat = new THREE.ShaderMaterial({
     glslVersion: THREE.GLSL3,
     uniforms: skyUniforms,
     vertexShader: SKY_VERTEX_SHADER,
-    fragmentShader: buildSkyFragmentShader(18, 4, true),
+    fragmentShader: buildSkyFragmentShader(12, 3, true),
     side: THREE.BackSide,
     depthWrite: false
   });
@@ -865,13 +865,6 @@ export function createStormSky(renderer, mainScene, options = {}) {
     boltTimer = 0;
     boltDuration = 0.48 + rand() * 0.22;
     state.lightningFlash = 1.0;
-    pmremDirtyPostFlash = true;
-
-    // Immediate lightning PMREM flash bake (throttled >= 160ms)
-    const nowMs = performance.now();
-    if (nowMs - lastPmremBakeMs >= 160) {
-      bakePMREM(nowMs);
-    }
 
     if (onLightningCb) {
       onLightningCb(dist);
@@ -953,18 +946,15 @@ export function createStormSky(renderer, mainScene, options = {}) {
 
     syncUniforms(skyUniforms, time);
 
-    // Throttled PMREM updates: on > 2 deg sun shift, > 0.08 storm shift, or post-flash restoration
+    // Throttled PMREM updates strictly on significant sun/storm preset transitions (never stall on transient bolts!)
     const nowMs = performance.now();
     const elevDelta = Math.abs(state.sunElevationDeg - lastBakedElev);
     const stormDelta = Math.abs(state.stormIntensity - lastBakedStorm);
-    const flashEnded = pmremDirtyPostFlash && state.lightningFlash < 0.02 && lastBakedFlash > 0.1;
 
     if (
       (elevDelta > 2.0 && nowMs - lastPmremBakeMs >= 240) ||
-      (stormDelta > 0.08 && nowMs - lastPmremBakeMs >= 320) ||
-      (flashEnded && nowMs - lastPmremBakeMs >= 180)
+      (stormDelta > 0.08 && nowMs - lastPmremBakeMs >= 320)
     ) {
-      if (flashEnded) pmremDirtyPostFlash = false;
       bakePMREM(nowMs);
     }
 

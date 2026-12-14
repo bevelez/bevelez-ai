@@ -819,7 +819,7 @@ function buildCitySkyscrapers(track, giRuntime) {
   beacons.instanceMatrix.needsUpdate = true;
   beacons.visible = tallTowers.length > 0;
 
-  // Cylindrical galvanized rooftop water tanks & HVAC chiller boxes (authentic Tokyo skyscraper clutter!)
+  // Cylindrical galvanized rooftop water tanks, HVAC chiller banks & Ian Hubert-style rooftop antenna masts!
   const tankGeo = new THREE.CylinderGeometry(1.45, 1.45, 3.6, 10);
   tankGeo.translate(0, 1.8, 0);
   const tankMat = new THREE.MeshStandardMaterial({ color: 0x2a3548, roughness: 0.46, metalness: 0.72 });
@@ -827,8 +827,20 @@ function buildCitySkyscrapers(track, giRuntime) {
   const hvacGeo = new THREE.BoxGeometry(3.2, 2.1, 2.4);
   hvacGeo.translate(0, 1.05, 0);
   const hvacInst = new THREE.InstancedMesh(hvacGeo, crownMat, Math.max(1, placements.length * 2));
+  const mastGeo = new THREE.CylinderGeometry(0.08, 0.18, 9.5, 6);
+  mastGeo.translate(0, 4.75, 0);
+  const mastInst = new THREE.InstancedMesh(mastGeo, tankMat, Math.max(1, placements.length));
+  const dishGeo = new THREE.CylinderGeometry(0.75, 0.22, 0.36, 10);
+  dishGeo.rotateX(Math.PI * 0.42);
+  const dishInst = new THREE.InstancedMesh(dishGeo, tankMat, Math.max(1, placements.length));
+  const roofStripGeo = new THREE.BoxGeometry(1.0, 0.28, 1.0);
+  const roofStripMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.22, 0.34, 0.46) });
+  const roofStripInst = new THREE.InstancedMesh(roofStripGeo, roofStripMat, Math.max(1, placements.length));
   let tankIdx = 0;
   let hvacIdx = 0;
+  let mastIdx = 0;
+  let dishIdx = 0;
+  let stripIdx = 0;
   for (let i = 0; i < placements.length; i++) {
     const p = placements[i];
     const cosR = Math.cos(p.rotY);
@@ -849,13 +861,41 @@ function buildCitySkyscrapers(track, giRuntime) {
     dummy.scale.set(0.8 + p.styleSeed * 0.9, 0.85 + p.styleSeed * 0.7, 0.8 + p.styleSeed * 0.8);
     dummy.updateMatrix();
     hvacInst.setMatrixAt(hvacIdx++, dummy.matrix);
+
+    // Rooftop microwave antenna masts & dish arrays breaking up blocky rectangular silhouettes!
+    if (i % 2 === 1) {
+      const mx = p.x + cosR * (p.w * 0.28) - sinR * (p.d * 0.24);
+      const mz = p.z + sinR * (p.w * 0.28) + cosR * (p.d * 0.24);
+      dummy.position.set(mx, p.h - 0.2, mz);
+      dummy.rotation.set(0, p.rotY, 0);
+      dummy.scale.set(1, 0.75 + p.styleSeed * 1.1, 1);
+      dummy.updateMatrix();
+      mastInst.setMatrixAt(mastIdx++, dummy.matrix);
+
+      dummy.position.set(mx, p.h + (4.2 + p.styleSeed * 3.8), mz);
+      dummy.rotation.set(0, p.rotY + i * 0.9, 0);
+      dummy.scale.set(1, 1, 1);
+      dummy.updateMatrix();
+      dishInst.setMatrixAt(dishIdx++, dummy.matrix);
+    }
+    // Subtle rooftop architectural neon edge accent strip on selective mid-rise commercial towers
+    if (i % 4 === 0 && p.h > 36 && p.h < 95) {
+      dummy.position.set(p.x, p.h + 0.55, p.z);
+      dummy.rotation.set(0, p.rotY, 0);
+      dummy.scale.set(p.w * 1.055, 1.0, p.d * 1.055);
+      dummy.updateMatrix();
+      roofStripInst.setMatrixAt(stripIdx++, dummy.matrix);
+    }
   }
   tankInst.count = tankIdx;
   hvacInst.count = hvacIdx;
-  tankInst.instanceMatrix.needsUpdate = true;
-  hvacInst.instanceMatrix.needsUpdate = true;
-  tankInst.frustumCulled = false;
-  hvacInst.frustumCulled = false;
+  mastInst.count = mastIdx;
+  dishInst.count = dishIdx;
+  roofStripInst.count = stripIdx;
+  [tankInst, hvacInst, mastInst, dishInst, roofStripInst].forEach((m) => {
+    m.instanceMatrix.needsUpdate = true;
+    m.frustumCulled = false;
+  });
 
   // Dark city ground plane far below streets so no abyss is ever visible off the overpass
   const groundPlane = new THREE.Mesh(
@@ -866,7 +906,7 @@ function buildCitySkyscrapers(track, giRuntime) {
   groundPlane.position.y = -4.2;
 
   const group = new THREE.Group();
-  group.add(groundPlane, inst, podiumInst, parapetInst, awningInst, crownInst, tankInst, hvacInst, spireInst, beacons);
+  group.add(groundPlane, inst, podiumInst, parapetInst, awningInst, crownInst, tankInst, hvacInst, mastInst, dishInst, roofStripInst, spireInst, beacons);
   return { group, placements, bldgMat, beaconMat };
 }
 
@@ -992,25 +1032,127 @@ function buildNeonBillboards(track) {
     })
   );
 
-  const vGeo = new THREE.PlaneGeometry(3.4, 9.6);
-  const vBoxGeo = new THREE.BoxGeometry(3.56, 9.76, 0.34);
-  const vSmallGeo = new THREE.PlaneGeometry(2.1, 6.4);
-  const vSmallBoxGeo = new THREE.BoxGeometry(2.24, 6.54, 0.28);
-  const wGeo = new THREE.PlaneGeometry(11.6, 4.8);
-  const wBoxGeo = new THREE.BoxGeometry(11.76, 4.96, 0.36);
-  const frameMat = new THREE.MeshStandardMaterial({ color: 0x0d121d, roughness: 0.48, metalness: 0.76 });
+  const vGeo = new THREE.PlaneGeometry(3.32, 9.48);
+  const vBoxGeo = new THREE.BoxGeometry(3.64, 9.84, 0.66);
+  const vSmallGeo = new THREE.PlaneGeometry(2.04, 6.28);
+  const vSmallBoxGeo = new THREE.BoxGeometry(2.32, 6.62, 0.58);
+  const wGeo = new THREE.PlaneGeometry(11.4, 4.66);
+  const wBoxGeo = new THREE.BoxGeometry(11.86, 5.06, 0.72);
+  const frameMat = new THREE.MeshStandardMaterial({
+    color: 0x101622,
+    roughness: 0.42,
+    metalness: 0.82,
+    envMapIntensity: 1.45
+  });
+  const trussSteelMat = new THREE.MeshStandardMaterial({
+    color: 0x1d2636,
+    roughness: 0.46,
+    metalness: 0.84,
+    envMapIntensity: 1.35
+  });
+  // Emissive 3D neon perimeter frame trim materials matching each sign's accent hue!
+  const vNeonTrimMats = verticalSpecs.map(([, , a]) => {
+    const col = new THREE.Color(a).multiplyScalar(1.38);
+    return new THREE.MeshBasicMaterial({ color: col });
+  });
+  const wNeonTrimMats = wideSpecs.map(([, , a]) => {
+    const col = new THREE.Color(a).multiplyScalar(1.35);
+    return new THREE.MeshBasicMaterial({ color: col });
+  });
+
+  // Shared 3D steel bezel, cantilever truss arm, diagonal brace & grounded vertical pylon geometries (ZERO floating cards!)
+  const unitBarGeo = new THREE.BoxGeometry(1, 1, 1);
+  const postCylGeo = new THREE.CylinderGeometry(0.19, 0.23, 1.0, 8);
+  postCylGeo.translate(0, 0.5, 0);
+
+  // Helper to attach recessed 3D depth bezel frame + emissive neon perimeter tubes + steel cantilever truss bracket!
+  function buildArchitecturalSignAssembly(sg, boxW, boxH, boxD, faceGeo, faceMat, trimMat, anchorH, isWide = false) {
+    // 1) Deep recessed dark-steel housing body
+    const housing = new THREE.Mesh(isWide ? wBoxGeo : (boxW < 2.8 ? vSmallBoxGeo : vBoxGeo), frameMat);
+    housing.position.z = -boxD * 0.5;
+    sg.add(housing);
+
+    // 2) Recessed glowing sign face tucked slightly INSIDE the projecting 3D steel frame bezel!
+    const sign = new THREE.Mesh(faceGeo, faceMat);
+    sign.position.set(0, 0, 0.015);
+    sg.add(sign);
+
+    // 3) 4 Projecting 3D perimeter steel hood bezels + crisp glowing 3D neon frame trim tubes
+    const lipDepth = 0.22;
+    const lipThick = 0.14;
+    const topLip = new THREE.Mesh(unitBarGeo, frameMat);
+    topLip.scale.set(boxW + 0.06, lipThick, lipDepth);
+    topLip.position.set(0, boxH * 0.5 - lipThick * 0.35, lipDepth * 0.45);
+    const botLip = new THREE.Mesh(unitBarGeo, frameMat);
+    botLip.scale.set(boxW + 0.06, lipThick, lipDepth);
+    botLip.position.set(0, -boxH * 0.5 + lipThick * 0.35, lipDepth * 0.45);
+    const leftLip = new THREE.Mesh(unitBarGeo, frameMat);
+    leftLip.scale.set(lipThick, boxH, lipDepth);
+    leftLip.position.set(-boxW * 0.5 + lipThick * 0.35, 0, lipDepth * 0.45);
+    const rightLip = new THREE.Mesh(unitBarGeo, frameMat);
+    rightLip.scale.set(lipThick, boxH, lipDepth);
+    rightLip.position.set(boxW * 0.5 - lipThick * 0.35, 0, lipDepth * 0.45);
+    sg.add(topLip, botLip, leftLip, rightLip);
+
+    // Glowing 3D neon frame edge tubes nestled directly along the recessed bezel rim
+    const tubeT = 0.065;
+    const neonTop = new THREE.Mesh(unitBarGeo, trimMat);
+    neonTop.scale.set(boxW - 0.12, tubeT, tubeT);
+    neonTop.position.set(0, boxH * 0.5 - 0.11, 0.08);
+    const neonBot = new THREE.Mesh(unitBarGeo, trimMat);
+    neonBot.scale.set(boxW - 0.12, tubeT, tubeT);
+    neonBot.position.set(0, -boxH * 0.5 + 0.11, 0.08);
+    const neonL = new THREE.Mesh(unitBarGeo, trimMat);
+    neonL.scale.set(tubeT, boxH - 0.12, tubeT);
+    neonL.position.set(-boxW * 0.5 + 0.11, 0, 0.08);
+    const neonR = new THREE.Mesh(unitBarGeo, trimMat);
+    neonR.scale.set(tubeT, boxH - 0.12, tubeT);
+    neonR.position.set(boxW * 0.5 - 0.11, 0, 0.08);
+    sg.add(neonTop, neonBot, neonL, neonR);
+
+    // 4) Rear 3D Dark-Steel Mounting Truss Brackets (twin cantilever arms + diagonal X-brace struts anchoring into facade!)
+    const armLen = isWide ? 7.4 : 6.2;
+    const armOffsetsY = isWide ? [-1.55, 1.55] : [-boxH * 0.32, boxH * 0.32];
+    const armOffsetsX = isWide ? [-4.2, 4.2] : [0];
+    for (const ax of armOffsetsX) {
+      for (const ay of armOffsetsY) {
+        const arm = new THREE.Mesh(unitBarGeo, trussSteelMat);
+        arm.scale.set(0.18, 0.18, armLen);
+        arm.position.set(ax, ay, -boxD - armLen * 0.5 + 0.08);
+        sg.add(arm);
+      }
+      // Diagonal structural truss brace stiffening the cantilever mount
+      const brace = new THREE.Mesh(unitBarGeo, trussSteelMat);
+      const braceSpan = Math.hypot(armLen * 0.72, Math.abs(armOffsetsY[1] - armOffsetsY[0]));
+      brace.scale.set(0.12, 0.12, braceSpan);
+      brace.position.set(ax, 0, -boxD - armLen * 0.38);
+      brace.rotation.x = Math.atan2(armOffsetsY[1] - armOffsetsY[0], armLen * 0.72);
+      sg.add(brace);
+    }
+
+    // 5) Grounded Rear Vertical Dark-Steel Mast Spine descending cleanly below street level (guarantees ZERO floating signs!)
+    if (anchorH > 0) {
+      const mastX = isWide ? [-4.2, 4.2] : [0];
+      for (const mx of mastX) {
+        const spine = new THREE.Mesh(postCylGeo, trussSteelMat);
+        spine.scale.set(1.0, anchorH + boxH * 0.45, 1.0);
+        spine.position.set(mx, -anchorH, -boxD - 0.45);
+        sg.add(spine);
+      }
+    }
+  }
 
   const N = track.samples.length;
-  // A. Stacked Shinjuku/Shutoko vertical neon kanban columns lining both sides of the circuit (dense Tokyo density!)
-  for (let i = 6; i < N; i += 9) {
+  // A. Stacked Shinjuku/Shutoko 3D Truss-Mounted Vertical Neon Kanban Columns lining both sides of the circuit!
+  for (let i = 6; i < N; i += 10) {
     const s = track.samples[i];
     if (s.isTunnel) continue;
     if (Math.abs(s.pos.z - (-58)) < 18 && s.pos.x < -210) continue;
 
     for (const side of [-1, 1]) {
-      if (rng() < 0.22) continue;
-      // Place cleanly on the street-facing building edge (well outside lamp pole row!)
-      const lat = side * (track.halfWidth + 8.6 + rng() * 5.2);
+      if (rng() < 0.24) continue;
+      // Place cleanly along building corridor edge (well outside lamp pole row!)
+      const lat = side * (track.halfWidth + 8.8 + rng() * 5.0);
       const sx = s.pos.x + s.right.x * lat;
       const sz = s.pos.z + s.right.z * lat;
       if (!isClearOfPoles(sx, sz, 5.8)) continue;
@@ -1024,38 +1166,41 @@ function buildNeonBillboards(track) {
 
       for (let tier = 0; tier < stackCount; tier++) {
         const useCompact = tier > 0 || rng() < 0.45;
-        const h = Math.max(s.pos.y, 0) + 7.2 + tier * 7.8 + rng() * 2.4;
+        const h = Math.max(s.pos.y, 0) + 7.4 + tier * 7.9 + rng() * 2.2;
         const sg = new THREE.Group();
         sg.position.set(sx, h, sz);
         sg.lookAt(sg.position.clone().add(faceDir));
 
-        const housing = new THREE.Mesh(useCompact ? vSmallBoxGeo : vBoxGeo, frameMat);
-        housing.position.z = -0.18;
-        sg.add(housing);
-        const sign = new THREE.Mesh(
+        const specIdx = Math.floor(rng() * vMats.length);
+        buildArchitecturalSignAssembly(
+          sg,
+          useCompact ? 2.32 : 3.64,
+          useCompact ? 6.62 : 9.84,
+          useCompact ? 0.58 : 0.66,
           useCompact ? vSmallGeo : vGeo,
-          vMats[Math.floor(rng() * vMats.length)]
+          vMats[specIdx],
+          vNeonTrimMats[specIdx],
+          tier === 0 ? (h + 4.0) : 0, // bottom tier carries continuous grounded steel support pylon all the way up!
+          false
         );
-        sign.position.set(0, 0, 0.02);
-        sg.add(sign);
         group.add(sg);
       }
     }
   }
 
-  // B. Wide upper-story tuner & pachinko LED billboards staggered cleanly above the kanban tier!
+  // B. Wide Upper-Story Steel-Truss Mounted Tuner & Pachinko LED Billboards!
   for (let i = 14; i < N; i += 22) {
     const s = track.samples[i];
     if (s.isTunnel) continue;
     if (Math.abs(s.pos.z - (-58)) < 20 && s.pos.x < -210) continue;
 
     const side = i % 44 === 14 ? 1 : -1;
-    const lat = side * (track.halfWidth + 11.2 + rng() * 5.8);
+    const lat = side * (track.halfWidth + 11.4 + rng() * 5.4);
     const sx = s.pos.x + s.right.x * lat;
     const sz = s.pos.z + s.right.z * lat;
     if (!isClearOfPoles(sx, sz, 6.2)) continue;
 
-    const height = Math.max(s.pos.y, 0) + 29.0 + rng() * 8.0;
+    const height = Math.max(s.pos.y, 0) + 28.5 + rng() * 7.5;
     const signGroup = new THREE.Group();
     signGroup.position.set(sx, height, sz);
     const faceDir = new THREE.Vector3()
@@ -1065,12 +1210,18 @@ function buildNeonBillboards(track) {
       .normalize();
     signGroup.lookAt(signGroup.position.clone().add(faceDir));
 
-    const housing = new THREE.Mesh(wBoxGeo, frameMat);
-    housing.position.z = -0.20;
-    signGroup.add(housing);
-    const sign = new THREE.Mesh(wGeo, wMats[Math.floor(rng() * wMats.length)]);
-    sign.position.set(0, 0, 0.02);
-    signGroup.add(sign);
+    const wIdx = Math.floor(rng() * wMats.length);
+    buildArchitecturalSignAssembly(
+      signGroup,
+      11.86,
+      5.06,
+      0.72,
+      wGeo,
+      wMats[wIdx],
+      wNeonTrimMats[wIdx],
+      height + 4.0,
+      true
+    );
     group.add(signGroup);
   }
 
@@ -1519,7 +1670,9 @@ function buildOverpassAndMonorail(track, giRuntime, v2Assets = null) {
   };
   buildShutokoGantry(track.startDist + 76, '湾岸線 · 銀座', 'WANGAN LINE · GINZA 1.8km', 'B1', '#38d8ff');
   buildShutokoGantry(track.startDist + 235, '都心環状 · 渋谷', 'SHUTO C1 · SHIBUYA EXIT', 'C1', '#ffa438');
+  buildShutokoGantry(track.startDist + 415, '新宿出口 · 霞ヶ関', 'CHINATOWN SWEEP · SHINJUKU', 'S4', '#3be8a4');
   buildShutokoGantry(track.startDist + 620, '埠頭ランプ · 港', 'BAYSIDE OVERPASS · HARBOR', 'W4', '#ff3b6b');
+  buildShutokoGantry(track.startDist + 1090, '大黒埠頭 · 羽田', 'DAIKOKU PIER · DOCKSIDE', 'B5', '#38d8ff');
 
   // Sleek Night Monorail Train gliding periodically across the downtown boulevard!
   const trainGroup = new THREE.Group();
@@ -1675,6 +1828,183 @@ function buildTracksideShippingContainers(track, v2Assets = null) {
   });
 
   return group;
+}
+
+// --- 5C. Colossal Distant Glowing Tokyo Transmission Megastructure / Horizon Focal Silhouette ---
+function buildTokyoFocalTower() {
+  const group = new THREE.Group();
+  // Anchored majestically down the wet Downtown Boulevard horizon sightline (135m clear beyond Chinatown loop!)
+  group.position.set(-218, -4.0, -435);
+
+  const steelDarkMat = new THREE.MeshStandardMaterial({
+    color: 0x0d1526,
+    roughness: 0.44,
+    metalness: 0.82,
+    envMapIntensity: 1.4,
+    fog: false
+  });
+  const crimsonRibMat = new THREE.MeshBasicMaterial({
+    color: new THREE.Color(1.38, 0.16, 0.34),
+    fog: false
+  });
+  const cyanRingMat = new THREE.MeshBasicMaterial({
+    color: new THREE.Color(0.28, 1.12, 1.56),
+    fog: false
+  });
+  const warmDeckMat = new THREE.MeshBasicMaterial({
+    color: new THREE.Color(1.34, 0.78, 0.30),
+    fog: false
+  });
+  const beaconMat = new THREE.MeshBasicMaterial({
+    color: new THREE.Color(2.2, 0.16, 0.24),
+    fog: false
+  });
+
+  // 1) Four Colossal Splayed Quad-Lattice Steel Legs rising 0..178m (Tokyo Tower / Skytree iconic taper!)
+  const legSegs = 6;
+  const deck1Y = 178;
+  const deck2Y = 282;
+  const spireTopY = 415;
+
+  function radiusAtY(y) {
+    if (y <= deck1Y) {
+      const t = y / deck1Y;
+      return THREE.MathUtils.lerp(42.0, 12.5, Math.pow(t, 0.72));
+    }
+    if (y <= deck2Y) {
+      const t = (y - deck1Y) / (deck2Y - deck1Y);
+      return THREE.MathUtils.lerp(12.5, 6.4, t);
+    }
+    const t = Math.min(1, (y - deck2Y) / (spireTopY - deck2Y));
+    return THREE.MathUtils.lerp(5.2, 0.45, Math.pow(t, 0.85));
+  }
+
+  const barGeo = new THREE.BoxGeometry(1, 1, 1);
+  const addStrut = (pA, pB, thick, mat) => {
+    const dir = new THREE.Vector3().subVectors(pB, pA);
+    const len = dir.length();
+    const m = new THREE.Mesh(barGeo, mat);
+    m.scale.set(thick, len, thick);
+    m.position.copy(pA).addScaledVector(dir, 0.5);
+    m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
+    group.add(m);
+  };
+
+  // Build lower quad-truss legs + horizontal ring frames + X-bracing diagonals + glowing vertical structural spine strips!
+  const tierYs = [0, 32, 66, 102, 138, deck1Y, 212, 248, deck2Y];
+  for (let t = 0; t < tierYs.length - 1; t++) {
+    const y0 = tierYs[t];
+    const y1 = tierYs[t + 1];
+    const r0 = radiusAtY(y0);
+    const r1 = radiusAtY(y1);
+    const thick = y0 < deck1Y ? 2.15 : 1.35;
+
+    for (let c = 0; c < 4; c++) {
+      const a0 = (c / 4) * Math.PI * 2 + Math.PI * 0.25;
+      const a1 = ((c + 1) / 4) * Math.PI * 2 + Math.PI * 0.25;
+      const p00 = new THREE.Vector3(Math.cos(a0) * r0, y0, Math.sin(a0) * r0);
+      const p10 = new THREE.Vector3(Math.cos(a0) * r1, y1, Math.sin(a0) * r1);
+      const p01 = new THREE.Vector3(Math.cos(a1) * r0, y0, Math.sin(a1) * r0);
+      const p11 = new THREE.Vector3(Math.cos(a1) * r1, y1, Math.sin(a1) * r1);
+
+      // Corner mega-leg
+      addStrut(p00, p10, thick, steelDarkMat);
+      // Glowing crimson architectural accent edge rib hugging outer face of every corner leg!
+      const glowOffset0 = new THREE.Vector3(Math.cos(a0) * 1.1, 0, Math.sin(a0) * 1.1);
+      addStrut(p00.clone().add(glowOffset0), p10.clone().add(glowOffset0), 0.52, t % 2 === 0 ? crimsonRibMat : cyanRingMat);
+      // Horizontal perimeter girdle & diagonal X-lattice steel web
+      addStrut(p10, p11, thick * 0.72, steelDarkMat);
+      addStrut(p00, p11, thick * 0.45, steelDarkMat);
+      addStrut(p01, p10, thick * 0.45, steelDarkMat);
+    }
+  }
+
+  // 2) Lower Panoramic Observation Deck (y = 178m) — octagonal illuminated Tokyo Skytree/Tower gallery!
+  const deck1Body = new THREE.Mesh(new THREE.CylinderGeometry(19.5, 16.5, 13.5, 8), steelDarkMat);
+  deck1Body.position.y = deck1Y;
+  const deck1Win = new THREE.Mesh(new THREE.CylinderGeometry(20.1, 19.6, 5.2, 8), warmDeckMat);
+  deck1Win.position.y = deck1Y + 0.5;
+  const deck1RingTop = new THREE.Mesh(new THREE.TorusGeometry(20.4, 0.65, 8, 24), cyanRingMat);
+  deck1RingTop.rotation.x = Math.PI * 0.5;
+  deck1RingTop.position.y = deck1Y + 6.8;
+  const deck1RingBot = new THREE.Mesh(new THREE.TorusGeometry(17.4, 0.55, 8, 24), crimsonRibMat);
+  deck1RingBot.rotation.x = Math.PI * 0.5;
+  deck1RingBot.position.y = deck1Y - 6.6;
+  group.add(deck1Body, deck1Win, deck1RingTop, deck1RingBot);
+
+  // 3) Upper Sky-Deck Capsule (y = 282m) — sleek circular midnight observation ring!
+  const deck2Body = new THREE.Mesh(new THREE.CylinderGeometry(11.6, 9.8, 11.0, 12), steelDarkMat);
+  deck2Body.position.y = deck2Y;
+  const deck2Win = new THREE.Mesh(new THREE.CylinderGeometry(12.0, 11.8, 3.8, 12), cyanRingMat);
+  deck2Win.position.y = deck2Y + 0.2;
+  const deck2Ring = new THREE.Mesh(new THREE.TorusGeometry(12.4, 0.52, 8, 24), crimsonRibMat);
+  deck2Ring.rotation.x = Math.PI * 0.5;
+  deck2Ring.position.y = deck2Y + 5.6;
+  group.add(deck2Body, deck2Win, deck2Ring);
+
+  // 4) Central Core Shaft + Towering Illuminated Broadcast Needle Spire (282..418m)
+  const coreShaft = new THREE.Mesh(new THREE.CylinderGeometry(4.2, 6.2, deck2Y, 8), steelDarkMat);
+  coreShaft.position.y = deck2Y * 0.5;
+  const spireH = spireTopY - deck2Y;
+  const spireShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 4.4, spireH, 8), steelDarkMat);
+  spireShaft.position.y = deck2Y + spireH * 0.5;
+  // Banded glowing crimson/white broadcast mast collars climbing the needle spire
+  for (let b = 0; b < 5; b++) {
+    const by = deck2Y + 22 + b * 24;
+    const br = radiusAtY(by) + 0.55;
+    const collar = new THREE.Mesh(
+      new THREE.TorusGeometry(br, 0.42, 6, 16),
+      b % 2 === 0 ? crimsonRibMat : cyanRingMat
+    );
+    collar.rotation.x = Math.PI * 0.5;
+    collar.position.y = by;
+    group.add(collar);
+  }
+  const topBeacon = new THREE.Mesh(new THREE.SphereGeometry(2.4, 12, 10), beaconMat);
+  topBeacon.position.y = spireTopY + 1.8;
+  group.add(coreShaft, spireShaft, topBeacon);
+
+  // Subtle upward atmospheric sky-beacon aura cone crowning the megastructure into stormy rain clouds!
+  const skyBeaconMat = new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    fog: false,
+    blending: THREE.AdditiveBlending,
+    side: THREE.DoubleSide,
+    uniforms: {
+      uTime: { value: 0 },
+    },
+    vertexShader: /* glsl */ `
+      varying vec2 vUv;
+      void main() {
+        vUv = uv;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      precision highp float;
+      uniform float uTime;
+      varying vec2 vUv;
+      void main() {
+        float pulse = 0.78 + 0.22 * sin(uTime * 1.4);
+        float yFade = smoothstep(0.0, 0.14, vUv.y) * pow(max(1.0 - vUv.y, 0.001), 1.8);
+        vec3 col = mix(vec3(0.32, 0.78, 1.35), vec3(1.18, 0.24, 0.46), vUv.y);
+        gl_FragColor = vec4(col, yFade * pulse * 0.14);
+      }
+    `,
+  });
+  const skyCone = new THREE.Mesh(new THREE.CylinderGeometry(28, 3.2, 160, 18, 1, true), skyBeaconMat);
+  skyCone.position.y = spireTopY + 76;
+  skyCone.userData.skipWireframe = true;
+  group.add(skyCone);
+
+  function update(time) {
+    skyBeaconMat.uniforms.uTime.value = time;
+    const pulse = 0.65 + 0.35 * (0.5 + 0.5 * Math.sin(time * 3.1));
+    beaconMat.color.setRGB(2.4 * pulse, 0.18 * pulse, 0.28 * pulse);
+  }
+
+  return { group, update };
 }
 
 // --- 6. Sketchfab Curved Highway Street Light Poles (`street_light_pole.glb`) + Volumetric Rain-Mist Cones ---
@@ -2167,6 +2497,7 @@ export function createMidnightCity(renderer, scene, track, giRuntime = null, v2A
   const skyline = buildCitySkyscrapers(track, giRuntime);
   const billboards = buildNeonBillboards(track);
   const overpass = buildOverpassAndMonorail(track, giRuntime, v2Assets);
+  const focalTower = buildTokyoFocalTower();
   const containers = buildTracksideShippingContainers(track, v2Assets);
   const lamps = buildStreetlamps(track, v2Assets);
   const rain = buildMidnightRain();
@@ -2175,6 +2506,7 @@ export function createMidnightCity(renderer, scene, track, giRuntime = null, v2A
   scene.add(skyline.group);
   scene.add(billboards);
   scene.add(overpass.group);
+  scene.add(focalTower.group);
   scene.add(containers);
   scene.add(lamps.group);
   scene.add(rain.mesh);
@@ -2215,6 +2547,7 @@ export function createMidnightCity(renderer, scene, track, giRuntime = null, v2A
     skyline.beaconMat.color.setRGB(blink, blink * 0.1, blink * 0.12);
 
     overpass.update(time);
+    focalTower.update(time);
     lamps.update(time);
     rain.update(time, cameraPos, carVel, tunnelBlend);
   }

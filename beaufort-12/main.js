@@ -10,6 +10,7 @@ import { createBeaufortAudio } from './audio.js';
 import { createGracefulLoader } from '../engine/afterlight/loader-ui.js';
 import { getNetProgress, subscribeNetProgress } from '../engine/afterlight/net-queue.js';
 import { createWireframeSweep } from '../engine/afterlight/wireframe-sweep.js';
+import { mountMinimalHUD, getRecommendedPixelRatio, getSavedQualityTier } from '../engine/afterlight/minimal-hud.js';
 
 const loader = createGracefulLoader({
   title: 'Beaufort 12',
@@ -100,7 +101,8 @@ const renderer = new THREE.WebGLRenderer({
   stencil: false
 });
 const isMobileDevice = window.matchMedia?.('(pointer: coarse)')?.matches || /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent);
-let currentDpr = Math.min(window.devicePixelRatio || 1, isMobileDevice ? 1.25 : 1.5);
+let qualityTier = getSavedQualityTier();
+let currentDpr = qualityTier === 'ultra' ? getRecommendedPixelRatio('ultra') : Math.min(getRecommendedPixelRatio('balanced'), 1.15);
 renderer.setPixelRatio(currentDpr);
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.toneMapping = THREE.NoToneMapping;
@@ -455,22 +457,28 @@ function finishSortie() {
 function setCameraMode(cockpit) {
   game.isCockpit = Boolean(cockpit);
   boat.setCockpitMode(game.isCockpit);
-  btnCam.classList.toggle('active', game.isCockpit);
-  btnCam.innerHTML = game.isCockpit
-    ? 'CAM: COCKPIT<span class="kb-hint"> [C]</span>'
-    : 'CAM: CHASE<span class="kb-hint"> [C]</span>';
+  if (btnCam) {
+    btnCam.classList.toggle('active', game.isCockpit);
+    btnCam.innerHTML = game.isCockpit
+      ? 'CAM: COCKPIT<span class="kb-hint"> [C]</span>'
+      : 'CAM: CHASE<span class="kb-hint"> [C]</span>';
+  }
 }
 
 function syncMuteBtn(muted) {
-  btnMute.innerHTML = muted
-    ? 'AUDIO: OFF<span class="kb-hint"> [M]</span>'
-    : 'AUDIO: ON<span class="kb-hint"> [M]</span>';
-  btnMute.classList.toggle('active', !muted);
+  if (btnMute) {
+    btnMute.innerHTML = muted
+      ? 'AUDIO: OFF<span class="kb-hint"> [M]</span>'
+      : 'AUDIO: ON<span class="kb-hint"> [M]</span>';
+    btnMute.classList.toggle('active', !muted);
+  }
+  if (minimalHud) minimalHud.syncSoundUI();
 }
 
 function toggleHud() {
   game.hudHidden = !game.hudHidden;
   hudRoot.classList.toggle('hud-hidden', game.hudHidden);
+  if (minimalHud) minimalHud.toggleCleanCanvas(game.hudHidden);
 }
 
 function applySkyPreset(idx) {
@@ -479,6 +487,7 @@ function applySkyPreset(idx) {
   game.targetStorm = p.storm;
   game.targetSunElev = p.sunElev;
   if (btnSky) btnSky.innerHTML = `<span class="dock-prefix">Sky: </span>${p.name}`;
+  return p.name;
 }
 
 function setCinemaView(idx, disableTour = false) {
@@ -496,6 +505,7 @@ function toggleAutoTour() {
   game.autoTour = !game.autoTour;
   game.viewCycleTimer = 0;
   if (btnAutoTour) btnAutoTour.classList.toggle('active', game.autoTour);
+  return game.autoTour;
 }
 
 function triggerBoltStrike() {
@@ -503,18 +513,81 @@ function triggerBoltStrike() {
   sky.triggerLightning(_boatPos.set(craft.x, 0, craft.z), _fwd);
 }
 
+// --- Radical Minimalist Afterlight HUD Drawer (Balanced/Ultra DPR, Lyria Sound, Views, Sky, Bolt, Wireframe, Clean Canvas) ---
+const minimalHud = mountMinimalHUD({
+  renderBack: false,
+  renderTitle: false,
+  bindCleanCanvasKey: true,
+  viewpoints: [
+    ...CINEMA_VIEWS.map((v, idx) => ({
+      label: v.label,
+      onSelect: () => setCinemaView(idx, true),
+    })),
+    {
+      label: 'Cockpit',
+      onSelect: () => {
+        audio.unlock();
+        setCameraMode(true);
+      },
+    },
+  ],
+  onQualityChange: (tier, dpr) => {
+    qualityTier = tier;
+    currentDpr = tier === 'ultra' ? dpr : Math.min(dpr, 1.15);
+    renderer.setPixelRatio(currentDpr);
+    composer.resize(window.innerWidth, window.innerHeight);
+  },
+  onSoundToggle: () => {
+    const m = audio.toggleMute();
+    syncMuteBtn(m);
+  },
+  onWireframeToggle: () => {
+    wireSweep.triggerSweep();
+  },
+  extraActions: [
+    {
+      label: 'Auto Tour',
+      badge: 'On',
+      onClick: (btn) => {
+        const on = toggleAutoTour();
+        const badge = btn.querySelector('span:last-child');
+        if (badge) badge.textContent = on ? 'On' : 'Off';
+      },
+    },
+    {
+      label: 'Storm Sky',
+      badge: SKY_PRESETS[0].name,
+      onClick: (btn) => {
+        const name = applySkyPreset(game.skyPresetIdx + 1);
+        const badge = btn.querySelector('span:last-child');
+        if (badge) badge.textContent = name;
+      },
+    },
+    {
+      label: 'Lightning Bolt',
+      badge: 'L',
+      onClick: () => triggerBoltStrike(),
+    },
+    {
+      label: 'Glass Tide Lab',
+      badge: '↗',
+      onClick: () => { window.location.href = './lab-glass-tide.html'; },
+    },
+  ],
+});
+
 // --- Controls & UI Bindings ---
-btnStart.addEventListener('click', startSortie);
-btnRestart.addEventListener('click', restartSortie);
-btnCam.addEventListener('click', () => {
+if (btnStart) btnStart.addEventListener('click', startSortie);
+if (btnRestart) btnRestart.addEventListener('click', restartSortie);
+if (btnCam) btnCam.addEventListener('click', () => {
   audio.unlock();
   setCameraMode(!game.isCockpit);
 });
-btnMute.addEventListener('click', () => {
+if (btnMute) btnMute.addEventListener('click', () => {
   const m = audio.toggleMute();
   syncMuteBtn(m);
 });
-btnHud.addEventListener('click', toggleHud);
+if (btnHud) btnHud.addEventListener('click', toggleHud);
 if (btnAutoTour) btnAutoTour.addEventListener('click', toggleAutoTour);
 if (btnView) btnView.addEventListener('click', () => setCinemaView(game.viewIdx + 1, true));
 if (btnSky) btnSky.addEventListener('click', () => applySkyPreset(game.skyPresetIdx + 1));
@@ -560,13 +633,8 @@ function handleKey(e, down) {
     setCameraMode(!game.isCockpit);
   } else if (k === 'l') {
     triggerBoltStrike();
-  } else if (k === 'h') {
-    toggleHud();
   } else if (k === 'r') {
     restartSortie();
-  } else if (k === 'm') {
-    const m = audio.toggleMute();
-    syncMuteBtn(m);
   }
 }
 
@@ -976,10 +1044,29 @@ function stepWorldEntities(dt) {
 
     const pitch = Math.atan2(_sCF.height - _sCB.height, halfL * 2);
     const roll = Math.atan2(_sCL.height - _sCR.height, halfW * 2);
-    const listBias = isRaft ? 0.0 : ((i % 2 === 0 ? 1 : -1) * 0.42);
-    _contEuler.set(pitch * 0.85, c.yaw, roll * 0.85 + listBias, 'YXZ');
-    _contTargetQ.setFromEuler(_contEuler);
-    c.mesh.quaternion.slerp(_contTargetQ, Math.min(1, dt * 6.5));
+    if (c.mesh.userData.isBeacon) {
+      // Gently bob & tilt sculpted maritime lattice spar beacon with wave normal + pendulum heave
+      const heave = Math.sin(simTime * 1.45 + i * 1.7) * 0.14;
+      c.mesh.position.y = avgH + 0.08 + heave;
+      _contTargetQ.setFromUnitVectors(_upAxis, _sCont.normal);
+      c.mesh.quaternion.slerp(_contTargetQ, Math.min(1, dt * 4.2));
+      // Pulsing amber/red nautical strobe beacon cadence
+      if (c.mesh.userData.strobeHaloMat) {
+        const ph = (simTime + c.mesh.userData.strobePhase) % 2.1;
+        const p = (ph < 0.14 || (ph > 0.30 && ph < 0.42)) ? 1.0 : 0.10;
+        c.mesh.userData.strobeHaloMat.uniforms.uPulse.value = p;
+        if (c.mesh.userData.isRedStrobe) {
+          c.mesh.userData.strobeMat.color.setRGB(4.8 * p, 0.72 * p, 0.34 * p);
+        } else {
+          c.mesh.userData.strobeMat.color.setRGB(5.0 * p, 2.75 * p, 0.42 * p);
+        }
+      }
+    } else {
+      const listBias = (i % 2 === 0 ? 1 : -1) * 0.42;
+      _contEuler.set(pitch * 0.85, c.yaw, roll * 0.85 + listBias, 'YXZ');
+      _contTargetQ.setFromEuler(_contEuler);
+      c.mesh.quaternion.slerp(_contTargetQ, Math.min(1, dt * 6.5));
+    }
 
     const dx = craft.x - c.x;
     const dz = craft.z - c.z;
@@ -1234,12 +1321,12 @@ function animate(nowMs) {
   lastMs = nowMs;
   simTime += dt;
 
-  // Adaptive DPR guardrail for locked 60fps on integrated laptop GPUs
+  // Adaptive DPR guardrail for locked 60fps in Balanced mode
   fpsAccum += dt;
   fpsFrames++;
   if (fpsAccum >= 0.6) {
     const fps = fpsFrames / fpsAccum;
-    if (fps < 48 && currentDpr > 1.05) {
+    if (qualityTier === 'balanced' && fps < 48 && currentDpr > 1.05) {
       lowFpsStrikes++;
       if (lowFpsStrikes >= 3) {
         currentDpr = 1.0;
@@ -1286,9 +1373,10 @@ function animate(nowMs) {
     forwardDir: _fwd
   });
 
-  // 5. Update 8-octave ocean shader & local lights (searchlight + hydrofoil foil-strut wakes + SOS flare!)
+  // 5. Update 8-octave ocean shader & local lights (searchlight + hydrofoil foil-strut wakes + SOS flare + hull bounce!)
   _boatPos.set(craft.x, craft.y, craft.z);
   _flarePos.set(game.flareX, _sBuoy.height + 2.6, game.flareZ);
+  boat.updateFlareBounce(_flarePos, flareDist, simTime, game.stormIntensity);
   ocean.setDynamicLights({
     boatPos: _boatPos,
     boatForward: _fwd,

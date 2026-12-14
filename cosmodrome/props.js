@@ -756,13 +756,14 @@ function buildIndustrialScaleDetails(materials) {
   }
 
   // 3. Pulsing Amber/Crimson Industrial Warning Strobes (Crane Trolley · North Blast Door · Aft Trench!)
+  // Consolidate PointLights cleanly for 60 FPS while amplifying warm pulsing amber hazard bounce right onto the wet flame-trench concrete & booster nozzles!
   const strobeSpecs = [
-    { pos: [ 2.18, 11.82,  -1.60], color: 0xff8818, phase: 0.0,  rate: 2.8, dist: 14.0, baseInt: 4.8, scale: 1.25 },
-    { pos: [ 4.92, 11.82,  -1.60], color: 0xff8818, phase: 3.14, rate: 2.8, dist: 14.0, baseInt: 4.8, scale: 1.25 },
-    { pos: [-5.60, 13.75, -23.02], color: 0xff2b18, phase: 0.8,  rate: 1.9, dist: 18.0, baseInt: 5.5, scale: 1.55 },
-    { pos: [ 5.60, 13.75, -23.02], color: 0xff2b18, phase: 3.94, rate: 1.9, dist: 18.0, baseInt: 5.5, scale: 1.55 },
-    { pos: [-3.72,  1.08,  11.60], color: 0xff9422, phase: 1.4,  rate: 2.4, dist:  9.5, baseInt: 3.0, scale: 0.78 },
-    { pos: [ 3.72,  1.08,  11.60], color: 0xff9422, phase: 4.54, rate: 2.4, dist:  9.5, baseInt: 3.0, scale: 0.78 },
+    { pos: [ 2.18, 11.82,  -1.60], color: 0xff8818, phase: 0.0,  rate: 2.8, dist: 16.0, baseInt: 5.4, scale: 1.25, hasLight: true  },
+    { pos: [ 4.92, 11.82,  -1.60], color: 0xff8818, phase: 3.14, rate: 2.8, dist: 14.0, baseInt: 0.0, scale: 1.25, hasLight: false },
+    { pos: [-5.60, 13.75, -23.02], color: 0xff2b18, phase: 0.8,  rate: 1.9, dist: 20.0, baseInt: 6.2, scale: 1.55, hasLight: true  },
+    { pos: [ 5.60, 13.75, -23.02], color: 0xff2b18, phase: 3.94, rate: 1.9, dist: 18.0, baseInt: 0.0, scale: 1.55, hasLight: false },
+    { pos: [-3.72,  1.08,  11.60], color: 0xff9220, phase: 1.4,  rate: 2.4, dist: 12.0, baseInt: 4.8, scale: 0.82, hasLight: true  }, // Wet flame-trench concrete & nozzle amber hazard bounce L!
+    { pos: [ 3.72,  1.08,  11.60], color: 0xff9220, phase: 4.54, rate: 2.4, dist: 12.0, baseInt: 4.8, scale: 0.82, hasLight: true  }, // Wet flame-trench concrete & nozzle amber hazard bounce R!
   ];
   const beaconCageGeo = new THREE.CylinderGeometry(0.09, 0.11, 0.14, 10);
   const beaconLensGeo = new THREE.SphereGeometry(0.085, 12, 10);
@@ -799,10 +800,13 @@ function buildIndustrialScaleDetails(materials) {
     halo.userData.skipWireframe = true;
     detailsGroup.add(halo);
 
-    const pt = new THREE.PointLight(sp.color, sp.baseInt, sp.dist, 2.0);
-    pt.position.set(sp.pos[0], sp.pos[1] + 0.12, sp.pos[2]);
-    pt.castShadow = false;
-    detailsGroup.add(pt);
+    let pt = null;
+    if (sp.hasLight) {
+      pt = new THREE.PointLight(sp.color, sp.baseInt, sp.dist, 1.85);
+      pt.position.set(sp.pos[0], sp.pos[1] + 0.14, sp.pos[2]);
+      pt.castShadow = false;
+      detailsGroup.add(pt);
+    }
 
     strobes.push({ spec: sp, lensMat, sprMat, halo, light: pt });
   }
@@ -833,16 +837,30 @@ function buildIndustrialScaleDetails(materials) {
   // 5. Heavy Bolted Steel Transport-Cradle Armor, Angle-Iron Guards & Lifting Padeyes on all 6 Booster Piers!
   buildSteelCradleHardware(materials, detailsGroup);
 
-  // Restrained localized cool-cyan practical catwalk fill lights + Night Shift high-contrast work pools!
+  // Dynamic Cool Cryo-Vent PointLight Bounce bathing the wet flame-trench concrete & orbital booster flank!
+  const cryoBounceLights = [];
+  const cryoBounceSpecs = [
+    { pos: [-3.95, 2.45, -1.85], color: 0x62dcff, baseInt: 4.4, dist: 14.5, phase: 0.6 },
+    { pos: [ 4.10, 2.35, -5.65], color: 0x6ad8ff, baseInt: 4.0, dist: 14.0, phase: 2.8 },
+  ];
+  for (let i = 0; i < cryoBounceSpecs.length; i++) {
+    const cs = cryoBounceSpecs[i];
+    const pt = new THREE.PointLight(cs.color, cs.baseInt, cs.dist, 1.85);
+    pt.position.set(cs.pos[0], cs.pos[1], cs.pos[2]);
+    pt.castShadow = false;
+    detailsGroup.add(pt);
+    cryoBounceLights.push({ light: pt, baseInt: cs.baseInt, phase: cs.phase });
+  }
+
+  // Consolidated cool-cyan practical catwalk fill lights + Night Shift high-contrast work pools!
+  // (Night pools stay visible=false when nPoolGain===0 so Three.js forward shader skips them in Steppe daytime!)
   const cyanLights = [];
   const cyanCoords = [
-    [-9.2, 5.8, -12.0, 2.8],
-    [-9.2, 5.8,   4.0, 3.2],
-    [-9.2, 5.8,  15.0, 3.0],
-    [ 9.2, 5.8,  14.5, 2.8],
+    [-9.2, 5.8,  4.0, 3.6],
+    [ 9.2, 5.8, 14.5, 3.2],
   ];
   for (const [cx, cy, cz, ci] of cyanCoords) {
-    const pt = new THREE.PointLight(0x72dcff, ci, 15.5, 1.85);
+    const pt = new THREE.PointLight(0x72dcff, ci, 19.0, 1.80);
     pt.position.set(cx, cy, cz);
     pt.castShadow = false;
     detailsGroup.add(pt);
@@ -861,6 +879,7 @@ function buildIndustrialScaleDetails(materials) {
     const pt = new THREE.PointLight(ns.color, 0.0, ns.dist, 1.8);
     pt.position.set(ns.pos[0], ns.pos[1], ns.pos[2]);
     pt.castShadow = false;
+    pt.visible = false;
     detailsGroup.add(pt);
     nightPools.push({ light: pt, baseInt: ns.baseInt });
   }
@@ -885,7 +904,9 @@ function buildIndustrialScaleDetails(materials) {
     for (let i = 0; i < cyanLights.length; i++) {
       cyanLights[i].light.intensity = cyanLights[i].baseInt * stripGain;
     }
+    const showNight = nPoolGain > 0.01;
     for (let i = 0; i < nightPools.length; i++) {
+      nightPools[i].light.visible = showNight;
       nightPools[i].light.intensity = nightPools[i].baseInt * nPoolGain;
     }
   }
@@ -897,11 +918,19 @@ function buildIndustrialScaleDetails(materials) {
       const cyc = (time * s.spec.rate + s.spec.phase) % (Math.PI * 2);
       const pulse = Math.pow(Math.max(0.0, Math.sin(cyc)), 4.0) * 0.85
                   + Math.pow(Math.max(0.0, Math.sin(cyc * 2.0 - 0.6)), 8.0) * 0.45;
-      const lvl = (0.16 + 1.15 * pulse) * strobeGain;
+      const lvl = (0.18 + 1.18 * pulse) * strobeGain;
       s.lensMat.emissiveIntensity = 1.2 + 5.8 * lvl;
       s.sprMat.opacity = Math.min(0.95, 0.14 + 0.72 * pulse * Math.min(1.6, strobeGain));
       s.halo.scale.setScalar(s.spec.scale * (0.72 + 0.52 * pulse));
-      s.light.intensity = s.spec.baseInt * lvl;
+      if (s.light) {
+        s.light.intensity = s.spec.baseInt * lvl;
+      }
+    }
+    // Organic billowing cool cryo-vent bounce breathing onto wet flame-trench concrete & booster hull!
+    for (let i = 0; i < cryoBounceLights.length; i++) {
+      const cb = cryoBounceLights[i];
+      const ventBreath = 0.74 + 0.26 * Math.sin(time * 1.35 + cb.phase) + 0.14 * Math.sin(time * 3.1 + cb.phase * 1.7);
+      cb.light.intensity = cb.baseInt * Math.max(0.4, stripGain) * ventBreath;
     }
     for (let i = 0; i < externalStrobeMats.length; i++) {
       const es = externalStrobeMats[i];

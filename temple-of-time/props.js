@@ -342,9 +342,6 @@ function buildFacetedSpiritualStones(goldMat, antiqueBronzeMat) {
     addCrystal(emGrp, emMats, emGeo,  0.000, 0.056,  0.000,  0.08, 0.22, -0.06, 1.05);
     addCrystal(emGrp, emMats, emGeo, -0.058, 0.036,  0.024,  0.22, 1.10,  0.46, 0.72);
     addCrystal(emGrp, emMats, emGeo,  0.054, 0.038, -0.022, -0.18, 2.25, -0.44, 0.74);
-    const emSpark = new THREE.PointLight(0x22ff78, 1.45, 0.95, 2.0);
-    emSpark.position.set(0, 0.15, 0.04);
-    emGrp.add(emSpark);
     grp.add(emGrp);
   }
 
@@ -363,9 +360,6 @@ function buildFacetedSpiritualStones(goldMat, antiqueBronzeMat) {
     addCrystal(rbGrp, rbMats, rbGeo,  0.000, 0.058, -0.032, -0.18, 0.35,  0.00, 0.98);
     addCrystal(rbGrp, rbMats, rbGeo, -0.056, 0.044,  0.038,  0.24, 1.05,  0.34, 0.84);
     addCrystal(rbGrp, rbMats, rbGeo,  0.056, 0.044,  0.038,  0.24, 2.10, -0.34, 0.84);
-    const rbSpark = new THREE.PointLight(0xff2a44, 1.55, 0.95, 2.0);
-    rbSpark.position.set(0, 0.15, 0.05);
-    rbGrp.add(rbSpark);
     grp.add(rbGrp);
   }
 
@@ -387,9 +381,6 @@ function buildFacetedSpiritualStones(goldMat, antiqueBronzeMat) {
     addCrystal(spGrp, spMats, spGeo,  0.000, 0.062,  0.000,  0.06, 0.52,  0.04, 1.06);
     addCrystal(spGrp, spMats, spGeo, -0.058, 0.036,  0.026,  0.24, 1.45,  0.48, 0.74);
     addCrystal(spGrp, spMats, spGeo,  0.058, 0.036,  0.022,  0.20, 2.65, -0.48, 0.74);
-    const spSpark = new THREE.PointLight(0x389aff, 1.55, 0.95, 2.0);
-    spSpark.position.set(0, 0.15, 0.04);
-    spGrp.add(spSpark);
     grp.add(spGrp);
   }
 
@@ -1357,7 +1348,7 @@ export async function loadTempleProps(materials, opts = {}) {
     }
 
     // Living multi-harmonic cathedral draft wave + subtle torsion billowing through all 8 Royal Triforce banners!
-    const recomputeNormals = (bannerFrameCounter % 2) === 0;
+    const recomputeNormals = (bannerFrameCounter % 3) === 0;
     for (let i = 0; i < banners.length; i++) {
       const b = banners[i];
       const posAttr = b.mesh.geometry.attributes.position;

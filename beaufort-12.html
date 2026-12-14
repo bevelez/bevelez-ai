@@ -250,32 +250,39 @@
       letter-spacing: 0.1em;
     }
 
-    /* Callout & Winch Zone Center */
-    .center-alerts {
+    /* Compact Top-Center Micro-Toast & Winch Indicator (display:none at rest — ZERO center-screen clutter!) */
+    .top-alerts {
+      position: fixed;
+      top: 96px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 18;
       display: flex;
       flex-direction: column;
       align-items: center;
-      gap: 10px;
+      gap: 8px;
       pointer-events: none;
     }
 
     #callout-banner {
-      display: flex;
+      display: none;
       flex-direction: column;
       align-items: center;
       gap: 2px;
-      padding: 9px 20px;
-      border-radius: 12px;
-      background: rgba(8, 16, 26, 0.76);
+      padding: 8px 18px;
+      border-radius: 999px;
+      background: rgba(8, 16, 26, 0.78);
       backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
       border: 1px solid rgba(59, 232, 196, 0.45);
       opacity: 0;
-      transform: translateY(-8px) scale(0.97);
-      transition: opacity 0.25s ease, transform 0.25s ease;
+      transform: translateY(-6px);
+      transition: opacity 0.22s ease, transform 0.22s ease;
     }
     #callout-banner.visible {
+      display: flex;
       opacity: 1;
-      transform: translateY(0) scale(1);
+      transform: translateY(0);
     }
     #callout-banner[data-accent="crimson"] {
       border-color: rgba(255, 68, 56, 0.6);
@@ -285,7 +292,7 @@
     }
     .co-main {
       font-family: var(--mono);
-      font-size: 0.86rem;
+      font-size: 0.78rem;
       font-weight: 700;
       letter-spacing: 0.1em;
       color: var(--ink);
@@ -293,7 +300,7 @@
     }
     .co-sub {
       font-family: var(--mono);
-      font-size: 0.65rem;
+      font-size: 0.60rem;
       letter-spacing: 0.08em;
       color: var(--emerald);
       text-transform: uppercase;
@@ -303,19 +310,16 @@
     #callout-banner[data-accent="amber"] .co-sub { color: var(--amber); }
 
     #winch-wrap {
-      width: 240px;
-      padding: 8px 12px;
+      display: none;
+      width: 220px;
+      padding: 7px 12px;
       border-radius: 10px;
-      background: rgba(6, 22, 26, 0.82);
+      background: rgba(6, 22, 26, 0.84);
       border: 1px solid rgba(59, 232, 196, 0.65);
-      box-shadow: 0 0 24px rgba(59, 232, 196, 0.28);
-      opacity: 0;
-      transform: scale(0.95);
-      transition: opacity 0.18s ease, transform 0.18s ease;
+      box-shadow: 0 0 22px rgba(59, 232, 196, 0.28);
     }
     #winch-wrap.active {
-      opacity: 1;
-      transform: scale(1);
+      display: block;
     }
     .winch-label {
       font-family: var(--mono);
@@ -592,15 +596,15 @@
       transform: scaleX(1);
     }
 
-    /* Live Frame-0 Attract Editorial Lockup (restrained editorial luxury — 92%+ unobstructed canvas!) */
+    /* Live Frame-0 Attract Editorial Lockup (Afterlight Radical Minimalism — 95%+ pure ocean canvas!) */
     #title-overlay {
       position: fixed;
-      left: 24px;
-      bottom: 76px;
+      left: max(22px, env(safe-area-inset-left));
+      bottom: max(22px, env(safe-area-inset-bottom));
       z-index: 20;
       pointer-events: none;
-      max-width: min(390px, calc(100vw - 48px));
-      transition: opacity 0.36s ease, transform 0.36s ease, visibility 0.36s ease;
+      max-width: min(360px, calc(100vw - 120px));
+      transition: opacity 0.32s ease, transform 0.32s ease, visibility 0.32s ease;
     }
 
     #debrief-overlay {
@@ -615,11 +619,17 @@
       background: radial-gradient(circle at 50% 48%, rgba(6, 13, 22, 0.24) 0%, rgba(5, 10, 18, 0.72) 100%);
       transition: opacity 0.38s ease, visibility 0.38s ease;
     }
-    #title-overlay.hidden, #debrief-overlay.hidden {
-      opacity: 0;
-      visibility: hidden;
-      pointer-events: none;
-      transform: translateY(10px);
+    #title-overlay.hidden {
+      display: none !important;
+    }
+    #debrief-overlay.hidden {
+      display: none !important;
+    }
+    body.al-clean-canvas #hud-root,
+    body.al-clean-canvas #title-overlay,
+    body.al-clean-canvas .top-alerts {
+      opacity: 0 !important;
+      pointer-events: none !important;
     }
 
     .hero-card {
@@ -714,19 +724,24 @@
       box-shadow: 0 12px 32px rgba(246, 86, 32, 0.54);
     }
 
-    /* Hide heavy gameplay telemetry during serene Cinema Attract mode so 92%+ of ocean shines! */
+    /* Hide gameplay telemetry completely during serene Cinema Attract mode so 95%+ of ocean shines! */
     #hud-root:not(.is-playing) .compass-cluster,
     #hud-root:not(.is-playing) .hud-bottom {
-      opacity: 0;
-      pointer-events: none;
-      transform: translateY(6px);
-      transition: opacity 0.28s ease, transform 0.28s ease;
+      display: none;
     }
-    #hud-root.is-playing .compass-cluster,
+    #hud-root.is-playing .compass-cluster {
+      display: flex;
+    }
     #hud-root.is-playing .hud-bottom {
-      opacity: 1;
-      transform: translateY(0);
-      transition: opacity 0.28s ease, transform 0.28s ease;
+      display: flex;
+      padding-right: 108px;
+    }
+    .micro-hints {
+      font-family: var(--mono);
+      font-size: 0.60rem;
+      letter-spacing: 0.08em;
+      color: rgba(218, 232, 244, 0.62);
+      margin-top: 2px;
     }
 
     /* Restrained Luxury Bottom Cinema Dock (editorial gallery style) */
@@ -960,12 +975,11 @@
 <body>
   <div id="three-stage"></div>
 
-  <!-- Live Playable Telemetry HUD -->
+  <!-- Live Playable Telemetry HUD (Zero Center-Screen Clutter) -->
   <div id="hud-root">
     <header class="hud-top">
       <div class="top-left">
         <a class="pill" href="./vault.html">← Archive</a>
-        <a class="pill" href="./lab-glass-tide.html">Glass Tide Lab</a>
       </div>
 
       <div class="compass-cluster">
@@ -982,20 +996,8 @@
         </div>
       </div>
 
-      <div class="top-right">
-        <button class="pill" id="btn-cam" type="button">CAM: CHASE<span class="kb-hint"> [C]</span></button>
-        <button class="pill active" id="btn-mute" type="button">AUDIO: ON<span class="kb-hint"> [M]</span></button>
-        <button class="pill" id="btn-hud" type="button">HUD<span class="kb-hint"> [H]</span></button>
-      </div>
+      <div class="top-right"></div>
     </header>
-
-    <div class="center-alerts">
-      <div id="callout-banner" role="status" aria-live="polite"></div>
-      <div id="winch-wrap">
-        <div class="winch-label">WINCH LOCKING SURVIVORS...</div>
-        <div class="winch-track"><div id="winch-fill"></div></div>
-      </div>
-    </div>
 
     <div class="hud-lower">
       <footer class="hud-bottom">
@@ -1045,33 +1047,29 @@
     </div>
   </div>
 
-  <!-- Instant-Boot Live Editorial Title Lockup (Unobstructed 92%+ Ocean Canvas) -->
+  <!-- Compact Top-Edge Status Toast (display:none when inactive) -->
+  <div class="top-alerts">
+    <div id="callout-banner" role="status" aria-live="polite"></div>
+    <div id="winch-wrap">
+      <div class="winch-label">WINCH LOCKING SURVIVORS...</div>
+      <div class="winch-track"><div id="winch-fill"></div></div>
+    </div>
+  </div>
+
+  <!-- Instant-Boot Live Editorial Title Lockup (Afterlight Standard — 95%+ Pure Ocean Canvas) -->
   <section id="title-overlay" aria-label="Beaufort 12 Stormfoil Launch">
     <div class="hero-card">
-      <span class="tape-kicker">Tape No. 10 · North Atlantic Stormfoil</span>
+      <span class="tape-kicker">North Atlantic · Force 12</span>
       <h1 class="hero-title">
-        BEAUFORT 12
+        Beaufort 12
         <span>STORMFOIL</span>
       </h1>
-      <p class="hero-copy">
-        Carve backlit 6-meter emerald swells aboard SAR-12, launch off breaking crests, and winch SOS flares before the squall closes.
-      </p>
       <div class="hero-actions">
         <button class="primary-btn" id="btn-start" type="button">Take Command</button>
       </div>
+      <div class="micro-hints">WASD Foil · Shift Surge · C Cockpit · L Bolt · H Clean</div>
     </div>
   </section>
-
-  <!-- Restrained Luxury Bottom Cinema Dock (Auto Tour, Curated Views, Storm Sky, Lightning, Wireframe) -->
-  <nav id="cinema-dock" aria-label="Cinema Director Controls">
-    <button class="dock-pill active" id="btn-autotour" type="button">Tour</button>
-    <button class="dock-pill" id="btn-view" type="button"><span class="dock-prefix">View: </span>Storm 3/4</button>
-    <span class="dock-sep" aria-hidden="true"></span>
-    <button class="dock-pill" id="btn-sky" type="button"><span class="dock-prefix">Sky: </span>Storm Break</button>
-    <button class="dock-pill" id="btn-bolt" type="button">Bolt<span class="kb-dock"> [L]</span></button>
-    <span class="dock-sep" aria-hidden="true"></span>
-    <button class="dock-pill" id="btn-wire" type="button">Wire</button>
-  </nav>
 
   <!-- 60-Second Sortie Debrief Overlay -->
   <section id="debrief-overlay" class="hidden" aria-label="Sortie Telemetry Summary">

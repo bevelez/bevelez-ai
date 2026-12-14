@@ -1,38 +1,49 @@
-// Procedural Web Audio Storm, Hydrofoil Turbine, Rain-on-Glass, Wiper Thump & VHF Rescue Audio
-// Zero external audio files — 100% real-time Web Audio API synthesis.
+// Beaufort 12 Studio Audio Engine: Lyria Orchestral Score + Realistic Filtered North Atlantic Storm Foley
+// Zero arcade oscillator beeps/boops — filtered gale wind, crashing surf, rain-on-glass, thunder & hull creaks.
+
+import { createLyriaSoundtrack } from '../engine/afterlight/lyria-audio.js';
 
 export function createBeaufortAudio(options = {}) {
   const isLabOnly = Boolean(options.labOnly);
+
+  const lyria = createLyriaSoundtrack({
+    src: './assets/audio/beaufort-12.mp3',
+    volume: 0.56,
+    label: 'Beaufort 12 Tempest · Lyria',
+    autoStartOnGesture: false,
+    bindHotkey: false,
+    onPlayingChange: (_playing, isMuted) => {
+      syncFoleyMute(isMuted);
+    },
+  });
 
   let ctx = null;
   let masterGain = null;
   let cockpitFilter = null;
   let noiseBuffer = null;
 
-  // Continuous bed nodes
+  // Continuous acoustic foley bed nodes (100% filtered noise — zero raw oscillator hums/beeps)
   let oceanGain = null;
   let oceanFilter = null;
+  let galeGain = null;
+  let galeFilter = null;
   let hissGain = null;
   let hissFilter = null;
   let rainGain = null;
-  let turbineGain = null;
-  let turbineFilter = null;
-  let osc1 = null;
-  let osc2 = null;
-  let foilSingOsc = null;
-  let foilSingGain = null;
+  let jetGain = null;
+  let jetFilter = null;
 
   let initialized = false;
   let muted = Boolean(options.startMuted);
-  let vhfCooldown = 0;
+  let creakCooldown = 2.8;
 
   function createNoiseBuffer(audioCtx) {
     const sampleRate = audioCtx.sampleRate;
-    const len = sampleRate * 3;
+    const len = sampleRate * 4;
     const buf = audioCtx.createBuffer(2, len, sampleRate);
     for (let ch = 0; ch < 2; ch++) {
       const out = buf.getChannelData(ch);
-      // Pink-weighted noise via Paul Kellet 7-pole approximation
+      // Warm pink-weighted noise via Paul Kellet 7-pole approximation
       let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
       for (let i = 0; i < len; i++) {
         const white = Math.random() * 2 - 1;
@@ -58,39 +69,54 @@ export function createBeaufortAudio(options = {}) {
     noiseBuffer = createNoiseBuffer(ctx);
 
     masterGain = ctx.createGain();
-    masterGain.gain.value = muted ? 0 : 0.72;
+    masterGain.gain.value = muted ? 0 : 0.62;
     masterGain.connect(ctx.destination);
 
-    // Master exterior/cockpit timbre filter (slightly muffles outdoor storm when inside cabin!)
+    // Master exterior/cockpit timbre filter (subtle cabin acoustic isolation)
     cockpitFilter = ctx.createBiquadFilter();
     cockpitFilter.type = 'lowpass';
-    cockpitFilter.frequency.value = 16000;
+    cockpitFilter.frequency.value = 14000;
     cockpitFilter.Q.value = 0.6;
     cockpitFilter.connect(masterGain);
 
-    // 1. Roaring Ocean Swell & Storm Gale Bed
+    // 1. Deep North Atlantic Swell & Crashing Surf Bed
     const oceanSrc = ctx.createBufferSource();
     oceanSrc.buffer = noiseBuffer;
     oceanSrc.loop = true;
     oceanFilter = ctx.createBiquadFilter();
     oceanFilter.type = 'lowpass';
-    oceanFilter.frequency.value = 340;
-    oceanFilter.Q.value = 0.9;
+    oceanFilter.frequency.value = 320;
+    oceanFilter.Q.value = 0.85;
     oceanGain = ctx.createGain();
-    oceanGain.gain.value = 0.24;
+    oceanGain.gain.value = 0.22;
     oceanSrc.connect(oceanFilter);
     oceanFilter.connect(oceanGain);
     oceanGain.connect(cockpitFilter);
     oceanSrc.start();
 
-    // 2. Windshield Rain Patter (bypasses cockpit muffle so rain stays crisp on glass!)
+    // 2. Howling North Atlantic Gale Wind Shear (filtered bandpass pink noise)
+    const galeSrc = ctx.createBufferSource();
+    galeSrc.buffer = noiseBuffer;
+    galeSrc.loop = true;
+    galeFilter = ctx.createBiquadFilter();
+    galeFilter.type = 'bandpass';
+    galeFilter.frequency.value = 540;
+    galeFilter.Q.value = 2.6;
+    galeGain = ctx.createGain();
+    galeGain.gain.value = 0.08;
+    galeSrc.connect(galeFilter);
+    galeFilter.connect(galeGain);
+    galeGain.connect(cockpitFilter);
+    galeSrc.start();
+
+    // 3. Windshield Rain Patter (bypasses cockpit muffle so rain stays crisp on glass)
     const rainSrc = ctx.createBufferSource();
     rainSrc.buffer = noiseBuffer;
     rainSrc.loop = true;
     const rainBP = ctx.createBiquadFilter();
     rainBP.type = 'bandpass';
-    rainBP.frequency.value = 3400;
-    rainBP.Q.value = 0.75;
+    rainBP.frequency.value = 3200;
+    rainBP.Q.value = 0.72;
     rainGain = ctx.createGain();
     rainGain.gain.value = 0.0;
     rainSrc.connect(rainBP);
@@ -99,14 +125,14 @@ export function createBeaufortAudio(options = {}) {
     rainSrc.start();
 
     if (!isLabOnly) {
-      // 3. Hull-Water Hydrodynamic Spray Hiss
+      // 4. Hull-Water Hydrodynamic Spray Hiss & Foil Wake Wash
       const hissSrc = ctx.createBufferSource();
       hissSrc.buffer = noiseBuffer;
       hissSrc.loop = true;
       hissFilter = ctx.createBiquadFilter();
       hissFilter.type = 'bandpass';
-      hissFilter.frequency.value = 1350;
-      hissFilter.Q.value = 0.65;
+      hissFilter.frequency.value = 1280;
+      hissFilter.Q.value = 0.62;
       hissGain = ctx.createGain();
       hissGain.gain.value = 0.0;
       hissSrc.connect(hissFilter);
@@ -114,41 +140,30 @@ export function createBeaufortAudio(options = {}) {
       hissGain.connect(cockpitFilter);
       hissSrc.start();
 
-      // 4. Twin Waterjet Turbine & Hydrofoil Singing Hum
-      turbineFilter = ctx.createBiquadFilter();
-      turbineFilter.type = 'lowpass';
-      turbineFilter.frequency.value = 380;
-      turbineFilter.Q.value = 2.4;
-      turbineGain = ctx.createGain();
-      turbineGain.gain.value = 0.0;
-
-      osc1 = ctx.createOscillator();
-      osc1.type = 'sawtooth';
-      osc1.frequency.value = 62;
-
-      osc2 = ctx.createOscillator();
-      osc2.type = 'triangle';
-      osc2.frequency.value = 93;
-
-      osc1.connect(turbineFilter);
-      osc2.connect(turbineFilter);
-      turbineFilter.connect(turbineGain);
-      turbineGain.connect(cockpitFilter);
-      osc1.start();
-      osc2.start();
-
-      // Subtle high-harmonic foil singing resonance at 50+ kts
-      foilSingOsc = ctx.createOscillator();
-      foilSingOsc.type = 'sine';
-      foilSingOsc.frequency.value = 420;
-      foilSingGain = ctx.createGain();
-      foilSingGain.gain.value = 0.0;
-      foilSingOsc.connect(foilSingGain);
-      foilSingGain.connect(masterGain);
-      foilSingOsc.start();
+      // 5. Acoustic Hydrofoil Waterjet Rush (broadband sculpted air/water thrust — zero harsh sawtooth)
+      const jetSrc = ctx.createBufferSource();
+      jetSrc.buffer = noiseBuffer;
+      jetSrc.loop = true;
+      jetFilter = ctx.createBiquadFilter();
+      jetFilter.type = 'bandpass';
+      jetFilter.frequency.value = 210;
+      jetFilter.Q.value = 1.65;
+      jetGain = ctx.createGain();
+      jetGain.gain.value = 0.0;
+      jetSrc.connect(jetFilter);
+      jetFilter.connect(jetGain);
+      jetGain.connect(cockpitFilter);
+      jetSrc.start();
     }
 
     initialized = true;
+  }
+
+  function syncFoleyMute(nextMuted) {
+    muted = Boolean(nextMuted);
+    if (ctx && masterGain) {
+      masterGain.gain.setTargetAtTime(muted ? 0 : 0.62, ctx.currentTime, 0.08);
+    }
   }
 
   function unlock() {
@@ -156,25 +171,47 @@ export function createBeaufortAudio(options = {}) {
     if (ctx && ctx.state === 'suspended') {
       ctx.resume().catch(() => {});
     }
+    if (!muted && lyria.getState() === 'idle') {
+      lyria.start();
+    }
   }
 
   function setMuted(nextMuted) {
-    muted = Boolean(nextMuted);
-    if (ctx && masterGain) {
-      masterGain.gain.setTargetAtTime(muted ? 0 : 0.72, ctx.currentTime, 0.05);
-    }
+    syncFoleyMute(nextMuted);
+    lyria.setMuted(Boolean(nextMuted));
   }
 
   function toggleMute() {
     if (!initialized) unlock();
-    setMuted(!muted);
+    const nextMuted = !muted;
+    syncFoleyMute(nextMuted);
+    lyria.setMuted(nextMuted);
     return muted;
   }
 
-  function update(dt, state = {}) {
-    if (!initialized || !ctx || ctx.state !== 'running') return;
+  function triggerHullCreak(intensity = 0.6) {
+    if (!initialized || !ctx || ctx.state !== 'running' || muted) return;
     const now = ctx.currentTime;
+    const dur = 0.35 + Math.random() * 0.45;
+    const src = ctx.createBufferSource();
+    src.buffer = noiseBuffer;
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    const f0 = 140 + Math.random() * 110;
+    bp.frequency.setValueAtTime(f0, now);
+    bp.frequency.exponentialRampToValueAtTime(f0 * (0.62 + Math.random() * 0.25), now + dur);
+    bp.Q.value = 8.5;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0008, now);
+    g.gain.linearRampToValueAtTime(0.055 * intensity, now + dur * 0.32);
+    g.gain.exponentialRampToValueAtTime(0.0008, now + dur);
+    src.connect(bp);
+    bp.connect(g);
+    g.connect(cockpitFilter);
+    src.start(now, Math.random() * 1.5, dur + 0.05);
+  }
 
+  function update(dt, state = {}) {
     const storm = state.stormIntensity ?? 0.7;
     const speedKts = state.speedKts ?? 0;
     const speedNorm = Math.min(1.2, speedKts / 68);
@@ -183,42 +220,43 @@ export function createBeaufortAudio(options = {}) {
     const isCockpit = Boolean(state.isCockpit);
     const lensRain = state.lensRain ?? 0;
 
-    // Subtle interior cockpit acoustic isolation vs open chase air
-    cockpitFilter.frequency.setTargetAtTime(isCockpit ? 2100 : 15000, now, 0.12);
+    // Modulate Lyria score warmth & intensity subtly with storm & cockpit shelter
+    lyria.setIntensity(0.45 + storm * 0.35 + boost * 0.2, isCockpit ? 4200 : 16500);
 
-    // Ocean & wind swell roar
-    const waveMod = 1.0 + 0.18 * Math.sin(now * 0.65);
-    oceanFilter.frequency.setTargetAtTime((240 + storm * 480 + speedNorm * 220) * waveMod, now, 0.15);
-    oceanGain.gain.setTargetAtTime(0.14 + storm * 0.24 + (1 - inWater) * 0.06, now, 0.12);
+    if (!initialized || !ctx || ctx.state !== 'running') return;
+    const now = ctx.currentTime;
+
+    // Subtle interior cockpit acoustic isolation vs open chase air
+    cockpitFilter.frequency.setTargetAtTime(isCockpit ? 2100 : 14500, now, 0.12);
+
+    // Ocean & crashing surf roar
+    const waveMod = 1.0 + 0.22 * Math.sin(now * 0.58) + 0.11 * Math.sin(now * 1.27);
+    oceanFilter.frequency.setTargetAtTime((220 + storm * 440 + speedNorm * 190) * waveMod, now, 0.15);
+    oceanGain.gain.setTargetAtTime(0.14 + storm * 0.22 + (1 - inWater) * 0.05, now, 0.12);
+
+    // Howling gale wind shear
+    const gust = 0.65 + 0.35 * Math.sin(now * 0.42 + 1.3) * Math.cos(now * 0.19);
+    galeFilter.frequency.setTargetAtTime(380 + storm * 460 * gust + speedNorm * 260, now, 0.22);
+    galeGain.gain.setTargetAtTime((0.035 + storm * 0.095) * gust, now, 0.20);
 
     // Windshield rain patter
-    rainGain.gain.setTargetAtTime(lensRain * (isCockpit ? 0.16 : 0.09), now, 0.10);
+    rainGain.gain.setTargetAtTime(lensRain * (isCockpit ? 0.15 : 0.08), now, 0.10);
 
-    if (!isLabOnly && hissGain && turbineGain) {
-      // Hull hiss cuts out cleanly when launching airborne off 6m crests!
-      const targetHiss = inWater * (0.04 + speedNorm * 0.22 + boost * 0.14);
+    if (!isLabOnly && hissGain && jetGain) {
+      // Hull hiss cuts out cleanly when launching airborne off 6m crests
+      const targetHiss = inWater * (0.04 + speedNorm * 0.20 + boost * 0.12);
       hissGain.gain.setTargetAtTime(targetHiss, now, 0.06);
-      hissFilter.frequency.setTargetAtTime(900 + speedNorm * 1650 + boost * 900, now, 0.08);
+      hissFilter.frequency.setTargetAtTime(860 + speedNorm * 1550 + boost * 820, now, 0.08);
 
-      // Twin waterjet turbine pitch & harmonic growl
-      const baseHz = 48 + speedNorm * 72 + boost * 42;
-      osc1.frequency.setTargetAtTime(baseHz, now, 0.06);
-      osc2.frequency.setTargetAtTime(baseHz * 1.503, now, 0.06);
-      turbineFilter.frequency.setTargetAtTime(220 + speedNorm * 680 + boost * 950, now, 0.08);
-      turbineGain.gain.setTargetAtTime(0.035 + speedNorm * 0.075 + boost * 0.065, now, 0.08);
+      // Filtered hydro-turbine rush (broadband water displacement)
+      jetFilter.frequency.setTargetAtTime(160 + speedNorm * 280 + boost * 320, now, 0.08);
+      jetGain.gain.setTargetAtTime(0.03 + speedNorm * 0.08 + boost * 0.08, now, 0.08);
 
-      // High-speed foil resonance hum (> 35 kts in water)
-      const sing = inWater * Math.max(0, speedNorm - 0.45) * 0.022;
-      foilSingOsc.frequency.setTargetAtTime(340 + speedNorm * 260 + boost * 110, now, 0.09);
-      foilSingGain.gain.setTargetAtTime(sing, now, 0.09);
-
-      // Periodic VHF rescue distress ping while active rescue flare is live
-      if (state.activeGame && state.flareDist !== undefined) {
-        vhfCooldown -= dt;
-        if (vhfCooldown <= 0) {
-          triggerVhfPing(state.flareDist);
-          vhfCooldown = Math.max(1.3, Math.min(4.2, 1.2 + state.flareDist / 135));
-        }
+      // Periodic strained carbon/rigging storm creak under heavy wave load
+      creakCooldown -= dt;
+      if (creakCooldown <= 0 && inWater > 0.5 && storm > 0.45) {
+        triggerHullCreak(0.45 + storm * 0.55);
+        creakCooldown = 2.6 + Math.random() * 4.2;
       }
     }
   }
@@ -237,7 +275,7 @@ export function createBeaufortAudio(options = {}) {
     crackFilter.frequency.exponentialRampToValueAtTime(95, start + 0.55);
     const crackGain = ctx.createGain();
     crackGain.gain.setValueAtTime(0.001, start);
-    crackGain.gain.linearRampToValueAtTime(0.55, start + 0.03);
+    crackGain.gain.linearRampToValueAtTime(0.48, start + 0.03);
     crackGain.gain.exponentialRampToValueAtTime(0.001, start + 0.85);
     crackSrc.connect(crackFilter);
     crackFilter.connect(crackGain);
@@ -254,8 +292,8 @@ export function createBeaufortAudio(options = {}) {
     rollFilter.frequency.exponentialRampToValueAtTime(48, start + 2.8);
     const rollGain = ctx.createGain();
     rollGain.gain.setValueAtTime(0.001, start);
-    rollGain.gain.linearRampToValueAtTime(0.85, start + 0.14);
-    rollGain.gain.setTargetAtTime(0.28, start + 0.5, 0.35);
+    rollGain.gain.linearRampToValueAtTime(0.75, start + 0.14);
+    rollGain.gain.setTargetAtTime(0.24, start + 0.5, 0.35);
     rollGain.gain.exponentialRampToValueAtTime(0.001, start + 3.0);
     rollSrc.connect(rollFilter);
     rollFilter.connect(rollGain);
@@ -268,190 +306,134 @@ export function createBeaufortAudio(options = {}) {
     if (!initialized || !ctx || ctx.state !== 'running' || muted) return;
     const now = ctx.currentTime;
 
-    // Low mechanical solenoid thump at end of wiper sweep
-    const thumpOsc = ctx.createOscillator();
-    thumpOsc.type = 'sine';
-    thumpOsc.frequency.setValueAtTime(92, now);
-    thumpOsc.frequency.exponentialRampToValueAtTime(34, now + 0.09);
-    const thumpGain = ctx.createGain();
-    thumpGain.gain.setValueAtTime(0.14, now);
-    thumpGain.gain.exponentialRampToValueAtTime(0.001, now + 0.10);
-    thumpOsc.connect(thumpGain);
-    thumpGain.connect(masterGain);
-    thumpOsc.start(now);
-    thumpOsc.stop(now + 0.11);
-
-    // Brief rubber-blade glass swoosh
+    // Soft filtered noise rubber-blade sweep & damped mechanical stop (zero synth beep)
     const swooSrc = ctx.createBufferSource();
     swooSrc.buffer = noiseBuffer;
     const bp = ctx.createBiquadFilter();
     bp.type = 'bandpass';
-    bp.frequency.setValueAtTime(1400, now);
-    bp.frequency.linearRampToValueAtTime(750, now + 0.24);
+    bp.frequency.setValueAtTime(1320, now);
+    bp.frequency.linearRampToValueAtTime(640, now + 0.24);
     bp.Q.value = 1.6;
     const g = ctx.createGain();
     g.gain.setValueAtTime(0.001, now);
-    g.gain.linearRampToValueAtTime(0.055, now + 0.04);
+    g.gain.linearRampToValueAtTime(0.052, now + 0.04);
     g.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
     swooSrc.connect(bp);
     bp.connect(g);
     g.connect(masterGain);
     swooSrc.start(now);
     swooSrc.stop(now + 0.28);
+
+    const stopSrc = ctx.createBufferSource();
+    stopSrc.buffer = noiseBuffer;
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.value = 120;
+    const sg = ctx.createGain();
+    sg.gain.setValueAtTime(0.14, now);
+    sg.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+    stopSrc.connect(lp);
+    lp.connect(sg);
+    sg.connect(masterGain);
+    stopSrc.start(now);
+    stopSrc.stop(now + 0.1);
   }
 
-  function triggerSplash(strength = 0.7, isCleanSlope = false) {
+  function triggerSplash(strength = 0.7, _isCleanSlope = false) {
     if (!initialized || !ctx || ctx.state !== 'running' || muted) return;
     const now = ctx.currentTime;
     const s = Math.min(1.2, Math.max(0.2, strength));
 
-    // Heavy bass hydrodynamic impact
-    const sub = ctx.createOscillator();
-    sub.type = 'sine';
-    sub.frequency.setValueAtTime(115, now);
-    sub.frequency.exponentialRampToValueAtTime(32, now + 0.22);
-    const subG = ctx.createGain();
-    subG.gain.setValueAtTime(0.32 * s, now);
-    subG.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
-    sub.connect(subG);
-    subG.connect(masterGain);
-    sub.start(now);
-    sub.stop(now + 0.26);
+    // Heavy low-passed hydrodynamic hull slam (pure filtered acoustic noise)
+    const slamSrc = ctx.createBufferSource();
+    slamSrc.buffer = noiseBuffer;
+    const slamLP = ctx.createBiquadFilter();
+    slamLP.type = 'lowpass';
+    slamLP.frequency.setValueAtTime(190, now);
+    slamLP.frequency.exponentialRampToValueAtTime(48, now + 0.28);
+    const slamG = ctx.createGain();
+    slamG.gain.setValueAtTime(0.45 * s, now);
+    slamG.gain.exponentialRampToValueAtTime(0.001, now + 0.34);
+    slamSrc.connect(slamLP);
+    slamLP.connect(slamG);
+    slamG.connect(masterGain);
+    slamSrc.start(now);
+    slamSrc.stop(now + 0.36);
 
-    // Spray roar burst
+    // Crashing spray roar burst
     const spSrc = ctx.createBufferSource();
     spSrc.buffer = noiseBuffer;
     const spF = ctx.createBiquadFilter();
     spF.type = 'bandpass';
-    spF.frequency.setValueAtTime(1600, now);
-    spF.frequency.exponentialRampToValueAtTime(420, now + 0.55);
+    spF.frequency.setValueAtTime(1650, now);
+    spF.frequency.exponentialRampToValueAtTime(400, now + 0.58);
     const spG = ctx.createGain();
     spG.gain.setValueAtTime(0.36 * s, now);
-    spG.gain.exponentialRampToValueAtTime(0.001, now + 0.60);
+    spG.gain.exponentialRampToValueAtTime(0.001, now + 0.64);
     spSrc.connect(spF);
     spF.connect(spG);
     spG.connect(cockpitFilter);
     spSrc.start(now);
-    spSrc.stop(now + 0.62);
-
-    // Shimmering positive harmonic confirm on clean slope-matched landing!
-    if (isCleanSlope) {
-      const notes = [523.25, 659.25, 783.99];
-      notes.forEach((freq, idx) => {
-        const o = ctx.createOscillator();
-        o.type = 'triangle';
-        o.frequency.value = freq;
-        const g = ctx.createGain();
-        const t0 = now + idx * 0.045;
-        g.gain.setValueAtTime(0.001, t0);
-        g.gain.linearRampToValueAtTime(0.08, t0 + 0.02);
-        g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.34);
-        o.connect(g);
-        g.connect(masterGain);
-        o.start(t0);
-        o.stop(t0 + 0.36);
-      });
-    }
+    spSrc.stop(now + 0.66);
   }
 
-  function triggerVhfPing(distMeters = 300) {
-    if (!initialized || !ctx || ctx.state !== 'running' || muted) return;
-    const now = ctx.currentTime;
-    const prox = Math.max(0.15, Math.min(1.0, 1.0 - distMeters / 480));
-
-    // Crisp marine emergency EPIRB beacon double-pip
-    [0, 0.14].forEach((off) => {
-      const o = ctx.createOscillator();
-      o.type = 'sine';
-      o.frequency.setValueAtTime(1240 + prox * 280, now + off);
-      const g = ctx.createGain();
-      g.gain.setValueAtTime(0.001, now + off);
-      g.gain.linearRampToValueAtTime(0.032 * (0.4 + prox * 0.8), now + off + 0.01);
-      g.gain.exponentialRampToValueAtTime(0.001, now + off + 0.095);
-      o.connect(g);
-      g.connect(masterGain);
-      o.start(now + off);
-      o.stop(now + off + 0.11);
-    });
+  // Stripped arcade VHF beeps / triangle chord fanfare / ripple plinks -> realistic acoustic foley!
+  function triggerVhfPing() {
+    // Intentionally silent: zero arcade EPIRB digital beeps over the Lyria orchestral score.
   }
 
-  function triggerRescueComplete(chain = 1) {
+  function triggerRescueComplete() {
     if (!initialized || !ctx || ctx.state !== 'running' || muted) return;
-    const now = ctx.currentTime;
-    const shift = Math.min(1.4, 1.0 + (chain - 1) * 0.06);
-    const chord = [440, 554.37, 659.25, 880];
-    chord.forEach((f, idx) => {
-      const o = ctx.createOscillator();
-      o.type = 'triangle';
-      o.frequency.value = f * shift;
-      const g = ctx.createGain();
-      const t0 = now + idx * 0.055;
-      g.gain.setValueAtTime(0.001, t0);
-      g.gain.linearRampToValueAtTime(0.13, t0 + 0.025);
-      g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.65);
-      o.connect(g);
-      g.connect(masterGain);
-      o.start(t0);
-      o.stop(t0 + 0.68);
-    });
+    // Realistic winch cable lock clunk + sea-swell surge instead of arcade arpeggio
+    triggerHullCreak(0.85);
+    triggerSplash(0.45, false);
   }
 
   function triggerCollision() {
     if (!initialized || !ctx || ctx.state !== 'running' || muted) return;
     const now = ctx.currentTime;
 
-    // Metallic hull-on-container crunch
-    const o = ctx.createOscillator();
-    o.type = 'sawtooth';
-    o.frequency.setValueAtTime(145, now);
-    o.frequency.exponentialRampToValueAtTime(38, now + 0.32);
+    // Deep resonant steel-hull impact crunch (pure filtered noise bursts, zero sawtooth beep)
+    const impactSrc = ctx.createBufferSource();
+    impactSrc.buffer = noiseBuffer;
     const f = ctx.createBiquadFilter();
     f.type = 'bandpass';
-    f.frequency.value = 320;
-    f.Q.value = 2.8;
+    f.frequency.setValueAtTime(280, now);
+    f.frequency.exponentialRampToValueAtTime(65, now + 0.36);
+    f.Q.value = 3.2;
     const g = ctx.createGain();
-    g.gain.setValueAtTime(0.42, now);
-    g.gain.exponentialRampToValueAtTime(0.001, now + 0.36);
-    o.connect(f);
+    g.gain.setValueAtTime(0.58, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.42);
+    impactSrc.connect(f);
     f.connect(g);
     g.connect(masterGain);
-    o.start(now);
-    o.stop(now + 0.38);
+    impactSrc.start(now);
+    impactSrc.stop(now + 0.44);
 
-    // High metallic ring burst
+    // Metallic hull scrape overtone
     const nSrc = ctx.createBufferSource();
     nSrc.buffer = noiseBuffer;
     const nf = ctx.createBiquadFilter();
-    nf.type = 'highpass';
-    nf.frequency.value = 1800;
+    nf.type = 'bandpass';
+    nf.frequency.value = 1650;
+    nf.Q.value = 4.0;
     const ng = ctx.createGain();
-    ng.gain.setValueAtTime(0.28, now);
-    ng.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+    ng.gain.setValueAtTime(0.24, now);
+    ng.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
     nSrc.connect(nf);
     nf.connect(ng);
     ng.connect(masterGain);
     nSrc.start(now);
-    nSrc.stop(now + 0.26);
+    nSrc.stop(now + 0.28);
   }
 
   function triggerRipplePlink() {
     if (!initialized || !ctx || ctx.state !== 'running' || muted) return;
-    const now = ctx.currentTime;
-    const o = ctx.createOscillator();
-    o.type = 'sine';
-    o.frequency.setValueAtTime(240 + Math.random() * 140, now);
-    o.frequency.exponentialRampToValueAtTime(580, now + 0.14);
-    const g = ctx.createGain();
-    g.gain.setValueAtTime(0.001, now);
-    g.gain.linearRampToValueAtTime(0.045, now + 0.015);
-    g.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
-    o.connect(g);
-    g.connect(masterGain);
-    o.start(now);
-    o.stop(now + 0.18);
+    triggerSplash(0.22, false);
   }
 
   return {
+    lyria,
     unlock,
     setMuted,
     toggleMute,
@@ -463,6 +445,6 @@ export function createBeaufortAudio(options = {}) {
     triggerVhfPing,
     triggerRescueComplete,
     triggerCollision,
-    triggerRipplePlink
+    triggerRipplePlink,
   };
 }

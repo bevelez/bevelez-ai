@@ -136,11 +136,12 @@ export function createKomorebiAtmosphere(renderer, scene, materials, archData, o
   // =========================================================================
   // 2. Real-Time 4096^2 Directional Sun + Soft Hemisphere + Flickering Lantern Lights
   // =========================================================================
+  const isUltra = opts.quality === 'ultra';
   const sunLight = new THREE.DirectionalLight(0xffcf94, 5.4);
   sunLight.position.copy(sunDir).multiplyScalar(28.0).add(new THREE.Vector3(0, 0, 3.0));
   sunLight.target.position.set(0, 0.5, 3.0);
   sunLight.castShadow = true;
-  const shadowRes = isMobile ? 2048 : 4096;
+  const shadowRes = isMobile ? 1024 : (isUltra ? 4096 : 2048);
   sunLight.shadow.mapSize.set(shadowRes, shadowRes);
   sunLight.shadow.camera.left = -15.5;
   sunLight.shadow.camera.right = 15.5;
@@ -162,16 +163,37 @@ export function createKomorebiAtmosphere(renderer, scene, materials, archData, o
   function attachLanternLights(lanternSpecs = []) {
     for (let i = 0; i < lanternSpecs.length; i++) {
       const sp = lanternSpecs[i];
-      const baseIntensity = sp.isChochin ? 2.8 : 3.2;
-      const dist = sp.isChochin ? 6.5 : 6.0;
-      const pt = new THREE.PointLight(0xff9d42, baseIntensity, dist, 2.0);
+      const baseIntensity = sp.isChochin ? 3.5 : 3.8;
+      const dist = sp.isChochin ? 8.5 : 7.6;
+      const pt = new THREE.PointLight(sp.isChochin ? 0xffa348 : 0xff973a, baseIntensity, dist, 1.85);
       pt.position.set(sp.x, sp.y, sp.z);
       pt.castShadow = false;
       scene.add(pt);
       lanternPointLights.push({
         light: pt,
+        baseX: sp.x,
         baseIntensity,
+        isChochin: Boolean(sp.isChochin),
         phase: i * 2.13 + 0.7,
+      });
+    }
+    // Warm dynamic onsen-lamp / paper-lantern bounce onto wet engawa cedar deck & Torii 0 stone base (2 dedicated bounce PointLights!)
+    const dynamicBounces = [
+      { x: 5.25, y: 1.28, z: -2.15, color: 0xffa84c, intensity: 3.4, dist: 8.0, phase: 4.1, sway: false }, // Wet engawa cedar veranda & shoji warm glow!
+      { x: 0.00, y: 0.92, z:  7.65, color: 0xff913a, intensity: 3.2, dist: 7.2, phase: 7.3, sway: false }, // Torii 0 granite Kamebara base & koi pond lantern bounce!
+    ];
+    for (let j = 0; j < dynamicBounces.length; j++) {
+      const b = dynamicBounces[j];
+      const pt = new THREE.PointLight(b.color, b.intensity, b.dist, 1.85);
+      pt.position.set(b.x, b.y, b.z);
+      pt.castShadow = false;
+      scene.add(pt);
+      lanternPointLights.push({
+        light: pt,
+        baseX: b.x,
+        baseIntensity: b.intensity,
+        isChochin: b.sway,
+        phase: b.phase,
       });
     }
   }
@@ -333,7 +355,7 @@ export function createKomorebiAtmosphere(renderer, scene, materials, archData, o
   // =========================================================================
   // 4. Delicate Backlit Curling Hot-Spring Steam Wisps Hugging the Onsen Water
   // =========================================================================
-  const STEAM_COUNT = 58;
+  const STEAM_COUNT = isMobile ? 28 : 36;
   const rngSteam = mulberry32(909);
   const steamBaseGeo = new THREE.PlaneGeometry(1.0, 1.0);
   const steamGeo = new THREE.InstancedBufferGeometry();
@@ -346,8 +368,8 @@ export function createKomorebiAtmosphere(renderer, scene, materials, archData, o
   const steamAspect = new Float32Array(STEAM_COUNT);   // >1 = delicate curling ribbon, <1 = low gliding mist
   const { pool } = LAYOUT;
   for (let i = 0; i < STEAM_COUNT; i++) {
-    const isRibbon = i < 42;
-    const isSouthMacroBelt = i >= 44; // Dedicated lantern-backlit ribbons curling right beside the Hinoki bucket & stool!
+    const isRibbon = i < Math.floor(STEAM_COUNT * 0.72);
+    const isSouthMacroBelt = i >= Math.floor(STEAM_COUNT * 0.76); // Dedicated lantern-backlit ribbons curling right beside the Hinoki bucket & stool!
     const uX = isSouthMacroBelt ? (0.08 + rngSteam() * 0.58) : (0.14 + rngSteam() * 0.76);
     const uZ = isSouthMacroBelt ? (0.74 + rngSteam() * 0.24) : (0.22 + rngSteam() * 0.74);
     steamOrigin[i * 3 + 0] = pool.minX + uX * (pool.maxX - pool.minX);
@@ -435,7 +457,7 @@ export function createKomorebiAtmosphere(renderer, scene, materials, archData, o
         );
       }
       float stFbm(vec2 p) {
-        return stNoise(p) * 0.52 + stNoise(p * 2.15 + vec2(4.2, 1.7)) * 0.31 + stNoise(p * 4.4 - vec2(1.9, 3.1)) * 0.17;
+        return stNoise(p) * 0.62 + stNoise(p * 2.2 + vec2(4.2, 1.7)) * 0.38;
       }
 
       void main() {
@@ -633,13 +655,16 @@ export function createKomorebiAtmosphere(renderer, scene, materials, archData, o
     steamMat.uniforms.uTime.value = time;
     moteMat.uniforms.uTime.value = time;
 
-    // Gentle organic candle flicker on stone & chochin lanterns (boosted in Moonlit Onsen!)
+    // Gentle organic candle flicker on paper chochins, stone lanterns & wet engawa / torii bounce lights!
     for (let i = 0; i < lanternPointLights.length; i++) {
       const lp = lanternPointLights[i];
       const f = 1.0
-        + Math.sin(time * 4.3 + lp.phase) * 0.06
-        + Math.sin(time * 9.7 + lp.phase * 1.9) * 0.035;
+        + Math.sin(time * 4.3 + lp.phase) * 0.085
+        + Math.sin(time * 9.7 + lp.phase * 1.9) * 0.048;
       lp.light.intensity = lp.baseIntensity * lanternIntensityScale * f;
+      if (lp.isChochin && lp.baseX !== undefined) {
+        lp.light.position.x = lp.baseX + Math.sin(time * 1.2 + lp.phase) * 0.04;
+      }
     }
 
     // Spiralling autumn maple leaves drifting gently down

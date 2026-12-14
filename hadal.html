@@ -203,6 +203,7 @@
       transform: translate(-50%, -8px);
       z-index: 14;
       pointer-events: none;
+      display: none;
       font-family: 'JetBrains Mono', monospace;
       font-size: 0.70rem;
       font-weight: 600;
@@ -224,6 +225,7 @@
     }
 
     #hud-toast.active {
+      display: block;
       opacity: 1;
       transform: translate(-50%, 0);
     }
@@ -251,6 +253,7 @@
       transform: translateX(-50%);
       z-index: 13;
       pointer-events: none;
+      display: none;
       font-family: 'JetBrains Mono', monospace;
       font-size: 0.65rem;
       font-weight: 700;
@@ -271,6 +274,7 @@
     }
 
     #hud-threat-banner.visible {
+      display: block;
       opacity: 1;
     }
 
@@ -360,17 +364,21 @@
       color: #fff2d4;
     }
 
-    /* Hide tactical dive-only pills & telemetry bars on Frame-0 Showcase so 92%+ of canvas shines! */
-    #hud-root:not(.active-dive) .dive-only {
+    /* Hide tactical dive-only pills & telemetry bars completely on Frame-0 Showcase (95%+ pure canvas!) */
+    #hud-root:not(.active-dive) .dive-only,
+    #hud-root:not(.active-dive) .mission-pod,
+    #hud-root:not(.active-dive) .hud-bottom,
+    #hud-root .top-right .minimal-hide,
+    #hud-root .lab-pill,
+    #btn-show-hud {
       display: none !important;
     }
-
-    #hud-root:not(.active-dive) .mission-pod,
-    #hud-root:not(.active-dive) .hud-bottom {
-      opacity: 0;
-      visibility: hidden;
+    body.al-clean-canvas #hud-root,
+    body.al-clean-canvas #showcase-dock,
+    body.al-clean-canvas #viewport-reticle,
+    body.al-clean-canvas #hud-toast {
+      opacity: 0 !important;
       pointer-events: none !important;
-      transform: translateY(-4px);
     }
 
     .mission-pod,
@@ -551,36 +559,49 @@
     }
 
     /* ======================================================================
-       Luxury Editorial Floating Showcase Dock (Unobstructed 92%+ Canvas!)
-       Single compact translucent bottom bar with Auto tour, Curated Views & Dive CTA
+       Afterlight Radical Minimalist Bottom-Left Editorial Title Lockup
+       (All views, quality, sound & wireframe controls live inside bottom-right glass Drawer!)
        ====================================================================== */
     #showcase-dock {
       position: fixed;
-      left: 50%;
-      bottom: 20px;
-      transform: translateX(-50%);
+      left: max(22px, env(safe-area-inset-left));
+      bottom: max(22px, env(safe-area-inset-bottom));
       z-index: 15;
       display: flex;
-      align-items: center;
-      gap: 14px;
-      padding: 8px 12px 8px 18px;
-      border-radius: 3px;
-      background: var(--glass-dock);
-      border: 1px solid rgba(110, 224, 244, 0.22);
-      border-top: 2px solid rgba(244, 178, 78, 0.78);
-      backdrop-filter: blur(16px);
-      -webkit-backdrop-filter: blur(16px);
-      box-shadow: 0 16px 42px rgba(0, 0, 0, 0.52);
-      max-width: calc(100vw - 24px);
-      pointer-events: auto;
-      transition: opacity 0.3s ease, transform 0.3s ease, visibility 0.3s ease;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 7px;
+      padding: 0;
+      border: none;
+      background: transparent;
+      box-shadow: none;
+      max-width: min(360px, calc(100vw - 120px));
+      pointer-events: none;
+      text-shadow: 0 2px 20px rgba(2, 8, 13, 0.92);
+      transition: opacity 0.3s ease, transform 0.3s ease;
     }
 
     #showcase-dock.hidden {
-      opacity: 0;
-      visibility: hidden;
-      transform: translate(-50%, 14px);
-      pointer-events: none;
+      display: none !important;
+    }
+
+    .dock-views {
+      display: none !important;
+    }
+
+    .dock-hints {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.58rem;
+      letter-spacing: 0.08em;
+      color: rgba(212, 240, 248, 0.58);
+      margin-top: 1px;
+    }
+
+    #showcase-dock .primary-btn {
+      pointer-events: auto;
+      border-radius: 999px;
+      padding: 8px 18px;
+      margin-top: 2px;
     }
 
     #showcase-dock.hidden *,
@@ -691,12 +712,12 @@
       box-shadow: 0 6px 22px rgba(69, 236, 255, 0.26);
     }
 
-    /* Extraction / Loss Debrief Overlay */
+    /* Extraction / Loss Debrief Overlay — STRICTLY display:none until expedition finishes! */
     #finish-overlay {
       position: fixed;
       inset: 0;
       z-index: 25;
-      display: flex;
+      display: none;
       align-items: center;
       justify-content: center;
       background: rgba(2, 8, 13, 0.62);
@@ -708,6 +729,7 @@
     }
 
     #finish-overlay.visible {
+      display: flex;
       opacity: 1;
       pointer-events: auto;
     }
@@ -1189,10 +1211,10 @@
       <div class="top-right">
         <button id="btn-cam" class="hud-pill dive-only" type="button">CAM: PROBE [C]</button>
         <button id="btn-lights" class="hud-pill dive-only" type="button">LIGHTS: HIGH [L]</button>
-        <button id="btn-wire" class="hud-pill wire-pill" type="button" title="Live Wireframe Sweep (Shift+W)">WIRE</button>
-        <button id="btn-mute" class="hud-pill" type="button">AUDIO: ON [M]</button>
+        <button id="btn-wire" class="hud-pill wire-pill minimal-hide" type="button" title="Live Wireframe Sweep (Shift+W)">WIRE</button>
+        <button id="btn-mute" class="hud-pill minimal-hide" type="button">AUDIO: ON [M]</button>
         <button id="btn-restart-top" class="hud-pill dive-only" type="button" title="Restart Dive (R)">↺ [R]</button>
-        <button id="btn-hide-hud" class="hud-pill" type="button" title="Toggle HUD (H)">HUD [H]</button>
+        <button id="btn-hide-hud" class="hud-pill minimal-hide" type="button" title="Toggle HUD (H)">HUD [H]</button>
       </div>
     </header>
 
@@ -1267,11 +1289,11 @@
     </div>
   </div>
 
-  <!-- Compact Luxury Editorial Bottom Showcase Dock (Unobstructed Frame-0 Canvas!) -->
-  <section id="showcase-dock" aria-label="HADAL Showcase Camera & Dive Launch">
+  <!-- Afterlight Bottom-Left Editorial Title Lockup (95%+ Pure Canvas!) -->
+  <section id="showcase-dock" aria-label="HADAL Dive Launch">
     <div class="dock-brand">
-      <h1 class="dock-title">HADAL</h1>
-      <div class="dock-meta">DSV HADAL-IV · SDF SONAR ABYSS</div>
+      <div class="dock-meta">Hadal Trench · 4,000m SDF Cavern</div>
+      <h1 class="dock-title">Hadal</h1>
     </div>
 
     <div class="dock-views" role="group" aria-label="Curated Camera Views">
@@ -1283,6 +1305,7 @@
     </div>
 
     <button id="btn-dive" class="primary-btn" type="button">Begin Dive</button>
+    <div class="dock-hints">WASD + Q/E 6-DOF · Space Sonar · L Lamps · H Clean</div>
   </section>
 
   <!-- Debrief Overlay -->

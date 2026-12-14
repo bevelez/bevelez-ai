@@ -199,11 +199,11 @@ export function createStreetRace(scene, road, audio, callbacks = {}, giRuntime =
     r.worldRight.set(1, 0, 0).applyQuaternion(r.visual.root.quaternion).normalize();
     r.worldUp.copy(s.up);
 
-    // True 3D ground velocity vector (travel direction including subtle outer drift wash — distinct from drifted nose!)
+    // True 3D ground velocity vector pointing cleanly along travel arc (headingOffset), distinct from drifted chassis nose!
     const cosH = Math.cos(r.headingOffset);
     const sinH = Math.sin(r.headingOffset);
     const vLon = cosH * r.speed;
-    const vLat = sinH * r.speed - Math.sin(r.slipAngle) * Math.abs(r.speed) * 0.075;
+    const vLat = sinH * r.speed;
     r.worldVel
       .copy(s.tangent)
       .multiplyScalar(vLon)
@@ -561,115 +561,147 @@ export function createStreetRace(scene, road, audio, callbacks = {}, giRuntime =
     r.brakeSmoothed = THREE.MathUtils.lerp(r.brakeSmoothed, rawBrake, 1 - Math.exp(-dt * 14));
     r.braking = r.brakeSmoothed > 0.16;
 
-    // 3. Realistic Bicycle-Model Steering + 2nd-Order Spring-Damper Slip-Angle Drift Dynamics!
-    const steerRackRate = ctrl.isAI ? 6.8 : 9.2;
-    r.steerSmoothed = THREE.MathUtils.lerp(r.steerSmoothed, ctrl.steer, 1 - Math.exp(-dt * steerRackRate));
+    // 3. COMPLETE DRIVING & DRIFT PHYSICS OVERHAUL:
+    // Progressive Speed-Sensitive Steering + Real Weight-Transfer Tire Slip-Angle + Natural Counter-Steer Recovery!
     const absSpd = Math.abs(r.speed);
-    const speedAuthority = THREE.MathUtils.smoothstep(absSpd, 0.5, 14.0);
-    const highSpeedDamp = 1.0 - THREE.MathUtils.smoothstep(absSpd, 48.0, 96.0) * 0.28;
+    const isCounterSteering = ctrl.steer !== 0 && Math.abs(r.slipAngle) > 0.07 && Math.sign(ctrl.steer) !== Math.sign(r.slipAngle);
+    // Crisp faster steering rack when counter-steering into a drift; smooth progressive turn-in on highway straights!
+    const steerRackRate = ctrl.isAI ? 6.4 : (isCounterSteering ? 13.8 : 7.8);
+    r.steerSmoothed = THREE.MathUtils.lerp(r.steerSmoothed, ctrl.steer, 1 - Math.exp(-dt * steerRackRate));
+    // Non-linear progressive steering curve eliminates twitchy digital keyboard snaps on micro-taps!
+    const steerProg = ctrl.isAI
+      ? r.steerSmoothed
+      : Math.sign(r.steerSmoothed) * Math.pow(Math.abs(r.steerSmoothed), 1.24);
+
+    const speedAuthority = THREE.MathUtils.smoothstep(absSpd, 0.8, 15.0);
+    // Progressive speed-sensitive lock curve: agile in hairpins, composed & planted at 185+ MPH!
+    const highSpeedDamp = 1.0 - THREE.MathUtils.smoothstep(absSpd, 38.0, 96.0) * 0.36;
     const steerSign = r.speed >= -0.1 ? 1 : -1;
 
-    // Path yaw rate with smooth chassis rotational inertia
-    const driftYawAuthority = 1.0 + Math.min(0.28, Math.abs(r.slipAngle) * 0.85) + (ctrl.handbrake ? 0.14 : 0.0);
-    const targetYawRate = r.steerSmoothed * steerSign * 1.44 * speedAuthority * highSpeedDamp * driftYawAuthority;
-    r.yawRate = THREE.MathUtils.lerp(r.yawRate, targetYawRate, 1 - Math.exp(-dt * 9.5));
-
-    // Exact curvilinear kinematics along banked/curved 3D spline
+    // Exact curvilinear travel kinematics along banked/curved 3D spline
     const vAlong = r.speed * Math.cos(r.headingOffset);
     const curveScale = Math.max(0.45, 1.0 - r.lateral * s.curvature);
     const ds = (vAlong / curveScale) * dt;
-
-    // True centripetal lateral acceleration a_lat = v * omega_world (combines steering yaw rate + track curvature centripetal load
-    // so sweeping bends hold butter-smooth continuous drift G-load all the way through the apex with ZERO mid-corner dip!)
     const curveOmega = s.curvature * (vAlong / curveScale);
+
+    // Path yaw rate with smooth chassis inertia + natural drift arc modulation when counter-steering!
+    // While drifting, steering INTO the slide tightens the radius; feathering/counter-steering smoothly widens & stabilizes!
+    const slipAbsPre = Math.abs(r.slipAngle);
+    const driftArcBoost = 1.0 + Math.min(0.24, slipAbsPre * 0.65) + (ctrl.handbrake ? 0.16 : 0.0);
+    let targetYawRate = steerProg * steerSign * 1.48 * speedAuthority * highSpeedDamp * driftArcBoost;
+    if (!ctrl.isAI && slipAbsPre > 0.12 && isCounterSteering) {
+      // Counter-steering holds the curved drift path smoothly instead of yanking the car backward into the inside wall!
+      targetYawRate = THREE.MathUtils.lerp(targetYawRate, Math.sign(r.slipAngle) * 0.32 * speedAuthority, 0.42);
+    }
+    r.yawRate = THREE.MathUtils.lerp(r.yawRate, targetYawRate, 1 - Math.exp(-dt * 8.2));
+
+    // True lateral G-load combining steering yaw + road curvature centripetal force
     const effOmega = ctrl.isAI
-      ? (r.yawRate * 0.45 + curveOmega * 0.55)
-      : (r.yawRate * 0.78 + curveOmega * 0.22);
-    const rawLatAccel = THREE.MathUtils.clamp(r.speed * effOmega, -28.0, 28.0);
-    r.latAccel = THREE.MathUtils.lerp(r.latAccel, rawLatAccel, 1 - Math.exp(-dt * 6.5));
+      ? (r.yawRate * 0.44 + curveOmega * 0.56)
+      : (r.yawRate * 0.72 + curveOmega * 0.28);
+    const rawLatAccel = THREE.MathUtils.clamp(r.speed * effOmega, -30.0, 30.0);
+    r.latAccel = THREE.MathUtils.lerp(r.latAccel, rawLatAccel, 1 - Math.exp(-dt * 7.0));
 
-    // Natural wet-asphalt Pacejka-inspired rear tire slip breakaway + handbrake initiation (ZERO binary snaps!)
+    // Weight-Transfer & Wet-Tarmac Rear Tire Grip Model:
+    // Tapping Brake or Space while turning shifts weight forward -> cleanly breaks rear traction into a controlled power-slide!
     const absLat = Math.abs(r.latAccel);
-    const effectiveGrip = ctrl.handbrake
-      ? 4.0
-      : (9.4 - ctrl.throttle * 1.4 - r.brakeSmoothed * 1.1);
-    const latOverload = Math.max(0.0, absLat - effectiveGrip);
+    const brakeWeightTransfer = r.brakeSmoothed * 3.4;
+    const throttleOversteer = ctrl.throttle * (slipAbsPre > 0.10 ? 2.6 : 1.3);
+    const rearGripThreshold = ctrl.handbrake
+      ? 3.2
+      : Math.max(4.4, 9.6 - brakeWeightTransfer - throttleOversteer);
+    const latOverload = Math.max(0.0, absLat - rearGripThreshold);
 
-    // Smooth saturating rear-end slip angle: ~4-9 deg on sweepers, ~14-20 deg held cleanly through Chinatown & Hairpins!
-    const naturalSlipMag = 0.345 * Math.tanh(latOverload / 11.8);
-    const handbrakeBonus = (ctrl.handbrake && absSpd > 16.0)
-      ? Math.min(0.18, Math.abs(r.steerSmoothed) * 0.22)
+    // Smooth saturating rear-end slip angle (~6-10 deg grip sweepers, ~16-28 deg sweeping wet-asphalt drifts!)
+    const naturalSlipMag = 0.44 * Math.tanh(latOverload / 11.2);
+    const handbrakeKick = (ctrl.handbrake && absSpd > 14.0)
+      ? Math.min(0.26, Math.abs(steerProg) * 0.29)
       : 0.0;
-    const slipDir = absLat > 1.2 ? Math.sign(r.latAccel) : Math.sign(r.steerSmoothed);
-    const targetSlip = THREE.MathUtils.clamp(
-      slipDir * Math.min(0.37, naturalSlipMag + handbrakeBonus) * speedAuthority,
-      -0.37,
-      0.37
-    );
+    const brakeEntryKick = (r.brakeSmoothed > 0.22 && absSpd > 22.0 && Math.abs(steerProg) > 0.35)
+      ? Math.min(0.16, r.brakeSmoothed * Math.abs(steerProg) * 0.22)
+      : 0.0;
 
-    // Second-order spring-damper integration for rear slip angle (weighty, C1-smooth build, hold & exit!)
-    const omegaSlip = ctrl.handbrake ? 5.0 : 4.6;
-    const zetaSlip = 0.86;
+    const slipDir = absLat > 1.4 ? Math.sign(r.latAccel) : Math.sign(steerProg || r.slipAngle);
+    let targetSlip = slipDir * Math.min(0.48, naturalSlipMag + handbrakeKick + brakeEntryKick) * speedAuthority;
+
+    // Natural counter-steer & throttle-feather recovery:
+    // Releasing steer or counter-steering smoothly unwinds slipAngle back to clean forward drive!
+    if (!ctrl.isAI && isCounterSteering && !ctrl.handbrake) {
+      const counterStrength = Math.abs(steerProg);
+      targetSlip = r.slipAngle * Math.max(0.12, 1.0 - counterStrength * 0.72);
+    } else if (!ctrl.isAI && Math.abs(ctrl.steer) < 0.08 && !ctrl.handbrake) {
+      targetSlip *= 0.25;
+    }
+    targetSlip = THREE.MathUtils.clamp(targetSlip, -0.48, 0.48);
+
+    // 2nd-order critically damped spring-damper slip integration (weighty, silky build, hold & exit recovery!)
+    const omegaSlip = ctrl.handbrake ? 5.2 : (isCounterSteering ? 6.0 : 4.6);
+    const zetaSlip = isCounterSteering ? 0.96 : 0.86;
     const slipAcc = omegaSlip * omegaSlip * (targetSlip - r.slipAngle) - 2.0 * zetaSlip * omegaSlip * r.slipVel;
     r.slipVel += slipAcc * dt;
-    r.slipAngle = THREE.MathUtils.clamp(r.slipAngle + r.slipVel * dt, -0.40, 0.40);
+    r.slipAngle = THREE.MathUtils.clamp(r.slipAngle + r.slipVel * dt, -0.50, 0.50);
 
-    r.drifting = Math.abs(r.slipAngle) > 0.115 && absSpd > 16.0;
+    r.drifting = Math.abs(r.slipAngle) > 0.115 && absSpd > 15.0;
 
-    // World-inertia velocity heading update relative to curving road tangent
-    r.headingOffset += (r.yawRate - s.curvature * (vAlong / curveScale)) * dt;
-    // Gentle self-aligning stability so players never frustratingly spin 180 backwards
-    const alignRate = r.drifting ? 0.52 : 1.75;
-    r.headingOffset *= Math.max(0, 1.0 - alignRate * dt * (1.0 - Math.abs(r.steerSmoothed) * 0.55));
-    r.headingOffset = THREE.MathUtils.clamp(r.headingOffset, -0.78, 0.78);
+    // World-inertia travel velocity heading update relative to curving expressway tangent
+    r.headingOffset += (r.yawRate - curveOmega) * dt;
+    // Gentle self-aligning caster stability (keeps high-speed highway flow natural without snapping!)
+    const alignRate = r.drifting ? 0.46 : 1.85;
+    r.headingOffset *= Math.exp(-alignRate * dt * (1.0 - Math.abs(steerProg) * 0.58));
+    r.headingOffset = THREE.MathUtils.clamp(r.headingOffset, -0.74, 0.74);
 
-    // Advance longitudinal & lateral coordinates
+    // Advance longitudinal & lateral coordinates strictly along true travel arc!
     const prevDist = r.dist;
     r.dist = track.wrapDist(r.dist + ds);
     r.progressUnwrapped += ds;
 
-    // Lateral velocity + subtle authentic outer drift wash
-    const latStep = (r.speed * Math.sin(r.headingOffset) - Math.sin(r.slipAngle) * absSpd * 0.075) * dt;
+    // Lateral velocity along travel heading + subtle physical outer drift-wash push proportional to centripetal slip
+    const latStep = (r.speed * Math.sin(r.headingOffset) - Math.sin(r.slipAngle) * absSpd * 0.055) * dt;
     r.lateral += latStep;
 
-    // 4. Yaw-Aware OBB Guardrail Containment + Metallic Spark Shower on Actual Wall Scrape!
-    // Projects the car's full 4.50m x 1.92m footprint across totalYaw so drifted bumpers NEVER clip into barriers!
+    // 4. Smooth Tangential Guardrail Deflection + Metallic Spark Shower (ZERO Sticky Wall-Pinning!)
     const totalYawOBB = r.headingOffset + r.slipAngle;
     const effHalfW = 0.96 * Math.abs(Math.cos(totalYawOBB)) + 2.28 * Math.abs(Math.sin(totalYawOBB));
-    const maxLat = Math.max(4.0, track.halfWidth - effHalfW - 0.14);
+    const maxLat = Math.max(4.0, track.halfWidth - effHalfW - 0.16);
     if (r.scrapeCooldown > 0) r.scrapeCooldown -= dt;
     if (Math.abs(r.lateral) > maxLat) {
       const side = Math.sign(r.lateral);
-      r.lateral = side * maxLat;
+      const impactAngle = Math.max(0, side * r.headingOffset);
+      // Softly seat clear of barrier so steering into wall deflects smoothly along the rail instead of pinning!
+      r.lateral = side * (maxLat - 0.06);
       if (Math.sign(r.headingOffset) === side) {
-        r.headingOffset *= -0.28;
+        // Elastic tangential deflection gently pushes nose back into expressway lane!
+        r.headingOffset = -side * Math.min(0.15, 0.05 + impactAngle * 0.34);
       }
-      r.speed *= 0.94;
-      r.slipAngle *= 0.55;
-      r.slipVel *= 0.30;
+      // Glancing scrapes preserve speed (0.975); steeper impacts scrub momentum proportionally
+      const scrub = THREE.MathUtils.clamp(0.978 - impactAngle * 0.18, 0.84, 0.978);
+      r.speed *= scrub;
+      r.slipAngle *= 0.62;
+      r.slipVel *= 0.25;
+      r.yawRate *= 0.45;
 
-      // Cancel active clean apex / drift on hard wall slam
-      if (r.isPlayer && mode === 'racing') {
+      // Cancel active clean apex on hard wall impact (forgive ultra-light glancing kiss!)
+      if (r.isPlayer && mode === 'racing' && impactAngle > 0.14) {
         apexClean = false;
         if (activeDriftScore > 250 && r.scrapeCooldown <= 0) {
-          activeDriftScore = Math.round(activeDriftScore * 0.5);
+          activeDriftScore = Math.round(activeDriftScore * 0.65);
         }
       }
 
-      if (absSpd > 14) {
+      if (absSpd > 12) {
         syncRacerTransform(r);
-        // Spawn guardrail grind sparks at contact side!
-        for (let k = 0; k < 5; k++) {
+        // Spawn bright metallic guardrail deflection sparks!
+        for (let k = 0; k < 7; k++) {
           _tmpVec.copy(r.worldPos)
-            .addScaledVector(r.worldRight, side * 1.05)
-            .addScaledVector(r.worldUp, 0.45 + Math.random() * 0.35);
-          _tmpVel.copy(r.worldVel).multiplyScalar(0.35)
-            .addScaledVector(r.worldRight, -side * (3 + Math.random() * 6))
-            .addScaledVector(r.worldUp, 2.5 + Math.random() * 4.5);
+            .addScaledVector(r.worldRight, side * 1.02)
+            .addScaledVector(r.worldUp, 0.42 + Math.random() * 0.35);
+          _tmpVel.copy(r.worldVel).multiplyScalar(0.42)
+            .addScaledVector(r.worldRight, -side * (3.5 + Math.random() * 6.5))
+            .addScaledVector(r.worldUp, 2.2 + Math.random() * 4.5);
           fx.spawnSpark(_tmpVec, _tmpVel, false);
         }
         if (r.isPlayer && r.scrapeCooldown <= 0) {
-          audio.triggerImpact(Math.min(1, absSpd / 65));
+          audio.triggerImpact(Math.min(1, 0.32 + impactAngle * 1.4 + absSpd / 90));
           r.scrapeCooldown = 0.24;
         }
       }
@@ -704,20 +736,47 @@ export function createStreetRace(scene, road, audio, callbacks = {}, giRuntime =
         audio.triggerTurboBOV(Math.max(0.55, r.turboBoost));
         audio.triggerBackfire(upshifted ? 0.92 : 0.55);
       }
-      // Emit crisp blue-orange exhaust spark trail on upshift!
+      // Emit crisp 3-stage hot-core-to-smoke exhaust bursts & blue/amber sparks on upshift backfire!
       syncRacerTransform(r);
-      for (let k = 0; k < 4; k++) {
+      for (let k = 0; k < 6; k++) {
         _tmpVec.copy(r.worldPos)
-          .addScaledVector(r.worldForward, -2.35)
-          .addScaledVector(r.worldRight, (k % 2 === 0 ? -0.58 : 0.58))
-          .addScaledVector(r.worldUp, 0.28);
-        _tmpVel.copy(r.worldForward).multiplyScalar(-8 - Math.random() * 10)
-          .addScaledVector(r.worldUp, 1.0 + Math.random() * 2.5);
+          .addScaledVector(r.worldForward, -2.30)
+          .addScaledVector(r.worldRight, (k % 2 === 0 ? -0.48 : 0.48))
+          .addScaledVector(r.worldUp, 0.26);
+        _tmpVel.copy(r.worldForward).multiplyScalar(-8 - Math.random() * 11)
+          .addScaledVector(r.worldUp, 0.8 + Math.random() * 2.2)
+          .addScaledVector(r.worldRight, (Math.random() - 0.5) * 1.6);
         fx.spawnSpark(_tmpVec, _tmpVel, r.nitroActive > 0.2);
+        fx.spawnExhaustBurst(_tmpVec, _tmpVel.clone().multiplyScalar(0.55), r.nitroActive > 0.2, 0.48 + Math.random() * 0.28);
       }
     }
     r.prevThrottle = ctrl.throttle;
     if (r.backfireTimer > 0) r.backfireTimer = Math.max(0, r.backfireTimer - dt);
+
+    // Continuous crisp 3-stage cyan-white N2O afterburner jet & metallic sparks while boosting!
+    if (r.nitroActive > 0.18 && r.isPlayer) {
+      syncRacerTransform(r);
+      for (const exSide of [-0.46, 0.46]) {
+        for (let sub = 0; sub < 2; sub++) {
+          const backOff = -2.20 - sub * 0.24 - Math.random() * 0.14;
+          _tmpVec.copy(r.worldPos)
+            .addScaledVector(r.worldForward, backOff)
+            .addScaledVector(r.worldRight, exSide + (Math.random() - 0.5) * 0.05)
+            .addScaledVector(r.worldUp, 0.24 + (Math.random() - 0.5) * 0.03);
+          _tmpVel.copy(r.worldVel).multiplyScalar(0.68)
+            .addScaledVector(r.worldForward, -6.5 - Math.random() * 5.5)
+            .addScaledVector(r.worldUp, 0.22 + Math.random() * 0.45);
+          fx.spawnExhaustBurst(_tmpVec, _tmpVel, true, 0.24 + r.nitroActive * 0.20);
+        }
+        if (Math.random() < 0.65) {
+          _tmpVel.copy(r.worldVel).multiplyScalar(0.35)
+            .addScaledVector(r.worldForward, -14.0 - Math.random() * 8.0)
+            .addScaledVector(r.worldRight, (Math.random() - 0.5) * 2.4)
+            .addScaledVector(r.worldUp, 0.6 + Math.random() * 1.8);
+          fx.spawnSpark(_tmpVec, _tmpVel, true);
+        }
+      }
+    }
 
     // 6. Lap Crossing Detection (crossing startDist forward)
     if (mode === 'racing' && !r.finished) {
@@ -859,7 +918,9 @@ export function createStreetRace(scene, road, audio, callbacks = {}, giRuntime =
       backfire: Math.min(1, r.backfireTimer * 5.0),
       roll: r.rollAngle,
       pitch: r.pitchAngle,
-      heave: bodyHeave
+      heave: bodyHeave,
+      dist: r.dist,
+      tunnelBlend: r.tunnelBlend
     });
 
     // Continuous Backlit Wet-Tarmac Tire Water-Mist Plumes Outdoors (strictly OFF inside dry Sub-Harbor Tunnel!)

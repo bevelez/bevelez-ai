@@ -529,46 +529,52 @@ void main() {
   vec3 reflectionColor = sampleSkyReflection(R, rawRy, sunDir, uSunColor, uSkyZenith, uSkyHorizon, uStormIntensity);
 
   // Distance-broadened microfacet roughness for sharp wet diamond-glint sparkle without horizon aliasing
-  float waterRough = clamp(0.028 + uStormIntensity * 0.032 + smoothstep(26.0, 420.0, dist) * 0.14, 0.025, 0.28);
-  float sunGlint = ggxSpec(N, V, sunDir, waterRough) * sunVis * (1.0 - uStormIntensity * 0.36);
-  reflectionColor += mix(uSunColor, vec3(0.96, 0.98, 1.0), 0.42) * sunGlint * 1.65;
+  float waterRough = clamp(0.024 + uStormIntensity * 0.028 + smoothstep(26.0, 420.0, dist) * 0.13, 0.020, 0.26);
+  float glitterRough = clamp(0.015 + smoothstep(18.0, 260.0, dist) * 0.065, 0.014, 0.11);
+  // Crisp sun-through-storm-break diamond glitter path (@gtanczyk microfacet sparkle + silver-gold horizon road)
+  float sunGlintTight = ggxSpec(N, V, sunDir, glitterRough) * 2.45;
+  float sunGlintBroad = ggxSpec(N, V, sunDir, clamp(waterRough * 1.65, 0.06, 0.32)) * 0.82;
+  float breakVis = (0.36 + 0.64 * sunVis) * (1.0 - uStormIntensity * 0.24);
+  float sunGlint = (sunGlintTight + sunGlintBroad) * breakVis;
+  vec3 glitterTint = mix(uSunColor, vec3(0.98, 0.99, 1.0), 0.36);
+  reflectionColor += glitterTint * sunGlint * 1.45;
 
   // Lightning sharp specular sheen across choppy facets
   if (uLightningFlash > 0.005) {
     vec3 lDir = normalize(uLightningDir);
-    float boltSpec = ggxSpec(N, V, lDir, waterRough * 1.35);
-    reflectionColor += uLightningColor * (boltSpec * 2.4 + 0.18) * uLightningFlash;
+    float boltSpec = ggxSpec(N, V, lDir, waterRough * 1.25);
+    reflectionColor += uLightningColor * (boltSpec * 2.6 + 0.20) * uLightningFlash;
   }
 
-  // 5. Cold North Atlantic Abyssal Prussian Slate-Navy Extinction + Sea-Glass Emerald Crests
+  // 5. Cold North Atlantic Abyssal Prussian Slate-Navy Extinction + Vivid Backlit Emerald-Turquoise SSS Crests
   float crestNorm = clamp((vWaveHeight + 0.85) / 5.2, 0.0, 1.0);
-  vec3 deepIndigo = mix(vec3(0.0012, 0.015, 0.038), vec3(0.0007, 0.011, 0.030), uStormIntensity);
-  vec3 shallowTeal = mix(vec3(0.003, 0.062, 0.084), vec3(0.002, 0.048, 0.068), uStormIntensity);
-  float beer = exp(-mix(3.6, 1.05, crestNorm));
-  vec3 bodyColor = mix(deepIndigo, shallowTeal, beer * 0.68);
+  vec3 deepIndigo = mix(vec3(0.0012, 0.016, 0.042), vec3(0.0008, 0.012, 0.034), uStormIntensity);
+  vec3 shallowTeal = mix(vec3(0.004, 0.088, 0.112), vec3(0.003, 0.072, 0.094), uStormIntensity);
+  float beer = exp(-mix(3.5, 0.95, crestNorm));
+  vec3 bodyColor = mix(deepIndigo, shallowTeal, beer * 0.74);
 
-  // Backlit sea-glass emerald SSS strictly on thin near/mid steep breaking tops (zero neon stripes on distant waves!)
-  vec3 sssLightDir = (sunVis > 0.05) ? sunDir : normalize(vec3(uLightningDir.x, 0.30, uLightningDir.z));
-  float backLight = pow(clamp(dot(V, normalize(-sssLightDir + N * 0.34)), 0.0, 1.0), 4.0);
-  float sideScatter = pow(clamp(dot(N, normalize(sssLightDir + vec3(0.0, 0.38, 0.0))), 0.0, 1.0), 2.8) * 0.22;
-  float sssDistAtten = 1.0 - smoothstep(48.0, 210.0, dist);
-  float waveHeightFactor = pow(smoothstep(0.95, 3.85, vWaveHeight), 1.55) * smoothstep(0.20, 0.62, vSteepness + crestNorm * 0.25) * sssDistAtten;
-  float thinCrest = pow(clamp(1.0 - NoV, 0.0, 1.0), 2.6) * smoothstep(1.35, 3.85, vWaveHeight) * sssDistAtten;
+  // Vivid emerald-turquoise subsurface scattering on thin backlit wave crests (translucent storm sea-glass!)
+  vec3 sssLightDir = (sunVis > 0.02) ? sunDir : normalize(vec3(uLightningDir.x, 0.32, uLightningDir.z));
+  float backLight = pow(clamp(dot(V, normalize(-sssLightDir + N * 0.42)), 0.0, 1.0), 3.2);
+  float sideScatter = pow(clamp(dot(N, normalize(sssLightDir + vec3(0.0, 0.42, 0.0))), 0.0, 1.0), 2.2) * 0.34;
+  float sssDistAtten = 1.0 - smoothstep(65.0, 260.0, dist);
+  float waveHeightFactor = pow(smoothstep(0.55, 3.45, vWaveHeight), 1.32) * smoothstep(0.14, 0.56, vSteepness + crestNorm * 0.32) * sssDistAtten;
+  float thinCrest = pow(clamp(1.0 - NoV, 0.0, 1.0), 2.1) * smoothstep(0.95, 3.55, vWaveHeight) * sssDistAtten;
 
-  vec2 cPos = vWorldPos.xz * 0.38;
+  vec2 cPos = vWorldPos.xz * 0.36;
   float caust =
     sin(dot(cPos, vec2(1.0, 0.35)) + uTime * 1.4) +
     sin(dot(cPos, vec2(-0.62, 0.85)) - uTime * 1.15) +
     sin(dot(cPos, vec2(0.45, -0.92)) + uTime * 1.65) +
     sin(dot(cPos, vec2(-0.88, -0.42)) - uTime * 0.95);
-  float causticShimmer = 0.84 + 0.28 * pow(clamp(caust * 0.25 + 0.5, 0.0, 1.0), 2.6);
+  float causticShimmer = 0.84 + 0.32 * pow(clamp(caust * 0.25 + 0.5, 0.0, 1.0), 2.4);
 
-  vec3 sssDeepEmerald = vec3(0.005, 0.16, 0.16);
-  vec3 sssBrightSeaGlass = vec3(0.014, 0.28, 0.25);
-  vec3 sssTint = mix(sssDeepEmerald, sssBrightSeaGlass, smoothstep(0.52, 0.96, crestNorm));
-  vec3 sssLight = mix(uSunColor, vec3(0.86, 0.96, 1.0), 0.36) * (0.28 + 0.72 * sunVis) + uSkyHorizon * 0.14 + vec3(0.015, 0.085, 0.10);
-  sssLight += uLightningColor * uLightningFlash * 1.35;
-  vec3 sssColor = sssTint * sssLight * causticShimmer * (backLight * 1.45 + sideScatter + 0.14 * thinCrest) * waveHeightFactor;
+  vec3 sssDeepEmerald = vec3(0.008, 0.28, 0.27);
+  vec3 sssBrightSeaGlass = vec3(0.036, 0.56, 0.48);
+  vec3 sssTint = mix(sssDeepEmerald, sssBrightSeaGlass, smoothstep(0.42, 0.94, crestNorm));
+  vec3 sssLight = mix(uSunColor, vec3(0.84, 0.98, 1.0), 0.42) * (0.38 + 0.78 * sunVis) + uSkyHorizon * 0.18 + vec3(0.018, 0.125, 0.14);
+  sssLight += uLightningColor * uLightningFlash * 1.55;
+  vec3 sssColor = sssTint * sssLight * causticShimmer * (backLight * 1.85 + sideScatter + 0.28 * thinCrest) * waveHeightFactor;
 
   // Deep cold North Atlantic slate-navy trough body color
   float skyFill = 0.18 + 0.56 * clamp(N.y, 0.0, 1.0);
@@ -583,44 +589,46 @@ void main() {
   float coldRedCap = mix(waterColor.b * 0.52 + 0.012, waterColor.r, sunGlintPreserve * 0.78);
   waterColor.r = min(waterColor.r, max(coldRedCap, waterColor.g * 0.72));
 
-  // 6. Photoreal North Atlantic Gale Foam: 3.5:1 Wind-Stretched Spindrift Streaks + Dense Creamy Crest Caps (ZERO fishnet/leopard holes!)
+  // 6. Photoreal North Atlantic Gale Foam: Aperiodic Multi-Octave Domain-Warped Wind Spindrift + Creamy Breaking Caps
   vec2 wDir = vec2(0.84, 0.54);
   vec2 wPerp = vec2(-0.54, 0.84);
   float alongW = dot(vWorldPos.xz, wDir);
   float acrossW = dot(vWorldPos.xz, wPerp);
 
-  // Domain-warped 3.5:1 anisotropic wind-streaked spindrift coordinates
-  float warpA = noised(vec2(alongW * 0.045, acrossW * 0.16) - vec2(uTime * 0.20, 0.0)).x * 2.6;
-  float warpB = noised(vec2(alongW * 0.12, acrossW * 0.38) + vec2(warpA * 0.45, -uTime * 0.28)).x * 1.4;
-  vec2 streakA = vec2(alongW * 0.048 - uTime * 0.22, acrossW * 0.38 + warpA * 0.42);
-  vec2 streakB = vec2(alongW * 0.135 - uTime * 0.36, acrossW * 1.05 - warpB * 0.52);
-  vec2 streakC = vec2(alongW * 0.340 - uTime * 0.52, acrossW * 2.45 + warpB * 0.36);
+  // Macro aperiodic breakup mask prevents any repeating grid cadence across wide ocean vistas
+  float macroBreak = noised(vWorldPos.xz * 0.019 - wDir * (uTime * 0.08)).x;
+  float warpA = noised(vec2(alongW * 0.037, acrossW * 0.13) - vec2(uTime * 0.19, macroBreak * 2.1)).x * 3.1;
+  float warpB = noised(vec2(alongW * 0.113, acrossW * 0.35) + vec2(warpA * 0.48, -uTime * 0.27)).x * 1.65;
+  vec2 streakA = vec2(alongW * 0.043 - uTime * 0.22, acrossW * 0.31 + warpA * 0.46);
+  vec2 streakB = vec2(alongW * 0.129 - uTime * 0.36, acrossW * 0.94 - warpB * 0.58);
+  vec2 streakC = vec2(alongW * 0.317 - uTime * 0.54, acrossW * 2.31 + warpB * 0.44);
 
   float s1 = noised(streakA).x;
   float s2 = noised(streakB).x;
   float s3 = noised(streakC).x;
-  float fMicro = noised(vec2(alongW * 1.15 - uTime * 0.55, acrossW * 3.85 + warpB * 0.6)).x;
-  float fBubble = noised(vWorldPos.xz * 14.5 - wDir * (uTime * 0.65)).x;
+  float fMicro = noised(vec2(alongW * 1.21 - uTime * 0.58, acrossW * 4.15 + warpB * 0.65)).x;
+  float fBubble = noised(ROT_OCT * vWorldPos.xz * 13.7 - wDir * (uTime * 0.68)).x;
+  float fFine = noised(vWorldPos.xz * 26.3 + vec2(s2 * 1.8, -s3 * 1.4)).x;
 
-  // Multi-octave frothy wind-stretched FBM (80%) + subtle 2-scale anisotropic filigree (20%) — ZERO uniform leopard spots!
-  float laceDetailFade = 1.0 - smoothstep(22.0, 130.0, dist);
-  vec2 anisoUv = vec2(alongW * 0.36 - uTime * 0.26, acrossW * 1.28 + warpB * 0.55);
-  float filA = (laceDetailFade > 0.02) ? foamSoftFiligree(anisoUv * 1.45) : 0.45;
-  float filB = (laceDetailFade > 0.02) ? foamSoftFiligree(anisoUv * 3.65 + vec2(s2 * 0.85, -s3 * 0.65)) : 0.45;
-  float frothyFbm = s2 * 0.38 + s3 * 0.30 + fMicro * 0.20 + fBubble * 0.12;
-  float streakFoamTex = mix(frothyFbm, clamp(frothyFbm * 0.78 + (filA * 0.55 + filB * 0.45) * 0.32, 0.0, 1.0), laceDetailFade);
+  // Multi-octave frothy wind-stretched FBM + fine lacy aerated sea-foam filaments (zero repeating blobs)
+  float laceDetailFade = 1.0 - smoothstep(24.0, 145.0, dist);
+  vec2 anisoUv = vec2(alongW * 0.33 - uTime * 0.26 + macroBreak * 1.4, acrossW * 1.18 + warpB * 0.62);
+  float filA = (laceDetailFade > 0.02) ? foamSoftFiligree(anisoUv * 1.38) : 0.45;
+  float filB = (laceDetailFade > 0.02) ? foamSoftFiligree(ROT_OCT * anisoUv * 3.45 + vec2(s2 * 0.95, -s3 * 0.72)) : 0.45;
+  float frothyFbm = s2 * 0.34 + s3 * 0.28 + fMicro * 0.18 + fBubble * 0.12 + fFine * 0.08;
+  float streakFoamTex = mix(frothyFbm, clamp(frothyFbm * 0.74 + (filA * 0.54 + filB * 0.46) * 0.36, 0.0, 1.0), laceDetailFade);
 
-  // Delicate wind-aligned Langmuir spindrift streaks — strictly masked so troughs stay 85%+ gleaming dark Prussian-navy!
-  float crestExposure = smoothstep(0.32, 0.82, crestNorm);
-  float langmuirBands = smoothstep(0.56, 0.78, s1 * 0.58 + s2 * 0.42) * smoothstep(0.42, 0.72, streakFoamTex);
-  float thinTroughStreaks = smoothstep(0.68, 0.86, s1 * 0.55 + s3 * 0.45) * smoothstep(0.48, 0.76, fMicro) * 0.24;
+  // Wind-aligned Langmuir spindrift streaks modulated by macroBreak so gusts form organic foam lanes
+  float crestExposure = smoothstep(0.28, 0.80, crestNorm);
+  float langmuirBands = smoothstep(0.54, 0.78, s1 * 0.54 + s2 * 0.34 + macroBreak * 0.12) * smoothstep(0.40, 0.72, streakFoamTex);
+  float thinTroughStreaks = smoothstep(0.66, 0.86, s1 * 0.52 + s3 * 0.48) * smoothstep(0.46, 0.76, fMicro) * (0.18 + 0.16 * macroBreak);
 
   // Dense creamy whitecap caps strictly on steep breaking Jacobian crests, feathering downwind into wispy wind-streaks
-  float crestFold = smoothstep(0.46 - uStormIntensity * 0.10, 0.86, vSteepness * 1.42 + crestNorm * 0.38);
-  float denseCrestCap = smoothstep(0.58, 0.88, crestFold) * (0.76 + 0.24 * fBubble);
-  float crestSpindrift = smoothstep(0.18, 0.64, crestFold) * smoothstep(0.38, 0.68, streakFoamTex + crestFold * 0.24);
-  float downwindStreaks = crestExposure * langmuirBands * (0.28 + 0.24 * uStormIntensity) + thinTroughStreaks;
-  float whitecap = clamp((max(denseCrestCap * 0.92, crestSpindrift * 0.72) + downwindStreaks) * vDistFade, 0.0, 0.90);
+  float crestFold = smoothstep(0.42 - uStormIntensity * 0.11, 0.84, vSteepness * 1.46 + crestNorm * 0.42);
+  float denseCrestCap = smoothstep(0.54, 0.86, crestFold) * (0.72 + 0.28 * (fBubble * 0.6 + fFine * 0.4));
+  float crestSpindrift = smoothstep(0.15, 0.62, crestFold) * smoothstep(0.34, 0.66, streakFoamTex + crestFold * 0.28);
+  float downwindStreaks = crestExposure * langmuirBands * (0.30 + 0.26 * uStormIntensity) + thinTroughStreaks;
+  float whitecap = clamp((max(denseCrestCap * 0.94, crestSpindrift * 0.78) + downwindStreaks) * vDistFade, 0.0, 0.92);
 
   // Direct Boat-Local Hydrofoil Strut Cavitation Boil + Narrow Creamy Streaked Twin Foil Wakes!
   float foilWakeFoam = 0.0;
@@ -727,17 +735,20 @@ void main() {
       float spec = ggxSpec(N, V, -dirToFrag, 0.16) * 1.7 + 0.18 * max(dot(N, -dirToFrag), 0.0);
       waterColor += vec3(0.82, 0.95, 1.0) * cone * atten * (spec + totalFoam * 0.62) * uSearchlightIntensity * 1.85;
 
-      // Crisp specular-only port crimson / starboard emerald nav glints directly on wet facets (NO warm orange/brown spill!)
-      if (bDist < 22.0) {
+      // Crisp specular port crimson / starboard emerald nav glints + warm 2700K cabin lantern water bounce
+      if (bDist < 26.0) {
         vec3 boatRight = normalize(cross(beamDir, vec3(0.0, 1.0, 0.0)));
         float sideProj = dot(fromBoat, boatRight);
-        float nearAtten = exp(-bDist * 0.16);
+        float nearAtten = exp(-bDist * 0.14);
         vec3 Lboat = normalize(uBoatPos + vec3(0.0, 1.6, 0.0) - vWorldPos);
-        float navSpec = ggxSpec(N, V, Lboat, 0.068) * 1.25;
+        float navSpec = ggxSpec(N, V, Lboat, 0.065) * 1.35;
         float portW = 1.0 - smoothstep(-4.8, 0.6, sideProj);
         float stbdW = smoothstep(-0.6, 4.8, sideProj);
-        waterColor += vec3(0.95, 0.14, 0.12) * portW * nearAtten * navSpec * 0.24;
-        waterColor += vec3(0.10, 0.96, 0.68) * stbdW * nearAtten * navSpec * 0.28;
+        waterColor += vec3(0.95, 0.14, 0.12) * portW * nearAtten * navSpec * 0.28;
+        waterColor += vec3(0.10, 0.96, 0.68) * stbdW * nearAtten * navSpec * 0.32;
+        // Warm cabin lantern amber sparkle & foam bounce immediately beneath trimaran crossbeams
+        float cabinAtten = exp(-bDist * 0.19);
+        waterColor += vec3(1.0, 0.56, 0.20) * cabinAtten * (navSpec * 0.42 + totalFoam * 0.16);
       }
     }
   }
@@ -745,12 +756,13 @@ void main() {
   if (uFlareIntensity > 0.01) {
     vec3 toFlare = uFlarePos - vWorldPos;
     float fDist = length(toFlare);
-    if (fDist < 135.0) {
+    if (fDist < 165.0) {
       vec3 Lf = toFlare / max(fDist, 0.01);
-      float atten = 1.0 / (1.0 + fDist * fDist * 0.0085);
-      // Tight razor-sharp Fresnel GGX specular glitter path ONLY — ZERO broad diffuse red/brown wash across wave faces!
-      float specF = ggxSpec(N, V, Lf, 0.046) * (0.35 + 0.65 * fresnel);
-      waterColor += vec3(1.0, 0.26, 0.22) * specF * 2.1 * atten * uFlareIntensity;
+      float atten = 1.0 / (1.0 + fDist * fDist * 0.0055);
+      // Dynamic crimson distress-flare specular glitter path + realistic aerated wave-crest foam illumination
+      float specF = ggxSpec(N, V, Lf, 0.044) * (0.38 + 0.62 * fresnel);
+      float foamBounce = totalFoam * max(dot(N, Lf), 0.0) * 0.42;
+      waterColor += vec3(1.0, 0.26, 0.18) * (specF * 2.6 + foamBounce) * atten * uFlareIntensity;
     }
   }
 

@@ -1289,11 +1289,12 @@ export function createWidebodyTunerCar(spec = RACER_SPECS[0], giRuntime = null, 
   tailRoadBounce.userData.skipWireframe = true;
   root.add(tailRoadBounce);
 
-  // Hero-exclusive Volumetric White Xenon Headlight Beams, Headlight Road Fan, N2O Road Bounce & Automotive Rim Lights!
+  // Hero-exclusive Volumetric White Xenon Headlight Beams, Headlight Road Fan, Dynamic Colored Bounce PointLights!
   let headBeamMat = null;
   let boostRoadBounceMat = null;
   let boostRoadLight = null;
   let tailGlowLight = null;
+  let viaductPoolLight = null;
   if (spec.isPlayer) {
     headBeamMat = createHeadlightBeamMaterial();
     cfg.headXs.forEach((hx) => {
@@ -1320,25 +1321,27 @@ export function createWidebodyTunerCar(spec = RACER_SPECS[0], giRuntime = null, 
     root.add(headRoadBounce);
 
     // Focused electric-cyan/blue N2O exhaust wet-road bounce pool directly behind rear diffuser
-    boostRoadBounceMat = createRoadBounceDecal(56, 186, 255, 0.54, 0.20, 0.0);
-    const boostRoadBounce = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 4.2), boostRoadBounceMat);
+    boostRoadBounceMat = createRoadBounceDecal(56, 186, 255, 0.58, 0.24, 0.0);
+    const boostRoadBounce = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 4.6), boostRoadBounceMat);
     boostRoadBounce.rotation.x = -Math.PI * 0.5;
-    boostRoadBounce.position.set(0, 0.030, cfg.rearBumperZ + 1.45);
+    boostRoadBounce.position.set(0, 0.030, cfg.rearBumperZ + 1.55);
     boostRoadBounce.renderOrder = 2;
     boostRoadBounce.userData.skipWireframe = true;
     root.add(boostRoadBounce);
 
-    // Hero automotive cinema lights: cool top-rim key, rich crimson taillight glow, live N2O boost light
-    const heroRimLight = new THREE.PointLight(0xb2d8ff, 1.75, 8.6, 1.7);
-    heroRimLight.position.set(0.35, 2.75, -0.35);
-    root.add(heroRimLight);
+    // Dynamic Gliding Overhead Viaduct Pool PointLight (sweeps warm amber / Shinjuku magenta / cyan over wet clearcoat!)
+    viaductPoolLight = new THREE.PointLight(0xff9a38, 4.2, 13.5, 1.55);
+    viaductPoolLight.position.set(0.45, 3.35, -1.8);
+    root.add(viaductPoolLight);
 
-    tailGlowLight = new THREE.PointLight(0xff1c2b, 1.85, 7.6, 1.75);
-    tailGlowLight.position.set(0, 0.36, cfg.rearBumperZ + 0.65);
+    // Deep Crimson Brake/Taillight Bounce PointLight glowing across wet tarmac & guardrails behind the car!
+    tailGlowLight = new THREE.PointLight(0xff1426, 2.8, 15.5, 1.48);
+    tailGlowLight.position.set(0, 0.48, cfg.rearBumperZ + 0.92);
     root.add(tailGlowLight);
 
-    boostRoadLight = new THREE.PointLight(0x4a8aff, 0.0, 10.5, 1.65);
-    boostRoadLight.position.set(0, 0.56, cfg.rearBumperZ + 0.90);
+    // Electric Cyan-Blue N2O Exhaust Afterburner Bounce PointLight illuminating tarmac, diffuser & passing guardrails!
+    boostRoadLight = new THREE.PointLight(0x22ccff, 0.0, 20.0, 1.40);
+    boostRoadLight.position.set(0, 0.62, cfg.rearBumperZ + 1.25);
     root.add(boostRoadLight);
   }
 
@@ -1413,9 +1416,32 @@ export function createWidebodyTunerCar(spec = RACER_SPECS[0], giRuntime = null, 
       rotorHotCoreMat.opacity = Math.min(0.92, Math.max(0, brakeHeat - 0.18) * 1.05);
     }
 
-    tailRoadBounceMat.opacity = ((spec.isPlayer ? 0.36 : 0.28) + brk * 0.24) * (1.0 - (state.nitro || 0) * 0.35);
-    if (tailGlowLight) tailGlowLight.intensity = 1.65 + brk * 1.35;
+    tailRoadBounceMat.opacity = ((spec.isPlayer ? 0.42 : 0.30) + brk * 0.32) * (1.0 - (state.nitro || 0) * 0.28);
+    if (tailGlowLight) tailGlowLight.intensity = 2.6 + brk * 7.8 + brakeHeat * 1.4;
     if (headBeamMat) headBeamMat.uniforms.uTime.value = time;
+
+    // Glide overhead viaduct sodium-amber / Shinjuku magenta / cyan pool smoothly over the wet clearcoat bodywork!
+    if (viaductPoolLight) {
+      const dist = state.dist || 0;
+      const inTun = state.tunnelBlend || 0;
+      const period = inTun > 0.5 ? 14.0 : 34.0;
+      const phase = ((dist % period) + period) / period; // 0..1 as car passes under each overhead lamp/bay
+      const bayIdx = Math.floor(dist / period);
+      const zGlide = -5.2 + phase * 10.4;
+      const arcBright = Math.sin(phase * Math.PI);
+      const xSide = (bayIdx % 2 === 0 ? -1.4 : 1.4);
+      viaductPoolLight.position.set(xSide, 3.15 + (1.0 - arcBright) * 0.9, zGlide);
+      if (inTun > 0.5) {
+        if (bayIdx % 2 === 0) viaductPoolLight.color.setHex(0x42ccff);
+        else viaductPoolLight.color.setHex(0xff9632);
+      } else {
+        const pal = bayIdx % 3;
+        if (pal === 0) viaductPoolLight.color.setHex(0xff9838);      // warm Shuto sodium amber
+        else if (pal === 1) viaductPoolLight.color.setHex(0xff348c); // Shinjuku neon magenta
+        else viaductPoolLight.color.setHex(0x30c8ff);                // electric bayshore cyan
+      }
+      viaductPoolLight.intensity = 1.65 + arcBright * 4.4;
+    }
 
     // Dual-layer electric-blue/violet N2O Mach-diamond plasma plumes & upshift backfire pops
     const nitro = state.nitro || 0;
@@ -1446,8 +1472,20 @@ export function createWidebodyTunerCar(spec = RACER_SPECS[0], giRuntime = null, 
         flare.scale.set(fScale * 1.05, fScale * 0.88, 1);
       }
     }
-    if (boostRoadBounceMat) boostRoadBounceMat.opacity = nitro * 0.78 + backfire * 0.28;
-    if (boostRoadLight) boostRoadLight.intensity = nitro * 5.2 + backfire * 2.2;
+    if (boostRoadBounceMat) boostRoadBounceMat.opacity = nitro * 0.86 + backfire * 0.36;
+    if (boostRoadLight) {
+      const flicker = 0.88 + 0.12 * Math.sin(time * 62.0);
+      if (nitro > 0.08) {
+        boostRoadLight.color.setHex(0x22ccff);
+        boostRoadLight.intensity = (nitro * 13.8 + backfire * 3.5) * flicker;
+      } else if (backfire > 0.08) {
+        // Warm fiery orange-amber bounce flash across tarmac & rear diffuser during upshift backfire!
+        boostRoadLight.color.setHex(0xff7e20);
+        boostRoadLight.intensity = backfire * 8.2 * flicker;
+      } else {
+        boostRoadLight.intensity = 0.0;
+      }
+    }
   }
 
   function setTrackGI(worldPos, trackRight, trackUp, trackTan, dist, lat, tunnelMix) {
@@ -1583,7 +1621,7 @@ export function createCarEffects(scene) {
         vColor = aColor;
         vec4 mv = modelViewMatrix * vec4(position, 1.0);
         vCamFade = smoothstep(2.0, 5.4, -mv.z);
-        gl_PointSize = clamp(aSize * uPixelRatio * (340.0 / max(-mv.z, 2.2)), 4.0, 148.0);
+        gl_PointSize = clamp(aSize * uPixelRatio * (240.0 / max(-mv.z, 2.2)), 3.0, 92.0);
         gl_Position = projectionMatrix * mv;
       }
     `,
@@ -1605,18 +1643,31 @@ export function createCarEffects(scene) {
           u.y
         );
       }
+      float fbmMist(vec2 p) {
+        float v = 0.0;
+        float a = 0.55;
+        for (int i = 0; i < 3; i++) {
+          v += a * n2(p);
+          p = p * 2.15 + vec2(3.1, 7.4);
+          a *= 0.48;
+        }
+        return v;
+      }
       void main() {
         if (vLife <= 0.01 || vCamFade <= 0.01) discard;
         vec2 d = gl_PointCoord - 0.5;
-        // Soft horizontally widened backlit water-mist wisp (blends seamlessly into continuous spray plumes, ZERO polka dots!)
-        vec2 sd = vec2(d.x * 1.15, d.y * 1.35);
+        // Crisp turbulent wet tire-spray mist sheet + fine spray micro-droplets (ZERO blurry cotton balls!)
+        vec2 sd = vec2(d.x * 1.25, d.y * 1.48);
         float r2 = dot(sd, sd);
         if (r2 > 0.25) discard;
-        float wisp = 0.48 + 0.52 * n2(gl_PointCoord * 4.5 + vec2(vLife * 3.1, vLife * 2.2));
+        float turb = fbmMist(gl_PointCoord * 5.8 + vec2(vLife * 4.2, -vLife * 2.8));
+        float droplet = smoothstep(0.68, 0.90, n2(gl_PointCoord * 16.0 + vec2(vLife * 7.0, 2.1)));
         float radBase = max(1.0 - r2 * 4.0, 0.0);
-        float soft = (radBase > 1e-4 ? pow(radBase, 1.85) : 0.0) * wisp;
-        float a = soft * vLife * vCamFade * 0.26;
-        gl_FragColor = vec4(vColor, a);
+        float wisp = pow(radBase, 1.65) * smoothstep(0.24, 0.82, turb);
+        float a = (wisp * 0.22 + droplet * radBase * 0.14) * vLife * vCamFade;
+        if (a < 0.004) discard;
+        vec3 sprayCol = mix(vColor * 0.85, vec3(0.86, 0.94, 1.08), droplet * 0.55 + (1.0 - vLife) * 0.2);
+        gl_FragColor = vec4(sprayCol, a);
       }
     `
   });
@@ -1624,6 +1675,93 @@ export function createCarEffects(scene) {
   smokePoints.frustumCulled = false;
   smokePoints.userData.skipWireframe = true;
   scene.add(smokePoints);
+
+  // 1b. Crisp 3-Stage Hot-Core-to-Smoke Exhaust Afterburner / Backfire Particle Pool!
+  // Stage 1 (life > 0.65): white-hot core -> Stage 2 (0.30..0.65): cyan/amber flame -> Stage 3 (< 0.30): cooling dark exhaust wisp
+  const EXH_MAX = 160;
+  const exhPos = new Float32Array(EXH_MAX * 3);
+  const exhLife = new Float32Array(EXH_MAX);
+  const exhSize = new Float32Array(EXH_MAX);
+  const exhMode = new Float32Array(EXH_MAX); // 1.0 = N2O electric cyan, 0.0 = fiery backfire amber
+  const exhVel = [];
+  for (let i = 0; i < EXH_MAX; i++) {
+    exhVel.push(new THREE.Vector3());
+    exhPos[i * 3 + 1] = -999;
+  }
+  let exhCursor = 0;
+
+  const exhGeo = new THREE.BufferGeometry();
+  exhGeo.setAttribute('position', new THREE.BufferAttribute(exhPos, 3));
+  exhGeo.setAttribute('aLife', new THREE.BufferAttribute(exhLife, 1));
+  exhGeo.setAttribute('aSize', new THREE.BufferAttribute(exhSize, 1));
+  exhGeo.setAttribute('aMode', new THREE.BufferAttribute(exhMode, 1));
+
+  const exhMat = new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    uniforms: {
+      uPixelRatio: { value: Math.min(window.devicePixelRatio || 1, (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) ? 1.25 : 1.5) }
+    },
+    vertexShader: /* glsl */ `
+      attribute float aLife;
+      attribute float aSize;
+      attribute float aMode;
+      uniform float uPixelRatio;
+      varying float vLife;
+      varying float vMode;
+      void main() {
+        vLife = aLife;
+        vMode = aMode;
+        vec4 mv = modelViewMatrix * vec4(position, 1.0);
+        gl_PointSize = clamp(aSize * uPixelRatio * (135.0 / max(-mv.z, 1.8)), 2.5, 32.0);
+        gl_Position = projectionMatrix * mv;
+      }
+    `,
+    fragmentShader: /* glsl */ `
+      precision highp float;
+      varying float vLife;
+      varying float vMode;
+      float h2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      float vn(vec2 p) {
+        vec2 i = floor(p), f = fract(p), u = f * f * (3.0 - 2.0 * f);
+        return mix(mix(h2(i), h2(i + vec2(1.0, 0.0)), u.x), mix(h2(i + vec2(0.0, 1.0)), h2(i + vec2(1.0, 1.0)), u.x), u.y);
+      }
+      void main() {
+        if (vLife <= 0.01) discard;
+        vec2 d = gl_PointCoord - 0.5;
+        float r = length(d);
+        if (r > 0.5) discard;
+        float turb = vn(gl_PointCoord * 5.2 + vec2(vLife * 7.5, vMode * 3.1));
+        float gauss = exp(-r * r * (13.5 + (1.0 - vLife) * 4.0));
+        float shape = gauss * (0.72 + 0.38 * turb) * smoothstep(0.50, 0.20, r);
+        if (shape < 0.01) discard;
+
+        // 3-Stage Color Ramp: White-Hot Core -> Vibrant Plasma Flame -> Cooling Ember Wisp!
+        vec3 coreN2O = vec3(1.70, 1.85, 2.10);
+        vec3 midN2O  = vec3(0.18, 0.88, 1.72);
+        vec3 tailN2O = vec3(0.08, 0.22, 0.55);
+
+        vec3 corePop = vec3(1.90, 1.56, 0.85);
+        vec3 midPop  = vec3(1.55, 0.52, 0.10);
+        vec3 tailPop = vec3(0.38, 0.12, 0.06);
+
+        vec3 cCore = mix(corePop, coreN2O, vMode);
+        vec3 cMid  = mix(midPop,  midN2O,  vMode);
+        vec3 cTail = mix(tailPop, tailN2O, vMode);
+
+        vec3 col = vLife > 0.58
+          ? mix(cMid, cCore, (vLife - 0.58) / 0.42)
+          : mix(cTail, cMid, clamp((vLife - 0.14) / 0.44, 0.0, 1.0));
+        float a = shape * smoothstep(0.0, 0.30, vLife) * (0.38 + 0.58 * vLife);
+        gl_FragColor = vec4(col, a);
+      }
+    `
+  });
+  const exhPoints = new THREE.Points(exhGeo, exhMat);
+  exhPoints.frustumCulled = false;
+  exhPoints.userData.skipWireframe = true;
+  scene.add(exhPoints);
 
   // 2. Crisp Metallic Sparks (Guardrail Grind & Upshift Backfire Trails)
   const SPARK_MAX = 200;
@@ -1673,6 +1811,18 @@ export function createCarEffects(scene) {
     smokeCol[idx * 3 + 2] = Math.min(b, 1.0);
   }
 
+  function spawnExhaustBurst(worldPos, vel, isNitro = true, size = 0.55) {
+    const idx = exhCursor;
+    exhCursor = (exhCursor + 1) % EXH_MAX;
+    exhPos[idx * 3 + 0] = worldPos.x;
+    exhPos[idx * 3 + 1] = worldPos.y;
+    exhPos[idx * 3 + 2] = worldPos.z;
+    exhVel[idx].copy(vel);
+    exhLife[idx] = 1.0;
+    exhSize[idx] = size;
+    exhMode[idx] = isNitro ? 1.0 : 0.0;
+  }
+
   function spawnSpark(worldPos, vel, isBlue = false) {
     const sp = sparks[sparkCursor];
     sparkCursor = (sparkCursor + 1) % SPARK_MAX;
@@ -1703,6 +1853,22 @@ export function createCarEffects(scene) {
     smokeGeo.attributes.aLife.needsUpdate = true;
     smokeGeo.attributes.aSize.needsUpdate = true;
     smokeGeo.attributes.aColor.needsUpdate = true;
+
+    for (let i = 0; i < EXH_MAX; i++) {
+      if (exhLife[i] <= 0) continue;
+      exhLife[i] = Math.max(0, exhLife[i] - dt * 6.2);
+      exhPos[i * 3 + 0] += exhVel[i].x * dt;
+      exhPos[i * 3 + 1] += exhVel[i].y * dt;
+      exhPos[i * 3 + 2] += exhVel[i].z * dt;
+      exhVel[i].multiplyScalar(Math.max(0, 1 - dt * 6.5));
+      exhVel[i].y += dt * 0.65;
+      exhSize[i] += dt * 0.45;
+      if (exhLife[i] <= 0.01) exhPos[i * 3 + 1] = -999;
+    }
+    exhGeo.attributes.position.needsUpdate = true;
+    exhGeo.attributes.aLife.needsUpdate = true;
+    exhGeo.attributes.aSize.needsUpdate = true;
+    exhGeo.attributes.aMode.needsUpdate = true;
 
     for (let i = 0; i < SPARK_MAX; i++) {
       const sp = sparks[i];
@@ -1740,5 +1906,5 @@ export function createCarEffects(scene) {
     sparkGeo.attributes.color.needsUpdate = true;
   }
 
-  return { spawnSmoke, spawnSpark, update };
+  return { spawnSmoke, spawnExhaustBurst, spawnSpark, update };
 }

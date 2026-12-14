@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Cassette No. 17: REDLINE UNDERGROUND — Midnight Wet-Neon Street Racer | bevelez.ai</title>
-  <meta name="description" content="Cassette No. 17: REDLINE UNDERGROUND — High-fidelity 3D Need for Speed: Underground–inspired midnight street racer with WESTLINE-grade wet-puddle PBR asphalt, sculpted Sub-D widebody JDM tuners, live neon underglow, N2O surge, animated chevron turn walls, and 132 BPM dark-electro breakbeat audio." />
+  <meta name="description" content="Cassette No. 17: REDLINE UNDERGROUND — High-fidelity 3D Need for Speed: Underground–inspired midnight street racer with wet-puddle PBR asphalt, sculpted Sub-D widebody JDM tuners, live neon underglow, N2O surge, animated chevron turn walls, and Lyria studio soundtrack + analog turbo audio." />
   <meta name="theme-color" content="#0a1426" />
   <link rel="canonical" href="https://bevelez.ai/redline-underground.html" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23060a16'/%3E%3Crect x='5' y='5' width='54' height='54' rx='10' fill='none' stroke='%2300e5ff' stroke-width='2' stroke-opacity='0.55'/%3E%3Cpath d='M12 44 L18 26 L26 21 L38 21 L46 26 L52 44 Z' fill='%231b1140' stroke='%2300e5ff' stroke-width='2.2' stroke-linejoin='round'/%3E%3Crect x='14' y='35' width='12' height='4' rx='2' fill='%23ff2468'/%3E%3Crect x='38' y='35' width='12' height='4' rx='2' fill='%23ff2468'/%3E%3Crect x='16' y='47' width='32' height='3.5' rx='1.75' fill='%2300eaff'/%3E%3C/svg%3E" />
@@ -100,10 +100,14 @@
     #hud-root.hud-hidden,
     body.hud-hidden #hud-root,
     body.hud-hidden #title-overlay,
-    body.hud-hidden #director-dock,
     body.hud-hidden .credits-note,
-    body.hud-hidden .touch-controls {
+    body.hud-hidden .touch-controls,
+    body.al-clean-canvas #hud-root,
+    body.al-clean-canvas #title-overlay,
+    body.al-clean-canvas .credits-note,
+    body.al-clean-canvas .touch-controls {
       opacity: 0 !important;
+      visibility: hidden !important;
       pointer-events: none !important;
     }
 
@@ -159,6 +163,7 @@
     }
 
     #hud-root.active-race .race-telemetry-strip,
+    #hud-root.active-race .zone-pill,
     #hud-root.active-race .hud-bottom,
     #hud-root.active-race .rep-card {
       opacity: 1;
@@ -241,6 +246,9 @@
       font-size: 10px;
       letter-spacing: 0.12em;
       color: rgba(210, 236, 255, 0.85);
+      opacity: 0;
+      transform: translateY(-6px);
+      transition: opacity 0.35s ease, transform 0.35s ease;
     }
 
     .zone-dot {
@@ -251,51 +259,61 @@
       box-shadow: 0 0 8px var(--cyan);
     }
 
-    /* Top Right: REP + Quick Controls */
+    /* Corner Race Cue Micro-Pill (3px left accent bar — ZERO center-screen clutter!) */
+    #race-cue-pill {
+      display: inline-flex;
+      flex-direction: column;
+      gap: 1px;
+      padding: 6px 12px;
+      border-radius: 7px;
+      background: rgba(7, 12, 24, 0.72);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 1px solid rgba(255, 255, 255, 0.10);
+      border-left: 3px solid var(--cyan);
+      opacity: 0;
+      transform: translateX(-8px);
+      transition: opacity 0.22s ease, transform 0.22s ease, border-left-color 0.2s ease;
+      pointer-events: none;
+    }
+
+    #race-cue-pill.visible {
+      opacity: 1;
+      transform: translateX(0);
+    }
+
+    #race-cue-pill.accent-emerald { border-left-color: var(--emerald); }
+    #race-cue-pill.accent-magenta { border-left-color: var(--magenta); }
+    #race-cue-pill.accent-amber { border-left-color: var(--amber); }
+
+    #race-cue-main {
+      font-family: 'Chakra Petch', sans-serif;
+      font-style: italic;
+      font-weight: 700;
+      font-size: 14px;
+      letter-spacing: 0.08em;
+      color: #ffffff;
+      line-height: 1.1;
+    }
+
+    #race-cue-pill.accent-emerald #race-cue-main {
+      color: #4affb5;
+    }
+
+    #race-cue-sub {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 9.5px;
+      letter-spacing: 0.14em;
+      color: rgba(196, 224, 248, 0.72);
+      text-transform: uppercase;
+    }
+
+    /* Top Right: Compact REP Card (only during active race) */
     .hud-top-right {
       display: flex;
       flex-direction: column;
       align-items: flex-end;
       gap: 8px;
-    }
-
-    .toolbar {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      pointer-events: auto;
-    }
-
-    .hud-btn {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      padding: 6px 10px;
-      border-radius: 8px;
-      color: var(--ink);
-      font-family: 'JetBrains Mono', monospace;
-      font-size: 10.5px;
-      font-weight: 600;
-      letter-spacing: 0.06em;
-      cursor: pointer;
-      transition: border-color 0.18s, background 0.18s, opacity 0.18s;
-    }
-
-    .hud-btn:hover {
-      border-color: var(--cyan);
-      background: rgba(0, 229, 255, 0.14);
-    }
-
-    .hud-btn.is-off {
-      opacity: 0.48;
-    }
-
-    .glow-dot {
-      width: 9px;
-      height: 9px;
-      border-radius: 50%;
-      background: var(--cyan);
-      box-shadow: 0 0 10px var(--cyan);
     }
 
     .rep-card {
@@ -342,78 +360,37 @@
       box-shadow: 0 0 12px rgba(255, 36, 138, 0.35);
     }
 
-    /* Center Banners & Style Popups */
-    #center-banner {
-      position: absolute;
-      top: 22%;
-      left: 50%;
-      transform: translate(-50%, -50%) scale(0.92);
-      text-align: center;
-      opacity: 0;
-      transition: opacity 0.22s ease, transform 0.22s ease;
-      pointer-events: none;
-    }
-
-    #center-banner.visible {
-      opacity: 1;
-      transform: translate(-50%, -50%) scale(1);
-    }
-
-    #center-banner-main {
-      font-family: 'Chakra Petch', sans-serif;
-      font-style: italic;
-      font-weight: 700;
-      font-size: clamp(34px, 5.4vw, 64px);
-      letter-spacing: 0.08em;
-      color: #ffffff;
-      text-shadow: 0 0 22px rgba(0, 229, 255, 0.55), 0 4px 16px rgba(0, 0, 0, 0.85);
-      line-height: 1;
-    }
-
-    #center-banner.is-go #center-banner-main {
-      color: #4affb5;
-      text-shadow: 0 0 26px rgba(24, 255, 150, 0.65), 0 4px 16px rgba(0, 0, 0, 0.9);
-    }
-
-    #center-banner-sub {
-      margin-top: 6px;
-      font-family: 'JetBrains Mono', monospace;
-      font-size: 12px;
-      letter-spacing: 0.22em;
-      color: var(--cyan);
-      text-transform: uppercase;
-      text-shadow: 0 2px 10px rgba(0, 0, 0, 0.9);
-    }
-
-    /* Live Drift Counter (anchored cleanly at bottom-center so it never collides with center banners!) */
+    /* Live Drift Counter (compact corner micro-pill above minimap — zero center occlusion!) */
     #drift-live {
       position: absolute;
-      bottom: 24px;
-      left: 50%;
-      transform: translateX(-50%) translateY(8px);
-      display: flex;
+      bottom: 186px;
+      left: 16px;
+      display: inline-flex;
       align-items: baseline;
       gap: 8px;
-      padding: 6px 15px;
-      border-radius: 9px;
-      background: rgba(18, 6, 22, 0.78);
+      padding: 5px 12px;
+      border-radius: 7px;
+      background: rgba(14, 7, 22, 0.76);
       backdrop-filter: blur(8px);
-      border: 1px solid rgba(255, 36, 138, 0.62);
-      box-shadow: 0 4px 18px rgba(255, 36, 138, 0.25);
+      -webkit-backdrop-filter: blur(8px);
+      border: 1px solid rgba(255, 255, 255, 0.10);
+      border-left: 3px solid var(--magenta);
+      box-shadow: 0 4px 16px rgba(255, 36, 138, 0.22);
       opacity: 0;
+      transform: translateX(-8px);
       transition: opacity 0.18s ease, transform 0.18s ease;
     }
 
     #drift-live.visible {
       opacity: 1;
-      transform: translateX(-50%) translateY(0);
+      transform: translateX(0);
     }
 
     .drift-tag {
       font-family: 'Chakra Petch', sans-serif;
       font-style: italic;
       font-weight: 700;
-      font-size: 13px;
+      font-size: 12px;
       letter-spacing: 0.14em;
       color: var(--magenta);
     }
@@ -421,14 +398,14 @@
     #drift-pts {
       font-family: 'JetBrains Mono', monospace;
       font-weight: 700;
-      font-size: 16px;
+      font-size: 14px;
       color: #fff;
     }
 
-    /* Style REP Popups */
+    /* Style REP Popups (slim corner micro-pills below top-right REP card) */
     #style-popups {
       position: absolute;
-      top: 108px;
+      top: 76px;
       right: 16px;
       display: flex;
       flex-direction: column;
@@ -442,18 +419,19 @@
       gap: 8px;
       padding: 5px 11px;
       border-radius: 7px;
-      background: rgba(7, 12, 24, 0.78);
+      background: rgba(7, 12, 24, 0.74);
       backdrop-filter: blur(8px);
-      border-right: 3px solid var(--cyan);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-left: 3px solid var(--cyan);
       font-family: 'JetBrains Mono', monospace;
-      font-size: 11.5px;
+      font-size: 11px;
       animation: popIn 0.2s ease-out;
       transition: opacity 0.3s ease, transform 0.3s ease;
     }
 
-    .style-popup.accent-magenta { border-right-color: var(--magenta); }
-    .style-popup.accent-amber { border-right-color: var(--amber); }
-    .style-popup.accent-emerald { border-right-color: var(--emerald); }
+    .style-popup.accent-magenta { border-left-color: var(--magenta); }
+    .style-popup.accent-amber { border-left-color: var(--amber); }
+    .style-popup.accent-emerald { border-left-color: var(--emerald); }
     .style-popup.fade-out { opacity: 0; transform: translateX(14px); }
 
     .sp-label {
@@ -481,12 +459,12 @@
       to { opacity: 1; transform: translateX(0) scale(1); }
     }
 
-    /* Bottom Bar: Minimap Left + Tachometer & Nitrous Right */
+    /* Bottom Bar: Slim Minimap Left + Compact Tachometer & Nitrous Right (cleared left of minimal-hud FABs) */
     .hud-bottom {
       position: absolute;
       bottom: 16px;
       left: 16px;
-      right: 16px;
+      right: 120px;
       display: flex;
       justify-content: space-between;
       align-items: flex-end;
@@ -496,8 +474,8 @@
     }
 
     .minimap-card {
-      padding: 8px;
-      border-radius: 14px;
+      padding: 6px;
+      border-radius: 12px;
       display: flex;
       flex-direction: column;
       align-items: center;
@@ -506,8 +484,8 @@
 
     #minimap-canvas {
       display: block;
-      width: 152px;
-      height: 152px;
+      width: 136px;
+      height: 136px;
     }
 
     .cluster-card {
@@ -515,23 +493,23 @@
       display: flex;
       flex-direction: column;
       align-items: flex-end;
-      gap: 8px;
+      gap: 6px;
     }
 
     .tach-wrap {
       position: relative;
-      width: 184px;
-      height: 184px;
+      width: 152px;
+      height: 152px;
       border-radius: 50%;
-      background: radial-gradient(circle at 50% 52%, rgba(8, 14, 28, 0.84) 55%, rgba(5, 9, 18, 0.62) 100%);
-      border: 1px solid rgba(0, 229, 255, 0.28);
-      box-shadow: 0 8px 28px rgba(0, 0, 0, 0.55);
+      background: radial-gradient(circle at 50% 52%, rgba(8, 14, 28, 0.80) 55%, rgba(5, 9, 18, 0.54) 100%);
+      border: 1px solid rgba(0, 229, 255, 0.26);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.50);
     }
 
     #tach-canvas {
       display: block;
-      width: 184px;
-      height: 184px;
+      width: 152px;
+      height: 152px;
     }
 
     .tach-center {
@@ -541,14 +519,14 @@
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      padding-top: 12px;
+      padding-top: 10px;
     }
 
     .speed-num {
       font-family: 'Chakra Petch', sans-serif;
       font-style: italic;
       font-weight: 700;
-      font-size: 40px;
+      font-size: 33px;
       line-height: 0.92;
       color: #ffffff;
       letter-spacing: -0.02em;
@@ -556,37 +534,37 @@
 
     .speed-unit {
       font-family: 'JetBrains Mono', monospace;
-      font-size: 10px;
+      font-size: 9px;
       letter-spacing: 0.2em;
       color: var(--cyan);
       margin-top: 2px;
     }
 
     .gear-pill {
-      margin-top: 8px;
+      margin-top: 6px;
       display: inline-flex;
       align-items: center;
-      gap: 5px;
-      padding: 2px 10px;
+      gap: 4px;
+      padding: 2px 8px;
       border-radius: 999px;
       background: rgba(0, 229, 255, 0.14);
-      border: 1px solid rgba(0, 229, 255, 0.45);
+      border: 1px solid rgba(0, 229, 255, 0.42);
       font-family: 'JetBrains Mono', monospace;
-      font-size: 11px;
+      font-size: 10px;
       font-weight: 700;
       color: #fff;
     }
 
     .gear-pill span {
       color: var(--cyan);
-      font-size: 13px;
+      font-size: 12px;
     }
 
     /* Nitrous Oxide Bar */
     .nitro-card {
-      width: 196px;
-      padding: 7px 11px;
-      border-radius: 10px;
+      width: 162px;
+      padding: 6px 10px;
+      border-radius: 9px;
     }
 
     .nitro-header {
@@ -625,33 +603,18 @@
       box-shadow: 0 0 14px rgba(0, 234, 255, 0.75);
     }
 
-    /* Show HUD Button (visible only when HUD is hidden for clean X clips) */
-    #btn-show-hud {
-      position: fixed;
-      top: 14px;
-      right: 16px;
-      z-index: 25;
-      opacity: 0;
-      pointer-events: none;
-      transition: opacity 0.2s;
-    }
-
-    #btn-show-hud.visible {
-      opacity: 0.85;
-      pointer-events: auto;
-    }
-
-    /* Subtle CC BY 4.0 3D asset attribution footer (unobtrusive, hidden cleanly on clean clips [H]) */
+    /* Subtle CC BY 4.0 3D asset attribution footer (tucked bottom-center, hidden on active race & clean canvas [H]) */
     .credits-note {
       position: fixed;
-      right: 14px;
-      bottom: 6px;
+      left: 50%;
+      transform: translateX(-50%);
+      bottom: 8px;
       z-index: 22;
       pointer-events: auto;
       font-family: 'JetBrains Mono', monospace;
-      font-size: 9.5px;
+      font-size: 9px;
       letter-spacing: 0.06em;
-      color: rgba(196, 218, 244, 0.50);
+      color: rgba(196, 218, 244, 0.42);
       text-shadow: 0 1px 4px rgba(0, 0, 0, 0.85);
       transition: opacity 0.25s ease;
     }
@@ -760,12 +723,12 @@
       appearance: none;
       border: 1px solid rgba(110, 238, 255, 0.65);
       cursor: pointer;
-      padding: 9px 20px;
-      border-radius: 6px;
+      padding: 8px 18px;
+      border-radius: 999px;
       font-family: 'JetBrains Mono', monospace;
       font-weight: 700;
       font-size: 11px;
-      letter-spacing: 0.16em;
+      letter-spacing: 0.14em;
       text-transform: uppercase;
       color: #040914;
       background: linear-gradient(95deg, #4ce8ff, #9df7ff);
@@ -778,94 +741,13 @@
       box-shadow: 0 6px 26px rgba(0, 229, 255, 0.56);
     }
 
-    .keybind-grid {
-      display: none;
-    }
-
-    /* Quiet Luxury Editorial Cinema Director Dock (Bottom Right Desktop / Compact Row Mobile) */
-    #director-dock {
-      position: fixed;
-      right: 22px;
-      bottom: 28px;
-      z-index: 18;
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      padding: 5px;
-      border-radius: 8px;
-      background: rgba(6, 10, 20, 0.64);
-      backdrop-filter: blur(12px);
-      -webkit-backdrop-filter: blur(12px);
-      border: 1px solid rgba(140, 210, 255, 0.20);
-      pointer-events: auto;
-      transition: opacity 0.28s ease;
-    }
-
-    #hud-root.hud-hidden ~ #director-dock,
-    #hud-root.active-race ~ #director-dock {
-      opacity: 0;
-      pointer-events: none;
-    }
-
-    .dock-btn {
-      appearance: none;
-      background: rgba(255, 255, 255, 0.04);
-      border: 1px solid rgba(255, 255, 255, 0.10);
-      border-radius: 5px;
-      color: rgba(226, 240, 255, 0.86);
+    .title-hints {
+      margin-top: 9px;
       font-family: 'JetBrains Mono', monospace;
       font-size: 10px;
-      font-weight: 600;
-      letter-spacing: 0.09em;
-      text-transform: uppercase;
-      padding: 6px 10px;
-      cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      gap: 5px;
-      white-space: nowrap;
-      transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
-    }
-
-    .dock-btn:hover {
-      background: rgba(0, 229, 255, 0.14);
-      border-color: rgba(0, 229, 255, 0.44);
-      color: #ffffff;
-    }
-
-    .dock-btn.is-active {
-      background: rgba(0, 229, 255, 0.22);
-      border-color: rgba(0, 229, 255, 0.78);
-      color: #8df6ff;
-    }
-
-    .dock-dot {
-      width: 6px;
-      height: 6px;
-      border-radius: 50%;
-      background: rgba(150, 200, 240, 0.45);
-    }
-
-    .dock-btn.is-active .dock-dot {
-      background: #40f2ff;
-      box-shadow: 0 0 8px #40f2ff;
-    }
-
-    .kb {
-      display: inline-flex;
-      align-items: center;
-      gap: 5px;
-    }
-
-    .kb kbd {
-      padding: 2px 6px;
-      border-radius: 4px;
-      background: rgba(255, 255, 255, 0.09);
-      border: 1px solid rgba(0, 229, 255, 0.28);
-      color: #eef7ff;
-      font-family: inherit;
-      font-weight: 700;
-      font-size: 10px;
+      letter-spacing: 0.08em;
+      color: rgba(212, 232, 252, 0.58);
+      text-shadow: 0 2px 10px rgba(0, 0, 0, 0.9);
     }
 
     /* --- Race Finish Podium / Debrief Overlay --- */
@@ -1125,62 +1007,39 @@
       }
       .rep-val { font-size: 17px; }
       #style-popups {
-        top: 120px;
+        top: 84px;
         right: 10px;
       }
-      #center-banner { top: 34%; max-width: calc(100vw - 24px); }
-      #center-banner-sub { font-size: 10px; letter-spacing: 0.14em; }
       #title-overlay {
-        padding: 12px 12px max(78px, calc(env(safe-area-inset-bottom) + 70px));
+        padding: 12px 12px max(24px, calc(env(safe-area-inset-bottom) + 18px));
       }
       .title-card {
         padding: 0;
-        max-width: 100%;
+        max-width: calc(100vw - 110px);
       }
       .title-heading {
         font-size: clamp(22px, 6.4vw, 28px);
       }
-      .title-sub {
+      .title-sub,
+      .title-hints {
         display: none;
       }
       .btn-primary {
         padding: 8px 16px;
         font-size: 10.5px;
       }
-      #director-dock {
-        left: 10px;
-        right: 10px;
-        bottom: max(24px, calc(env(safe-area-inset-bottom) + 18px));
-        justify-content: space-between;
-        gap: 4px;
-        padding: 4px;
-      }
       .credits-note {
-        left: 10px;
-        right: 10px;
-        bottom: max(4px, env(safe-area-inset-bottom));
-        text-align: center;
-        font-size: 8.5px;
+        display: none;
       }
-      .dock-btn {
-        flex: 1 1 auto;
-        justify-content: center;
-        font-size: 8.5px;
-        padding: 6px 4px;
-        letter-spacing: 0.04em;
-        min-width: 0;
-        overflow: hidden;
-        text-overflow: ellipsis;
-      }
-      .keybind-grid { display: none; }
       .hud-bottom {
         left: 10px;
         right: 10px;
         bottom: 74px;
       }
       #drift-live {
-        bottom: 224px;
-        padding: 5px 12px;
+        bottom: 184px;
+        left: 10px;
+        padding: 5px 10px;
       }
       #minimap-canvas { width: 92px; height: 92px; }
       .tach-wrap, #tach-canvas { width: 120px; height: 120px; }
@@ -1377,10 +1236,7 @@
   <div id="al-pre-loader" aria-hidden="true" style="position:fixed;inset:0;z-index:9999;background:radial-gradient(circle at 50% 42%,#1a1030 0%,#090714 76%);pointer-events:none;"></div>
   <div id="canvas-container"></div>
 
-  <!-- Show HUD recovery pill for clean X clip capture -->
-  <button id="btn-show-hud" class="hud-btn glass" type="button">SHOW HUD [H]</button>
-
-  <!-- Main Racing HUD -->
+  <!-- Main Racing HUD (Afterlight Minimalist Corners — 0% center-screen obstruction) -->
   <div id="hud-root">
     <div class="hud-top">
       <div class="hud-top-left">
@@ -1401,35 +1257,14 @@
           <span class="zone-dot"></span>
           <span id="hud-zone">DOWNTOWN BLVD</span>
         </div>
+        <!-- Subtle Corner Micro-Pill Race Cues (3px colored left accent bar) -->
+        <div id="race-cue-pill" role="status" aria-live="polite">
+          <div id="race-cue-main">3</div>
+          <div id="race-cue-sub">MIDNIGHT CIRCUIT</div>
+        </div>
       </div>
 
       <div class="hud-top-right">
-        <div class="toolbar">
-          <button id="btn-glow" class="hud-btn glass" type="button" title="Cycle Neon Underglow (U)">
-            <span id="glow-dot" class="glow-dot"></span>
-            <span id="glow-name" class="btn-text">TEAL</span>
-            <span>[U]</span>
-          </button>
-          <button id="btn-cam" class="hud-btn glass" type="button" title="Switch Camera (C)">
-            <span id="hud-cam-label">CHASE</span>
-            <span class="btn-text">[C]</span>
-          </button>
-          <button id="btn-music" class="hud-btn glass" type="button" title="Toggle 132 BPM Breakbeat (B)">
-            <span class="btn-text">BEAT</span>
-            <span>[B]</span>
-          </button>
-          <button id="btn-mute" class="hud-btn glass" type="button" title="Mute Audio (M)">
-            <span class="btn-text">SFX</span>
-            <span>[M]</span>
-          </button>
-          <button id="btn-restart" class="hud-btn glass" type="button" title="Restart Race (R)">
-            <span>[R]</span>
-          </button>
-          <button id="btn-hide-hud" class="hud-btn glass" type="button" title="Hide HUD for Clean Clips (H)">
-            <span>[H]</span>
-          </button>
-        </div>
-
         <div class="rep-card glass">
           <div class="rep-block">
             <div class="metric-label">UNDERGROUND REP</div>
@@ -1440,22 +1275,16 @@
       </div>
     </div>
 
-    <!-- Active Drift Live Meter -->
+    <!-- Active Drift Live Counter (tucked above bottom-left minimap) -->
     <div id="drift-live">
-      <span class="drift-tag">DRIFTING</span>
+      <span class="drift-tag">DRIFT</span>
       <span id="drift-pts">+0</span>
-    </div>
-
-    <!-- Center Countdown & Lap Banner -->
-    <div id="center-banner">
-      <div id="center-banner-main">3</div>
-      <div id="center-banner-sub">MIDNIGHT CIRCUIT</div>
     </div>
 
     <!-- Dynamic Style / REP Popup Feed -->
     <div id="style-popups"></div>
 
-    <!-- Bottom HUD: Minimap + Glowing RPM Tachometer & N2O Bar -->
+    <!-- Bottom HUD: Slim Minimap + Compact RPM Tachometer & N2O Bar -->
     <div class="hud-bottom">
       <div class="minimap-card glass">
         <canvas id="minimap-canvas" width="168" height="168"></canvas>
@@ -1472,7 +1301,7 @@
         </div>
         <div class="nitro-card glass">
           <div class="nitro-header">
-            <span class="n-tag">N2O<span class="nitro-key-hint"> NITROUS [SHIFT]</span></span>
+            <span class="n-tag">N2O<span class="nitro-key-hint"> [SHIFT]</span></span>
             <span id="nitro-pct">75%</span>
           </div>
           <div class="nitro-track">
@@ -1499,33 +1328,18 @@
     </div>
   </div>
 
-  <!-- Quiet Luxury Editorial Cinema Director Dock -->
-  <div id="director-dock" role="toolbar" aria-label="Cinema Director Controls">
-    <button id="btn-auto-tour" class="dock-btn" type="button" title="Toggle Auto Tour Cinema Director">
-      <span class="dock-dot"></span><span>Auto tour</span>
-    </button>
-    <button id="btn-view-preset" class="dock-btn" type="button" title="Cycle Camera Views">
-      <span id="dock-view-label">HERO CHASE</span>
-    </button>
-    <button id="btn-atmos-preset" class="dock-btn" type="button" title="Cycle Atmosphere Preset">
-      <span id="dock-atmos-label">MIDNIGHT RAIN</span>
-    </button>
-    <button id="btn-wire-sweep" class="dock-btn" type="button" title="Live Wireframe Sweep (Shift+W)">
-      <span>WIRE</span>
-    </button>
-  </div>
-
-  <!-- Minimal Floating Editorial Title over Live Rolling Attract Street Race -->
+  <!-- Quiet Minimalist Editorial Title over Live Rolling Attract Street Race -->
   <div id="title-overlay">
     <div class="title-card">
       <div class="cassette-tag">CASSETTE NO. 17 · TOKYO WANGAN</div>
       <h1 class="title-heading">REDLINE UNDERGROUND</h1>
       <p class="title-sub">
-        2.2 km rain-drenched expressway circuit · JDM drift physics, wet speculars &amp; N2O boost.
+        Rain-drenched expressway circuit · slip-angle drift physics &amp; N2O boost.
       </p>
       <div class="cta-row">
-        <button id="btn-start" class="btn-primary" type="button">RACE THE CIRCUIT</button>
+        <button id="btn-start" class="btn-primary" type="button">Race the Circuit</button>
       </div>
+      <div class="title-hints">WASD Drive · SPACE Drift · SHIFT N2O · C Cam · U Glow · H Clean</div>
     </div>
   </div>
 

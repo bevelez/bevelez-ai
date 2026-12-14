@@ -1,7 +1,9 @@
 // ============================================================================
-// HADAL / GYROID ABYSS — Procedural Hydrophone & Bathyscaphe Web Audio Engine
-// Zero external audio assets — pure Web Audio API synthesis
+// HADAL — Studio Lyria Score + Deep Hydrophone Rumble & Resonant Sonar Audio
+// Zero cheap digital beeps — Lyria soundtrack + warm filtered hydrophone foley
 // ============================================================================
+
+import { createLyriaSoundtrack } from '../engine/afterlight/lyria-audio.js';
 
 export function createHadalAudio() {
   let ctx = null;
@@ -11,28 +13,39 @@ export function createHadalAudio() {
   let thrusterGain = null;
   let thrusterFilter = null;
   let bubbleLfoGain = null;
-  let droneGain = null;
-  let droneFilter = null;
-  let threatOsc = null;
-  let threatGain = null;
+  let rumbleGain = null;
+  let rumbleFilter = null;
+  let noiseBuf = null;
 
   let initialized = false;
   let muted = false;
-  let groanTimer = 5.5;
-  let lastLockTick = 0;
+  let groanTimer = 6.5;
 
-  function createNoiseBuffer(audioCtx, seconds = 2.5) {
+  const lyria = createLyriaSoundtrack({
+    src: './assets/audio/hadal.mp3',
+    volume: 0.56,
+    label: 'Hadal Trench · Lyria',
+    autoStartOnGesture: false,
+    bindHotkey: false,
+    onPlayingChange: (_playing, isMuted) => {
+      syncFoleyMute(isMuted);
+    },
+  });
+
+  function createNoiseBuffer(audioCtx, seconds = 3.5) {
     const len = Math.floor(audioCtx.sampleRate * seconds);
-    const buf = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
-    const ch = buf.getChannelData(0);
-    // Warm pink-ish underwater noise via simple 3-pole leaky integrator
-    let b0 = 0, b1 = 0, b2 = 0;
-    for (let i = 0; i < len; i++) {
-      const white = Math.random() * 2 - 1;
-      b0 = 0.997 * b0 + white * 0.029;
-      b1 = 0.985 * b1 + white * 0.032;
-      b2 = 0.950 * b2 + white * 0.048;
-      ch[i] = Math.max(-1, Math.min(1, (b0 + b1 + b2 + white * 0.04) * 2.2));
+    const buf = audioCtx.createBuffer(2, len, audioCtx.sampleRate);
+    for (let ch = 0; ch < 2; ch++) {
+      const out = buf.getChannelData(ch);
+      let b0 = 0, b1 = 0, b2 = 0, b3 = 0;
+      for (let i = 0; i < len; i++) {
+        const white = Math.random() * 2 - 1;
+        b0 = 0.997 * b0 + white * 0.028;
+        b1 = 0.986 * b1 + white * 0.032;
+        b2 = 0.952 * b2 + white * 0.045;
+        b3 = 0.880 * b3 + white * 0.055;
+        out[i] = Math.max(-1, Math.min(1, (b0 + b1 + b2 + b3) * 1.75));
+      }
     }
     return buf;
   }
@@ -51,20 +64,22 @@ export function createHadalAudio() {
       return false;
     }
 
+    noiseBuf = createNoiseBuffer(ctx, 3.5);
+
     masterGain = ctx.createGain();
-    masterGain.gain.value = muted ? 0.0001 : 0.72;
+    masterGain.gain.value = muted ? 0.0001 : 0.62;
     masterGain.connect(ctx.destination);
 
-    // 4-Tap Multi-Echo Abyssal Cavern Delay Bus
+    // 4-Tap Multi-Echo Abyssal Cavern Delay Bus (warm underwater damping)
     echoIn = ctx.createGain();
-    echoIn.gain.value = 0.65;
-    const tapTimes = [0.24, 0.52, 0.88, 1.32];
-    const tapGains = [0.46, 0.30, 0.19, 0.11];
-    const tapCutoffs = [1650, 1100, 740, 480];
+    echoIn.gain.value = 0.62;
+    const tapTimes = [0.28, 0.60, 1.02, 1.54];
+    const tapGains = [0.44, 0.28, 0.17, 0.09];
+    const tapCutoffs = [1150, 780, 520, 340];
 
     echoDelays = [];
     for (let i = 0; i < tapTimes.length; i++) {
-      const delay = ctx.createDelay(2.4);
+      const delay = ctx.createDelay(2.6);
       delay.delayTime.value = tapTimes[i];
 
       const lp = ctx.createBiquadFilter();
@@ -81,60 +96,39 @@ export function createHadalAudio() {
       echoDelays.push(delay);
     }
 
-    // Continuous Abyssal Pressure Sub-Drone (38 Hz + 56.5 Hz binaural depth bed)
-    droneGain = ctx.createGain();
-    droneGain.gain.value = 0.11;
-    droneFilter = ctx.createBiquadFilter();
-    droneFilter.type = 'lowpass';
-    droneFilter.frequency.value = 115;
-
-    const drone1 = ctx.createOscillator();
-    drone1.type = 'sine';
-    drone1.frequency.value = 38.0;
-    const drone2 = ctx.createOscillator();
-    drone2.type = 'triangle';
-    drone2.frequency.value = 56.5;
-
-    const d2Gain = ctx.createGain();
-    d2Gain.gain.value = 0.35;
-    drone1.connect(droneFilter);
-    drone2.connect(d2Gain);
-    d2Gain.connect(droneFilter);
-    droneFilter.connect(droneGain);
-    droneGain.connect(masterGain);
-    drone1.start();
-    drone2.start();
-
-    // Leviathan Proximity Sub-Bass Tension Pulse
-    threatOsc = ctx.createOscillator();
-    threatOsc.type = 'sine';
-    threatOsc.frequency.value = 44.0;
-    threatGain = ctx.createGain();
-    threatGain.gain.value = 0.0001;
-    threatOsc.connect(threatGain);
-    threatGain.connect(masterGain);
-    threatOsc.start();
+    // Deep Hydrophone Abyssal Current & Hydrostatic Rumble (pure filtered low-end noise, zero harsh hum)
+    const rumbleSrc = ctx.createBufferSource();
+    rumbleSrc.buffer = noiseBuf;
+    rumbleSrc.loop = true;
+    rumbleFilter = ctx.createBiquadFilter();
+    rumbleFilter.type = 'lowpass';
+    rumbleFilter.frequency.value = 92;
+    rumbleFilter.Q.value = 1.2;
+    rumbleGain = ctx.createGain();
+    rumbleGain.gain.value = 0.24;
+    rumbleSrc.connect(rumbleFilter);
+    rumbleFilter.connect(rumbleGain);
+    rumbleGain.connect(masterGain);
+    rumbleSrc.start();
 
     // Continuous 6-DOF Thruster Cavitation & Bubble Stream
-    const noiseBuf = createNoiseBuffer(ctx, 2.5);
     const noiseSrc = ctx.createBufferSource();
     noiseSrc.buffer = noiseBuf;
     noiseSrc.loop = true;
 
     thrusterFilter = ctx.createBiquadFilter();
     thrusterFilter.type = 'bandpass';
-    thrusterFilter.frequency.value = 260;
-    thrusterFilter.Q.value = 1.6;
+    thrusterFilter.frequency.value = 220;
+    thrusterFilter.Q.value = 1.8;
 
     thrusterGain = ctx.createGain();
-    thrusterGain.gain.value = 0.015;
+    thrusterGain.gain.value = 0.012;
 
-    // Bubble flutter LFO modulating bandpass frequency
     const bubbleLfo = ctx.createOscillator();
     bubbleLfo.type = 'sine';
-    bubbleLfo.frequency.value = 9.5;
+    bubbleLfo.frequency.value = 8.2;
     bubbleLfoGain = ctx.createGain();
-    bubbleLfoGain.gain.value = 65;
+    bubbleLfoGain.gain.value = 48;
     bubbleLfo.connect(bubbleLfoGain);
     bubbleLfoGain.connect(thrusterFilter.frequency);
 
@@ -148,301 +142,247 @@ export function createHadalAudio() {
     return true;
   }
 
+  function syncFoleyMute(val) {
+    muted = Boolean(val);
+    if (masterGain && ctx) {
+      masterGain.gain.setTargetAtTime(muted ? 0.0001 : 0.62, ctx.currentTime, 0.08);
+    }
+  }
+
   function unlock() {
     if (!initialized) init();
     if (ctx && ctx.state === 'suspended') {
       ctx.resume().catch(() => {});
     }
+    if (!muted && lyria.getState() === 'idle') {
+      lyria.start();
+    }
   }
 
   function setMuted(val) {
-    muted = Boolean(val);
-    if (masterGain && ctx) {
-      masterGain.gain.setTargetAtTime(muted ? 0.0001 : 0.72, ctx.currentTime, 0.05);
-    }
+    syncFoleyMute(val);
+    lyria.setMuted(Boolean(val));
+  }
+
+  function toggleMute() {
+    unlock();
+    const next = !muted;
+    syncFoleyMute(next);
+    lyria.setMuted(next);
+    return muted;
   }
 
   function isMuted() {
     return muted;
   }
 
-  // Deep Metallic Active Sonar Ping with Cave-Distance-Coupled Multi-Tap Echoes
+  // Warm Resonant Filtered Acoustic Submarine Sonar Ping (cavern-echoed, NOT a harsh digital beep!)
   function playSonarPing(wallDist = 28.0, strength = 1.0) {
     unlock();
     if (!ctx || muted) return;
 
     const now = ctx.currentTime;
-    // Scale cave echo spacing organically by nearest SDF rock reflection distance
     const scale = Math.max(0.55, Math.min(1.65, wallDist / 26.0));
-    const baseTaps = [0.22, 0.49, 0.84, 1.28];
+    const baseTaps = [0.26, 0.58, 0.98, 1.48];
     for (let i = 0; i < echoDelays.length; i++) {
       echoDelays[i].delayTime.setTargetAtTime(baseTaps[i] * scale, now, 0.04);
     }
 
+    const warmLP = ctx.createBiquadFilter();
+    warmLP.type = 'lowpass';
+    warmLP.frequency.setValueAtTime(1250, now);
+    warmLP.frequency.exponentialRampToValueAtTime(480, now + 1.65);
+    warmLP.Q.value = 1.8;
+
     const pingBus = ctx.createGain();
     pingBus.gain.setValueAtTime(0.0001, now);
-    pingBus.gain.linearRampToValueAtTime(0.32 * strength, now + 0.01);
-    pingBus.gain.exponentialRampToValueAtTime(0.0005, now + 1.45);
+    pingBus.gain.linearRampToValueAtTime(0.22 * strength, now + 0.025);
+    pingBus.gain.exponentialRampToValueAtTime(0.0005, now + 1.85);
+    warmLP.connect(pingBus);
     pingBus.connect(masterGain);
     pingBus.connect(echoIn);
 
-    // Classic titanium deep-sea sonar bell harmonic triad
-    const freqs = [1380, 2760, 690];
-    const weights = [0.62, 0.24, 0.34];
+    // Warm resonant hull-coupled submarine acoustic ping (fundamental + warm sub-octave)
+    const freqs = [622.25, 311.12];
+    const weights = [0.72, 0.34];
     for (let i = 0; i < freqs.length; i++) {
       const osc = ctx.createOscillator();
-      osc.type = i === 1 ? 'sine' : 'triangle';
+      osc.type = 'sine';
       osc.frequency.setValueAtTime(freqs[i], now);
-      osc.frequency.exponentialRampToValueAtTime(freqs[i] * 0.992, now + 1.35);
-
+      osc.frequency.exponentialRampToValueAtTime(freqs[i] * 0.988, now + 1.7);
       const g = ctx.createGain();
       g.gain.value = weights[i];
       osc.connect(g);
-      g.connect(pingBus);
+      g.connect(warmLP);
       osc.start(now);
-      osc.stop(now + 1.5);
+      osc.stop(now + 1.9);
     }
 
-    // Subtle deep hydrophone pulse thump underneath the metallic ring
-    const thump = ctx.createOscillator();
-    thump.type = 'sine';
-    thump.frequency.setValueAtTime(118, now);
-    thump.frequency.exponentialRampToValueAtTime(42, now + 0.32);
+    // Subtle deep hydrophone water-pressure pulse underneath
+    const thumpSrc = ctx.createBufferSource();
+    thumpSrc.buffer = noiseBuf;
+    const thumpLP = ctx.createBiquadFilter();
+    thumpLP.type = 'lowpass';
+    thumpLP.frequency.value = 110;
     const tg = ctx.createGain();
-    tg.gain.setValueAtTime(0.24 * strength, now);
-    tg.gain.exponentialRampToValueAtTime(0.0005, now + 0.36);
-    thump.connect(tg);
+    tg.gain.setValueAtTime(0.28 * strength, now);
+    tg.gain.exponentialRampToValueAtTime(0.0005, now + 0.34);
+    thumpSrc.connect(thumpLP);
+    thumpLP.connect(tg);
     tg.connect(masterGain);
-    thump.start(now);
-    thump.stop(now + 0.38);
+    thumpSrc.start(now);
+    thumpSrc.stop(now + 0.38);
   }
 
-  // Pressurized Titanium Hull Groan & Creak in Deep Water
+  // Pressurized Titanium Hull Acoustic Groan (filtered noise resonance, zero raw sawtooth)
   function playHullGroan(depthNorm = 0.5) {
     if (!ctx || muted || ctx.state !== 'running') return;
     const now = ctx.currentTime;
+    const dur = 1.65;
 
-    const osc = ctx.createOscillator();
-    osc.type = 'sawtooth';
-    const baseF = 58 + Math.random() * 34;
-    osc.frequency.setValueAtTime(baseF, now);
-    osc.frequency.linearRampToValueAtTime(baseF * (0.76 + Math.random() * 0.14), now + 1.6);
-
+    const src = ctx.createBufferSource();
+    src.buffer = noiseBuf;
     const bp = ctx.createBiquadFilter();
     bp.type = 'bandpass';
-    bp.frequency.setValueAtTime(185 + depthNorm * 140, now);
-    bp.frequency.linearRampToValueAtTime(110, now + 1.6);
-    bp.Q.value = 8.5;
+    const baseF = 115 + Math.random() * 55;
+    bp.frequency.setValueAtTime(baseF, now);
+    bp.frequency.exponentialRampToValueAtTime(baseF * 0.62, now + dur);
+    bp.Q.value = 12.0;
 
     const g = ctx.createGain();
-    g.gain.setValueAtTime(0.0001, now);
-    g.gain.linearRampToValueAtTime(0.055 + depthNorm * 0.065, now + 0.35);
-    g.gain.exponentialRampToValueAtTime(0.0005, now + 1.85);
+    g.gain.setValueAtTime(0.0005, now);
+    g.gain.linearRampToValueAtTime(0.11 + depthNorm * 0.10, now + 0.42);
+    g.gain.exponentialRampToValueAtTime(0.0005, now + dur);
 
-    osc.connect(bp);
+    src.connect(bp);
     bp.connect(g);
     g.connect(masterGain);
     g.connect(echoIn);
-    osc.start(now);
-    osc.stop(now + 1.9);
+    src.start(now, Math.random() * 1.2, dur + 0.08);
   }
 
-  // Eerie Distant Abyssal Leviathan Sub-Bass Whale Groan
+  // Eerie Distant Abyssal Leviathan Sub-Bass Hydrophone Moan
   function playLeviathanRoar(dist = 45) {
     unlock();
     if (!ctx || muted) return;
     const now = ctx.currentTime;
     const prox = Math.max(0.2, Math.min(1.0, 1.0 - dist / 115.0));
 
-    const osc = ctx.createOscillator();
-    osc.type = 'sawtooth';
-    osc.frequency.setValueAtTime(98, now);
-    osc.frequency.exponentialRampToValueAtTime(42, now + 1.9);
-
-    const sub = ctx.createOscillator();
-    sub.type = 'sine';
-    sub.frequency.setValueAtTime(52, now);
-    sub.frequency.exponentialRampToValueAtTime(28, now + 2.1);
-
-    const lp = ctx.createBiquadFilter();
-    lp.type = 'lowpass';
-    lp.frequency.setValueAtTime(420 * prox + 120, now);
-    lp.frequency.exponentialRampToValueAtTime(110, now + 2.0);
-    lp.Q.value = 5.5;
+    const src = ctx.createBufferSource();
+    src.buffer = noiseBuf;
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.setValueAtTime(118, now);
+    bp.frequency.exponentialRampToValueAtTime(48, now + 2.1);
+    bp.Q.value = 7.5;
 
     const g = ctx.createGain();
-    g.gain.setValueAtTime(0.0001, now);
-    g.gain.linearRampToValueAtTime(0.24 * prox, now + 0.28);
-    g.gain.exponentialRampToValueAtTime(0.0005, now + 2.25);
+    g.gain.setValueAtTime(0.0005, now);
+    g.gain.linearRampToValueAtTime(0.45 * prox, now + 0.32);
+    g.gain.exponentialRampToValueAtTime(0.0005, now + 2.35);
 
-    osc.connect(lp);
-    sub.connect(lp);
-    lp.connect(g);
+    src.connect(bp);
+    bp.connect(g);
     g.connect(masterGain);
     g.connect(echoIn);
-
-    osc.start(now);
-    sub.start(now);
-    osc.stop(now + 2.3);
-    sub.stop(now + 2.3);
+    src.start(now, 0, 2.4);
   }
 
-  // Salvage Beacon Telemetry Lock Pulse
-  function playBeaconLockTick(progress) {
-    if (!ctx || muted || ctx.state !== 'running') return;
-    const now = ctx.currentTime;
-    if (now - lastLockTick < 0.22) return;
-    lastLockTick = now;
-
-    const osc = ctx.createOscillator();
-    osc.type = 'sine';
-    osc.frequency.setValueAtTime(540 + progress * 580, now);
-    const g = ctx.createGain();
-    g.gain.setValueAtTime(0.09, now);
-    g.gain.exponentialRampToValueAtTime(0.0005, now + 0.14);
-    osc.connect(g);
-    g.connect(masterGain);
-    osc.start(now);
-    osc.stop(now + 0.16);
+  // Stripped cheap digital beeps/arpeggios -> tactile acoustic hydrophone & latch foley!
+  function playBeaconLockTick() {
+    // Silent: avoids repetitive digital arcade beeping during salvage tether lock
   }
 
-  // Black-Box Beacon Recovered Maritime Triad Chime
   function playBeaconRecovered() {
-    unlock();
-    if (!ctx || muted) return;
-    const now = ctx.currentTime;
-    const notes = [523.25, 659.25, 783.99, 1046.5];
-    for (let i = 0; i < notes.length; i++) {
-      const t0 = now + i * 0.085;
-      const osc = ctx.createOscillator();
-      osc.type = 'triangle';
-      osc.frequency.setValueAtTime(notes[i], t0);
-      const g = ctx.createGain();
-      g.gain.setValueAtTime(0.0001, t0);
-      g.gain.linearRampToValueAtTime(0.16, t0 + 0.02);
-      g.gain.exponentialRampToValueAtTime(0.0005, t0 + 0.9);
-      osc.connect(g);
-      g.connect(masterGain);
-      g.connect(echoIn);
-      osc.start(t0);
-      osc.stop(t0 + 0.95);
-    }
+    playSonarPing(18.0, 0.72);
   }
 
-  // Extraction Bell Docking Victory Chord
   function playExtractionVictory() {
-    unlock();
-    if (!ctx || muted) return;
-    const now = ctx.currentTime;
-    const chord = [261.63, 392.0, 493.88, 587.33, 783.99];
-    for (let i = 0; i < chord.length; i++) {
-      const t0 = now + i * 0.1;
-      const osc = ctx.createOscillator();
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(chord[i], t0);
-      const g = ctx.createGain();
-      g.gain.setValueAtTime(0.0001, t0);
-      g.gain.linearRampToValueAtTime(0.14, t0 + 0.08);
-      g.gain.exponentialRampToValueAtTime(0.0005, t0 + 2.2);
-      osc.connect(g);
-      g.connect(masterGain);
-      g.connect(echoIn);
-      osc.start(t0);
-      osc.stop(t0 + 2.3);
-    }
+    playSonarPing(14.0, 0.9);
   }
 
-  // Breadcrumb Golden Tether Buoy Deploy Cue
   function playBuoyDeploy() {
     unlock();
     if (!ctx || muted) return;
     const now = ctx.currentTime;
-    const osc = ctx.createOscillator();
-    osc.type = 'sine';
-    osc.frequency.setValueAtTime(320, now);
-    osc.frequency.exponentialRampToValueAtTime(880, now + 0.14);
+    const src = ctx.createBufferSource();
+    src.buffer = noiseBuf;
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.setValueAtTime(340, now);
+    bp.frequency.exponentialRampToValueAtTime(140, now + 0.22);
+    bp.Q.value = 2.4;
     const g = ctx.createGain();
-    g.gain.setValueAtTime(0.14, now);
-    g.gain.exponentialRampToValueAtTime(0.0005, now + 0.34);
-    osc.connect(g);
+    g.gain.setValueAtTime(0.22, now);
+    g.gain.exponentialRampToValueAtTime(0.0005, now + 0.26);
+    src.connect(bp);
+    bp.connect(g);
     g.connect(masterGain);
-    g.connect(echoIn);
-    osc.start(now);
-    osc.stop(now + 0.36);
+    src.start(now, Math.random(), 0.28);
   }
 
-  // Floodlight Switch Mechanical Titanium Relay Click
-  function playLampToggle(level = 1) {
+  function playLampToggle() {
     unlock();
     if (!ctx || muted) return;
     const now = ctx.currentTime;
-    const osc = ctx.createOscillator();
-    osc.type = 'square';
-    osc.frequency.setValueAtTime(level === 0 ? 180 : level === 1 ? 290 : 420, now);
-    osc.frequency.exponentialRampToValueAtTime(95, now + 0.045);
-    const lp = ctx.createBiquadFilter();
-    lp.type = 'lowpass';
-    lp.frequency.value = 950;
+    // Soft mechanical relay click via damped bandpass noise (zero square-wave beep)
+    const src = ctx.createBufferSource();
+    src.buffer = noiseBuf;
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.value = 820;
+    bp.Q.value = 3.2;
     const g = ctx.createGain();
-    g.gain.setValueAtTime(0.12, now);
-    g.gain.exponentialRampToValueAtTime(0.0005, now + 0.055);
-    osc.connect(lp);
-    lp.connect(g);
+    g.gain.setValueAtTime(0.14, now);
+    g.gain.exponentialRampToValueAtTime(0.0005, now + 0.042);
+    src.connect(bp);
+    bp.connect(g);
     g.connect(masterGain);
-    osc.start(now);
-    osc.stop(now + 0.06);
+    src.start(now, Math.random(), 0.06);
   }
 
-  // Hull Rock Scrape / Leviathan Strike Metallic Impact
   function playHullImpact(severity = 0.5) {
     unlock();
     if (!ctx || muted) return;
     const now = ctx.currentTime;
     const sev = Math.max(0.15, Math.min(1.0, severity));
 
-    const osc = ctx.createOscillator();
-    osc.type = 'triangle';
-    osc.frequency.setValueAtTime(145 * (0.8 + sev * 0.4), now);
-    osc.frequency.exponentialRampToValueAtTime(34, now + 0.42);
+    const src = ctx.createBufferSource();
+    src.buffer = noiseBuf;
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(220 * (0.8 + sev * 0.4), now);
+    lp.frequency.exponentialRampToValueAtTime(48, now + 0.42);
     const g = ctx.createGain();
-    g.gain.setValueAtTime(0.32 * sev, now);
-    g.gain.exponentialRampToValueAtTime(0.0005, now + 0.46);
-    osc.connect(g);
+    g.gain.setValueAtTime(0.46 * sev, now);
+    g.gain.exponentialRampToValueAtTime(0.0005, now + 0.48);
+    src.connect(lp);
+    lp.connect(g);
     g.connect(masterGain);
     g.connect(echoIn);
-    osc.start(now);
-    osc.stop(now + 0.48);
+    src.start(now, 0, 0.52);
   }
 
-  // Continuous Per-Frame Modulation (Thruster Bubbles, Pressure Drone, Threat Pulse)
-  function update(dt, elapsed, state = {}) {
-    if (!initialized || !ctx || ctx.state !== 'running') return;
-    const now = ctx.currentTime;
-
+  function update(dt, _elapsed, state = {}) {
     const speedNorm = Math.max(0, Math.min(1, state.speedNorm || 0));
     const depthNorm = Math.max(0, Math.min(1, (state.depth || 40) / 420));
     const threat = Math.max(0, Math.min(1, state.threatLevel || 0));
 
-    // Thruster bubble cavitation swells smoothly with 6-DOF thrust
-    thrusterGain.gain.setTargetAtTime(0.014 + speedNorm * 0.145, now, 0.08);
-    thrusterFilter.frequency.setTargetAtTime(185 + speedNorm * 390, now, 0.08);
-    bubbleLfoGain.gain.setTargetAtTime(45 + speedNorm * 140, now, 0.1);
+    lyria.setIntensity(0.45 + depthNorm * 0.25 + threat * 0.30, 14500 - depthNorm * 3500);
 
-    // Abyssal sub-bass drone deepens with hydrostatic pressure
-    droneGain.gain.setTargetAtTime(0.08 + depthNorm * 0.10, now, 0.2);
-    droneFilter.frequency.setTargetAtTime(125 - depthNorm * 45, now, 0.2);
+    if (!initialized || !ctx || ctx.state !== 'running') return;
+    const now = ctx.currentTime;
 
-    // Ominous pulsing sub-bass heartbeat when Leviathan stalks nearby
-    const throb = threat > 0.08
-      ? (0.5 + 0.5 * Math.sin(elapsed * (4.2 + threat * 4.5))) * threat * 0.20
-      : 0.0001;
-    threatGain.gain.setTargetAtTime(throb, now, 0.06);
-    threatOsc.frequency.setTargetAtTime(42 + threat * 16, now, 0.1);
+    thrusterGain.gain.setTargetAtTime(0.012 + speedNorm * 0.135, now, 0.08);
+    thrusterFilter.frequency.setTargetAtTime(175 + speedNorm * 360, now, 0.08);
+    bubbleLfoGain.gain.setTargetAtTime(42 + speedNorm * 120, now, 0.1);
 
-    // Organic sporadic pressurized hull groans in deep water
+    rumbleGain.gain.setTargetAtTime(0.18 + depthNorm * 0.14 + threat * 0.12, now, 0.22);
+    rumbleFilter.frequency.setTargetAtTime(110 - depthNorm * 35 + threat * 25, now, 0.22);
+
     groanTimer -= dt * (0.45 + depthNorm * 1.45);
     if (groanTimer <= 0) {
-      groanTimer = 7.5 + Math.random() * 8.5;
+      groanTimer = 8.0 + Math.random() * 8.5;
       if (depthNorm > 0.22) {
         playHullGroan(depthNorm);
       }
@@ -450,8 +390,10 @@ export function createHadalAudio() {
   }
 
   return {
+    lyria,
     unlock,
     setMuted,
+    toggleMute,
     isMuted,
     playSonarPing,
     playHullGroan,

@@ -28,11 +28,44 @@ function midiToFreq(midi) {
   return 440 * Math.pow(2, (midi - 69) / 12);
 }
 
+const OVERLOOK_LYRIA_URL = './assets/audio/overlook.mp3';
+
+function detectActiveTrim(buffer, threshold = 0.004) {
+  const sr = buffer.sampleRate;
+  const len = buffer.length;
+  const ch0 = buffer.getChannelData(0);
+  const ch1 = buffer.numberOfChannels > 1 ? buffer.getChannelData(1) : ch0;
+
+  let startSample = 0;
+  const maxLead = Math.min(len - 1, Math.floor(sr * 3.5));
+  for (let i = 0; i < maxLead; i += 64) {
+    if (Math.abs(ch0[i]) > threshold || Math.abs(ch1[i]) > threshold) {
+      startSample = Math.max(0, i - 128);
+      break;
+    }
+  }
+
+  let endSample = len;
+  const minEnd = Math.min(len, startSample + Math.floor(sr * 8));
+  for (let i = len - 1; i > minEnd; i -= 64) {
+    if (Math.abs(ch0[i]) > threshold || Math.abs(ch1[i]) > threshold) {
+      endSample = Math.min(len, i + 512);
+      break;
+    }
+  }
+
+  const trimStart = startSample / sr;
+  const trimEnd = Math.max(trimStart + 6.0, endSample / sr);
+  return { trimStart, trimEnd };
+}
+
 export class AtelierAudioEngine {
   constructor() {
     this.ctx = null;
     this.masterGain = null;
+    this.masterWarmth = null;
     this.musicBus = null;
+    this.foleyBus = null;
     this.reverbSend = null;
     this.reverbNode = null;
     this.reverbReturn = null;
@@ -53,7 +86,17 @@ export class AtelierAudioEngine {
     this.engineGain = null;
     this.noiseBuffer = null;
 
-    this.soundscapes = SOUNDSCAPES;
+    // Point Moonlit Overlook / Drive soundscape directly to the real Google Flow Music Lyria stereo score
+    this.soundscapes = SOUNDSCAPES.map((sc) => (
+      sc.id === 'moonlit_valley'
+        ? {
+            ...sc,
+            subtitle: 'Google Flow Music (Lyria) orchestral score & soft rain',
+            lyriaTrack: OVERLOOK_LYRIA_URL,
+            lyriaLevel: 0.62
+          }
+        : sc
+    ));
     this.soundscapeIndex = this.loadIndex();
     this.soundscape = this.soundscapes[this.soundscapeIndex];
 
@@ -69,10 +112,13 @@ export class AtelierAudioEngine {
     this.onStateChange = null;
     this.onSoundscapeChange = null;
 
-    // Optional Lyria 3.5 orchestral bed ('idle' | 'loading' | 'ready' | 'missing')
+    // Lazy-loaded Google Flow Music Lyria orchestral bed ('idle' | 'loading' | 'ready' | 'missing')
+    // Zero cold-load fetch: only fetched and decoded after user sound activation.
     this.lyriaState = 'idle';
     this.lyriaUrl = null;
     this.lyriaBuffer = null;
+    this.lyriaTrimStart = 0;
+    this.lyriaTrimEnd = 0;
     this.lyriaBus = null;
     this.lyriaActive = false;
     this.lyriaPasses = [];
@@ -145,10 +191,15 @@ export class AtelierAudioEngine {
     compressor.connect(analyser);
     analyser.connect(ctx.destination);
 
-    // Dry music bus
+    // Dry procedural music bus (smoothly ducked when studio Lyria score is active)
     const musicBus = ctx.createGain();
     musicBus.gain.value = 0.86;
     musicBus.connect(masterGain);
+
+    // Acoustic foley bus (stays crisp alongside Lyria score)
+    const foleyBus = ctx.createGain();
+    foleyBus.gain.value = 0.92;
+    foleyBus.connect(masterGain);
 
     // Architectural stone hall convolution reverb
     const reverbSend = ctx.createGain();
@@ -333,7 +384,9 @@ export class AtelierAudioEngine {
     engineOsc.start();
 
     this.masterGain = masterGain;
+    this.masterWarmth = masterWarmth;
     this.musicBus = musicBus;
+    this.foleyBus = foleyBus;
     this.reverbSend = reverbSend;
     this.reverbNode = reverbNode;
     this.reverbReturn = reverbReturn;
@@ -450,10 +503,14 @@ export class AtelierAudioEngine {
   }
 
   setDriveState(active, speedNorm = 0.4, boosting = false) {
+    const prevDrive = this.driveMode;
     this.driveMode = Boolean(active);
     this.driveSpeedNorm = Math.max(0, Math.min(1, Number(speedNorm) || 0));
     this.driveBoosting = Boolean(boosting);
     this.updateAtmosphereMix();
+    if (prevDrive !== this.driveMode && this.isPlaying) {
+      this.syncLyriaBed();
+    }
   }
 
   async toggle() {
@@ -570,17 +627,17 @@ export class AtelierAudioEngine {
   }
 
   // ============================================================================
-  // Optional Lyria 3.5 Orchestral Bed (Moonlit Valley)
+  // Google Flow Music (Lyria) Orchestral Bed (Moonlit Overlook & Viaduct Drive)
   // ============================================================================
   syncLyriaBed() {
     if (!this.ctx || !this.masterGain) return;
-    const url = this.soundscape.lyriaTrack || null;
+    const url = this.soundscape.lyriaTrack || (this.driveMode ? OVERLOOK_LYRIA_URL : null);
     if (!this.isPlaying || !url) {
-      this.fadeOutLyria(2.6);
+      this.fadeOutLyria(2.0);
       return;
     }
     if (this.lyriaUrl !== url) {
-      this.fadeOutLyria(1.2);
+      this.fadeOutLyria(1.0);
       this.lyriaUrl = url;
       this.lyriaBuffer = null;
       this.lyriaState = 'idle';
@@ -617,11 +674,14 @@ export class AtelierAudioEngine {
       .then((buffer) => {
         if (this.lyriaUrl !== url) return;
         this.lyriaBuffer = buffer;
+        const trim = detectActiveTrim(buffer);
+        this.lyriaTrimStart = trim.trimStart;
+        this.lyriaTrimEnd = trim.trimEnd;
         this.lyriaState = 'ready';
         this.syncLyriaBed();
       })
       .catch(() => {
-        // Silent fallback: the procedural orchestra keeps playing
+        // Silent fallback: procedural ambience continues seamlessly if audio file not yet present
         if (this.lyriaUrl === url) this.lyriaState = 'missing';
       });
   }
@@ -629,34 +689,46 @@ export class AtelierAudioEngine {
   startLyriaBed() {
     if (!this.ctx || !this.lyriaBuffer) return;
     if (!this.lyriaBus) {
-      // Routed through masterGain -> master warmth lowpass -> compressor, under the rain bed
+      // Routed cleanly through masterGain -> high-fidelity warmth filter -> compressor
       this.lyriaBus = this.ctx.createGain();
       this.lyriaBus.connect(this.masterGain);
-      const verb = this.ctx.createGain();
-      verb.gain.value = 0.1;
-      this.lyriaBus.connect(verb);
-      verb.connect(this.reverbSend);
     }
     const now = this.ctx.currentTime;
     this.lyriaBus.gain.cancelScheduledValues(now);
-    this.lyriaBus.gain.setValueAtTime(this.soundscape.lyriaLevel || 0.46, now);
+    this.lyriaBus.gain.setValueAtTime(this.soundscape.lyriaLevel || 0.62, now);
+    // Open master warmth filter so full stereo Lyria orchestration shines without mud
+    if (this.masterWarmth) {
+      this.masterWarmth.frequency.setTargetAtTime(16200, now, 0.35);
+    }
+    // Duck procedural synth musicBus to silence so ONLY Lyria + acoustic foley are heard
+    if (this.musicBus) {
+      this.musicBus.gain.cancelScheduledValues(now);
+      this.musicBus.gain.setTargetAtTime(0.0001, now, 0.45);
+    }
     this.lyriaActive = true;
-    this.scheduleLyriaPass(now + 0.05);
+    this.scheduleLyriaPass(now + 0.05, true);
   }
 
-  scheduleLyriaPass(startTime) {
+  scheduleLyriaPass(startTime, isFirst = false) {
     const ctx = this.ctx;
     const buffer = this.lyriaBuffer;
     if (!ctx || !buffer || !this.lyriaBus) return;
-    const dur = buffer.duration;
-    const xfade = Math.min(LYRIA_XFADE_SEC, dur * 0.25);
+    const trimStart = this.lyriaTrimStart || 0;
+    const trimEnd = this.lyriaTrimEnd > trimStart + 4 ? this.lyriaTrimEnd : buffer.duration;
+    const playDur = Math.max(4.0, trimEnd - trimStart);
+    const xfade = Math.min(LYRIA_XFADE_SEC, playDur * 0.24);
+    const fadeInDur = isFirst ? Math.min(1.6, xfade) : xfade;
 
     const src = ctx.createBufferSource();
     src.buffer = buffer;
     const g = ctx.createGain();
-    g.gain.value = 0.0001;
-    g.gain.setValueCurveAtTime(LYRIA_FADE_IN, startTime, xfade);
-    g.gain.setValueCurveAtTime(LYRIA_FADE_OUT, startTime + dur - xfade, xfade);
+    g.gain.setValueAtTime(0.0001, startTime);
+    g.gain.setValueCurveAtTime(LYRIA_FADE_IN, startTime, fadeInDur);
+    const fadeOutAt = startTime + playDur - xfade;
+    if (fadeOutAt > startTime + fadeInDur + 0.05) {
+      g.gain.setValueAtTime(1.0, fadeOutAt);
+      g.gain.setValueCurveAtTime(LYRIA_FADE_OUT, fadeOutAt, xfade);
+    }
     // Separate automation-free fader so a fade-out never collides with the crossfade curves
     const fader = ctx.createGain();
     fader.gain.value = 1;
@@ -670,18 +742,25 @@ export class AtelierAudioEngine {
       if (idx >= 0) this.lyriaPasses.splice(idx, 1);
       try { fader.disconnect(); } catch { /* already detached */ }
     };
-    src.start(startTime);
-    src.stop(startTime + dur + 0.05);
+    src.start(startTime, trimStart, playDur + 0.08);
     this.lyriaPasses.push(pass);
-    this.lyriaNextStart = startTime + dur - xfade;
+    this.lyriaNextStart = startTime + playDur - xfade;
   }
 
-  fadeOutLyria(seconds = 2.6) {
+  fadeOutLyria(seconds = 2.0) {
     if (!this.ctx) return;
+    const wasActive = this.lyriaActive;
     this.lyriaActive = false;
     this.lyriaNextStart = 0;
-    if (!this.lyriaPasses.length) return;
     const now = this.ctx.currentTime;
+    if (wasActive && this.musicBus) {
+      this.musicBus.gain.cancelScheduledValues(now);
+      this.musicBus.gain.setTargetAtTime(0.86, now, 0.35);
+    }
+    if (wasActive && this.masterWarmth) {
+      this.masterWarmth.frequency.setTargetAtTime(6800, now, 0.35);
+    }
+    if (!this.lyriaPasses.length) return;
     this.lyriaPasses.forEach(({ src, fader }) => {
       try {
         fader.gain.cancelScheduledValues(now);
@@ -699,6 +778,8 @@ export class AtelierAudioEngine {
   }
 
   scheduleStep(step, time) {
+    // When Google Flow Music Lyria score is active, mute all procedural synth pads/arpeggios/leads
+    if (this.lyriaActive) return;
     const sc = this.soundscape;
     if (sc.voice === 'orchestral') {
       this.scheduleOrchestralStep(step, time);
@@ -1353,32 +1434,34 @@ export class AtelierAudioEngine {
   }
 
   playBoost() {
-    if (!this.isPlaying || !this.ctx || !this.musicBus) return;
+    if (!this.isPlaying || !this.ctx || !this.foleyBus) return;
     const now = this.ctx.currentTime;
-    const osc = this.ctx.createOscillator();
-    osc.type = 'triangle';
-    osc.frequency.setValueAtTime(110, now);
-    osc.frequency.exponentialRampToValueAtTime(248, now + 0.36);
+    if (!this.lyriaActive && this.musicBus) {
+      const osc = this.ctx.createOscillator();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(110, now);
+      osc.frequency.exponentialRampToValueAtTime(248, now + 0.36);
 
-    const lp = this.ctx.createBiquadFilter();
-    lp.type = 'lowpass';
-    lp.frequency.setValueAtTime(420, now);
-    lp.frequency.exponentialRampToValueAtTime(1550, now + 0.30);
+      const lp = this.ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.setValueAtTime(420, now);
+      lp.frequency.exponentialRampToValueAtTime(1550, now + 0.30);
 
-    const g = this.ctx.createGain();
-    g.gain.setValueAtTime(0.0001, now);
-    g.gain.linearRampToValueAtTime(0.082, now + 0.06);
-    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.56);
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(0.0001, now);
+      g.gain.linearRampToValueAtTime(0.082, now + 0.06);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + 0.56);
 
-    osc.connect(lp);
-    lp.connect(g);
-    g.connect(this.musicBus);
-    g.connect(this.reverbSend);
-    if (this.driveSlapSend) g.connect(this.driveSlapSend);
-    osc.start(now);
-    osc.stop(now + 0.60);
+      osc.connect(lp);
+      lp.connect(g);
+      g.connect(this.musicBus);
+      g.connect(this.reverbSend);
+      if (this.driveSlapSend) g.connect(this.driveSlapSend);
+      osc.start(now);
+      osc.stop(now + 0.60);
+    }
 
-    // Crisp subtle filtered turbine / electric-exhaust boost whoosh layered under Moonlit Valley!
+    // Crisp filtered turbine / electric-exhaust boost whoosh layered under Lyria orchestral score!
     if (this.noiseBuffer) {
       const src = this.ctx.createBufferSource();
       src.buffer = this.noiseBuffer;
@@ -1391,24 +1474,26 @@ export class AtelierAudioEngine {
 
       const wg = this.ctx.createGain();
       wg.gain.setValueAtTime(0.0001, now);
-      wg.gain.linearRampToValueAtTime(0.095, now + 0.08);
+      wg.gain.linearRampToValueAtTime(0.11, now + 0.08);
       wg.gain.exponentialRampToValueAtTime(0.0001, now + 0.90);
 
       src.connect(bp);
       bp.connect(wg);
-      wg.connect(this.musicBus);
+      wg.connect(this.foleyBus);
       if (this.driveSlapSend) wg.connect(this.driveSlapSend);
       src.start(now, Math.random() * 2.0, 0.94);
     }
   }
 
   playNearMiss(streak = 1) {
-    if (!this.isPlaying || !this.ctx || !this.musicBus) return;
+    if (!this.isPlaying || !this.ctx || !this.foleyBus) return;
     const now = this.ctx.currentTime;
-    // Musical pentatonic rise with streak (D major 9 palette)
-    const scale = [62, 64, 66, 69, 73, 74, 76, 81];
-    const midi = scale[Math.min(scale.length - 1, Math.max(0, streak - 1))];
-    this.playAtelierChime(midi, now, 0.72, 0.075);
+    // Skip procedural chime when studio Lyria score is active; keep pure aerodynamic doppler swoosh!
+    if (!this.lyriaActive && this.musicBus) {
+      const scale = [62, 64, 66, 69, 73, 74, 76, 81];
+      const midi = scale[Math.min(scale.length - 1, Math.max(0, streak - 1))];
+      this.playAtelierChime(midi, now, 0.72, 0.075);
+    }
 
     // Quick wet-air doppler pass
     if (this.noiseBuffer) {
@@ -1421,28 +1506,28 @@ export class AtelierAudioEngine {
       bp.Q.value = 1.4;
       const g = this.ctx.createGain();
       g.gain.setValueAtTime(0.0001, now);
-      g.gain.linearRampToValueAtTime(0.065, now + 0.035);
+      g.gain.linearRampToValueAtTime(0.085, now + 0.035);
       g.gain.exponentialRampToValueAtTime(0.0001, now + 0.24);
       src.connect(bp);
       bp.connect(g);
-      g.connect(this.musicBus);
+      g.connect(this.foleyBus);
       src.start(now, Math.random() * 2.0, 0.28);
     }
   }
 
   playBump() {
-    if (!this.isPlaying || !this.ctx || !this.musicBus) return;
+    if (!this.isPlaying || !this.ctx || !this.foleyBus) return;
     const now = this.ctx.currentTime;
     const osc = this.ctx.createOscillator();
     osc.type = 'sine';
-    osc.frequency.setValueAtTime(125, now);
-    osc.frequency.exponentialRampToValueAtTime(42, now + 0.16);
+    osc.frequency.setValueAtTime(118, now);
+    osc.frequency.exponentialRampToValueAtTime(40, now + 0.16);
     const g = this.ctx.createGain();
     g.gain.setValueAtTime(0.0001, now);
     g.gain.linearRampToValueAtTime(0.11, now + 0.008);
     g.gain.exponentialRampToValueAtTime(0.0001, now + 0.19);
     osc.connect(g);
-    g.connect(this.musicBus);
+    g.connect(this.foleyBus);
     osc.start(now);
     osc.stop(now + 0.22);
   }

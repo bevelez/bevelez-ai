@@ -747,7 +747,7 @@ body[data-mode3d="true"] .fd .iso-plate {
   padding: 0;
   border: 0;
   box-shadow: none;
-  background: #040910;
+  background: transparent;
   z-index: 1;
 }
 body[data-mode3d="true"] .fd-stage {
@@ -757,6 +757,7 @@ body[data-mode3d="true"] .fd-stage {
   height: 100%;
   border-radius: 0;
   box-shadow: none;
+  background: transparent;
 }
 body[data-mode3d="true"] .fd .iso-plate-corners,
 body[data-mode3d="true"] .fd-controls,
@@ -788,6 +789,7 @@ body[data-mode3d="true"] .fd-topbar .fd-toolbar {
   flex-wrap: nowrap;
 }
 body[data-mode3d="true"] .fd-topbar .fd-cam-tools,
+body[data-mode3d="true"] .fd-topbar .fd-toolbar,
 body[data-mode3d="true"] .fd-topbar .fd-sep,
 body[data-mode3d="true"] .fd-topbar .fd-meta {
   display: none;
@@ -831,13 +833,20 @@ body[data-mode3d="true"] .fd-cinema-hero {
   align-items: flex-start;
   gap: 5px;
   position: fixed;
-  left: 24px;
-  bottom: 76px;
+  left: max(22px, env(safe-area-inset-left));
+  bottom: max(22px, env(safe-area-inset-bottom));
   z-index: 18;
   pointer-events: none;
-  max-width: min(390px, calc(100vw - 48px));
+  max-width: min(370px, calc(100vw - 120px));
   text-shadow: 0 2px 22px rgba(2, 8, 14, 0.92);
   transition: opacity 0.28s ease, transform 0.28s ease;
+}
+.fd-cinema-hints {
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 9.5px;
+  letter-spacing: 0.08em;
+  color: rgba(206, 232, 228, 0.56);
+  margin-top: 2px;
 }
 .fd-cinema-kicker {
   font-family: 'JetBrains Mono', ui-monospace, monospace;
@@ -863,28 +872,10 @@ body[data-mode3d="true"] .fd-cinema-hero {
   text-transform: uppercase;
 }
 
-/* Quiet Luxury Bottom Cinema Dock (3D Mode Only) */
-.fd-cinema-dock {
-  display: none;
-}
+/* Quiet Luxury Bottom Cinema Dock hidden in Afterlight Minimalist 3D Mode (controls live inside bottom-right glass Drawer!) */
+.fd-cinema-dock,
 body[data-mode3d="true"] .fd-cinema-dock {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  position: fixed;
-  left: 50%;
-  bottom: max(16px, env(safe-area-inset-bottom));
-  transform: translateX(-50%);
-  z-index: 22;
-  padding: 6px 9px;
-  border-radius: 999px;
-  background: rgba(5, 11, 17, 0.68);
-  backdrop-filter: blur(18px) saturate(145%);
-  -webkit-backdrop-filter: blur(18px) saturate(145%);
-  border: 1px solid rgba(154, 224, 212, 0.20);
-  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.52), inset 0 1px 0 rgba(255, 255, 255, 0.08);
-  max-width: calc(100vw - 16px);
-  transition: opacity 0.28s ease, transform 0.28s ease;
+  display: none !important;
 }
 .fd-dock-btn {
   display: inline-flex;
@@ -921,6 +912,7 @@ body[data-mode3d="true"] .fd-cinema-dock {
 
 /* Compact Collapsible Assembly Drawer in 3D Mode (preserves all 8 clickable parts cleanly!) */
 body[data-mode3d="true"] .iso-legend {
+  display: none;
   position: fixed;
   right: 18px;
   bottom: 74px;
@@ -933,6 +925,7 @@ body[data-mode3d="true"] .iso-legend {
   transition: opacity 0.24s ease, transform 0.24s ease;
 }
 body[data-mode3d="true"][data-parts-open="true"] .iso-legend {
+  display: block;
   opacity: 1;
   transform: translateY(0);
   pointer-events: auto;
@@ -967,11 +960,14 @@ body[data-mode3d="true"] .fd-part[data-on] {
   box-shadow: inset 0 0 0 1px rgba(58, 245, 194, 0.45);
 }
 
-/* Hide UI [H] clean cinema mode */
+/* Hide UI [H] clean cinema mode (Afterlight Minimal HUD synced) */
 body[data-mode3d="true"][data-hud-hidden="true"] .fd-topbar,
 body[data-mode3d="true"][data-hud-hidden="true"] .fd-cinema-hero,
 body[data-mode3d="true"][data-hud-hidden="true"] .fd-cinema-dock,
-body[data-mode3d="true"][data-hud-hidden="true"] .iso-legend {
+body[data-mode3d="true"][data-hud-hidden="true"] .iso-legend,
+body.al-clean-canvas .fd-topbar,
+body.al-clean-canvas .fd-cinema-hero,
+body.al-clean-canvas .iso-legend {
   opacity: 0 !important;
   pointer-events: none !important;
 }
@@ -1041,6 +1037,8 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { loadGLBQueued, loadTextureQueued, getNetProgress, subscribeNetProgress } from './engine/afterlight/net-queue.js';
 import { createGracefulLoader } from './engine/afterlight/loader-ui.js';
 import { createWireframeSweep } from './engine/afterlight/wireframe-sweep.js';
+import { createLyriaSoundtrack } from './engine/afterlight/lyria-audio.js';
+import { mountMinimalHUD, getRecommendedPixelRatio, getSavedQualityTier } from './engine/afterlight/minimal-hud.js';
 
 const loader = createGracefulLoader({
   title: 'The Flying Dutchman',
@@ -2362,11 +2360,192 @@ const CINEMA_VIEWS = [
 const cinemaHero = document.createElement('div');
 cinemaHero.className = 'fd-cinema-hero';
 cinemaHero.innerHTML = `
-  <span class="fd-cinema-kicker">Tape No. 06 · North Atlantic Tempest</span>
+  <span class="fd-cinema-kicker">North Atlantic · 1889</span>
   <h1 class="fd-cinema-title">The Flying Dutchman</h1>
-  <span class="fd-cinema-sub">Cursed Aether-Steam Galleon · 1889</span>
+  <span class="fd-cinema-hints">Drag Orbit · Scroll Zoom · L Bolt · H Clean</span>
 `;
 root.appendChild(cinemaHero);
+
+// Keep quiet top-left link clean in 3D mode
+const topBackLink = root.querySelector('.fd-back-link');
+if (topBackLink) topBackLink.textContent = '← Archive';
+
+// --- Studio Lyria Soundtrack + Acoustic North Atlantic Gale, Timber Creak & Rolling Thunder Foley (Zero Synth Beeps!) ---
+const dutchmanAudio = (() => {
+  let ctx = null;
+  let master = null;
+  let noiseBuf = null;
+  let windGain = null;
+  let windFilter = null;
+  let swellGain = null;
+  let muted = false;
+  let creakTimer = 3.2;
+
+  const lyria = createLyriaSoundtrack({
+    src: './assets/audio/flying-dutchman.mp3',
+    volume: 0.58,
+    label: 'The Flying Dutchman · Lyria',
+    autoStartOnGesture: false,
+    bindHotkey: false,
+    onPlayingChange: (_playing, isMuted) => {
+      muted = Boolean(isMuted);
+      if (ctx && master) master.gain.setTargetAtTime(muted ? 0 : 0.42, ctx.currentTime, 0.12);
+    },
+  });
+
+  function ensureFoley() {
+    if (ctx) {
+      if (ctx.state === 'suspended') ctx.resume().catch(() => {});
+      return;
+    }
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    ctx = new AC();
+    const sr = ctx.sampleRate;
+    const len = sr * 4;
+    noiseBuf = ctx.createBuffer(2, len, sr);
+    for (let ch = 0; ch < 2; ch++) {
+      const out = noiseBuf.getChannelData(ch);
+      let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
+      for (let i = 0; i < len; i++) {
+        const w = Math.random() * 2 - 1;
+        b0 = 0.99886 * b0 + w * 0.0555179;
+        b1 = 0.99332 * b1 + w * 0.0750759;
+        b2 = 0.96900 * b2 + w * 0.1538520;
+        b3 = 0.86650 * b3 + w * 0.3104856;
+        b4 = 0.55000 * b4 + w * 0.5329522;
+        b5 = -0.7616 * b5 - w * 0.0168980;
+        out[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + w * 0.5362) * 0.088;
+        b6 = w * 0.115926;
+      }
+    }
+    master = ctx.createGain();
+    master.gain.value = muted ? 0 : 0.42;
+    master.connect(ctx.destination);
+
+    // Deep storm ocean swell bed
+    const sSrc = ctx.createBufferSource();
+    sSrc.buffer = noiseBuf;
+    sSrc.loop = true;
+    const sLp = ctx.createBiquadFilter();
+    sLp.type = 'lowpass';
+    sLp.frequency.value = 260;
+    swellGain = ctx.createGain();
+    swellGain.gain.value = 0.24;
+    sSrc.connect(sLp);
+    sLp.connect(swellGain);
+    swellGain.connect(master);
+    sSrc.start();
+
+    // Howling rigging gale wind
+    const wSrc = ctx.createBufferSource();
+    wSrc.buffer = noiseBuf;
+    wSrc.loop = true;
+    windFilter = ctx.createBiquadFilter();
+    windFilter.type = 'bandpass';
+    windFilter.frequency.value = 460;
+    windFilter.Q.value = 2.8;
+    windGain = ctx.createGain();
+    windGain.gain.value = 0.09;
+    wSrc.connect(windFilter);
+    windFilter.connect(windGain);
+    windGain.connect(master);
+    wSrc.start();
+  }
+
+  const unlockOnce = () => {
+    window.removeEventListener('pointerdown', unlockOnce);
+    window.removeEventListener('keydown', unlockOnce);
+    ensureFoley();
+  };
+  window.addEventListener('pointerdown', unlockOnce, { passive: true, once: true });
+  window.addEventListener('keydown', unlockOnce, { passive: true, once: true });
+
+  function triggerTimberCreak() {
+    if (!ctx || ctx.state !== 'running' || muted) return;
+    const now = ctx.currentTime;
+    const dur = 0.55 + Math.random() * 0.65;
+    const src = ctx.createBufferSource();
+    src.buffer = noiseBuf;
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    const f0 = 98 + Math.random() * 68;
+    bp.frequency.setValueAtTime(f0, now);
+    bp.frequency.exponentialRampToValueAtTime(f0 * 0.58, now + dur);
+    bp.Q.value = 11.0;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0008, now);
+    g.gain.linearRampToValueAtTime(0.065, now + dur * 0.35);
+    g.gain.exponentialRampToValueAtTime(0.0008, now + dur);
+    src.connect(bp);
+    bp.connect(g);
+    g.connect(master);
+    src.start(now, Math.random() * 1.5, dur + 0.05);
+  }
+
+  function triggerThunder() {
+    if (!ctx || ctx.state !== 'running' || muted) return;
+    const start = ctx.currentTime + 0.14;
+    const crack = ctx.createBufferSource();
+    crack.buffer = noiseBuf;
+    const cf = ctx.createBiquadFilter();
+    cf.type = 'bandpass';
+    cf.frequency.setValueAtTime(520, start);
+    cf.frequency.exponentialRampToValueAtTime(82, start + 0.65);
+    const cg = ctx.createGain();
+    cg.gain.setValueAtTime(0.001, start);
+    cg.gain.linearRampToValueAtTime(0.45, start + 0.04);
+    cg.gain.exponentialRampToValueAtTime(0.001, start + 0.95);
+    crack.connect(cf);
+    cf.connect(cg);
+    cg.connect(master);
+    crack.start(start);
+    crack.stop(start + 1.0);
+
+    const roll = ctx.createBufferSource();
+    roll.buffer = noiseBuf;
+    const rf = ctx.createBiquadFilter();
+    rf.type = 'lowpass';
+    rf.frequency.setValueAtTime(145, start + 0.05);
+    rf.frequency.exponentialRampToValueAtTime(42, start + 3.1);
+    const rg = ctx.createGain();
+    rg.gain.setValueAtTime(0.001, start);
+    rg.gain.linearRampToValueAtTime(0.72, start + 0.18);
+    rg.gain.exponentialRampToValueAtTime(0.001, start + 3.2);
+    roll.connect(rf);
+    rf.connect(rg);
+    rg.connect(master);
+    roll.start(start);
+    roll.stop(start + 3.3);
+  }
+
+  function update(dt, t) {
+    if (!ctx || ctx.state !== 'running' || muted) return;
+    const now = ctx.currentTime;
+    const gust = 0.65 + 0.35 * Math.sin(t * 0.38) * Math.cos(t * 0.17);
+    windFilter.frequency.setTargetAtTime(360 + 340 * gust, now, 0.25);
+    windGain.gain.setTargetAtTime(0.065 + 0.065 * gust, now, 0.25);
+    creakTimer -= dt;
+    if (creakTimer <= 0) {
+      triggerTimberCreak();
+      creakTimer = 3.5 + Math.random() * 5.0;
+    }
+  }
+
+  return {
+    lyria,
+    ensureFoley,
+    triggerThunder,
+    update,
+    toggleMute: () => {
+      ensureFoley();
+      return lyria.toggleMute();
+    },
+  };
+})();
+
+let qualityTier = getSavedQualityTier();
+let minimalHud = null;
 
 const cinemaDock = document.createElement('nav');
 cinemaDock.className = 'fd-cinema-dock';
@@ -2754,6 +2933,7 @@ function buildRenderer3D() {
     boltTimer = 0;
     boltDur = 0.52;
     lightningFlash = 1.0;
+    dutchmanAudio.triggerThunder();
     run();
   }
 
@@ -3004,74 +3184,105 @@ function buildRenderer3D() {
         vec3 sDir = normalize(uSunDir);
         vec3 skyRef = sampleSkyRef(R, rawRy, sDir);
 
-        // Crisp GGX storm-moonlight & blazing lightning specular highlights across pitching wave facets!
-        float rough = clamp(0.048 + smoothstep(18.0, 260.0, dist) * 0.16, 0.04, 0.24);
-        skyRef += mix(vec3(0.76, 0.88, 1.0), vec3(1.15, 0.76, 0.46), uLightMode) * ggxSpec(N, V, sDir, rough) * 1.45 * smoothstep(-0.15, 0.08, rawRy);
+        // Crisp GGX moonlit diamond specular glitter path & blazing lightning sheen across stormy swells (@gtanczyk)!
+        float rough = clamp(0.042 + smoothstep(18.0, 260.0, dist) * 0.14, 0.036, 0.22);
+        float glitterRough = clamp(0.017 + smoothstep(14.0, 210.0, dist) * 0.055, 0.015, 0.095);
+        float moonGlitter = ggxSpec(N, V, sDir, glitterRough) * 3.1 + ggxSpec(N, V, sDir, rough * 1.45) * 0.95;
+        vec3 moonCol = mix(vec3(0.74, 0.90, 1.0), vec3(1.15, 0.78, 0.48), uLightMode);
+        skyRef += moonCol * moonGlitter * smoothstep(-0.18, 0.08, rawRy);
         if (uLightningFlash > 0.01) {
-          skyRef += vec3(0.68, 0.94, 1.25) * ggxSpec(N, V, normalize(uLightningDir), rough * 1.2) * 4.2 * uLightningFlash;
+          skyRef += vec3(0.72, 0.95, 1.28) * ggxSpec(N, V, normalize(uLightningDir), rough * 1.15) * 4.8 * uLightningFlash;
         }
 
-        // Deep cold North Atlantic tempest obsidian-indigo water (ZERO isolated open-water neon-turquoise ovals!)
-        vec3 deepCol = mix(vec3(0.0014, 0.0065, 0.016), vec3(0.016, 0.048, 0.064), uLightMode);
-        // Subtle natural steel-teal depth translucency strictly on steep breaking tempest crests backlit by moon/lightning
-        float backSSS = pow(clamp(dot(V, normalize(-sDir + N * 0.36)), 0.0, 1.0), 3.6);
-        float crestH = smoothstep(1.35, 3.10, vHeight) * smoothstep(0.30, 0.74, vSteep) * nearF;
-        vec3 sssCol = vec3(0.008, 0.095, 0.105) * (0.35 + 1.10 * backSSS + uLightningFlash * 1.6) * crestH;
+        // Deep cold North Atlantic tempest obsidian-indigo water + vivid haunted emerald SSS on thin breaking crests!
+        vec3 deepCol = mix(vec3(0.0014, 0.0072, 0.018), vec3(0.016, 0.050, 0.066), uLightMode);
+        float backSSS = pow(clamp(dot(V, normalize(-sDir + N * 0.40)), 0.0, 1.0), 3.0);
+        float rimSSS = pow(clamp(1.0 - NoV, 0.0, 1.0), 2.3);
+        float crestH = smoothstep(0.85, 2.85, vHeight) * smoothstep(0.22, 0.68, vSteep) * nearF;
+        vec3 sssTint = mix(vec3(0.014, 0.22, 0.20), vec3(0.042, 0.46, 0.38), smoothstep(1.2, 2.8, vHeight));
+        vec3 sssCol = sssTint * (0.42 + 1.55 * backSSS + 0.35 * rimSSS + uLightningFlash * 1.85) * crestH;
 
         float reflMix = clamp(fresnel * 1.02, 0.0, 0.95);
-        vec3 col = mix(deepCol, skyRef, reflMix) + sssCol * (1.0 - reflMix * 0.58);
+        vec3 col = mix(deepCol, skyRef, reflMix) + sssCol * (1.0 - reflMix * 0.52);
 
-        // Photoreal 3.5:1 wind-stretched streaky storm foam + creamy breaking crest caps (ZERO black-hole mosaic fishnet!)
+        // Organic wind-shredded storm foam & creamy breaking crests (fast warped noise lace -> locked 60 FPS & zero parallel stripes!)
         vec2 wDir = vec2(0.82, 0.57);
         vec2 wPerp = vec2(-0.57, 0.82);
         float alongW = dot(vWorldPos.xz, wDir);
         float acrossW = dot(vWorldPos.xz, wPerp);
-        float warp = noise2(vec2(alongW * 0.055, acrossW * 0.18) - vec2(uTime * 0.22, 0.0)) * 2.4;
-        float s1 = noise2(vec2(alongW * 0.052 - uTime * 0.24, acrossW * 0.42 + warp * 0.42));
-        float s2 = noise2(vec2(alongW * 0.145 - uTime * 0.36, acrossW * 1.15 - warp * 0.48));
-        float s3 = noise2(vec2(alongW * 0.360 - uTime * 0.50, acrossW * 2.65 + warp * 0.32));
+        float warpA = noise2(vec2(alongW * 0.048, acrossW * 0.095) - vec2(uTime * 0.18, 0.0)) * 4.2;
+        float warpB = noise2(vec2(alongW * 0.11 + warpA * 0.35, acrossW * 0.17 - uTime * 0.12)) * 2.1;
+        float s1 = noise2(vec2(alongW * 0.055 - uTime * 0.22, acrossW * 0.28 + warpA * 0.65));
+        float s2 = noise2(vec2(alongW * 0.145 - uTime * 0.34, acrossW * 0.82 - warpB * 0.72));
+        float s3 = noise2(vec2(alongW * 0.360 - uTime * 0.48, acrossW * 2.15 + warpA * 0.40));
         float bubbleGrain = noise2(p4 * 1.45);
-        vec2 anisoUv = vec2(alongW * 0.42 - uTime * 0.28, acrossW * 1.48 + warp * 0.48);
-        float filA = (fineF > 0.02) ? fdFoamLace(anisoUv * 1.65) : 0.45;
-        float filB = (fineF > 0.02) ? fdFoamLace(anisoUv * 3.85 + vec2(s2 * 0.8, -s3 * 0.6)) : 0.45;
-        float frothyFbm = s2 * 0.40 + s3 * 0.30 + n0 * 0.18 + bubbleGrain * 0.12;
-        float crispLace = mix(frothyFbm, clamp(frothyFbm * 0.80 + (filA * 0.55 + filB * 0.45) * 0.28, 0.0, 1.0), fineF);
+        float laceFast = 1.0 - abs(noise2(vec2(alongW * 0.52 - uTime * 0.30, acrossW * 1.45 + warpB * 0.85)) * 2.0 - 1.0);
+        float frothyFbm = s2 * 0.40 + s3 * 0.28 + n0 * 0.18 + bubbleGrain * 0.14;
+        float crispLace = mix(frothyFbm, clamp(frothyFbm * 0.76 + laceFast * laceFast * 0.32, 0.0, 1.0), fineF);
 
-        // Ship hull waterline collar, crashing bow wave & streaky foaming aft wake (+Z is astern!)
-        vec2 hullRel = vec2(vWorldPos.x / 3.45, (vWorldPos.z - 0.8) / 9.8);
+        // Turbulent Multi-Octave Lacy Bow Spray, Hull Waterline Boil & Feathered Kelvin Wake (ZERO flat white V-ribbon!)
+        vec2 wakeTurb = vec2(
+          noise2(vec2(vWorldPos.z * 0.19 - uTime * 0.95, vWorldPos.x * 0.38)) - 0.5,
+          noise2(vec2(vWorldPos.z * 0.31 - uTime * 1.35, vWorldPos.x * 0.62 + 4.1)) - 0.5
+        ) * 1.95;
+        vec2 wPosT = vWorldPos.xz + wakeTurb * smoothstep(2.0, 18.0, abs(vWorldPos.z) + abs(vWorldPos.x));
+        vec2 hullRel = vec2(wPosT.x / 3.45, (wPosT.y - 0.8) / 9.8);
         float hullD = length(hullRel);
-        float wakeStretch = noise2(vec2(vWorldPos.z * 0.32 - uTime * 1.4, vWorldPos.x * 1.85 + warp * 0.35)) * 0.60
-                          + noise2(vec2(vWorldPos.z * 0.85 - uTime * 2.4, vWorldPos.x * 4.2)) * 0.28
-                          + bubbleGrain * 0.12;
-        float collar = exp(-pow((hullD - 1.02) * 5.0, 2.0)) * smoothstep(0.38, 0.78, wakeStretch + 0.16);
-        float bowWave = exp(-dot(vec2(vWorldPos.x * 1.28, (vWorldPos.z + 10.0) * 0.84), vec2(vWorldPos.x * 1.28, (vWorldPos.z + 10.0) * 0.84)) * 0.20)
-                      * smoothstep(0.36, 0.78, wakeStretch + 0.14);
-        float aftZ = max(0.0, vWorldPos.z - 9.2);
-        float aftMask = smoothstep(0.0, 2.4, aftZ) * (1.0 - smoothstep(10.0, 34.0, aftZ));
-        float wakeSpread = 2.0 + aftZ * 0.18;
-        float aftWake = exp(-pow(abs(vWorldPos.x) / wakeSpread, 2.0)) * aftMask * smoothstep(0.38, 0.76, wakeStretch + 0.14) * 0.54;
-        float kelvinEdge = exp(-pow((abs(vWorldPos.x) - (2.6 + aftZ * 0.28)) / (0.62 + aftZ * 0.065), 2.0)) * aftMask * smoothstep(0.36, 0.74, wakeStretch + 0.18) * 0.52;
+        float wakeOct1 = noise2(vec2(wPosT.y * 0.36 - uTime * 1.45, wPosT.x * 1.75 + warpA * 0.32));
+        float wakeOct2 = noise2(vec2(wPosT.y * 0.92 - uTime * 2.55, wPosT.x * 4.15 - wakeOct1 * 1.1));
+        float wakeOct3 = noise2(vec2(wPosT.y * 2.35 - uTime * 3.70, wPosT.x * 8.60 + wakeOct2 * 0.8));
+        float wakeLace = 1.0 - abs(noise2(vec2(wPosT.y * 0.85 - uTime * 1.55, wPosT.x * 2.65 + wakeOct1 * 1.15)) * 2.0 - 1.0);
+        float wakeFroth = wakeOct1 * 0.34 + wakeOct2 * 0.28 + wakeOct3 * 0.16 + wakeLace * 0.22;
 
-        // Wind-shredded lacy whitecaps strictly on breaking storm crests + delicate wind streaks (ZERO solid snowdrift pancakes!)
-        float langmuir = smoothstep(0.58, 0.78, s1 * 0.58 + s2 * 0.42) * smoothstep(0.42, 0.74, crispLace) * 0.24;
+        // Soft feathered collar around wet oak hull planks
+        float collarEnv = exp(-pow((hullD - 1.02) * 4.6, 2.0));
+        float collar = collarEnv * smoothstep(0.32, 0.78, wakeFroth + collarEnv * 0.22) * 0.82;
+
+        // Crashing turbulent bow spray plumes curling outward from cutwater prow (soft organic edge dissolution!)
+        float bowZ = vWorldPos.z + 9.4;
+        float bowWingDist = abs(abs(wPosT.x) - (0.55 + max(0.0, bowZ) * 0.36));
+        float bowPlumeEnv = exp(-bowWingDist * bowWingDist * 0.45)
+                          * smoothstep(-2.8, 0.8, bowZ) * (1.0 - smoothstep(2.2, 11.5, bowZ));
+        float bowCoreEnv = exp(-dot(vec2(wPosT.x * 1.15, (wPosT.y + 9.8) * 0.78), vec2(wPosT.x * 1.15, (wPosT.y + 9.8) * 0.78)) * 0.19);
+        float bowWave = max(bowPlumeEnv * 0.85, bowCoreEnv * 0.92) * smoothstep(0.28, 0.76, wakeFroth + 0.12);
+
+        // Feathered turbulent stern wash & lacy broken Kelvin wake arms (dissolves smoothly into dark ocean troughs!)
+        float aftZ = max(0.0, vWorldPos.z - 8.6);
+        float aftFade = smoothstep(0.0, 2.6, aftZ) * pow(1.0 - smoothstep(6.0, 38.0, aftZ), 1.45);
+        float wakeSpread = 2.1 + aftZ * 0.22;
+        float edgeFeather = 1.0 - smoothstep(wakeSpread * 0.35, wakeSpread * 1.35, abs(wPosT.x));
+        float aftWake = edgeFeather * aftFade * smoothstep(0.38, 0.80, wakeFroth + edgeFeather * 0.10) * 0.48;
+        float kelvinBand = exp(-pow((abs(wPosT.x) - (2.4 + aftZ * 0.31)) / (0.85 + aftZ * 0.11), 2.0));
+        float kelvinEdge = kelvinBand * aftFade * smoothstep(0.42, 0.82, wakeFroth * 0.78 + wakeLace * 0.22) * 0.44;
+
+        // Wind-shredded lacy whitecaps strictly on breaking storm crests + organic broken spindrift patches
+        float streakBreak = smoothstep(0.28, 0.78, noise2(vWorldPos.xz * 0.042 + vec2(-uTime * 0.06, uTime * 0.04)));
+        float langmuir = smoothstep(0.60, 0.82, s1 * 0.56 + s2 * 0.44) * smoothstep(0.44, 0.76, crispLace) * streakBreak * 0.18;
         float crestFold = smoothstep(0.48, 0.90, vSteep * 1.38 + smoothstep(1.30, 3.05, vHeight) * 0.44);
         float crestLaceBreakup = smoothstep(0.22, 0.76, crispLace * 0.70 + s3 * 0.18 + bubbleGrain * 0.12);
         float denseCap = smoothstep(0.62, 0.92, crestFold) * (0.28 + 0.72 * crestLaceBreakup);
         float crestWisps = smoothstep(0.24, 0.70, crestFold) * smoothstep(0.40, 0.74, crispLace + crestFold * 0.18);
         float crestFoam = max(denseCap * 0.82, crestWisps * 0.62) * nearF;
 
-        float shipFoam = clamp(collar * 0.70 + bowWave * 0.68 + aftWake + kelvinEdge, 0.0, 0.84);
-        float foam = clamp(shipFoam + crestFoam + langmuir * nearF, 0.0, 0.84);
-        vec3 foamCol = mix(vec3(0.38, 0.54, 0.64), vec3(0.80, 0.86, 0.90), uLightMode) + vec3(0.46, 0.72, 0.90) * uLightningFlash * 0.90;
-        col = mix(col, foamCol, foam * 0.76);
+        float shipFoam = clamp(collar * 0.72 + bowWave * 0.70 + aftWake + kelvinEdge, 0.0, 0.80);
+        float foam = clamp(shipFoam + crestFoam + langmuir * nearF, 0.0, 0.82);
+        vec3 foamCol = mix(vec3(0.34, 0.50, 0.60), vec3(0.80, 0.86, 0.90), uLightMode) + vec3(0.48, 0.76, 0.96) * uLightningFlash * 0.95;
+        col = mix(col, foamCol, foam * 0.72);
 
-        // Organic spectral sea-emerald bioluminescence CONFINED STRICTLY to the galleon's crashing bow wave, hull boil & churning wake!
-        float bioRipple = 0.42 + 0.58 * crispLace;
-        float hullGlow = (collar * 0.54 + bowWave * 0.68 + aftWake * 0.38 + kelvinEdge * 0.28) * bioRipple;
-        float sternSpec = exp(-dot(vec2(vWorldPos.x * 1.1, vWorldPos.z - 12.2), vec2(vWorldPos.x * 1.1, vWorldPos.z - 12.2)) * 0.048)
-                        * (0.35 + 0.65 * pow(clamp(n0 + max(N.z, 0.0) * 0.45, 0.0, 1.0), 2.2));
-        col += vec3(0.05, 0.52, 0.40) * hullGlow * 0.40 * uHeat * (1.0 - uLightMode * 0.68);
-        col += vec3(0.40, 0.48, 0.28) * sternSpec * 0.36 * uHeat * (1.0 - uLightMode * 0.68);
+        // Spectral emerald stern-lantern + aether-core reflection shimmer & bioluminescence in churning wake!
+        float bioRipple = 0.42 + 0.58 * wakeLace;
+        float hullGlow = (collar * 0.58 + bowWave * 0.72 + aftWake * 0.42 + kelvinEdge * 0.30) * bioRipple;
+        vec3 toStern = vec3(0.0, 6.0, 11.4) - vWorldPos;
+        float dStern = length(toStern);
+        float sternAtten = 1.0 / (1.0 + dStern * dStern * 0.0075);
+        float sternGlint = ggxSpec(N, V, toStern / max(dStern, 0.1), 0.065) * 2.2 + foam * 0.25;
+        vec3 toCore = vec3(0.0, 4.4, 0.8) - vWorldPos;
+        float dCore = length(toCore);
+        float coreAtten = 1.0 / (1.0 + dCore * dCore * 0.011);
+        float coreGlint = ggxSpec(N, V, toCore / max(dCore, 0.1), 0.085) * 1.6 + foam * 0.18;
+        col += vec3(0.06, 0.62, 0.46) * hullGlow * 0.46 * uHeat * (1.0 - uLightMode * 0.68);
+        col += vec3(0.16, 0.92, 0.66) * sternGlint * sternAtten * 0.72 * uHeat * (1.0 - uLightMode * 0.68);
+        col += vec3(0.12, 0.88, 0.70) * coreGlint * coreAtten * 0.55 * uHeat * (1.0 - uLightMode * 0.68);
 
         float expFog = 1.0 - exp(-pow(max(dist - 36.0, 0.0) * 0.0028, 1.45));
         float edgeSeal = smoothstep(290.0, 820.0, dist);
@@ -3273,18 +3484,27 @@ function buildRenderer3D() {
   shipPivot.name = 'FlyingDutchmanPivot';
   scene.add(shipPivot);
 
-  // Restrained haunted tallow-gold & sea-emerald practical ship lights (never dyes dark storm sails bright Kelly green!)
-  const sternGhostLight = new THREE.PointLight(0x88e0b8, 6.2, 20, 1.85);
-  sternGhostLight.position.set(0, 5.8, 11.4);
+  // Dynamic Emerald Stern-Lantern + Ghostly Aether-Core + Warm Deck + Lightning Bounce PointLights (@BeyondTheBoxCN)
+  const sternGhostLight = new THREE.PointLight(0x3cf5bc, 16.5, 28, 1.45);
+  sternGhostLight.position.set(0, 6.2, 11.2);
   shipPivot.add(sternGhostLight);
 
-  const midGhostLight = new THREE.PointLight(0xdca860, 4.0, 15, 1.85);
-  midGhostLight.position.set(0, 4.2, 3.5);
+  const aetherCoreLight = new THREE.PointLight(0x2affcc, 15.0, 26, 1.50);
+  aetherCoreLight.position.set(0, 4.6, 0.9);
+  shipPivot.add(aetherCoreLight);
+
+  const midGhostLight = new THREE.PointLight(0xffb454, 9.5, 19, 1.55);
+  midGhostLight.position.set(0, 4.4, 3.8);
   shipPivot.add(midGhostLight);
 
-  const prowGhostLight = new THREE.PointLight(0x4ad6ae, 3.8, 14, 1.9);
-  prowGhostLight.position.set(0, 4.2, -9.8);
+  const prowGhostLight = new THREE.PointLight(0x38e8b8, 9.2, 19, 1.60);
+  prowGhostLight.position.set(0, 4.4, -9.8);
   shipPivot.add(prowGhostLight);
+
+  // Dynamic Lightning Flash Deck/Sail Bounce Light illuminating wet planks, brass cannons & tattered canvas during strikes!
+  const lightningDeckBounce = new THREE.PointLight(0x9edcff, 0.0, 58, 1.25);
+  lightningDeckBounce.position.set(-12, 14, -8);
+  shipPivot.add(lightningDeckBounce);
 
   // Soft Radial Gaussian Halo Sprite Texture for Stern Lantern Halos & Delicate Fine Motes
   const sparkCanvas = document.createElement('canvas');
@@ -3894,25 +4114,42 @@ function buildRenderer3D() {
       addRopeLine([ s.halfW * 0.38, s.yTop, s.z + 0.06], [ 0.45, Math.max(4.0, s.yTop - s.h * 1.15), s.z + 0.25], 0.015);
     }
 
-    // Twin Graceful Billowing Curved Headsails (Inner Fore-Staysail + Outer Flying Jib — lashed cleanly to stays & bowsprit!)
+    // Twin Smooth Aerodynamically Cambered Headsails (Inner Fore-Staysail + Outer Flying Jib — ZERO polygonal kinks!)
     const makeCurvedJib = (pTop, pTack, pClew, camberX, seed, matIdx) => {
-      const segU = 16, segV = 14;
+      const segU = 28, segV = 24;
       const positions = [];
       const uvs = [];
       const infos = [];
       const indices = [];
       for (let iv = 0; iv <= segV; iv++) {
         const v = iv / segV;
+        // Smooth finite head-cringle taper (prevents degenerate zero-area pole triangles & normal kinks at peak!)
+        const vEff = v * 0.965;
+        // Subtle natural catenary sag along luff stay & graceful hollow along leech edge
+        const luffSag = Math.sin(v * Math.PI) * 0.14;
+        const luffX = THREE.MathUtils.lerp(pTack[0], pTop[0], vEff);
+        const luffY = THREE.MathUtils.lerp(pTack[1], pTop[1], vEff) - luffSag * 0.35;
+        const luffZ = THREE.MathUtils.lerp(pTack[2], pTop[2], vEff) + luffSag * 0.22;
+
+        const leechCurve = Math.sin(v * Math.PI) * 0.18;
+        const leechX = THREE.MathUtils.lerp(pClew[0], pTop[0] + 0.04, vEff) + leechCurve * 0.35;
+        const leechY = THREE.MathUtils.lerp(pClew[1], pTop[1], vEff);
+        const leechZ = THREE.MathUtils.lerp(pClew[2], pTop[2] + 0.06, vEff) - leechCurve * 0.25;
+
         for (let iu = 0; iu <= segU; iu++) {
           const u = iu / segU;
-          const footX = THREE.MathUtils.lerp(pTack[0], pClew[0], u);
-          const footY = THREE.MathUtils.lerp(pTack[1], pClew[1], u) + Math.sin(u * Math.PI) * 0.30;
-          const footZ = THREE.MathUtils.lerp(pTack[2], pClew[2], u);
-          const x0 = THREE.MathUtils.lerp(footX, pTop[0], v);
-          const y0 = THREE.MathUtils.lerp(footY, pTop[1], v);
-          const z0 = THREE.MathUtils.lerp(footZ, pTop[2], v);
-          const draft = Math.sin(u * Math.PI) * Math.sin((1.0 - v * 0.85) * Math.PI * 0.85) * (1.0 - v);
-          positions.push(x0 + camberX * draft, y0, z0);
+          // Gentle convex foot roach smoothly fading toward head
+          const footRoach = Math.sin(u * Math.PI) * 0.34 * Math.pow(1.0 - v, 1.6);
+          const x0 = THREE.MathUtils.lerp(luffX, leechX, u);
+          const y0 = THREE.MathUtils.lerp(luffY, leechY, u) + footRoach;
+          const z0 = THREE.MathUtils.lerp(luffZ, leechZ, u);
+
+          // Aerodynamic NACA-style foil draft peaking smoothly at ~38% chord from luff with C2 cubic head & foot roll-off
+          const chordEnv = Math.sin(Math.pow(u, 0.78) * Math.PI);
+          const spanEnv = Math.sin(Math.pow(v, 0.72) * Math.PI) * (0.28 + 0.72 * (1.0 - v * 0.65));
+          const clothRipple = Math.sin(v * Math.PI * 3.0 + u * 2.2) * 0.045 * chordEnv * (1.0 - v);
+          const draft = chordEnv * spanEnv;
+          positions.push(x0 + camberX * draft + clothRipple, y0, z0 + camberX * draft * 0.12);
           uvs.push(u, v);
           infos.push(u, v, seed);
         }
@@ -4001,7 +4238,7 @@ function buildRenderer3D() {
       new THREE.Vector2(0.16, -0.10),
       new THREE.Vector2(0.135, 0.35),
       new THREE.Vector2(0.12, 0.68),
-      new THREE.Vector2(0.155, 0.76), // muzzle astragal
+      new THREE.Vector2(0.155, 0.76), // muzzle collar ring
       new THREE.Vector2(0.13, 0.82),
       new THREE.Vector2(0.08, 0.82),  // bore mouth
     ];
@@ -4670,12 +4907,12 @@ function buildRenderer3D() {
     pickZones.push(m);
   }
 
-  // --- HalfFloat 4x MSAA HDR EffectComposer + NaN Firewall + Restrained Bloom + ACES Clarity + 35mm Grain ---
+  // --- HalfFloat HDR EffectComposer (0x Balanced 60FPS / 4x Ultra MSAA) + NaN Firewall + Restrained Bloom + ACES Clarity ---
   const initW = Math.max(2, window.innerWidth || D.W);
   const initH = Math.max(2, window.innerHeight || D.H);
   const hdrTarget = new THREE.WebGLRenderTarget(initW, initH, {
     type: THREE.HalfFloatType,
-    samples: isMobile ? 2 : 4,
+    samples: qualityTier === 'ultra' ? (isMobile ? 2 : 4) : 0,
   });
   const composer = new EffectComposer(renderer, hdrTarget);
   composer.addPass(new RenderPass(scene, camera));
@@ -4816,7 +5053,8 @@ function buildRenderer3D() {
     const dtFrame = Math.min(0.05, Math.max(0.001, clock - lastClock || 0.016));
     lastClock = clock;
 
-    const dpr = Math.min(window.devicePixelRatio || 1, isMobile ? 1.25 : 2);
+    const baseDpr = getRecommendedPixelRatio(qualityTier);
+    const dpr = qualityTier === 'ultra' ? baseDpr : Math.min(baseDpr, 1.15);
     const rect = stage.getBoundingClientRect();
     const cssW = Math.max(1, Math.round(rect.width || window.innerWidth || D.W));
     const cssH = Math.max(1, Math.round(rect.height || window.innerHeight || D.H));
@@ -4900,19 +5138,28 @@ function buildRenderer3D() {
 
     if (isLight !== lastPmremLight) bakePMREM();
 
-    // Update lighting, lightning flash on wet deck planks & ghostly emerald lantern flicker
-    const flicker = 0.88 + 0.12 * Math.sin(tAnim * 6.2) * Math.cos(tAnim * 3.7);
-    const ghostEnergy = (0.30 + heat.x * 0.90) * flicker;
-    lanternMat.emissiveIntensity = 0.95 + ghostEnergy * 2.15;
-    lanternHaloMat.opacity = (0.10 + ghostEnergy * 0.24) * (1.0 - lightF * 0.65);
+    // Update dynamic emerald stern-lantern + ghostly aether-core + lightning deck/sail bounce PointLights!
+    const flicker = 0.86 + 0.14 * Math.sin(tAnim * 6.2) * Math.cos(tAnim * 3.7);
+    const aetherPulse = 0.82 + 0.18 * Math.sin(tAnim * 3.4 + 0.9) * Math.cos(tAnim * 7.1);
+    const ghostEnergy = (0.35 + heat.x * 0.95) * flicker;
+    lanternMat.emissiveIntensity = 1.05 + ghostEnergy * 2.35;
+    lanternHaloMat.opacity = (0.12 + ghostEnergy * 0.26) * (1.0 - lightF * 0.65);
     sailMat.emissiveIntensity = 0.04 + heat.x * 0.10;
-    sternGhostLight.intensity = (isLight ? 2.4 : 5.4) * ghostEnergy;
-    midGhostLight.intensity = (isLight ? 1.8 : 3.4) * ghostEnergy;
-    prowGhostLight.intensity = (isLight ? 1.6 : 3.0) * ghostEnergy;
+    sternGhostLight.intensity = (isLight ? 4.2 : 16.5) * ghostEnergy;
+    aetherCoreLight.intensity = (isLight ? 3.8 : 15.5) * (0.30 + heat.x * 0.95) * aetherPulse;
+    midGhostLight.intensity = (isLight ? 3.0 : 9.2) * flicker;
+    prowGhostLight.intensity = (isLight ? 2.8 : 8.8) * ghostEnergy;
     keyLight.intensity = isLight ? 2.65 : 1.85;
-    hemiLight.intensity = (isLight ? 1.15 : 0.72) + lightningFlash * 0.85;
+    hemiLight.intensity = (isLight ? 1.15 : 0.72) + lightningFlash * 0.95;
     lightningLight.position.copy(skyUniforms.uLightningDir.value).multiplyScalar(80);
-    lightningLight.intensity = lightningFlash * 8.5;
+    lightningLight.intensity = lightningFlash * 10.5;
+    lightningDeckBounce.position.set(
+      skyUniforms.uLightningDir.value.x * 16.0,
+      11.5 + lightningFlash * 3.0,
+      skyUniforms.uLightningDir.value.z * 16.0
+    );
+    lightningDeckBounce.intensity = lightningFlash * (isLight ? 12.0 : 38.0);
+    dutchmanAudio.update(dtFrame, tAnim);
 
     // Exact 1:1 JS Gerstner buoyancy sampler matching the 6 tempest ocean octaves so the galleon rides EVERY 5m crest without ever swamping!
     const evalWaveY = (wx, wz) => {
@@ -5386,9 +5633,83 @@ window.addEventListener("keydown", (event) => {
   }
   if (k === "l") {
     if (renderer3d && renderer3d.triggerLightning) renderer3d.triggerLightning();
-  } else if (k === "h") {
-    toggleHudHidden();
   }
+});
+
+// Mount Afterlight Radical Minimalist HUD Drawer (collapsing Tour/View/Bolt/Aether/Parts/Wire/Blueprint/Theme/Quality/Sound!)
+minimalHud = mountMinimalHUD({
+  renderBack: false,
+  renderTitle: false,
+  bindCleanCanvasKey: true,
+  viewpoints: CINEMA_VIEWS.map((v, idx) => ({
+    label: v.label,
+    onSelect: () => setCinemaView(idx, true),
+  })),
+  onQualityChange: (tier) => {
+    qualityTier = tier;
+    run();
+  },
+  onSoundToggle: () => {
+    dutchmanAudio.toggleMute();
+  },
+  onWireframeToggle: () => {
+    if (renderer3d && renderer3d.wireSweep) {
+      renderer3d.wireSweep.triggerSweep();
+      run();
+    }
+  },
+  extraActions: [
+    {
+      label: 'Auto Tour',
+      badge: 'On',
+      onClick: (btn) => {
+        autoTour = !autoTour;
+        syncAutoTourUI();
+        const b = btn.querySelector('span:last-child');
+        if (b) b.textContent = autoTour ? 'On' : 'Off';
+        run();
+      },
+    },
+    {
+      label: 'Lightning Bolt',
+      badge: 'L',
+      onClick: () => {
+        if (renderer3d && renderer3d.triggerLightning) renderer3d.triggerLightning();
+      },
+    },
+    {
+      label: 'Aether Boiler',
+      badge: 'Stoked',
+      onClick: (btn) => {
+        setStoked(!stoked);
+        const b = btn.querySelector('span:last-child');
+        if (b) b.textContent = stoked ? 'Stoked' : 'Banked';
+      },
+    },
+    {
+      label: 'Inspect Parts',
+      badge: '8',
+      onClick: () => togglePartsDrawer(),
+    },
+    {
+      label: '2D Blueprint',
+      badge: 'V',
+      onClick: (btn) => {
+        setMode3d(!mode3d);
+        const b = btn.querySelector('span:last-child');
+        if (b) b.textContent = mode3d ? 'V' : '3D';
+      },
+    },
+    {
+      label: 'Atmosphere',
+      badge: 'Storm',
+      onClick: (btn) => {
+        setTheme(!isLight);
+        const b = btn.querySelector('span:last-child');
+        if (b) b.textContent = isLight ? 'Day' : 'Storm';
+      },
+    },
+  ],
 });
 if (modeBtnTop) modeBtnTop.addEventListener("click", () => setMode3d(!mode3d));
 if (modeBtnPill) modeBtnPill.addEventListener("click", () => setMode3d(!mode3d));

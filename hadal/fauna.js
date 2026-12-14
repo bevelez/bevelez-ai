@@ -16,6 +16,7 @@ varying vec2 vUv;
 varying vec3 vNormalView;
 varying vec3 vViewPos;
 varying vec3 vLocalPos;
+varying vec3 vWorldPos;
 varying float vPulseWave;
 
 void main() {
@@ -40,6 +41,7 @@ void main() {
   pos.y += -asym * 0.14 * (1.0 - skirt * 0.65) + cos(angle * 12.0) * 0.025 * skirt * skirt;
 
   vLocalPos = pos;
+  vWorldPos = (modelMatrix * vec4(pos, 1.0)).xyz;
   vec4 mv = modelViewMatrix * vec4(pos, 1.0);
   vViewPos = -mv.xyz;
   vNormalView = normalMatrix * normal;
@@ -55,11 +57,15 @@ uniform float uPhase;
 uniform vec3 uPrimaryCol;
 uniform vec3 uAccentCol;
 uniform float uPulseFreq;
+uniform vec3 uLightPosL;
+uniform vec3 uLightDir;
+uniform float uFloodIntensity;
 
 varying vec2 vUv;
 varying vec3 vNormalView;
 varying vec3 vViewPos;
 varying vec3 vLocalPos;
+varying vec3 vWorldPos;
 varying float vPulseWave;
 
 void main() {
@@ -69,33 +75,41 @@ void main() {
   vec3 V = vLen2 > 1e-8 ? vViewPos * inversesqrt(vLen2) : vec3(0.0, 0.0, 1.0);
 
   float ndv = clamp(abs(dot(N, V)), 0.0, 1.0);
-  float fresnel = pow(max(1.0 - ndv, 1e-4), 2.15);
-  float rimSharp = pow(max(1.0 - ndv, 1e-4), 4.2);
+  float fresnel = pow(max(1.0 - ndv, 1e-4), 1.95);
+  float rimSharp = pow(max(1.0 - ndv, 1e-4), 3.8);
 
   float skirt = clamp(1.0 - vUv.y, 0.0, 1.0);
   float angle = atan(vLocalPos.z, vLocalPos.x);
 
-  // 16 delicate radial bioluminescent canal ribs + scalloped marginal ring canal
+  // 16 delicate radial bioluminescent canal ribs + soft gossamer scalloped margin
   float radialRibs = pow(max(0.5 + 0.5 * cos(angle * 16.0), 1e-4), 5.0);
-  float marginalRing = smoothstep(0.76, 0.96, skirt) * smoothstep(1.0, 0.96, skirt);
+  float marginalRing = smoothstep(0.74, 0.94, skirt) * smoothstep(1.0, 0.95, skirt);
 
   // Traveling bioluminescent excitation wave cascading from bell crown down to skirt
   float bioWave = 0.5 + 0.5 * sin(skirt * 9.0 - uTime * (uPulseFreq * 2.1) + uPhase);
-  float bioBurst = pow(max(bioWave, 1e-4), 3.0);
+  float bioBurst = pow(max(bioWave, 1e-4), 2.8);
 
-  // Warm translucent inner core glow (gonad & manubrium subsurface scatter)
-  float coreGlow = smoothstep(0.62, 0.08, skirt) * (0.45 + 0.55 * ndv);
+  // Warm translucent inner core subsurface scatter
+  float coreGlow = smoothstep(0.66, 0.06, skirt) * (0.48 + 0.52 * ndv);
+
+  // Dynamic submarine spotlight warm-amber / cyan translucent scatter through gelatinous bell!
+  vec3 toBeam = vWorldPos - uLightPosL;
+  float beamD = length(toBeam);
+  float beamCos = dot(toBeam / max(beamD, 0.01), uLightDir);
+  float beamCatch = smoothstep(0.68, 0.96, beamCos) / (1.0 + 0.012 * beamD * beamD) * uFloodIntensity;
+  vec3 spotSSS = mix(vec3(0.22, 0.96, 1.18), vec3(1.45, 0.98, 0.52), smoothstep(0.84, 0.98, beamCos)) * beamCatch * (0.55 + 1.15 * fresnel);
 
   // Sheer jewel-like translucent gossamer bell membrane + luminous iridescent Fresnel & radial canals
-  vec3 bodyCol = mix(uPrimaryCol * 0.16, uAccentCol * 0.62, coreGlow * 0.55 + bioBurst * 0.45);
-  vec3 rimCol = mix(uPrimaryCol, uAccentCol, 0.28) * (fresnel * 1.25 + rimSharp * 1.05);
-  vec3 ribCol = mix(uPrimaryCol, uAccentCol, 0.62) * radialRibs * (0.28 + 0.78 * bioBurst) * smoothstep(0.08, 0.45, skirt);
-  vec3 edgeBand = uAccentCol * marginalRing * (0.72 + 0.55 * vPulseWave);
+  vec3 bodyCol = mix(uPrimaryCol * 0.22, uAccentCol * 0.72, coreGlow * 0.55 + bioBurst * 0.45);
+  vec3 rimCol = mix(uPrimaryCol, uAccentCol, 0.32) * (fresnel * 1.48 + rimSharp * 1.18);
+  vec3 ribCol = mix(uPrimaryCol, uAccentCol, 0.62) * radialRibs * (0.30 + 0.82 * bioBurst) * smoothstep(0.08, 0.45, skirt);
+  vec3 edgeBand = uAccentCol * marginalRing * (0.76 + 0.58 * vPulseWave);
 
-  vec3 col = bodyCol + rimCol + ribCol + edgeBand;
-  float alpha = clamp(0.09 + fresnel * 0.58 + radialRibs * 0.22 + marginalRing * 0.36 + coreGlow * 0.14, 0.06, 0.82);
+  vec3 col = bodyCol + rimCol + ribCol + edgeBand + spotSSS;
+  float skirtFeather = 1.0 - smoothstep(0.95, 1.0, skirt) * 0.45;
+  float alpha = clamp((0.10 + fresnel * 0.62 + radialRibs * 0.22 + marginalRing * 0.34 + coreGlow * 0.16 + beamCatch * 0.18) * skirtFeather, 0.05, 0.84);
 
-  col = clamp(max(col, vec3(0.0)), vec3(0.0), vec3(5.5));
+  col = clamp(max(col, vec3(0.0)), vec3(0.0), vec3(6.2));
   gl_FragColor = vec4(col, alpha);
 }
 `;
@@ -195,18 +209,21 @@ void main() {
   vec3 N = nLen2 > 1e-8 ? vNormalView * inversesqrt(nLen2) : vec3(0.0, 1.0, 0.0);
   vec3 V = vLen2 > 1e-8 ? vViewPos * inversesqrt(vLen2) : vec3(0.0, 0.0, 1.0);
 
-  float fresnel = pow(max(1.0 - clamp(abs(dot(N, V)), 0.0, 1.0), 1e-4), 1.85);
-  float endFade = smoothstep(0.0, 0.09, vUv.x) * smoothstep(1.0, 0.86, vUv.x);
+  float ndv = clamp(abs(dot(N, V)), 0.0, 1.0);
+  float fresnel = pow(max(1.0 - ndv, 1e-4), 2.1);
+  // Soft cylindrical tubular edge fade so filaments read as gossamer translucent jellyfish-like colonies (NOT flat twisted ribbons!)
+  float tubeCore = pow(ndv, 0.65);
+  float endFade = smoothstep(0.0, 0.14, vUv.x) * smoothstep(1.0, 0.80, vUv.x);
 
-  // Segmented bioluminescent zooid beads pulsing in a traveling wave down the colonial siphonophore!
-  float seg = pow(max(0.5 + 0.5 * sin(vUv.x * 78.0), 1e-4), 3.0);
-  float pulseWave = pow(max(vWave, 1e-4), 2.8);
+  // Delicate pearlescent glowing zooid lanterns pulsing in a tranquil wave down the translucent stem
+  float seg = pow(max(0.5 + 0.5 * sin(vUv.x * 54.0), 1e-4), 4.0);
+  float pulseWave = pow(max(vWave, 1e-4), 2.6);
 
-  vec3 col = mix(uStemCol, uNodeCol * 1.75, clamp(seg * (0.45 + 0.75 * pulseWave), 0.0, 1.0));
-  col += uStemCol * fresnel * 1.15;
+  vec3 col = mix(uStemCol * 0.65, uNodeCol * 1.55, clamp(seg * (0.45 + 0.72 * pulseWave), 0.0, 1.0));
+  col += mix(uStemCol, uNodeCol, 0.35) * fresnel * 0.85;
 
-  float alpha = clamp((0.24 + fresnel * 0.48 + seg * 0.46 * (0.4 + 0.6 * pulseWave)) * endFade, 0.0, 0.92);
-  gl_FragColor = vec4(clamp(max(col * alpha, vec3(0.0)), vec3(0.0), vec3(8.0)), alpha);
+  float alpha = clamp((0.14 * tubeCore + fresnel * 0.28 + seg * 0.42 * (0.4 + 0.6 * pulseWave)) * endFade, 0.0, 0.76);
+  gl_FragColor = vec4(clamp(max(col * alpha, vec3(0.0)), vec3(0.0), vec3(6.0)), alpha);
 }
 `;
 
@@ -271,9 +288,16 @@ function buildTentacleGeometry(radiusOffset, angle, length, thickness, spiral) {
   return geo;
 }
 
-export function createAbyssalFauna(scene, sdfParams) {
+export function createAbyssalFauna(scene, sdfParams, cavernUniforms = null) {
   const root = new THREE.Group();
   scene.add(root);
+
+  const fallbackLightPos = { value: new THREE.Vector3(0, 10, 5) };
+  const fallbackLightDir = { value: new THREE.Vector3(0, 0, -1) };
+  const fallbackFlood = { value: 1.0 };
+  const uLightPosL = cavernUniforms?.uLightPosL || fallbackLightPos;
+  const uLightDir = cavernUniforms?.uLightDir || fallbackLightDir;
+  const uFloodIntensity = cavernUniforms?.uFloodIntensity || fallbackFlood;
 
   const bellGeo = buildJellyBellGeometry();
   const gonadGeo = buildInnerGonadGeometry();
@@ -334,6 +358,9 @@ export function createAbyssalFauna(scene, sdfParams) {
         uPulseFreq: { value: spec.freq },
         uPrimaryCol: { value: primaryCol },
         uAccentCol: { value: accentCol },
+        uLightPosL,
+        uLightDir,
+        uFloodIntensity,
       },
       transparent: true,
       depthTest: true,
@@ -445,7 +472,7 @@ export function createAbyssalFauna(scene, sdfParams) {
       pts.push(new THREE.Vector3(x, y, z));
     }
     const curve = new THREE.CatmullRomCurve3(pts);
-    const ribbonGeo = new THREE.TubeGeometry(curve, 52, 0.13, 8, false);
+    const ribbonGeo = new THREE.TubeGeometry(curve, 44, 0.078, 8, false);
     // Taper both ends organically like a colonial siphonophore chain
     const pos = ribbonGeo.attributes.position;
     const uv = ribbonGeo.attributes.uv;

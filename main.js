@@ -1,11 +1,11 @@
 // main.js — v3: Open Moonlit Mythical Cliffside Overlook, Open-Air Ivy Side Street
-// with True 3D Bent-Glass TubeGeometry "GEMINI 4 NEON", Cascading Moon God Rays,
+// with True 3D Bent-Glass TubeGeometry Side-Street Sign, Cascading Moon God Rays,
 // Lush Emerald Pines & Fireflies, and Open Moonlit Viaduct DeLorean Drive Mode for bevelez.ai.
 
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
-import { AtelierAudioEngine } from './audio.js?v=14';
+import { AtelierAudioEngine } from './audio.js?v=15';
 import { createGracefulLoader } from './engine/afterlight/loader-ui.js';
 import { createWireframeSweep } from './engine/afterlight/wireframe-sweep.js';
 import { loadGLBQueued } from './engine/afterlight/net-queue.js';
@@ -804,13 +804,15 @@ const renderer = new THREE.WebGLRenderer({
   alpha: false,
   preserveDrawingBuffer: false
 });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, IS_MOBILE ? 1.6 : 1.5));
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, IS_MOBILE ? 1.35 : 1.25));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = THEME_PALETTES[activeTheme].exposure;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.autoUpdate = false;
+renderer.shadowMap.needsUpdate = true;
 if (container) container.appendChild(renderer.domElement);
 
 // Studio PMREM tailored to luminous silver-teal moonlit sky & emerald forest bounce (zero garish neon tint!)
@@ -1432,8 +1434,8 @@ function createRainPuddleMaterial() {
         if (mask < 0.01) discard;
 
         vec2 p = vWorldPos.xz;
-        vec2 rip = rainRipples(p * 1.15, uTime) + rainRipples(p * 1.95 + 11.4, uTime * 1.18) * 0.55;
-        vec3 N = normalize(vec3(rip.x * 0.24, 1.0, rip.y * 0.24));
+        vec2 rip = rainRipples(p * 1.28, uTime);
+        vec3 N = normalize(vec3(rip.x * 0.26, 1.0, rip.y * 0.26));
         vec3 V = normalize(cameraPosition - vWorldPos);
         float fresnel = pow(1.0 - max(0.0, dot(N, V)), 2.8);
 
@@ -1906,13 +1908,13 @@ addOverlookLamp(-9.6, -6.2, 1);
 // ============================================================================
 // 9. OPEN-AIR CLIFFSIDE SIDE STREET ("02 SIDE STREET" / data-view="alley")
 // LEFT SIDE = 100% OPEN TO MOONLIT EMERALD VALLEY, PINES & GOD RAYS!
-// RIGHT SIDE = IVY-DRAPED STONE FACADE, BRONZE DOOR & 3D "GEMINI 4 NEON" TUBES!
+// RIGHT SIDE = IVY-DRAPED STONE FACADE, BRONZE DOOR & 3D BENT-GLASS SIGN TUBES!
 // ============================================================================
 const sideStreetGroup = new THREE.Group();
 courtyardGroup.add(sideStreetGroup);
 
 // Right-flank architectural stone gallery facade (x = 11.4, running z = -4.0 to -12.6, FACING WEST onto open cliff!)
-// Corner stone pier at z = -4.0 cleanly shields the 3D "GEMINI 4 NEON" glass tubes from the Overlook camera!
+// Corner stone pier at z = -4.0 cleanly shields the 3D bent-glass sign tubes from the Overlook camera!
 addBox(sideStreetGroup, 1.2, 6.4, 9.0, 11.45, 3.2, -8.3, stoneMat, true, true);
 // Stone cornice overhang + subtle brushed brass drip trim
 addBox(sideStreetGroup, 2.0, 0.44, 9.4, 11.10, 6.2, -8.3, stoneMat, true, true);
@@ -2059,7 +2061,7 @@ westLanternLight.position.set(-6.65, 1.48, -10.85);
 courtyardGroup.add(westLanternLight);
 
 // ----------------------------------------------------------------------------
-// 9B. TRUE 3D BENT-GLASS TUBEGEOMETRY "GEMINI 4 NEON" LETTERS ON IVY-CLAD STONE!
+// 9B. TRUE 3D BENT-GLASS TUBEGEOMETRY SIGN LETTERS ON IVY-CLAD STONE!
 // Mounted directly on the West-facing stone facade above the bronze door (NO BOX!)
 // ----------------------------------------------------------------------------
 const NEON_GLYPHS = {
@@ -2177,7 +2179,7 @@ const neonAlleyLight = new THREE.PointLight(0x28a8ff, 2.75, 6.4, 1.7);
 neonAlleyLight.position.set(doorFaceX - 0.55, 3.08, doorCenterZ);
 sideStreetGroup.add(neonAlleyLight);
 
-// Soft sapphire floor reflection sheen beneath the "GEMINI 4" bent-glass neon sign
+// Soft sapphire floor reflection sheen beneath the side-street bent-glass sign
 const neonFloorPoolMat = createRoadBounceDecal(48, 172, 255, 0.36, 0.14, 0.68);
 const neonFloorPool = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 2.9), neonFloorPoolMat);
 neonFloorPool.userData.skipWireframe = true;
@@ -2704,7 +2706,7 @@ function createGantrySignTex() {
   ctx.textAlign = 'left';
   ctx.fillText('VIADUCT 03', 38, 128);
   ctx.textAlign = 'right';
-  ctx.fillText('GEMINI 4', 986, 128);
+  ctx.fillText('OVERLOOK', 986, 128);
 
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -2968,67 +2970,64 @@ Promise.all([
       color: 0x5aa67c, // Rich deep Pacific Northwest emerald needle tips!
       roughness: 0.82,
       metalness: 0.0,
-      alphaTest: 0.18,
-      alphaToCoverage: true,
+      alphaTest: 0.34,
       side: THREE.DoubleSide,
       envMapIntensity: 0.48
     });
 
-    const makeSpruce = () => {
-      const grp = new THREE.Group();
-      const tb = new THREE.Mesh(barkGeo, sBarkMat);
-      tb.castShadow = true;
-      tb.receiveShadow = true;
-      grp.add(tb);
+    // Instanced Overlook cliff spruces (3 draw calls total vs 96! Preserves lush sculpted silhouette at locked 60 FPS!)
+    const spruceCount = OVERLOOK_SPRUCE_PLACEMENTS.length;
+    const barkInst = new THREE.InstancedMesh(barkGeo, sBarkMat, spruceCount);
+    barkInst.receiveShadow = true;
+    const whorlInst = (whorlGeo && sWhorlMat) ? new THREE.InstancedMesh(whorlGeo, sWhorlMat, spruceCount) : null;
+    if (whorlInst) whorlInst.receiveShadow = true;
+    const boughInst = new THREE.InstancedMesh(boughGeo, sBoughMat, spruceCount);
+    boughInst.receiveShadow = true;
 
-      // Dense sculpted multi-whorl inner evergreen volume (eliminates "fishbone" gaps completely!)
-      if (whorlGeo && sWhorlMat) {
-        const wUpper = new THREE.Mesh(whorlGeo, sWhorlMat);
-        wUpper.scale.set(1.24, 1.02, 1.24);
-        wUpper.castShadow = true;
-        wUpper.receiveShadow = true;
+    const _spDummy = new THREE.Object3D();
+    const _spScale = new THREE.Vector3();
+    OVERLOOK_SPRUCE_PLACEMENTS.forEach(([x, y, z, sc, ry], idx) => {
+      _spDummy.position.set(x, y, z);
+      _spDummy.rotation.set(0, ry, 0);
+      _spDummy.scale.setScalar(sc);
+      _spDummy.updateMatrix();
+      barkInst.setMatrixAt(idx, _spDummy.matrix);
 
-        const wMid = new THREE.Mesh(whorlGeo, sWhorlMat);
-        wMid.scale.set(1.42, 0.86, 1.42);
-        wMid.position.y = -0.32;
-        wMid.rotation.y = 1.18;
-        wMid.receiveShadow = true;
-
-        const wSkirt = new THREE.Mesh(whorlGeo, sWhorlMat);
-        wSkirt.scale.set(1.68, 0.58, 1.68);
-        wSkirt.position.y = -0.45;
-        wSkirt.rotation.y = -0.96;
-        wSkirt.receiveShadow = true;
-        grp.add(wUpper, wMid, wSkirt);
+      if (whorlInst) {
+        _spScale.set(sc * 1.38, sc * 1.04, sc * 1.38);
+        _spDummy.scale.copy(_spScale);
+        _spDummy.updateMatrix();
+        whorlInst.setMatrixAt(idx, _spDummy.matrix);
       }
 
-      // Feathery outer Blender needle sprigs framing the full silhouette!
+      _spScale.set(sc * 1.52, sc * 1.02, sc * 1.52);
+      _spDummy.scale.copy(_spScale);
+      _spDummy.updateMatrix();
+      boughInst.setMatrixAt(idx, _spDummy.matrix);
+    });
+    barkInst.instanceMatrix.needsUpdate = true;
+    if (whorlInst) whorlInst.instanceMatrix.needsUpdate = true;
+    boughInst.instanceMatrix.needsUpdate = true;
+    blenderNatureGroup.add(barkInst, boughInst);
+    if (whorlInst) blenderNatureGroup.add(whorlInst);
+
+    const makeBlvdSpruce = () => {
+      const grp = new THREE.Group();
+      const tb = new THREE.Mesh(barkGeo, sBarkMat);
+      grp.add(tb);
+      if (whorlGeo && sWhorlMat) {
+        const wUpper = new THREE.Mesh(whorlGeo, sWhorlMat);
+        wUpper.scale.set(1.36, 1.02, 1.36);
+        grp.add(wUpper);
+      }
       const tf1 = new THREE.Mesh(boughGeo, sBoughMat);
-      tf1.scale.set(1.46, 1.02, 1.46);
-      tf1.castShadow = true;
-      tf1.receiveShadow = true;
-
-      const tf2 = new THREE.Mesh(boughGeo, sBoughMat);
-      tf2.scale.set(1.56, 0.84, 1.56);
-      tf2.position.y = -0.42;
-      tf2.rotation.y = 1.32;
-      tf2.receiveShadow = true;
-
-      grp.add(tf1, tf2);
+      tf1.scale.set(1.50, 1.02, 1.50);
+      grp.add(tf1);
       return grp;
     };
 
-    OVERLOOK_SPRUCE_PLACEMENTS.forEach(([x, y, z, sc, ry], idx) => {
-      const sp = makeSpruce();
-      sp.position.set(x, y, z);
-      sp.scale.setScalar(sc);
-      sp.rotation.y = ry;
-      blenderNatureGroup.add(sp);
-      swayingFoliage.push({ obj: sp, phase: idx * 1.17, amp: 0.011 });
-    });
-
     blvdTreeAnchors.forEach((slot) => {
-      slot.add(makeSpruce());
+      slot.add(makeBlvdSpruce());
     });
   }
   heroAssetsLoaded++;
@@ -3047,31 +3046,44 @@ Promise.all([
     roughness: 0.72,
     metalness: 0.02,
     alphaTest: 0.44,
-    alphaToCoverage: true,
     side: THREE.DoubleSide,
     envMapIntensity: 0.75
   });
   const oakBarkMat = new THREE.MeshStandardMaterial({ color: 0x3b342d, roughness: 0.92, metalness: 0.02 });
+  const oakCount = OVERLOOK_OAK_PLACEMENTS.length;
+  const oakInstMeshes = [];
+  gltf.scene.updateMatrixWorld(true);
   gltf.scene.traverse((obj) => {
     if (!obj.isMesh || !obj.geometry) return;
     const mn = (obj.material?.name || '').toLowerCase();
+    const g = obj.geometry.clone();
+    g.applyMatrix4(obj.matrixWorld);
+    let mat;
     if (mn === 'foliage_tree_cards') {
-      remapFoliageCardUVs(obj.geometry, 2, 2, 919);
-      obj.material = leafMat;
+      remapFoliageCardUVs(g, 2, 2, 919);
+      mat = leafMat;
     } else {
-      obj.material = oakBarkMat;
+      mat = oakBarkMat;
     }
-    obj.castShadow = true;
-    obj.receiveShadow = true;
+    const inst = new THREE.InstancedMesh(g, mat, oakCount);
+    inst.castShadow = mn !== 'foliage_tree_cards';
+    inst.receiveShadow = true;
+    oakInstMeshes.push(inst);
+    blenderNatureGroup.add(inst);
   });
+  const _oakDummy = new THREE.Object3D();
   OVERLOOK_OAK_PLACEMENTS.forEach(([x, y, z, sc, ry], idx) => {
-    const clone = gltf.scene.clone(true);
-    clone.position.set(x, y, z);
-    clone.scale.setScalar(sc);
-    clone.rotation.y = ry;
-    blenderNatureGroup.add(clone);
-    swayingFoliage.push({ obj: clone, phase: idx * 2.1 + 0.7, amp: 0.009 });
+    _oakDummy.position.set(x, y, z);
+    _oakDummy.rotation.set(0, ry, 0);
+    _oakDummy.scale.setScalar(sc);
+    _oakDummy.updateMatrix();
+    for (let m = 0; m < oakInstMeshes.length; m++) {
+      oakInstMeshes[m].setMatrixAt(idx, _oakDummy.matrix);
+    }
   });
+  for (let m = 0; m < oakInstMeshes.length; m++) {
+    oakInstMeshes[m].instanceMatrix.needsUpdate = true;
+  }
   heroAssetsLoaded++;
 }).catch(() => { heroAssetsLoaded++; });
 
@@ -3206,24 +3218,12 @@ Promise.all([
     color: 0x88d4a6,
     roughness: 0.66,
     metalness: 0.04,
-    alphaTest: 0.34,
-    alphaToCoverage: true,
+    alphaTest: 0.36,
     side: THREE.DoubleSide,
     envMapIntensity: 0.85
   });
   const vineMat = new THREE.MeshStandardMaterial({ color: 0x264430, roughness: 0.88, metalness: 0.02 });
-  gltf.scene.traverse((obj) => {
-    if (!obj.isMesh || !obj.geometry) return;
-    const mn = (obj.material?.name || '').toLowerCase();
-    if (mn === 'foliage_ivy_cards') {
-      remapFoliageCardUVs(obj.geometry, 3, 2, 701);
-      obj.material = ivyCardMat;
-    } else {
-      obj.material = vineMat;
-    }
-  });
-  // Drape organically along the West-facing Side Street facade, balustrades & foreground cliff corners!
-  [
+  const ivyPlacements = [
     [10.82, 0.25, -10.85, 0.96, -Math.PI * 0.5],
     [10.82, 1.85, -9.95, 0.78, -Math.PI * 0.5],
     [10.82, 2.35, -7.25, 0.74, -Math.PI * 0.5],
@@ -3235,13 +3235,38 @@ Promise.all([
     [4.45, -0.24, -11.42, 0.70, 0.18],
     [-10.20, -0.20, -2.40, 0.68, Math.PI * 0.5],
     [-10.18, -0.25, 2.80, 0.72, Math.PI * 0.5]
-  ].forEach(([ix, iy, iz, sc, ry]) => {
-    const iv = gltf.scene.clone(true);
-    iv.position.set(ix, iy, iz);
-    iv.scale.setScalar(sc);
-    iv.rotation.y = ry;
-    sideStreetIvyAnchor.add(iv);
+  ];
+  gltf.scene.updateMatrixWorld(true);
+  const ivyInstMeshes = [];
+  gltf.scene.traverse((obj) => {
+    if (!obj.isMesh || !obj.geometry) return;
+    const mn = (obj.material?.name || '').toLowerCase();
+    const g = obj.geometry.clone();
+    g.applyMatrix4(obj.matrixWorld);
+    let mat;
+    if (mn === 'foliage_ivy_cards') {
+      remapFoliageCardUVs(g, 3, 2, 701);
+      mat = ivyCardMat;
+    } else {
+      mat = vineMat;
+    }
+    const inst = new THREE.InstancedMesh(g, mat, ivyPlacements.length);
+    ivyInstMeshes.push(inst);
+    sideStreetIvyAnchor.add(inst);
   });
+  const _ivyDummy = new THREE.Object3D();
+  ivyPlacements.forEach(([ix, iy, iz, sc, ry], idx) => {
+    _ivyDummy.position.set(ix, iy, iz);
+    _ivyDummy.rotation.set(0, ry, 0);
+    _ivyDummy.scale.setScalar(sc);
+    _ivyDummy.updateMatrix();
+    for (let m = 0; m < ivyInstMeshes.length; m++) {
+      ivyInstMeshes[m].setMatrixAt(idx, _ivyDummy.matrix);
+    }
+  });
+  for (let m = 0; m < ivyInstMeshes.length; m++) {
+    ivyInstMeshes[m].instanceMatrix.needsUpdate = true;
+  }
   heroAssetsLoaded++;
 }).catch(() => { heroAssetsLoaded++; });
 
@@ -3390,8 +3415,7 @@ Promise.all([
         metalness: 0.02,
         emissive: 0x0b261b,
         emissiveIntensity: 0.25,
-        alphaTest: 0.36,
-        alphaToCoverage: true,
+        alphaTest: 0.38,
         side: THREE.DoubleSide,
         envMapIntensity: 0.82
       });
@@ -3720,7 +3744,7 @@ function getCameraPreset(viewName) {
   if (viewName === 'alley') {
     // OPEN-AIR CLIFFSIDE SIDE STREET:
     // On mobile/Fold-8, the drawer does NOT auto-open, so 100% of the vertical viewport is pure cinema:
-    // frame open moonlit valley on left + climbing ivy + glowing 3D "GEMINI 4 NEON" + bronze door + Kasuga lantern!
+    // frame open moonlit valley on left + climbing ivy + glowing 3D bent-glass sign + bronze door + Kasuga lantern!
     // On desktop, keep the entire facade cleanly in the left 64% viewport clear of the 430px right drawer!
     if (portrait) {
       return {
@@ -3736,21 +3760,23 @@ function getCameraPreset(viewName) {
     };
   }
   if (viewName === 'drive') {
+    const camSpeedPull = THREE.MathUtils.clamp((driveSpeed - 72) / 68, -0.35, 1.0) * 0.52 + boostVisualBlend * 0.42;
+    const camPitchLift = -driveChassisPitch * 1.4;
     if (portrait) {
       return {
-        pos: new THREE.Vector3(driveCamLagX * 0.92, 2.30, ultraNarrow ? 9.0 : 8.5),
-        target: new THREE.Vector3(driveCarX * 0.88 + driveVelX * 0.03, 1.18, -18.0),
+        pos: new THREE.Vector3(driveCamLagX * 0.90, 2.28 + camPitchLift, (ultraNarrow ? 9.0 : 8.5) + camSpeedPull * 0.65),
+        target: new THREE.Vector3(driveCarX * 0.86 + driveVelX * 0.055, 1.18, -18.0),
         fov: ultraNarrow ? 60 : 56
       };
     }
     return {
-      pos: new THREE.Vector3(driveCamLagX * 0.72, 1.95, 6.8),
-      target: new THREE.Vector3(driveCarX * 0.50 + driveVelX * 0.06, 1.18, -18.0),
-      fov: 47
+      pos: new THREE.Vector3(driveCamLagX * 0.74, 1.94 + camPitchLift, 6.75 + camSpeedPull),
+      target: new THREE.Vector3(driveCarX * 0.54 + driveVelX * 0.095 + driveHeading * 1.8, 1.18, -18.0),
+      fov: 46.5
     };
   }
   // Default 'courtyard' (THE OPEN OVERLOOK):
-  // Zero GEMINI 4 NEON leak! Pure DeLorean, wet mossy cobbles, Blender emerald spruces, Kasuga lanterns,
+  // Zero side-street sign leak! Pure DeLorean, wet mossy cobbles, Blender emerald spruces, Kasuga lanterns,
   // sweeping arched viaduct, high-res alpine mountains, crisp cratered full moon & diagonal moon god rays!
   if (portrait) {
     return {
@@ -3776,9 +3802,19 @@ let uiHidden = false;
 let driveCarX = 0;
 let driveTargetX = 0;
 let driveVelX = 0;
+let driveSteerAngle = 0;
+let driveHeading = 0;
+let driveSlipAngle = 0;
+let driveChassisPitch = 0;
+let driveChassisPitchVel = 0;
+let driveChassisRoll = 0;
+let driveChassisRollVel = 0;
 let driveCamLagX = 0;
+let driveCamVelX = 0;
 let driveCamBank = 0;
 let driveSpeed = 72;
+let driveRailCooldown = 0;
+let driveDragActive = false;
 let driveBoostTimer = 0;
 let boostVisualBlend = 0;
 let driveElapsedSec = 0;
@@ -3795,7 +3831,7 @@ try {
   if (Number.isFinite(sb) && sb > 0) driveBest = sb;
 } catch {}
 
-const driveKeys = { left: false, right: false };
+const driveKeys = { left: false, right: false, up: false, down: false };
 
 const initPreset = getCameraPreset('courtyard');
 const camPosCurrent = initPreset.pos.clone();
@@ -3913,9 +3949,19 @@ function resetDriveRun() {
   driveCarX = 0;
   driveTargetX = 0;
   driveVelX = 0;
+  driveSteerAngle = 0;
+  driveHeading = 0;
+  driveSlipAngle = 0;
+  driveChassisPitch = 0;
+  driveChassisPitchVel = 0;
+  driveChassisRoll = 0;
+  driveChassisRollVel = 0;
   driveCamLagX = 0;
+  driveCamVelX = 0;
   driveCamBank = 0;
   driveSpeed = 74;
+  driveRailCooldown = 0;
+  driveDragActive = false;
   driveBoostTimer = 0;
   boostVisualBlend = 0;
   driveElapsedSec = 0;
@@ -3958,6 +4004,12 @@ function focusView(viewName, opts = {}) {
 
   courtyardGroup.visible = !isDriving;
   boulevardGroup.visible = isDriving;
+  // Gate Side-Street-only PointLights & 45-mesh hidden sign behind corner pier when viewing Overlook/Drive (locked 60 FPS!)
+  const inAlley = valid === 'alley';
+  doorSpillLight.visible = inAlley;
+  neonAlleyLight.visible = inAlley;
+  neonTubeGroup.visible = inAlley;
+  boostRoadLight.visible = isDriving;
 
   if (isDriving && !prevDrive) {
     resetDriveRun();
@@ -3972,7 +4024,7 @@ function focusView(viewName, opts = {}) {
     }
     carGroup.position.set(0, 0.01, 0);
     carGroup.rotation.set(0, 0, 0);
-    showDriveCallout(IS_MOBILE ? 'DRAG TO STEER · TAP BOOST' : 'A / D TO STEER · SHIFT TO BOOST');
+    showDriveCallout(IS_MOBILE ? 'DRAG TO STEER · TAP BOOST' : 'W/S THROTTLE · A/D STEER · SHIFT BOOST');
   } else if (!isDriving) {
     carGroup.position.copy(PARKED_CAR_POS);
     carGroup.rotation.set(0, PARKED_CAR_ROT_Y, 0);
@@ -4060,6 +4112,11 @@ audio.onSoundscapeChange = syncAudioUI;
 syncAudioUI();
 syncViewUI();
 updateDriveHudNumbers();
+// Initial light/mesh gating for locked 60 FPS Overlook framing
+doorSpillLight.visible = currentView === 'alley';
+neonAlleyLight.visible = currentView === 'alley';
+neonTubeGroup.visible = currentView === 'alley';
+boostRoadLight.visible = isDriving;
 
 if (dom.brandHome) {
   dom.brandHome.addEventListener('click', (e) => {
@@ -4138,6 +4195,8 @@ window.addEventListener('keydown', (e) => {
   if (isDriving) {
     if (e.code === 'ArrowLeft' || e.code === 'KeyA') driveKeys.left = true;
     if (e.code === 'ArrowRight' || e.code === 'KeyD') driveKeys.right = true;
+    if (e.code === 'ArrowUp' || e.code === 'KeyW') driveKeys.up = true;
+    if (e.code === 'ArrowDown' || e.code === 'KeyS') driveKeys.down = true;
     if (e.code === 'ShiftLeft' || e.code === 'ShiftRight' || e.code === 'Space') {
       e.preventDefault();
       if (driveBoostTimer <= 0.3) triggerBoost();
@@ -4153,6 +4212,8 @@ window.addEventListener('keydown', (e) => {
 window.addEventListener('keyup', (e) => {
   if (e.code === 'ArrowLeft' || e.code === 'KeyA') driveKeys.left = false;
   if (e.code === 'ArrowRight' || e.code === 'KeyD') driveKeys.right = false;
+  if (e.code === 'ArrowUp' || e.code === 'KeyW') driveKeys.up = false;
+  if (e.code === 'ArrowDown' || e.code === 'KeyS') driveKeys.down = false;
 });
 
 const themeObserver = new MutationObserver(() => {
@@ -4218,8 +4279,9 @@ window.addEventListener('pointermove', (e) => {
       if (autoTourActive) setAutoTour(false);
     }
     if (isDriving) {
-      const steerSens = IS_MOBILE ? 0.036 : 0.022;
-      driveTargetX = THREE.MathUtils.clamp(driveTargetX + dx * steerSens, -4.6, 4.6);
+      const steerSens = IS_MOBILE ? 0.032 : 0.020;
+      driveDragActive = true;
+      driveTargetX = THREE.MathUtils.clamp(driveTargetX + dx * steerSens, -4.55, 4.55);
     } else {
       targetDragOrbit.x = THREE.MathUtils.clamp(targetDragOrbit.x - dx * 0.0044, -1.8, 1.8);
       targetDragOrbit.y = THREE.MathUtils.clamp(targetDragOrbit.y + dy * 0.0032, -0.5, 0.75);
@@ -4240,6 +4302,7 @@ window.addEventListener('pointerdown', (e) => {
 window.addEventListener('pointerup', (e) => {
   if (!dragActive || e.pointerId !== activePointerId) return;
   dragActive = false;
+  driveDragActive = false;
   activePointerId = null;
 
   if (!dragMoved && !isDriving && isCanvasEvent(e)) {
@@ -4252,6 +4315,7 @@ window.addEventListener('pointerup', (e) => {
 
 window.addEventListener('pointercancel', () => {
   dragActive = false;
+  driveDragActive = false;
   activePointerId = null;
 }, { passive: true });
 
@@ -4260,7 +4324,7 @@ function handleResize() {
   const h = Math.max(1, window.innerHeight);
   camera.aspect = w / h;
   camera.updateProjectionMatrix();
-  const pr = Math.min(window.devicePixelRatio || 1, IS_MOBILE ? 1.6 : 1.5);
+  const pr = Math.min(window.devicePixelRatio || 1, IS_MOBILE ? 1.35 : 1.25);
   renderer.setPixelRatio(pr);
   renderer.setSize(w, h);
   fireflyUniforms.uPixelRatio.value = pr;
@@ -4305,7 +4369,7 @@ const AUTO_TOUR_STOPS = [
     duration: 6.5
   },
   {
-    name: 'SIDE STREET · IVY, LANTERN & GEMINI 4 · f/2.2',
+    name: 'SIDE STREET · IVY, LANTERN & GLASS SIGN · f/2.2',
     pos: new THREE.Vector3(4.55, 1.85, -3.25),
     target: new THREE.Vector3(10.55, 1.92, -8.35),
     fov: 42,
@@ -4614,6 +4678,7 @@ window.__BEVELEZ_SCENE__ = {
 let lastTime = performance.now();
 let elapsed = 0;
 let frameCount = 0;
+let lastShadowHeroCount = -1;
 let smoothedFps = 60;
 let loaderDismissed = false;
 
@@ -4723,9 +4788,31 @@ function updateDriveSimulation(dt) {
     dom.driveHint.classList.add('is-faded');
   }
   if (driveBoostTimer > 0) driveBoostTimer = Math.max(0, driveBoostTimer - dt);
+  if (driveRailCooldown > 0) driveRailCooldown = Math.max(0, driveRailCooldown - dt);
+
   const boosting = driveBoostTimer > 0;
-  const targetSpd = boosting ? 138 : 76;
-  driveSpeed += (targetSpd - driveSpeed) * Math.min(1, dt * (boosting ? 3.8 : 2.1));
+  const accelerating = driveKeys.up;
+  const braking = driveKeys.down && !boosting;
+  const prevSpeed = driveSpeed;
+  const prevVelX = driveVelX;
+
+  // Weighted longitudinal speed curve (effortless 76 MPH cruise, 98 MPH throttle surge, 138 MPH flux boost, 46 MPH trail-brake)
+  let targetSpd = 76;
+  let accelRate = 2.0;
+  if (boosting) {
+    targetSpd = 138;
+    accelRate = 3.6;
+  } else if (accelerating) {
+    targetSpd = 98;
+    accelRate = 2.45;
+  } else if (braking) {
+    targetSpd = 46;
+    accelRate = 3.4;
+  }
+  // Subtle aerodynamic scrub when holding a high slip-angle drift
+  const slipDrag = Math.min(10, Math.abs(driveSlipAngle) * 28);
+  driveSpeed += (Math.max(42, targetSpd - slipDrag) - driveSpeed) * (1 - Math.exp(-dt * accelRate));
+  const driveLongAccel = (driveSpeed - prevSpeed) / Math.max(0.001, dt);
 
   // Smooth electric-blue twin thruster plume & road bounce blend
   const boostTarget = boosting ? 1.0 : 0.0;
@@ -4740,10 +4827,15 @@ function updateDriveSimulation(dt) {
   }
   boostRoadBounceMat.opacity = boostVisualBlend * 0.88;
   boostRoadLight.intensity = boostVisualBlend * 6.5;
+  tailRoadBounceMat.opacity = braking ? 0.98 : 0.62;
 
   const worldMPS = driveSpeed * 0.447;
+  const speedNorm = THREE.MathUtils.clamp((driveSpeed - 46) / 92, 0, 1);
   const isNarrowPortrait = (window.innerWidth / Math.max(1, window.innerHeight)) < 0.65;
-  const steerInput = (driveKeys.right ? 1 : 0) - (driveKeys.left ? 1 : 0);
+  const maxLaneX = isNarrowPortrait ? 2.25 : 4.55;
+  const keySteer = (driveKeys.right ? 1 : 0) - (driveKeys.left ? 1 : 0);
+  let desiredSteer = keySteer;
+
   if (driveAutopilot) {
     // Choreographed silky zero-collision S-curve weave showcase + automatic boost under BEVELEZ.AI gantry!
     const sWave = Math.sin(driveElapsedSec * 1.15) * (isNarrowPortrait ? 1.45 : 3.1);
@@ -4762,7 +4854,6 @@ function updateDriveSimulation(dt) {
           if (Math.abs(tz) < 24.0) blocked = true;
         }
       }
-      // Graceful S-curve preference when lanes are clear, strict avoidance around traffic!
       const laneScore = (blocked ? -200 : minClear) - Math.abs(lx - sWave) * 4.5 - Math.abs(lx - driveCarX) * 0.65;
       if (laneScore > bestScore) {
         bestScore = laneScore;
@@ -4770,35 +4861,108 @@ function updateDriveSimulation(dt) {
       }
     }
     driveTargetX += (bestLaneX - driveTargetX) * (1 - Math.exp(-dt * 4.2));
-    // Auto-fire overdrive boost right as the DeLorean sweeps toward the BEVELEZ.AI · 88 MPH gantry!
+    // Proportional-derivative steering command through the real slip-angle chassis model
+    desiredSteer = THREE.MathUtils.clamp((driveTargetX - driveCarX) * 0.78 - driveVelX * 0.14, -1, 1);
     if (bevelezGantryBay && !boosting && driveElapsedSec > 0.65) {
       const gz = bevelezGantryBay.position.z - 4.5;
       if (gz > -52 && gz < -16) {
         triggerBoost();
       }
     }
-  } else if (steerInput !== 0) {
-    const maxSteerX = isNarrowPortrait ? 2.2 : 4.6;
-    driveTargetX = THREE.MathUtils.clamp(driveTargetX + steerInput * dt * 11.5, -maxSteerX, maxSteerX);
-  }
-  if (isNarrowPortrait) {
-    driveTargetX = THREE.MathUtils.clamp(driveTargetX, -2.2, 2.2);
+  } else if (driveDragActive) {
+    // Silky touch/pointer steering routed through progressive steering & tire grip
+    driveTargetX = THREE.MathUtils.clamp(driveTargetX, -maxLaneX, maxLaneX);
+    desiredSteer = THREE.MathUtils.clamp((driveTargetX - driveCarX) * 0.85 - driveVelX * 0.12, -1, 1);
+  } else {
+    driveTargetX = driveCarX;
   }
 
-  const prevX = driveCarX;
-  driveCarX += (driveTargetX - driveCarX) * (1 - Math.exp(-dt * 7.8));
-  driveVelX = (driveCarX - prevX) / Math.max(0.001, dt);
-  // Damped chase-cam exponential spring lag reveals gleaming brushed-stainless 3/4 flank on widescreen,
-  // and tracks tightly on narrow Fold-8 cover screens so the DeLorean stays 100% framed!
-  driveCamLagX += (driveCarX - driveCamLagX) * (1 - Math.exp(-dt * (isNarrowPortrait ? 7.2 : 3.4)));
-  driveCamBank += (THREE.MathUtils.clamp(-driveVelX * 0.0095, -0.045, 0.045) - driveCamBank) * (1 - Math.exp(-dt * 5.2));
+  // 1. Progressive Speed-Sensitive Steering (smooth low-speed agility, poised high-speed stability — zero digital snap!)
+  const steerRamp = Math.abs(desiredSteer) > 0.02 ? (5.4 - speedNorm * 1.1) : (6.0 + speedNorm * 2.8);
+  driveSteerAngle += (desiredSteer - driveSteerAngle) * (1 - Math.exp(-dt * steerRamp));
+  const steerAuthority = THREE.MathUtils.lerp(1.18, 0.72, speedNorm);
 
+  // 2. Real Lateral Slip-Angle Buildup & Smooth Counter-Steer Drift Recovery on Viaduct Curves
+  const maxHeading = 0.25 * steerAuthority;
+  const targetHeading = driveSteerAngle * maxHeading;
+  const headingRate = Math.abs(desiredSteer) > 0.02 ? 6.8 : 7.8;
+  driveHeading += (targetHeading - driveHeading) * (1 - Math.exp(-dt * headingRate));
+
+  // Gentle sweeping viaduct camber texture (keeps road feeling alive without pushing an idle car into a rail)
+  const centerMargin = 1.0 - THREE.MathUtils.clamp(Math.abs(driveCarX) / maxLaneX, 0, 1);
+  const viaductCurveDrift = Math.sin(roadScrollZ * 0.011) * 0.34 * centerMargin * (0.4 + 0.6 * speedNorm);
+
+  // Pacejka-style saturating wet-cobble lateral cornering response + counter-steer stability recovery
+  const targetLatVel = Math.sin(driveHeading) * worldMPS * 0.78;
+  const slipDelta = targetLatVel - driveVelX;
+  const wetGrip = braking ? 4.4 : (Math.abs(driveSteerAngle) > 0.72 && speedNorm > 0.35 ? 5.1 : 6.6);
+  const satSlip = Math.tanh(slipDelta / 7.2) * 7.2;
+  driveVelX += (satSlip * wetGrip + viaductCurveDrift) * dt;
+  driveCarX += driveVelX * dt;
+
+  // Track aerodynamic/tire slip angle for expressive drift yaw & smooth recovery
+  const rawSlip = Math.atan2(driveVelX - targetLatVel, Math.max(14, worldMPS));
+  driveSlipAngle += (THREE.MathUtils.clamp(rawSlip, -0.22, 0.22) - driveSlipAngle) * (1 - Math.exp(-dt * 9.0));
+
+  // 3. Soft Elastic Guardrail Deflection (ZERO hard wall pinning!)
+  const railCushion = maxLaneX - 0.58;
+  const absX = Math.abs(driveCarX);
+  if (absX > railCushion) {
+    const signX = Math.sign(driveCarX);
+    const pen = absX - railCushion;
+    // Smooth progressive inward cushion force before reaching stone parapet
+    driveVelX -= signX * (pen * 20.0 + pen * pen * 34.0) * dt;
+    driveHeading *= Math.exp(-dt * 7.5);
+    if (absX >= maxLaneX) {
+      const impactOut = driveVelX * signX;
+      driveCarX = signX * maxLaneX;
+      if (impactOut > 0) {
+        driveVelX = -signX * Math.max(1.8, Math.min(5.2, impactOut * 0.46));
+        driveHeading = -signX * 0.055;
+        if (impactOut > 2.6 && driveRailCooldown <= 0) {
+          driveRailCooldown = 0.45;
+          driveBumpShake = Math.max(driveBumpShake, Math.min(0.32, impactOut * 0.055));
+          audio.playBump();
+        }
+      }
+    }
+  }
+
+  // 4. Weighted Chassis Pitch/Roll Suspension Dynamics
+  const driveLatG = THREE.MathUtils.clamp((driveVelX - prevVelX) / Math.max(0.001, dt), -24, 24);
+  const targetPitch = THREE.MathUtils.clamp(
+    driveLongAccel * 0.0013 + boostVisualBlend * 0.030 - (braking ? 0.032 : 0),
+    -0.048,
+    0.055
+  );
+  const targetRoll = THREE.MathUtils.clamp(
+    -driveVelX * 0.0115 - driveLatG * 0.0036 - driveSlipAngle * 0.14,
+    -0.095,
+    0.095
+  );
+  // Spring-damper body weight transfer (natural rebound without wobbling)
+  driveChassisPitchVel += ((targetPitch - driveChassisPitch) * 34.0 - driveChassisPitchVel * 8.6) * dt;
+  driveChassisPitch += driveChassisPitchVel * dt;
+  driveChassisRollVel += ((targetRoll - driveChassisRoll) * 30.0 - driveChassisRollVel * 8.2) * dt;
+  driveChassisRoll += driveChassisRollVel * dt;
+
+  // 5. Second-Order Critically-Damped Spring Chase Camera (breathes smoothly with curves & speed!)
+  const camK = isNarrowPortrait ? 44.0 : 18.5;
+  const camDamp = isNarrowPortrait ? 13.0 : 8.2;
+  const camAccelX = (driveCarX - driveCamLagX) * camK - driveCamVelX * camDamp;
+  driveCamVelX += camAccelX * dt;
+  driveCamLagX += driveCamVelX * dt;
+  const targetCamBank = THREE.MathUtils.clamp(-driveVelX * 0.0085 - driveLatG * 0.0018, -0.052, 0.052);
+  driveCamBank += (targetCamBank - driveCamBank) * (1 - Math.exp(-dt * 5.6));
+
+  // Subtle wet-cobble suspension ripple + pitch squat
+  const cobbleHeave = Math.sin(roadScrollZ * 1.45) * 0.0045 + Math.cos(roadScrollZ * 3.1) * 0.0022;
   carGroup.position.x = driveCarX;
-  carGroup.position.y = 0.01 + Math.sin(elapsed * 22) * 0.004;
+  carGroup.position.y = 0.012 + cobbleHeave - Math.abs(driveChassisRoll) * 0.06;
   carGroup.position.z = 0;
-  carGroup.rotation.y = THREE.MathUtils.clamp(-driveVelX * 0.032, -0.24, 0.24);
-  carGroup.rotation.z = THREE.MathUtils.clamp(-driveVelX * 0.020, -0.10, 0.10);
-  carGroup.rotation.x = 0.024 * boostVisualBlend;
+  carGroup.rotation.y = THREE.MathUtils.clamp(-(driveHeading + driveSlipAngle * 0.65), -0.32, 0.32);
+  carGroup.rotation.z = driveChassisRoll;
+  carGroup.rotation.x = driveChassisPitch;
 
   for (let i = 0; i < carWheels.length; i++) {
     carWheels[i].rotation.x -= worldMPS * dt * 2.8;
@@ -4933,6 +5097,12 @@ function animate(now) {
   if (Math.abs(targetThemeBlend - themeBlend) > 0.0005) {
     themeBlend += (targetThemeBlend - themeBlend) * Math.min(1, dt * 4.5);
     applyThemeBlend(themeBlend);
+    renderer.shadowMap.needsUpdate = true;
+  }
+  // Event-driven shadow map refresh: zero per-frame static tree shadow re-rendering on Overlook!
+  if (frameCount < 10 || heroAssetsLoaded !== lastShadowHeroCount || (isDriving && frameCount % 3 === 0)) {
+    lastShadowHeroCount = heroAssetsLoaded;
+    renderer.shadowMap.needsUpdate = true;
   }
 
   skyUniforms.uTime.value = elapsed;
@@ -4953,11 +5123,13 @@ function animate(now) {
 
   if (isDriving) {
     idleVaporGroup.visible = false;
+    boostRoadLight.visible = boostVisualBlend > 0.01;
     updateDriveSimulation(dt);
   } else {
     boostPlumeGroup.visible = false;
     boostRoadBounceMat.opacity = 0;
     boostRoadLight.intensity = 0;
+    boostRoadLight.visible = false;
     // Gentle rising wispy idle exhaust vapor behind parked DeLorean (0 MPH on Moonlit Overlook!)
     idleVaporGroup.visible = !REDUCED_MOTION;
     if (!REDUCED_MOTION) {
@@ -4989,7 +5161,7 @@ function animate(now) {
   _tmpColor.setHex(alleyOpen || alleyHovered ? 0xffd98a : 0xd9a042);
   peepGlowMat.color.copy(_tmpColor);
 
-  // True 3D Bent-Glass TubeGeometry "GEMINI 4 NEON" faint organic lightsaber-blue flicker!
+  // True 3D Bent-Glass TubeGeometry side-street sign faint organic sapphire flicker!
   let steadyLevel = 0.95;
   let flickLevel = 0.96;
   if (!REDUCED_MOTION) {
@@ -5040,8 +5212,8 @@ function animate(now) {
     const shakeY = driveBumpShake > 0 ? Math.cos(elapsed * 52) * driveBumpShake * 0.22 : 0;
     _targetPos.x += shakeX;
     _targetPos.y += shakeY;
-    const boostFov = 8.5 * boostVisualBlend;
-    camFovCurrent += (preset.fov + boostFov - camFovCurrent) * (1 - Math.exp(-dt * 4.8));
+    const speedFov = THREE.MathUtils.clamp((driveSpeed - 70) * 0.14, -2.5, 5.5) + 7.5 * boostVisualBlend;
+    camFovCurrent += (preset.fov + speedFov - camFovCurrent) * (1 - Math.exp(-dt * 4.8));
   } else {
     driveCamBank *= Math.exp(-dt * 6.0);
     const oScale = currentView === 'alley' ? 0.32 : 0.78;
@@ -5110,41 +5282,43 @@ function animate(now) {
   camera.up.set(Math.sin(driveCamBank), Math.cos(driveCamBank), 0);
   camera.lookAt(camTargetCurrent);
 
-  // Render live planar mirrored wet-road reflection pass ONLY while driving (zero Overlook/Side Street overhead!)
+  // Render live planar mirrored wet-road reflection pass ONLY while driving (throttled every 2nd frame for locked 60 FPS!)
   if (isDriving) {
-    driveReflectCam.fov = camera.fov;
-    driveReflectCam.aspect = camera.aspect;
-    driveReflectCam.near = camera.near;
-    driveReflectCam.far = camera.far;
-    driveReflectCam.updateProjectionMatrix();
-    driveReflectCam.position.set(camera.position.x, -camera.position.y, camera.position.z);
-    driveReflectCam.up.set(-camera.up.x, camera.up.y, 0);
-    driveReflectCam.lookAt(camTargetCurrent.x, -camTargetCurrent.y, camTargetCurrent.z);
-    driveReflectCam.updateMatrixWorld(true);
-    driveReflectUniforms.uReflectMatrix.value.multiplyMatrices(driveReflectCam.projectionMatrix, driveReflectCam.matrixWorldInverse);
     driveReflectUniforms.uScrollZ.value = roadScrollZ;
     driveReflectUniforms.uTime.value = elapsed;
     driveReflectUniforms.uThemeBlend.value = themeBlend;
+    if (frameCount % 2 === 0 || driveElapsedSec < 0.2) {
+      driveReflectCam.fov = camera.fov;
+      driveReflectCam.aspect = camera.aspect;
+      driveReflectCam.near = camera.near;
+      driveReflectCam.far = camera.far;
+      driveReflectCam.updateProjectionMatrix();
+      driveReflectCam.position.set(camera.position.x, -camera.position.y, camera.position.z);
+      driveReflectCam.up.set(-camera.up.x, camera.up.y, 0);
+      driveReflectCam.lookAt(camTargetCurrent.x, -camTargetCurrent.y, camTargetCurrent.z);
+      driveReflectCam.updateMatrixWorld(true);
+      driveReflectUniforms.uReflectMatrix.value.multiplyMatrices(driveReflectCam.projectionMatrix, driveReflectCam.matrixWorldInverse);
 
-    blvdRoad.visible = false;
-    driveReflectOverlay.visible = false;
-    carContactShadow.visible = false;
-    headRoadBounce.visible = false;
-    tailRoadBounce.visible = false;
-    boostRoadBounce.visible = false;
-    const prevShadows = renderer.shadowMap.enabled;
-    renderer.shadowMap.enabled = false;
-    renderer.setRenderTarget(driveReflectRT);
-    renderer.clear();
-    renderer.render(scene, driveReflectCam);
-    renderer.setRenderTarget(null);
-    renderer.shadowMap.enabled = prevShadows;
-    blvdRoad.visible = true;
-    driveReflectOverlay.visible = true;
-    carContactShadow.visible = true;
-    headRoadBounce.visible = true;
-    tailRoadBounce.visible = true;
-    boostRoadBounce.visible = true;
+      blvdRoad.visible = false;
+      driveReflectOverlay.visible = false;
+      carContactShadow.visible = false;
+      headRoadBounce.visible = false;
+      tailRoadBounce.visible = false;
+      boostRoadBounce.visible = false;
+      const prevShadows = renderer.shadowMap.enabled;
+      renderer.shadowMap.enabled = false;
+      renderer.setRenderTarget(driveReflectRT);
+      renderer.clear();
+      renderer.render(scene, driveReflectCam);
+      renderer.setRenderTarget(null);
+      renderer.shadowMap.enabled = prevShadows;
+      blvdRoad.visible = true;
+      driveReflectOverlay.visible = true;
+      carContactShadow.visible = true;
+      headRoadBounce.visible = true;
+      tailRoadBounce.visible = true;
+      boostRoadBounce.visible = true;
+    }
   }
 
   if (activeBokeh && !isDriving) {

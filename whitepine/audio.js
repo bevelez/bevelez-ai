@@ -1,9 +1,12 @@
 // -----------------------------------------------------------------------------
-// Procedural Alpine Snowmobile & Blizzard Web Audio Engine (Zero External Files)
-// Strictly gated on user gesture — 0 browser autoplay console warnings
+// Whitepine Alpine Audio Engine — Lyria Studio Score + Filtered Acoustic Foley
+// Zero arcade oscillator beeps/boops/jingles — pure alpine wind, deep snow carve,
+// frozen creek ice scrape, warm damped 2-stroke sled hum & Lyria Alpenglow score!
 // -----------------------------------------------------------------------------
 
-function makeSoftClipCurve(drive = 2.4) {
+import { createLyriaSoundtrack } from '../engine/afterlight/lyria-audio.js';
+
+function makeSoftClipCurve(drive = 2.0) {
   const n = 512;
   const curve = new Float32Array(n);
   for (let i = 0; i < n; i++) {
@@ -20,15 +23,15 @@ export class AlpineAudioEngine {
     this.ready = false;
     this._noiseBuffer = null;
 
-    // Continuous synthesis nodes
+    // Continuous acoustic foley & warm damped 2-stroke sled nodes
     this.masterGain = null;
     this.engOsc1 = null;
     this.engOsc2 = null;
     this.engFilter = null;
     this.engGain = null;
 
-    this.turboOsc = null;
-    this.turboGain = null;
+    this.turboRushFilter = null;
+    this.turboRushGain = null;
 
     this.carveFilter = null;
     this.carveGain = null;
@@ -42,6 +45,15 @@ export class AlpineAudioEngine {
 
     this.airFilter = null;
     this.airGain = null;
+
+    // Google Flow Music (Lyria) studio stereo score with equal-power crossfade loop
+    this.soundtrack = createLyriaSoundtrack({
+      src: './assets/audio/whitepine.mp3',
+      volume: 0.56,
+      label: 'Whitepine Alpenglow · Lyria',
+      autoStartOnGesture: true,
+      bindHotkey: false, // managed centrally via Whitepine + Minimal HUD so SFX + Score stay in sync
+    });
   }
 
   unlock() {
@@ -53,6 +65,11 @@ export class AlpineAudioEngine {
     ) {
       return;
     }
+
+    if (!this.muted) {
+      this.soundtrack.start();
+    }
+
     if (this.ready) {
       if (this.ctx && this.ctx.state === 'suspended') {
         this.ctx.resume().catch(() => {});
@@ -71,10 +88,10 @@ export class AlpineAudioEngine {
 
     const ctx = this.ctx;
     this.masterGain = ctx.createGain();
-    this.masterGain.gain.value = this.muted ? 0.0 : 0.72;
+    this.masterGain.gain.value = this.muted ? 0.0 : 0.68;
     this.masterGain.connect(ctx.destination);
 
-    // 2.5s looped pink-ish noise buffer shared by snow carve, ice scrape, wind & air whoosh
+    // 2.5s looped warm pink/brown noise buffer for powder carve, ice scrape, wind & flare foley
     const len = Math.floor(ctx.sampleRate * 2.5);
     this._noiseBuffer = ctx.createBuffer(1, len, ctx.sampleRate);
     const ch = this._noiseBuffer.getChannelData(0);
@@ -84,60 +101,71 @@ export class AlpineAudioEngine {
       b0 = 0.997 * b0 + white * 0.029;
       b1 = 0.985 * b1 + white * 0.032;
       b2 = 0.950 * b2 + white * 0.048;
-      ch[i] = Math.max(-1, Math.min(1, (b0 + b1 + b2 + white * 0.24) * 1.4));
+      ch[i] = Math.max(-1, Math.min(1, (b0 + b1 + b2 + white * 0.22) * 1.35));
     }
 
-    // 1) Turbo Mountain Snowmobile Engine (snappy 2-stroke / turbo twin synth)
+    // 1) Warm Damped 2-Stroke Mountain Sled Hum (low-pass muffled acoustic thrum, zero harsh buzz)
     const engShaper = ctx.createWaveShaper();
-    engShaper.curve = makeSoftClipCurve(2.8);
+    engShaper.curve = makeSoftClipCurve(2.1);
+
     this.engFilter = ctx.createBiquadFilter();
     this.engFilter.type = 'lowpass';
-    this.engFilter.frequency.value = 340;
-    this.engFilter.Q.value = 2.6;
+    this.engFilter.frequency.value = 260;
+    this.engFilter.Q.value = 1.35;
+
+    const engSubLPF = ctx.createBiquadFilter();
+    engSubLPF.type = 'lowpass';
+    engSubLPF.frequency.value = 460;
 
     this.engGain = ctx.createGain();
     this.engGain.gain.value = 0.0;
 
     this.engOsc1 = ctx.createOscillator();
     this.engOsc1.type = 'sawtooth';
-    this.engOsc1.frequency.value = 58;
+    this.engOsc1.frequency.value = 54;
 
     this.engOsc2 = ctx.createOscillator();
     this.engOsc2.type = 'triangle';
-    this.engOsc2.frequency.value = 116;
+    this.engOsc2.frequency.value = 108;
 
     const osc2Gain = ctx.createGain();
-    osc2Gain.gain.value = 0.48;
+    osc2Gain.gain.value = 0.42;
 
     this.engOsc1.connect(engShaper);
     this.engOsc2.connect(osc2Gain);
     osc2Gain.connect(engShaper);
     engShaper.connect(this.engFilter);
-    this.engFilter.connect(this.engGain);
+    this.engFilter.connect(engSubLPF);
+    engSubLPF.connect(this.engGain);
     this.engGain.connect(this.masterGain);
 
     this.engOsc1.start();
     this.engOsc2.start();
 
-    // Turbocharger spool whine
-    this.turboOsc = ctx.createOscillator();
-    this.turboOsc.type = 'sine';
-    this.turboOsc.frequency.value = 1900;
-    this.turboGain = ctx.createGain();
-    this.turboGain.gain.value = 0.0;
-    this.turboOsc.connect(this.turboGain);
-    this.turboGain.connect(this.masterGain);
-    this.turboOsc.start();
+    // Filtered Turbo Intake Air Rush (replaces shrill sine whistle with authentic pressurized air surge!)
+    const turboSrc = ctx.createBufferSource();
+    turboSrc.buffer = this._noiseBuffer;
+    turboSrc.loop = true;
+    this.turboRushFilter = ctx.createBiquadFilter();
+    this.turboRushFilter.type = 'bandpass';
+    this.turboRushFilter.frequency.value = 1450;
+    this.turboRushFilter.Q.value = 1.8;
+    this.turboRushGain = ctx.createGain();
+    this.turboRushGain.gain.value = 0.0;
+    turboSrc.connect(this.turboRushFilter);
+    this.turboRushFilter.connect(this.turboRushGain);
+    this.turboRushGain.connect(this.masterGain);
+    turboSrc.start();
 
-    // 2) Continuous Deep-Powder Snow Carve Hiss
+    // 2) Continuous Deep-Powder Snow Carve Swoosh
     const carveSrc = ctx.createBufferSource();
     carveSrc.buffer = this._noiseBuffer;
     carveSrc.loop = true;
 
     this.carveFilter = ctx.createBiquadFilter();
     this.carveFilter.type = 'bandpass';
-    this.carveFilter.frequency.value = 1350;
-    this.carveFilter.Q.value = 0.95;
+    this.carveFilter.frequency.value = 1180;
+    this.carveFilter.Q.value = 0.85;
 
     this.carveGain = ctx.createGain();
     this.carveGain.gain.value = 0.0;
@@ -147,15 +175,15 @@ export class AlpineAudioEngine {
     this.carveGain.connect(this.masterGain);
     carveSrc.start();
 
-    // 3) Crisp Frozen-Creek Ice-Skate Scrape
+    // 3) Crisp Frozen-Creek Ice-Edge Scrape
     const iceSrc = ctx.createBufferSource();
     iceSrc.buffer = this._noiseBuffer;
     iceSrc.loop = true;
 
     this.iceFilter = ctx.createBiquadFilter();
     this.iceFilter.type = 'bandpass';
-    this.iceFilter.frequency.value = 3250;
-    this.iceFilter.Q.value = 5.8;
+    this.iceFilter.frequency.value = 2850;
+    this.iceFilter.Q.value = 4.2;
 
     this.iceGain = ctx.createGain();
     this.iceGain.gain.value = 0.0;
@@ -165,24 +193,24 @@ export class AlpineAudioEngine {
     this.iceGain.connect(this.masterGain);
     iceSrc.start();
 
-    // 4) Whistling Pine Blizzard Wind Gusts
+    // 4) Alpine Timberline Wind Gusts (soft resonant conifer rush + low valley rumble)
     const windSrc = ctx.createBufferSource();
     windSrc.buffer = this._noiseBuffer;
     windSrc.loop = true;
 
     this.windWhistleFilter = ctx.createBiquadFilter();
     this.windWhistleFilter.type = 'bandpass';
-    this.windWhistleFilter.frequency.value = 540;
-    this.windWhistleFilter.Q.value = 3.2;
+    this.windWhistleFilter.frequency.value = 460;
+    this.windWhistleFilter.Q.value = 2.1;
 
     this.windRumbleFilter = ctx.createBiquadFilter();
     this.windRumbleFilter.type = 'lowpass';
-    this.windRumbleFilter.frequency.value = 175;
+    this.windRumbleFilter.frequency.value = 160;
 
     const whistleMix = ctx.createGain();
-    whistleMix.gain.value = 0.52;
+    whistleMix.gain.value = 0.44;
     const rumbleMix = ctx.createGain();
-    rumbleMix.gain.value = 0.65;
+    rumbleMix.gain.value = 0.72;
 
     this.windGain = ctx.createGain();
     this.windGain.gain.value = 0.0;
@@ -205,8 +233,8 @@ export class AlpineAudioEngine {
 
     this.airFilter = ctx.createBiquadFilter();
     this.airFilter.type = 'bandpass';
-    this.airFilter.frequency.value = 720;
-    this.airFilter.Q.value = 1.4;
+    this.airFilter.frequency.value = 640;
+    this.airFilter.Q.value = 1.25;
 
     this.airGain = ctx.createGain();
     this.airGain.gain.value = 0.0;
@@ -224,9 +252,10 @@ export class AlpineAudioEngine {
 
   setMuted(muted) {
     this.muted = !!muted;
+    this.soundtrack.setMuted(this.muted);
     if (this.masterGain && this.ctx) {
       this.masterGain.gain.setTargetAtTime(
-        this.muted ? 0.0 : 0.72,
+        this.muted ? 0.0 : 0.68,
         this.ctx.currentTime,
         0.04
       );
@@ -239,176 +268,178 @@ export class AlpineAudioEngine {
   }
 
   update(sledState, weatherState, elapsed, activePlay) {
+    const spdNorm = Math.min(1.4, sledState.speed / 36.0);
+    // Modulate Lyria soundtrack intensity subtly with downhill carving speed & storm drama
+    this.soundtrack.setIntensity(
+      activePlay ? Math.min(1.0, 0.45 + spdNorm * 0.42 + (sledState.turboActive ? 0.16 : 0.0)) : 0.38
+    );
+
     if (!this.ready || !this.ctx || this.ctx.state !== 'running') return;
     const now = this.ctx.currentTime;
 
-    const spdNorm = Math.min(1.4, sledState.speed / 36.0);
-    const carveMag = Math.min(1.3, Math.abs(sledState.steerAngle) + sledState.driftFactor * 0.9);
+    const carveMag = Math.min(
+      1.35,
+      Math.abs(sledState.steerAngle) + sledState.driftFactor * 0.9 + Math.abs(sledState.carveSlip || 0) * 1.15
+    );
     const windStr = weatherState.windStrength;
-    const playScale = activePlay ? 1.0 : 0.42;
+    const playScale = activePlay ? 1.0 : 0.36;
 
-    // Engine RPM pitch & harmonic brightness
-    const airRev = sledState.grounded ? 0.0 : 18.0;
-    const turboRev = sledState.turboActive ? 26.0 : 0.0;
-    const baseFreq = 48.0 + spdNorm * 72.0 + turboRev + airRev + Math.sin(elapsed * 28.0) * 1.4;
-    this.engOsc1.frequency.setTargetAtTime(baseFreq, now, 0.045);
-    this.engOsc2.frequency.setTargetAtTime(baseFreq * 1.995, now, 0.045);
+    // Warm damped 2-stroke sled hum
+    const airRev = sledState.grounded ? 0.0 : 14.0;
+    const turboRev = sledState.turboActive ? 22.0 : 0.0;
+    const baseFreq = 44.0 + spdNorm * 58.0 + turboRev + airRev + Math.sin(elapsed * 26.0) * 1.1;
+    this.engOsc1.frequency.setTargetAtTime(baseFreq, now, 0.05);
+    this.engOsc2.frequency.setTargetAtTime(baseFreq * 1.996, now, 0.05);
     this.engFilter.frequency.setTargetAtTime(
-      240.0 + spdNorm * 620.0 + (sledState.turboActive ? 420.0 : 0.0),
+      195.0 + spdNorm * 420.0 + (sledState.turboActive ? 290.0 : 0.0),
       now,
       0.06
     );
     this.engGain.gain.setTargetAtTime(
-      (0.065 + spdNorm * 0.075 + (sledState.turboActive ? 0.035 : 0.0)) * playScale,
+      (0.048 + spdNorm * 0.058 + (sledState.turboActive ? 0.028 : 0.0)) * playScale,
       now,
       0.06
     );
 
-    // Turbocharger spool whine
-    const turboFreq = 1850 + spdNorm * 1450 + (sledState.turboActive ? 1400 : 0);
-    this.turboOsc.frequency.setTargetAtTime(turboFreq, now, 0.08);
-    this.turboGain.gain.setTargetAtTime(
-      (sledState.turboActive ? 0.042 : spdNorm * 0.008) * playScale,
+    // Filtered pressurized turbo air rush
+    this.turboRushFilter.frequency.setTargetAtTime(
+      1250 + spdNorm * 720 + (sledState.turboActive ? 880 : 0),
       now,
-      0.08
+      0.07
+    );
+    this.turboRushGain.gain.setTargetAtTime(
+      (sledState.turboActive ? 0.085 : spdNorm * 0.012) * playScale,
+      now,
+      0.07
     );
 
-    // Powder carve hiss (rich spray surge when carving hard in deep snow!)
+    // Rich deep-powder snow carve swoosh
     const onSnow = sledState.grounded ? Math.max(0.0, 1.0 - sledState.iceFactor * 0.9) : 0.0;
     const carveVol =
       onSnow *
       Math.min(1.0, spdNorm * 0.85) *
-      (0.055 + carveMag * 0.165 + sledState.driftFactor * 0.12) *
+      (0.058 + carveMag * 0.175 + sledState.driftFactor * 0.12) *
       playScale;
     this.carveFilter.frequency.setTargetAtTime(
-      980 + carveMag * 1250 + spdNorm * 450,
+      880 + carveMag * 1120 + spdNorm * 380,
       now,
       0.05
     );
     this.carveGain.gain.setTargetAtTime(carveVol, now, 0.05);
 
-    // Frozen creek ice-skate crystalline scrape
+    // Frozen creek ice-edge crystalline scrape
     const onIce = sledState.grounded ? sledState.iceFactor : 0.0;
     const iceVol =
-      onIce * Math.min(1.0, spdNorm) * (0.07 + carveMag * 0.16) * playScale;
+      onIce * Math.min(1.0, spdNorm) * (0.065 + carveMag * 0.14) * playScale;
     this.iceFilter.frequency.setTargetAtTime(
-      2650 + spdNorm * 1350 + carveMag * 850,
+      2450 + spdNorm * 1150 + carveMag * 720,
       now,
       0.04
     );
     this.iceGain.gain.setTargetAtTime(iceVol, now, 0.04);
 
-    // Whistling pine blizzard wind gusts
+    // Alpine pine wind gusts
     const gustWave = 0.65 + 0.35 * Math.sin(elapsed * 0.65) * Math.cos(elapsed * 0.27);
     this.windWhistleFilter.frequency.setTargetAtTime(
-      400 + windStr * 410 + gustWave * 180,
+      360 + windStr * 360 + gustWave * 145,
       now,
       0.15
     );
     this.windGain.gain.setTargetAtTime(
-      (0.055 + windStr * 0.16 * gustWave) * playScale,
+      (0.052 + windStr * 0.15 * gustWave) * playScale,
       now,
       0.15
     );
 
     // Mogul airborne wind whoosh
-    const airVol = !sledState.grounded ? Math.min(0.18, 0.06 + spdNorm * 0.09) * playScale : 0.0;
-    this.airFilter.frequency.setTargetAtTime(520 + spdNorm * 580, now, 0.06);
+    const airVol = !sledState.grounded ? Math.min(0.16, 0.055 + spdNorm * 0.085) * playScale : 0.0;
+    this.airFilter.frequency.setTargetAtTime(480 + spdNorm * 520, now, 0.06);
     this.airGain.gain.setTargetAtTime(airVol, now, 0.06);
   }
 
-  playGateChime(multiplier = 1) {
-    if (!this.ready || !this.ctx || this.muted) return;
-    const ctx = this.ctx;
-    const now = ctx.currentTime;
-    const notes = [523.25, 659.25, 783.99, 1046.5, 1174.66];
-    const root = notes[Math.min(notes.length - 1, Math.max(0, multiplier - 1))];
-
-    [root, root * 1.5].forEach((freq, idx) => {
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = idx === 0 ? 'triangle' : 'sine';
-      osc.frequency.setValueAtTime(freq, now + idx * 0.045);
-
-      gain.gain.setValueAtTime(0.0001, now + idx * 0.045);
-      gain.gain.exponentialRampToValueAtTime(0.13 / (idx + 1), now + idx * 0.045 + 0.015);
-      gain.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.045 + 0.42);
-
-      osc.connect(gain);
-      gain.connect(this.masterGain);
-      osc.start(now + idx * 0.045);
-      osc.stop(now + idx * 0.045 + 0.46);
-    });
-  }
-
-  playNearMiss(multiplier = 1) {
+  // Realistic acoustic magnesium flare pass whoosh + warm thermal hiss (ZERO arcade oscillator chimes!)
+  playGateChime() {
     if (!this.ready || !this.ctx || this.muted || !this._noiseBuffer) return;
     const ctx = this.ctx;
     const now = ctx.currentTime;
 
-    // Rapid Doppler pine-bough whoosh + cascading snow shake
     const src = ctx.createBufferSource();
     src.buffer = this._noiseBuffer;
+
     const flt = ctx.createBiquadFilter();
     flt.type = 'bandpass';
-    flt.Q.value = 2.0;
-    flt.frequency.setValueAtTime(2600, now);
-    flt.frequency.exponentialRampToValueAtTime(480, now + 0.28);
+    flt.Q.value = 1.65;
+    flt.frequency.setValueAtTime(1950, now);
+    flt.frequency.exponentialRampToValueAtTime(520, now + 0.34);
 
     const g = ctx.createGain();
     g.gain.setValueAtTime(0.001, now);
-    g.gain.exponentialRampToValueAtTime(0.24, now + 0.04);
-    g.gain.exponentialRampToValueAtTime(0.001, now + 0.34);
+    g.gain.exponentialRampToValueAtTime(0.22, now + 0.045);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.38);
 
     src.connect(flt);
     flt.connect(g);
     g.connect(this.masterGain);
     src.start(now);
-    src.stop(now + 0.36);
-
-    // Crisp crystalline harmonic ping scaling up with Slalom Multiplier!
-    const osc = ctx.createOscillator();
-    const og = ctx.createGain();
-    osc.type = 'sine';
-    const base = 660 * Math.pow(1.09, Math.min(7, multiplier - 1));
-    osc.frequency.setValueAtTime(base, now);
-    osc.frequency.exponentialRampToValueAtTime(base * 1.25, now + 0.14);
-    og.gain.setValueAtTime(0.001, now);
-    og.gain.exponentialRampToValueAtTime(0.095, now + 0.012);
-    og.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
-    osc.connect(og);
-    og.connect(this.masterGain);
-    osc.start(now);
-    osc.stop(now + 0.26);
+    src.stop(now + 0.40);
   }
 
+  // Pure realistic Doppler pine-bough rush + cascading snow dump shush (ZERO oscillator pings!)
+  playNearMiss() {
+    if (!this.ready || !this.ctx || this.muted || !this._noiseBuffer) return;
+    const ctx = this.ctx;
+    const now = ctx.currentTime;
+
+    const src = ctx.createBufferSource();
+    src.buffer = this._noiseBuffer;
+    const flt = ctx.createBiquadFilter();
+    flt.type = 'bandpass';
+    flt.Q.value = 1.85;
+    flt.frequency.setValueAtTime(2200, now);
+    flt.frequency.exponentialRampToValueAtTime(420, now + 0.32);
+
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.001, now);
+    g.gain.exponentialRampToValueAtTime(0.25, now + 0.035);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.36);
+
+    src.connect(flt);
+    flt.connect(g);
+    g.connect(this.masterGain);
+    src.start(now);
+    src.stop(now + 0.38);
+  }
+
+  // Soft damped snow-pillow landing thump + powder splash burst
   playLandingThump(impactSpeed = 6, isIce = false) {
     if (!this.ready || !this.ctx || this.muted || !this._noiseBuffer) return;
     const ctx = this.ctx;
     const now = ctx.currentTime;
     const str = Math.min(1.0, Math.max(0.25, impactSpeed / 14.0));
 
-    // Soft sub-bass pillow snow thump
-    const osc = ctx.createOscillator();
-    const og = ctx.createGain();
-    osc.type = 'sine';
-    osc.frequency.setValueAtTime(isIce ? 155 : 95, now);
-    osc.frequency.exponentialRampToValueAtTime(34, now + 0.18);
-    og.gain.setValueAtTime(0.22 * str, now);
-    og.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
-    osc.connect(og);
-    og.connect(this.masterGain);
-    osc.start(now);
-    osc.stop(now + 0.24);
+    // Low filtered snow compression thud (pure filtered noise burst + low damped body)
+    const lowSrc = ctx.createBufferSource();
+    lowSrc.buffer = this._noiseBuffer;
+    const lowFlt = ctx.createBiquadFilter();
+    lowFlt.type = 'lowpass';
+    lowFlt.frequency.setValueAtTime(isIce ? 260 : 145, now);
+    const lowG = ctx.createGain();
+    lowG.gain.setValueAtTime(0.32 * str, now);
+    lowG.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+    lowSrc.connect(lowFlt);
+    lowFlt.connect(lowG);
+    lowG.connect(this.masterGain);
+    lowSrc.start(now);
+    lowSrc.stop(now + 0.24);
 
     // Powder puff splash burst
     const src = ctx.createBufferSource();
     src.buffer = this._noiseBuffer;
     const flt = ctx.createBiquadFilter();
     flt.type = isIce ? 'bandpass' : 'lowpass';
-    flt.frequency.setValueAtTime(isIce ? 2900 : 1200, now);
+    flt.frequency.setValueAtTime(isIce ? 2750 : 1120, now);
     const ng = ctx.createGain();
-    ng.gain.setValueAtTime(0.18 * str, now);
+    ng.gain.setValueAtTime(0.19 * str, now);
     ng.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
     src.connect(flt);
     flt.connect(ng);
@@ -417,35 +448,38 @@ export class AlpineAudioEngine {
     src.stop(now + 0.30);
   }
 
+  // Muffled timberline snow-bank / bough brush thud
   playTreeHit() {
     if (!this.ready || !this.ctx || this.muted || !this._noiseBuffer) return;
     const ctx = this.ctx;
     const now = ctx.currentTime;
 
-    const osc = ctx.createOscillator();
+    const lowSrc = ctx.createBufferSource();
+    lowSrc.buffer = this._noiseBuffer;
+    const lowFlt = ctx.createBiquadFilter();
+    lowFlt.type = 'lowpass';
+    lowFlt.frequency.setValueAtTime(190, now);
     const og = ctx.createGain();
-    osc.type = 'triangle';
-    osc.frequency.setValueAtTime(140, now);
-    osc.frequency.exponentialRampToValueAtTime(38, now + 0.16);
-    og.gain.setValueAtTime(0.28, now);
+    og.gain.setValueAtTime(0.36, now);
     og.gain.exponentialRampToValueAtTime(0.001, now + 0.20);
-    osc.connect(og);
+    lowSrc.connect(lowFlt);
+    lowFlt.connect(og);
     og.connect(this.masterGain);
-    osc.start(now);
-    osc.stop(now + 0.22);
+    lowSrc.start(now);
+    lowSrc.stop(now + 0.22);
 
     const src = ctx.createBufferSource();
     src.buffer = this._noiseBuffer;
     const flt = ctx.createBiquadFilter();
     flt.type = 'bandpass';
-    flt.frequency.setValueAtTime(750, now);
+    flt.frequency.setValueAtTime(680, now);
     const ng = ctx.createGain();
     ng.gain.setValueAtTime(0.24, now);
-    ng.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+    ng.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
     src.connect(flt);
     flt.connect(ng);
     ng.connect(this.masterGain);
     src.start(now);
-    src.stop(now + 0.25);
+    src.stop(now + 0.26);
   }
 }

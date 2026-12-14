@@ -15,6 +15,7 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { loadGLBQueued, loadTextureQueued, fetchJSONQueued, getNetProgress, subscribeNetProgress } from './engine/afterlight/net-queue.js';
 import { createGracefulLoader } from './engine/afterlight/loader-ui.js';
+import { mountMinimalHUD, getSavedQualityTier, getRecommendedPixelRatio } from './engine/afterlight/minimal-hud.js';
 
 const loader = createGracefulLoader({
   title: 'Mountain View 3D',
@@ -77,8 +78,9 @@ const ORIGIN = { lat: 37.396, lon: -122.079 };
 const R_EARTH = 6378137;
 const isCoarse = matchMedia('(pointer: coarse)').matches || /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent);
 const isSmall = innerWidth < 760;
-const LOW = isCoarse;          // phones: no GTAO, fewer trees, samples: 0, DPR <= 1.25
-const MAX_DPR = LOW ? 1.25 : 1.5;
+const LOW = isCoarse;          // phones: no GTAO, fewer trees, samples: 2, DPR <= 1.25
+let qualityTier = getSavedQualityTier();
+let MAX_DPR = getRecommendedPixelRatio(qualityTier);
 const DENSE = !(isCoarse || isSmall);
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -105,6 +107,8 @@ renderer.setPixelRatio(Math.min(devicePixelRatio, MAX_DPR));
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.autoUpdate = false;
+renderer.shadowMap.needsUpdate = true;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.04;
 elMap.appendChild(renderer.domElement);
@@ -192,7 +196,8 @@ const sun = new THREE.DirectionalLight(DAY.sun, DAY.sunI);
 trackColor(sun.color, DAY.sun, NIGHT.sun);
 trackNumber(sun, 'intensity', DAY.sunI, NIGHT.sunI);
 sun.castShadow = true;
-sun.shadow.mapSize.set(LOW ? 2048 : 4096, LOW ? 2048 : 4096);
+const initialShadowRes = (!LOW && qualityTier === 'ultra') ? 4096 : 2048;
+sun.shadow.mapSize.set(initialShadowRes, initialShadowRes);
 sun.shadow.bias = -0.00035;
 sun.shadow.normalBias = 1.2;
 sun.shadow.camera.near = 200;
@@ -929,7 +934,8 @@ function buildWater() {
       sm.compose(sp, sq, ss);
       stoneInst.setMatrixAt(i, sm);
     });
-    stoneInst.castShadow = stoneInst.receiveShadow = true;
+    stoneInst.castShadow = false;
+    stoneInst.receiveShadow = true;
     group.add(stoneInst);
   }
 }
@@ -1467,20 +1473,20 @@ const treeMeshes = [];
 
 function crownGeometry(sp) {
   let g;
-  const detail = DENSE ? 2 : 1;
+  const detail = 1;
   if (sp.crown === 'cone') {
     // a softly bulging conifer: lathe of a curved profile, smooth-shaded
     const prof = [];
-    for (let i = 0; i <= 10; i++) { const t = i / 10; prof.push(new THREE.Vector2(sp.r * Math.pow(1 - t, 0.75) * (1 + 0.12 * Math.sin(t * 9)), sp.h * t)); }
+    for (let i = 0; i <= 7; i++) { const t = i / 7; prof.push(new THREE.Vector2(sp.r * Math.pow(1 - t, 0.75) * (1 + 0.12 * Math.sin(t * 9)), sp.h * t)); }
     prof.push(new THREE.Vector2(0, sp.h));
-    g = new THREE.LatheGeometry(prof, 12);
+    g = new THREE.LatheGeometry(prof, 8);
     g.translate(0, sp.trunkH, 0);
   } else if (sp.crown === 'palm') {
     // Graceful arching segmented palm fronds (fallback for far-edge suburban palms beyond hero Blender palms)
     const parts = [];
-    for (let i = 0; i < 10; i++) {
-      const ang = (i / 10) * Math.PI * 2 + (i % 2) * 0.14;
-      const frond = new THREE.PlaneGeometry(0.95, sp.r * 1.9, 2, 4);
+    for (let i = 0; i < 7; i++) {
+      const ang = (i / 7) * Math.PI * 2 + (i % 2) * 0.14;
+      const frond = new THREE.PlaneGeometry(0.95, sp.r * 1.9, 1, 3);
       const pos = frond.attributes.position;
       for (let vi = 0; vi < pos.count; vi++) {
         const px = pos.getX(vi);
@@ -1503,9 +1509,9 @@ function crownGeometry(sp) {
     const main = new THREE.IcosahedronGeometry(sp.r, detail);
     main.scale(1, sp.h / (2 * sp.r), 1);
     parts.push(main);
-    const lobes = sp.crown === 'tall' ? [[0.35, 0.25, 0.3], [-0.4, -0.05, -0.25], [0.1, -0.3, 0.45]] : [[0.5, 0.15, 0.2], [-0.45, 0.05, -0.35], [0.05, -0.2, 0.55], [-0.2, 0.45, 0.1]];
+    const lobes = sp.crown === 'tall' ? [[0.35, 0.25, 0.3], [-0.4, -0.05, -0.25], [0.1, -0.3, 0.45]] : [[0.5, 0.15, 0.2], [-0.45, 0.05, -0.35], [0.05, -0.2, 0.55]];
     for (const [lx, ly, lz] of lobes) {
-      const lobe = new THREE.IcosahedronGeometry(sp.r * 0.62, Math.max(1, detail - 1));
+      const lobe = new THREE.IcosahedronGeometry(sp.r * 0.62, 0);
       lobe.scale(1, sp.h / (2 * sp.r) * 0.9, 1);
       lobe.translate(lx * sp.r, ly * sp.h, lz * sp.r);
       parts.push(lobe);
@@ -1891,23 +1897,40 @@ async function buildTrees() {
       else if (courtyardParts && BROADLEAF_SET.has(sp.sp)) broadleafCandidates.push(sp);
       else (bySpecies[sp.sp] ||= []).push(sp);
     }
-    // 100% Sculpted Blender 4.5 Trees across all hero zones & corridors (lush live-oaks & cypresses, 60 FPS budget, ZERO blob primitives!)
-    const maxHeroPalms = DENSE ? 1600 : 520;
-    const maxHeroBroad = DENSE ? 11500 : 4200;
-    const maxHeroCypress = DENSE ? 3000 : 1150;
+    // Spatial Hero-vs-Horizon LOD Budget (60 FPS Metal WebGL2):
+    // Concentrated sculpted Blender 4.5 hero trees around Bay View, Shoreline, Googleplex, Castro St & Bike Trail,
+    // seamlessly transitioning to lightweight smooth-shaded instanced canopies across outer neighborhoods!
+    const maxHeroPalms = DENSE ? 140 : 65;
+    const maxHeroBroad = DENSE ? 155 : 65;
+    const maxHeroCypress = DENSE ? 210 : 95;
+    const maxDistBroad = DENSE ? 5200 : 2200;
+    const maxDistCypress = DENSE ? 1500 : 650;
+    const maxDistPalms = DENSE ? 420 : 180;
+
+    const pushDistStrided = (arr, startIdx, maxKeep) => {
+      const avail = arr.length - startIdx;
+      if (avail <= 0) return;
+      const step = Math.max(1, avail / maxKeep);
+      for (let f = 0; f < avail && (f / step) < maxKeep; f += step) {
+        const item = arr[startIdx + Math.floor(f)];
+        (bySpecies[item.sp] ||= []).push(item);
+      }
+    };
 
     palmCandidates.sort((a, b) => b.prio - a.prio);
-    for (let i = 0; i < Math.min(palmCandidates.length, maxHeroPalms); i++) {
-      heroPalmSpots.push(palmCandidates[i]);
-    }
+    const nHeroPalms = Math.min(palmCandidates.length, maxHeroPalms);
+    for (let i = 0; i < nHeroPalms; i++) heroPalmSpots.push(palmCandidates[i]);
+    pushDistStrided(palmCandidates, nHeroPalms, maxDistPalms);
+
     cypressCandidates.sort((a, b) => b.prio - a.prio);
-    for (let i = 0; i < Math.min(cypressCandidates.length, maxHeroCypress); i++) {
-      heroCypressSpots.push(cypressCandidates[i]);
-    }
+    const nHeroCypress = Math.min(cypressCandidates.length, maxHeroCypress);
+    for (let i = 0; i < nHeroCypress; i++) heroCypressSpots.push(cypressCandidates[i]);
+    pushDistStrided(cypressCandidates, nHeroCypress, maxDistCypress);
+
     broadleafCandidates.sort((a, b) => b.prio - a.prio);
-    for (let i = 0; i < Math.min(broadleafCandidates.length, maxHeroBroad); i++) {
-      heroBroadleafSpots.push(broadleafCandidates[i]);
-    }
+    const nHeroBroad = Math.min(broadleafCandidates.length, maxHeroBroad);
+    for (let i = 0; i < nHeroBroad; i++) heroBroadleafSpots.push(broadleafCandidates[i]);
+    pushDistStrided(broadleafCandidates, nHeroBroad, maxDistBroad);
   } else {
     for (const sp of spots) (bySpecies[sp.sp] ||= []).push(sp);
   }
@@ -2010,7 +2033,8 @@ async function buildTrees() {
       ctLeafMesh.setColorAt(i, tmp);
       ctDayCols[i * 3] = tmp.r; ctDayCols[i * 3 + 1] = tmp.g; ctDayCols[i * 3 + 2] = tmp.b;
     });
-    ctBarkMesh.castShadow = true;
+    // Ground AO is already baked into the 4096px terrain texture — never cast shadow maps from massive instanced forests!
+    ctBarkMesh.castShadow = false;
     ctBarkMesh.receiveShadow = true;
     ctLeafMesh.castShadow = false;
     ctLeafMesh.receiveShadow = true;
@@ -2059,7 +2083,7 @@ async function buildTrees() {
         trackColor(cMat.color, '#725c48', '#22242d');
       }
       const inst = new THREE.InstancedMesh(part.geo, cMat, cCount);
-      inst.castShadow = !part.isFoliage;
+      inst.castShadow = false;
       inst.receiveShadow = true;
       return { inst, isFoliage: part.isFoliage };
     });
@@ -2186,8 +2210,8 @@ async function buildTrees() {
       pFronds.setMatrixAt(i, m);
       pFans.setMatrixAt(i, m);
     });
-    pTrunk.castShadow = true; pTrunk.receiveShadow = true;
-    pFronds.castShadow = true; pFronds.receiveShadow = true;
+    pTrunk.castShadow = false; pTrunk.receiveShadow = true;
+    pFronds.castShadow = false; pFronds.receiveShadow = true;
     pFans.castShadow = false; pFans.receiveShadow = true;
     group.add(pTrunk, pFronds, pFans);
     if (pSkirt) group.add(pSkirt);
@@ -2246,7 +2270,8 @@ async function buildTrees() {
       crown.setColorAt(i, tmp);
       dayCols[i * 3] = tmp.r; dayCols[i * 3 + 1] = tmp.g; dayCols[i * 3 + 2] = tmp.b;
     });
-    crown.castShadow = true; crown.receiveShadow = true; trunk.castShadow = true;
+    crown.castShadow = false; crown.receiveShadow = true;
+    trunk.castShadow = false; trunk.receiveShadow = false;
     group.add(crown, trunk);
     treeMeshes.push({ crown, trunk, dayCols });
   }
@@ -2440,7 +2465,7 @@ function buildLamps() {
     pq.setFromAxisAngle(py, posts[i * 3 + 2] + Math.PI / 2);
     pm.compose(pv, pq, one); poles.setMatrixAt(i, pm);
   }
-  poles.castShadow = true;
+  poles.castShadow = false;
   group.add(poles);
 
   // dashed centre lines on arterials
@@ -2460,7 +2485,7 @@ function buildLamps() {
       d -= len;
     }
   }
-  const dashCount = Math.min(DENSE ? 30000 : 9000, dashes.length / 4);
+  const dashCount = Math.min(DENSE ? 9000 : 4000, dashes.length / 4);
   const dashMesh = new THREE.InstancedMesh(dashGeo, dashMat, dashCount);
   for (let i = 0; i < dashCount; i++) {
     pv.set(dashes[i * 4], dashes[i * 4 + 1], dashes[i * 4 + 2]);
@@ -2550,6 +2575,7 @@ function applyMood(idxOrId, immediate = false) {
 function setHudHidden(hidden) {
   if (hidden) document.documentElement.dataset.hud = 'hidden';
   else delete document.documentElement.dataset.hud;
+  document.body.classList.toggle('al-clean-canvas', Boolean(hidden));
 }
 function viewPose(v) {
   const { x, y } = toLocal(v.lon, v.lat);
@@ -2729,14 +2755,15 @@ function updateClock() {
 }
 updateClock();
 
-// ---------------------------------------------------------------- post-processing
+// ---------------------------------------------------------------- post-processing & quality tier
 let composer = null, gtaoPass = null, bloomPass = null, godRaysPass = null, clarityPass = null;
 function setupPost() {
+  const isUltra = !LOW && qualityTier === 'ultra';
   const dpr = renderer.getPixelRatio();
   const rt = new THREE.WebGLRenderTarget(
     Math.max(1, Math.floor(innerWidth * dpr)),
     Math.max(1, Math.floor(innerHeight * dpr)),
-    { samples: LOW ? 2 : 4, type: THREE.HalfFloatType }
+    { samples: isUltra ? 4 : 2, type: THREE.HalfFloatType }
   );
   composer = new EffectComposer(renderer, rt);
   composer.setPixelRatio(dpr);
@@ -2745,12 +2772,19 @@ function setupPost() {
   if (!LOW) {
     gtaoPass = new GTAOPass(scene, camera, innerWidth, innerHeight);
     gtaoPass.output = GTAOPass.OUTPUT.Default;
-    gtaoPass.updateGtaoMaterial({ radius: 9, distanceExponent: 1.2, thickness: 3, scale: 1.1, samples: 12, distanceFallOff: 1, screenSpaceRadius: false });
-    gtaoPass.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 4, radiusExponent: 1, rings: 2, samples: 8 });
-    gtaoPass.blendIntensity = 0.70;
+    gtaoPass.updateGtaoMaterial({ radius: 9, distanceExponent: 1.2, thickness: 3, scale: 1.1, samples: 10, distanceFallOff: 1, screenSpaceRadius: false });
+    gtaoPass.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 4, radiusExponent: 1, rings: 2, samples: 6 });
+    gtaoPass.blendIntensity = 0.68;
+    // Enable GTAO only on Ultra tier so Balanced stays locked at 55-60 FPS without double-rendering the city geometry!
+    gtaoPass.enabled = isUltra;
     composer.addPass(gtaoPass);
   }
-  bloomPass = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.0, 0.28, 1.24);
+  bloomPass = new UnrealBloomPass(
+    new THREE.Vector2(Math.max(1, Math.floor(innerWidth * 0.5)), Math.max(1, Math.floor(innerHeight * 0.5))),
+    0.0,
+    0.28,
+    1.24
+  );
   bloomPass.enabled = false;
   composer.addPass(bloomPass);
 
@@ -2764,6 +2798,58 @@ function setupPost() {
   clarityPass.uniforms.uResolution.value.set(innerWidth * dpr, innerHeight * dpr);
   composer.addPass(clarityPass);
 }
+
+function applyQualityTier(tier) {
+  qualityTier = tier === 'ultra' ? 'ultra' : 'balanced';
+  MAX_DPR = getRecommendedPixelRatio(qualityTier);
+  const isUltra = !LOW && qualityTier === 'ultra';
+  const targetShadow = isUltra ? 4096 : 2048;
+  if (sun.shadow.mapSize.x !== targetShadow) {
+    sun.shadow.mapSize.set(targetShadow, targetShadow);
+    if (sun.shadow.map) {
+      sun.shadow.map.dispose();
+      sun.shadow.map = null;
+    }
+    sun.shadow.needsUpdate = true;
+  }
+  if (composer) {
+    composer.dispose();
+    composer = null;
+    gtaoPass = null;
+    bloomPass = null;
+    godRaysPass = null;
+    clarityPass = null;
+  }
+  renderer.setPixelRatio(MAX_DPR);
+  renderer.setSize(innerWidth, innerHeight);
+  renderer.shadowMap.needsUpdate = true;
+  setupPost();
+  applyAll(Math.max(0, phaseNow < 0 ? phaseTarget : phaseNow), rainNow);
+}
+
+const minimalHud = mountMinimalHUD({
+  renderBack: false,
+  renderTitle: false,
+  bindCleanCanvasKey: false,
+  onQualityChange: (tier) => applyQualityTier(tier),
+  onWireframeToggle: () => wireSweep.triggerSweep(),
+  extraActions: [
+    { label: 'Atmosphere Mood', badge: 'Cycle', onClick: () => applyMood(currentMoodIdx + 1) },
+    { label: 'Auto Tour', badge: 'Orbit', onClick: () => setAutoTour(!autoTour) },
+    { label: 'Rain & Wet Roads', badge: 'Toggle', onClick: () => setRain(rainTarget < 0.5) },
+    { label: 'Bike to Work', badge: 'Ride', onClick: () => startRide() },
+  ],
+});
+// Keep Clean Canvas button inside Minimal HUD synced with Mountain View's native HUD hide
+minimalHud.drawer.querySelectorAll('.al-mhud-btn').forEach((btn) => {
+  if (btn.textContent.includes('Clean Canvas')) {
+    btn.addEventListener('click', () => {
+      const nextHidden = document.body.classList.contains('al-clean-canvas');
+      if (nextHidden) document.documentElement.dataset.hud = 'hidden';
+      else delete document.documentElement.dataset.hud;
+    });
+  }
+});
 
 // ---------------------------------------------------------------- ride (opt-in first-person commute)
 let ride = null, rideLoading = false;
@@ -2803,6 +2889,9 @@ document.addEventListener('visibilitychange', () => { hidden = document.hidden; 
 const _camFwd = new THREE.Vector3();
 const _sunProj = new THREE.Vector3();
 const activeRideSunDir = new THREE.Vector3(0.35, 0.55, 0.72).normalize();
+const _lastShadowTarget = new THREE.Vector3(1e9, 1e9, 1e9);
+const _lastShadowDir = new THREE.Vector3(1e9, 1e9, 1e9);
+let _lastShadowSpan = -1;
 
 function animate() {
   requestAnimationFrame(animate);
@@ -2878,14 +2967,28 @@ function animate() {
     activeRideSunDir.lerp(rideGoldenSunDir, rideMix * (1 - phaseNow) * 0.92).normalize();
   }
 
-  // sun follows the orbit target so the shadow map stays sharp where you look
+  // sun follows the orbit target so the shadow map stays sharp where you look (re-rendered only when camera/sun shifts!)
   const tgt = riding ? camera.position : controls.target;
   const span = riding ? 420 : THREE.MathUtils.clamp(camera.position.distanceTo(tgt) * 1.6, 700, 6500);
   const shadowDir = riding && phaseNow < 0.5 ? activeRideSunDir : sunDir;
-  sun.position.copy(tgt).addScaledVector(shadowDir, 4000);
-  sun.target.position.copy(tgt);
-  const sc = sun.shadow.camera;
-  if (Math.abs(sc.right - span) > 50) { sc.left = -span; sc.right = span; sc.top = span; sc.bottom = -span; sc.updateProjectionMatrix(); }
+  const shadowMoved =
+    _lastShadowTarget.distanceToSquared(tgt) > (riding ? 16 : 196) ||
+    _lastShadowDir.distanceToSquared(shadowDir) > 0.00025 ||
+    Math.abs(_lastShadowSpan - span) > 45;
+  if (shadowMoved) {
+    sun.position.copy(tgt).addScaledVector(shadowDir, 4000);
+    sun.target.position.copy(tgt);
+    sun.target.updateMatrixWorld();
+    const sc = sun.shadow.camera;
+    if (Math.abs(sc.right - span) > 50) {
+      sc.left = -span; sc.right = span; sc.top = span; sc.bottom = -span;
+      sc.updateProjectionMatrix();
+    }
+    _lastShadowTarget.copy(tgt);
+    _lastShadowDir.copy(shadowDir);
+    _lastShadowSpan = span;
+    renderer.shadowMap.needsUpdate = true;
+  }
 
   // Update NOAA-coupled Nishita sky dome, Bay coastal clouds/mist, Santa Cruz Mountains & 3D sun shafts
   const fogCol = skySystem.update({
@@ -2959,14 +3062,25 @@ function animate() {
   }
   if (lamps.mesh) lamps.mesh.visible = true;
 
-  if (composer) composer.render(); else renderer.render(scene, camera);
+  // On Balanced daytime aerial orbit, bypass HalfFloat MSAA post-blit for rock-solid 60 FPS hardware MSAA;
+  // seamlessly engage EffectComposer on Ultra tier, Night/Rain HDR bloom, or Bike-to-Work God-Rays!
+  const useComposer = Boolean(
+    composer && (
+      qualityTier === 'ultra' ||
+      phaseNow > 0.08 ||
+      rainNow > 0.05 ||
+      (godRaysPass && godRaysPass.enabled)
+    )
+  );
+  if (useComposer) composer.render(); else renderer.render(scene, camera);
   wireSweep.update(dt, t);
   wireSweep.render();
   labelRenderer.render(scene, camera);
 }
 
 function onResize() {
-  const dpr = Math.min(devicePixelRatio, MAX_DPR);
+  const dpr = getRecommendedPixelRatio(qualityTier);
+  MAX_DPR = dpr;
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
   renderer.setPixelRatio(dpr);

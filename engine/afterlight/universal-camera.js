@@ -1,14 +1,17 @@
-// universal-camera.js — Zero-Chrome Full-Bleed Viewport UI & Pietro-Inspired "Universal Camera"
+// universal-camera.js — Radical Minimalist Afterlight Viewport HUD & 35mm Universal Camera
 // Designed for Next-Gen Afterlight WebGL2 architectural scenes (Three.js r170):
-//   - Entry overlay: 100% live edge-to-edge 3D canvas + ONE minimal floating bottom bar (NO opaque modal!)
-//   - Explore mode: Zero-chrome full-bleed viewport + tiny fade-out keybind hint in bottom-left
-//   - Universal Camera [P]: Hairline corner brackets + ONE compact translucent bottom pill
-//       ([24mm|35mm|50mm|85mm] · [f/1.4|f/2.8|f/4|f/8] · [◉ Shutter PNG] · [AF/Click Focus] · [±EV] · [Stock])
-//   - Settings Drawer [Esc / Gear]: Exposure EV, Sharpness, GI Toggle [G], GI Split Wipe slider,
-//       Light Shafts, Reflections, Audio, Save Still, ← Archive
-//   - Safe Promise-wrapped requestPointerLock + seamless click-drag mouse look fallback
+//   - 0% center-screen UI during live 3D viewing (95-100% pure unobstructed canvas!)
+//   - Quiet top-left translucent "← Archive" pill
+//   - Refined bottom-left serif title + Explore pill + tiny viewpoint chips + subtle inline key hints
+//   - ONE sleek collapsible bottom-right frosted-glass Settings / Camera / Quality (Balanced 60 FPS | Ultra) /
+//       Presets / Sound (M) / Clean Canvas (H) drawer
+//   - Universal Camera [P]: Hairline corner brackets + compact translucent bottom lens pill
+//   - Safe Promise-wrapped requestPointerLock + desktop click-drag + mobile virtual thumbstick
 
 import * as THREE from 'three';
+import { getSavedQualityTier, getRecommendedPixelRatio } from './minimal-hud.js';
+
+const QUALITY_STORAGE_KEY = 'bevelez_quality_tier';
 
 const FOCAL_LENGTHS = [24, 35, 50, 85];
 const APERTURES = [1.4, 2.8, 4, 8];
@@ -40,106 +43,180 @@ const CSS_TEXT = /* css */ `
   visibility: hidden !important;
 }
 
-/* 1. Minimal Architectural Gallery Dock (Full Live Edge-to-Edge Canvas, ZERO Opaque Modal!) */
-.al-entry-bar {
-  position: absolute;
-  left: 50%;
-  bottom: 26px;
-  transform: translateX(-50%);
-  display: flex;
-  align-items: center;
-  gap: 18px;
-  padding: 10px 14px 10px 20px;
-  border-radius: 2px;
-  background: rgba(10, 10, 12, 0.88);
-  border: 1px solid rgba(255, 244, 224, 0.14);
-  border-top: 2px solid #d99622;
-  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.48);
+/* 0. Quiet Top-Left Archive Back Pill */
+.al-back-pill {
+  position: fixed;
+  top: max(16px, env(safe-area-inset-top));
+  left: max(16px, env(safe-area-inset-left));
   pointer-events: auto;
-  transition: opacity 0.35s ease, transform 0.35s ease;
-  max-width: calc(100vw - 32px);
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 13px;
+  border-radius: 999px;
+  background: rgba(8, 10, 14, 0.42);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  color: rgba(244, 241, 234, 0.86);
+  text-decoration: none;
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  transition: opacity 0.25s ease, background 0.2s ease, border-color 0.2s ease, transform 0.25s ease;
+  z-index: 42;
+}
+.al-back-pill:hover {
+  background: rgba(14, 17, 24, 0.72);
+  border-color: rgba(244, 214, 152, 0.45);
+  color: #ffffff;
+}
+.al-back-pill.al-hidden {
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(-6px);
+}
+
+/* 1. Radical Minimalist Bottom-Left Editorial Block (0% Center-Screen UI, NO heavy dark box!) */
+.al-entry-bar {
+  position: fixed;
+  left: max(20px, env(safe-area-inset-left));
+  bottom: max(20px, env(safe-area-inset-bottom));
+  max-width: min(680px, calc(100vw - 130px));
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 7px;
+  padding: 0;
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  pointer-events: none;
+  transition: opacity 0.3s ease, transform 0.3s ease;
+  text-shadow: 0 2px 18px rgba(0, 0, 0, 0.78);
 }
 .al-entry-bar.al-hidden {
   opacity: 0;
-  transform: translate(-50%, 16px);
+  transform: translateY(10px);
   pointer-events: none;
 }
+.al-entry-bar.al-hidden * {
+  pointer-events: none !important;
+}
 .al-entry-head {
-  display: contents;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
 }
 .al-entry-title-wrap {
   display: flex;
   flex-direction: column;
-  gap: 1px;
-  white-space: nowrap;
-  order: 1;
+  gap: 2px;
+}
+.al-entry-sub {
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 9.5px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: rgba(244, 224, 182, 0.78);
+  order: -1;
 }
 .al-entry-title {
   font-family: 'Cormorant Garamond', Georgia, 'Times New Roman', serif;
-  font-size: 20px;
-  font-weight: 600;
-  letter-spacing: 0.02em;
-  line-height: 1.1;
-  color: #faf5ea;
+  font-size: clamp(24px, 3.1vw, 34px);
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  line-height: 1.02;
+  color: #faf7f0;
 }
-.al-entry-sub {
-  font-size: 10px;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: rgba(246, 240, 228, 0.56);
-}
-.al-vp-group {
+.al-entry-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 4px;
-  padding: 0 6px;
-  border-left: 1px solid rgba(255, 244, 224, 0.12);
-  border-right: 1px solid rgba(255, 244, 224, 0.12);
-  order: 2;
+  gap: 7px;
+  margin-top: 2px;
+  pointer-events: auto;
 }
 .al-entry-cta {
   display: inline-flex;
   align-items: center;
-  gap: 10px;
+  gap: 7px;
   flex-shrink: 0;
-  order: 3;
+}
+.al-explore-btn {
+  appearance: none;
+  border: 1px solid rgba(255, 250, 240, 0.85);
+  border-radius: 999px;
+  padding: 6px 15px;
+  font-family: 'Inter', 'Space Grotesk', -apple-system, sans-serif;
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  background: rgba(250, 246, 236, 0.94);
+  color: #101216;
+  cursor: pointer;
+  transition: transform 0.18s ease, background 0.18s ease, box-shadow 0.18s ease;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.34);
+  white-space: nowrap;
+}
+.al-explore-btn:hover { background: #ffffff; transform: translateY(-1px); }
+
+.al-vp-group {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 3px;
+  padding: 3px 4px;
+  border-radius: 14px;
+  background: rgba(8, 10, 14, 0.38);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
 }
 .al-vp-btn {
   background: transparent;
   border: none;
-  color: rgba(245, 240, 230, 0.62);
-  font-size: 11px;
+  color: rgba(244, 240, 232, 0.72);
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 10px;
   font-weight: 500;
-  padding: 5px 9px;
-  border-radius: 2px;
+  letter-spacing: 0.04em;
+  padding: 4px 8px;
+  border-radius: 999px;
   cursor: pointer;
-  transition: background 0.2s, color 0.2s;
+  transition: background 0.18s, color 0.18s;
   white-space: nowrap;
 }
-.al-vp-btn:hover { color: #fff; background: rgba(255, 255, 255, 0.08); }
-.al-vp-btn.active { color: #110f0c; background: rgba(246, 236, 214, 0.92); }
-.al-explore-btn {
-  border: none;
-  border-radius: 2px;
-  padding: 8px 20px;
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  background: #f5ebd8;
-  color: #13110e;
-  cursor: pointer;
-  transition: transform 0.18s ease, background 0.18s ease;
-  white-space: nowrap;
+.al-vp-btn:hover { color: #fff; background: rgba(255, 255, 255, 0.10); }
+.al-vp-btn.active { color: #11100d; background: rgba(248, 240, 224, 0.92); font-weight: 600; }
+
+.al-entry-hints {
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 9.5px;
+  letter-spacing: 0.08em;
+  color: rgba(240, 236, 228, 0.62);
+  text-shadow: 0 1px 10px rgba(0, 0, 0, 0.85);
 }
-.al-explore-btn:hover { background: #ffffff; transform: translateY(-1px); }
+.al-entry-credit {
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 9px;
+  letter-spacing: 0.05em;
+  color: rgba(240, 236, 228, 0.48);
+  text-decoration: none;
+  pointer-events: auto;
+  transition: color 0.18s ease;
+}
+.al-entry-credit:hover { color: rgba(248, 236, 206, 0.88); }
+
 .al-icon-btn {
-  width: 34px;
-  height: 34px;
-  border-radius: 2px;
+  width: 30px;
+  height: 30px;
+  border-radius: 999px;
   border: 1px solid rgba(255, 244, 224, 0.16);
-  background: rgba(255, 255, 255, 0.04);
-  color: rgba(246, 242, 234, 0.84);
+  background: rgba(255, 255, 255, 0.06);
+  color: rgba(246, 242, 234, 0.86);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -148,8 +225,8 @@ const CSS_TEXT = /* css */ `
   flex-shrink: 0;
 }
 .al-icon-btn:hover {
-  background: rgba(255, 255, 255, 0.13);
-  border-color: rgba(255, 244, 224, 0.34);
+  background: rgba(255, 255, 255, 0.15);
+  border-color: rgba(244, 214, 152, 0.45);
   color: #fff;
 }
 
@@ -343,62 +420,180 @@ const CSS_TEXT = /* css */ `
   transition: none;
 }
 
-/* 4. Settings Drawer [Esc / Gear] */
-.al-drawer {
-  position: absolute;
-  top: 16px;
-  right: 16px;
-  bottom: 16px;
-  width: 296px;
-  max-width: calc(100vw - 32px);
-  border-radius: 16px;
-  background: rgba(12, 11, 9, 0.78);
-  backdrop-filter: blur(24px) saturate(1.2);
-  -webkit-backdrop-filter: blur(24px) saturate(1.2);
-  border: 1px solid rgba(255, 244, 224, 0.14);
-  box-shadow: 0 20px 56px rgba(0, 0, 0, 0.52);
-  padding: 20px;
+/* 4. Single Bottom-Right Frosted-Glass Corner Stack (Circular FABs + Collapsible Drawer) */
+.al-br-stack {
+  position: fixed;
+  right: max(18px, env(safe-area-inset-right));
+  bottom: max(18px, env(safe-area-inset-bottom));
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  align-items: flex-end;
+  gap: 10px;
+  pointer-events: none;
+  z-index: 48;
+}
+.al-fab-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   pointer-events: auto;
-  transform: translateX(calc(100% + 28px));
+}
+.al-fab {
+  width: 38px;
+  height: 38px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(10, 12, 17, 0.52);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  color: rgba(248, 245, 238, 0.90);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 0.2s ease, border-color 0.2s ease, transform 0.18s ease, opacity 0.25s ease, color 0.2s ease;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.42);
+}
+.al-fab:hover,
+.al-fab[aria-expanded="true"] {
+  background: rgba(18, 22, 30, 0.84);
+  border-color: rgba(244, 214, 152, 0.52);
+  color: #ffffff;
+}
+.al-fab.is-active {
+  border-color: rgba(244, 214, 152, 0.64);
+  color: #f6d58b;
+}
+
+.al-drawer {
+  width: min(278px, calc(100vw - 28px));
+  max-height: min(76vh, 560px);
+  border-radius: 16px;
+  background: rgba(10, 12, 17, 0.80);
+  backdrop-filter: blur(24px) saturate(1.25);
+  -webkit-backdrop-filter: blur(24px) saturate(1.25);
+  border: 1px solid rgba(255, 246, 230, 0.14);
+  box-shadow: 0 20px 56px rgba(0, 0, 0, 0.58);
+  padding: 15px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  pointer-events: none;
+  transform-origin: bottom right;
+  transform: translateY(10px) scale(0.97);
   opacity: 0;
-  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.24s ease;
+  visibility: hidden;
+  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.20s ease, visibility 0.20s ease;
   overflow-y: auto;
+  scrollbar-width: thin;
 }
 .al-drawer.open {
-  transform: translateX(0);
+  transform: translateY(0) scale(1);
   opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
 }
 .al-drawer-hdr {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding-bottom: 12px;
+  padding-bottom: 10px;
   border-bottom: 1px solid rgba(255, 244, 224, 0.1);
 }
 .al-drawer-title {
   font-family: 'Cormorant Garamond', Georgia, serif;
-  font-size: 20px;
+  font-size: 19px;
   font-weight: 600;
   letter-spacing: 0.02em;
+  color: #faf6ed;
+}
+.al-sec-label {
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 9.5px;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+  color: rgba(236, 228, 212, 0.56);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 5px;
+}
+.al-seg {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
+  gap: 4px;
+  padding: 3px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+.al-seg-btn {
+  appearance: none;
+  border: 1px solid transparent;
+  background: transparent;
+  color: rgba(242, 239, 232, 0.74);
+  padding: 6px 6px;
+  border-radius: 7px;
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 10px;
+  letter-spacing: 0.05em;
+  cursor: pointer;
+  transition: background 0.16s ease, color 0.16s ease, border-color 0.16s ease;
+  text-align: center;
+  white-space: nowrap;
+}
+.al-seg-btn:hover { color: #ffffff; background: rgba(255, 255, 255, 0.07); }
+.al-seg-btn.is-selected {
+  background: rgba(248, 242, 230, 0.16);
+  border-color: rgba(244, 214, 152, 0.45);
+  color: #ffffff;
+}
+.al-drawer-row-btn {
+  width: 100%;
+  appearance: none;
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  background: rgba(255, 255, 255, 0.05);
+  color: rgba(244, 240, 232, 0.86);
+  border-radius: 9px;
+  padding: 7px 10px;
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 10.5px;
+  letter-spacing: 0.05em;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  cursor: pointer;
+  transition: background 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+}
+.al-drawer-row-btn:hover {
+  background: rgba(255, 255, 255, 0.11);
+  color: #ffffff;
+}
+.al-drawer-row-btn.is-active {
+  background: rgba(244, 214, 152, 0.18);
+  border-color: rgba(244, 214, 152, 0.52);
+  color: #fff6df;
+}
+.al-drawer-quick-col {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
 }
 .al-field {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 5px;
 }
 .al-field-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  font-size: 12px;
+  font-size: 11.5px;
   color: rgba(246, 240, 228, 0.84);
 }
 .al-field-val {
   font-family: 'JetBrains Mono', ui-monospace, monospace;
-  font-size: 11px;
+  font-size: 10.5px;
   color: rgba(246, 220, 160, 0.92);
 }
 .al-slider {
@@ -410,13 +605,13 @@ const CSS_TEXT = /* css */ `
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 6px 0;
-  font-size: 12px;
+  padding: 4px 0;
+  font-size: 11.5px;
   color: rgba(246, 240, 228, 0.86);
 }
 .al-switch {
-  width: 36px;
-  height: 20px;
+  width: 34px;
+  height: 19px;
   border-radius: 999px;
   border: 1px solid rgba(255, 244, 224, 0.2);
   background: rgba(255, 255, 255, 0.08);
@@ -430,8 +625,8 @@ const CSS_TEXT = /* css */ `
   position: absolute;
   top: 2px;
   left: 2px;
-  width: 14px;
-  height: 14px;
+  width: 13px;
+  height: 13px;
   border-radius: 50%;
   background: rgba(246, 240, 228, 0.72);
   transition: transform 0.18s, background 0.18s;
@@ -441,25 +636,24 @@ const CSS_TEXT = /* css */ `
   border-color: rgba(242, 206, 128, 0.65);
 }
 .al-switch.on::after {
-  transform: translateX(16px);
+  transform: translateX(15px);
   background: #f8e3b0;
 }
 .al-drawer-actions {
-  margin-top: auto;
-  padding-top: 14px;
+  padding-top: 10px;
   border-top: 1px solid rgba(255, 244, 224, 0.1);
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
 }
 .al-action-btn {
   width: 100%;
-  padding: 9px 14px;
-  border-radius: 10px;
-  border: 1px solid rgba(255, 244, 224, 0.18);
-  background: rgba(255, 255, 255, 0.06);
+  padding: 8px 12px;
+  border-radius: 9px;
+  border: 1px solid rgba(255, 244, 224, 0.16);
+  background: rgba(255, 255, 255, 0.05);
   color: #faf4e8;
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 500;
   cursor: pointer;
   text-align: center;
@@ -468,7 +662,7 @@ const CSS_TEXT = /* css */ `
   transition: background 0.18s, border-color 0.18s;
 }
 .al-action-btn:hover {
-  background: rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.13);
   border-color: rgba(255, 244, 224, 0.34);
 }
 .al-action-btn.primary {
@@ -483,15 +677,15 @@ const CSS_TEXT = /* css */ `
 .al-drawer-vps {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 5px;
 }
 .al-drawer-vp-btn {
   background: rgba(255, 255, 255, 0.05);
   border: 1px solid rgba(255, 244, 224, 0.14);
   color: rgba(245, 240, 230, 0.78);
-  font-size: 11px;
+  font-size: 10.5px;
   font-weight: 500;
-  padding: 5px 10px;
+  padding: 4px 9px;
   border-radius: 999px;
   cursor: pointer;
   transition: background 0.18s, color 0.18s, border-color 0.18s;
@@ -505,6 +699,35 @@ const CSS_TEXT = /* css */ `
   background: rgba(246, 236, 214, 0.94);
   border-color: transparent;
   font-weight: 600;
+}
+.al-drawer-credit {
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 9px;
+  color: rgba(240, 236, 228, 0.50);
+  text-decoration: none;
+  text-align: center;
+  margin-top: 2px;
+}
+.al-drawer-credit:hover { color: rgba(248, 238, 212, 0.90); }
+
+/* Clean Canvas [H] mode — 100% pure canvas with whisper restore FAB */
+body.al-clean-canvas .al-back-pill,
+body.al-clean-canvas .al-entry-bar,
+body.al-clean-canvas .al-hint,
+body.al-clean-canvas .al-drawer {
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+body.al-clean-canvas .al-fab {
+  opacity: 0.22;
+}
+body.al-clean-canvas .al-fab:hover {
+  opacity: 0.96;
+}
+.al-ui-root.al-cam-active .al-fab-row,
+.al-ui-root.al-cam-active .al-back-pill {
+  opacity: 0;
+  pointer-events: none;
 }
 
 /* 5. Native Ultra-Minimal Mobile Touch Controls (100% hidden on desktop!) */
@@ -616,80 +839,52 @@ const CSS_TEXT = /* css */ `
 /* 6. Mobile Portrait & Landscape Responsive Rules */
 @media (max-width: 768px) {
   .al-entry-bar {
-    border-radius: 2px;
-    width: calc(100vw - 24px);
-    max-width: 420px;
+    left: max(14px, env(safe-area-inset-left));
     bottom: max(14px, env(safe-area-inset-bottom));
-    flex-direction: column;
-    align-items: stretch;
-    gap: 10px;
-    padding: 12px 14px;
-  }
-  .al-entry-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px;
-    width: 100%;
-  }
-  .al-entry-title-wrap {
-    order: 0;
-    min-width: 0;
-    flex: 1 1 auto;
-    overflow: hidden;
+    max-width: calc(100vw - 114px);
+    gap: 5px;
   }
   .al-entry-title {
-    font-size: 18px;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    font-size: clamp(20px, 5.2vw, 26px);
   }
   .al-entry-sub {
-    font-size: 9px;
-    letter-spacing: 0.10em;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    font-size: 8.5px;
+    letter-spacing: 0.12em;
   }
-  .al-entry-cta {
-    order: 0;
-    gap: 8px;
+  .al-entry-hints {
+    display: none;
   }
   .al-explore-btn {
-    padding: 7px 15px;
+    padding: 6px 13px;
     font-size: 11px;
   }
   .al-vp-group {
-    order: 0;
-    width: 100%;
+    max-width: 100%;
     overflow-x: auto;
-    -webkit-overflow-scrolling: touch;
+    flex-wrap: nowrap;
     scrollbar-width: none;
-    border: none;
-    border-top: 1px solid rgba(255, 244, 224, 0.1);
-    padding: 8px 18px 0 0;
-    gap: 6px;
-    -webkit-mask-image: linear-gradient(to right, #000 86%, transparent 100%);
-    mask-image: linear-gradient(to right, #000 86%, transparent 100%);
   }
-  .al-vp-group::-webkit-scrollbar {
-    display: none;
+  .al-vp-group::-webkit-scrollbar { display: none; }
+  .al-br-stack {
+    right: max(12px, env(safe-area-inset-right));
+    bottom: max(12px, env(safe-area-inset-bottom));
   }
   .al-hint {
-    left: 16px;
+    left: 14px;
     bottom: max(14px, env(safe-area-inset-bottom));
     font-size: 10px;
+    max-width: calc(100vw - 110px);
   }
   .al-wipe-labels {
-    top: max(60px, calc(env(safe-area-inset-top) + 48px));
+    top: max(56px, calc(env(safe-area-inset-top) + 44px));
     padding: 0 16px;
     font-size: 9px;
   }
   .al-drawer {
-    top: max(12px, env(safe-area-inset-top));
-    right: 12px;
-    bottom: max(12px, env(safe-area-inset-bottom));
-    width: min(312px, calc(100vw - 24px));
-    padding: 16px;
-    gap: 14px;
+    width: min(290px, calc(100vw - 24px));
+    max-height: 70vh;
+    padding: 14px;
+    gap: 10px;
   }
 }
 
@@ -749,48 +944,29 @@ const CSS_TEXT = /* css */ `
 /* 7. Narrow Cover-Screen QC — Folded Samsung Galaxy Z Fold 8 (344x882 & 320x840) */
 @media (max-width: 390px) {
   .al-entry-bar {
-    width: calc(100vw - 16px);
-    max-width: calc(100vw - 16px);
+    left: 10px;
     bottom: max(12px, env(safe-area-inset-bottom));
-    padding: 10px 12px;
-    gap: 8px;
-    border-radius: 2px;
-  }
-  .al-entry-head {
-    gap: 8px;
-  }
-  .al-entry-title {
-    font-size: clamp(15px, 4.8vw, 19px);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  .al-entry-sub {
-    font-size: 8.5px;
-    letter-spacing: 0.08em;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  .al-entry-cta {
-    gap: 6px;
-  }
-  .al-explore-btn {
-    padding: 7px 14px;
-    font-size: 11px;
-    letter-spacing: 0.05em;
-  }
-  .al-icon-btn {
-    width: 32px;
-    height: 32px;
-  }
-  .al-vp-group {
-    padding: 7px 14px 0 0;
+    max-width: calc(100vw - 102px);
     gap: 4px;
   }
-  .al-vp-btn {
+  .al-entry-title {
+    font-size: clamp(17px, 5vw, 22px);
+  }
+  .al-entry-sub {
+    font-size: 8px;
+    letter-spacing: 0.09em;
+  }
+  .al-explore-btn {
+    padding: 5px 12px;
     font-size: 10.5px;
-    padding: 4px 8px;
+  }
+  .al-vp-btn {
+    font-size: 9.5px;
+    padding: 3px 6px;
+  }
+  .al-fab {
+    width: 34px;
+    height: 34px;
   }
   .al-cam-pill {
     width: calc(100vw - 16px);
@@ -870,25 +1046,17 @@ const CSS_TEXT = /* css */ `
 
 @media (max-width: 350px) {
   .al-entry-bar {
-    width: calc(100vw - 14px);
-    max-width: calc(100vw - 14px);
-    padding: 9px 10px;
-    gap: 7px;
-  }
-  .al-entry-head {
-    gap: 6px;
+    left: 8px;
+    max-width: calc(100vw - 94px);
+    gap: 4px;
   }
   .al-explore-btn {
-    padding: 6px 12px;
-    font-size: 10.5px;
-  }
-  .al-icon-btn {
-    width: 30px;
-    height: 30px;
+    padding: 5px 10px;
+    font-size: 10px;
   }
   .al-vp-btn {
-    font-size: 10px;
-    padding: 4px 7px;
+    font-size: 9px;
+    padding: 3px 5px;
   }
   .al-cam-pill {
     width: calc(100vw - 14px);
@@ -998,7 +1166,7 @@ export function createUniversalCameraUI(opts = {}) {
     mode: opts.initialMode ?? 'entry', // 'entry' | 'explore' | 'camera' | 'settings'
     prevModeBeforeSettings: 'explore',
     exposureEV: opts.exposureEV ?? post?.params?.exposureEV ?? 0.0,
-    sharpness: opts.sharpness ?? post?.params?.sharpness ?? 0.90,
+    sharpness: opts.sharpness ?? post?.params?.sharpness ?? 0.72,
     giEnabled: opts.giEnabled ?? true,
     splitX: opts.splitX ?? 0.0,
     lightShafts: opts.lightShafts ?? true,
@@ -1010,7 +1178,13 @@ export function createUniversalCameraUI(opts = {}) {
     autoFocus: opts.autoFocus ?? true,
     filmStock: opts.filmStock ?? 0,
     activeViewpoint: 0,
+    quality: (opts.quality === 'ultra' || opts.quality === 'balanced') ? opts.quality : getSavedQualityTier(),
+    cleanCanvas: false,
+    autoTourActive: false,
+    wireframeActive: false,
+    activePreset: opts.activePreset ?? (Array.isArray(opts.presets) && opts.presets[0] ? opts.presets[0].id : null),
   };
+  const presets = Array.isArray(opts.presets) ? opts.presets : [];
 
   // Camera yaw/pitch state derived from initial camera rotation
   const euler = new THREE.Euler(0, 0, 0, 'YXZ');
@@ -1134,30 +1308,37 @@ export function createUniversalCameraUI(opts = {}) {
   const raycaster = new THREE.Raycaster();
   const ndc = new THREE.Vector2();
 
-  // Build minimal DOM
+  // Build Radical Minimalist Afterlight DOM (0% center-screen UI!)
   const root = document.createElement('div');
   root.className = 'al-ui-root' + (isTouchDevice ? ' al-touch-device' : '');
 
-  // 1. Entry floating bar (edge-to-edge live scene; desktop 1-row pill, mobile 2-row glass card!)
+  // 0. Quiet Top-Left Archive Back Pill
+  const backPill = document.createElement('a');
+  backPill.className = 'al-back-pill';
+  backPill.href = opts.archiveHref ?? './index.html';
+  backPill.innerHTML = `<span aria-hidden="true">&larr;</span><span>${opts.archiveLabel ?? 'Archive'}</span>`;
+  root.appendChild(backPill);
+
+  // 1. Refined Bottom-Left Serif Title + Explore Pill + Tiny Viewpoint Selector + Inline Key Hints
+  const vpKeyHint = viewpoints.length > 0 ? `1–${viewpoints.length} Views · ` : '';
+  const defaultInlineHints = opts.hints ?? `${vpKeyHint}P Camera · M Sound · H Clean Canvas`;
   const entryBar = document.createElement('div');
   entryBar.className = 'al-entry-bar';
   entryBar.innerHTML = `
     <div class="al-entry-head">
       <div class="al-entry-title-wrap">
-        <div class="al-entry-title">${opts.title ?? 'Afterlight'}</div>
         ${opts.subtitle ? `<div class="al-entry-sub">${opts.subtitle}</div>` : ''}
-      </div>
-      <div class="al-entry-cta">
-        <button type="button" class="al-explore-btn">Explore</button>
-        <button type="button" class="al-icon-btn" aria-label="Settings" title="Settings (Esc)">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-            <circle cx="12" cy="12" r="3"></circle>
-            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
-          </svg>
-        </button>
+        <div class="al-entry-title">${opts.title ?? 'Afterlight'}</div>
       </div>
     </div>
-    ${viewpoints.length > 0 ? '<div class="al-vp-group"></div>' : ''}
+    <div class="al-entry-row">
+      <div class="al-entry-cta">
+        <button type="button" class="al-explore-btn">Explore</button>
+      </div>
+      ${viewpoints.length > 0 ? '<div class="al-vp-group"></div>' : ''}
+    </div>
+    <div class="al-entry-hints">${defaultInlineHints}</div>
+    ${opts.credit?.label ? `<a class="al-entry-credit" href="${opts.credit.href ?? '#'}" target="_blank" rel="noopener noreferrer">${opts.credit.label}</a>` : ''}
   `;
   root.appendChild(entryBar);
 
@@ -1176,14 +1357,14 @@ export function createUniversalCameraUI(opts = {}) {
   }
 
   // 2. Explore fade-out keybind / touch hint & GI split wipe labels
-  const DESKTOP_HINT = 'WASD Move · Shift Sprint · C Crouch · P Camera · G GI Wipe · Esc Settings';
+  const DESKTOP_HINT = 'WASD Move · Shift Sprint · C Crouch · P Camera · M Sound · H Clean Canvas · Esc Settings';
   const TOUCH_HINT = 'Left thumb: Move · Right thumb: Look';
   const hintEl = document.createElement('div');
   hintEl.className = 'al-hint al-hidden';
   hintEl.textContent = isTouchDevice ? TOUCH_HINT : DESKTOP_HINT;
   root.appendChild(hintEl);
 
-  // 2b. Mobile Quick-Pills (top-right, visible ONLY in Explore mode on touch devices)
+  // 2b. Mobile Quick-Pills (hidden on desktop; kept ultra-minimal for touch explore mode)
   const mobilePills = document.createElement('div');
   mobilePills.className = 'al-mobile-pills';
   mobilePills.innerHTML = `
@@ -1194,12 +1375,6 @@ export function createUniversalCameraUI(opts = {}) {
       </svg>
     </button>
     <button type="button" class="al-mob-pill-btn" data-action="mob-gi" aria-label="Toggle GI Split" title="Direct vs GI Split">GI</button>
-    <button type="button" class="al-mob-pill-btn icon-only" data-action="mob-settings" aria-label="Settings & Viewpoints" title="Settings & Viewpoints">
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-        <circle cx="12" cy="12" r="3"></circle>
-        <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
-      </svg>
-    </button>
   `;
   root.appendChild(mobilePills);
   const mobGiBtn = mobilePills.querySelector('[data-action="mob-gi"]');
@@ -1283,7 +1458,14 @@ export function createUniversalCameraUI(opts = {}) {
   const flashEl = document.createElement('div');
   flashEl.className = 'al-shutter-flash';
 
-  // 4. Settings Drawer [Esc / Gear]
+  // 4. Single Bottom-Right Collapsible Frosted-Glass Settings / Camera / Quality / Sound / Clean-Canvas Drawer + FABs
+  const brStack = document.createElement('div');
+  brStack.className = 'al-br-stack';
+
+  const SVG_SOUND_ON = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path><path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path></svg>`;
+  const SVG_SOUND_OFF = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><line x1="23" y1="9" x2="17" y2="15"></line><line x1="17" y1="9" x2="23" y2="15"></line></svg>`;
+  const SVG_SLIDERS = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="21" x2="4" y2="14"></line><line x1="4" y1="10" x2="4" y2="3"></line><line x1="12" y1="21" x2="12" y2="12"></line><line x1="12" y1="8" x2="12" y2="3"></line><line x1="20" y1="21" x2="20" y2="16"></line><line x1="20" y1="12" x2="20" y2="3"></line><line x1="1" y1="14" x2="7" y2="14"></line><line x1="9" y1="8" x2="15" y2="8"></line><line x1="17" y1="16" x2="23" y2="16"></line></svg>`;
+
   const drawer = document.createElement('div');
   drawer.className = 'al-drawer';
   drawer.innerHTML = `
@@ -1292,9 +1474,30 @@ export function createUniversalCameraUI(opts = {}) {
       <button type="button" class="al-icon-btn" data-action="close-drawer" aria-label="Close">×</button>
     </div>
 
+    <div>
+      <div class="al-sec-label"><span>Quality</span><span data-q-badge>${state.quality === 'ultra' ? 'Ultra · 4x' : 'Balanced · 60 FPS'}</span></div>
+      <div class="al-seg" role="group" aria-label="Render Quality Tier">
+        <button type="button" class="al-seg-btn ${state.quality === 'balanced' ? 'is-selected' : ''}" data-quality="balanced">Balanced 60 FPS</button>
+        <button type="button" class="al-seg-btn ${state.quality === 'ultra' ? 'is-selected' : ''}" data-quality="ultra">Ultra</button>
+      </div>
+    </div>
+
+    ${presets.length > 0 ? `
+    <div>
+      <div class="al-sec-label"><span>Atmosphere</span><span>T</span></div>
+      <div class="al-seg" data-presets-wrap role="group" aria-label="Lighting Atmosphere"></div>
+    </div>` : ''}
+
+    <div class="al-drawer-quick-col">
+      <button type="button" class="al-drawer-row-btn" data-action="open-camera"><span>35mm Camera</span><span>P</span></button>
+      ${typeof opts.onAutoTourToggle === 'function' ? `<button type="button" class="al-drawer-row-btn" data-action="toggle-tour"><span>Auto Tour</span><span data-tour-state>Off · T</span></button>` : ''}
+      ${typeof opts.onWireframeToggle === 'function' ? `<button type="button" class="al-drawer-row-btn" data-action="toggle-wire"><span>Wireframe Sweep</span><span>Shift+W</span></button>` : ''}
+      <button type="button" class="al-drawer-row-btn" data-action="toggle-sound"><span>Soundtrack &amp; Foley</span><span data-s-state>Off · M</span></button>
+    </div>
+
     ${viewpoints.length > 0 ? `
     <div class="al-field">
-      <div class="al-field-row"><span>Viewpoints</span><span class="al-field-val">${viewpoints.length}</span></div>
+      <div class="al-sec-label"><span>Viewpoints</span><span>${viewpoints.length}</span></div>
       <div class="al-drawer-vps"></div>
     </div>` : ''}
 
@@ -1317,15 +1520,37 @@ export function createUniversalCameraUI(opts = {}) {
       <div class="al-toggle-row"><span>Global Illumination (G)</span><button type="button" class="al-switch ${state.giEnabled ? 'on' : ''}" data-toggle="gi"></button></div>
       <div class="al-toggle-row"><span>Light Shafts</span><button type="button" class="al-switch ${state.lightShafts ? 'on' : ''}" data-toggle="shafts"></button></div>
       <div class="al-toggle-row"><span>Reflections</span><button type="button" class="al-switch ${state.reflections ? 'on' : ''}" data-toggle="reflections"></button></div>
-      <div class="al-toggle-row"><span>Audio</span><button type="button" class="al-switch ${state.audioEnabled ? 'on' : ''}" data-toggle="audio"></button></div>
+      <div class="al-toggle-row"><span>Audio (M)</span><button type="button" class="al-switch ${state.audioEnabled ? 'on' : ''}" data-toggle="audio"></button></div>
     </div>
 
     <div class="al-drawer-actions">
+      <button type="button" class="al-drawer-row-btn" data-action="clean-canvas"><span>Clean Canvas</span><span>H</span></button>
       <button type="button" class="al-action-btn primary" data-action="save-still">Save Still (PNG)</button>
-      <a class="al-action-btn" href="${opts.archiveHref ?? './index.html'}">← Archive</a>
+      ${opts.credit?.label ? `<a class="al-drawer-credit" href="${opts.credit.href ?? '#'}" target="_blank" rel="noopener noreferrer">${opts.credit.label}</a>` : ''}
     </div>
   `;
-  root.appendChild(drawer);
+
+  const fabRow = document.createElement('div');
+  fabRow.className = 'al-fab-row';
+
+  const soundFab = document.createElement('button');
+  soundFab.type = 'button';
+  soundFab.className = 'al-fab';
+  soundFab.title = 'Toggle Studio Audio (M)';
+  soundFab.setAttribute('aria-label', 'Toggle Studio Audio');
+  soundFab.innerHTML = SVG_SOUND_OFF;
+
+  const settingsFab = document.createElement('button');
+  settingsFab.type = 'button';
+  settingsFab.className = 'al-fab';
+  settingsFab.title = 'Camera, Quality & Display (Esc)';
+  settingsFab.setAttribute('aria-label', 'Camera, Quality & Display');
+  settingsFab.setAttribute('aria-expanded', 'false');
+  settingsFab.innerHTML = SVG_SLIDERS;
+
+  fabRow.append(soundFab, settingsFab);
+  brStack.append(drawer, fabRow);
+  root.appendChild(brStack);
 
   if (container) {
     container.appendChild(root);
@@ -1342,6 +1567,31 @@ export function createUniversalCameraUI(opts = {}) {
   const shaftsSwitch = drawer.querySelector('[data-toggle="shafts"]');
   const reflSwitch = drawer.querySelector('[data-toggle="reflections"]');
   const audioSwitch = drawer.querySelector('[data-toggle="audio"]');
+  const qBadgeEl = drawer.querySelector('[data-q-badge]');
+  const qBalBtn = drawer.querySelector('[data-quality="balanced"]');
+  const qUltBtn = drawer.querySelector('[data-quality="ultra"]');
+  const soundRowBtn = drawer.querySelector('[data-action="toggle-sound"]');
+  const soundRowState = drawer.querySelector('[data-s-state]');
+  const tourRowBtn = drawer.querySelector('[data-action="toggle-tour"]');
+  const tourRowState = drawer.querySelector('[data-tour-state]');
+  const wireRowBtn = drawer.querySelector('[data-action="toggle-wire"]');
+  const presetsWrap = drawer.querySelector('[data-presets-wrap]');
+  const presetBtns = [];
+  if (presetsWrap) {
+    presets.forEach((pr) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'al-seg-btn' + (pr.id === state.activePreset ? ' is-selected' : '');
+      b.textContent = pr.label;
+      b.dataset.presetId = pr.id;
+      b.addEventListener('click', () => {
+        setActivePreset(pr.id);
+        opts.onPresetChange?.(pr.id);
+      });
+      presetsWrap.appendChild(b);
+      presetBtns.push(b);
+    });
+  }
   const drawerVpWrap = drawer.querySelector('.al-drawer-vps');
   const drawerVpBtns = [];
   if (drawerVpWrap) {
@@ -1359,6 +1609,97 @@ export function createUniversalCameraUI(opts = {}) {
       drawerVpWrap.appendChild(b);
       drawerVpBtns.push(b);
     });
+  }
+
+  function syncQualityUI() {
+    if (qBalBtn) qBalBtn.classList.toggle('is-selected', state.quality === 'balanced');
+    if (qUltBtn) qUltBtn.classList.toggle('is-selected', state.quality === 'ultra');
+    if (qBadgeEl) qBadgeEl.textContent = state.quality === 'ultra' ? 'Ultra · 4x' : 'Balanced · 60 FPS';
+  }
+
+  let dispatchingQuality = false;
+  function setQuality(nextTier, fromExternalEvent = false) {
+    const tier = nextTier === 'ultra' ? 'ultra' : 'balanced';
+    const dpr = getRecommendedPixelRatio(tier);
+    state.quality = tier;
+    try { localStorage.setItem(QUALITY_STORAGE_KEY, tier); } catch { /* noop */ }
+    syncQualityUI();
+    if (opts.renderer && typeof opts.onQualityChange !== 'function') {
+      opts.renderer.setPixelRatio(dpr);
+      opts.renderer.setSize(window.innerWidth, window.innerHeight);
+      post?.setQuality?.(tier);
+      post?.setSize?.(window.innerWidth, window.innerHeight);
+    }
+    opts.onQualityChange?.(tier, dpr);
+    if (!fromExternalEvent && typeof window !== 'undefined') {
+      dispatchingQuality = true;
+      try {
+        window.dispatchEvent(new CustomEvent('bevelez:quality-change', {
+          detail: { quality: tier, dpr },
+        }));
+      } finally {
+        dispatchingQuality = false;
+      }
+    }
+    return { quality: tier, dpr };
+  }
+
+  function syncAudioUI() {
+    const lyria = typeof window !== 'undefined' ? window.__LYRIA_AUDIO__ : null;
+    const isPlaying = lyria ? Boolean(lyria.isPlaying?.()) : state.audioEnabled;
+    if (lyria && isPlaying !== state.audioEnabled) {
+      state.audioEnabled = isPlaying;
+    }
+    soundFab.innerHTML = state.audioEnabled ? SVG_SOUND_ON : SVG_SOUND_OFF;
+    soundFab.classList.toggle('is-active', state.audioEnabled);
+    audioSwitch.classList.toggle('on', state.audioEnabled);
+    if (soundRowBtn) soundRowBtn.classList.toggle('is-active', state.audioEnabled);
+    if (soundRowState) soundRowState.textContent = state.audioEnabled ? 'On · M' : 'Muted · M';
+  }
+
+  function setAudioEnabled(enabled) {
+    state.audioEnabled = Boolean(enabled);
+    syncAudioUI();
+  }
+
+  function setActivePreset(presetId) {
+    state.activePreset = presetId;
+    presetBtns.forEach((b) => b.classList.toggle('is-selected', b.dataset.presetId === presetId));
+  }
+
+  function setAutoTourActive(active) {
+    state.autoTourActive = Boolean(active);
+    if (tourRowBtn) tourRowBtn.classList.toggle('is-active', state.autoTourActive);
+    if (tourRowState) tourRowState.textContent = state.autoTourActive ? 'On · T' : 'Off · T';
+  }
+
+  function setWireframeActive(active) {
+    state.wireframeActive = Boolean(active);
+    if (wireRowBtn) wireRowBtn.classList.toggle('is-active', state.wireframeActive);
+  }
+
+  function setCleanCanvas(force) {
+    state.cleanCanvas = typeof force === 'boolean' ? force : !state.cleanCanvas;
+    if (typeof document !== 'undefined') {
+      document.body.classList.toggle('al-clean-canvas', state.cleanCanvas);
+    }
+    if (state.cleanCanvas && state.mode === 'settings') {
+      setMode(state.prevModeBeforeSettings === 'entry' ? 'entry' : 'explore');
+    }
+    opts.onCleanCanvasChange?.(state.cleanCanvas);
+    return state.cleanCanvas;
+  }
+
+  function handleAudioToggleClick() {
+    const next = !state.audioEnabled;
+    state.audioEnabled = next;
+    if (typeof opts.onAudioToggle === 'function') {
+      opts.onAudioToggle(next);
+    } else if (typeof window !== 'undefined' && window.__LYRIA_AUDIO__) {
+      window.__LYRIA_AUDIO__.setMuted(!next);
+    }
+    syncAudioUI();
+    syncPostAndCallbacks();
   }
 
   function enableTouchMode() {
@@ -1451,7 +1792,7 @@ export function createUniversalCameraUI(opts = {}) {
     giSwitch.classList.toggle('on', state.giEnabled);
     shaftsSwitch.classList.toggle('on', state.lightShafts);
     reflSwitch.classList.toggle('on', state.reflections);
-    audioSwitch.classList.toggle('on', state.audioEnabled);
+    syncAudioUI();
 
     opts.onChange?.({ ...state });
   }
@@ -1512,11 +1853,20 @@ export function createUniversalCameraUI(opts = {}) {
     if (nextMode === 'settings' && state.mode !== 'settings') {
       state.prevModeBeforeSettings = state.mode;
     }
+    if (nextMode === 'settings' && state.cleanCanvas) {
+      state.cleanCanvas = false;
+      if (typeof document !== 'undefined') document.body.classList.remove('al-clean-canvas');
+      opts.onCleanCanvasChange?.(false);
+    }
     state.mode = nextMode;
 
     entryBar.classList.toggle('al-hidden', nextMode !== 'entry');
+    backPill.classList.toggle('al-hidden', nextMode === 'camera');
     camOverlay.classList.toggle('active', nextMode === 'camera');
+    root.classList.toggle('al-cam-active', nextMode === 'camera');
     drawer.classList.toggle('open', nextMode === 'settings');
+    settingsFab.setAttribute('aria-expanded', String(nextMode === 'settings'));
+    settingsFab.classList.toggle('is-active', nextMode === 'settings');
     mobilePills.classList.toggle('visible', nextMode === 'explore');
 
     if (nextMode === 'settings' || nextMode === 'entry') {
@@ -1600,8 +1950,38 @@ export function createUniversalCameraUI(opts = {}) {
   entryBar.querySelector('.al-explore-btn').addEventListener('click', () => {
     setMode('explore', true);
   });
-  entryBar.querySelector('.al-icon-btn').addEventListener('click', () => {
-    setMode('settings');
+  settingsFab.addEventListener('click', () => {
+    if (state.cleanCanvas) {
+      setCleanCanvas(false);
+      return;
+    }
+    if (state.mode === 'settings') {
+      setMode(state.prevModeBeforeSettings === 'entry' ? 'entry' : 'explore');
+    } else {
+      setMode('settings');
+    }
+  });
+  soundFab.addEventListener('click', handleAudioToggleClick);
+  if (soundRowBtn) soundRowBtn.addEventListener('click', handleAudioToggleClick);
+  if (qBalBtn) qBalBtn.addEventListener('click', () => setQuality('balanced'));
+  if (qUltBtn) qUltBtn.addEventListener('click', () => setQuality('ultra'));
+  drawer.querySelector('[data-action="open-camera"]').addEventListener('click', () => {
+    setMode('camera');
+  });
+  if (tourRowBtn) {
+    tourRowBtn.addEventListener('click', () => {
+      const next = !state.autoTourActive;
+      setAutoTourActive(next);
+      opts.onAutoTourToggle?.(next);
+    });
+  }
+  if (wireRowBtn) {
+    wireRowBtn.addEventListener('click', () => {
+      opts.onWireframeToggle?.();
+    });
+  }
+  drawer.querySelector('[data-action="clean-canvas"]').addEventListener('click', () => {
+    setCleanCanvas(true);
   });
   drawer.querySelector('[data-action="close-drawer"]').addEventListener('click', () => {
     setMode(state.prevModeBeforeSettings === 'entry' ? 'entry' : 'explore');
@@ -1632,11 +2012,7 @@ export function createUniversalCameraUI(opts = {}) {
     opts.onReflectionsToggle?.(state.reflections);
     syncPostAndCallbacks();
   });
-  audioSwitch.addEventListener('click', () => {
-    state.audioEnabled = !state.audioEnabled;
-    opts.onAudioToggle?.(state.audioEnabled);
-    syncPostAndCallbacks();
-  });
+  audioSwitch.addEventListener('click', handleAudioToggleClick);
 
   shutterBtn.addEventListener('click', () => captureStill());
   afBtn.addEventListener('click', () => {
@@ -1656,9 +2032,6 @@ export function createUniversalCameraUI(opts = {}) {
   });
   mobGiBtn.addEventListener('click', () => {
     setSplitX(state.splitX > 0.05 ? 0.0 : 0.5);
-  });
-  mobilePills.querySelector('[data-action="mob-settings"]').addEventListener('click', () => {
-    setMode('settings');
   });
 
   // Canvas pointer-lock, desktop click-drag look, AND multi-touch mobile controls
@@ -1798,12 +2171,20 @@ export function createUniversalCameraUI(opts = {}) {
       crouching = !crouching;
       crouchKeyDownAt = performance.now();
       viewpointAnchored = false;
-    } else if (code === 'KeyP') {
+    } else if (code === 'KeyP' && !e.metaKey && !e.ctrlKey && !e.altKey) {
       e.preventDefault();
       setMode(state.mode === 'camera' ? 'explore' : 'camera');
-    } else if (code === 'KeyG') {
+    } else if (code === 'KeyG' && !e.metaKey && !e.ctrlKey && !e.altKey) {
       e.preventDefault();
       setSplitX(state.splitX > 0.05 ? 0.0 : 0.5);
+    } else if (code === 'KeyH' && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey) {
+      e.preventDefault();
+      setCleanCanvas();
+    } else if (code === 'KeyM' && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey) {
+      // If Lyria audio isn't globally binding M, toggle via UI audio callback
+      if (typeof window === 'undefined' || !window.__LYRIA_AUDIO__) {
+        handleAudioToggleClick();
+      }
     } else if (code === 'Escape') {
       if (state.mode === 'settings') {
         setMode(state.prevModeBeforeSettings === 'entry' ? 'entry' : 'explore');
@@ -1842,6 +2223,19 @@ export function createUniversalCameraUI(opts = {}) {
     }
   };
 
+  const onExternalQuality = (ev) => {
+    if (dispatchingQuality) return;
+    const q = ev?.detail?.quality;
+    if (q === 'balanced' || q === 'ultra') {
+      setQuality(q, true);
+    }
+  };
+  const onLyriaAudioEvent = (ev) => {
+    const playing = Boolean(ev?.detail?.playing);
+    state.audioEnabled = playing;
+    syncAudioUI();
+  };
+
   if (canvas) {
     canvas.addEventListener('pointerdown', onPointerDown);
   }
@@ -1853,9 +2247,13 @@ export function createUniversalCameraUI(opts = {}) {
     window.addEventListener('keyup', onKeyUp);
     window.addEventListener('blur', onWindowBlur);
     window.addEventListener('resize', onWindowResize);
+    window.addEventListener('bevelez:quality-change', onExternalQuality);
+    window.addEventListener('bevelez:lyria-audio', onLyriaAudioEvent);
   }
 
   // Apply initial state
+  syncQualityUI();
+  syncAudioUI();
   setMode(state.mode, false);
 
   const forward = new THREE.Vector3();
@@ -2133,6 +2531,11 @@ export function createUniversalCameraUI(opts = {}) {
       window.removeEventListener('keyup', onKeyUp);
       window.removeEventListener('blur', onWindowBlur);
       window.removeEventListener('resize', onWindowResize);
+      window.removeEventListener('bevelez:quality-change', onExternalQuality);
+      window.removeEventListener('bevelez:lyria-audio', onLyriaAudioEvent);
+    }
+    if (typeof document !== 'undefined') {
+      document.body.classList.remove('al-clean-canvas');
     }
     root.remove();
     flashEl.remove();
@@ -2149,6 +2552,14 @@ export function createUniversalCameraUI(opts = {}) {
     setAperture,
     setExposureEV,
     setSplitX,
+    setQuality,
+    getQuality: () => state.quality,
+    setCleanCanvas,
+    isCleanCanvas: () => state.cleanCanvas,
+    setAudioEnabled,
+    setActivePreset,
+    setAutoTourActive,
+    setWireframeActive,
     captureStill,
     syncFootFromCamera,
     getLocomotionState: () => ({

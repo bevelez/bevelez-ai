@@ -1,4 +1,4 @@
-// BLACK ASPHALT: WRECKAGE — Shared C++20 Multi-Bounce GI Runtime State & Dynamic 3D L1 SH Probe Binder
+// PACIFIC COAST VIADUCT — Shared C++20 Multi-Bounce GI Runtime State & Dynamic 3D L1 SH Probe Binder
 // Manages zero-warning frame-0 placeholder textures, live hot-swap from `tools/gi-baker/gi_loader.js`,
 // G-key Direct-Only vs Full 3-Bounce C++ GI toggle, and `onBeforeCompile` 3D SH probe injection for
 // moving vehicles, wheels, destructible pillars, Jersey barriers, tumbling concrete slabs & armor shards.

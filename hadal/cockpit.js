@@ -92,22 +92,23 @@ void main() {
   float ndv = clamp(abs(dot(N, V)), 0.0, 1.0);
   float edge = pow(max(ndv, 1e-4), mix(2.75, 3.35, uCoreBoost));
 
-  // Silky animated Tyndall curtain striations & drifting turbidity wisps inside the beam
-  float ray1 = sin(vUv.x * 25.1327 + uTime * 0.42 - axial * 3.8) * 0.5 + 0.5;
-  float ray2 = cos(vUv.x * 43.9823 - uTime * 0.31 + axial * 7.2) * 0.5 + 0.5;
-  float wisp = sin(axial * 18.0 - uTime * 1.15 + vUv.x * 12.5663) * 0.5 + 0.5;
-  float tyndall = 0.62 + 0.24 * (ray1 * 0.58 + ray2 * 0.42) + 0.14 * wisp * wisp;
+  // Silky animated Tyndall volumetric god-ray curtain striations & organic aquatic caustic shafts inside the cone!
+  float ray1 = sin(vUv.x * 25.1327 + uTime * 0.36 - axial * 3.2) * 0.5 + 0.5;
+  float ray2 = cos(vUv.x * 43.9823 - uTime * 0.28 + axial * 6.4) * 0.5 + 0.5;
+  float causticShaft = pow(clamp(ray1 * 0.55 + ray2 * 0.45, 0.0, 1.0), 1.6);
+  float wisp = sin(axial * 14.0 - uTime * 0.95 + vUv.x * 12.5663) * 0.5 + 0.5;
+  float tyndall = 0.56 + 0.34 * causticShaft + 0.16 * wisp * wisp;
 
-  // Delicate warm xenon emitter halo right near the lamp lens (never blown-out white!)
-  float emitterHot = exp(-axial * 11.0) * (0.28 + 0.36 * uCoreBoost);
-  float baseStrength = mix(0.155, 0.215, uCoreBoost);
+  // Warm xenon emitter halo transitioning cleanly into soft volumetric aquamarine god-ray mist
+  float emitterHot = exp(-axial * 10.5) * (0.30 + 0.38 * uCoreBoost);
+  float baseStrength = mix(0.175, 0.24, uCoreBoost);
   float alpha = nearFade * farFade * edge * tyndall * uIntensity * baseStrength;
-  alpha = clamp(alpha + emitterHot * edge * uIntensity * 0.14, 0.0, 0.44);
+  alpha = clamp(alpha + emitterHot * edge * uIntensity * 0.15, 0.0, 0.46);
 
-  // Physical underwater Beer-Lambert spectral shift: warm ivory xenon near lens -> silky aquamarine downbeam
-  vec3 warmXenon = vec3(1.24, 1.10, 0.84);
-  vec3 col = mix(warmXenon, uBeamColor, smoothstep(0.04, 0.38, axial));
-  gl_FragColor = vec4(clamp(max(col * alpha, vec3(0.0)), vec3(0.0), vec3(2.15)), alpha);
+  // Physical underwater Beer-Lambert spectral shift: warm amber-ivory xenon near lens -> luminous cyan-teal downbeam
+  vec3 warmXenon = vec3(1.36, 1.06, 0.72);
+  vec3 col = mix(warmXenon, uBeamColor, smoothstep(0.05, 0.42, axial));
+  gl_FragColor = vec4(clamp(max(col * alpha, vec3(0.0)), vec3(0.0), vec3(2.25)), alpha);
 }
 `;
 
@@ -345,6 +346,15 @@ export function createFloodlightCones(parent, options = {}) {
 
   group.add(leftPivot, rightPivot);
 
+  // Dynamic Warm-Amber & Deep-Cyan Volumetric Spotlight Bounce PointLights illuminating passing rock walls, hull & fauna!
+  const beamAmberBounce = new THREE.PointLight(0xffb454, 10.5, 24.0, 1.45);
+  beamAmberBounce.position.set(0, yOffset + 0.2, zOffset - 5.2);
+  group.add(beamAmberBounce);
+
+  const beamCyanBounce = new THREE.PointLight(0x28e2ff, 12.0, 32.0, 1.35);
+  beamCyanBounce.position.set(0, yOffset - 0.1, zOffset - 12.5);
+  group.add(beamCyanBounce);
+
   const targetQuat = new THREE.Quaternion();
   const baseForward = new THREE.Vector3(0, 0, -1);
 
@@ -354,6 +364,8 @@ export function createFloodlightCones(parent, options = {}) {
     rightPivot,
     setIntensity(val) {
       mat.uniforms.uIntensity.value = val;
+      beamAmberBounce.intensity = 10.5 * val;
+      beamCyanBounce.intensity = 12.0 * val;
     },
     setEmitterOffsets(newSpread, newY, newZ) {
       leftPivot.position.set(-newSpread, newY, newZ);

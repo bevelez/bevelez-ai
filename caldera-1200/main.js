@@ -10,6 +10,7 @@ import { VolcanicAudio } from './audio.js';
 import { createGracefulLoader } from '../engine/afterlight/loader-ui.js';
 import { createWireframeSweep } from '../engine/afterlight/wireframe-sweep.js';
 import { getNetProgress, subscribeNetProgress } from '../engine/afterlight/net-queue.js';
+import { mountMinimalHUD } from '../engine/afterlight/minimal-hud.js';
 
 const loader = createGracefulLoader({
   title: 'Caldera 1200',
@@ -139,10 +140,10 @@ const wireframeSweep = createWireframeSweep(renderer, scene, camera, {
 });
 
 const CALDERA_VIEWS = [
-  { id: 'hero',   label: 'HERO 3/4',    bokeh: 0.10 },
+  { id: 'hero',   label: 'HERO 3/4',    bokeh: 0.0  },
   { id: 'macro',  label: 'MACRO WHEEL', bokeh: 0.48 },
-  { id: 'ridge',  label: 'BASALT RIM',  bokeh: 0.18 },
-  { id: 'chase',  label: 'CRYO CHASE',  bokeh: 0.12 },
+  { id: 'ridge',  label: 'BASALT RIM',  bokeh: 0.0  },
+  { id: 'chase',  label: 'CRYO CHASE',  bokeh: 0.0  },
 ];
 const CALDERA_ATMOS = [
   { name: 'VOLCANIC DUSK',  glacier: false, heat: 0.36, erupt: 0.05 },
@@ -161,7 +162,13 @@ function syncDirectorDock() {
   if (elViewLabel) elViewLabel.textContent = CALDERA_VIEWS[directorViewIdx]?.label || 'HERO 3/4';
   if (elAtmosLabel) elAtmosLabel.textContent = CALDERA_ATMOS[atmosIdx]?.name || 'VOLCANIC DUSK';
   if (btnWireSweep) btnWireSweep.classList.toggle('is-active', wireframeSweep.active);
+  if (minimalHud) {
+    minimalHud.setActiveViewpoint?.(CALDERA_VIEWS[directorViewIdx]?.id || 'hero');
+    minimalHud.setWireframeActive?.(wireframeSweep.active);
+  }
 }
+
+let minimalHud = null;
 
 function toggleAutoTour() {
   autoTourActive = !autoTourActive;
@@ -559,13 +566,15 @@ let hudHidden = false;
 let toastTimer = null;
 let attractTime = 0.0;
 
-// Camera smooth follow state
+// Camera spring-damped follow state
 const camPos = new THREE.Vector3(7.5, 4.4, 75.5);
+const camPosVel = new THREE.Vector3();
 const camLook = new THREE.Vector3(0, 1.5, 65.0);
 const desiredCamPos = new THREE.Vector3();
 const desiredCamLook = new THREE.Vector3();
 const rigFwdScratch = new THREE.Vector3();
 const rigRightScratch = new THREE.Vector3();
+let camRollSmooth = 0.0;
 
 // Input flags
 const keys = {
@@ -643,6 +652,8 @@ function resetMission(startPlaying = true) {
   extractBeamUniforms.uActive.value = 0.45;
 
   // Snap camera cleanly at heroic low 3/4 front-right framing so rover sits in open right 62% of Frame 0!
+  camPosVel.set(0, 0, 0);
+  camRollSmooth = 0;
   if (startPlaying) {
     camPos.set(crawler.position.x + 5.8, crawler.position.y + 3.6, crawler.position.z + 8.6);
     camLook.set(crawler.position.x, crawler.position.y + 1.4, crawler.position.z - 5.0);
@@ -673,7 +684,8 @@ function startRunFromAttract() {
   if (gameState !== 'attract') return;
   if (!audio.enabled) {
     const on = audio.setEnabled(true);
-    btnAudio.classList.toggle('active', on);
+    btnAudio?.classList.toggle('active', on);
+    minimalHud?.setSoundActive(on);
     syncToolbarLabels();
   }
   resetMission(true);
@@ -725,9 +737,9 @@ function toggleCamera() {
 function toggleHud() {
   hudHidden = !hudHidden;
   document.body.classList.toggle('hud-hidden', hudHidden);
+  document.body.classList.toggle('al-clean-canvas', hudHidden);
   hudRoot.classList.toggle('hud-hidden', hudHidden);
   btnShowHud?.classList.toggle('visible', hudHidden);
-  showToast(hudHidden ? 'HUD HIDDEN · TAP SHOW HUD TO RESTORE' : 'HUD RESTORED');
 }
 
 // Safe helper guarding pointer lock if browser policies ever reject
@@ -751,10 +763,64 @@ btnViewPreset?.addEventListener('click', () => cycleDirectorView());
 btnAtmosPreset?.addEventListener('click', () => cycleAtmosphere());
 btnWireSweep?.addEventListener('click', () => triggerWireSweep());
 
-btnAudio.addEventListener('click', () => {
+btnAudio?.addEventListener('click', () => {
   const on = audio.toggle();
   btnAudio.classList.toggle('active', on);
+  minimalHud?.setSoundActive(on);
   syncToolbarLabels();
+});
+
+// Mount Afterlight Minimalist HUD bottom-right glass drawer (Balanced/Ultra DPR, Sound, Viewpoints, Wireframe, H Clean Canvas)
+minimalHud = mountMinimalHUD({
+  renderBack: false,
+  renderTitle: false,
+  bindCleanCanvasKey: true,
+  viewpoints: CALDERA_VIEWS.map((v) => ({
+    id: v.id,
+    label: v.label,
+    onSelect: () => {
+      autoTourActive = false;
+      const idx = CALDERA_VIEWS.findIndex((x) => x.id === v.id);
+      if (idx >= 0) directorViewIdx = idx;
+      if (gameState !== 'attract') resetMission(false);
+      syncDirectorDock();
+    },
+  })),
+  onQualityChange: (tier) => {
+    terrain.setQualityTier(tier);
+  },
+  onSoundToggle: (enabled) => {
+    const on = audio.setEnabled(enabled);
+    btnAudio?.classList.toggle('active', on);
+    syncToolbarLabels();
+  },
+  onWireframeToggle: (active) => {
+    if (active && !wireframeSweep.active) wireframeSweep.triggerSweep();
+    else if (!active && wireframeSweep.active) wireframeSweep.setProgress(0);
+    syncDirectorDock();
+  },
+  extraActions: [
+    {
+      label: 'Auto Tour',
+      onClick: () => toggleAutoTour(),
+    },
+    {
+      label: 'Cycle Atmosphere',
+      onClick: () => cycleAtmosphere(),
+    },
+    {
+      label: 'Cam 3/4 · Cab [C]',
+      onClick: () => toggleCamera(),
+    },
+    {
+      label: 'Restart Run [R]',
+      onClick: () => resetMission(true),
+    },
+    {
+      label: 'Magma Lab ↗',
+      onClick: () => { window.location.href = './lab-magma-fracture.html'; },
+    },
+  ],
 });
 
 // Multi-touch Pointer Events for 6x6 Steering, Gas, Reverse & Cryo-Foam
@@ -827,13 +893,12 @@ window.addEventListener('keydown', (e) => {
     if (gameState === 'attract') startRunFromAttract();
   } else if (k === 'c') {
     toggleCamera();
-  } else if (k === 'h') {
-    toggleHud();
   } else if (k === 'r') {
     resetMission(true);
   } else if (k === 'm') {
     const on = audio.toggle();
-    btnAudio.classList.toggle('active', on);
+    btnAudio?.classList.toggle('active', on);
+    minimalHud?.setSoundActive(on);
     syncToolbarLabels();
   }
 });
@@ -1264,8 +1329,12 @@ function updateCamera(dt) {
 
   bokehSmooth += (0.0 - bokehSmooth) * Math.min(1, dt * 8.0);
   terrain.postPass.uniforms.uBokehStrength.value = bokehSmooth;
-  if (Math.abs(camera.fov - 52) > 0.05) {
-    camera.fov += (52 - camera.fov) * Math.min(1, dt * 6.0);
+
+  // Dynamic speed-sensitive FOV (52° planted -> 59° high-speed sprint)
+  const spdFrac = clamp(Math.abs(crawler.speed) / 21.0, 0, 1);
+  const driveFov = cabCam ? (54 + spdFrac * 5.0) : (52 + spdFrac * 7.2);
+  if (Math.abs(camera.fov - driveFov) > 0.05) {
+    camera.fov += (driveFov - camera.fov) * Math.min(1, dt * 5.5);
     camera.updateProjectionMatrix();
   }
 
@@ -1278,29 +1347,52 @@ function updateCamera(dt) {
     }
     camera.lookAt(desiredCamLook);
   } else {
-    // Dynamic Low-3/4 Off-Road Tracking Cam (shows articulating suspension & sinking cracks behind rear axle!)
-    const latOffset = 1.65 - crawler.steerAngle * 2.8;
-    const backDist = 8.4 + clamp(crawler.speed * 0.08, 0, 1.4);
+    // Weighty Second-Order Spring-Damped Chase Cam with subtle steering horizon roll & speed pull-back!
+    const latOffset = 1.45 - crawler.steerAngle * 3.1 + crawler.lateralSlip * 2.2;
+    const backDist = 8.2 + clamp(Math.abs(crawler.speed) * 0.11, 0, 2.2);
     desiredCamPos
       .copy(crawler.position)
       .addScaledVector(rigFwdScratch, -backDist)
       .addScaledVector(rigRightScratch, latOffset);
 
     const camGround = terrain.sampleTerrain(desiredCamPos.x, desiredCamPos.z).height;
-    desiredCamPos.y = Math.max(crawler.position.y + 3.45, camGround + 1.85);
+    desiredCamPos.y = Math.max(crawler.position.y + 3.4 + spdFrac * 0.35, camGround + 1.85);
 
-    desiredCamLook.copy(crawler.position).addScaledVector(rigFwdScratch, 4.5);
-    desiredCamLook.y = crawler.position.y + 1.35;
+    desiredCamLook
+      .copy(crawler.position)
+      .addScaledVector(rigFwdScratch, 5.2 + spdFrac * 2.4)
+      .addScaledVector(rigRightScratch, -crawler.steerAngle * 1.4);
+    desiredCamLook.y = crawler.position.y + 1.38;
 
-    camPos.lerp(desiredCamPos, Math.min(1, dt * 6.5));
-    camLook.lerp(desiredCamLook, Math.min(1, dt * 9.0));
+    // Critically damped spring integration for buttery heavy-vehicle camera weight
+    const safeCamDt = Math.min(dt, 0.04);
+    const stiffness = 36.0;
+    const damping = 11.4;
+    camPosVel.x += ((desiredCamPos.x - camPos.x) * stiffness - camPosVel.x * damping) * safeCamDt;
+    camPosVel.y += ((desiredCamPos.y - camPos.y) * stiffness - camPosVel.y * damping) * safeCamDt;
+    camPosVel.z += ((desiredCamPos.z - camPos.z) * stiffness - camPosVel.z * damping) * safeCamDt;
+    camPos.addScaledVector(camPosVel, safeCamDt);
+
+    // Ensure spring overshoot never dips beneath volcanic basalt terrain
+    const liveCamG = terrain.sampleTerrain(camPos.x, camPos.z).height;
+    if (camPos.y < liveCamG + 1.35) {
+      camPos.y = liveCamG + 1.35;
+      camPosVel.y = Math.max(0, camPosVel.y);
+    }
+
+    camLook.lerp(desiredCamLook, Math.min(1, safeCamDt * 9.5));
     camera.position.copy(camPos);
 
     if (crawler.shakeImpulse > 0.01) {
-      camera.position.x += (Math.random() - 0.5) * crawler.shakeImpulse * 0.26;
-      camera.position.y += (Math.random() - 0.5) * crawler.shakeImpulse * 0.22;
+      camera.position.x += (Math.random() - 0.5) * crawler.shakeImpulse * 0.24;
+      camera.position.y += (Math.random() - 0.5) * crawler.shakeImpulse * 0.20;
     }
     camera.lookAt(camLook);
+
+    // Subtle speed-scaled chase camera roll feedback when carving across lava fields
+    const targetCamRoll = -crawler.steerAngle * spdFrac * 0.045;
+    camRollSmooth += (targetCamRoll - camRollSmooth) * Math.min(1, safeCamDt * 6.5);
+    camera.rotateZ(camRollSmooth);
   }
 }
 

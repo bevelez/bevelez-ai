@@ -27,6 +27,7 @@ import { createHadalAudio } from './audio.js';
 import { createGracefulLoader } from '../engine/afterlight/loader-ui.js';
 import { getNetProgress, subscribeNetProgress } from '../engine/afterlight/net-queue.js';
 import { createWireframeSweep } from '../engine/afterlight/wireframe-sweep.js';
+import { mountMinimalHUD, getRecommendedPixelRatio, getSavedQualityTier } from '../engine/afterlight/minimal-hud.js';
 
 const loader = createGracefulLoader({
   title: 'Hadal',
@@ -125,8 +126,12 @@ const renderer = new THREE.WebGLRenderer({
   stencil: false,
 });
 const isMobileDevice = window.matchMedia?.('(pointer: coarse)')?.matches || /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent);
-const maxDpr = isMobileDevice ? 1.25 : 1.4;
-renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, maxDpr));
+let qualityTier = getSavedQualityTier();
+function getHadalDpr(tier) {
+  const base = getRecommendedPixelRatio(tier);
+  return tier === 'ultra' ? base : 1.0;
+}
+renderer.setPixelRatio(getHadalDpr(qualityTier));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.toneMapping = THREE.NoToneMapping;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -146,14 +151,15 @@ scene.add(sunLight);
 const hemiLight = new THREE.HemisphereLight(0x46a6c0, 0x05101e, 0.88);
 scene.add(hemiLight);
 
-// World Subsystems
-const cavern = createSDFCavern(scene, { labMode: false, preset: 'sunlit' });
-const snow = createMarineSnow(scene, cavern.uniforms, 11000);
-const fauna = createAbyssalFauna(scene, cavern.params);
+// World Subsystems (quality-aware SDF step count & marine snow density for locked 55-60+ FPS!)
+const cavern = createSDFCavern(scene, { labMode: false, preset: 'sunlit', quality: qualityTier });
+const snow = createMarineSnow(scene, cavern.uniforms, 9600);
+snow.mesh.geometry.instanceCount = qualityTier === 'ultra' ? 9600 : 3800;
+const fauna = createAbyssalFauna(scene, cavern.params, cavern.uniforms);
 const cockpit = createCockpitRig(camera);
 const probe = createExternalProbe(scene);
 
-// Submersible anchor group for twin silky Tyndall volumetric floodlight cones
+// Submersible anchor group for twin silky Tyndall volumetric floodlight cones + cyan/amber bounce PointLights
 const subLightRig = new THREE.Group();
 scene.add(subLightRig);
 const floodCones = createFloodlightCones(subLightRig, {
@@ -169,13 +175,15 @@ const extractionBell = createExtractionBell(scene);
 const buoys = createBreadcrumbBuoys(scene, 24);
 const leviathans = createLeviathans(scene);
 
-  const post = createAbyssalComposer(renderer, scene, camera, {
+const post = createAbyssalComposer(renderer, scene, camera, {
+  quality: qualityTier,
   bloomStrength: 0.26,
   bloomRadius: 0.40,
   bloomThreshold: 1.08,
   glassDistort: 0.050,
   condensation: 0.26,
 });
+post.setQuality(qualityTier);
 
 const wireSweep = createWireframeSweep(renderer, scene, camera, {
   accentHex: 0x45ecff,
@@ -772,15 +780,70 @@ window.addEventListener('keydown', (e) => {
     } else {
       setCameraMode(cameraMode === 'cockpit' ? 'probe' : 'cockpit');
     }
-  } else if (code === 'KeyH') {
-    toggleHud();
-  } else if (code === 'KeyM') {
-    audio.unlock();
-    audio.setMuted(!audio.isMuted());
-    syncToolbarLabels();
   } else if (code === 'KeyR') {
     resetRun(true);
   }
+});
+
+// Mount Afterlight Radical Minimalist HUD Drawer (Quality Balanced 60FPS / Ultra, Lyria Sound, Views, Wireframe, Clean Canvas)
+const minimalHud = mountMinimalHUD({
+  renderBack: false,
+  renderTitle: false,
+  bindCleanCanvasKey: true,
+  viewpoints: [
+    { label: 'Hero', onSelect: () => setShowcaseView('hero', true) },
+    { label: 'Macro', onSelect: () => setShowcaseView('macro', true) },
+    { label: 'Cathedral', onSelect: () => setShowcaseView('cathedral', true) },
+    { label: 'Cockpit', onSelect: () => setShowcaseView('cockpit', true) },
+  ],
+  onQualityChange: (tier) => {
+    qualityTier = tier;
+    renderer.setPixelRatio(getHadalDpr(tier));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    post.setSize(window.innerWidth, window.innerHeight);
+    cavern.setQuality(tier);
+    post.setQuality(tier);
+    snow.mesh.geometry.instanceCount = tier === 'ultra' ? 9600 : 3800;
+  },
+  onSoundToggle: () => {
+    audio.toggleMute();
+    syncToolbarLabels();
+  },
+  onWireframeToggle: () => {
+    wireSweep.triggerSweep();
+  },
+  extraActions: [
+    {
+      label: 'Auto Tour',
+      badge: 'On',
+      onClick: (btn) => {
+        autoTour = !autoTour;
+        tourTimer = 0.0;
+        syncToolbarLabels();
+        const b = btn.querySelector('span:last-child');
+        if (b) b.textContent = autoTour ? 'On' : 'Off';
+      },
+    },
+    {
+      label: 'Sonar Ping',
+      badge: 'Space',
+      onClick: () => triggerActiveSonar(true, true),
+    },
+    {
+      label: 'Floodlights',
+      badge: 'High',
+      onClick: (btn) => {
+        setFloodLevel(floodLevelIdx - 1, true);
+        const b = btn.querySelector('span:last-child');
+        if (b) b.textContent = FLOOD_LEVELS[floodLevelIdx].label;
+      },
+    },
+    {
+      label: 'Gyroid Lab',
+      badge: '↗',
+      onClick: () => { window.location.href = './lab-gyroid-abyss.html'; },
+    },
+  ],
 });
 
 window.addEventListener('keyup', (e) => {
@@ -792,7 +855,7 @@ window.addEventListener('resize', () => {
   const h = window.innerHeight;
   camera.aspect = w / Math.max(1, h);
   camera.updateProjectionMatrix();
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, maxDpr));
+  renderer.setPixelRatio(getHadalDpr(qualityTier));
   renderer.setSize(w, h);
   post.setSize(w, h);
   syncToolbarLabels();
@@ -853,7 +916,7 @@ function computeShowcasePose(viewId, tSec, outPos, outLook) {
     outLook.set(0.2, 11.4, -4.2);
     return {
       fov: isPortrait ? 74 : 64,
-      aperture: 0.12,
+      aperture: qualityTier === 'ultra' ? 0.12 : 0.0,
       focusDist: 12.0,
       maxCoC: 4.0,
     };
@@ -888,14 +951,15 @@ function computeShowcasePose(viewId, tSec, outPos, outLook) {
     const focusDist = outPos.distanceTo(subPos);
     return {
       fov: THREE.MathUtils.lerp(66, 73, THREE.MathUtils.clamp((0.55 - aspect) / 0.20, 0, 1)),
-      aperture: 0.20,
+      aperture: qualityTier === 'ultra' ? 0.18 : 0.0,
       focusDist,
       maxCoC: 5.0,
     };
   }
 
   // Widescreen Desktop Hero 3/4 Starboard-Quarter Composition:
-  // Full DSV HADAL-IV (including tail fin & thruster) cleanly inside left-center third while twin xenon searchlights visibly carve the jagged 4,000m volcanic basalt wall across the right half!
+  // Full DSV HADAL-IV cleanly inside left-center third while twin xenon searchlights carve wet volcanic basalt!
+  // Balanced mode keeps MSAA sharp at 60 FPS (aperture 0.0); Ultra mode enables full circular bokeh DoF!
   outPos
     .copy(subPos)
     .addScaledVector(tmpForward, -1.25 + Math.sin(orbit) * 0.95)
@@ -908,7 +972,7 @@ function computeShowcasePose(viewId, tSec, outPos, outLook) {
   const focusDist = outPos.distanceTo(subPos);
   return {
     fov: 60,
-    aperture: 0.22,
+    aperture: qualityTier === 'ultra' ? 0.20 : 0.0,
     focusDist,
     maxCoC: 5.2,
   };

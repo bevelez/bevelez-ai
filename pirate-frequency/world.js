@@ -3792,9 +3792,10 @@ export async function createPirateWorld({ THREE: InjectedTHREE, scene, renderer 
     heroLighthouseRoot.position.set(LIGHTHOUSE_COVE.x, LIGHTHOUSE_COVE.padY, LIGHTHOUSE_COVE.z);
     coastalHeroGroup.add(heroLighthouseRoot);
 
-    // Clean modular tower shell container (swap target for ./assets/craft-v3/pirate_radio_lighthouse_v3.glb)
+    // Clean modular tower shell container (hidden by default; ONLY shown as offline fallback if hero GLB fails!)
     lighthouseTowerShell = new THREE.Group();
     lighthouseTowerShell.name = 'lighthouse-procedural-shell';
+    lighthouseTowerShell.visible = false;
     heroLighthouseRoot.add(lighthouseTowerShell);
 
     const lhStoneMat = new THREE.MeshStandardMaterial({
@@ -3947,7 +3948,7 @@ export async function createPirateWorld({ THREE: InjectedTHREE, scene, renderer 
     portNav.position.set(-4.65, galleryY + 1.56, 1.45);
     const stbdNav = new THREE.Mesh(new THREE.SphereGeometry(0.26, 10, 8), navBeaconMats.starboard);
     stbdNav.position.set(4.65, galleryY + 1.56, -1.45);
-    heroLighthouseRoot.add(portNav, stbdNav);
+    lighthouseTowerShell.add(portNav, stbdNav);
 
     // Lantern Room Parapet, 12-Mullion Glass Drum & Ribbed Patinated Copper Cupola
     const lanternBaseY = galleryY + 0.31;
@@ -4043,6 +4044,7 @@ export async function createPirateWorld({ THREE: InjectedTHREE, scene, renderer 
     heroLighthouseRoot.add(lighthouseFresnelRig);
 
     lighthouseProceduralOptics = new THREE.Group();
+    lighthouseProceduralOptics.visible = false;
     lighthouseFresnelRig.add(lighthouseProceduralOptics);
 
     const lensCoreBulb = new THREE.Mesh(
@@ -4174,7 +4176,7 @@ export async function createPirateWorld({ THREE: InjectedTHREE, scene, renderer 
     }
   }
 
-  // --- 5A.5. Glowing Warm 2700K Vacuum-Tube & Green/Amber CRT Oscilloscope Broadcast Cabin ---
+  // --- 5A.5. Weathered Coastal Timber & Corrugated-Metal Transmitter House (Warm Tungsten Interior) ---
   {
     const cabinGroup = new THREE.Group();
     cabinGroup.name = 'vacuum-tube-broadcast-cabin';
@@ -4183,109 +4185,205 @@ export async function createPirateWorld({ THREE: InjectedTHREE, scene, renderer 
     coastalHeroGroup.add(cabinGroup);
 
     const cabWoodMat = new THREE.MeshStandardMaterial({
-      color: 0x69422f,
+      color: 0x3b2b22,
       map: mahoganyAlbedo,
       normalMap: mahoganyNormal,
-      normalScale: new THREE.Vector2(0.95, 0.95),
+      normalScale: new THREE.Vector2(1.15, 1.15),
       roughnessMap: mahoganyRough,
-      roughness: 0.56,
-      metalness: 0.08,
-      envMapIntensity: 1.15,
+      roughness: 0.84,
+      metalness: 0.04,
+      envMapIntensity: 0.58,
+    });
+    const cabStonePlinthMat = new THREE.MeshStandardMaterial({
+      color: 0x32363c,
+      map: ashlarAlbedo,
+      normalMap: ashlarNormal,
+      normalScale: new THREE.Vector2(1.2, 1.2),
+      roughnessMap: ashlarRough,
+      roughness: 0.90,
+      metalness: 0.04,
+      envMapIntensity: 0.42,
     });
     const cabBrassMat = new THREE.MeshStandardMaterial({
-      color: 0xe6b55c,
+      color: 0x8e7246,
       map: brassAlbedo,
       normalMap: brassNormal,
       roughnessMap: brassRough,
-      roughness: 0.28,
-      metalness: 0.90,
-      envMapIntensity: 2.0,
+      roughness: 0.44,
+      metalness: 0.78,
+      envMapIntensity: 1.15,
     });
     const cabSteelMat = new THREE.MeshStandardMaterial({
-      color: 0x2b3342,
+      color: 0x222933,
       map: metalAlbedo,
       normalMap: metalNormal,
       roughnessMap: metalRough,
-      roughness: 0.34,
-      metalness: 0.86,
-      envMapIntensity: 1.6,
+      roughness: 0.54,
+      metalness: 0.74,
+      envMapIntensity: 0.95,
     });
     const cabRoofMat = new THREE.MeshStandardMaterial({
-      color: 0x102026,
+      color: 0x162127,
       map: ironAlbedo,
       normalMap: ironNormal,
-      roughness: 0.97,
-      metalness: 0.03,
-      envMapIntensity: 0.10,
+      normalScale: new THREE.Vector2(1.25, 1.25),
+      roughnessMap: ironRough,
+      roughness: 0.82,
+      metalness: 0.36,
+      envMapIntensity: 0.55,
     });
 
-    // Deeply embedded timber porch foundation & skirting (zero gap over irregular basalt rock!)
-    const porchFloor = new THREE.Mesh(new THREE.BoxGeometry(8.8, 1.18, 7.2), cabWoodMat);
-    porchFloor.position.set(0, -0.22, 0.4);
-    cabinGroup.add(porchFloor);
+    // Deeply embedded weathered granite masonry plinth + heavy timber porch deck (zero gap over irregular sea-stack!)
+    const stonePlinth = new THREE.Mesh(new THREE.BoxGeometry(9.0, 1.45, 7.4), cabStonePlinthMat);
+    stonePlinth.position.set(0, -0.58, 0.35);
+    const porchFloor = new THREE.Mesh(new THREE.BoxGeometry(8.5, 0.32, 6.9), cabWoodMat);
+    porchFloor.position.set(0, 0.24, 0.38);
+    cabinGroup.add(stonePlinth, porchFloor);
 
-    // Back wall, side walls, floor & lower front wainscot (leaving huge panoramic studio picture window open on +Z!)
-    const backWall = new THREE.Mesh(new THREE.BoxGeometry(7.6, 3.8, 0.32), cabWoodMat);
-    backWall.position.set(0, 2.26, -2.4);
-    const leftWall = new THREE.Mesh(new THREE.BoxGeometry(0.32, 3.8, 5.1), cabWoodMat);
-    leftWall.position.set(-3.65, 2.26, 0.0);
-    const rightWall = new THREE.Mesh(new THREE.BoxGeometry(0.32, 3.8, 5.1), cabWoodMat);
-    rightWall.position.set(3.65, 2.26, 0.0);
-    const frontKneeWall = new THREE.Mesh(new THREE.BoxGeometry(7.6, 1.18, 0.32), cabWoodMat);
-    frontKneeWall.position.set(0, 0.95, 2.42);
-    const frontHeader = new THREE.Mesh(new THREE.BoxGeometry(7.6, 0.56, 0.36), cabWoodMat);
+    // Back wall, side walls, front wainscot & solid corner timber piers (authentic recessed casement windows — NOT a flat open neon glass box!)
+    const backWall = new THREE.Mesh(new THREE.BoxGeometry(7.6, 3.85, 0.36), cabWoodMat);
+    backWall.position.set(0, 2.28, -2.4);
+    const leftWall = new THREE.Mesh(new THREE.BoxGeometry(0.36, 3.85, 5.12), cabWoodMat);
+    leftWall.position.set(-3.65, 2.28, 0.0);
+    const rightWall = new THREE.Mesh(new THREE.BoxGeometry(0.36, 3.85, 5.12), cabWoodMat);
+    rightWall.position.set(3.65, 2.28, 0.0);
+    const frontKneeWall = new THREE.Mesh(new THREE.BoxGeometry(7.6, 1.38, 0.38), cabWoodMat);
+    frontKneeWall.position.set(0, 1.05, 2.42);
+    const frontHeader = new THREE.Mesh(new THREE.BoxGeometry(7.6, 0.68, 0.42), cabWoodMat);
     frontHeader.position.set(0, 3.88, 2.42);
-    cabinGroup.add(backWall, leftWall, rightWall, frontKneeWall, frontHeader);
+    // Solid weathered timber side piers framing the recessed central studio casement bays
+    const pierL = new THREE.Mesh(new THREE.BoxGeometry(0.92, 2.15, 0.40), cabWoodMat);
+    pierL.position.set(-3.32, 2.68, 2.42);
+    const pierR = new THREE.Mesh(new THREE.BoxGeometry(0.92, 2.15, 0.40), cabWoodMat);
+    pierR.position.set(3.32, 2.68, 2.42);
+    const pierMidL = new THREE.Mesh(new THREE.BoxGeometry(0.42, 2.15, 0.38), cabWoodMat);
+    pierMidL.position.set(-1.12, 2.68, 2.42);
+    const pierMidR = new THREE.Mesh(new THREE.BoxGeometry(0.42, 2.15, 0.38), cabWoodMat);
+    pierMidR.position.set(1.12, 2.68, 2.42);
+    cabinGroup.add(backWall, leftWall, rightWall, frontKneeWall, frontHeader, pierL, pierR, pierMidL, pierMidR);
 
-    // Riveted brass corner pilasters & studio window mullions
-    for (const mx of [-3.68, -1.78, 0.0, 1.78, 3.68]) {
-      const mull = new THREE.Mesh(new THREE.BoxGeometry(mx === -3.68 || mx === 3.68 ? 0.24 : 0.10, 2.45, 0.26), cabBrassMat);
-      mull.position.set(mx, 2.60, 2.44);
+    // Exterior vertical board-and-batten timber siding ribs on front wainscot & side walls
+    for (let bx = -3.45; bx <= 3.46; bx += 0.58) {
+      const batten = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.36, 0.06), cabSteelMat);
+      batten.position.set(bx, 1.05, 2.62);
+      cabinGroup.add(batten);
+    }
+
+    // Weathered wrought-iron multi-pane casement mullions & upper transom bar
+    for (const mx of [-2.86, -2.02, -1.32, -0.02, 1.32, 2.02, 2.86]) {
+      const mull = new THREE.Mesh(new THREE.BoxGeometry(0.085, 1.98, 0.22), cabSteelMat);
+      mull.position.set(mx, 2.68, 2.44);
       cabinGroup.add(mull);
     }
-    // Translucent slightly rain-sheened studio picture window glass
+    const transomBar = new THREE.Mesh(new THREE.BoxGeometry(6.1, 0.09, 0.24), cabSteelMat);
+    transomBar.position.set(0, 3.16, 2.44);
+    cabinGroup.add(transomBar);
+
+    // Rain-sheened maritime studio casement glass with subtle salt-haze specular sheen
     const windowGlass = new THREE.Mesh(
-      new THREE.PlaneGeometry(7.2, 2.18),
+      new THREE.PlaneGeometry(5.9, 1.92),
       new THREE.MeshPhysicalMaterial({
-        color: 0xcfe8f8,
-        roughness: 0.12,
-        metalness: 0.10,
+        color: 0x9ab8cc,
+        roughness: 0.16,
+        metalness: 0.08,
         transparent: true,
-        opacity: 0.18,
+        opacity: 0.26,
         depthWrite: false,
       })
     );
-    windowGlass.position.set(0, 2.60, 2.46);
+    windowGlass.position.set(0, 2.68, 2.46);
     windowGlass.userData.skipWireframe = true;
     cabinGroup.add(windowGlass);
 
-    // Overhanging pitched copper-patina maritime roof + weathered standing-seam ribs
-    const roofL = new THREE.Mesh(new THREE.BoxGeometry(8.8, 0.24, 3.65), cabRoofMat);
-    roofL.position.set(0, 4.58, -1.45);
-    roofL.rotation.x = -0.30;
-    const roofR = new THREE.Mesh(new THREE.BoxGeometry(8.8, 0.24, 4.10), cabRoofMat);
-    roofR.position.set(0, 4.46, 1.72);
-    roofR.rotation.x = 0.28;
-    const roofRidge = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 8.9, 8), cabBrassMat);
+    // Steeper pitched standing-seam weathered corrugated metal gable roof + structural gable triangles & eave rafters
+    const roofPitch = 0.42;
+    const roofL = new THREE.Mesh(new THREE.BoxGeometry(9.0, 0.22, 3.85), cabRoofMat);
+    roofL.position.set(0, 4.92, -1.52);
+    roofL.rotation.x = -roofPitch;
+    const roofR = new THREE.Mesh(new THREE.BoxGeometry(9.0, 0.22, 4.25), cabRoofMat);
+    roofR.position.set(0, 4.82, 1.66);
+    roofR.rotation.x = roofPitch;
+    const roofRidge = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 9.1, 8), cabSteelMat);
     roofRidge.rotation.z = Math.PI / 2;
-    roofRidge.position.set(0, 5.05, 0.08);
+    roofRidge.position.set(0, 5.66, 0.02);
     cabinGroup.add(roofL, roofR, roofRidge);
 
-    for (let sx = -4.0; sx <= 4.01; sx += 0.8) {
-      const seam = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.08, 4.05), cabSteelMat);
-      seam.position.set(sx, 4.58, 1.72);
-      seam.rotation.x = 0.28;
-      cabinGroup.add(seam);
+    // Gable end-wall triangular timber pediments (seals the pitched roof cleanly!)
+    const gableShape = new THREE.Shape();
+    gableShape.moveTo(-2.65, 0);
+    gableShape.lineTo(2.65, 0);
+    gableShape.lineTo(0, 1.48);
+    gableShape.closePath();
+    const gableGeo = new THREE.ExtrudeGeometry(gableShape, { depth: 0.34, bevelEnabled: false });
+    gableGeo.rotateY(Math.PI / 2);
+    const gableL = new THREE.Mesh(gableGeo, cabWoodMat);
+    gableL.position.set(-3.82, 4.18, 0.0);
+    const gableR = new THREE.Mesh(gableGeo, cabWoodMat);
+    gableR.position.set(3.48, 4.18, 0.0);
+    cabinGroup.add(gableL, gableR);
+
+    // Corrugated standing-seam metal ribs along both roof slopes
+    for (let sx = -4.2; sx <= 4.21; sx += 0.56) {
+      const seamF = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.075, 4.20), cabSteelMat);
+      seamF.position.set(sx, 4.92, 1.66);
+      seamF.rotation.x = roofPitch;
+      const seamB = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.075, 3.80), cabSteelMat);
+      seamB.position.set(sx, 5.02, -1.52);
+      seamB.rotation.x = -roofPitch;
+      cabinGroup.add(seamF, seamB);
     }
 
-    // Horizontal exterior clapboard trim molding & riveted brass rail posts on porch
-    const windowSillExt = new THREE.Mesh(new THREE.BoxGeometry(7.72, 0.12, 0.44), cabBrassMat);
-    windowSillExt.position.set(0, 1.52, 2.48);
+    // Timber porch posts & exterior drip-edge window sill
+    for (const px of [-3.65, 3.65]) {
+      const post = new THREE.Mesh(new THREE.BoxGeometry(0.20, 3.72, 0.20), cabWoodMat);
+      post.position.set(px, 2.22, 3.32);
+      const brace = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.85, 0.14), cabWoodMat);
+      brace.position.set(px, 3.65, 2.95);
+      brace.rotation.x = 0.72;
+      cabinGroup.add(post, brace);
+    }
+    const windowSillExt = new THREE.Mesh(new THREE.BoxGeometry(7.72, 0.12, 0.48), cabWoodMat);
+    windowSillExt.position.set(0, 1.72, 2.48);
     cabinGroup.add(windowSillExt);
 
-    // Vintage red-amber ON-AIR studio lightbox hung cleanly inside the left glass bay with wide clearance from brass mullion (100% legible at all orbit angles!)
-    const onAirBox = new THREE.Mesh(new THREE.BoxGeometry(1.16, 0.30, 0.18), cabSteelMat);
-    onAirBox.position.set(-2.86, 3.30, 2.22);
+    // Rooftop weathered iron chimney flue, warm red/amber roof beacon & maritime telemetry dish with taut guy-wires
+    const flue = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.21, 1.95, 10), cabSteelMat);
+    flue.position.set(2.85, 5.85, -0.85);
+    const flueCap = new THREE.Mesh(new THREE.ConeGeometry(0.32, 0.22, 10), cabSteelMat);
+    flueCap.position.set(2.85, 6.88, -0.85);
+    const roofBeaconMast = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.075, 2.8, 8), cabSteelMat);
+    roofBeaconMast.position.set(-2.35, 6.75, 0.02);
+    const roofBeaconCage = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 0.26, 8, 1, true), cabSteelMat);
+    roofBeaconCage.position.set(-2.35, 8.20, 0.02);
+    const roofBeaconBulb = new THREE.Mesh(
+      new THREE.SphereGeometry(0.11, 10, 8),
+      new THREE.MeshStandardMaterial({ color: 0xffb878, emissive: 0xd94b1e, emissiveIntensity: 1.85, roughness: 0.2 })
+    );
+    roofBeaconBulb.position.set(-2.35, 8.20, 0.02);
+    // Rooftop directional VHF dipole crossbar
+    const vhfCross1 = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.04, 0.04), cabSteelMat);
+    vhfCross1.position.set(-2.35, 7.65, 0.02);
+    vhfCross1.rotation.y = 0.4;
+    const vhfCross2 = new THREE.Mesh(new THREE.BoxGeometry(1.35, 0.04, 0.04), cabSteelMat);
+    vhfCross2.position.set(-2.35, 7.15, 0.02);
+    vhfCross2.rotation.y = -0.35;
+    cabinGroup.add(flue, flueCap, roofBeaconMast, roofBeaconCage, roofBeaconBulb, vhfCross1, vhfCross2);
+
+    // Taut steel roof guy-wires anchoring the VHF mast down to the eaves
+    const guyMat = new THREE.MeshStandardMaterial({ color: 0x1b222c, roughness: 0.65, metalness: 0.65 });
+    for (const [gx, gy, gz] of [[-4.25, 4.15, 3.1], [-4.25, 4.25, -2.95], [0.45, 5.55, 0.02]]) {
+      const p0 = new THREE.Vector3(-2.35, 7.85, 0.02);
+      const p1 = new THREE.Vector3(gx, gy, gz);
+      const dir = p1.clone().sub(p0);
+      const wire = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, dir.length(), 4), guyMat);
+      wire.position.copy(p0).add(p1).multiplyScalar(0.5);
+      wire.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
+      cabinGroup.add(wire);
+    }
+
+    // Subtle recessed warm-amber ON-AIR studio plate centered cleanly in left bay clear of mullions
+    const onAirBox = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.24, 0.14), cabSteelMat);
+    onAirBox.position.set(-2.44, 3.40, 2.12);
     let onAirTex = null;
     if (typeof document !== 'undefined' && typeof document.createElement === 'function') {
       const cv = document.createElement('canvas');
@@ -4293,30 +4391,30 @@ export async function createPirateWorld({ THREE: InjectedTHREE, scene, renderer 
       const ctx = cv.getContext?.('2d');
       if (ctx) {
         const g = ctx.createLinearGradient(0, 0, 512, 128);
-        g.addColorStop(0, '#5a0c08'); g.addColorStop(0.5, '#b81d13'); g.addColorStop(1, '#5a0c08');
+        g.addColorStop(0, '#3a0e08'); g.addColorStop(0.5, '#7c1e12'); g.addColorStop(1, '#3a0e08');
         ctx.fillStyle = g; ctx.fillRect(0, 0, 512, 128);
-        ctx.strokeStyle = 'rgba(255,214,150,0.65)'; ctx.lineWidth = 6; ctx.strokeRect(8, 8, 496, 112);
-        ctx.fillStyle = '#fff2d8'; ctx.font = 'bold 44px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.strokeStyle = 'rgba(235,190,126,0.55)'; ctx.lineWidth = 6; ctx.strokeRect(8, 8, 496, 112);
+        ctx.fillStyle = '#f5dfb8'; ctx.font = 'bold 42px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
         ctx.fillText('107.7 FM · ON AIR', 256, 67);
         onAirTex = new THREE.CanvasTexture(cv);
         onAirTex.colorSpace = THREE.SRGBColorSpace;
       }
     }
     const onAirFace = new THREE.Mesh(
-      new THREE.PlaneGeometry(1.06, 0.21),
+      new THREE.PlaneGeometry(0.88, 0.17),
       new THREE.MeshStandardMaterial({
         color: 0xffffff,
         map: onAirTex,
-        emissive: 0xff4624,
+        emissive: 0xc84820,
         emissiveMap: onAirTex,
-        emissiveIntensity: onAirTex ? 2.4 : 3.2,
-        roughness: 0.16,
+        emissiveIntensity: onAirTex ? 1.05 : 1.3,
+        roughness: 0.28,
       })
     );
-    onAirFace.position.set(-2.86, 3.30, 2.32);
+    onAirFace.position.set(-2.44, 3.40, 2.20);
     cabinGroup.add(onAirBox, onAirFace);
 
-    // Back-wall acoustic mahogany wood slats & bootleg cassette library shelf for rich Macro Studio depth!
+    // Back-wall acoustic dark-timber slats & muted studio tape library shelf (ZERO neon rainbow blocks!)
     for (let si = -3.1; si <= 3.11; si += 0.44) {
       const slat = new THREE.Mesh(new THREE.BoxGeometry(0.16, 2.8, 0.08), cabWoodMat);
       slat.position.set(si, 2.45, -2.21);
@@ -4325,27 +4423,27 @@ export async function createPirateWorld({ THREE: InjectedTHREE, scene, renderer 
     const shelfBoard = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.07, 0.36), cabWoodMat);
     shelfBoard.position.set(2.0, 2.72, -2.02);
     cabinGroup.add(shelfBoard);
-    const tapeCols = [0xff7034, 0x00d8ee, 0xf4be58, 0xe84868, 0x62e894];
+    const tapeCols = [0x3d2e24, 0x2c343b, 0x4a3928, 0x382826, 0x2e3530];
     for (let tc = 0; tc < 9; tc++) {
       const tapeCase = new THREE.Mesh(
         new THREE.BoxGeometry(0.14, 0.24, 0.18),
-        new THREE.MeshStandardMaterial({ color: tapeCols[tc % tapeCols.length], roughness: 0.48, metalness: 0.12 })
+        new THREE.MeshStandardMaterial({ color: tapeCols[tc % tapeCols.length], roughness: 0.78, metalness: 0.06 })
       );
       tapeCase.position.set(1.18 + tc * 0.20, 2.88, -2.02);
-      tapeCase.rotation.z = (tc % 3 === 0 ? 0.08 : -0.04);
+      tapeCase.rotation.z = (tc % 3 === 0 ? 0.06 : -0.04);
       cabinGroup.add(tapeCase);
     }
 
-    // Front-panel analog rotary brass knobs & glowing emerald/amber LED indicators on vacuum-tube amp
-    const ledGreenMat = new THREE.MeshStandardMaterial({ color: 0x80ffc4, emissive: 0x1aff8c, emissiveIntensity: 4.0 });
-    const ledAmberMat = new THREE.MeshStandardMaterial({ color: 0xffe49a, emissive: 0xff9d22, emissiveIntensity: 4.0 });
+    // Front-panel analog rotary brass knobs & subtle warm tungsten pilot lamps
+    const ledWarmMat = new THREE.MeshStandardMaterial({ color: 0xe6c894, emissive: 0xc87424, emissiveIntensity: 1.05 });
+    const ledDimGreenMat = new THREE.MeshStandardMaterial({ color: 0x88b89a, emissive: 0x2a7d52, emissiveIntensity: 0.85 });
     for (let ki = 0; ki < 5; ki++) {
-      const kx = -2.85 + ki * 0.45;
-      const knob = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.075, 0.09, 12), cabBrassMat);
+      const kx = -2.65 + ki * 0.38;
+      const knob = new THREE.Mesh(new THREE.CylinderGeometry(0.058, 0.065, 0.08, 12), cabBrassMat);
       knob.rotation.x = Math.PI / 2;
-      knob.position.set(kx, 1.74, 1.62);
-      const led = new THREE.Mesh(new THREE.SphereGeometry(0.028, 8, 6), ki % 2 === 0 ? ledGreenMat : ledAmberMat);
-      led.position.set(kx, 1.85, 1.61);
+      knob.position.set(kx, 1.72, 1.56);
+      const led = new THREE.Mesh(new THREE.SphereGeometry(0.022, 8, 6), ki % 3 === 0 ? ledDimGreenMat : ledWarmMat);
+      led.position.set(kx, 1.82, 1.55);
       cabinGroup.add(knob, led);
     }
 
@@ -4359,33 +4457,35 @@ export async function createPirateWorld({ THREE: InjectedTHREE, scene, renderer 
     micHead.rotation.x = 0.25;
     cabinGroup.add(micBase, micStem, micHead);
 
-    // Porch brass railings & 2 warm 2700K maritime bulkhead exterior lamps flanking the picture window
-    for (const sx of [-3.35, 3.35]) {
-      const sconceBase = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 0.12, 10), cabBrassMat);
+    // 2 understated caged brass maritime bulkhead exterior lamps flanking the entry bays
+    for (const sx of [-3.32, 3.32]) {
+      const sconceBase = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.15, 0.12, 10), cabSteelMat);
       sconceBase.rotation.x = Math.PI / 2;
-      sconceBase.position.set(sx, 3.32, 2.64);
+      sconceBase.position.set(sx, 3.18, 2.66);
+      const sconceHood = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.14, 10), cabSteelMat);
+      sconceHood.position.set(sx, 3.26, 2.74);
       const sconceBulb = new THREE.Mesh(
-        new THREE.SphereGeometry(0.16, 10, 8),
-        new THREE.MeshStandardMaterial({ color: 0xffe6b2, emissive: 0xff9b34, emissiveIntensity: 3.6, roughness: 0.15 })
+        new THREE.SphereGeometry(0.11, 10, 8),
+        new THREE.MeshStandardMaterial({ color: 0xffdfb0, emissive: 0xd97d28, emissiveIntensity: 1.9, roughness: 0.2 })
       );
-      sconceBulb.position.set(sx, 3.24, 2.74);
-      cabinGroup.add(sconceBase, sconceBulb);
+      sconceBulb.position.set(sx, 3.14, 2.74);
+      cabinGroup.add(sconceBase, sconceHood, sconceBulb);
     }
 
-    // --- DETAILED 3D BROADCAST INTERIOR (Designed for Macro Bokeh Close-Up!) ---
+    // --- DETAILED 3D BROADCAST INTERIOR (Designed for Macro Bokeh Close-Up & Subtle Wide-Shot Glow!) ---
     // Rich dark oiled mahogany broadcast studio desk + analog fader mixer strip
     const deskDarkMat = new THREE.MeshStandardMaterial({
-      color: 0x3b2115,
+      color: 0x331f15,
       map: mahoganyAlbedo,
       normalMap: mahoganyNormal,
       roughnessMap: mahoganyRough,
-      roughness: 0.48,
-      metalness: 0.08,
-      envMapIntensity: 0.72,
+      roughness: 0.56,
+      metalness: 0.06,
+      envMapIntensity: 0.52,
     });
-    const deskTop = new THREE.Mesh(new THREE.BoxGeometry(6.4, 0.18, 2.2), deskDarkMat);
+    const deskTop = new THREE.Mesh(new THREE.BoxGeometry(6.2, 0.18, 2.2), deskDarkMat);
     deskTop.position.set(0, 1.48, 0.95);
-    const deskTrim = new THREE.Mesh(new THREE.BoxGeometry(6.48, 0.08, 2.28), cabBrassMat);
+    const deskTrim = new THREE.Mesh(new THREE.BoxGeometry(6.28, 0.08, 2.28), cabBrassMat);
     deskTrim.position.set(0, 1.44, 0.95);
     const mixerStrip = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.06, 0.34), cabSteelMat);
     mixerStrip.position.set(0.75, 1.59, 1.76);
@@ -4396,54 +4496,54 @@ export async function createPirateWorld({ THREE: InjectedTHREE, scene, renderer 
       cabinGroup.add(fCap);
     }
 
-    // 1) Vacuum-Tube Linear Amplifier Chassis (8 Oversized Glowing 2700K Glass Vacuum Tubes!)
-    const ampChassis = new THREE.Mesh(new THREE.BoxGeometry(2.35, 0.36, 0.95), cabBrassMat);
-    ampChassis.position.set(-1.95, 1.75, 1.12);
+    // 1) Compact Vintage Vacuum-Tube Linear Amplifier Chassis (subtle warm tungsten tubes — ZERO cartoon equalizer bars!)
+    const ampChassis = new THREE.Mesh(new THREE.BoxGeometry(2.05, 0.32, 0.88), cabSteelMat);
+    ampChassis.position.set(-1.95, 1.72, 1.02);
     cabinGroup.add(ampChassis);
 
     const tubeEnvelopeMat = new THREE.MeshPhysicalMaterial({
-      color: 0xffe8cc,
-      roughness: 0.08,
+      color: 0xffe4c4,
+      roughness: 0.12,
       metalness: 0.05,
       transparent: true,
-      opacity: 0.36,
+      opacity: 0.30,
       depthWrite: false,
     });
-    const anodePlateMat = new THREE.MeshStandardMaterial({ color: 0x262934, metalness: 0.85, roughness: 0.35 });
+    const anodePlateMat = new THREE.MeshStandardMaterial({ color: 0x20242d, metalness: 0.82, roughness: 0.42 });
 
-    for (let ti = 0; ti < 8; ti++) {
-      const col = ti % 4;
-      const row = Math.floor(ti / 4);
-      const tx = -2.75 + col * 0.54;
-      const tz = 0.88 + row * 0.44;
-      const tH = row === 1 ? 0.62 : 0.48;
-      const tR = row === 1 ? 0.145 : 0.115;
+    for (let ti = 0; ti < 6; ti++) {
+      const col = ti % 3;
+      const row = Math.floor(ti / 3);
+      const tx = -2.42 + col * 0.46;
+      const tz = 0.86 + row * 0.38;
+      const tH = row === 1 ? 0.34 : 0.26;
+      const tR = row === 1 ? 0.085 : 0.068;
 
-      const socket = new THREE.Mesh(new THREE.CylinderGeometry(tR * 1.12, tR * 1.2, 0.12, 12), cabSteelMat);
-      socket.position.set(tx, 1.98, tz);
-      const anode = new THREE.Mesh(new THREE.CylinderGeometry(tR * 0.52, tR * 0.52, tH * 0.62, 8), anodePlateMat);
-      anode.position.set(tx, 2.04 + tH * 0.34, tz);
+      const socket = new THREE.Mesh(new THREE.CylinderGeometry(tR * 1.15, tR * 1.24, 0.08, 12), cabSteelMat);
+      socket.position.set(tx, 1.90, tz);
+      const anode = new THREE.Mesh(new THREE.CylinderGeometry(tR * 0.56, tR * 0.56, tH * 0.65, 8), anodePlateMat);
+      anode.position.set(tx, 1.94 + tH * 0.34, tz);
 
-      // Blazing 2700K tungsten heater filament core
+      // Restrained 2400K warm tungsten heater filament core (cinematic studio warmth, never neon!)
       const filMat = new THREE.MeshStandardMaterial({
-        color: 0xffdf99,
-        emissive: 0xff7b18,
-        emissiveIntensity: 4.8,
-        roughness: 0.1,
+        color: 0xffd088,
+        emissive: 0xd96818,
+        emissiveIntensity: 1.55,
+        roughness: 0.18,
       });
-      const filament = new THREE.Mesh(new THREE.CylinderGeometry(tR * 0.24, tR * 0.30, tH * 0.72, 8), filMat);
-      filament.position.set(tx, 2.04 + tH * 0.38, tz);
+      const filament = new THREE.Mesh(new THREE.CylinderGeometry(tR * 0.22, tR * 0.26, tH * 0.52, 8), filMat);
+      filament.position.set(tx, 1.94 + tH * 0.34, tz);
       cabinTubeFilaments.push({ mat: filMat, phase: ti * 0.85 });
 
       const glassTube = new THREE.Mesh(new THREE.CylinderGeometry(tR, tR, tH, 14), tubeEnvelopeMat);
-      glassTube.position.set(tx, 2.04 + tH * 0.5, tz);
+      glassTube.position.set(tx, 1.94 + tH * 0.5, tz);
       const glassTip = new THREE.Mesh(new THREE.SphereGeometry(tR, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.5), tubeEnvelopeMat);
-      glassTip.position.set(tx, 2.04 + tH, tz);
+      glassTip.position.set(tx, 1.94 + tH, tz);
 
       cabinGroup.add(socket, anode, filament, glassTube, glassTip);
     }
 
-    // 2) Dual Working GLSL Phosphor CRT Oscilloscopes (Emerald Green & Warm Vintage Amber!)
+    // 2) Dual Recessed Warm-Amber & Soft-Sage Phosphor CRT Oscilloscopes (restrained cinema exposure!)
     function makeCrtOscilloscopeShader(uniforms) {
       return new THREE.ShaderMaterial({
         uniforms,
@@ -4463,32 +4563,28 @@ export async function createPirateWorld({ THREE: InjectedTHREE, scene, renderer 
 
           void main() {
             vec2 p = vUv * 2.0 - 1.0;
-            // Subtle CRT curved glass vignette
-            float vig = 1.0 - dot(p * vec2(0.75, 0.85), p * vec2(0.75, 0.85)) * 0.55;
-            vec3 bgCol = (uMode < 0.5) ? vec3(0.012, 0.068, 0.042) : vec3(0.085, 0.042, 0.008);
-            vec3 traceCol = (uMode < 0.5) ? vec3(0.20, 1.0, 0.58) : vec3(1.0, 0.72, 0.18);
+            float vig = 1.0 - dot(p * vec2(0.78, 0.88), p * vec2(0.78, 0.88)) * 0.62;
+            vec3 bgCol = (uMode < 0.5) ? vec3(0.010, 0.036, 0.026) : vec3(0.048, 0.024, 0.006);
+            vec3 traceCol = (uMode < 0.5) ? vec3(0.24, 0.78, 0.54) : vec3(0.92, 0.60, 0.18);
 
-            // Graticule grid lines
             vec2 g = abs(fract((vUv - 0.5) * 8.0 + 0.5) - 0.5);
-            float grid = (1.0 - smoothstep(0.02, 0.06, min(g.x, g.y))) * 0.22;
+            float grid = (1.0 - smoothstep(0.02, 0.06, min(g.x, g.y))) * 0.14;
 
-            // Live 118 BPM dancing carrier waveform + harmonic overtone
             float freq = (uMode < 0.5) ? 7.5 : 11.0;
-            float amp = (0.36 + 0.26 * uBeat) * (0.72 + 0.28 * cos(p.x * 2.2));
+            float amp = (0.34 + 0.20 * uBeat) * (0.72 + 0.28 * cos(p.x * 2.2));
             float wave1 = sin(p.x * freq + uTime * 7.8) * amp
-                        + sin(p.x * (freq * 2.15) - uTime * 12.4) * (0.14 + 0.12 * uBeat);
-            float wave2 = cos(p.x * (freq * 0.65) - uTime * 5.2) * (0.24 + 0.16 * uBeat);
+                        + sin(p.x * (freq * 2.15) - uTime * 12.4) * (0.12 + 0.10 * uBeat);
+            float wave2 = cos(p.x * (freq * 0.65) - uTime * 5.2) * (0.20 + 0.12 * uBeat);
 
             float d1 = abs(p.y - wave1);
             float d2 = abs(p.y - wave2);
-            float core1 = exp(-d1 * 32.0);
-            float halo1 = exp(-d1 * 7.5) * 0.65;
-            float core2 = exp(-d2 * 26.0) * 0.68;
+            float core1 = exp(-d1 * 34.0);
+            float halo1 = exp(-d1 * 8.0) * 0.36;
+            float core2 = exp(-d2 * 28.0) * 0.42;
 
-            // Phosphor scanlines
             float scan = 0.86 + 0.14 * sin(vUv.y * 120.0);
-            vec3 col = bgCol + traceCol * (grid + (core1 * 2.6 + halo1 + core2) * 1.45);
-            col += vec3(0.85, 1.0, 0.92) * core1 * 0.95;
+            vec3 col = bgCol + traceCol * (grid + (core1 * 1.45 + halo1 + core2) * 0.72);
+            col += vec3(0.85, 0.92, 0.86) * core1 * 0.38;
             col *= scan * clamp(vig, 0.22, 1.0);
             gl_FragColor = vec4(col, 1.0);
           }
@@ -4496,28 +4592,28 @@ export async function createPirateWorld({ THREE: InjectedTHREE, scene, renderer 
       });
     }
 
-    // Green CRT Oscilloscope (Center-Left)
-    const crtGreenBox = new THREE.Mesh(new THREE.BoxGeometry(1.42, 1.04, 1.10), cabSteelMat);
-    crtGreenBox.position.set(0.05, 2.08, 0.95);
-    const crtGreenBezel = new THREE.Mesh(new THREE.BoxGeometry(1.30, 0.92, 0.08), cabBrassMat);
-    crtGreenBezel.position.set(0.05, 2.08, 1.49);
-    const crtGreenScreen = new THREE.Mesh(new THREE.PlaneGeometry(1.14, 0.78), makeCrtOscilloscopeShader(crtGreenUniforms));
-    crtGreenScreen.position.set(0.05, 2.08, 1.54);
+    // Phosphor CRT Oscilloscope (Center-Left, deeply recessed in steel rack)
+    const crtGreenBox = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.86, 1.02), cabSteelMat);
+    crtGreenBox.position.set(0.02, 2.00, 0.85);
+    const crtGreenBezel = new THREE.Mesh(new THREE.BoxGeometry(1.08, 0.76, 0.08), cabSteelMat);
+    crtGreenBezel.position.set(0.02, 2.00, 1.35);
+    const crtGreenScreen = new THREE.Mesh(new THREE.PlaneGeometry(0.92, 0.62), makeCrtOscilloscopeShader(crtGreenUniforms));
+    crtGreenScreen.position.set(0.02, 2.00, 1.40);
     cabinGroup.add(crtGreenBox, crtGreenBezel, crtGreenScreen);
 
-    // Amber CRT Spectrum Monitor (Right-Center, slightly angled toward window)
+    // Amber CRT Spectrum Monitor (Right-Center, slightly angled toward desk)
     const crtAmberGroup = new THREE.Group();
-    crtAmberGroup.position.set(1.75, 2.06, 1.08);
-    crtAmberGroup.rotation.y = -0.22;
-    const crtAmberBox = new THREE.Mesh(new THREE.BoxGeometry(1.32, 0.98, 1.02), cabSteelMat);
-    const crtAmberBezel = new THREE.Mesh(new THREE.BoxGeometry(1.22, 0.88, 0.08), cabBrassMat);
-    crtAmberBezel.position.z = 0.50;
-    const crtAmberScreen = new THREE.Mesh(new THREE.PlaneGeometry(1.06, 0.74), makeCrtOscilloscopeShader(crtAmberUniforms));
-    crtAmberScreen.position.z = 0.55;
+    crtAmberGroup.position.set(1.62, 1.98, 0.96);
+    crtAmberGroup.rotation.y = -0.26;
+    const crtAmberBox = new THREE.Mesh(new THREE.BoxGeometry(1.12, 0.82, 0.96), cabSteelMat);
+    const crtAmberBezel = new THREE.Mesh(new THREE.BoxGeometry(1.02, 0.72, 0.08), cabSteelMat);
+    crtAmberBezel.position.z = 0.47;
+    const crtAmberScreen = new THREE.Mesh(new THREE.PlaneGeometry(0.86, 0.58), makeCrtOscilloscopeShader(crtAmberUniforms));
+    crtAmberScreen.position.z = 0.52;
     crtAmberGroup.add(crtAmberBox, crtAmberBezel, crtAmberScreen);
     cabinGroup.add(crtAmberGroup);
 
-    // 3) Spinning Reel-to-Reel Broadcast Tape Console + Backlit Warm Analog VU Meters (Back Wall)
+    // 3) Spinning Reel-to-Reel Broadcast Tape Console + Restrained Backlit Warm Analog VU Meters
     const r2rDeck = new THREE.Mesh(new THREE.BoxGeometry(2.4, 1.85, 0.65), cabSteelMat);
     r2rDeck.position.set(-0.2, 2.52, -1.65);
     cabinGroup.add(r2rDeck);
@@ -4535,7 +4631,6 @@ export async function createPirateWorld({ THREE: InjectedTHREE, scene, renderer 
       cabinGroup.add(reelPivot);
       cabinTapeReels.push(reelPivot);
     }
-    // Dual backlit warm-amber analog VU meter panels with calibrated dB arcs & needles
     let vuTex = null;
     if (typeof document !== 'undefined' && typeof document.createElement === 'function') {
       const cv = document.createElement('canvas');
@@ -4543,11 +4638,11 @@ export async function createPirateWorld({ THREE: InjectedTHREE, scene, renderer 
       const ctx = cv.getContext?.('2d');
       if (ctx) {
         const g = ctx.createRadialGradient(128, 125, 16, 128, 95, 140);
-        g.addColorStop(0, '#ffe89e'); g.addColorStop(0.7, '#d98422'); g.addColorStop(1, '#542808');
+        g.addColorStop(0, '#ebd28f'); g.addColorStop(0.7, '#a8651c'); g.addColorStop(1, '#3b1d08');
         ctx.fillStyle = g; ctx.fillRect(0, 0, 256, 144);
         ctx.strokeStyle = '#1b1008'; ctx.lineWidth = 4;
         ctx.beginPath(); ctx.arc(128, 134, 88, Math.PI * 1.18, Math.PI * 1.82); ctx.stroke();
-        ctx.strokeStyle = '#c21a12'; ctx.lineWidth = 5;
+        ctx.strokeStyle = '#991810'; ctx.lineWidth = 5;
         ctx.beginPath(); ctx.arc(128, 134, 88, Math.PI * 1.66, Math.PI * 1.82); ctx.stroke();
         ctx.strokeStyle = '#140c06'; ctx.lineWidth = 3;
         ctx.beginPath(); ctx.moveTo(128, 136); ctx.lineTo(176, 54); ctx.stroke();
@@ -4560,10 +4655,10 @@ export async function createPirateWorld({ THREE: InjectedTHREE, scene, renderer 
     const vuMat = new THREE.MeshStandardMaterial({
       color: 0xffffff,
       map: vuTex,
-      emissive: 0xff9f2e,
+      emissive: 0xd98428,
       emissiveMap: vuTex,
-      emissiveIntensity: vuTex ? 2.2 : 3.0,
-      roughness: 0.2,
+      emissiveIntensity: vuTex ? 0.95 : 1.1,
+      roughness: 0.28,
     });
     for (const vx of [-0.60, 0.20]) {
       const vu = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.34), vuMat);
@@ -4571,32 +4666,35 @@ export async function createPirateWorld({ THREE: InjectedTHREE, scene, renderer 
       cabinGroup.add(vu);
     }
 
-    // Hanging overhead warm 2700K brass industrial studio pendant lamp inside cabin
+    // Hanging overhead warm 2500K maritime brass studio pendant lamp inside cabin (recessed warmth)
     const pendantCord = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.9, 6), cabSteelMat);
-    pendantCord.position.set(0.0, 3.85, 0.75);
-    const pendantShade = new THREE.Mesh(new THREE.ConeGeometry(0.46, 0.28, 14, 1, true), cabBrassMat);
-    pendantShade.position.set(0.0, 3.36, 0.75);
+    pendantCord.position.set(0.0, 3.85, 0.55);
+    const pendantShade = new THREE.Mesh(new THREE.ConeGeometry(0.46, 0.28, 14, 1, true), cabSteelMat);
+    pendantShade.position.set(0.0, 3.36, 0.55);
     const pendantBulb = new THREE.Mesh(
-      new THREE.SphereGeometry(0.16, 10, 8),
-      new THREE.MeshStandardMaterial({ color: 0xfff0c8, emissive: 0xffa63e, emissiveIntensity: 5.0 })
+      new THREE.SphereGeometry(0.14, 10, 8),
+      new THREE.MeshStandardMaterial({ color: 0xffe4b8, emissive: 0xe68a2e, emissiveIntensity: 2.3 })
     );
-    pendantBulb.position.set(0.0, 3.24, 0.75);
+    pendantBulb.position.set(0.0, 3.24, 0.55);
     cabinGroup.add(pendantCord, pendantShade, pendantBulb);
 
-    // Compact exterior relay dish mounted cleanly 1m outside & behind the rear-west wall (ZERO interior wall clipping!)
-    const dishPole = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.075, 1.35, 8), cabBrassMat);
-    dishPole.position.set(-4.35, 3.25, -3.40);
+    // Exterior parabolic telemetry dish mounted beside rear-west gable eave
+    const dishPole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.085, 1.85, 8), cabSteelMat);
+    dishPole.position.set(-4.35, 3.85, -2.55);
     const dishBowl = new THREE.Mesh(
-      new THREE.SphereGeometry(0.48, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.42),
-      new THREE.MeshStandardMaterial({ color: 0x48586e, roughness: 0.45, metalness: 0.72, envMapIntensity: 1.0 })
+      new THREE.SphereGeometry(0.62, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.42),
+      new THREE.MeshStandardMaterial({ color: 0x3b4757, roughness: 0.52, metalness: 0.68, envMapIntensity: 0.85, side: THREE.DoubleSide })
     );
-    dishBowl.position.set(-4.35, 3.88, -3.48);
-    dishBowl.rotation.set(1.15, -0.5, 0);
-    cabinGroup.add(dishPole, dishBowl);
+    dishBowl.position.set(-4.35, 4.72, -2.62);
+    dishBowl.rotation.set(1.12, -0.42, 0);
+    const dishFeed = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.035, 0.45, 6), cabBrassMat);
+    dishFeed.position.set(-4.18, 4.86, -2.35);
+    dishFeed.rotation.set(1.12, -0.42, 0);
+    cabinGroup.add(dishPole, dishBowl, dishFeed);
 
     if (typeof THREE.PointLight === 'function') {
-      cabinWarmLight = new THREE.PointLight(0xff9c3e, 34, 34, 1.35);
-      cabinWarmLight.position.set(0.0, 2.85, 1.35);
+      cabinWarmLight = new THREE.PointLight(0xff9236, 18, 28, 1.45);
+      cabinWarmLight.position.set(0.0, 2.72, 1.15);
       cabinGroup.add(cabinWarmLight);
     }
   }
@@ -5107,14 +5205,18 @@ export async function createPirateWorld({ THREE: InjectedTHREE, scene, renderer 
             m.vertexColors = true;
           }
           if (mn.includes('warm_cabin_glow')) {
-            m.emissive = new THREE.Color(0xff9e38);
-            m.emissiveIntensity = 3.2;
+            m.emissive = new THREE.Color(0xff9a36);
+            m.emissiveIntensity = 2.4;
           } else if (mn.includes('neon_accent')) {
-            m.emissive = new THREE.Color(0x00f0ff);
-            m.emissiveIntensity = 3.0;
+            // Tone down harsh glowing cyan neon trim into weathered coastal brass-patina telemetry steel
+            m.color = new THREE.Color(0x2d434d);
+            m.emissive = new THREE.Color(0x2c6878);
+            m.emissiveIntensity = 0.42;
+            m.roughness = 0.44;
+            m.metalness = 0.76;
           } else if (mn.includes('aviation_strobe')) {
-            m.emissive = new THREE.Color(0xff2233);
-            m.emissiveIntensity = 4.2;
+            m.emissive = new THREE.Color(0xe62b22);
+            m.emissiveIntensity = 3.2;
           } else if (mn.includes('brass_fresnel') || mn.includes('cupola')) {
             m.envMapIntensity = 2.0;
           } else if (mn.includes('lantern_glass')) {
@@ -5185,9 +5287,13 @@ export async function createPirateWorld({ THREE: InjectedTHREE, scene, renderer 
     }
   }
 
-  // Stream Blender 4.5 Hero Lighthouse + Basalt Crags + Mossy Boulders + Coastal Cypresses cleanly in background
+  // Await Blender 4.5 Hero Lighthouse BEFORE revealing frame 1 so legacy procedural tower NEVER overlaps or flashes!
   if (HERO_LIGHTHOUSE_GLB_URL && canLoadWebGLAssets && typeof GLTFLoader === 'function') {
-    swapHeroLighthouseGLB(HERO_LIGHTHOUSE_GLB_URL);
+    const lhLoaded = await swapHeroLighthouseGLB(HERO_LIGHTHOUSE_GLB_URL);
+    if (!lhLoaded) {
+      if (lighthouseTowerShell) lighthouseTowerShell.visible = true;
+      if (lighthouseProceduralOptics) lighthouseProceduralOptics.visible = true;
+    }
 
     const craftLoader = new GLTFLoader();
     // 1) Sculpted Velvet-Mossy Coastal Boulders along the Sea-Stack shelves, Cabin terrace, Reef Crag bases & Seawall
@@ -5343,8 +5449,8 @@ export async function createPirateWorld({ THREE: InjectedTHREE, scene, renderer 
   let mastBeaconOrb = null;
   let mastAntennaArray = null;
   let pirateSkyGalleon = null;
-  // Moored organically on the dark moonlit bay swells west of the Coastal Lighthouse (ZERO flat cyan hula-hoops!)
-  const GALLEON_ANCHOR = { x: -194.0, y: -1.65, z: 454.0, baseYaw: 0.76 };
+  // Moored weathered dark-timber coastal schooner silhouette gently riding moonlit bay swells west of the lighthouse
+  const GALLEON_ANCHOR = { x: -196.0, y: -0.25, z: 452.0, baseYaw: 0.64 };
   {
     const H = MAST_HUB.height;
     const steelMat = new THREE.MeshStandardMaterial({
@@ -5457,141 +5563,303 @@ export async function createPirateWorld({ THREE: InjectedTHREE, scene, renderer 
       mastGroup.add(collar);
     }
 
-    // Heroic Blender 4.5 107.7 FM Pirate Frequency Broadcast Sky-Galleon hovering offshore in the coastal mist (non-blocking!)
-    if (canLoadWebGLAssets && typeof GLTFLoader === 'function') {
-      const galleonLoader = new GLTFLoader();
-      loadGLBQueued(galleonLoader, './assets/wave3-v2/models/cursed_galleon.glb').then((gltf) => {
-        const gWoodAlb = loadPbrTex('./assets/classics-v2/tex/airship_mahogany_planks.webp', { srgb: true, flipY: false });
-        const gWoodN = loadPbrTex('./assets/classics-v2/tex/airship_mahogany_planks-n.webp', { srgb: false, flipY: false });
-        const gWoodR = loadPbrTex('./assets/classics-v2/tex/airship_mahogany_planks-r.webp', { srgb: false, flipY: false });
-        const gBrassAlb = loadPbrTex('./assets/classics-v2/tex/airship_brass_riveted.webp', { srgb: true, flipY: false });
-        const gBrassN = loadPbrTex('./assets/classics-v2/tex/airship_brass_riveted-n.webp', { srgb: false, flipY: false });
-        const gBrassR = loadPbrTex('./assets/classics-v2/tex/airship_brass_riveted-r.webp', { srgb: false, flipY: false });
+    // Weathered Dark-Timber Coastal Schooner Silhouette (smooth billowing curved canvas sails, taut standing rigging,
+    // dark oiled hull planks & warm brass masthead/stern lanterns — blends authentically into the moonlit cove mist!)
+    {
+      const gWoodAlb = loadPbrTex('./assets/classics-v2/tex/airship_mahogany_planks.webp', { srgb: true, flipY: false, rx: 2.5, ry: 1.5 });
+      const gWoodN = loadPbrTex('./assets/classics-v2/tex/airship_mahogany_planks-n.webp', { srgb: false, flipY: false, rx: 2.5, ry: 1.5 });
+      const gWoodR = loadPbrTex('./assets/classics-v2/tex/airship_mahogany_planks-r.webp', { srgb: false, flipY: false, rx: 2.5, ry: 1.5 });
+      const gSailAlb = loadPbrTex('./assets/craft-v3/tex/dirigible_canvas_albedo.webp', { srgb: true, flipY: false, rx: 2.2, ry: 2.2 });
+      const gSailN = loadPbrTex('./assets/craft-v3/tex/dirigible_canvas_normal.webp', { srgb: false, flipY: false, rx: 2.2, ry: 2.2 });
+      const gSailOrm = loadPbrTex('./assets/craft-v3/tex/dirigible_canvas_orm.webp', { srgb: false, flipY: false, rx: 2.2, ry: 2.2 });
 
-        const gSailAlb = loadPbrTex('./assets/craft-v3/tex/dirigible_canvas_albedo.webp', { srgb: true, flipY: false, rx: 3.5, ry: 3.5 });
-        const gSailN = loadPbrTex('./assets/craft-v3/tex/dirigible_canvas_normal.webp', { srgb: false, flipY: false, rx: 3.5, ry: 3.5 });
-        const gSailOrm = loadPbrTex('./assets/craft-v3/tex/dirigible_canvas_orm.webp', { srgb: false, flipY: false, rx: 3.5, ry: 3.5 });
+      const hullMat = new THREE.MeshStandardMaterial({
+        map: gWoodAlb,
+        normalMap: gWoodN,
+        normalScale: new THREE.Vector2(1.15, 1.15),
+        roughnessMap: gWoodR,
+        color: 0x26201d,
+        roughness: 0.78,
+        metalness: 0.06,
+        envMapIntensity: 0.42,
+      });
+      const sparMat = new THREE.MeshStandardMaterial({
+        map: gWoodAlb,
+        normalMap: gWoodN,
+        color: 0x332821,
+        roughness: 0.84,
+        metalness: 0.04,
+        envMapIntensity: 0.36,
+      });
+      const riggingMat = new THREE.MeshStandardMaterial({
+        color: 0x161b24,
+        roughness: 0.85,
+        metalness: 0.25,
+      });
+      const schoonerBrassMat = new THREE.MeshStandardMaterial({
+        color: 0x9c7b48,
+        roughness: 0.38,
+        metalness: 0.82,
+        envMapIntensity: 1.1,
+      });
+      const lanternGlassMat = new THREE.MeshStandardMaterial({
+        color: 0xffe0a8,
+        emissive: 0xe68828,
+        emissiveIntensity: 2.6,
+        roughness: 0.16,
+      });
+      const portholeWarmMat = new THREE.MeshStandardMaterial({
+        color: 0xffd292,
+        emissive: 0xc96a1c,
+        emissiveIntensity: 1.65,
+        roughness: 0.22,
+      });
 
-        const sailMat = new THREE.MeshStandardMaterial({
-          map: gSailAlb,
-          normalMap: gSailN,
-          normalScale: new THREE.Vector2(1.35, 1.35),
-          roughnessMap: gSailOrm,
-          color: 0xb6c4d4,
-          emissive: 0x000000,
-          emissiveIntensity: 0.0,
-          roughness: 0.88,
-          metalness: 0.02,
-          side: THREE.DoubleSide,
-          envMapIntensity: 0.34,
-        });
-        // Billowing storm-canvas cloth shading: stitched seams, directional silver moonlight rim/wrap & warm stern-lantern under-bounce (ZERO flat unlit polygon!)
-        sailMat.customProgramCacheKey = () => 'pf-galleon-storm-canvas-v2';
-        sailMat.onBeforeCompile = (shader) => {
-          shader.vertexShader = shader.vertexShader
-            .replace('#include <common>', `#include <common>\nvarying vec3 vSailWPos;\nvarying vec3 vSailLPos;\nvarying vec3 vSailWNorm;`)
-            .replace('#include <worldpos_vertex>', `#include <worldpos_vertex>\nvSailLPos = transformed;\nvSailWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvSailWNorm = normalize(mat3(modelMatrix) * objectNormal);`);
-          shader.fragmentShader = shader.fragmentShader
-            .replace('#include <common>', `#include <common>\nvarying vec3 vSailWPos;\nvarying vec3 vSailLPos;\nvarying vec3 vSailWNorm;
-              float pfSailH(vec2 p){ p = fract(p * vec2(127.1, 311.7)); p += dot(p, p + 34.5); return fract(p.x * p.y); }
-              float pfSailN(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
-                return mix(mix(pfSailH(i), pfSailH(i+vec2(1,0)), f.x), mix(pfSailH(i+vec2(0,1)), pfSailH(i+vec2(1,1)), f.x), f.y);
-              }`)
-            .replace('#include <color_fragment>', `#include <color_fragment>
-              // Stitched vertical cloth panels, horizontal reef bands, salt-damp lower hems & woven linen grain
-              float panelSeam = smoothstep(0.02, 0.09, abs(fract(vSailLPos.x * 1.25 + vSailLPos.z * 0.45) - 0.5));
-              float reefBand = smoothstep(0.02, 0.08, abs(fract(vSailLPos.y * 0.62) - 0.5));
-              float billowFold = 0.68 + 0.32 * sin(vSailLPos.x * 2.1 + vSailLPos.y * 0.72 + vSailLPos.z * 1.4);
-              float clothWeave = 0.84 + 0.30 * pfSailN(vSailLPos.xy * 6.5 + vSailLPos.zy * 4.5);
-              float saltDamp = mix(0.64, 1.04, smoothstep(2.5, 14.0, vSailWPos.y));
-              float sailAO = mix(0.68, 1.0, panelSeam * 0.75 + 0.25) * mix(0.76, 1.0, reefBand) * billowFold * clothWeave * saltDamp;
-              diffuseColor.rgb = vec3(0.46, 0.52, 0.60) * mix(vec3(1.0), diffuseColor.rgb * 1.35, 0.55) * sailAO;`)
-            .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-              {
-                // Double-sided physical cloth lighting: cool silver moonlight rim + translucent billow wrap + warm 2700K stern lantern under-bounce!
-                vec3 sN = normalize(vSailWNorm) * (gl_FrontFacing ? 1.0 : -1.0);
-                vec3 sV = normalize(cameraPosition - vSailWPos);
-                vec3 Lmoon = normalize(vec3(-0.34, 0.44, -0.83));
-                float foldMod = 0.55 + 0.45 * sin(vSailLPos.x * 2.1 + vSailLPos.y * 0.72 + vSailLPos.z * 1.4);
-                float moonDiff = pow(max(dot(sN, Lmoon) * 0.58 + 0.42, 0.0), 1.65);
-                float moonRim = pow(1.0 - abs(dot(sN, sV)), 2.5) * smoothstep(2.0, 16.0, vSailWPos.y);
-                float moonBack = pow(clamp(dot(-sV, Lmoon) * 0.5 + 0.5, 0.0, 1.0), 2.4) * 0.24;
-                vec3 moonCol = vec3(0.44, 0.64, 0.88) * (moonDiff * 0.14 + moonRim * 0.26 + moonBack * 0.14) * foldMod;
+      // Smooth weathered coastal linen sail material with moonlight edge wrap + sea-mist atmospheric depth
+      const sailMat = new THREE.MeshStandardMaterial({
+        map: gSailAlb,
+        normalMap: gSailN,
+        normalScale: new THREE.Vector2(0.95, 0.95),
+        roughnessMap: gSailOrm,
+        color: 0x5c6876,
+        roughness: 0.90,
+        metalness: 0.0,
+        side: THREE.DoubleSide,
+        envMapIntensity: 0.26,
+      });
+      sailMat.customProgramCacheKey = () => 'pf-schooner-weathered-canvas-v3';
+      sailMat.onBeforeCompile = (shader) => {
+        shader.vertexShader = shader.vertexShader
+          .replace('#include <common>', `#include <common>\nvarying vec2 vSUv;\nvarying vec3 vSWPos;\nvarying vec3 vSWNorm;`)
+          .replace('#include <worldpos_vertex>', `#include <worldpos_vertex>\nvSUv = uv;\nvSWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvSWNorm = normalize(mat3(modelMatrix) * objectNormal);`);
+        shader.fragmentShader = shader.fragmentShader
+          .replace('#include <common>', `#include <common>\nvarying vec2 vSUv;\nvarying vec3 vSWPos;\nvarying vec3 vSWNorm;`)
+          .replace('#include <color_fragment>', `#include <color_fragment>
+            float seamV = smoothstep(0.015, 0.06, abs(fract(vSUv.x * 5.0) - 0.5));
+            float reefH = smoothstep(0.015, 0.055, abs(fract(vSUv.y * 3.0) - 0.5));
+            float dampBot = mix(0.62, 1.0, smoothstep(0.0, 0.55, vSUv.y));
+            diffuseColor.rgb *= mix(0.80, 1.0, seamV) * mix(0.86, 1.0, reefH) * dampBot;`)
+          .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+            {
+              vec3 sN = normalize(vSWNorm) * (gl_FrontFacing ? 1.0 : -1.0);
+              vec3 sV = normalize(cameraPosition - vSWPos);
+              vec3 Lmoon = normalize(vec3(-0.34, 0.44, -0.83));
+              float rim = pow(1.0 - abs(dot(sN, sV)), 2.6) * smoothstep(2.0, 18.0, vSWPos.y);
+              float wrap = max(dot(sN, Lmoon) * 0.45 + 0.55, 0.0);
+              vec3 moonEdge = vec3(0.28, 0.42, 0.62) * (rim * 0.24 + wrap * 0.06);
+              // Gentle atmospheric sea-mist veil blending the offshore schooner seamlessly into the bay!
+              float distCam = length(cameraPosition - vSWPos);
+              float mist = clamp(1.0 - exp(-pow(distCam * 0.0028, 1.45)), 0.0, 0.42);
+              totalEmissiveRadiance += moonEdge + vec3(0.035, 0.058, 0.095) * mist;
+            }`);
+      };
 
-                // Warm 2700K golden stern-lantern & deck firelight reflecting up into lower aft sails
-                vec3 lanternPos = vec3(${(GALLEON_ANCHOR.x + 5.8).toFixed(1)}, 5.4, ${(GALLEON_ANCHOR.z + 9.2).toFixed(1)});
-                vec3 toLan = lanternPos - vSailWPos;
-                float dLan = length(toLan);
-                float lanAtten = exp(-dLan * 0.095);
-                float lanWrap = max(dot(sN, toLan / max(dLan, 0.1)) * 0.52 + 0.48, 0.0);
-                float lowerBias = 1.0 - smoothstep(2.0, 18.0, vSailWPos.y) * 0.55;
-                vec3 warmBounce = vec3(1.0, 0.58, 0.20) * lanAtten * lanWrap * lowerBias * (0.48 + 0.32 * foldMod);
-
-                totalEmissiveRadiance += moonCol + warmBounce;
-              }`);
-        };
-
-        const galleonMats = {
-          galleon_weathered_wood: new THREE.MeshStandardMaterial({
-            map: gWoodAlb,
-            normalMap: gWoodN,
-            normalScale: new THREE.Vector2(1.05, 1.05),
-            roughnessMap: gWoodR,
-            color: 0x8a5b44,
-            emissive: 0x160d18,
-            emissiveIntensity: 0.28,
-            roughness: 0.64,
-            metalness: 0.12,
-            envMapIntensity: 1.35,
-          }),
-          galleon_bronze_barnacle: new THREE.MeshStandardMaterial({
-            map: gBrassAlb,
-            normalMap: gBrassN,
-            normalScale: new THREE.Vector2(0.95, 0.95),
-            roughnessMap: gBrassR,
-            color: 0xeac06c,
-            emissive: 0x3b2004,
-            emissiveIntensity: 0.36,
-            roughness: 0.28,
-            metalness: 0.88,
-            envMapIntensity: 1.90,
-          }),
-          galleon_tattered_sail: sailMat,
-          lantern_ghost_glow: new THREE.MeshStandardMaterial({
-            color: 0xffe4ad,
-            emissive: 0xffa63e,
-            emissiveIntensity: 2.9,
-            roughness: 0.12,
-            metalness: 0.1,
-          }),
-        };
-
-        const shipRoot = gltf.scene;
-        shipRoot.traverse((obj) => {
-          if (!obj.isMesh) return;
-          const mName = (obj.material?.name || '').toLowerCase();
-          if (galleonMats[mName]) {
-            obj.material = galleonMats[mName];
+      // Parametric lofted smooth coastal schooner hull (sharp clipper bow, flared bulwarks, graceful sheer, tucked stern)
+      function buildSchoonerHullGeo() {
+        const lenSegs = 26;
+        const radSegs = 12;
+        const positions = [];
+        const uvs = [];
+        const indices = [];
+        const halfLen = 13.5;
+        for (let i = 0; i <= lenSegs; i++) {
+          const u = i / lenSegs; // 0 = stern (-Z), 1 = bow (+Z)
+          const z = (u - 0.5) * halfLen * 2.0;
+          // Sleek beam profile: narrow stern transom, broad midships, fine clipper bow
+          const beam = 3.55 * Math.sin(Math.pow(u, 0.72) * Math.PI * 0.96) + (u < 0.12 ? (1.0 - u / 0.12) * 1.15 : 0);
+          const sheerY = 3.35 + Math.pow(Math.max(0, u - 0.45), 2.0) * 4.2 + Math.pow(Math.max(0, 0.35 - u), 2.0) * 2.4;
+          const keelY = -1.65 + Math.pow(Math.max(0, u - 0.72), 1.8) * 3.2;
+          for (let j = 0; j <= radSegs; j++) {
+            const v = j / radSegs; // 0 = port gunwale -> 0.5 = keel -> 1 = stbd gunwale
+            const ang = (v - 0.5) * Math.PI; // -pi/2 .. +pi/2
+            const flare = 1.0 + 0.14 * Math.pow(Math.abs(Math.sin(ang)), 1.6);
+            const x = Math.sin(ang) * beam * flare;
+            const yT = 1.0 - Math.cos(ang); // 0 at keel, 1 at gunwale
+            const y = keelY + (sheerY - keelY) * Math.pow(yT, 0.88);
+            positions.push(x, y, z);
+            uvs.push(u * 4.0, v * 2.0);
           }
-        });
-
-        pirateSkyGalleon = new THREE.Group();
-        pirateSkyGalleon.name = 'pirate-broadcast-moored-galleon';
-        pirateSkyGalleon.position.set(GALLEON_ANCHOR.x, GALLEON_ANCHOR.y, GALLEON_ANCHOR.z);
-        pirateSkyGalleon.rotation.y = GALLEON_ANCHOR.baseYaw;
-        shipRoot.scale.setScalar(1.48);
-        pirateSkyGalleon.add(shipRoot);
-
-        // Warm stern-lantern & subtle moonlit sail rim lights (zero arcade neon torus rings!)
-        if (typeof THREE.PointLight === 'function') {
-          const hullGoldLight = new THREE.PointLight(0xffa642, 24, 52, 1.35);
-          hullGoldLight.position.set(6, 9, 14);
-          const sailMoonLight = new THREE.PointLight(0x78a8d8, 12, 56, 1.45);
-          sailMoonLight.position.set(-10, 18, -6);
-          pirateSkyGalleon.add(hullGoldLight, sailMoonLight);
         }
-        group.add(pirateSkyGalleon);
-      }).catch(() => { /* ignore in offline/headless mock */ });
+        const stride = radSegs + 1;
+        for (let i = 0; i < lenSegs; i++) {
+          for (let j = 0; j < radSegs; j++) {
+            const a = i * stride + j;
+            const b = (i + 1) * stride + j;
+            const c = (i + 1) * stride + (j + 1);
+            const d = i * stride + (j + 1);
+            indices.push(a, d, b, b, d, c);
+          }
+        }
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+        geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+        geo.setIndex(indices);
+        geo.computeVertexNormals();
+        return geo;
+      }
+
+      // Smoothly curved quad/gaff sail builder with graceful wind belly (ZERO jagged triangles!)
+      function buildCurvedSailGeo(p00, p10, p11, p01, belly = 1.35, segU = 14, segV = 14) {
+        const positions = [];
+        const uvs = [];
+        const indices = [];
+        for (let iv = 0; iv <= segV; iv++) {
+          const v = iv / segV;
+          for (let iu = 0; iu <= segU; iu++) {
+            const u = iu / segU;
+            // Bilinear corner interpolation + smooth windward pillow curvature along +X
+            const bx0 = p00[0] + (p10[0] - p00[0]) * u;
+            const by0 = p00[1] + (p10[1] - p00[1]) * u;
+            const bz0 = p00[2] + (p10[2] - p00[2]) * u;
+            const bx1 = p01[0] + (p11[0] - p01[0]) * u;
+            const by1 = p01[1] + (p11[1] - p01[1]) * u;
+            const bz1 = p01[2] + (p11[2] - p01[2]) * u;
+            let x = bx0 + (bx1 - bx0) * v;
+            let y = by0 + (by1 - by0) * v;
+            let z = bz0 + (bz1 - bz0) * v;
+            const windCurve = Math.sin(u * Math.PI) * Math.sin(v * Math.PI);
+            const catenaryDroop = -Math.sin(u * Math.PI) * 0.22 * (1.0 - v);
+            x += windCurve * belly;
+            y += catenaryDroop;
+            positions.push(x, y, z);
+            uvs.push(u, v);
+          }
+        }
+        const stride = segU + 1;
+        for (let iv = 0; iv < segV; iv++) {
+          for (let iu = 0; iu < segU; iu++) {
+            const a = iv * stride + iu;
+            const b = a + 1;
+            const c = a + stride + 1;
+            const d = a + stride;
+            indices.push(a, b, c, a, c, d);
+          }
+        }
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+        geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+        geo.setIndex(indices);
+        geo.computeVertexNormals();
+        return geo;
+      }
+
+      pirateSkyGalleon = new THREE.Group();
+      pirateSkyGalleon.name = 'pirate-broadcast-moored-schooner';
+      pirateSkyGalleon.position.set(GALLEON_ANCHOR.x, GALLEON_ANCHOR.y, GALLEON_ANCHOR.z);
+      pirateSkyGalleon.rotation.y = GALLEON_ANCHOR.baseYaw;
+
+      const hullMesh = new THREE.Mesh(buildSchoonerHullGeo(), hullMat);
+      pirateSkyGalleon.add(hullMesh);
+
+      // Flush dark wet timber deck, low coastal deckhouse & stern transom cap
+      const deckMesh = new THREE.Mesh(new THREE.BoxGeometry(5.6, 0.35, 22.8), hullMat);
+      deckMesh.position.set(0, 3.25, -0.4);
+      const cabinHouse = new THREE.Mesh(new THREE.BoxGeometry(3.4, 1.55, 6.4), hullMat);
+      cabinHouse.position.set(0, 4.10, -5.8);
+      const cabinRoof = new THREE.Mesh(new THREE.BoxGeometry(3.75, 0.22, 6.8), sparMat);
+      cabinRoof.position.set(0, 4.94, -5.8);
+      pirateSkyGalleon.add(deckMesh, cabinHouse, cabinRoof);
+
+      // 3 tiny round brass cabin portholes per side (subtle warm amber glints, ZERO blocky glowing window wall!)
+      for (const side of [-1, 1]) {
+        for (const pz of [-4.0, -5.8, -7.6]) {
+          const bezel = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.05, 8, 16), schoonerBrassMat);
+          bezel.rotation.y = Math.PI / 2;
+          bezel.position.set(side * 1.72, 4.18, pz);
+          const glass = new THREE.Mesh(new THREE.CircleGeometry(0.21, 12), portholeWarmMat);
+          glass.rotation.y = side > 0 ? Math.PI / 2 : -Math.PI / 2;
+          glass.position.set(side * 1.73, 4.18, pz);
+          pirateSkyGalleon.add(bezel, glass);
+        }
+      }
+
+      // Twin gently raked coastal schooner masts + jib bowsprit + booms & gaffs
+      const foreMast = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.34, 21.5, 10), sparMat);
+      foreMast.position.set(0, 13.6, 4.6);
+      foreMast.rotation.x = -0.05;
+      const mainMast = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.38, 25.0, 10), sparMat);
+      mainMast.position.set(0, 15.2, -3.4);
+      mainMast.rotation.x = -0.06;
+      const bowsprit = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.24, 9.8, 8), sparMat);
+      bowsprit.position.set(0, 5.4, 16.4);
+      bowsprit.rotation.x = Math.PI * 0.41;
+
+      const foreBoom = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.13, 8.2, 8), sparMat);
+      foreBoom.rotation.x = Math.PI / 2;
+      foreBoom.position.set(0.3, 6.2, 0.5);
+      const foreGaff = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.11, 6.6, 8), sparMat);
+      foreGaff.rotation.x = Math.PI * 0.38;
+      foreGaff.position.set(0.2, 16.8, 1.4);
+
+      const mainBoom = new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.15, 10.6, 8), sparMat);
+      mainBoom.rotation.x = Math.PI / 2;
+      mainBoom.position.set(0.35, 6.5, -8.8);
+      const mainGaff = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.12, 8.2, 8), sparMat);
+      mainGaff.rotation.x = Math.PI * 0.37;
+      mainGaff.position.set(0.25, 19.2, -7.2);
+      pirateSkyGalleon.add(foreMast, mainMast, bowsprit, foreBoom, foreGaff, mainBoom, mainGaff);
+
+      // Smoothly billowing gaff mainsail, foresail, and dual staysail/jib sails!
+      const mainSail = new THREE.Mesh(
+        buildCurvedSailGeo([0.1, 6.6, -3.7], [0.4, 6.5, -13.6], [0.3, 20.6, -10.4], [0.05, 17.8, -4.1], 1.45),
+        sailMat
+      );
+      const foreSail = new THREE.Mesh(
+        buildCurvedSailGeo([0.1, 6.3, 4.3], [0.35, 6.2, -3.2], [0.25, 18.0, -1.5], [0.05, 15.6, 4.0], 1.18),
+        sailMat
+      );
+      const jibOuter = new THREE.Mesh(
+        buildCurvedSailGeo([0.0, 6.8, 20.2], [0.2, 6.2, 12.2], [0.1, 12.5, 9.0], [0.0, 21.8, 4.0], 0.92),
+        sailMat
+      );
+      const jibInner = new THREE.Mesh(
+        buildCurvedSailGeo([0.0, 6.1, 13.8], [0.18, 5.8, 5.5], [0.12, 13.2, 4.6], [0.0, 17.4, 4.1], 0.76),
+        sailMat
+      );
+      pirateSkyGalleon.add(mainSail, foreSail, jibOuter, jibInner);
+
+      // Taut standing rigging stays & shrouds connecting masts, bowsprit, and chainplates
+      const stays = [
+        [[0, 23.6, 4.1], [0, 6.8, 20.4]],
+        [[0, 27.2, -4.2], [0, 23.2, 4.1]],
+        [[0, 27.2, -4.2], [0, 5.2, -13.2]],
+        [[0, 21.8, 4.2], [-3.2, 3.6, 4.2]],
+        [[0, 21.8, 4.2], [3.2, 3.6, 4.2]],
+        [[0, 25.0, -4.0], [-3.3, 3.6, -3.8]],
+        [[0, 25.0, -4.0], [3.3, 3.6, -3.8]],
+      ];
+      for (const [pA, pB] of stays) {
+        const vA = new THREE.Vector3(...pA);
+        const vB = new THREE.Vector3(...pB);
+        const d = vB.clone().sub(vA);
+        const rope = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, d.length(), 4), riggingMat);
+        rope.position.copy(vA).add(vB).multiplyScalar(0.5);
+        rope.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize());
+        pirateSkyGalleon.add(rope);
+      }
+
+      // Glowing brass masthead riding lantern + warm stern taffrail lantern
+      const mastLanternFrame = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.26, 0.58, 6, 1, true), schoonerBrassMat);
+      mastLanternFrame.position.set(0.32, 26.9, -3.55);
+      const mastLanternGlobe = new THREE.Mesh(
+        new THREE.SphereGeometry(0.28, 10, 8),
+        new THREE.MeshStandardMaterial({ color: 0xffe4b2, emissive: 0xff9830, emissiveIntensity: 3.6, roughness: 0.14 })
+      );
+      mastLanternGlobe.position.set(0.32, 26.9, -3.55);
+      const sternLanternPost = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 1.5, 6), schoonerBrassMat);
+      sternLanternPost.position.set(0, 4.75, -13.1);
+      const sternLanternGlobe = new THREE.Mesh(new THREE.SphereGeometry(0.24, 10, 8), lanternGlassMat);
+      sternLanternGlobe.position.set(0, 5.58, -13.1);
+      pirateSkyGalleon.add(mastLanternFrame, mastLanternGlobe, sternLanternPost, sternLanternGlobe);
+
+      if (typeof THREE.PointLight === 'function') {
+        const sternWarmLight = new THREE.PointLight(0xff9636, 14, 34, 1.5);
+        sternWarmLight.position.set(0, 6.2, -12.6);
+        const mastWarmLight = new THREE.PointLight(0xffb458, 12, 32, 1.5);
+        mastWarmLight.position.set(0, 27.2, -4.0);
+        pirateSkyGalleon.add(sternWarmLight, mastWarmLight);
+      }
+      group.add(pirateSkyGalleon);
     }
 
     // Rotating Yagi directional antenna cross-arms near the summit
@@ -6496,10 +6764,10 @@ export async function createPirateWorld({ THREE: InjectedTHREE, scene, renderer 
     }
     for (let i = 0; i < cabinTubeFilaments.length; i++) {
       const f = cabinTubeFilaments[i];
-      f.mat.emissiveIntensity = 4.2 + Math.sin(safeElapsed * 6.0 + f.phase) * 0.45 + beatPulse * 1.25;
+      f.mat.emissiveIntensity = 1.35 + Math.sin(safeElapsed * 6.0 + f.phase) * 0.16 + beatPulse * 0.25;
     }
     if (cabinWarmLight) {
-      cabinWarmLight.intensity = 32 + Math.sin(safeElapsed * 3.8) * 2.0 + beatPulse * 4.5;
+      cabinWarmLight.intensity = 16 + Math.sin(safeElapsed * 3.8) * 1.2 + beatPulse * 2.0;
     }
     if (navBeaconMats.port && navBeaconMats.starboard) {
       const navPulse = 0.55 + 0.45 * Math.sin(safeElapsed * 2.6);

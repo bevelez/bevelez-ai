@@ -135,7 +135,7 @@ export function createTempleVolumetrics(renderer) {
     const mat = new THREE.ShaderMaterial({
       uniforms: {
         uColor:   { value: new THREE.Color(color) },
-        uOpacity: { value: opacity },
+        uOpacity: { value: opacity * 1.32 },
         uTime:    { value: 0 },
         uSeed:    { value: seed },
       },
@@ -144,7 +144,7 @@ export function createTempleVolumetrics(renderer) {
       transparent: true,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
-      side: THREE.DoubleSide,
+      side: THREE.FrontSide, // FrontSide halves volumetric cone overdraw while keeping identical soft Fresnel halo!
     });
     const mesh = new THREE.Mesh(geo, mat);
     mesh.position.set(origin[0], origin[1], origin[2]);
@@ -192,7 +192,7 @@ export function createTempleVolumetrics(renderer) {
   const swordBeamMat = new THREE.ShaderMaterial({
     uniforms: {
       uColor:   { value: new THREE.Color(0xffe08a) },
-      uOpacity: { value: 0.235 },
+      uOpacity: { value: 0.235 * 1.32 },
       uTime:    { value: 0 },
       uSeed:    { value: 9.7 },
     },
@@ -201,7 +201,7 @@ export function createTempleVolumetrics(renderer) {
     transparent: true,
     blending: THREE.AdditiveBlending,
     depthWrite: false,
-    side: THREE.DoubleSide,
+    side: THREE.FrontSide,
   });
   const swordBeam = new THREE.Mesh(swordBeamGeo, swordBeamMat);
   swordBeam.position.set(2.35, 10.65, -18.85);

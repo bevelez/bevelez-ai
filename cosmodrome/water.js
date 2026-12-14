@@ -76,14 +76,9 @@ float noise2(vec2 p) {
 }
 
 float fbm2(vec2 p) {
-  float v = 0.0, a = 0.5;
-  mat2 rot = mat2(0.80, 0.60, -0.60, 0.80);
-  for (int i = 0; i < 4; i++) {
-    v += a * noise2(p);
-    p = rot * p * 2.05 + vec2(11.3, 19.7);
-    a *= 0.48;
-  }
-  return v;
+  float v = 0.62 * noise2(p);
+  p = mat2(0.80, 0.60, -0.60, 0.80) * p * 2.05 + vec2(11.3, 19.7);
+  return v + 0.38 * noise2(p);
 }
 
 // Restrained thin-film hydraulic oil iridescence spectrum (real photographic kerosene/oil slick!)
@@ -101,10 +96,11 @@ void main() {
 
   // 1. Ultra-calm obsidian mirror capillary micro-ripples + periodic skylight roof drips!
   float eps = 0.05;
-  float h0 = fbm2(xz * 1.15 + vec2(t * 0.08, -t * 0.06)) + 0.28 * fbm2(xz * 2.8 - vec2(t * 0.14, t * 0.10));
-  float hx = fbm2((xz + vec2(eps, 0.0)) * 1.15 + vec2(t * 0.08, -t * 0.06)) + 0.28 * fbm2((xz + vec2(eps, 0.0)) * 2.8 - vec2(t * 0.14, t * 0.10));
-  float hz = fbm2((xz + vec2(0.0, eps)) * 1.15 + vec2(t * 0.08, -t * 0.06)) + 0.28 * fbm2((xz + vec2(0.0, eps)) * 2.8 - vec2(t * 0.14, t * 0.10));
-  vec2 grad = vec2(hx - h0, hz - h0) / eps * 0.0055;
+  vec2 drift = vec2(t * 0.08, -t * 0.06);
+  float h0 = fbm2(xz * 1.25 + drift);
+  float hx = fbm2((xz + vec2(eps, 0.0)) * 1.25 + drift);
+  float hz = fbm2((xz + vec2(0.0, eps)) * 1.25 + drift);
+  vec2 grad = vec2(hx - h0, hz - h0) / eps * 0.0062;
 
   // Periodic expanding concentric skylight water-drip rings under the open roof breach
   vec2 cell = floor(xz * 0.55);
@@ -324,10 +320,10 @@ export function createCosmodromeWater(renderer, opts = {}) {
     window.matchMedia?.('(pointer: coarse)')?.matches ||
     /Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '')
   ));
+  let qualityTier = opts.quality === 'ultra' ? 'ultra' : 'balanced';
   const L = COSMODROME_LAYOUT;
   const drawSize = new THREE.Vector2();
   renderer.getDrawingBufferSize(drawSize);
-  const maxSamples = isMobile ? 0 : Math.min(4, renderer.capabilities?.maxSamples ?? 4);
 
   const gl = renderer.getContext?.();
   const isWebGL2 = renderer.capabilities?.isWebGL2 ?? (typeof WebGL2RenderingContext !== 'undefined' && gl instanceof WebGL2RenderingContext);
@@ -350,12 +346,21 @@ export function createCosmodromeWater(renderer, opts = {}) {
     return [rw, rh];
   };
 
-  const trenchMax = isMobile ? 512 : 1440;
-  const floorMax = isMobile ? 384 : 896;
+  const getSpecsForTier = (tier) => {
+    const u = tier === 'ultra';
+    return {
+      trenchScale: u ? (isMobile ? 0.50 : 0.72) : (isMobile ? 0.30 : 0.35),
+      trenchMax:   u ? (isMobile ? 640  : 1280) : (isMobile ? 448  : 720),
+      trenchMsaa:  (!isMobile && u) ? Math.min(2, renderer.capabilities?.maxSamples ?? 0) : 0,
+      floorScale:  u ? (isMobile ? 0.35 : 0.45) : (isMobile ? 0.25 : 0.30),
+      floorMax:    u ? (isMobile ? 448  : 896)  : (isMobile ? 320  : 448),
+    };
+  };
+  let curSpecs = getSpecsForTier(qualityTier);
 
   // 1. Planar Mirror Target for the Flooded Flame Trench (Y = -0.34m)
-  let [trenchW, trenchH] = clampScaled(drawSize.x, drawSize.y, isMobile ? 0.50 : 0.85, 128, trenchMax);
-  const trenchRT = new THREE.WebGLRenderTarget(trenchW, trenchH, {
+  let [trenchW, trenchH] = clampScaled(drawSize.x, drawSize.y, curSpecs.trenchScale, 128, curSpecs.trenchMax);
+  const makeTrenchRT = (w, h, samples) => new THREE.WebGLRenderTarget(w, h, {
     type: rtType,
     format: THREE.RGBAFormat,
     minFilter: THREE.LinearFilter,
@@ -364,11 +369,12 @@ export function createCosmodromeWater(renderer, opts = {}) {
     wrapT: THREE.ClampToEdgeWrapping,
     depthBuffer: true,
     stencilBuffer: false,
-    samples: maxSamples,
+    samples,
   });
+  let trenchRT = makeTrenchRT(trenchW, trenchH, curSpecs.trenchMsaa);
 
   // 2. Planar Mirror Target + Y-Flip for Hangar Floor Skylight Puddles (Y = 0.0)
-  let [floorW, floorH] = clampScaled(drawSize.x, drawSize.y, isMobile ? 0.35 : 0.45, 128, floorMax);
+  let [floorW, floorH] = clampScaled(drawSize.x, drawSize.y, curSpecs.floorScale, 128, curSpecs.floorMax);
   const makeFloorRT = (w, h, withDepth) => new THREE.WebGLRenderTarget(w, h, {
     type: rtType,
     format: THREE.RGBAFormat,
@@ -445,21 +451,52 @@ export function createCosmodromeWater(renderer, opts = {}) {
   trenchWaterMesh.renderOrder = 3;
 
   let enabled = true;
+  let frameCounter = 0;
+  let hasTrenchOnce = false;
+  let hasFloorOnce = false;
+  const lastCamPos = new THREE.Vector3(1e9, 1e9, 1e9);
+  const lastCamQuat = new THREE.Quaternion();
 
   function setSize(drawW, drawH) {
-    const [ntw, nth] = clampScaled(drawW, drawH, isMobile ? 0.50 : 0.85, 128, trenchMax);
+    const [ntw, nth] = clampScaled(drawW, drawH, curSpecs.trenchScale, 128, curSpecs.trenchMax);
     if (ntw !== trenchW || nth !== trenchH) {
       trenchW = ntw; trenchH = nth;
       trenchRT.setSize(trenchW, trenchH);
+      hasTrenchOnce = false;
     }
-    const [nfw, nfh] = clampScaled(drawW, drawH, isMobile ? 0.35 : 0.45, 128, floorMax);
+    const [nfw, nfh] = clampScaled(drawW, drawH, curSpecs.floorScale, 128, curSpecs.floorMax);
     if (nfw !== floorW || nfh !== floorH) {
       floorW = nfw; floorH = nfh;
       floorRawRT.setSize(floorW, floorH);
       floorOutRT.setSize(floorW, floorH);
       flipMat.uniforms.uTexel.value.set(1 / floorW, 1 / floorH);
+      hasFloorOnce = false;
     }
     waterMat.uniforms.uResolution.value.set(drawW, drawH);
+  }
+
+  function setQuality(tier = 'balanced') {
+    qualityTier = tier === 'ultra' ? 'ultra' : 'balanced';
+    const nextSpecs = getSpecsForTier(qualityTier);
+    const msaaChanged = nextSpecs.trenchMsaa !== curSpecs.trenchMsaa;
+    curSpecs = nextSpecs;
+    renderer.getDrawingBufferSize(drawSize);
+    if (msaaChanged) {
+      const [ntw, nth] = clampScaled(drawSize.x, drawSize.y, curSpecs.trenchScale, 128, curSpecs.trenchMax);
+      trenchW = ntw; trenchH = nth;
+      const oldRT = trenchRT;
+      trenchRT = makeTrenchRT(trenchW, trenchH, curSpecs.trenchMsaa);
+      waterMat.uniforms.tReflection.value = trenchRT.texture;
+      oldRT.dispose();
+    }
+    setSize(drawSize.x, drawSize.y);
+    hasTrenchOnce = false;
+    hasFloorOnce = false;
+  }
+
+  function invalidate() {
+    hasTrenchOnce = false;
+    hasFloorOnce = false;
   }
 
   function bindGIBake(bake) {
@@ -471,7 +508,7 @@ export function createCosmodromeWater(renderer, opts = {}) {
     waterMat.uniforms.uHasCube.value = 1.0;
   }
 
-  function renderReflections(scene, mainCamera, floorMeshes = [], state = {}) {
+  function renderReflections(scene, mainCamera, floorMeshes = [], state = {}, extraHide = [], force = false) {
     renderer.getDrawingBufferSize(drawSize);
     setSize(drawSize.x, drawSize.y);
 
@@ -482,17 +519,41 @@ export function createCosmodromeWater(renderer, opts = {}) {
 
     if (!enabled) return;
 
+    frameCounter++;
+    const movedSq = lastCamPos.distanceToSquared(mainCamera.position);
+    const rotDelta = 1.0 - Math.abs(lastCamQuat.dot(mainCamera.quaternion));
+    const camChanged = movedSq > (0.005 * 0.005) || rotDelta > 0.000015;
+
+    // Balanced 60 FPS cadence: stagger Trench (even frames) & Floor Puddles (mod 4 === 1) so NEVER 2 full-scene renders in 1 frame!
+    let doTrench = force || !hasTrenchOnce || qualityTier === 'ultra';
+    if (!doTrench) {
+      doTrench = camChanged ? ((frameCounter % 2) === 0) : ((frameCounter % 4) === 0);
+    }
+    let doFloor = force || !hasFloorOnce;
+    if (!doFloor) {
+      doFloor = qualityTier === 'ultra' ? ((frameCounter % 2) === 1) : ((frameCounter % 4) === 1);
+    }
+    if (!doTrench && !doFloor) return;
+
     const prevTarget = renderer.getRenderTarget();
     const prevToneMapping = renderer.toneMapping;
     const prevShadowAuto = renderer.shadowMap.autoUpdate;
     const prevAutoClear = renderer.autoClear;
 
+    const extraPrevVis = [];
+    for (let i = 0; i < extraHide.length; i++) {
+      const o = extraHide[i];
+      if (!o) continue;
+      extraPrevVis.push([o, o.visible]);
+      o.visible = false;
+    }
+
     renderer.shadowMap.autoUpdate = false;
     renderer.toneMapping = THREE.NoToneMapping;
     renderer.autoClear = true;
 
-    // Pass A: High-Res 4x MSAA Planar Mirror Reflection for Flooded Flame Trench (Y = -0.34m)
-    if (mainCamera.position.y > L.trenchWaterY + 0.04) {
+    // Pass A: Planar Mirror Reflection for Flooded Flame Trench (Y = -0.34m)
+    if (doTrench && mainCamera.position.y > L.trenchWaterY + 0.04) {
       mainCamera.updateMatrixWorld();
       configureTrenchMirrorCamera(mirrorCam, mainCamera, L.trenchWaterY, textureMatrix);
 
@@ -501,10 +562,11 @@ export function createCosmodromeWater(renderer, opts = {}) {
       renderer.setRenderTarget(trenchRT);
       renderer.render(scene, mirrorCam);
       trenchWaterMesh.visible = prevWaterVis;
+      hasTrenchOnce = true;
     }
 
-    // Pass B: Half-Res Planar Mirror Reflection for Hangar Floor Skylight Puddles (Y = 0.0)
-    if (mainCamera.position.y > 0.04 && floorMeshes.length > 0) {
+    // Pass B: Low-Res Planar Mirror Reflection for Hangar Floor Skylight Puddles (Y = 0.0)
+    if (doFloor && mainCamera.position.y > 0.04 && floorMeshes.length > 0) {
       configureFloorMirrorCamera(mirrorCam, mainCamera, 0.0);
       const prevVis = floorMeshes.map((m) => m.visible);
       for (let i = 0; i < floorMeshes.length; i++) floorMeshes[i].visible = false;
@@ -519,7 +581,15 @@ export function createCosmodromeWater(renderer, opts = {}) {
 
       for (let i = 0; i < floorMeshes.length; i++) floorMeshes[i].visible = prevVis[i];
       trenchWaterMesh.visible = prevWaterVis;
+      hasFloorOnce = true;
     }
+
+    for (let i = 0; i < extraPrevVis.length; i++) {
+      extraPrevVis[i][0].visible = extraPrevVis[i][1];
+    }
+
+    lastCamPos.copy(mainCamera.position);
+    lastCamQuat.copy(mainCamera.quaternion);
 
     renderer.setRenderTarget(prevTarget);
     renderer.toneMapping = prevToneMapping;
@@ -531,7 +601,9 @@ export function createCosmodromeWater(renderer, opts = {}) {
     trenchWaterMesh,
     floorReflectTexture: floorOutRT.texture,
     get enabled() { return enabled; },
-    setEnabled(v) { enabled = Boolean(v); },
+    setEnabled(v) { enabled = Boolean(v); hasTrenchOnce = false; hasFloorOnce = false; },
+    setQuality,
+    invalidate,
     bindGIBake,
     renderReflections,
     dispose() {

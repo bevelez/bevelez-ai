@@ -10,6 +10,7 @@
 //   - Clamped Unsharp Mask + optional subtle radial optical CA + 35mm luminance-weighted grain + optical vignette
 
 import * as THREE from 'three';
+import { getSavedQualityTier } from './minimal-hud.js';
 
 const FULLSCREEN_VERT = /* glsl */ `
   varying vec2 vUv;
@@ -546,6 +547,11 @@ const TONEMAP_GRADE_FRAG = /* glsl */ `
   uniform float uGradeWarmth;
   uniform float uShadowLift;
   uniform float uDofActive;
+  uniform float uDirectOutput;
+  uniform vec2  uResolution;
+  uniform float uVignetteStrength;
+  uniform float uGrainStrength;
+  uniform float uTime;
   varying vec2 vUv;
   ${HDR_FIREWALL_GLSL}
 
@@ -708,7 +714,27 @@ const TONEMAP_GRADE_FRAG = /* glsl */ `
       col = vec3(bw) * vec3(1.01, 1.00, 0.98);
     }
 
-    gl_FragColor = vec4(linearToSRGB(clamp(col, 0.0, 1.0)), blurMask);
+    vec3 srgb = linearToSRGB(clamp(col, 0.0, 1.0));
+    if (uDirectOutput > 0.5) {
+      if (uVignetteStrength > 0.001) {
+        vec2 d = (vUv - 0.5) * vec2(uResolution.x / max(uResolution.y, 1.0), 1.0);
+        float r2 = dot(d, d);
+        float vig = clamp(1.0 - r2 * (0.42 * uVignetteStrength), 0.42, 1.0);
+        vig *= vig;
+        srgb *= vig;
+      }
+      if (uGrainStrength > 0.0005) {
+        float lumS = dot(srgb, vec3(0.2126, 0.7152, 0.0722));
+        float midMask = 4.0 * lumS * (1.0 - lumS);
+        float frame24 = floor(uTime * 24.0) * 0.0416667;
+        float n1 = hash12(gl_FragCoord.xy + fract(frame24 * 17.31) * 419.0);
+        float grain = (n1 - 0.5) * 1.45 * uGrainStrength * (0.25 + 0.75 * midMask);
+        srgb = clamp(srgb + grain, 0.0, 1.0);
+      }
+      gl_FragColor = vec4(srgb, 1.0);
+    } else {
+      gl_FragColor = vec4(srgb, blurMask);
+    }
   }
 `;
 
@@ -953,6 +979,24 @@ export function createAfterlightPost(renderer, scene, camera, opts = {}) {
   const presetDefaults = (opts.preset && CINEMA_POST_PRESETS[opts.preset]) ? CINEMA_POST_PRESETS[opts.preset] : {};
   const mergedOpts = { ...presetDefaults, ...opts };
 
+  let qualityTier = (mergedOpts.quality === 'ultra' || mergedOpts.quality === 'balanced')
+    ? mergedOpts.quality
+    : getSavedQualityTier();
+
+  const resolveMsaaForQuality = (tier, explicitMsaa = undefined) => {
+    if (isMobile) {
+      if (mergedOpts.mobileMsaaSamples !== undefined) return mergedOpts.mobileMsaaSamples;
+      return (tier === 'ultra' && isWebGL2 && halfFloatRenderable) ? 2 : 0;
+    }
+    if (tier === 'ultra') {
+      return explicitMsaa !== undefined ? explicitMsaa : 4;
+    }
+    // Balanced 60 FPS desktop default: 2x MSAA (never burn 4x MSAA bandwidth unless Ultra is active!)
+    return explicitMsaa !== undefined ? Math.min(2, explicitMsaa) : 2;
+  };
+
+  const initialMsaa = resolveMsaaForQuality(qualityTier, mergedOpts.msaaSamples);
+
   const params = {
     exposureEV:          mergedOpts.exposureEV          ?? 0.0,
     autoExposure:        mergedOpts.autoExposure        ?? false,
@@ -978,9 +1022,8 @@ export function createAfterlightPost(renderer, scene, camera, opts = {}) {
     gradeSaturation:     mergedOpts.gradeSaturation     ?? 1.0,
     gradeWarmth:         mergedOpts.gradeWarmth         ?? 0.0,
     shadowLift:          mergedOpts.shadowLift          ?? 0.0,
-    msaaSamples:         isMobile
-      ? (mergedOpts.mobileMsaaSamples ?? (isWebGL2 && halfFloatRenderable ? 2 : 0))
-      : (mergedOpts.msaaSamples ?? 4),
+    msaaSamples:         initialMsaa,
+    quality:             qualityTier,
   };
 
   const fsGeo = new THREE.PlaneGeometry(2, 2);
@@ -1011,13 +1054,14 @@ export function createAfterlightPost(renderer, scene, camera, opts = {}) {
   let width = Math.max(1, drawSize.x | 0);
   let height = Math.max(1, drawSize.y | 0);
 
-  // Full-res MSAA HDR target (4x MSAA desktop; 2x MSAA on WebGL2 mobile when HalfFloat MSAA is supported!)
-  const hwMaxSamples = renderer.capabilities?.maxSamples ?? 0;
-  const maxSamples = Math.min(params.msaaSamples, hwMaxSamples);
-  const hdrMsaaTarget = makeRT(width, height, {
+  // Full-res MSAA HDR target (2x MSAA Balanced desktop, 4x MSAA Ultra; leak-free live re-allocation via setMsaaSamples!)
+  const hwMaxSamples = isWebGL2 ? (renderer.capabilities?.maxSamples ?? 0) : 0;
+  let currentSamples = Math.min(Math.max(0, params.msaaSamples | 0), hwMaxSamples);
+  params.msaaSamples = currentSamples;
+  let hdrMsaaTarget = makeRT(width, height, {
     type: hdrType,
     depthBuffer: true,
-    samples: maxSamples,
+    samples: currentSamples,
   });
 
   // Full-res Depth-enabled HDR target (used when Circular Bokeh DoF is active!)
@@ -1242,6 +1286,11 @@ export function createAfterlightPost(renderer, scene, camera, opts = {}) {
       uGradeWarmth:       { value: params.gradeWarmth },
       uShadowLift:        { value: params.shadowLift },
       uDofActive:         { value: params.dofEnabled ? 1.0 : 0.0 },
+      uDirectOutput:      { value: 0.0 },
+      uResolution:        { value: new THREE.Vector2(width, height) },
+      uVignetteStrength:  { value: params.vignetteStrength },
+      uGrainStrength:     { value: params.grainStrength },
+      uTime:              { value: 0.0 },
     },
     vertexShader: FULLSCREEN_VERT,
     fragmentShader: TONEMAP_GRADE_FRAG,
@@ -1300,6 +1349,7 @@ export function createAfterlightPost(renderer, scene, camera, opts = {}) {
     dofNearPass.material.uniforms.uResolution.value.set(width, height);
     dofFloodFillPass.material.uniforms.uHalfRes.value.set(hw, hh);
     dofCompositePass.material.uniforms.uResolution.value.set(width, height);
+    tonemapPass.material.uniforms.uResolution.value.set(width, height);
     finalPass.material.uniforms.uResolution.value.set(width, height);
   }
 
@@ -1309,6 +1359,39 @@ export function createAfterlightPost(renderer, scene, camera, opts = {}) {
     const nh = Math.max(1, Math.floor(h * dpr));
     if (nw === width && nh === height) return;
     resizeAllTargets(nw, nh);
+  }
+
+  // Live leak-free MSAA sample switch (disposes old multisample FBO before creating new one!)
+  function setMsaaSamples(nextSamples) {
+    const clamped = isWebGL2 ? Math.min(Math.max(0, nextSamples | 0), hwMaxSamples) : 0;
+    if (clamped === currentSamples) return currentSamples;
+    const oldTarget = hdrMsaaTarget;
+    currentSamples = clamped;
+    params.msaaSamples = clamped;
+    hdrMsaaTarget = makeRT(width, height, {
+      type: hdrType,
+      depthBuffer: true,
+      samples: currentSamples,
+    });
+    oldTarget.dispose();
+    return currentSamples;
+  }
+
+  // Live Quality Tier switch ('balanced' -> 2x MSAA desktop / 0x mobile; 'ultra' -> 4x MSAA desktop / 2x mobile)
+  function setQuality(tier = 'balanced') {
+    const nextTier = tier === 'ultra' ? 'ultra' : 'balanced';
+    qualityTier = nextTier;
+    params.quality = nextTier;
+    const targetMsaa = resolveMsaaForQuality(nextTier);
+    setMsaaSamples(targetMsaa);
+    // Sync drawing buffer dimensions in case caller updated renderer pixelRatio right before/after
+    renderer.getDrawingBufferSize(drawSize);
+    const nw = Math.max(1, drawSize.x | 0);
+    const nh = Math.max(1, drawSize.y | 0);
+    if (nw !== width || nh !== height) {
+      resizeAllTargets(nw, nh);
+    }
+    return { quality: qualityTier, msaaSamples: currentSamples, width, height };
   }
 
   function syncDofUniforms() {
@@ -1363,6 +1446,8 @@ export function createAfterlightPost(renderer, scene, camera, opts = {}) {
     // Wide-angle lenses naturally carry slightly stronger corner vignette
     const lensVigFactor = params.dofEnabled ? Math.min(1.45, Math.max(0.7, 35.0 / Math.max(params.focalLengthMm, 18.0))) : 1.0;
     finalPass.material.uniforms.uVignetteStrength.value = params.vignetteStrength * lensVigFactor;
+    tonemapPass.material.uniforms.uVignetteStrength.value = params.vignetteStrength * lensVigFactor;
+    tonemapPass.material.uniforms.uGrainStrength.value = params.grainStrength;
   }
 
   function applyPreset(presetName, overrides = {}) {
@@ -1462,30 +1547,66 @@ export function createAfterlightPost(renderer, scene, camera, opts = {}) {
       hdrColorTex = dofTarget.texture;
     }
 
-    // 3. Restrained 5-Mip Separable Gaussian Bloom
+    // 3. Restrained Separable Gaussian Bloom (Quarter-Res 4-Mip in Balanced 60 FPS; Full Half-Res 5-Mip in Ultra!)
+    let activeBloomTex = bloomCombined.texture;
     if (params.bloomStrength > 0.0005 || params.filmStock === 2) {
-      prefilterPass.material.uniforms.tInput.value = hdrColorTex;
-      renderer.setRenderTarget(bloomA[0]);
-      renderer.render(prefilterPass.scene, fsCam);
+      if (qualityTier === 'ultra') {
+        prefilterPass.material.uniforms.tInput.value = hdrColorTex;
+        renderer.setRenderTarget(bloomA[0]);
+        renderer.render(prefilterPass.scene, fsCam);
 
-      for (let i = 0; i < BLOOM_MIPS; i++) {
-        const mw = bloomA[i].width;
-        const mh = bloomA[i].height;
-        // Horizontal blur: bloomA[i] -> bloomB[i]
-        blurPass.material.uniforms.tInput.value = (i === 0) ? bloomA[0].texture : bloomA[i - 1].texture;
-        blurPass.material.uniforms.uDirection.value.set(1.0 / mw, 0.0);
-        renderer.setRenderTarget(bloomB[i]);
-        renderer.render(blurPass.scene, fsCam);
+        for (let i = 0; i < BLOOM_MIPS; i++) {
+          const mw = bloomA[i].width;
+          const mh = bloomA[i].height;
+          blurPass.material.uniforms.tInput.value = (i === 0) ? bloomA[0].texture : bloomA[i - 1].texture;
+          blurPass.material.uniforms.uDirection.value.set(1.0 / mw, 0.0);
+          renderer.setRenderTarget(bloomB[i]);
+          renderer.render(blurPass.scene, fsCam);
 
-        // Vertical blur: bloomB[i] -> bloomA[i]
-        blurPass.material.uniforms.tInput.value = bloomB[i].texture;
-        blurPass.material.uniforms.uDirection.value.set(0.0, 1.0 / mh);
-        renderer.setRenderTarget(bloomA[i]);
-        renderer.render(blurPass.scene, fsCam);
+          blurPass.material.uniforms.tInput.value = bloomB[i].texture;
+          blurPass.material.uniforms.uDirection.value.set(0.0, 1.0 / mh);
+          renderer.setRenderTarget(bloomA[i]);
+          renderer.render(blurPass.scene, fsCam);
+        }
+
+        bloomCombinePass.material.uniforms.tMip0.value = bloomA[0].texture;
+        bloomCombinePass.material.uniforms.tMip1.value = bloomA[1].texture;
+        bloomCombinePass.material.uniforms.tMip2.value = bloomA[2].texture;
+        bloomCombinePass.material.uniforms.tMip3.value = bloomA[3].texture;
+        bloomCombinePass.material.uniforms.tMip4.value = bloomA[4].texture;
+        renderer.setRenderTarget(bloomCombined);
+        renderer.render(bloomCombinePass.scene, fsCam);
+        activeBloomTex = bloomCombined.texture;
+      } else {
+        // Balanced 60 FPS: start directly at quarter-res mip 1 -> 80% less bloom pixel fill, identical dreamy glow!
+        prefilterPass.material.uniforms.tInput.value = hdrColorTex;
+        renderer.setRenderTarget(bloomA[1]);
+        renderer.render(prefilterPass.scene, fsCam);
+
+        for (let i = 1; i < BLOOM_MIPS; i++) {
+          const mw = bloomA[i].width;
+          const mh = bloomA[i].height;
+          blurPass.material.uniforms.tInput.value = (i === 1) ? bloomA[1].texture : bloomA[i - 1].texture;
+          blurPass.material.uniforms.uDirection.value.set(1.0 / mw, 0.0);
+          renderer.setRenderTarget(bloomB[i]);
+          renderer.render(blurPass.scene, fsCam);
+
+          blurPass.material.uniforms.tInput.value = bloomB[i].texture;
+          blurPass.material.uniforms.uDirection.value.set(0.0, 1.0 / mh);
+          renderer.setRenderTarget(bloomA[i]);
+          renderer.render(blurPass.scene, fsCam);
+        }
+
+        // Combine all 4 quarter..1/32 mips into quarter-res bloomB[1] (zero extra FBO allocation!)
+        bloomCombinePass.material.uniforms.tMip0.value = bloomA[1].texture;
+        bloomCombinePass.material.uniforms.tMip1.value = bloomA[1].texture;
+        bloomCombinePass.material.uniforms.tMip2.value = bloomA[2].texture;
+        bloomCombinePass.material.uniforms.tMip3.value = bloomA[3].texture;
+        bloomCombinePass.material.uniforms.tMip4.value = bloomA[4].texture;
+        renderer.setRenderTarget(bloomB[1]);
+        renderer.render(bloomCombinePass.scene, fsCam);
+        activeBloomTex = bloomB[1].texture;
       }
-
-      renderer.setRenderTarget(bloomCombined);
-      renderer.render(bloomCombinePass.scene, fsCam);
     }
 
     // 4. Optional GPU Auto-Exposure Adaptation (pre-filtered 32x32 -> 8x8 mip eliminates flicker!)
@@ -1513,19 +1634,29 @@ export function createAfterlightPost(renderer, scene, camera, opts = {}) {
       curExpTex = autoExpTargets[expIdx].texture;
     }
 
-    // 5. Filmic Tonemap (AgX / AgX Punchy / ACES) + Split Tone + Film Stock -> tonemapTarget
+    // 5. Filmic Tonemap (AgX / AgX Punchy / ACES) + Split Tone + Film Stock
+    // In Balanced non-DoF mode, fuse Vignette + 24fps Grain directly to screen (saves full-res FBO + 9-tap read pass!)
+    const useDirectBalanced = (qualityTier !== 'ultra' && !params.dofEnabled);
     tonemapPass.material.uniforms.tScene.value = hdrColorTex;
-    tonemapPass.material.uniforms.tBloom.value = bloomCombined.texture;
+    tonemapPass.material.uniforms.tBloom.value = activeBloomTex;
     tonemapPass.material.uniforms.tAutoExp.value = curExpTex;
     tonemapPass.material.uniforms.uDofActive.value = params.dofEnabled ? 1.0 : 0.0;
-    renderer.setRenderTarget(tonemapTarget);
-    renderer.render(tonemapPass.scene, fsCam);
+    tonemapPass.material.uniforms.uDirectOutput.value = useDirectBalanced ? 1.0 : 0.0;
+    tonemapPass.material.uniforms.uTime.value = elapsed;
 
-    // 6. Clamped Unsharp Mask (-18%/+24%) + 35mm Grain + Optical Vignette -> Screen
-    finalPass.material.uniforms.tInput.value = tonemapTarget.texture;
-    finalPass.material.uniforms.uTime.value = elapsed;
-    renderer.setRenderTarget(prevTarget);
-    renderer.render(finalPass.scene, fsCam);
+    if (useDirectBalanced) {
+      renderer.setRenderTarget(prevTarget);
+      renderer.render(tonemapPass.scene, fsCam);
+    } else {
+      renderer.setRenderTarget(tonemapTarget);
+      renderer.render(tonemapPass.scene, fsCam);
+
+      // 6. Clamped Unsharp Mask (-18%/+24%) + 35mm Grain + Optical Vignette -> Screen
+      finalPass.material.uniforms.tInput.value = tonemapTarget.texture;
+      finalPass.material.uniforms.uTime.value = elapsed;
+      renderer.setRenderTarget(prevTarget);
+      renderer.render(finalPass.scene, fsCam);
+    }
 
     renderer.toneMapping = prevToneMapping;
     renderer.autoClear = prevAutoClear;
@@ -1587,6 +1718,9 @@ export function createAfterlightPost(renderer, scene, camera, opts = {}) {
     params,
     render,
     setSize,
+    setMsaaSamples,
+    setQuality,
+    getQuality: () => qualityTier,
     setOptions,
     applyPreset,
     setFocusTarget,

@@ -33,12 +33,14 @@ const FLIP_BLUR_FRAG = /* glsl */ `
   }
 `;
 
-export function createPlanarReflector(renderer, { waterY = 0.0, scale = 0.5, isMobile = null } = {}) {
+export function createPlanarReflector(renderer, { waterY = 0.0, scale = 0.35, quality = 'balanced', isMobile = null } = {}) {
   const mobile = isMobile ?? (typeof window !== 'undefined' && (
     window.matchMedia?.('(pointer: coarse)')?.matches ||
     /Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '')
   ));
-  const maxDim = mobile ? 512 : 1024;
+  let qualityTier = quality === 'ultra' ? 'ultra' : 'balanced';
+  let curScale = qualityTier === 'ultra' ? (mobile ? 0.42 : 0.52) : (mobile ? 0.30 : scale);
+  let maxDim = qualityTier === 'ultra' ? (mobile ? 640 : 1024) : (mobile ? 448 : 640);
   const gl = renderer.getContext?.();
   const isWebGL2 = renderer.capabilities?.isWebGL2 ?? (typeof WebGL2RenderingContext !== 'undefined' && gl instanceof WebGL2RenderingContext);
   const halfFloatOk = gl
@@ -49,8 +51,8 @@ export function createPlanarReflector(renderer, { waterY = 0.0, scale = 0.5, isM
   const rtType = halfFloatOk ? THREE.HalfFloatType : THREE.UnsignedByteType;
 
   const clampDims = (w, h) => {
-    let rw = Math.max(128, Math.floor(w * scale));
-    let rh = Math.max(128, Math.floor(h * scale));
+    let rw = Math.max(128, Math.floor(w * curScale));
+    let rh = Math.max(128, Math.floor(h * curScale));
     const m = Math.max(rw, rh);
     if (m > maxDim) {
       const k = maxDim / m;
@@ -106,6 +108,10 @@ export function createPlanarReflector(renderer, { waterY = 0.0, scale = 0.5, isM
   const flipCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
 
   let enabled = true;
+  let frameCounter = 0;
+  let hasRenderedOnce = false;
+  const lastCamPos = new THREE.Vector3(1e9, 1e9, 1e9);
+  const lastCamQuat = new THREE.Quaternion();
 
   function setSize(drawW, drawH) {
     const [nw, nh] = clampDims(drawW, drawH);
@@ -115,13 +121,43 @@ export function createPlanarReflector(renderer, { waterY = 0.0, scale = 0.5, isM
     rawRT.setSize(rtW, rtH);
     outRT.setSize(rtW, rtH);
     flipMat.uniforms.uTexel.value.set(1 / rtW, 1 / rtH);
+    hasRenderedOnce = false;
   }
 
-  function render(scene, mainCamera, hideObjects = []) {
+  function setQuality(tier = 'balanced') {
+    qualityTier = tier === 'ultra' ? 'ultra' : 'balanced';
+    curScale = qualityTier === 'ultra' ? (mobile ? 0.42 : 0.52) : (mobile ? 0.30 : 0.35);
+    maxDim = qualityTier === 'ultra' ? (mobile ? 640 : 1024) : (mobile ? 448 : 640);
+    renderer.getDrawingBufferSize(drawSize);
+    setSize(drawSize.x, drawSize.y);
+    hasRenderedOnce = false;
+  }
+
+  function invalidate() {
+    hasRenderedOnce = false;
+  }
+
+  function render(scene, mainCamera, hideObjects = [], force = false) {
     if (!enabled || mainCamera.position.y <= waterY + 0.02) return;
 
     renderer.getDrawingBufferSize(drawSize);
     setSize(drawSize.x, drawSize.y);
+
+    frameCounter++;
+    if (!force && hasRenderedOnce && qualityTier !== 'ultra') {
+      const movedSq = lastCamPos.distanceToSquared(mainCamera.position);
+      const rotDelta = 1.0 - Math.abs(lastCamQuat.dot(mainCamera.quaternion));
+      const camChanged = movedSq > (0.005 * 0.005) || rotDelta > 0.000015;
+      // Balanced 60 FPS cadence: max every 2nd frame while moving, every 4th frame when still (for flame/banner shimmer!)
+      if (camChanged) {
+        if ((frameCounter % 2) !== 0) return;
+      } else {
+        if ((frameCounter % 4) !== 0) return;
+      }
+    }
+    hasRenderedOnce = true;
+    lastCamPos.copy(mainCamera.position);
+    lastCamQuat.copy(mainCamera.quaternion);
 
     // Build exact right-handed Y-mirrored camera looking up from beneath waterY
     mirrorCam.fov = mainCamera.fov;
@@ -196,7 +232,9 @@ export function createPlanarReflector(renderer, { waterY = 0.0, scale = 0.5, isM
   return {
     texture: outRT.texture,
     get enabled() { return enabled; },
-    setEnabled(v) { enabled = Boolean(v); },
+    setEnabled(v) { enabled = Boolean(v); hasRenderedOnce = false; },
+    setQuality,
+    invalidate,
     setSize,
     render,
     dispose() {
