@@ -73,7 +73,7 @@
       "id": "v4",
       "num": "04",
       "label": "Site Showcase",
-      "caption": "Hear Everything — Inside the 131-World Library & Make Your Own",
+      "caption": "Hear Everything — Inside the 132-World Library & Make Your Own",
       "src": "assets/video/hear_everything_v4_site.mp4",
       "poster": "assets/video/hear_everything_v4_site_poster.jpg",
       "duration": "01:10",
@@ -3822,6 +3822,38 @@
         }
       ],
       "artifactUrl": "https://notebook.google.com/notebook/96d3f85d-aa43-4d26-9e71-bcbde88edc37/artifact/b1b5365a-d58a-487f-9d0d-f8fe6bc745d1"
+    },
+    {
+      "id": "ten-lines-pineapple-pizza",
+      "title": "Ten Lines Live on Pineapple Pizza",
+      "genre": "Midnight call-in party line · Comedy",
+      "category": "comedy",
+      "language": "English",
+      "hasMusic": false,
+      "sourceDoc": "Ten Lines Live: The Great Pineapple on Pizza Party-Line Debate",
+      "hook": "Ten phone lines flash red at midnight as callers from Brooklyn, San Diego, Austin, London, Paris, Australia, Scotland, and Sicily argue live on an open party-line bridge.",
+      "cover": "assets/art/covers/ten_lines_pineapple_pizza.webp",
+      "audio": "assets/audio/catalog/ten_lines_pineapple_pizza.m4a",
+      "durationSec": 317,
+      "palette": {
+        "rim": "#FB7185",
+        "mist": "#1E3A8A"
+      },
+      "cues": [
+        {
+          "t": 0,
+          "label": "All ten lines flashing red"
+        },
+        {
+          "t": 84,
+          "label": "1962 Canada origin twist"
+        },
+        {
+          "t": 260,
+          "label": "Line 10 hangs up"
+        }
+      ],
+      "artifactUrl": "https://notebook.google.com/notebook/c60926b8-dfaf-4fd4-af1c-7f6167c5f083/artifact/6a4d2132-d5a5-4638-99db-8b1a4dce833f"
     }
   ]
 }

@@ -779,7 +779,7 @@ async function copyText(txt, okMsg) {
 // BOOT FROM catalog.json
 // ==========================================================================
 async function boot() {
-  const res = await fetch('assets/data/catalog.json?v=20261216-art131');
+  const res = await fetch('assets/data/catalog.json?v=20261216-w132');
   catalog = await res.json();
   worlds = (catalog.worlds || []).map((w) => ({
     ...w,
