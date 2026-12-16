@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>KEYWORLDS — 3D Kinetic Video-Game Typing + 16-Bit Desk Pixel Pal · bevelez.ai</title>
+  <meta name="description" content="Type iconic video game words and phrases from Zelda, Final Fantasy VII, NieR, Mario, GTA VI, and Destiny on a sunlit 3D mechanical keyboard alongside a reactive 2D 16-bit Pixel Pal." />
+  <link rel="canonical" href="https://bevelez.ai/keyworlds.html" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%2322242b'/%3E%3Crect x='14' y='16' width='36' height='30' rx='6' fill='%23f3efe6' stroke='%23d98a1e' stroke-width='3'/%3E%3Ctext x='32' y='37' text-anchor='middle' font-family='monospace' font-weight='bold' font-size='20' fill='%2322242b'%3EK%3C/text%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      background: #efe8db; color: #201f1c;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      user-select: none;
+    }
+
+    #kw-canvas {
+      position: fixed; inset: 0; width: 100%; height: 100%; display: block;
+      touch-action: manipulation;
+    }
+
+    /* Hidden Mobile Input */
+    #mobile-type-input {
+      position: fixed; left: -9999px; top: 0; opacity: 0; pointer-events: none;
+    }
+
+    /* Minimalist Architectural Corner HUD (Zero Center Clutter!) */
+    .top-left {
+      position: fixed; top: max(16px, env(safe-area-inset-top)); left: 18px; z-index: 20;
+      display: flex; align-items: center; gap: 10px;
+    }
+    .back-pill {
+      font-family: 'JetBrains Mono', monospace; font-size: 0.72rem; letter-spacing: 0.08em; text-transform: uppercase;
+      padding: 7px 12px; border-radius: 999px; text-decoration: none;
+      background: rgba(250, 246, 238, 0.78); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(36, 34, 30, 0.16); color: #2a2824;
+      transition: all 0.16s ease;
+    }
+    .back-pill:hover { background: rgba(255, 255, 255, 0.94); border-color: rgba(36, 34, 30, 0.36); }
+
+    /* Quiet Active Gameplay Telemetry Bar (Top-Center) */
+    .play-hud {
+      position: fixed; top: max(16px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%);
+      z-index: 20; display: flex; align-items: center; gap: 14px;
+      padding: 8px 16px; border-radius: 999px;
+      background: rgba(250, 246, 238, 0.84); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(36, 34, 30, 0.14); box-shadow: 0 10px 28px rgba(42, 32, 20, 0.08);
+      opacity: 0; pointer-events: none; transition: opacity 0.25s ease;
+      white-space: nowrap;
+    }
+    .play-hud.is-visible { opacity: 1; pointer-events: auto; }
+    .hud-realm {
+      font-family: 'JetBrains Mono', monospace; font-size: 0.70rem; font-weight: 600; letter-spacing: 0.09em;
+      padding: 3px 9px; border-radius: 999px; border: 1px solid #d98a1e; color: #d98a1e;
+    }
+    .hud-pips { display: flex; gap: 4px; align-items: center; }
+    .pip {
+      width: 9px; height: 9px; border-radius: 3px;
+      background: rgba(36, 34, 30, 0.14); transition: all 0.2s ease;
+    }
+    .pip.cur { background: rgba(36, 34, 30, 0.45); transform: scale(1.18); }
+    .hud-lives { display: flex; gap: 4px; font-size: 0.78rem; }
+    .life { color: rgba(36, 34, 30, 0.16); transition: color 0.2s ease; }
+    .life.on { color: #d9463e; }
+    .hud-stat {
+      font-family: 'JetBrains Mono', monospace; font-size: 0.72rem; font-weight: 600; color: #2b2926;
+    }
+
+    /* Quiet Bottom-Left Lobby Instruction Pill (10:1 legibility over dark desk mat) */
+    .bottom-left {
+      position: fixed; bottom: max(18px, env(safe-area-inset-bottom)); left: 18px; z-index: 20;
+      display: flex; flex-direction: column; gap: 3px;
+      padding: 9px 14px; border-radius: 13px;
+      background: rgba(250, 246, 238, 0.86); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(36, 34, 30, 0.14); box-shadow: 0 10px 26px rgba(34, 26, 16, 0.08);
+      transition: opacity 0.25s ease;
+    }
+    .bottom-left.is-hidden { opacity: 0; pointer-events: none; }
+    .bl-title {
+      font-family: 'Cormorant Garamond', Georgia, serif; font-size: 1.38rem; font-weight: 600;
+      letter-spacing: 0.01em; color: #201f1c; line-height: 1.0;
+    }
+    .bl-typed {
+      font-family: 'JetBrains Mono', monospace; font-size: 0.68rem; letter-spacing: 0.07em;
+      color: #544d44;
+    }
+
+    /* Clean Bottom-Center Summary Pill (Victory / Retry) */
+    .summary-card {
+      position: fixed; left: 50%; bottom: max(28px, env(safe-area-inset-bottom));
+      transform: translate(-50%, 16px); z-index: 30;
+      width: min(460px, calc(100vw - 28px));
+      padding: 20px 22px; border-radius: 18px;
+      background: rgba(252, 249, 242, 0.94); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(36, 34, 30, 0.16); box-shadow: 0 24px 60px rgba(34, 26, 16, 0.18);
+      opacity: 0; pointer-events: none; transition: all 0.26s ease;
+      text-align: center;
+    }
+    .summary-card.is-visible { opacity: 1; pointer-events: auto; transform: translate(-50%, 0); }
+    .sum-title { font-family: 'Cormorant Garamond', Georgia, serif; font-size: 1.8rem; font-weight: 600; margin-bottom: 12px; color: #1d1c19; }
+    .sum-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 16px; }
+    .sum-box {
+      padding: 10px 6px; border-radius: 10px; background: rgba(34, 30, 24, 0.05);
+      border: 1px solid rgba(34, 30, 24, 0.08);
+    }
+    .sum-box strong { display: block; font-family: 'JetBrains Mono', monospace; font-size: 1.05rem; color: #1f1e1a; }
+    .sum-box span { font-family: 'JetBrains Mono', monospace; font-size: 0.62rem; letter-spacing: 0.08em; color: #756d61; text-transform: uppercase; }
+    .sum-actions { display: flex; gap: 10px; justify-content: center; }
+    .sum-btn {
+      font-family: 'JetBrains Mono', monospace; font-size: 0.74rem; font-weight: 600; letter-spacing: 0.06em;
+      padding: 9px 16px; border-radius: 999px; cursor: pointer;
+      border: 1px solid rgba(36, 34, 30, 0.18); background: #ffffff; color: #201f1c;
+    }
+    .sum-btn.primary { background: #22242b; color: #f6f2e8; border-color: transparent; }
+
+    /* Collapsible Bottom-Right Minimalist Glass Drawer (Afterlight Standard) */
+    .corner-controls {
+      position: fixed; right: 18px; bottom: max(18px, env(safe-area-inset-bottom)); z-index: 25;
+      display: flex; flex-direction: column; align-items: flex-end; gap: 8px;
+    }
+    .drawer {
+      width: 220px; padding: 10px; border-radius: 14px;
+      background: rgba(250, 246, 238, 0.90); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(36, 34, 30, 0.16); box-shadow: 0 18px 42px rgba(34, 26, 16, 0.14);
+      display: none; flex-direction: column; gap: 6px;
+    }
+    .drawer.is-open { display: flex; }
+    .drawer-btn {
+      width: 100%; display: flex; align-items: center; justify-content: space-between;
+      padding: 8px 11px; border-radius: 9px; border: 1px solid rgba(36, 34, 30, 0.10);
+      background: rgba(255, 255, 255, 0.65); color: #22201d; cursor: pointer;
+      font-family: 'JetBrains Mono', monospace; font-size: 0.70rem; letter-spacing: 0.04em;
+    }
+    .drawer-btn:hover { background: #ffffff; border-color: rgba(36, 34, 30, 0.28); }
+    .fab-row { display: flex; gap: 8px; align-items: center; }
+    .icon-fab {
+      height: 38px; padding: 0 13px; border-radius: 999px; cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      background: rgba(250, 246, 238, 0.84); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(36, 34, 30, 0.18); color: #22201d;
+      font-family: 'JetBrains Mono', monospace; font-size: 0.72rem;
+    }
+    #btn-mobile-kb { display: none; }
+
+    @media (max-width: 760px) {
+      #btn-mobile-kb { display: inline-flex; }
+      .play-hud {
+        top: max(56px, calc(env(safe-area-inset-top) + 42px));
+        gap: 8px; padding: 6px 11px; max-width: calc(100vw - 20px);
+      }
+      .hud-realm { display: none; }
+      .bottom-left {
+        left: 14px; right: 14px;
+        bottom: max(66px, calc(env(safe-area-inset-bottom) + 56px));
+      }
+      .bl-title { font-size: 1.15rem; }
+      .bl-typed { font-size: 0.60rem; }
+    }
+    @media (max-width: 390px) {
+      .sum-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="kw-canvas"></canvas>
+  <input id="mobile-type-input" type="text" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false" aria-label="Type letters" />
+
+  <div class="top-left">
+    <a href="./vault.html" class="back-pill">&larr; Vault</a>
+  </div>
+
+  <div class="play-hud" id="play-hud" aria-live="polite">
+    <span class="hud-realm" id="hud-realm">ZELDA</span>
+    <div class="hud-pips" id="hud-pips"></div>
+    <div class="hud-lives" id="hud-lives"></div>
+    <span class="hud-stat" id="hud-streak">READY</span>
+    <span class="hud-stat" id="hud-wpm">0 WPM</span>
+  </div>
+
+  <div class="bottom-left" id="lobby-hint">
+    <div class="bl-title">KEYWORLDS</div>
+    <div class="bl-typed" id="lobby-typed">TYPE A REALM (ZELDA · FF7 · NIER · MARIO · GTA · DESTINY)</div>
+  </div>
+
+  <div class="summary-card" id="summary-card" role="dialog" aria-label="Round Summary">
+    <div class="sum-title" id="sum-title">ZELDA CLEARED!</div>
+    <div class="sum-grid">
+      <div class="sum-box"><strong id="sum-wpm">0</strong><span>WPM</span></div>
+      <div class="sum-box"><strong id="sum-acc">100%</strong><span>Accuracy</span></div>
+      <div class="sum-box"><strong id="sum-streak">0×</strong><span>Best Streak</span></div>
+      <div class="sum-box"><strong id="sum-best">0 WPM</strong><span>Best</span></div>
+    </div>
+    <div class="sum-actions">
+      <button id="btn-play-again" class="sum-btn primary" type="button">Play Again (Enter)</button>
+      <button id="btn-back-lobby" class="sum-btn" type="button">Realms (Esc)</button>
+    </div>
+  </div>
+
+  <div class="corner-controls">
+    <div class="drawer" id="kw-drawer">
+      <button id="btn-sound" class="drawer-btn" type="button"><span>Sound + Lyria</span><span>ON</span></button>
+      <button id="btn-quality" class="drawer-btn" type="button"><span>Quality</span><span>60 FPS</span></button>
+      <button id="btn-wire" class="drawer-btn" type="button"><span>Wireframe Sweep</span><span>Tab</span></button>
+      <button id="btn-lobby" class="drawer-btn" type="button"><span>Realm Select</span><span>Esc</span></button>
+    </div>
+    <div class="fab-row">
+      <button id="btn-mobile-kb" class="icon-fab" type="button">Keyboard</button>
+      <button id="btn-drawer-toggle" class="icon-fab" type="button" aria-expanded="false" aria-label="Settings">≡ Controls</button>
+    </div>
+  </div>
+
+  <script type="module" src="./keyworlds/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Hear Everything — Gemini Notebook Immersive Audio</title>
+  <meta name="description" content="Turn any PDF, note, or doc into stand-up comedy, courtroom drama, 1950s sports, orchestral stories, and 80 languages — with original music and real sound effects inside Gemini Notebook.">
+  <meta name="theme-color" content="#0a0a0c">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://bevelez.ai/hear-everything/">
+  <meta property="og:title" content="Hear Everything — Understand anything. Hear everything.">
+  <meta property="og:description" content="Full-length audio worlds with original music, real sound effects, vivid settings, and 80 languages — made straight from ordinary docs in Gemini Notebook.">
+  <meta property="og:image" content="https://bevelez.ai/hear-everything/assets/art/og_card.jpg">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:creator" content="@bevelez">
+  <meta name="twitter:title" content="Hear Everything — Understand anything. Hear everything.">
+  <meta name="twitter:description" content="Turn any PDF, note, or doc into stand-up comedy, courtroom drama, 1950s sports, orchestral stories, and 80 languages in Gemini Notebook.">
+  <meta name="twitter:image" content="https://bevelez.ai/hear-everything/assets/art/og_card.jpg">
+  <link rel="canonical" href="https://bevelez.ai/hear-everything/">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' fill='%230a0a0c'/%3E%3Cpath d='M10 38c8-14 14-14 22-2s14 12 22-5' fill='none' stroke='%237cb4ff' stroke-width='3.5' stroke-linecap='round'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400;500&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Mobile Top Bar (52px, visible <= 860px) -->
+    <header class="mob-topbar">
+      <a class="brand" href="#featured" data-view-link="featured">
+        <svg width="18" height="14" viewBox="0 0 24 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+          <path d="M2 12c3-7 6-7 10-1s7 5 10-4"/>
+          <path d="M2 15c4-4 7-4 10 0s6 3 10-2" opacity=".45"/>
+        </svg>
+        <span>Hear Everything</span>
+      </a>
+      <button class="mob-menu-btn" id="mob-menu-btn" type="button" aria-expanded="false" aria-controls="sidebar">Menu</button>
+    </header>
+
+    <!-- Slide-out Backdrop for Mobile Sidebar -->
+    <div class="rail-backdrop" id="rail-backdrop" hidden></div>
+
+    <!-- Left Quiet Sidebar (232px desktop, slide-out drawer mobile) -->
+    <aside class="rail" id="sidebar" aria-label="Navigation">
+      <div class="rail-top">
+        <a class="brand" href="#featured" data-view-link="featured">
+          <svg width="18" height="14" viewBox="0 0 24 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+            <path d="M2 12c3-7 6-7 10-1s7 5 10-4"/>
+            <path d="M2 15c4-4 7-4 10 0s6 3 10-2" opacity=".45"/>
+          </svg>
+          <span>Hear Everything</span>
+        </a>
+        <button class="rail-close" id="rail-close" type="button" aria-label="Close menu">×</button>
+      </div>
+
+      <nav class="rail-nav" id="rail-nav" aria-label="Audio world views"></nav>
+
+      <div class="rail-foot">
+        <a href="https://notebook.google.com/notebook/d6fdcf26-5091-4bf7-b8bd-aaa770514aae" target="_blank" rel="noopener">Show Compiler ↗</a>
+        <div class="rail-ext-row">
+          <a href="https://github.com/bevelez/hear-everything" target="_blank" rel="noopener">GitHub</a>
+          <a href="https://bevelez.ai/">bevelez.ai</a>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Scrollable Listening Canvas -->
+    <main class="canvas" id="main-canvas">
+      <!-- VIEW 1: FEATURED HOME (First Screen: C2 Warm Dark Paper #0A0A0C + Seamless Cobalt Wave + 4-up Covers) -->
+      <section class="view" id="view-featured" data-view="featured">
+        <div class="hero-stage">
+          <p class="eyebrow mono">Gemini Notebook · Immersive Audio</p>
+          <h1 class="hero-h1">
+            Understand anything.<br class="mob-br"> <span class="h1-blue">Hear everything.</span>
+          </h1>
+          <p class="hero-sub">Turn any PDF, note, or doc into stand-up comedy, Japanese anime, underground vinyl DJs, Spanish telenovelas, call-in shows, or 1950s sports — multi-speaker casts, custom accents &amp; pace, 5–40 min, and 80 languages.</p>
+
+          <div class="wave-stage" id="wave-stage">
+            <canvas id="eclipse-canvas" aria-label="Live audio waveform. Tap to play or pause, swipe to switch worlds."></canvas>
+          </div>
+
+          <div class="np-row">
+            <div class="np-primary">
+              <button class="play-circle" id="hero-play" type="button" aria-pressed="false" aria-label="Play active world">
+                <svg class="i-play" width="11" height="12" viewBox="0 0 10 12" fill="currentColor" aria-hidden="true"><path d="M1 0.5 9.5 6 1 11.5z"/></svg>
+                <svg class="i-pause" width="11" height="12" viewBox="0 0 10 12" fill="currentColor" aria-hidden="true"><path d="M1 1h2.8v10H1zM6.2 1H9v10H6.2z"/></svg>
+              </button>
+              <button class="play-text-btn" id="hero-play-lbl" type="button">Play</button>
+              <div class="np-text">
+                <div class="np-title" id="np-title">Roasting the Physics of Cacio e Pepe</div>
+                <div class="np-hook" id="np-hook">A real physics paper turned into a live brick-wall stand-up set</div>
+              </div>
+            </div>
+
+            <div class="np-chapters" id="np-chapters" aria-label="Jump to moment"></div>
+
+            <div class="np-actions">
+              <button class="text-act" id="btn-surprise" type="button">Surprise me</button>
+              <a class="text-act" id="btn-hero-verify" href="https://notebook.google.com/" target="_blank" rel="noopener" title="Hear the original audio inside Gemini Notebook" aria-label="Hear the original audio inside Gemini Notebook" hidden>Original in Notebook ↗</a>
+              <button class="text-act text-act--hi" id="btn-hero-prompt" type="button">Get prompt</button>
+            </div>
+          </div>
+        </div>
+
+        <section class="shelf-section" aria-labelledby="featured-heading">
+          <h2 class="sec-h2" id="featured-heading">Featured worlds</h2>
+          <div class="cover-grid" id="featured-grid"></div>
+        </section>
+
+        <!-- Below the fold on Home: One Page Many Worlds teaser + Full Library entry -->
+        <section class="below-fold" aria-labelledby="onepage-teaser-heading">
+          <div class="sec-bar">
+            <div>
+              <h2 class="sec-h2" id="onepage-teaser-heading">One page, many worlds</h2>
+              <p class="sec-dek">One ordinary toaster manual page turned into nine completely different audio worlds — wildlife whisper, courtroom, 1950s sports, Spanish guitar, Japanese bulletin, French café, and orchestral keynote.</p>
+            </div>
+            <button class="text-act text-act--hi" id="btn-home-onepage-all" type="button" data-open-view="cat:one-page">Explore all →</button>
+          </div>
+          <div class="cover-grid" id="home-onepage-grid"></div>
+        </section>
+
+        <section class="below-fold" aria-labelledby="more-worlds-heading">
+          <div class="sec-bar">
+            <div>
+              <h2 class="sec-h2" id="more-worlds-heading">Explore the full gamut</h2>
+              <p class="sec-dek">Every full-length world below was made inside Gemini Notebook Immersive Audio. Switch categories below, tap any row to listen, or open its prompt.</p>
+            </div>
+            <button class="text-act text-act--hi" type="button" data-open-view="all">All worlds →</button>
+          </div>
+          <div class="filter-tabs home-cat-tabs" id="home-cat-tabs" role="tablist" aria-label="Filter worlds by category"></div>
+          <div class="track-list" id="home-tracklist"></div>
+        </section>
+      </section>
+
+      <!-- VIEW 2: ALL AUDIO WORLDS & CATEGORY VIEWS -->
+      <section class="view" id="view-library" data-view="library" hidden>
+        <div class="view-head">
+          <h1 class="view-h1" id="lib-heading">All audio worlds</h1>
+          <p class="view-dek" id="lib-dek">Every full-length audio world in the library. Listen right here or grab the prompt for your own documents.</p>
+        </div>
+
+        <div class="lib-toolbar" id="lib-toolbar">
+          <div class="filter-tabs" id="lib-filters" role="tablist" aria-label="Filter by category"></div>
+          <input class="search-field" id="lib-search" type="search" placeholder="Search by topic, style, or language…" aria-label="Search audio worlds">
+        </div>
+
+        <div id="lib-content"></div>
+      </section>
+
+      <!-- VIEW 3: MAKE YOUR OWN (Spacious Dedicated Builder — Everyday Human English) -->
+      <section class="view" id="view-builder" data-view="builder" hidden>
+        <div class="view-head">
+          <h1 class="view-h1">Make your own</h1>
+          <p class="view-dek">Pick a topic, style, music, and vibe below. Paste the finished prompt into Gemini Notebook Studio → Immersive Audio with any PDF, link, or note.</p>
+        </div>
+
+        <div class="builder-layout">
+          <div class="builder-controls">
+            <div class="b-group">
+              <p class="b-label">Topic</p>
+              <div class="b-grid b-grid-3" id="b-topics" role="radiogroup" aria-label="Topic"></div>
+              <input class="search-field b-custom" id="b-custom-topic" type="text" placeholder="Or type your own: my lease, a lecture PDF, my grandma’s recipe…" aria-label="Custom topic">
+            </div>
+
+            <div class="b-group">
+              <p class="b-label">Style (12 presets &amp; custom formats)</p>
+              <div class="b-grid b-grid-3" id="b-styles" role="radiogroup" aria-label="Style"></div>
+            </div>
+
+            <div class="b-strips">
+              <div class="b-group">
+                <p class="b-label">Music &amp; score</p>
+                <div class="b-stack" id="b-music" role="radiogroup" aria-label="Music"></div>
+              </div>
+              <div class="b-group">
+                <p class="b-label">Acoustic space &amp; sound</p>
+                <div class="b-stack" id="b-vibe" role="radiogroup" aria-label="Acoustic space and sound effects"></div>
+              </div>
+              <div class="b-group">
+                <p class="b-label">Cast, voices &amp; pace</p>
+                <div class="b-stack" id="b-voices" role="radiogroup" aria-label="Cast and voices"></div>
+              </div>
+            </div>
+
+            <div class="b-row-bottom">
+              <div class="b-group">
+                <p class="b-label">Length (5–40 min in Studio)</p>
+                <div class="b-grid b-grid-3" id="b-length" role="radiogroup" aria-label="Length">
+                  <button class="b-key" role="radio" aria-checked="true" tabindex="0" data-val="5 minutes" type="button">5 min</button>
+                  <button class="b-key" role="radio" aria-checked="false" tabindex="-1" data-val="20 minutes" type="button">20 min</button>
+                  <button class="b-key" role="radio" aria-checked="false" tabindex="-1" data-val="40 minutes" type="button">40 min</button>
+                </div>
+              </div>
+              <div class="b-group">
+                <p class="b-label">Language (80 supported in Studio)</p>
+                <div class="b-grid b-grid-7" id="b-lang" role="radiogroup" aria-label="Language"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="builder-sheet">
+            <div class="sheet-top">
+              <span class="sheet-title">Ready-to-paste prompt</span>
+              <span class="mono sheet-sig" id="b-sig">5 MIN · EN</span>
+            </div>
+            <pre class="recipe-code" id="b-output" aria-live="polite"></pre>
+            <div class="sheet-acts">
+              <button class="btn-solid" id="b-copy" type="button">Copy recipe</button>
+              <button class="text-act" id="b-copy-link" type="button">Copy link</button>
+              <a class="text-act" href="https://notebook.google.com/" target="_blank" rel="noopener">Open Gemini Notebook ↗</a>
+              <a class="text-act" href="https://notebook.google.com/notebook/d6fdcf26-5091-4bf7-b8bd-aaa770514aae" target="_blank" rel="noopener">Show Compiler ↗</a>
+            </div>
+            <p class="builder-tip">
+              Tip: Studio also pitches tailored show ideas with live audio previews &amp; quick Music/Speed chips — or type <span>“Make me an immersive audio…”</span> right in Chat. When finished, open <span>⋮ → Download video</span> and tag <span>#HearEverything</span>.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 4: LAUNCH FILMS -->
+      <section class="view" id="view-films" data-view="films" hidden>
+        <div class="view-head">
+          <h1 class="view-h1">Launch films</h1>
+          <p class="view-dek">Watch how ordinary documents turn into living audio worlds — every voice, instrument, and sound effect straight from Gemini Notebook.</p>
+        </div>
+
+        <div class="filter-tabs film-tabs" id="film-tabs" role="tablist" aria-label="Launch films"></div>
+
+        <div class="film-stage" id="film-stage">
+          <video id="launch-film" playsinline preload="none" data-poster="assets/video/hear_everything_poster.jpg">
+            <source src="assets/video/hear_everything_film.mp4" type="video/mp4">
+          </video>
+          <button class="film-play-btn" id="film-play-btn" type="button">
+            <span class="play-circle" aria-hidden="true">
+              <svg width="11" height="12" viewBox="0 0 10 12" fill="currentColor"><path d="M1 0.5 9.5 6 1 11.5z"/></svg>
+            </span>
+            <span>Play film</span>
+            <span class="mono film-dur" id="film-dur">01:24</span>
+          </button>
+        </div>
+        <div class="film-meta">
+          <span id="film-cap">Hear Everything — Any Source, Any World</span>
+          <span class="film-note">No external studio · No voice actors</span>
+        </div>
+      </section>
+
+      <footer class="colophon">
+        <div class="colo-main">
+          <p class="colo-note">Audio on this site is stream-optimized for fast loading. Tap <strong>Original in Notebook ↗</strong> on any world to hear the original audio and source inside Gemini Notebook.</p>
+          <span>Open-source project by <a href="https://x.com/bevelez" target="_blank" rel="noopener">@bevelez</a> · Built with Gemini Notebook, Nano Banana &amp; Antigravity</span>
+        </div>
+        <div class="colo-links">
+          <a href="https://notebook.google.com/notebook/d6fdcf26-5091-4bf7-b8bd-aaa770514aae" target="_blank" rel="noopener">Show Compiler</a>
+          <a href="https://github.com/bevelez/hear-everything" target="_blank" rel="noopener">GitHub</a>
+          <a href="https://bevelez.ai/">bevelez.ai</a>
+        </div>
+      </footer>
+    </main>
+  </div>
+
+  <!-- Persistent Minimal Bottom Player Bar (ONE unified scrubber, #1471 right-cluster legibility) -->
+  <footer class="player" id="player" aria-label="Audio player">
+    <div class="pl-left">
+      <img class="pl-thumb" id="pl-thumb" src="assets/art/covers/world_01.webp" width="40" height="40" alt="">
+      <div class="pl-meta">
+        <div class="pl-title" id="pl-title">Roasting the Physics of Cacio e Pepe</div>
+        <div class="pl-sub"><span id="pl-sub">Stand-up club</span><span class="pl-sep hide-m" id="pl-orig-sep" hidden> · </span><a class="pl-orig-link hide-m" id="pl-orig-link" href="https://notebook.google.com/" target="_blank" rel="noopener" title="Hear the original audio inside Gemini Notebook" hidden>Original in Notebook ↗</a></div>
+      </div>
+    </div>
+
+    <div class="pl-center">
+      <div class="pl-btns">
+        <button class="pl-icon hide-m" id="pl-back15" type="button" aria-label="Back 15 seconds" title="Back 15s">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><text x="12" y="15.2" text-anchor="middle" font-size="6.8" font-family="Inter,sans-serif" fill="currentColor" stroke="none">15</text></svg>
+        </button>
+        <button class="pl-main-btn" id="pl-play" type="button" aria-pressed="false" aria-label="Play">
+          <svg class="i-play" width="11" height="12" viewBox="0 0 10 12" fill="currentColor" aria-hidden="true"><path d="M1 0.5 9.5 6 1 11.5z"/></svg>
+          <svg class="i-pause" width="11" height="12" viewBox="0 0 10 12" fill="currentColor" aria-hidden="true"><path d="M1 1h2.8v10H1zM6.2 1H9v10H6.2z"/></svg>
+        </button>
+        <button class="pl-icon hide-m" id="pl-fwd15" type="button" aria-label="Forward 15 seconds" title="Forward 15s">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/><text x="12" y="15.2" text-anchor="middle" font-size="6.8" font-family="Inter,sans-serif" fill="currentColor" stroke="none">15</text></svg>
+        </button>
+      </div>
+      <div class="pl-sc hide-m">
+        <span class="tc" id="pl-cur">00:00</span>
+        <div class="scrub" id="pl-scrub" style="--p:0%">
+          <input id="pl-scrub-bar" type="range" min="0" max="1000" value="0" aria-label="Seek playback position">
+        </div>
+        <span class="tc" id="pl-dur">05:20</span>
+      </div>
+    </div>
+
+    <div class="pl-right">
+      <button class="pl-icon" id="pl-next" type="button" aria-label="Next world" title="Next world">
+        <svg width="18" height="18" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M2 2.5 10.5 8 2 13.5zM12 2.5h2v11h-2z"/></svg>
+      </button>
+      <button class="pl-speed hide-m" id="pl-speed" type="button" aria-label="Playback speed 1×">1×</button>
+      <span class="pl-icon hide-m" aria-hidden="true">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/></svg>
+      </span>
+      <input class="pl-vol hide-m" id="pl-vol" type="range" min="0" max="100" value="90" aria-label="Volume">
+    </div>
+  </footer>
+
+  <!-- Clean Slide-Over Recipe Drawer (#1475: 480px wide, #141418 fill, no nested boxes) -->
+  <div class="drawer-backdrop" id="drawer-backdrop" hidden></div>
+  <aside class="recipe-drawer" id="recipe-drawer" role="dialog" aria-modal="true" aria-labelledby="drawer-title" hidden>
+    <div class="drawer-head">
+      <div>
+        <h2 class="drawer-title" id="drawer-title">Roasting the Physics of Cacio e Pepe</h2>
+        <p class="drawer-sub" id="drawer-sub">Stand-up club · 2025 Ig Nobel physics paper</p>
+      </div>
+      <button class="drawer-close" id="drawer-close" type="button" aria-label="Close prompt drawer">×</button>
+    </div>
+    <p class="drawer-hook" id="drawer-hook"></p>
+    <div class="drawer-chapters" id="drawer-chapters"></div>
+    <pre class="recipe-code drawer-code" id="drawer-prompt"></pre>
+    <div class="drawer-acts">
+      <button class="btn-solid" id="drawer-copy" type="button">Copy recipe</button>
+      <a class="text-act text-act--hi" id="drawer-verify" href="https://notebook.google.com/" target="_blank" rel="noopener">Hear original in Gemini Notebook ↗</a>
+      <a class="text-act" id="drawer-share-x" href="https://x.com/intent/tweet" target="_blank" rel="noopener">Share on X ↗</a>
+    </div>
+    <p class="drawer-note">Web playback is optimized for fast loading — open in Gemini Notebook above to hear the original audio and source.</p>
+  </aside>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

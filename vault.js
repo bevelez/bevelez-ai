@@ -84,6 +84,26 @@ const TAPES = [
     artStyle: 'cosmodrome'
   },
   {
+    id: '25',
+    showcase: true,
+    category: 'game',
+    creatorTag: 'GEMINI 4 · NEW',
+    indexMeta: 'No. 25 — 3D Kinetic Video-Game Typing + 16-Bit Desk Pixel Pals',
+    title: 'KEYWORLDS',
+    desc: 'Type iconic words and phrases from Zelda, Final Fantasy VII, NieR, Mario, GTA VI, and Destiny on a sunlit 3D mechanical keyboard with shattering extruded typography, cel dust puffs, lubed PBT thock audio, Lyria 3.5 scores, and reactive 2D 16-bit Pixel Pals inside a retro desk CRT.',
+    unlocked: true,
+    url: './keyworlds.html',
+    ctaLabel: 'Play Keyworlds',
+    stackBadges: ['3D Keyboard', '2D 16-Bit Pixel Pal', 'Lyria 3.5', '60 FPS'],
+    shellColor: 0x262830,
+    shellAttenuation: 0x111318,
+    ribColor: 0x1c1e24,
+    hubColor: 0xf0be5c,
+    iridescenceAccent: 0xe86c48,
+    sheenColor: 0x68f0df,
+    artStyle: 'keyworlds'
+  },
+  {
     id: '12',
     showcase: true,
     category: 'game',
@@ -3866,6 +3886,59 @@ function drawRedlineUndergroundArtwork(ctx) {
   ctx.stroke();
 }
 
+// ── NO. 25 — KEYWORLDS (3D KINETIC TYPING + 16-BIT DESK PIXEL PALS) ──────────
+function drawKeyworldsArtwork(ctx) {
+  // Sunlit architectural cream travertine studio background
+  const bg = ctx.createLinearGradient(0, 0, 1024, 480);
+  bg.addColorStop(0, '#f3ece0');
+  bg.addColorStop(0.65, '#e7dfd0');
+  bg.addColorStop(1, '#d8cebc');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, 1024, 480);
+
+  // Subtle dark wool desk mat band along lower strip
+  ctx.fillStyle = '#22242b';
+  ctx.fillRect(0, 355, 1024, 125);
+  ctx.fillStyle = '#d4af66';
+  ctx.fillRect(0, 355, 1024, 5);
+
+  // 6 Vibrant Realm Accent Color Strips along top right (ZELDA, FF7, NIER, MARIO, GTA, DESTINY)
+  const stripes = ['#d98a1e', '#18a88c', '#c84b36', '#de3b33', '#e33b8d', '#4f7bff'];
+  stripes.forEach((col, i) => {
+    ctx.fillStyle = col;
+    ctx.fillRect(670 + i * 50, 36, 42, 12);
+  });
+
+  // Mini sculpted keycap silhouettes along bottom right
+  ['Z', 'E', 'L', 'D', 'A'].forEach((ch, i) => {
+    const x = 670 + i * 62;
+    const y = 382;
+    ctx.fillStyle = i === 0 ? '#f6d084' : '#f4efe6';
+    ctx.fillRect(x, y, 52, 48);
+    ctx.fillStyle = '#22242b';
+    ctx.font = 'bold 26px "JetBrains Mono", monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(ch, x + 26, y + 25);
+  });
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'alphabetic';
+
+  // Crisp top typography
+  ctx.fillStyle = '#6c6356';
+  ctx.font = '600 18px "JetBrains Mono", monospace';
+  ctx.fillText('3D MECHANICAL TYPING  ·  16-BIT PIXEL PALS', 54, 62);
+
+  ctx.fillStyle = '#1e1d1a';
+  ctx.font = '600 62px "Cormorant Garamond", Georgia, serif';
+  ctx.fillText('KEYWORLDS', 54, 130);
+
+  // Bottom left realm callout on dark desk mat
+  ctx.fillStyle = '#e8dfd1';
+  ctx.font = '500 17px "JetBrains Mono", monospace';
+  ctx.fillText('ZELDA · FF7 · NIER · MARIO · GTA VI · DESTINY', 54, 415);
+}
+
 // ── NO. 20 — TEMPLE OF TIME (C++ MULTI-BOUNCE GI + 35MM FILM CAM) ───────────
 function drawTempleOfTimeArtwork(ctx) {
   // Deep cathedral twilight sapphire-obsidian backdrop
@@ -5965,6 +6038,8 @@ function drawCassetteStickerToCanvas(canvas, tape) {
     drawKomorebiArtwork(ctx);
   } else if (tape.artStyle === 'cosmodrome') {
     drawCosmodromeArtwork(ctx);
+  } else if (tape.artStyle === 'keyworlds') {
+    drawKeyworldsArtwork(ctx);
   } else if (tape.artStyle === 'lab-glass-tide') {
     drawLabGlassTideArtwork(ctx);
   } else if (tape.artStyle === 'lab-caustic-sanctum') {
@@ -6010,6 +6085,7 @@ function drawCassetteStickerToCanvas(canvas, tape) {
     temple: '#f7d06b',
     komorebi: '#f06d46',
     cosmodrome: '#ff9d42',
+    keyworlds: '#f0be5c',
     'lab-glass-tide': '#8ef9eb',
     'lab-caustic-sanctum': '#ffe4a8',
     'lab-gyroid-abyss': '#62f4ff',
@@ -7056,11 +7132,11 @@ function matchesFilter(tape, filterKey) {
 }
 
 const FILTER_SUMMARIES = {
-  showcase: 'Twelve flagship interactive 3D worlds — Baked Multi-Bounce GI, Blender 4.5 craft & nocturnal salons',
+  showcase: 'Thirteen flagship interactive 3D worlds — Baked Multi-Bounce GI, KEYWORLDS typing & nocturnal salons',
   archive: 'Twelve archive worlds & pure-GLSL shader labs — from Pacific Coast Viaduct to DJ Kronos',
   gi: 'Flagship Baked Multi-Bounce GI · WebGL2, Blender 4.5 & Universal Camera Showcases (No. 18–20)',
   labs: 'Four pure-GLSL interactive shader & material studies',
-  all: 'All twenty-four curated interactive 3D worlds & shader labs on sculpted cassette'
+  all: 'All twenty-five curated interactive 3D worlds & shader labs on sculpted cassette'
 };
 
 const tapeItems = TAPES.map((tape, idx) => {

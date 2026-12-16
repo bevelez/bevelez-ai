@@ -1,0 +1,3827 @@
+{
+  "version": "5.2",
+  "defaultPalette": {
+    "rim": "#93C5FD",
+    "mist": "#1D4ED8"
+  },
+  "categories": [
+    {
+      "id": "one-page",
+      "label": "One Page, Many Worlds"
+    },
+    {
+      "id": "students",
+      "label": "Students & Study"
+    },
+    {
+      "id": "work",
+      "label": "Work & Everyday Docs"
+    },
+    {
+      "id": "music",
+      "label": "Music & Sound Design"
+    },
+    {
+      "id": "science",
+      "label": "Science & Space"
+    },
+    {
+      "id": "culture",
+      "label": "Food, Travel & Culture"
+    },
+    {
+      "id": "comedy",
+      "label": "Comedy & Courtroom"
+    },
+    {
+      "id": "languages",
+      "label": "Global Languages"
+    }
+  ],
+  "films": [
+    {
+      "id": "v2",
+      "num": "01",
+      "label": "Any Source, Any World",
+      "caption": "Hear Everything — Any Source, Any World",
+      "src": "assets/video/hear_everything_film.mp4",
+      "poster": "assets/video/hear_everything_poster.jpg",
+      "duration": "01:24",
+      "ready": true
+    },
+    {
+      "id": "v1",
+      "num": "02",
+      "label": "Toaster Manual",
+      "caption": "We Gave It a Toaster Manual — One page, nine worlds, four languages",
+      "src": "assets/video/hear_everything_v1_toaster.mp4",
+      "poster": "assets/video/hear_everything_v1_toaster_poster.jpg",
+      "duration": "01:43",
+      "ready": true
+    },
+    {
+      "id": "v3",
+      "num": "03",
+      "label": "Leave the Hum On",
+      "caption": "Leave the Hum On — One unbroken take from a retiring janitor's note",
+      "src": "assets/video/hear_everything_v3_walt.mp4",
+      "poster": "assets/video/hear_everything_v3_walt_poster.jpg",
+      "duration": "01:48",
+      "ready": true
+    },
+    {
+      "id": "v4",
+      "num": "04",
+      "label": "Site Showcase",
+      "caption": "Hear Everything — Inside the 127-World Library & Make Your Own",
+      "src": "assets/video/hear_everything_v4_site.mp4",
+      "poster": "assets/video/hear_everything_v4_site_poster.jpg",
+      "duration": "01:10",
+      "ready": true
+    }
+  ],
+  "worlds": [
+    {
+      "id": "comedy-pasta",
+      "title": "Roasting the Physics of Cacio e Pepe",
+      "genre": "Stand-up club",
+      "hook": "A real physics paper turned into a live brick-wall stand-up set",
+      "category": "comedy",
+      "featured": true,
+      "durationSec": 320,
+      "audio": "assets/audio/worlds/01_comedy_pasta.m4a",
+      "cover": "assets/art/covers/world_01.webp",
+      "palette": {
+        "rim": "#E8955A",
+        "mist": "#5E2232"
+      },
+      "cues": [
+        {
+          "label": "Club opener",
+          "t": 0
+        },
+        {
+          "label": "Mozzarella phase",
+          "t": 58
+        },
+        {
+          "label": "Cheese in a tuxedo",
+          "t": 68
+        }
+      ],
+      "sourceDoc": "2025 Ig Nobel physics paper",
+      "hasMusic": true,
+      "language": "English",
+      "artifactUrl": "",
+      "notebookUrl": "https://notebook.google.com/notebook/dda10999-1a48-4f4b-a544-6f6bfcc8ac81"
+    },
+    {
+      "id": "walt-leave-the-hum-on",
+      "title": "Leave the Hum On",
+      "genre": "On-location night tour",
+      "category": "music",
+      "language": "English",
+      "hasMusic": true,
+      "sourceDoc": "Handwritten janitor's note (Walt)",
+      "hook": "Two hosts walk an empty building at night guided only by a retiring janitor's note",
+      "cover": "assets/art/covers/walt-leave-the-hum-on.webp",
+      "audio": "assets/audio/catalog/walt-leave-the-hum-on.m4a",
+      "durationSec": 295,
+      "palette": {
+        "rim": "#93C5FD",
+        "mist": "#1E3A8A"
+      },
+      "cues": [
+        {
+          "t": 0,
+          "label": "Empty gym & keys"
+        },
+        {
+          "t": 88,
+          "label": "Room 12 upright piano"
+        },
+        {
+          "t": 186,
+          "label": "Ladder to the roof"
+        },
+        {
+          "t": 271,
+          "label": "Leave the hum on"
+        }
+      ],
+      "artifactUrl": "https://notebook.google.com/notebook/d0f3ed14-ed84-4fb0-8edf-f6e70f381773/artifact/a9fec07f-7ecd-4d5a-868e-b31b48c82767",
+      "featured": true
+    },
+    {
+      "id": "music-chills",
+      "title": "Chords, Silence & the Science of Chills",
+      "genre": "Late-night music",
+      "hook": "Live piano chords hush the whole studio, then swell into strings right on cue",
+      "category": "music",
+      "durationSec": 339,
+      "audio": "assets/audio/worlds/02_music_frisson.m4a",
+      "cover": "assets/art/covers/world_02.webp",
+      "palette": {
+        "rim": "#93C5FD",
+        "mist": "#1D4ED8"
+      },
+      "cues": [
+        {
+          "label": "Midnight studio",
+          "t": 0
+        },
+        {
+          "label": "Rhodes tension chord",
+          "t": 70
+        },
+        {
+          "label": "Orchestral release",
+          "t": 201
+        }
+      ],
+      "sourceDoc": "Why music gives us chills study",
+      "hasMusic": true,
+      "language": "English",
+      "artifactUrl": "",
+      "notebookUrl": "https://notebook.google.com/notebook/dda10999-1a48-4f4b-a544-6f6bfcc8ac81"
+    },
+    {
+      "id": "courtroom-spoilers",
+      "title": "The People v. Movie Spoilers",
+      "genre": "Courtroom · No music",
+      "hook": "No music at all — wooden gavels and a dead-serious trial over a movie spoiler",
+      "category": "comedy",
+      "featured": true,
+      "noMusic": true,
+      "durationSec": 323,
+      "audio": "assets/audio/worlds/04_courtroom_spoilers.m4a",
+      "cover": "assets/art/covers/world_04.webp",
+      "palette": {
+        "rim": "#CBD5E1",
+        "mist": "#2E3A4E"
+      },
+      "cues": [
+        {
+          "label": "All rise",
+          "t": 0
+        },
+        {
+          "label": "Order in the court",
+          "t": 49
+        },
+        {
+          "label": "First time watching",
+          "t": 56
+        }
+      ],
+      "sourceDoc": "Group chat spoiler thread",
+      "hasMusic": false,
+      "language": "English",
+      "artifactUrl": "",
+      "notebookUrl": "https://notebook.google.com/notebook/dda10999-1a48-4f4b-a544-6f6bfcc8ac81"
+    },
+    {
+      "id": "ja-anime-exam-battle",
+      "title": "Final Exam Showdown (深夜二時の必殺勉強デュエル)",
+      "genre": "Japanese anime · Battle rock",
+      "category": "languages",
+      "language": "日本語",
+      "durationSec": 341,
+      "source": "Calculus II & Organic Chemistry Midnight Study Notes",
+      "hook": "A 140-page exam PDF turned into a blazing Japanese shonen anime battle — complete with \"Yare yare...\", \"Nani?!\", and tense fight-scene music",
+      "audio": "assets/audio/catalog/ja_anime_exam_battle.m4a",
+      "cover": "assets/art/covers/ja_anime_exam_battle.webp",
+      "featured": false,
+      "palette": {
+        "rim": "#93C5FD",
+        "mist": "#1D4ED8"
+      },
+      "cues": [
+        {
+          "t": 14,
+          "label": "Yare yare..."
+        },
+        {
+          "t": 30,
+          "label": "Nani?! Anime exam"
+        },
+        {
+          "t": 80,
+          "label": "Boss battle begins"
+        }
+      ],
+      "notebookUrl": "https://notebook.google.com/notebook/5316b09d-b708-496c-97af-56fcf2b82afe",
+      "artifactUrl": "https://notebook.google.com/notebook/5316b09d-b708-496c-97af-56fcf2b82afe/artifact/95000f22-3c24-4a3e-b19b-26061232e756"
+    },
+    {
+      "id": "ja-ramen-language-coach",
+      "title": "Five Phrases for Midnight Tokyo Ramen",
+      "genre": "Bilingual Japanese coach",
+      "category": "languages",
+      "language": "English · 日本語",
+      "durationSec": 294,
+      "source": "5 Essential Japanese Survival Phrases",
+      "hook": "Learn real Japanese at a rainy Tokyo ramen bar — slow syllable-by-syllable coaching shifting into a live natural-speed role-play",
+      "audio": "assets/audio/catalog/ja_ramen_language_coach.m4a",
+      "cover": "assets/art/covers/ja_ramen_language_coach.webp",
+      "featured": false,
+      "palette": {
+        "rim": "#FDBA74",
+        "mist": "#1E3A8A"
+      },
+      "cues": [
+        {
+          "t": 0,
+          "label": "Midnight rain counter"
+        },
+        {
+          "t": 22,
+          "label": "Slow syllable practice"
+        }
+      ],
+      "notebookUrl": "https://notebook.google.com/notebook/5316b09d-b708-496c-97af-56fcf2b82afe",
+      "artifactUrl": "https://notebook.google.com/notebook/5316b09d-b708-496c-97af-56fcf2b82afe/artifact/703be197-8fdf-417f-97b0-5f174cc5fd6a"
+    },
+    {
+      "id": "meet-brandon-vinyl-dj",
+      "title": "Open Worlds with Brandon Edward Velez",
+      "genre": "Brooklyn vinyl DJ · Creator profile",
+      "category": "music",
+      "language": "English",
+      "durationSec": 309,
+      "source": "Brandon Edward Velez (@bevelez) — Public Creator Profile",
+      "hook": "A smooth Brooklyn vinyl DJ spins a warm neo-soul groove and walks through Brandon's Gemini Notebook playgrounds and real-time 3D worlds",
+      "audio": "assets/audio/catalog/meet_brandon_vinyl_dj.m4a",
+      "cover": "assets/art/covers/meet_brandon_vinyl_dj.webp",
+      "featured": false,
+      "palette": {
+        "rim": "#FDBA74",
+        "mist": "#1E3A8A"
+      },
+      "cues": [
+        {
+          "t": 0,
+          "label": "Vinyl drop & groove"
+        },
+        {
+          "t": 45,
+          "label": "3D worlds & Notebook"
+        }
+      ],
+      "notebookUrl": "https://notebook.google.com/notebook/30c31069-8587-467c-998e-3ac8240d845c",
+      "artifactUrl": "https://notebook.google.com/notebook/30c31069-8587-467c-998e-3ac8240d845c/artifact/dbdb0ad9-e36f-402d-b023-70a22ea36017"
+    },
+    {
+      "id": "espanol-madrid",
+      "title": "Noche en Madrid",
+      "genre": "Twilight guitar",
+      "hook": "Live Spanish nylon guitar and warm evening conversation — 80 languages supported",
+      "category": "languages",
+      "featured": true,
+      "language": "Spanish",
+      "durationSec": 277,
+      "audio": "assets/audio/worlds/08_espanol_music.m4a",
+      "cover": "assets/art/covers/world_08.webp",
+      "palette": {
+        "rim": "#E39A62",
+        "mist": "#4C2545"
+      },
+      "cues": [
+        {
+          "label": "Guitar intro",
+          "t": 0
+        },
+        {
+          "label": "Global milestone",
+          "t": 31
+        },
+        {
+          "label": "Acoustic bridge",
+          "t": 99
+        }
+      ],
+      "sourceDoc": "2026 Spanish music chronicle",
+      "hasMusic": true,
+      "artifactUrl": "",
+      "notebookUrl": "https://notebook.google.com/notebook/dda10999-1a48-4f4b-a544-6f6bfcc8ac81"
+    },
+    {
+      "id": "wizard-elvish-lesson",
+      "title": "High Elvish by the Twilight Watchfire",
+      "genre": "Ancient wizard tutor · Languages",
+      "category": "languages",
+      "language": "English / Elvish",
+      "hasMusic": true,
+      "sourceDoc": "A Traveler's Phrasebook of High Elvish",
+      "hook": "Mountain wind and a crackling twilight watchfire underscore a solo elder wizard teaching High Elvish straight through — slow pure vowels into natural cadence for \"Mae govannen\" and \"Mellon.\"",
+      "cover": "assets/art/covers/wizard_elvish_lesson.webp",
+      "audio": "assets/audio/catalog/wizard_elvish_lesson.m4a",
+      "durationSec": 269,
+      "palette": {
+        "rim": "#FDBA74",
+        "mist": "#1E3A8A"
+      },
+      "cues": [
+        {
+          "t": 0,
+          "label": "Watchfire & strings"
+        },
+        {
+          "t": 32,
+          "label": "Mae govannen (well met)"
+        },
+        {
+          "t": 55,
+          "label": "Mellon (ancient stone gates)"
+        }
+      ],
+      "artifactUrl": "https://notebook.google.com/notebook/5316b09d-b708-496c-97af-56fcf2b82afe/artifact/f18ea557-e2cb-44f3-a51d-b119dab1bbd3"
+    },
+    {
+      "id": "exam-stadium",
+      "title": "Buzzer-Beater at Final Exam Stadium",
+      "genre": "1950s sports call",
+      "hook": "A student filling in a multiple-choice bubble called like a championship game-winner",
+      "category": "students",
+      "durationSec": 157,
+      "audio": "assets/audio/catalog/exam_stadium.m4a",
+      "cover": "assets/art/covers/exam_stadium.webp",
+      "palette": {
+        "rim": "#93C5FD",
+        "mist": "#1E3A8A"
+      },
+      "cues": [
+        {
+          "label": "Opening crowd",
+          "t": 0
+        },
+        {
+          "label": "Beat the clock",
+          "t": 125
+        }
+      ],
+      "sourceDoc": "College exam study guide",
+      "hasMusic": true,
+      "language": "English",
+      "artifactUrl": "",
+      "notebookUrl": "https://notebook.google.com/notebook/c3639d1f-cbb9-4beb-8523-76ffc6966e95"
+    },
+    {
+      "id": "mystery-1950s",
+      "title": "The Bone Collector in the Web",
+      "genre": "1950s mystery",
+      "hook": "Vintage theremin, creaking oak doors, and a midnight narrator reading real biology",
+      "category": "science",
+      "durationSec": 231,
+      "audio": "assets/audio/worlds/03_1950s_radio.m4a",
+      "cover": "assets/art/covers/world_03.webp",
+      "palette": {
+        "rim": "#E0B458",
+        "mist": "#1A4A3E"
+      },
+      "cues": [
+        {
+          "label": "Theremin opener",
+          "t": 0
+        },
+        {
+          "label": "Creaking door",
+          "t": 28
+        },
+        {
+          "label": "Organ reveal",
+          "t": 81
+        }
+      ],
+      "sourceDoc": "2025 Science insect discovery",
+      "hasMusic": true,
+      "language": "English",
+      "artifactUrl": "",
+      "notebookUrl": "https://notebook.google.com/notebook/dda10999-1a48-4f4b-a544-6f6bfcc8ac81"
+    },
+    {
+      "id": "theater-roman",
+      "title": "Turning Off a Star",
+      "genre": "Live stage drama",
+      "hook": "Wooden stage footsteps and live cello turning a space-telescope brief into theater",
+      "category": "science",
+      "durationSec": 275,
+      "audio": "assets/audio/worlds/05_theater_roman.m4a",
+      "cover": "assets/art/covers/world_05.webp",
+      "palette": {
+        "rim": "#7FB4E8",
+        "mist": "#1E3A8A"
+      },
+      "cues": [
+        {
+          "label": "Stage footsteps",
+          "t": 24
+        },
+        {
+          "label": "Turn off a star",
+          "t": 169
+        },
+        {
+          "label": "Starlight canceled",
+          "t": 200
+        }
+      ],
+      "sourceDoc": "NASA Roman telescope briefing",
+      "hasMusic": true,
+      "language": "English",
+      "artifactUrl": "",
+      "notebookUrl": "https://notebook.google.com/notebook/dda10999-1a48-4f4b-a544-6f6bfcc8ac81"
+    },
+    {
+      "id": "artemis-motivation",
+      "title": "Ignite While Your Hands Shake",
+      "genre": "Orchestral keynote",
+      "hook": "Starts on a single quiet piano note and swells into full brass for lift-off",
+      "category": "science",
+      "durationSec": 292,
+      "audio": "assets/audio/worlds/06_artemis_motivation.m4a",
+      "cover": "assets/art/covers/world_06.webp",
+      "palette": {
+        "rim": "#7FB4D6",
+        "mist": "#7A4220"
+      },
+      "cues": [
+        {
+          "label": "Quiet opener",
+          "t": 0
+        },
+        {
+          "label": "Fuel on the pad",
+          "t": 190
+        },
+        {
+          "label": "Hands shaking",
+          "t": 270
+        }
+      ],
+      "sourceDoc": "Artemis II lunar flight brief",
+      "hasMusic": true,
+      "language": "English",
+      "artifactUrl": "",
+      "notebookUrl": "https://notebook.google.com/notebook/dda10999-1a48-4f4b-a544-6f6bfcc8ac81"
+    },
+    {
+      "id": "late-night-2026",
+      "title": "Maxxing Out in 2026",
+      "genre": "Late-night comedy",
+      "hook": "Big-band horns, studio applause, and fast banter roasting 2026 internet habits",
+      "category": "culture",
+      "durationSec": 342,
+      "audio": "assets/audio/worlds/07_2026_maxxing.m4a",
+      "cover": "assets/art/covers/world_07.webp",
+      "palette": {
+        "rim": "#79C2A2",
+        "mist": "#213A66"
+      },
+      "cues": [
+        {
+          "label": "Big-band opener",
+          "t": 0
+        },
+        {
+          "label": "Joymaxxing",
+          "t": 135
+        },
+        {
+          "label": "Hydration roast",
+          "t": 152
+        }
+      ],
+      "sourceDoc": "2026 word-of-the-year notes",
+      "hasMusic": true,
+      "language": "English",
+      "artifactUrl": "",
+      "notebookUrl": "https://notebook.google.com/notebook/dda10999-1a48-4f4b-a544-6f6bfcc8ac81"
+    },
+    {
+      "id": "toaster-nature",
+      "title": "The Two-Slice Toaster in the Wild",
+      "genre": "Nature documentary",
+      "hook": "One boring toaster manual page narrated in a hushed dawn wildlife whisper",
+      "category": "one-page",
+      "durationSec": 272,
+      "audio": "assets/audio/catalog/t01_nature.m4a",
+      "cover": "assets/art/covers/t01_nature.webp",
+      "palette": {
+        "rim": "#7ECEAE",
+        "mist": "#184738"
+      },
+      "cues": [
+        {
+          "label": "Kitchen dawn",
+          "t": 0
+        }
+      ],
+      "subCollection": "toaster",
+      "sourceDoc": "One-page toaster manual (page 14)",
+      "hasMusic": true,
+      "language": "English",
+      "artifactUrl": "",
+      "notebookUrl": "https://notebook.google.com/notebook/4fa5d3dc-269b-43c0-835c-7e616384ebb6"
+    },
+    {
+      "id": "toaster-noir",
+      "title": "Never Immerse in Water",
+      "genre": "1950s noir mystery",
+      "hook": "Rain, lonely saxophone, and a tired detective investigating Section 7.2",
+      "category": "one-page",
+      "durationSec": 314,
+      "audio": "assets/audio/catalog/t02_noir.m4a",
+      "cover": "assets/art/covers/t02_noir.webp",
+      "palette": {
+        "rim": "#D8B372",
+        "mist": "#273A6E"
+      },
+      "cues": [
+        {
+          "label": "Rainy sax opener",
+          "t": 0
+        }
+      ],
+      "subCollection": "toaster",
+      "sourceDoc": "One-page toaster manual (page 14)",
+      "hasMusic": true,
+      "language": "English",
+      "artifactUrl": "",
+      "notebookUrl": "https://notebook.google.com/notebook/4fa5d3dc-269b-43c0-835c-7e616384ebb6"
+    },
+    {
+      "id": "toaster-courtroom",
+      "title": "Exhibit A: Page Fourteen",
+      "genre": "Courtroom · No music",
+      "hook": "Wooden gavels and zero music putting a kitchen sink cleaning incident on trial",
+      "category": "comedy",
+      "noMusic": true,
+      "durationSec": 310,
+      "audio": "assets/audio/catalog/t03_courtroom.m4a",
+      "cover": "assets/art/covers/t03_courtroom.webp",
+      "palette": {
+        "rim": "#DADCE0",
+        "mist": "#2E3846"
+      },
+      "cues": [
+        {
+          "label": "Gavel opener",
+          "t": 0
+        }
+      ],
+      "subCollection": "toaster",
+      "sourceDoc": "One-page toaster manual (page 14)",
+      "hasMusic": false,
+      "language": "English",
+      "artifactUrl": "",
+      "notebookUrl": "https://notebook.google.com/notebook/4fa5d3dc-269b-43c0-835c-7e616384ebb6"
+    },
+    {
+      "id": "toaster-sports",
+      "title": "Heading for the Sink",
+      "genre": "1950s sports call",
+      "hook": "Making toast and unplugging the cord called like the ninth inning of a title game",
+      "category": "one-page",
+      "durationSec": 318,
+      "audio": "assets/audio/catalog/t04_sports.m4a",
+      "cover": "assets/art/covers/t04_sports.webp",
+      "palette": {
+        "rim": "#E8955A",
+        "mist": "#4C2528"
+      },
+      "cues": [
+        {
+          "label": "Stadium organ",
+          "t": 0
+        }
+      ],
+      "subCollection": "toaster",
+      "sourceDoc": "One-page toaster manual (page 14)",
+      "hasMusic": true,
+      "language": "English",
+      "artifactUrl": "",
+      "notebookUrl": "https://notebook.google.com/notebook/4fa5d3dc-269b-43c0-835c-7e616384ebb6"
+    },
+    {
+      "id": "toaster-hosts",
+      "title": "Someone Actually Did This",
+      "genre": "Candid conversation · No music",
+      "hook": "Two friends realizing every safety warning exists because somebody actually tried it",
+      "category": "work",
+      "noMusic": true,
+      "durationSec": 285,
+      "audio": "assets/audio/catalog/t05_hosts.m4a",
+      "cover": "assets/art/covers/t05_hosts.webp",
+      "palette": {
+        "rim": "#93C5FD",
+        "mist": "#1D4ED8"
+      },
+      "cues": [
+        {
+          "label": "Opening banter",
+          "t": 0
+        }
+      ],
+      "subCollection": "toaster",
+      "sourceDoc": "One-page toaster manual (page 14)",
+      "hasMusic": false,
+      "language": "English",
+      "artifactUrl": "",
+      "notebookUrl": "https://notebook.google.com/notebook/4fa5d3dc-269b-43c0-835c-7e616384ebb6"
+    },
+    {
+      "id": "toaster-es",
+      "title": "No Sumerja la Tostadora",
+      "genre": "Spanish guitar dedication",
+      "hook": "English safety page read like a tender midnight dedication in Spanish with nylon guitar",
+      "category": "languages",
+      "language": "Spanish",
+      "durationSec": 320,
+      "audio": "assets/audio/catalog/t06a_es.m4a",
+      "cover": "assets/art/covers/t06a_es.webp",
+      "palette": {
+        "rim": "#E39A62",
+        "mist": "#45245E"
+      },
+      "cues": [
+        {
+          "label": "Guitar & terrace",
+          "t": 0
+        }
+      ],
+      "subCollection": "toaster",
+      "sourceDoc": "Same English manual (page 14)",
+      "hasMusic": true,
+      "artifactUrl": "",
+      "notebookUrl": "https://notebook.google.com/notebook/4fa5d3dc-269b-43c0-835c-7e616384ebb6"
+    },
+    {
+      "id": "toaster-ja",
+      "title": "トースターを水に浸さないで",
+      "genre": "Japanese midnight bulletin",
+      "hook": "Soft chime, gentle rain, and koto turning the English guide into a solemn Japanese alert",
+      "category": "languages",
+      "language": "Japanese",
+      "durationSec": 275,
+      "audio": "assets/audio/catalog/t06b_ja.m4a",
+      "cover": "assets/art/covers/t06b_ja.webp",
+      "palette": {
+        "rim": "#7DD3FC",
+        "mist": "#1E3A8A"
+      },
+      "cues": [
+        {
+          "label": "Broadcast chime",
+          "t": 0
+        }
+      ],
+      "subCollection": "toaster",
+      "sourceDoc": "Same English manual (page 14)",
+      "hasMusic": true,
+      "artifactUrl": "",
+      "notebookUrl": "https://notebook.google.com/notebook/4fa5d3dc-269b-43c0-835c-7e616384ebb6"
+    },
+    {
+      "id": "toaster-fr",
+      "title": "Ne Plongez Pas dans l'Eau",
+      "genre": "Paris café debate",
+      "hook": "Two Parisian thinkers passionately debating the deeper philosophy of Section 7.2 in French",
+      "category": "languages",
+      "language": "French",
+      "durationSec": 289,
+      "audio": "assets/audio/catalog/t06c_fr.m4a",
+      "cover": "assets/art/covers/t06c_fr.webp",
+      "palette": {
+        "rim": "#D98AA8",
+        "mist": "#2C3778"
+      },
+      "cues": [
+        {
+          "label": "Café jazz piano",
+          "t": 0
+        }
+      ],
+      "subCollection": "toaster",
+      "sourceDoc": "Same English manual (page 14)",
+      "hasMusic": true,
+      "artifactUrl": "",
+      "notebookUrl": "https://notebook.google.com/notebook/4fa5d3dc-269b-43c0-835c-7e616384ebb6"
+    },
+    {
+      "id": "toaster-keynote",
+      "title": "The Kindest Sentence Written",
+      "genre": "Orchestral keynote",
+      "hook": "Solo felt piano swells into full French horns and strings celebrating an ordinary warning",
+      "category": "work",
+      "durationSec": 304,
+      "audio": "assets/audio/catalog/t07_keynote.m4a",
+      "cover": "assets/art/covers/t07_keynote.webp",
+      "palette": {
+        "rim": "#93C5FD",
+        "mist": "#1D4ED8"
+      },
+      "cues": [
+        {
+          "label": "Solo felt piano",
+          "t": 0
+        }
+      ],
+      "subCollection": "toaster",
+      "sourceDoc": "One-page toaster manual (page 14)",
+      "hasMusic": true,
+      "language": "English",
+      "artifactUrl": "",
+      "notebookUrl": "https://notebook.google.com/notebook/4fa5d3dc-269b-43c0-835c-7e616384ebb6"
+    },
+    {
+      "id": "proof-tokyo",
+      "title": "Tokyo Rain Café",
+      "genre": "Rainy café & piano",
+      "hook": "Ceramic cups clink down on saucers right before the host laughs and thanks the server",
+      "category": "culture",
+      "durationSec": 325,
+      "audio": "assets/audio/proof/01_tokyo_cafe.m4a",
+      "cover": "assets/art/covers/proof_tokyo.webp",
+      "palette": {
+        "rim": "#7DD3FC",
+        "mist": "#0369A1"
+      },
+      "cues": [
+        {
+          "label": "Rain café",
+          "t": 0
+        },
+        {
+          "label": "Cup clink",
+          "t": 37
+        }
+      ],
+      "subCollection": "caffeine",
+      "sourceDoc": "Same 1-page caffeine note",
+      "hasMusic": true,
+      "language": "English",
+      "artifactUrl": "",
+      "notebookUrl": "https://notebook.google.com/notebook/48180424-a582-4a7b-8dcc-84312873022a"
+    },
+    {
+      "id": "proof-noir",
+      "title": "The Molecular Counterfeiter",
+      "genre": "1940s noir detective",
+      "hook": "A rain-soaked detective over muted trumpet explaining how caffeine blocks sleep",
+      "category": "one-page",
+      "durationSec": 282,
+      "audio": "assets/audio/proof/02_noir_desk.m4a",
+      "cover": "assets/art/covers/proof_noir.webp",
+      "palette": {
+        "rim": "#FCD34D",
+        "mist": "#78350F"
+      },
+      "cues": [
+        {
+          "label": "Noir opener",
+          "t": 0
+        },
+        {
+          "label": "Never turns the key",
+          "t": 97
+        }
+      ],
+      "subCollection": "caffeine",
+      "sourceDoc": "Same 1-page caffeine note",
+      "hasMusic": true,
+      "language": "English",
+      "artifactUrl": "",
+      "notebookUrl": "https://notebook.google.com/notebook/48180424-a582-4a7b-8dcc-84312873022a"
+    },
+    {
+      "id": "proof-trivia",
+      "title": "The Four-Round Caffeine Showdown",
+      "genre": "1980s quiz show",
+      "hook": "Countdown clocks, buzzer slams, and a roaring studio crowd over basic coffee science",
+      "category": "students",
+      "durationSec": 312,
+      "audio": "assets/audio/proof/03_retro_trivia.m4a",
+      "cover": "assets/art/covers/proof_trivia.webp",
+      "palette": {
+        "rim": "#FDBA74",
+        "mist": "#9A3412"
+      },
+      "cues": [
+        {
+          "label": "Quiz opener",
+          "t": 0
+        },
+        {
+          "label": "Buzzer & crowd",
+          "t": 25
+        }
+      ],
+      "subCollection": "caffeine",
+      "sourceDoc": "Same 1-page caffeine note",
+      "hasMusic": true,
+      "language": "English",
+      "artifactUrl": "",
+      "notebookUrl": "https://notebook.google.com/notebook/48180424-a582-4a7b-8dcc-84312873022a"
+    },
+    {
+      "id": "proof-cinema",
+      "title": "Borrowed Wakefulness",
+      "genre": "Midnight documentary",
+      "hook": "Quiet felt piano and strings turning one science page into a late-night documentary",
+      "category": "music",
+      "durationSec": 289,
+      "audio": "assets/audio/proof/04_cinema_doc.m4a",
+      "cover": "assets/art/covers/proof_cinema.webp",
+      "palette": {
+        "rim": "#93C5FD",
+        "mist": "#1E3A8A"
+      },
+      "cues": [
+        {
+          "label": "Opening score",
+          "t": 0
+        },
+        {
+          "label": "Still at midnight",
+          "t": 195
+        }
+      ],
+      "subCollection": "caffeine",
+      "sourceDoc": "Same 1-page caffeine note",
+      "hasMusic": true,
+      "language": "English",
+      "artifactUrl": "",
+      "notebookUrl": "https://notebook.google.com/notebook/48180424-a582-4a7b-8dcc-84312873022a"
+    },
+    {
+      "id": "proof-news",
+      "title": "World Desk Live Field Toss",
+      "genre": "Studio to street report",
+      "hook": "Clean anchor desk cuts directly to a lively sidewalk and espresso counter live on air",
+      "category": "one-page",
+      "durationSec": 332,
+      "audio": "assets/audio/proof/05_world_desk.m4a",
+      "cover": "assets/art/covers/proof_news.webp",
+      "palette": {
+        "rim": "#67E8F9",
+        "mist": "#155E75"
+      },
+      "cues": [
+        {
+          "label": "Anchor desk",
+          "t": 0
+        },
+        {
+          "label": "Cut to street",
+          "t": 24
+        }
+      ],
+      "subCollection": "caffeine",
+      "sourceDoc": "Same 1-page caffeine note",
+      "hasMusic": true,
+      "language": "English",
+      "artifactUrl": "",
+      "notebookUrl": "https://notebook.google.com/notebook/48180424-a582-4a7b-8dcc-84312873022a"
+    },
+    {
+      "id": "proof-oxford",
+      "title": "Caffeine on Trial",
+      "genre": "Oxford debate · No music",
+      "hook": "No music — wooden hall echoes, triple gavel strikes, and lively audience murmurs",
+      "category": "comedy",
+      "noMusic": true,
+      "durationSec": 278,
+      "audio": "assets/audio/proof/06_oxford_debate.m4a",
+      "cover": "assets/art/covers/proof_oxford.webp",
+      "palette": {
+        "rim": "#CBD5E1",
+        "mist": "#334155"
+      },
+      "cues": [
+        {
+          "label": "Hall opener",
+          "t": 0
+        },
+        {
+          "label": "Drop the romance",
+          "t": 27
+        }
+      ],
+      "subCollection": "caffeine",
+      "sourceDoc": "Same 1-page caffeine note",
+      "hasMusic": false,
+      "language": "English",
+      "artifactUrl": "",
+      "notebookUrl": "https://notebook.google.com/notebook/48180424-a582-4a7b-8dcc-84312873022a"
+    },
+    {
+      "id": "proof-space",
+      "title": "Orbital Archivist & Ship AI",
+      "genre": "Year 2340 starship",
+      "hook": "A 24th-century historian and ship computer examining ancient Earth coffee habits",
+      "category": "science",
+      "durationSec": 306,
+      "audio": "assets/audio/proof/07_deep_space.m4a",
+      "cover": "assets/art/covers/proof_space.webp",
+      "palette": {
+        "rim": "#93C5FD",
+        "mist": "#1D4ED8"
+      },
+      "cues": [
+        {
+          "label": "Ship chime",
+          "t": 23
+        },
+        {
+          "label": "AI readout",
+          "t": 34
+        }
+      ],
+      "subCollection": "caffeine",
+      "sourceDoc": "Same 1-page caffeine note",
+      "hasMusic": true,
+      "language": "English",
+      "artifactUrl": "",
+      "notebookUrl": "https://notebook.google.com/notebook/48180424-a582-4a7b-8dcc-84312873022a"
+    },
+    {
+      "id": "proof-es",
+      "title": "Café, adenosina y el sueño aplazado",
+      "genre": "Spanish guitar session",
+      "hook": "Given the exact same English sheet — answers back in natural Spanish with live guitar",
+      "category": "languages",
+      "language": "Spanish",
+      "durationSec": 282,
+      "audio": "assets/audio/proof/08_madrid_es.m4a",
+      "cover": "assets/art/covers/proof_es.webp",
+      "palette": {
+        "rim": "#FDA4AF",
+        "mist": "#9F1239"
+      },
+      "cues": [
+        {
+          "label": "Guitar intro",
+          "t": 0
+        },
+        {
+          "label": "Low battery",
+          "t": 73
+        }
+      ],
+      "subCollection": "caffeine",
+      "sourceDoc": "Same English caffeine note",
+      "hasMusic": true,
+      "artifactUrl": "",
+      "notebookUrl": "https://notebook.google.com/notebook/48180424-a582-4a7b-8dcc-84312873022a"
+    },
+    {
+      "id": "cat08_card_tragedy",
+      "title": "The Tragedy of Row Fourteen",
+      "genre": "Stage tragedy · No music",
+      "category": "one-page",
+      "subCollection": "safety-card",
+      "language": "English",
+      "hasMusic": false,
+      "sourceDoc": "One-page airline safety card",
+      "hook": "The actor hesitates over a fellow passenger, then, voice breaking, chooses to secure his own mask first.",
+      "cover": "assets/art/covers/cat08_card_tragedy.webp",
+      "audio": "assets/audio/catalog/cat08_card_tragedy.m4a",
+      "durationSec": 238,
+      "palette": {
+        "rim": "#93C5FD",
+        "mist": "#1D4ED8"
+      },
+      "cues": [
+        {
+          "t": 0,
+          "label": "Opening"
+        },
+        {
+          "t": 47,
+          "label": "Key turn"
+        }
+      ],
+      "artifactUrl": "https://notebook.google.com/notebook/f6e0339e-cd09-4ed7-828b-294c002168fd/artifact/9f7200b2-dd5a-4c45-b353-410dc0a54a9c"
+    },
+    {
+      "id": "cat08_card_heist",
+      "title": "Operation Seat Pocket",
+      "genre": "Heist crew briefing",
+      "category": "one-page",
+      "subCollection": "safety-card",
+      "language": "English",
+      "hasMusic": true,
+      "sourceDoc": "One-page airline safety card",
+      "hook": "The rookie reaches for the red tab and the music cuts dead as the mastermind says, 'Not inside the aircraft.'",
+      "cover": "assets/art/covers/cat08_card_heist.webp",
+      "audio": "assets/audio/catalog/cat08_card_heist.m4a",
+      "durationSec": 316,
+      "palette": {
+        "rim": "#FDBA74",
+        "mist": "#9A3412"
+      },
+      "cues": [
+        {
+          "t": 0,
+          "label": "Opening"
+        },
+        {
+          "t": 55,
+          "label": "Key turn"
+        }
+      ],
+      "artifactUrl": "https://notebook.google.com/notebook/f6e0339e-cd09-4ed7-828b-294c002168fd/artifact/acdea884-c97f-44e3-9bc7-e535d68cf89d"
+    },
+    {
+      "id": "cat08_card_bedtime",
+      "title": "Goodnight, Little Life Vest",
+      "genre": "Bedtime story",
+      "category": "one-page",
+      "subCollection": "safety-card",
+      "language": "English",
+      "hasMusic": true,
+      "sourceDoc": "One-page airline safety card",
+      "hook": "The grandparent whispers the mask line as the felt piano lands its last note and the light switch clicks off.",
+      "cover": "assets/art/covers/cat08_card_bedtime.webp",
+      "audio": "assets/audio/catalog/cat08_card_bedtime.m4a",
+      "durationSec": 273,
+      "palette": {
+        "rim": "#93C5FD",
+        "mist": "#1E3A8A"
+      },
+      "cues": [
+        {
+          "t": 0,
+          "label": "Opening"
+        },
+        {
+          "t": 54,
+          "label": "Key turn"
+        }
+      ],
+      "artifactUrl": "https://notebook.google.com/notebook/f6e0339e-cd09-4ed7-828b-294c002168fd/artifact/491afb5e-bcb3-4f17-91f0-ee4d37a4873b"
+    },
+    {
+      "id": "cat08_card_town_crier",
+      "title": "Hear Ye, Passengers of the Realm",
+      "genre": "Medieval town crier",
+      "category": "one-page",
+      "subCollection": "safety-card",
+      "language": "English",
+      "hasMusic": true,
+      "sourceDoc": "One-page airline safety card",
+      "hook": "The baker asks what a 'seat belt' is and the crier answers with total royal gravity as the crowd murmurs.",
+      "cover": "assets/art/covers/cat08_card_town_crier.webp",
+      "audio": "assets/audio/catalog/cat08_card_town_crier.m4a",
+      "durationSec": 316,
+      "palette": {
+        "rim": "#FCD34D",
+        "mist": "#92400E"
+      },
+      "cues": [
+        {
+          "t": 0,
+          "label": "Opening"
+        },
+        {
+          "t": 55,
+          "label": "Key turn"
+        }
+      ],
+      "artifactUrl": "https://notebook.google.com/notebook/f6e0339e-cd09-4ed7-828b-294c002168fd/artifact/ef5fc365-d361-4104-965b-9200b70f4ee6"
+    },
+    {
+      "id": "cat08_card_mission_control",
+      "title": "T-Minus Seat Belt",
+      "genre": "Mission control · No music",
+      "category": "one-page",
+      "subCollection": "safety-card",
+      "language": "English",
+      "hasMusic": false,
+      "sourceDoc": "One-page airline safety card",
+      "hook": "Every console answers 'Go' in rapid succession, then the room falls silent for the final mask readback.",
+      "cover": "assets/art/covers/cat08_card_mission_control.webp",
+      "audio": "assets/audio/catalog/cat08_card_mission_control.m4a",
+      "durationSec": 256,
+      "palette": {
+        "rim": "#CBD5E1",
+        "mist": "#334155"
+      },
+      "cues": [
+        {
+          "t": 0,
+          "label": "Opening"
+        },
+        {
+          "t": 51,
+          "label": "Key turn"
+        }
+      ],
+      "artifactUrl": "https://notebook.google.com/notebook/f6e0339e-cd09-4ed7-828b-294c002168fd/artifact/8e171aad-dae9-4cad-991a-dce1f6eeba5d"
+    },
+    {
+      "id": "cat08_card_cooking_judges",
+      "title": "The Judges Taste the Brace Position",
+      "genre": "Cooking judges' table",
+      "category": "one-page",
+      "subCollection": "safety-card",
+      "language": "English",
+      "hasMusic": true,
+      "sourceDoc": "One-page airline safety card",
+      "hook": "The stern judge tastes the mask rule, falls silent, then quietly says it is perfect as the strings land.",
+      "cover": "assets/art/covers/cat08_card_cooking_judges.webp",
+      "audio": "assets/audio/catalog/cat08_card_cooking_judges.m4a",
+      "durationSec": 327,
+      "palette": {
+        "rim": "#FCA5A5",
+        "mist": "#991B1B"
+      },
+      "cues": [
+        {
+          "t": 0,
+          "label": "Opening"
+        },
+        {
+          "t": 55,
+          "label": "Key turn"
+        }
+      ],
+      "artifactUrl": "https://notebook.google.com/notebook/f6e0339e-cd09-4ed7-828b-294c002168fd/artifact/43d7fb63-e6b5-454a-8713-00f70a91c9d7"
+    },
+    {
+      "id": "cat08_card_ghost_story",
+      "title": "The Keeper Who Read the Card",
+      "genre": "Lighthouse ghost story",
+      "category": "one-page",
+      "subCollection": "safety-card",
+      "language": "English",
+      "hasMusic": true,
+      "sourceDoc": "One-page airline safety card",
+      "hook": "A foghorn sounds just as the keeper repeats the mask line one final time.",
+      "cover": "assets/art/covers/cat08_card_ghost_story.webp",
+      "audio": "assets/audio/catalog/cat08_card_ghost_story.m4a",
+      "durationSec": 291,
+      "palette": {
+        "rim": "#67E8F9",
+        "mist": "#155E75"
+      },
+      "cues": [
+        {
+          "t": 0,
+          "label": "Opening"
+        },
+        {
+          "t": 55,
+          "label": "Key turn"
+        }
+      ],
+      "artifactUrl": "https://notebook.google.com/notebook/f6e0339e-cd09-4ed7-828b-294c002168fd/artifact/8a555042-e160-4a5f-b9f7-5420ac2353f3"
+    },
+    {
+      "id": "cat08_card_telenovela",
+      "title": "Amor a Diez Mil Metros",
+      "genre": "Spanish telenovela",
+      "category": "languages",
+      "subCollection": "safety-card",
+      "language": "Español",
+      "hasMusic": true,
+      "sourceDoc": "One-page airline safety card",
+      "hook": "A piano stab lands as one lover finally admits the other was right to secure their own mask first.",
+      "cover": "assets/art/covers/cat08_card_telenovela.webp",
+      "audio": "assets/audio/catalog/cat08_card_telenovela.m4a",
+      "durationSec": 292,
+      "palette": {
+        "rim": "#FDA4AF",
+        "mist": "#9F1239"
+      },
+      "cues": [
+        {
+          "t": 0,
+          "label": "Opening"
+        },
+        {
+          "t": 55,
+          "label": "Key turn"
+        }
+      ],
+      "artifactUrl": "https://notebook.google.com/notebook/f6e0339e-cd09-4ed7-828b-294c002168fd/artifact/33e8e7f5-1174-4206-a49c-f8de9a263d5e"
+    },
+    {
+      "id": "cat03_jazz_bass_essay",
+      "title": "The Bass Stayed After Closing",
+      "genre": "Late-Night Jazz Essay",
+      "category": "music",
+      "language": "English",
+      "hasMusic": true,
+      "sourceDoc": "The Jazz Rhythm Section: Walking Bass, Brushes and Swing",
+      "hook": "The bed drops to a single held bass note, the host whispers the word swing, and the brushes and ride slide back in on the off-beat.",
+      "cover": "assets/art/covers/cat03_jazz_bass_essay.webp",
+      "audio": "assets/audio/catalog/cat03_jazz_bass_essay.m4a",
+      "durationSec": 331,
+      "palette": {
+        "rim": "#FCD34D",
+        "mist": "#92400E"
+      },
+      "cues": [
+        {
+          "t": 0,
+          "label": "Opening"
+        },
+        {
+          "t": 55,
+          "label": "Key turn"
+        }
+      ],
+      "artifactUrl": "https://notebook.google.com/notebook/30c31069-8587-467c-998e-3ac8240d845c/artifact/3058d24f-5cc2-4d05-9fab-ce2f5e488ac7"
+    },
+    {
+      "id": "cat03_folk_guitar_lore",
+      "title": "Six Strings and a Porch Light",
+      "genre": "Front-Porch Folk Lore",
+      "category": "music",
+      "language": "English",
+      "hasMusic": true,
+      "sourceDoc": "How the Acoustic Guitar Works",
+      "hook": "The host stops talking, the thumb begins its steady alternating bass, the melody joins on top, and the host quietly notes that is…",
+      "cover": "assets/art/covers/cat03_folk_guitar_lore.webp",
+      "audio": "assets/audio/catalog/cat03_folk_guitar_lore.m4a",
+      "durationSec": 270,
+      "palette": {
+        "rim": "#FCA5A5",
+        "mist": "#991B1B"
+      },
+      "cues": [
+        {
+          "t": 0,
+          "label": "Opening"
+        },
+        {
+          "t": 54,
+          "label": "Key turn"
+        }
+      ],
+      "artifactUrl": "https://notebook.google.com/notebook/30c31069-8587-467c-998e-3ac8240d845c/artifact/eab257db-7b59-4892-8d5f-4b9cf567f6cf"
+    },
+    {
+      "id": "cat03_cathedral_organ_tour",
+      "title": "Eight Seconds of Echo",
+      "genre": "Cathedral On-Location Tour",
+      "category": "music",
+      "language": "English",
+      "hasMusic": true,
+      "sourceDoc": "Cathedral Acoustics and the Pipe Organ",
+      "hook": "The 32-foot pedal note arrives, the host stops mid-sentence, a pew audibly buzzes, and they whisper that they can feel it in their…",
+      "cover": "assets/art/covers/cat03_cathedral_organ_tour.webp",
+      "audio": "assets/audio/catalog/cat03_cathedral_organ_tour.m4a",
+      "durationSec": 319,
+      "palette": {
+        "rim": "#93C5FD",
+        "mist": "#1E3A8A"
+      },
+      "cues": [
+        {
+          "t": 0,
+          "label": "Opening"
+        },
+        {
+          "t": 55,
+          "label": "Key turn"
+        }
+      ],
+      "artifactUrl": "https://notebook.google.com/notebook/30c31069-8587-467c-998e-3ac8240d845c/artifact/da4d70ef-bd15-4af3-9279-f3291e616a01"
+    },
+    {
+      "id": "cat03_analog_synth_1982",
+      "title": "Patch Cables at Midnight, 1982",
+      "genre": "Studio Session Breakdown",
+      "category": "music",
+      "language": "English",
+      "hasMusic": true,
+      "sourceDoc": "How Subtractive Analog Synthesis Works",
+      "hook": "The resonance is cranked, the filter sweeps into a singing whistle, and both people burst into astonished laughter at the same moment.",
+      "cover": "assets/art/covers/cat03_analog_synth_1982.webp",
+      "audio": "assets/audio/catalog/cat03_analog_synth_1982.m4a",
+      "durationSec": 301,
+      "palette": {
+        "rim": "#67E8F9",
+        "mist": "#155E75"
+      },
+      "cues": [
+        {
+          "t": 0,
+          "label": "Opening"
+        },
+        {
+          "t": 55,
+          "label": "Key turn"
+        }
+      ],
+      "artifactUrl": "https://notebook.google.com/notebook/30c31069-8587-467c-998e-3ac8240d845c/artifact/7a66e11c-e9f8-4a4e-9f77-af9df76c1031"
+    },
+    {
+      "id": "cat03_rainy_library",
+      "title": "Proximity Effect, Whispered",
+      "genre": "Close-Mic Rainy Library · No music",
+      "category": "music",
+      "language": "English",
+      "hasMusic": false,
+      "sourceDoc": "How Loud Is Quiet? Decibels, Distance and Microphones",
+      "hook": "The host whispers the words proximity effect from an inch away, the voice audibly warms, and they softly point out you are hearing…",
+      "cover": "assets/art/covers/cat03_rainy_library.webp",
+      "audio": "assets/audio/catalog/cat03_rainy_library.m4a",
+      "durationSec": 277,
+      "palette": {
+        "rim": "#7DD3FC",
+        "mist": "#0369A1"
+      },
+      "cues": [
+        {
+          "t": 0,
+          "label": "Opening"
+        },
+        {
+          "t": 55,
+          "label": "Key turn"
+        }
+      ],
+      "artifactUrl": "https://notebook.google.com/notebook/30c31069-8587-467c-998e-3ac8240d845c/artifact/7c5ba888-831d-42be-8ad8-68a75f2c3201"
+    },
+    {
+      "id": "cat03_string_quartet",
+      "title": "Live From Rehearsal: Four Players, Four Correspondents",
+      "genre": "Chamber Music News Desk",
+      "category": "music",
+      "language": "English",
+      "hasMusic": true,
+      "sourceDoc": "Anatomy of the String Quartet",
+      "hook": "The correspondent beside the viola whispers urgently that the player just switched to alto clef, the anchor gasps, and the viola…",
+      "cover": "assets/art/covers/cat03_string_quartet.webp",
+      "audio": "assets/audio/catalog/cat03_string_quartet.m4a",
+      "durationSec": 341,
+      "palette": {
+        "rim": "#CBD5E1",
+        "mist": "#334155"
+      },
+      "cues": [
+        {
+          "t": 0,
+          "label": "Opening"
+        },
+        {
+          "t": 55,
+          "label": "Key turn"
+        }
+      ],
+      "artifactUrl": "https://notebook.google.com/notebook/30c31069-8587-467c-998e-3ac8240d845c/artifact/3bb40bd7-de3c-43ac-91a6-9e409fbef0a6"
+    },
+    {
+      "id": "cat03_afrobeat_rhythm",
+      "title": "Every Part Is a Gear",
+      "genre": "Rhythm Section Breakdown",
+      "category": "music",
+      "language": "English",
+      "hasMusic": true,
+      "sourceDoc": "Afrobeat: How the Groove Interlocks",
+      "hook": "The bass repeating pattern drops in under the guitars, the whole groove suddenly locks, and the host lets out a stunned laugh…",
+      "cover": "assets/art/covers/cat03_afrobeat_rhythm.webp",
+      "audio": "assets/audio/catalog/cat03_afrobeat_rhythm.m4a",
+      "durationSec": 355,
+      "palette": {
+        "rim": "#93C5FD",
+        "mist": "#1D4ED8"
+      },
+      "cues": [
+        {
+          "t": 0,
+          "label": "Opening"
+        },
+        {
+          "t": 55,
+          "label": "Key turn"
+        }
+      ],
+      "artifactUrl": "https://notebook.google.com/notebook/30c31069-8587-467c-998e-3ac8240d845c/artifact/dff4a2e2-03cb-487f-8cc2-146957eb9c71"
+    },
+    {
+      "id": "cat03_trailer_brass",
+      "title": "In a World of Timpani",
+      "genre": "Score Deconstruction Debate",
+      "category": "music",
+      "language": "English",
+      "hasMusic": true,
+      "sourceDoc": "How Epic Trailer Music Is Built",
+      "hook": "The cue climbs to its peak, cuts to total silence, the skeptic starts to object, and the final brass-and-timpani hit lands on their…",
+      "cover": "assets/art/covers/cat03_trailer_brass.webp",
+      "audio": "assets/audio/catalog/cat03_trailer_brass.m4a",
+      "durationSec": 314,
+      "palette": {
+        "rim": "#FCD34D",
+        "mist": "#78350F"
+      },
+      "cues": [
+        {
+          "t": 0,
+          "label": "Opening"
+        },
+        {
+          "t": 55,
+          "label": "Key turn"
+        }
+      ],
+      "artifactUrl": "https://notebook.google.com/notebook/30c31069-8587-467c-998e-3ac8240d845c/artifact/c61eed0a-5ae4-471a-8f50-aa013aee1536"
+    },
+    {
+      "id": "cat03_vinyl_mastering",
+      "title": "Cutting the Groove",
+      "genre": "Mastering Room Documentary · No music",
+      "category": "music",
+      "language": "English",
+      "hasMusic": false,
+      "sourceDoc": "How a Vinyl Record Is Cut and Made",
+      "hook": "The narrator falls silent, the stylus touches down, and for five seconds there is only the fizz of a groove being born.",
+      "cover": "assets/art/covers/cat03_vinyl_mastering.webp",
+      "audio": "assets/audio/catalog/cat03_vinyl_mastering.m4a",
+      "durationSec": 287,
+      "palette": {
+        "rim": "#FDBA74",
+        "mist": "#9A3412"
+      },
+      "cues": [
+        {
+          "t": 0,
+          "label": "Opening"
+        },
+        {
+          "t": 55,
+          "label": "Key turn"
+        }
+      ],
+      "artifactUrl": "https://notebook.google.com/notebook/30c31069-8587-467c-998e-3ac8240d845c/artifact/30f2e27e-93ee-467f-83e5-3d917c441aac"
+    },
+    {
+      "id": "cat01_orgo_noir",
+      "title": "The Case of the Missing Electron Pair",
+      "genre": "Investigative Noir",
+      "category": "students",
+      "language": "English",
+      "hasMusic": true,
+      "sourceDoc": "Organic Chemistry: SN1 vs SN2 Reactions",
+      "hook": "The filing drawer slams, the trumpet cuts out, and the detective realizes the nucleophile came in from the back door all along.",
+      "cover": "assets/art/covers/cat01_orgo_noir.webp",
+      "audio": "assets/audio/catalog/cat01_orgo_noir.m4a",
+      "durationSec": 340,
+      "palette": {
+        "rim": "#FCD34D",
+        "mist": "#78350F"
+      },
+      "cues": [
+        {
+          "t": 0,
+          "label": "Opening"
+        },
+        {
+          "t": 55,
+          "label": "Key turn"
+        }
+      ],
+      "artifactUrl": "https://notebook.google.com/notebook/f660eb9d-777c-4fc3-a0e9-f12eab14ff59/artifact/2aa3cee6-f480-44fe-9d61-d5d4a1993a6e"
+    },
+    {
+      "id": "cat01_calculus_boxing",
+      "title": "Fifteen Rounds with the Derivative",
+      "genre": "1950s Boxing Broadcast",
+      "category": "students",
+      "language": "English",
+      "hasMusic": true,
+      "sourceDoc": "Calculus: The Derivative and Its Rules",
+      "hook": "The crowd gasps as e to the x takes the derivative and walks back out exactly the same, and the color man is speechless.",
+      "cover": "assets/art/covers/cat01_calculus_boxing.webp",
+      "audio": "assets/audio/catalog/cat01_calculus_boxing.m4a",
+      "durationSec": 361,
+      "palette": {
+        "rim": "#FCA5A5",
+        "mist": "#991B1B"
+      },
+      "cues": [
+        {
+          "t": 0,
+          "label": "Opening"
+        },
+        {
+          "t": 55,
+          "label": "Key turn"
+        }
+      ],
+      "artifactUrl": "https://notebook.google.com/notebook/f660eb9d-777c-4fc3-a0e9-f12eab14ff59/artifact/83cb6e2b-eec0-4618-bc49-adcd45e06705"
+    },
+    {
+      "id": "cat01_roman_senate_tour",
+      "title": "Mind the Toga: A Walk Through the Curia",
+      "genre": "On-Location History Tour",
+      "category": "students",
+      "language": "English",
+      "hasMusic": true,
+      "sourceDoc": "The Roman Senate: Structure and History",
+      "hook": "The bronze door groans open and the guide's whisper suddenly blooms into the huge stone reverb of the Curia.",
+      "cover": "assets/art/covers/cat01_roman_senate_tour.webp",
+      "audio": "assets/audio/catalog/cat01_roman_senate_tour.m4a",
+      "durationSec": 316,
+      "palette": {
+        "rim": "#FDBA74",
+        "mist": "#7C2D12"
+      },
+      "cues": [
+        {
+          "t": 0,
+          "label": "Opening"
+        },
+        {
+          "t": 55,
+          "label": "Key turn"
+        }
+      ],
+      "artifactUrl": "https://notebook.google.com/notebook/f660eb9d-777c-4fc3-a0e9-f12eab14ff59/artifact/b0974d94-19a7-4f09-9f59-4b7bc1bbccac"
+    },
+    {
+      "id": "cat01_cardiac_er",
+      "title": "Code Blue for the Conduction System",
+      "genre": "ER Medical Drama · No music",
+      "category": "students",
+      "language": "English",
+      "hasMusic": false,
+      "sourceDoc": "Cardiac Physiology: Blood Flow and Electrical Conduction",
+      "hook": "The whole bay goes silent so they can hear the stethoscope: lub, then dub, followed by the resident's delighted whisper naming the…",
+      "cover": "assets/art/covers/cat01_cardiac_er.webp",
+      "audio": "assets/audio/catalog/cat01_cardiac_er.m4a",
+      "durationSec": 305,
+      "palette": {
+        "rim": "#7DD3FC",
+        "mist": "#0369A1"
+      },
+      "cues": [
+        {
+          "t": 0,
+          "label": "Opening"
+        },
+        {
+          "t": 55,
+          "label": "Key turn"
+        }
+      ],
+      "artifactUrl": "https://notebook.google.com/notebook/f660eb9d-777c-4fc3-a0e9-f12eab14ff59/artifact/42092a74-d5db-42b0-9443-ef023ddeb62e"
+    },
+    {
+      "id": "cat01_conlaw_crossexam",
+      "title": "Objection! Who Says What the Law Is?",
+      "genre": "Courtroom Cross-Examination · No music",
+      "category": "students",
+      "language": "English",
+      "hasMusic": false,
+      "sourceDoc": "Constitutional Law: Marbury v. Madison and Judicial Review",
+      "hook": "The examiner goes quiet, then realizes aloud that the Court won by giving power away, followed by a single gavel echo.",
+      "cover": "assets/art/covers/cat01_conlaw_crossexam.webp",
+      "audio": "assets/audio/catalog/cat01_conlaw_crossexam.m4a",
+      "durationSec": 284,
+      "palette": {
+        "rim": "#CBD5E1",
+        "mist": "#334155"
+      },
+      "cues": [
+        {
+          "t": 0,
+          "label": "Opening"
+        },
+        {
+          "t": 55,
+          "label": "Key turn"
+        }
+      ],
+      "artifactUrl": "https://notebook.google.com/notebook/f660eb9d-777c-4fc3-a0e9-f12eab14ff59/artifact/795dabb9-911c-4842-8d06-d1d7f2b9c17c"
+    },
+    {
+      "id": "cat01_plato_cave_coffeehouse",
+      "title": "Shadows, Espresso, and the Way Out",
+      "genre": "Coffeehouse Philosophy Debate",
+      "category": "students",
+      "language": "English",
+      "hasMusic": true,
+      "sourceDoc": "Plato's Allegory of the Cave",
+      "hook": "The blinds snap open, the guitar drops out, and the skeptic quietly admits the sun is a lot to take in.",
+      "cover": "assets/art/covers/cat01_plato_cave_coffeehouse.webp",
+      "audio": "assets/audio/catalog/cat01_plato_cave_coffeehouse.m4a",
+      "durationSec": 319,
+      "palette": {
+        "rim": "#93C5FD",
+        "mist": "#1E3A8A"
+      },
+      "cues": [
+        {
+          "t": 0,
+          "label": "Opening"
+        },
+        {
+          "t": 55,
+          "label": "Key turn"
+        }
+      ],
+      "artifactUrl": "https://notebook.google.com/notebook/f660eb9d-777c-4fc3-a0e9-f12eab14ff59/artifact/00b532a2-0fbf-4179-85dd-2e6c74b4d8a3"
+    },
+    {
+      "id": "cat01_macbeth_playbyplay",
+      "title": "Macbeth: Live from Dunsinane",
+      "genre": "Sports Play-by-Play",
+      "category": "students",
+      "language": "English",
+      "hasMusic": true,
+      "sourceDoc": "Shakespeare's Macbeth: Plot Summary",
+      "hook": "The caller loses it as the forest itself starts moving up the field, and the color analyst can only say he has never seen a…",
+      "cover": "assets/art/covers/cat01_macbeth_playbyplay.webp",
+      "audio": "assets/audio/catalog/cat01_macbeth_playbyplay.m4a",
+      "durationSec": 322,
+      "palette": {
+        "rim": "#FDBA74",
+        "mist": "#9A3412"
+      },
+      "cues": [
+        {
+          "t": 0,
+          "label": "Opening"
+        },
+        {
+          "t": 55,
+          "label": "Key turn"
+        }
+      ],
+      "artifactUrl": "https://notebook.google.com/notebook/f660eb9d-777c-4fc3-a0e9-f12eab14ff59/artifact/cef8ca3c-75b5-4f3a-9634-a3d84ca69cb1"
+    },
+    {
+      "id": "cat01_macro_diner",
+      "title": "Two Eggs, Over Easy, and the Money Supply",
+      "genre": "Diner Breakdown",
+      "category": "students",
+      "language": "English",
+      "hasMusic": true,
+      "sourceDoc": "Introductory Macroeconomics: Key Concepts",
+      "hook": "A coin slides down the counter from stool to stool while the cook finally gets the multiplier effect and the jukebox swells.",
+      "cover": "assets/art/covers/cat01_macro_diner.webp",
+      "audio": "assets/audio/catalog/cat01_macro_diner.m4a",
+      "durationSec": 325,
+      "palette": {
+        "rim": "#FCD34D",
+        "mist": "#92400E"
+      },
+      "cues": [
+        {
+          "t": 0,
+          "label": "Opening"
+        },
+        {
+          "t": 55,
+          "label": "Key turn"
+        }
+      ],
+      "artifactUrl": "https://notebook.google.com/notebook/f660eb9d-777c-4fc3-a0e9-f12eab14ff59/artifact/f90b924f-399c-46e2-bf8f-c106c1be3d65"
+    },
+    {
+      "id": "cat01_mitosis_wildlife",
+      "title": "The Great Division",
+      "genre": "Wildlife Field Narration",
+      "category": "students",
+      "language": "English",
+      "hasMusic": true,
+      "sourceDoc": "Cell Biology: Mitosis and the Cell Cycle",
+      "hook": "Silence, the spindle creaks taut, and the narrator whispers that the sister chromatids are finally letting go as the cello swells.",
+      "cover": "assets/art/covers/cat01_mitosis_wildlife.webp",
+      "audio": "assets/audio/catalog/cat01_mitosis_wildlife.m4a",
+      "durationSec": 301,
+      "palette": {
+        "rim": "#6EE7B7",
+        "mist": "#065F46"
+      },
+      "cues": [
+        {
+          "t": 0,
+          "label": "Opening"
+        },
+        {
+          "t": 55,
+          "label": "Key turn"
+        }
+      ],
+      "artifactUrl": "https://notebook.google.com/notebook/f660eb9d-777c-4fc3-a0e9-f12eab14ff59/artifact/dc75036c-e37d-4a50-9aec-f63ceb948dd1"
+    },
+    {
+      "id": "cat02_earnings_heist",
+      "title": "The Q3 Job",
+      "genre": "Heist Briefing",
+      "category": "work",
+      "language": "English",
+      "hasMusic": true,
+      "sourceDoc": "Sample Quarterly Earnings Summary — Bluefield Kettle Co.",
+      "hook": "The safe dial clicks while the planner slowly counts the cash pile, and the crew breathes out at 'no long-term debt'.",
+      "cover": "assets/art/covers/cat02_earnings_heist.webp",
+      "audio": "assets/audio/catalog/cat02_earnings_heist.m4a",
+      "durationSec": 308,
+      "palette": {
+        "rim": "#CBD5E1",
+        "mist": "#334155"
+      },
+      "cues": [
+        {
+          "t": 0,
+          "label": "Opening"
+        },
+        {
+          "t": 55,
+          "label": "Key turn"
+        }
+      ],
+      "artifactUrl": "https://notebook.google.com/notebook/ca1a17f3-78cd-45e5-bb62-7745eebb69bf/artifact/ca0cf6a5-ea63-40c5-a10a-21bee2ca65eb"
+    },
+    {
+      "id": "cat02_lease_diner",
+      "title": "What Does 'Joint and Several' Mean, Hon?",
+      "genre": "Plain-English Truck-Stop Chat",
+      "category": "work",
+      "language": "English",
+      "hasMusic": true,
+      "sourceDoc": "Sample Residential Lease Agreement — 14 Juniper Court, Unit 3B",
+      "hook": "The renter goes quiet, sets the pen down, and realizes 'joint and several' means they could owe the whole rent, while the waitress…",
+      "cover": "assets/art/covers/cat02_lease_diner.webp",
+      "audio": "assets/audio/catalog/cat02_lease_diner.m4a",
+      "durationSec": 285,
+      "palette": {
+        "rim": "#CBD5E1",
+        "mist": "#334155"
+      },
+      "cues": [
+        {
+          "t": 0,
+          "label": "Opening"
+        },
+        {
+          "t": 55,
+          "label": "Key turn"
+        }
+      ],
+      "artifactUrl": "https://notebook.google.com/notebook/ca1a17f3-78cd-45e5-bb62-7745eebb69bf/artifact/db7faae5-ddfe-4e5c-97b7-8a131a0b4025"
+    },
+    {
+      "id": "cat02_prd_trial",
+      "title": "The People v. Feature Creep",
+      "genre": "Courtroom Trial · No music",
+      "category": "work",
+      "language": "English",
+      "hasMusic": false,
+      "sourceDoc": "Sample Product Requirements Document — Shelf Return Kiosk v2: Offline Mode",
+      "hook": "The prosecutor reads 'a built-in coffee machine' into the record with total gravity and the gallery murmurs.",
+      "cover": "assets/art/covers/cat02_prd_trial.webp",
+      "audio": "assets/audio/catalog/cat02_prd_trial.m4a",
+      "durationSec": 305,
+      "palette": {
+        "rim": "#CBD5E1",
+        "mist": "#334155"
+      },
+      "cues": [
+        {
+          "t": 0,
+          "label": "Opening"
+        },
+        {
+          "t": 55,
+          "label": "Key turn"
+        }
+      ],
+      "artifactUrl": "https://notebook.google.com/notebook/ca1a17f3-78cd-45e5-bb62-7745eebb69bf/artifact/0d77191a-12ff-4acf-ac47-1fa7086db442"
+    },
+    {
+      "id": "cat02_resume_roast",
+      "title": "Synergized Tire Inflation: A Resume Roast",
+      "genre": "Affectionate Stand-Up Roast · No music",
+      "category": "work",
+      "language": "English",
+      "hasMusic": false,
+      "sourceDoc": "Sample Resume — Jordan Avery",
+      "hook": "A stapler clack lands perfectly on 'proficient in stapling' and the room erupts, then softens into applause for the kids' bike clinic.",
+      "cover": "assets/art/covers/cat02_resume_roast.webp",
+      "audio": "assets/audio/catalog/cat02_resume_roast.m4a",
+      "durationSec": 330,
+      "palette": {
+        "rim": "#CBD5E1",
+        "mist": "#334155"
+      },
+      "cues": [
+        {
+          "t": 0,
+          "label": "Opening"
+        },
+        {
+          "t": 55,
+          "label": "Key turn"
+        }
+      ],
+      "artifactUrl": "https://notebook.google.com/notebook/ca1a17f3-78cd-45e5-bb62-7745eebb69bf/artifact/288ec74e-619d-436b-9226-67eb1b4c7292"
+    },
+    {
+      "id": "cat02_pitch_fireside",
+      "title": "A Fireside Word About Compost",
+      "genre": "1940s Fireside Broadcast",
+      "category": "work",
+      "language": "English",
+      "hasMusic": true,
+      "sourceDoc": "Sample Startup Pitch — Hearthstone Compost Co.",
+      "hook": "A bicycle bell rings past the fireplace as the announcer, with total gravity, introduces the cargo-bike compost rider.",
+      "cover": "assets/art/covers/cat02_pitch_fireside.webp",
+      "audio": "assets/audio/catalog/cat02_pitch_fireside.m4a",
+      "durationSec": 307,
+      "palette": {
+        "rim": "#CBD5E1",
+        "mist": "#334155"
+      },
+      "cues": [
+        {
+          "t": 0,
+          "label": "Opening"
+        },
+        {
+          "t": 55,
+          "label": "Key turn"
+        }
+      ],
+      "artifactUrl": "https://notebook.google.com/notebook/ca1a17f3-78cd-45e5-bb62-7745eebb69bf/artifact/a32acaa5-70a6-47e2-b859-8832008b8b5d"
+    },
+    {
+      "id": "cat02_outage_mission",
+      "title": "Houston, We Have an Expired Certificate",
+      "genre": "Mission Control Drama",
+      "category": "work",
+      "language": "English",
+      "hasMusic": true,
+      "sourceDoc": "Sample Incident Postmortem — Checkout Outage, Incident 47",
+      "hook": "The room goes quiet, an operator calmly reports the certificate expired at 9:10, and the French horns enter.",
+      "cover": "assets/art/covers/cat02_outage_mission.webp",
+      "audio": "assets/audio/catalog/cat02_outage_mission.m4a",
+      "durationSec": 310,
+      "palette": {
+        "rim": "#CBD5E1",
+        "mist": "#334155"
+      },
+      "cues": [
+        {
+          "t": 0,
+          "label": "Opening"
+        },
+        {
+          "t": 55,
+          "label": "Key turn"
+        }
+      ],
+      "artifactUrl": "https://notebook.google.com/notebook/ca1a17f3-78cd-45e5-bb62-7745eebb69bf/artifact/ad09b461-6ad2-451a-a863-9b42f5044e08"
+    },
+    {
+      "id": "cat02_handbook_spy",
+      "title": "Your Mission, Should You Accept Paid Time Off",
+      "genre": "Spy Thriller",
+      "category": "work",
+      "language": "English",
+      "hasMusic": true,
+      "sourceDoc": "Sample Employee Handbook Excerpt — Cedar & Pine Office Supply",
+      "hook": "The fridge door creaks open on Friday at 3 PM while the narrator whispers that unlabeled items will be discarded.",
+      "cover": "assets/art/covers/cat02_handbook_spy.webp",
+      "audio": "assets/audio/catalog/cat02_handbook_spy.m4a",
+      "durationSec": 309,
+      "palette": {
+        "rim": "#CBD5E1",
+        "mist": "#334155"
+      },
+      "cues": [
+        {
+          "t": 0,
+          "label": "Opening"
+        },
+        {
+          "t": 55,
+          "label": "Key turn"
+        }
+      ],
+      "artifactUrl": "https://notebook.google.com/notebook/ca1a17f3-78cd-45e5-bb62-7745eebb69bf/artifact/38e24522-be99-4392-bcc1-2775acaf482b"
+    },
+    {
+      "id": "cat02_tax_noir",
+      "title": "The Case of the Missing $180",
+      "genre": "Noir Mystery",
+      "category": "work",
+      "language": "English",
+      "hasMusic": true,
+      "sourceDoc": "Sample Individual Tax Return Summary — Alex Morgan",
+      "hook": "The saxophone stops, an envelope tears open slowly, and the detective whispers that the missing $180 was there the whole time.",
+      "cover": "assets/art/covers/cat02_tax_noir.webp",
+      "audio": "assets/audio/catalog/cat02_tax_noir.m4a",
+      "durationSec": 294,
+      "palette": {
+        "rim": "#CBD5E1",
+        "mist": "#334155"
+      },
+      "cues": [
+        {
+          "t": 0,
+          "label": "Opening"
+        },
+        {
+          "t": 55,
+          "label": "Key turn"
+        }
+      ],
+      "artifactUrl": "https://notebook.google.com/notebook/ca1a17f3-78cd-45e5-bb62-7745eebb69bf/artifact/ac8e5e86-8db9-443f-b047-729f4b1db252"
+    },
+    {
+      "id": "cat02_meeting_highlights",
+      "title": "Weekly Sync: Top Ten Plays",
+      "genre": "Sports Highlight Show",
+      "category": "work",
+      "language": "English",
+      "hasMusic": true,
+      "sourceDoc": "Sample Meeting Notes — Riverbend Marketing Weekly Sync",
+      "hook": "The buzzer blares and the crowd roars as the anchors call the 3-to-2 seed packet vote like a last-second game winner.",
+      "cover": "assets/art/covers/cat02_meeting_highlights.webp",
+      "audio": "assets/audio/catalog/cat02_meeting_highlights.m4a",
+      "durationSec": 291,
+      "palette": {
+        "rim": "#CBD5E1",
+        "mist": "#334155"
+      },
+      "cues": [
+        {
+          "t": 0,
+          "label": "Opening"
+        },
+        {
+          "t": 55,
+          "label": "Key turn"
+        }
+      ],
+      "artifactUrl": "https://notebook.google.com/notebook/ca1a17f3-78cd-45e5-bb62-7745eebb69bf/artifact/b5c14d8f-2abb-4c42-85b7-87e4c35d577d"
+    },
+    {
+      "id": "cat04_jwst_deepfield",
+      "title": "First Light From the Deep Field",
+      "genre": "Mission Control Live Coverage",
+      "category": "science",
+      "language": "English",
+      "hasMusic": true,
+      "sourceDoc": "The James Webb Space Telescope and Its First Deep Field",
+      "hook": "The imaging correspondent stops mid-sentence as the last lines of the image render, the room goes quiet, and the cello swells under…",
+      "cover": "assets/art/covers/cat04_jwst_deepfield.webp",
+      "audio": "assets/audio/catalog/cat04_jwst_deepfield.m4a",
+      "durationSec": 322,
+      "palette": {
+        "rim": "#67E8F9",
+        "mist": "#0E7490"
+      },
+      "cues": [
+        {
+          "t": 0,
+          "label": "Opening"
+        },
+        {
+          "t": 55,
+          "label": "Key turn"
+        }
+      ],
+      "artifactUrl": "https://notebook.google.com/notebook/1fbcb877-dae1-4109-9e31-aa2c4d5601dd/artifact/e9b71c93-da88-404c-88ed-9f400e8ec919"
+    },
+    {
+      "id": "cat04_blackhole_tour",
+      "title": "Please Keep Your Feet Together",
+      "genre": "Black Hole On-Location Tour",
+      "category": "science",
+      "language": "English",
+      "hasMusic": true,
+      "sourceDoc": "What Happens Near a Black Hole",
+      "hook": "The guide calmly notes that to anyone watching from home they now appear frozen at the edge, while the watch keeps ticking normally…",
+      "cover": "assets/art/covers/cat04_blackhole_tour.webp",
+      "audio": "assets/audio/catalog/cat04_blackhole_tour.m4a",
+      "durationSec": 321,
+      "palette": {
+        "rim": "#93C5FD",
+        "mist": "#1E3A8A"
+      },
+      "cues": [
+        {
+          "t": 0,
+          "label": "Opening"
+        },
+        {
+          "t": 55,
+          "label": "Key turn"
+        }
+      ],
+      "artifactUrl": "https://notebook.google.com/notebook/1fbcb877-dae1-4109-9e31-aa2c4d5601dd/artifact/ebdca028-a42e-4ac5-8703-c71e9f841545"
+    },
+    {
+      "id": "cat04_entanglement_pub",
+      "title": "Spooky Action at the Corner Table",
+      "genre": "Pub Debate",
+      "category": "science",
+      "language": "English",
+      "hasMusic": true,
+      "sourceDoc": "Quantum Entanglement Explained",
+      "hook": "The skeptic slaps a beer mat down and declares the particle knew all along, the believer calmly says Bell checked, and the fiddle…",
+      "cover": "assets/art/covers/cat04_entanglement_pub.webp",
+      "audio": "assets/audio/catalog/cat04_entanglement_pub.m4a",
+      "durationSec": 360,
+      "palette": {
+        "rim": "#6EE7B7",
+        "mist": "#065F46"
+      },
+      "cues": [
+        {
+          "t": 0,
+          "label": "Opening"
+        },
+        {
+          "t": 55,
+          "label": "Key turn"
+        }
+      ],
+      "artifactUrl": "https://notebook.google.com/notebook/1fbcb877-dae1-4109-9e31-aa2c4d5601dd/artifact/413ffe26-48b5-4e41-a771-2bc90625596d"
+    },
+    {
+      "id": "cat04_trench_hydrophone",
+      "title": "Eleven Kilometres Down, Listening",
+      "genre": "Deep-Sea Hydrophone Expedition · No music",
+      "category": "science",
+      "language": "English",
+      "hasMusic": false,
+      "sourceDoc": "The Mariana Trench and How Sound Travels Underwater",
+      "hook": "The skids touch down, both people stop breathing, and out of total silence a whale call arrives from thousands of kilometres away.",
+      "cover": "assets/art/covers/cat04_trench_hydrophone.webp",
+      "audio": "assets/audio/catalog/cat04_trench_hydrophone.m4a",
+      "durationSec": 264,
+      "palette": {
+        "rim": "#FDBA74",
+        "mist": "#9A3412"
+      },
+      "cues": [
+        {
+          "t": 0,
+          "label": "Opening"
+        },
+        {
+          "t": 52,
+          "label": "Key turn"
+        }
+      ],
+      "artifactUrl": "https://notebook.google.com/notebook/1fbcb877-dae1-4109-9e31-aa2c4d5601dd/artifact/813197c7-968d-4411-8db5-043152327af7"
+    },
+    {
+      "id": "cat04_sleep_memory",
+      "title": "The 2 AM Mixdown",
+      "genre": "Ambient Producer Late Session",
+      "category": "science",
+      "language": "English",
+      "hasMusic": true,
+      "sourceDoc": "How Sleep Consolidates Memory",
+      "hook": "The host adds the shimmer loop, explains it is the brain's sleep spindles syncing up, and lets the loop breathe alone for a few…",
+      "cover": "assets/art/covers/cat04_sleep_memory.webp",
+      "audio": "assets/audio/catalog/cat04_sleep_memory.m4a",
+      "durationSec": 292,
+      "palette": {
+        "rim": "#CBD5E1",
+        "mist": "#334155"
+      },
+      "cues": [
+        {
+          "t": 0,
+          "label": "Opening"
+        },
+        {
+          "t": 55,
+          "label": "Key turn"
+        }
+      ],
+      "artifactUrl": "https://notebook.google.com/notebook/1fbcb877-dae1-4109-9e31-aa2c4d5601dd/artifact/772abff5-8354-4953-bdf3-30115e04c13c"
+    },
+    {
+      "id": "cat04_bioluminescence",
+      "title": "The Forest That Glows Back",
+      "genre": "Night Forest Field Chronicle",
+      "category": "science",
+      "language": "English",
+      "hasMusic": true,
+      "sourceDoc": "Bioluminescence on Land: Fireflies and Glowing Fungi",
+      "hook": "The frogs go quiet, the whole forest flashes in unison three times with the handpan pulses, then everything goes dark together.",
+      "cover": "assets/art/covers/cat04_bioluminescence.webp",
+      "audio": "assets/audio/catalog/cat04_bioluminescence.m4a",
+      "durationSec": 297,
+      "palette": {
+        "rim": "#7DD3FC",
+        "mist": "#0369A1"
+      },
+      "cues": [
+        {
+          "t": 0,
+          "label": "Opening"
+        },
+        {
+          "t": 55,
+          "label": "Key turn"
+        }
+      ],
+      "artifactUrl": "https://notebook.google.com/notebook/1fbcb877-dae1-4109-9e31-aa2c4d5601dd/artifact/7115436d-ece5-4595-ab64-20c3d2dab70d"
+    },
+    {
+      "id": "cat04_caldera_thriller",
+      "title": "Tremor at 3:14 AM",
+      "genre": "Seismograph Night-Shift Thriller",
+      "category": "science",
+      "language": "English",
+      "hasMusic": true,
+      "sourceDoc": "How Scientists Monitor a Volcanic Caldera",
+      "hook": "The taiko builds, the rookie reaches for the alert button, the veteran says to check the GPS first, and the drums cut to silence.",
+      "cover": "assets/art/covers/cat04_caldera_thriller.webp",
+      "audio": "assets/audio/catalog/cat04_caldera_thriller.m4a",
+      "durationSec": 320,
+      "palette": {
+        "rim": "#FCD34D",
+        "mist": "#78350F"
+      },
+      "cues": [
+        {
+          "t": 0,
+          "label": "Opening"
+        },
+        {
+          "t": 55,
+          "label": "Key turn"
+        }
+      ],
+      "artifactUrl": "https://notebook.google.com/notebook/1fbcb877-dae1-4109-9e31-aa2c4d5601dd/artifact/5c092e50-8465-47e9-b439-5a5cec063926"
+    },
+    {
+      "id": "cat04_ant_warroom",
+      "title": "Dispatches From the Colony Front",
+      "genre": "Vintage War Room Broadcast",
+      "category": "science",
+      "language": "English",
+      "hasMusic": true,
+      "sourceDoc": "How an Ant Colony Works",
+      "hook": "The announcer demands to know who is commanding the colony, the snare stops, and the guest gravely says nobody, sir.",
+      "cover": "assets/art/covers/cat04_ant_warroom.webp",
+      "audio": "assets/audio/catalog/cat04_ant_warroom.m4a",
+      "durationSec": 324,
+      "palette": {
+        "rim": "#FCA5A5",
+        "mist": "#991B1B"
+      },
+      "cues": [
+        {
+          "t": 0,
+          "label": "Opening"
+        },
+        {
+          "t": 55,
+          "label": "Key turn"
+        }
+      ],
+      "artifactUrl": "https://notebook.google.com/notebook/1fbcb877-dae1-4109-9e31-aa2c4d5601dd/artifact/3339b9b6-80e6-41f5-b050-d0544537a335"
+    },
+    {
+      "id": "cat04_lightning_van",
+      "title": "Live From the Chase Van",
+      "genre": "Storm-Chaser Live Report · No music",
+      "category": "science",
+      "language": "English",
+      "hasMusic": false,
+      "sourceDoc": "How Lightning Forms",
+      "hook": "A flash lights up the cab, the rookie counts three seconds, the thunder lands right on cue, and the driver calmly says one kilometre.",
+      "cover": "assets/art/covers/cat04_lightning_van.webp",
+      "audio": "assets/audio/catalog/cat04_lightning_van.m4a",
+      "durationSec": 281,
+      "palette": {
+        "rim": "#93C5FD",
+        "mist": "#1D4ED8"
+      },
+      "cues": [
+        {
+          "t": 0,
+          "label": "Opening"
+        },
+        {
+          "t": 55,
+          "label": "Key turn"
+        }
+      ],
+      "artifactUrl": "https://notebook.google.com/notebook/1fbcb877-dae1-4109-9e31-aa2c4d5601dd/artifact/6d460138-966a-41ce-baff-763ce8ef67a3"
+    },
+    {
+      "id": "cat05_ramen_broth",
+      "title": "Hour Fourteen: The Broth Turns White",
+      "genre": "Kitchen Chronicle",
+      "category": "culture",
+      "language": "English",
+      "hasMusic": true,
+      "sourceDoc": "Tonkotsu Ramen: How Pork Bone Broth Is Made",
+      "hook": "The broth visibly 'turns' — the chronicler goes quiet mid-entry as the cello enters and describes the clear stock blooming milky white.",
+      "cover": "assets/art/covers/cat05_ramen_broth.webp",
+      "audio": "assets/audio/catalog/cat05_ramen_broth.m4a",
+      "durationSec": 267,
+      "palette": {
+        "rim": "#FDBA74",
+        "mist": "#9A3412"
+      },
+      "cues": [
+        {
+          "t": 0,
+          "label": "Opening"
+        },
+        {
+          "t": 53,
+          "label": "Key turn"
+        }
+      ],
+      "artifactUrl": "https://notebook.google.com/notebook/e1a5b73f-3b59-44e2-9072-0d4c77cfc15a/artifact/f2f5975a-881c-4d45-9beb-02ff0f5fa488"
+    },
+    {
+      "id": "cat05_boulangerie_4am",
+      "title": "The City Sleeps, the Baguettes Do Not",
+      "genre": "On-Location Tour · No music",
+      "category": "culture",
+      "language": "English",
+      "hasMusic": false,
+      "sourceDoc": "The French Baguette: Ingredients, Baking and Tradition",
+      "hook": "Host and baker stop talking and lean in as a rack of fresh baguettes crackles audibly in the silence.",
+      "cover": "assets/art/covers/cat05_boulangerie_4am.webp",
+      "audio": "assets/audio/catalog/cat05_boulangerie_4am.m4a",
+      "durationSec": 304,
+      "palette": {
+        "rim": "#FDBA74",
+        "mist": "#9A3412"
+      },
+      "cues": [
+        {
+          "t": 0,
+          "label": "Opening"
+        },
+        {
+          "t": 55,
+          "label": "Key turn"
+        }
+      ],
+      "artifactUrl": "https://notebook.google.com/notebook/e1a5b73f-3b59-44e2-9072-0d4c77cfc15a/artifact/69df69c6-0123-4ff5-a702-12f5b04c9581"
+    },
+    {
+      "id": "cat05_sourdough_drama",
+      "title": "Rise and Betrayal: A Sourdough Saga",
+      "genre": "Kitchen Drama",
+      "category": "culture",
+      "language": "English",
+      "hasMusic": true,
+      "sourceDoc": "Sourdough Starters: The Science of Wild Fermentation",
+      "hook": "The float test: dead silence, a plop, a held breath — then the organ sting as the spoonful floats.",
+      "cover": "assets/art/covers/cat05_sourdough_drama.webp",
+      "audio": "assets/audio/catalog/cat05_sourdough_drama.m4a",
+      "durationSec": 318,
+      "palette": {
+        "rim": "#FDBA74",
+        "mist": "#9A3412"
+      },
+      "cues": [
+        {
+          "t": 0,
+          "label": "Opening"
+        },
+        {
+          "t": 55,
+          "label": "Key turn"
+        }
+      ],
+      "artifactUrl": "https://notebook.google.com/notebook/e1a5b73f-3b59-44e2-9072-0d4c77cfc15a/artifact/bcf97974-4c3c-4590-bf0a-b2d98ed5c0af"
+    },
+    {
+      "id": "cat05_kyoto_bamboo",
+      "title": "Rain in the Grove, Thirteen Strings",
+      "genre": "Soundscape Walk",
+      "category": "culture",
+      "language": "日本語",
+      "hasMusic": true,
+      "sourceDoc": "Kyoto's Sagano Bamboo Grove and the Koto",
+      "hook": "The host stops walking, the wind rolls through the grove, and the koto answers with one long bent note under the rain.",
+      "cover": "assets/art/covers/cat05_kyoto_bamboo.webp",
+      "audio": "assets/audio/catalog/cat05_kyoto_bamboo.m4a",
+      "durationSec": 315,
+      "palette": {
+        "rim": "#FDBA74",
+        "mist": "#9A3412"
+      },
+      "cues": [
+        {
+          "t": 0,
+          "label": "Opening"
+        },
+        {
+          "t": 55,
+          "label": "Key turn"
+        }
+      ],
+      "artifactUrl": "https://notebook.google.com/notebook/e1a5b73f-3b59-44e2-9072-0d4c77cfc15a/artifact/bb28e9fa-4f61-479c-ae0b-1fb637c7ca6f"
+    },
+    {
+      "id": "cat05_naples_espresso",
+      "title": "Morning Chorus at the Counter",
+      "genre": "Morning News Briefing",
+      "category": "culture",
+      "language": "English",
+      "hasMusic": true,
+      "sourceDoc": "Coffee Culture in Naples: Espresso at the Bar",
+      "hook": "The whole bar falls quiet as a coin clinks into the suspended-coffee jar, then the chatter rushes back.",
+      "cover": "assets/art/covers/cat05_naples_espresso.webp",
+      "audio": "assets/audio/catalog/cat05_naples_espresso.m4a",
+      "durationSec": 305,
+      "palette": {
+        "rim": "#FDBA74",
+        "mist": "#9A3412"
+      },
+      "cues": [
+        {
+          "t": 0,
+          "label": "Opening"
+        },
+        {
+          "t": 55,
+          "label": "Key turn"
+        }
+      ],
+      "artifactUrl": "https://notebook.google.com/notebook/e1a5b73f-3b59-44e2-9072-0d4c77cfc15a/artifact/b0154743-7dc5-424e-9b2f-b209c8c1a424"
+    },
+    {
+      "id": "cat05_taco_night_market",
+      "title": "The Trompo Turns at Midnight",
+      "genre": "Night Market Tour",
+      "category": "culture",
+      "language": "English",
+      "hasMusic": true,
+      "sourceDoc": "Tacos al Pastor and the Science of Corn Tortillas",
+      "hook": "The knife shaves the spit and flicks the pineapple — the first-timer's speechless reaction as the marimba rises.",
+      "cover": "assets/art/covers/cat05_taco_night_market.webp",
+      "audio": "assets/audio/catalog/cat05_taco_night_market.m4a",
+      "durationSec": 338,
+      "palette": {
+        "rim": "#FDBA74",
+        "mist": "#9A3412"
+      },
+      "cues": [
+        {
+          "t": 0,
+          "label": "Opening"
+        },
+        {
+          "t": 55,
+          "label": "Key turn"
+        }
+      ],
+      "artifactUrl": "https://notebook.google.com/notebook/e1a5b73f-3b59-44e2-9072-0d4c77cfc15a/artifact/94db8a2f-c0e5-48cd-9ea4-2245c0dbac77"
+    },
+    {
+      "id": "cat05_grand_central",
+      "title": "Look Up: The Sky Is Backward",
+      "genre": "Architecture Tour",
+      "category": "culture",
+      "language": "English",
+      "hasMusic": true,
+      "sourceDoc": "Grand Central Terminal: Architecture and History",
+      "hook": "The whisper trick: a hushed sentence spoken into one corner of the arch lands crisp and close from across the passage.",
+      "cover": "assets/art/covers/cat05_grand_central.webp",
+      "audio": "assets/audio/catalog/cat05_grand_central.m4a",
+      "durationSec": 305,
+      "palette": {
+        "rim": "#FDBA74",
+        "mist": "#9A3412"
+      },
+      "cues": [
+        {
+          "t": 0,
+          "label": "Opening"
+        },
+        {
+          "t": 55,
+          "label": "Key turn"
+        }
+      ],
+      "artifactUrl": "https://notebook.google.com/notebook/e1a5b73f-3b59-44e2-9072-0d4c77cfc15a/artifact/569877ab-9b87-4a5c-979f-e35b5be6aca0"
+    },
+    {
+      "id": "cat05_lofi_cassette",
+      "title": "Hiss Is a Feature",
+      "genre": "Cassette Shop Debate",
+      "category": "culture",
+      "language": "English",
+      "hasMusic": true,
+      "sourceDoc": "Lo-Fi: From Home Tape Recording to Study Beats",
+      "hook": "The producer stops the loop mid-bar, rewinds, and plays it again — and the purist admits the hiss sounds like rain.",
+      "cover": "assets/art/covers/cat05_lofi_cassette.webp",
+      "audio": "assets/audio/catalog/cat05_lofi_cassette.m4a",
+      "durationSec": 317,
+      "palette": {
+        "rim": "#FDBA74",
+        "mist": "#9A3412"
+      },
+      "cues": [
+        {
+          "t": 0,
+          "label": "Opening"
+        },
+        {
+          "t": 55,
+          "label": "Key turn"
+        }
+      ],
+      "artifactUrl": "https://notebook.google.com/notebook/e1a5b73f-3b59-44e2-9072-0d4c77cfc15a/artifact/081ea912-36e2-47c5-bf2e-4960c6aabf24"
+    },
+    {
+      "id": "cat05_chess_blunder",
+      "title": "Havana, 1892: The Move Nobody Expected",
+      "genre": "1950s Play-by-Play · No music",
+      "category": "culture",
+      "language": "English",
+      "hasMusic": false,
+      "sourceDoc": "The 1892 World Chess Championship and the Famous Blunder",
+      "hook": "The announcer's voice drops to a whisper as the bishop lands on b4 and the commentator realizes, a beat late, that it is mate in two.",
+      "cover": "assets/art/covers/cat05_chess_blunder.webp",
+      "audio": "assets/audio/catalog/cat05_chess_blunder.m4a",
+      "durationSec": 277,
+      "palette": {
+        "rim": "#FDBA74",
+        "mist": "#9A3412"
+      },
+      "cues": [
+        {
+          "t": 0,
+          "label": "Opening"
+        },
+        {
+          "t": 55,
+          "label": "Key turn"
+        }
+      ],
+      "artifactUrl": "https://notebook.google.com/notebook/e1a5b73f-3b59-44e2-9072-0d4c77cfc15a/artifact/b648047f-23f3-4623-a74b-7018b8d64972"
+    },
+    {
+      "id": "cat06_replyall_tribunal",
+      "title": "The Tribunal of the Two Hundred Fourteen",
+      "genre": "Absurd Courtroom · No music",
+      "category": "comedy",
+      "language": "English",
+      "hasMusic": false,
+      "sourceDoc": "Sample Email Thread and Staff Email Guidelines",
+      "hook": "The clerk reads Message 5, asking everyone to stop replying all, and then notes, gravely, the recipient line: All Staff.",
+      "cover": "assets/art/covers/cat06_replyall_tribunal.webp",
+      "audio": "assets/audio/catalog/cat06_replyall_tribunal.m4a",
+      "durationSec": 307,
+      "palette": {
+        "rim": "#FCD34D",
+        "mist": "#92400E"
+      },
+      "cues": [
+        {
+          "t": 0,
+          "label": "Opening"
+        },
+        {
+          "t": 55,
+          "label": "Key turn"
+        }
+      ],
+      "artifactUrl": "https://notebook.google.com/notebook/c60926b8-dfaf-4fd4-af1c-7f6167c5f083/artifact/982abe8a-9022-4509-87a7-75b1a41051d0"
+    },
+    {
+      "id": "cat06_flatpack_championship",
+      "title": "Five Shelves, One Hex Key",
+      "genre": "Championship Play-by-Play",
+      "category": "comedy",
+      "language": "English",
+      "hasMusic": true,
+      "sourceDoc": "Sample Assembly Instructions: Five-Shelf Bookshelf",
+      "hook": "Total arena silence, then the quarter-turn click of the first cam lock — and the crowd erupts.",
+      "cover": "assets/art/covers/cat06_flatpack_championship.webp",
+      "audio": "assets/audio/catalog/cat06_flatpack_championship.m4a",
+      "durationSec": 291,
+      "palette": {
+        "rim": "#FCA5A5",
+        "mist": "#991B1B"
+      },
+      "cues": [
+        {
+          "t": 0,
+          "label": "Opening"
+        },
+        {
+          "t": 55,
+          "label": "Key turn"
+        }
+      ],
+      "artifactUrl": "https://notebook.google.com/notebook/c60926b8-dfaf-4fd4-af1c-7f6167c5f083/artifact/a4216e27-a14f-45bb-a880-9dcc33d159a5"
+    },
+    {
+      "id": "cat06_boarding_roast",
+      "title": "Group Six, Your Moment Has Come",
+      "genre": "Affectionate Stand-Up Roast",
+      "category": "comedy",
+      "language": "English",
+      "hasMusic": true,
+      "sourceDoc": "Sample Airline Boarding Procedure",
+      "hook": "The comic describes the crowd standing at the gate long before their group is called, and the room's laughter builds as the house…",
+      "cover": "assets/art/covers/cat06_boarding_roast.webp",
+      "audio": "assets/audio/catalog/cat06_boarding_roast.m4a",
+      "durationSec": 305,
+      "palette": {
+        "rim": "#93C5FD",
+        "mist": "#1E3A8A"
+      },
+      "cues": [
+        {
+          "t": 0,
+          "label": "Opening"
+        },
+        {
+          "t": 55,
+          "label": "Key turn"
+        }
+      ],
+      "artifactUrl": "https://notebook.google.com/notebook/c60926b8-dfaf-4fd4-af1c-7f6167c5f083/artifact/4ad9a0d5-4e14-4fdd-bdc4-ef6377718ce2"
+    },
+    {
+      "id": "cat06_hoa_supreme_court",
+      "title": "Six Inches: The Great Lawn Height Appeal",
+      "genre": "Absurd Supreme Court · No music",
+      "category": "comedy",
+      "language": "English",
+      "hasMusic": false,
+      "sourceDoc": "Sample HOA Covenant: Lawn Maintenance Standards",
+      "hook": "Mid-argument, a lone bee drifts through the marble chamber and both counsel stop speaking until it passes.",
+      "cover": "assets/art/covers/cat06_hoa_supreme_court.webp",
+      "audio": "assets/audio/catalog/cat06_hoa_supreme_court.m4a",
+      "durationSec": 289,
+      "palette": {
+        "rim": "#FDBA74",
+        "mist": "#9A3412"
+      },
+      "cues": [
+        {
+          "t": 0,
+          "label": "Opening"
+        },
+        {
+          "t": 55,
+          "label": "Key turn"
+        }
+      ],
+      "artifactUrl": "https://notebook.google.com/notebook/c60926b8-dfaf-4fd4-af1c-7f6167c5f083/artifact/9bac56c0-62ab-4ac0-a06c-c71f50ab9cf9"
+    },
+    {
+      "id": "cat06_leftovers_coldcase",
+      "title": "The Case of the Forgotten Lasagna",
+      "genre": "Cold-Case Noir",
+      "category": "comedy",
+      "language": "English",
+      "hasMusic": true,
+      "sourceDoc": "Leftovers and Food Safety: How Long Is Too Long?",
+      "hook": "The detective lifts the foil, the trumpet falls silent, and he delivers the verdict: when in doubt, throw it out.",
+      "cover": "assets/art/covers/cat06_leftovers_coldcase.webp",
+      "audio": "assets/audio/catalog/cat06_leftovers_coldcase.m4a",
+      "durationSec": 290,
+      "palette": {
+        "rim": "#CBD5E1",
+        "mist": "#334155"
+      },
+      "cues": [
+        {
+          "t": 0,
+          "label": "Opening"
+        },
+        {
+          "t": 55,
+          "label": "Key turn"
+        }
+      ],
+      "artifactUrl": "https://notebook.google.com/notebook/c60926b8-dfaf-4fd4-af1c-7f6167c5f083/artifact/bbf74445-0415-46a4-9761-4b9c12488d26"
+    },
+    {
+      "id": "cat06_tos_love_letter",
+      "title": "With Love, Your Terms of Service",
+      "genre": "Epistolary Romance",
+      "category": "comedy",
+      "language": "English",
+      "hasMusic": true,
+      "sourceDoc": "Sample Terms of Service",
+      "hook": "The quote reader flatly reads the content-ownership clause, and the narrator, voice catching, explains that the photos were always…",
+      "cover": "assets/art/covers/cat06_tos_love_letter.webp",
+      "audio": "assets/audio/catalog/cat06_tos_love_letter.m4a",
+      "durationSec": 292,
+      "palette": {
+        "rim": "#6EE7B7",
+        "mist": "#065F46"
+      },
+      "cues": [
+        {
+          "t": 0,
+          "label": "Opening"
+        },
+        {
+          "t": 55,
+          "label": "Key turn"
+        }
+      ],
+      "artifactUrl": "https://notebook.google.com/notebook/c60926b8-dfaf-4fd4-af1c-7f6167c5f083/artifact/956dc8b4-3134-4e72-b140-556829703842"
+    },
+    {
+      "id": "cat06_dentist_wildlife",
+      "title": "Habitat: The Waiting Room",
+      "genre": "Wildlife Field Narration",
+      "category": "comedy",
+      "language": "English",
+      "hasMusic": true,
+      "sourceDoc": "How Teeth Work and How to Care for Them",
+      "hook": "A name is called from the doorway, the narrator freezes and whispers that one of the herd has been chosen.",
+      "cover": "assets/art/covers/cat06_dentist_wildlife.webp",
+      "audio": "assets/audio/catalog/cat06_dentist_wildlife.m4a",
+      "durationSec": 297,
+      "palette": {
+        "rim": "#7DD3FC",
+        "mist": "#0369A1"
+      },
+      "cues": [
+        {
+          "t": 0,
+          "label": "Opening"
+        },
+        {
+          "t": 55,
+          "label": "Key turn"
+        }
+      ],
+      "artifactUrl": "https://notebook.google.com/notebook/c60926b8-dfaf-4fd4-af1c-7f6167c5f083/artifact/f93ab8c2-d476-4d82-b8d3-cef26578fdc7"
+    },
+    {
+      "id": "cat06_gym_cancel_keynote",
+      "title": "Introducing: Thirty Days' Written Notice",
+      "genre": "Epic Product Keynote",
+      "category": "comedy",
+      "language": "English",
+      "hasMusic": true,
+      "sourceDoc": "Sample Gym Membership Cancellation Policy",
+      "hook": "The music cuts to silence, the presenter holds up a certified-mail envelope, and the hall gasps as if seeing the future.",
+      "cover": "assets/art/covers/cat06_gym_cancel_keynote.webp",
+      "audio": "assets/audio/catalog/cat06_gym_cancel_keynote.m4a",
+      "durationSec": 299,
+      "palette": {
+        "rim": "#FDA4AF",
+        "mist": "#9F1239"
+      },
+      "cues": [
+        {
+          "t": 0,
+          "label": "Opening"
+        },
+        {
+          "t": 55,
+          "label": "Key turn"
+        }
+      ],
+      "artifactUrl": "https://notebook.google.com/notebook/c60926b8-dfaf-4fd4-af1c-7f6167c5f083/artifact/bc83974a-2766-4aee-9fa7-f6fced544473"
+    },
+    {
+      "id": "cat06_lost_remote",
+      "title": "Where Is the Remote? A Special Investigation",
+      "genre": "Investigative Report",
+      "category": "comedy",
+      "language": "English",
+      "hasMusic": true,
+      "sourceDoc": "How TV Remote Controls Work: A Short History",
+      "hook": "A correspondent points a phone camera at a spare remote and reports, breathless, that the invisible light is flashing on screen.",
+      "cover": "assets/art/covers/cat06_lost_remote.webp",
+      "audio": "assets/audio/catalog/cat06_lost_remote.m4a",
+      "durationSec": 322,
+      "palette": {
+        "rim": "#FCD34D",
+        "mist": "#78350F"
+      },
+      "cues": [
+        {
+          "t": 0,
+          "label": "Opening"
+        },
+        {
+          "t": 55,
+          "label": "Key turn"
+        }
+      ],
+      "artifactUrl": "https://notebook.google.com/notebook/c60926b8-dfaf-4fd4-af1c-7f6167c5f083/artifact/7fcc0169-126e-40f8-96c7-710e467f75a9"
+    },
+    {
+      "id": "cat07_ko_vinyl_cafe",
+      "title": "Side B After Midnight",
+      "genre": "Late-Night Listening Café",
+      "category": "languages",
+      "language": "한국어",
+      "hasMusic": true,
+      "sourceDoc": "How a Vinyl Record Stores Sound",
+      "hook": "The music drops to pure crackle as the owner tilts the record under the lamp and the regular gasps at the spiral groove glinting.",
+      "cover": "assets/art/covers/cat07_ko_vinyl_cafe.webp",
+      "audio": "assets/audio/catalog/cat07_ko_vinyl_cafe.m4a",
+      "durationSec": 353,
+      "palette": {
+        "rim": "#93C5FD",
+        "mist": "#1E3A8A"
+      },
+      "cues": [
+        {
+          "t": 0,
+          "label": "Opening"
+        },
+        {
+          "t": 55,
+          "label": "Key turn"
+        }
+      ],
+      "artifactUrl": "https://notebook.google.com/notebook/5316b09d-b708-496c-97af-56fcf2b82afe/artifact/2b178dd7-e4c2-4af3-b966-bfca875352e5"
+    },
+    {
+      "id": "cat07_pt_bossa_terrace",
+      "title": "The New Beat on the Terrace",
+      "genre": "Twilight Music History",
+      "category": "languages",
+      "language": "Português",
+      "hasMusic": true,
+      "sourceDoc": "The Birth of Bossa Nova",
+      "hook": "The teacher slows the guitar to show the thumb and fingers separately, then joins them into the full batida.",
+      "cover": "assets/art/covers/cat07_pt_bossa_terrace.webp",
+      "audio": "assets/audio/catalog/cat07_pt_bossa_terrace.m4a",
+      "durationSec": 324,
+      "palette": {
+        "rim": "#6EE7B7",
+        "mist": "#065F46"
+      },
+      "cues": [
+        {
+          "t": 0,
+          "label": "Opening"
+        },
+        {
+          "t": 55,
+          "label": "Key turn"
+        }
+      ],
+      "artifactUrl": "https://notebook.google.com/notebook/5316b09d-b708-496c-97af-56fcf2b82afe/artifact/e380a894-71de-4fbb-aa1e-87ce5f0be755"
+    },
+    {
+      "id": "cat07_de_bauhaus_studio",
+      "title": "Form Follows Function, Room by Room",
+      "genre": "On-Location Design Tour · No music",
+      "category": "languages",
+      "language": "Deutsch",
+      "hasMusic": false,
+      "sourceDoc": "The Bauhaus School of Design",
+      "hook": "The guide raps a tubular-steel chair and it rings like a bell, just as the bicycle handlebar story lands.",
+      "cover": "assets/art/covers/cat07_de_bauhaus_studio.webp",
+      "audio": "assets/audio/catalog/cat07_de_bauhaus_studio.m4a",
+      "durationSec": 251,
+      "palette": {
+        "rim": "#CBD5E1",
+        "mist": "#334155"
+      },
+      "cues": [
+        {
+          "t": 0,
+          "label": "Opening"
+        },
+        {
+          "t": 50,
+          "label": "Key turn"
+        }
+      ],
+      "artifactUrl": "https://notebook.google.com/notebook/5316b09d-b708-496c-97af-56fcf2b82afe/artifact/1b5204f4-7250-4b4c-a99c-fd05bc937045"
+    },
+    {
+      "id": "cat07_it_opera_backstage",
+      "title": "Two Hours Before Curtain",
+      "genre": "Backstage Tour",
+      "category": "languages",
+      "language": "Italiano",
+      "hasMusic": true,
+      "sourceDoc": "Teatro alla Scala, Milan",
+      "hook": "They step from the clattering wings into the auditorium and the sound blooms into velvet hush as the oboe A rings out.",
+      "cover": "assets/art/covers/cat07_it_opera_backstage.webp",
+      "audio": "assets/audio/catalog/cat07_it_opera_backstage.m4a",
+      "durationSec": 320,
+      "palette": {
+        "rim": "#FCA5A5",
+        "mist": "#991B1B"
+      },
+      "cues": [
+        {
+          "t": 0,
+          "label": "Opening"
+        },
+        {
+          "t": 55,
+          "label": "Key turn"
+        }
+      ],
+      "artifactUrl": "https://notebook.google.com/notebook/5316b09d-b708-496c-97af-56fcf2b82afe/artifact/bb17ff59-9ce6-4a17-b598-9897c6da2cf9"
+    },
+    {
+      "id": "cat07_hi_monsoon_chai",
+      "title": "First Rain, Cutting Chai",
+      "genre": "Street-Corner Explainer",
+      "category": "languages",
+      "language": "हिन्दी",
+      "hasMusic": true,
+      "sourceDoc": "The Indian Monsoon and Masala Chai",
+      "hook": "The tea is poured in a long, high frothy stream as thunder rolls and both of them go quiet to listen.",
+      "cover": "assets/art/covers/cat07_hi_monsoon_chai.webp",
+      "audio": "assets/audio/catalog/cat07_hi_monsoon_chai.m4a",
+      "durationSec": 326,
+      "palette": {
+        "rim": "#FDBA74",
+        "mist": "#9A3412"
+      },
+      "cues": [
+        {
+          "t": 0,
+          "label": "Opening"
+        },
+        {
+          "t": 55,
+          "label": "Key turn"
+        }
+      ],
+      "artifactUrl": "https://notebook.google.com/notebook/5316b09d-b708-496c-97af-56fcf2b82afe/artifact/3475e4f9-1353-42d8-8a26-b6516ec8c8ae"
+    },
+    {
+      "id": "cat07_fr_louvre_night",
+      "title": "The Louvre After Closing Time",
+      "genre": "After-Hours Acoustic Walk · No music",
+      "category": "languages",
+      "language": "Français",
+      "hasMusic": false,
+      "sourceDoc": "A Short History of the Louvre",
+      "hook": "Footsteps climb the staircase and the echo blooms open just as the Winged Victory is described in the flashlight beam.",
+      "cover": "assets/art/covers/cat07_fr_louvre_night.webp",
+      "audio": "assets/audio/catalog/cat07_fr_louvre_night.m4a",
+      "durationSec": 233,
+      "palette": {
+        "rim": "#FCD34D",
+        "mist": "#92400E"
+      },
+      "cues": [
+        {
+          "t": 0,
+          "label": "Opening"
+        },
+        {
+          "t": 46,
+          "label": "Key turn"
+        }
+      ],
+      "artifactUrl": "https://notebook.google.com/notebook/5316b09d-b708-496c-97af-56fcf2b82afe/artifact/b69bb44b-b2a1-4939-9044-46b5d6fc3924"
+    },
+    {
+      "id": "cat07_ja_shinkansen",
+      "title": "Seven Minutes to Spotless",
+      "genre": "Engineering On-Location Tour · No music",
+      "category": "languages",
+      "language": "日本語",
+      "hasMusic": false,
+      "sourceDoc": "The Shinkansen High-Speed Railway",
+      "hook": "Every seat in the car swivels in a rolling clunk-clunk-clunk wave as the reporter counts down the seven minutes.",
+      "cover": "assets/art/covers/cat07_ja_shinkansen.webp",
+      "audio": "assets/audio/catalog/cat07_ja_shinkansen.m4a",
+      "durationSec": 314,
+      "palette": {
+        "rim": "#7DD3FC",
+        "mist": "#0369A1"
+      },
+      "cues": [
+        {
+          "t": 0,
+          "label": "Opening"
+        },
+        {
+          "t": 55,
+          "label": "Key turn"
+        }
+      ],
+      "artifactUrl": "https://notebook.google.com/notebook/5316b09d-b708-496c-97af-56fcf2b82afe/artifact/0eafb7e8-560e-452c-8b45-cb59c56e2067"
+    },
+    {
+      "id": "cat07_es_bandoneon",
+      "title": "The Instrument That Breathes",
+      "genre": "Midnight Music Essay",
+      "category": "languages",
+      "language": "Español",
+      "hasMusic": true,
+      "sourceDoc": "The Bandoneón and Tango",
+      "hook": "The bandoneón plays one note on the push and a different one on the pull while the narrator falls silent to let it be heard.",
+      "cover": "assets/art/covers/cat07_es_bandoneon.webp",
+      "audio": "assets/audio/catalog/cat07_es_bandoneon.m4a",
+      "durationSec": 285,
+      "palette": {
+        "rim": "#FDA4AF",
+        "mist": "#9F1239"
+      },
+      "cues": [
+        {
+          "t": 0,
+          "label": "Opening"
+        },
+        {
+          "t": 55,
+          "label": "Key turn"
+        }
+      ],
+      "artifactUrl": "https://notebook.google.com/notebook/5316b09d-b708-496c-97af-56fcf2b82afe/artifact/fc73e2ab-9973-48e4-bc09-2d194eebb131"
+    },
+    {
+      "id": "cat07_zh_taipei_market",
+      "title": "Follow the Smoke at Shilin",
+      "genre": "Night Market Culinary Tour",
+      "category": "languages",
+      "language": "中文",
+      "hasMusic": true,
+      "sourceDoc": "Taiwan's Night Markets",
+      "hook": "The cautious friend finally bites the stinky tofu, a long silence, then a stunned, delighted laugh as the erhu passes by.",
+      "cover": "assets/art/covers/cat07_zh_taipei_market.webp",
+      "audio": "assets/audio/catalog/cat07_zh_taipei_market.m4a",
+      "durationSec": 291,
+      "palette": {
+        "rim": "#67E8F9",
+        "mist": "#155E75"
+      },
+      "cues": [
+        {
+          "t": 0,
+          "label": "Opening"
+        },
+        {
+          "t": 55,
+          "label": "Key turn"
+        }
+      ],
+      "artifactUrl": "https://notebook.google.com/notebook/5316b09d-b708-496c-97af-56fcf2b82afe/artifact/60fd4cdb-cdc3-4ca9-9309-d1e010930f1e"
+    },
+    {
+      "id": "cat09_printing_press_tavern",
+      "title": "Last Call for the Scribes",
+      "genre": "Medieval tavern debate",
+      "category": "students",
+      "language": "English",
+      "hasMusic": true,
+      "sourceDoc": "Gutenberg's Printing Press and How It Changed Europe",
+      "hook": "The press thunks down, the tavern goes quiet, and the old scribe admits, almost under his breath, that the page is beautiful.",
+      "cover": "assets/art/covers/cat09_printing_press_tavern.webp",
+      "audio": "assets/audio/catalog/cat09_printing_press_tavern.m4a",
+      "durationSec": 326,
+      "palette": {
+        "rim": "#FDBA74",
+        "mist": "#9A3412"
+      },
+      "cues": [
+        {
+          "t": 0,
+          "label": "Opening"
+        },
+        {
+          "t": 55,
+          "label": "Key turn"
+        }
+      ],
+      "artifactUrl": "https://notebook.google.com/notebook/1e39e026-2bc8-46f5-98fd-90cee0c3cfd0/artifact/e38e86a9-54fe-4774-b5c4-17eb21e7333f"
+    },
+    {
+      "id": "cat09_molasses_flood",
+      "title": "The Day Boston's Streets Ran Brown",
+      "genre": "1920s breaking news broadcast",
+      "category": "culture",
+      "language": "English",
+      "hasMusic": true,
+      "sourceDoc": "The Great Molasses Flood of 1919",
+      "hook": "The street reporter tries to take a step, his boot sticks with a slow, heavy pull, and he quietly realizes why the rescue was so hard.",
+      "cover": "assets/art/covers/cat09_molasses_flood.webp",
+      "audio": "assets/audio/catalog/cat09_molasses_flood.m4a",
+      "durationSec": 318,
+      "palette": {
+        "rim": "#93C5FD",
+        "mist": "#1E3A8A"
+      },
+      "cues": [
+        {
+          "t": 0,
+          "label": "Opening"
+        },
+        {
+          "t": 55,
+          "label": "Key turn"
+        }
+      ],
+      "artifactUrl": "https://notebook.google.com/notebook/1e39e026-2bc8-46f5-98fd-90cee0c3cfd0/artifact/60d4bd9c-08e9-4348-8117-ea0246a3a1b1"
+    },
+    {
+      "id": "cat09_golden_record",
+      "title": "A Mixtape for Whoever Finds It",
+      "genre": "Midnight mission control",
+      "category": "science",
+      "language": "English",
+      "hasMusic": true,
+      "sourceDoc": "The Voyager Golden Record",
+      "hook": "The control room goes quiet, a heartbeat fades in from nowhere, and the controller explains that this exact sound is drifting…",
+      "cover": "assets/art/covers/cat09_golden_record.webp",
+      "audio": "assets/audio/catalog/cat09_golden_record.m4a",
+      "durationSec": 294,
+      "palette": {
+        "rim": "#67E8F9",
+        "mist": "#0E7490"
+      },
+      "cues": [
+        {
+          "t": 0,
+          "label": "Opening"
+        },
+        {
+          "t": 55,
+          "label": "Key turn"
+        }
+      ],
+      "artifactUrl": "https://notebook.google.com/notebook/1e39e026-2bc8-46f5-98fd-90cee0c3cfd0/artifact/1ba0c4ee-69d9-49ff-89f7-a3eb78bddce0"
+    },
+    {
+      "id": "cat09_watch_workshop",
+      "title": "Eight Ticks a Second",
+      "genre": "Watchmaker's bench · No music",
+      "category": "science",
+      "language": "English",
+      "hasMusic": false,
+      "sourceDoc": "How a Mechanical Watch Works",
+      "hook": "The watchmaker stops the balance wheel with one fingertip, the room falls silent, then a single puff of air sets it ticking again.",
+      "cover": "assets/art/covers/cat09_watch_workshop.webp",
+      "audio": "assets/audio/catalog/cat09_watch_workshop.m4a",
+      "durationSec": 285,
+      "palette": {
+        "rim": "#CBD5E1",
+        "mist": "#334155"
+      },
+      "cues": [
+        {
+          "t": 0,
+          "label": "Opening"
+        },
+        {
+          "t": 55,
+          "label": "Key turn"
+        }
+      ],
+      "artifactUrl": "https://notebook.google.com/notebook/1e39e026-2bc8-46f5-98fd-90cee0c3cfd0/artifact/d760c994-1c20-4ab9-adff-074f20084198"
+    },
+    {
+      "id": "cat09_invention_of_zero",
+      "title": "A Great Deal of Nothing",
+      "genre": "Baghdad scholars' courtyard",
+      "category": "students",
+      "language": "English",
+      "hasMusic": true,
+      "sourceDoc": "The Story of Zero and Hindu-Arabic Numerals",
+      "hook": "The apprentice redoes a long family sum in seconds with the new digits and bursts out laughing as the doves take off.",
+      "cover": "assets/art/covers/cat09_invention_of_zero.webp",
+      "audio": "assets/audio/catalog/cat09_invention_of_zero.m4a",
+      "durationSec": 335,
+      "palette": {
+        "rim": "#FCD34D",
+        "mist": "#78350F"
+      },
+      "cues": [
+        {
+          "t": 0,
+          "label": "Opening"
+        },
+        {
+          "t": 55,
+          "label": "Key turn"
+        }
+      ],
+      "artifactUrl": "https://notebook.google.com/notebook/1e39e026-2bc8-46f5-98fd-90cee0c3cfd0/artifact/444f8e77-4d49-4fea-a639-f61e50641e8a"
+    },
+    {
+      "id": "cat09_fresnel_lighthouse",
+      "title": "Rings of Glass Against the Storm",
+      "genre": "Stormy lighthouse field notes",
+      "category": "science",
+      "language": "English",
+      "hasMusic": true,
+      "sourceDoc": "The Fresnel Lens and How Lighthouses Shine",
+      "hook": "The storm door slams, everything goes muffled, and the great glass lens swings its beam past just as the narrator reaches the top step.",
+      "cover": "assets/art/covers/cat09_fresnel_lighthouse.webp",
+      "audio": "assets/audio/catalog/cat09_fresnel_lighthouse.m4a",
+      "durationSec": 307,
+      "palette": {
+        "rim": "#7DD3FC",
+        "mist": "#0369A1"
+      },
+      "cues": [
+        {
+          "t": 0,
+          "label": "Opening"
+        },
+        {
+          "t": 55,
+          "label": "Key turn"
+        }
+      ],
+      "artifactUrl": "https://notebook.google.com/notebook/1e39e026-2bc8-46f5-98fd-90cee0c3cfd0/artifact/75816649-b35a-4011-aba1-7adefd82cda3"
+    },
+    {
+      "id": "cat09_salt_harbor",
+      "title": "White Gold of the Lagoon",
+      "genre": "Venetian harbor haggling drama",
+      "category": "culture",
+      "language": "English",
+      "hasMusic": true,
+      "sourceDoc": "Salt: The Everyday Mineral That Built Empires",
+      "hook": "Coarse salt pours onto the brass scale, the whole quay goes quiet, and the captain names his price.",
+      "cover": "assets/art/covers/cat09_salt_harbor.webp",
+      "audio": "assets/audio/catalog/cat09_salt_harbor.m4a",
+      "durationSec": 292,
+      "palette": {
+        "rim": "#6EE7B7",
+        "mist": "#065F46"
+      },
+      "cues": [
+        {
+          "t": 0,
+          "label": "Opening"
+        },
+        {
+          "t": 55,
+          "label": "Key turn"
+        }
+      ],
+      "artifactUrl": "https://notebook.google.com/notebook/1e39e026-2bc8-46f5-98fd-90cee0c3cfd0/artifact/96650ae7-a078-4e1b-a233-c3c642beee56"
+    },
+    {
+      "id": "cat09_map_roast",
+      "title": "Your Classroom Map Has Been Lying to You",
+      "genre": "Stand-up club roast",
+      "category": "comedy",
+      "language": "English",
+      "hasMusic": true,
+      "sourceDoc": "How Maps Bend the World: The Mercator Projection",
+      "hook": "The teacher in the front row calls out that Africa is fourteen times bigger than Greenland, and the whole club gasps before the…",
+      "cover": "assets/art/covers/cat09_map_roast.webp",
+      "audio": "assets/audio/catalog/cat09_map_roast.m4a",
+      "durationSec": 317,
+      "palette": {
+        "rim": "#FCA5A5",
+        "mist": "#991B1B"
+      },
+      "cues": [
+        {
+          "t": 0,
+          "label": "Opening"
+        },
+        {
+          "t": 55,
+          "label": "Key turn"
+        }
+      ],
+      "artifactUrl": "https://notebook.google.com/notebook/1e39e026-2bc8-46f5-98fd-90cee0c3cfd0/artifact/f5fccfab-f2e9-4c92-9fc9-81472a20e481"
+    },
+    {
+      "id": "cat09_traffic_light_noir",
+      "title": "The Light That Knew I Was Coming",
+      "genre": "Rainy noir street corner · No music",
+      "category": "work",
+      "language": "English",
+      "hasMusic": false,
+      "sourceDoc": "How a Traffic Signal Decides When to Change",
+      "hook": "A car rolls over the seam in the road, the relay inside the cabinet clicks in answer, and the detective realizes the street has…",
+      "cover": "assets/art/covers/cat09_traffic_light_noir.webp",
+      "audio": "assets/audio/catalog/cat09_traffic_light_noir.m4a",
+      "durationSec": 287,
+      "palette": {
+        "rim": "#FDA4AF",
+        "mist": "#9F1239"
+      },
+      "cues": [
+        {
+          "t": 0,
+          "label": "Opening"
+        },
+        {
+          "t": 55,
+          "label": "Key turn"
+        }
+      ],
+      "artifactUrl": "https://notebook.google.com/notebook/1e39e026-2bc8-46f5-98fd-90cee0c3cfd0/artifact/231ee7e3-7ae1-4da6-9f93-4529097e400b"
+    },
+    {
+      "id": "cat10_chess_1972_pressbox",
+      "title": "The Sealed Envelope in Reykjavik",
+      "genre": "1970s press box · No music",
+      "category": "culture",
+      "language": "English",
+      "hasMusic": false,
+      "sourceDoc": "The 1972 World Chess Championship: Fischer vs. Spassky",
+      "hook": "The press box falls silent as game 6 opens with an unexpected pawn, then the hall below breaks into applause and even the champion…",
+      "cover": "assets/art/covers/cat10_chess_1972_pressbox.webp",
+      "audio": "assets/audio/catalog/cat10_chess_1972_pressbox.m4a",
+      "durationSec": 284,
+      "palette": {
+        "rim": "#93C5FD",
+        "mist": "#1E3A8A"
+      },
+      "cues": [
+        {
+          "t": 0,
+          "label": "Opening"
+        },
+        {
+          "t": 55,
+          "label": "Key turn"
+        }
+      ],
+      "artifactUrl": "https://notebook.google.com/notebook/7931bad3-112d-4f2d-b80f-d2687f19bc73/artifact/7976adc7-aacb-4207-b0e4-2610374a2d55"
+    },
+    {
+      "id": "cat10_movie_sound_tricks",
+      "title": "Your Ears Have Been Lied To (Lovingly)",
+      "genre": "Late-night movie mixing room",
+      "category": "music",
+      "language": "English",
+      "hasMusic": true,
+      "sourceDoc": "How Movie Sound Tricks Your Brain",
+      "hook": "Two full seconds of total silence in the dark mixing room, then a single door slam that makes you jump.",
+      "cover": "assets/art/covers/cat10_movie_sound_tricks.webp",
+      "audio": "assets/audio/catalog/cat10_movie_sound_tricks.m4a",
+      "durationSec": 346,
+      "palette": {
+        "rim": "#FCD34D",
+        "mist": "#92400E"
+      },
+      "cues": [
+        {
+          "t": 0,
+          "label": "Opening"
+        },
+        {
+          "t": 55,
+          "label": "Key turn"
+        }
+      ],
+      "artifactUrl": "https://notebook.google.com/notebook/7931bad3-112d-4f2d-b80f-d2687f19bc73/artifact/7d06a39f-47fd-4a28-8eed-c49d2d531874"
+    },
+    {
+      "id": "cat10_marathon_wall",
+      "title": "Welcome to Mile 20, Population: You",
+      "genre": "Marathon street party",
+      "category": "science",
+      "language": "English",
+      "hasMusic": true,
+      "sourceDoc": "Why Runners Hit the Wall at Mile 20",
+      "hook": "The steel pan band fades to almost nothing as a runner hits the wall, then the crowd roars and the band swells right back in.",
+      "cover": "assets/art/covers/cat10_marathon_wall.webp",
+      "audio": "assets/audio/catalog/cat10_marathon_wall.m4a",
+      "durationSec": 334,
+      "palette": {
+        "rim": "#6EE7B7",
+        "mist": "#065F46"
+      },
+      "cues": [
+        {
+          "t": 0,
+          "label": "Opening"
+        },
+        {
+          "t": 55,
+          "label": "Key turn"
+        }
+      ],
+      "artifactUrl": "https://notebook.google.com/notebook/7931bad3-112d-4f2d-b80f-d2687f19bc73/artifact/48e5fafd-24e8-40ab-b294-60f1ced90f59"
+    },
+    {
+      "id": "cat10_pit_stop",
+      "title": "Two Seconds, Twenty People, Four Tires",
+      "genre": "Trackside pit wall broadcast",
+      "category": "culture",
+      "language": "English",
+      "hasMusic": true,
+      "sourceDoc": "How a Racing Pit Stop Takes Two Seconds",
+      "hook": "The whole stop in real time: silence, a countdown, wheel guns rattling, and the car gone in about two seconds.",
+      "cover": "assets/art/covers/cat10_pit_stop.webp",
+      "audio": "assets/audio/catalog/cat10_pit_stop.m4a",
+      "durationSec": 317,
+      "palette": {
+        "rim": "#FCA5A5",
+        "mist": "#991B1B"
+      },
+      "cues": [
+        {
+          "t": 0,
+          "label": "Opening"
+        },
+        {
+          "t": 55,
+          "label": "Key turn"
+        }
+      ],
+      "artifactUrl": "https://notebook.google.com/notebook/7931bad3-112d-4f2d-b80f-d2687f19bc73/artifact/5443be35-88b9-4baf-8895-d78fac19bac3"
+    },
+    {
+      "id": "cat10_boss_fight_design",
+      "title": "How to Build a Monster Players Love to Lose To",
+      "genre": "Game studio war room",
+      "category": "work",
+      "language": "English",
+      "hasMusic": true,
+      "sourceDoc": "The Art of Designing a Video Game Boss Fight",
+      "hook": "A playtester loses, groans, hits restart instantly, and the designers realize that's the sound of a fair fight.",
+      "cover": "assets/art/covers/cat10_boss_fight_design.webp",
+      "audio": "assets/audio/catalog/cat10_boss_fight_design.m4a",
+      "durationSec": 318,
+      "palette": {
+        "rim": "#67E8F9",
+        "mist": "#0E7490"
+      },
+      "cues": [
+        {
+          "t": 0,
+          "label": "Opening"
+        },
+        {
+          "t": 55,
+          "label": "Key turn"
+        }
+      ],
+      "artifactUrl": "https://notebook.google.com/notebook/7931bad3-112d-4f2d-b80f-d2687f19bc73/artifact/7cc08b0e-5c00-4cbd-8bfe-10f9728d5f6a"
+    },
+    {
+      "id": "cat10_comedy_pause",
+      "title": "The Half-Second That Gets the Laugh",
+      "genre": "Brick-wall comedy club · No music",
+      "category": "comedy",
+      "language": "English",
+      "hasMusic": false,
+      "sourceDoc": "Why Comedians Pause Before the Punchline",
+      "hook": "The veteran comic pauses on the host mid-sentence, the last few customers lean in, and the laugh arrives right on the beat.",
+      "cover": "assets/art/covers/cat10_comedy_pause.webp",
+      "audio": "assets/audio/catalog/cat10_comedy_pause.m4a",
+      "durationSec": 315,
+      "palette": {
+        "rim": "#FDBA74",
+        "mist": "#9A3412"
+      },
+      "cues": [
+        {
+          "t": 0,
+          "label": "Opening"
+        },
+        {
+          "t": 55,
+          "label": "Key turn"
+        }
+      ],
+      "artifactUrl": "https://notebook.google.com/notebook/7931bad3-112d-4f2d-b80f-d2687f19bc73/artifact/4eb98985-555c-435e-9dc3-11fa83762fe5"
+    },
+    {
+      "id": "cat10_animation_tears",
+      "title": "Four Minutes, No Words, Everyone Crying",
+      "genre": "Animation story room",
+      "category": "work",
+      "language": "English",
+      "hasMusic": true,
+      "sourceDoc": "How Great Animated Films Make You Cry in Four Minutes",
+      "hook": "The happy theme comes back slower on piano alone, then stops, and the room goes completely quiet.",
+      "cover": "assets/art/covers/cat10_animation_tears.webp",
+      "audio": "assets/audio/catalog/cat10_animation_tears.m4a",
+      "durationSec": 312,
+      "palette": {
+        "rim": "#7DD3FC",
+        "mist": "#0369A1"
+      },
+      "cues": [
+        {
+          "t": 0,
+          "label": "Opening"
+        },
+        {
+          "t": 55,
+          "label": "Key turn"
+        }
+      ],
+      "artifactUrl": "https://notebook.google.com/notebook/7931bad3-112d-4f2d-b80f-d2687f19bc73/artifact/12b480ec-bb85-4543-8679-2309f5b60a74"
+    },
+    {
+      "id": "cat10_fantasy_tavern",
+      "title": "Pull Up a Stool, the Quest Starts at Dawn",
+      "genre": "Medieval inn, live crowd",
+      "category": "culture",
+      "language": "English",
+      "hasMusic": true,
+      "sourceDoc": "How Tabletop Role-Playing Games Work",
+      "hook": "Two dice rattle in a cup, slam down on seven, and the whole inn cheers as the innkeeper explains why seven always shows up.",
+      "cover": "assets/art/covers/cat10_fantasy_tavern.webp",
+      "audio": "assets/audio/catalog/cat10_fantasy_tavern.m4a",
+      "durationSec": 321,
+      "palette": {
+        "rim": "#FDA4AF",
+        "mist": "#9F1239"
+      },
+      "cues": [
+        {
+          "t": 0,
+          "label": "Opening"
+        },
+        {
+          "t": 55,
+          "label": "Key turn"
+        }
+      ],
+      "artifactUrl": "https://notebook.google.com/notebook/7931bad3-112d-4f2d-b80f-d2687f19bc73/artifact/2717c2e1-a1c4-4d95-8fcc-1f21c7961c45"
+    },
+    {
+      "id": "cat10_singing_bridge",
+      "title": "The Bridge That Hums Back",
+      "genre": "Windy bridge walk · No music",
+      "category": "science",
+      "language": "English",
+      "hasMusic": false,
+      "sourceDoc": "Why Bridges Hum in the Wind",
+      "hook": "A gust builds and the cable hum swells right under your ear like a giant cello string, just as the engineer explains why.",
+      "cover": "assets/art/covers/cat10_singing_bridge.webp",
+      "audio": "assets/audio/catalog/cat10_singing_bridge.m4a",
+      "durationSec": 275,
+      "palette": {
+        "rim": "#CBD5E1",
+        "mist": "#334155"
+      },
+      "cues": [
+        {
+          "t": 0,
+          "label": "Opening"
+        },
+        {
+          "t": 55,
+          "label": "Key turn"
+        }
+      ],
+      "artifactUrl": "https://notebook.google.com/notebook/7931bad3-112d-4f2d-b80f-d2687f19bc73/artifact/5628a977-4784-4453-8a9f-d5c8562d2816"
+    },
+    {
+      "id": "cat11_fallingwater_tour",
+      "title": "The House That Sits on a Waterfall",
+      "genre": "Forest waterfall house tour",
+      "category": "culture",
+      "language": "English",
+      "hasMusic": true,
+      "sourceDoc": "Fallingwater: Frank Lloyd Wright's House Over Bear Run",
+      "hook": "The host lifts the living room hatch and the quiet hum of the house turns into a full roaring waterfall rushing up the stairs.",
+      "cover": "assets/art/covers/cat11_fallingwater_tour.webp",
+      "audio": "assets/audio/catalog/cat11_fallingwater_tour.m4a",
+      "durationSec": 298,
+      "palette": {
+        "rim": "#6EE7B7",
+        "mist": "#065F46"
+      },
+      "cues": [
+        {
+          "t": 0,
+          "label": "Opening"
+        },
+        {
+          "t": 55,
+          "label": "Key turn"
+        }
+      ],
+      "artifactUrl": "https://notebook.google.com/notebook/23176c67-b09a-45e5-854b-9f56e3a6166b/artifact/7b2cd3db-e330-4fea-868e-19ab6e3c05ab"
+    },
+    {
+      "id": "cat11_subway_map_debate",
+      "title": "Straight Lines vs. Real Streets",
+      "genre": "1930s drafting studio debate",
+      "category": "work",
+      "language": "English",
+      "hasMusic": true,
+      "sourceDoc": "Harry Beck's 1931 Underground Diagram and How Transit Maps Work",
+      "hook": "The piano stops cold as the geographer slowly admits passengers never see the streets, then the piano comes roaring back.",
+      "cover": "assets/art/covers/cat11_subway_map_debate.webp",
+      "audio": "assets/audio/catalog/cat11_subway_map_debate.m4a",
+      "durationSec": 358,
+      "palette": {
+        "rim": "#93C5FD",
+        "mist": "#1E3A8A"
+      },
+      "cues": [
+        {
+          "t": 0,
+          "label": "Opening"
+        },
+        {
+          "t": 55,
+          "label": "Key turn"
+        }
+      ],
+      "artifactUrl": "https://notebook.google.com/notebook/23176c67-b09a-45e5-854b-9f56e3a6166b/artifact/d55c342f-7538-43c3-a02d-dc98e8178510"
+    },
+    {
+      "id": "cat11_wood_joinery",
+      "title": "Not a Single Nail",
+      "genre": "Woodshop tour · No music",
+      "category": "culture",
+      "language": "English",
+      "hasMusic": false,
+      "sourceDoc": "Traditional Japanese Wood Joinery",
+      "hook": "The two beams slide together, three soft taps drive in the wooden wedge, and the joint locks with one deep clunk, no nails anywhere.",
+      "cover": "assets/art/covers/cat11_wood_joinery.webp",
+      "audio": "assets/audio/catalog/cat11_wood_joinery.m4a",
+      "durationSec": 284,
+      "palette": {
+        "rim": "#FDBA74",
+        "mist": "#9A3412"
+      },
+      "cues": [
+        {
+          "t": 0,
+          "label": "Opening"
+        },
+        {
+          "t": 55,
+          "label": "Key turn"
+        }
+      ],
+      "artifactUrl": "https://notebook.google.com/notebook/23176c67-b09a-45e5-854b-9f56e3a6166b/artifact/9747730d-6b52-4fbd-8ab6-733d7a1e8dea"
+    },
+    {
+      "id": "cat11_gothic_cathedral",
+      "title": "Why the Stone Doesn't Fall",
+      "genre": "Cathedral stonemason's yard · No music",
+      "category": "science",
+      "language": "English",
+      "hasMusic": false,
+      "sourceDoc": "How Gothic Cathedrals Stay Standing",
+      "hook": "Three chisel strikes ring through the empty cathedral and keep echoing for seconds after the hammer stops.",
+      "cover": "assets/art/covers/cat11_gothic_cathedral.webp",
+      "audio": "assets/audio/catalog/cat11_gothic_cathedral.m4a",
+      "durationSec": 270,
+      "palette": {
+        "rim": "#CBD5E1",
+        "mist": "#334155"
+      },
+      "cues": [
+        {
+          "t": 0,
+          "label": "Opening"
+        },
+        {
+          "t": 54,
+          "label": "Key turn"
+        }
+      ],
+      "artifactUrl": "https://notebook.google.com/notebook/23176c67-b09a-45e5-854b-9f56e3a6166b/artifact/89ab2f64-d766-4d03-9888-d8120e2ee8a7"
+    },
+    {
+      "id": "cat11_skyscraper_1920s",
+      "title": "Fifty Floors Up and Still Climbing",
+      "genre": "1920s live construction report",
+      "category": "science",
+      "language": "English",
+      "hasMusic": true,
+      "sourceDoc": "How Steel Frames and Safe Elevators Made Skyscrapers Possible",
+      "hook": "The correspondent goes quiet on the girder, a glowing rivet whistles toward him, and it lands in the catcher's can with a clang.",
+      "cover": "assets/art/covers/cat11_skyscraper_1920s.webp",
+      "audio": "assets/audio/catalog/cat11_skyscraper_1920s.m4a",
+      "durationSec": 343,
+      "palette": {
+        "rim": "#FCD34D",
+        "mist": "#78350F"
+      },
+      "cues": [
+        {
+          "t": 0,
+          "label": "Opening"
+        },
+        {
+          "t": 55,
+          "label": "Key turn"
+        }
+      ],
+      "artifactUrl": "https://notebook.google.com/notebook/23176c67-b09a-45e5-854b-9f56e3a6166b/artifact/66658a13-36e9-4f1e-b307-7991b68f387f"
+    },
+    {
+      "id": "cat11_hongkong_night_walk",
+      "title": "A City That Glows After Dark",
+      "genre": "Hong Kong night street walk",
+      "category": "culture",
+      "language": "English",
+      "hasMusic": true,
+      "sourceDoc": "Hong Kong's Night Streets: Neon, Trams and Harbour Lights",
+      "hook": "The hosts stop under a buzzing neon sign, the erhu goes silent, and all you hear is the hum of the glass and the rain.",
+      "cover": "assets/art/covers/cat11_hongkong_night_walk.webp",
+      "audio": "assets/audio/catalog/cat11_hongkong_night_walk.m4a",
+      "durationSec": 321,
+      "palette": {
+        "rim": "#FDA4AF",
+        "mist": "#9F1239"
+      },
+      "cues": [
+        {
+          "t": 0,
+          "label": "Opening"
+        },
+        {
+          "t": 55,
+          "label": "Key turn"
+        }
+      ],
+      "artifactUrl": "https://notebook.google.com/notebook/23176c67-b09a-45e5-854b-9f56e3a6166b/artifact/712df129-ebb8-43a4-9aa5-5241653afa27"
+    },
+    {
+      "id": "cat11_roman_concrete",
+      "title": "The Concrete That Gets Stronger in the Sea",
+      "genre": "Ancient harbor detective story",
+      "category": "science",
+      "language": "English",
+      "hasMusic": true,
+      "sourceDoc": "Roman Marine Concrete: Why It Lasts",
+      "hook": "The investigator holds a 2,000-year-old stone core up to the light, the lyre drops out, and the guest explains that the sea itself…",
+      "cover": "assets/art/covers/cat11_roman_concrete.webp",
+      "audio": "assets/audio/catalog/cat11_roman_concrete.m4a",
+      "durationSec": 337,
+      "palette": {
+        "rim": "#67E8F9",
+        "mist": "#0E7490"
+      },
+      "cues": [
+        {
+          "t": 0,
+          "label": "Opening"
+        },
+        {
+          "t": 55,
+          "label": "Key turn"
+        }
+      ],
+      "artifactUrl": "https://notebook.google.com/notebook/23176c67-b09a-45e5-854b-9f56e3a6166b/artifact/65c8263d-cc8a-4598-b3e2-6c7a5a786321"
+    },
+    {
+      "id": "cat11_airport_ops",
+      "title": "The Airport Never Blinks",
+      "genre": "Behind-the-scenes airport tour",
+      "category": "work",
+      "language": "English",
+      "hasMusic": true,
+      "sourceDoc": "How a Major Airport Keeps People, Planes and Bags Moving",
+      "hook": "In the roaring baggage hall, a quick run of scanner beeps sends a single suitcase peeling off onto its own belt toward its flight.",
+      "cover": "assets/art/covers/cat11_airport_ops.webp",
+      "audio": "assets/audio/catalog/cat11_airport_ops.m4a",
+      "durationSec": 342,
+      "palette": {
+        "rim": "#7DD3FC",
+        "mist": "#0369A1"
+      },
+      "cues": [
+        {
+          "t": 0,
+          "label": "Opening"
+        },
+        {
+          "t": 55,
+          "label": "Key turn"
+        }
+      ],
+      "artifactUrl": "https://notebook.google.com/notebook/23176c67-b09a-45e5-854b-9f56e3a6166b/artifact/bbe69a0d-f248-4e14-958b-456573a95069"
+    },
+    {
+      "id": "cat11_concert_hall",
+      "title": "The Hall Is the Instrument",
+      "genre": "Empty concert hall at midnight",
+      "category": "music",
+      "language": "English",
+      "hasMusic": true,
+      "sourceDoc": "The Science of Concert Hall Acoustics",
+      "hook": "One handclap in the empty hall rings out and hangs in the air for two long seconds, then the cello answers from the back row.",
+      "cover": "assets/art/covers/cat11_concert_hall.webp",
+      "audio": "assets/audio/catalog/cat11_concert_hall.m4a",
+      "durationSec": 324,
+      "palette": {
+        "rim": "#FCA5A5",
+        "mist": "#991B1B"
+      },
+      "cues": [
+        {
+          "t": 0,
+          "label": "Opening"
+        },
+        {
+          "t": 55,
+          "label": "Key turn"
+        }
+      ],
+      "artifactUrl": "https://notebook.google.com/notebook/23176c67-b09a-45e5-854b-9f56e3a6166b/artifact/807392a9-cb62-42f9-bb92-f775f7bc6425"
+    },
+    {
+      "id": "cat12_deja_vu",
+      "title": "I've Been Down This Hallway Before",
+      "genre": "1950s mystery thriller",
+      "category": "science",
+      "language": "English",
+      "hasMusic": true,
+      "sourceDoc": "What Causes Déjà Vu?",
+      "hook": "The elevator ding and two phone rings repeat exactly, and the narrator realizes out loud that the sounds just happened twice.",
+      "cover": "assets/art/covers/cat12_deja_vu.webp",
+      "audio": "assets/audio/catalog/cat12_deja_vu.m4a",
+      "durationSec": 281,
+      "palette": {
+        "rim": "#93C5FD",
+        "mist": "#1E3A8A"
+      },
+      "cues": [
+        {
+          "t": 0,
+          "label": "Opening"
+        },
+        {
+          "t": 55,
+          "label": "Key turn"
+        }
+      ],
+      "artifactUrl": "https://notebook.google.com/notebook/96d3f85d-aa43-4d26-9e71-bcbde88edc37/artifact/7adc4463-2c66-4a94-9c09-c6c6ce5ef0f9"
+    },
+    {
+      "id": "cat12_eyewitness_memory",
+      "title": "Objection: Your Memory Is Leading the Witness",
+      "genre": "Live courtroom · No music",
+      "category": "comedy",
+      "language": "English",
+      "hasMusic": false,
+      "sourceDoc": "How Eyewitness Memory Changes After the Event",
+      "hook": "The scientist reveals that people who heard the word smashed later remembered broken glass that never existed, and a pen clatters…",
+      "cover": "assets/art/covers/cat12_eyewitness_memory.webp",
+      "audio": "assets/audio/catalog/cat12_eyewitness_memory.m4a",
+      "durationSec": 315,
+      "palette": {
+        "rim": "#CBD5E1",
+        "mist": "#334155"
+      },
+      "cues": [
+        {
+          "t": 0,
+          "label": "Opening"
+        },
+        {
+          "t": 55,
+          "label": "Key turn"
+        }
+      ],
+      "artifactUrl": "https://notebook.google.com/notebook/96d3f85d-aa43-4d26-9e71-bcbde88edc37/artifact/b1b5365a-d58a-487f-9d0d-f8fe6bc745d1"
+    }
+  ]
+}
