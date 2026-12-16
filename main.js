@@ -48,10 +48,18 @@ const loader = createGracefulLoader({
   bgMid: initialTheme === 'light' ? '#f3f1eb' : '#11222e',
   light: initialTheme === 'light',
   minShowMs: 110,
-  maxWaitMs: 2600,
+  maxWaitMs: 6500,
   autoTrackNet: false
 });
-loader.setProgress(0.28, 'Opening horizon…');
+loader.setProgress(0.28, 'Loading DeLorean…');
+
+// Kick off Draco WASM preload + DeLorean GLB download immediately in parallel with scene construction!
+const dracoLoader = new DRACOLoader();
+dracoLoader.setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/libs/draco/gltf/');
+dracoLoader.preload();
+const gltfLoader = new GLTFLoader();
+gltfLoader.setDRACOLoader(dracoLoader);
+const deloreanLoadPromise = loadGLBQueued(gltfLoader, 'assets/models/night-drive-car.glb', { retries: 4, baseDelayMs: 250 });
 
 // ============================================================================
 // 1. PROCEDURAL SMOOTHED MIPMAPPED PBR TEXTURES (Zero Specular Fireflies, <35ms)
@@ -1310,23 +1318,34 @@ const swayingFoliage = [];
 
 // Async Nano Banana Photorealistic PBR Map Upgrades (seamlessly enhance instant procedural base maps!)
 const texLoader = new THREE.TextureLoader();
+const deferredTexStarts = [];
+let allowSecondaryTextures = false;
+function flushSecondaryTextures() {
+  if (allowSecondaryTextures) return;
+  allowSecondaryTextures = true;
+  while (deferredTexStarts.length > 0) deferredTexStarts.shift()();
+}
 function loadRepeatTex(url, isColor, repeatX, repeatY, flipY = true) {
   return new Promise((resolve, reject) => {
-    texLoader.load(
-      url,
-      (t) => {
-        t.wrapS = t.wrapT = THREE.RepeatWrapping;
-        t.flipY = flipY;
-        if (repeatX !== null) t.repeat.set(repeatX, repeatY);
-        t.anisotropy = maxAniso;
-        if (isColor) t.colorSpace = THREE.SRGBColorSpace;
-        t.needsUpdate = true;
-        queueTextureUpload(t);
-        resolve(t);
-      },
-      undefined,
-      reject
-    );
+    const startLoad = () => {
+      texLoader.load(
+        url,
+        (t) => {
+          t.wrapS = t.wrapT = THREE.RepeatWrapping;
+          t.flipY = flipY;
+          if (repeatX !== null) t.repeat.set(repeatX, repeatY);
+          t.anisotropy = maxAniso;
+          if (isColor) t.colorSpace = THREE.SRGBColorSpace;
+          t.needsUpdate = true;
+          queueTextureUpload(t);
+          resolve(t);
+        },
+        undefined,
+        reject
+      );
+    };
+    if (allowSecondaryTextures) startLoad();
+    else deferredTexStarts.push(startLoad);
   });
 }
 
@@ -2240,6 +2259,7 @@ const PARKED_CAR_POS = new THREE.Vector3(-1.85, 0.01, -3.55);
 const PARKED_CAR_ROT_Y = 0.24; // nose aimed gracefully toward the sweeping viaduct & moonlit mountain pass!
 
 const fallbackCarGroup = new THREE.Group();
+fallbackCarGroup.visible = false; // Never show boxy placeholder during normal load; only used if GLB download fails!
 const fbBody = new THREE.Mesh(new THREE.BoxGeometry(1.88, 0.56, 4.25), titaniumMat);
 fbBody.position.set(0, 0.54, 0);
 fbBody.castShadow = true;
@@ -2486,12 +2506,7 @@ let secondaryStreamsStarted = false;
 let gpuPrewarmStarted = false;
 let gpuPrewarmDone = false;
 
-const dracoLoader = new DRACOLoader();
-dracoLoader.setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/libs/draco/gltf/');
-const gltfLoader = new GLTFLoader();
-gltfLoader.setDRACOLoader(dracoLoader);
-
-loadGLBQueued(gltfLoader, 'assets/models/night-drive-car.glb', { retries: 4, baseDelayMs: 250 })
+deloreanLoadPromise
   .then((gltf) => {
     const model = gltf.scene;
     model.position.set(0, 0, 0);
@@ -2590,6 +2605,7 @@ loadGLBQueued(gltfLoader, 'assets/models/night-drive-car.glb', { retries: 4, bas
     });
   })
   .catch(() => {
+    fallbackCarGroup.visible = true;
     carCompiled = true;
     if (typeof startSecondaryHeroStreams === 'function') startSecondaryHeroStreams();
   });
@@ -2969,6 +2985,7 @@ function loadGlbTex(url, isColor) {
 function startSecondaryHeroStreams() {
   if (secondaryStreamsStarted) return;
   secondaryStreamsStarted = true;
+  flushSecondaryTextures();
 
 // 1. Cycles-Verified Blender 4.5 Alpine Spruce (5,830-vert sculpted bough volume + 3,376 needle cards -> lush PNW evergreens!)
 Promise.all([
@@ -3416,7 +3433,7 @@ loadGLBQueued(gltfLoader, 'assets/vehicles-v2/models/jdm_tuner_coupe.glb', { ret
   })
   .catch(() => { heroAssetsLoaded++; });
 }
-setTimeout(startSecondaryHeroStreams, 900);
+setTimeout(startSecondaryHeroStreams, 2400);
 
 // 3B. Dense Layered Woodland Curled Ferns, Velvet Mossy Boulders & Wet Fallen Maple Leaves!
 // Eliminates barren flat stone margins — frames Overlook, DeLorean & Side Street with living botanical craft!
@@ -5626,7 +5643,7 @@ function animate(now) {
 
   frameCount++;
   const bootElapsed = performance.now() - bootStartMs;
-  const readyToReveal = (carCompiled && frameCount >= 2) || (bootElapsed > 2200 && frameCount >= 2);
+  const readyToReveal = (carCompiled && frameCount >= 2) || (bootElapsed > 5800 && frameCount >= 2);
   if (!loaderDismissed && readyToReveal) {
     loaderDismissed = true;
     document.body.classList.add('scene-ready');
