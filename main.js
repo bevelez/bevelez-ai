@@ -48,10 +48,10 @@ const loader = createGracefulLoader({
   bgMid: initialTheme === 'light' ? '#f3f1eb' : '#11222e',
   light: initialTheme === 'light',
   minShowMs: 110,
-  maxWaitMs: 6500,
+  maxWaitMs: 6800,
   autoTrackNet: false
 });
-loader.setProgress(0.28, 'Loading DeLorean…');
+loader.setProgress(0.24, 'Loading Overlook & DeLorean…');
 
 // Kick off Draco WASM preload + DeLorean GLB download immediately in parallel with scene construction!
 const dracoLoader = new DRACOLoader();
@@ -1325,7 +1325,7 @@ function flushSecondaryTextures() {
   allowSecondaryTextures = true;
   while (deferredTexStarts.length > 0) deferredTexStarts.shift()();
 }
-function loadRepeatTex(url, isColor, repeatX, repeatY, flipY = true) {
+function loadRepeatTex(url, isColor, repeatX, repeatY, flipY = true, immediate = false) {
   return new Promise((resolve, reject) => {
     const startLoad = () => {
       texLoader.load(
@@ -1344,7 +1344,7 @@ function loadRepeatTex(url, isColor, repeatX, repeatY, flipY = true) {
         reject
       );
     };
-    if (allowSecondaryTextures) startLoad();
+    if (immediate || allowSecondaryTextures) startLoad();
     else deferredTexStarts.push(startLoad);
   });
 }
@@ -2502,9 +2502,20 @@ const carWheels = [];
 let carModelLoaded = false;
 let carCompiled = false;
 let carShadowDirty = false;
+let overlookWaveReady = 0;
+const OVERLOOK_WAVE_TOTAL = 4; // Spruces + Courtyard Trees + Mountain Maples + Kasuga Lanterns (zero tree pop-in!)
 let secondaryStreamsStarted = false;
 let gpuPrewarmStarted = false;
 let gpuPrewarmDone = false;
+
+function updateWave1Progress() {
+  const done = (carCompiled ? 1 : 0) + Math.min(overlookWaveReady, OVERLOOK_WAVE_TOTAL);
+  const ratio = 0.28 + (done / (OVERLOOK_WAVE_TOTAL + 1)) * 0.68;
+  const label = !carCompiled
+    ? 'Loading DeLorean & trees…'
+    : (overlookWaveReady < OVERLOOK_WAVE_TOTAL ? 'Placing valley evergreens…' : 'Warming shaders…');
+  loader.setProgress(ratio, label);
+}
 
 deloreanLoadPromise
   .then((gltf) => {
@@ -2593,21 +2604,21 @@ deloreanLoadPromise
     carGroup.add(model);
     carModelLoaded = true;
     carShadowDirty = true;
-    loader.setProgress(0.86, 'Warming DeLorean shaders…');
+    updateWave1Progress();
     const compilePromise = typeof renderer.compileAsync === 'function'
       ? renderer.compileAsync(carGroup, camera, scene).catch(() => { try { renderer.compile(carGroup, camera, scene); } catch {} })
       : Promise.resolve().then(() => { try { renderer.compile(carGroup, camera, scene); } catch {} });
     compilePromise.finally(() => {
       carCompiled = true;
       carShadowDirty = true;
-      if (typeof startSecondaryHeroStreams === 'function') startSecondaryHeroStreams();
+      updateWave1Progress();
       if (typeof scheduleDriveDeltaPrewarm === 'function') scheduleDriveDeltaPrewarm();
     });
   })
   .catch(() => {
     fallbackCarGroup.visible = true;
     carCompiled = true;
-    if (typeof startSecondaryHeroStreams === 'function') startSecondaryHeroStreams();
+    updateWave1Progress();
   });
 
 // ============================================================================
@@ -2977,23 +2988,18 @@ for (let i = 0; i < 6; i++) {
 let heroAssetsLoaded = 0;
 const HERO_ASSETS_TOTAL = 6;
 
-function loadGlbTex(url, isColor) {
-  return loadRepeatTex(url, isColor, null, null, false);
+function loadGlbTex(url, isColor, immediate = false) {
+  return loadRepeatTex(url, isColor, null, null, false, immediate);
 }
 
-// Prioritize DeLorean bandwidth & GPU compile first, then stream background foliage/lanterns/traffic cleanly!
-function startSecondaryHeroStreams() {
-  if (secondaryStreamsStarted) return;
-  secondaryStreamsStarted = true;
-  flushSecondaryTextures();
-
+// WAVE 1 (Visible Overlook Frame — streams right behind DeLorean behind the curtain for ZERO tree pop-in!)
 // 1. Cycles-Verified Blender 4.5 Alpine Spruce (5,830-vert sculpted bough volume + 3,376 needle cards -> lush PNW evergreens!)
 Promise.all([
   loadGLBQueued(gltfLoader, 'assets/vehicles-v2/models/alpine_spruce_snow.glb', { retries: 3, baseDelayMs: 250 }),
-  loadGlbTex('assets/wave1-v2/tex/alpine_spruce_bark.webp', true),
-  loadGlbTex('assets/wave1-v2/tex/alpine_spruce_bark-n.webp', false),
-  loadGlbTex('assets/wave1-v2/tex/spruce_bough_atlas.webp', true),
-  loadGlbTex('assets/wave1-v2/tex/spruce_bough_atlas-n.webp', false)
+  loadGlbTex('assets/wave1-v2/tex/alpine_spruce_bark.webp', true, true),
+  loadGlbTex('assets/wave1-v2/tex/alpine_spruce_bark-n.webp', false, true),
+  loadGlbTex('assets/wave1-v2/tex/spruce_bough_atlas.webp', true, true),
+  loadGlbTex('assets/wave1-v2/tex/spruce_bough_atlas-n.webp', false, true)
 ]).then(([gltf, barkAlbedo, barkNorm, boughAlbedo, boughNorm]) => {
   gltf.scene.updateMatrixWorld(true);
   let barkGeo = null;
@@ -3118,14 +3124,16 @@ Promise.all([
     });
     if (typeof scheduleDriveDeltaPrewarm === 'function') scheduleDriveDeltaPrewarm();
   }
+  overlookWaveReady++;
   heroAssetsLoaded++;
-}).catch(() => { heroAssetsLoaded++; });
+  updateWave1Progress();
+}).catch(() => { overlookWaveReady++; heroAssetsLoaded++; updateWave1Progress(); });
 
 // 2. Cycles-Verified Blender 4.5 Gnarled Courtyard Tree framing the left & right cliff edges!
 Promise.all([
   loadGLBQueued(gltfLoader, 'assets/temple-v2/models/courtyard_tree.glb', { retries: 3, baseDelayMs: 250 }),
-  loadGlbTex('assets/temple-v2/tex/courtyard_tree_foliage.webp', true),
-  loadGlbTex('assets/temple-v2/tex/courtyard_tree_foliage-n.webp', false)
+  loadGlbTex('assets/temple-v2/tex/courtyard_tree_foliage.webp', true, true),
+  loadGlbTex('assets/temple-v2/tex/courtyard_tree_foliage-n.webp', false, true)
 ]).then(([gltf, leafAlbedo, leafNorm]) => {
   const leafMat = new THREE.MeshStandardMaterial({
     map: leafAlbedo,
@@ -3172,14 +3180,16 @@ Promise.all([
   for (let m = 0; m < oakInstMeshes.length; m++) {
     oakInstMeshes[m].instanceMatrix.needsUpdate = true;
   }
+  overlookWaveReady++;
   heroAssetsLoaded++;
-}).catch(() => { heroAssetsLoaded++; });
+  updateWave1Progress();
+}).catch(() => { overlookWaveReady++; heroAssetsLoaded++; updateWave1Progress(); });
 
 // 2B. Cycles-Verified Blender 4.5 Mountain Maples overhanging left & right terrace edges (casts rich dappled morning shadows!)
 Promise.all([
   loadGLBQueued(gltfLoader, 'assets/komorebi-v2/models/japanese_maple_tree.glb', { retries: 3, baseDelayMs: 250 }),
-  loadGlbTex('assets/komorebi-v2/tex/maple_leaf_atlas.webp', true),
-  loadGlbTex('assets/komorebi-v2/tex/maple_leaf_atlas-n.webp', false)
+  loadGlbTex('assets/komorebi-v2/tex/maple_leaf_atlas.webp', true, true),
+  loadGlbTex('assets/komorebi-v2/tex/maple_leaf_atlas-n.webp', false, true)
 ]).then(([gltf, mapleAlbedo, mapleNorm]) => {
   // Pre-bleed deep crimson-umber (#3d1410) into all low-alpha maple texels so mipmapping NEVER creates pink-white fringe noise!
   let cleanMapleMap = mapleAlbedo;
@@ -3291,8 +3301,54 @@ Promise.all([
     blenderNatureGroup.add(clone);
     swayingFoliage.push({ obj: clone, phase: idx * 1.9 + 1.1, amp: 0.011 });
   });
+  overlookWaveReady++;
   heroAssetsLoaded++;
-}).catch(() => { heroAssetsLoaded++; });
+  updateWave1Progress();
+}).catch(() => { overlookWaveReady++; heroAssetsLoaded++; updateWave1Progress(); });
+
+// 4. Cycles-Verified Blender 4.5 Mossy Carved Granite Kasuga Lanterns (Overlook Corner + Side Street Door!)
+Promise.all([
+  loadGLBQueued(gltfLoader, 'assets/komorebi-v2/models/stone_lantern_kasuga.glb', { retries: 3, baseDelayMs: 250 }),
+  loadGlbTex('assets/komorebi-v2/tex/granite_moss_lantern.webp', true, true),
+  loadGlbTex('assets/komorebi-v2/tex/granite_moss_lantern-n.webp', false, true)
+]).then(([gltf, granAlbedo, granNorm]) => {
+  const kasugaStoneMat = new THREE.MeshStandardMaterial({
+    map: granAlbedo,
+    normalMap: granNorm,
+    color: 0xc2cbc4,
+    roughness: 0.86,
+    metalness: 0.04,
+    envMapIntensity: 0.72
+  });
+  const flameCoreMat = new THREE.MeshBasicMaterial({ color: 0xffe4a0 });
+  gltf.scene.traverse((obj) => {
+    if (!obj.isMesh) return;
+    const mn = (obj.material?.name || '').toLowerCase();
+    obj.material = mn.includes('flame') || mn.includes('paper') || mn.includes('glow') ? flameCoreMat : kasugaStoneMat;
+    obj.castShadow = !IS_MOBILE;
+    obj.receiveShadow = true;
+  });
+  gltf.scene.updateMatrixWorld(true);
+  const kBox = new THREE.Box3().setFromObject(gltf.scene);
+  const yLift = Number.isFinite(kBox.min.y) ? -kBox.min.y : 0;
+
+  KASUGA_LANTERN_PLACEMENTS.forEach(([x, y, z, sc, ry]) => {
+    const lan = gltf.scene.clone(true);
+    lan.position.set(x, y + yLift * sc, z);
+    lan.scale.setScalar(sc);
+    lan.rotation.y = ry;
+    blenderNatureGroup.add(lan);
+  });
+  overlookWaveReady++;
+  heroAssetsLoaded++;
+  updateWave1Progress();
+}).catch(() => { overlookWaveReady++; heroAssetsLoaded++; updateWave1Progress(); });
+
+// WAVE 2 (Off-screen Side Street ivy + Drive Mode traffic coupes + optional stone/paver WebP texture upgrades!)
+function startSecondaryHeroStreams() {
+  if (secondaryStreamsStarted) return;
+  secondaryStreamsStarted = true;
+  flushSecondaryTextures();
 
 // 3. Cycles-Verified Blender 4.5 Botanical Climbing Ivy draped over Side Street stone & parapet!
 Promise.all([
@@ -3358,42 +3414,6 @@ Promise.all([
   heroAssetsLoaded++;
 }).catch(() => { heroAssetsLoaded++; });
 
-// 4. Cycles-Verified Blender 4.5 Mossy Carved Granite Kasuga Lanterns (Overlook Corner + Side Street Door!)
-Promise.all([
-  loadGLBQueued(gltfLoader, 'assets/komorebi-v2/models/stone_lantern_kasuga.glb', { retries: 3, baseDelayMs: 250 }),
-  loadGlbTex('assets/komorebi-v2/tex/granite_moss_lantern.webp', true),
-  loadGlbTex('assets/komorebi-v2/tex/granite_moss_lantern-n.webp', false)
-]).then(([gltf, granAlbedo, granNorm]) => {
-  const kasugaStoneMat = new THREE.MeshStandardMaterial({
-    map: granAlbedo,
-    normalMap: granNorm,
-    color: 0xc2cbc4,
-    roughness: 0.86,
-    metalness: 0.04,
-    envMapIntensity: 0.72
-  });
-  const flameCoreMat = new THREE.MeshBasicMaterial({ color: 0xffe4a0 });
-  gltf.scene.traverse((obj) => {
-    if (!obj.isMesh) return;
-    const mn = (obj.material?.name || '').toLowerCase();
-    obj.material = mn.includes('flame') || mn.includes('paper') || mn.includes('glow') ? flameCoreMat : kasugaStoneMat;
-    obj.castShadow = !IS_MOBILE;
-    obj.receiveShadow = true;
-  });
-  gltf.scene.updateMatrixWorld(true);
-  const kBox = new THREE.Box3().setFromObject(gltf.scene);
-  const yLift = Number.isFinite(kBox.min.y) ? -kBox.min.y : 0;
-
-  KASUGA_LANTERN_PLACEMENTS.forEach(([x, y, z, sc, ry]) => {
-    const lan = gltf.scene.clone(true);
-    lan.position.set(x, y + yLift * sc, z);
-    lan.scale.setScalar(sc);
-    lan.rotation.y = ry;
-    blenderNatureGroup.add(lan);
-  });
-  heroAssetsLoaded++;
-}).catch(() => { heroAssetsLoaded++; });
-
 // 5. Cycles-Verified Blender 4.5 Widebody JDM Sports Coupes for Drive Mode Traffic!
 loadGLBQueued(gltfLoader, 'assets/vehicles-v2/models/jdm_tuner_coupe.glb', { retries: 3, baseDelayMs: 250 })
   .then((gltf) => {
@@ -3433,7 +3453,7 @@ loadGLBQueued(gltfLoader, 'assets/vehicles-v2/models/jdm_tuner_coupe.glb', { ret
   })
   .catch(() => { heroAssetsLoaded++; });
 }
-setTimeout(startSecondaryHeroStreams, 2400);
+setTimeout(startSecondaryHeroStreams, 5200);
 
 // 3B. Dense Layered Woodland Curled Ferns, Velvet Mossy Boulders & Wet Fallen Maple Leaves!
 // Eliminates barren flat stone margins — frames Overlook, DeLorean & Side Street with living botanical craft!
@@ -3570,7 +3590,7 @@ setTimeout(startSecondaryHeroStreams, 2400);
     return geo;
   }
 
-  loadRepeatTex('assets/komorebi-v2/tex/bamboo_moss_atlas.webp', true, null, null, true)
+  loadRepeatTex('assets/komorebi-v2/tex/bamboo_moss_atlas.webp', true, null, null, true, true)
     .then((fernTex) => {
       fernTex.wrapS = fernTex.wrapT = THREE.ClampToEdgeWrapping;
       const fernMat = new THREE.MeshStandardMaterial({
@@ -3618,7 +3638,7 @@ setTimeout(startSecondaryHeroStreams, 2400);
     .catch(() => {});
 
   // C. Scattered Wet Fallen Crimson Maple Leaves resting on mossy flagstones & Side Street steps!
-  loadGlbTex('assets/komorebi-v2/tex/maple_leaf_atlas.webp', true)
+  loadGlbTex('assets/komorebi-v2/tex/maple_leaf_atlas.webp', true, true)
     .then((leafTex) => {
       leafTex.wrapS = leafTex.wrapT = THREE.ClampToEdgeWrapping;
       const leafGeo = new THREE.PlaneGeometry(0.19, 0.19, 2, 2);
@@ -5643,12 +5663,14 @@ function animate(now) {
 
   frameCount++;
   const bootElapsed = performance.now() - bootStartMs;
-  const readyToReveal = (carCompiled && frameCount >= 2) || (bootElapsed > 5800 && frameCount >= 2);
+  const wave1Ready = carCompiled && overlookWaveReady >= OVERLOOK_WAVE_TOTAL;
+  const readyToReveal = (wave1Ready && frameCount >= 2) || (carCompiled && bootElapsed > 4800 && frameCount >= 2) || (bootElapsed > 6200 && frameCount >= 2);
   if (!loaderDismissed && readyToReveal) {
     loaderDismissed = true;
     document.body.classList.add('scene-ready');
     loader.setProgress(1.0, 'Ready');
     loader.done();
+    startSecondaryHeroStreams();
     scheduleGpuPrewarm();
   }
 }
