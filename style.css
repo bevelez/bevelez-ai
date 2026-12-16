@@ -1000,6 +1000,16 @@ a:focus-visible {
   }
 }
 
+@media (max-width: 540px) {
+  .hide-xs {
+    display: none;
+  }
+
+  .cinema-top {
+    gap: 10px;
+  }
+}
+
 @media (max-width: 480px) {
   .wordmark-name {
     display: none;

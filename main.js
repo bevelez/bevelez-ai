@@ -14,6 +14,8 @@ const IS_MOBILE =
   /Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '') ||
   (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) ||
   window.innerWidth <= 900;
+const MAX_DPR = IS_MOBILE ? 1.15 : 1.25;
+const bootStartMs = performance.now();
 
 const REDUCED_MOTION =
   window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -46,10 +48,10 @@ const loader = createGracefulLoader({
   bgMid: initialTheme === 'light' ? '#f3f1eb' : '#11222e',
   light: initialTheme === 'light',
   minShowMs: 110,
-  maxWaitMs: 1600,
-  trackNetwork: false
+  maxWaitMs: 2600,
+  autoTrackNet: false
 });
-loader.setStatus('Opening horizon…', 0.35);
+loader.setProgress(0.28, 'Opening horizon…');
 
 // ============================================================================
 // 1. PROCEDURAL SMOOTHED MIPMAPPED PBR TEXTURES (Zero Specular Fireflies, <35ms)
@@ -804,7 +806,7 @@ const renderer = new THREE.WebGLRenderer({
   alpha: false,
   preserveDrawingBuffer: false
 });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, IS_MOBILE ? 1.35 : 1.25));
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, MAX_DPR));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = THEME_PALETTES[activeTheme].exposure;
@@ -814,6 +816,36 @@ renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.shadowMap.autoUpdate = false;
 renderer.shadowMap.needsUpdate = true;
 if (container) container.appendChild(renderer.domElement);
+
+// Staggered GPU texture pre-uploader: prevents 15+ textures uploading in a single mobile frame burst
+const pendingTexUploads = [];
+const queuedTexSet = new WeakSet();
+function queueTextureUpload(tex) {
+  if (!tex || !tex.isTexture || queuedTexSet.has(tex)) return;
+  queuedTexSet.add(tex);
+  pendingTexUploads.push(tex);
+}
+function uploadObjectTextures(root) {
+  if (!root || typeof renderer.initTexture !== 'function') return;
+  const seen = new Set();
+  const keys = ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'emissiveMap', 'aoMap', 'alphaMap'];
+  root.traverse((obj) => {
+    if (!obj.isMesh || !obj.material) return;
+    const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+    for (let i = 0; i < mats.length; i++) {
+      const m = mats[i];
+      if (!m) continue;
+      for (let k = 0; k < keys.length; k++) {
+        const t = m[keys[k]];
+        if (t && t.isTexture && !seen.has(t)) {
+          seen.add(t);
+          queuedTexSet.add(t);
+          try { renderer.initTexture(t); } catch {}
+        }
+      }
+    }
+  });
+}
 
 // Studio PMREM tailored to luminous silver-teal moonlit sky & emerald forest bounce (zero garish neon tint!)
 const pmrem = new THREE.PMREMGenerator(renderer);
@@ -852,7 +884,7 @@ const stonePBR = createWeatheredStonePBR(maxAniso);
 const brushedMetalTex = createBrushedMetalTex(maxAniso);
 const rainBeadPBR = createRainBeadMaps(maxAniso);
 
-loader.setStatus('Raising moonbeams & valley…', 0.62);
+loader.setProgress(0.58, 'Loading DeLorean & valley…');
 
 // ============================================================================
 // 3. MYTHICAL MOONLIT SKY DOME, GIANT FULL MOON & CASCADING VOLUMETRIC GOD RAYS
@@ -1289,6 +1321,7 @@ function loadRepeatTex(url, isColor, repeatX, repeatY, flipY = true) {
         t.anisotropy = maxAniso;
         if (isColor) t.colorSpace = THREE.SRGBColorSpace;
         t.needsUpdate = true;
+        queueTextureUpload(t);
         resolve(t);
       },
       undefined,
@@ -1333,6 +1366,7 @@ Promise.all([
   viaductDeckMat.normalScale.set(0.68, 0.68);
   viaductDeckMat.roughness = 0.46;
   viaductDeckMat.needsUpdate = true;
+  if (typeof scheduleDriveDeltaPrewarm === 'function') scheduleDriveDeltaPrewarm();
 }).catch(() => {});
 
 const viaductDeckMat = streetCobbleMat.clone();
@@ -2037,7 +2071,7 @@ doorFlagstoneFan.rotation.x = -Math.PI * 0.5;
 doorFlagstoneFan.position.set(9.18, 0.025, doorCenterZ);
 sideStreetGroup.add(doorFlagstoneFan);
 
-const doorSpillLight = new THREE.PointLight(0xf0a83e, 1.35, 4.2, 1.85);
+const doorSpillLight = new THREE.PointLight(0xf0a83e, 0.0, 4.2, 1.85);
 doorSpillLight.position.set(doorFaceX - 0.92, 0.24, doorCenterZ);
 sideStreetGroup.add(doorSpillLight);
 
@@ -2175,7 +2209,7 @@ function build3DNeonTubes() {
 build3DNeonTubes();
 
 // Localized kyber-sapphire bounce light illuminating the dark emerald ivy, top bronze doorframe & wet cobbles!
-const neonAlleyLight = new THREE.PointLight(0x28a8ff, 2.75, 6.4, 1.7);
+const neonAlleyLight = new THREE.PointLight(0x28a8ff, 0.0, 6.4, 1.7);
 neonAlleyLight.position.set(doorFaceX - 0.55, 3.08, doorCenterZ);
 sideStreetGroup.add(neonAlleyLight);
 
@@ -2446,6 +2480,11 @@ carGroup.rotation.y = PARKED_CAR_ROT_Y;
 
 const carWheels = [];
 let carModelLoaded = false;
+let carCompiled = false;
+let carShadowDirty = false;
+let secondaryStreamsStarted = false;
+let gpuPrewarmStarted = false;
+let gpuPrewarmDone = false;
 
 const dracoLoader = new DRACOLoader();
 dracoLoader.setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/libs/draco/gltf/');
@@ -2476,9 +2515,19 @@ loadGLBQueued(gltfLoader, 'assets/models/night-drive-car.glb', { retries: 4, bas
           }
         }
         if (m.isMeshStandardMaterial) {
+          // Disable expensive full-scene KHR_materials_transmission offscreen pass on DeLorean window/lens glass
+          // (they already use alphaMode BLEND + envMap reflections — cuts draw calls & shader compiles in HALF!)
+          if ('transmission' in m && m.transmission > 0) {
+            m.transmission = 0;
+            m.thickness = 0;
+            if (name.includes('window')) {
+              m.transparent = true;
+              m.opacity = Math.max(m.opacity ?? 0.35, 0.42);
+            }
+          }
           if (name.includes('window') || name.includes('glas')) {
-            m.roughness = 0.10;
-            m.envMapIntensity = 1.12;
+            m.roughness = 0.09;
+            m.envMapIntensity = 1.35;
           } else if (name.includes('wheel') || name.includes('tire') || name.includes('grille') || name.includes('engine')) {
             m.roughness = Math.max(m.roughness ?? 0.62, 0.56);
             m.envMapIntensity = 0.55;
@@ -2523,11 +2572,27 @@ loadGLBQueued(gltfLoader, 'assets/models/night-drive-car.glb', { retries: 4, bas
         carWheels.push(child);
       }
     });
+    // Pre-upload DeLorean PBR maps & pre-compile custom brushed-steel shaders BEFORE lifting the loader curtain!
+    uploadObjectTextures(model);
     fallbackCarGroup.visible = false;
     carGroup.add(model);
     carModelLoaded = true;
+    carShadowDirty = true;
+    loader.setProgress(0.86, 'Warming DeLorean shaders…');
+    const compilePromise = typeof renderer.compileAsync === 'function'
+      ? renderer.compileAsync(carGroup, camera, scene).catch(() => { try { renderer.compile(carGroup, camera, scene); } catch {} })
+      : Promise.resolve().then(() => { try { renderer.compile(carGroup, camera, scene); } catch {} });
+    compilePromise.finally(() => {
+      carCompiled = true;
+      carShadowDirty = true;
+      if (typeof startSecondaryHeroStreams === 'function') startSecondaryHeroStreams();
+      if (typeof scheduleDriveDeltaPrewarm === 'function') scheduleDriveDeltaPrewarm();
+    });
   })
-  .catch(() => {});
+  .catch(() => {
+    carCompiled = true;
+    if (typeof startSecondaryHeroStreams === 'function') startSecondaryHeroStreams();
+  });
 
 // ============================================================================
 // 11. OPEN-AIR MOONLIT ELEVATED COBBLESTONE VIADUCT (DRIVE MODE — NO TUNNEL!)
@@ -2544,8 +2609,8 @@ blvdRoad.receiveShadow = true;
 boulevardGroup.add(blvdRoad);
 
 // Live Planar Mirrored Wet-Road Reflections + Scrolling Puddle Noise (Active ONLY in Drive Mode — 60 FPS locked!)
-const driveReflectW = IS_MOBILE ? 256 : 384;
-const driveReflectH = IS_MOBILE ? 144 : 216;
+const driveReflectW = IS_MOBILE ? 192 : 384;
+const driveReflectH = IS_MOBILE ? 108 : 216;
 const driveReflectRT = new THREE.WebGLRenderTarget(driveReflectW, driveReflectH, {
   minFilter: THREE.LinearFilter,
   magFilter: THREE.LinearFilter,
@@ -2900,6 +2965,11 @@ function loadGlbTex(url, isColor) {
   return loadRepeatTex(url, isColor, null, null, false);
 }
 
+// Prioritize DeLorean bandwidth & GPU compile first, then stream background foliage/lanterns/traffic cleanly!
+function startSecondaryHeroStreams() {
+  if (secondaryStreamsStarted) return;
+  secondaryStreamsStarted = true;
+
 // 1. Cycles-Verified Blender 4.5 Alpine Spruce (5,830-vert sculpted bough volume + 3,376 needle cards -> lush PNW evergreens!)
 Promise.all([
   loadGLBQueued(gltfLoader, 'assets/vehicles-v2/models/alpine_spruce_snow.glb', { retries: 3, baseDelayMs: 250 }),
@@ -3029,6 +3099,7 @@ Promise.all([
     blvdTreeAnchors.forEach((slot) => {
       slot.add(makeBlvdSpruce());
     });
+    if (typeof scheduleDriveDeltaPrewarm === 'function') scheduleDriveDeltaPrewarm();
   }
   heroAssetsLoaded++;
 }).catch(() => { heroAssetsLoaded++; });
@@ -3270,6 +3341,83 @@ Promise.all([
   heroAssetsLoaded++;
 }).catch(() => { heroAssetsLoaded++; });
 
+// 4. Cycles-Verified Blender 4.5 Mossy Carved Granite Kasuga Lanterns (Overlook Corner + Side Street Door!)
+Promise.all([
+  loadGLBQueued(gltfLoader, 'assets/komorebi-v2/models/stone_lantern_kasuga.glb', { retries: 3, baseDelayMs: 250 }),
+  loadGlbTex('assets/komorebi-v2/tex/granite_moss_lantern.webp', true),
+  loadGlbTex('assets/komorebi-v2/tex/granite_moss_lantern-n.webp', false)
+]).then(([gltf, granAlbedo, granNorm]) => {
+  const kasugaStoneMat = new THREE.MeshStandardMaterial({
+    map: granAlbedo,
+    normalMap: granNorm,
+    color: 0xc2cbc4,
+    roughness: 0.86,
+    metalness: 0.04,
+    envMapIntensity: 0.72
+  });
+  const flameCoreMat = new THREE.MeshBasicMaterial({ color: 0xffe4a0 });
+  gltf.scene.traverse((obj) => {
+    if (!obj.isMesh) return;
+    const mn = (obj.material?.name || '').toLowerCase();
+    obj.material = mn.includes('flame') || mn.includes('paper') || mn.includes('glow') ? flameCoreMat : kasugaStoneMat;
+    obj.castShadow = !IS_MOBILE;
+    obj.receiveShadow = true;
+  });
+  gltf.scene.updateMatrixWorld(true);
+  const kBox = new THREE.Box3().setFromObject(gltf.scene);
+  const yLift = Number.isFinite(kBox.min.y) ? -kBox.min.y : 0;
+
+  KASUGA_LANTERN_PLACEMENTS.forEach(([x, y, z, sc, ry]) => {
+    const lan = gltf.scene.clone(true);
+    lan.position.set(x, y + yLift * sc, z);
+    lan.scale.setScalar(sc);
+    lan.rotation.y = ry;
+    blenderNatureGroup.add(lan);
+  });
+  heroAssetsLoaded++;
+}).catch(() => { heroAssetsLoaded++; });
+
+// 5. Cycles-Verified Blender 4.5 Widebody JDM Sports Coupes for Drive Mode Traffic!
+loadGLBQueued(gltfLoader, 'assets/vehicles-v2/models/jdm_tuner_coupe.glb', { retries: 3, baseDelayMs: 250 })
+  .then((gltf) => {
+    const paints = [0x1c2836, 0x2b242c, 0x1a3034, 0x2c2d32, 0x1e2b3c, 0x26262a];
+    gltf.scene.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(gltf.scene);
+    const yOff = Number.isFinite(box.min.y) ? -box.min.y : 0;
+    // Share trim, glass & wheel PBR materials across all 6 traffic coupes (cuts 15 duplicate materials!)
+    const sharedDarkTrim = new THREE.MeshStandardMaterial({ color: 0x12161c, roughness: 0.65, metalness: 0.25 });
+    const sharedGlassM = new THREE.MeshStandardMaterial({ color: 0x0a1018, roughness: 0.08, metalness: 0.92, envMapIntensity: 1.4 });
+    const sharedWheelM = new THREE.MeshStandardMaterial({ color: 0x525a64, roughness: 0.34, metalness: 0.85 });
+
+    trafficCars.forEach((tc, idx) => {
+      const carClone = gltf.scene.clone(true);
+      carClone.position.y = yOff;
+      const bodyPaint = new THREE.MeshStandardMaterial({
+        color: paints[idx % paints.length],
+        roughness: 0.24,
+        metalness: 0.82,
+        envMapIntensity: 1.35
+      });
+      carClone.traverse((ch) => {
+        if (!ch.isMesh) return;
+        const mn = (ch.material?.name || ch.name || '').toLowerCase();
+        if (mn.includes('tail') || mn.includes('brake')) ch.material = trafficTailMat;
+        else if (mn.includes('head') || mn.includes('light') || mn.includes('drl')) ch.material = trafficHeadMat;
+        else if (mn.includes('glass') || mn.includes('wind') || mn.includes('cabin')) ch.material = sharedGlassM;
+        else if (mn.includes('tire') || mn.includes('rubber') || mn.includes('carbon') || mn.includes('diffuser') || mn.includes('trim') || mn.includes('vent')) ch.material = sharedDarkTrim;
+        else if (mn.includes('rim') || mn.includes('wheel') || mn.includes('caliper') || mn.includes('exhaust')) ch.material = sharedWheelM;
+        else ch.material = bodyPaint;
+      });
+      tc.fallback.visible = false;
+      tc.mesh.add(carClone);
+    });
+    heroAssetsLoaded++;
+    if (typeof scheduleDriveDeltaPrewarm === 'function') scheduleDriveDeltaPrewarm();
+  })
+  .catch(() => { heroAssetsLoaded++; });
+}
+setTimeout(startSecondaryHeroStreams, 900);
+
 // 3B. Dense Layered Woodland Curled Ferns, Velvet Mossy Boulders & Wet Fallen Maple Leaves!
 // Eliminates barren flat stone margins — frames Overlook, DeLorean & Side Street with living botanical craft!
 (function buildOverlookBotanicals() {
@@ -3507,79 +3655,6 @@ Promise.all([
     .catch(() => {});
 })();
 
-// 4. Cycles-Verified Blender 4.5 Mossy Carved Granite Kasuga Lanterns (Overlook Corner + Side Street Door!)
-Promise.all([
-  loadGLBQueued(gltfLoader, 'assets/komorebi-v2/models/stone_lantern_kasuga.glb', { retries: 3, baseDelayMs: 250 }),
-  loadGlbTex('assets/komorebi-v2/tex/granite_moss_lantern.webp', true),
-  loadGlbTex('assets/komorebi-v2/tex/granite_moss_lantern-n.webp', false)
-]).then(([gltf, granAlbedo, granNorm]) => {
-  const kasugaStoneMat = new THREE.MeshStandardMaterial({
-    map: granAlbedo,
-    normalMap: granNorm,
-    color: 0xc2cbc4,
-    roughness: 0.86,
-    metalness: 0.04,
-    envMapIntensity: 0.72
-  });
-  const flameCoreMat = new THREE.MeshBasicMaterial({ color: 0xffe4a0 });
-  gltf.scene.traverse((obj) => {
-    if (!obj.isMesh) return;
-    const mn = (obj.material?.name || '').toLowerCase();
-    obj.material = mn.includes('flame') || mn.includes('paper') || mn.includes('glow') ? flameCoreMat : kasugaStoneMat;
-    obj.castShadow = !IS_MOBILE;
-    obj.receiveShadow = true;
-  });
-  gltf.scene.updateMatrixWorld(true);
-  const kBox = new THREE.Box3().setFromObject(gltf.scene);
-  const yLift = Number.isFinite(kBox.min.y) ? -kBox.min.y : 0;
-
-  KASUGA_LANTERN_PLACEMENTS.forEach(([x, y, z, sc, ry]) => {
-    const lan = gltf.scene.clone(true);
-    lan.position.set(x, y + yLift * sc, z);
-    lan.scale.setScalar(sc);
-    lan.rotation.y = ry;
-    blenderNatureGroup.add(lan);
-  });
-  heroAssetsLoaded++;
-}).catch(() => { heroAssetsLoaded++; });
-
-// 5. Cycles-Verified Blender 4.5 Widebody JDM Sports Coupes for Drive Mode Traffic!
-loadGLBQueued(gltfLoader, 'assets/vehicles-v2/models/jdm_tuner_coupe.glb', { retries: 3, baseDelayMs: 250 })
-  .then((gltf) => {
-    const paints = [0x1c2836, 0x2b242c, 0x1a3034, 0x2c2d32, 0x1e2b3c, 0x26262a];
-    gltf.scene.updateMatrixWorld(true);
-    const box = new THREE.Box3().setFromObject(gltf.scene);
-    const yOff = Number.isFinite(box.min.y) ? -box.min.y : 0;
-
-    trafficCars.forEach((tc, idx) => {
-      const carClone = gltf.scene.clone(true);
-      carClone.position.y = yOff;
-      const bodyPaint = new THREE.MeshStandardMaterial({
-        color: paints[idx % paints.length],
-        roughness: 0.24,
-        metalness: 0.82,
-        envMapIntensity: 1.35
-      });
-      const darkTrim = new THREE.MeshStandardMaterial({ color: 0x12161c, roughness: 0.65, metalness: 0.25 });
-      const glassM = new THREE.MeshStandardMaterial({ color: 0x0a1018, roughness: 0.08, metalness: 0.92, envMapIntensity: 1.4 });
-      const wheelM = new THREE.MeshStandardMaterial({ color: 0x525a64, roughness: 0.34, metalness: 0.85 });
-      carClone.traverse((ch) => {
-        if (!ch.isMesh) return;
-        const mn = (ch.material?.name || ch.name || '').toLowerCase();
-        if (mn.includes('tail') || mn.includes('brake')) ch.material = trafficTailMat;
-        else if (mn.includes('head') || mn.includes('light') || mn.includes('drl')) ch.material = trafficHeadMat;
-        else if (mn.includes('glass') || mn.includes('wind') || mn.includes('cabin')) ch.material = glassM;
-        else if (mn.includes('tire') || mn.includes('rubber') || mn.includes('carbon') || mn.includes('diffuser') || mn.includes('trim') || mn.includes('vent')) ch.material = darkTrim;
-        else if (mn.includes('rim') || mn.includes('wheel') || mn.includes('caliper') || mn.includes('exhaust')) ch.material = wheelM;
-        else ch.material = bodyPaint;
-      });
-      tc.fallback.visible = false;
-      tc.mesh.add(carClone);
-    });
-    heroAssetsLoaded++;
-  })
-  .catch(() => { heroAssetsLoaded++; });
-
 // ============================================================================
 // 12. LIGHT SHIMMERING RAIN, LAYERED VALLEY MIST & GLOWING EMERALD FIREFLIES!
 // ============================================================================
@@ -3640,7 +3715,7 @@ ffGeo.setAttribute('aSize', new THREE.BufferAttribute(ffSize, 1));
 const fireflyUniforms = {
   uTime: { value: 0 },
   uOpacity: { value: 0.88 },
-  uPixelRatio: { value: Math.min(window.devicePixelRatio || 1, IS_MOBILE ? 1.6 : 1.5) }
+  uPixelRatio: { value: Math.min(window.devicePixelRatio || 1, MAX_DPR) }
 };
 
 const fireflyMat = new THREE.ShaderMaterial({
@@ -4004,12 +4079,12 @@ function focusView(viewName, opts = {}) {
 
   courtyardGroup.visible = !isDriving;
   boulevardGroup.visible = isDriving;
-  // Gate Side-Street-only PointLights & 45-mesh hidden sign behind corner pier when viewing Overlook/Drive (locked 60 FPS!)
+  // Keep PointLights permanently visible (gate via intensity only) so NUM_POINT_LIGHTS never triggers shader recompiles!
   const inAlley = valid === 'alley';
-  doorSpillLight.visible = inAlley;
-  neonAlleyLight.visible = inAlley;
+  doorSpillLight.intensity = inAlley ? 1.35 : 0;
+  if (!inAlley) neonAlleyLight.intensity = 0;
   neonTubeGroup.visible = inAlley;
-  boostRoadLight.visible = isDriving;
+  if (!isDriving) boostRoadLight.intensity = 0;
 
   if (isDriving && !prevDrive) {
     resetDriveRun();
@@ -4112,11 +4187,11 @@ audio.onSoundscapeChange = syncAudioUI;
 syncAudioUI();
 syncViewUI();
 updateDriveHudNumbers();
-// Initial light/mesh gating for locked 60 FPS Overlook framing
-doorSpillLight.visible = currentView === 'alley';
-neonAlleyLight.visible = currentView === 'alley';
+// Keep PointLights permanently visible (gate via intensity only) to avoid runtime WebGL shader recompiles
+doorSpillLight.intensity = currentView === 'alley' ? 1.35 : 0;
+if (currentView !== 'alley') neonAlleyLight.intensity = 0;
 neonTubeGroup.visible = currentView === 'alley';
-boostRoadLight.visible = isDriving;
+boostRoadLight.intensity = 0;
 
 if (dom.brandHome) {
   dom.brandHome.addEventListener('click', (e) => {
@@ -4324,7 +4399,7 @@ function handleResize() {
   const h = Math.max(1, window.innerHeight);
   camera.aspect = w / h;
   camera.updateProjectionMatrix();
-  const pr = Math.min(window.devicePixelRatio || 1, IS_MOBILE ? 1.35 : 1.25);
+  const pr = Math.min(window.devicePixelRatio || 1, MAX_DPR);
   renderer.setPixelRatio(pr);
   renderer.setSize(w, h);
   fireflyUniforms.uPixelRatio.value = pr;
@@ -4410,7 +4485,7 @@ function setAutoTour(active) {
   return autoTourActive;
 }
 
-const initPr = Math.min(window.devicePixelRatio || 1, IS_MOBILE ? 1.6 : 1.5);
+const initPr = Math.min(window.devicePixelRatio || 1, MAX_DPR);
 const bokehInitW = Math.max(2, Math.floor(window.innerWidth * initPr));
 const bokehInitH = Math.max(2, Math.floor(window.innerHeight * initPr));
 const bokehDepthTex = new THREE.DepthTexture(bokehInitW, bokehInitH);
@@ -4661,6 +4736,8 @@ window.__BEVELEZ_SCENE__ = {
     soundscape: audio.currentName,
     uiHidden,
     carLoaded: carModelLoaded,
+    carCompiled,
+    gpuPrewarmDone,
     assetsReady: carModelLoaded && heroAssetsLoaded >= HERO_ASSETS_TOTAL,
     heroAssetsLoaded,
     driveSpeed: Math.round(driveSpeed),
@@ -4668,9 +4745,182 @@ window.__BEVELEZ_SCENE__ = {
     driveScore: Math.round(driveScore),
     wireframeSweep: wireframeSweep.progress,
     fps: Math.round(smoothedFps),
-    drawCalls: renderer.info.render.calls
+    drawCalls: renderer.info.render.calls,
+    programs: renderer.info.programs ? renderer.info.programs.length : 0
   })
 };
+
+// ============================================================================
+// 15B. ZERO-FLASH STAGGERED GPU PREWARM (Eliminates Drive, Boost & Side-Street Stutters!)
+// ============================================================================
+const driveWarmupCam = new THREE.PerspectiveCamera(50, 1.5, 0.3, 320);
+driveWarmupCam.position.set(0, 2.5, 6.2);
+driveWarmupCam.lookAt(0, 0.8, -28);
+driveWarmupCam.updateMatrixWorld(true);
+
+let driveDeltaPrewarmTimer = null;
+
+function prewarmSpeedAndBoost() {
+  if (document.hidden) return;
+  const prevBoostVis = boostPlumeGroup.visible;
+  const prevPlumeInt = boostPlumeUniforms.uIntensity.value;
+  const prevStreakInt = speedStreakUniforms.uIntensity.value;
+  const prevStreakBoost = speedStreakUniforms.uBoost.value;
+  try {
+    // 1. Compile radial speed-streak full-screen overlay against default screen framebuffer (matches TONE_MAPPING!)
+    speedStreakUniforms.uIntensity.value = 0.65;
+    speedStreakUniforms.uBoost.value = 1.0;
+    speedStreakUniforms.uAspect.value = camera.aspect;
+    renderer.compile(speedOverlayScene, speedOverlayCam);
+
+    // 2. Compile twin electric-blue boost plume ShaderMaterials & vent flare sprites
+    boostPlumeGroup.visible = true;
+    boostPlumeUniforms.uIntensity.value = 1.0;
+    renderer.compile(boostPlumeGroup, camera, scene);
+  } catch {}
+  finally {
+    speedStreakUniforms.uIntensity.value = prevStreakInt;
+    speedStreakUniforms.uBoost.value = prevStreakBoost;
+    boostPlumeGroup.visible = prevBoostVis;
+    boostPlumeUniforms.uIntensity.value = prevPlumeInt;
+  }
+}
+
+function prewarmSideStreetTubes() {
+  if (document.hidden || neonTubeGroup.visible) return;
+  try {
+    neonTubeGroup.visible = true;
+    renderer.compile(neonTubeGroup, camera, scene);
+  } catch {}
+  finally {
+    neonTubeGroup.visible = currentView === 'alley';
+  }
+}
+
+function prewarmDrivePass(passKind) {
+  if (isDriving || document.hidden) return;
+  const prevCourt = courtyardGroup.visible;
+  const prevBlvd = boulevardGroup.visible;
+  const prevBoost = boostPlumeGroup.visible;
+  const prevPlumeInt = boostPlumeUniforms.uIntensity.value;
+  const prevShadows = renderer.shadowMap.enabled;
+  const prevTarget = renderer.getRenderTarget();
+  const prevRoad = blvdRoad.visible;
+  const prevReflOv = driveReflectOverlay.visible;
+  const prevContact = carContactShadow.visible;
+  const prevHead = headRoadBounce.visible;
+  const prevTail = tailRoadBounce.visible;
+  const prevBoostDecal = boostRoadBounce.visible;
+  try {
+    courtyardGroup.visible = false;
+    boulevardGroup.visible = true;
+    boostPlumeGroup.visible = true;
+    boostPlumeUniforms.uIntensity.value = 1.0;
+
+    if (passKind === 'lit') {
+      // Pre-compile exact Drive Mode shadowed PBR shaders (NUM_POINT_LIGHTS = 6) + driveReflectMat!
+      renderer.shadowMap.enabled = true;
+      renderer.compile(scene, driveWarmupCam);
+    } else if (passKind === 'reflect') {
+      // Allocate driveReflectRT FBO & pre-compile exact shadowless Drive reflection shaders in 1 offscreen pass!
+      blvdRoad.visible = false;
+      driveReflectOverlay.visible = false;
+      carContactShadow.visible = false;
+      headRoadBounce.visible = false;
+      tailRoadBounce.visible = false;
+      boostRoadBounce.visible = false;
+      renderer.shadowMap.enabled = false;
+
+      driveReflectCam.fov = 50;
+      driveReflectCam.aspect = Math.max(0.5, camera.aspect);
+      driveReflectCam.near = camera.near;
+      driveReflectCam.far = camera.far;
+      driveReflectCam.updateProjectionMatrix();
+      driveReflectCam.position.set(0, -2.5, 6.2);
+      driveReflectCam.up.set(0, 1, 0);
+      driveReflectCam.lookAt(0, -0.8, -28);
+      driveReflectCam.updateMatrixWorld(true);
+
+      renderer.setRenderTarget(driveReflectRT);
+      renderer.clear();
+      renderer.render(scene, driveReflectCam);
+      renderer.setRenderTarget(prevTarget);
+    }
+  } catch {}
+  finally {
+    courtyardGroup.visible = prevCourt;
+    boulevardGroup.visible = prevBlvd;
+    boostPlumeGroup.visible = prevBoost;
+    boostPlumeUniforms.uIntensity.value = prevPlumeInt;
+    blvdRoad.visible = prevRoad;
+    driveReflectOverlay.visible = prevReflOv;
+    carContactShadow.visible = prevContact;
+    headRoadBounce.visible = prevHead;
+    tailRoadBounce.visible = prevTail;
+    boostRoadBounce.visible = prevBoostDecal;
+    renderer.shadowMap.enabled = prevShadows;
+    renderer.setRenderTarget(prevTarget);
+  }
+}
+
+function scheduleDriveDeltaPrewarm() {
+  if (!gpuPrewarmStarted || isDriving) return;
+  if (driveDeltaPrewarmTimer) clearTimeout(driveDeltaPrewarmTimer);
+  driveDeltaPrewarmTimer = setTimeout(() => {
+    driveDeltaPrewarmTimer = null;
+    if (isDriving || document.hidden) return;
+    requestAnimationFrame(() => {
+      prewarmDrivePass('lit');
+      setTimeout(() => {
+        if (!isDriving && !document.hidden) {
+          requestAnimationFrame(() => prewarmDrivePass('reflect'));
+        }
+      }, 90);
+    });
+  }, 180);
+}
+
+function scheduleGpuPrewarm() {
+  if (gpuPrewarmStarted) return;
+  gpuPrewarmStarted = true;
+  // Staggered zero-flash warmup steps spaced gently between frames after Overlook reveal
+  const steps = [
+    () => {
+      // Queue static Drive / Boost / Side Street canvas & road PBR textures for smooth 2-per-frame GPU upload
+      [
+        gantrySignTex,
+        roadPoolTex,
+        boostRoadBounceMat.map,
+        headRoadBounceMat.map,
+        tailRoadBounceMat.map,
+        vaporPuffTex,
+        neonFloorPoolMat.map,
+        boulevardCobblePBR.map,
+        boulevardCobblePBR.normalMap,
+        boulevardCobblePBR.roughnessMap
+      ].forEach(queueTextureUpload);
+    },
+    () => prewarmSpeedAndBoost(),
+    () => prewarmSideStreetTubes(),
+    () => prewarmDrivePass('lit'),
+    () => {
+      prewarmDrivePass('reflect');
+      gpuPrewarmDone = true;
+    }
+  ];
+  let idx = 0;
+  const runNext = () => {
+    if (idx >= steps.length) return;
+    const stepFn = steps[idx++];
+    setTimeout(() => {
+      requestAnimationFrame(() => {
+        stepFn();
+        runNext();
+      });
+    }, idx === 1 ? 140 : 110);
+  };
+  runNext();
+}
 
 // ============================================================================
 // 16. MAIN ANIMATION LOOP
@@ -5099,9 +5349,22 @@ function animate(now) {
     applyThemeBlend(themeBlend);
     renderer.shadowMap.needsUpdate = true;
   }
+  // Drain up to 2 queued async texture GPU uploads per frame (zero multi-texture burst stalls on mobile!)
+  if (pendingTexUploads.length > 0 && typeof renderer.initTexture === 'function') {
+    const budget = isDriving ? 1 : 2;
+    for (let u = 0; u < budget && pendingTexUploads.length > 0; u++) {
+      const tex = pendingTexUploads.shift();
+      if (tex && tex.isTexture) {
+        try { renderer.initTexture(tex); } catch {}
+      }
+    }
+  }
+
   // Event-driven shadow map refresh: zero per-frame static tree shadow re-rendering on Overlook!
-  if (frameCount < 10 || heroAssetsLoaded !== lastShadowHeroCount || (isDriving && frameCount % 3 === 0)) {
+  const driveShadowCadence = IS_MOBILE ? 6 : 3;
+  if (frameCount < 10 || carShadowDirty || heroAssetsLoaded !== lastShadowHeroCount || (isDriving && frameCount % driveShadowCadence === 0)) {
     lastShadowHeroCount = heroAssetsLoaded;
+    carShadowDirty = false;
     renderer.shadowMap.needsUpdate = true;
   }
 
@@ -5123,13 +5386,11 @@ function animate(now) {
 
   if (isDriving) {
     idleVaporGroup.visible = false;
-    boostRoadLight.visible = boostVisualBlend > 0.01;
     updateDriveSimulation(dt);
   } else {
     boostPlumeGroup.visible = false;
     boostRoadBounceMat.opacity = 0;
     boostRoadLight.intensity = 0;
-    boostRoadLight.visible = false;
     // Gentle rising wispy idle exhaust vapor behind parked DeLorean (0 MPH on Moonlit Overlook!)
     idleVaporGroup.visible = !REDUCED_MOTION;
     if (!REDUCED_MOTION) {
@@ -5191,7 +5452,9 @@ function animate(now) {
 
   for (let i = 0; i < neonSteadySprites.length; i++) neonSteadySprites[i].material.opacity = 0.32 * steadyLevel * signThemeDim;
   for (let i = 0; i < neonFlickSprites.length; i++) neonFlickSprites[i].material.opacity = 0.36 * flickLevel * signThemeDim;
-  neonAlleyLight.intensity = (1.1 + 1.15 * flickLevel) * signThemeDim * (alleyOpen ? 1.25 : 0.92);
+  neonAlleyLight.intensity = currentView === 'alley'
+    ? (1.1 + 1.15 * flickLevel) * signThemeDim * (alleyOpen ? 1.25 : 0.92)
+    : 0;
 
   // Camera spring interpolation
   const preset = getCameraPreset(currentView);
@@ -5282,12 +5545,13 @@ function animate(now) {
   camera.up.set(Math.sin(driveCamBank), Math.cos(driveCamBank), 0);
   camera.lookAt(camTargetCurrent);
 
-  // Render live planar mirrored wet-road reflection pass ONLY while driving (throttled every 2nd frame for locked 60 FPS!)
+  // Render live planar mirrored wet-road reflection pass ONLY while driving (throttled for locked 60 FPS!)
   if (isDriving) {
     driveReflectUniforms.uScrollZ.value = roadScrollZ;
     driveReflectUniforms.uTime.value = elapsed;
     driveReflectUniforms.uThemeBlend.value = themeBlend;
-    if (frameCount % 2 === 0 || driveElapsedSec < 0.2) {
+    const reflCadence = IS_MOBILE ? 3 : 2;
+    if (frameCount % reflCadence === 0 || driveElapsedSec < 0.08) {
       driveReflectCam.fov = camera.fov;
       driveReflectCam.aspect = camera.aspect;
       driveReflectCam.near = camera.near;
@@ -5361,11 +5625,14 @@ function animate(now) {
   drawAudioVisualizer(elapsed);
 
   frameCount++;
-  if (!loaderDismissed && frameCount >= 2) {
+  const bootElapsed = performance.now() - bootStartMs;
+  const readyToReveal = (carCompiled && frameCount >= 2) || (bootElapsed > 2200 && frameCount >= 2);
+  if (!loaderDismissed && readyToReveal) {
     loaderDismissed = true;
     document.body.classList.add('scene-ready');
-    loader.setStatus('Ready', 1.0);
+    loader.setProgress(1.0, 'Ready');
     loader.done();
+    scheduleGpuPrewarm();
   }
 }
 
