@@ -21,7 +21,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/styles.css">
+  <link rel="stylesheet" href="css/styles.css?v=20261216-dice3">
 </head>
 <body>
   <div class="app-shell">
@@ -34,13 +34,7 @@
         </svg>
         <span>Hear Everything</span>
       </a>
-      <div class="mob-right">
-        <button class="surprise-pill surprise-pill--mob" type="button" data-surprise aria-label="Surprise me — jump to a random audio world">
-          <span class="die-scene" aria-hidden="true"><span class="die-cube"><i class="df f1"></i><i class="df f2"></i><i class="df f3"></i><i class="df f4"></i><i class="df f5"></i><i class="df f6"></i></span></span>
-          <span>Surprise me</span>
-        </button>
-        <button class="mob-menu-btn" id="mob-menu-btn" type="button" aria-expanded="false" aria-controls="sidebar">Menu</button>
-      </div>
+      <button class="mob-menu-btn" id="mob-menu-btn" type="button" aria-expanded="false" aria-controls="sidebar">Menu</button>
     </header>
 
     <!-- Slide-out Backdrop for Mobile Sidebar -->
@@ -57,14 +51,6 @@
           <span>Hear Everything</span>
         </a>
         <button class="rail-close" id="rail-close" type="button" aria-label="Close menu">×</button>
-      </div>
-
-      <div class="rail-surprise-wrap">
-        <button class="surprise-pill surprise-pill--rail" type="button" data-surprise aria-label="Surprise me — jump to a random audio world (shortcut R)">
-          <span class="die-scene" aria-hidden="true"><span class="die-cube"><i class="df f1"></i><i class="df f2"></i><i class="df f3"></i><i class="df f4"></i><i class="df f5"></i><i class="df f6"></i></span></span>
-          <span>Surprise me</span>
-          <kbd class="surprise-kbd" aria-hidden="true">R</kbd>
-        </button>
       </div>
 
       <nav class="rail-nav" id="rail-nav" aria-label="Audio world views"></nav>
@@ -341,6 +327,6 @@
   </aside>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
-  <script type="module" src="js/main.js"></script>
+  <script type="module" src="js/main.js?v=20261216-dice3"></script></script>
 </body>
 </html>
