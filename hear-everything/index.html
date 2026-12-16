@@ -34,7 +34,13 @@
         </svg>
         <span>Hear Everything</span>
       </a>
-      <button class="mob-menu-btn" id="mob-menu-btn" type="button" aria-expanded="false" aria-controls="sidebar">Menu</button>
+      <div class="mob-right">
+        <button class="surprise-pill surprise-pill--mob" type="button" data-surprise aria-label="Surprise me — jump to a random audio world">
+          <span class="die-scene" aria-hidden="true"><span class="die-cube"><i class="df f1"></i><i class="df f2"></i><i class="df f3"></i><i class="df f4"></i><i class="df f5"></i><i class="df f6"></i></span></span>
+          <span>Surprise me</span>
+        </button>
+        <button class="mob-menu-btn" id="mob-menu-btn" type="button" aria-expanded="false" aria-controls="sidebar">Menu</button>
+      </div>
     </header>
 
     <!-- Slide-out Backdrop for Mobile Sidebar -->
@@ -51,6 +57,14 @@
           <span>Hear Everything</span>
         </a>
         <button class="rail-close" id="rail-close" type="button" aria-label="Close menu">×</button>
+      </div>
+
+      <div class="rail-surprise-wrap">
+        <button class="surprise-pill surprise-pill--rail" type="button" data-surprise aria-label="Surprise me — jump to a random audio world (shortcut R)">
+          <span class="die-scene" aria-hidden="true"><span class="die-cube"><i class="df f1"></i><i class="df f2"></i><i class="df f3"></i><i class="df f4"></i><i class="df f5"></i><i class="df f6"></i></span></span>
+          <span>Surprise me</span>
+          <kbd class="surprise-kbd" aria-hidden="true">R</kbd>
+        </button>
       </div>
 
       <nav class="rail-nav" id="rail-nav" aria-label="Audio world views"></nav>
@@ -95,7 +109,10 @@
             <div class="np-chapters" id="np-chapters" aria-label="Jump to moment"></div>
 
             <div class="np-actions">
-              <button class="text-act" id="btn-surprise" type="button">Surprise me</button>
+              <button class="surprise-pill" id="btn-surprise" type="button" data-surprise aria-label="Surprise me — jump to a random audio world">
+                <span class="die-scene" aria-hidden="true"><span class="die-cube"><i class="df f1"></i><i class="df f2"></i><i class="df f3"></i><i class="df f4"></i><i class="df f5"></i><i class="df f6"></i></span></span>
+                <span>Surprise me</span>
+              </button>
               <a class="text-act" id="btn-hero-verify" href="https://notebook.google.com/" target="_blank" rel="noopener" title="Hear the original audio inside Gemini Notebook" aria-label="Hear the original audio inside Gemini Notebook" hidden>Original in Notebook ↗</a>
               <button class="text-act text-act--hi" id="btn-hero-prompt" type="button">Get prompt</button>
             </div>

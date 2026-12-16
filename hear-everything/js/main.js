@@ -870,8 +870,20 @@ async function boot() {
   $('#pl-play').addEventListener('click', () => engine.togglePlay());
   $('#btn-hero-prompt').addEventListener('click', () => openRecipeDrawer(activeIdx));
 
-  // Smart cross-category Surprise Me shuffler (#1491)
-  $('#btn-surprise').addEventListener('click', () => {
+  // Smart cross-category Surprise Me shuffler (#1491) — wired across hero, sidebar, mobile topbar & R hotkey!
+  let rollTimer = null;
+  function triggerSurprise() {
+    const pills = $$('[data-surprise]');
+    pills.forEach((p) => {
+      p.classList.remove('is-rolling');
+      void p.offsetWidth;
+      p.classList.add('is-rolling');
+    });
+    clearTimeout(rollTimer);
+    rollTimer = setTimeout(() => {
+      pills.forEach((p) => p.classList.remove('is-rolling'));
+    }, 580);
+
     const cur = worlds[activeIdx];
     if (cur) surpriseSeenCats.add(cur.category);
     let pool = worlds
@@ -890,8 +902,10 @@ async function boot() {
     const chosen = pool[Math.floor(Math.random() * pool.length)];
     surpriseSeenCats.add(chosen.w.category);
     selectWorld(chosen.i, true, 0);
+    setSidebarOpen(false);
     showToast(`${chosen.w.title} — ${chosen.w.genre}`);
-  });
+  }
+  $$('[data-surprise]').forEach((btn) => btn.addEventListener('click', triggerSurprise));
 
   $('#pl-back15').addEventListener('click', () => {
     engine.seekTo(Math.max(0, (engine.audio.currentTime || 0) - 15), engine.isPlaying);
@@ -953,6 +967,7 @@ async function boot() {
     }
     if (e.target.matches('input, textarea, select')) return;
     if (e.code === 'Space') { e.preventDefault(); engine.togglePlay(); }
+    else if (e.key === 'r' || e.key === 'R') { if (!e.metaKey && !e.ctrlKey && !e.altKey) triggerSurprise(); }
     else if (e.code === 'ArrowRight' && !e.target.closest('[role="radiogroup"]')) selectWorld((activeIdx + 1) % worlds.length, engine.isPlaying);
     else if (e.code === 'ArrowLeft' && !e.target.closest('[role="radiogroup"]')) selectWorld((activeIdx - 1 + worlds.length) % worlds.length, engine.isPlaying);
   });
