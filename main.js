@@ -14,6 +14,7 @@ const IS_MOBILE =
   /Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '') ||
   (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) ||
   window.innerWidth <= 900;
+const IS_MOBILE_PORTRAIT = IS_MOBILE && window.innerHeight > window.innerWidth;
 const MAX_DPR = IS_MOBILE ? 1.15 : 1.25;
 const bootStartMs = performance.now();
 
@@ -60,6 +61,7 @@ dracoLoader.preload();
 const gltfLoader = new GLTFLoader();
 gltfLoader.setDRACOLoader(dracoLoader);
 const deloreanLoadPromise = loadGLBQueued(gltfLoader, 'assets/models/night-drive-car.glb', { retries: 4, baseDelayMs: 250 });
+const spruceLoadPromise = loadGLBQueued(gltfLoader, 'assets/vehicles-v2/models/alpine_spruce_snow.glb', { retries: 3, baseDelayMs: 250 });
 
 // ============================================================================
 // 1. PROCEDURAL SMOOTHED MIPMAPPED PBR TEXTURES (Zero Specular Fireflies, <35ms)
@@ -855,9 +857,11 @@ function uploadObjectTextures(root) {
   });
 }
 
-// Studio PMREM tailored to luminous silver-teal moonlit sky & emerald forest bounce (zero garish neon tint!)
-const pmrem = new THREE.PMREMGenerator(renderer);
+// Studio PMREM tailored to luminous silver-teal moonlit sky & emerald forest bounce (lazy-built per theme!)
+let envDark = null;
+let envLight = null;
 function buildEnvMap(lightMode) {
+  const pmrem = new THREE.PMREMGenerator(renderer);
   const envScene = new THREE.Scene();
   envScene.background = new THREE.Color(lightMode ? '#9eb6be' : '#122432');
   const addPanel = (w, h, x, y, z, hex) => {
@@ -878,16 +882,27 @@ function buildEnvMap(lightMode) {
   ];
   const rt = pmrem.fromScene(envScene, 0.04);
   meshes.forEach((m) => { m.geometry.dispose(); m.material.dispose(); });
+  pmrem.dispose();
   return rt.texture;
 }
-const envDark = buildEnvMap(false);
-const envLight = buildEnvMap(true);
-pmrem.dispose();
-scene.environment = activeTheme === 'light' ? envLight : envDark;
+function getEnvMap(lightMode) {
+  if (lightMode) {
+    if (!envLight) envLight = buildEnvMap(true);
+    return envLight;
+  }
+  if (!envDark) envDark = buildEnvMap(false);
+  return envDark;
+}
+scene.environment = getEnvMap(activeTheme === 'light');
 
 const maxAniso = Math.min(renderer.capabilities.getMaxAnisotropy(), IS_MOBILE ? 2 : 6);
 const streetCobblePBR = createMossyCobblePBR(maxAniso, 11, 10);
-const boulevardCobblePBR = createMossyCobblePBR(maxAniso, 5.5, 46);
+const boulevardCobblePBR = (() => {
+  const map = streetCobblePBR.map.clone(); map.repeat.set(5.5, 46); map.needsUpdate = true;
+  const normalMap = streetCobblePBR.normalMap.clone(); normalMap.repeat.set(5.5, 46); normalMap.needsUpdate = true;
+  const roughnessMap = streetCobblePBR.roughnessMap.clone(); roughnessMap.repeat.set(5.5, 46); roughnessMap.needsUpdate = true;
+  return { map, normalMap, roughnessMap };
+})();
 const stonePBR = createWeatheredStonePBR(maxAniso);
 const brushedMetalTex = createBrushedMetalTex(maxAniso);
 const rainBeadPBR = createRainBeadMaps(maxAniso);
@@ -2503,7 +2518,8 @@ let carModelLoaded = false;
 let carCompiled = false;
 let carShadowDirty = false;
 let overlookWaveReady = 0;
-const OVERLOOK_WAVE_TOTAL = 4; // Spruces + Courtyard Trees + Mountain Maples + Kasuga Lanterns (zero tree pop-in!)
+// Portrait phones only see DeLorean + Alpine Spruces in the opening frame (saves ~2.8 MB on mobile first load!)
+const OVERLOOK_WAVE_TOTAL = IS_MOBILE_PORTRAIT ? 1 : 4;
 let secondaryStreamsStarted = false;
 let gpuPrewarmStarted = false;
 let gpuPrewarmDone = false;
@@ -2995,11 +3011,11 @@ function loadGlbTex(url, isColor, immediate = false) {
 // WAVE 1 (Visible Overlook Frame — streams right behind DeLorean behind the curtain for ZERO tree pop-in!)
 // 1. Cycles-Verified Blender 4.5 Alpine Spruce (5,830-vert sculpted bough volume + 3,376 needle cards -> lush PNW evergreens!)
 Promise.all([
-  loadGLBQueued(gltfLoader, 'assets/vehicles-v2/models/alpine_spruce_snow.glb', { retries: 3, baseDelayMs: 250 }),
-  loadGlbTex('assets/wave1-v2/tex/alpine_spruce_bark.webp', true, true),
-  loadGlbTex('assets/wave1-v2/tex/alpine_spruce_bark-n.webp', false, true),
-  loadGlbTex('assets/wave1-v2/tex/spruce_bough_atlas.webp', true, true),
-  loadGlbTex('assets/wave1-v2/tex/spruce_bough_atlas-n.webp', false, true)
+  spruceLoadPromise,
+  loadGlbTex(IS_MOBILE ? 'assets/wave1-v2/tex/alpine_spruce_bark-m.webp' : 'assets/wave1-v2/tex/alpine_spruce_bark.webp', true, true),
+  IS_MOBILE ? Promise.resolve(null) : loadGlbTex('assets/wave1-v2/tex/alpine_spruce_bark-n.webp', false, true),
+  loadGlbTex(IS_MOBILE ? 'assets/wave1-v2/tex/spruce_bough_atlas-m.webp' : 'assets/wave1-v2/tex/spruce_bough_atlas.webp', true, true),
+  IS_MOBILE ? Promise.resolve(null) : loadGlbTex('assets/wave1-v2/tex/spruce_bough_atlas-n.webp', false, true)
 ]).then(([gltf, barkAlbedo, barkNorm, boughAlbedo, boughNorm]) => {
   gltf.scene.updateMatrixWorld(true);
   let barkGeo = null;
@@ -3039,8 +3055,7 @@ Promise.all([
       whorlGeo.setAttribute('color', new THREE.BufferAttribute(cols, 3));
       sWhorlMat = new THREE.MeshStandardMaterial({
         vertexColors: true,
-        normalMap: boughNorm,
-        normalScale: new THREE.Vector2(1.1, 1.1),
+        ...(boughNorm ? { normalMap: boughNorm, normalScale: new THREE.Vector2(1.1, 1.1) } : {}),
         roughness: 0.90,
         metalness: 0.0,
         envMapIntensity: 0.34
@@ -3049,8 +3064,7 @@ Promise.all([
 
     const sBarkMat = new THREE.MeshStandardMaterial({
       map: barkAlbedo,
-      normalMap: barkNorm,
-      normalScale: new THREE.Vector2(1.1, 1.1),
+      ...(barkNorm ? { normalMap: barkNorm, normalScale: new THREE.Vector2(1.1, 1.1) } : {}),
       color: 0x8a7f74,
       roughness: 0.92,
       metalness: 0.0,
@@ -3058,8 +3072,7 @@ Promise.all([
     });
     const sBoughMat = new THREE.MeshStandardMaterial({
       map: boughAlbedo,
-      normalMap: boughNorm,
-      normalScale: new THREE.Vector2(0.85, 0.85),
+      ...(boughNorm ? { normalMap: boughNorm, normalScale: new THREE.Vector2(0.85, 0.85) } : {}),
       color: 0x5aa67c, // Rich deep Pacific Northwest emerald needle tips!
       roughness: 0.82,
       metalness: 0.0,
@@ -3129,15 +3142,22 @@ Promise.all([
   updateWave1Progress();
 }).catch(() => { overlookWaveReady++; heroAssetsLoaded++; updateWave1Progress(); });
 
+// Wide-frame Overlook trees & lanterns: Wave 1 on Desktop/Landscape, Wave 2 (off-screen) on Portrait Mobile!
+let peripheralOverlookStarted = false;
+function startPeripheralOverlookStreams() {
+  if (peripheralOverlookStarted) return;
+  peripheralOverlookStarted = true;
+  const imm = !IS_MOBILE_PORTRAIT;
+
 // 2. Cycles-Verified Blender 4.5 Gnarled Courtyard Tree framing the left & right cliff edges!
 Promise.all([
   loadGLBQueued(gltfLoader, 'assets/temple-v2/models/courtyard_tree.glb', { retries: 3, baseDelayMs: 250 }),
-  loadGlbTex('assets/temple-v2/tex/courtyard_tree_foliage.webp', true, true),
-  loadGlbTex('assets/temple-v2/tex/courtyard_tree_foliage-n.webp', false, true)
+  loadGlbTex('assets/temple-v2/tex/courtyard_tree_foliage.webp', true, imm),
+  IS_MOBILE ? Promise.resolve(null) : loadGlbTex('assets/temple-v2/tex/courtyard_tree_foliage-n.webp', false, imm)
 ]).then(([gltf, leafAlbedo, leafNorm]) => {
   const leafMat = new THREE.MeshStandardMaterial({
     map: leafAlbedo,
-    normalMap: leafNorm,
+    ...(leafNorm ? { normalMap: leafNorm } : {}),
     color: 0x8ad0a8,
     roughness: 0.72,
     metalness: 0.02,
@@ -3188,16 +3208,17 @@ Promise.all([
 // 2B. Cycles-Verified Blender 4.5 Mountain Maples overhanging left & right terrace edges (casts rich dappled morning shadows!)
 Promise.all([
   loadGLBQueued(gltfLoader, 'assets/komorebi-v2/models/japanese_maple_tree.glb', { retries: 3, baseDelayMs: 250 }),
-  loadGlbTex('assets/komorebi-v2/tex/maple_leaf_atlas.webp', true, true),
-  loadGlbTex('assets/komorebi-v2/tex/maple_leaf_atlas-n.webp', false, true)
+  loadGlbTex('assets/komorebi-v2/tex/maple_leaf_atlas.webp', true, imm),
+  IS_MOBILE ? Promise.resolve(null) : loadGlbTex('assets/komorebi-v2/tex/maple_leaf_atlas-n.webp', false, imm)
 ]).then(([gltf, mapleAlbedo, mapleNorm]) => {
   // Pre-bleed deep crimson-umber (#3d1410) into all low-alpha maple texels so mipmapping NEVER creates pink-white fringe noise!
   let cleanMapleMap = mapleAlbedo;
   if (mapleAlbedo?.image) {
     const img = mapleAlbedo.image;
+    const maxDim = IS_MOBILE ? 512 : 1024;
     const mc = document.createElement('canvas');
-    mc.width = img.width || 1024;
-    mc.height = img.height || 1024;
+    mc.width = Math.min(img.width || maxDim, maxDim);
+    mc.height = Math.min(img.height || maxDim, maxDim);
     const mctx = mc.getContext('2d');
     mctx.drawImage(img, 0, 0, mc.width, mc.height);
     const id = mctx.getImageData(0, 0, mc.width, mc.height);
@@ -3222,7 +3243,7 @@ Promise.all([
 
   const mapleLeafMat = new THREE.MeshStandardMaterial({
     map: cleanMapleMap,
-    normalMap: mapleNorm,
+    ...(mapleNorm ? { normalMap: mapleNorm } : {}),
     vertexColors: true, // Painterly per-cluster shaded crimson -> burnt copper -> warm amber canopy depth!
     color: 0xffffff,
     roughness: 0.88,
@@ -3309,12 +3330,12 @@ Promise.all([
 // 4. Cycles-Verified Blender 4.5 Mossy Carved Granite Kasuga Lanterns (Overlook Corner + Side Street Door!)
 Promise.all([
   loadGLBQueued(gltfLoader, 'assets/komorebi-v2/models/stone_lantern_kasuga.glb', { retries: 3, baseDelayMs: 250 }),
-  loadGlbTex('assets/komorebi-v2/tex/granite_moss_lantern.webp', true, true),
-  loadGlbTex('assets/komorebi-v2/tex/granite_moss_lantern-n.webp', false, true)
+  loadGlbTex('assets/komorebi-v2/tex/granite_moss_lantern.webp', true, imm),
+  IS_MOBILE ? Promise.resolve(null) : loadGlbTex('assets/komorebi-v2/tex/granite_moss_lantern-n.webp', false, imm)
 ]).then(([gltf, granAlbedo, granNorm]) => {
   const kasugaStoneMat = new THREE.MeshStandardMaterial({
     map: granAlbedo,
-    normalMap: granNorm,
+    ...(granNorm ? { normalMap: granNorm } : {}),
     color: 0xc2cbc4,
     roughness: 0.86,
     metalness: 0.04,
@@ -3343,12 +3364,15 @@ Promise.all([
   heroAssetsLoaded++;
   updateWave1Progress();
 }).catch(() => { overlookWaveReady++; heroAssetsLoaded++; updateWave1Progress(); });
+}
+if (!IS_MOBILE_PORTRAIT) startPeripheralOverlookStreams();
 
 // WAVE 2 (Off-screen Side Street ivy + Drive Mode traffic coupes + optional stone/paver WebP texture upgrades!)
 function startSecondaryHeroStreams() {
   if (secondaryStreamsStarted) return;
   secondaryStreamsStarted = true;
   flushSecondaryTextures();
+  startPeripheralOverlookStreams();
 
 // 3. Cycles-Verified Blender 4.5 Botanical Climbing Ivy draped over Side Street stone & parapet!
 Promise.all([
@@ -3638,7 +3662,7 @@ setTimeout(startSecondaryHeroStreams, 5200);
     .catch(() => {});
 
   // C. Scattered Wet Fallen Crimson Maple Leaves resting on mossy flagstones & Side Street steps!
-  loadGlbTex('assets/komorebi-v2/tex/maple_leaf_atlas.webp', true, true)
+  loadGlbTex('assets/komorebi-v2/tex/maple_leaf_atlas.webp', true, !IS_MOBILE_PORTRAIT)
     .then((leafTex) => {
       leafTex.wrapS = leafTex.wrapT = THREE.ClampToEdgeWrapping;
       const leafGeo = new THREE.PlaneGeometry(0.19, 0.19, 2, 2);
@@ -4198,7 +4222,7 @@ function setTheme(mode) {
   const normalized = mode === 'light' ? 'light' : 'dark';
   activeTheme = normalized;
   targetThemeBlend = normalized === 'light' ? 1 : 0;
-  scene.environment = normalized === 'light' ? envLight : envDark;
+  scene.environment = getEnvMap(normalized === 'light');
   if (document.documentElement.dataset.theme !== normalized) {
     document.documentElement.dataset.theme = normalized;
   }
@@ -4522,23 +4546,12 @@ function setAutoTour(active) {
   return autoTourActive;
 }
 
-const initPr = Math.min(window.devicePixelRatio || 1, MAX_DPR);
-const bokehInitW = Math.max(2, Math.floor(window.innerWidth * initPr));
-const bokehInitH = Math.max(2, Math.floor(window.innerHeight * initPr));
-const bokehDepthTex = new THREE.DepthTexture(bokehInitW, bokehInitH);
-bokehDepthTex.type = THREE.UnsignedIntType;
-const bokehRT = new THREE.WebGLRenderTarget(bokehInitW, bokehInitH, {
-  minFilter: THREE.LinearFilter,
-  magFilter: THREE.LinearFilter,
-  type: THREE.HalfFloatType,
-  depthTexture: bokehDepthTex,
-  samples: 0
-});
-
+let bokehRT = null;
+let bokehDepthTex = null;
 const bokehUniforms = {
-  tColor: { value: bokehRT.texture },
-  tDepth: { value: bokehDepthTex },
-  uResolution: { value: new THREE.Vector2(bokehInitW, bokehInitH) },
+  tColor: { value: null },
+  tDepth: { value: null },
+  uResolution: { value: new THREE.Vector2(Math.max(2, window.innerWidth), Math.max(2, window.innerHeight)) },
   uNear: { value: camera.near },
   uFar: { value: camera.far },
   uFocusDist: { value: 3.4 },
@@ -4547,6 +4560,26 @@ const bokehUniforms = {
   uExposure: { value: THEME_PALETTES[activeTheme].exposure },
   uTime: { value: 0.0 }
 };
+
+function ensureBokehRT() {
+  if (bokehRT) return bokehRT;
+  const pr = Math.min(window.devicePixelRatio || 1, MAX_DPR);
+  const w = Math.max(2, Math.floor(window.innerWidth * pr));
+  const h = Math.max(2, Math.floor(window.innerHeight * pr));
+  bokehDepthTex = new THREE.DepthTexture(w, h);
+  bokehDepthTex.type = THREE.UnsignedIntType;
+  bokehRT = new THREE.WebGLRenderTarget(w, h, {
+    minFilter: THREE.LinearFilter,
+    magFilter: THREE.LinearFilter,
+    type: THREE.HalfFloatType,
+    depthTexture: bokehDepthTex,
+    samples: 0
+  });
+  bokehUniforms.tColor.value = bokehRT.texture;
+  bokehUniforms.tDepth.value = bokehDepthTex;
+  bokehUniforms.uResolution.value.set(w, h);
+  return bokehRT;
+}
 
 const bokehScene = new THREE.Scene();
 const bokehCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
@@ -5623,6 +5656,7 @@ function animate(now) {
   }
 
   if (activeBokeh && !isDriving) {
+    const rt = ensureBokehRT();
     bokehUniforms.uNear.value = camera.near;
     bokehUniforms.uFar.value = camera.far;
     bokehUniforms.uFocusDist.value += (activeBokeh.focusDist - bokehUniforms.uFocusDist.value) * Math.min(1, dt * 3.5);
@@ -5630,7 +5664,7 @@ function animate(now) {
     bokehUniforms.uFocalLengthMm.value += (activeBokeh.focalLengthMm - bokehUniforms.uFocalLengthMm.value) * Math.min(1, dt * 3.5);
     bokehUniforms.uExposure.value = renderer.toneMappingExposure;
     bokehUniforms.uTime.value = elapsed;
-    renderer.setRenderTarget(bokehRT);
+    renderer.setRenderTarget(rt);
     renderer.clear();
     renderer.render(scene, camera);
     renderer.setRenderTarget(null);

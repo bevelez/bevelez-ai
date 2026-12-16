@@ -26,9 +26,22 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
+  <link rel="modulepreload" href="./main.js?v=45" />
+  <link rel="modulepreload" href="./audio.js?v=15" />
+  <link rel="modulepreload" href="./radio.js?v=6" />
+  <link rel="modulepreload" href="./engine/afterlight/loader-ui.js" />
+  <link rel="modulepreload" href="./engine/afterlight/wireframe-sweep.js" />
+  <link rel="modulepreload" href="./engine/afterlight/net-queue.js" />
+  <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js" crossorigin="anonymous" />
+  <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/loaders/GLTFLoader.js" crossorigin="anonymous" />
+  <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/loaders/DRACOLoader.js" crossorigin="anonymous" />
+  <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/utils/BufferGeometryUtils.js" crossorigin="anonymous" />
   <link rel="preload" href="./assets/models/night-drive-car.glb" as="fetch" crossorigin="anonymous" fetchpriority="high" />
+  <link rel="preload" href="./assets/vehicles-v2/models/alpine_spruce_snow.glb" as="fetch" crossorigin="anonymous" />
   <link rel="preload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/libs/draco/gltf/draco_wasm_wrapper.js" as="fetch" crossorigin="anonymous" />
   <link rel="preload" href="https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/libs/draco/gltf/draco_decoder.wasm" as="fetch" crossorigin="anonymous" />
+  <link rel="preload" href="./assets/wave1-v2/tex/spruce_bough_atlas-m.webp" as="image" media="(max-width: 900px)" />
+  <link rel="preload" href="./assets/wave1-v2/tex/alpine_spruce_bark-m.webp" as="image" media="(max-width: 900px)" />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="./style.css?v=24" />
 
@@ -383,6 +396,6 @@
     })();
   </script>
 
-  <script type="module" src="./main.js?v=44"></script>
+  <script type="module" src="./main.js?v=45"></script>
 </body>
 </html>
