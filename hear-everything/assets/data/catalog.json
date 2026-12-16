@@ -73,7 +73,7 @@
       "id": "v4",
       "num": "04",
       "label": "Site Showcase",
-      "caption": "Hear Everything — Inside the 132-World Library & Make Your Own",
+      "caption": "Hear Everything — Inside the 133-World Library & Make Your Own",
       "src": "assets/video/hear_everything_v4_site.mp4",
       "poster": "assets/video/hear_everything_v4_site_poster.jpg",
       "duration": "01:10",
@@ -376,6 +376,34 @@
         }
       ],
       "artifactUrl": "https://notebook.google.com/notebook/5316b09d-b708-496c-97af-56fcf2b82afe/artifact/f18ea557-e2cb-44f3-a51d-b119dab1bbd3"
+    },
+    {
+      "id": "es-telenovela-exam",
+      "title": "Traición en el examen de madrugada",
+      "genre": "Spanish telenovela · 2 AM exam drama",
+      "category": "languages",
+      "language": "Español",
+      "hasMusic": true,
+      "sourceDoc": "Final Exam Boss Battle — Gemini Notebook Study Notes",
+      "hook": "Thunder crashes at 2:14 AM as Mateo weeps over his 140-page Calculus & Orgo PDF — until Valeria reveals Gemini Notebook can turn his notes into a sweeping Spanish telenovela.",
+      "cover": "assets/art/covers/es_telenovela_exam.webp",
+      "audio": "assets/audio/catalog/es_telenovela_exam.m4a",
+      "durationSec": 282,
+      "palette": {
+        "rim": "#FB7185",
+        "mist": "#1E3A8A"
+      },
+      "cues": [
+        {
+          "t": 0,
+          "label": "Storm & sweeping strings"
+        },
+        {
+          "t": 22,
+          "label": "The Gemini Notebook reveal"
+        }
+      ],
+      "artifactUrl": "https://notebook.google.com/notebook/5316b09d-b708-496c-97af-56fcf2b82afe/artifact/1dbcd10f-1d59-4705-a31e-b96bfc8ccd43"
     },
     {
       "id": "exam-stadium",
