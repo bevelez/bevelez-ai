@@ -1439,7 +1439,7 @@ img, video, canvas {
 @media (max-width: 860px) {
   :root {
     --pad-x: 20px;
-    --player-h: 64px;
+    --player-h: 106px;
   }
 
   .app-shell {
@@ -1613,9 +1613,64 @@ img, video, canvas {
   }
 
   .player {
-    padding: 0 20px env(safe-area-inset-bottom);
+    height: auto;
+    min-height: calc(var(--player-h) + env(safe-area-inset-bottom));
+    padding: 8px 16px calc(10px + env(safe-area-inset-bottom));
     grid-template-columns: minmax(0, 1fr) auto auto;
-    gap: 14px;
+    grid-template-rows: auto auto;
+    grid-template-areas:
+      "scrub scrub scrub"
+      "left  btns  right";
+    gap: 6px 10px;
+  }
+
+  .pl-center {
+    display: contents;
+  }
+
+  .pl-sc {
+    grid-area: scrub;
+    max-width: none;
+    gap: 10px;
+  }
+
+  .pl-sc .tc {
+    font-size: 11px;
+  }
+
+  .scrub,
+  .scrub input {
+    height: 28px;
+    touch-action: none;
+  }
+
+  .scrub input::-webkit-slider-runnable-track {
+    height: 3px;
+    border-radius: 2px;
+  }
+
+  .scrub input::-webkit-slider-thumb {
+    width: 14px;
+    height: 14px;
+    margin-top: -5.5px;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
+  }
+
+  .scrub input::-moz-range-track,
+  .scrub input::-moz-range-progress {
+    height: 3px;
+    border-radius: 2px;
+  }
+
+  .scrub input::-moz-range-thumb {
+    width: 14px;
+    height: 14px;
+  }
+
+  .pl-left {
+    grid-area: left;
+    gap: 10px;
+    cursor: pointer;
   }
 
   .pl-thumb {
@@ -1623,12 +1678,31 @@ img, video, canvas {
     height: 36px;
   }
 
-  .pl-center {
-    flex-direction: row;
+  .pl-btns {
+    grid-area: btns;
+    gap: 8px;
+  }
+
+  .pl-btns .pl-icon,
+  .pl-right .pl-icon {
+    width: 30px;
+    height: 30px;
   }
 
   .pl-right {
-    gap: 12px;
+    grid-area: right;
+    gap: 6px;
+  }
+
+  .pl-speed {
+    font-size: 12px;
+    padding: 4px 5px;
+  }
+}
+
+@media (max-width: 375px) {
+  .pl-speed {
+    display: none;
   }
 }
 

@@ -919,14 +919,29 @@ async function boot() {
   syncVol();
 
   const scrub = $('#pl-scrub-bar');
+  const getActiveDur = () =>
+    Number.isFinite(engine.audio.duration) && engine.audio.duration > 0
+      ? engine.audio.duration
+      : (worlds[activeIdx]?.durationSec || 0);
   scrub.addEventListener('input', () => {
     isScrubbing = true;
-    $('#pl-scrub').style.setProperty('--p', `${((Number(scrub.value) / 1000) * 100).toFixed(2)}%`);
+    const ratio = Number(scrub.value) / 1000;
+    $('#pl-scrub').style.setProperty('--p', `${(ratio * 100).toFixed(2)}%`);
+    $('#pl-cur').textContent = fmtTime(ratio * getActiveDur());
   });
-  scrub.addEventListener('change', () => {
-    const dur = Number.isFinite(engine.audio.duration) && engine.audio.duration > 0 ? engine.audio.duration : worlds[activeIdx].durationSec;
+  const commitScrub = () => {
+    if (!isScrubbing && document.activeElement !== scrub) return;
+    const dur = getActiveDur();
     engine.seekTo((Number(scrub.value) / 1000) * dur, true);
     isScrubbing = false;
+  };
+  scrub.addEventListener('change', commitScrub);
+  scrub.addEventListener('pointercancel', () => { isScrubbing = false; });
+
+  // Tap now-playing info on mobile/desktop to inspect Prompt & Original in Notebook
+  $('.pl-left').addEventListener('click', (e) => {
+    if (e.target.closest('a')) return;
+    openRecipeDrawer(activeIdx);
   });
 
   // Keyboard shortcuts
