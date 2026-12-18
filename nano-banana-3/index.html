@@ -1,0 +1,390 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Nano Banana 3 in Gemini Notebook · 48 blind Before and After tests</title>
+  <meta name="description" content="Nano Banana 3 is live in Gemini Notebook for Infographics, Slide Decks, and Slide Editing. Drag across 48 blind, one-shot Before and After tests built from the same prompts." />
+  <meta name="theme-color" content="#000000" />
+  <link rel="canonical" href="https://bevelez.ai/nano-banana-3/" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%23000'/%3E%3Cg fill='none' stroke='%23ecdf77' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3.5' y='3.5' width='17' height='17' rx='4.25'/%3E%3Cpath d='M7.2 17.2C10.8 19.4 17.8 15.6 16.6 7.4C15 11.6 11.6 15.4 7.2 17.2Z'/%3E%3C/g%3E%3C/svg%3E" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="bevelez.ai" />
+  <meta property="og:title" content="Nano Banana 3 in Gemini Notebook" />
+  <meta property="og:description" content="48 blind, one-shot Before and After tests across Infographics and Slide Decks. Nano Banana 3 won 35 of 48." />
+  <meta property="og:url" content="https://bevelez.ai/nano-banana-3/" />
+  <meta property="og:image" content="https://bevelez.ai/nano-banana-3/assets/pairs/P21_after.webp" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Nano Banana 3 in Gemini Notebook" />
+  <meta name="twitter:description" content="48 blind, one-shot Before and After tests. Nano Banana 3 won 35 of 48." />
+  <meta name="twitter:image" content="https://bevelez.ai/nano-banana-3/assets/pairs/P21_after.webp" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:opsz,wght@6..144,300..500&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" />
+  <link rel="preload" as="image" href="./assets/pairs/P21_after.webp" />
+  <link rel="preload" as="image" href="./assets/pairs/P21_before.webp" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <!-- Icon sprite: Gemini banana-in-frame line art (Google Symbols style) -->
+  <svg class="sprite" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <mask id="bn-horizon-mask" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24">
+        <rect width="24" height="24" fill="#fff" />
+        <path d="M7.2 17.2C10.8 19.4 17.8 15.6 16.6 7.4C15 11.6 11.6 15.4 7.2 17.2Z" fill="#000" stroke="#000" stroke-width="4.6" stroke-linejoin="round" />
+      </mask>
+      <symbol id="i-banana" viewBox="0 0 24 24">
+        <g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3.25" y="3.25" width="17.5" height="17.5" rx="4.5" />
+          <path mask="url(#bn-horizon-mask)" d="M3.6 14.9C5.5 13.3 7.6 13.2 9.6 14.4S13.5 15.7 15.3 14.4S18.9 13 20.4 13.9" />
+          <path d="M7.2 17.2C10.8 19.4 17.8 15.6 16.6 7.4C15 11.6 11.6 15.4 7.2 17.2Z" />
+          <path d="M16.6 7.4L17.2 5.9" />
+        </g>
+      </symbol>
+      <symbol id="i-arrow" viewBox="0 0 24 24">
+        <path d="M8 16L16 8M9.5 8H16V14.5" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" />
+      </symbol>
+      <symbol id="i-copy" viewBox="0 0 24 24">
+        <g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="8.5" y="8.5" width="11" height="11" rx="2.5" /><path d="M15.5 8.5V6.5A2 2 0 0 0 13.5 4.5H6.5A2 2 0 0 0 4.5 6.5V13.5A2 2 0 0 0 6.5 15.5H8.5" /></g>
+      </symbol>
+      <symbol id="i-loupe" viewBox="0 0 24 24">
+        <g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6" /><path d="M15 15L20 20M8.25 10.5H12.75M10.5 8.25V12.75" /></g>
+      </symbol>
+      <symbol id="i-expand" viewBox="0 0 24 24">
+        <path d="M14 4.5H19.5V10M10 19.5H4.5V14M19.5 4.5L13.5 10.5M4.5 19.5L10.5 13.5" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" />
+      </symbol>
+      <symbol id="i-close" viewBox="0 0 24 24">
+        <path d="M6 6L18 18M18 6L6 18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" />
+      </symbol>
+      <symbol id="i-chev-l" viewBox="0 0 24 24">
+        <path d="M14.5 6L8.5 12L14.5 18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" />
+      </symbol>
+      <symbol id="i-chev-r" viewBox="0 0 24 24">
+        <path d="M9.5 6L15.5 12L9.5 18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" />
+      </symbol>
+      <symbol id="i-search" viewBox="0 0 24 24">
+        <g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6" /><path d="M15 15L20 20" /></g>
+      </symbol>
+      <symbol id="i-swap" viewBox="0 0 24 24">
+        <g fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M20 11a8 8 0 0 0-14.5-4.7L4 8" />
+          <path d="M4 4v4h4" />
+          <path d="M4 13a8 8 0 0 0 14.5 4.7L20 16" />
+          <path d="M20 20v-4h-4" />
+        </g>
+      </symbol>
+    </defs>
+  </svg>
+
+  <a class="skip" href="#main">Skip to content</a>
+
+  <header class="topbar" id="top">
+    <div class="topbar__inner">
+      <a class="brand" href="https://bevelez.ai/" aria-label="bevelez.ai home">
+        <span class="brand__name">bevelez.ai</span>
+      </a>
+      <nav class="topnav" aria-label="Sections">
+        <a href="#compare">Compare</a>
+        <a href="#editing">Slide Editing</a>
+        <a href="#pairs">All 48 Pairs</a>
+        <a href="#method">Methodology</a>
+      </nav>
+      <a class="btn btn--primary btn--sm" href="https://notebook.google.com/" target="_blank" rel="noopener noreferrer">
+        <span class="only-wide">Try Gemini Notebook</span><span class="only-narrow">Try Notebook</span>
+      </a>
+    </div>
+  </header>
+
+  <main id="main">
+    <!-- ACT 1 · HERO -->
+    <section class="hero" aria-labelledby="hero-title">
+      <p class="eyebrow">
+        <svg class="ico ico--eyebrow" aria-hidden="true"><use href="#i-banana" /></svg>
+        <span>Nano Banana 3 in Gemini Notebook</span>
+      </p>
+      <h1 class="hero__title" id="hero-title">
+        <span class="hero__line">Understand
+          <button class="chip chip--topic" id="topicChip" type="button" aria-label="Click to cycle topic and update Before and After below" title="Click to switch topic" aria-live="polite"><span class="chip__text">+any topic</span><svg class="ico chip__swap" aria-hidden="true"><use href="#i-swap" /></svg></button>
+        </span>
+        <span class="hero__line">in
+          <button class="chip chip--style" id="styleChip" type="button" aria-label="Click to cycle visual style and update Before and After below" title="Click to switch style" aria-live="polite"><svg class="ico chip__ico" aria-hidden="true"><use href="#i-banana" /></svg><span class="chip__text">@any style</span><svg class="ico chip__swap" aria-hidden="true"><use href="#i-swap" /></svg></button>
+        </span>
+      </h1>
+      <p class="hero__cue" id="heroCue">
+        <span class="hero__cue-dot" aria-hidden="true"></span>
+        <span>Click <strong>+topic</strong> or <strong>@style</strong> above to swap live Before &amp; Afters from my <em>Understand Anything</em> project</span>
+        <span class="hero__cue-count mono" id="heroCount">1 / 12 · Art Deco</span>
+      </p>
+      <p class="hero__sub">
+        Gemini Notebook just upgraded Infographics, Slide Decks, and Slide Editing to Nano Banana 3.
+        I re-ran my previous <a class="hero__inline-link" href="https://bevelez.ai/gemini-notebook-secret-menu/" target="_blank" rel="noopener noreferrer">Understand Anything in Any Style</a> project on the exact same prompts: drag below to compare all 48 blind, <span class="nowrap">one-shot</span> results.
+      </p>
+      <div class="hero__ctas">
+        <a class="btn btn--primary" href="https://notebook.google.com/" target="_blank" rel="noopener noreferrer">Open Gemini Notebook <svg class="ico ico--arrow" aria-hidden="true"><use href="#i-arrow" /></svg></a>
+        <a class="link-quiet" href="https://docs.google.com/presentation/d/1x225ARIhnTPnikV-us9sZEGDg8DV4jxr0fr4pyu5co0/edit" target="_blank" rel="noopener noreferrer">Mobile Receipts Deck <svg class="ico ico--arrow" aria-hidden="true"><use href="#i-arrow" /></svg></a>
+        <a class="link-quiet" href="https://bevelez.ai/gemini-notebook-secret-menu/" target="_blank" rel="noopener noreferrer">Original Style Compiler (39 styles) <svg class="ico ico--arrow" aria-hidden="true"><use href="#i-arrow" /></svg></a>
+      </div>
+
+      <div class="stage" id="compare">
+        <div class="legend" aria-hidden="true">
+          <span class="legend__pre"><span class="only-wide">Before · Understand Anything (Dec 13)</span><span class="only-narrow">Before · Dec 13</span></span>
+          <span class="legend__title" id="stageTitle">Photosynthesis · Art Deco Obsidian &amp; Gold</span>
+          <span class="legend__nb3"><span class="only-wide">After · Nano Banana 3 (1-Shot)</span><span class="only-narrow">Nano Banana 3</span></span>
+        </div>
+        <div class="wipe wipe--stage" id="stageWipe" data-pos="50">
+          <img class="wipe__img wipe__img--after" id="stageAfter" src="./assets/pairs/P21_after.webp" alt="Nano Banana 3 output" width="1024" height="572" decoding="async" fetchpriority="high" />
+          <div class="wipe__before">
+            <img class="wipe__img" id="stageBefore" src="./assets/pairs/P21_before.webp" alt="Pre-NB3 output from Dec 13" width="1024" height="572" decoding="async" fetchpriority="high" />
+          </div>
+          <div class="wipe__pulse" aria-hidden="true"></div>
+          <div class="wipe__divider" aria-hidden="true"></div>
+          <button class="wipe__handle" type="button" role="slider" aria-label="Drag to compare Pre-NB3 and Nano Banana 3" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50">
+            <svg class="ico" aria-hidden="true"><use href="#i-banana" /></svg>
+          </button>
+          <div class="loupe" aria-hidden="true"></div>
+        </div>
+
+        <div class="controls">
+          <div class="controls__group" role="group" aria-label="Format">
+            <div class="seg" id="formatSeg"></div>
+            <div class="seg seg--slides" id="stageSlides" hidden></div>
+          </div>
+          <div class="controls__group controls__group--actions">
+            <button class="act" id="loupeBtn" type="button" aria-pressed="false" aria-label="2x Loupe" title="2x Loupe"><svg class="ico" aria-hidden="true"><use href="#i-loupe" /></svg>2x</button>
+            <button class="act" id="stageCopy" type="button">Copy Studio Prompt</button>
+            <a class="act act--link" href="https://notebook.google.com/" target="_blank" rel="noopener noreferrer">Open in Gemini Notebook <svg class="ico ico--arrow" aria-hidden="true"><use href="#i-arrow" /></svg></a>
+          </div>
+        </div>
+        <p class="stage__caption"><span class="mono" id="stageMeta">P21 · Standard Infographic · Blind score 8.7 vs 5.8</span><span class="stage__verdict" id="stageVerdict"></span></p>
+      </div>
+    </section>
+
+    <!-- ACT 2 · METRICS -->
+    <section class="metrics" id="results" aria-labelledby="metrics-title">
+      <h2 class="section-title" id="metrics-title">Same prompts. Same notebooks.<br />Judged blind.</h2>
+      <dl class="metrics__row">
+        <div class="metric">
+          <dt class="metric__num">72.9%</dt>
+          <dd class="metric__label">Blind win rate<br /><span class="mono">35 / 48, p = 0.0021</span></dd>
+        </div>
+        <div class="metric">
+          <dt class="metric__num">12 / 12</dt>
+          <dd class="metric__label">Standard Infographics<br />swept</dd>
+        </div>
+        <div class="metric">
+          <dt class="metric__num">-97.9%</dt>
+          <dd class="metric__label">Fewer garbled infographic words<br /><span class="mono">96 → 2</span></dd>
+        </div>
+        <div class="metric">
+          <dt class="metric__num">6 / 6</dt>
+          <dd class="metric__label">Decisive wins,<br />all Nano Banana 3</dd>
+        </div>
+      </dl>
+      <p class="metrics__foot">
+        <span class="metrics__foot-k">Official Gemini Notebook upgrade figures.</span>
+        Infographics: 26% faster, 95% less garbled text, 65% fewer layout issues.
+        Slides: 14% faster, 56% fewer text errors, 39% less slop.
+        Slide Editing: 85% fewer accidental redraws, 41% fewer lost edits.
+        <span class="metrics__foot-k">The four numbers above come only from our own 48-pair blind test.</span>
+      </p>
+    </section>
+
+    <!-- ACT 3 · SLIDE EDITING -->
+    <section class="editing" id="editing" aria-labelledby="edit-title">
+      <h2 class="section-title" id="edit-title">Edit one line. Keep the whole slide.</h2>
+      <p class="section-sub">
+        Ask Gemini Notebook for a new headline and Nano Banana 3 changes just that line.
+        The illustration around it stays intact, which is the 85% fewer accidental redraws upgrade in practice.
+      </p>
+
+      <div class="edit-tabs" role="tablist" aria-label="Slide edit examples" id="editTabs">
+        <button class="pill is-active" type="button" role="tab" aria-selected="true" data-edit="0"><span class="only-wide">Inside the Solar Engine</span><span class="only-narrow">Solar Engine</span></button>
+        <button class="pill" type="button" role="tab" aria-selected="false" data-edit="1"><span class="only-wide">When Continents Collide</span><span class="only-narrow">Continents Collide</span></button>
+      </div>
+
+      <div class="edit-stage">
+        <div class="legend" aria-hidden="true">
+          <span class="legend__pre">Original slide</span>
+          <span class="legend__title" id="editTitle">3D Isometric Cutaway · Photosynthesis</span>
+          <span class="legend__nb3">After one-line edit</span>
+        </div>
+        <div class="wipe wipe--edit" id="editWipe" data-pos="50">
+          <img class="wipe__img wipe__img--after" id="editAfter" src="./assets/edits/s30_after.webp" alt="Slide after the one-line headline edit" width="1280" height="720" loading="lazy" decoding="async" />
+          <div class="edit-mark" id="editMark" aria-hidden="true"></div>
+          <div class="wipe__before">
+            <img class="wipe__img" id="editBefore" src="./assets/edits/s30_before.webp" alt="Original slide before the edit" width="1280" height="720" loading="lazy" decoding="async" />
+          </div>
+          <div class="wipe__divider" aria-hidden="true"></div>
+          <button class="wipe__handle" type="button" role="slider" aria-label="Drag to compare the original and edited slide" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50">
+            <svg class="ico" aria-hidden="true"><use href="#i-banana" /></svg>
+          </button>
+        </div>
+        <div class="controls controls--edit">
+          <div class="seg" id="editToggle" role="group" aria-label="Show before or after">
+            <button class="seg__btn" type="button" data-pos="100">Before</button>
+            <button class="seg__btn is-active" type="button" data-pos="50">Compare</button>
+            <button class="seg__btn" type="button" data-pos="0">After</button>
+          </div>
+          <p class="mono edit-stat" id="editStat">25.4s · 99.6% pixel similarity · 0 accidental redraws</p>
+        </div>
+        <div class="crops" aria-label="Close-up of the edited line">
+          <figure class="crop">
+            <figcaption class="crop__label">Original line</figcaption>
+            <div class="crop__img" id="cropBefore" role="img" aria-label="Close-up of the original slide line"></div>
+          </figure>
+          <figure class="crop crop--after">
+            <figcaption class="crop__label">Edited line</figcaption>
+            <div class="crop__img" id="cropAfter" role="img" aria-label="Close-up of the edited slide line"></div>
+          </figure>
+        </div>
+        <blockquote class="edit-prompt">
+          <p id="editPrompt"></p>
+          <cite>Verbatim edit request in Gemini Notebook</cite>
+        </blockquote>
+      </div>
+    </section>
+
+    <!-- ACT 4 · ARCHIVE -->
+    <section class="archive" id="pairs" aria-labelledby="pairs-title">
+      <h2 class="section-title" id="pairs-title">All 48 blind pairs.</h2>
+      <p class="section-sub">
+        Every pair with both outputs, the verbatim Studio prompt, and the blind verdict.
+        That includes the 13 pairs where the Dec 13 baseline won.
+      </p>
+
+      <div class="filterbar">
+        <div class="tabs" role="tablist" aria-label="Filter pairs" id="filterTabs">
+          <button class="tab is-active" role="tab" aria-selected="true" data-filter="all">All 48</button>
+          <button class="tab" role="tab" aria-selected="false" data-filter="infographic">Standard Infographics · 12/12</button>
+          <button class="tab" role="tab" aria-selected="false" data-filter="detailed_infographic">Detailed Infographics · 9/12</button>
+          <button class="tab" role="tab" aria-selected="false" data-filter="detailed_deck">Detailed Decks · 8/12</button>
+          <button class="tab" role="tab" aria-selected="false" data-filter="deck">Presenter Decks · 6/12</button>
+          <button class="tab" role="tab" aria-selected="false" data-filter="pre">Pre-NB3 Wins · 13</button>
+        </div>
+        <div class="filterbar__tools">
+          <label class="select">
+            <span class="visually-hidden">Style</span>
+            <select id="styleSelect"><option value="">All 12 styles</option></select>
+          </label>
+          <label class="search">
+            <svg class="ico" aria-hidden="true"><use href="#i-search" /></svg>
+            <span class="visually-hidden">Search pairs</span>
+            <input id="searchInput" type="search" placeholder="Search styles, topics, verdicts" autocomplete="off" />
+          </label>
+        </div>
+      </div>
+      <div class="archive__meta">
+        <p class="archive__key"><span class="nowrap"><span class="key-tag">Before</span> Pre-NB3 · Dec 13</span> <span class="archive__sep" aria-hidden="true"></span> <span class="nowrap"><span class="key-tag key-tag--nb3">NB3</span> Nano Banana 3 · 1-Shot</span> <span class="archive__hint">· drag any image</span></p>
+        <p class="archive__count mono" id="archiveCount" aria-live="polite">Showing 12 of 48</p>
+      </div>
+      <div class="gallery" id="gallery"></div>
+      <div class="archive__more"><button class="pill" id="showAll" type="button">Show all 48</button></div>
+      <p class="archive__empty" id="archiveEmpty" hidden>No pairs match. Try another style or clear the search.</p>
+    </section>
+
+    <!-- ACT 5 · METHODOLOGY -->
+    <section class="method" id="method" aria-labelledby="method-title">
+      <div class="method__grid">
+        <div class="method__head">
+          <h2 class="section-title section-title--left" id="method-title">How we tested.</h2>
+          <p class="mono method__seed">seed = 20261217</p>
+        </div>
+        <div class="method__body">
+          <p>
+            Each pair uses the same Gemini Notebook sources and the same verbatim Studio prompt across 12 visual styles and three topics.
+            Nano Banana 3 generated every output once, with no retries. The Before is the Dec 13 output from the same prompt.
+          </p>
+          <p>
+            We shuffled all 48 pairs with seed 20261217 and randomized sides (Nano Banana 3 landed on A 23 times and on B 25 times).
+            Three isolated blind reviewers each independently scored 16 pairs on text accuracy, layout, and style fidelity. Only then did we unblind.
+          </p>
+          <p>
+            Nano Banana 3 won 35 of 48 (72.9%, exact two-sided binomial p = 0.0021). On Infographics it won 21 of 24, with an average score lift of +1.37 on Standard and +1.38 on Detailed, and garbled words fell from 96 to 2.
+          </p>
+          <p class="method__note">
+            One honest caveat on decks: the Dec 13 deck baselines come from our Style Compiler archive, which only kept runs that passed a QA review, while every Nano Banana 3 deck is a single first take.
+            Decks finished 14 to 10 for Nano Banana 3, with style fidelity the clearest gain (14 to 3) and text and layout close to even. Average deck generation took 265.5s.
+          </p>
+          <details class="ledger">
+            <summary>View the full 48-row ledger</summary>
+            <div class="ledger__scroll">
+              <table>
+                <thead>
+                  <tr><th>Pair</th><th>Format</th><th>Style</th><th>Topic</th><th>Winner</th><th>Margin</th><th class="num">NB3</th><th class="num">Pre</th><th class="num">Garbled</th><th class="num">Seconds</th></tr>
+                </thead>
+                <tbody id="ledgerBody"></tbody>
+              </table>
+            </div>
+          </details>
+        </div>
+      </div>
+    </section>
+
+    <!-- CLOSER -->
+    <section class="closer" aria-labelledby="closer-title">
+      <svg class="gn-logo gn-logo--xl" width="72" height="52" aria-hidden="true" focusable="false" viewBox="0 0 183 132" fill="none"><g clip-path="url(#gn-clip-end)"><path d="M11.1654 96.9899C11.1654 94.5343 11.1652 95.7862 11.1411 93.7867M99.9227 96.5053L99.9305 96.9899M11.174 96.9895L11.1406 92.5899M135.854 92.5899L135.847 96.9895M11.1833 96.9908L11.1406 91.3642C11.1406 46.9808 47.1214 11 91.5048 11C135.888 11 171.869 46.9808 171.869 91.3642V96.9908" stroke="#3186FF" stroke-width="20.7701" stroke-miterlimit="10"/><path d="M11.1654 96.9903C11.1654 94.5348 11.1652 95.7867 11.1411 93.7872M11.174 96.99L11.1406 92.5904C11.1406 57.8861 39.807 30.7158 73.979 30.7158C108.151 30.7158 135.854 58.4184 135.854 92.5904L135.847 96.99M11.1833 96.9913L11.1406 91.3647" stroke="#4FA0FF" stroke-width="20.7701" stroke-miterlimit="10"/><path d="M146.232 125.379C146.232 128.688 143.55 131.37 140.241 131.37L131.454 131.37C128.145 131.37 125.462 128.688 125.462 125.379L125.462 96.9883L146.232 96.9883L146.232 125.379Z" fill="#4FA0FF"/><path d="M182.229 125.379C182.229 128.688 179.546 131.37 176.237 131.37L167.45 131.37C164.141 131.37 161.458 128.688 161.458 125.379L161.458 96.9883L182.229 96.9883L182.229 125.379Z" fill="#3186FF"/><path d="M54.1701 40.3701C84.8 40.3702 109.699 64.9027 110.293 95.3906H110.313V125.379C110.313 128.688 107.63 131.37 104.321 131.37H95.5334C92.2247 131.37 89.5423 128.688 89.5421 125.379V97.0371L89.5363 96.6738L89.5353 96.5889V96.5049C89.5352 76.9737 73.7013 61.1398 54.1701 61.1396C44.0225 61.1397 35.9048 64.6707 30.3898 70.1582C25.1342 75.3879 21.7163 82.9167 21.5304 92.3428L21.5656 96.9121H21.547C21.547 96.9371 21.548 96.9625 21.548 96.9883H21.5783V125.379C21.5781 128.688 18.8957 131.37 15.5871 131.37H6.79898C3.49033 131.37 0.807938 128.688 0.807768 125.379V97.0684L0.796049 97.0693V97.0674L0.78726 97.0684L0.786284 96.9893H0.778471C0.778471 96.181 0.776136 95.8018 0.775541 95.5918L0.772612 95.1797C0.771708 95.1296 0.770426 95.062 0.768705 94.96C0.764977 94.7389 0.760255 94.4256 0.754057 93.9121C0.746976 93.3254 0.749517 92.7408 0.75894 92.1592L0.75308 91.4424L0.775541 91.4414C1.17257 77.2293 6.49593 64.6332 15.7404 55.4346C25.5006 45.7229 39.0511 40.3701 54.1701 40.3701Z" fill="#76BBFF"/><path d="M54.1701 40.3701C84.8 40.3702 109.699 64.9027 110.293 95.3906H110.313V125.379C110.313 128.688 107.63 131.37 104.321 131.37H95.5334C92.2247 131.37 89.5423 128.688 89.5421 125.379V97.0371L89.5363 96.6738L89.5353 96.5889V96.5049C89.5352 76.9737 73.7013 61.1398 54.1701 61.1396C44.0225 61.1397 35.9048 64.6707 30.3898 70.1582C25.1342 75.3879 21.7163 82.9167 21.5304 92.3428L21.5656 96.9121H21.547C21.547 96.9371 21.548 96.9625 21.548 96.9883H21.5783V125.379C21.5781 128.688 18.8957 131.37 15.5871 131.37H6.79898C3.49033 131.37 0.807938 128.688 0.807768 125.379V97.0684L0.796049 97.0693V97.0674L0.78726 97.0684L0.786284 96.9893H0.778471C0.778471 96.181 0.776136 95.8018 0.775541 95.5918L0.772612 95.1797C0.771708 95.1296 0.770426 95.062 0.768705 94.96C0.764977 94.7389 0.760255 94.4256 0.754057 93.9121C0.746976 93.3254 0.749517 92.7408 0.75894 92.1592L0.75308 91.4424L0.775541 91.4414C1.17257 77.2293 6.49593 64.6332 15.7404 55.4346C25.5006 45.7229 39.0511 40.3701 54.1701 40.3701Z" fill="url(#gn-grad-end)"/></g><defs><radialGradient id="gn-grad-end" cx="0" cy="0" r="1" gradientTransform="matrix(-66.3048 3.99424 -5.65071 -93.8 91.7156 105.008)" gradientUnits="userSpaceOnUse"><stop offset="0.566674" stop-color="#76BBFF"/><stop offset="1" stop-color="#A9A8FF"/></radialGradient><clipPath id="gn-clip-end"><rect width="183" height="132" fill="white"/></clipPath></defs></svg>
+      <h2 class="closer__title" id="closer-title">See your own notes in Nano Banana 3.</h2>
+      <a class="btn btn--primary btn--lg" href="https://notebook.google.com/" target="_blank" rel="noopener noreferrer">Open Gemini Notebook <svg class="ico ico--arrow" aria-hidden="true"><use href="#i-arrow" /></svg></a>
+      <p class="closer__links">
+        <a class="link-quiet" href="https://bevelez.ai/gemini-notebook-secret-menu/" target="_blank" rel="noopener noreferrer">Style Compiler</a>
+        <a class="link-quiet" href="https://bevelez.ai/">bevelez.ai</a>
+      </p>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <span>Blind test by Brandon Velez (@bevelez) · Dec 2026</span>
+    <span>Gemini Notebook outputs shown as generated</span>
+  </footer>
+
+  <!-- Lightbox -->
+  <div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-labelledby="lbTitle" hidden>
+    <div class="lightbox__bar">
+      <div class="lightbox__heading">
+        <p class="mono lightbox__meta" id="lbMeta"></p>
+        <h3 class="lightbox__title" id="lbTitle"></h3>
+      </div>
+      <div class="lightbox__nav">
+        <button class="icon-btn" id="lbPrev" type="button" aria-label="Previous pair"><svg class="ico" aria-hidden="true"><use href="#i-chev-l" /></svg></button>
+        <button class="icon-btn" id="lbNext" type="button" aria-label="Next pair"><svg class="ico" aria-hidden="true"><use href="#i-chev-r" /></svg></button>
+        <button class="icon-btn" id="lbClose" type="button" aria-label="Close"><svg class="ico" aria-hidden="true"><use href="#i-close" /></svg></button>
+      </div>
+    </div>
+    <div class="lightbox__body">
+      <div class="lightbox__stage">
+        <div class="legend" aria-hidden="true">
+          <span class="legend__pre">Pre-NB3 · Dec 13</span>
+          <span class="legend__title" id="lbWinner"></span>
+          <span class="legend__nb3">Nano Banana 3 · 1-Shot</span>
+        </div>
+        <div class="wipe wipe--lb" id="lbWipe" data-pos="50">
+          <img class="wipe__img wipe__img--after" id="lbAfter" src="./assets/pairs/P21_after.webp" alt="Nano Banana 3 output" width="1024" height="572" />
+          <div class="wipe__before"><img class="wipe__img" id="lbBefore" src="./assets/pairs/P21_before.webp" alt="Pre-NB3 output" width="1024" height="572" /></div>
+          <div class="wipe__divider" aria-hidden="true"></div>
+          <button class="wipe__handle" type="button" role="slider" aria-label="Drag to compare" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50">
+            <svg class="ico" aria-hidden="true"><use href="#i-banana" /></svg>
+          </button>
+        </div>
+        <div class="lightbox__under">
+          <div class="seg seg--slides" id="lbSlides" hidden></div>
+          <button class="act" id="lbCopy" type="button"><svg class="ico" aria-hidden="true"><use href="#i-copy" /></svg>Copy Prompt</button>
+        </div>
+      </div>
+      <aside class="lightbox__notes">
+        <p class="lightbox__reason" id="lbReason"></p>
+        <dl class="lightbox__dl">
+          <div><dt>Nano Banana 3 text</dt><dd id="lbTextNb3"></dd></div>
+          <div><dt>Pre-NB3 text</dt><dd id="lbTextPre"></dd></div>
+        </dl>
+        <p class="mono lightbox__label">Verbatim Studio prompt</p>
+        <p class="lightbox__prompt" id="lbPrompt"></p>
+      </aside>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="./data.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>
