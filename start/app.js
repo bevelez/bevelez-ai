@@ -81,6 +81,7 @@
     activeMode: 'read',
     activeAudienceIdx: 0,
     activeCapTabIdx: 0,
+    activeStudioToolIdx: 0,
     activeVideoIdx: 0,
     videoTourActive: false,
     videoTourTimer: null,
@@ -88,18 +89,29 @@
     videoTourStart: 0,
     visitedModules: { 'mod-0': true },
     activeModuleId: 'mod-0',
+    activeSubId: null,
     modalOpen: false,
+    askModalOpen: false,
+    askLastFocusEl: null,
     spotModalOpen: false,
     spotKey: null,
     spotTabIdx: 0,
     spotLastFocusEl: null,
     lastFocusedEl: null,
+    returnStack: [],
     searchIndex: [],
     sectionObserver: null,
     moduleObserver: null,
     toastTimer: null,
     audioPlayers: {},
     activeAudioId: null,
+    activeAudioSlot: null,
+    activeAudioCues: null,
+    activeAudioLastCue: -1,
+    activeAudioTitle: '',
+    activeAudioDuration: '',
+    activeAudioOnEnded: null,
+    activeAudioRateIdx: 0,
     playbackRates: [1, 1.25, 1.5],
     heroFlipIdx: 0,
     heroFlipPairs: [],
@@ -119,7 +131,7 @@
     return document.getElementById(id);
   }
 
-  var RTL_LTR_TOKEN_RE = /(https?:\/\/[^\s)]+|@?Gemini\s+Notebook|NotebookLM|Google\s+Play\s+Books|Play\s+Books|Google\s+Workspace|Google\s+Drive|Google\s+Docs|Google\s+Slides|Google\s+Sheets|Google\s+Search|Google\s+AI|YouTube|bevelez\.ai|notebook\.google\.com|@bevelez|PowerPoint|Excel|Word|BETA|PPTX|PDF|CSV|MP3|iPhone|Android|Web\s*\+\s*Mobile|\[\d+\]|\b\d+(?:\+|x|[-–]\d+x?|\s*(?:MB|GB))?)/g;
+  var RTL_LTR_TOKEN_RE = /(https?:\/\/[^\s)]+|@?Gemini\s+Notebook|NotebookLM|Google\s+Play\s+Books|Play\s+Books|Google\s+Workspace|Google\s+Drive|Google\s+Docs|Google\s+Slides|Google\s+Sheets|Google\s+Search|Google\s+AI(?:\s+(?:Plus|Pro|Ultra))?|YouTube|bevelez\.ai|notebook\.google\.com|@bevelez|PowerPoint|Excel|Word|BETA|PPTX|PDF|CSV|MP3|iPhone|Android|Web\s*\+\s*Mobile|\[\d+\]|\b\d+:\d{2}\b|\b\d+(?:\.\d+)?(?:\+|x|[-–]\d+(?:\.\d+)?x?|\s*(?:MB|GB))?)/g;
 
   function isRtlDoc() {
     return document.documentElement.getAttribute('dir') === 'rtl';
@@ -581,6 +593,7 @@
 
       state.lang = effectiveCode;
       state.locale = merged;
+      state.returnStack = [];
 
       /* Persist & sync URL */
       safeStorageSet(STORAGE_LANG_KEY, effectiveCode);
@@ -964,7 +977,7 @@
     if ($('navSearchKbd')) $('navSearchKbd').textContent = (loc.nav && loc.nav.searchShortcut) || '/';
     if ($('navCtaText')) setBidiText($('navCtaText'), openCtaLabel);
     if ($('navNotebookCta')) $('navNotebookCta').href = homeUrl;
-    if ($('mobOpenNotebookCtaText')) setBidiText($('mobOpenNotebookCtaText'), openCtaLabel);
+    if ($('mobCtaText')) setBidiText($('mobCtaText'), openCtaLabel);
     if ($('mobOpenNotebookCta')) $('mobOpenNotebookCta').href = homeUrl;
 
     var navLinks = (loc.nav && loc.nav.links) || {};
@@ -1281,30 +1294,35 @@
     else if (directTags && directTags.indexOf(rawNorm) !== -1) score += 85;
     else if (entry.normBody.indexOf(rawNorm) !== -1) score += 42;
 
+    var STOP_WORDS = {
+      how: 1, do: 1, does: 1, i: 1, can: 1, a: 1, an: 1, the: 1, to: 1,
+      my: 1, in: 1, on: 1, of: 1, is: 1, are: 1, what: 1, where: 1, make: 1, get: 1, use: 1, with: 1, for: 1
+    };
     var titleWords = entry.normTitle.split(' ');
     var directWords = directTags ? directTags.split(' ') : [];
     var matchedTokens = 0;
     for (var t = 0; t < tokens.length; t++) {
       var tok = tokens[t];
       if (!tok) continue;
+      var wMul = STOP_WORDS[tok] ? 0.16 : 1;
       if (entry.normTitle.indexOf(tok) === 0) {
-        score += 48;
-        matchedTokens += 1;
+        score += 48 * wMul;
+        matchedTokens += wMul;
       } else if (entry.normTitle.indexOf(tok) !== -1) {
-        score += 34;
-        matchedTokens += 1;
+        score += 34 * wMul;
+        matchedTokens += wMul;
       } else if (directWords.indexOf(tok) !== -1) {
-        score += 28;
-        matchedTokens += 1;
+        score += 36 * wMul;
+        matchedTokens += wMul;
       } else if (directTags && directTags.indexOf(tok) !== -1) {
-        score += 22;
-        matchedTokens += 1;
+        score += 24 * wMul;
+        matchedTokens += wMul;
       } else if (entry.normBody.indexOf(tok) !== -1) {
-        score += 12;
-        matchedTokens += 1;
+        score += 14 * wMul;
+        matchedTokens += wMul;
       } else if (entry.normTags.indexOf(tok) !== -1) {
-        score += 6;
-      } else if (tok.length >= 4) {
+        score += 7 * wMul;
+      } else if (tok.length >= 4 && !STOP_WORDS[tok]) {
         for (var w = 0; w < titleWords.length; w++) {
           if (titleWords[w].length >= 4 && withinOneEdit(tok, titleWords[w])) {
             score += 9;
@@ -1355,19 +1373,11 @@
     }
   }
 
-  function runSearch(query) {
+  function renderSearchResultsInto(panel, query, options) {
     var search = state.locale.search || {};
-    var box = $('quickSearchBox');
-    var clearBtn = $('searchClearBtn');
-    var hint = $('searchEmptyHint');
-    var panel = $('searchResultsPanel');
+    var opts = options || {};
     var masterUrl = mediaRegistry().getNotebookUrl('NB_MASTER');
-
     var trimmed = String(query || '').trim();
-    if (box) box.classList.toggle('has-query', Boolean(trimmed));
-    if (clearBtn) clearBtn.hidden = !trimmed;
-    if (hint) hint.hidden = Boolean(trimmed);
-
     if (!panel) return;
     if (!trimmed) {
       panel.hidden = true;
@@ -1409,6 +1419,7 @@
         var jumpBtn = el('button', 'search-jump-btn');
         jumpBtn.type = 'button';
         jumpBtn.setAttribute('data-jump-target', m.targetId);
+        if (opts.fromOverlay) jumpBtn.setAttribute('data-from-overlay', '1');
         jumpBtn.appendChild(el('span', '', search.jumpCta || 'Go to lesson'));
         jumpBtn.appendChild(svgIcon('i-arrow-right', 'ico--directional'));
         actions.appendChild(jumpBtn);
@@ -1437,15 +1448,223 @@
     panel.hidden = false;
   }
 
+  function runSearch(query) {
+    var box = $('quickSearchBox');
+    var clearBtn = $('searchClearBtn');
+    var hint = $('searchEmptyHint');
+    var panel = $('searchResultsPanel');
+
+    var trimmed = String(query || '').trim();
+    if (box) box.classList.toggle('has-query', Boolean(trimmed));
+    if (clearBtn) clearBtn.hidden = !trimmed;
+    if (hint) hint.hidden = Boolean(trimmed);
+    renderSearchResultsInto(panel, query, { fromOverlay: false });
+  }
+
+  function runOverlaySearch(query) {
+    var clearBtn = $('askModalClearBtn');
+    var hint = $('askModalHint');
+    var panel = $('askModalResults');
+    var trimmed = String(query || '').trim();
+    if (clearBtn) clearBtn.hidden = !trimmed;
+    if (hint) hint.hidden = Boolean(trimmed);
+    renderSearchResultsInto(panel, query, { fromOverlay: true });
+  }
+
+  function getCurrentPlaceLabel() {
+    var loc = state.locale || {};
+    var modules = Array.isArray(loc.modules) ? loc.modules : [];
+    for (var i = 0; i < modules.length; i++) {
+      var mid = modules[i].id || ('mod-' + i);
+      if (mid === state.activeModuleId) {
+        var num = modules[i].num || ('0' + i);
+        return num + ' · ' + (modules[i].title || '');
+      }
+    }
+    var vidEl = $('videos');
+    if (vidEl && vidEl.getBoundingClientRect().top <= window.innerHeight * 0.55) {
+      return (loc.nav && loc.nav.links && loc.nav.links.videos) || (loc.videos && loc.videos.eyebrow) || 'Quick Clips';
+    }
+    if (modules.length) {
+      return (modules[0].num || '00') + ' · ' + (modules[0].title || '');
+    }
+    return '';
+  }
+
+  function renderReturnPill() {
+    var pill = $('returnPill');
+    var txt = $('returnPillText');
+    if (!pill || !txt) return;
+    if (!state.returnStack.length) {
+      pill.hidden = true;
+      return;
+    }
+    var top = state.returnStack[state.returnStack.length - 1];
+    var ui = (state.locale && state.locale.ui) || {};
+    var prefix = ui.returnPrefix || 'Back to';
+    var lbl = String(top.label || '').trim();
+    var fullText = !lbl
+      ? (ui.returnDefault || 'Back to where you were')
+      : (lbl.indexOf(prefix) === 0 ? lbl : (prefix + ' ' + lbl));
+    setBidiText(txt, fullText);
+    pill.hidden = false;
+  }
+
+  function pushReturnPoint(customLabel, customY) {
+    var y = typeof customY === 'number' ? customY : (window.scrollY || document.documentElement.scrollTop || 0);
+    if (y < 220) return;
+    var label = customLabel || getCurrentPlaceLabel();
+    var prev = state.returnStack.length ? state.returnStack[state.returnStack.length - 1] : null;
+    if (prev && Math.abs(prev.y - y) < 120) return;
+    state.returnStack.push({ y: y, label: label });
+    if (state.returnStack.length > 6) state.returnStack.shift();
+    renderReturnPill();
+  }
+
+  function popReturnPoint() {
+    if (!state.returnStack.length) return;
+    var entry = state.returnStack.pop();
+    renderReturnPill();
+    var instant = prefersReducedMotion() || document.documentElement.style.scrollBehavior === 'auto';
+    window.scrollTo({ top: entry.y, behavior: instant ? 'auto' : 'smooth' });
+  }
+
+  function renderAskOverlayChrome() {
+    var loc = state.locale || {};
+    var search = loc.search || {};
+    var ui = loc.ui || {};
+    var input = $('askModalInput');
+    var hint = $('askModalHint');
+    var chipsWrap = $('askModalChips');
+    var closeBtn = $('askModalClose');
+
+    if (input) {
+      input.placeholder = ui.askPlaceholder || search.placeholder || 'Ask anything about Gemini Notebook...';
+      input.setAttribute('aria-label', input.placeholder);
+    }
+    if (hint) setBidiText(hint, ui.askHint || 'Get answers without losing your spot. Press Esc anytime to return.');
+    if (closeBtn) closeBtn.setAttribute('aria-label', (loc.talkModal && loc.talkModal.closeLabel) || 'Close');
+
+    if (chipsWrap) {
+      chipsWrap.innerHTML = '';
+      var chips = Array.isArray(search.quickChips) ? search.quickChips : [];
+      for (var i = 0; i < chips.length; i++) {
+        var chip = el('button', 'quick-chip', chips[i]);
+        chip.type = 'button';
+        chip.setAttribute('data-query', chips[i]);
+        chipsWrap.appendChild(chip);
+      }
+    }
+    renderReturnPill();
+  }
+
+  function openAskModal(triggerEl) {
+    var modal = $('ask-modal');
+    if (!modal) return;
+    closeLangMenu(false);
+    closeCourseMenu(false);
+    state.askOpenedScrollY = window.scrollY || document.documentElement.scrollTop || 0;
+    state.askOpenedPlace = getCurrentPlaceLabel();
+    state.askLastFocusEl = triggerEl || document.activeElement;
+    state.askModalOpen = true;
+    modal.hidden = false;
+    document.body.classList.add('has-modal');
+    window.requestAnimationFrame(function () {
+      modal.classList.add('is-open');
+      var input = $('askModalInput');
+      if (input) {
+        try { input.focus({ preventScroll: true }); } catch (e) { input.focus(); }
+        input.select();
+      }
+    });
+  }
+
+  function closeAskModal() {
+    var modal = $('ask-modal');
+    if (!modal || modal.hidden) return;
+    state.askModalOpen = false;
+    modal.classList.remove('is-open');
+    if (!state.modalOpen && !state.spotModalOpen) {
+      document.body.classList.remove('has-modal');
+    }
+    window.setTimeout(function () {
+      if (!state.askModalOpen) modal.hidden = true;
+    }, 220);
+    if (state.askLastFocusEl && typeof state.askLastFocusEl.focus === 'function') {
+      state.askLastFocusEl.focus({ preventScroll: true });
+    }
+    state.askLastFocusEl = null;
+  }
+
+  function trapAskModalFocus(ev) {
+    if (!state.askModalOpen || ev.key !== 'Tab') return;
+    var modal = $('ask-modal');
+    if (!modal) return;
+    var focusables = modal.querySelectorAll('a[href], button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])');
+    if (!focusables.length) return;
+    var first = focusables[0];
+    var last = focusables[focusables.length - 1];
+    if (ev.shiftKey && document.activeElement === first) {
+      ev.preventDefault();
+      last.focus();
+    } else if (!ev.shiftKey && document.activeElement === last) {
+      ev.preventDefault();
+      first.focus();
+    }
+  }
+
   /* --------------------------------------------------------------------------
      7. Native Immersive Audio Overview Player (Master + Per-Module)
      -------------------------------------------------------------------------- */
-  function formatTime(secs) {
+  function formatTime(secs, useRound) {
     if (!isFinite(secs) || secs < 0) return '0:00';
-    var total = Math.floor(secs);
+    var total = useRound ? Math.round(secs) : Math.floor(secs);
     var m = Math.floor(total / 60);
     var s = total % 60;
     return m + ':' + (s < 10 ? '0' + s : s);
+  }
+
+  function isActiveInlineAudioVisible() {
+    if (!state.activeAudioId) return false;
+    var bars = document.querySelectorAll('.clip-audio-bar[data-audio-bind="' + state.activeAudioId + '"], .audio-card[data-audio-bind="' + state.activeAudioId + '"]');
+    var vh = window.innerHeight || 800;
+    for (var i = 0; i < bars.length; i++) {
+      var r = bars[i].getBoundingClientRect();
+      if (r.width > 0 && r.height > 0 && r.bottom > 64 && r.top < vh - 20) return true;
+    }
+    return false;
+  }
+
+  function updateMiniAudioVisibility() {
+    var mini = $('miniAudioBar');
+    if (!mini) return;
+    var shouldShow = Boolean(state.activeAudioId) && !isActiveInlineAudioVisible();
+    mini.hidden = !shouldShow;
+    document.body.classList.toggle('has-mini-audio', shouldShow);
+  }
+
+  function syncAllAudioUi(playingId, isPlaying) {
+    var nodes = document.querySelectorAll('[data-audio-bind]');
+    for (var i = 0; i < nodes.length; i++) {
+      var aid = nodes[i].getAttribute('data-audio-bind');
+      var on = Boolean(isPlaying && aid === playingId);
+      nodes[i].classList.toggle('is-playing', on);
+      var btn = nodes[i].matches('button') ? nodes[i] : nodes[i].querySelector('button[aria-pressed]');
+      if (btn) btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    }
+    var mini = $('miniAudioBar');
+    if (mini) {
+      if (!playingId) {
+        mini.hidden = true;
+        mini.classList.remove('is-playing');
+        document.body.classList.remove('has-mini-audio');
+      } else {
+        mini.classList.toggle('is-playing', Boolean(isPlaying));
+        if ($('miniAudioTitle')) setBidiText($('miniAudioTitle'), state.activeAudioTitle || 'Audio');
+        if ($('miniAudioSpeed')) $('miniAudioSpeed').textContent = state.playbackRates[state.activeAudioRateIdx] + 'x';
+        updateMiniAudioVisibility();
+      }
+    }
   }
 
   function stopSharedAudio() {
@@ -1459,6 +1678,171 @@
       prev.playBtn.setAttribute('aria-label', (state.locale && state.locale.audio && state.locale.audio.play) || 'Play');
     }
     state.activeAudioId = null;
+    state.activeAudioSlot = null;
+    state.activeAudioCues = null;
+    state.activeAudioLastCue = -1;
+    state.activeAudioOnEnded = null;
+    syncAllAudioUi(null, false);
+  }
+
+  function applyAudioCueToVisual(curTime) {
+    if (!state.activeAudioSlot || !Array.isArray(state.activeAudioCues) || !state.activeAudioCues.length) return;
+    var cues = state.activeAudioCues;
+    var cueIdx = 0;
+    for (var i = 0; i < cues.length; i++) {
+      if (curTime + 0.08 >= cues[i]) cueIdx = i;
+    }
+    if (cueIdx !== state.activeAudioLastCue) {
+      state.activeAudioLastCue = cueIdx;
+      var stageEl = state.activeAudioSlot.querySelector('.gna-stage');
+      if (stageEl && window.GN_ANIMATIONS) {
+        if (stageEl.getAttribute('data-anim') === 'anim-0-hero-converge' && typeof window.GN_ANIMATIONS.setHeroScene === 'function') {
+          window.GN_ANIMATIONS.setHeroScene(stageEl, cueIdx % 4, true);
+        } else if (typeof window.GN_ANIMATIONS.setStep === 'function') {
+          window.GN_ANIMATIONS.setStep(stageEl, cueIdx, {
+            pause: true,
+            source: 'audio',
+            requestedIndex: cueIdx
+          });
+        }
+      }
+    }
+  }
+
+  function playSyncedTrack(opts) {
+    var media = mediaRegistry();
+    var audioId = opts.audioId;
+    if (!audioId) return;
+
+    /* Toggle pause if already playing this exact track */
+    if (state.activeAudioId === audioId && !sharedAudio.paused && !opts.forceRestart) {
+      sharedAudio.pause();
+      syncAllAudioUi(audioId, false);
+      if (state.audioPlayers[audioId]) {
+        state.audioPlayers[audioId].card.classList.remove('is-playing');
+        state.audioPlayers[audioId].playBtn.setAttribute('aria-pressed', 'false');
+      }
+      return;
+    }
+
+    /* Resume if paused on same track and not forcing restart */
+    if (state.activeAudioId === audioId && sharedAudio.paused && sharedAudio.readyState >= 2 && !opts.forceRestart) {
+      if (opts.visualSlot) state.activeAudioSlot = opts.visualSlot;
+      if (opts.stepCues) state.activeAudioCues = opts.stepCues;
+      if (typeof opts.onEnded === 'function') state.activeAudioOnEnded = opts.onEnded;
+      sharedAudio.playbackRate = state.playbackRates[state.activeAudioRateIdx];
+      sharedAudio.play().then(function () {
+        syncAllAudioUi(audioId, true);
+      }).catch(function () { /* Ignore */ });
+      return;
+    }
+
+    stopSharedAudio();
+    var src = media.getAudioUrl(state.lang, audioId);
+    if (!src) return;
+
+    var cues = opts.stepCues || (typeof media.getAudioCues === 'function' ? media.getAudioCues(state.lang, audioId) : null);
+    var durLabel = opts.durationLabel || (typeof media.getAudioDuration === 'function' ? media.getAudioDuration(state.lang, audioId) : '0:35');
+
+    state.activeAudioId = audioId;
+    state.activeAudioSlot = opts.visualSlot || null;
+    state.activeAudioCues = Array.isArray(cues) && cues.length ? cues : null;
+    state.activeAudioLastCue = -1;
+    state.activeAudioTitle = opts.title || 'Immersive Audio';
+    state.activeAudioDuration = durLabel || '0:35';
+    state.activeAudioOnEnded = typeof opts.onEnded === 'function' ? opts.onEnded : null;
+
+    sharedAudio.src = src;
+    sharedAudio.playbackRate = state.playbackRates[state.activeAudioRateIdx];
+    var p = sharedAudio.play();
+    if (p && typeof p.then === 'function') {
+      p.then(function () {
+        if (state.activeAudioId !== audioId) return;
+        syncAllAudioUi(audioId, true);
+        applyAudioCueToVisual(0);
+      }).catch(function () {
+        if (state.activeAudioId === audioId) {
+          syncAllAudioUi(audioId, false);
+        }
+      });
+    }
+  }
+
+  function createClipAudioBar(opts) {
+    var media = mediaRegistry();
+    var loc = state.locale || {};
+    var ui = loc.ui || {};
+    var audioStrings = loc.audio || {};
+    var audioId = opts.audioId;
+    var durLabel = (typeof media.getAudioDuration === 'function' && media.getAudioDuration(state.lang, audioId)) || opts.duration || '0:35';
+    var bar = el('div', 'clip-audio-bar');
+    bar.setAttribute('data-audio-bind', audioId);
+
+    var playBtn = el('button', 'clip-audio-bar__play');
+    playBtn.type = 'button';
+    playBtn.setAttribute('aria-pressed', 'false');
+    playBtn.setAttribute('aria-label', ui.clipAudioPlay || audioStrings.play || 'Play synced audio');
+    playBtn.appendChild(svgIcon('i-play', 'ico--play'));
+    playBtn.appendChild(svgIcon('i-pause', 'ico--pause'));
+
+    var info = el('div', 'clip-audio-bar__info');
+    var row = el('div', 'clip-audio-bar__row');
+    row.appendChild(el('span', 'clip-audio-bar__label', opts.label || ui.clipAudioLabel || 'Synced Immersive Audio'));
+    var times = el('span', 'clip-audio-bar__times mono', '0:00 / ' + durLabel);
+    row.appendChild(times);
+
+    var range = document.createElement('input');
+    range.type = 'range';
+    range.className = 'audio-range';
+    range.min = '0';
+    range.max = '1000';
+    range.value = '0';
+    range.setAttribute('aria-label', opts.title || 'Synced audio progress');
+
+    info.appendChild(row);
+    info.appendChild(range);
+
+    var speedBtn = el('button', 'clip-audio-bar__speed mono', state.playbackRates[state.activeAudioRateIdx] + 'x');
+    speedBtn.type = 'button';
+    speedBtn.setAttribute('aria-label', (audioStrings.speedLabel || 'Speed') + ' ' + state.playbackRates[state.activeAudioRateIdx] + 'x');
+
+    bar.appendChild(playBtn);
+    bar.appendChild(info);
+    bar.appendChild(speedBtn);
+
+    bar._timesEl = times;
+    bar._rangeEl = range;
+    bar._speedBtn = speedBtn;
+    bar._durLabel = durLabel;
+
+    playBtn.addEventListener('click', function () {
+      playSyncedTrack({
+        audioId: audioId,
+        title: opts.title || opts.label || 'Immersive Audio',
+        durationLabel: durLabel,
+        visualSlot: opts.visualSlot || null,
+        onEnded: opts.onEnded || null
+      });
+    });
+
+    speedBtn.addEventListener('click', function () {
+      state.activeAudioRateIdx = (state.activeAudioRateIdx + 1) % state.playbackRates.length;
+      var rate = state.playbackRates[state.activeAudioRateIdx];
+      var allSpds = document.querySelectorAll('.clip-audio-bar__speed, #miniAudioSpeed');
+      for (var s = 0; s < allSpds.length; s++) allSpds[s].textContent = rate + 'x';
+      if (state.activeAudioId) sharedAudio.playbackRate = rate;
+    });
+
+    range.addEventListener('input', function () {
+      var pct = Number(range.value) / 10;
+      range.style.setProperty('--pct', pct + '%');
+      if (state.activeAudioId === audioId && isFinite(sharedAudio.duration) && sharedAudio.duration > 0) {
+        sharedAudio.currentTime = (Number(range.value) / 1000) * sharedAudio.duration;
+        applyAudioCueToVisual(sharedAudio.currentTime);
+      }
+    });
+
+    return bar;
   }
 
   function createAudioCard(opts) {
@@ -1659,6 +2043,8 @@
       }
 
       state.activeAudioId = opts.id;
+      state.activeAudioTitle = opts.title || 'Full Course Overview';
+      state.activeAudioDuration = opts.duration || '1:55';
       note.hidden = true;
       sharedAudio.src = src;
       sharedAudio.playbackRate = state.playbackRates[record.rateIdx];
@@ -1669,6 +2055,7 @@
           card.classList.add('is-playing');
           playBtn.setAttribute('aria-pressed', 'true');
           playBtn.setAttribute('aria-label', audioStrings.pause || 'Pause');
+          syncAllAudioUi(opts.id, true);
         }).catch(function () {
           if (state.activeAudioId === opts.id) {
             showAudioUnavailableGracefully();
@@ -1682,28 +2069,60 @@
 
   /* Bind sharedAudio lifecycle events once */
   sharedAudio.addEventListener('timeupdate', function () {
-    var rec = state.activeAudioId && state.audioPlayers[state.activeAudioId];
-    if (!rec) return;
+    if (!state.activeAudioId) return;
     var dur = isFinite(sharedAudio.duration) && sharedAudio.duration > 0 ? sharedAudio.duration : 0;
     var pct = dur ? (sharedAudio.currentTime / dur) * 100 : 0;
-    rec.range.value = String(Math.round(pct * 10));
-    rec.range.style.setProperty('--pct', pct + '%');
-    rec.times.textContent = formatTime(sharedAudio.currentTime) + ' / ' + (dur ? formatTime(dur) : rec.durationLabel);
+    var timeStr = formatTime(sharedAudio.currentTime) + ' / ' + (dur ? formatTime(dur, true) : (state.activeAudioDuration || '0:35'));
+
+    var rec = state.audioPlayers[state.activeAudioId];
+    if (rec) {
+      rec.range.value = String(Math.round(pct * 10));
+      rec.range.style.setProperty('--pct', pct + '%');
+      rec.times.textContent = formatTime(sharedAudio.currentTime) + ' / ' + (dur ? formatTime(dur, true) : rec.durationLabel);
+    }
+
+    /* Update any inline clip-audio-bars bound to this track */
+    var bars = document.querySelectorAll('.clip-audio-bar[data-audio-bind="' + state.activeAudioId + '"]');
+    for (var b = 0; b < bars.length; b++) {
+      if (bars[b]._rangeEl) {
+        bars[b]._rangeEl.value = String(Math.round(pct * 10));
+        bars[b]._rangeEl.style.setProperty('--pct', pct + '%');
+      }
+      if (bars[b]._timesEl) bars[b]._timesEl.textContent = timeStr;
+    }
+
+    /* Update floating mini-player */
+    if ($('miniAudioFill')) $('miniAudioFill').style.inlineSize = pct.toFixed(1) + '%';
+    if ($('miniAudioTime')) $('miniAudioTime').textContent = timeStr;
+
+    /* Drive paired visual animation step highlights in lockstep! */
+    applyAudioCueToVisual(sharedAudio.currentTime);
   });
 
   sharedAudio.addEventListener('ended', function () {
-    var rec = state.activeAudioId && state.audioPlayers[state.activeAudioId];
+    var cb = state.activeAudioOnEnded;
+    var endedId = state.activeAudioId;
+    var rec = endedId && state.audioPlayers[endedId];
     if (rec) {
       rec.range.value = '0';
       rec.range.style.setProperty('--pct', '0%');
     }
+    var bars = endedId ? document.querySelectorAll('.clip-audio-bar[data-audio-bind="' + endedId + '"]') : [];
+    for (var b = 0; b < bars.length; b++) {
+      if (bars[b]._rangeEl) {
+        bars[b]._rangeEl.value = '0';
+        bars[b]._rangeEl.style.setProperty('--pct', '0%');
+      }
+      if (bars[b]._timesEl) bars[b]._timesEl.textContent = '0:00 / ' + (bars[b]._durLabel || '0:35');
+    }
     stopSharedAudio();
+    if (typeof cb === 'function') cb();
   });
 
   sharedAudio.addEventListener('error', function () {
     var rec = state.activeAudioId && state.audioPlayers[state.activeAudioId];
-    if (!rec) return;
     stopSharedAudio();
+    if (!rec) return;
     rec.note.hidden = false;
     if (rec.transcript.childNodes.length > 0) {
       rec.transcript.hidden = false;
@@ -1718,22 +2137,27 @@
     slot.innerHTML = '';
 
     var loc = state.locale;
+    var media = mediaRegistry();
     var audio = loc.audio || {};
+    var masterDur = (typeof media.getAudioDuration === 'function' && media.getAudioDuration(state.lang, 'aud-master')) || audio.masterDuration || '1:55';
     var transcript = Array.isArray(audio.masterTranscript) && audio.masterTranscript.length
       ? audio.masterTranscript
       : (Array.isArray(loc.modules) ? loc.modules.map(function (m) {
           return (m.num ? m.num + ' · ' : '') + (m.title || '') + ': ' + (m.summary || '');
         }) : []);
 
-    slot.appendChild(createAudioCard({
+    var card = createAudioCard({
       id: 'aud-master',
       title: audio.masterTitle || 'Full Course Overview',
       desc: audio.masterDesc || '',
-      duration: audio.masterDuration || '8:15',
+      duration: masterDur,
       transcript: transcript,
       notebookKey: 'NB_MASTER',
       isMaster: true
-    }));
+    });
+    card.classList.add('audio-card--compact');
+    card.setAttribute('data-audio-bind', 'aud-master');
+    slot.appendChild(card);
   }
 
   /* --------------------------------------------------------------------------
@@ -1870,26 +2294,36 @@
     var items = Array.isArray(pb.items) ? pb.items : [];
     if (!items.length) return null;
 
-    var wrap = el('div', 'playbooks-block stage-col');
+    var wrap = el('div', 'playbooks-block');
     wrap.id = 'playbooks';
 
-    var head = el('header', 'section-head section-head--compact');
+    var head = el('header', 'section-head section-head--compact prose-col');
     head.appendChild(el('p', 'eyebrow', pb.eyebrow || ''));
     head.appendChild(el('h3', 'section-title section-title--sm', pb.title || ''));
     if (pb.subtitle) head.appendChild(elRich('p', 'section-sub', pb.subtitle));
     wrap.appendChild(head);
 
-    var grid = el('div', 'playbooks-grid');
+    var acc = el('div', 'playbooks-accordion');
     var notebookHome = mediaRegistry().defaultUrl;
 
     for (var i = 0; i < items.length; i++) {
       (function (item) {
-        var card = el('article', 'playbook-card');
-        card.appendChild(el('span', 'playbook-card__audience mono', item.audience || ''));
-        card.appendChild(el('h4', 'playbook-card__title', item.title || ''));
-        card.appendChild(elRich('p', 'playbook-card__sources', item.sourcesNeeded || ''));
-        card.appendChild(el('p', 'playbook-card__prompt', '"' + (item.prompt || '') + '"'));
-        if (item.outputIdea) card.appendChild(elRich('p', 'playbook-card__output', item.outputIdea));
+        var det = document.createElement('details');
+        det.className = 'playbook-item';
+
+        var sum = document.createElement('summary');
+        sum.className = 'playbook-item__summary';
+        var sumHead = el('div', 'playbook-item__head');
+        sumHead.appendChild(el('span', 'playbook-card__audience mono', item.audience || ''));
+        sumHead.appendChild(el('span', 'playbook-item__title', item.title || ''));
+        sum.appendChild(sumHead);
+        sum.appendChild(svgIcon('i-chev-down', 'playbook-item__chev'));
+        det.appendChild(sum);
+
+        var body = el('div', 'playbook-item__body');
+        if (item.sourcesNeeded) body.appendChild(elRich('p', 'playbook-card__sources', item.sourcesNeeded));
+        body.appendChild(el('p', 'playbook-card__prompt', '"' + (item.prompt || '') + '"'));
+        if (item.outputIdea) body.appendChild(elRich('p', 'playbook-card__output', item.outputIdea));
 
         var acts = el('div', 'playbook-card__actions');
         var copyBtn = el('button', 'copy-btn');
@@ -1909,12 +2343,422 @@
         openLink.appendChild(svgIcon('i-arrow', 'ico--arrow'));
         acts.appendChild(openLink);
 
-        card.appendChild(acts);
-        grid.appendChild(card);
+        body.appendChild(acts);
+        det.appendChild(body);
+        acc.appendChild(det);
       })(items[i]);
     }
 
-    wrap.appendChild(grid);
+    wrap.appendChild(acc);
+    return wrap;
+  }
+
+  function buildStudioExplorer(studioItems) {
+    var loc = state.locale || {};
+    var ui = loc.ui || {};
+    var media = mediaRegistry();
+    var toneVars = {
+      blue: 'var(--st-blue)',
+      pink: 'var(--st-pink)',
+      green: 'var(--st-green)',
+      purple: 'var(--st-purple)',
+      gold: 'var(--st-gold)',
+      teal: 'var(--st-teal)'
+    };
+
+    if (state.activeStudioToolIdx >= studioItems.length) state.activeStudioToolIdx = 0;
+
+    var wrap = el('div', 'studio-explorer');
+    var rail = el('div', 'studio-explorer__rail');
+    rail.setAttribute('role', 'tablist');
+    rail.setAttribute('aria-label', ui.studioExplorerEyebrow || 'All 10 Studio tools');
+
+    var stage = el('div', 'studio-explorer__stage');
+    stage.setAttribute('role', 'tabpanel');
+
+    function buildToolDemoPreview(item) {
+      var box = el('div', 'studio-stage__preview');
+      var d = item.demo || {};
+      var key = item.key || '';
+
+      if (key === 'flashcards') {
+        var flipped = false;
+        var cardBtn = el('button', 'st-demo-flashcard');
+        cardBtn.type = 'button';
+        var tagEl = el('div', 'st-demo-flashcard__tag mono', ui.studioExplorerQuestionTag || 'Front · Question');
+        var bodyEl = el('div', 'st-demo-flashcard__body', d.front || item.desc || '');
+        var hintEl = el('div', 'st-demo-flashcard__hint', ui.studioExplorerClickFlip || 'Click card to flip');
+        cardBtn.appendChild(tagEl);
+        cardBtn.appendChild(bodyEl);
+        cardBtn.appendChild(hintEl);
+        cardBtn.addEventListener('click', function () {
+          flipped = !flipped;
+          tagEl.textContent = flipped ? (ui.studioExplorerAnswerTag || 'Back · Answer') : (ui.studioExplorerQuestionTag || 'Front · Question');
+          bodyEl.textContent = flipped ? (d.back || item.desc || '') : (d.front || item.desc || '');
+        });
+        box.appendChild(cardBtn);
+        var actRow = el('div', 'st-demo-pills');
+        var gotBtn = el('button', 'st-demo-pill is-on', ui.studioExplorerGotIt || 'Got it!');
+        gotBtn.type = 'button';
+        var missBtn = el('button', 'st-demo-pill', ui.studioExplorerMissedIt || 'Missed it!');
+        missBtn.type = 'button';
+        gotBtn.addEventListener('click', function () { gotBtn.classList.add('is-on'); missBtn.classList.remove('is-on'); });
+        missBtn.addEventListener('click', function () { missBtn.classList.add('is-on'); gotBtn.classList.remove('is-on'); });
+        actRow.appendChild(gotBtn);
+        actRow.appendChild(missBtn);
+        box.appendChild(actRow);
+        return box;
+      }
+
+      if (key === 'quiz' && Array.isArray(d.options) && d.options.length) {
+        var qWrap = el('div', 'st-demo-quiz');
+        qWrap.appendChild(el('p', 'st-demo-quiz__q', d.question || ''));
+        var fb = el('p', 'st-demo-flashcard__hint', '');
+        var optBtns = [];
+        for (var o = 0; o < d.options.length; o++) {
+          (function (oIdx, oTxt) {
+            var ob = el('button', 'st-demo-quiz__opt', oTxt);
+            ob.type = 'button';
+            ob.addEventListener('click', function () {
+              for (var k = 0; k < optBtns.length; k++) {
+                optBtns[k].classList.remove('is-correct', 'is-wrong');
+              }
+              if (oIdx === (typeof d.correctIdx === 'number' ? d.correctIdx : 2)) {
+                ob.classList.add('is-correct');
+                fb.textContent = ui.studioExplorerCorrect || 'Nice! Grounded right in your sources [1].';
+              } else {
+                ob.classList.add('is-wrong');
+                fb.textContent = ui.studioExplorerTryAnother || 'Not quite, try another choice.';
+              }
+            });
+            optBtns.push(ob);
+            qWrap.appendChild(ob);
+          })(o, d.options[o]);
+        }
+        qWrap.appendChild(fb);
+        box.appendChild(qWrap);
+        return box;
+      }
+
+      if (key === 'sites' && Array.isArray(d.tasks)) {
+        if (d.title) box.appendChild(el('p', 'st-demo-quiz__q', d.title));
+        for (var ti = 0; ti < d.tasks.length; ti++) {
+          (function (tIdx, tTxt) {
+            var rowBtn = el('button', 'st-demo-check-row' + (tIdx === 0 ? ' is-done' : ''));
+            rowBtn.type = 'button';
+            var cb = el('span', 'st-demo-check-box', tIdx === 0 ? '✓' : '');
+            rowBtn.appendChild(cb);
+            rowBtn.appendChild(el('span', '', tTxt));
+            rowBtn.addEventListener('click', function () {
+              var on = rowBtn.classList.toggle('is-done');
+              cb.textContent = on ? '✓' : '';
+            });
+            box.appendChild(rowBtn);
+          })(ti, d.tasks[ti]);
+        }
+        return box;
+      }
+
+      if (key === 'audio') {
+        var fmts = Array.isArray(d.formats) ? d.formats : ['Deep Dive', 'Brief', 'Immersive BETA'];
+        var waveSets = [
+          [12, 22, 16, 26, 20, 14, 24, 18, 28, 16, 20, 24, 14, 18, 26, 12, 20, 22, 16, 14, 24, 18, 22, 16, 20, 14, 24, 18, 16, 12],
+          [8, 14, 18, 12, 16, 10, 18, 14, 20, 12, 16, 14, 10, 16, 18, 12, 14, 16, 12, 10, 16, 14, 18, 12, 14, 10, 16, 14, 12, 8],
+          [10, 18, 28, 14, 30, 22, 12, 26, 32, 16, 24, 28, 14, 22, 30, 12, 20, 26, 16, 12, 24, 30, 15, 26, 18, 28, 14, 22, 16, 10]
+        ];
+        var pills = el('div', 'st-demo-pills');
+        var wave = el('div', 'st-demo-wave');
+        var metaNote = el('p', 'st-demo-flashcard__hint', '');
+        function renderAudioFmt(fi) {
+          wave.innerHTML = '';
+          var hs = waveSets[fi % waveSets.length];
+          for (var w = 0; w < hs.length; w++) {
+            var barI = document.createElement('i');
+            barI.style.blockSize = hs[w] + 'px';
+            barI.style.animationDelay = (w * 0.07).toFixed(2) + 's';
+            wave.appendChild(barI);
+          }
+          var fmtLabel = fmts[fi] || fmts[2] || '';
+          metaNote.textContent = fmtLabel + (d.trackTitle ? ' · ' + d.trackTitle : '');
+        }
+        var pBtns = [];
+        for (var f = 0; f < fmts.length; f++) {
+          (function (fi, fTxt) {
+            var pb = el('button', 'st-demo-pill' + (fi === 2 ? ' is-on' : ''), fTxt);
+            pb.type = 'button';
+            pb.addEventListener('click', function () {
+              for (var k = 0; k < pBtns.length; k++) pBtns[k].classList.remove('is-on');
+              pb.classList.add('is-on');
+              renderAudioFmt(fi);
+            });
+            pBtns.push(pb);
+            pills.appendChild(pb);
+          })(f, fmts[f]);
+        }
+        renderAudioFmt(Math.min(2, fmts.length - 1));
+        box.appendChild(pills);
+        box.appendChild(wave);
+        box.appendChild(metaNote);
+        return box;
+      }
+
+      if (key === 'comics' && Array.isArray(d.panels)) {
+        var cStyles = Array.isArray(d.styles) ? d.styles : ['Default', 'Watercolor', 'Kawaii', 'Fantasy'];
+        var sp = el('div', 'st-demo-pills');
+        var pGrid = el('div', 'st-demo-panels');
+        pGrid.setAttribute('data-theme', '1');
+        var sBtns = [];
+        for (var cs = 0; cs < cStyles.length; cs++) {
+          (function (ci, cTxt) {
+            var b = el('button', 'st-demo-pill' + (ci === 1 ? ' is-on' : ''), cTxt);
+            b.type = 'button';
+            b.addEventListener('click', function () {
+              for (var k = 0; k < sBtns.length; k++) sBtns[k].classList.remove('is-on');
+              b.classList.add('is-on');
+              pGrid.setAttribute('data-theme', String(ci));
+            });
+            sBtns.push(b);
+            sp.appendChild(b);
+          })(cs, cStyles[cs]);
+        }
+        box.appendChild(sp);
+        for (var cp = 0; cp < d.panels.length; cp++) {
+          var pan = el('div', 'st-demo-panel');
+          pan.appendChild(el('span', 'st-demo-panel__kicker mono', '0' + (cp + 1)));
+          pan.appendChild(el('span', 'st-demo-panel__txt', d.panels[cp]));
+          pGrid.appendChild(pan);
+        }
+        box.appendChild(pGrid);
+        return box;
+      }
+
+      if (key === 'mindmap' && Array.isArray(d.branches)) {
+        var mm = el('div', 'st-mindmap');
+        mm.appendChild(el('div', 'st-mindmap__root', d.root || item.name || 'Main Topic'));
+        var brCol = el('div', 'st-mindmap__branches');
+        var brBtns = [];
+        var brDetail = el('p', 'st-demo-flashcard__hint', '');
+        function setMindBranch(mIdx, bTxt) {
+          for (var k = 0; k < brBtns.length; k++) brBtns[k].classList.toggle('is-on', k === mIdx);
+          setBidiText(brDetail, bTxt + ' → [1]');
+        }
+        for (var mb = 0; mb < d.branches.length; mb++) {
+          (function (bi, bTxt) {
+            var bb = el('button', 'st-mindmap__branch' + (bi === 0 ? ' is-on' : ''));
+            bb.type = 'button';
+            bb.appendChild(el('span', '', bTxt));
+            bb.appendChild(el('span', 'mono', '→'));
+            bb.addEventListener('click', function () {
+              setMindBranch(bi, bTxt);
+            });
+            brBtns.push(bb);
+            brCol.appendChild(bb);
+          })(mb, d.branches[mb]);
+        }
+        mm.appendChild(brCol);
+        box.appendChild(mm);
+        if (d.branches.length) {
+          setMindBranch(0, d.branches[0]);
+          box.appendChild(brDetail);
+        }
+        return box;
+      }
+
+      if (key === 'slides') {
+        var revised = false;
+        var sTag = el('span', 'st-demo-flashcard__tag mono', d.slideTag || '');
+        var sTitle = el('p', 'st-demo-quiz__q', d.slideTitle || '');
+        var revLbl = (loc.animations && loc.animations.anim6b && loc.animations.anim6b.reviseBtn) || 'Revise';
+        var updLbl = (loc.animations && loc.animations.anim6b && loc.animations.anim6b.updated) || '✓';
+        var revBtn = el('button', 'st-demo-pill is-on', revLbl + ' · "' + (d.reviseNote || '') + '"');
+        revBtn.type = 'button';
+        var sPanels = el('div', 'st-demo-panels');
+        sPanels.setAttribute('data-theme', '0');
+        function renderSlideState() {
+          sPanels.innerHTML = '';
+          sPanels.setAttribute('data-theme', revised ? '1' : '0');
+          var cnt = revised ? 3 : 2;
+          for (var si = 0; si < cnt; si++) {
+            var isNewSlide = revised && si === cnt - 1;
+            var sc = el('div', 'st-demo-panel');
+            sc.appendChild(el('span', 'st-demo-panel__kicker mono', isNewSlide ? ('✓ 0' + (si + 1)) : ('0' + (si + 1))));
+            sc.appendChild(el('span', 'st-demo-panel__txt', isNewSlide ? updLbl : (d.slideTitle || '')));
+            sPanels.appendChild(sc);
+          }
+        }
+        revBtn.addEventListener('click', function () {
+          revised = !revised;
+          renderSlideState();
+        });
+        renderSlideState();
+        box.appendChild(sTag);
+        box.appendChild(sTitle);
+        box.appendChild(sPanels);
+        box.appendChild(revBtn);
+        return box;
+      }
+
+      if (key === 'reports') {
+        if (d.tag) box.appendChild(el('span', 'st-demo-flashcard__tag mono', d.tag));
+        if (d.heading) box.appendChild(el('p', 'st-demo-quiz__q', d.heading));
+        var rActs = Array.isArray(d.actions) ? d.actions : [];
+        var rPills = el('div', 'st-demo-pills');
+        var embedBox = el('div', 'st-report-embed');
+        var rBtns = [];
+        function renderReportEmbed(ri) {
+          embedBox.innerHTML = '';
+          var bars = el('div', 'st-report-bars');
+          var bhs = ri === 0 ? [10, 18, 24, 14, 20] : (ri === 1 ? [8, 14, 22, 18, 24] : [16, 16, 16, 16, 16]);
+          for (var bh = 0; bh < bhs.length; bh++) {
+            var bi = document.createElement('i');
+            bi.style.blockSize = bhs[bh] + 'px';
+            bars.appendChild(bi);
+          }
+          embedBox.appendChild(bars);
+          embedBox.appendChild(el('span', '', rActs[ri] || ''));
+        }
+        for (var ra = 0; ra < rActs.length; ra++) {
+          (function (ri, rTxt) {
+            var rb = el('button', 'st-demo-pill' + (ri === 0 ? ' is-on' : ''), rTxt);
+            rb.type = 'button';
+            rb.addEventListener('click', function () {
+              for (var k = 0; k < rBtns.length; k++) rBtns[k].classList.remove('is-on');
+              rb.classList.add('is-on');
+              renderReportEmbed(ri);
+            });
+            rBtns.push(rb);
+            rPills.appendChild(rb);
+          })(ra, rActs[ra]);
+        }
+        renderReportEmbed(0);
+        box.appendChild(rPills);
+        box.appendChild(embedBox);
+        return box;
+      }
+
+      /* Interactive switcher + styled 3-panel visual preview for Video & Infographic */
+      var pillsArr = d.styles || d.levels || [];
+      var panelItems = d.frames || d.blocks || [];
+      var g3 = el('div', 'st-demo-panels');
+      g3.setAttribute('data-theme', '0');
+      if (pillsArr.length) {
+        var rowP = el('div', 'st-demo-pills');
+        var vBtns = [];
+        for (var pi = 0; pi < pillsArr.length; pi++) {
+          (function (pIdx, pTxt) {
+            var vb = el('button', 'st-demo-pill' + (pIdx === 0 ? ' is-on' : ''), pTxt);
+            vb.type = 'button';
+            vb.addEventListener('click', function () {
+              for (var k = 0; k < vBtns.length; k++) vBtns[k].classList.remove('is-on');
+              vb.classList.add('is-on');
+              g3.setAttribute('data-theme', String(pIdx));
+            });
+            vBtns.push(vb);
+            rowP.appendChild(vb);
+          })(pi, pillsArr[pi]);
+        }
+        box.appendChild(rowP);
+      }
+      if (panelItems.length) {
+        for (var gi = 0; gi < panelItems.length; gi++) {
+          var card = el('div', 'st-demo-panel');
+          card.appendChild(el('span', 'st-demo-panel__kicker mono', '0' + (gi + 1)));
+          card.appendChild(el('span', 'st-demo-panel__txt', panelItems[gi]));
+          g3.appendChild(card);
+        }
+        box.appendChild(g3);
+      }
+      return box;
+    }
+
+    function renderActiveTool() {
+      var item = studioItems[state.activeStudioToolIdx] || studioItems[0];
+      var btns = rail.querySelectorAll('.studio-tool-btn');
+      for (var b = 0; b < btns.length; b++) {
+        var on = b === state.activeStudioToolIdx;
+        btns[b].classList.toggle('is-active', on);
+        btns[b].setAttribute('aria-selected', on ? 'true' : 'false');
+      }
+
+      stage.innerHTML = '';
+
+      var top = el('div', 'studio-stage__top');
+      var tw = el('div', 'studio-stage__title-wrap');
+      var dot = el('span', 'studio-tool-btn__dot');
+      dot.style.setProperty('--tile-tint', toneVars[item.tone] || 'var(--st-blue)');
+      tw.appendChild(dot);
+      tw.appendChild(el('h4', 'studio-stage__title', item.name || ''));
+      if (item.badge) tw.appendChild(el('span', 'studio-stage__badge mono', item.badge));
+      top.appendChild(tw);
+      if (item.spotKey && NB_SPOT_CONFIGS[item.spotKey]) {
+        top.appendChild(createShowInNotebookBtn(item.spotKey));
+      }
+      stage.appendChild(top);
+
+      stage.appendChild(buildToolDemoPreview(item));
+
+      if (item.desc) stage.appendChild(elRich('p', 'studio-stage__desc', item.desc));
+      if (item.bestFor) {
+        var bf = el('p', 'studio-stage__desc');
+        bf.appendChild(el('strong', '', (ui.studioExplorerBestFor || 'Best when:') + ' '));
+        appendRichText(bf, item.bestFor);
+        stage.appendChild(bf);
+      }
+
+      if (Array.isArray(item.chips) && item.chips.length) {
+        var chipsRow = el('div', 'studio-stage__chips');
+        for (var c = 0; c < item.chips.length; c++) {
+          chipsRow.appendChild(el('span', 'studio-stage__chip', item.chips[c]));
+        }
+        stage.appendChild(chipsRow);
+      }
+
+      if (item.prompt) {
+        var pBox = el('div', 'studio-stage__prompt');
+        pBox.appendChild(el('span', 'studio-stage__prompt-text', '"' + item.prompt + '"'));
+        var cBtn = el('button', 'copy-btn');
+        cBtn.type = 'button';
+        cBtn.appendChild(svgIcon('i-copy'));
+        cBtn.appendChild(el('span', 'copy-btn__label', (loc.playbooks && loc.playbooks.copyBtn) || 'Copy prompt'));
+        cBtn.addEventListener('click', function () {
+          copyText(item.prompt, cBtn);
+        });
+        pBox.appendChild(cBtn);
+        stage.appendChild(pBox);
+      }
+
+      var acts = el('div', 'studio-stage__actions');
+      var openNb = el('a', 'link-quiet');
+      openNb.href = media.getNotebookUrl('NB_MOD_3');
+      openNb.target = '_blank';
+      openNb.rel = 'noopener noreferrer';
+      openNb.appendChild(el('span', '', (loc.playbooks && loc.playbooks.openBtn) || 'Try in Gemini Notebook'));
+      openNb.appendChild(svgIcon('i-arrow', 'ico--arrow'));
+      acts.appendChild(openNb);
+      stage.appendChild(acts);
+    }
+
+    for (var i = 0; i < studioItems.length; i++) {
+      (function (idx, stItem) {
+        var btn = el('button', 'studio-tool-btn' + (idx === state.activeStudioToolIdx ? ' is-active' : ''));
+        btn.type = 'button';
+        btn.setAttribute('role', 'tab');
+        btn.setAttribute('aria-selected', idx === state.activeStudioToolIdx ? 'true' : 'false');
+        var dot = el('span', 'studio-tool-btn__dot');
+        dot.style.setProperty('--tile-tint', toneVars[stItem.tone] || 'var(--st-blue)');
+        btn.appendChild(dot);
+        btn.appendChild(el('span', '', stItem.name || ''));
+        btn.addEventListener('click', function () {
+          state.activeStudioToolIdx = idx;
+          renderActiveTool();
+        });
+        rail.appendChild(btn);
+      })(i, studioItems[i]);
+    }
+
+    wrap.appendChild(rail);
+    wrap.appendChild(stage);
+    renderActiveTool();
     return wrap;
   }
 
@@ -2037,229 +2881,1172 @@
   };
 
   var NB_SPOT_CONFIGS = {
-    createNew: {
-      title: 'Create a notebook & add your first sources',
-      views: [
+    "createNew": {
+      "title": "Create a notebook & add your first sources",
+      "views": [
         {
-          tab: 'Workspace',
-          img: 'assets/nb_real/01_three_panes.webp',
-          caption: 'Click Create new on Home (or + Create notebook in the top bar), then drop files into Sources on the left.',
-          boxes: [
-            { rect: [65.4, 1.3, 10.0, 4.2], label: '1. + Create notebook', lp: [845, 134] },
-            { rect: [0.8, 7.1, 24.6, 91.2], label: '2. Add sources on left', lp: [580, 155] }
+          "tab": "Workspace",
+          "img": "assets/nb_real/01_three_panes.webp",
+          "caption": "Click + Create notebook in the top bar, then add your files into Sources on the left.",
+          "boxes": [
+            {
+              "rect": [
+                65.5,
+                1.6,
+                10.0,
+                3.8
+              ],
+              "label": "1. + Create notebook",
+              "lp": [
+                935,
+                134
+              ]
+            },
+            {
+              "rect": [
+                0.8,
+                7.1,
+                24.6,
+                91.5
+              ],
+              "label": "2. Add sources on left",
+              "lp": [
+                618,
+                158
+              ]
+            }
           ]
         }
       ]
     },
-    threePanes: {
-      title: 'Three panes: Sources, Chat, and Studio',
-      views: [
+    "threePanes": {
+      "title": "Three panes: Sources, Chat, and Studio",
+      "views": [
         {
-          tab: '3-Pane Layout',
-          img: 'assets/nb_real/01_three_panes.webp',
-          caption: 'Every notebook keeps Sources on the left, Chat in the center, and Studio on the right.',
-          boxes: [
-            { rect: [0.8, 7.1, 24.6, 91.2], label: '1 · Sources (Left)', lp: [189, 540], noArrow: true },
-            { rect: [26.0, 7.1, 47.6, 91.2], label: '2 · Chat (Center)', lp: [717, 136], noArrow: true },
-            { rect: [74.6, 7.1, 24.6, 91.2], label: '3 · Studio (Right)', lp: [1251, 424], noArrow: true }
+          "tab": "3-Pane Layout",
+          "img": "assets/nb_real/01_three_panes.webp",
+          "caption": "Every notebook keeps Sources on the left, Chat in the center, and Studio on the right.",
+          "boxes": [
+            {
+              "rect": [
+                0.8,
+                7.1,
+                24.6,
+                91.5
+              ],
+              "label": "1 · Sources (Left)",
+              "lp": [
+                189,
+                540
+              ],
+              "noArrow": true
+            },
+            {
+              "rect": [
+                26.0,
+                7.1,
+                47.9,
+                91.5
+              ],
+              "label": "2 · Chat (Center)",
+              "lp": [
+                718,
+                136
+              ],
+              "noArrow": true
+            },
+            {
+              "rect": [
+                74.6,
+                7.1,
+                24.6,
+                91.5
+              ],
+              "label": "3 · Studio (Right)",
+              "lp": [
+                1251,
+                96
+              ],
+              "noArrow": true
+            }
           ]
         }
       ]
     },
-    addSources: {
-      title: 'Add files, Websites, Drive, Play Books & Research',
-      views: [
+    "addSources": {
+      "title": "Add files, Websites, Drive, Play Books & Research",
+      "views": [
         {
-          tab: 'Add Sources',
-          img: 'assets/nb_real/02_add_sources.webp',
-          caption: 'Run Fast or Deep Research at the top, or pick Upload files, Websites (links & YouTube), Play Books, Drive, and Textbooks.',
-          boxes: [
-            { rect: [27.1, 34.4, 45.8, 10.6], label: 'Fast / Deep Research', lp: [720, 162] },
-            { rect: [31.2, 47.0, 37.6, 10.6], label: 'Upload, Websites, Play Books, Drive', lp: [720, 742] }
+          "tab": "Add Sources",
+          "img": "assets/nb_real/02_add_sources.webp",
+          "caption": "Run Fast or Deep Research at the top, or pick Upload files, Websites (links & YouTube), Play Books, Drive, and Textbooks.",
+          "boxes": [
+            {
+              "rect": [
+                27.1,
+                34.3,
+                45.8,
+                10.8
+              ],
+              "label": "Fast / Deep Research",
+              "lp": [
+                720,
+                156
+              ]
+            },
+            {
+              "rect": [
+                31.1,
+                46.9,
+                37.8,
+                10.5
+              ],
+              "label": "Upload, Websites, Play Books, Drive",
+              "lp": [
+                720,
+                756
+              ]
+            }
           ]
         }
       ]
     },
-    checkboxes: {
-      title: 'Use checkboxes to pick active sources',
-      views: [
+    "checkboxes": {
+      "title": "Use checkboxes to pick active sources",
+      "views": [
         {
-          tab: 'Checkboxes',
-          img: 'assets/nb_real/03_checkboxes.webp',
-          caption: 'Uncheck any source on the left to skip it for now, and watch the live source count update below Chat.',
-          boxes: [
-            { rect: [21.6, 29.8, 3.0, 12.2], label: 'Uncheck any file to skip it', lp: [580, 178] },
-            { rect: [63.0, 90.2, 5.0, 3.2], label: 'Live checked count', lp: [942, 706] }
+          "tab": "Checkboxes",
+          "img": "assets/nb_real/03_checkboxes.webp",
+          "caption": "Uncheck any source on the left to skip it for now, and watch the live source count update below Chat.",
+          "boxes": [
+            {
+              "rect": [
+                21.9,
+                30.0,
+                2.5,
+                12.2
+              ],
+              "label": "Uncheck any file to skip it",
+              "lp": [
+                190,
+                495
+              ]
+            },
+            {
+              "rect": [
+                62.5,
+                90.1,
+                5.6,
+                3.6
+              ],
+              "label": "Live checked count",
+              "lp": [
+                945,
+                616
+              ]
+            }
           ]
         }
       ]
     },
-    citations: {
-      title: 'Tap [1] quotes & expand Thoughts',
-      views: [
+    "citations": {
+      "title": "Tap [1] quotes & expand Thoughts",
+      "views": [
         {
-          tab: 'Quotes & Thoughts',
-          img: 'assets/nb_real/05_chat_citation_save.webp',
-          caption: 'Tap any numbered quote badge to jump to the matching line in Sources, or expand Thoughts above the reply.',
-          boxes: [
-            { rect: [50.3, 30.2, 3.5, 2.5], label: 'Tap [1] to jump to quote', lp: [865, 232] },
-            { rect: [29.5, 22.2, 8.2, 3.0], label: 'Expandable Thoughts', lp: [545, 162] }
+          "tab": "Quotes & Thoughts",
+          "img": "assets/nb_real/05_chat_citation_save.webp",
+          "caption": "Tap any numbered quote badge to jump to the matching line in Sources, or expand Thoughts above the reply.",
+          "boxes": [
+            {
+              "rect": [
+                50.0,
+                29.8,
+                2.2,
+                3.6
+              ],
+              "label": "Tap [1] to jump to quote",
+              "lp": [
+                830,
+                412
+              ]
+            },
+            {
+              "rect": [
+                29.6,
+                22.2,
+                8.3,
+                3.6
+              ],
+              "label": "Expandable Thoughts",
+              "lp": [
+                740,
+                216
+              ]
+            }
           ]
         }
       ]
     },
-    saveNote: {
-      title: 'Save your best answers to Studio',
-      views: [
+    "saveNote": {
+      "title": "Save your best answers to Studio",
+      "views": [
         {
-          tab: 'Save to Note',
-          img: 'assets/nb_real/05_chat_citation_save.webp',
-          caption: 'Click Save to note right underneath any helpful reply to pin it into Studio.',
-          boxes: [
-            { rect: [29.3, 42.8, 8.6, 3.4], label: 'Pin reply to Studio', lp: [740, 412] }
+          "tab": "Save to Note",
+          "img": "assets/nb_real/05_chat_citation_save.webp",
+          "caption": "Click Save to note right underneath any helpful reply to pin it into Studio.",
+          "boxes": [
+            {
+              "rect": [
+                29.2,
+                42.8,
+                8.8,
+                3.7
+              ],
+              "label": "Pin reply to Studio",
+              "lp": [
+                190,
+                480
+              ]
+            }
           ]
         },
         {
-          tab: 'Configure Chat',
-          img: 'assets/nb_real/10_configure_chat.webp',
-          caption: 'Open More options (⋮) beside Share → Configure Chat to pick Learning Guide, Custom style, or Shorter/Longer replies.',
-          boxes: [
-            { rect: [21.6, 40.3, 24.1, 5.6], label: 'Default, Learning Guide, Custom', lp: [860, 378] },
-            { rect: [21.6, 66.2, 20.5, 5.6], label: 'Default, Longer, Shorter', lp: [825, 622] }
+          "tab": "Configure Chat",
+          "img": "assets/nb_real/10_configure_chat.webp",
+          "caption": "Open More options (⋮) beside Share, then click Configure Chat to pick Learning Guide, Custom style, or Shorter or Longer replies.",
+          "boxes": [
+            {
+              "rect": [
+                21.8,
+                40.2,
+                23.7,
+                5.3
+              ],
+              "label": "Default, Learning Guide, Custom",
+              "lp": [
+                870,
+                386
+              ]
+            },
+            {
+              "rect": [
+                21.8,
+                66.3,
+                20.4,
+                5.2
+              ],
+              "label": "Default, Longer, Shorter",
+              "lp": [
+                825,
+                620
+              ]
+            }
           ]
         }
       ]
     },
-    configureChat: {
-      title: 'Configure Chat, Customize & Analytics (⋮)',
-      views: [
+    "configureChat": {
+      "title": "Configure Chat & Reply Style (⋮)",
+      "views": [
         {
-          tab: 'More options (⋮)',
-          img: 'assets/nb_real/11_more_menu.webp',
-          caption: 'Click the three-dot More options (⋮) icon beside Share for Configure Chat, Customize notebook, Analytics, and Delete chat history.',
-          boxes: [
-            { rect: [82.5, 1.5, 2.6, 4.0], label: '1. Click More options (⋮)', lp: [785, 106] },
-            { rect: [68.6, 5.4, 16.8, 24.4], label: '2. Configure Chat, Covers, Stats', lp: [755, 224] }
+          "tab": "More options (⋮)",
+          "img": "assets/nb_real/11_more_menu.webp",
+          "caption": "Click More options (⋮) beside Share, then click Configure Chat to change how Chat answers.",
+          "boxes": [
+            {
+              "rect": [
+                82.6,
+                1.5,
+                2.3,
+                4.0
+              ],
+              "label": "1. Click More options (⋮)",
+              "lp": [
+                765,
+                84
+              ]
+            },
+            {
+              "rect": [
+                68.8,
+                6.4,
+                16.3,
+                3.8
+              ],
+              "label": "2. Click Configure Chat",
+              "lp": [
+                765,
+                156
+              ]
+            }
           ]
         },
         {
-          tab: 'Configure Chat',
-          img: 'assets/nb_real/10_configure_chat.webp',
-          caption: 'Choose Learning Guide for step-by-step tutoring, add Custom style instructions, or pick Shorter or Longer replies.',
-          boxes: [
-            { rect: [21.6, 40.3, 24.1, 5.6], label: 'Default, Learning Guide, Custom', lp: [860, 378] },
-            { rect: [21.6, 66.2, 20.5, 5.6], label: 'Default, Longer, Shorter', lp: [825, 622] }
+          "tab": "Configure Chat",
+          "img": "assets/nb_real/10_configure_chat.webp",
+          "caption": "Choose Learning Guide for step-by-step tutoring, add Custom style instructions, or pick Shorter or Longer replies.",
+          "boxes": [
+            {
+              "rect": [
+                21.8,
+                40.2,
+                23.7,
+                5.3
+              ],
+              "label": "Default, Learning Guide, Custom",
+              "lp": [
+                870,
+                386
+              ]
+            },
+            {
+              "rect": [
+                21.8,
+                66.3,
+                20.4,
+                5.2
+              ],
+              "label": "Default, Longer, Shorter",
+              "lp": [
+                825,
+                620
+              ]
+            }
           ]
         }
       ]
     },
-    moreMenu: {
-      title: 'Covers, 7-day Stats & Remove Watermarks',
-      views: [
+    "moreMenu": {
+      "title": "Covers, 7-day Stats & Remove Watermarks",
+      "views": [
         {
-          tab: 'Covers & Stats (⋮)',
-          img: 'assets/nb_real/11_more_menu.webp',
-          caption: 'Open More options (⋮) beside Share for Customize notebook (cover & summary) and 7-day visitor Analytics.',
-          boxes: [
-            { rect: [68.6, 5.4, 16.8, 24.4], label: 'Customize notebook & Analytics', lp: [635, 250] }
+          "tab": "Covers & Stats (⋮)",
+          "img": "assets/nb_real/11_more_menu.webp",
+          "caption": "Open More options (⋮) beside Share, then pick Customize notebook for a cover or Analytics for 7-day visitor stats.",
+          "boxes": [
+            {
+              "rect": [
+                68.8,
+                10.6,
+                16.3,
+                3.8
+              ],
+              "label": "Customize notebook (Cover)",
+              "lp": [
+                765,
+                98
+              ]
+            },
+            {
+              "rect": [
+                68.8,
+                18.7,
+                16.3,
+                3.8
+              ],
+              "label": "Analytics (7-day stats)",
+              "lp": [
+                765,
+                160
+              ]
+            }
           ]
         },
         {
-          tab: 'Remove Watermarks',
-          img: 'assets/nb_real/09_settings_menu.webp',
-          caption: 'Open Settings (gear icon, top-right) to toggle Remove watermarks on Pro and Ultra plans.',
-          boxes: [
-            { rect: [70.7, 5.4, 17.5, 49.8], label: 'Remove watermarks & Usage', lp: [684, 170] }
+          "tab": "Remove Watermarks",
+          "img": "assets/nb_real/09_settings_menu.webp",
+          "caption": "Open Settings (gear icon, top right) to switch Remove watermarks on for Pro and Ultra plans.",
+          "boxes": [
+            {
+              "rect": [
+                70.8,
+                18.6,
+                17.3,
+                3.8
+              ],
+              "label": "Remove watermarks toggle",
+              "lp": [
+                760,
+                152
+              ]
+            }
           ]
         }
       ]
     },
-    studioGrid: {
-      title: 'All 10 Studio tools & Immersive Audio',
-      views: [
+    "studioGrid": {
+      "title": "All 10 Studio tools & Immersive Audio",
+      "views": [
         {
-          tab: 'Studio Tools',
-          img: 'assets/nb_real/01_three_panes.webp',
-          caption: 'All 10 Studio tools live in the right pane and build from your checked sources.',
-          boxes: [
-            { rect: [75.2, 12.0, 23.4, 30.8], label: 'All 10 Studio tools (Right pane)', lp: [768, 132] }
+          "tab": "Studio Tools",
+          "img": "assets/nb_real/01_three_panes.webp",
+          "caption": "All 10 Studio tools live in the right pane and build from your checked sources.",
+          "boxes": [
+            {
+              "rect": [
+                75.0,
+                11.8,
+                22.8,
+                30.8
+              ],
+              "label": "All 10 Studio tools (Right pane)",
+              "lp": [
+                795,
+                148
+              ]
+            }
           ]
         },
         {
-          tab: 'Immersive Audio & Generate later',
-          img: 'assets/nb_real/07_audio_customize.webp',
-          caption: 'Choose Deep Dive, Brief, or Immersive BETA in 80+ languages, pick Length & Focus, or use Generate later.',
-          boxes: [
-            { rect: [60.3, 25.8, 18.9, 14.2], label: 'Immersive BETA', lp: [1004, 142] },
-            { rect: [20.9, 45.2, 7.0, 4.4], label: '80+ languages', lp: [142, 426] },
-            { rect: [61.4, 81.5, 8.6, 4.9], label: 'Generate later', lp: [946, 852] }
+          "tab": "Immersive Audio & Generate later",
+          "img": "assets/nb_real/07_audio_customize.webp",
+          "caption": "Choose Deep Dive, Brief, or Immersive BETA in 80+ languages, pick Length & Focus, or use Generate later.",
+          "boxes": [
+            {
+              "rect": [
+                60.3,
+                25.9,
+                18.8,
+                14.0
+              ],
+              "label": "Immersive BETA",
+              "lp": [
+                940,
+                152
+              ]
+            },
+            {
+              "rect": [
+                20.8,
+                45.4,
+                6.9,
+                4.3
+              ],
+              "label": "80+ languages",
+              "lp": [
+                152,
+                428
+              ]
+            },
+            {
+              "rect": [
+                61.4,
+                81.6,
+                8.6,
+                4.8
+              ],
+              "label": "Generate later",
+              "lp": [
+                946,
+                666
+              ]
+            }
           ]
         }
       ]
     },
-    audioCustomize: {
-      aliasOf: 'studioGrid',
-      initialTab: 1
+    "audioCustomize": {
+      "aliasOf": "studioGrid",
+      "initialTab": 1
     },
-    slideDeck: {
-      title: 'Build & revise Slide Decks in Studio',
-      views: [
+    "slideDeck": {
+      "title": "Build & revise Slide Decks in Studio",
+      "views": [
         {
-          tab: 'Slide Deck',
-          img: 'assets/nb_real/01_three_panes.webp',
-          caption: 'Tap Slide Deck in Studio to review outline notes, edit any slide with a quick note, or start a slideshow.',
-          boxes: [
-            { rect: [87.1, 12.3, 11.2, 5.4], label: 'Slide Deck (Outline + Revise)', lp: [910, 238] }
+          "tab": "Slide Deck",
+          "img": "assets/nb_real/01_three_panes.webp",
+          "caption": "Tap Slide Deck in Studio to review outline notes, edit any slide with a quick note, or start a slideshow.",
+          "boxes": [
+            {
+              "rect": [
+                86.7,
+                12.1,
+                11.0,
+                5.3
+              ],
+              "label": "Slide Deck (Outline + Revise)",
+              "lp": [
+                855,
+                84
+              ]
+            }
           ]
         }
       ]
     },
-    share: {
-      title: 'Share a notebook safely',
-      views: [
+    "share": {
+      "title": "Share a notebook safely",
+      "views": [
         {
-          tab: 'Share Dialog',
-          img: 'assets/nb_real/08_share_dialog.webp',
-          caption: 'Choose Viewer or Anyone with a link, turn on Allow copies, or copy a direct link to Chat view.',
-          boxes: [
-            { rect: [30.1, 51.0, 32.0, 8.2], label: 'Viewer / Anyone with link', lp: [208, 496] },
-            { rect: [30.1, 61.3, 39.8, 9.8], label: 'Allow copies', lp: [1222, 596] },
-            { rect: [30.8, 73.3, 12.1, 4.9], label: 'Copy link / Chat view', lp: [531, 804] }
+          "tab": "Share Dialog",
+          "img": "assets/nb_real/08_share_dialog.webp",
+          "caption": "Choose Viewer or Anyone with a link, turn on Allow copies, or copy a direct link to Chat view.",
+          "boxes": [
+            {
+              "rect": [
+                30.2,
+                51.0,
+                31.0,
+                8.2
+              ],
+              "label": "Viewer / Anyone with link",
+              "lp": [
+                200,
+                496
+              ]
+            },
+            {
+              "rect": [
+                30.2,
+                61.6,
+                39.0,
+                9.1
+              ],
+              "label": "Allow copies",
+              "lp": [
+                1205,
+                596
+              ]
+            },
+            {
+              "rect": [
+                30.8,
+                73.3,
+                12.0,
+                4.9
+              ],
+              "label": "Copy link / Chat view",
+              "lp": [
+                530,
+                810
+              ]
+            }
           ]
         }
       ]
     },
-    connectedApps: {
-      title: 'Switch live Web & Google Drive ON/OFF in Chat',
-      views: [
+    "connectedApps": {
+      "title": "Switch live Web & Google Drive ON/OFF in Chat",
+      "views": [
         {
-          tab: 'Connected Apps Toggle',
-          img: 'assets/nb_real/04_connected_apps_web_toggle.webp',
-          caption: 'Click the sliders icon on the bottom-left of the Chat box to toggle live Web and Google Drive ON or OFF.',
-          boxes: [
-            { rect: [29.1, 89.6, 2.8, 4.4], label: '1. Click sliders icon here', lp: [198, 826] },
-            { rect: [28.9, 71.1, 19.0, 18.6], label: '2. Toggle Web & Drive ON/OFF', lp: [936, 720] }
+          "tab": "Connected Apps Toggle",
+          "img": "assets/nb_real/04_connected_apps_web_toggle.webp",
+          "caption": "Click the sliders icon on the bottom-left of the Chat box to toggle live Web and Google Drive ON or OFF.",
+          "boxes": [
+            {
+              "rect": [
+                29.1,
+                89.7,
+                2.6,
+                4.2
+              ],
+              "label": "1. Click sliders icon here",
+              "lp": [
+                195,
+                826
+              ]
+            },
+            {
+              "rect": [
+                28.7,
+                71.1,
+                19.6,
+                18.5
+              ],
+              "label": "2. Toggle Web & Drive ON/OFF",
+              "lp": [
+                895,
+                620
+              ]
+            }
           ]
         }
       ]
     },
-    settings: {
-      title: 'Settings, Connected Apps, Notifications & Usage',
-      views: [
+    "settings": {
+      "title": "Settings, Connected Apps, Notifications & Usage",
+      "views": [
         {
-          tab: 'Settings & Usage',
-          img: 'assets/nb_real/09_settings_menu.webp',
-          caption: 'Click the top-right gear icon for Connected apps, Notifications, Output language, Remove watermarks, and Usage.',
-          boxes: [
-            { rect: [70.7, 5.4, 17.5, 49.8], label: 'Connected apps, Language & Usage', lp: [684, 152] }
+          "tab": "Settings & Usage",
+          "img": "assets/nb_real/09_settings_menu.webp",
+          "caption": "Click the top-right gear icon for Connected apps, Notifications, Output language, Remove watermarks, and Usage.",
+          "boxes": [
+            {
+              "rect": [
+                70.8,
+                5.5,
+                17.3,
+                49.7
+              ],
+              "label": "Connected apps, Language & Usage",
+              "lp": [
+                740,
+                148
+              ]
+            }
           ]
         },
         {
-          tab: 'Play Books & Drive',
-          img: 'assets/nb_real/02_add_sources.webp',
-          caption: 'Add eligible purchased Google Play Books and auto-syncing Google Drive files inside Add sources.',
-          boxes: [
-            { rect: [52.3, 47.2, 16.5, 4.6], label: 'Play Books & Google Drive', lp: [1180, 354] }
+          "tab": "Play Books & Drive",
+          "img": "assets/nb_real/02_add_sources.webp",
+          "caption": "Add eligible purchased Google Play Books and auto-syncing Google Drive files inside Add sources.",
+          "boxes": [
+            {
+              "rect": [
+                52.2,
+                47.1,
+                16.5,
+                4.8
+              ],
+              "label": "Play Books & Google Drive",
+              "lp": [
+                1195,
+                446
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "uploadFiles": {
+      "title": "Upload PDFs, Docs, photos & audio",
+      "views": [
+        {
+          "tab": "Upload Files",
+          "img": "assets/nb_real/02_add_sources.webp",
+          "caption": "Click Upload files or drag and drop PDFs, Docs, photos, and audio right into the upload area (up to 200 MB per file).",
+          "boxes": [
+            {
+              "rect": [
+                31.3,
+                47.0,
+                9.8,
+                4.8
+              ],
+              "label": "Click Upload files",
+              "lp": [
+                195,
+                445
+              ]
+            },
+            {
+              "rect": [
+                26.9,
+                59.1,
+                46.1,
+                16.0
+              ],
+              "label": "Or drag & drop files here",
+              "lp": [
+                720,
+                760
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "driveSync": {
+      "title": "Add auto-syncing Google Drive files",
+      "views": [
+        {
+          "tab": "Google Drive",
+          "img": "assets/nb_real/02_add_sources.webp",
+          "caption": "Click Drive inside Add sources to add Google Docs, Slides, and Sheets that update automatically.",
+          "boxes": [
+            {
+              "rect": [
+                62.2,
+                47.1,
+                6.5,
+                4.8
+              ],
+              "label": "Click Drive to sync files",
+              "lp": [
+                1195,
+                446
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "webYoutube": {
+      "title": "Add Websites, YouTube links & Copied text",
+      "views": [
+        {
+          "tab": "Websites & Text",
+          "img": "assets/nb_real/02_add_sources.webp",
+          "caption": "Click Websites to add web pages or YouTube videos, or click Copied text to paste notes or Gemini chats.",
+          "boxes": [
+            {
+              "rect": [
+                41.7,
+                47.1,
+                10.1,
+                4.8
+              ],
+              "label": "Websites & YouTube links",
+              "lp": [
+                672,
+                156
+              ]
+            },
+            {
+              "rect": [
+                49.7,
+                52.5,
+                10.0,
+                4.7
+              ],
+              "label": "Paste text or chats",
+              "lp": [
+                1195,
+                493
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "playBooks": {
+      "title": "Add Google Play Books & Textbooks",
+      "views": [
+        {
+          "tab": "Play Books & Textbooks",
+          "img": "assets/nb_real/02_add_sources.webp",
+          "caption": "Click Play Books to add eligible books you bought on Google Play, or click Textbooks for supported study books.",
+          "boxes": [
+            {
+              "rect": [
+                52.3,
+                47.2,
+                9.4,
+                4.6
+              ],
+              "label": "Purchased Play Books",
+              "lp": [
+                820,
+                156
+              ]
+            },
+            {
+              "rect": [
+                40.3,
+                52.6,
+                9.1,
+                4.6
+              ],
+              "label": "Supported Textbooks",
+              "lp": [
+                195,
+                494
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "fastDeepResearch": {
+      "title": "Search the Web or Drive with Fast & Deep Research",
+      "views": [
+        {
+          "tab": "Fast & Deep Research",
+          "img": "assets/nb_real/02_add_sources.webp",
+          "caption": "Type a topic in the search bar, choose Web or Drive, and pick Fast Research or Deep Research to pull in matching sources.",
+          "boxes": [
+            {
+              "rect": [
+                27.1,
+                34.3,
+                45.8,
+                10.8
+              ],
+              "label": "Fast & Deep Research",
+              "lp": [
+                185,
+                358
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "audioTile": {
+      "title": "Audio Overview: Deep Dive, Brief & Immersive",
+      "views": [
+        {
+          "tab": "Audio Overview Tile",
+          "img": "assets/nb_real/01_three_panes.webp",
+          "caption": "Click Audio Overview in the top-left of Studio to turn your checked sources into a spoken audio show.",
+          "boxes": [
+            {
+              "rect": [
+                75.2,
+                12.1,
+                11.0,
+                5.3
+              ],
+              "label": "Click Audio Overview",
+              "lp": [
+                855,
+                134
+              ]
+            }
+          ]
+        },
+        {
+          "tab": "Immersive & Languages",
+          "img": "assets/nb_real/07_audio_customize.webp",
+          "caption": "Pick Deep Dive, Brief, or Immersive BETA, and choose from 80+ languages before you generate.",
+          "boxes": [
+            {
+              "rect": [
+                60.3,
+                25.9,
+                18.8,
+                14.0
+              ],
+              "label": "Immersive BETA",
+              "lp": [
+                940,
+                152
+              ]
+            },
+            {
+              "rect": [
+                20.8,
+                45.4,
+                6.9,
+                4.3
+              ],
+              "label": "80+ languages",
+              "lp": [
+                152,
+                428
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "videoTile": {
+      "title": "Build Video Overviews in Studio",
+      "views": [
+        {
+          "tab": "Video Overview",
+          "img": "assets/nb_real/01_three_panes.webp",
+          "caption": "Click Video Overview in Studio to turn your checked sources into a Cinematic, Explainer, or Short video.",
+          "boxes": [
+            {
+              "rect": [
+                75.2,
+                18.3,
+                11.0,
+                5.3
+              ],
+              "label": "Click Video Overview",
+              "lp": [
+                855,
+                158
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "sitesTile": {
+      "title": "Build interactive Sites in Studio",
+      "views": [
+        {
+          "tab": "Sites",
+          "img": "assets/nb_real/01_three_panes.webp",
+          "caption": "Click Sites in Studio to build interactive pages, study guides, and trackers right from your sources.",
+          "boxes": [
+            {
+              "rect": [
+                75.2,
+                37.0,
+                11.0,
+                5.3
+              ],
+              "label": "Click Sites",
+              "lp": [
+                865,
+                322
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "comicsTile": {
+      "title": "Make Illustrated Comics in Studio",
+      "views": [
+        {
+          "tab": "Comics",
+          "img": "assets/nb_real/01_three_panes.webp",
+          "caption": "Click Comics in Studio to turn your sources into an illustrated comic you can edit page by page.",
+          "boxes": [
+            {
+              "rect": [
+                86.7,
+                37.0,
+                11.0,
+                5.3
+              ],
+              "label": "Click Comics",
+              "lp": [
+                865,
+                314
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "reportsTile": {
+      "title": "Create Interactive & Document Reports",
+      "views": [
+        {
+          "tab": "Reports",
+          "img": "assets/nb_real/01_three_panes.webp",
+          "caption": "Click Reports in Studio to build visual summaries or document reports you can export to Google Docs.",
+          "boxes": [
+            {
+              "rect": [
+                75.2,
+                24.6,
+                11.0,
+                5.3
+              ],
+              "label": "Click Reports",
+              "lp": [
+                865,
+                318
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "studyToolsTiles": {
+      "title": "Mind Map, Flashcards, Quiz & Infographic",
+      "views": [
+        {
+          "tab": "Study Tools",
+          "img": "assets/nb_real/01_three_panes.webp",
+          "caption": "Click Mind Map, Flashcards, Quiz, or Infographic in Studio to turn your sources into visual maps and study practice.",
+          "boxes": [
+            {
+              "rect": [
+                86.7,
+                18.3,
+                11.0,
+                11.6
+              ],
+              "label": "Mind Map & Flashcards",
+              "lp": [
+                855,
+                146
+              ]
+            },
+            {
+              "rect": [
+                75.2,
+                30.8,
+                22.5,
+                5.3
+              ],
+              "label": "Quiz & Infographic",
+              "lp": [
+                855,
+                318
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "mindmapTile": {
+      "title": "Build an interactive Mind Map",
+      "views": [
+        {
+          "tab": "Mind Map",
+          "img": "assets/nb_real/01_three_panes.webp",
+          "caption": "Click Mind Map in Studio (right) to see how every topic and subtopic inside your sources connects visually.",
+          "boxes": [
+            {
+              "rect": [86.8, 18.6, 10.9, 5.2],
+              "label": "Click Mind Map",
+              "lp": [940, 196]
+            }
+          ]
+        }
+      ]
+    },
+    "flashcardsTile": {
+      "title": "Create study Flashcards in Studio",
+      "views": [
+        {
+          "tab": "Flashcards",
+          "img": "assets/nb_real/01_three_panes.webp",
+          "caption": "Click Flashcards in Studio (right) to build interactive flip cards straight from your checked sources.",
+          "boxes": [
+            {
+              "rect": [86.8, 24.7, 10.9, 5.2],
+              "label": "Click Flashcards",
+              "lp": [940, 250]
+            }
+          ]
+        }
+      ]
+    },
+    "quizTile": {
+      "title": "Generate a practice Quiz in Studio",
+      "views": [
+        {
+          "tab": "Quiz",
+          "img": "assets/nb_real/01_three_panes.webp",
+          "caption": "Click Quiz in Studio (right) to test yourself with multiple-choice questions backed by your sources.",
+          "boxes": [
+            {
+              "rect": [75.2, 30.8, 10.9, 5.2],
+              "label": "Click Quiz",
+              "lp": [860, 305]
+            }
+          ]
+        }
+      ]
+    },
+    "infographicTile": {
+      "title": "Create a 1-page Infographic in Studio",
+      "views": [
+        {
+          "tab": "Infographic",
+          "img": "assets/nb_real/01_three_panes.webp",
+          "caption": "Click Infographic in Studio (right) to distill long files into one crisp visual poster.",
+          "boxes": [
+            {
+              "rect": [86.8, 30.8, 10.9, 5.2],
+              "label": "Click Infographic",
+              "lp": [940, 305]
+            }
+          ]
+        }
+      ]
+    },
+    "generateLater": {
+      "title": "Generate Later & Ready Alerts",
+      "views": [
+        {
+          "tab": "Generate Later",
+          "img": "assets/nb_real/07_audio_customize.webp",
+          "caption": "Click Generate later at the bottom of the window to build audio or slides without using your current limit.",
+          "boxes": [
+            {
+              "rect": [
+                61.4,
+                81.6,
+                8.6,
+                4.8
+              ],
+              "label": "Click Generate later",
+              "lp": [
+                946,
+                666
+              ]
+            }
+          ]
+        },
+        {
+          "tab": "Notifications",
+          "img": "assets/nb_real/09_settings_menu.webp",
+          "caption": "Click the Settings gear icon in the top right and open Notifications to get alerted when your item is ready.",
+          "boxes": [
+            {
+              "rect": [
+                70.8,
+                10.5,
+                17.3,
+                3.8
+              ],
+              "label": "Turn on Notifications",
+              "lp": [
+                765,
+                111
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "usageLimits": {
+      "title": "Check your Usage Limits & Plan",
+      "views": [
+        {
+          "tab": "Usage in Settings",
+          "img": "assets/nb_real/09_settings_menu.webp",
+          "caption": "Click the Settings gear icon in the top right, then click Usage to check your 5-hour limits and plan.",
+          "boxes": [
+            {
+              "rect": [
+                70.8,
+                46.2,
+                17.3,
+                3.8
+              ],
+              "label": "Click Usage to check limits",
+              "lp": [
+                832,
+                626
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "shareDirect": {
+      "title": "Share Studio items without Google login",
+      "views": [
+        {
+          "tab": "Studio Item Menu (⋮)",
+          "img": "assets/nb_real/01_three_panes.webp",
+          "caption": "Click the three dots (⋮) next to any finished audio, slide deck, comic, or site in Studio to share a direct link.",
+          "boxes": [
+            {
+              "rect": [
+                94.8,
+                44.8,
+                2.4,
+                4.2
+              ],
+              "label": "Click ⋮ on any item to share",
+              "lp": [
+                890,
+                616
+              ]
+            }
+          ]
+        },
+        {
+          "tab": "Anyone with a Link",
+          "img": "assets/nb_real/08_share_dialog.webp",
+          "caption": "Set Notebook Access to Anyone with a link so people can open your shared link without signing in.",
+          "boxes": [
+            {
+              "rect": [
+                30.2,
+                53.8,
+                31.0,
+                5.4
+              ],
+              "label": "Pick Anyone with a link",
+              "lp": [
+                200,
+                510
+              ]
+            }
           ]
         }
       ]
@@ -2380,9 +4167,16 @@
       frame.setAttribute('stroke-width', '3.2');
       svg.appendChild(frame);
 
-      /* Compute clamped pill placement */
+      /* Compute clamped pill placement (CJK full-width glyph accurate!) */
       var txt = String(item.label || '');
-      var pillW = Math.min(480, Math.max(168, txt.length * 10.6 + 38));
+      var estTextW = 0;
+      for (var chI = 0; chI < txt.length; chI++) {
+        var cc = txt.charCodeAt(chI);
+        var isWide = (cc >= 0x1100 && cc <= 0x11FF) || (cc >= 0x2E80 && cc <= 0x9FFF) ||
+          (cc >= 0xAC00 && cc <= 0xD7AF) || (cc >= 0xF900 && cc <= 0xFAFF) || (cc >= 0xFF01 && cc <= 0xFF60);
+        estTextW += isWide ? 19.6 : 10.8;
+      }
+      var pillW = Math.min(640, Math.max(172, estTextW + 46));
       var pillH = 44;
       var targetCx = item.lp ? item.lp[0] : bcx;
       var targetCy = item.lp ? item.lp[1] : (by > 90 ? by - 46 : by + bh + 46);
@@ -3551,6 +5345,7 @@
             } else {
               jumpLink.addEventListener('click', function (ev) {
                 ev.preventDefault();
+                pushReturnPoint();
                 scrollToTarget(it.href.slice(1));
               });
             }
@@ -4188,28 +5983,46 @@
       article.id = modId;
       article.setAttribute('data-module-id', modId);
 
-      /* Header in Prose Column */
+      /* Header in Prose Column (ZERO giant distracting audio card above visuals!) */
       var header = el('header', 'prose-col');
+      var topRow = el('div', 'module-head__top');
       var metaRow = el('div', 'module-head__meta');
       metaRow.appendChild(el('span', 'module-num-badge mono', modNum + (mod.readTime ? ' · ' + mod.readTime : '')));
       if (mod.kicker) metaRow.appendChild(el('span', 'module-kicker mono', mod.kicker));
-      header.appendChild(metaRow);
+      topRow.appendChild(metaRow);
+
+      var modAudioId = (mod.audio && mod.audio.id) || ('aud-' + modId);
+      var modAudioDur = (typeof media.getAudioDuration === 'function' && media.getAudioDuration(state.lang, modAudioId)) ||
+        (mod.audio && mod.audio.duration) || '0:35';
+      var primaryVisualRef = { el: null };
+
+      /* Compact subtle Listen & follow pill in header across all lessons (zero giant distracting card!) */
+      if (mod.audio) {
+        (function (aId, aTitle, aDur, visRef) {
+          var ui = loc.ui || {};
+          var pill = el('button', 'module-listen-pill');
+          pill.type = 'button';
+          pill.setAttribute('data-audio-bind', aId);
+          pill.setAttribute('aria-pressed', 'false');
+          pill.appendChild(svgIcon('i-play', 'ico--play'));
+          pill.appendChild(svgIcon('i-pause', 'ico--pause'));
+          pill.appendChild(el('span', '', ui.listenPill || 'Listen & follow'));
+          pill.appendChild(el('span', 'module-listen-pill__dur mono', aDur));
+          pill.addEventListener('click', function () {
+            playSyncedTrack({
+              audioId: aId,
+              title: aTitle,
+              durationLabel: aDur,
+              visualSlot: visRef.el || null
+            });
+          });
+          topRow.appendChild(pill);
+        })(modAudioId, (mod.audio && mod.audio.title) || mod.title, modAudioDur, primaryVisualRef);
+      }
+
+      header.appendChild(topRow);
       header.appendChild(el('h2', 'module-title', mod.title || ''));
       if (mod.summary) header.appendChild(elRich('p', 'module-summary', mod.summary));
-
-      /* Per-Module Top Immersive Audio Listen Bar */
-      if (mod.audio) {
-        var audioWrap = el('div', 'module-audio-wrap');
-        audioWrap.appendChild(createAudioCard({
-          id: mod.audio.id || ('aud-' + modId),
-          title: mod.audio.title || mod.title,
-          duration: mod.audio.duration || '2:15',
-          transcript: mod.audio.transcript || [],
-          notebookKey: (mod.notebook && mod.notebook.key) || 'NB_MASTER',
-          isMaster: false
-        }));
-        header.appendChild(audioWrap);
-      }
       article.appendChild(header);
 
       /* Concepts: Visual-First Synchronized 2-Column Walkthroughs OR Clean Prose */
@@ -4302,6 +6115,23 @@
             }
           }
 
+          /* Attach synced upbeat Immersive Audio bar right onto the lesson's primary visual (and Slide Deck Revise!) */
+          if (!primaryVisualRef.el) primaryVisualRef.el = visualCol;
+          var conceptAudioId = null;
+          if (c === 0 && mod.audio) conceptAudioId = modAudioId;
+          else if (concept.animId === 'anim-6b-slide-revise') conceptAudioId = 'aud-mod-3b';
+          if (conceptAudioId) {
+            var uiStrings = loc.ui || {};
+            var cAudioDur = (typeof media.getAudioDuration === 'function' && media.getAudioDuration(state.lang, conceptAudioId)) || modAudioDur;
+            visualCol.appendChild(createClipAudioBar({
+              audioId: conceptAudioId,
+              title: concept.title || mod.title,
+              label: uiStrings.clipAudioLabel || 'Synced Immersive Audio',
+              duration: cAudioDur,
+              visualSlot: visualCol
+            }));
+          }
+
           syncGrid.appendChild(stepsCol);
           syncGrid.appendChild(visualCol);
           syncWrap.appendChild(syncGrid);
@@ -4325,7 +6155,13 @@
           var hasStudioGrid = Array.isArray(concept.studioGrid) && concept.studioGrid.length > 0;
           var hasMatchList = Array.isArray(concept.matchList) && concept.matchList.length > 0;
 
-          if (hasStudioGrid) {
+          if (hasStudioGrid && concept.studioGrid[0] && concept.studioGrid[0].key) {
+            /* Rich Interactive 10-Tool Studio Explorer (mounted full-width cleanly below prose header) */
+            cBlock.appendChild(prose);
+            cBlock.appendChild(buildStudioExplorer(concept.studioGrid));
+            conceptsWrap.appendChild(cBlock);
+            continue;
+          } else if (hasStudioGrid) {
             var sGrid = el('div', 'studio-overview-grid');
             var toneVars = {
               blue: 'var(--st-blue)',
@@ -4381,7 +6217,7 @@
             prose.appendChild(ul);
           }
 
-          if (concept.disclosure && Array.isArray(concept.disclosure.items) && concept.disclosure.items.length) {
+          if (concept.disclosure && (concept.disclosure.table || (Array.isArray(concept.disclosure.items) && concept.disclosure.items.length))) {
             var det = document.createElement('details');
             det.className = 'plans-disclosure';
             var sum = document.createElement('summary');
@@ -4390,11 +6226,48 @@
             sum.appendChild(svgIcon('i-chev-down', 'plans-disclosure__chev'));
             det.appendChild(sum);
             var dBody = el('div', 'plans-disclosure__body');
-            var dUl = el('ul', 'concept-bullets');
-            for (var di = 0; di < concept.disclosure.items.length; di++) {
-              dUl.appendChild(elRich('li', '', concept.disclosure.items[di]));
+            if (concept.disclosure.table && Array.isArray(concept.disclosure.table.rows)) {
+              var tblWrap = el('div', 'plans-table-wrap');
+              var tbl = document.createElement('table');
+              tbl.className = 'plans-table';
+              var hdrs = Array.isArray(concept.disclosure.table.headers) ? concept.disclosure.table.headers : [];
+              if (hdrs.length) {
+                var thead = document.createElement('thead');
+                var htr = document.createElement('tr');
+                for (var hi = 0; hi < hdrs.length; hi++) {
+                  htr.appendChild(el('th', '', hdrs[hi]));
+                }
+                thead.appendChild(htr);
+                tbl.appendChild(thead);
+              }
+              var tbody = document.createElement('tbody');
+              var rows = concept.disclosure.table.rows;
+              for (var ri = 0; ri < rows.length; ri++) {
+                var tr = document.createElement('tr');
+                var cells = Array.isArray(rows[ri]) ? rows[ri] : [];
+                for (var ci = 0; ci < cells.length; ci++) {
+                  var tdClass = ci === 0 ? ('plans-table__tier' + (ri > 0 ? ' plans-table__tier--accent' : '')) : '';
+                  var tdEl = document.createElement('td');
+                  if (tdClass) tdEl.className = tdClass;
+                  tdEl.setAttribute('data-label', hdrs[ci] || '');
+                  tdEl.appendChild(elRich('span', 'plans-table__val', cells[ci]));
+                  tr.appendChild(tdEl);
+                }
+                tbody.appendChild(tr);
+              }
+              tbl.appendChild(tbody);
+              tblWrap.appendChild(tbl);
+              dBody.appendChild(tblWrap);
+              if (concept.disclosure.table.footnote) {
+                dBody.appendChild(elRich('p', 'plans-table__footnote', concept.disclosure.table.footnote));
+              }
+            } else {
+              var dUl = el('ul', 'concept-bullets');
+              for (var di = 0; di < concept.disclosure.items.length; di++) {
+                dUl.appendChild(elRich('li', '', concept.disclosure.items[di]));
+              }
+              dBody.appendChild(dUl);
             }
-            dBody.appendChild(dUl);
             det.appendChild(dBody);
             prose.appendChild(det);
           }
@@ -4618,7 +6491,10 @@
         body.appendChild(el('span', 'video-item__desc', item.desc || ''));
         btn.appendChild(body);
 
-        btn.appendChild(el('span', 'video-item__dur mono', item.duration || '0:12'));
+        var clipAudioId = VIDEO_TO_AUDIO_ID[item.id] || 'aud-mod-0';
+        var media = mediaRegistry();
+        var itemDur = (typeof media.getAudioDuration === 'function' && media.getAudioDuration(state.lang, clipAudioId)) || item.duration || '0:32';
+        btn.appendChild(el('span', 'video-item__dur mono', itemDur));
 
         btn.addEventListener('click', function () {
           stopVideoTour();
@@ -4669,6 +6545,17 @@
     }, TOUR_MS);
   }
 
+  var VIDEO_TO_AUDIO_ID = {
+    'vid-01': 'aud-mod-0',
+    'vid-02': 'aud-mod-1',
+    'vid-03': 'aud-mod-2',
+    'vid-04': 'aud-mod-3',
+    'vid-05': 'aud-mod-3b',
+    'vid-06': 'aud-mod-6',
+    'vid-07': 'aud-mod-4',
+    'vid-08': 'aud-mod-5'
+  };
+
   function selectVideoClip(idx, autoAdvance, shouldPlay) {
     var loc = state.locale;
     var vids = loc.videos || {};
@@ -4678,8 +6565,11 @@
 
     state.activeVideoIdx = idx;
     var playNow = Boolean(autoAdvance || shouldPlay);
+    var media = mediaRegistry();
+    var clipAudioId = VIDEO_TO_AUDIO_ID[item.id] || 'aud-mod-0';
+    var clipDur = (typeof media.getAudioDuration === 'function' && media.getAudioDuration(state.lang, clipAudioId)) || item.duration || '0:32';
 
-    /* Update playlist active highlight */
+    /* Update playlist active highlight + synced durations */
     var rows = document.querySelectorAll('#videoPlaylist .video-item');
     for (var i = 0; i < rows.length; i++) {
       var on = i === idx;
@@ -4690,7 +6580,7 @@
     /* Update Cinema Bar Copy */
     var numStr = idx + 1 < 10 ? '0' + (idx + 1) : String(idx + 1);
     var prefix = vids.durationPrefix || 'Clip';
-    if ($('cinemaClipMeta')) $('cinemaClipMeta').textContent = prefix + ' ' + numStr + ' · ' + (item.duration || '0:12');
+    if ($('cinemaClipMeta')) $('cinemaClipMeta').textContent = prefix + ' ' + numStr + ' · ' + clipDur;
     if ($('cinemaClipTitle')) $('cinemaClipTitle').textContent = item.title || '';
     if ($('cinemaClipDesc')) $('cinemaClipDesc').textContent = item.desc || '';
     if ($('cinemaJumpLink')) $('cinemaJumpLink').href = '#' + (item.moduleId || 'mod-0');
@@ -4698,45 +6588,52 @@
     var viewport = $('cinemaViewport');
     if (!viewport) return;
 
-    var mediaEntry = mediaRegistry().getVideoEntry(item.id, item);
+    var mediaEntry = media.getVideoEntry(item.id, item);
 
-    if (mediaEntry.ready && mediaEntry.src) {
-      viewport.innerHTML = '';
-      viewport.classList.remove('is-live-visual');
-      var video = document.createElement('video');
-      video.src = mediaEntry.src;
-      if (mediaEntry.poster) video.poster = mediaEntry.poster;
-      video.controls = true;
-      video.playsInline = true;
-      video.preload = playNow ? 'auto' : 'none';
+    /* Render crisp Retina localized animation + synced native Immersive Audio bar! */
+    renderCinemaAnimationFallback(viewport, mediaEntry.posterAnim);
 
-      video.addEventListener('error', function () {
-        renderCinemaAnimationFallback(viewport, mediaEntry.posterAnim);
-        if (autoAdvance && state.videoTourActive) {
-          scheduleTourAdvance(items, idx);
+    /* Inject/replace synced audio bar cleanly inside #cinemaBar */
+    var cinemaBar = $('cinemaBar');
+    if (cinemaBar) {
+      var oldBar = cinemaBar.querySelector('.clip-audio-bar');
+      if (oldBar && oldBar.parentNode) oldBar.parentNode.removeChild(oldBar);
+      var ui = loc.ui || {};
+      var audioBar = createClipAudioBar({
+        audioId: clipAudioId,
+        title: item.title || '',
+        label: ui.clipAudioLabel || 'Synced Immersive Audio',
+        duration: clipDur,
+        visualSlot: viewport,
+        onEnded: function () {
+          if (state.videoTourActive && idx + 1 < items.length) {
+            selectVideoClip(idx + 1, true, true);
+          } else if (state.videoTourActive) {
+            stopVideoTour();
+          }
         }
       });
+      cinemaBar.insertBefore(audioBar, cinemaBar.firstChild);
+    }
 
-      video.addEventListener('ended', function () {
-        if (state.videoTourActive && idx + 1 < items.length) {
-          selectVideoClip(idx + 1, true, true);
-        } else if (state.videoTourActive) {
-          stopVideoTour();
-        }
-      });
-
-      viewport.appendChild(video);
-      if (playNow) {
-        video.load();
-        var p = video.play();
-        if (p && typeof p.catch === 'function') {
-          p.catch(function () { /* Autoplay policy fallback */ });
-        }
-      }
-    } else {
-      /* Render live interactive micro-UI visual smoothly (zero broken black box!) */
-      renderCinemaAnimationFallback(viewport, mediaEntry.posterAnim);
-      if (autoAdvance && state.videoTourActive) {
+    if (playNow) {
+      var hasSrc = Boolean(media.getAudioUrl(state.lang, clipAudioId));
+      if (hasSrc) {
+        playSyncedTrack({
+          audioId: clipAudioId,
+          title: item.title || '',
+          durationLabel: clipDur,
+          visualSlot: viewport,
+          forceRestart: true,
+          onEnded: function () {
+            if (state.videoTourActive && idx + 1 < items.length) {
+              selectVideoClip(idx + 1, true, true);
+            } else if (state.videoTourActive) {
+              stopVideoTour();
+            }
+          }
+        });
+      } else if (autoAdvance && state.videoTourActive) {
         scheduleTourAdvance(items, idx);
       }
     }
@@ -4909,6 +6806,220 @@
   }
 
   /* --------------------------------------------------------------------------
+     11B. Floating Left-Hand Course Outline + Dynamic Subsection Scroll-Spy
+     -------------------------------------------------------------------------- */
+  function buildTocDomInto(container, closePopoverOnClick) {
+    if (!container) return;
+    container.innerHTML = '';
+    var loc = state.locale || {};
+    var ui = loc.ui || {};
+    var modules = Array.isArray(loc.modules) ? loc.modules : [];
+
+    for (var i = 0; i < modules.length; i++) {
+      var mod = modules[i];
+      var modId = mod.id || ('mod-' + i);
+      var modNum = mod.num || (i < 10 ? ('0' + i) : String(i));
+
+      var grp = el('div', 'toc-group' + (state.activeModuleId === modId ? ' is-expanded' : ''));
+      grp.setAttribute('data-toc-group', modId);
+
+      var mLink = el('a', 'toc-link' + (state.activeModuleId === modId ? ' is-active' : '') + (state.visitedModules[modId] ? ' is-visited' : ''));
+      mLink.href = '#' + modId;
+      mLink.setAttribute('data-toc-mod', modId);
+      mLink.appendChild(el('span', 'toc-link__num mono', modNum));
+      mLink.appendChild(el('span', 'toc-link__title', mod.title || ''));
+      (function (targetId) {
+        mLink.addEventListener('click', function (ev) {
+          ev.preventDefault();
+          var targetEl = $(targetId);
+          if (targetEl && Math.abs(targetEl.getBoundingClientRect().top) > 700) {
+            pushReturnPoint();
+          }
+          scrollToTarget(targetId);
+          if (closePopoverOnClick) closeMobTocPopover();
+        });
+      })(modId);
+      grp.appendChild(mLink);
+
+      /* Nested subsections inside this lesson */
+      var subs = el('div', 'toc-subs');
+      var concepts = Array.isArray(mod.concepts) ? mod.concepts : [];
+      for (var c = 0; c < concepts.length; c++) {
+        var con = concepts[c];
+        if (!con.id || !con.title) continue;
+        var sLink = el('a', 'toc-sub-link', con.title);
+        sLink.href = '#' + con.id;
+        sLink.setAttribute('data-toc-sub', con.id);
+        (function (sid) {
+          sLink.addEventListener('click', function (ev) {
+            ev.preventDefault();
+            var targetEl = $(sid);
+            if (targetEl && Math.abs(targetEl.getBoundingClientRect().top) > 700) {
+              pushReturnPoint();
+            }
+            scrollToTarget(sid);
+            if (closePopoverOnClick) closeMobTocPopover();
+          });
+        })(con.id);
+        subs.appendChild(sLink);
+      }
+
+      if (modId === 'mod-0' && loc.audiences && loc.audiences.title) {
+        var audLink = el('a', 'toc-sub-link', loc.audiences.title);
+        audLink.href = '#audiences';
+        audLink.setAttribute('data-toc-sub', 'audiences');
+        audLink.addEventListener('click', function (ev) {
+          ev.preventDefault();
+          scrollToTarget('audiences');
+          if (closePopoverOnClick) closeMobTocPopover();
+        });
+        subs.appendChild(audLink);
+      }
+      if (modId === 'mod-5' && loc.playbooks && loc.playbooks.title) {
+        var pbLink = el('a', 'toc-sub-link', loc.playbooks.title);
+        pbLink.href = '#playbooks';
+        pbLink.setAttribute('data-toc-sub', 'playbooks');
+        pbLink.addEventListener('click', function (ev) {
+          ev.preventDefault();
+          scrollToTarget('playbooks');
+          if (closePopoverOnClick) closeMobTocPopover();
+        });
+        subs.appendChild(pbLink);
+      }
+      if (mod.capabilityGrid && mod.capabilityGrid.title) {
+        var capLink = el('a', 'toc-sub-link', ui.tocFeatures || mod.capabilityGrid.eyebrow || 'Feature Guide');
+        capLink.href = '#capabilities';
+        capLink.setAttribute('data-toc-sub', 'capabilities');
+        capLink.addEventListener('click', function (ev) {
+          ev.preventDefault();
+          scrollToTarget('capabilities');
+          if (closePopoverOnClick) closeMobTocPopover();
+        });
+        subs.appendChild(capLink);
+      }
+
+      if (subs.childNodes.length) grp.appendChild(subs);
+      container.appendChild(grp);
+    }
+
+    /* Quick Clips link at bottom of outline */
+    var vidGrp = el('div', 'toc-group');
+    vidGrp.setAttribute('data-toc-group', 'videos');
+    var vLink = el('a', 'toc-link');
+    vLink.href = '#videos';
+    vLink.setAttribute('data-toc-mod', 'videos');
+    vLink.appendChild(el('span', 'toc-link__num mono', '▶'));
+    vLink.appendChild(el('span', 'toc-link__title', ui.tocClips || (loc.nav && loc.nav.links && loc.nav.links.videos) || 'Quick Clips'));
+    vLink.addEventListener('click', function (ev) {
+      ev.preventDefault();
+      pushReturnPoint();
+      scrollToTarget('videos');
+      if (closePopoverOnClick) closeMobTocPopover();
+    });
+    vidGrp.appendChild(vLink);
+    container.appendChild(vidGrp);
+  }
+
+  function closeMobTocPopover() {
+    var pop = $('mobTocPopover');
+    var btn = $('mobTocBtn');
+    if (pop) pop.hidden = true;
+    if (btn) btn.setAttribute('aria-expanded', 'false');
+  }
+
+  function renderCourseToc() {
+    var ui = (state.locale && state.locale.ui) || {};
+    if ($('tocEyebrow')) setBidiText($('tocEyebrow'), ui.tocTitle || 'Course Outline');
+    if ($('tocAskLabel')) setBidiText($('tocAskLabel'), ui.tocAsk || 'Ask a question');
+    buildTocDomInto($('courseTocList'), false);
+    buildTocDomInto($('mobTocPopover'), true);
+    updateCourseTocScrollSpy();
+  }
+
+  function updateCourseTocScrollSpy() {
+    var scrollY = window.scrollY || document.documentElement.scrollTop || 0;
+    var triggerY = scrollY + 180;
+
+    /* 1. Resolve active lesson / videos section */
+    var activeMod = state.activeModuleId || 'mod-0';
+    var modNodes = document.querySelectorAll('.module-block, #videos');
+    for (var i = 0; i < modNodes.length; i++) {
+      var top = modNodes[i].getBoundingClientRect().top + scrollY;
+      if (top <= triggerY) {
+        activeMod = modNodes[i].id || activeMod;
+      }
+    }
+    state.activeModuleId = activeMod;
+    state.visitedModules[activeMod] = true;
+
+    /* 2. Resolve active subsection (only within activeMod; clear at #videos!) */
+    var activeSub = null;
+    if (activeMod !== 'videos') {
+      var activeModEl = $(activeMod);
+      if (activeModEl) {
+        var subNodes = activeModEl.querySelectorAll('.concept-block[id], #audiences, #playbooks, #capabilities');
+        for (var j = 0; j < subNodes.length; j++) {
+          var sTop = subNodes[j].getBoundingClientRect().top + scrollY;
+          if (sTop <= triggerY + 40) {
+            activeSub = subNodes[j].id;
+          }
+        }
+      }
+    }
+    state.activeSubId = activeSub;
+
+    /* Hide desktop sticky TOC cleanly when scrolled past #course into #videos */
+    var tocEl = $('courseToc');
+    var courseSecEl = $('course');
+    if (tocEl && courseSecEl) {
+      tocEl.classList.toggle('is-past-course', courseSecEl.getBoundingClientRect().bottom < 220);
+    }
+    updateMiniAudioVisibility();
+
+    /* 3. Update TOC classes cleanly */
+    var groups = document.querySelectorAll('[data-toc-group]');
+    for (var g = 0; g < groups.length; g++) {
+      var gid = groups[g].getAttribute('data-toc-group');
+      groups[g].classList.toggle('is-expanded', gid === activeMod);
+    }
+    var mLinks = document.querySelectorAll('[data-toc-mod]');
+    for (var ml = 0; ml < mLinks.length; ml++) {
+      var mid = mLinks[ml].getAttribute('data-toc-mod');
+      mLinks[ml].classList.toggle('is-active', mid === activeMod);
+      if (state.visitedModules[mid]) mLinks[ml].classList.add('is-visited');
+    }
+    var sLinks = document.querySelectorAll('[data-toc-sub]');
+    for (var sl = 0; sl < sLinks.length; sl++) {
+      var sid = sLinks[sl].getAttribute('data-toc-sub');
+      sLinks[sl].classList.toggle('is-active', sid === activeSub);
+    }
+    var modItems = document.querySelectorAll('[data-mod-item]');
+    for (var p = 0; p < modItems.length; p++) {
+      var pid = modItems[p].getAttribute('data-mod-item');
+      modItems[p].classList.toggle('is-active', pid === activeMod);
+      if (state.visitedModules[pid]) modItems[p].classList.add('is-visited');
+    }
+
+    /* 4. Update reading progress % inside TOC + mobile floating chapter dock visibility */
+    var docHeight = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+    var pct = Math.min(100, Math.max(0, (scrollY / docHeight) * 100));
+    if ($('tocPct')) $('tocPct').textContent = Math.round(pct) + '%';
+    if ($('tocTrackFill')) $('tocTrackFill').style.inlineSize = pct.toFixed(1) + '%';
+
+    var mobDock = $('mobTocDock');
+    var mobLbl = $('mobTocLabel');
+    if (mobDock) {
+      var courseEl = $('course');
+      var cRect = courseEl ? courseEl.getBoundingClientRect() : null;
+      var showDock = cRect ? (cRect.top < window.innerHeight * 0.7 && cRect.bottom > 140) : (scrollY > 520);
+      mobDock.hidden = !showDock;
+    }
+    if (mobLbl) {
+      setBidiText(mobLbl, getCurrentPlaceLabel());
+    }
+  }
+
+  /* --------------------------------------------------------------------------
      12. Scroll Progress, Target Highlight & IntersectionObservers
      -------------------------------------------------------------------------- */
   function flashTarget(node) {
@@ -4924,7 +7035,8 @@
   function scrollToTarget(id) {
     var node = $(id);
     if (!node) return;
-    node.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    var instant = prefersReducedMotion() || document.documentElement.style.scrollBehavior === 'auto';
+    node.scrollIntoView({ behavior: instant ? 'auto' : 'smooth', block: 'start' });
     flashTarget(node);
   }
 
@@ -5001,6 +7113,7 @@
         var pct = Math.min(100, Math.max(0, (scrollTop / docHeight) * 100));
         bar.style.inlineSize = pct.toFixed(2) + '%';
       }
+      updateCourseTocScrollSpy();
     }
 
     window.addEventListener('scroll', function () {
@@ -5022,10 +7135,12 @@
     renderModesStrip();
     renderWhatsNewSection();
     renderSearchChrome();
+    renderAskOverlayChrome();
     buildSearchIndex();
     renderMasterAudio();
     renderModules();
     renderVideosSection();
+    renderCourseToc();
     renderTalkModalContent();
     setupScrollObservers();
 
@@ -5037,14 +7152,143 @@
   }
 
   function wireGlobalEvents() {
-    /* Topbar Search trigger */
+    /* Topbar Ask trigger -> opens Quick-Ask Overlay right over current scroll spot! */
     var navSearchBtn = $('navSearchBtn');
     if (navSearchBtn) {
       navSearchBtn.addEventListener('click', function () {
-        var searchSection = $('search');
-        var input = $('course-search-input');
-        if (searchSection) searchSection.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        if (input) window.setTimeout(function () { input.focus(); }, 220);
+        openAskModal(navSearchBtn);
+      });
+    }
+
+    var tocAskBtn = $('tocAskBtn');
+    if (tocAskBtn) {
+      tocAskBtn.addEventListener('click', function () {
+        openAskModal(tocAskBtn);
+      });
+    }
+
+    var mobAskBtn = $('mobAskBtn');
+    if (mobAskBtn) {
+      mobAskBtn.addEventListener('click', function () {
+        closeMobTocPopover();
+        openAskModal(mobAskBtn);
+      });
+    }
+
+    /* Mobile Floating Chapter Pill */
+    var mobTocBtn = $('mobTocBtn');
+    var mobTocPopover = $('mobTocPopover');
+    if (mobTocBtn && mobTocPopover) {
+      mobTocBtn.addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        var opening = mobTocPopover.hidden;
+        mobTocPopover.hidden = !opening;
+        mobTocBtn.setAttribute('aria-expanded', opening ? 'true' : 'false');
+      });
+    }
+
+    /* Quick-Ask Overlay Modal Events */
+    var askClose = $('askModalClose');
+    var askBackdrop = $('askModalBackdrop');
+    var askInput = $('askModalInput');
+    var askClear = $('askModalClearBtn');
+    var askChips = $('askModalChips');
+    var askResults = $('askModalResults');
+    if (askClose) askClose.addEventListener('click', closeAskModal);
+    if (askBackdrop) askBackdrop.addEventListener('click', closeAskModal);
+    if (askInput) {
+      askInput.addEventListener('input', function () {
+        runOverlaySearch(askInput.value);
+      });
+    }
+    if (askClear) {
+      askClear.addEventListener('click', function () {
+        if (askInput) {
+          askInput.value = '';
+          runOverlaySearch('');
+          askInput.focus();
+        }
+      });
+    }
+    if (askChips) {
+      askChips.addEventListener('click', function (ev) {
+        var chip = ev.target.closest('.quick-chip');
+        if (!chip || !askInput) return;
+        var q = chip.getAttribute('data-query') || chip.textContent;
+        askInput.value = q;
+        runOverlaySearch(q);
+        askInput.focus();
+      });
+    }
+    if (askResults) {
+      askResults.addEventListener('click', function (ev) {
+        var jumpBtn = ev.target.closest('.search-jump-btn');
+        if (!jumpBtn) return;
+        var targetId = jumpBtn.getAttribute('data-jump-target');
+        if (targetId) {
+          var savedY = typeof state.askOpenedScrollY === 'number' ? state.askOpenedScrollY : undefined;
+          var savedLbl = state.askOpenedPlace || undefined;
+          closeAskModal();
+          pushReturnPoint(savedLbl, savedY);
+          scrollToTarget(targetId);
+        }
+      });
+    }
+
+    /* Floating Smart Return Pill ("← Back to where you were") */
+    var retBtn = $('returnPillBtn');
+    var retClose = $('returnPillClose');
+    if (retBtn) retBtn.addEventListener('click', popReturnPoint);
+    if (retClose) {
+      retClose.addEventListener('click', function () {
+        state.returnStack = [];
+        renderReturnPill();
+      });
+    }
+
+    /* Floating Mini Audio Player Controls */
+    var miniPlay = $('miniAudioPlay');
+    var miniSpeed = $('miniAudioSpeed');
+    var miniClose = $('miniAudioClose');
+    if (miniPlay) {
+      miniPlay.addEventListener('click', function () {
+        if (!state.activeAudioId) return;
+        if (sharedAudio.paused) {
+          sharedAudio.play().then(function () {
+            syncAllAudioUi(state.activeAudioId, true);
+          }).catch(function () { /* Ignore */ });
+        } else {
+          sharedAudio.pause();
+          syncAllAudioUi(state.activeAudioId, false);
+        }
+      });
+    }
+    if (miniSpeed) {
+      miniSpeed.addEventListener('click', function () {
+        state.activeAudioRateIdx = (state.activeAudioRateIdx + 1) % state.playbackRates.length;
+        var rate = state.playbackRates[state.activeAudioRateIdx];
+        var allSpds = document.querySelectorAll('.clip-audio-bar__speed, #miniAudioSpeed');
+        for (var s = 0; s < allSpds.length; s++) allSpds[s].textContent = rate + 'x';
+        if (state.activeAudioId) sharedAudio.playbackRate = rate;
+      });
+    }
+    if (miniClose) {
+      miniClose.addEventListener('click', function () {
+        stopVideoTour();
+        stopSharedAudio();
+      });
+    }
+
+    /* Cinema jump link pushes return point */
+    var cinemaJump = $('cinemaJumpLink');
+    if (cinemaJump) {
+      cinemaJump.addEventListener('click', function (ev) {
+        var href = cinemaJump.getAttribute('href') || '';
+        if (href.charAt(0) === '#') {
+          ev.preventDefault();
+          pushReturnPoint();
+          scrollToTarget(href.slice(1));
+        }
       });
     }
 
@@ -5228,12 +7472,15 @@
       });
     }
 
-    if (resultsPanel) {
+      if (resultsPanel) {
       resultsPanel.addEventListener('click', function (ev) {
         var jumpBtn = ev.target.closest('.search-jump-btn');
         if (!jumpBtn) return;
         var targetId = jumpBtn.getAttribute('data-jump-target');
-        if (targetId) scrollToTarget(targetId);
+        if (targetId) {
+          pushReturnPoint();
+          scrollToTarget(targetId);
+        }
       });
     }
 
@@ -5267,9 +7514,23 @@
       if (courseDrop && !courseDrop.contains(ev.target)) {
         closeCourseMenu(false);
       }
+      var mobDock = $('mobTocDock');
+      if (mobDock && !mobDock.contains(ev.target)) {
+        closeMobTocPopover();
+      }
     });
 
     document.addEventListener('keydown', function (ev) {
+      if (state.askModalOpen) {
+        if (ev.key === 'Escape') {
+          ev.preventDefault();
+          closeAskModal();
+          return;
+        }
+        trapAskModalFocus(ev);
+        return;
+      }
+
       if (state.spotModalOpen) {
         if (ev.key === 'Escape') {
           ev.preventDefault();
@@ -5304,11 +7565,9 @@
         var tag = document.activeElement && document.activeElement.tagName;
         var isEditable = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' ||
           (document.activeElement && document.activeElement.isContentEditable);
-        if (!isEditable && searchInput) {
+        if (!isEditable) {
           ev.preventDefault();
-          var searchSec = $('search');
-          if (searchSec) searchSec.scrollIntoView({ behavior: 'smooth', block: 'center' });
-          window.setTimeout(function () { searchInput.focus(); }, 180);
+          openAskModal(document.activeElement);
         }
       }
     });
@@ -5331,6 +7590,8 @@
     getLanguage: function () { return state.lang; },
     setHeroPair: function (idx) { setHeroFlipIndex(idx, { restartTimer: true }); },
     openTalkModal: openTalkModal,
+    openAskModal: openAskModal,
+    closeAskModal: closeAskModal,
     openSpotLightbox: openSpotLightbox,
     closeSpotLightbox: closeSpotLightbox
   };
