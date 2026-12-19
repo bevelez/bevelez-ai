@@ -1679,7 +1679,7 @@ window.GN_LEARN_I18N.en = {
         "duration": "0:34",
         "hideTopCard": true,
         "transcript": [
-          "Instead of sorting through 20 open browser tabs, Gemini Notebook Chat turns them into one clear, cited answer.",
+          "Instead of sorting through 20 open browser tabs, Gemini Notebook turns them into one clear, cited answer.",
           "Drop a long PDF into Sources, and Studio turns it into an Audio Overview you can listen to anywhere.",
           "Drop rough notes into Sources, and Studio builds finished Slide Decks ready to revise and export.",
           "Gather scattered files into one shared guide so everyone works from the same page."

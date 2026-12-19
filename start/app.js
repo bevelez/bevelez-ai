@@ -565,10 +565,68 @@
     }
   }
 
+  function captureScrollAnchor() {
+    var scrollY = window.scrollY || document.documentElement.scrollTop || 0;
+    if (scrollY < 40) return { topOfPage: true, scrollY: 0 };
+    var candidates = document.querySelectorAll('.concept-block[id], #playbooks, #capabilities, #videos, #close, .module-block[id], #search, #hero');
+    var targetY = 96;
+    var best = null;
+    var bestScore = Infinity;
+    for (var i = 0; i < candidates.length; i++) {
+      var node = candidates[i];
+      if (!node.id) continue;
+      var rect = node.getBoundingClientRect();
+      if (rect.height < 20) continue;
+      /* Prefer elements whose top is near the header or that straddle the reading line */
+      var straddles = rect.top <= targetY + 40 && rect.bottom >= targetY + 40;
+      var dist = Math.abs(rect.top - targetY);
+      var isSpecific = node.classList.contains('concept-block') || node.id === 'playbooks' || node.id === 'capabilities';
+      var score = dist - (straddles ? 400 : 0) - (isSpecific ? 180 : 0);
+      if (score < bestScore) {
+        bestScore = score;
+        best = { id: node.id, top: rect.top, scrollY: scrollY };
+      }
+    }
+    return best || { id: null, top: 0, scrollY: scrollY };
+  }
+
+  function restoreScrollAnchor(anchor) {
+    if (!anchor) return;
+    var html = document.documentElement;
+    var prevBehavior = html.style.scrollBehavior;
+    html.style.scrollBehavior = 'auto';
+    if (anchor.topOfPage) {
+      window.scrollTo(0, 0);
+    } else if (anchor.id) {
+      var node = document.getElementById(anchor.id);
+      if (node) {
+        var delta = node.getBoundingClientRect().top - anchor.top;
+        if (Math.abs(delta) > 1) {
+          window.scrollBy(0, delta);
+        }
+      } else {
+        window.scrollTo(0, anchor.scrollY || 0);
+      }
+    } else {
+      window.scrollTo(0, anchor.scrollY || 0);
+    }
+    html.style.scrollBehavior = prevBehavior;
+    updateCourseTocScrollSpy();
+  }
+
   function setLanguage(code, options) {
     var opts = options || {};
     var targetCode = normalizeLangCode(code) || 'en';
     var targetMeta = LOCALE_BY_CODE[targetCode];
+    var savedAnchor = opts.explicit ? captureScrollAnchor() : null;
+    var openPlans = opts.explicit && Boolean(document.querySelector('#c-0-3 .plans-disclosure[open]'));
+    var openPlaybookIdxs = [];
+    if (opts.explicit) {
+      var pbs = document.querySelectorAll('#playbooks details.playbook-item');
+      for (var pi = 0; pi < pbs.length; pi++) {
+        if (pbs[pi].open) openPlaybookIdxs.push(pi);
+      }
+    }
 
     return loadLocaleScript(targetCode).then(function (result) {
       var effectiveCode = result.loaded ? targetCode : 'en';
@@ -626,6 +684,23 @@
 
       renderAll();
 
+      if (savedAnchor) {
+        if (openPlans) {
+          var newPlans = document.querySelector('#c-0-3 .plans-disclosure');
+          if (newPlans) newPlans.open = true;
+        }
+        if (openPlaybookIdxs.length) {
+          var newPbs = document.querySelectorAll('#playbooks details.playbook-item');
+          for (var pj = 0; pj < openPlaybookIdxs.length; pj++) {
+            if (newPbs[openPlaybookIdxs[pj]]) newPbs[openPlaybookIdxs[pj]].open = true;
+          }
+        }
+        restoreScrollAnchor(savedAnchor);
+        window.requestAnimationFrame(function () {
+          restoreScrollAnchor(savedAnchor);
+        });
+      }
+
       try {
         window.dispatchEvent(new CustomEvent('gn:langchange', {
           detail: { code: effectiveCode, dir: dir }
@@ -675,7 +750,9 @@
     if (!menu || !btn) return;
     menu.hidden = true;
     btn.setAttribute('aria-expanded', 'false');
-    if (restoreFocus) btn.focus();
+    if (restoreFocus) {
+      try { btn.focus({ preventScroll: true }); } catch (e) { btn.focus(); }
+    }
   }
 
   function toggleLangMenu() {
@@ -687,7 +764,9 @@
     btn.setAttribute('aria-expanded', opening ? 'true' : 'false');
     if (opening) {
       var activeOpt = menu.querySelector('.lang-option.is-active') || menu.querySelector('.lang-option');
-      if (activeOpt) activeOpt.focus();
+      if (activeOpt) {
+        try { activeOpt.focus({ preventScroll: true }); } catch (e) { activeOpt.focus(); }
+      }
     }
   }
 
