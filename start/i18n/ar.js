@@ -119,7 +119,7 @@ window.GN_LEARN_I18N.ar = {
       {
         "leftKicker": "ملف PDF طويل",
         "rightKicker": "GEMINI NOTEBOOK · صوت الاستوديو",
-        "docTitle": "Annual_Field_Report.pdf",
+        "docTitle": "التقرير_السنوي.pdf",
         "docPages": "142 صفحة",
         "docHeading1": "1. الملخص التنفيذي وأهم النتائج",
         "docDivider": "صفحة 48 من 142",
@@ -191,27 +191,27 @@ window.GN_LEARN_I18N.ar = {
         "files": [
           {
             "tag": "PDF",
-            "name": "Field_Report.pdf",
+            "name": "التقرير_الميداني.pdf",
             "meta": "142 صفحة"
           },
           {
             "tag": "DOC",
-            "name": "Team_Meeting_Notes",
+            "name": "ملاحظات_اجتماع_الفريق",
             "meta": "Google Docs"
           },
           {
             "tag": "WEB",
-            "name": "Product_Specs_v4",
+            "name": "مواصفات_المنتج_v4",
             "meta": "مقال ويب"
           },
           {
             "tag": "VID",
-            "name": "Walkthrough_Session",
+            "name": "جلسة_الشرح",
             "meta": "YouTube · 18:40"
           },
           {
             "tag": "M4A",
-            "name": "Quick_Voice_Memo",
+            "name": "مذكرة_صوتية_سريعة",
             "meta": "صوت · 04:12"
           }
         ],

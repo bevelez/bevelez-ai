@@ -118,7 +118,7 @@ window.GN_LEARN_I18N.ko = {
       {
         "leftKicker": "긴 PDF",
         "rightKicker": "GEMINI NOTEBOOK · 스튜디오 오디오",
-        "docTitle": "Annual_Field_Report.pdf",
+        "docTitle": "연간_현장_보고서.pdf",
         "docPages": "142쪽",
         "docHeading1": "1. 핵심 요약 및 주요 결과",
         "docDivider": "142쪽 중 48쪽",
@@ -190,27 +190,27 @@ window.GN_LEARN_I18N.ko = {
         "files": [
           {
             "tag": "PDF",
-            "name": "Field_Report.pdf",
+            "name": "현장_보고서.pdf",
             "meta": "142쪽"
           },
           {
             "tag": "DOC",
-            "name": "Team_Meeting_Notes",
+            "name": "팀_회의_메모",
             "meta": "Google Docs"
           },
           {
             "tag": "WEB",
-            "name": "Product_Specs_v4",
+            "name": "제품_기획서_v4",
             "meta": "웹 기사"
           },
           {
             "tag": "VID",
-            "name": "Walkthrough_Session",
+            "name": "데모_세션",
             "meta": "YouTube · 18:40"
           },
           {
             "tag": "M4A",
-            "name": "Quick_Voice_Memo",
+            "name": "짧은_음성_메모",
             "meta": "오디오 · 04:12"
           }
         ],
@@ -2751,13 +2751,13 @@ window.GN_LEARN_I18N.ko = {
       "askLongPlaceholder": "질문하거나 만들기...",
       "searchWebPh": "웹에서 새 소스 검색",
       "web": "웹",
-      "fastResearch": "Fast Research",
+      "fastResearch": "빠른 검색",
       "thoughts": "생각 과정",
       "sourcesCountWord": "개 소스",
       "courseAudio": "코스 오디오",
       "join": "참여하기",
       "interactive": "인터랙티브",
-      "toSheets": "→ Sheets",
+      "toSheets": "→ 시트",
       "flashcards": "플래시카드",
       "quiz": "퀴즈",
       "slideOf": "슬라이드 3 / 6",

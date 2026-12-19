@@ -118,7 +118,7 @@ window.GN_LEARN_I18N.ja = {
       {
         "leftKicker": "長いPDF",
         "rightKicker": "GEMINI NOTEBOOK · スタジオ音声",
-        "docTitle": "Annual_Field_Report.pdf",
+        "docTitle": "年次フィールドレポート.pdf",
         "docPages": "142ページ",
         "docHeading1": "1. 要約と主な調査結果",
         "docDivider": "48 / 142 ページ",
@@ -190,27 +190,27 @@ window.GN_LEARN_I18N.ja = {
         "files": [
           {
             "tag": "PDF",
-            "name": "Field_Report.pdf",
+            "name": "フィールドレポート.pdf",
             "meta": "142ページ"
           },
           {
             "tag": "DOC",
-            "name": "Team_Meeting_Notes",
+            "name": "チーム会議メモ",
             "meta": "Google Docs"
           },
           {
             "tag": "WEB",
-            "name": "Product_Specs_v4",
+            "name": "製品仕様書_v4",
             "meta": "ウェブ記事"
           },
           {
             "tag": "VID",
-            "name": "Walkthrough_Session",
+            "name": "解説セッション",
             "meta": "YouTube · 18:40"
           },
           {
             "tag": "M4A",
-            "name": "Quick_Voice_Memo",
+            "name": "音声メモ",
             "meta": "音声 · 04:12"
           }
         ],
@@ -2751,13 +2751,13 @@ window.GN_LEARN_I18N.ja = {
       "askLongPlaceholder": "質問する、または作成する...",
       "searchWebPh": "Web で新しいソースを検索",
       "web": "Web",
-      "fastResearch": "Fast Research",
+      "fastResearch": "クイック検索",
       "thoughts": "思考プロセス",
       "sourcesCountWord": "件のソース",
       "courseAudio": "講座音声",
       "join": "参加",
       "interactive": "インタラクティブ",
-      "toSheets": "→ Sheets",
+      "toSheets": "→ スプレッドシート",
       "flashcards": "フラッシュカード",
       "quiz": "クイズ",
       "slideOf": "スライド 3 / 6",

@@ -118,7 +118,7 @@ window.GN_LEARN_I18N.zh = {
       {
         "leftKicker": "超长 PDF",
         "rightKicker": "GEMINI NOTEBOOK · 工作室音频",
-        "docTitle": "Annual_Field_Report.pdf",
+        "docTitle": "年度调研报告.pdf",
         "docPages": "142 页",
         "docHeading1": "1. 执行摘要与核心发现",
         "docDivider": "第 48 页 / 共 142 页",
@@ -190,27 +190,27 @@ window.GN_LEARN_I18N.zh = {
         "files": [
           {
             "tag": "PDF",
-            "name": "Field_Report.pdf",
+            "name": "调研报告.pdf",
             "meta": "142 页"
           },
           {
             "tag": "DOC",
-            "name": "Team_Meeting_Notes",
+            "name": "团队会议记录",
             "meta": "Google Docs"
           },
           {
             "tag": "WEB",
-            "name": "Product_Specs_v4",
+            "name": "产品规格_v4",
             "meta": "网页文章"
           },
           {
             "tag": "VID",
-            "name": "Walkthrough_Session",
+            "name": "功能演示视频",
             "meta": "YouTube · 18:40"
           },
           {
             "tag": "M4A",
-            "name": "Quick_Voice_Memo",
+            "name": "快速语音备忘",
             "meta": "音频 · 04:12"
           }
         ],
@@ -2757,7 +2757,7 @@ window.GN_LEARN_I18N.zh = {
       "courseAudio": "课程音频",
       "join": "加入互动",
       "interactive": "互动",
-      "toSheets": "→ Sheets",
+      "toSheets": "→ 表格",
       "flashcards": "闪卡",
       "quiz": "小测验",
       "slideOf": "第 3 / 6 页",

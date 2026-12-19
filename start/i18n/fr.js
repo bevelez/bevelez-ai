@@ -116,7 +116,7 @@ window.GN_LEARN_I18N.fr = {
         ]
       },
       {
-        "leftKicker": "LONG PDF",
+        "leftKicker": "PDF LONG",
         "rightKicker": "GEMINI NOTEBOOK · AUDIO STUDIO",
         "docTitle": "Rapport_Annuel_Terrain.pdf",
         "docPages": "142 pages",
