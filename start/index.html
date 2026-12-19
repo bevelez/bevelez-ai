@@ -1,0 +1,408 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Learn Gemini Notebook · Step-by-Step Guide</title>
+  <meta name="description" content="Learn everything Gemini Notebook can do at your own pace. Step-by-step guide in 10 languages, while Gemini Notebook works in 80+, with moving previews, Immersive Audio Overviews, quick clips, and Mobile Live Chat." />
+  <meta name="theme-color" content="#000000" />
+  <link rel="canonical" href="https://bevelez.ai/start/" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23000000'/%3E%3Cpath d='M6 23v-2a10 10 0 0 1 20 0v2' fill='none' stroke='%233186FF' stroke-width='2.6' stroke-linecap='round'/%3E%3Cpath d='M6 23v-1.5a7.2 7.2 0 0 1 14.4 0V23' fill='none' stroke='%234FA0FF' stroke-width='2.4' stroke-linecap='round'/%3E%3Cpath d='M6 23v-1a4.4 4.4 0 0 1 8.8 0V23' fill='none' stroke='%2376BBFF' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="bevelez.ai" />
+  <meta property="og:title" content="Learn Gemini Notebook · Step-by-Step Guide" />
+  <meta property="og:description" content="Turn messy notes into clear answers. Learn everything Gemini Notebook can do at your own pace. Course in 10 languages, Gemini Notebook in 80+." />
+  <meta property="og:url" content="https://bevelez.ai/start/" />
+  <meta property="og:image" content="https://bevelez.ai/start/assets/og-card.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:creator" content="@bevelez" />
+  <meta name="twitter:title" content="Learn Gemini Notebook · Step-by-Step Guide" />
+  <meta name="twitter:description" content="Turn messy notes into clear answers. Learn everything Gemini Notebook can do at your own pace. Course in 10 languages, Gemini Notebook in 80+." />
+  <meta name="twitter:image" content="https://bevelez.ai/start/assets/og-card.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:opsz,wght@6..144,300..500&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./styles.css" />
+  <link rel="stylesheet" href="./animations.css" />
+</head>
+<body>
+  <!-- Minimal Google Symbols line icon sprite -->
+  <svg class="sprite" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <symbol id="i-arrow" viewBox="0 0 24 24">
+        <path d="M8 16L16 8M9.5 8H16V14.5" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" />
+      </symbol>
+      <symbol id="i-arrow-right" viewBox="0 0 24 24">
+        <path d="M5 12H19M13.5 6.5L19 12L13.5 17.5" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" />
+      </symbol>
+      <symbol id="i-search" viewBox="0 0 24 24">
+        <g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round">
+          <circle cx="10.5" cy="10.5" r="6" />
+          <path d="M15 15L20 20" />
+        </g>
+      </symbol>
+      <symbol id="i-globe" viewBox="0 0 24 24">
+        <g fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="8.5" />
+          <path d="M3.8 12H20.2" />
+          <path d="M12 3.5C14.4 5.9 15.6 8.8 15.6 12C15.6 15.2 14.4 18.1 12 20.5C9.6 18.1 8.4 15.2 8.4 12C8.4 8.8 9.6 5.9 12 3.5Z" />
+        </g>
+      </symbol>
+      <symbol id="i-chev-down" viewBox="0 0 24 24">
+        <path d="M7 10L12 15L17 10" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" />
+      </symbol>
+      <symbol id="i-close" viewBox="0 0 24 24">
+        <path d="M6.5 6.5L17.5 17.5M17.5 6.5L6.5 17.5" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" />
+      </symbol>
+      <symbol id="i-copy" viewBox="0 0 24 24">
+        <g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="8.5" y="8.5" width="11" height="11" rx="2.5" />
+          <path d="M15.5 8.5V6.5A2 2 0 0 0 13.5 4.5H6.5A2 2 0 0 0 4.5 6.5V13.5A2 2 0 0 0 6.5 15.5H8.5" />
+        </g>
+      </symbol>
+      <symbol id="i-check" viewBox="0 0 24 24">
+        <path d="M5.5 12.5L10 17L18.5 7.5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" />
+      </symbol>
+      <symbol id="i-book" viewBox="0 0 24 24">
+        <g fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M4.5 6.5A2.5 2.5 0 0 1 7 4H12V19.5H7A2.5 2.5 0 0 0 4.5 21V6.5Z" />
+          <path d="M19.5 6.5A2.5 2.5 0 0 0 17 4H12V19.5H17A2.5 2.5 0 0 1 19.5 21V6.5Z" />
+        </g>
+      </symbol>
+      <symbol id="i-wave" viewBox="0 0 24 24">
+        <g fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round">
+          <path d="M4.5 10V14" />
+          <path d="M8.25 7V17" />
+          <path d="M12 4.5V19.5" />
+          <path d="M15.75 7.5V16.5" />
+          <path d="M19.5 10V14" />
+        </g>
+      </symbol>
+      <symbol id="i-play-frame" viewBox="0 0 24 24">
+        <g fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3.5" y="5.25" width="17" height="13.5" rx="3" />
+          <path d="M10.25 9.25L15.25 12L10.25 14.75V9.25Z" fill="currentColor" stroke="none" />
+        </g>
+      </symbol>
+      <symbol id="i-mic" viewBox="0 0 24 24">
+        <g fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="9" y="3.75" width="6" height="10.25" rx="3" />
+          <path d="M6 11.25A6 6 0 0 0 18 11.25" />
+          <path d="M12 17.25V20.5M9 20.5H15" />
+        </g>
+      </symbol>
+      <symbol id="i-play" viewBox="0 0 24 24">
+        <path d="M8 5.75L18.5 12L8 18.25V5.75Z" fill="currentColor" />
+      </symbol>
+      <symbol id="i-pause" viewBox="0 0 24 24">
+        <rect x="6.5" y="5.5" width="3.75" height="13" rx="1.2" fill="currentColor" />
+        <rect x="13.75" y="5.5" width="3.75" height="13" rx="1.2" fill="currentColor" />
+      </symbol>
+      <symbol id="i-menu" viewBox="0 0 24 24">
+        <path d="M4.5 7.5H19.5M4.5 12H19.5M4.5 16.5H19.5" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" />
+      </symbol>
+      <symbol id="i-gn-mini" viewBox="0 0 183 132">
+        <path d="M11.1833 96.9908L11.1406 91.3642C11.1406 46.9808 47.1214 11 91.5048 11C135.888 11 171.869 46.9808 171.869 91.3642V125" fill="none" stroke="#3186FF" stroke-width="20.5" stroke-linecap="round" />
+        <path d="M11.174 96.99L11.1406 92.5904C11.1406 57.8861 39.807 30.7158 73.979 30.7158C108.151 30.7158 135.854 58.4184 135.854 92.5904V125" fill="none" stroke="#4FA0FF" stroke-width="20.5" stroke-linecap="round" />
+        <path d="M11.17 125V94C11.17 70.5 30.4 51 54.2 51C77.9 51 99.8 70.5 99.8 94V125" fill="none" stroke="#76BBFF" stroke-width="20.5" stroke-linecap="round" />
+      </symbol>
+    </defs>
+  </svg>
+
+  <a class="skip" href="#main">Skip to content</a>
+
+  <!-- Reading progress hairline -->
+  <div class="read-progress" aria-hidden="true">
+    <div class="read-progress__fill" id="readProgressBar"></div>
+  </div>
+
+  <!-- Sticky 64px Google Luminous Topbar -->
+  <header class="topbar" id="top">
+    <div class="topbar__inner">
+      <a class="brand" href="../" aria-label="bevelez.ai home">
+        <span class="brand__name" id="navHomeLabel">bevelez.ai</span>
+      </a>
+
+      <nav class="topnav" id="desktopNav" aria-label="Course sections">
+        <a href="#mod-0" data-nav-key="why">Why Notebook</a>
+        <div class="topnav__dropdown" id="courseNavDrop">
+          <button class="topnav__trigger" id="courseMenuBtn" type="button" data-nav-key="modules" aria-haspopup="menu" aria-expanded="false" aria-controls="courseMenuPanel">
+            <span id="courseMenuLabel">Course</span>
+            <svg class="ico topnav__chev" aria-hidden="true"><use href="#i-chev-down" /></svg>
+          </button>
+          <div class="lesson-menu" id="courseMenuPanel" role="menu" aria-label="All lessons" hidden></div>
+        </div>
+        <a href="#videos" data-nav-key="videos">Videos</a>
+        <a href="#mod-4" data-nav-key="mobile">Mobile</a>
+        <a href="#playbooks" data-nav-key="playbooks">Examples</a>
+      </nav>
+
+      <div class="topbar__actions">
+        <button class="nav-search-btn" id="navSearchBtn" type="button" aria-label="Search course">
+          <svg class="ico" aria-hidden="true"><use href="#i-search" /></svg>
+          <span class="nav-search-btn__label" id="navSearchLabel">Search</span>
+          <kbd class="nav-search-btn__kbd mono" id="navSearchKbd">/</kbd>
+        </button>
+
+        <div class="lang-switcher" id="langSwitcher">
+          <button class="lang-btn" id="langBtn" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="langMenu" aria-label="Choose language">
+            <svg class="ico lang-btn__globe" aria-hidden="true"><use href="#i-globe" /></svg>
+            <span class="lang-btn__code mono" id="langBtnCode">EN</span>
+            <svg class="ico lang-btn__chev" aria-hidden="true"><use href="#i-chev-down" /></svg>
+          </button>
+          <div class="lang-menu" id="langMenu" role="menu" aria-label="Languages" hidden></div>
+        </div>
+
+        <a class="btn btn--primary btn--sm topbar__cta" id="navNotebookCta" href="https://notebook.google.com/" target="_blank" rel="noopener noreferrer">
+          <span id="navCtaText">Open Gemini Notebook</span>
+          <svg class="ico ico--arrow" aria-hidden="true"><use href="#i-arrow" /></svg>
+        </a>
+
+        <button class="mob-menu-btn" id="mobMenuBtn" type="button" aria-expanded="false" aria-controls="mobNavDrawer" aria-label="Menu">
+          <svg class="ico" aria-hidden="true"><use href="#i-menu" /></svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- Compact Mobile Navigation Drawer -->
+    <nav class="mob-drawer" id="mobNavDrawer" aria-label="Mobile sections" hidden>
+      <div class="mob-drawer__links" id="mobNavLinks">
+        <a href="#mod-0" data-nav-key="why">Why Notebook</a>
+        <a href="#course" data-nav-key="modules">Course</a>
+        <a href="#videos" data-nav-key="videos">Videos</a>
+        <a href="#mod-4" data-nav-key="mobile">Mobile</a>
+        <a href="#playbooks" data-nav-key="playbooks">Examples</a>
+      </div>
+      <div class="mob-drawer__lessons" id="mobLessonList" aria-label="All lessons"></div>
+      <a class="btn btn--primary mob-drawer__cta" id="mobOpenNotebookCta" href="https://notebook.google.com/" target="_blank" rel="noopener noreferrer">
+        <span id="mobCtaText">Open Gemini Notebook</span>
+        <svg class="ico ico--arrow" aria-hidden="true"><use href="#i-arrow" /></svg>
+      </a>
+    </nav>
+  </header>
+
+  <main id="main">
+    <!-- ACT 1 · HERO -->
+    <section class="hero" id="hero" aria-labelledby="hero-title">
+      <div class="hero__head prose-col">
+        <p class="eyebrow" id="heroEyebrow">Learn Gemini Notebook · 10 Site Languages · 80+ in the App</p>
+        <h1 class="hero__title" id="hero-title">
+          <span class="hero-flip" id="heroFlipStage">
+            <span class="hero-flip__pair is-active is-to-shown is-instant" data-pair-idx="0">
+              <span class="hero-flip-from" id="heroTitle1">From 20 open tabs</span>
+              <span class="hero-flip-to" id="heroTitle2">to clear answers.</span>
+            </span>
+          </span>
+        </h1>
+        <div class="hero-flip__dots" id="heroFlipDots" role="tablist" aria-label="Headline examples" hidden></div>
+        <p class="hero__sub" id="heroSubtitle">Learn everything Gemini Notebook can do at your own pace. This guide is in 10 languages, and Gemini Notebook works in 80+.</p>
+        <div class="hero__ctas">
+          <a class="btn btn--primary" id="heroPrimaryCta" href="#mod-0">
+            <span id="heroPrimaryText">Start the course</span>
+            <svg class="ico ico--directional" aria-hidden="true"><use href="#i-arrow-right" /></svg>
+          </a>
+          <a class="btn btn--ghost" id="heroSecondaryCta" href="https://notebook.google.com/" target="_blank" rel="noopener noreferrer">
+            <span id="heroSecondaryText">Open Gemini Notebook</span>
+            <svg class="ico ico--arrow" aria-hidden="true"><use href="#i-arrow" /></svg>
+          </a>
+        </div>
+        <p class="hero__meta mono" id="heroMetaPill">7 short lessons · Go at your own pace · Web + Mobile</p>
+      </div>
+
+      <!-- Signature Hero Convergence Visual Slot (hydrated by window.GN_ANIMATIONS.renderHero) -->
+      <div class="hero-stage stage-col" id="hero-converge-slot" aria-label="Messy sources converging into one clear Gemini Notebook answer"></div>
+    </section>
+
+    <!-- ACT 2 · LEARN THIS COURSE YOUR WAY (4-MODE STRIP) -->
+    <section class="modes-section" id="modes" aria-labelledby="modesHeading">
+      <div class="stage-col">
+        <header class="section-head section-head--compact">
+          <h2 class="section-title section-title--sm" id="modesHeading">Learn this course your way</h2>
+          <p class="section-sub" id="modesSubheading">Everyone learns differently. Use the exact same course in the way that clicks for you.</p>
+        </header>
+        <div class="modes-strip" id="modesGrid" role="group" aria-label="Learning modes"></div>
+      </div>
+    </section>
+
+    <!-- ACT 3 · INSTANT QUICK-ANSWER SEARCH BAR -->
+    <section class="search-section" id="search" aria-labelledby="searchSectionLabel">
+      <div class="search-wrap">
+        <h2 class="visually-hidden" id="searchSectionLabel">Search this course</h2>
+        <div class="quick-search prose-col" id="quickSearchBox">
+          <svg class="ico quick-search__ico" aria-hidden="true"><use href="#i-search" /></svg>
+          <input
+            class="quick-search__input"
+            id="course-search-input"
+            type="search"
+            dir="auto"
+            autocomplete="off"
+            spellcheck="false"
+            placeholder="Search lessons or ask anything..."
+            aria-label="Search this course"
+            aria-controls="searchResultsPanel"
+          />
+          <button class="quick-search__clear" id="searchClearBtn" type="button" hidden aria-label="Clear">
+            <svg class="ico" aria-hidden="true"><use href="#i-close" /></svg>
+          </button>
+          <kbd class="quick-search__kbd mono" id="searchKbdHint" aria-hidden="true">/</kbd>
+        </div>
+
+        <div class="quick-chips" id="searchQuickChips" aria-label="Quick starter questions"></div>
+        <p class="search-hint prose-col" id="searchEmptyHint">Try a quick question above or search any topic.</p>
+
+        <div class="search-results prose-col" id="searchResultsPanel" role="region" aria-live="polite" hidden></div>
+      </div>
+    </section>
+
+    <!-- ACT 4 · MASTER IMMERSIVE AUDIO OVERVIEW -->
+    <section class="master-audio-section" id="course-audio" aria-label="Full Course Immersive Audio Overview">
+      <div class="prose-col">
+        <div id="masterAudioSlot"></div>
+      </div>
+    </section>
+
+    <!-- ACT 5 · PROGRESSIVE COURSE MODULES (00 .. 06) -->
+    <section class="course-section" id="course" aria-label="Course Lessons">
+      <!-- All 7 Lessons hydrated here by app.js (jump anytime via topbar Course menu or mobile drawer) -->
+      <div class="modules-root" id="modulesRoot"></div>
+    </section>
+
+    <!-- ACT 6 · IN-SITE VIDEO PLAYLIST CINEMA DOCK -->
+    <section class="videos-section" id="videos" aria-labelledby="videosTitle">
+      <div class="stage-col">
+        <header class="videos-head">
+          <div class="videos-head__copy">
+            <p class="eyebrow eyebrow--start" id="videosEyebrow">In-Site Video Playlist</p>
+            <h2 class="section-title section-title--start" id="videosTitle">Watch the whole course in quick clips</h2>
+            <p class="section-sub section-sub--start" id="videosSubtitle">Short visual clips you can watch right here in order.</p>
+          </div>
+          <button class="btn btn--ghost videos-playall" id="videosPlayAllBtn" type="button">
+            <svg class="ico ico--play" aria-hidden="true"><use href="#i-play" /></svg>
+            <span id="videosPlayAllText">Play from start</span>
+          </button>
+        </header>
+
+        <div class="cinema-dock">
+          <div class="cinema-stage-card" id="cinemaStageCard">
+            <div class="cinema-viewport" id="cinemaViewport"></div>
+            <div class="cinema-bar" id="cinemaBar">
+              <div class="cinema-bar__meta">
+                <span class="cinema-badge mono" id="cinemaNowBadge">Now playing</span>
+                <span class="cinema-clip-num mono" id="cinemaClipMeta">Clip 01 · 0:12</span>
+              </div>
+              <h3 class="cinema-bar__title" id="cinemaClipTitle"></h3>
+              <p class="cinema-bar__desc" id="cinemaClipDesc"></p>
+              <div class="cinema-bar__foot">
+                <a class="link-quiet cinema-bar__jump" id="cinemaJumpLink" href="#mod-0">
+                  <span id="cinemaJumpText">Go to lesson</span>
+                  <svg class="ico ico--directional" aria-hidden="true"><use href="#i-arrow-right" /></svg>
+                </a>
+                <div class="cinema-tour-progress" id="cinemaTourProgress" hidden>
+                  <div class="cinema-tour-progress__fill" id="cinemaTourFill"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="cinema-rail" id="videoPlaylist" role="listbox" aria-label="Course video clips"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ACT 7 · CLOSER -->
+    <section class="closer" id="closer" aria-labelledby="footerTitle">
+      <div class="prose-col closer__inner">
+        <svg class="gn-logo gn-logo--xl" width="72" height="52" aria-hidden="true" focusable="false" viewBox="0 0 183 132" fill="none">
+          <g clip-path="url(#gn-clip-start-end)">
+            <path d="M11.1654 96.9899C11.1654 94.5343 11.1652 95.7862 11.1411 93.7867M99.9227 96.5053L99.9305 96.9899M11.174 96.9895L11.1406 92.5899M135.854 92.5899L135.847 96.9895M11.1833 96.9908L11.1406 91.3642C11.1406 46.9808 47.1214 11 91.5048 11C135.888 11 171.869 46.9808 171.869 91.3642V96.9908" stroke="#3186FF" stroke-width="20.7701" stroke-miterlimit="10" />
+            <path d="M11.1654 96.9903C11.1654 94.5348 11.1652 95.7867 11.1411 93.7872M11.174 96.99L11.1406 92.5904C11.1406 57.8861 39.807 30.7158 73.979 30.7158C108.151 30.7158 135.854 58.4184 135.854 92.5904L135.847 96.99M11.1833 96.9913L11.1406 91.3647" stroke="#4FA0FF" stroke-width="20.7701" stroke-miterlimit="10" />
+            <path d="M146.232 125.379C146.232 128.688 143.55 131.37 140.241 131.37L131.454 131.37C128.145 131.37 125.462 128.688 125.462 125.379L125.462 96.9883L146.232 96.9883L146.232 125.379Z" fill="#4FA0FF" />
+            <path d="M182.229 125.379C182.229 128.688 179.546 131.37 176.237 131.37L167.45 131.37C164.141 131.37 161.458 128.688 161.458 125.379L161.458 96.9883L182.229 96.9883L182.229 125.379Z" fill="#3186FF" />
+            <path d="M54.1701 40.3701C84.8 40.3702 109.699 64.9027 110.293 95.3906H110.313V125.379C110.313 128.688 107.63 131.37 104.321 131.37H95.5334C92.2247 131.37 89.5423 128.688 89.5421 125.379V97.0371L89.5363 96.6738L89.5353 96.5889V96.5049C89.5352 76.9737 73.7013 61.1398 54.1701 61.1396C44.0225 61.1397 35.9048 64.6707 30.3898 70.1582C25.1342 75.3879 21.7163 82.9167 21.5304 92.3428L21.5656 96.9121H21.547C21.547 96.9371 21.548 96.9625 21.548 96.9883H21.5783V125.379C21.5781 128.688 18.8957 131.37 15.5871 131.37H6.79898C3.49033 131.37 0.807938 128.688 0.807768 125.379V97.0684L0.796049 97.0693V97.0674L0.78726 97.0684L0.786284 96.9893H0.778471C0.778471 96.181 0.776136 95.8018 0.775541 95.5918L0.772612 95.1797C0.771708 95.1296 0.770426 95.062 0.768705 94.96C0.764977 94.7389 0.760255 94.4256 0.754057 93.9121C0.746976 93.3254 0.749517 92.7408 0.75894 92.1592L0.75308 91.4424L0.775541 91.4414C1.17257 77.2293 6.49593 64.6332 15.7404 55.4346C25.5006 45.7229 39.0511 40.3701 54.1701 40.3701Z" fill="#76BBFF" />
+            <path d="M54.1701 40.3701C84.8 40.3702 109.699 64.9027 110.293 95.3906H110.313V125.379C110.313 128.688 107.63 131.37 104.321 131.37H95.5334C92.2247 131.37 89.5423 128.688 89.5421 125.379V97.0371L89.5363 96.6738L89.5353 96.5889V96.5049C89.5352 76.9737 73.7013 61.1398 54.1701 61.1396C44.0225 61.1397 35.9048 64.6707 30.3898 70.1582C25.1342 75.3879 21.7163 82.9167 21.5304 92.3428L21.5656 96.9121H21.547C21.547 96.9371 21.548 96.9625 21.548 96.9883H21.5783V125.379C21.5781 128.688 18.8957 131.37 15.5871 131.37H6.79898C3.49033 131.37 0.807938 128.688 0.807768 125.379V97.0684L0.796049 97.0693V97.0674L0.78726 97.0684L0.786284 96.9893H0.778471C0.778471 96.181 0.776136 95.8018 0.775541 95.5918L0.772612 95.1797C0.771708 95.1296 0.770426 95.062 0.768705 94.96C0.764977 94.7389 0.760255 94.4256 0.754057 93.9121C0.746976 93.3254 0.749517 92.7408 0.75894 92.1592L0.75308 91.4424L0.775541 91.4414C1.17257 77.2293 6.49593 64.6332 15.7404 55.4346C25.5006 45.7229 39.0511 40.3701 54.1701 40.3701Z" fill="url(#gn-grad-start-end)" />
+          </g>
+          <defs>
+            <radialGradient id="gn-grad-start-end" cx="0" cy="0" r="1" gradientTransform="matrix(-66.3048 3.99424 -5.65071 -93.8 91.7156 105.008)" gradientUnits="userSpaceOnUse">
+              <stop offset="0.566674" stop-color="#76BBFF" />
+              <stop offset="1" stop-color="#A9A8FF" />
+            </radialGradient>
+            <clipPath id="gn-clip-start-end">
+              <rect width="183" height="132" fill="white" />
+            </clipPath>
+          </defs>
+        </svg>
+        <h2 class="closer__title" id="footerTitle">Ready to understand anything?</h2>
+        <p class="closer__sub" id="footerSubtitle">Open Gemini Notebook, drop in one file you care about today, and try your first question.</p>
+        <div class="closer__ctas">
+          <a class="btn btn--primary btn--lg" id="footerPrimaryCta" href="https://notebook.google.com/" target="_blank" rel="noopener noreferrer">
+            <span id="footerPrimaryText">Open Gemini Notebook</span>
+            <svg class="ico ico--arrow" aria-hidden="true"><use href="#i-arrow" /></svg>
+          </a>
+          <a class="btn btn--ghost btn--lg" id="footerMasterCta" href="https://notebook.google.com/" target="_blank" rel="noopener noreferrer">
+            <span id="footerMasterText">Open Master Course Notebook</span>
+            <svg class="ico ico--arrow" aria-hidden="true"><use href="#i-arrow" /></svg>
+          </a>
+        </div>
+        <p class="closer__links">
+          <a class="link-quiet" id="footerHelpLink" href="https://support.google.com/gemininotebook" target="_blank" rel="noopener noreferrer">
+            <span id="footerHelpText">Official Help Center</span>
+            <svg class="ico ico--arrow" aria-hidden="true"><use href="#i-arrow" /></svg>
+          </a>
+          <a class="link-quiet" id="footerBackHome" href="../">
+            <span id="footerBackText">Back to bevelez.ai</span>
+          </a>
+        </p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="footer__inner stage-col">
+      <span id="footerCredit">Created by Brandon Velez (@bevelez) · Course site in 10 languages · Gemini Notebook works in 80+</span>
+      <span class="mono footer__lang" id="footerLangBadge">EN · English</span>
+    </div>
+  </footer>
+
+  <!-- Talk to This Course in Mobile Live Chat Modal -->
+  <div class="modal" id="talk-modal" role="dialog" aria-modal="true" aria-labelledby="talkTitle" hidden>
+    <div class="modal__backdrop" id="talkModalBackdrop"></div>
+    <div class="modal__panel" role="document">
+      <button class="icon-btn modal__close" id="talkModalClose" type="button" aria-label="Close">
+        <svg class="ico" aria-hidden="true"><use href="#i-close" /></svg>
+      </button>
+
+      <div class="modal__grid">
+        <div class="modal__copy">
+          <p class="eyebrow eyebrow--start" id="talkEyebrow">Mobile App · Live Chat</p>
+          <h2 class="modal__title" id="talkTitle">Just talk to this course</h2>
+          <p class="modal__sub" id="talkSubtitle">Short on time or prefer talking to reading? Open our public Master Course Notebook in the Gemini Notebook app and ask questions out loud.</p>
+          <ol class="modal__steps" id="talkSteps"></ol>
+          <div class="modal__ctas">
+            <a class="btn btn--primary" id="talkPrimaryCta" href="https://notebook.google.com/" target="_blank" rel="noopener noreferrer">
+              <span id="talkPrimaryText">Open Master Course Notebook</span>
+              <svg class="ico ico--arrow" aria-hidden="true"><use href="#i-arrow" /></svg>
+            </a>
+            <a class="btn btn--ghost" id="talkSecondaryCta" href="https://notebook.google.com/" target="_blank" rel="noopener noreferrer">
+              <span id="talkSecondaryText">Get Gemini Notebook App</span>
+              <svg class="ico ico--arrow" aria-hidden="true"><use href="#i-arrow" /></svg>
+            </a>
+          </div>
+        </div>
+
+        <div class="modal__preview" id="talk-modal-preview" aria-label="Mobile Live Chat visual preview"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Live Toast Feedback -->
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <!-- Zero-build Classic Script Pipeline -->
+  <script src="./media.js"></script>
+  <script src="./i18n/en.js"></script>
+  <script src="./animations.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>
