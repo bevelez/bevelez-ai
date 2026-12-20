@@ -372,7 +372,7 @@ window.GN_LEARN_I18N.fr = {
       {
         "id": "qa-02",
         "q": "Gemini Notebook est-il gratuit ?",
-        "a": "Oui ! La plupart des comptes Google personnels démarrent gratuitement sur [notebook.google.com](https://notebook.google.com/) et sur l'[appli iPhone](https://apps.apple.com/app/google-notebooklm/id6737527615) ou l'[appli Android](https://play.google.com/store/apps/details?id=com.google.android.apps.labs.language.tailwind) avec jusqu'à 100 carnets et 50 sources par carnet. Les [offres Google AI](https://one.google.com/about/google-ai-plans/) payantes offrent des limites plus élevées. Sur un compte professionnel ou scolaire, un administrateur informatique l'active.",
+        "a": "Oui ! La plupart des comptes Google personnels démarrent gratuitement sur [notebook.google.com](https://notebook.google.com/) et sur l'[appli iPhone](https://apps.apple.com/app/gemini-notebook/id6737527615) ou l'[appli Android](https://play.google.com/store/apps/details?id=com.google.android.apps.labs.language.tailwind) avec jusqu'à 100 carnets et 50 sources par carnet. Les [offres Google AI](https://one.google.com/about/google-ai-plans/) payantes offrent des limites plus élevées. Sur un compte professionnel ou scolaire, un administrateur informatique l'active.",
         "moduleId": "mod-0",
         "tags": [
           "gratuit",
@@ -638,7 +638,7 @@ window.GN_LEARN_I18N.fr = {
       {
         "id": "qa-18",
         "q": "Comment créer et modifier des diapos dans un Diaporama ?",
-        "a": "Dans Studio (à droite), touchez Diaporama, choisissez Présentateur ou Détaillé, et cochez Vérifier les notes du plan. Touchez Réviser et tapez une courte note pour modifier n'importe quelle diapo, ou utilisez Supprimer, Restaurer et Réorganiser avant de cliquer sur Lancer le diaporama ou d'exporter en PDF ou PowerPoint. Les diapos exportées sont des images visuelles, donc copiez les notes du plan dans Google Slides si vous voulez des zones de texte modifiables.",
+        "a": "Dans Studio (à droite), touchez Présentation, choisissez Présentateur ou Détaillées et cochez Examiner les notes du plan. Touchez Réviser pour modifier une diapositive avec une note courte, ou utilisez Supprimer, Restaurer et Réorganiser avant de lancer le diaporama ou d'exporter en PDF ou PowerPoint. Astuce : vous voulez aussi modifier directement les zones de texte, tableaux et notes du présentateur dans Google Slides ? Cochez un fichier de style dans Sources (à gauche), demandez au Chat Gemini Notebook un PowerPoint (.pptx) modifiable avec ce style, puis cliquez sur les trois points (⋮) dans Studio et choisissez Exporter vers Google Slides ou Télécharger (voir Leçon 03).",
         "moduleId": "mod-3",
         "tags": [
           "diapos",
@@ -651,7 +651,12 @@ window.GN_LEARN_I18N.fr = {
           "pptx",
           "powerpoint",
           "pdf",
-          "exporter"
+          "exporter",
+          "modifiable",
+          "diapositives modifiables",
+          "notes du présentateur",
+          "google slides",
+          "zones de texte"
         ]
       },
       {
@@ -677,7 +682,7 @@ window.GN_LEARN_I18N.fr = {
       {
         "id": "qa-20",
         "q": "Puis-je scanner une page de livre ou un tableau blanc avec la caméra de mon téléphone ?",
-        "a": "Oui ! Ouvrez l'[appli iPhone](https://apps.apple.com/app/google-notebooklm/id6737527615) ou l'[appli Android](https://play.google.com/store/apps/details?id=com.google.android.apps.labs.language.tailwind) et touchez Caméra en bas. Prenez des photos lumineuses et bien à plat de pages de livres, polycopiés ou tableaux blancs directement dans un carnet.",
+        "a": "Oui ! Ouvrez l'[appli iPhone](https://apps.apple.com/app/gemini-notebook/id6737527615) ou l'[appli Android](https://play.google.com/store/apps/details?id=com.google.android.apps.labs.language.tailwind) et touchez Caméra en bas. Prenez des photos lumineuses et bien à plat de pages de livres, polycopiés ou tableaux blancs directement dans un carnet.",
         "moduleId": "mod-4",
         "tags": [
           "camera",
@@ -692,7 +697,7 @@ window.GN_LEARN_I18N.fr = {
       {
         "id": "qa-21",
         "q": "Puis-je enregistrer un cours ou une réunion dans l'appli mobile ?",
-        "a": "Oui ! Touchez Micro en bas de l'[appli iPhone](https://apps.apple.com/app/google-notebooklm/id6737527615) ou de l'[appli Android](https://play.google.com/store/apps/details?id=com.google.android.apps.labs.language.tailwind) pour enregistrer jusqu'à 1 heure directement dans une source où vous pouvez chercher. Sur le web, les transcriptions Google Meet dans Drive marchent aussi très bien comme Google Doc.",
+        "a": "Oui ! Touchez Micro en bas de l'[appli iPhone](https://apps.apple.com/app/gemini-notebook/id6737527615) ou de l'[appli Android](https://play.google.com/store/apps/details?id=com.google.android.apps.labs.language.tailwind) pour enregistrer jusqu'à 1 heure directement dans une source où vous pouvez chercher. Sur le web, les transcriptions Google Meet dans Drive marchent aussi très bien comme Google Doc.",
         "moduleId": "mod-4",
         "tags": [
           "enregistrer",
@@ -708,7 +713,7 @@ window.GN_LEARN_I18N.fr = {
       {
         "id": "qa-22",
         "q": "Comment parler à voix haute avec Live Chat mobile ?",
-        "a": "Ouvrez n'importe quel carnet dans l'[appli iPhone](https://apps.apple.com/app/google-notebooklm/id6737527615) ou l'[appli Android](https://play.google.com/store/apps/details?id=com.google.android.apps.labs.language.tailwind) et touchez le bouton bleu vocal brillant près de Demander ou créer. Parlez naturellement dans plus de 80 langues et interrompez quand vous voulez. Les nouveautés mobiles arrivent peu à peu, donc Live Chat peut ne pas encore apparaître sur tous les comptes.",
+        "a": "Ouvrez n'importe quel carnet dans l'[appli iPhone](https://apps.apple.com/app/gemini-notebook/id6737527615) ou l'[appli Android](https://play.google.com/store/apps/details?id=com.google.android.apps.labs.language.tailwind) et touchez le bouton bleu vocal brillant près de Demander ou créer. Parlez naturellement dans plus de 80 langues et interrompez quand vous voulez. Les nouveautés mobiles arrivent peu à peu, donc Live Chat peut ne pas encore apparaître sur tous les comptes.",
         "moduleId": "mod-4",
         "tags": [
           "live chat",
@@ -724,7 +729,7 @@ window.GN_LEARN_I18N.fr = {
       {
         "id": "qa-23",
         "q": "Quelle est la différence entre Live Chat mobile et Rejoindre dans l'audio ?",
-        "a": "Live Chat mobile est une discussion vocale en tête-à-tête avec votre carnet sur l'[appli iPhone](https://apps.apple.com/app/google-notebooklm/id6737527615) ou l'[appli Android](https://play.google.com/store/apps/details?id=com.google.android.apps.labs.language.tailwind) dans plus de 80 langues. Rejoindre fonctionne pendant la lecture d'un Résumé audio Approfondi en anglais pour poser une question aux deux animateurs.",
+        "a": "Live Chat mobile est une discussion vocale en tête-à-tête avec votre carnet sur l'[appli iPhone](https://apps.apple.com/app/gemini-notebook/id6737527615) ou l'[appli Android](https://play.google.com/store/apps/details?id=com.google.android.apps.labs.language.tailwind) dans plus de 80 langues. Rejoindre fonctionne pendant la lecture d'un Résumé audio Approfondi en anglais pour poser une question aux deux animateurs.",
         "moduleId": "mod-4",
         "tags": [
           "rejoindre",
@@ -739,7 +744,7 @@ window.GN_LEARN_I18N.fr = {
       {
         "id": "qa-24",
         "q": "Puis-je écouter des Résumés audio hors ligne sur mon téléphone ?",
-        "a": "Oui ! Enregistrez n'importe quel Résumé audio dans votre onglet Téléchargés dans l'[appli iPhone](https://apps.apple.com/app/google-notebooklm/id6737527615) ou l'[appli Android](https://play.google.com/store/apps/details?id=com.google.android.apps.labs.language.tailwind) gratuite. Il tourne hors ligne et continue avec votre écran verrouillé.",
+        "a": "Oui ! Enregistrez n'importe quel Résumé audio dans votre onglet Téléchargés dans l'[appli iPhone](https://apps.apple.com/app/gemini-notebook/id6737527615) ou l'[appli Android](https://play.google.com/store/apps/details?id=com.google.android.apps.labs.language.tailwind) gratuite. Il tourne hors ligne et continue avec votre écran verrouillé.",
         "moduleId": "mod-4",
         "tags": [
           "hors ligne",
@@ -832,7 +837,7 @@ window.GN_LEARN_I18N.fr = {
       {
         "id": "qa-29",
         "q": "Pourquoi les PDF scannés ou écrits à la main donnent-ils des réponses courtes ou incomplètes ?",
-        "a": "Les scans flous, les pages sombres et les écritures difficiles à lire sont durs à déchiffrer proprement pour n'importe quel lecteur. Prenez des photos lumineuses et bien à plat avec la caméra de l'[appli iPhone](https://apps.apple.com/app/google-notebooklm/id6737527615) ou de l'[appli Android](https://play.google.com/store/apps/details?id=com.google.android.apps.labs.language.tailwind), lancez une reconnaissance de texte (OCR) sur le PDF, ou collez les lignes clés en texte.",
+        "a": "Les scans flous, les pages sombres et les écritures difficiles à lire sont durs à déchiffrer proprement pour n'importe quel lecteur. Prenez des photos lumineuses et bien à plat avec la caméra de l'[appli iPhone](https://apps.apple.com/app/gemini-notebook/id6737527615) ou de l'[appli Android](https://play.google.com/store/apps/details?id=com.google.android.apps.labs.language.tailwind), lancez une reconnaissance de texte (OCR) sur le PDF, ou collez les lignes clés en texte.",
         "moduleId": "mod-1",
         "tags": [
           "scanne",
@@ -849,8 +854,8 @@ window.GN_LEARN_I18N.fr = {
       },
       {
         "id": "qa-30",
-        "q": "Comment télécharger ou exporter l'audio, les diapos, les BD, les rapports, les cartes mémoire et les fichiers du Chat ?",
-        "a": "Audio : menu à trois points → Télécharger sur le web, ou onglet Téléchargés sur mobile. Diaporamas : exporter en PDF ou PowerPoint. BD, Infographies et Cartes mentales : télécharger directement. Rapports : Exporter vers Google Docs ou Google Sheets. Cartes mémoire : téléchargement CSV. Le Chat peut aussi créer des fichiers téléchargeables .png, .svg, .pdf, .docx, .csv, .json, .xlsx et .pptx.",
+        "q": "Comment télécharger ou exporter l'audio, les diapos, les BD, les rapports, les cartes mémoire et les fichiers du Chat Gemini Notebook ?",
+        "a": "Audio : menu trois points → Télécharger sur le web, ou onglet Téléchargés sur mobile. Diaporamas : export PDF ou PowerPoint. Bandes dessinées, Infographies et Cartes mentales : téléchargement direct. Rapports : Exporter vers Google Docs ou Google Sheets. Cartes mémoire : export CSV. Le Chat Gemini Notebook crée aussi des fichiers .png, .svg, .pdf, .docx, .csv, .json, .xlsx et .pptx, et tout fichier .pptx apparaît dans Studio où le menu trois points (⋮) propose Exporter vers Google Slides ou Télécharger.",
         "moduleId": "mod-3",
         "tags": [
           "exporter",
@@ -1993,7 +1998,50 @@ window.GN_LEARN_I18N.fr = {
             "Cliquez sur Lancer le diaporama pour présenter tout de suite, ou téléchargez en PDF ou PowerPoint (.pptx)."
           ],
           "animId": "anim-6b-slide-revise",
-          "tip": "Les diapos téléchargées sont des images visuelles. Copiez les notes du plan dans Google Slides si vous voulez des zones de texte modifiables."
+          "tip": "Astuce : Diaporama dans Studio est le moyen le plus rapide de créer de belles diapositives visuelles que vous ajustez avec une courte note (Réviser). Envie aussi d'ouvrir un diaporama dans Google Slides pour modifier directement les zones de texte, tableaux et notes du présentateur ? Essayez le bonus en 4 étapes avec le Chat Gemini Notebook ci-dessous."
+        },
+        {
+          "id": "c-3-2b",
+          "title": "Créez des Google Slides dans n'importe quel style, puis modifiez-les",
+          "body": [
+            "Gemini Notebook vous offre deux excellentes façons de créer des diapositives. En complément pratique de Diaporama dans Studio, ajoutez un fichier de style à vos sources et demandez au Chat Gemini Notebook un fichier PowerPoint dans ce style artistique. Google Slides ouvre directement les fichiers PowerPoint avec de vraies zones de texte, des tableaux et des notes du présentateur modifiables."
+          ],
+          "steps": [
+            {
+              "pane": "Sources (à gauche)",
+              "title": "Cochez la case de vos fichiers et d'un fichier de style",
+              "text": "Ajoutez vos notes ou fichiers PDF ainsi qu'un fichier de style, puis cochez la case à côté de chaque fichier à utiliser."
+            },
+            {
+              "pane": "Chat Gemini Notebook (au centre)",
+              "title": "Demandez un fichier PowerPoint au Chat Gemini Notebook",
+              "text": "Collez la demande en une phrase dans le Chat Gemini Notebook pour créer un fichier PowerPoint modifiable avec notes du présentateur selon votre fichier de style coché. Il s'enregistre dans Studio (à droite)."
+            },
+            {
+              "pane": "Studio (à droite)",
+              "title": "Envoyez-le vers Google Slides",
+              "text": "Cliquez sur les trois points (⋮) à côté de votre nouveau fichier PowerPoint dans Studio (à droite) et choisissez Exporter vers Google Slides (ou Télécharger)."
+            },
+            {
+              "pane": "Google Slides",
+              "title": "Modifiez titres, tableaux et notes du présentateur",
+              "text": "Cliquez sur n'importe quel titre, chiffre, cellule de tableau, image ou note du présentateur dans Google Slides pour le modifier."
+            }
+          ],
+          "animId": "anim-6c-editable-slides",
+          "resources": [
+            {
+              "title": "Exemples de Styles et Diapositives",
+              "desc": "Découvrez des exemples dans 39 styles artistiques, téléchargez n'importe quel fichier de style et copiez la demande en une phrase.",
+              "href": "../editable-slides/"
+            },
+            {
+              "title": "Créateur de Style (Style Maker)",
+              "desc": "Créez votre propre fichier de style à partir d'une idée ou d'une image pour Studio et les diapositives modifiables.",
+              "href": "../gemini-notebook-secret-menu/"
+            }
+          ],
+          "tip": "Une fois vos diapositives terminées, décochez le fichier de style dans Sources (à gauche) afin qu'il ne modifie pas vos autres réponses Gemini Notebook ni vos Résumés audio."
         },
         {
           "id": "c-3-3",
@@ -2306,7 +2354,7 @@ window.GN_LEARN_I18N.fr = {
           "id": "c-4-1",
           "title": "Capturez pages, cours et liens sur mobile",
           "body": [
-            "L'[appli iPhone](https://apps.apple.com/app/google-notebooklm/id6737527615) et l'[appli Android](https://play.google.com/store/apps/details?id=com.google.android.apps.labs.language.tailwind) gratuites gardent tous vos carnets synchronisés et ajoutent de nouvelles sources en un geste."
+            "L'[appli iPhone](https://apps.apple.com/app/gemini-notebook/id6737527615) et l'[appli Android](https://play.google.com/store/apps/details?id=com.google.android.apps.labs.language.tailwind) gratuites gardent tous vos carnets synchronisés et ajoutent de nouvelles sources en un geste."
           ],
           "steps": [
             "Utilisez la barre du bas : Caméra scanne des pages, Micro enregistre 1 heure et Note rapide sauvegarde vos idées.",
@@ -2323,7 +2371,7 @@ window.GN_LEARN_I18N.fr = {
             "Dans tout carnet mobile, passez entre Sources, Chat et Studio en haut, ou parlez à voix haute dans plus de 80 langues."
           ],
           "steps": [
-            "Ouvrez n'importe quel carnet dans l'[appli iPhone](https://apps.apple.com/app/google-notebooklm/id6737527615) ou l'[appli Android](https://play.google.com/store/apps/details?id=com.google.android.apps.labs.language.tailwind) et touchez le cercle vocal bleu.",
+            "Ouvrez n'importe quel carnet dans l'[appli iPhone](https://apps.apple.com/app/gemini-notebook/id6737527615) ou l'[appli Android](https://play.google.com/store/apps/details?id=com.google.android.apps.labs.language.tailwind) et touchez le cercle vocal bleu.",
             "Parlez naturellement dans plus de 80 langues, lisez les sous-titres en direct à l'écran et interrompez quand vous voulez.",
             "Coupez votre micro ou touchez Fermer à tout moment pour terminer la discussion vocale."
           ],
@@ -2337,7 +2385,7 @@ window.GN_LEARN_I18N.fr = {
             "Trop occupé pour lire sur un écran ? Posez vos questions à voix haute à tout ce cours pendant que vous marchez ou préparez un café."
           ],
           "bullets": [
-            "Étape 1 : Ouvrez le Carnet principal du cours dans l'[appli iPhone](https://apps.apple.com/app/google-notebooklm/id6737527615) ou l'[appli Android](https://play.google.com/store/apps/details?id=com.google.android.apps.labs.language.tailwind).",
+            "Étape 1 : Ouvrez le Carnet principal du cours dans l'[appli iPhone](https://apps.apple.com/app/gemini-notebook/id6737527615) ou l'[appli Android](https://play.google.com/store/apps/details?id=com.google.android.apps.labs.language.tailwind).",
             "Étape 2 : Touchez le cercle vocal bleu brillant de Live Chat.",
             "Étape 3 : Dites à voix haute : Par où dois-je commencer ? Notre tuteur vocal intégré vous proposera 4 parcours rapides dans plus de 80 langues."
           ]
@@ -2345,7 +2393,7 @@ window.GN_LEARN_I18N.fr = {
       ],
       "tryIt": {
         "label": "Essayez en 60 secondes",
-        "text": "Ouvrez le Carnet compagnon de la Leçon 04 (ou notre Carnet principal du cours) dans l'[appli iPhone](https://apps.apple.com/app/google-notebooklm/id6737527615) ou l'[appli Android](https://play.google.com/store/apps/details?id=com.google.android.apps.labs.language.tailwind), touchez Live Chat et posez cette question.",
+        "text": "Ouvrez le Carnet compagnon de la Leçon 04 (ou notre Carnet principal du cours) dans l'[appli iPhone](https://apps.apple.com/app/gemini-notebook/id6737527615) ou l'[appli Android](https://play.google.com/store/apps/details?id=com.google.android.apps.labs.language.tailwind), touchez Live Chat et posez cette question.",
         "copyPrompt": "Par où dois-je commencer ? Je n'ai que cinq minutes pour apprendre les outils de capture et de voix sur mobile."
       }
     },
@@ -2402,14 +2450,14 @@ window.GN_LEARN_I18N.fr = {
       "readTime": "3,5 min",
       "title": "Plus d'outils et astuces utiles",
       "kicker": "ALLEZ ENCORE PLUS LOIN",
-      "summary": "Exécutez du code et exportez des fichiers avec l'ordinateur intégré du Chat, étudiez des livres Play Books, ouvrez vos carnets dans l'appli Gemini et Google Search, et parcourez chaque outil ci-dessous.",
+      "summary": "Exécutez du code et exportez des fichiers avec l'ordinateur intégré du Chat Gemini Notebook, étudiez des livres Play Books, ouvrez vos carnets dans l'appli Gemini et Google Search, et parcourez chaque outil ci-dessous.",
       "audio": {
         "id": "aud-mod-6",
         "title": "Leçon 06 · Plus d'outils et astuces utiles",
         "duration": "5:12",
         "transcript": [
           "Une fois que vous connaissez Sources, Chat, Studio, Mobile et Partage, Gemini Notebook a des outils plus poussés prêts pour vos plus grands projets.",
-          "Le Chat s'appuie sur un vrai ordinateur intégré. Demandez-lui d'exécuter du code, de vérifier des CSV ou Google Sheets, de créer des graphiques, cliquez sur Réflexion pour voir son raisonnement, et exportez des fichiers Excel, PowerPoint, Word, PDF, CSV, JSON, SVG et PNG téléchargeables.",
+          "Le Chat Gemini Notebook s'appuie sur un vrai ordinateur intégré. Demandez-lui d'exécuter du code, de vérifier des CSV ou Google Sheets, de créer des graphiques, cliquez sur Réflexion pour voir son raisonnement, et exportez des fichiers Excel, PowerPoint, Word, PDF, CSV, JSON, SVG et PNG téléchargeables.",
           "Combinez les boutons Web et Drive avec Deep Research pour réunir des infos externes et vos propres données au même endroit.",
           "Utilisez Expert Intelligence (aide approfondie pour les livres complexes) avec les livres achetés éligibles de Google Play Books et les Manuels scolaires (les lecteurs invités doivent aussi posséder le livre), et ouvrez vos carnets automatiquement dans l'appli Gemini et le Mode IA de Google Search.",
           "Enfin, consultez les Statistiques sur 7 jours de vos carnets partagés, retirez les filigranes sur les offres Pro et Ultra, et parcourez tous les outils dans le guide ci-dessous."
@@ -2424,18 +2472,18 @@ window.GN_LEARN_I18N.fr = {
       "concepts": [
         {
           "id": "c-6-1",
-          "title": "Laissez le Chat exécuter du code, faire des graphiques et exporter des fichiers",
+          "title": "Laissez le Chat Gemini Notebook exécuter du code, faire des graphiques et exporter des fichiers",
           "body": [
-            "Le Chat fonctionne avec ou sans sources, cherche sur le Web ou Drive en direct, exécute du code sur un ordinateur intégré et exporte des fichiers prêts."
+            "Le Chat Gemini Notebook fonctionne avec ou sans sources, cherche sur le Web ou Drive en direct, exécute du code sur un ordinateur intégré et exporte des fichiers prêts."
           ],
           "steps": [
-            "Cliquez sur l'icône des curseurs en bas à gauche du champ de Chat pour activer ou couper la recherche Web ou Google Drive en direct.",
+            "Cliquez sur l'icône des curseurs en bas à gauche du champ du Chat Gemini Notebook pour activer ou couper la recherche Web ou Google Drive en direct.",
             "Lancez Recherche rapide (résumé et liens en quelques secondes) ou Deep Research (rapport complet avec des dizaines de sources) dans Sources (à gauche).",
-            "Demandez au Chat d'exécuter du code, de vérifier des tableurs, de créer des graphiques, ou cliquez sur Réflexion pour voir ses étapes.",
-            "Demandez au Chat de créer un audio, des diapos ou un site pour vous, ou d'exporter des fichiers Excel, PowerPoint, Word ou PDF prêts à télécharger."
+            "Demandez au Chat Gemini Notebook d'exécuter du code, de vérifier des tableurs, de créer des graphiques, ou cliquez sur Réflexion pour voir ses étapes.",
+            "Demandez au Chat Gemini Notebook de créer un audio, des diapos ou un site pour vous, ou d'exporter des fichiers Excel, PowerPoint, Word ou PDF prêts à télécharger."
           ],
           "animId": "anim-10-power-agent",
-          "tip": "Marche même sans aucune source importée. Cliquez sur Arrêter ou Continuer à tout moment, ou téléchargez des fichiers .png, .svg, .pdf, .docx, .csv, .json, .xlsx et .pptx directement depuis le Chat."
+          "tip": "Fonctionne même sans source importée. Envie de diapositives stylisées avec de vraies zones de texte, tableaux et notes du présentateur modifiables ? Cochez un fichier de style dans Sources (à gauche) et collez la demande en une phrase dans le Chat Gemini Notebook, puis cliquez sur les trois points (⋮) dans Studio et choisissez Exporter vers Google Slides (voir Leçon 03)."
         },
         {
           "id": "c-6-2",
@@ -2691,8 +2739,8 @@ window.GN_LEARN_I18N.fr = {
       },
       "tryIt": {
         "label": "Essayez en 60 secondes",
-        "text": "Ouvrez le Carnet compagnon de la Leçon 06 dans [Gemini Notebook](https://notebook.google.com/notebook/074f10eb-975e-4e9e-a031-5e2d0d1bc99d) et essayez cette question dans le Chat.",
-        "copyPrompt": "Fais un tableau simple qui compare les 10 outils Studio et recommande les 3 outils qui font gagner le plus de temps dans ma semaine."
+        "text": "Ouvrez votre propre carnet dans [Gemini Notebook](https://notebook.google.com/) (ou cliquez sur Copier le carnet dans le [Carnet du Cours](https://notebook.google.com/notebook/074f10eb-975e-4e9e-a031-5e2d0d1bc99d)), cochez vos fichiers ainsi qu'un fichier de style de la Leçon 03 dans Sources (à gauche), puis collez cette demande en une phrase dans le Chat Gemini Notebook. Cliquez ensuite sur les trois points (⋮) dans Studio → Exporter vers Google Slides.",
+        "copyPrompt": "Crée une présentation PowerPoint (.pptx) modifiable de 3 diapositives à partir de mes sources cochées en suivant le plan Editable Slides de mon fichier de style coché."
       }
     }
   ],
@@ -2877,6 +2925,43 @@ window.GN_LEARN_I18N.fr = {
       "prompt": "Rends la diapo 3 plus courte avec 3 puces",
       "updated": "Diapo 3 mise à jour",
       "exportBtn": "Exporter PDF / PPTX"
+    },
+    "anim6c": {
+      "aria": "Création de diapositives modifiables dans Google Slides avec Gemini Notebook",
+      "nbTitle": "Science des Forêts",
+      "srcFile": "Forets.pdf",
+      "styleFile": "Gouache.md",
+      "yourFile": "Votre fichier",
+      "styleFileLbl": "Fichier de style",
+      "onlyChecked": "Gemini Notebook lit uniquement les fichiers cochés.",
+      "chatHead": "Chat Gemini Notebook",
+      "sampleReq": "Crée un PowerPoint (.pptx) modifiable de 3 diapositives à partir de mes sources cochées en suivant le plan Editable Slides de mon fichier de style coché.",
+      "madeSlides": "3 diapositives avec notes prêtes",
+      "slide1": "Diapo 1 · Couverture",
+      "slide2": "Diapo 2 · Tableau",
+      "deckFile": "Forets.pptx",
+      "gsTitle": "Forêts",
+      "deckSub": "3 diapos · Notes",
+      "rename": "Renommer",
+      "exportGslides": "Exporter vers Google Slides",
+      "download": "Télécharger",
+      "editedBadge": "Modifié : 31% → 33%",
+      "speakerNotes": "Notes du présentateur",
+      "noteText": "Les forêts agissent comme d'immenses éponges vivantes. Chaque feuille capte le carbone et rafraîchit l'air.",
+      "gsMenus": [
+        "Fichier",
+        "Édition",
+        "Affichage",
+        "Insertion",
+        "Format",
+        "Diapositive"
+      ],
+      "gsSlideshow": "Diaporama",
+      "gsImg": "Image",
+      "c0": "Étape 1 · Cochez la case de vos fichiers et d'un fichier de style dans Sources (à gauche)",
+      "c1": "Étape 2 · Le Chat Gemini Notebook crée un fichier PowerPoint et le place dans Studio (à droite)",
+      "c2": "Étape 3 · Cliquez sur les trois points (⋮) dans Studio puis choisissez Exporter vers Google Slides",
+      "c3": "Étape 4 · Cliquez sur un titre, un chiffre, un tableau ou une note dans Google Slides pour le modifier"
     },
     "anim7": {
       "appName": "Gemini Notebook",

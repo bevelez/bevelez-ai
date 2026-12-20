@@ -372,7 +372,7 @@ window.GN_LEARN_I18N.ko = {
       {
         "id": "qa-02",
         "q": "Gemini Notebook은 무료로 쓸 수 있나요?",
-        "a": "네! 대부분의 개인 Google 계정은 [notebook.google.com](https://notebook.google.com/)과 [iPhone 앱](https://apps.apple.com/app/google-notebooklm/id6737527615), [Android 앱](https://play.google.com/store/apps/details?id=com.google.android.apps.labs.language.tailwind)에서 노트북 최대 100개, 노트북당 소스 50개까지 무료로 시작할 수 있어요. 유료 [Google AI 플랜](https://one.google.com/about/google-ai-plans/)을 쓰면 한도가 더 커져요. 직장이나 학교 계정은 IT 관리자가 켜 주어야 해요.",
+        "a": "네! 대부분의 개인 Google 계정은 [notebook.google.com](https://notebook.google.com/)과 [iPhone 앱](https://apps.apple.com/app/gemini-notebook/id6737527615), [Android 앱](https://play.google.com/store/apps/details?id=com.google.android.apps.labs.language.tailwind)에서 노트북 최대 100개, 노트북당 소스 50개까지 무료로 시작할 수 있어요. 유료 [Google AI 플랜](https://one.google.com/about/google-ai-plans/)을 쓰면 한도가 더 커져요. 직장이나 학교 계정은 IT 관리자가 켜 주어야 해요.",
         "moduleId": "mod-0",
         "tags": [
           "무료",
@@ -638,7 +638,7 @@ window.GN_LEARN_I18N.ko = {
       {
         "id": "qa-18",
         "q": "슬라이드 덱에서 슬라이드를 만들고 수정하는 방법은 뭔가요?",
-        "a": "Studio(오른쪽)에서 '슬라이드 덱'을 누르고 발표자용 또는 상세 슬라이드를 고른 뒤 '목차 메모 검토'를 확인하세요. '수정'을 눌러 짧은 메모를 적으면 원하는 슬라이드를 바꿀 수 있고, '슬라이드쇼 시작'을 누르거나 PDF·PowerPoint로 내보내기 전에 슬라이드를 삭제, 복원, 순서 변경할 수 있어요. 내보낸 슬라이드는 이미지 형태이므로 글상자를 편집하고 싶다면 목차 메모를 Google Slides에 복사해 쓰세요.",
+        "a": "오른쪽 Studio에서 슬라이드를 탭하고 발표자용 또는 상세 슬라이드를 고른 뒤 개요 노트 검토에 체크하세요. 수정을 눌러 짧은 메모로 슬라이드를 바꾸거나 삭제·복원·순서 변경을 한 뒤 슬라이드쇼 시작이나 PDF·PowerPoint 내보내기를 할 수 있어요. 유용한 팁: Google 슬라이드에서 글상자·표·발표자 노트를 직접 수정하고 싶다면 왼쪽 소스에서 스타일 파일을 체크하고 Gemini Notebook 채팅에 편집 가능한 PowerPoint(.pptx)를 요청한 뒤, Studio의 점 세 개(⋮)에서 Google 슬라이드로 내보내기 또는 다운로드를 선택하세요(03강 참고).",
         "moduleId": "mod-3",
         "tags": [
           "슬라이드",
@@ -651,7 +651,12 @@ window.GN_LEARN_I18N.ko = {
           "pptx",
           "powerpoint",
           "pdf",
-          "내보내기"
+          "내보내기",
+          "편집 가능",
+          "편집 슬라이드",
+          "발표자 노트",
+          "구글 슬라이드",
+          "editable"
         ]
       },
       {
@@ -677,7 +682,7 @@ window.GN_LEARN_I18N.ko = {
       {
         "id": "qa-20",
         "q": "휴대폰 카메라로 책 페이지나 화이트보드를 스캔할 수 있나요?",
-        "a": "네! [iPhone 앱](https://apps.apple.com/app/google-notebooklm/id6737527615)이나 [Android 앱](https://play.google.com/store/apps/details?id=com.google.android.apps.labs.language.tailwind)을 열고 아래쪽 카메라를 누르세요. 책 페이지, 유인물, 화이트보드를 밝고 반듯하게 찍어 바로 노트북에 넣을 수 있어요.",
+        "a": "네! [iPhone 앱](https://apps.apple.com/app/gemini-notebook/id6737527615)이나 [Android 앱](https://play.google.com/store/apps/details?id=com.google.android.apps.labs.language.tailwind)을 열고 아래쪽 카메라를 누르세요. 책 페이지, 유인물, 화이트보드를 밝고 반듯하게 찍어 바로 노트북에 넣을 수 있어요.",
         "moduleId": "mod-4",
         "tags": [
           "카메라",
@@ -692,7 +697,7 @@ window.GN_LEARN_I18N.ko = {
       {
         "id": "qa-21",
         "q": "모바일 앱 안에서 수업이나 회의를 바로 녹음할 수 있나요?",
-        "a": "네! [iPhone 앱](https://apps.apple.com/app/google-notebooklm/id6737527615)이나 [Android 앱](https://play.google.com/store/apps/details?id=com.google.android.apps.labs.language.tailwind) 아래쪽 마이크를 누르면 최대 1시간까지 녹음해 바로 검색되는 소스로 저장해요. 웹에서는 Google Drive에 저장된 Google Meet 회의 기록을 Google Docs 파일로 넣어도 아주 잘 맞아요.",
+        "a": "네! [iPhone 앱](https://apps.apple.com/app/gemini-notebook/id6737527615)이나 [Android 앱](https://play.google.com/store/apps/details?id=com.google.android.apps.labs.language.tailwind) 아래쪽 마이크를 누르면 최대 1시간까지 녹음해 바로 검색되는 소스로 저장해요. 웹에서는 Google Drive에 저장된 Google Meet 회의 기록을 Google Docs 파일로 넣어도 아주 잘 맞아요.",
         "moduleId": "mod-4",
         "tags": [
           "녹음",
@@ -708,7 +713,7 @@ window.GN_LEARN_I18N.ko = {
       {
         "id": "qa-22",
         "q": "모바일 Live Chat으로 소리 내어 대화하려면 어떻게 하나요?",
-        "a": "[iPhone 앱](https://apps.apple.com/app/google-notebooklm/id6737527615)이나 [Android 앱](https://play.google.com/store/apps/details?id=com.google.android.apps.labs.language.tailwind)에서 아무 노트북이나 열고 '질문 또는 만들기' 옆 파란 음성 반짝이 버튼을 누르세요. 80개 넘는 언어로 자연스럽게 말하고 언제든 말을 끊고 질문할 수 있어요. 최신 모바일 도구는 순차 제공 중이어서 일부 계정에는 Live Chat이 아직 보이지 않을 수 있어요.",
+        "a": "[iPhone 앱](https://apps.apple.com/app/gemini-notebook/id6737527615)이나 [Android 앱](https://play.google.com/store/apps/details?id=com.google.android.apps.labs.language.tailwind)에서 아무 노트북이나 열고 '질문 또는 만들기' 옆 파란 음성 반짝이 버튼을 누르세요. 80개 넘는 언어로 자연스럽게 말하고 언제든 말을 끊고 질문할 수 있어요. 최신 모바일 도구는 순차 제공 중이어서 일부 계정에는 Live Chat이 아직 보이지 않을 수 있어요.",
         "moduleId": "mod-4",
         "tags": [
           "live chat",
@@ -724,7 +729,7 @@ window.GN_LEARN_I18N.ko = {
       {
         "id": "qa-23",
         "q": "모바일 Live Chat과 오디오의 '참여하기(Join)'는 뭐가 다른가요?",
-        "a": "모바일 Live Chat은 [iPhone 앱](https://apps.apple.com/app/google-notebooklm/id6737527615)이나 [Android 앱](https://play.google.com/store/apps/details?id=com.google.android.apps.labs.language.tailwind)에서 80개 넘는 언어로 내 노트북과 나누는 1대1 음성 대화예요. '참여하기(Join)'는 영어 심층 탐구 오디오 오버뷰를 듣는 도중에 두 진행자에게 질문할 수 있는 기능이에요.",
+        "a": "모바일 Live Chat은 [iPhone 앱](https://apps.apple.com/app/gemini-notebook/id6737527615)이나 [Android 앱](https://play.google.com/store/apps/details?id=com.google.android.apps.labs.language.tailwind)에서 80개 넘는 언어로 내 노트북과 나누는 1대1 음성 대화예요. '참여하기(Join)'는 영어 심층 탐구 오디오 오버뷰를 듣는 도중에 두 진행자에게 질문할 수 있는 기능이에요.",
         "moduleId": "mod-4",
         "tags": [
           "참여하기",
@@ -739,7 +744,7 @@ window.GN_LEARN_I18N.ko = {
       {
         "id": "qa-24",
         "q": "휴대폰에서 오디오 오버뷰를 오프라인으로 들을 수 있나요?",
-        "a": "네! 무료 [iPhone 앱](https://apps.apple.com/app/google-notebooklm/id6737527615)이나 [Android 앱](https://play.google.com/store/apps/details?id=com.google.android.apps.labs.language.tailwind) 안의 '다운로드됨' 탭에 오디오 오버뷰를 저장해 두세요. 인터넷이 없어도, 화면을 잠가 두어도 계속 재생돼요.",
+        "a": "네! 무료 [iPhone 앱](https://apps.apple.com/app/gemini-notebook/id6737527615)이나 [Android 앱](https://play.google.com/store/apps/details?id=com.google.android.apps.labs.language.tailwind) 안의 '다운로드됨' 탭에 오디오 오버뷰를 저장해 두세요. 인터넷이 없어도, 화면을 잠가 두어도 계속 재생돼요.",
         "moduleId": "mod-4",
         "tags": [
           "오프라인",
@@ -832,7 +837,7 @@ window.GN_LEARN_I18N.ko = {
       {
         "id": "qa-29",
         "q": "스캔한 PDF나 손글씨 자료는 왜 답변이 짧거나 빠져서 나오나요?",
-        "a": "흐릿한 스캔, 어두운 페이지, 알아보기 힘든 손글씨는 어떤 도구로도 깔끔하게 읽기 어려워요. [iPhone 앱](https://apps.apple.com/app/google-notebooklm/id6737527615)이나 [Android 앱](https://play.google.com/store/apps/details?id=com.google.android.apps.labs.language.tailwind) 카메라로 밝고 반듯하게 찍거나, PDF에 문자 인식(OCR)을 돌리거나, 핵심 문장을 텍스트로 붙여 넣어 보세요.",
+        "a": "흐릿한 스캔, 어두운 페이지, 알아보기 힘든 손글씨는 어떤 도구로도 깔끔하게 읽기 어려워요. [iPhone 앱](https://apps.apple.com/app/gemini-notebook/id6737527615)이나 [Android 앱](https://play.google.com/store/apps/details?id=com.google.android.apps.labs.language.tailwind) 카메라로 밝고 반듯하게 찍거나, PDF에 문자 인식(OCR)을 돌리거나, 핵심 문장을 텍스트로 붙여 넣어 보세요.",
         "moduleId": "mod-1",
         "tags": [
           "스캔",
@@ -849,8 +854,8 @@ window.GN_LEARN_I18N.ko = {
       },
       {
         "id": "qa-30",
-        "q": "오디오, 슬라이드, 만화, 보고서, 플래시카드, 채팅 파일은 어떻게 다운로드하거나 내보내나요?",
-        "a": "오디오: 웹에서 점 세 개 메뉴 → 다운로드, 모바일에서는 '다운로드됨' 탭. 슬라이드 덱: PDF 또는 PowerPoint로 내보내기. 만화, 인포그래픽, 마인드맵: 바로 다운로드. 보고서: Google Docs 또는 Google Sheets로 내보내기. 플래시카드: CSV 다운로드. 채팅에서도 바로 내려받을 수 있는 .png, .svg, .pdf, .docx, .csv, .json, .xlsx, .pptx 파일을 만들 수 있어요.",
+        "q": "오디오, 슬라이드, 만화, 보고서, 플래시카드, Gemini Notebook 채팅 파일은 어떻게 다운로드하거나 내보내나요?",
+        "a": "오디오: 웹은 점 세 개(⋮) → 다운로드, 모바일은 다운로드됨 탭. 슬라이드 덱: PDF 또는 PowerPoint 내보내기. 만화·인포그래픽·마인드맵: 바로 저장. 보고서: Google 문서 또는 스프레드시트로 내보내기. 플래시카드: CSV 저장. Gemini Notebook 채팅은 .png, .svg, .pdf, .docx, .csv, .json, .xlsx, .pptx 파일도 만들며, 생성된 .pptx 파일은 Studio의 점 세 개(⋮)에서 Google 슬라이드로 내보내기나 다운로드를 고를 수 있어요.",
         "moduleId": "mod-3",
         "tags": [
           "내보내기",
@@ -1993,7 +1998,50 @@ window.GN_LEARN_I18N.ko = {
             "'슬라이드쇼 시작'을 눌러 바로 발표하거나 PDF·PowerPoint (.pptx)로 내려받아요."
           ],
           "animId": "anim-6b-slide-revise",
-          "tip": "내려받은 슬라이드는 이미지 형태예요. 글상자를 직접 편집하고 싶다면 목차 메모를 Google Slides에 복사해 쓰세요."
+          "tip": "유용한 팁: Studio 슬라이드 덱은 짧은 메모(수정)로 금방 다듬을 수 있는 가장 빠른 시각 자료 제작 방법입니다. Google 슬라이드에서 글상자, 숫자, 표, 발표자 노트를 직접 클릭해서 고치고 싶을 때는 아래 4단계 Gemini Notebook 채팅 활용법도 함께 써 보세요."
+        },
+        {
+          "id": "c-3-2b",
+          "title": "원하는 아트 스타일로 Google 슬라이드를 만들고 직접 수정하기",
+          "body": [
+            "Gemini Notebook에서는 슬라이드를 만드는 두 가지 좋은 방법이 있어요. Studio 슬라이드 덱에 더해, 소스에 스타일 파일을 추가하고 Gemini Notebook 채팅에 요청하면 그 아트 스타일의 PowerPoint 파일을 만들어 줍니다. Google 슬라이드는 PowerPoint 파일을 그대로 열기 때문에 글상자, 표, 발표자 노트를 언제든 직접 고칠 수 있어요."
+          ],
+          "steps": [
+            {
+              "pane": "소스 (왼쪽)",
+              "title": "내 파일과 스타일 파일의 체크박스를 선택하기",
+              "text": "내 노트나 PDF 파일과 스타일 파일 1개를 추가한 뒤, 사용할 각 파일 옆의 체크박스를 선택하세요."
+            },
+            {
+              "pane": "Gemini Notebook 채팅 (가운데)",
+              "title": "Gemini Notebook 채팅에 PowerPoint 파일 요청하기",
+              "text": "선택한 스타일 파일로 발표자 노트가 담긴 편집 가능한 PowerPoint를 만들어 달라는 한 문장 요청을 Gemini Notebook 채팅에 붙여 넣으세요. 완성된 파일은 오른쪽 Studio에 저장됩니다."
+            },
+            {
+              "pane": "Studio (오른쪽)",
+              "title": "Google 슬라이드로 보내기",
+              "text": "오른쪽 Studio에 생긴 PowerPoint 파일의 점 세 개(⋮)를 누르고 Google 슬라이드로 내보내기(또는 다운로드)를 선택하세요."
+            },
+            {
+              "pane": "Google 슬라이드",
+              "title": "제목, 표, 발표자 노트 직접 수정하기",
+              "text": "Google 슬라이드 안에서 제목, 숫자, 표 칸, 그림, 발표자 노트를 클릭해 바로 바꿀 수 있어요."
+            }
+          ],
+          "animId": "anim-6c-editable-slides",
+          "resources": [
+            {
+              "title": "스타일 샘플 & 슬라이드 보기",
+              "desc": "39가지 아트 스타일 슬라이드 샘플을 보고, 원하는 스타일 파일 다운로드와 한 문장 요청 복사를 한 번에 할 수 있어요.",
+              "href": "../editable-slides/"
+            },
+            {
+              "title": "Style Maker (스타일 만들기)",
+              "desc": "아이디어와 사진만으로 Studio와 편집 가능한 슬라이드 모두에 쓰는 나만의 스타일 파일을 만들어 보세요.",
+              "href": "../gemini-notebook-secret-menu/"
+            }
+          ],
+          "tip": "슬라이드를 다 만든 뒤에는 왼쪽 소스에서 스타일 파일의 체크를 풀어 주세요. 다른 Gemini Notebook 답변이나 오디오 오버뷰에 스타일이 섞이지 않습니다."
         },
         {
           "id": "c-3-3",
@@ -2306,7 +2354,7 @@ window.GN_LEARN_I18N.ko = {
           "id": "c-4-1",
           "title": "모바일에서 페이지, 강의, 링크 바로 담기",
           "body": [
-            "무료 [iPhone 앱](https://apps.apple.com/app/google-notebooklm/id6737527615)과 [Android 앱](https://play.google.com/store/apps/details?id=com.google.android.apps.labs.language.tailwind)은 모든 노트북을 동기화하고 탭 한 번으로 새 소스를 추가해 줘요."
+            "무료 [iPhone 앱](https://apps.apple.com/app/gemini-notebook/id6737527615)과 [Android 앱](https://play.google.com/store/apps/details?id=com.google.android.apps.labs.language.tailwind)은 모든 노트북을 동기화하고 탭 한 번으로 새 소스를 추가해 줘요."
           ],
           "steps": [
             "아래쪽 바를 써 보세요: 카메라는 페이지를 스캔하고, 마이크는 1시간 녹음하고, 빠른 메모는 아이디어를 저장해요.",
@@ -2323,7 +2371,7 @@ window.GN_LEARN_I18N.ko = {
             "모바일 노트북 안에서 위쪽의 소스, 채팅, Studio 탭을 오가거나 80개 넘는 언어로 소리 내어 대화할 수 있어요."
           ],
           "steps": [
-            "[iPhone 앱](https://apps.apple.com/app/google-notebooklm/id6737527615)이나 [Android 앱](https://play.google.com/store/apps/details?id=com.google.android.apps.labs.language.tailwind)에서 노트북을 열고 파란 음성 동그라미 버튼을 눌러요.",
+            "[iPhone 앱](https://apps.apple.com/app/gemini-notebook/id6737527615)이나 [Android 앱](https://play.google.com/store/apps/details?id=com.google.android.apps.labs.language.tailwind)에서 노트북을 열고 파란 음성 동그라미 버튼을 눌러요.",
             "80개 넘는 언어로 자연스럽게 말하고, 화면에 뜨는 실시간 자막을 보며 언제든 말을 끊고 이어가요.",
             "언제든 마이크를 음소거하거나 닫기를 눌러 음성 대화를 끝내요."
           ],
@@ -2337,7 +2385,7 @@ window.GN_LEARN_I18N.ko = {
             "화면으로 글 읽기가 바쁜가요? 걷거나 커피를 내리면서 이 코스 전체에 소리 내어 물어보세요."
           ],
           "bullets": [
-            "1단계: [iPhone 앱](https://apps.apple.com/app/google-notebooklm/id6737527615)이나 [Android 앱](https://play.google.com/store/apps/details?id=com.google.android.apps.labs.language.tailwind)에서 전체 코스 노트북을 열어요.",
+            "1단계: [iPhone 앱](https://apps.apple.com/app/gemini-notebook/id6737527615)이나 [Android 앱](https://play.google.com/store/apps/details?id=com.google.android.apps.labs.language.tailwind)에서 전체 코스 노트북을 열어요.",
             "2단계: 파란 음성 반짝이 Live Chat 동그라미 버튼을 눌러요.",
             "3단계: '어디서부터 시작할까요?'라고 소리 내어 말해 보세요. 내장된 라이브 튜터가 80개 넘는 언어로 빠른 길 4가지를 알려 줘요."
           ]
@@ -2345,7 +2393,7 @@ window.GN_LEARN_I18N.ko = {
       ],
       "tryIt": {
         "label": "60초 만에 따라 해 보기",
-        "text": "[iPhone 앱](https://apps.apple.com/app/google-notebooklm/id6737527615)이나 [Android 앱](https://play.google.com/store/apps/details?id=com.google.android.apps.labs.language.tailwind)에서 레슨 04 실습 노트북(또는 전체 코스 노트북)을 열고 Live Chat을 눌러 이 질문을 해 보세요.",
+        "text": "[iPhone 앱](https://apps.apple.com/app/gemini-notebook/id6737527615)이나 [Android 앱](https://play.google.com/store/apps/details?id=com.google.android.apps.labs.language.tailwind)에서 레슨 04 실습 노트북(또는 전체 코스 노트북)을 열고 Live Chat을 눌러 이 질문을 해 보세요.",
         "copyPrompt": "어디서부터 시작할까요? 모바일 캡처와 음성 기능을 배우는 데 5분밖에 없어요."
       }
     },
@@ -2402,14 +2450,14 @@ window.GN_LEARN_I18N.ko = {
       "readTime": "3.5분",
       "title": "더 많은 도구 & 유용한 팁",
       "kicker": "더 깊게 활용하기",
-      "summary": "채팅의 내장 컴퓨터로 코드를 실행하고 파일을 내보내고, Play Books로 공부하고, Gemini 앱과 Google 검색에서 노트북을 열고, 아래에서 모든 기능을 둘러보세요.",
+      "summary": "Gemini Notebook 채팅의 내장 컴퓨터로 코드를 실행하고 파일을 내보내고, Play Books로 공부하고, Gemini 앱과 Google 검색에서 노트북을 열고, 아래에서 모든 기능을 둘러보세요.",
       "audio": {
         "id": "aud-mod-6",
         "title": "레슨 06 · 더 많은 도구와 유용한 팁",
         "duration": "5:12",
         "transcript": [
           "소스, 채팅, Studio, 모바일, 공유를 익히고 나면 더 큰 프로젝트를 돕는 깊은 도구들이 Gemini Notebook에 준비돼 있어요.",
-          "채팅 뒤에는 진짜 내장 컴퓨터가 있어요. 코드를 실행하고, CSV나 Google Sheets를 확인하고, 차트를 만들고, 생각 과정을 눌러 답을 푼 과정을 보고, 내려받을 수 있는 Excel, PowerPoint, Word, PDF, CSV, JSON, SVG, PNG 파일로 내보내 보세요.",
+          "Gemini Notebook 채팅 뒤에는 진짜 내장 컴퓨터가 있어요. 코드를 실행하고, CSV나 Google Sheets를 확인하고, 차트를 만들고, 생각 과정을 눌러 답을 푼 과정을 보고, 내려받을 수 있는 Excel, PowerPoint, Word, PDF, CSV, JSON, SVG, PNG 파일로 내보내 보세요.",
           "웹·Google Drive 검색 스위치와 Deep Research를 함께 쓰면 외부 사실과 내 데이터를 한곳에서 합칠 수 있어요.",
           "구매한 지원 대상 Google Play Books와 교재에서 Expert Intelligence(어려운 책 질문도 깊이 돕는 기능)를 쓰고(공유받는 독자도 전자책을 보유해야 해요), Gemini 앱과 Google 검색의 AI 모드에서도 노트북을 자동으로 열어 보세요.",
           "마지막으로 공유 노트북의 최근 7일 통계를 확인하고, Pro와 Ultra 플랜에서는 워터마크 제거를 쓰고, 아래 가이드에서 모든 도구를 둘러보세요."
@@ -2424,18 +2472,18 @@ window.GN_LEARN_I18N.ko = {
       "concepts": [
         {
           "id": "c-6-1",
-          "title": "채팅으로 코드 실행, 차트 만들기, 파일 내보내기",
+          "title": "Gemini Notebook 채팅으로 코드 실행, 차트 만들기, 파일 내보내기",
           "body": [
-            "채팅은 소스가 있든 없든 작동하고, 웹이나 Google Drive를 실시간으로 검색하며, 내장 컴퓨터로 코드를 실행해 완성된 파일을 내보내 줘요."
+            "Gemini Notebook 채팅은 소스가 있든 없든 작동하고, 웹이나 Google Drive를 실시간으로 검색하며, 내장 컴퓨터로 코드를 실행해 완성된 파일을 내보내 줘요."
           ],
           "steps": [
-            "채팅창 왼쪽 아래 슬라이더 아이콘을 눌러 실시간 웹 또는 Google Drive 검색을 켜거나 꺼요.",
+            "Gemini Notebook 채팅창 왼쪽 아래 슬라이더 아이콘을 눌러 실시간 웹 또는 Google Drive 검색을 켜거나 꺼요.",
             "소스(왼쪽)에서 Fast Research(몇 초 만에 빠른 요약과 링크) 또는 Deep Research(수십 개 소스를 담은 심층 보고서)를 실행해요.",
-            "채팅에 코드 실행, 스프레드시트 확인, 차트 만들기를 부탁하거나 '생각 과정'을 눌러 단계별 과정을 봐요.",
-            "채팅에 오디오, 슬라이드, Sites를 만들어 달라고 하거나 바로 내려받을 Excel, PowerPoint, Word, PDF 파일로 내보내요."
+            "Gemini Notebook 채팅에 코드 실행, 스프레드시트 확인, 차트 만들기를 부탁하거나 '생각 과정'을 눌러 단계별 과정을 봐요.",
+            "Gemini Notebook 채팅에 오디오, 슬라이드, Sites를 만들어 달라고 하거나 바로 내려받을 Excel, PowerPoint, Word, PDF 파일로 내보내요."
           ],
           "animId": "anim-10-power-agent",
-          "tip": "올린 소스가 하나도 없어도 작동해요. 언제든 '중지'나 '계속 생성'을 누르거나 완성된 .png, .svg, .pdf, .docx, .csv, .json, .xlsx, .pptx 파일을 채팅에서 바로 다운로드하세요."
+          "tip": "소스가 0개여도 작동합니다. 글상자·표·발표자 노트를 직접 고칠 수 있는 스타일 슬라이드가 필요할 때는 왼쪽 소스에서 스타일 파일을 체크하고 Gemini Notebook 채팅에 한 문장 요청을 보낸 뒤, Studio의 점 세 개(⋮)에서 Google 슬라이드로 내보내기를 선택하세요(03강 참고)."
         },
         {
           "id": "c-6-2",
@@ -2691,8 +2739,8 @@ window.GN_LEARN_I18N.ko = {
       },
       "tryIt": {
         "label": "60초 만에 따라 해 보기",
-        "text": "[Gemini Notebook](https://notebook.google.com/notebook/074f10eb-975e-4e9e-a031-5e2d0d1bc99d)에서 레슨 06 실습 노트북을 열고 채팅에 이 질문을 해 보세요.",
-        "copyPrompt": "Studio 도구 10가지를 간단한 비교표로 정리하고, 내 주간 일과에서 시간을 가장 많이 아껴 줄 도구 3가지를 추천해 줘."
+        "text": "[Gemini Notebook](https://notebook.google.com/)에서 내 노트북을 열거나([코스 노트북](https://notebook.google.com/notebook/074f10eb-975e-4e9e-a031-5e2d0d1bc99d)을 복사한 뒤), 왼쪽 소스에서 내 파일과 03강의 스타일 파일을 체크하고 아래 한 문장 요청을 Gemini Notebook 채팅에 붙여 넣으세요. 완성되면 Studio 파일의 점 세 개(⋮) → Google 슬라이드로 내보내기를 누르면 됩니다.",
+        "copyPrompt": "체크한 소스와 체크한 스타일 파일의 Editable Slides 설계도를 사용해 편집 가능한 3장짜리 PowerPoint(.pptx) 프레젠테이션을 만들어 주세요."
       }
     }
   ],
@@ -2877,6 +2925,43 @@ window.GN_LEARN_I18N.ko = {
       "prompt": "3번 슬라이드를 짧은 글머리 3개로 줄여 줘",
       "updated": "3번 슬라이드 수정 완료",
       "exportBtn": "PDF / PPTX 내보내기"
+    },
+    "anim6c": {
+      "aria": "Gemini Notebook에서 편집 가능한 Google 슬라이드 만들기 흐름",
+      "nbTitle": "숲 과학",
+      "srcFile": "숲_자료.pdf",
+      "styleFile": "과슈.md",
+      "yourFile": "내 파일",
+      "styleFileLbl": "스타일 파일",
+      "onlyChecked": "체크된 파일만 읽습니다.",
+      "chatHead": "Gemini Notebook 채팅",
+      "sampleReq": "체크한 소스와 스타일 파일의 Editable Slides 설계도를 사용해 편집 가능한 3장 PowerPoint(.pptx)를 만들어 줘.",
+      "madeSlides": "노트 포함 슬라이드 3장 완성",
+      "slide1": "슬라이드 1 · 표지",
+      "slide2": "슬라이드 2 · 표",
+      "deckFile": "숲_자료.pptx",
+      "gsTitle": "숲 자료",
+      "deckSub": "3장 · 발표자 노트",
+      "rename": "이름 바꾸기",
+      "exportGslides": "Google 슬라이드로 내보내기",
+      "download": "다운로드",
+      "editedBadge": "수정됨: 31% → 33%",
+      "speakerNotes": "발표자 노트",
+      "noteText": "숲 전체가 거대한 살아 있는 스펀지처럼 작용해 잎마다 탄소를 흡수하고 공기를 시원하게 식혀 줍니다.",
+      "gsMenus": [
+        "파일",
+        "수정",
+        "보기",
+        "삽입",
+        "서식",
+        "슬라이드"
+      ],
+      "gsSlideshow": "슬라이드쇼",
+      "gsImg": "이미지",
+      "c0": "1단계 · 소스(왼쪽)에서 내 파일과 스타일 파일의 체크박스를 선택해요",
+      "c1": "2단계 · Gemini Notebook 채팅이 PowerPoint 파일을 만들어 Studio(오른쪽)에 저장해요",
+      "c2": "3단계 · Studio의 점 세 개(⋮)를 누르고 Google 슬라이드로 내보내기를 선택해요",
+      "c3": "4단계 · Google 슬라이드에서 제목, 숫자, 표, 발표자 노트를 클릭해 바로 수정해요"
     },
     "anim7": {
       "appName": "Gemini Notebook",

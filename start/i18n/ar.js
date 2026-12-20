@@ -373,7 +373,7 @@ window.GN_LEARN_I18N.ar = {
       {
         "id": "qa-02",
         "q": "هل استخدام Gemini Notebook مجاني؟",
-        "a": "نعم! تبدأ معظم حسابات Google الشخصية مجانا على [notebook.google.com](https://notebook.google.com/) وعلى [تطبيق iPhone](https://apps.apple.com/app/google-notebooklm/id6737527615) أو [تطبيق Android](https://play.google.com/store/apps/details?id=com.google.android.apps.labs.language.tailwind) مع ما يصل إلى 100 دفتر و 50 مصدرا في كل دفتر. وتضيف [خطط Google AI](https://one.google.com/about/google-ai-plans/) المدفوعة حدودا أعلى. وفي حسابات العمل أو المدرسة، يقوم مسؤول تقنية المعلومات بتفعيله.",
+        "a": "نعم! تبدأ معظم حسابات Google الشخصية مجانا على [notebook.google.com](https://notebook.google.com/) وعلى [تطبيق iPhone](https://apps.apple.com/app/gemini-notebook/id6737527615) أو [تطبيق Android](https://play.google.com/store/apps/details?id=com.google.android.apps.labs.language.tailwind) مع ما يصل إلى 100 دفتر و 50 مصدرا في كل دفتر. وتضيف [خطط Google AI](https://one.google.com/about/google-ai-plans/) المدفوعة حدودا أعلى. وفي حسابات العمل أو المدرسة، يقوم مسؤول تقنية المعلومات بتفعيله.",
         "moduleId": "mod-0",
         "tags": [
           "مجاني",
@@ -639,7 +639,7 @@ window.GN_LEARN_I18N.ar = {
       {
         "id": "qa-18",
         "q": "كيف أنشئ الشرائح وأعدلها في عرض الشرائح؟",
-        "a": "في لوحة الاستوديو، اضغط عرض شرائح، واختر شرائح تقديمية أو مفصلة، وفعل خيار مراجعة ملاحظات المخطط. اضغط تعديل واكتب ملاحظة سريعة لتغيير أي شريحة، أو احذف الشرائح واستعدها وأعد ترتيبها قبل الضغط على بدء العرض التقديمي أو التصدير إلى PDF أو PowerPoint. الشرائح المصدرة تكون صورا بصرية، لذا انسخ ملاحظات المخطط إلى Google Slides إذا أردت مربعات نص قابلة للتعديل.",
+        "a": "في الاستوديو، اضغط على العرض التقديمي، واختر شرائح مقدّم أو مفصّلة، وحدّد مراجعة ملاحظات المخطط. اضغط على تعديل واكتب ملاحظة سريعة لتغيير أي شريحة، أو استخدم حذف واستعادة وإعادة ترتيب قبل بدء العرض أو التصدير إلى PDF أو PowerPoint. نصيحة إضافية: إذا أردت أيضاً تعديل مربعات النص والجداول وملاحظات المتحدث مباشرة في عروض Google التقديمية، فحدّد ملف أسلوب في المصادر واطلب من دردشة Gemini Notebook إنشاء ملف PowerPoint (.pptx) قابل للتعديل وفق ملف الأسلوب هذا، ثم اضغط النقاط الثلاث (⋮) في الاستوديو واختر التصدير إلى عروض Google التقديمية أو تنزيل (راجع الدرس 03).",
         "moduleId": "mod-3",
         "tags": [
           "شرائح",
@@ -652,7 +652,12 @@ window.GN_LEARN_I18N.ar = {
           "pptx",
           "powerpoint",
           "pdf",
-          "تصدير"
+          "تصدير",
+          "قابل للتعديل",
+          "شرائح قابلة للتعديل",
+          "ملاحظات المتحدث",
+          "google slides",
+          "editable"
         ]
       },
       {
@@ -678,7 +683,7 @@ window.GN_LEARN_I18N.ar = {
       {
         "id": "qa-20",
         "q": "هل يمكنني مسح صفحة كتاب أو سبورة بكاميرا هاتفي؟",
-        "a": "نعم! افتح [تطبيق iPhone](https://apps.apple.com/app/google-notebooklm/id6737527615) أو [تطبيق Android](https://play.google.com/store/apps/details?id=com.google.android.apps.labs.language.tailwind) واضغط الكاميرا في الأسفل. التقط صورا واضحة ومستوية بإضاءة جيدة لصفحات الكتب أو الأوراق أو السبورات لتدخل مباشرة إلى دفترك.",
+        "a": "نعم! افتح [تطبيق iPhone](https://apps.apple.com/app/gemini-notebook/id6737527615) أو [تطبيق Android](https://play.google.com/store/apps/details?id=com.google.android.apps.labs.language.tailwind) واضغط الكاميرا في الأسفل. التقط صورا واضحة ومستوية بإضاءة جيدة لصفحات الكتب أو الأوراق أو السبورات لتدخل مباشرة إلى دفترك.",
         "moduleId": "mod-4",
         "tags": [
           "كاميرا",
@@ -693,7 +698,7 @@ window.GN_LEARN_I18N.ar = {
       {
         "id": "qa-21",
         "q": "هل يمكنني تسجيل محاضرة أو اجتماع داخل تطبيق الجوال؟",
-        "a": "نعم! اضغط الميكروفون في أسفل [تطبيق iPhone](https://apps.apple.com/app/google-notebooklm/id6737527615) أو [تطبيق Android](https://play.google.com/store/apps/details?id=com.google.android.apps.labs.language.tailwind) للتسجيل حتى ساعة كاملة مباشرة داخل مصدر قابل للبحث. وعلى الويب، تعمل نصوص اجتماعات Google Meet في Drive بشكل رائع كمستند Google Doc أيضا.",
+        "a": "نعم! اضغط الميكروفون في أسفل [تطبيق iPhone](https://apps.apple.com/app/gemini-notebook/id6737527615) أو [تطبيق Android](https://play.google.com/store/apps/details?id=com.google.android.apps.labs.language.tailwind) للتسجيل حتى ساعة كاملة مباشرة داخل مصدر قابل للبحث. وعلى الويب، تعمل نصوص اجتماعات Google Meet في Drive بشكل رائع كمستند Google Doc أيضا.",
         "moduleId": "mod-4",
         "tags": [
           "تسجيل",
@@ -709,7 +714,7 @@ window.GN_LEARN_I18N.ar = {
       {
         "id": "qa-22",
         "q": "كيف أتحدث بصوتي مع الدردشة المباشرة على الجوال؟",
-        "a": "افتح أي دفتر في [تطبيق iPhone](https://apps.apple.com/app/google-notebooklm/id6737527615) أو [تطبيق Android](https://play.google.com/store/apps/details?id=com.google.android.apps.labs.language.tailwind) واضغط زر الصوت الأزرق اللامع بجانب اسأل أو أنشئ. تحدث بشكل طبيعي بأي لغة من أكثر من 80 لغة وقاطع في أي وقت. تتوفر أدوات الجوال الأحدث تدريجيا، لذا قد لا تظهر الدردشة المباشرة في كل حساب بعد.",
+        "a": "افتح أي دفتر في [تطبيق iPhone](https://apps.apple.com/app/gemini-notebook/id6737527615) أو [تطبيق Android](https://play.google.com/store/apps/details?id=com.google.android.apps.labs.language.tailwind) واضغط زر الصوت الأزرق اللامع بجانب اسأل أو أنشئ. تحدث بشكل طبيعي بأي لغة من أكثر من 80 لغة وقاطع في أي وقت. تتوفر أدوات الجوال الأحدث تدريجيا، لذا قد لا تظهر الدردشة المباشرة في كل حساب بعد.",
         "moduleId": "mod-4",
         "tags": [
           "الدردشة المباشرة",
@@ -725,7 +730,7 @@ window.GN_LEARN_I18N.ar = {
       {
         "id": "qa-23",
         "q": "ما الفرق بين الدردشة المباشرة على الجوال وميزة انضمام في الملخص الصوتي؟",
-        "a": "الدردشة المباشرة على الجوال هي محادثة صوتية فردية مع دفترك في [تطبيق iPhone](https://apps.apple.com/app/google-notebooklm/id6737527615) أو [تطبيق Android](https://play.google.com/store/apps/details?id=com.google.android.apps.labs.language.tailwind) بأكثر من 80 لغة. أما انضمام فتعمل أثناء تشغيل ملخص التعمق الصوتي بالإنجليزية لتتيح لك طرح سؤال على المذيعين.",
+        "a": "الدردشة المباشرة على الجوال هي محادثة صوتية فردية مع دفترك في [تطبيق iPhone](https://apps.apple.com/app/gemini-notebook/id6737527615) أو [تطبيق Android](https://play.google.com/store/apps/details?id=com.google.android.apps.labs.language.tailwind) بأكثر من 80 لغة. أما انضمام فتعمل أثناء تشغيل ملخص التعمق الصوتي بالإنجليزية لتتيح لك طرح سؤال على المذيعين.",
         "moduleId": "mod-4",
         "tags": [
           "انضمام",
@@ -740,7 +745,7 @@ window.GN_LEARN_I18N.ar = {
       {
         "id": "qa-24",
         "q": "هل يمكنني الاستماع إلى الملخصات الصوتية دون إنترنت على هاتفي؟",
-        "a": "نعم! احفظ أي ملخص صوتي في تبويب التنزيلات داخل [تطبيق iPhone](https://apps.apple.com/app/google-notebooklm/id6737527615) أو [تطبيق Android](https://play.google.com/store/apps/details?id=com.google.android.apps.labs.language.tailwind) المجاني. يعمل الصوت دون إنترنت ويستمر حتى عند قفل الشاشة.",
+        "a": "نعم! احفظ أي ملخص صوتي في تبويب التنزيلات داخل [تطبيق iPhone](https://apps.apple.com/app/gemini-notebook/id6737527615) أو [تطبيق Android](https://play.google.com/store/apps/details?id=com.google.android.apps.labs.language.tailwind) المجاني. يعمل الصوت دون إنترنت ويستمر حتى عند قفل الشاشة.",
         "moduleId": "mod-4",
         "tags": [
           "دون انترنت",
@@ -833,7 +838,7 @@ window.GN_LEARN_I18N.ar = {
       {
         "id": "qa-29",
         "q": "لماذا تعطي ملفات PDF الممسوحة ضوئيا أو المكتوبة بخط اليد إجابات قصيرة أو ناقصة؟",
-        "a": "المسح الضوئي الضبابي والصفحات المظلمة والخط اليدوي غير الواضح يصعب على أي قارئ فك رموزها بدقة. التقط صورا واضحة ومستوية بكاميرا [تطبيق iPhone](https://apps.apple.com/app/google-notebooklm/id6737527615) أو [تطبيق Android](https://play.google.com/store/apps/details?id=com.google.android.apps.labs.language.tailwind)، أو شغل مسح النص (OCR) على ملف PDF، أو الصق السطور الأساسية كنص.",
+        "a": "المسح الضوئي الضبابي والصفحات المظلمة والخط اليدوي غير الواضح يصعب على أي قارئ فك رموزها بدقة. التقط صورا واضحة ومستوية بكاميرا [تطبيق iPhone](https://apps.apple.com/app/gemini-notebook/id6737527615) أو [تطبيق Android](https://play.google.com/store/apps/details?id=com.google.android.apps.labs.language.tailwind)، أو شغل مسح النص (OCR) على ملف PDF، أو الصق السطور الأساسية كنص.",
         "moduleId": "mod-1",
         "tags": [
           "مسح ضوئي",
@@ -850,8 +855,8 @@ window.GN_LEARN_I18N.ar = {
       },
       {
         "id": "qa-30",
-        "q": "كيف أنزل أو أصدر الصوت والشرائح والقصص المصورة والتقارير والبطاقات وملفات الدردشة؟",
-        "a": "الصوت: قائمة النقاط الثلاث ← تنزيل على الويب، أو تبويب التنزيلات على الجوال. عروض الشرائح: تصدير بصيغة PDF أو PowerPoint. القصص المصورة والإنفوجرافيك والخرائط الذهنية: تنزيل مباشر. التقارير: تصدير إلى Google Docs أو Google Sheets. البطاقات التعليمية: تنزيل بصيغة CSV. كما تنشئ الدردشة ملفات جاهزة للتنزيل بصيغ .png و .svg و .pdf و .docx و .csv و .json و .xlsx و .pptx.",
+        "q": "كيف أنزل أو أصدّر الصوت والشرائح والقصص المصورة والتقارير والبطاقات وملفات دردشة Gemini Notebook؟",
+        "a": "الصوت: قائمة النقاط الثلاث (⋮) ← تنزيل على الويب، أو تبويب التنزيلات على الهاتف. عروض الشرائح: تصدير PDF أو PowerPoint. القصص المصوّرة والإنفوجرافيك والخرائط الذهنية: تنزيل مباشر. التقارير: التصدير إلى مستندات أو جداول بيانات Google. البطاقات التعليمية: تنزيل CSV. ويمكن لدردشة Gemini Notebook أيضاً إنشاء ملفات .png و.svg و.pdf و.docx و.csv و.json و.xlsx و.pptx، ويظهر أي ملف .pptx في الاستوديو حيث تنقر على النقاط الثلاث (⋮) وتختار التصدير إلى عروض Google التقديمية أو تنزيل.",
         "moduleId": "mod-3",
         "tags": [
           "تصدير",
@@ -1994,7 +1999,50 @@ window.GN_LEARN_I18N.ar = {
             "اضغط بدء العرض التقديمي للعرض فورا، أو نزل الملف بصيغة PDF أو PowerPoint (.pptx)."
           ],
           "animId": "anim-6b-slide-revise",
-          "tip": "الشرائح المنزلة تكون صورا بصرية. انسخ ملاحظات المخطط إلى Google Slides إذا كنت تريد مربعات نص قابلة للتعديل."
+          "tip": "نصيحة إضافية رائعة: عروض الشرائح في الاستوديو هي أسرع طريقة لإنشاء شرائح مرئية أنيقة وتحديث أي شريحة بملاحظة سريعة (تعديل). وهل تريد أيضاً فتح عرض في عروض Google التقديمية وتعديل مربعات النص والجداول وملاحظات المتحدث بنفسك؟ جرّب خطوات دردشة Gemini Notebook الأربع أدناه."
+        },
+        {
+          "id": "c-3-2b",
+          "title": "أنشئ عروض Google التقديمية بأي أسلوب فني ثم عدّلها",
+          "body": [
+            "يمنحك Gemini Notebook طريقتين رائعتين لإنشاء الشرائح. كنصيحة إضافية بجانب عروض الشرائح في الاستوديو، أضف ملف أسلوب إلى مصادرك واطلب من دردشة Gemini Notebook ملف PowerPoint بذلك الأسلوب الفني. تفتح عروض Google التقديمية ملفات PowerPoint بسلاسة، لتمنحك مربعات نص حقيقية وجداول وملاحظات متحدث يمكنك تعديلها في أي وقت."
+          ],
+          "steps": [
+            {
+              "pane": "المصادر (يمين)",
+              "title": "حدّد المربع بجانب ملفاتك وملف أسلوب واحد",
+              "text": "أضف ملاحظاتك أو ملفات PDF مع ملف أسلوب واحد، ثم حدّد المربع بجانب كل ملف تريد استخدامه."
+            },
+            {
+              "pane": "دردشة Gemini Notebook (الوسط)",
+              "title": "اطلب ملف PowerPoint من دردشة Gemini Notebook",
+              "text": "الصق طلب الجملة الواحدة في دردشة Gemini Notebook لإنشاء ملف PowerPoint قابل للتعديل مع ملاحظات المتحدث وفق ملف الأسلوب المحدّد. يُحفظ الملف مباشرة في الاستوديو."
+            },
+            {
+              "pane": "الاستوديو (يسار)",
+              "title": "أرسله إلى عروض Google التقديمية",
+              "text": "انقر على النقاط الثلاث (⋮) بجانب ملف PowerPoint الجديد في الاستوديو واختر التصدير إلى عروض Google التقديمية (أو تنزيل)."
+            },
+            {
+              "pane": "عروض Google التقديمية",
+              "title": "عدّل العناوين والجداول وملاحظات المتحدث",
+              "text": "انقر على أي عنوان أو رقم أو خلية جدول أو صورة أو ملاحظة متحدث داخل عروض Google التقديمية لتعديله مباشرة."
+            }
+          ],
+          "animId": "anim-6c-editable-slides",
+          "resources": [
+            {
+              "title": "نماذج الأساليب والشرائح",
+              "desc": "تصفّح شرائح تجريبية بـ 39 أسلوباً فنياً، وحمّل أي ملف أسلوب وانسخ طلب الجملة الواحدة.",
+              "href": "../editable-slides/"
+            },
+            {
+              "title": "صانع الأساليب (Style Maker)",
+              "desc": "أنشئ ملف أسلوبك الخاص من أي فكرة أو صورة لاستخدامه في الاستوديو والشرائح القابلة للتعديل.",
+              "href": "../gemini-notebook-secret-menu/"
+            }
+          ],
+          "tip": "بعد الانتهاء من إنشاء الشرائح، أزل التحديد عن ملف الأسلوب في المصادر حتى لا يؤثر في إجابات Gemini Notebook الأخرى أو الملخصات الصوتية."
         },
         {
           "id": "c-3-3",
@@ -2307,7 +2355,7 @@ window.GN_LEARN_I18N.ar = {
           "id": "c-4-1",
           "title": "التقط الصفحات والمحاضرات والروابط على الجوال",
           "body": [
-            "يبقي [تطبيق iPhone](https://apps.apple.com/app/google-notebooklm/id6737527615) و [تطبيق Android](https://play.google.com/store/apps/details?id=com.google.android.apps.labs.language.tailwind) المجانيان كل دفاترك متزامنة ويضيفان مصادر جديدة بنقرة واحدة."
+            "يبقي [تطبيق iPhone](https://apps.apple.com/app/gemini-notebook/id6737527615) و [تطبيق Android](https://play.google.com/store/apps/details?id=com.google.android.apps.labs.language.tailwind) المجانيان كل دفاترك متزامنة ويضيفان مصادر جديدة بنقرة واحدة."
           ],
           "steps": [
             "استخدم الشريط السفلي: الكاميرا تمسح الصفحات، والميكروفون يسجل ساعة كاملة، والملاحظة السريعة تحفظ الأفكار.",
@@ -2324,7 +2372,7 @@ window.GN_LEARN_I18N.ar = {
             "داخل أي دفتر على الجوال، تنقل بين المصادر والدردشة والاستوديو في الأعلى، أو تحدث بصوتك بأكثر من 80 لغة."
           ],
           "steps": [
-            "افتح أي دفتر في [تطبيق iPhone](https://apps.apple.com/app/google-notebooklm/id6737527615) أو [تطبيق Android](https://play.google.com/store/apps/details?id=com.google.android.apps.labs.language.tailwind) واضغط دائرة الصوت الزرقاء.",
+            "افتح أي دفتر في [تطبيق iPhone](https://apps.apple.com/app/gemini-notebook/id6737527615) أو [تطبيق Android](https://play.google.com/store/apps/details?id=com.google.android.apps.labs.language.tailwind) واضغط دائرة الصوت الزرقاء.",
             "تحدث بشكل طبيعي بأكثر من 80 لغة، واقرأ النص المباشر على الشاشة، وقاطع في أي وقت.",
             "اكتم الميكروفون أو اضغط إغلاق في أي وقت لإنهاء المحادثة الصوتية."
           ],
@@ -2338,7 +2386,7 @@ window.GN_LEARN_I18N.ar = {
             "مشغول جدا ولا تملك وقتا للقراءة على الشاشة؟ اسأل هذه الدورة كلها بصوتك أثناء المشي أو تحضير القهوة."
           ],
           "bullets": [
-            "الخطوة 1: افتح دفتر الدورة الرئيسي في [تطبيق iPhone](https://apps.apple.com/app/google-notebooklm/id6737527615) أو [تطبيق Android](https://play.google.com/store/apps/details?id=com.google.android.apps.labs.language.tailwind).",
+            "الخطوة 1: افتح دفتر الدورة الرئيسي في [تطبيق iPhone](https://apps.apple.com/app/gemini-notebook/id6737527615) أو [تطبيق Android](https://play.google.com/store/apps/details?id=com.google.android.apps.labs.language.tailwind).",
             "الخطوة 2: اضغط دائرة الصوت الزرقاء اللامعة للدردشة المباشرة.",
             "الخطوة 3: قل بصوتك: من أين أبدأ؟ وسيقترح عليك المعلم المباشر المدمج 4 مسارات سريعة بأكثر من 80 لغة."
           ]
@@ -2346,7 +2394,7 @@ window.GN_LEARN_I18N.ar = {
       ],
       "tryIt": {
         "label": "جربها في 60 ثانية",
-        "text": "افتح الدفتر المرافق للدرس 04 (أو دفتر الدورة الرئيسي) في [تطبيق iPhone](https://apps.apple.com/app/google-notebooklm/id6737527615) أو [تطبيق Android](https://play.google.com/store/apps/details?id=com.google.android.apps.labs.language.tailwind)، واضغط الدردشة المباشرة، واطرح هذا السؤال.",
+        "text": "افتح الدفتر المرافق للدرس 04 (أو دفتر الدورة الرئيسي) في [تطبيق iPhone](https://apps.apple.com/app/gemini-notebook/id6737527615) أو [تطبيق Android](https://play.google.com/store/apps/details?id=com.google.android.apps.labs.language.tailwind)، واضغط الدردشة المباشرة، واطرح هذا السؤال.",
         "copyPrompt": "من أين أبدأ؟ لدي خمس دقائق فقط لتعلم ميزات الالتقاط والصوت على الجوال."
       }
     },
@@ -2403,14 +2451,14 @@ window.GN_LEARN_I18N.ar = {
       "readTime": "3.5 دقائق",
       "title": "أدوات إضافية ونصائح مفيدة",
       "kicker": "أنجز أكثر بكثير",
-      "summary": "شغل الكود وصدر الملفات عبر الحاسوب المدمج في الدردشة، وادرس من كتب Play Books، وافتح دفاترك داخل تطبيق Gemini وبحث Google، وتصفح كل ميزة بالأسفل.",
+      "summary": "شغّل الكود وصدّر الملفات عبر الحاسوب المدمج في دردشة Gemini Notebook، وادرس من كتب Play Books، وافتح دفاترك داخل تطبيق Gemini وبحث Google، وتصفّح كل ميزة بالأسفل.",
       "audio": {
         "id": "aud-mod-6",
         "title": "الدرس 06 · أدوات إضافية ونصائح مفيدة",
         "duration": "5:12",
         "transcript": [
           "بمجرد إتقانك للمصادر والدردشة والاستوديو والجوال والمشاركة، يوفر لك Gemini Notebook أدوات أعمق للمشاريع الأكبر.",
-          "تعمل الدردشة على حاسوب مدمج حقيقي. اطلب منها تشغيل الكود، أو فحص ملفات CSV أو Google Sheets، أو بناء رسوم بيانية، واضغط الأفكار لترى كيف وصلت إلى الإجابة، وصدر ملفات Excel و PowerPoint و Word و PDF و CSV و JSON و SVG و PNG جاهزة للتنزيل.",
+          "تعمل دردشة Gemini Notebook على حاسوب مدمج حقيقي. اطلب منها تشغيل الكود، أو فحص ملفات CSV أو Google Sheets، أو بناء رسوم بيانية، واضغط الأفكار لترى كيف وصلت إلى الإجابة، وصدر ملفات Excel و PowerPoint و Word و PDF و CSV و JSON و SVG و PNG جاهزة للتنزيل.",
           "ادمج مفاتيح الويب و Drive مع البحث المعمق لتجمع حقائق خارجية مع بياناتك الخاصة في مكان واحد.",
           "استخدم ميزة Expert Intelligence (للمساعدة العميقة في أسئلة الكتب الصعبة) مع كتب Google Play Books المشتراة المؤهلة والكتب الدراسية (مع ملاحظة أن القراء المشاركين يجب أن يمتلكوا الكتاب الإلكتروني أيضا)، وافتح دفاترك تلقائيا داخل تطبيق Gemini ووضع الذكاء الاصطناعي في بحث Google.",
           "أخيرا، تابع إحصاءات الـ 7 أيام على الدفاتر المشتركة، واستخدم إزالة العلامات المائية في خطتي Pro و Ultra، وتصفح كل أداة في الدليل بالأسفل."
@@ -2425,18 +2473,18 @@ window.GN_LEARN_I18N.ar = {
       "concepts": [
         {
           "id": "c-6-1",
-          "title": "دع الدردشة تشغل الكود وتبني الرسوم وتصدر الملفات",
+          "title": "دع دردشة Gemini Notebook تشغّل الكود وتبني الرسوم وتصدّر الملفات",
           "body": [
-            "تعمل الدردشة بمصادر أو دونها، وتبحث في الويب أو Drive مباشرة، وتشغل الكود على حاسوب مدمج، وتصدر ملفات جاهزة."
+            "تعمل دردشة Gemini Notebook بمصادر أو دونها، وتبحث في الويب أو Drive مباشرة، وتشغّل الكود على حاسوب مدمج، وتصدّر ملفات جاهزة."
           ],
           "steps": [
-            "اضغط أيقونة أشرطة التمرير أسفل مربع الدردشة لتشغيل أو إيقاف البحث المباشر في الويب أو Google Drive.",
-            "شغل البحث السريع (ملخص سريع وروابط في ثوان) أو البحث المعمق Deep Research (تقرير مفصل من عشرات المصادر) في لوحة المصادر.",
-            "اطلب من الدردشة تشغيل الكود أو فحص جداول البيانات أو بناء رسوم بيانية، أو اضغط الأفكار لترى خطواتها.",
-            "اطلب من الدردشة إنشاء صوت أو شرائح أو مواقع لك، أو تصدير ملفات Excel أو PowerPoint أو Word أو PDF جاهزة للتنزيل."
+            "اضغط أيقونة أشرطة التمرير أسفل مربع دردشة Gemini Notebook لتشغيل أو إيقاف البحث المباشر في الويب أو Google Drive.",
+            "شغّل البحث السريع (ملخص سريع وروابط في ثوان) أو البحث المعمق Deep Research (تقرير مفصل من عشرات المصادر) في لوحة المصادر.",
+            "اطلب من دردشة Gemini Notebook تشغيل الكود أو فحص جداول البيانات أو بناء رسوم بيانية، أو اضغط الأفكار لترى خطواتها.",
+            "اطلب من دردشة Gemini Notebook إنشاء صوت أو شرائح أو مواقع لك، أو تصدير ملفات Excel أو PowerPoint أو Word أو PDF جاهزة للتنزيل."
           ],
           "animId": "anim-10-power-agent",
-          "tip": "تعمل حتى دون رفع أي مصادر. اضغط إيقاف أو متابعة الإنشاء في أي وقت، أو نزل ملفات .png و .svg و .pdf و .docx و .csv و .json و .xlsx و .pptx الجاهزة مباشرة من الدردشة."
+          "tip": "تعمل حتى من دون رفع أي مصادر. هل تريد شرائح بأسلوب فني مع مربعات نص وجداول وملاحظات متحدث قابلة للتعديل؟ حدّد ملف أسلوب في المصادر والصق طلب الجملة الواحدة في دردشة Gemini Notebook، ثم افتح النقاط الثلاث (⋮) في الاستوديو واختر التصدير إلى عروض Google التقديمية (راجع الدرس 03)."
         },
         {
           "id": "c-6-2",
@@ -2692,8 +2740,8 @@ window.GN_LEARN_I18N.ar = {
       },
       "tryIt": {
         "label": "جربها في 60 ثانية",
-        "text": "افتح الدفتر المرافق للدرس 06 في [Gemini Notebook](https://notebook.google.com/notebook/074f10eb-975e-4e9e-a031-5e2d0d1bc99d) وجرب هذا السؤال في الدردشة.",
-        "copyPrompt": "اصنع جدول مقارنة بسيطا لكل أدوات الاستوديو الـ 10 واقترح أهم 3 أدوات توفر لي أكبر قدر من الوقت في عملي الأسبوعي."
+        "text": "افتح دفترك الخاص في [Gemini Notebook](https://notebook.google.com/) (أو انقر على نسخ الدفتر في [دفتر الدورة](https://notebook.google.com/notebook/074f10eb-975e-4e9e-a031-5e2d0d1bc99d))، وحدّد ملفاتك مع ملف أسلوب من الدرس 03 في المصادر، ثم الصق طلب الجملة الواحدة هذا في دردشة Gemini Notebook. بعد ذلك انقر على النقاط الثلاث (⋮) للملف في الاستوديو ← التصدير إلى عروض Google التقديمية.",
+        "copyPrompt": "أنشئ عرض PowerPoint (.pptx) قابلاً للتعديل من 3 شرائح من مصادري المحدّدة باستخدام مخطط Editable Slides في ملف الأسلوب المحدّد."
       }
     }
   ],
@@ -2878,6 +2926,43 @@ window.GN_LEARN_I18N.ar = {
       "prompt": "اجعل الشريحة 3 أقصر في 3 نقاط",
       "updated": "تم تحديث الشريحة 3",
       "exportBtn": "تصدير PDF / PPTX"
+    },
+    "anim6c": {
+      "aria": "خطوات إنشاء شرائح قابلة للتعديل في عروض Google التقديمية عبر Gemini Notebook",
+      "nbTitle": "علوم الغابات",
+      "srcFile": "الغابات.pdf",
+      "styleFile": "غواش.md",
+      "yourFile": "ملفك",
+      "styleFileLbl": "ملف أسلوب",
+      "onlyChecked": "يقرأ Gemini Notebook الملفات المحدّدة فقط.",
+      "chatHead": "دردشة Gemini Notebook",
+      "sampleReq": "أنشئ عرض PowerPoint (.pptx) قابلاً للتعديل من 3 شرائح من مصادري المحدّدة باستخدام مخطط Editable Slides في ملف الأسلوب المحدّد.",
+      "madeSlides": "تم إنشاء 3 شرائح مع ملاحظات",
+      "slide1": "الشريحة 1 · غلاف",
+      "slide2": "الشريحة 2 · جدول",
+      "deckFile": "الغابات.pptx",
+      "gsTitle": "الغابات",
+      "deckSub": "3 شرائح · ملاحظات",
+      "rename": "إعادة التسمية",
+      "exportGslides": "التصدير إلى عروض Google التقديمية",
+      "download": "تنزيل",
+      "editedBadge": "تم التعديل: 31% → 33%",
+      "speakerNotes": "ملاحظات المتحدث",
+      "noteText": "تعمل الغابات كإسفنج حي عملاق، فكل ورقة تمتص الكربون من الجو وتبرّد الهواء تحتها.",
+      "gsMenus": [
+        "ملف",
+        "تعديل",
+        "عرض",
+        "إدراج",
+        "تنسيق",
+        "شريحة"
+      ],
+      "gsSlideshow": "عرض الشرائح",
+      "gsImg": "صورة",
+      "c0": "الخطوة 1 · حدّد المربع بجانب ملفاتك وملف أسلوب في المصادر",
+      "c1": "الخطوة 2 · تنشئ دردشة Gemini Notebook ملف PowerPoint وتضعه في الاستوديو",
+      "c2": "الخطوة 3 · انقر على النقاط الثلاث (⋮) في الاستوديو واختر التصدير إلى عروض Google التقديمية",
+      "c3": "الخطوة 4 · انقر على أي عنوان أو رقم أو جدول أو ملاحظة في عروض Google التقديمية لتعديله"
     },
     "anim7": {
       "appName": "Gemini Notebook",

@@ -372,7 +372,7 @@ window.GN_LEARN_I18N.ja = {
       {
         "id": "qa-02",
         "q": "Gemini Notebook は無料で使えますか？",
-        "a": "はい、無料です！ほとんどの個人用 Google アカウントなら、[notebook.google.com](https://notebook.google.com/) や [iPhone アプリ](https://apps.apple.com/app/google-notebooklm/id6737527615)・[Android アプリ](https://play.google.com/store/apps/details?id=com.google.android.apps.labs.language.tailwind)で無料で始められ、ノートブックは最大100個、それぞれに最大50個のソースを入れられます。有料の [Google AI プラン](https://one.google.com/about/google-ai-plans/)では上限が上がります。仕事用・学校用アカウントでは、IT 管理者がオンにします。",
+        "a": "はい、無料です！ほとんどの個人用 Google アカウントなら、[notebook.google.com](https://notebook.google.com/) や [iPhone アプリ](https://apps.apple.com/app/gemini-notebook/id6737527615)・[Android アプリ](https://play.google.com/store/apps/details?id=com.google.android.apps.labs.language.tailwind)で無料で始められ、ノートブックは最大100個、それぞれに最大50個のソースを入れられます。有料の [Google AI プラン](https://one.google.com/about/google-ai-plans/)では上限が上がります。仕事用・学校用アカウントでは、IT 管理者がオンにします。",
         "moduleId": "mod-0",
         "tags": [
           "無料",
@@ -638,7 +638,7 @@ window.GN_LEARN_I18N.ja = {
       {
         "id": "qa-18",
         "q": "スライド資料（Slide Deck）を作って編集するには？",
-        "a": "Studio（右）で「スライド資料」を押し、発表向け（Presenter）か詳細（Detailed）を選んで「構成メモを確認（Review outline notes）」にチェックを入れます。好きなスライドを「修正（Revise）」で一言指示して直したり、削除・復元・並べ替えをしてから「スライドショーを開始」や PDF・PowerPoint 書き出しができます。書き出したスライドは画像形式なので、文字を直接編集したいときは構成メモを Google Slides にコピーしてください。",
+        "a": "右側の Studio で「スライド」をタップし、プレゼンター用または詳細スライドを選び、「アウトラインメモを確認」にチェックを入れます。「修正」で短い指示を入れてスライドを調整したり、削除・復元・並べ替えをしてからスライドショー開始や PDF・PowerPoint 書き出しができます。便利なコツ：Google スライドで文字・表・スピーカーノートを直接編集したいときは、左側のソースでスタイルファイルにチェックを入れ、Gemini Notebook のチャットにそのスタイルで編集可能な PowerPoint (.pptx) を頼み、Studio の三点メニュー（⋮）から「Google スライドにエクスポート」または「ダウンロード」を選んでください（レッスン 03 を参照）。",
         "moduleId": "mod-3",
         "tags": [
           "スライド",
@@ -651,7 +651,12 @@ window.GN_LEARN_I18N.ja = {
           "pptx",
           "powerpoint",
           "pdf",
-          "書き出し"
+          "書き出し",
+          "編集可能",
+          "スライド編集",
+          "スピーカーノート",
+          "Googleスライド",
+          "editable"
         ]
       },
       {
@@ -677,7 +682,7 @@ window.GN_LEARN_I18N.ja = {
       {
         "id": "qa-20",
         "q": "スマホのカメラで本のページやホワイトボードをスキャンできますか？",
-        "a": "はい！[iPhone アプリ](https://apps.apple.com/app/google-notebooklm/id6737527615)または [Android アプリ](https://play.google.com/store/apps/details?id=com.google.android.apps.labs.language.tailwind)を開き、画面下の「カメラ」を押します。本のページやプリント、ホワイトボードを明るくまっすぐ撮るだけで、そのままノートブックに入ります。",
+        "a": "はい！[iPhone アプリ](https://apps.apple.com/app/gemini-notebook/id6737527615)または [Android アプリ](https://play.google.com/store/apps/details?id=com.google.android.apps.labs.language.tailwind)を開き、画面下の「カメラ」を押します。本のページやプリント、ホワイトボードを明るくまっすぐ撮るだけで、そのままノートブックに入ります。",
         "moduleId": "mod-4",
         "tags": [
           "カメラ",
@@ -692,7 +697,7 @@ window.GN_LEARN_I18N.ja = {
       {
         "id": "qa-21",
         "q": "スマホアプリの中で講義や会議を録音できますか？",
-        "a": "はい！[iPhone アプリ](https://apps.apple.com/app/google-notebooklm/id6737527615)または [Android アプリ](https://play.google.com/store/apps/details?id=com.google.android.apps.labs.language.tailwind)の下部にある「マイク」を押すと、最大1時間まで録音してそのまま検索できるソースにできます。Web では Google Drive にある Google Meet の文字起こしも Google Docs として便利に使えます。",
+        "a": "はい！[iPhone アプリ](https://apps.apple.com/app/gemini-notebook/id6737527615)または [Android アプリ](https://play.google.com/store/apps/details?id=com.google.android.apps.labs.language.tailwind)の下部にある「マイク」を押すと、最大1時間まで録音してそのまま検索できるソースにできます。Web では Google Drive にある Google Meet の文字起こしも Google Docs として便利に使えます。",
         "moduleId": "mod-4",
         "tags": [
           "録音",
@@ -708,7 +713,7 @@ window.GN_LEARN_I18N.ja = {
       {
         "id": "qa-22",
         "q": "モバイル Live Chat で声に出して話すには？",
-        "a": "[iPhone アプリ](https://apps.apple.com/app/google-notebooklm/id6737527615)または [Android アプリ](https://play.google.com/store/apps/details?id=com.google.android.apps.labs.language.tailwind)でノートブックを開き、「質問または作成」の横にある青い音声ボタンを押します。80以上の言語で自然に話しかけられ、途中で遮って質問することもできます。新しいモバイル機能は順次提供中のため、アカウントによってはまだ表示されない場合があります。",
+        "a": "[iPhone アプリ](https://apps.apple.com/app/gemini-notebook/id6737527615)または [Android アプリ](https://play.google.com/store/apps/details?id=com.google.android.apps.labs.language.tailwind)でノートブックを開き、「質問または作成」の横にある青い音声ボタンを押します。80以上の言語で自然に話しかけられ、途中で遮って質問することもできます。新しいモバイル機能は順次提供中のため、アカウントによってはまだ表示されない場合があります。",
         "moduleId": "mod-4",
         "tags": [
           "live chat",
@@ -724,7 +729,7 @@ window.GN_LEARN_I18N.ja = {
       {
         "id": "qa-23",
         "q": "モバイル Live Chat と音声解説の「参加（Join）」はどう違いますか？",
-        "a": "モバイル Live Chat は、[iPhone アプリ](https://apps.apple.com/app/google-notebooklm/id6737527615)や [Android アプリ](https://play.google.com/store/apps/details?id=com.google.android.apps.labs.language.tailwind)で自分のノートブックと80以上の言語で1対1の音声会話をする機能です。「参加（Join）」は英語の詳細（Deep Dive）音声解説を聴いている途中で、2人のホストに質問できる機能です。",
+        "a": "モバイル Live Chat は、[iPhone アプリ](https://apps.apple.com/app/gemini-notebook/id6737527615)や [Android アプリ](https://play.google.com/store/apps/details?id=com.google.android.apps.labs.language.tailwind)で自分のノートブックと80以上の言語で1対1の音声会話をする機能です。「参加（Join）」は英語の詳細（Deep Dive）音声解説を聴いている途中で、2人のホストに質問できる機能です。",
         "moduleId": "mod-4",
         "tags": [
           "参加",
@@ -739,7 +744,7 @@ window.GN_LEARN_I18N.ja = {
       {
         "id": "qa-24",
         "q": "スマホで音声解説をオフライン再生できますか？",
-        "a": "はい！無料の [iPhone アプリ](https://apps.apple.com/app/google-notebooklm/id6737527615)または [Android アプリ](https://play.google.com/store/apps/details?id=com.google.android.apps.labs.language.tailwind)で音声解説を「ダウンロード済み」タブに保存できます。ネットがない場所でも再生でき、画面をロックしたまま聴き続けられます。",
+        "a": "はい！無料の [iPhone アプリ](https://apps.apple.com/app/gemini-notebook/id6737527615)または [Android アプリ](https://play.google.com/store/apps/details?id=com.google.android.apps.labs.language.tailwind)で音声解説を「ダウンロード済み」タブに保存できます。ネットがない場所でも再生でき、画面をロックしたまま聴き続けられます。",
         "moduleId": "mod-4",
         "tags": [
           "オフライン",
@@ -832,7 +837,7 @@ window.GN_LEARN_I18N.ja = {
       {
         "id": "qa-29",
         "q": "スキャンした PDF や手書きメモだと、答えが短くなったり抜けたりするのはなぜですか？",
-        "a": "ぼやけたスキャン、暗いページ、くずした手書き文字は正確に読み取りにくいためです。[iPhone アプリ](https://apps.apple.com/app/google-notebooklm/id6737527615)や [Android アプリ](https://play.google.com/store/apps/details?id=com.google.android.apps.labs.language.tailwind)のカメラで明るくまっすぐ撮影し直すか、PDF に文字認識（OCR）をかけるか、大切な部分だけテキストで貼り付けてみてください。",
+        "a": "ぼやけたスキャン、暗いページ、くずした手書き文字は正確に読み取りにくいためです。[iPhone アプリ](https://apps.apple.com/app/gemini-notebook/id6737527615)や [Android アプリ](https://play.google.com/store/apps/details?id=com.google.android.apps.labs.language.tailwind)のカメラで明るくまっすぐ撮影し直すか、PDF に文字認識（OCR）をかけるか、大切な部分だけテキストで貼り付けてみてください。",
         "moduleId": "mod-1",
         "tags": [
           "スキャン",
@@ -849,8 +854,8 @@ window.GN_LEARN_I18N.ja = {
       },
       {
         "id": "qa-30",
-        "q": "音声、スライド、コミック、レポート、フラッシュカード、チャットのファイルを保存・書き出しするには？",
-        "a": "音声：Web では3点メニュー → ダウンロード、スマホでは「ダウンロード済み」タブ。スライド資料：PDF または PowerPoint で書き出し。コミック、インフォグラフィック、マインドマップ：そのままダウンロード。レポート：Google Docs または Google Sheets へ書き出し。フラッシュカード：CSV ダウンロード。チャットからも .png、.svg、.pdf、.docx、.csv、.json、.xlsx、.pptx ファイルを作ってダウンロードできます。",
+        "q": "音声、スライド、コミック、レポート、フラッシュカード、Gemini Notebook のチャットのファイルを保存・書き出しするには？",
+        "a": "音声解説：Web は三点メニュー（⋮）→「ダウンロード」、モバイルは「ダウンロード済み」タブ。スライド資料：PDF または PowerPoint で書き出し。コミック・インフォグラフィック・マインドマップ：そのまま保存。レポート：Google ドキュメントやスプレッドシートへ書き出し。フラッシュカード：CSV 保存。Gemini Notebook のチャットは .png・.svg・.pdf・.docx・.csv・.json・.xlsx・.pptx も作成でき、.pptx は Studio の三点メニュー（⋮）から「Google スライドにエクスポート」または「ダウンロード」できます。",
         "moduleId": "mod-3",
         "tags": [
           "書き出し",
@@ -1993,7 +1998,50 @@ window.GN_LEARN_I18N.ja = {
             "「スライドショーを開始」ですぐ発表するか、PDF または PowerPoint (.pptx) でダウンロードします。"
           ],
           "animId": "anim-6b-slide-revise",
-          "tip": "ダウンロードしたスライドは画像スライドになります。文字を直接編集したいときは、構成メモを Google Slides にコピーしてください。"
+          "tip": "便利なコツ：Studio のスライド資料は、短いメモ（「修正」）で手早く仕上げられるビジュアル重視の最短ルートです。さらに Google スライドで文字・数字・表・スピーカーノートを自分で直接編集したいときは、下の 4 ステップの Gemini Notebook のチャット活用法も試してみてください。"
+        },
+        {
+          "id": "c-3-2b",
+          "title": "好きなアートスタイルで Google スライドを作って直接編集する",
+          "body": [
+            "Gemini Notebook には、スライドを作る便利な方法が 2 つあります。Studio のスライド資料に加えて、ソースにスタイルファイルを追加して Gemini Notebook のチャットに頼むと、そのアートスタイルの PowerPoint ファイルを作れます。Google スライドは PowerPoint ファイルをそのまま開けるので、文字ボックス・表・スピーカーノートをいつでも自由に編集できます。"
+          ],
+          "steps": [
+            {
+              "pane": "ソース（左）",
+              "title": "資料ファイルとスタイルファイルのチェックボックスを選ぶ",
+              "text": "使いたい資料（PDF やメモ）とスタイルファイル 1 つを追加し、それぞれの横のチェックボックスにチェックを入れます。"
+            },
+            {
+              "pane": "Gemini Notebook のチャット（中央）",
+              "title": "Gemini Notebook のチャットに PowerPoint 作成を頼む",
+              "text": "チェックしたスタイルファイルを使ってスピーカーノート付きの編集可能な PowerPoint を作る 1 文リクエストを Gemini Notebook のチャットに貼ります。完成ファイルは右側の Studio に保存されます。"
+            },
+            {
+              "pane": "Studio（右）",
+              "title": "Google スライドへ送る",
+              "text": "Studio（右）にできた PowerPoint ファイルの三点メニュー（⋮）を押し、「Google スライドにエクスポート」（または「ダウンロード」）を選びます。"
+            },
+            {
+              "pane": "Google スライド",
+              "title": "見出し・表・スピーカーノートを直接編集する",
+              "text": "Google スライド上で見出し・数字・表のセル・画像・スピーカーノートをクリックしてそのまま書き換えられます。"
+            }
+          ],
+          "animId": "anim-6c-editable-slides",
+          "resources": [
+            {
+              "title": "スタイル見本＆スライド集",
+              "desc": "39 種類のアートスタイル見本を見て、スタイルファイルのダウンロードと 1 文リクエストのコピーができます。",
+              "href": "../editable-slides/"
+            },
+            {
+              "title": "Style Maker（スタイル作成）",
+              "desc": "好きなアイデアや画像から、Studio と編集できるスライドの両方に使える自分だけのスタイルファイルを作れます。",
+              "href": "../gemini-notebook-secret-menu/"
+            }
+          ],
+          "tip": "スライドを作り終わったら、左側のソースでスタイルファイルのチェックを外しておきましょう。他の Gemini Notebook の回答や音声解説にスタイルが混ざるのを防げます。"
         },
         {
           "id": "c-3-3",
@@ -2306,7 +2354,7 @@ window.GN_LEARN_I18N.ja = {
           "id": "c-4-1",
           "title": "スマホでページ、講義、リンクをさっと取り込む",
           "body": [
-            "無料の [iPhone アプリ](https://apps.apple.com/app/google-notebooklm/id6737527615)と [Android アプリ](https://play.google.com/store/apps/details?id=com.google.android.apps.labs.language.tailwind)なら、すべてのノートブックが同期され、1タップで新しいソースを追加できます。"
+            "無料の [iPhone アプリ](https://apps.apple.com/app/gemini-notebook/id6737527615)と [Android アプリ](https://play.google.com/store/apps/details?id=com.google.android.apps.labs.language.tailwind)なら、すべてのノートブックが同期され、1タップで新しいソースを追加できます。"
           ],
           "steps": [
             "下部バーを使う：カメラでページをスキャン、マイクで1時間録音、クイックメモで思いつきを保存します。",
@@ -2323,7 +2371,7 @@ window.GN_LEARN_I18N.ja = {
             "モバイルのノートブック内では、画面上部でソース・チャット・Studio を切り替えられ、80以上の言語で声の会話もできます。"
           ],
           "steps": [
-            "[iPhone アプリ](https://apps.apple.com/app/google-notebooklm/id6737527615)または [Android アプリ](https://play.google.com/store/apps/details?id=com.google.android.apps.labs.language.tailwind)でノートブックを開き、青い丸の音声ボタンを押します。",
+            "[iPhone アプリ](https://apps.apple.com/app/gemini-notebook/id6737527615)または [Android アプリ](https://play.google.com/store/apps/details?id=com.google.android.apps.labs.language.tailwind)でノートブックを開き、青い丸の音声ボタンを押します。",
             "80以上の言語で自然に話しかけ、画面のライブ字幕を見ながらいつでも途中で質問できます。",
             "マイクをミュートにするか「閉じる」を押せば、いつでも音声チャットを終えられます。"
           ],
@@ -2337,7 +2385,7 @@ window.GN_LEARN_I18N.ja = {
             "忙しくて画面を読む時間がないときは、歩いたりコーヒーをいれたりしながら、この講座全体へ声で質問してみましょう。"
           ],
           "bullets": [
-            "ステップ1：[iPhone アプリ](https://apps.apple.com/app/google-notebooklm/id6737527615)または [Android アプリ](https://play.google.com/store/apps/details?id=com.google.android.apps.labs.language.tailwind)でマスターコースノートブックを開きます。",
+            "ステップ1：[iPhone アプリ](https://apps.apple.com/app/gemini-notebook/id6737527615)または [Android アプリ](https://play.google.com/store/apps/details?id=com.google.android.apps.labs.language.tailwind)でマスターコースノートブックを開きます。",
             "ステップ2：青い丸の Live Chat 音声ボタンを押します。",
             "ステップ3：「どこから始めればいい？」と声に出してみてください。内蔵のライブチューターが80以上の言語で4つの近道を案内してくれます。"
           ]
@@ -2345,7 +2393,7 @@ window.GN_LEARN_I18N.ja = {
       ],
       "tryIt": {
         "label": "60秒で試してみよう",
-        "text": "[iPhone アプリ](https://apps.apple.com/app/google-notebooklm/id6737527615)または [Android アプリ](https://play.google.com/store/apps/details?id=com.google.android.apps.labs.language.tailwind)でレッスン04の体験ノートブック（またはマスターコースノートブック）を開き、Live Chat を押して聞いてみてください。",
+        "text": "[iPhone アプリ](https://apps.apple.com/app/gemini-notebook/id6737527615)または [Android アプリ](https://play.google.com/store/apps/details?id=com.google.android.apps.labs.language.tailwind)でレッスン04の体験ノートブック（またはマスターコースノートブック）を開き、Live Chat を押して聞いてみてください。",
         "copyPrompt": "どこから始めればいいですか？5分だけでスマホの取り込み機能と音声機能を知りたいです。"
       }
     },
@@ -2402,14 +2450,14 @@ window.GN_LEARN_I18N.ja = {
       "readTime": "3.5分",
       "title": "もっと便利なツールと活用ヒント",
       "kicker": "さらに使いこなす",
-      "summary": "チャット内蔵コンピューターでコード実行やファイル書き出しをし、Play Books で学び、Gemini アプリや Google 検索からもノートブックを開き、下の機能一覧で全ツールを見渡しましょう。",
+      "summary": "Gemini Notebook のチャット内蔵コンピューターでコード実行やファイル書き出しをし、Play Books で学び、Gemini アプリや Google 検索からもノートブックを開き、下の機能一覧で全ツールを見渡しましょう。",
       "audio": {
         "id": "aud-mod-6",
         "title": "レッスン06 · 便利なツールと活用ヒント",
         "duration": "5:12",
         "transcript": [
           "ソース、チャット、Studio、モバイル、共有がわかったら、さらに大きな作業に役立つ便利なツールも使えます。",
-          "チャットの裏側には本物のコンピューターが内蔵されています。コード実行、CSV や Google Sheets のチェック、グラフ作成を頼めるほか、「思考プロセス」で解法を確認し、Excel、PowerPoint、Word、PDF、CSV、JSON、SVG、PNG ファイルを書き出してダウンロードできます。",
+          "Gemini Notebook のチャットの裏側には本物のコンピューターが内蔵されています。コード実行、CSV や Google Sheets のチェック、グラフ作成を頼めるほか、「思考プロセス」で解法を確認し、Excel、PowerPoint、Word、PDF、CSV、JSON、SVG、PNG ファイルを書き出してダウンロードできます。",
           "Web・Drive 検索スイッチと Deep Research を組み合わせれば、外部の情報と自分のデータを1か所でまとめられます。",
           "対象となる購入済みの Google Play Books や教科書では Expert Intelligence（難しい本の質問も深くサポート）を使え（共有相手も同じ電子書籍の所有が必要）、さらに Gemini アプリや Google 検索の AI モードからもノートブックを自動で開けます。",
           "最後に、共有ノートブックの7日間アナリティクスや Pro・Ultra プランの透かし削除も確認し、下の機能ガイドで全ツールをチェックしてみてください。"
@@ -2424,18 +2472,18 @@ window.GN_LEARN_I18N.ja = {
       "concepts": [
         {
           "id": "c-6-1",
-          "title": "チャットでコード実行、グラフ作成、ファイル書き出し",
+          "title": "Gemini Notebook のチャットでコード実行、グラフ作成、ファイル書き出し",
           "body": [
-            "チャットはソースの有無にかかわらず使え、リアルタイムの Web・Google Drive 検索、内蔵コンピューターでのコード実行、完成ファイルの書き出しまでできます。"
+            "Gemini Notebook のチャットはソースの有無にかかわらず使え、リアルタイムの Web・Google Drive 検索、内蔵コンピューターでのコード実行、完成ファイルの書き出しまでできます。"
           ],
           "steps": [
-            "チャット欄左下のスライダーアイコンを押し、リアルタイム Web 検索や Google Drive 検索のオン・オフを切り替えます。",
+            "Gemini Notebook のチャット欄左下のスライダーアイコンを押し、リアルタイム Web 検索や Google Drive 検索のオン・オフを切り替えます。",
             "ソース（左）で Fast Research（数秒で簡単なまとめとリンクを取得）または Deep Research（数十のソースを使った詳しいレポート）を実行できます。",
-            "チャットにコード実行、表計算のチェック、グラフ作成を頼み、「思考プロセス（Thoughts）」を押すと進めた手順を確認できます。",
-            "チャットから音声・スライド・サイトの作成を頼んだり、そのままダウンロードできる Excel、PowerPoint、Word、PDF ファイルを書き出せます。"
+            "Gemini Notebook のチャットにコード実行、表計算のチェック、グラフ作成を頼み、「思考プロセス（Thoughts）」を押すと進めた手順を確認できます。",
+            "Gemini Notebook のチャットから音声・スライド・サイトの作成を頼んだり、そのままダウンロードできる Excel、PowerPoint、Word、PDF ファイルを書き出せます。"
           ],
           "animId": "anim-10-power-agent",
-          "tip": "ファイルを1つも上げていなくても使えます。いつでも「停止」や「生成を続ける」を押せ、完成した .png、.svg、.pdf、.docx、.csv、.json、.xlsx、.pptx ファイルをチャットから直接ダウンロードできます。"
+          "tip": "ソースが 0 件でも使えます。文字ボックス・表・スピーカーノートを直接編集できるスタイル付きスライドを作りたいときは、左側のソースでスタイルファイルにチェックを入れ、Gemini Notebook のチャットに 1 文リクエストを送ってから、Studio の三点メニュー（⋮）→「Google スライドにエクスポート」を選びます（レッスン 03 を参照）。"
         },
         {
           "id": "c-6-2",
@@ -2691,8 +2739,8 @@ window.GN_LEARN_I18N.ja = {
       },
       "tryIt": {
         "label": "60秒で試してみよう",
-        "text": "[Gemini Notebook](https://notebook.google.com/notebook/074f10eb-975e-4e9e-a031-5e2d0d1bc99d) でレッスン06の体験ノートブックを開き、チャットでこの質問を試してみてください。",
-        "copyPrompt": "全10種類の Studio ツールをシンプルな比較表にまとめ、毎週の作業時間をいちばん節約できるおすすめ3つを教えてください。"
+        "text": "[Gemini Notebook](https://notebook.google.com/) で自分のノートブックを開く（または[コースノートブック](https://notebook.google.com/notebook/074f10eb-975e-4e9e-a031-5e2d0d1bc99d)をコピーする）と、左側のソースで資料とレッスン 03 のスタイルファイルにチェックを入れて下の 1 文を Gemini Notebook のチャットに貼るだけで、編集できるスライドを作れます。完了したら Studio の三点メニュー（⋮）→「Google スライドにエクスポート」を押してください。",
+        "copyPrompt": "チェックしたソースとチェックしたスタイルファイルの Editable Slides 設計図を使って、編集できる 3 枚の PowerPoint (.pptx) プレゼンテーションを作ってください。"
       }
     }
   ],
@@ -2877,6 +2925,43 @@ window.GN_LEARN_I18N.ja = {
       "prompt": "3枚目を3つの箇条書きに短くして",
       "updated": "スライド3を更新しました",
       "exportBtn": "PDF / PPTX 書き出し"
+    },
+    "anim6c": {
+      "aria": "Gemini Notebook で編集できる Google スライドを作る流れ",
+      "nbTitle": "森の科学",
+      "srcFile": "森の資料.pdf",
+      "styleFile": "ガッシュ.md",
+      "yourFile": "あなたの資料",
+      "styleFileLbl": "スタイル",
+      "onlyChecked": "チェック済みのファイルだけを読み込みます。",
+      "chatHead": "Gemini Notebook のチャット",
+      "sampleReq": "チェックしたソースとスタイルファイルの Editable Slides 設計図を使って、編集できる 3 枚の PowerPoint (.pptx) を作って。",
+      "madeSlides": "ノート付きスライド 3 枚を作成",
+      "slide1": "1 枚目 · 表紙",
+      "slide2": "2 枚目 · 比較表",
+      "deckFile": "森の資料.pptx",
+      "gsTitle": "森の資料",
+      "deckSub": "3 枚 · ノート付き",
+      "rename": "名前を変更",
+      "exportGslides": "Google スライドにエクスポート",
+      "download": "ダウンロード",
+      "editedBadge": "編集済み: 31% → 33%",
+      "speakerNotes": "スピーカーノート",
+      "noteText": "森全体が大きな生きているスポンジのように働き、一枚一枚の葉が空気を冷やしながら炭素を蓄えます。",
+      "gsMenus": [
+        "ファイル",
+        "編集",
+        "表示",
+        "挿入",
+        "表示形式",
+        "スライド"
+      ],
+      "gsSlideshow": "スライドショー",
+      "gsImg": "画像",
+      "c0": "ステップ 1 · ソース（左）で資料とスタイルファイルのチェックボックスを選ぶ",
+      "c1": "ステップ 2 · Gemini Notebook のチャットが PowerPoint を作り Studio（右）に保存",
+      "c2": "ステップ 3 · Studio の三点メニュー（⋮）から「Google スライドにエクスポート」を選ぶ",
+      "c3": "ステップ 4 · Google スライド上で見出し・数字・表・スピーカーノートを自由に編集"
     },
     "anim7": {
       "appName": "Gemini Notebook",

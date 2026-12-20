@@ -372,7 +372,7 @@ window.GN_LEARN_I18N.zh = {
       {
         "id": "qa-02",
         "q": "Gemini Notebook 是免费的吗？",
-        "a": "是的！大多数个人 Google 账号都可以在 [notebook.google.com](https://notebook.google.com/) 以及 [iPhone 应用](https://apps.apple.com/app/google-notebooklm/id6737527615) 或 [Android 应用](https://play.google.com/store/apps/details?id=com.google.android.apps.labs.language.tailwind) 上免费开始使用，最多支持 100 个笔记本，每个最多放 50 份来源。付费的 [Google AI 方案](https://one.google.com/about/google-ai-plans/) 会提供更高上限。工作或学校账号由 IT 管理员负责开启。",
+        "a": "是的！大多数个人 Google 账号都可以在 [notebook.google.com](https://notebook.google.com/) 以及 [iPhone 应用](https://apps.apple.com/app/gemini-notebook/id6737527615) 或 [Android 应用](https://play.google.com/store/apps/details?id=com.google.android.apps.labs.language.tailwind) 上免费开始使用，最多支持 100 个笔记本，每个最多放 50 份来源。付费的 [Google AI 方案](https://one.google.com/about/google-ai-plans/) 会提供更高上限。工作或学校账号由 IT 管理员负责开启。",
         "moduleId": "mod-0",
         "tags": [
           "免费",
@@ -638,7 +638,7 @@ window.GN_LEARN_I18N.zh = {
       {
         "id": "qa-18",
         "q": "怎么制作并修改幻灯片里的内容？",
-        "a": "在 Studio（右侧）点“幻灯片”，选择演讲版或详细版，并勾选“查看大纲备注”。点“修改”写一句简短说明就能改任意一页，也可以删除、恢复或调整页面顺序，然后再点“开始放映”或导出为 PDF 或 PowerPoint。导出的幻灯片是视觉图片，如果需要可编辑的文本框，可以把大纲文字复制到 Google Slides 里。",
+        "a": "在右侧 Studio 点击「幻灯片」，选择「演示者」或「详细」，并勾选「查看大纲备注」。点击「修改」输入简短说明即可调整任意一页，也可以删除、恢复或拖动排序，然后点击「开始放映」或导出 PDF / PowerPoint。实用小技巧：如果想在 Google 幻灯片里亲手修改文本框、表格和演讲者备注，只需在左侧来源勾选一个风格文件，让 Gemini Notebook 对话按该风格生成可编辑的 PowerPoint (.pptx) 文件，再点击右侧 Studio 中该文件的三个点（⋮），选择「导出到 Google 幻灯片」或「下载」（详见第 03 课）。",
         "moduleId": "mod-3",
         "tags": [
           "幻灯片",
@@ -651,7 +651,12 @@ window.GN_LEARN_I18N.zh = {
           "pptx",
           "powerpoint",
           "pdf",
-          "导出"
+          "导出",
+          "可编辑",
+          "可编辑幻灯片",
+          "演讲者备注",
+          "Google幻灯片",
+          "editable"
         ]
       },
       {
@@ -677,7 +682,7 @@ window.GN_LEARN_I18N.zh = {
       {
         "id": "qa-20",
         "q": "能用手机相机扫描书页或白板吗？",
-        "a": "可以！打开 [iPhone 应用](https://apps.apple.com/app/google-notebooklm/id6737527615) 或 [Android 应用](https://play.google.com/store/apps/details?id=com.google.android.apps.labs.language.tailwind)，点底部的“相机”。在光线明亮处平拍书页、讲义或白板，就能直接存入笔记本。",
+        "a": "可以！打开 [iPhone 应用](https://apps.apple.com/app/gemini-notebook/id6737527615) 或 [Android 应用](https://play.google.com/store/apps/details?id=com.google.android.apps.labs.language.tailwind)，点底部的“相机”。在光线明亮处平拍书页、讲义或白板，就能直接存入笔记本。",
         "moduleId": "mod-4",
         "tags": [
           "相机",
@@ -692,7 +697,7 @@ window.GN_LEARN_I18N.zh = {
       {
         "id": "qa-21",
         "q": "能在手机 App 里录制讲座或会议吗？",
-        "a": "可以！点 [iPhone 应用](https://apps.apple.com/app/google-notebooklm/id6737527615) 或 [Android 应用](https://play.google.com/store/apps/details?id=com.google.android.apps.labs.language.tailwind) 底部的“麦克风”，单次最长可录 1 小时，直接变成可搜索的来源。在网页端，Google Drive 里的 Google Meet 会议记录也能当作 Google Docs 导入，非常好用。",
+        "a": "可以！点 [iPhone 应用](https://apps.apple.com/app/gemini-notebook/id6737527615) 或 [Android 应用](https://play.google.com/store/apps/details?id=com.google.android.apps.labs.language.tailwind) 底部的“麦克风”，单次最长可录 1 小时，直接变成可搜索的来源。在网页端，Google Drive 里的 Google Meet 会议记录也能当作 Google Docs 导入，非常好用。",
         "moduleId": "mod-4",
         "tags": [
           "录音",
@@ -708,7 +713,7 @@ window.GN_LEARN_I18N.zh = {
       {
         "id": "qa-22",
         "q": "怎么用手机 Live Chat 直接开口对话？",
-        "a": "在 [iPhone 应用](https://apps.apple.com/app/google-notebooklm/id6737527615) 或 [Android 应用](https://play.google.com/store/apps/details?id=com.google.android.apps.labs.language.tailwind) 中打开任意笔记本，点“提问或创建”旁边的蓝色语音星光按钮。支持用 80 多种语言自然说话，随时都能打断追问。新的手机功能正在分批推出，部分账号可能暂时还看不到 Live Chat。",
+        "a": "在 [iPhone 应用](https://apps.apple.com/app/gemini-notebook/id6737527615) 或 [Android 应用](https://play.google.com/store/apps/details?id=com.google.android.apps.labs.language.tailwind) 中打开任意笔记本，点“提问或创建”旁边的蓝色语音星光按钮。支持用 80 多种语言自然说话，随时都能打断追问。新的手机功能正在分批推出，部分账号可能暂时还看不到 Live Chat。",
         "moduleId": "mod-4",
         "tags": [
           "live chat",
@@ -724,7 +729,7 @@ window.GN_LEARN_I18N.zh = {
       {
         "id": "qa-23",
         "q": "手机 Live Chat 和音频里的“加入互动（Join）”有什么区别？",
-        "a": "手机 Live Chat 是你在 [iPhone 应用](https://apps.apple.com/app/google-notebooklm/id6737527615) 或 [Android 应用](https://play.google.com/store/apps/details?id=com.google.android.apps.labs.language.tailwind) 里与笔记本进行一对一语音对话，支持 80 多种语言。“加入互动（Join）”则是在播放英文深度探讨音频概览时，随时向两位主持人提问。",
+        "a": "手机 Live Chat 是你在 [iPhone 应用](https://apps.apple.com/app/gemini-notebook/id6737527615) 或 [Android 应用](https://play.google.com/store/apps/details?id=com.google.android.apps.labs.language.tailwind) 里与笔记本进行一对一语音对话，支持 80 多种语言。“加入互动（Join）”则是在播放英文深度探讨音频概览时，随时向两位主持人提问。",
         "moduleId": "mod-4",
         "tags": [
           "join",
@@ -739,7 +744,7 @@ window.GN_LEARN_I18N.zh = {
       {
         "id": "qa-24",
         "q": "能在手机上离线听音频概览吗？",
-        "a": "可以！在免费的 [iPhone 应用](https://apps.apple.com/app/google-notebooklm/id6737527615) 或 [Android 应用](https://play.google.com/store/apps/details?id=com.google.android.apps.labs.language.tailwind) 中，把音频概览存到“已下载”标签页即可。没网也能听，锁屏后也会继续播放。",
+        "a": "可以！在免费的 [iPhone 应用](https://apps.apple.com/app/gemini-notebook/id6737527615) 或 [Android 应用](https://play.google.com/store/apps/details?id=com.google.android.apps.labs.language.tailwind) 中，把音频概览存到“已下载”标签页即可。没网也能听，锁屏后也会继续播放。",
         "moduleId": "mod-4",
         "tags": [
           "离线",
@@ -832,7 +837,7 @@ window.GN_LEARN_I18N.zh = {
       {
         "id": "qa-29",
         "q": "为什么扫描版或手写 PDF 得到的回答很简短或不完整？",
-        "a": "模糊的扫描件、偏暗的页面和潦草手写字，任何工具都很难准确识别。建议用 [iPhone 应用](https://apps.apple.com/app/google-notebooklm/id6737527615) 或 [Android 应用](https://play.google.com/store/apps/details?id=com.google.android.apps.labs.language.tailwind) 相机在明亮处平拍，给 PDF 做文字识别（OCR），或者把关键段落粘贴成纯文本。",
+        "a": "模糊的扫描件、偏暗的页面和潦草手写字，任何工具都很难准确识别。建议用 [iPhone 应用](https://apps.apple.com/app/gemini-notebook/id6737527615) 或 [Android 应用](https://play.google.com/store/apps/details?id=com.google.android.apps.labs.language.tailwind) 相机在明亮处平拍，给 PDF 做文字识别（OCR），或者把关键段落粘贴成纯文本。",
         "moduleId": "mod-1",
         "tags": [
           "扫描",
@@ -849,8 +854,8 @@ window.GN_LEARN_I18N.zh = {
       },
       {
         "id": "qa-30",
-        "q": "怎么下载或导出音频、幻灯片、漫画、报告、闪卡和对话生成的文件？",
-        "a": "音频：网页端点三点菜单 → 下载，手机端在“已下载”标签查看。幻灯片：导出为 PDF 或 PowerPoint。漫画、信息图和思维导图：直接下载。报告：导出到 Google Docs 或 Google Sheets。闪卡：下载 CSV。对话还可以直接生成可下载的 .png、.svg、.pdf、.docx、.csv、.json、.xlsx 和 .pptx 文件。",
+        "q": "怎么下载或导出音频、幻灯片、漫画、报告、闪卡和 Gemini Notebook 对话生成的文件？",
+        "a": "音频：网页端点击三个点（⋮）→「下载」，手机端在「已下载」标签页查看。幻灯片：导出 PDF 或 PowerPoint。漫画、信息图和思维导图：直接下载。报告：导出到 Google 文档或表格。闪卡：下载 CSV。Gemini Notebook 对话还能生成可下载的 .png、.svg、.pdf、.docx、.csv、.json、.xlsx 和 .pptx 文件，生成的 .pptx 会出现在 Studio 中，点击三个点（⋮）即可选择「导出到 Google 幻灯片」或「下载」。",
         "moduleId": "mod-3",
         "tags": [
           "导出",
@@ -1993,7 +1998,50 @@ window.GN_LEARN_I18N.zh = {
             "点“开始放映”立刻演示，或下载为 PDF 或 PowerPoint (.pptx)。"
           ],
           "animId": "anim-6b-slide-revise",
-          "tip": "下载的幻灯片是视觉图片。如果你需要可编辑的文本框，可以把大纲备注复制到 Google Slides 里。"
+          "tip": "实用小技巧：Studio 幻灯片是快速生成精美视觉演示并用一句话（「修改」）微调的最快方式。如果你还想在 Google 幻灯片里亲手点击修改文本框、数字、表格和演讲者备注，试试下面 4 步 Gemini Notebook 对话进阶玩法吧。"
+        },
+        {
+          "id": "c-3-2b",
+          "title": "用任意艺术风格生成 Google 幻灯片，并直接编辑",
+          "body": [
+            "Gemini Notebook 给你准备了两种超好用的幻灯片做法。除了 Studio 幻灯片之外，你还可以把一个风格文件放进来源里，让 Gemini Notebook 对话按该艺术风格生成 PowerPoint 文件。Google 幻灯片能直接打开 PowerPoint 文件，里面的文本框、表格和演讲者备注随时都能自由编辑。"
+          ],
+          "steps": [
+            {
+              "pane": "来源（左侧）",
+              "title": "勾选你的资料文件和一个风格文件",
+              "text": "添加你的笔记或 PDF 资料，再加上一个风格文件，并勾选每个要使用的文件旁边的复选框。"
+            },
+            {
+              "pane": "Gemini Notebook 对话（中间）",
+              "title": "让 Gemini Notebook 对话生成 PowerPoint 文件",
+              "text": "把一句话指令粘贴到 Gemini Notebook 对话中，按你勾选的风格文件生成带演讲者备注的可编辑 PowerPoint 文件。文件会自动出现在右侧 Studio。"
+            },
+            {
+              "pane": "Studio（右侧）",
+              "title": "发送到 Google 幻灯片",
+              "text": "点击右侧 Studio 里新建 PowerPoint 文件旁边的三个点（⋮），选择「导出到 Google 幻灯片」（或「下载」）。"
+            },
+            {
+              "pane": "Google 幻灯片",
+              "title": "直接编辑标题、表格和演讲者备注",
+              "text": "在 Google 幻灯片里直接点击任意标题、数字、表格单元格、图片或演讲者备注即可修改。"
+            }
+          ],
+          "animId": "anim-6c-editable-slides",
+          "resources": [
+            {
+              "title": "风格与幻灯片示例",
+              "desc": "浏览 39 种艺术风格的示例幻灯片，下载任意风格文件，并复制一句话指令。",
+              "href": "../editable-slides/"
+            },
+            {
+              "title": "风格制作器（Style Maker）",
+              "desc": "把你的任何想法或图片变成专属风格文件，同时用于 Studio 和可编辑幻灯片。",
+              "href": "../gemini-notebook-secret-menu/"
+            }
+          ],
+          "tip": "做完幻灯片后，记得在左侧来源里取消勾选风格文件，以免影响你之后的 Gemini Notebook 问答或音频概览。"
         },
         {
           "id": "c-3-3",
@@ -2306,7 +2354,7 @@ window.GN_LEARN_I18N.zh = {
           "id": "c-4-1",
           "title": "用手机随手采集书页、讲座和链接",
           "body": [
-            "免费的 [iPhone 应用](https://apps.apple.com/app/google-notebooklm/id6737527615) 和 [Android 应用](https://play.google.com/store/apps/details?id=com.google.android.apps.labs.language.tailwind) 会同步你的所有笔记本，点一下就能添加新来源。"
+            "免费的 [iPhone 应用](https://apps.apple.com/app/gemini-notebook/id6737527615) 和 [Android 应用](https://play.google.com/store/apps/details?id=com.google.android.apps.labs.language.tailwind) 会同步你的所有笔记本，点一下就能添加新来源。"
           ],
           "steps": [
             "使用底部工具栏：相机扫描页面、麦克风最长录 1 小时、快速笔记随时记想法。",
@@ -2323,7 +2371,7 @@ window.GN_LEARN_I18N.zh = {
             "打开手机里的任意笔记本，顶部就能在来源、对话和 Studio 之间切换，或者直接用 80 多种语言开口对话。"
           ],
           "steps": [
-            "在 [iPhone 应用](https://apps.apple.com/app/google-notebooklm/id6737527615) 或 [Android 应用](https://play.google.com/store/apps/details?id=com.google.android.apps.labs.language.tailwind) 中打开任意笔记本，点蓝色语音圆钮。",
+            "在 [iPhone 应用](https://apps.apple.com/app/gemini-notebook/id6737527615) 或 [Android 应用](https://play.google.com/store/apps/details?id=com.google.android.apps.labs.language.tailwind) 中打开任意笔记本，点蓝色语音圆钮。",
             "用 80 多种语言自然说话，看屏幕上的实时字幕，随时可以打断追问。",
             "随时可静音麦克风，或点关闭结束语音对话。"
           ],
@@ -2337,7 +2385,7 @@ window.GN_LEARN_I18N.zh = {
             "太忙没空盯着屏幕看？散步或冲咖啡的时候，直接把问题说给这门课听。"
           ],
           "bullets": [
-            "第 1 步：在 [iPhone 应用](https://apps.apple.com/app/google-notebooklm/id6737527615) 或 [Android 应用](https://play.google.com/store/apps/details?id=com.google.android.apps.labs.language.tailwind) 中打开课程总笔记本。",
+            "第 1 步：在 [iPhone 应用](https://apps.apple.com/app/gemini-notebook/id6737527615) 或 [Android 应用](https://play.google.com/store/apps/details?id=com.google.android.apps.labs.language.tailwind) 中打开课程总笔记本。",
             "第 2 步：点蓝色的语音星光 Live Chat 圆钮。",
             "第 3 步：直接开口说“我该从哪里开始？”。内置语音向导会用 80 多种语言为你提供 4 条快捷路线。"
           ]
@@ -2345,7 +2393,7 @@ window.GN_LEARN_I18N.zh = {
       ],
       "tryIt": {
         "label": "60 秒马上试试",
-        "text": "在 [iPhone 应用](https://apps.apple.com/app/google-notebooklm/id6737527615) 或 [Android 应用](https://play.google.com/store/apps/details?id=com.google.android.apps.labs.language.tailwind) 中打开第 04 课配套笔记本（或我们的课程总笔记本），点 Live Chat 并问下面这个问题。",
+        "text": "在 [iPhone 应用](https://apps.apple.com/app/gemini-notebook/id6737527615) 或 [Android 应用](https://play.google.com/store/apps/details?id=com.google.android.apps.labs.language.tailwind) 中打开第 04 课配套笔记本（或我们的课程总笔记本），点 Live Chat 并问下面这个问题。",
         "copyPrompt": "我该从哪里开始？我只有五分钟时间了解手机采集和语音功能。"
       }
     },
@@ -2402,14 +2450,14 @@ window.GN_LEARN_I18N.zh = {
       "readTime": "3.5 分钟",
       "title": "更多工具与实用小技巧",
       "kicker": "解锁更多用法",
-      "summary": "用对话内置电脑运行代码和导出文件，研读 Play Books，在 Gemini 应用和 Google 搜索里直接打开笔记本，并在下面浏览全部功能。",
+      "summary": "用 Gemini Notebook 对话内置电脑运行代码和导出文件，研读 Play Books，在 Gemini 应用和 Google 搜索里直接打开笔记本，并在下面浏览全部功能。",
       "audio": {
         "id": "aud-mod-6",
         "title": "第 06 课 · 更多工具与实用小技巧",
         "duration": "5:12",
         "transcript": [
           "熟悉了来源、对话、Studio、手机端和共享之后，Gemini Notebook 还有更强大的工具等着帮你处理大项目。",
-          "对话背后配有一台真正的内置电脑。你可以让它运行代码、检查 CSV 或 Google Sheets、画图表，点“思考过程”看它是怎么算出来的，还能导出可下载的 Excel、PowerPoint、Word、PDF、CSV、JSON、SVG 和 PNG 文件。",
+          "Gemini Notebook 对话背后配有一台真正的内置电脑。你可以让它运行代码、检查 CSV 或 Google Sheets、画图表，点“思考过程”看它是怎么算出来的，还能导出可下载的 Excel、PowerPoint、Word、PDF、CSV、JSON、SVG 和 PNG 文件。",
           "把网页和 Google Drive 开关与 Deep Research 配合使用，就能在一个地方把外部信息和自己的数据结合起来。",
           "你还可以搭配符合条件的已购 Google Play Books 和电子教材使用 Expert Intelligence（深入解答书中的难题，注意共享的读者也需要拥有该电子书），并且在 Gemini 应用和 Google 搜索中的 AI 模式里自动打开你的笔记本。",
           "最后，你可以在共享笔记本里查看近 7 天访问统计（Analytics），在 Pro 和 Ultra 方案里使用“去除水印”，并在下面的功能指南里浏览每一项工具。"
@@ -2424,18 +2472,18 @@ window.GN_LEARN_I18N.zh = {
       "concepts": [
         {
           "id": "c-6-1",
-          "title": "让对话运行代码、画图表并导出文件",
+          "title": "让 Gemini Notebook 对话运行代码、画图表并导出文件",
           "body": [
-            "不管有没有上传来源，对话都能运行：实时搜索网页或 Google Drive、用内置电脑跑代码，并导出成品文件。"
+            "不管有没有上传来源，Gemini Notebook 对话都能运行：实时搜索网页或 Google Drive、用内置电脑跑代码，并导出成品文件。"
           ],
           "steps": [
-            "点对话框左下角的滑块图标，随时开启或关闭实时网页或 Google Drive 搜索。",
+            "点 Gemini Notebook 对话框左下角的滑块图标，随时开启或关闭实时网页或 Google Drive 搜索。",
             "在来源（左侧）运行快速研究（几秒拿到简要总结与链接）或 Deep Research（整合数十份来源的深度报告）。",
-            "让对话运行代码、检查电子表格、制作图表，或点“思考过程”查看它的解题步骤。",
-            "让对话直接帮你生成音频、幻灯片或 Sites，或者导出可直接下载的 Excel、PowerPoint、Word 或 PDF 文件。"
+            "让 Gemini Notebook 对话运行代码、检查电子表格、制作图表，或点“思考过程”查看它的解题步骤。",
+            "让 Gemini Notebook 对话直接帮你生成音频、幻灯片或 Sites，或者导出可直接下载的 Excel、PowerPoint、Word 或 PDF 文件。"
           ],
           "animId": "anim-10-power-agent",
-          "tip": "即使一份来源都没上传也能用。随时可点“停止”或“继续生成”，也能直接从对话里下载做好的 .png、.svg、.pdf、.docx、.csv、.json、.xlsx 和 .pptx 文件。"
+          "tip": "即使不上传任何来源也能使用。想要带艺术风格、可编辑文本框、表格和演讲者备注的幻灯片？在左侧来源勾选一个风格文件，把一句话指令发给 Gemini Notebook 对话，然后点击右侧 Studio 的三个点（⋮）选择「导出到 Google 幻灯片」（详见第 03 课）。"
         },
         {
           "id": "c-6-2",
@@ -2691,8 +2739,8 @@ window.GN_LEARN_I18N.zh = {
       },
       "tryIt": {
         "label": "60 秒马上试试",
-        "text": "在 [Gemini Notebook](https://notebook.google.com/notebook/074f10eb-975e-4e9e-a031-5e2d0d1bc99d) 中打开第 06 课配套笔记本，在对话里试试下面这个问题。",
-        "copyPrompt": "把全部 10 种 Studio 工具整理成一张简单的对比表，并推荐 3 个最能帮我每周省时间的工具。"
+        "text": "在 [Gemini Notebook](https://notebook.google.com/) 打开你自己的笔记本（或点击[课程笔记本](https://notebook.google.com/notebook/074f10eb-975e-4e9e-a031-5e2d0d1bc99d)里的「复制笔记本」），在左侧来源勾选你的资料和第 03 课的任意风格文件，再把下面这句话粘贴到 Gemini Notebook 对话中。完成后点击右侧 Studio 文件的三个点（⋮）→「导出到 Google 幻灯片」。",
+        "copyPrompt": "根据我勾选的来源和我勾选的风格文件中的 Editable Slides 蓝图，制作一份 3 页可编辑 PowerPoint (.pptx) 演示文稿。"
       }
     }
   ],
@@ -2877,6 +2925,43 @@ window.GN_LEARN_I18N.zh = {
       "prompt": "把第 3 页改短，保留 3 条要点",
       "updated": "第 3 页已更新",
       "exportBtn": "导出 PDF / PPTX"
+    },
+    "anim6c": {
+      "aria": "在 Gemini Notebook 中制作可编辑 Google 幻灯片的流程",
+      "nbTitle": "森林科学",
+      "srcFile": "森林资料.pdf",
+      "styleFile": "水粉风.md",
+      "yourFile": "你的文件",
+      "styleFileLbl": "风格文件",
+      "onlyChecked": "Gemini Notebook 仅读取勾选的文件。",
+      "chatHead": "Gemini Notebook 对话",
+      "sampleReq": "按我勾选的来源和风格文件中的 Editable Slides 蓝图，制作一份 3 页可编辑 PowerPoint (.pptx)。",
+      "madeSlides": "已生成 3 页带备注幻灯片",
+      "slide1": "第 1 页 · 封面",
+      "slide2": "第 2 页 · 表格",
+      "deckFile": "森林资料.pptx",
+      "gsTitle": "森林资料",
+      "deckSub": "3 页 · 含备注",
+      "rename": "重命名",
+      "exportGslides": "导出到 Google 幻灯片",
+      "download": "下载",
+      "editedBadge": "已修改: 31% → 33%",
+      "speakerNotes": "演讲者备注",
+      "noteText": "整片森林就像一块巨大的活海绵，每一片树叶都在吸收空气中的碳，并为树下带来清凉。",
+      "gsMenus": [
+        "文件",
+        "编辑",
+        "查看",
+        "插入",
+        "格式",
+        "幻灯片"
+      ],
+      "gsSlideshow": "幻灯片放映",
+      "gsImg": "图片",
+      "c0": "第 1 步 · 在来源（左侧）勾选你的资料文件和一个风格文件",
+      "c1": "第 2 步 · Gemini Notebook 对话生成 PowerPoint 文件并放进 Studio（右侧）",
+      "c2": "第 3 步 · 点击 Studio 中的三个点（⋮），选择「导出到 Google 幻灯片」",
+      "c3": "第 4 步 · 在 Google 幻灯片里直接点击修改标题、数字、表格或演讲者备注"
     },
     "anim7": {
       "appName": "Gemini Notebook",

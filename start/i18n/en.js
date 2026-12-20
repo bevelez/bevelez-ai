@@ -369,7 +369,7 @@ window.GN_LEARN_I18N.en = {
       {
         "id": "qa-02",
         "q": "Is Gemini Notebook free to use?",
-        "a": "Yes! Most personal Google accounts start free at [notebook.google.com](https://notebook.google.com/) and on the [iPhone app](https://apps.apple.com/app/google-notebooklm/id6737527615) or [Android app](https://play.google.com/store/apps/details?id=com.google.android.apps.labs.language.tailwind) with up to 100 notebooks and 50 sources each. Paid [Google AI plans](https://one.google.com/about/google-ai-plans/) add higher limits. On work or school accounts, an IT admin turns it on.",
+        "a": "Yes! Most personal Google accounts start free at [notebook.google.com](https://notebook.google.com/) and on the [iPhone app](https://apps.apple.com/app/gemini-notebook/id6737527615) or [Android app](https://play.google.com/store/apps/details?id=com.google.android.apps.labs.language.tailwind) with up to 100 notebooks and 50 sources each. Paid [Google AI plans](https://one.google.com/about/google-ai-plans/) add higher limits. On work or school accounts, an IT admin turns it on.",
         "moduleId": "mod-0",
         "tags": [
           "free",
@@ -635,7 +635,7 @@ window.GN_LEARN_I18N.en = {
       {
         "id": "qa-18",
         "q": "How do I build and edit slides in a Slide Deck?",
-        "a": "In Studio (right), tap Slide Deck, pick Presenter or Detailed slides, and check Review outline notes. Tap Revise and type a quick note to change any slide, or Delete, Restore, and Reorder slides before clicking Start slideshow or exporting to PDF or PowerPoint. Exported slides are visual images, so copy the outline notes into Google Slides if you want editable text boxes.",
+        "a": "In Studio (right), tap Slide Deck, pick Presenter or Detailed slides, and check Review outline notes. Tap Revise and type a quick note to change any slide, or Delete, Restore, and Reorder slides before clicking Start slideshow or exporting to PDF or PowerPoint. Pro tip: want to also edit individual text boxes, tables, and speaker notes directly in Google Slides? Check a style file in Sources (left), ask Gemini Notebook Chat for an editable PowerPoint (.pptx) file using that style file, then click the three dots (⋮) on the file in Studio and pick Export to Google Slides or Download (see Lesson 03).",
         "moduleId": "mod-3",
         "tags": [
           "slides",
@@ -648,7 +648,12 @@ window.GN_LEARN_I18N.en = {
           "pptx",
           "powerpoint",
           "pdf",
-          "export"
+          "export",
+          "editable",
+          "editable slides",
+          "speaker notes",
+          "google slides",
+          "text boxes"
         ]
       },
       {
@@ -674,7 +679,7 @@ window.GN_LEARN_I18N.en = {
       {
         "id": "qa-20",
         "q": "Can I scan a book page or whiteboard with my phone camera?",
-        "a": "Yes! Open the [iPhone app](https://apps.apple.com/app/google-notebooklm/id6737527615) or [Android app](https://play.google.com/store/apps/details?id=com.google.android.apps.labs.language.tailwind) and tap Camera at the bottom. Snap bright, flat photos of book pages, handouts, or whiteboards straight into a notebook.",
+        "a": "Yes! Open the [iPhone app](https://apps.apple.com/app/gemini-notebook/id6737527615) or [Android app](https://play.google.com/store/apps/details?id=com.google.android.apps.labs.language.tailwind) and tap Camera at the bottom. Snap bright, flat photos of book pages, handouts, or whiteboards straight into a notebook.",
         "moduleId": "mod-4",
         "tags": [
           "camera",
@@ -689,7 +694,7 @@ window.GN_LEARN_I18N.en = {
       {
         "id": "qa-21",
         "q": "Can I record a lecture or meeting inside the mobile app?",
-        "a": "Yes! Tap Mic at the bottom of the [iPhone app](https://apps.apple.com/app/google-notebooklm/id6737527615) or [Android app](https://play.google.com/store/apps/details?id=com.google.android.apps.labs.language.tailwind) to record up to 1 hour straight into a searchable source. On web, Google Meet transcripts in Drive also work great as a Google Doc.",
+        "a": "Yes! Tap Mic at the bottom of the [iPhone app](https://apps.apple.com/app/gemini-notebook/id6737527615) or [Android app](https://play.google.com/store/apps/details?id=com.google.android.apps.labs.language.tailwind) to record up to 1 hour straight into a searchable source. On web, Google Meet transcripts in Drive also work great as a Google Doc.",
         "moduleId": "mod-4",
         "tags": [
           "record",
@@ -705,7 +710,7 @@ window.GN_LEARN_I18N.en = {
       {
         "id": "qa-22",
         "q": "How do I talk out loud with Mobile Live Chat?",
-        "a": "Open any notebook in the [iPhone app](https://apps.apple.com/app/google-notebooklm/id6737527615) or [Android app](https://play.google.com/store/apps/details?id=com.google.android.apps.labs.language.tailwind) and tap the blue voice-sparkle button next to Ask a question or create something. Talk naturally in any of 80+ languages and interrupt anytime. Newer mobile tools roll out gradually, so Live Chat may not appear on every account yet.",
+        "a": "Open any notebook in the [iPhone app](https://apps.apple.com/app/gemini-notebook/id6737527615) or [Android app](https://play.google.com/store/apps/details?id=com.google.android.apps.labs.language.tailwind) and tap the blue voice-sparkle button next to Ask a question or create something. Talk naturally in any of 80+ languages and interrupt anytime. Newer mobile tools roll out gradually, so Live Chat may not appear on every account yet.",
         "moduleId": "mod-4",
         "tags": [
           "live chat",
@@ -721,7 +726,7 @@ window.GN_LEARN_I18N.en = {
       {
         "id": "qa-23",
         "q": "What is the difference between Mobile Live Chat and Join in Audio?",
-        "a": "Mobile Live Chat is a 1-on-1 voice conversation with your notebook on the [iPhone app](https://apps.apple.com/app/google-notebooklm/id6737527615) or [Android app](https://play.google.com/store/apps/details?id=com.google.android.apps.labs.language.tailwind) in 80+ languages. Join works while an English Deep Dive Audio Overview plays, letting you ask the two hosts a question.",
+        "a": "Mobile Live Chat is a 1-on-1 voice conversation with your notebook on the [iPhone app](https://apps.apple.com/app/gemini-notebook/id6737527615) or [Android app](https://play.google.com/store/apps/details?id=com.google.android.apps.labs.language.tailwind) in 80+ languages. Join works while an English Deep Dive Audio Overview plays, letting you ask the two hosts a question.",
         "moduleId": "mod-4",
         "tags": [
           "join",
@@ -736,7 +741,7 @@ window.GN_LEARN_I18N.en = {
       {
         "id": "qa-24",
         "q": "Can I listen to Audio Overviews offline on my phone?",
-        "a": "Yes! Save any Audio Overview to your Downloaded tab inside the free [iPhone app](https://apps.apple.com/app/google-notebooklm/id6737527615) or [Android app](https://play.google.com/store/apps/details?id=com.google.android.apps.labs.language.tailwind). It plays offline and keeps going with your screen locked.",
+        "a": "Yes! Save any Audio Overview to your Downloaded tab inside the free [iPhone app](https://apps.apple.com/app/gemini-notebook/id6737527615) or [Android app](https://play.google.com/store/apps/details?id=com.google.android.apps.labs.language.tailwind). It plays offline and keeps going with your screen locked.",
         "moduleId": "mod-4",
         "tags": [
           "offline",
@@ -829,7 +834,7 @@ window.GN_LEARN_I18N.en = {
       {
         "id": "qa-29",
         "q": "Why do scanned or handwritten PDFs give short or incomplete answers?",
-        "a": "Blurry scans, dark pages, and messy handwriting are hard for any reader to decode cleanly. Take bright flat photos with the [iPhone app](https://apps.apple.com/app/google-notebooklm/id6737527615) or [Android app](https://play.google.com/store/apps/details?id=com.google.android.apps.labs.language.tailwind) camera, run text scan (OCR) on the PDF, or paste the key lines as text.",
+        "a": "Blurry scans, dark pages, and messy handwriting are hard for any reader to decode cleanly. Take bright flat photos with the [iPhone app](https://apps.apple.com/app/gemini-notebook/id6737527615) or [Android app](https://play.google.com/store/apps/details?id=com.google.android.apps.labs.language.tailwind) camera, run text scan (OCR) on the PDF, or paste the key lines as text.",
         "moduleId": "mod-1",
         "tags": [
           "scanned",
@@ -846,8 +851,8 @@ window.GN_LEARN_I18N.en = {
       },
       {
         "id": "qa-30",
-        "q": "How do I download or export Audio, Slides, Comics, Reports, Flashcards, and Chat files?",
-        "a": "Audio: three-dot menu → Download on web, or Downloaded tab on mobile. Slide Decks: export PDF or PowerPoint. Comics, Infographics, and Mind Maps: download directly. Reports: Export to Google Docs or Google Sheets. Flashcards: CSV download. Chat can also create downloadable .png, .svg, .pdf, .docx, .csv, .json, .xlsx, and .pptx files.",
+        "q": "How do I download or export Audio, Slides, Comics, Reports, Flashcards, and Gemini Notebook Chat files?",
+        "a": "Audio: three-dot menu → Download on web, or Downloaded tab on mobile. Slide Decks: export PDF or PowerPoint. Comics, Infographics, and Mind Maps: download directly. Reports: Export to Google Docs or Google Sheets. Flashcards: CSV download. Gemini Notebook Chat can also build downloadable .png, .svg, .pdf, .docx, .csv, .json, .xlsx, and .pptx files, and any .pptx file it creates appears in Studio where you can click the three dots (⋮) and pick Export to Google Slides or Download.",
         "moduleId": "mod-3",
         "tags": [
           "export",
@@ -1990,7 +1995,50 @@ window.GN_LEARN_I18N.en = {
             "Click Start slideshow to present right away, or download as PDF or PowerPoint (.pptx)."
           ],
           "animId": "anim-6b-slide-revise",
-          "tip": "Downloaded slides are visual slide images. Copy the outline notes into Google Slides if you want editable text boxes."
+          "tip": "Pro tip: Studio Slide Deck is the fastest way to make polished visual slides you can update with a quick note (Revise). Want to also open a deck in Google Slides and edit individual text boxes, tables, and speaker notes yourself? Try the 4-step Gemini Notebook Chat bonus right below."
+        },
+        {
+          "id": "c-3-2b",
+          "title": "Make Google Slides in any art style, then edit them",
+          "body": [
+            "Gemini Notebook gives you two great ways to build slides. As a handy pro tip alongside Studio Slide Deck, add a style file to your sources and ask Gemini Notebook Chat for a PowerPoint file in that art style. Google Slides opens PowerPoint files cleanly, giving you real text boxes, tables, and speaker notes you can edit anytime."
+          ],
+          "steps": [
+            {
+              "pane": "Sources (left)",
+              "title": "Check the boxes for your files and a style file",
+              "text": "Add your notes or PDFs plus one style file, then check the box beside each file you want to use."
+            },
+            {
+              "pane": "Gemini Notebook Chat (center)",
+              "title": "Ask Gemini Notebook Chat for a PowerPoint file",
+              "text": "Paste the one-sentence request into Gemini Notebook Chat to build an editable PowerPoint file with speaker notes using your checked style file. It saves straight to Studio (right)."
+            },
+            {
+              "pane": "Studio (right)",
+              "title": "Send it to Google Slides",
+              "text": "Click the three dots (⋮) beside your new PowerPoint file in Studio (right) and pick Export to Google Slides (or Download)."
+            },
+            {
+              "pane": "Google Slides",
+              "title": "Edit titles, tables, and speaker notes",
+              "text": "Click any title, number, table cell, picture, or speaker note right inside Google Slides to change it."
+            }
+          ],
+          "animId": "anim-6c-editable-slides",
+          "resources": [
+            {
+              "title": "Sample Styles & Slides",
+              "desc": "See sample slides in 39 art styles, download any style file, and copy the one-sentence request.",
+              "href": "../editable-slides/"
+            },
+            {
+              "title": "Style Maker",
+              "desc": "Make your own style file from any idea or picture for Studio and editable slides.",
+              "href": "../gemini-notebook-secret-menu/"
+            }
+          ],
+          "tip": "When you finish making slides, uncheck the style file in Sources (left) so it does not change your other Gemini Notebook answers or Audio Overviews."
         },
         {
           "id": "c-3-3",
@@ -2303,7 +2351,7 @@ window.GN_LEARN_I18N.en = {
           "id": "c-4-1",
           "title": "Capture pages, lectures & links on mobile",
           "body": [
-            "The free [iPhone app](https://apps.apple.com/app/google-notebooklm/id6737527615) and [Android app](https://play.google.com/store/apps/details?id=com.google.android.apps.labs.language.tailwind) keep all your notebooks synced and add new sources in one tap."
+            "The free [iPhone app](https://apps.apple.com/app/gemini-notebook/id6737527615) and [Android app](https://play.google.com/store/apps/details?id=com.google.android.apps.labs.language.tailwind) keep all your notebooks synced and add new sources in one tap."
           ],
           "steps": [
             "Use the bottom bar: Camera scans pages, Mic records 1 hour, and Quick Note saves ideas.",
@@ -2320,7 +2368,7 @@ window.GN_LEARN_I18N.en = {
             "Inside any mobile notebook, switch across Sources, Chat, and Studio at the top, or talk out loud in 80+ languages."
           ],
           "steps": [
-            "Open any notebook in the [iPhone app](https://apps.apple.com/app/google-notebooklm/id6737527615) or [Android app](https://play.google.com/store/apps/details?id=com.google.android.apps.labs.language.tailwind) and tap the blue voice circle.",
+            "Open any notebook in the [iPhone app](https://apps.apple.com/app/gemini-notebook/id6737527615) or [Android app](https://play.google.com/store/apps/details?id=com.google.android.apps.labs.language.tailwind) and tap the blue voice circle.",
             "Speak naturally in 80+ languages, read the live captions on screen, and interrupt anytime.",
             "Mute your mic or tap Close anytime to end your voice chat."
           ],
@@ -2334,7 +2382,7 @@ window.GN_LEARN_I18N.en = {
             "Too busy to read on a screen? Ask this whole course questions out loud while you walk or make coffee."
           ],
           "bullets": [
-            "Step 1: Open the Master Course Notebook in the [iPhone app](https://apps.apple.com/app/google-notebooklm/id6737527615) or [Android app](https://play.google.com/store/apps/details?id=com.google.android.apps.labs.language.tailwind).",
+            "Step 1: Open the Master Course Notebook in the [iPhone app](https://apps.apple.com/app/gemini-notebook/id6737527615) or [Android app](https://play.google.com/store/apps/details?id=com.google.android.apps.labs.language.tailwind).",
             "Step 2: Tap the blue voice-sparkle Live Chat circle.",
             "Step 3: Say out loud: Where should I start? Our built-in Live Tutor will offer 4 quick paths in 80+ languages."
           ]
@@ -2342,7 +2390,7 @@ window.GN_LEARN_I18N.en = {
       ],
       "tryIt": {
         "label": "Try it in 60 seconds",
-        "text": "Open the Course Notebook in the [iPhone app](https://apps.apple.com/app/google-notebooklm/id6737527615) or [Android app](https://play.google.com/store/apps/details?id=com.google.android.apps.labs.language.tailwind), tap Live Chat, and ask this question.",
+        "text": "Open the Course Notebook in the [iPhone app](https://apps.apple.com/app/gemini-notebook/id6737527615) or [Android app](https://play.google.com/store/apps/details?id=com.google.android.apps.labs.language.tailwind), tap Live Chat, and ask this question.",
         "copyPrompt": "Where should I start? I only have five minutes to learn mobile capture and voice features."
       }
     },
@@ -2399,14 +2447,14 @@ window.GN_LEARN_I18N.en = {
       "readTime": "3.5 min",
       "title": "More Tools & Helpful Tips",
       "kicker": "DO EVEN MORE",
-      "summary": "Run code and export files with Chat's built-in computer, study Play Books, open notebooks inside the Gemini app and Google Search, and browse every feature below.",
+      "summary": "Run code and export files with Gemini Notebook Chat's built-in computer, study Play Books, open notebooks inside the Gemini app and Google Search, and browse every feature below.",
       "audio": {
         "id": "aud-mod-6",
         "title": "Lesson 06 · More Tools & Helpful Tips",
         "duration": "0:40",
         "transcript": [
           "Once you know Sources, Chat, Studio, Mobile, and Sharing, Gemini Notebook has deeper tools ready for bigger projects.",
-          "Chat is backed by a real built-in computer. Ask it to run code, check CSVs or Google Sheets, build charts, click Thoughts to see how it worked out the answer, and export downloadable Excel, PowerPoint, Word, PDF, CSV, JSON, SVG, and PNG files.",
+          "Gemini Notebook Chat is backed by a real built-in computer. Ask it to run code, check CSVs or Google Sheets, build charts, click Thoughts to see how it worked out the answer, and export downloadable Excel, PowerPoint, Word, PDF, CSV, JSON, SVG, and PNG files.",
           "Pair Web and Drive toggles with Deep Research to combine outside facts with your own data in one place.",
           "Use Expert Intelligence with eligible purchased Google Play Books and Textbooks (noting that shared readers must also own the e-book), and open your notebooks automatically inside the Gemini app and AI Mode in Google Search.",
           "Finally, check 7-day Analytics on shared notebooks, use Remove watermarks on Pro and Ultra plans, and browse every tool in the guide below."
@@ -2421,18 +2469,18 @@ window.GN_LEARN_I18N.en = {
       "concepts": [
         {
           "id": "c-6-1",
-          "title": "Let Chat run code, build charts, & export files",
+          "title": "Let Gemini Notebook Chat run code, build charts, & export files",
           "body": [
-            "Chat works with or without sources, searches the Web or Drive live, runs code on a built-in computer, and exports finished files."
+            "Gemini Notebook Chat works with or without sources, searches the Web or Drive live, runs code on a built-in computer, and exports finished files."
           ],
           "steps": [
-            "Click the sliders icon on the bottom-left of the Chat box to turn live Web or Google Drive search ON or OFF.",
+            "Click the sliders icon on the bottom-left of the Gemini Notebook Chat box to turn live Web or Google Drive search ON or OFF.",
             "Run Fast Research (quick summary & links in seconds) or Deep Research (in-depth report with dozens of sources) in Sources (left).",
-            "Ask Chat to run code, check spreadsheets, build charts, or click Thoughts to see its steps.",
-            "Ask Chat to create audio, slides, or sites for you, or export ready-to-download Excel, PowerPoint, Word, or PDF files."
+            "Ask Gemini Notebook Chat to run code, check spreadsheets, build charts, or click Thoughts to see its steps.",
+            "Ask Gemini Notebook Chat to create audio, slides, or sites for you, or export ready-to-download Excel, PowerPoint, Word, or PDF files."
           ],
           "animId": "anim-10-power-agent",
-          "tip": "Works even with zero sources uploaded. Click Stop or Keep generating anytime, or download finished .png, .svg, .pdf, .docx, .csv, .json, .xlsx, and .pptx files right from Chat."
+          "tip": "Works even with zero sources uploaded. Want styled slides with real editable text boxes, tables, and speaker notes? Check a style file in Sources (left) and paste the one-sentence request into Gemini Notebook Chat, then open the three-dot menu (⋮) in Studio and pick Export to Google Slides (see Lesson 03)."
         },
         {
           "id": "c-6-2",
@@ -2688,8 +2736,8 @@ window.GN_LEARN_I18N.en = {
       },
       "tryIt": {
         "label": "Try it in 60 seconds",
-        "text": "Open the Course Notebook in [Gemini Notebook](https://notebook.google.com/notebook/074f10eb-975e-4e9e-a031-5e2d0d1bc99d) and try this question in Chat.",
-        "copyPrompt": "Make a simple comparison table of all 10 Studio tools and recommend the top 3 tools that save the most time for my weekly workflow."
+        "text": "Open your own notebook in [Gemini Notebook](https://notebook.google.com/) (or click Copy notebook on the [Course Notebook](https://notebook.google.com/notebook/074f10eb-975e-4e9e-a031-5e2d0d1bc99d)), check your files plus a style file from Lesson 03 in Sources (left), and paste this one-sentence request into Gemini Notebook Chat. Then click the three dots (⋮) on the file in Studio → Export to Google Slides.",
+        "copyPrompt": "Make a 3-slide editable PowerPoint (.pptx) presentation from my checked sources using the Editable Slides blueprint in my checked style file."
       }
     }
   ],
@@ -2874,6 +2922,43 @@ window.GN_LEARN_I18N.en = {
       "prompt": "Make slide 3 shorter with 3 bullets",
       "updated": "Slide 3 updated",
       "exportBtn": "Export PDF / PPTX"
+    },
+    "anim6c": {
+      "aria": "Editable Google Slides workflow in Gemini Notebook",
+      "nbTitle": "Forest Science",
+      "srcFile": "Forests.pdf",
+      "styleFile": "Gouache.md",
+      "yourFile": "Your file",
+      "styleFileLbl": "Style file",
+      "onlyChecked": "Gemini Notebook only reads checked files.",
+      "chatHead": "Gemini Notebook Chat",
+      "sampleReq": "Make a 3-slide editable PowerPoint (.pptx) presentation from my checked sources using the Editable Slides blueprint in my checked style file.",
+      "madeSlides": "Made 3 slides with speaker notes",
+      "slide1": "Slide 1 · Cover",
+      "slide2": "Slide 2 · Table",
+      "deckFile": "Forests.pptx",
+      "gsTitle": "Forests",
+      "deckSub": "3 slides · Notes",
+      "rename": "Rename",
+      "exportGslides": "Export to Google Slides",
+      "download": "Download",
+      "editedBadge": "Edited: 31% → 33%",
+      "speakerNotes": "Speaker notes",
+      "noteText": "Whole woodlands act like giant living sponges. Every leaf pulls carbon from the sky and cools the air underneath.",
+      "gsMenus": [
+        "File",
+        "Edit",
+        "View",
+        "Insert",
+        "Format",
+        "Slide"
+      ],
+      "gsSlideshow": "Slideshow",
+      "gsImg": "Img",
+      "c0": "Step 1 · Check the boxes for your files and a style file in Sources (left)",
+      "c1": "Step 2 · Gemini Notebook Chat makes a PowerPoint file and puts it in Studio (right)",
+      "c2": "Step 3 · Click the three dots (⋮) in Studio and pick Export to Google Slides",
+      "c3": "Step 4 · Click any title, number, table, or speaker note in Google Slides to change it"
     },
     "anim7": {
       "appName": "Gemini Notebook",

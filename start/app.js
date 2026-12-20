@@ -256,7 +256,7 @@
       helpCenterUrl: 'https://support.google.com/notebooklm',
       appLinks: {
         download: 'https://notebook.google.com/',
-        ios: 'https://apps.apple.com/app/google-notebooklm/id6737527615',
+        ios: 'https://apps.apple.com/app/gemini-notebook/id6737527615',
         android: 'https://play.google.com/store/apps/details?id=com.google.android.apps.labs.language.tailwind'
       },
       getNotebookUrl: function () { return 'https://notebook.google.com/'; },
@@ -6215,6 +6215,22 @@
           syncGrid.appendChild(visualCol);
           syncWrap.appendChild(syncGrid);
 
+          if (Array.isArray(concept.resources) && concept.resources.length > 0) {
+            var resRow = el('div', 'concept-resources');
+            for (var rIdx = 0; rIdx < concept.resources.length; rIdx++) {
+              var res = concept.resources[rIdx];
+              var rCard = el('a', 'concept-resource-card');
+              rCard.href = res.href || '#';
+              var rHead = el('span', 'concept-resource-card__head');
+              rHead.appendChild(el('span', 'concept-resource-card__title', res.title || ''));
+              rHead.appendChild(el('span', 'concept-resource-card__arrow', '→'));
+              rCard.appendChild(rHead);
+              if (res.desc) rCard.appendChild(el('span', 'concept-resource-card__desc', res.desc));
+              resRow.appendChild(rCard);
+            }
+            syncWrap.appendChild(resRow);
+          }
+
           if (concept.tip) {
             syncWrap.appendChild(elRich('p', 'concept-tip concept-sync__tip', concept.tip));
           }
@@ -6734,7 +6750,7 @@
     var loc = state.locale;
     var modal = loc.talkModal || {};
     var media = mediaRegistry();
-    var iosUrl = (media.appLinks && media.appLinks.ios) || 'https://apps.apple.com/app/google-notebooklm/id6737527615';
+    var iosUrl = (media.appLinks && media.appLinks.ios) || 'https://apps.apple.com/app/gemini-notebook/id6737527615';
     var androidUrl = (media.appLinks && media.appLinks.android) || 'https://play.google.com/store/apps/details?id=com.google.android.apps.labs.language.tailwind';
     var platform = detectMobilePlatform();
 

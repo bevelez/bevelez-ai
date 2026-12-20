@@ -31,7 +31,7 @@
     appLinks: {
       web: DEFAULT_NOTEBOOK_URL,
       download: DEFAULT_NOTEBOOK_URL,
-      ios: 'https://apps.apple.com/app/google-notebooklm/id6737527615',
+      ios: 'https://apps.apple.com/app/gemini-notebook/id6737527615',
       android: 'https://play.google.com/store/apps/details?id=com.google.android.apps.labs.language.tailwind'
     },
 

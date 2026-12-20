@@ -372,7 +372,7 @@ window.GN_LEARN_I18N.vi = {
       {
         "id": "qa-02",
         "q": "Gemini Notebook có miễn phí không?",
-        "a": "Có! Hầu hết tài khoản Google cá nhân bắt đầu miễn phí tại [notebook.google.com](https://notebook.google.com/) và trên [ứng dụng iPhone](https://apps.apple.com/app/google-notebooklm/id6737527615) hoặc [ứng dụng Android](https://play.google.com/store/apps/details?id=com.google.android.apps.labs.language.tailwind) với tối đa 100 sổ tay và 50 nguồn mỗi sổ tay. Các [gói Google AI](https://one.google.com/about/google-ai-plans/) trả phí tăng giới hạn cao hơn. Với tài khoản cơ quan hoặc trường học, quản trị viên CNTT sẽ bật tính năng này.",
+        "a": "Có! Hầu hết tài khoản Google cá nhân bắt đầu miễn phí tại [notebook.google.com](https://notebook.google.com/) và trên [ứng dụng iPhone](https://apps.apple.com/app/gemini-notebook/id6737527615) hoặc [ứng dụng Android](https://play.google.com/store/apps/details?id=com.google.android.apps.labs.language.tailwind) với tối đa 100 sổ tay và 50 nguồn mỗi sổ tay. Các [gói Google AI](https://one.google.com/about/google-ai-plans/) trả phí tăng giới hạn cao hơn. Với tài khoản cơ quan hoặc trường học, quản trị viên CNTT sẽ bật tính năng này.",
         "moduleId": "mod-0",
         "tags": [
           "mien phi",
@@ -638,7 +638,7 @@ window.GN_LEARN_I18N.vi = {
       {
         "id": "qa-18",
         "q": "Làm sao để tạo và chỉnh sửa trang chiếu trong Bộ trang trình bày?",
-        "a": "Trong Studio (bên phải), chạm Bộ trang trình bày, chọn kiểu Người thuyết trình hoặc Chi tiết, rồi đánh dấu Xem lại ghi chú dàn ý. Chạm Chỉnh sửa và gõ một ghi chú ngắn để sửa bất kỳ trang nào, hoặc Xóa, Khôi phục và Sắp xếp lại trang trước khi bấm Bắt đầu trình chiếu hay xuất ra PDF hoặc PowerPoint. Trang chiếu xuất ra là hình ảnh trực quan, nên hãy sao chép ghi chú dàn ý sang Google Slides nếu bạn cần khung chữ sửa được.",
+        "a": "Trong Studio (bên phải), chạm Bộ slide, chọn Người thuyết trình hoặc Chi tiết và đánh dấu Xem lại ghi chú dàn ý. Chạm Chỉnh sửa rồi gõ ghi chú ngắn để đổi slide, hoặc Xóa, Khôi phục và Sắp xếp lại trước khi Bắt đầu trình chiếu hay xuất PDF hoặc PowerPoint. Mẹo hay: nếu bạn cũng muốn tự sửa từng ô chữ, bảng và ghi chú diễn giả ngay trong Google Trang trình bày, hãy đánh dấu một tệp phong cách trong Nguồn (bên trái), nhờ Trò chuyện Gemini Notebook tạo tệp PowerPoint (.pptx) chỉnh sửa được theo tệp phong cách đó, rồi bấm dấu ba chấm (⋮) trong Studio và chọn Xuất sang Google Trang trình bày hoặc Tải xuống (xem Bài 03).",
         "moduleId": "mod-3",
         "tags": [
           "trang chieu",
@@ -651,7 +651,12 @@ window.GN_LEARN_I18N.vi = {
           "pptx",
           "powerpoint",
           "pdf",
-          "xuat"
+          "xuat",
+          "chỉnh sửa",
+          "slide chỉnh sửa",
+          "ghi chú diễn giả",
+          "google slides",
+          "ô chữ"
         ]
       },
       {
@@ -677,7 +682,7 @@ window.GN_LEARN_I18N.vi = {
       {
         "id": "qa-20",
         "q": "Tôi có thể quét trang sách hay bảng trắng bằng camera điện thoại không?",
-        "a": "Có! Mở [ứng dụng iPhone](https://apps.apple.com/app/google-notebooklm/id6737527615) hoặc [ứng dụng Android](https://play.google.com/store/apps/details?id=com.google.android.apps.labs.language.tailwind) rồi chạm Camera ở phía dưới. Chụp ảnh rõ sáng, phẳng phiu các trang sách, tài liệu phát tay hoặc bảng trắng đưa thẳng vào sổ tay.",
+        "a": "Có! Mở [ứng dụng iPhone](https://apps.apple.com/app/gemini-notebook/id6737527615) hoặc [ứng dụng Android](https://play.google.com/store/apps/details?id=com.google.android.apps.labs.language.tailwind) rồi chạm Camera ở phía dưới. Chụp ảnh rõ sáng, phẳng phiu các trang sách, tài liệu phát tay hoặc bảng trắng đưa thẳng vào sổ tay.",
         "moduleId": "mod-4",
         "tags": [
           "camera",
@@ -692,7 +697,7 @@ window.GN_LEARN_I18N.vi = {
       {
         "id": "qa-21",
         "q": "Tôi có thể ghi âm bài giảng hoặc cuộc họp ngay trong ứng dụng di động không?",
-        "a": "Có! Chạm Micrô ở phía dưới [ứng dụng iPhone](https://apps.apple.com/app/google-notebooklm/id6737527615) hoặc [ứng dụng Android](https://play.google.com/store/apps/details?id=com.google.android.apps.labs.language.tailwind) để ghi âm tối đa 1 giờ trực tiếp thành nguồn có thể tìm kiếm. Trên web, bản chép lời Google Meet lưu trong Drive cũng hoạt động rất tốt như một tệp Google Doc.",
+        "a": "Có! Chạm Micrô ở phía dưới [ứng dụng iPhone](https://apps.apple.com/app/gemini-notebook/id6737527615) hoặc [ứng dụng Android](https://play.google.com/store/apps/details?id=com.google.android.apps.labs.language.tailwind) để ghi âm tối đa 1 giờ trực tiếp thành nguồn có thể tìm kiếm. Trên web, bản chép lời Google Meet lưu trong Drive cũng hoạt động rất tốt như một tệp Google Doc.",
         "moduleId": "mod-4",
         "tags": [
           "ghi am",
@@ -708,7 +713,7 @@ window.GN_LEARN_I18N.vi = {
       {
         "id": "qa-22",
         "q": "Làm sao để nói chuyện thành tiếng với Live Chat trên di động?",
-        "a": "Mở bất kỳ sổ tay nào trong [ứng dụng iPhone](https://apps.apple.com/app/google-notebooklm/id6737527615) hoặc [ứng dụng Android](https://play.google.com/store/apps/details?id=com.google.android.apps.labs.language.tailwind) rồi chạm nút giọng nói màu xanh lấp lánh cạnh Hỏi hoặc tạo. Nói tự nhiên bằng bất kỳ ngôn ngữ nào trong hơn 80 ngôn ngữ và ngắt lời bất cứ lúc nào. Các công cụ di động mới đang được mở dần, nên Live Chat có thể chưa xuất hiện trên mọi tài khoản.",
+        "a": "Mở bất kỳ sổ tay nào trong [ứng dụng iPhone](https://apps.apple.com/app/gemini-notebook/id6737527615) hoặc [ứng dụng Android](https://play.google.com/store/apps/details?id=com.google.android.apps.labs.language.tailwind) rồi chạm nút giọng nói màu xanh lấp lánh cạnh Hỏi hoặc tạo. Nói tự nhiên bằng bất kỳ ngôn ngữ nào trong hơn 80 ngôn ngữ và ngắt lời bất cứ lúc nào. Các công cụ di động mới đang được mở dần, nên Live Chat có thể chưa xuất hiện trên mọi tài khoản.",
         "moduleId": "mod-4",
         "tags": [
           "live chat",
@@ -724,7 +729,7 @@ window.GN_LEARN_I18N.vi = {
       {
         "id": "qa-23",
         "q": "Live Chat trên di động khác gì với Tham gia trong Âm thanh?",
-        "a": "Live Chat trên di động là cuộc nói chuyện giọng nói 1-1 với sổ tay trên [ứng dụng iPhone](https://apps.apple.com/app/google-notebooklm/id6737527615) hoặc [ứng dụng Android](https://play.google.com/store/apps/details?id=com.google.android.apps.labs.language.tailwind) bằng hơn 80 ngôn ngữ. Còn Tham gia hoạt động khi bản Tổng quan bằng âm thanh Phân tích sâu tiếng Anh đang phát, giúp bạn hỏi hai người dẫn một câu.",
+        "a": "Live Chat trên di động là cuộc nói chuyện giọng nói 1-1 với sổ tay trên [ứng dụng iPhone](https://apps.apple.com/app/gemini-notebook/id6737527615) hoặc [ứng dụng Android](https://play.google.com/store/apps/details?id=com.google.android.apps.labs.language.tailwind) bằng hơn 80 ngôn ngữ. Còn Tham gia hoạt động khi bản Tổng quan bằng âm thanh Phân tích sâu tiếng Anh đang phát, giúp bạn hỏi hai người dẫn một câu.",
         "moduleId": "mod-4",
         "tags": [
           "tham gia",
@@ -739,7 +744,7 @@ window.GN_LEARN_I18N.vi = {
       {
         "id": "qa-24",
         "q": "Tôi có thể nghe Tổng quan bằng âm thanh ngoại tuyến trên điện thoại không?",
-        "a": "Có! Lưu bất kỳ bản Tổng quan bằng âm thanh nào vào mục Đã tải về trong [ứng dụng iPhone](https://apps.apple.com/app/google-notebooklm/id6737527615) hoặc [ứng dụng Android](https://play.google.com/store/apps/details?id=com.google.android.apps.labs.language.tailwind) miễn phí. Âm thanh phát được khi không có mạng và vẫn chạy khi bạn khóa màn hình.",
+        "a": "Có! Lưu bất kỳ bản Tổng quan bằng âm thanh nào vào mục Đã tải về trong [ứng dụng iPhone](https://apps.apple.com/app/gemini-notebook/id6737527615) hoặc [ứng dụng Android](https://play.google.com/store/apps/details?id=com.google.android.apps.labs.language.tailwind) miễn phí. Âm thanh phát được khi không có mạng và vẫn chạy khi bạn khóa màn hình.",
         "moduleId": "mod-4",
         "tags": [
           "ngoai tuyen",
@@ -832,7 +837,7 @@ window.GN_LEARN_I18N.vi = {
       {
         "id": "qa-29",
         "q": "Vì sao tệp PDF quét ảnh hoặc viết tay cho câu trả lời ngắn hay thiếu ý?",
-        "a": "Bản quét mờ, trang tối và chữ viết tay rối đều khó đọc sạch chữ đối với bất kỳ công cụ nào. Hãy chụp ảnh rõ sáng, phẳng phiu bằng camera trên [ứng dụng iPhone](https://apps.apple.com/app/google-notebooklm/id6737527615) hoặc [ứng dụng Android](https://play.google.com/store/apps/details?id=com.google.android.apps.labs.language.tailwind), chạy quét chữ (OCR) cho tệp PDF, hoặc dán các dòng chính dưới dạng văn bản.",
+        "a": "Bản quét mờ, trang tối và chữ viết tay rối đều khó đọc sạch chữ đối với bất kỳ công cụ nào. Hãy chụp ảnh rõ sáng, phẳng phiu bằng camera trên [ứng dụng iPhone](https://apps.apple.com/app/gemini-notebook/id6737527615) hoặc [ứng dụng Android](https://play.google.com/store/apps/details?id=com.google.android.apps.labs.language.tailwind), chạy quét chữ (OCR) cho tệp PDF, hoặc dán các dòng chính dưới dạng văn bản.",
         "moduleId": "mod-1",
         "tags": [
           "quet",
@@ -849,8 +854,8 @@ window.GN_LEARN_I18N.vi = {
       },
       {
         "id": "qa-30",
-        "q": "Làm sao để tải xuống hoặc xuất Âm thanh, Trang chiếu, Truyện tranh, Báo cáo, Thẻ ghi nhớ và tệp Trò chuyện?",
-        "a": "Âm thanh: menu ba chấm → Tải xuống trên web, hoặc mục Đã tải về trên di động. Bộ trang trình bày: xuất PDF hoặc PowerPoint. Truyện tranh, Đồ họa thông tin và Sơ đồ tư duy: tải trực tiếp. Báo cáo: Xuất sang Google Docs hoặc Google Sheets. Thẻ ghi nhớ: tải xuống CSV. Trò chuyện cũng có thể tạo các tệp tải về được ở định dạng .png, .svg, .pdf, .docx, .csv, .json, .xlsx và .pptx.",
+        "q": "Làm sao để tải xuống hoặc xuất Âm thanh, Trang chiếu, Truyện tranh, Báo cáo, Thẻ ghi nhớ và tệp Trò chuyện Gemini Notebook?",
+        "a": "Âm thanh: dấu ba chấm → Tải xuống trên web, hoặc thẻ Đã tải xuống trên điện thoại. Bộ slide: xuất PDF hoặc PowerPoint. Truyện tranh, Đồ họa thông tin và Sơ đồ tư duy: tải trực tiếp. Báo cáo: Xuất sang Google Tài liệu hoặc Google Trang tính. Thẻ ghi nhớ: tải CSV. Trò chuyện Gemini Notebook cũng tạo tệp .png, .svg, .pdf, .docx, .csv, .json, .xlsx và .pptx, và mọi tệp .pptx tạo ra đều hiện ở Studio để bạn bấm dấu ba chấm (⋮) rồi chọn Xuất sang Google Trang trình bày hoặc Tải xuống.",
         "moduleId": "mod-3",
         "tags": [
           "xuat",
@@ -1993,7 +1998,50 @@ window.GN_LEARN_I18N.vi = {
             "Bấm Bắt đầu trình chiếu để trình bày ngay, hoặc tải xuống dưới dạng PDF hay PowerPoint (.pptx)."
           ],
           "animId": "anim-6b-slide-revise",
-          "tip": "Trang chiếu tải xuống là hình ảnh trực quan. Hãy sao chép ghi chú dàn ý sang Google Slides nếu bạn muốn khung chữ sửa được."
+          "tip": "Mẹo hay: Bộ trang trình bày trong Studio là cách nhanh nhất để tạo bộ slide trực quan đẹp mắt và chỉnh nhanh bằng một ghi chú ngắn (Chỉnh sửa). Khi muốn mở thêm trong Google Trang trình bày để tự bấm sửa từng ô chữ, bảng và ghi chú diễn giả, hãy thử mẹo 4 bước với Trò chuyện Gemini Notebook ngay bên dưới."
+        },
+        {
+          "id": "c-3-2b",
+          "title": "Tạo Google Trang trình bày theo mọi phong cách nghệ thuật rồi tự chỉnh sửa",
+          "body": [
+            "Gemini Notebook mang đến hai cách tuyệt vời để làm slide. Bên cạnh Bộ trang trình bày trong Studio, bạn có thể thêm một tệp phong cách vào nguồn tài liệu rồi nhờ Trò chuyện Gemini Notebook tạo tệp PowerPoint đúng phong cách đó. Google Trang trình bày mở gọn tệp PowerPoint với đầy đủ ô chữ thật, bảng thật và ghi chú diễn giả để bạn chỉnh sửa bất cứ lúc nào."
+          ],
+          "steps": [
+            {
+              "pane": "Nguồn (bên trái)",
+              "title": "Đánh dấu ô vuông bên cạnh tài liệu và tệp phong cách",
+              "text": "Thêm ghi chú hoặc tệp PDF của bạn cùng một tệp phong cách, rồi đánh dấu ô vuông bên cạnh mỗi tệp muốn dùng."
+            },
+            {
+              "pane": "Trò chuyện Gemini Notebook (ở giữa)",
+              "title": "Nhờ Trò chuyện Gemini Notebook tạo tệp PowerPoint",
+              "text": "Dán câu yêu cầu một dòng vào Trò chuyện Gemini Notebook để tạo tệp PowerPoint chỉnh sửa được kèm ghi chú diễn giả theo tệp phong cách đã chọn. Tệp tự lưu vào Studio (bên phải)."
+            },
+            {
+              "pane": "Studio (bên phải)",
+              "title": "Gửi sang Google Trang trình bày",
+              "text": "Bấm dấu ba chấm (⋮) cạnh tệp PowerPoint mới trong Studio (bên phải) và chọn Xuất sang Google Trang trình bày (hoặc Tải xuống)."
+            },
+            {
+              "pane": "Google Trang trình bày",
+              "title": "Chỉnh sửa tiêu đề, bảng và ghi chú diễn giả",
+              "text": "Bấm vào bất kỳ tiêu đề, con số, ô bảng, hình ảnh hay ghi chú diễn giả nào ngay trong Google Trang trình bày để thay đổi."
+            }
+          ],
+          "animId": "anim-6c-editable-slides",
+          "resources": [
+            {
+              "title": "Mẫu Phong Cách & Trang Trình Bày",
+              "desc": "Xem mẫu slide ở 39 phong cách nghệ thuật, tải bất kỳ tệp phong cách nào và sao chép câu yêu cầu một dòng.",
+              "href": "../editable-slides/"
+            },
+            {
+              "title": "Trình Tạo Phong Cách (Style Maker)",
+              "desc": "Tự tạo tệp phong cách riêng từ bất kỳ ý tưởng hay hình ảnh nào cho Studio và slide chỉnh sửa được.",
+              "href": "../gemini-notebook-secret-menu/"
+            }
+          ],
+          "tip": "Khi làm xong slide, hãy bỏ đánh dấu tệp phong cách ở Nguồn (bên trái) để tệp đó không làm đổi các câu trả lời khác hay Tổng quan âm thanh của Gemini Notebook."
         },
         {
           "id": "c-3-3",
@@ -2306,7 +2354,7 @@ window.GN_LEARN_I18N.vi = {
           "id": "c-4-1",
           "title": "Thu thập trang giấy, bài giảng & liên kết trên di động",
           "body": [
-            "[Ứng dụng iPhone](https://apps.apple.com/app/google-notebooklm/id6737527615) và [ứng dụng Android](https://play.google.com/store/apps/details?id=com.google.android.apps.labs.language.tailwind) miễn phí luôn đồng bộ mọi sổ tay và giúp thêm nguồn mới chỉ bằng một chạm."
+            "[Ứng dụng iPhone](https://apps.apple.com/app/gemini-notebook/id6737527615) và [ứng dụng Android](https://play.google.com/store/apps/details?id=com.google.android.apps.labs.language.tailwind) miễn phí luôn đồng bộ mọi sổ tay và giúp thêm nguồn mới chỉ bằng một chạm."
           ],
           "steps": [
             "Dùng thanh phía dưới: Camera quét trang giấy, Micrô ghi âm 1 giờ và Ghi chú nhanh lưu ý tưởng.",
@@ -2323,7 +2371,7 @@ window.GN_LEARN_I18N.vi = {
             "Trong bất kỳ sổ tay di động nào, chuyển giữa Nguồn, Trò chuyện và Studio ở phía trên, hoặc nói chuyện thành tiếng bằng hơn 80 ngôn ngữ."
           ],
           "steps": [
-            "Mở bất kỳ sổ tay nào trong [ứng dụng iPhone](https://apps.apple.com/app/google-notebooklm/id6737527615) hoặc [ứng dụng Android](https://play.google.com/store/apps/details?id=com.google.android.apps.labs.language.tailwind) và chạm vòng tròn giọng nói màu xanh.",
+            "Mở bất kỳ sổ tay nào trong [ứng dụng iPhone](https://apps.apple.com/app/gemini-notebook/id6737527615) hoặc [ứng dụng Android](https://play.google.com/store/apps/details?id=com.google.android.apps.labs.language.tailwind) và chạm vòng tròn giọng nói màu xanh.",
             "Nói tự nhiên bằng hơn 80 ngôn ngữ, đọc phụ đề trực tiếp trên màn hình và ngắt lời bất cứ lúc nào.",
             "Tắt tiếng micrô hoặc chạm Đóng bất cứ lúc nào để kết thúc cuộc trò chuyện giọng nói."
           ],
@@ -2337,7 +2385,7 @@ window.GN_LEARN_I18N.vi = {
             "Quá bận để đọc trên màn hình? Hãy đặt câu hỏi thành tiếng cho cả khóa học này lúc bạn đang đi dạo hoặc pha cà phê."
           ],
           "bullets": [
-            "Bước 1: Mở Sổ tay Khóa học tổng hợp trong [ứng dụng iPhone](https://apps.apple.com/app/google-notebooklm/id6737527615) hoặc [ứng dụng Android](https://play.google.com/store/apps/details?id=com.google.android.apps.labs.language.tailwind).",
+            "Bước 1: Mở Sổ tay Khóa học tổng hợp trong [ứng dụng iPhone](https://apps.apple.com/app/gemini-notebook/id6737527615) hoặc [ứng dụng Android](https://play.google.com/store/apps/details?id=com.google.android.apps.labs.language.tailwind).",
             "Bước 2: Chạm vòng tròn giọng nói màu xanh lấp lánh của Live Chat.",
             "Bước 3: Nói thành tiếng: Tôi nên bắt đầu từ đâu? Gia sư Trực tiếp tích hợp sẵn sẽ gợi ý 4 lộ trình nhanh bằng hơn 80 ngôn ngữ."
           ]
@@ -2345,7 +2393,7 @@ window.GN_LEARN_I18N.vi = {
       ],
       "tryIt": {
         "label": "Thử trong 60 giây",
-        "text": "Mở Sổ tay đi kèm Bài 04 (hoặc Sổ tay Khóa học tổng hợp) trong [ứng dụng iPhone](https://apps.apple.com/app/google-notebooklm/id6737527615) hoặc [ứng dụng Android](https://play.google.com/store/apps/details?id=com.google.android.apps.labs.language.tailwind), chạm Live Chat và hỏi câu này.",
+        "text": "Mở Sổ tay đi kèm Bài 04 (hoặc Sổ tay Khóa học tổng hợp) trong [ứng dụng iPhone](https://apps.apple.com/app/gemini-notebook/id6737527615) hoặc [ứng dụng Android](https://play.google.com/store/apps/details?id=com.google.android.apps.labs.language.tailwind), chạm Live Chat và hỏi câu này.",
         "copyPrompt": "Tôi nên bắt đầu từ đâu? Tôi chỉ có năm phút để học các tính năng quét nhanh và giọng nói trên di động."
       }
     },
@@ -2402,14 +2450,14 @@ window.GN_LEARN_I18N.vi = {
       "readTime": "3,5 phút",
       "title": "Thêm công cụ & Mẹo hữu ích",
       "kicker": "LÀM ĐƯỢC NHIỀU HƠN NỮA",
-      "summary": "Chạy mã và xuất tệp bằng máy tính tích hợp trong Trò chuyện, học sách Play Books, mở sổ tay ngay trong ứng dụng Gemini và Google Tìm kiếm, và duyệt mọi tính năng bên dưới.",
+      "summary": "Chạy mã và xuất tệp bằng máy tính tích hợp trong Trò chuyện Gemini Notebook, học sách Play Books, mở sổ tay ngay trong ứng dụng Gemini và Google Tìm kiếm, và duyệt mọi tính năng bên dưới.",
       "audio": {
         "id": "aud-mod-6",
         "title": "Bài 06 · Thêm công cụ & Mẹo hữu ích",
         "duration": "5:12",
         "transcript": [
           "Khi đã quen với Nguồn, Trò chuyện, Studio, Di động và Chia sẻ, Gemini Notebook còn có nhiều công cụ sâu hơn sẵn sàng cho các dự án lớn.",
-          "Phía sau Trò chuyện là một máy tính tích hợp thật sự. Hãy nhờ nó chạy mã, kiểm tra tệp CSV hay Google Sheets, vẽ biểu đồ, bấm Suy nghĩ để xem cách nó giải bài, và xuất các tệp Excel, PowerPoint, Word, PDF, CSV, JSON, SVG và PNG tải xuống được.",
+          "Phía sau Trò chuyện Gemini Notebook là một máy tính tích hợp thật sự. Hãy nhờ nó chạy mã, kiểm tra tệp CSV hay Google Sheets, vẽ biểu đồ, bấm Suy nghĩ để xem cách nó giải bài, và xuất các tệp Excel, PowerPoint, Word, PDF, CSV, JSON, SVG và PNG tải xuống được.",
           "Kết hợp nút bật Web và Drive cùng Deep Research để gộp thông tin bên ngoài với dữ liệu riêng của bạn vào một chỗ.",
           "Dùng Expert Intelligence (hỗ trợ chuyên sâu cho câu hỏi khó) với sách Google Play Books đã mua đủ điều kiện và Sách giáo khoa (lưu ý người được chia sẻ cũng phải sở hữu sách điện tử đó), và mở sổ tay tự động trong ứng dụng Gemini cũng như Chế độ AI trên Google Tìm kiếm.",
           "Cuối cùng, xem thống kê 7 ngày (Phân tích) trên sổ tay chia sẻ, dùng Xóa hình mờ trên gói Pro và Ultra, và duyệt toàn bộ công cụ trong hướng dẫn bên dưới."
@@ -2424,18 +2472,18 @@ window.GN_LEARN_I18N.vi = {
       "concepts": [
         {
           "id": "c-6-1",
-          "title": "Để Trò chuyện chạy mã, vẽ biểu đồ & xuất tệp",
+          "title": "Để Trò chuyện Gemini Notebook chạy mã, vẽ biểu đồ & xuất tệp",
           "body": [
-            "Trò chuyện hoạt động dù có hay không có nguồn, tìm Web hoặc Drive trực tiếp, chạy mã trên máy tính tích hợp và xuất các tệp hoàn chỉnh."
+            "Trò chuyện Gemini Notebook hoạt động dù có hay không có nguồn, tìm Web hoặc Drive trực tiếp, chạy mã trên máy tính tích hợp và xuất các tệp hoàn chỉnh."
           ],
           "steps": [
-            "Bấm biểu tượng thanh trượt ở góc dưới bên trái ô Trò chuyện để bật hoặc tắt tìm kiếm Web hay Google Drive trực tiếp.",
+            "Bấm biểu tượng thanh trượt ở góc dưới bên trái ô Trò chuyện Gemini Notebook để bật hoặc tắt tìm kiếm Web hay Google Drive trực tiếp.",
             "Chạy Nghiên cứu nhanh (tóm tắt và liên kết nhanh trong vài giây) hoặc Deep Research (báo cáo chuyên sâu với hàng chục nguồn) trong bảng Nguồn (bên trái).",
-            "Nhờ Trò chuyện chạy mã, kiểm tra bảng tính, vẽ biểu đồ, hoặc bấm Suy nghĩ để xem các bước thực hiện.",
-            "Nhờ Trò chuyện tạo âm thanh, trang chiếu hoặc Sites giúp bạn, hay xuất tệp Excel, PowerPoint, Word hoặc PDF sẵn sàng tải về."
+            "Nhờ Trò chuyện Gemini Notebook chạy mã, kiểm tra bảng tính, vẽ biểu đồ, hoặc bấm Suy nghĩ để xem các bước thực hiện.",
+            "Nhờ Trò chuyện Gemini Notebook tạo âm thanh, trang chiếu hoặc Sites giúp bạn, hay xuất tệp Excel, PowerPoint, Word hoặc PDF sẵn sàng tải về."
           ],
           "animId": "anim-10-power-agent",
-          "tip": "Hoạt động ngay cả khi chưa tải nguồn nào lên. Bấm Dừng hoặc Tiếp tục tạo bất cứ lúc nào, hoặc tải thẳng các tệp .png, .svg, .pdf, .docx, .csv, .json, .xlsx và .pptx đã hoàn thiện ngay từ Trò chuyện."
+          "tip": "Hoạt động ngay cả khi chưa tải nguồn lên. Muốn có slide đúng phong cách với ô chữ thật, bảng thật và ghi chú diễn giả chỉnh sửa được? Đánh dấu một tệp phong cách ở Nguồn (bên trái) rồi dán câu yêu cầu một dòng vào Trò chuyện Gemini Notebook, sau đó bấm dấu ba chấm (⋮) trong Studio và chọn Xuất sang Google Trang trình bày (xem Bài 03)."
         },
         {
           "id": "c-6-2",
@@ -2691,8 +2739,8 @@ window.GN_LEARN_I18N.vi = {
       },
       "tryIt": {
         "label": "Thử trong 60 giây",
-        "text": "Mở Sổ tay đi kèm Bài 06 trong [Gemini Notebook](https://notebook.google.com/notebook/074f10eb-975e-4e9e-a031-5e2d0d1bc99d) và thử câu hỏi này trong Trò chuyện.",
-        "copyPrompt": "Lập bảng so sánh đơn giản cho tất cả 10 công cụ Studio và gợi ý 3 công cụ tiết kiệm thời gian nhất cho công việc hằng tuần của tôi."
+        "text": "Mở sổ tay của riêng bạn trong [Gemini Notebook](https://notebook.google.com/) (hoặc bấm Sao chép sổ tay từ [Sổ Tay Khóa Học](https://notebook.google.com/notebook/074f10eb-975e-4e9e-a031-5e2d0d1bc99d)), đánh dấu tệp của bạn cùng một tệp phong cách từ Bài 03 trong Nguồn (bên trái), rồi dán câu yêu cầu một dòng này vào Trò chuyện Gemini Notebook. Sau đó bấm dấu ba chấm (⋮) trên tệp ở Studio → Xuất sang Google Trang trình bày.",
+        "copyPrompt": "Tạo bài thuyết trình PowerPoint (.pptx) 3 trang chỉnh sửa được từ các nguồn tôi đã đánh dấu bằng bản thiết kế Editable Slides trong tệp phong cách tôi đã đánh dấu."
       }
     }
   ],
@@ -2877,6 +2925,43 @@ window.GN_LEARN_I18N.vi = {
       "prompt": "Làm trang 3 ngắn hơn với 3 ý chính",
       "updated": "Đã cập nhật trang 3",
       "exportBtn": "Xuất PDF / PPTX"
+    },
+    "anim6c": {
+      "aria": "Quy trình tạo Google Trang trình bày chỉnh sửa được trong Gemini Notebook",
+      "nbTitle": "Khoa Học Rừng",
+      "srcFile": "Rung.pdf",
+      "styleFile": "MauGouache.md",
+      "yourFile": "Tệp của bạn",
+      "styleFileLbl": "Tệp phong cách",
+      "onlyChecked": "Gemini Notebook chỉ đọc các tệp đã đánh dấu.",
+      "chatHead": "Trò chuyện Gemini Notebook",
+      "sampleReq": "Tạo tệp PowerPoint (.pptx) 3 trang chỉnh sửa được từ các nguồn đã đánh dấu theo bản thiết kế Editable Slides trong tệp phong cách đã đánh dấu.",
+      "madeSlides": "Đã tạo 3 slide kèm ghi chú",
+      "slide1": "Trang 1 · Bìa",
+      "slide2": "Trang 2 · Bảng",
+      "deckFile": "Rung.pptx",
+      "gsTitle": "Rừng",
+      "deckSub": "3 trang · Ghi chú",
+      "rename": "Đổi tên",
+      "exportGslides": "Xuất sang Google Trang trình bày",
+      "download": "Tải xuống",
+      "editedBadge": "Đã sửa: 31% → 33%",
+      "speakerNotes": "Ghi chú của diễn giả",
+      "noteText": "Cả khu rừng hoạt động như một miếng bọt biển sống khổng lồ, hút carbon từ không khí và làm mát mặt đất.",
+      "gsMenus": [
+        "Tệp",
+        "Chỉnh sửa",
+        "Xem",
+        "Chèn",
+        "Định dạng",
+        "Trang chiếu"
+      ],
+      "gsSlideshow": "Trình chiếu",
+      "gsImg": "Ảnh",
+      "c0": "Bước 1 · Đánh dấu ô vuông cho tài liệu và tệp phong cách ở Nguồn (bên trái)",
+      "c1": "Bước 2 · Trò chuyện Gemini Notebook tạo tệp PowerPoint và lưu vào Studio (bên phải)",
+      "c2": "Bước 3 · Bấm dấu ba chấm (⋮) trong Studio và chọn Xuất sang Google Trang trình bày",
+      "c3": "Bước 4 · Bấm vào tiêu đề, số liệu, bảng hoặc ghi chú trong Google Trang trình bày để sửa"
     },
     "anim7": {
       "appName": "Gemini Notebook",

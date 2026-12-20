@@ -24,6 +24,7 @@
     'anim-5-save-note': 3,
     'anim-6-studio-formats': 4,
     'anim-6b-slide-revise': 3,
+    'anim-6c-editable-slides': 4,
     'anim-7-mobile-capture': 3,
     'anim-8-mobile-live': 3,
     'anim-9-golden-share': 3,
@@ -2552,6 +2553,169 @@
     });
   }
 
+  function buildAnim6c(localeObj) {
+    var uid = nextUid();
+    var animDict = getAnimDict(localeObj);
+    var panes = getPaneLabels(animDict);
+    var ch = getChromeLabels(animDict);
+    var a6 = animDict.anim6 || {};
+    var a6c = animDict.anim6c || {};
+
+    var nbTitle = a6c.nbTitle || 'Forest Science';
+    var srcFile = a6c.srcFile || 'Forests.pdf';
+    var styleFile = a6c.styleFile || 'Gouache.md';
+    var yourFileLbl = a6c.yourFile || 'Your file';
+    var styleFileLbl = a6c.styleFileLbl || 'Style file';
+    var onlyChecked = a6c.onlyChecked || 'Gemini Notebook only reads checked files.';
+    var chatHead = a6c.chatHead || 'Gemini Notebook Chat';
+    var sampleReq = a6c.sampleReq || 'Make a 3-slide editable PowerPoint (.pptx) presentation from my checked sources using the Editable Slides blueprint in my checked style file.';
+    var madeSlides = a6c.madeSlides || 'Made 3 slides with speaker notes';
+    var slide1Lbl = a6c.slide1 || 'Slide 1 · Cover';
+    var slide2Lbl = a6c.slide2 || 'Slide 2 · Table';
+    var deckName = a6c.deckFile || 'Forests.pptx';
+    var gsTitle = a6c.gsTitle || 'Forests';
+    var deckSub = a6c.deckSub || '3 slides · Notes';
+    var renameLbl = a6c.rename || 'Rename';
+    var exportGslides = a6c.exportGslides || 'Export to Google Slides';
+    var downloadLbl = a6c.download || 'Download';
+    var editedBadge = a6c.editedBadge || 'Edited: 31% → 33%';
+    var editedBadgeHtml = esc(editedBadge).replace(/(\d+%?\s*→\s*\d+%?)/, '<bdi dir="ltr">$1</bdi>');
+    var speakerNotesLbl = a6c.speakerNotes || 'Speaker notes';
+    var noteText = a6c.noteText || 'Whole woodlands act like giant living sponges. Every leaf pulls carbon from the sky and cools the air underneath.';
+    var gsMenus = Array.isArray(a6c.gsMenus) && a6c.gsMenus.length === 6
+      ? a6c.gsMenus
+      : ['File', 'Edit', 'View', 'Insert', 'Format', 'Slide'];
+    var gsSlideshow = a6c.gsSlideshow || 'Slideshow';
+    var gsImg = a6c.gsImg || 'Img';
+    var gsMenusHtml = gsMenus.map(function (m) { return '<span>' + esc(m) + '</span>'; }).join('');
+    var c0 = a6c.c0 || 'Step 1 · Check the boxes for your files and a style file in Sources (left)';
+    var c1 = a6c.c1 || 'Step 2 · Gemini Notebook Chat makes a PowerPoint file and puts it in Studio (right)';
+    var c2 = a6c.c2 || 'Step 3 · Click the three dots (⋮) in Studio and pick Export to Google Slides';
+    var c3 = a6c.c3 || 'Step 4 · Click any title, number, table, or speaker note in Google Slides to change it';
+
+    var s1Img = '../editable-slides/assets/thumbs/15_1990s_theatrical_gouache_s1.webp';
+    var s2Img = '../editable-slides/assets/thumbs/15_1990s_theatrical_gouache_s2.webp';
+    var s3Img = '../editable-slides/assets/thumbs/15_1990s_theatrical_gouache_s3.webp';
+    var cursorSvg = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" aria-hidden="true"><path d="M5 3L19 12.2L12.3 13.7L9.4 20L5 3Z" fill="#ffffff" stroke="#0d1117" stroke-width="1.6" stroke-linejoin="round"/></svg>';
+
+    return (
+      '<div class="gna-stage gna-stage--nb3 gna-a6c" data-anim="anim-6c-editable-slides"' +
+        ' data-steps="4" data-active-step="0" data-step-ms="3400"' +
+        ' role="region" aria-label="' + esc(a6c.aria || 'Editable Google Slides workflow') + '">' +
+
+        '<div class="gna-nb3-meta">' +
+          '<div class="gna-nb3-meta__left">' +
+            buildStepDotsHtml(4, 0, animDict) +
+            '<span class="gna-step-counter gna-ltr-num" aria-hidden="true">1 / 4</span>' +
+          '</div>' +
+          '<div class="gna-nb3-meta__right">' +
+            toggleButtonHtml(animDict) +
+          '</div>' +
+        '</div>' +
+
+        '<div class="gna-6c__viewport">' +
+          /* Scene A: Luminous Dark 3-Pane Gemini Notebook (Steps 0, 1, 2) */
+          '<div class="gna-6c__scene gna-6c__scene--nb">' +
+            '<div class="gna-6c__bar">' +
+              '<div class="gna-6c__brand">' + gnLogoSvg(uid) + '<span class="gna-6c__nbtitle">' + esc(nbTitle) + '</span></div>' +
+              '<div class="gna-6c__bar-r"><span class="gna-6c__chip">' + esc(ch.shareBtn) + '</span><span class="gna-6c__avatar" aria-hidden="true"></span></div>' +
+            '</div>' +
+
+            '<div class="gna-6c__panes">' +
+              '<div class="gna-6c__pane gna-6c__pane--src">' +
+                '<div class="gna-6c__phead"><span>' + esc(panes.sources) + '</span><span class="gna-6c__psub gna-ltr-num">2 / 2</span></div>' +
+                '<div class="gna-6c__pbody">' +
+                  '<div class="gna-6c__src"><div class="gna-6c__src-t"><span class="gna-6c__chk">✓</span><span class="gna-6c__fname">' + esc(srcFile) + '</span></div><span class="gna-6c__tag">' + esc(yourFileLbl) + '</span></div>' +
+                  '<div class="gna-6c__src gna-6c__src--style"><div class="gna-6c__src-t"><span class="gna-6c__chk">✓</span><span class="gna-6c__fname">' + esc(styleFile) + '</span></div><span class="gna-6c__tag">' + esc(styleFileLbl) + '</span></div>' +
+                  '<div class="gna-6c__helper">' + esc(onlyChecked) + '</div>' +
+                '</div>' +
+              '</div>' +
+
+              '<div class="gna-6c__pane gna-6c__pane--chat">' +
+                '<div class="gna-6c__phead"><span>' + esc(chatHead) + '</span></div>' +
+                '<div class="gna-6c__pbody">' +
+                  '<div class="gna-6c__prompt">' + esc(sampleReq) + '</div>' +
+                  '<div class="gna-6c__reply">' +
+                    '<div class="gna-6c__thoughts"><i></i><span>' + esc(madeSlides) + '</span></div>' +
+                    '<div class="gna-6c__art-grid">' +
+                      '<div class="gna-6c__art-card"><img src="' + s1Img + '" alt="" loading="lazy" /><span>' + esc(slide1Lbl) + '</span></div>' +
+                      '<div class="gna-6c__art-card"><img src="' + s2Img + '" alt="" loading="lazy" /><span>' + esc(slide2Lbl) + '</span></div>' +
+                    '</div>' +
+                  '</div>' +
+                  '<div class="gna-6c__done-pill"><span class="gna-6c__pptx">P</span><span>' + esc(deckName) + '</span></div>' +
+                  '<div class="gna-6c__composer">' +
+                    '<span class="gna-6c__cph">' + esc(ch.askPlaceholder) + '</span>' +
+                    '<div class="gna-6c__cbar"><span class="gna-6c__csrc gna-ltr-num">2 ' + esc(ch.sourcesCountWord) + '</span><span class="gna-6c__send">↑</span></div>' +
+                  '</div>' +
+                '</div>' +
+              '</div>' +
+
+              '<div class="gna-6c__pane gna-6c__pane--studio">' +
+                '<div class="gna-6c__phead"><span>' + esc(panes.studio) + '</span></div>' +
+                '<div class="gna-6c__pbody">' +
+                  '<div class="gna-6c__tiles">' +
+                    '<span class="gna-6c__tile gna-6c__tile--audio"><i></i>' + esc(a6.audio || 'Audio') + '</span>' +
+                    '<span class="gna-6c__tile gna-6c__tile--slides"><i></i>' + esc(a6.slides || 'Slide Deck') + '</span>' +
+                  '</div>' +
+                  '<div class="gna-6c__file-card">' +
+                    '<div class="gna-6c__ftop">' +
+                      '<div class="gna-6c__finfo"><span class="gna-6c__pptx">P</span><div class="gna-6c__fmeta"><span class="gna-6c__fn">' + esc(deckName) + '</span><span class="gna-6c__fs">' + esc(deckSub) + '</span></div></div>' +
+                      '<span class="gna-6c__dots">⋮</span>' +
+                    '</div>' +
+                    '<div class="gna-6c__menu">' +
+                      '<div class="gna-6c__mitem">' + esc(renameLbl) + '</div>' +
+                      '<div class="gna-6c__mitem is-sel"><span class="gna-6c__gsico"></span><span>' + esc(exportGslides) + '</span></div>' +
+                      '<div class="gna-6c__mitem">' + esc(downloadLbl) + '</div>' +
+                    '</div>' +
+                  '</div>' +
+                '</div>' +
+              '</div>' +
+            '</div>' +
+          '</div>' +
+
+          /* Scene B: Authentic Light Google Slides Editor (Step 3 — mirrors cleanly in RTL while slide art stays LTR) */
+          '<div class="gna-6c__scene gna-6c__scene--gs">' +
+            '<div class="gna-6c__gs-top">' +
+              '<div class="gna-6c__gs-tl"><span class="gna-6c__gs-doc"></span><div><div class="gna-6c__gs-title">' + esc(gsTitle) + '</div><div class="gna-6c__gs-menus">' + gsMenusHtml + '</div></div></div>' +
+              '<div class="gna-6c__gs-tr"><span class="gna-6c__gs-btn">' + esc(gsSlideshow) + '</span><span class="gna-6c__gs-btn is-share">' + esc(ch.shareBtn) + '</span></div>' +
+            '</div>' +
+            '<div class="gna-6c__gs-tb"><span>+</span><i></i><span>↶</span><span>↷</span><i></i><span class="is-on">T</span><span>' + esc(gsImg) + '</span><i></i><span>DM Sans</span><span>18</span><strong>B</strong></div>' +
+            '<div class="gna-6c__gs-ws">' +
+              '<div class="gna-6c__gs-strip">' +
+                '<div class="gna-6c__gs-trw"><span>1</span><div class="gna-6c__gs-th is-on"><img src="' + s1Img + '" alt="" loading="lazy" /></div></div>' +
+                '<div class="gna-6c__gs-trw"><span>2</span><div class="gna-6c__gs-th"><img src="' + s2Img + '" alt="" loading="lazy" /></div></div>' +
+                '<div class="gna-6c__gs-trw"><span>3</span><div class="gna-6c__gs-th"><img src="' + s3Img + '" alt="" loading="lazy" /></div></div>' +
+              '</div>' +
+              '<div class="gna-6c__gs-main">' +
+                '<div class="gna-6c__gs-canvas">' +
+                  '<div class="gna-6c__gs-frame" dir="ltr">' +
+                    '<img src="' + s1Img + '" alt="" loading="lazy" />' +
+                    '<div class="gna-6c__gs-box-t"></div>' +
+                    '<div class="gna-6c__gs-box-s">' +
+                      '<span class="gna-6c__gs-pill" dir="auto">' + editedBadgeHtml + '</span>' +
+                      '<span class="gna-6c__gs-val">33%<i></i></span>' +
+                      '<span class="gna-6c__h tl"></span><span class="gna-6c__h tr"></span><span class="gna-6c__h bl"></span><span class="gna-6c__h br"></span>' +
+                    '</div>' +
+                  '</div>' +
+                '</div>' +
+                '<div class="gna-6c__gs-notes"><span class="gna-6c__gs-nlbl">' + esc(speakerNotesLbl) + '</span><span class="gna-6c__gs-ntxt">' + esc(noteText) + '</span></div>' +
+              '</div>' +
+            '</div>' +
+          '</div>' +
+
+          '<div class="gna-6c__cursor" aria-hidden="true">' + cursorSvg + '</div>' +
+        '</div>' +
+
+        '<div class="gna-nb3__callout" aria-live="polite">' +
+          '<span class="gna-callout-msg gna-callout--s0 gna-callout--gold">' + esc(c0) + '</span>' +
+          '<span class="gna-callout-msg gna-callout--s1">' + esc(c1) + '</span>' +
+          '<span class="gna-callout-msg gna-callout--s2 gna-callout--gold">' + esc(c2) + '</span>' +
+          '<span class="gna-callout-msg gna-callout--s3 gna-callout--ok">' + esc(c3) + '</span>' +
+        '</div>' +
+      '</div>'
+    );
+  }
+
   /* ========================================================================
      Public Registry API: window.GN_ANIMATIONS
      ======================================================================== */
@@ -2565,6 +2729,7 @@
     'anim-5-save-note': buildAnim5,
     'anim-6-studio-formats': buildAnim6,
     'anim-6b-slide-revise': buildAnim6b,
+    'anim-6c-editable-slides': buildAnim6c,
     'anim-7-mobile-capture': buildAnim7,
     'anim-8-mobile-live': function (loc) { return buildAnim8(loc, false); },
     'anim-9-golden-share': buildAnim9,
