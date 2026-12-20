@@ -71,14 +71,17 @@
     slideNextBtn: document.getElementById('slideNextBtn'),
     notesPanelHeading: document.getElementById('notesPanelHeading'),
     modalSpeakerNotes: document.getElementById('modalSpeakerNotes'),
+    mobileCopyStyleBtn: document.getElementById('mobileCopyStyleBtn'),
     mobileCopyPromptBtn: document.getElementById('mobileCopyPromptBtn'),
     mobileDownloadStyleBtn: document.getElementById('mobileDownloadStyleBtn'),
     mobileLiveSlidesBtn: document.getElementById('mobileLiveSlidesBtn'),
+    modalCopyStyleBtn: document.getElementById('modalCopyStyleBtn'),
     modalDownloadStyleBtn: document.getElementById('modalDownloadStyleBtn'),
     modalCopyPromptBtn: document.getElementById('modalCopyPromptBtn'),
     modalDownloadPptxBtn: document.getElementById('modalDownloadPptxBtn'),
     modalLiveSlidesBtn: document.getElementById('modalLiveSlidesBtn'),
     modalCopyTipNote: document.getElementById('modalCopyTipNote'),
+    wfCopyReqBtn: document.getElementById('wfCopyReqBtn'),
     modalReceiptList: document.getElementById('modalReceiptList'),
     modalPaletteRow: document.getElementById('modalPaletteRow'),
     modalFontsGrid: document.getElementById('modalFontsGrid'),
@@ -87,18 +90,79 @@
   };
 
   let toastTimer = null;
+  const styleTextCache = new Map();
 
-  function showToast(msg) {
+  function showToast(msg, duration = 2600) {
     if (!els.toast) return;
     els.toast.textContent = msg;
     els.toast.hidden = false;
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => {
       els.toast.hidden = true;
-    }, 2200);
+    }, duration);
   }
 
-  async function copyText(text, btn, doneLabel) {
+  function fetchStyleText(style) {
+    if (!style || !style.styleFileUrl) return Promise.resolve('');
+    const key = style.num;
+    if (styleTextCache.has(key)) return Promise.resolve(styleTextCache.get(key));
+    return fetch(style.styleFileUrl)
+      .then((res) => {
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return res.text();
+      })
+      .then((txt) => {
+        styleTextCache.set(key, txt);
+        return txt;
+      });
+  }
+
+  function markCopiedButton(btn, persist = false) {
+    if (!btn) return;
+    const labelEl = btn.querySelector('span');
+    if (labelEl && !btn.dataset.origLabel) {
+      btn.dataset.origLabel = labelEl.textContent;
+    }
+    btn.classList.add('is-copied');
+    if (labelEl) labelEl.textContent = persist ? '✓ Copied' : 'Copied!';
+    if (!persist) {
+      setTimeout(() => {
+        btn.classList.remove('is-copied');
+        if (labelEl && btn.dataset.origLabel) labelEl.textContent = btn.dataset.origLabel;
+      }, 1700);
+    }
+  }
+
+  async function copyStyleFileText(style, btn, persist = false) {
+    if (!style || !style.styleFileUrl) return;
+    const toastMsg = 'Style copied! In Gemini Notebook: Add sources → Copied text → paste → Insert.';
+    const cached = styleTextCache.get(style.num);
+    if (cached) {
+      await copyText(cached, btn, toastMsg, persist);
+      return;
+    }
+    try {
+      if (navigator.clipboard && typeof navigator.clipboard.write === 'function' && typeof window.ClipboardItem === 'function') {
+        const blobPromise = fetchStyleText(style).then((txt) => new Blob([txt], { type: 'text/plain' }));
+        await navigator.clipboard.write([new window.ClipboardItem({ 'text/plain': blobPromise })]);
+        showToast(toastMsg, 3600);
+        markCopiedButton(btn, persist);
+        return;
+      }
+    } catch (_) {
+      // Fallback below
+    }
+    try {
+      const txt = await fetchStyleText(style);
+      if (txt) {
+        await copyText(txt, btn, toastMsg, persist);
+      }
+    } catch (_) {
+      showToast('Could not copy style text. Use Download .md instead.', 3200);
+    }
+  }
+
+  async function copyText(text, btn, doneLabel, persist = false) {
     if (!text) return;
     try {
       await navigator.clipboard.writeText(text);
@@ -112,17 +176,8 @@
       document.execCommand('copy');
       ta.remove();
     }
-    showToast(doneLabel || 'Copied to clipboard');
-    if (btn) {
-      const labelEl = btn.querySelector('span');
-      const prev = labelEl ? labelEl.textContent : null;
-      btn.classList.add('is-copied');
-      if (labelEl) labelEl.textContent = 'Copied!';
-      setTimeout(() => {
-        btn.classList.remove('is-copied');
-        if (labelEl && prev) labelEl.textContent = prev;
-      }, 1700);
-    }
+    showToast(doneLabel || 'Copied to clipboard', 3200);
+    markCopiedButton(btn, persist);
   }
 
   function escapeHtml(str) {
@@ -274,7 +329,7 @@
               <div class="live-card__top">
                 <span class="live-pill">
                   <span class="live-dot live-dot--sm" aria-hidden="true"></span>
-                  Built Live in Notebook
+                  5-Slide Walkthrough
                 </span>
                 <span class="live-card__num mono">#${escapeHtml(s.num)}</span>
               </div>
@@ -286,9 +341,9 @@
                   <span>Inspect Slides</span>
                 </button>
                 ${slidesBtn}
-                <button class="card-btn" type="button" data-copy-style="${escapeHtml(s.num)}">
+                <button class="card-btn" type="button" data-copy-style-file="${escapeHtml(s.num)}">
                   <svg class="ico" aria-hidden="true"><use href="#i-copy" /></svg>
-                  <span>Request</span>
+                  <span>Copy Style</span>
                 </button>
               </div>
             </div>
@@ -318,8 +373,8 @@
         const s2 = (s.slides && s.slides[1] && s.slides[1].img) || s1;
         const s3 = (s.slides && s.slides[2] && s.slides[2].img) || s1;
         const fontLabel = `${s.fonts?.title || 'Space Grotesk'} · ${s.fonts?.body || 'Inter'}`;
-        const receipt = s.receipt || { shadows: 0, tables: 1, notes: 3 };
-        const receiptLabel = `${receipt.shadows} shadows · Editable Table · Speaker Notes`;
+        const slideCount = (s.slides && s.slides.length) || 3;
+        const receiptLabel = `${slideCount} slides · Editable table · Speaker notes`;
         const paletteHtml = (s.palette || [])
           .slice(0, 5)
           .map(
@@ -328,7 +383,7 @@
           )
           .join('');
         const liveTag = s.liveDeck
-          ? `<span class="style-card__live-tag"><span class="live-dot live-dot--sm" aria-hidden="true"></span>Live</span>`
+          ? `<span class="style-card__live-tag"><span class="live-dot live-dot--sm" aria-hidden="true"></span>5-Slide</span>`
           : '';
         const archTag = s.archetypeShort || s.archetypeLabel
           ? `<span class="mini-badge mini-badge--arch"><i class="mini-badge__dot" style="background:${escapeHtml(s.archetypeColor || '#3186FF')}"></i>${escapeHtml(s.archetypeShort || s.archetypeLabel)}</span>`
@@ -336,11 +391,11 @@
         const topicTag = s.topic
           ? `<span class="mini-badge mini-badge--topic">${escapeHtml(s.topic)}</span>`
           : '';
-        const styleLink = s.styleFileUrl
-          ? `<a class="card-btn" href="${escapeHtml(s.styleFileUrl)}" download="${escapeHtml(s.styleFileName || '')}" title="Download style file for Gemini Notebook" aria-label="Download ${escapeHtml(s.name)} style file">
-               <svg class="ico" aria-hidden="true"><use href="#i-download" /></svg>
-               <span>Style</span>
-             </a>`
+        const copyStyleBtn = s.styleFileUrl
+          ? `<button class="card-btn" type="button" data-copy-style-file="${escapeHtml(s.num)}" title="Copy full style text to paste into Gemini Notebook Sources" aria-label="Copy ${escapeHtml(s.name)} style text">
+               <svg class="ico" aria-hidden="true"><use href="#i-copy" /></svg>
+               <span>Copy Style</span>
+             </button>`
           : '';
         const slidesLink = s.googleSlidesUrl
           ? `<a class="card-btn card-btn--live" href="${escapeHtml(s.googleSlidesUrl)}" target="_blank" rel="noopener noreferrer" title="Open in Google Slides (click File → Make a copy)" aria-label="Open ${escapeHtml(s.name)} in Google Slides">
@@ -403,11 +458,7 @@
                   <svg class="ico" aria-hidden="true"><use href="#i-layers" /></svg>
                   <span>Inspect</span>
                 </button>
-                ${styleLink}
-                <button class="card-btn" type="button" data-copy-style="${escapeHtml(s.num)}" title="Copy one-sentence request for Gemini Notebook Chat">
-                  <svg class="ico" aria-hidden="true"><use href="#i-copy" /></svg>
-                  <span>Request</span>
-                </button>
+                ${copyStyleBtn}
                 ${slidesLink}
               </div>
             </div>
@@ -611,7 +662,7 @@
     if (!state.xrayOn) {
       els.xrayLayer.innerHTML = '';
       if (els.xrayInspector) {
-        els.xrayInspector.textContent = `${boxes.length} editable pieces on this slide · Turn on Show Editable Outlines (or press X) to inspect them.`;
+        els.xrayInspector.innerHTML = `${boxes.length} editable pieces on this slide · Turn on Show Editable Outlines <span class="kbd-hint">(or press X)</span> to inspect them.`;
       }
       return;
     }
@@ -751,7 +802,15 @@
       els.modalCopyTipNote.hidden = !deck.googleSlidesUrl;
     }
 
-    // Receipt checklist
+    // Reset modal button copied states when switching styles
+    [els.modalCopyStyleBtn, els.mobileCopyStyleBtn, els.modalCopyPromptBtn, els.mobileCopyPromptBtn].forEach((b) => {
+      if (!b) return;
+      b.classList.remove('is-copied');
+      const sp = b.querySelector('span');
+      if (sp && b.dataset.origLabel) sp.textContent = b.dataset.origLabel;
+    });
+
+    // Receipt checklist (plain English — no internal "0 shadows" QA jargon!)
     const r = deck.receipt || {};
     const totalSlides = r.slides || slides.length || 3;
     const notesCount = r.notes ?? totalSlides;
@@ -768,10 +827,6 @@
         <li class="receipt-item">
           <span class="receipt-item__left"><svg class="ico" aria-hidden="true"><use href="#i-check" /></svg>Built-in speaker notes</span>
           <span class="receipt-item__val mono">${escapeHtml(notesCount)} of ${escapeHtml(totalSlides)} slides</span>
-        </li>
-        <li class="receipt-item">
-          <span class="receipt-item__left"><svg class="ico" aria-hidden="true"><use href="#i-check" /></svg>Clean shadow check</span>
-          <span class="receipt-item__val mono">${escapeHtml(r.shadows ?? 0)} shadows</span>
         </li>
       `;
     }
@@ -827,6 +882,8 @@
       state.xrayOn = options.xrayOn;
     }
     state.selectedBoxIdx = null;
+    // Warm the style text cache so 1-tap Copy Style inside modal is 0ms instant on iOS Safari!
+    fetchStyleText(style).catch(() => {});
 
     renderModal();
     els.modal.hidden = false;
@@ -1004,11 +1061,19 @@
         return;
       }
 
+      const copyStyleFileBtn = e.target.closest('[data-copy-style-file]');
+      if (copyStyleFileBtn) {
+        e.stopPropagation();
+        const style = getStyleByNum(copyStyleFileBtn.getAttribute('data-copy-style-file'));
+        if (style) copyStyleFileText(style, copyStyleFileBtn, false);
+        return;
+      }
+
       const copyStyleBtn = e.target.closest('[data-copy-style]');
       if (copyStyleBtn) {
         e.stopPropagation();
         const style = getStyleByNum(copyStyleBtn.getAttribute('data-copy-style'));
-        if (style) copyText(style.chatPrompt, copyStyleBtn, `Copied ${style.name} prompt`);
+        if (style) copyText(style.chatPrompt, copyStyleBtn, 'Copied! Paste into Gemini Notebook Chat with your style checked in Sources.');
         return;
       }
 
@@ -1099,14 +1164,42 @@
       renderXrayOverlay(slide, style);
     });
 
-    const copyModalPrompt = (btn) => {
+    const copyModalPrompt = (btn, persist = false) => {
       const style = getStyleByNum(state.modalStyleNum);
-      if (style) copyText(style.chatPrompt, btn, 'Copied one-sentence request');
+      if (style) copyText(style.chatPrompt, btn, 'Copied! Paste into Gemini Notebook Chat with your style checked in Sources.', persist);
     };
 
-    els.modalCopyPromptBtn?.addEventListener('click', () => copyModalPrompt(els.modalCopyPromptBtn));
-    els.mobileCopyPromptBtn?.addEventListener('click', () => copyModalPrompt(els.mobileCopyPromptBtn));
-    els.modalPromptBoxCopyBtn?.addEventListener('click', () => copyModalPrompt(els.modalPromptBoxCopyBtn));
+    const copyModalStyleFile = (btn) => {
+      const style = getStyleByNum(state.modalStyleNum);
+      if (style) copyStyleFileText(style, btn, true);
+    };
+
+    els.modalCopyStyleBtn?.addEventListener('click', () => copyModalStyleFile(els.modalCopyStyleBtn));
+    els.mobileCopyStyleBtn?.addEventListener('click', () => copyModalStyleFile(els.mobileCopyStyleBtn));
+    els.modalCopyPromptBtn?.addEventListener('click', () => copyModalPrompt(els.modalCopyPromptBtn, true));
+    els.mobileCopyPromptBtn?.addEventListener('click', () => copyModalPrompt(els.mobileCopyPromptBtn, true));
+    els.modalPromptBoxCopyBtn?.addEventListener('click', () => copyModalPrompt(els.modalPromptBoxCopyBtn, false));
+
+    [els.modalDownloadStyleBtn, els.mobileDownloadStyleBtn].forEach((dl) => {
+      dl?.addEventListener('click', () => {
+        showToast('Saved .md file. In Gemini Notebook: Add sources → Upload (no need to open it).', 3800);
+      });
+    });
+
+    if (els.wfCopyReqBtn) {
+      const doCopyWfReq = (ev) => {
+        ev.stopPropagation();
+        const req = DATA.universalRequest || 'Make a 3-slide editable PowerPoint (.pptx) presentation from my checked sources using the Editable Slides blueprint in my checked style file.';
+        copyText(req, els.wfCopyReqBtn, 'Copied! Same sentence works with every style.');
+      };
+      els.wfCopyReqBtn.addEventListener('click', doCopyWfReq);
+      els.wfCopyReqBtn.addEventListener('keydown', (ev) => {
+        if (ev.key === 'Enter' || ev.key === ' ') {
+          ev.preventDefault();
+          doCopyWfReq(ev);
+        }
+      });
+    }
 
     // Global modal shortcuts
     window.addEventListener('keydown', (e) => {
@@ -1472,6 +1565,173 @@
     tick();
   }
 
+  function initStyleMakerMiniAnim() {
+    const slot = document.getElementById('smWorkflowAnimSlot');
+    if (!slot) return;
+
+    const CALLOUTS = [
+      'Step 1 · Open the public Style Maker notebook (guide files already loaded)',
+      'Step 2 · Describe any look in Gemini Notebook Chat to generate your style file',
+      'Step 3 · Copy the reply into your notebook via Add sources → Copied text → Insert'
+    ];
+    const DURATIONS = [3000, 3800, 4200];
+    const wpa = getStyleByNum('19') || STYLES[0] || { slides: [] };
+    const smS1 = (wpa.slides && wpa.slides[0] && wpa.slides[0].img) || './assets/thumbs/15_1990s_theatrical_gouache_s1.webp';
+    const smS2 = (wpa.slides && wpa.slides[1] && wpa.slides[1].img) || './assets/thumbs/15_1990s_theatrical_gouache_s2.webp';
+    const smS3 = (wpa.slides && wpa.slides[2] && wpa.slides[2].img) || './assets/thumbs/15_1990s_theatrical_gouache_s3.webp';
+    const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let step = reduced ? 2 : 0;
+    let paused = false;
+    let timer = null;
+
+    slot.innerHTML = `
+      <div class="sm-stage" data-sm-step="${step}">
+        <div class="wf-meta">
+          <div class="wf-meta__left">
+            <div class="wf-dots">
+              ${[0, 1, 2].map((i) => `<button type="button" class="wf-dot${i === step ? ' is-active' : ''}" data-sm-dot="${i}" aria-label="Make your own step ${i + 1}"></button>`).join('')}
+            </div>
+            <span class="wf-counter mono" data-sm="counter">${step + 1} / 3</span>
+          </div>
+          <div class="wf-meta__right">
+            <button type="button" class="wf-pause-btn" data-sm="pauseBtn">&#10074;&#10074; Pause</button>
+          </div>
+        </div>
+
+        <div class="sm-viewport">
+          <div class="wf-nb-bar">
+            <div class="wf-nb-bar__left">
+              <svg class="gn-logo wf-gn-ico" viewBox="0 0 183 132" aria-hidden="true"><use href="#gn-logo" /></svg>
+              <span class="wf-nb-bar__title" data-sm="nbTitle">Style Maker</span>
+            </div>
+            <div class="wf-nb-bar__right">
+              <span class="wf-nb-chip" data-sm="nbChip">Public Notebook</span>
+              <span class="wf-nb-avatar"></span>
+            </div>
+          </div>
+
+          <div class="sm-panes">
+            <!-- LEFT: SOURCES PANE (Step 1: Style Maker guide ready; Step 3: Add sources -> Copied text -> Park_Poster.md checked!) -->
+            <div class="wf-nb-pane sm-pane-sources">
+              <div class="wf-nb-pane__head"><span>Sources</span><span class="wf-nb-pane__sub mono" data-sm="srcCount">2 / 2</span></div>
+              <div class="wf-nb-pane__body">
+                <div class="sm-src-group sm-src-group--maker">
+                  <div class="wf-src-row">
+                    <div class="wf-src-row__top"><span class="wf-src-chk">&#10003;</span><span class="wf-src-name">Style_Maker_Guide</span></div>
+                    <span class="wf-src-tag">Ready to use</span>
+                  </div>
+                  <div class="wf-src-row">
+                    <div class="wf-src-row__top"><span class="wf-src-chk">&#10003;</span><span class="wf-src-name">Editable_Slides_Spec</span></div>
+                    <span class="wf-src-tag">Built in</span>
+                  </div>
+                  <div class="wf-src-helper">Nothing to install or configure.</div>
+                </div>
+
+                <div class="sm-src-group sm-src-group--yours">
+                  <div class="sm-add-pill">+ Add sources &rarr; Copied text</div>
+                  <div class="wf-src-row">
+                    <div class="wf-src-row__top"><span class="wf-src-chk">&#10003;</span><span class="wf-src-name">Trip_Notes.pdf</span></div>
+                    <span class="wf-src-tag">Your file</span>
+                  </div>
+                  <div class="wf-src-row wf-src-row--style sm-new-style-row">
+                    <div class="wf-src-row__top"><span class="wf-src-chk">&#10003;</span><span class="wf-src-name">Park_Poster.md</span></div>
+                    <span class="wf-src-tag">Your custom style</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- RIGHT: GEMINI NOTEBOOK CHAT & GENERATED STYLE CARD -->
+            <div class="wf-nb-pane sm-pane-chat">
+              <div class="wf-nb-pane__head"><span>Gemini Notebook Chat</span></div>
+              <div class="wf-nb-pane__body sm-chat-body">
+                <div class="sm-prompt-bubble">1970s national park poster in warm ochre, pine green, and sunlit sky blue</div>
+
+                <div class="sm-reply-card">
+                  <div class="sm-reply-top">
+                    <span class="sm-reply-badge">Style file ready</span>
+                    <span class="sm-copy-chip" data-sm="copyChip">Copy reply</span>
+                  </div>
+                  <div class="sm-reply-name mono">Park_Poster.md</div>
+                  <div class="sm-swatches" aria-hidden="true">
+                    <span style="background:#D95A2B"></span>
+                    <span style="background:#F2B63D"></span>
+                    <span style="background:#1E6B52"></span>
+                    <span style="background:#5899C4"></span>
+                    <span style="background:#FAF3E3"></span>
+                  </div>
+                  <div class="sm-reply-meta">Works in Google Slides &amp; Studio Slide Deck</div>
+                </div>
+
+                <div class="sm-ready-strip">
+                  <div class="sm-ready-head">Ready to build slides in your custom look</div>
+                  <div class="sm-ready-thumbs">
+                    <div class="sm-ready-thumb"><img src="${escapeHtml(smS1)}" alt="Custom poster style cover preview" loading="lazy" /><span>Cover</span></div>
+                    <div class="sm-ready-thumb"><img src="${escapeHtml(smS2)}" alt="Custom poster style table preview" loading="lazy" /><span>Table</span></div>
+                    <div class="sm-ready-thumb"><img src="${escapeHtml(smS3)}" alt="Custom poster style takeaways preview" loading="lazy" /><span>Notes</span></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="wf-callout" aria-live="polite">
+          <span class="wf-callout__dot sm-callout__dot"></span>
+          <span data-sm="callout">${escapeHtml(CALLOUTS[step])}</span>
+        </div>
+      </div>
+    `;
+
+    const root = slot.querySelector('.sm-stage');
+    const q = (k) => root.querySelector(`[data-sm="${k}"]`);
+    const stepBtns = Array.from(document.querySelectorAll('[data-sm-go]'));
+
+    function sync() {
+      root.dataset.smStep = String(step);
+      q('counter').textContent = `${step + 1} / 3`;
+      q('callout').textContent = CALLOUTS[step];
+      q('nbTitle').textContent = step === 2 ? 'Your Notebook' : 'Style Maker';
+      q('nbChip').textContent = step === 2 ? 'Copied text inserted' : 'Public Notebook';
+      q('srcCount').textContent = '2 / 2';
+      q('copyChip').textContent = step === 2 ? '✓ Copied' : 'Copy reply';
+      q('pauseBtn').innerHTML = paused ? '&#9654; Play' : '&#10074;&#10074; Pause';
+      root.querySelectorAll('[data-sm-dot]').forEach((d, i) => d.classList.toggle('is-active', i === step));
+      stepBtns.forEach((b) => {
+        const active = Number(b.dataset.smGo) === step;
+        b.classList.toggle('is-active', active);
+        b.setAttribute('aria-selected', active ? 'true' : 'false');
+      });
+    }
+
+    function tick() {
+      clearTimeout(timer);
+      if (paused || reduced) return;
+      timer = setTimeout(() => {
+        step = (step + 1) % 3;
+        sync();
+        tick();
+      }, DURATIONS[step]);
+    }
+
+    function goTo(idx) {
+      step = ((idx % 3) + 3) % 3;
+      sync();
+      tick();
+    }
+
+    stepBtns.forEach((b) => b.addEventListener('click', () => goTo(Number(b.dataset.smGo))));
+    root.querySelectorAll('[data-sm-dot]').forEach((d) => d.addEventListener('click', () => goTo(Number(d.dataset.smDot))));
+    q('pauseBtn').addEventListener('click', () => {
+      paused = !paused;
+      sync();
+      tick();
+    });
+
+    sync();
+    tick();
+  }
+
   function init() {
     applyTheme(state.theme);
     updateCounts();
@@ -1480,6 +1740,7 @@
     renderLiveProofStrip();
     renderStyleGrid();
     initWorkflowMiniAnim();
+    initStyleMakerMiniAnim();
     bindEvents();
     handleInitialHash();
     window.addEventListener('hashchange', handleInitialHash);
