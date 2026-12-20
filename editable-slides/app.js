@@ -73,10 +73,12 @@
     modalSpeakerNotes: document.getElementById('modalSpeakerNotes'),
     mobileCopyPromptBtn: document.getElementById('mobileCopyPromptBtn'),
     mobileDownloadStyleBtn: document.getElementById('mobileDownloadStyleBtn'),
+    mobileLiveSlidesBtn: document.getElementById('mobileLiveSlidesBtn'),
     modalDownloadStyleBtn: document.getElementById('modalDownloadStyleBtn'),
     modalCopyPromptBtn: document.getElementById('modalCopyPromptBtn'),
     modalDownloadPptxBtn: document.getElementById('modalDownloadPptxBtn'),
     modalLiveSlidesBtn: document.getElementById('modalLiveSlidesBtn'),
+    modalCopyTipNote: document.getElementById('modalCopyTipNote'),
     modalReceiptList: document.getElementById('modalReceiptList'),
     modalPaletteRow: document.getElementById('modalPaletteRow'),
     modalFontsGrid: document.getElementById('modalFontsGrid'),
@@ -340,12 +342,17 @@
                <span>Style</span>
              </a>`
           : '';
-        const pptxLink = s.pptxUrl
-          ? `<a class="card-btn" href="${escapeHtml(s.pptxUrl)}" download="${escapeHtml(s.pptxName || '')}" title="Download sample PowerPoint file" aria-label="Download ${escapeHtml(s.name)} PowerPoint file">
-               <svg class="ico" aria-hidden="true"><use href="#i-download" /></svg>
-               <span>.pptx</span>
+        const slidesLink = s.googleSlidesUrl
+          ? `<a class="card-btn card-btn--live" href="${escapeHtml(s.googleSlidesUrl)}" target="_blank" rel="noopener noreferrer" title="Open in Google Slides (click File → Make a copy)" aria-label="Open ${escapeHtml(s.name)} in Google Slides">
+               <span>Slides</span>
+               <svg class="ico" aria-hidden="true"><use href="#i-arrow-up-right" /></svg>
              </a>`
-          : '';
+          : (s.pptxUrl
+              ? `<a class="card-btn" href="${escapeHtml(s.pptxUrl)}" download="${escapeHtml(s.pptxName || '')}" title="Download sample PowerPoint file" aria-label="Download ${escapeHtml(s.name)} PowerPoint file">
+                   <svg class="ico" aria-hidden="true"><use href="#i-download" /></svg>
+                   <span>.pptx</span>
+                 </a>`
+              : '');
 
         return `
           <article class="style-card" data-style-num="${escapeHtml(s.num)}">
@@ -401,7 +408,7 @@
                   <svg class="ico" aria-hidden="true"><use href="#i-copy" /></svg>
                   <span>Request</span>
                 </button>
-                ${pptxLink}
+                ${slidesLink}
               </div>
             </div>
           </article>
@@ -428,7 +435,7 @@
       receipt: style.receipt || {},
       pptxUrl: style.pptxUrl,
       pptxName: style.pptxName,
-      googleSlidesUrl: style.liveDeck ? style.liveDeck.googleSlidesUrl : null
+      googleSlidesUrl: style.googleSlidesUrl || (style.liveDeck ? style.liveDeck.googleSlidesUrl : null)
     };
   }
 
@@ -731,13 +738,17 @@
       }
     }
 
-    if (els.modalLiveSlidesBtn) {
+    const liveSlidesTargets = [els.modalLiveSlidesBtn, els.mobileLiveSlidesBtn].filter(Boolean);
+    for (const lBtn of liveSlidesTargets) {
       if (deck.googleSlidesUrl) {
-        els.modalLiveSlidesBtn.href = deck.googleSlidesUrl;
-        els.modalLiveSlidesBtn.hidden = false;
+        lBtn.href = deck.googleSlidesUrl;
+        lBtn.hidden = false;
       } else {
-        els.modalLiveSlidesBtn.hidden = true;
+        lBtn.hidden = true;
       }
+    }
+    if (els.modalCopyTipNote) {
+      els.modalCopyTipNote.hidden = !deck.googleSlidesUrl;
     }
 
     // Receipt checklist
@@ -1471,6 +1482,7 @@
     initWorkflowMiniAnim();
     bindEvents();
     handleInitialHash();
+    window.addEventListener('hashchange', handleInitialHash);
   }
 
   init();
