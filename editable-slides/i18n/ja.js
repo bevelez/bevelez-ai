@@ -37,7 +37,7 @@ window.EDITABLE_SLIDES_I18N.ja = {
     "sub": "Studio のスライド作成はとてもきれいに仕上がります。さらに、この 39 個のスタイルファイルを使えば、10 種類のレイアウト（全 390 通り）で自分で書き直せる Google スライドも作れます。好きなスタイルとレイアウトを選び、ソース（左）で各ファイルの横のチェックボックスをオンにして、Gemini Notebook のチャットに 1 文貼るだけです。",
     "ctaOpen": "Gemini Notebook を開く",
     "ctaBrowse": "全 39 スタイルを見る",
-    "qHow": "使い方（4 ステップ）↓",
+    "qHow": "使い方を見る ↓",
     "qMake": "自分だけのスタイルを作る ↓",
     "stats": {
       "styles": "アートスタイル",
@@ -57,7 +57,9 @@ window.EDITABLE_SLIDES_I18N.ja = {
     "hintDefault": "スライドを押して全 3 ページを確認 · 上のレイアウトを押すとリアルタイムで配置が変わります",
     "sampleTopicPrefix": "見本テーマ: {topic}",
     "sampleTopicTooltip": "テーマとイラストは、ソース（左）でチェックを入れた自分のファイルから決まります。スタイルファイルは見た目と配置だけを決めます。",
-    "builtInSample": "標準の見本レイアウト"
+    "builtInSample": "標準の見本レイアウト",
+    "note": "今日の Gemini Notebook で使えます。アプリ内の改善もまもなく登場します。",
+    "copyRequestBtn": "1文リクエストをコピー"
   },
   "gallery": {
     "heading": "全 39 アートスタイル、10 種類のレイアウト",
@@ -142,11 +144,12 @@ window.EDITABLE_SLIDES_I18N.ja = {
     "summary": "スライド {slides} 枚 · テキスト枠 {textBoxes} 個 · 編集できる表 {tables} 個 · ノート {notes} 枚",
     "inspectBtn": "スライドを見る",
     "slidesBtn": "Google スライド",
-    "copyStyleBtn": "スタイルをコピー"
+    "copyStyleBtn": "スタイルをコピー",
+    "pill3": "3枚スライド実例"
   },
   "howItWorks": {
     "eyebrow": "Gemini Notebook 活用ヒント",
-    "heading": "4 ステップで、こんなスライドが作れます",
+    "heading": "このようなスライドの作り方",
     "sub": "Studio のスライド作成に加えて、Gemini Notebook のチャットからもスライドを作れます。上の好きなスタイルをコピーまたはダウンロードし、共通の 1 文を Gemini Notebook のチャットに貼って Google スライドへ書き出すだけで、文字・表・スピーカーノートをいつでも書き直せます。",
     "startNotebook": "ノートブックを開く",
     "makeYourOwn": "自分だけのスタイルを作る ↓",
@@ -192,7 +195,14 @@ window.EDITABLE_SLIDES_I18N.ja = {
       "menuRename": "名前を変更",
       "menuExport": "Google スライドにエクスポート",
       "menuDownload": "ダウンロード",
-      "gsMenus": ["ファイル", "編集", "表示", "挿入", "表示形式", "スライド"],
+      "gsMenus": [
+        "ファイル",
+        "編集",
+        "表示",
+        "挿入",
+        "表示形式",
+        "スライド"
+      ],
       "gsSlideshow": "スライドショー",
       "gsShare": "共有",
       "gsImg": "画像",
@@ -213,7 +223,7 @@ window.EDITABLE_SLIDES_I18N.ja = {
           "srcStyle": "ガッシュ.md",
           "fileName": "森のスライド.pptx",
           "gsTitle": "森のスライド",
-          "note": "@bevelez の個人プロジェクト · 今日の Gemini Notebook で使えます。アプリ内の改善もまもなく登場予定です。"
+          "note": "森全体が大きな生きているスポンジのように働き、葉の一枚一枚が空気を冷やして二酸化炭素を取り込みます。"
         },
         {
           "pill": "浮世絵木版",
@@ -357,7 +367,7 @@ window.EDITABLE_SLIDES_I18N.ja = {
     "mobileStartNb": "3. ノートブックを開く",
     "openSlides": "Google スライドで開く（コピーを作成）",
     "mobileCopyTip": "Google スライドアプリでは ⋮ → 共有とエクスポート → コピーを作成 を押します。",
-    "downloadMd": ".md を保存",
+    "downloadMd": "スタイルファイルを保存",
     "guide": {
       "heading": "このスタイルの使い方",
       "step1Strong": "追加してチェック",
@@ -388,7 +398,7 @@ window.EDITABLE_SLIDES_I18N.ja = {
     "notesHeading": "スピーカーノート · {label}",
     "notesBadge": "スピーカーノート付き",
     "notesFallback": "すべてのスライドに、PowerPoint と Google スライドのノート欄で使える発表メモが入っています。",
-    "sideUseTitle": "このスタイルを使う · 3 ステップ",
+    "sideUseTitle": "このスタイルを使う",
     "sideCopyStyle": "1. スタイル本文をコピー",
     "sideCopyCombo": "1. スタイルをコピー（{layout}）",
     "sideCopyReq": "2. 1 文リクエストをコピー",
@@ -398,7 +408,13 @@ window.EDITABLE_SLIDES_I18N.ja = {
     "sideDownloadPptx": "見本 PowerPoint (.pptx) を保存",
     "sideFormatsTitle": "Gemini Notebook の他機能でも使えます",
     "sideFormatsSub": "同じスタイルファイルで、インフォグラフィック、Studio スライド、縦型ショート動画、横型シネマティック動画も作れます。",
-    "sideFormatsChips": ["インフォグラフィック", "スライド", "ショート動画", "シネマティック", "Google スライド"],
+    "sideFormatsChips": [
+      "インフォグラフィック",
+      "スライド",
+      "ショート動画",
+      "シネマティック",
+      "Google スライド"
+    ],
     "sideFormatsLink": "インフォグラフィックや動画でもこのスタイルを使う",
     "sideChecklistTitle": "編集チェックリスト",
     "checkTextBoxes": "動かせるテキスト枠",
@@ -413,7 +429,8 @@ window.EDITABLE_SLIDES_I18N.ja = {
     "fontNumbers": "数字",
     "sidePromptTitle": "1 文リクエスト",
     "copyBtn": "コピー",
-    "sidePromptHint": "資料ファイルとこのスタイルファイルをソース（左）に追加し、各ファイルの横のチェックボックスをオンにしてから、この 1 文を Gemini Notebook のチャットに貼ってください。使い終わったら、ほかの回答や音声概要が変わらないようスタイルファイルのチェックを外してください。"
+    "sidePromptHint": "資料ファイルとこのスタイルファイルをソース（左）に追加し、各ファイルの横のチェックボックスをオンにしてから、この 1 文を Gemini Notebook のチャットに貼ってください。使い終わったら、ほかの回答や音声概要が変わらないようスタイルファイルのチェックを外してください。",
+    "mobileClipboardTip": "スマホでは、まず手順1を Gemini Notebook（ソースを追加 → コピーしたテキスト）に貼り付けてから、手順2に戻ってください。"
   },
   "toasts": {
     "copiedShort": "コピーしました！",
@@ -428,19 +445,50 @@ window.EDITABLE_SLIDES_I18N.ja = {
     "buildMdFailed": "カスタム .md を作成できませんでした。スタイルをコピーをお試しください。",
     "copiedRequest": "1 文リクエストをコピーしました！Gemini Notebook のチャットに貼り付けてください。",
     "copiedRequestSame": "コピーしました！どのスタイルでもこの 1 文が使えます。",
-    "copiedPromptCard": "コピーしました！ソースでスタイルをチェックしてから Gemini Notebook のチャットに貼ってください。"
+    "copiedPromptCard": "コピーしました！ソースでスタイルをチェックしてから Gemini Notebook のチャットに貼ってください。",
+    "copiedStyleIntlHint": "（スタイル指示文は英語ですが、スライドは自動で日本語になります）"
   },
   "layouts": {
-    "L01_PANORAMIC_HORIZON": { "label": "パノラマ水平線", "tagline": "全面アート + 開放的な見出し" },
-    "L02_CENTER_PROSCENIUM": { "label": "センターステージ", "tagline": "中央プレート + 対称アート" },
-    "L03_TOP_FRIEZE_3COL": { "label": "上部バナー + 3 列", "tagline": "横長バナー + 3 列の数値" },
-    "L04_TECHNICAL_DRAFTING": { "label": "設計図グリッド", "tagline": "左仕様欄 + 断面図フレーム" },
-    "L05_DIAGONAL_ZINE_SLASH": { "label": "斜めスプリット", "tagline": "大胆な斜め分割 + 右全面アート" },
-    "L06_SWISS_MODULAR_GRID": { "label": "ポスターグリッド", "tagline": "明快な枠組み + 大きな数字" },
-    "L07_WASHI_SCROLL_BLEED": { "label": "巻物レイアウト", "tagline": "枠付き題字 + にじみアート" },
-    "L08_RETRO_HUD_BEZEL": { "label": "レトロフレーム", "tagline": "ワイド画面 + 下部コンソール" },
-    "L09_OBSIDIAN_MONOLITH": { "label": "ダークエディトリアル", "tagline": "極細罫線 + 右側の主役アート" },
-    "L10_MAGAZINE_COVER_SPREAD": { "label": "雑誌見開き風", "tagline": "雑誌風ヘッダー + 額装アート" }
+    "L01_PANORAMIC_HORIZON": {
+      "label": "パノラマ水平線",
+      "tagline": "全面アート + 開放的な見出し"
+    },
+    "L02_CENTER_PROSCENIUM": {
+      "label": "センターステージ",
+      "tagline": "中央プレート + 対称アート"
+    },
+    "L03_TOP_FRIEZE_3COL": {
+      "label": "上部バナー + 3 列",
+      "tagline": "横長バナー + 3 列の数値"
+    },
+    "L04_TECHNICAL_DRAFTING": {
+      "label": "設計図グリッド",
+      "tagline": "左仕様欄 + 断面図フレーム"
+    },
+    "L05_DIAGONAL_ZINE_SLASH": {
+      "label": "斜めスプリット",
+      "tagline": "大胆な斜め分割 + 右全面アート"
+    },
+    "L06_SWISS_MODULAR_GRID": {
+      "label": "ポスターグリッド",
+      "tagline": "明快な枠組み + 大きな数字"
+    },
+    "L07_WASHI_SCROLL_BLEED": {
+      "label": "巻物レイアウト",
+      "tagline": "枠付き題字 + にじみアート"
+    },
+    "L08_RETRO_HUD_BEZEL": {
+      "label": "レトロフレーム",
+      "tagline": "ワイド画面 + 下部コンソール"
+    },
+    "L09_OBSIDIAN_MONOLITH": {
+      "label": "ダークエディトリアル",
+      "tagline": "極細罫線 + 右側の主役アート"
+    },
+    "L10_MAGAZINE_COVER_SPREAD": {
+      "label": "雑誌見開き風",
+      "tagline": "雑誌風ヘッダー + 額装アート"
+    }
   },
   "topics": {
     "Ancient Engineering": "古代の建築技術",

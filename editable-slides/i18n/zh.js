@@ -37,7 +37,7 @@ window.EDITABLE_SLIDES_I18N.zh = {
     "sub": "Studio 演示文稿能做出很漂亮的幻灯片。现在这 39 个风格文件还能搭配 10 种版式（共 390 种组合），生成你可以自己修改的 Google 幻灯片。选好风格和版式，在左侧“来源”中勾选你的资料和风格文件旁边的复选框，再往 Gemini Notebook 对话里粘贴一句话即可。",
     "ctaOpen": "打开 Gemini Notebook",
     "ctaBrowse": "查看全部 39 种风格",
-    "qHow": "4 步上手教程 ↓",
+    "qHow": "查看使用方法 ↓",
     "qMake": "定制自己的风格 ↓",
     "stats": {
       "styles": "完整艺术风格",
@@ -57,7 +57,9 @@ window.EDITABLE_SLIDES_I18N.zh = {
     "hintDefault": "点击幻灯片查看全部 3 页 · 点击上方任意版式即可实时切换排版",
     "sampleTopicPrefix": "示例主题: {topic}",
     "sampleTopicTooltip": "你在左侧“来源”中勾选的文件决定内容主题和插画。风格文件只负责画面风格和排版布局。",
-    "builtInSample": "默认示例版式"
+    "builtInSample": "默认示例版式",
+    "note": "今天就能在 Gemini Notebook 中使用，应用内改进即将推出。",
+    "copyRequestBtn": "复制一句话指令"
   },
   "gallery": {
     "heading": "全部 39 种艺术风格，10 种幻灯片版式",
@@ -142,11 +144,12 @@ window.EDITABLE_SLIDES_I18N.zh = {
     "summary": "{slides} 页幻灯片 · {textBoxes} 个文本框 · {tables} 个可编辑表格 · {notes} 页备注",
     "inspectBtn": "查看幻灯片",
     "slidesBtn": "Google 幻灯片",
-    "copyStyleBtn": "复制风格"
+    "copyStyleBtn": "复制风格",
+    "pill3": "3 页完整示例"
   },
   "howItWorks": {
     "eyebrow": "Gemini Notebook 实用技巧",
-    "heading": "4 步做出同款可编辑幻灯片",
+    "heading": "这样制作同款幻灯片",
     "sub": "除了 Studio 演示文稿，Gemini Notebook 对话也提供了另一种灵活制作幻灯片的方法。复制或下载上面任意风格，在 Gemini Notebook 对话里粘贴一句话，再导出到 Google 幻灯片，文字、表格和演讲者备注都能随时修改。",
     "startNotebook": "新建笔记本",
     "makeYourOwn": "定制自己的风格 ↓",
@@ -192,7 +195,14 @@ window.EDITABLE_SLIDES_I18N.zh = {
       "menuRename": "重命名",
       "menuExport": "导出到 Google 幻灯片",
       "menuDownload": "下载",
-      "gsMenus": ["文件", "编辑", "查看", "插入", "格式", "幻灯片"],
+      "gsMenus": [
+        "文件",
+        "编辑",
+        "查看",
+        "插入",
+        "格式",
+        "幻灯片"
+      ],
       "gsSlideshow": "放映",
       "gsShare": "共享",
       "gsImg": "图片",
@@ -213,7 +223,7 @@ window.EDITABLE_SLIDES_I18N.zh = {
           "srcStyle": "水粉风格.md",
           "fileName": "森林演示.pptx",
           "gsTitle": "森林演示",
-          "note": "@bevelez 个人项目 · 今天就能在 Gemini Notebook 中使用，应用内改进即将推出。"
+          "note": "整片森林就像一块巨大的活海绵，每一片绿叶都在吸收二氧化碳，并为林下带来清凉空气。"
         },
         {
           "pill": "浮世绘",
@@ -357,7 +367,7 @@ window.EDITABLE_SLIDES_I18N.zh = {
     "mobileStartNb": "3. 新建笔记本",
     "openSlides": "在 Google 幻灯片中打开（创建副本）",
     "mobileCopyTip": "在 Google 幻灯片手机应用中: 点 ⋮ → 分享和导出 → 创建副本。",
-    "downloadMd": "下载 .md",
+    "downloadMd": "下载风格文件",
     "guide": {
       "heading": "如何使用这个风格",
       "step1Strong": "添加并勾选",
@@ -388,7 +398,7 @@ window.EDITABLE_SLIDES_I18N.zh = {
     "notesHeading": "演讲者备注 · {label}",
     "notesBadge": "已写入演讲者备注",
     "notesFallback": "每一页都自带演讲者备注，可在 PowerPoint 和 Google 幻灯片备注栏直接查看和修改。",
-    "sideUseTitle": "使用这个风格 · 3 步",
+    "sideUseTitle": "使用此风格",
     "sideCopyStyle": "1. 复制风格文本",
     "sideCopyCombo": "1. 复制风格（{layout}）",
     "sideCopyReq": "2. 复制一句话指令",
@@ -398,7 +408,13 @@ window.EDITABLE_SLIDES_I18N.zh = {
     "sideDownloadPptx": "下载示例 PowerPoint (.pptx)",
     "sideFormatsTitle": "同样适用于 Gemini Notebook 其他功能",
     "sideFormatsSub": "同一个风格文件还能在 Gemini Notebook 中驱动信息图、Studio 演示文稿、9:16 竖屏短视频和 16:9 电影感视频。",
-    "sideFormatsChips": ["信息图", "演示文稿", "短视频", "电影感视频", "Google 幻灯片"],
+    "sideFormatsChips": [
+      "信息图",
+      "演示文稿",
+      "短视频",
+      "电影感视频",
+      "Google 幻灯片"
+    ],
     "sideFormatsLink": "把此风格用于信息图、视频等更多格式",
     "sideChecklistTitle": "可编辑检查清单",
     "checkTextBoxes": "可移动文本框",
@@ -413,7 +429,8 @@ window.EDITABLE_SLIDES_I18N.zh = {
     "fontNumbers": "数字",
     "sidePromptTitle": "一句话指令",
     "copyBtn": "复制",
-    "sidePromptHint": "把你的资料和这个风格文件加入左侧“来源”，勾选每个文件旁边的复选框，然后把下面这句话粘贴到 Gemini Notebook 对话中。完成后取消勾选风格文件，以免影响其他回答或音频概览。"
+    "sidePromptHint": "把你的资料和这个风格文件加入左侧“来源”，勾选每个文件旁边的复选框，然后把下面这句话粘贴到 Gemini Notebook 对话中。完成后取消勾选风格文件，以免影响其他回答或音频概览。",
+    "mobileClipboardTip": "在手机上，请先将第 1 步粘贴到 Gemini Notebook（添加来源 → 复制的文本），再回来复制第 2 步。"
   },
   "toasts": {
     "copiedShort": "已复制！",
@@ -428,19 +445,50 @@ window.EDITABLE_SLIDES_I18N.zh = {
     "buildMdFailed": "无法生成自定义 .md 文件，请改用“复制风格”。",
     "copiedRequest": "指令已复制！直接粘贴到 Gemini Notebook 对话中吧。",
     "copiedRequestSame": "已复制！所有风格都共用这一句话。",
-    "copiedPromptCard": "已复制！勾选风格文件后粘贴到 Gemini Notebook 对话中。"
+    "copiedPromptCard": "已复制！勾选风格文件后粘贴到 Gemini Notebook 对话中。",
+    "copiedStyleIntlHint": "（风格说明为英文属正常现象，Gemini Notebook 仍会用中文生成幻灯片）"
   },
   "layouts": {
-    "L01_PANORAMIC_HORIZON": { "label": "全景地平线", "tagline": "满幅画面 + 通透天际标题" },
-    "L02_CENTER_PROSCENIUM": { "label": "居中舞台", "tagline": "居中题签 + 对称构图" },
-    "L03_TOP_FRIEZE_3COL": { "label": "顶部横幅 + 三栏", "tagline": "宽幅顶图 + 三栏数据" },
-    "L04_TECHNICAL_DRAFTING": { "label": "蓝图网格", "tagline": "侧边说明栏 + 剖面图框" },
-    "L05_DIAGONAL_ZINE_SLASH": { "label": "斜切分屏", "tagline": "利落斜线分割 + 右侧满图" },
-    "L06_SWISS_MODULAR_GRID": { "label": "海报网格", "tagline": "模块化方格 + 醒目大数字" },
-    "L07_WASHI_SCROLL_BLEED": { "label": "长卷版式", "tagline": "题签方框 + 羽化过渡插画" },
-    "L08_RETRO_HUD_BEZEL": { "label": "复古画框", "tagline": "宽银幕画面 + 底部信息框" },
-    "L09_OBSIDIAN_MONOLITH": { "label": "深色杂志", "tagline": "纤细线条 + 右侧视觉核心" },
-    "L10_MAGAZINE_COVER_SPREAD": { "label": "杂志画框", "tagline": "报头刊名 + 装裱主图" }
+    "L01_PANORAMIC_HORIZON": {
+      "label": "全景地平线",
+      "tagline": "满幅画面 + 通透天际标题"
+    },
+    "L02_CENTER_PROSCENIUM": {
+      "label": "居中舞台",
+      "tagline": "居中题签 + 对称构图"
+    },
+    "L03_TOP_FRIEZE_3COL": {
+      "label": "顶部横幅 + 三栏",
+      "tagline": "宽幅顶图 + 三栏数据"
+    },
+    "L04_TECHNICAL_DRAFTING": {
+      "label": "蓝图网格",
+      "tagline": "侧边说明栏 + 剖面图框"
+    },
+    "L05_DIAGONAL_ZINE_SLASH": {
+      "label": "斜切分屏",
+      "tagline": "利落斜线分割 + 右侧满图"
+    },
+    "L06_SWISS_MODULAR_GRID": {
+      "label": "海报网格",
+      "tagline": "模块化方格 + 醒目大数字"
+    },
+    "L07_WASHI_SCROLL_BLEED": {
+      "label": "长卷版式",
+      "tagline": "题签方框 + 羽化过渡插画"
+    },
+    "L08_RETRO_HUD_BEZEL": {
+      "label": "复古画框",
+      "tagline": "宽银幕画面 + 底部信息框"
+    },
+    "L09_OBSIDIAN_MONOLITH": {
+      "label": "深色杂志",
+      "tagline": "纤细线条 + 右侧视觉核心"
+    },
+    "L10_MAGAZINE_COVER_SPREAD": {
+      "label": "杂志画框",
+      "tagline": "报头刊名 + 装裱主图"
+    }
   },
   "topics": {
     "Ancient Engineering": "古代建筑工程",

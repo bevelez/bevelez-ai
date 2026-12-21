@@ -37,7 +37,7 @@ window.EDITABLE_SLIDES_I18N.fr = {
     "sub": "Studio crée de superbes présentations. Désormais, ces 39 fichiers de style peuvent aussi créer des Google Slides que vous modifiez vous-même, dans 10 mises en page au choix (390 combinaisons). Choisissez un style et une mise en page, cochez la case à côté de vos fichiers et du fichier de style dans Sources (à gauche), puis collez une phrase dans le Chat Gemini Notebook.",
     "ctaOpen": "Ouvrir Gemini Notebook",
     "ctaBrowse": "Les 39 Styles",
-    "qHow": "Comment ça marche (4 étapes) ↓",
+    "qHow": "Comment ça marche ↓",
     "qMake": "Créer votre propre style ↓",
     "stats": {
       "styles": "Styles Artistiques",
@@ -57,7 +57,9 @@ window.EDITABLE_SLIDES_I18N.fr = {
     "hintDefault": "Touchez la diapositive pour voir les 3 pages · Choisissez une mise en page ci-dessus pour réorganiser ce style en direct",
     "sampleTopicPrefix": "Sujet d'exemple : {topic}",
     "sampleTopicTooltip": "Vos propres fichiers cochés dans Sources (à gauche) choisissent le sujet et les visuels. Ce fichier de style règle seulement le look et la mise en page.",
-    "builtInSample": "Mise en page d'exemple d'origine"
+    "builtInSample": "Mise en page d'exemple d'origine",
+    "note": "Fonctionne aujourd'hui dans Gemini Notebook. Des améliorations arrivent bientôt dans l'app.",
+    "copyRequestBtn": "Copier la phrase"
   },
   "gallery": {
     "heading": "Les 39 styles artistiques, 10 mises en page",
@@ -142,11 +144,12 @@ window.EDITABLE_SLIDES_I18N.fr = {
     "summary": "{slides} diapos · {textBoxes} zones de texte · {tables} tableau modifiable · {notes} notes du présentateur",
     "inspectBtn": "Voir les Diapos",
     "slidesBtn": "Google Slides",
-    "copyStyleBtn": "Copier le Style"
+    "copyStyleBtn": "Copier le Style",
+    "pill3": "Exemple 3 diapositives"
   },
   "howItWorks": {
     "eyebrow": "Astuce Gemini Notebook",
-    "heading": "Créez des diapositives comme celles-ci en 4 étapes",
+    "heading": "Créez des diapositives comme celles-ci",
     "sub": "En plus de Studio Slide Deck, le Chat Gemini Notebook offre une autre façon simple de bâtir vos diapositives. Copiez ou téléchargez un style ci-dessus, collez une phrase universelle dans le Chat Gemini Notebook et exportez vers Google Slides pour modifier textes, tableaux et notes à tout moment.",
     "startNotebook": "Créer un Carnet",
     "makeYourOwn": "Créer Votre Style ↓",
@@ -192,7 +195,14 @@ window.EDITABLE_SLIDES_I18N.fr = {
       "menuRename": "Renommer",
       "menuExport": "Exporter vers Google Slides",
       "menuDownload": "Télécharger",
-      "gsMenus": ["Fichier", "Modifier", "Afficher", "Insérer", "Format", "Diapo"],
+      "gsMenus": [
+        "Fichier",
+        "Modifier",
+        "Afficher",
+        "Insérer",
+        "Format",
+        "Diapo"
+      ],
       "gsSlideshow": "Diaporama",
       "gsShare": "Partager",
       "gsImg": "Img",
@@ -213,7 +223,7 @@ window.EDITABLE_SLIDES_I18N.fr = {
           "srcStyle": "Gouache.md",
           "fileName": "Forets.pptx",
           "gsTitle": "Forêts",
-          "note": "Projet personnel de @bevelez · Fonctionne aujourd'hui dans Gemini Notebook, avec des améliorations bientôt dans l'app."
+          "note": "Les forêts agissent comme de grandes éponges vivantes. Chaque feuille capte du carbone et rafraîchit l'air sous la canopée."
         },
         {
           "pill": "Estampe",
@@ -357,7 +367,7 @@ window.EDITABLE_SLIDES_I18N.fr = {
     "mobileStartNb": "3. Créer un Carnet",
     "openSlides": "Ouvrir dans Google Slides (Créer une Copie)",
     "mobileCopyTip": "Dans l'app Google Slides : touchez ⋮ → Partager et exporter → Créer une copie.",
-    "downloadMd": "Télécharger .md",
+    "downloadMd": "Télécharger le fichier de style",
     "guide": {
       "heading": "Comment utiliser ce style",
       "step1Strong": "Ajoutez et cochez",
@@ -388,7 +398,7 @@ window.EDITABLE_SLIDES_I18N.fr = {
     "notesHeading": "Notes du Présentateur · {label}",
     "notesBadge": "Inclus dans les Notes",
     "notesFallback": "Chaque diapositive contient des notes intégrées dans le panneau Notes de PowerPoint et Google Slides.",
-    "sideUseTitle": "Utiliser ce style · 3 étapes",
+    "sideUseTitle": "Utiliser ce style",
     "sideCopyStyle": "1. Copier le Texte du Style",
     "sideCopyCombo": "1. Copier le Style ({layout})",
     "sideCopyReq": "2. Copier la Demande en Une Phrase",
@@ -398,7 +408,13 @@ window.EDITABLE_SLIDES_I18N.fr = {
     "sideDownloadPptx": "Télécharger l'exemple PowerPoint (.pptx)",
     "sideFormatsTitle": "Fonctionne Aussi Dans Tout Gemini Notebook",
     "sideFormatsSub": "Ce même fichier de style pilote aussi les Infographies, Présentations Studio, Vidéos Courtes 9:16 et Vidéos Cinématiques 16:9 dans Gemini Notebook.",
-    "sideFormatsChips": ["Infographie", "Présentation", "Vidéo Courte", "Cinématique", "Google Slides"],
+    "sideFormatsChips": [
+      "Infographie",
+      "Présentation",
+      "Vidéo Courte",
+      "Cinématique",
+      "Google Slides"
+    ],
     "sideFormatsLink": "Utiliser ce style pour Infographies, Vidéos et plus",
     "sideChecklistTitle": "Liste de Contrôle",
     "checkTextBoxes": "Zones de texte déplaçables",
@@ -413,7 +429,8 @@ window.EDITABLE_SLIDES_I18N.fr = {
     "fontNumbers": "Chiffres",
     "sidePromptTitle": "Demande en Une Phrase",
     "copyBtn": "Copier",
-    "sidePromptHint": "Ajoutez vos fichiers et ce fichier de style dans Sources (à gauche), cochez la case à côté de chaque fichier, puis collez cette phrase dans le Chat Gemini Notebook. Décochez le fichier de style quand vous avez fini pour ne pas changer vos autres réponses ou Résumés audio."
+    "sidePromptHint": "Ajoutez vos fichiers et ce fichier de style dans Sources (à gauche), cochez la case à côté de chaque fichier, puis collez cette phrase dans le Chat Gemini Notebook. Décochez le fichier de style quand vous avez fini pour ne pas changer vos autres réponses ou Résumés audio.",
+    "mobileClipboardTip": "Sur téléphone, collez d'abord l'étape 1 dans Gemini Notebook (Ajouter des sources -> Texte copié), puis revenez pour l'étape 2."
   },
   "toasts": {
     "copiedShort": "Copié !",
@@ -428,19 +445,50 @@ window.EDITABLE_SLIDES_I18N.fr = {
     "buildMdFailed": "Impossible de créer le .md personnalisé. Essayez Copier le Style.",
     "copiedRequest": "Demande copiée ! Collez-la dans le Chat Gemini Notebook.",
     "copiedRequestSame": "Copié ! La même phrase fonctionne pour tous les styles.",
-    "copiedPromptCard": "Copié ! Collez dans le Chat Gemini Notebook avec votre style coché dans Sources."
+    "copiedPromptCard": "Copié ! Collez dans le Chat Gemini Notebook avec votre style coché dans Sources.",
+    "copiedStyleIntlHint": "(Le fichier de style est en anglais : c'est normal, Gemini Notebook créera vos diapositives en français.)"
   },
   "layouts": {
-    "L01_PANORAMIC_HORIZON": { "label": "Horizon Panoramique", "tagline": "Visuel plein cadre + titre dégagé" },
-    "L02_CENTER_PROSCENIUM": { "label": "Scène Centrale", "tagline": "Cartouche centré + visuel symétrique" },
-    "L03_TOP_FRIEZE_3COL": { "label": "Bandeau + 3 Col.", "tagline": "Large bandeau haut + 3 colonnes" },
-    "L04_TECHNICAL_DRAFTING": { "label": "Grille Technique", "tagline": "Colonne latérale + coupe encadrée" },
-    "L05_DIAGONAL_ZINE_SLASH": { "label": "Coupe Diagonale", "tagline": "Diagonale franche + visuel à droite" },
-    "L06_SWISS_MODULAR_GRID": { "label": "Grille Affiche", "tagline": "Blocs modulaires + grand numéro" },
-    "L07_WASHI_SCROLL_BLEED": { "label": "Style Parchemin", "tagline": "Titre encadré + visuel fondu" },
-    "L08_RETRO_HUD_BEZEL": { "label": "Cadre Rétro", "tagline": "Grand écran visuel + panneau bas" },
-    "L09_OBSIDIAN_MONOLITH": { "label": "Éditorial Sombre", "tagline": "Filets fins + visuel clé à droite" },
-    "L10_MAGAZINE_COVER_SPREAD": { "label": "Cadre Magazine", "tagline": "Têtière magazine + visuel encadré" }
+    "L01_PANORAMIC_HORIZON": {
+      "label": "Horizon Panoramique",
+      "tagline": "Visuel plein cadre + titre dégagé"
+    },
+    "L02_CENTER_PROSCENIUM": {
+      "label": "Scène Centrale",
+      "tagline": "Cartouche centré + visuel symétrique"
+    },
+    "L03_TOP_FRIEZE_3COL": {
+      "label": "Bandeau + 3 Col.",
+      "tagline": "Large bandeau haut + 3 colonnes"
+    },
+    "L04_TECHNICAL_DRAFTING": {
+      "label": "Grille Technique",
+      "tagline": "Colonne latérale + coupe encadrée"
+    },
+    "L05_DIAGONAL_ZINE_SLASH": {
+      "label": "Coupe Diagonale",
+      "tagline": "Diagonale franche + visuel à droite"
+    },
+    "L06_SWISS_MODULAR_GRID": {
+      "label": "Grille Affiche",
+      "tagline": "Blocs modulaires + grand numéro"
+    },
+    "L07_WASHI_SCROLL_BLEED": {
+      "label": "Style Parchemin",
+      "tagline": "Titre encadré + visuel fondu"
+    },
+    "L08_RETRO_HUD_BEZEL": {
+      "label": "Cadre Rétro",
+      "tagline": "Grand écran visuel + panneau bas"
+    },
+    "L09_OBSIDIAN_MONOLITH": {
+      "label": "Éditorial Sombre",
+      "tagline": "Filets fins + visuel clé à droite"
+    },
+    "L10_MAGAZINE_COVER_SPREAD": {
+      "label": "Cadre Magazine",
+      "tagline": "Têtière magazine + visuel encadré"
+    }
   },
   "topics": {
     "Ancient Engineering": "Génie Antique",

@@ -37,7 +37,7 @@ window.EDITABLE_SLIDES_I18N.it = {
     "sub": "Studio Slide Deck crea presentazioni bellissime. Ora questi 39 file di stile possono creare anche Presentazioni Google che puoi modificare tu stesso, in 10 layout diversi (390 combinazioni). Scegli stile e layout, spunta la casella accanto ai tuoi file e al file di stile in Fonti (a sinistra) e incolla una frase nella Chat di Gemini Notebook.",
     "ctaOpen": "Apri Gemini Notebook",
     "ctaBrowse": "Tutti i 39 Stili",
-    "qHow": "Come funziona (4 passi) ↓",
+    "qHow": "Come funziona ↓",
     "qMake": "Crea il tuo stile ↓",
     "stats": {
       "styles": "Stili Artistici",
@@ -57,7 +57,9 @@ window.EDITABLE_SLIDES_I18N.it = {
     "hintDefault": "Tocca la diapositiva per vedere tutte e 3 le pagine · Scegli un layout sopra per riorganizzare lo stile dal vivo",
     "sampleTopicPrefix": "Tema d'esempio: {topic}",
     "sampleTopicTooltip": "I tuoi file spuntati in Fonti (a sinistra) scelgono tema e illustrazioni. Questo file di stile controlla solo l'aspetto e il layout.",
-    "builtInSample": "Layout d'esempio originale"
+    "builtInSample": "Layout d'esempio originale",
+    "note": "Funziona oggi in Gemini Notebook. Miglioramenti in-app in arrivo presto.",
+    "copyRequestBtn": "Copia la frase"
   },
   "gallery": {
     "heading": "Tutti i 39 stili artistici, 10 layout di diapositiva",
@@ -142,11 +144,12 @@ window.EDITABLE_SLIDES_I18N.it = {
     "summary": "{slides} diapositive · {textBoxes} caselle di testo · {tables} tabella modificabile · {notes} note del relatore",
     "inspectBtn": "Vedi Diapositive",
     "slidesBtn": "Google Slides",
-    "copyStyleBtn": "Copia Stile"
+    "copyStyleBtn": "Copia Stile",
+    "pill3": "Esempio da 3 slide"
   },
   "howItWorks": {
     "eyebrow": "Consiglio Gemini Notebook",
-    "heading": "Crea diapositive così in 4 passi",
+    "heading": "Crea slide come queste",
     "sub": "Insieme a Studio Slide Deck, la Chat di Gemini Notebook ti dà un altro modo pratico per creare diapositive. Copia o scarica uno stile qui sopra, incolla una frase universale nella Chat di Gemini Notebook ed esporta in Presentazioni Google per modificare testi, tabelle e note del relatore quando vuoi.",
     "startNotebook": "Avvia un Notebook",
     "makeYourOwn": "Crea il Tuo Stile ↓",
@@ -192,7 +195,14 @@ window.EDITABLE_SLIDES_I18N.it = {
       "menuRename": "Rinomina",
       "menuExport": "Esporta in Presentazioni",
       "menuDownload": "Scarica",
-      "gsMenus": ["File", "Modifica", "Visualizza", "Inserisci", "Formato", "Diapo"],
+      "gsMenus": [
+        "File",
+        "Modifica",
+        "Visualizza",
+        "Inserisci",
+        "Formato",
+        "Diapo"
+      ],
       "gsSlideshow": "Presenta",
       "gsShare": "Condividi",
       "gsImg": "Img",
@@ -213,7 +223,7 @@ window.EDITABLE_SLIDES_I18N.it = {
           "srcStyle": "Tempera.md",
           "fileName": "Foreste.pptx",
           "gsTitle": "Foreste",
-          "note": "Progetto personale di @bevelez · Funziona oggi in Gemini Notebook, con miglioramenti in arrivo nell'app."
+          "note": "Interi boschi funzionano come grandi spugne vive. Ogni foglia assorbe carbonio dal cielo e rinfresca l'aria sotto."
         },
         {
           "pill": "Xilografia",
@@ -357,7 +367,7 @@ window.EDITABLE_SLIDES_I18N.it = {
     "mobileStartNb": "3. Avvia Notebook",
     "openSlides": "Apri in Presentazioni Google (Crea una Copia)",
     "mobileCopyTip": "Nell'app Google Slides: tocca ⋮ → Condividi ed esporta → Crea una copia.",
-    "downloadMd": "Scarica .md",
+    "downloadMd": "Scarica file di stile",
     "guide": {
       "heading": "Come usare questo stile",
       "step1Strong": "Aggiungi e spunta",
@@ -388,7 +398,7 @@ window.EDITABLE_SLIDES_I18N.it = {
     "notesHeading": "Note del Relatore · {label}",
     "notesBadge": "Incluso nelle Note del Relatore",
     "notesFallback": "Ogni diapositiva include note integrate nel riquadro Note di PowerPoint e Presentazioni Google.",
-    "sideUseTitle": "Usa questo stile · 3 passi",
+    "sideUseTitle": "Usa questo stile",
     "sideCopyStyle": "1. Copia Testo dello Stile",
     "sideCopyCombo": "1. Copia Stile ({layout})",
     "sideCopyReq": "2. Copia Richiesta di Una Frase",
@@ -398,7 +408,13 @@ window.EDITABLE_SLIDES_I18N.it = {
     "sideDownloadPptx": "Scarica PowerPoint di esempio (.pptx)",
     "sideFormatsTitle": "Funziona Anche nel Resto di Gemini Notebook",
     "sideFormatsSub": "Lo stesso file di stile funziona anche per Infografiche, Presentazioni Studio, Video Brevi 9:16 e Video Cinematografici 16:9 in Gemini Notebook.",
-    "sideFormatsChips": ["Infografica", "Presentazione", "Video Breve", "Cinematografico", "Google Slides"],
+    "sideFormatsChips": [
+      "Infografica",
+      "Presentazione",
+      "Video Breve",
+      "Cinematografico",
+      "Google Slides"
+    ],
     "sideFormatsLink": "Usa questo stile per Infografiche, Video e altro",
     "sideChecklistTitle": "Lista di Controllo",
     "checkTextBoxes": "Caselle di testo spostabili",
@@ -413,7 +429,8 @@ window.EDITABLE_SLIDES_I18N.it = {
     "fontNumbers": "Numeri",
     "sidePromptTitle": "Richiesta di Una Frase",
     "copyBtn": "Copia",
-    "sidePromptHint": "Aggiungi i tuoi file e questo file di stile in Fonti (a sinistra), spunta la casella accanto a ciascun file e incolla questa frase nella Chat di Gemini Notebook. Togli la spunta al file di stile quando hai finito così non cambia le altre risposte o i Riepiloghi audio."
+    "sidePromptHint": "Aggiungi i tuoi file e questo file di stile in Fonti (a sinistra), spunta la casella accanto a ciascun file e incolla questa frase nella Chat di Gemini Notebook. Togli la spunta al file di stile quando hai finito così non cambia le altre risposte o i Riepiloghi audio.",
+    "mobileClipboardTip": "Sul telefono, incolla prima il Passo 1 in Gemini Notebook (Aggiungi fonti -> Testo copiato), poi torna per il Passo 2."
   },
   "toasts": {
     "copiedShort": "Copiato!",
@@ -428,19 +445,50 @@ window.EDITABLE_SLIDES_I18N.it = {
     "buildMdFailed": "Impossibile creare il .md personalizzato. Prova Copia Stile.",
     "copiedRequest": "Richiesta copiata! Incollala nella Chat di Gemini Notebook.",
     "copiedRequestSame": "Copiato! La stessa frase funziona con tutti gli stili.",
-    "copiedPromptCard": "Copiato! Incolla nella Chat di Gemini Notebook con lo stile spuntato in Fonti."
+    "copiedPromptCard": "Copiato! Incolla nella Chat di Gemini Notebook con lo stile spuntato in Fonti.",
+    "copiedStyleIntlHint": "(Il file di stile è in inglese, è normale: Gemini Notebook creerà le tue slide in italiano.)"
   },
   "layouts": {
-    "L01_PANORAMIC_HORIZON": { "label": "Orizzonte Panoramico", "tagline": "Arte a tutto schermo + titolo aperto" },
-    "L02_CENTER_PROSCENIUM": { "label": "Palco Centrale", "tagline": "Targa centrata + arte simmetrica" },
-    "L03_TOP_FRIEZE_3COL": { "label": "Fascia Alta + 3 Col.", "tagline": "Ampia fascia superiore + 3 colonne" },
-    "L04_TECHNICAL_DRAFTING": { "label": "Griglia Tecnica", "tagline": "Barra laterale + sezione incorniciata" },
-    "L05_DIAGONAL_ZINE_SLASH": { "label": "Taglio Diagonale", "tagline": "Diagonale netta + arte piena a destra" },
-    "L06_SWISS_MODULAR_GRID": { "label": "Griglia Poster", "tagline": "Riquadri modulari + numero grande" },
-    "L07_WASHI_SCROLL_BLEED": { "label": "Layout Pergamena", "tagline": "Titolo incorniciato + arte sfumata" },
-    "L08_RETRO_HUD_BEZEL": { "label": "Cornice Retrò", "tagline": "Ampio schermo + console inferiore" },
-    "L09_OBSIDIAN_MONOLITH": { "label": "Editoriale Scuro", "tagline": "Linee sottili + soggetto a destra" },
-    "L10_MAGAZINE_COVER_SPREAD": { "label": "Cornice Rivista", "tagline": "Testata rivista + arte incorniciata" }
+    "L01_PANORAMIC_HORIZON": {
+      "label": "Orizzonte Panoramico",
+      "tagline": "Arte a tutto schermo + titolo aperto"
+    },
+    "L02_CENTER_PROSCENIUM": {
+      "label": "Palco Centrale",
+      "tagline": "Targa centrata + arte simmetrica"
+    },
+    "L03_TOP_FRIEZE_3COL": {
+      "label": "Fascia Alta + 3 Col.",
+      "tagline": "Ampia fascia superiore + 3 colonne"
+    },
+    "L04_TECHNICAL_DRAFTING": {
+      "label": "Griglia Tecnica",
+      "tagline": "Barra laterale + sezione incorniciata"
+    },
+    "L05_DIAGONAL_ZINE_SLASH": {
+      "label": "Taglio Diagonale",
+      "tagline": "Diagonale netta + arte piena a destra"
+    },
+    "L06_SWISS_MODULAR_GRID": {
+      "label": "Griglia Poster",
+      "tagline": "Riquadri modulari + numero grande"
+    },
+    "L07_WASHI_SCROLL_BLEED": {
+      "label": "Layout Pergamena",
+      "tagline": "Titolo incorniciato + arte sfumata"
+    },
+    "L08_RETRO_HUD_BEZEL": {
+      "label": "Cornice Retrò",
+      "tagline": "Ampio schermo + console inferiore"
+    },
+    "L09_OBSIDIAN_MONOLITH": {
+      "label": "Editoriale Scuro",
+      "tagline": "Linee sottili + soggetto a destra"
+    },
+    "L10_MAGAZINE_COVER_SPREAD": {
+      "label": "Cornice Rivista",
+      "tagline": "Testata rivista + arte incorniciata"
+    }
   },
   "topics": {
     "Ancient Engineering": "Ingegneria Antica",

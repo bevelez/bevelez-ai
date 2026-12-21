@@ -37,7 +37,7 @@ window.EDITABLE_SLIDES_I18N.ko = {
     "sub": "Studio 슬라이드도 멋진 프레젠테이션을 만들어 줘요. 이제 이 39가지 스타일 파일로 10가지 레이아웃(총 390가지 조합) 중 원하는 배치를 골라 직접 수정할 수 있는 Google 슬라이드도 만들 수 있어요. 스타일과 레이아웃을 고르고, 왼쪽 소스에서 내 파일과 스타일 파일 옆의 체크박스를 선택한 뒤 Gemini Notebook 채팅에 한 문장만 붙여 넣으세요.",
     "ctaOpen": "Gemini Notebook 열기",
     "ctaBrowse": "39가지 스타일 모두 보기",
-    "qHow": "사용 방법 (4단계) ↓",
+    "qHow": "사용 방법 보기 ↓",
     "qMake": "나만의 스타일 만들기 ↓",
     "stats": {
       "styles": "아트 스타일",
@@ -57,7 +57,9 @@ window.EDITABLE_SLIDES_I18N.ko = {
     "hintDefault": "슬라이드를 눌러 3장 모두 확인 · 위 레이아웃을 눌러 이 스타일을 실시간으로 재배치해 보세요",
     "sampleTopicPrefix": "예시 주제: {topic}",
     "sampleTopicTooltip": "주제와 그림은 왼쪽 소스에서 체크한 내 파일이 결정해요. 스타일 파일은 디자인과 레이아웃만 정해 줍니다.",
-    "builtInSample": "기본 예시 레이아웃"
+    "builtInSample": "기본 예시 레이아웃",
+    "note": "지금 Gemini Notebook에서 바로 사용할 수 있으며, 앱 내 개선 사항도 곧 출시됩니다.",
+    "copyRequestBtn": "한 문장 요청 복사"
   },
   "gallery": {
     "heading": "39가지 아트 스타일, 10가지 슬라이드 레이아웃",
@@ -142,11 +144,12 @@ window.EDITABLE_SLIDES_I18N.ko = {
     "summary": "슬라이드 {slides}장 · 텍스트 상자 {textBoxes}개 · 편집 표 {tables}개 · 발표자 노트 {notes}장",
     "inspectBtn": "슬라이드 보기",
     "slidesBtn": "Google 슬라이드",
-    "copyStyleBtn": "스타일 복사"
+    "copyStyleBtn": "스타일 복사",
+    "pill3": "3슬라이드 예시"
   },
   "howItWorks": {
     "eyebrow": "Gemini Notebook 활용 팁",
-    "heading": "4단계로 이런 슬라이드를 만들어 보세요",
+    "heading": "이런 슬라이드 만들기",
     "sub": "Studio 슬라이드와 함께 Gemini Notebook 채팅에서도 슬라이드를 편하게 만들 수 있어요. 위에서 원하는 스타일을 복사하거나 내려받고, Gemini Notebook 채팅에 공통 한 문장을 붙여 넣은 뒤 Google 슬라이드로 내보내 글자, 표, 발표자 노트를 언제든 고쳐 쓰세요.",
     "startNotebook": "노트북 시작하기",
     "makeYourOwn": "나만의 스타일 만들기 ↓",
@@ -192,7 +195,14 @@ window.EDITABLE_SLIDES_I18N.ko = {
       "menuRename": "이름 바꾸기",
       "menuExport": "Google 슬라이드로 내보내기",
       "menuDownload": "다운로드",
-      "gsMenus": ["파일", "수정", "보기", "삽입", "서식", "슬라이드"],
+      "gsMenus": [
+        "파일",
+        "수정",
+        "보기",
+        "삽입",
+        "서식",
+        "슬라이드"
+      ],
       "gsSlideshow": "슬라이드쇼",
       "gsShare": "공유",
       "gsImg": "이미지",
@@ -213,7 +223,7 @@ window.EDITABLE_SLIDES_I18N.ko = {
           "srcStyle": "과슈.md",
           "fileName": "숲_발표.pptx",
           "gsTitle": "숲_발표",
-          "note": "@bevelez의 개인 프로젝트 · 지금 Gemini Notebook에서 바로 사용할 수 있으며, 앱 내 개선 사항도 곧 출시됩니다."
+          "note": "숲 전체가 거대한 살아 있는 스펀지처럼 움직여요. 잎마다 하늘의 탄소를 흡수하고 아래 공기를 시원하게 지켜 줍니다."
         },
         {
           "pill": "목판화",
@@ -357,7 +367,7 @@ window.EDITABLE_SLIDES_I18N.ko = {
     "mobileStartNb": "3. 노트북 시작",
     "openSlides": "Google 슬라이드에서 열기 (사본 만들기)",
     "mobileCopyTip": "Google 슬라이드 앱에서: ⋮ → 공유 및 내보내기 → 사본 만들기.",
-    "downloadMd": ".md 다운로드",
+    "downloadMd": "스타일 파일 다운로드",
     "guide": {
       "heading": "이 스타일 사용 방법",
       "step1Strong": "추가하고 체크",
@@ -388,7 +398,7 @@ window.EDITABLE_SLIDES_I18N.ko = {
     "notesHeading": "발표자 노트 · {label}",
     "notesBadge": "발표자 노트 포함",
     "notesFallback": "모든 슬라이드에는 PowerPoint와 Google 슬라이드 노트 영역에서 바로 볼 수 있는 발표자 노트가 들어 있어요.",
-    "sideUseTitle": "이 스타일 사용하기 · 3단계",
+    "sideUseTitle": "이 스타일 사용하기",
     "sideCopyStyle": "1. 스타일 텍스트 복사",
     "sideCopyCombo": "1. 스타일 복사 ({layout})",
     "sideCopyReq": "2. 한 문장 요청 복사",
@@ -398,7 +408,13 @@ window.EDITABLE_SLIDES_I18N.ko = {
     "sideDownloadPptx": "예시 PowerPoint(.pptx) 다운로드",
     "sideFormatsTitle": "Gemini Notebook의 다른 기능에서도 작동해요",
     "sideFormatsSub": "이 스타일 파일 하나로 Gemini Notebook 안에서 인포그래픽, Studio 슬라이드, 9:16 숏폼 영상, 16:9 시네마틱 영상까지 만들 수 있어요.",
-    "sideFormatsChips": ["인포그래픽", "슬라이드", "숏폼 영상", "시네마틱", "Google 슬라이드"],
+    "sideFormatsChips": [
+      "인포그래픽",
+      "슬라이드",
+      "숏폼 영상",
+      "시네마틱",
+      "Google 슬라이드"
+    ],
     "sideFormatsLink": "인포그래픽, 영상 등에서도 이 스타일 쓰기",
     "sideChecklistTitle": "편집 가능 체크리스트",
     "checkTextBoxes": "이동 가능한 텍스트 상자",
@@ -413,7 +429,8 @@ window.EDITABLE_SLIDES_I18N.ko = {
     "fontNumbers": "숫자",
     "sidePromptTitle": "한 문장 요청",
     "copyBtn": "복사",
-    "sidePromptHint": "내 파일과 이 스타일 파일을 왼쪽 소스에 추가하고 각 파일 옆의 체크박스를 선택한 뒤, 이 문장을 Gemini Notebook 채팅에 붙여 넣으세요. 끝나면 다른 Gemini Notebook 답변이나 음성 개요가 바뀌지 않도록 스타일 파일 체크를 해제해 주세요."
+    "sidePromptHint": "내 파일과 이 스타일 파일을 왼쪽 소스에 추가하고 각 파일 옆의 체크박스를 선택한 뒤, 이 문장을 Gemini Notebook 채팅에 붙여 넣으세요. 끝나면 다른 Gemini Notebook 답변이나 음성 개요가 바뀌지 않도록 스타일 파일 체크를 해제해 주세요.",
+    "mobileClipboardTip": "휴대폰에서는 먼저 1단계를 Gemini Notebook(소스 추가 -> 복사된 텍스트)에 붙여넣은 뒤 돌아와 2단계를 복사하세요."
   },
   "toasts": {
     "copiedShort": "복사했어요!",
@@ -428,19 +445,50 @@ window.EDITABLE_SLIDES_I18N.ko = {
     "buildMdFailed": "맞춤 .md 파일을 만들지 못했어요. 스타일 복사를 이용해 보세요.",
     "copiedRequest": "요청 문장을 복사했어요! Gemini Notebook 채팅에 붙여 넣으세요.",
     "copiedRequestSame": "복사했어요! 모든 스타일에 같은 문장을 쓸 수 있어요.",
-    "copiedPromptCard": "복사했어요! 소스에서 스타일을 체크한 뒤 Gemini Notebook 채팅에 붙여 넣으세요."
+    "copiedPromptCard": "복사했어요! 소스에서 스타일을 체크한 뒤 Gemini Notebook 채팅에 붙여 넣으세요.",
+    "copiedStyleIntlHint": "(스타일 텍스트는 영어지만 정상입니다. Gemini Notebook이 슬라이드는 한국어로 만들어 줍니다.)"
   },
   "layouts": {
-    "L01_PANORAMIC_HORIZON": { "label": "파노라마 수평선", "tagline": "전면 아트 + 탁 트인 하늘 제목" },
-    "L02_CENTER_PROSCENIUM": { "label": "센터 스테이지", "tagline": "중앙 명판 + 대칭 구도 아트" },
-    "L03_TOP_FRIEZE_3COL": { "label": "상단 배너 + 3단", "tagline": "넓은 상단 배너 + 3열 핵심 지표" },
-    "L04_TECHNICAL_DRAFTING": { "label": "설계도 그리드", "tagline": "사이드 설명란 + 단면 프레임" },
-    "L05_DIAGONAL_ZINE_SLASH": { "label": "사선 분할", "tagline": "대담한 사선 + 오른쪽 전면 아트" },
-    "L06_SWISS_MODULAR_GRID": { "label": "포스터 그리드", "tagline": "깔끔한 모듈 박스 + 큰 숫자" },
-    "L07_WASHI_SCROLL_BLEED": { "label": "두루마리 레이아웃", "tagline": "테두리 제목 + 부드럽게 번지는 아트" },
-    "L08_RETRO_HUD_BEZEL": { "label": "레트로 프레임", "tagline": "와이드 아트 화면 + 하단 콘솔" },
-    "L09_OBSIDIAN_MONOLITH": { "label": "다크 에디토리얼", "tagline": "가는 구분선 + 오른쪽 중심 아트" },
-    "L10_MAGAZINE_COVER_SPREAD": { "label": "매거진 프레임", "tagline": "잡지 제호 + 액자형 중심 아트" }
+    "L01_PANORAMIC_HORIZON": {
+      "label": "파노라마 수평선",
+      "tagline": "전면 아트 + 탁 트인 하늘 제목"
+    },
+    "L02_CENTER_PROSCENIUM": {
+      "label": "센터 스테이지",
+      "tagline": "중앙 명판 + 대칭 구도 아트"
+    },
+    "L03_TOP_FRIEZE_3COL": {
+      "label": "상단 배너 + 3단",
+      "tagline": "넓은 상단 배너 + 3열 핵심 지표"
+    },
+    "L04_TECHNICAL_DRAFTING": {
+      "label": "설계도 그리드",
+      "tagline": "사이드 설명란 + 단면 프레임"
+    },
+    "L05_DIAGONAL_ZINE_SLASH": {
+      "label": "사선 분할",
+      "tagline": "대담한 사선 + 오른쪽 전면 아트"
+    },
+    "L06_SWISS_MODULAR_GRID": {
+      "label": "포스터 그리드",
+      "tagline": "깔끔한 모듈 박스 + 큰 숫자"
+    },
+    "L07_WASHI_SCROLL_BLEED": {
+      "label": "두루마리 레이아웃",
+      "tagline": "테두리 제목 + 부드럽게 번지는 아트"
+    },
+    "L08_RETRO_HUD_BEZEL": {
+      "label": "레트로 프레임",
+      "tagline": "와이드 아트 화면 + 하단 콘솔"
+    },
+    "L09_OBSIDIAN_MONOLITH": {
+      "label": "다크 에디토리얼",
+      "tagline": "가는 구분선 + 오른쪽 중심 아트"
+    },
+    "L10_MAGAZINE_COVER_SPREAD": {
+      "label": "매거진 프레임",
+      "tagline": "잡지 제호 + 액자형 중심 아트"
+    }
   },
   "topics": {
     "Ancient Engineering": "고대 공학 기술",

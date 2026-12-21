@@ -37,7 +37,7 @@ window.EDITABLE_SLIDES_I18N.vi = {
     "sub": "Studio tạo slide rất đẹp mắt. Giờ đây 39 tệp phong cách này còn tạo được Google Trang trình bày mà bạn tự chỉnh sửa được, với 10 bố cục tùy chọn (390 cách kết hợp). Hãy chọn một phong cách và bố cục, đánh dấu ô vuông bên cạnh tài liệu và tệp phong cách ở mục Nguồn (bên trái), rồi dán một câu vào Trò chuyện Gemini Notebook.",
     "ctaOpen": "Mở Gemini Notebook",
     "ctaBrowse": "Xem Cả 39 Phong Cách",
-    "qHow": "Cách thực hiện (4 bước) ↓",
+    "qHow": "Cách hoạt động ↓",
     "qMake": "Tự tạo phong cách riêng ↓",
     "stats": {
       "styles": "Phong Cách Nghệ Thuật",
@@ -57,7 +57,9 @@ window.EDITABLE_SLIDES_I18N.vi = {
     "hintDefault": "Chạm vào slide để xem đủ 3 trang · Chọn bố cục bất kỳ bên trên để xếp lại phong cách này ngay lập tức",
     "sampleTopicPrefix": "Chủ đề mẫu: {topic}",
     "sampleTopicTooltip": "Tệp của bạn được đánh dấu ở mục Nguồn (bên trái) quyết định chủ đề và hình minh họa. Tệp phong cách chỉ quyết định màu sắc và bố cục.",
-    "builtInSample": "Bố cục mẫu mặc định"
+    "builtInSample": "Bố cục mẫu mặc định",
+    "note": "Dùng được ngay hôm nay trong Gemini Notebook. Cải tiến trong ứng dụng sắp ra mắt.",
+    "copyRequestBtn": "Sao chép câu yêu cầu"
   },
   "gallery": {
     "heading": "Cả 39 phong cách nghệ thuật, 10 bố cục slide",
@@ -142,11 +144,12 @@ window.EDITABLE_SLIDES_I18N.vi = {
     "summary": "{slides} slide · {textBoxes} khung chữ · {tables} bảng sửa được · {notes} ghi chú diễn giả",
     "inspectBtn": "Xem Các Slide",
     "slidesBtn": "Google Slides",
-    "copyStyleBtn": "Chép Phong Cách"
+    "copyStyleBtn": "Chép Phong Cách",
+    "pill3": "Mẫu 3 trang"
   },
   "howItWorks": {
     "eyebrow": "Mẹo Hay Gemini Notebook",
-    "heading": "Tạo slide như thế này trong 4 bước",
+    "heading": "Tạo trang trình bày như thế này",
     "sub": "Bên cạnh Studio Slide Deck, Trò chuyện Gemini Notebook mang đến thêm một cách tiện lợi để làm slide. Sao chép hoặc tải một phong cách ở trên, dán một câu dùng chung vào Trò chuyện Gemini Notebook rồi xuất sang Google Trang trình bày để chỉnh chữ, bảng và ghi chú diễn giả bất cứ lúc nào.",
     "startNotebook": "Mở Sổ Tay Mới",
     "makeYourOwn": "Tự Tạo Phong Cách ↓",
@@ -192,7 +195,14 @@ window.EDITABLE_SLIDES_I18N.vi = {
       "menuRename": "Đổi tên",
       "menuExport": "Xuất sang Google Slides",
       "menuDownload": "Tải xuống",
-      "gsMenus": ["Tệp", "Chỉnh sửa", "Xem", "Chèn", "Định dạng", "Slide"],
+      "gsMenus": [
+        "Tệp",
+        "Chỉnh sửa",
+        "Xem",
+        "Chèn",
+        "Định dạng",
+        "Slide"
+      ],
       "gsSlideshow": "Trình chiếu",
       "gsShare": "Chia sẻ",
       "gsImg": "Ảnh",
@@ -213,7 +223,7 @@ window.EDITABLE_SLIDES_I18N.vi = {
           "srcStyle": "Mau_Bot.md",
           "fileName": "Rung_Cay.pptx",
           "gsTitle": "Rừng Cây",
-          "note": "Dự án cá nhân của @bevelez · Dùng được ngay hôm nay trong Gemini Notebook, sắp có thêm cải tiến ngay trong ứng dụng."
+          "note": "Cả khu rừng hoạt động như miếng bọt biển khổng lồ còn sống. Từng chiếc lá hấp thụ khí cacbon và làm mát không khí bên dưới."
         },
         {
           "pill": "Khắc Gỗ",
@@ -357,7 +367,7 @@ window.EDITABLE_SLIDES_I18N.vi = {
     "mobileStartNb": "3. Mở Sổ Tay",
     "openSlides": "Mở trên Google Trang trình bày (Tạo Bản Sao)",
     "mobileCopyTip": "Trong ứng dụng Google Trang trình bày: chạm ⋮ → Chia sẻ và xuất → Tạo bản sao.",
-    "downloadMd": "Tải .md",
+    "downloadMd": "Tải tệp phong cách",
     "guide": {
       "heading": "Cách dùng phong cách này",
       "step1Strong": "Thêm & đánh dấu",
@@ -388,7 +398,7 @@ window.EDITABLE_SLIDES_I18N.vi = {
     "notesHeading": "Ghi Chú Diễn Giả · {label}",
     "notesBadge": "Có Sẵn Trong Ghi Chú",
     "notesFallback": "Mỗi slide đều có sẵn ghi chú người thuyết trình trong khung Ghi chú của PowerPoint và Google Trang trình bày.",
-    "sideUseTitle": "Dùng phong cách này · 3 bước",
+    "sideUseTitle": "Dùng phong cách này",
     "sideCopyStyle": "1. Sao Chép Nội Dung Phong Cách",
     "sideCopyCombo": "1. Sao Chép Phong Cách ({layout})",
     "sideCopyReq": "2. Sao Chép Câu Yêu Cầu Một Dòng",
@@ -398,7 +408,13 @@ window.EDITABLE_SLIDES_I18N.vi = {
     "sideDownloadPptx": "Tải tệp PowerPoint mẫu (.pptx)",
     "sideFormatsTitle": "Cũng Dùng Được Cho Mọi Tính Năng Gemini Notebook",
     "sideFormatsSub": "Cùng một tệp phong cách này còn dùng cho Đồ họa thông tin, Studio Slide Deck, Video ngắn 9:16 và Video điện ảnh 16:9 trong Gemini Notebook.",
-    "sideFormatsChips": ["Đồ họa thông tin", "Slide Deck", "Video ngắn", "Điện ảnh", "Google Slides"],
+    "sideFormatsChips": [
+      "Đồ họa thông tin",
+      "Slide Deck",
+      "Video ngắn",
+      "Điện ảnh",
+      "Google Slides"
+    ],
     "sideFormatsLink": "Dùng phong cách này cho Đồ họa thông tin, Video và hơn thế nữa",
     "sideChecklistTitle": "Danh Sách Thành Phần Sửa Được",
     "checkTextBoxes": "Khung chữ di chuyển được",
@@ -413,7 +429,8 @@ window.EDITABLE_SLIDES_I18N.vi = {
     "fontNumbers": "Con số",
     "sidePromptTitle": "Câu Yêu Cầu Một Dòng",
     "copyBtn": "Chép",
-    "sidePromptHint": "Thêm tài liệu của bạn cùng tệp phong cách này vào Nguồn (bên trái), đánh dấu ô vuông bên cạnh mỗi tệp, rồi dán câu này vào Trò chuyện Gemini Notebook. Bỏ đánh dấu tệp phong cách khi làm xong để không ảnh hưởng các câu trả lời hay Tóm tắt bằng âm thanh khác."
+    "sidePromptHint": "Thêm tài liệu của bạn cùng tệp phong cách này vào Nguồn (bên trái), đánh dấu ô vuông bên cạnh mỗi tệp, rồi dán câu này vào Trò chuyện Gemini Notebook. Bỏ đánh dấu tệp phong cách khi làm xong để không ảnh hưởng các câu trả lời hay Tóm tắt bằng âm thanh khác.",
+    "mobileClipboardTip": "Trên điện thoại, hãy dán Bước 1 vào Gemini Notebook (Thêm nguồn -> Văn bản đã sao chép) trước, rồi quay lại lấy Bước 2."
   },
   "toasts": {
     "copiedShort": "Đã sao chép!",
@@ -428,19 +445,50 @@ window.EDITABLE_SLIDES_I18N.vi = {
     "buildMdFailed": "Không thể tạo tệp .md tùy chỉnh. Hãy thử Chép Phong Cách.",
     "copiedRequest": "Đã sao chép câu yêu cầu! Dán vào Trò chuyện Gemini Notebook.",
     "copiedRequestSame": "Đã sao chép! Cùng một câu này dùng cho mọi phong cách.",
-    "copiedPromptCard": "Đã sao chép! Dán vào Trò chuyện Gemini Notebook khi đã đánh dấu phong cách ở Nguồn."
+    "copiedPromptCard": "Đã sao chép! Dán vào Trò chuyện Gemini Notebook khi đã đánh dấu phong cách ở Nguồn.",
+    "copiedStyleIntlHint": "(Nội dung phong cách bằng tiếng Anh là bình thường; Gemini Notebook vẫn tạo trang trình bày bằng tiếng Việt.)"
   },
   "layouts": {
-    "L01_PANORAMIC_HORIZON": { "label": "Chân Trời Toàn Cảnh", "tagline": "Tranh tràn khung + tiêu đề thoáng" },
-    "L02_CENTER_PROSCENIUM": { "label": "Sân Khấu Trung Tâm", "tagline": "Khung chữ ở giữa + tranh đối xứng" },
-    "L03_TOP_FRIEZE_3COL": { "label": "Dải Trên + 3 Cột", "tagline": "Ảnh ngang bên trên + 3 cột số liệu" },
-    "L04_TECHNICAL_DRAFTING": { "label": "Lưới Kỹ Thuật", "tagline": "Cột thông số trái + hình cắt khung" },
-    "L05_DIAGONAL_ZINE_SLASH": { "label": "Cắt Chéo", "tagline": "Đường cắt chéo + tranh tràn bên phải" },
-    "L06_SWISS_MODULAR_GRID": { "label": "Lưới Áp Phích", "tagline": "Ô lưới rõ ràng + chữ số lớn" },
-    "L07_WASHI_SCROLL_BLEED": { "label": "Bố Cục Cuộn Giấy", "tagline": "Khung tiêu đề + tranh chuyển mượt" },
-    "L08_RETRO_HUD_BEZEL": { "label": "Khung Cổ Điển", "tagline": "Màn hình tranh rộng + bảng dưới" },
-    "L09_OBSIDIAN_MONOLITH": { "label": "Tạp Chí Tối Màu", "tagline": "Đường kẻ mảnh + hình chính bên phải" },
-    "L10_MAGAZINE_COVER_SPREAD": { "label": "Khung Tạp Chí", "tagline": "Đầu trang tạp chí + tranh đóng khung" }
+    "L01_PANORAMIC_HORIZON": {
+      "label": "Chân Trời Toàn Cảnh",
+      "tagline": "Tranh tràn khung + tiêu đề thoáng"
+    },
+    "L02_CENTER_PROSCENIUM": {
+      "label": "Sân Khấu Trung Tâm",
+      "tagline": "Khung chữ ở giữa + tranh đối xứng"
+    },
+    "L03_TOP_FRIEZE_3COL": {
+      "label": "Dải Trên + 3 Cột",
+      "tagline": "Ảnh ngang bên trên + 3 cột số liệu"
+    },
+    "L04_TECHNICAL_DRAFTING": {
+      "label": "Lưới Kỹ Thuật",
+      "tagline": "Cột thông số trái + hình cắt khung"
+    },
+    "L05_DIAGONAL_ZINE_SLASH": {
+      "label": "Cắt Chéo",
+      "tagline": "Đường cắt chéo + tranh tràn bên phải"
+    },
+    "L06_SWISS_MODULAR_GRID": {
+      "label": "Lưới Áp Phích",
+      "tagline": "Ô lưới rõ ràng + chữ số lớn"
+    },
+    "L07_WASHI_SCROLL_BLEED": {
+      "label": "Bố Cục Cuộn Giấy",
+      "tagline": "Khung tiêu đề + tranh chuyển mượt"
+    },
+    "L08_RETRO_HUD_BEZEL": {
+      "label": "Khung Cổ Điển",
+      "tagline": "Màn hình tranh rộng + bảng dưới"
+    },
+    "L09_OBSIDIAN_MONOLITH": {
+      "label": "Tạp Chí Tối Màu",
+      "tagline": "Đường kẻ mảnh + hình chính bên phải"
+    },
+    "L10_MAGAZINE_COVER_SPREAD": {
+      "label": "Khung Tạp Chí",
+      "tagline": "Đầu trang tạp chí + tranh đóng khung"
+    }
   },
   "topics": {
     "Ancient Engineering": "Kỹ Thuật Cổ Đại",

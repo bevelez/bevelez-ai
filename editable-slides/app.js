@@ -78,6 +78,7 @@
     heroXrayBtn: document.getElementById('heroXrayBtn'),
     heroCopyComboBtn: document.getElementById('heroCopyComboBtn'),
     heroCopyComboLbl: document.getElementById('heroCopyComboLbl'),
+    heroCopyReqBtn: document.getElementById('heroCopyReqBtn'),
     heroStageStrip: document.getElementById('heroStageStrip'),
     heroStageHint: document.getElementById('heroStageHint'),
     mixProofSection: document.getElementById('mix-proof'),
@@ -248,6 +249,17 @@
 
   function getUniversalRequest() {
     return t('universalRequest') || DATA.universalRequest || 'Make a 3-slide editable PowerPoint (.pptx) presentation from my checked sources using the Editable Slides blueprint in my checked style file.';
+  }
+
+  function getModalRequest(style) {
+    const base = getUniversalRequest();
+    if (state.deckMode === 'live' && style && style.liveDeck) {
+      const cnt = (style.liveDeck.receipt && style.liveDeck.receipt.slides) || style.liveDeck.slideCount || (style.liveDeck.slides && style.liveDeck.slides.length) || 5;
+      if (cnt >= 5) {
+        return base.replace(/3(?=\s*[-\u2011]?\s*(?:slide|枚|页|頁|diapositiva|شرائح|diapositive|슬라이드|slayt|trang))/i, String(cnt));
+      }
+    }
+    return base;
   }
 
   function tSlideLabel(rawLabel, idx) {
@@ -620,6 +632,10 @@
         `<button class="gp-pill${allActive}" type="button" role="tab" aria-selected="${allActive ? 'true' : 'false'}" data-gp-filter="all">${escapeHtml(t('globalProofs.allLangs'))} <span class="gp-pill__count mono">${proofs.length}</span></button>`
       );
       els.globalProofsPills.innerHTML = pills.join('');
+      const actGpPill = els.globalProofsPills.querySelector('.gp-pill.is-active');
+      if (actGpPill) {
+        centerChildHorizontally(els.globalProofsPills, actGpPill);
+      }
     }
 
     // Filter + automatically prioritize active site language proofs when viewing All Languages
@@ -748,7 +764,13 @@
         restoreScrollAnchor(savedAnchor);
         window.requestAnimationFrame(() => {
           if (!userScrolledSinceLangSwitch) restoreScrollAnchor(savedAnchor);
+          window.requestAnimationFrame(() => {
+            if (!userScrolledSinceLangSwitch) restoreScrollAnchor(savedAnchor);
+          });
         });
+        setTimeout(() => {
+          if (!userScrolledSinceLangSwitch) restoreScrollAnchor(savedAnchor);
+        }, 180);
         if (document.fonts && document.fonts.ready) {
           document.fonts.ready.then(() => {
             if (!userScrolledSinceLangSwitch) restoreScrollAnchor(savedAnchor);
@@ -1434,9 +1456,11 @@
     const custom = isCustomLayout(style, layoutKey);
     const layout = custom ? getLayoutByKey(layoutKey) : null;
     const layoutDisplay = layout ? tLayout(layout).label : '';
-    const toastMsg = custom && layout
+    const baseToast = custom && layout
       ? t('toasts.copiedCombo', { style: style.name, layout: layoutDisplay })
       : t('toasts.copiedStyle');
+    const intlHint = state.lang !== 'en' ? t('toasts.copiedStyleIntlHint') : '';
+    const toastMsg = intlHint ? `${baseToast} ${intlHint}` : baseToast;
     const cached = styleTextCache.get(style.num);
     if (cached) {
       const finalTxt = custom && layout ? swapStyleFileLayout(cached, layout) : cached;
@@ -1535,6 +1559,27 @@
     return ordered;
   }
 
+  const SEARCH_SYNONYMS = {
+    business: ['06', '08', '16', '22', '25', '34', '35'],
+    corporate: ['06', '08', '16', '22', '25', '34', '35'],
+    marketing: ['03', '08', '15', '18', '22', '24', '34'],
+    report: ['06', '08', '11', '16', '22', '25', '31'],
+    data: ['02', '06', '20', '22', '25', '31', '34'],
+    chart: ['06', '20', '22', '25', '31', '34'],
+    finance: ['08', '13', '14', '22', '25', '34', '35'],
+    minimal: ['03', '14', '22', '25', '35', '37', '38'],
+    clean: ['02', '03', '16', '22', '25', '27', '38'],
+    deck: ['08', '15', '22', '25', '34'],
+    strategy: ['06', '08', '22', '25', '34'],
+    executive: ['08', '14', '22', '34', '35', '36'],
+    science: ['01', '02', '06', '09', '11', '15', '20', '31', '32', '34'],
+    school: ['04', '05', '15', '16', '17', '21', '26', '28', '38'],
+    lesson: ['04', '11', '15', '16', '21', '26', '31', '38'],
+    teacher: ['04', '15', '16', '21', '25', '31', '38'],
+    classroom: ['04', '15', '16', '21', '28', '38'],
+    education: ['02', '06', '11', '15', '16', '21', '31']
+  };
+
   function getFilteredStyles() {
     const q = state.search.trim().toLowerCase();
     const list = STYLES.filter((s) => {
@@ -1547,6 +1592,11 @@
         return false;
       }
       if (!q) return true;
+      for (const [kw, nums] of Object.entries(SEARCH_SYNONYMS)) {
+        if ((q.includes(kw) || kw.includes(q)) && q.length >= 3 && nums.includes(s.num)) {
+          return true;
+        }
+      }
       const nativeDeck = getNativeStyleDeck(s);
       const layoutLoc = tLayout(s.archetype);
       const hay = [
@@ -1711,12 +1761,15 @@
         const live = s.liveDeck;
         const coverImg = (live.slides && live.slides[0] && live.slides[0].img) || (s.slides[0] && s.slides[0].img) || '';
         const r = live.receipt || {};
+        const slideCnt = r.slides || live.slideCount || 5;
         const summaryTxt = t('liveProof.summary', {
-          slides: r.slides || live.slideCount || 5,
+          slides: slideCnt,
           textBoxes: r.textBoxes || 30,
           tables: r.tables || 1,
-          notes: r.notes || live.slideCount || 5
+          notes: r.notes || slideCnt
         });
+        const pillTxt = slideCnt < 5 ? t('liveProof.pill3') : t('liveProof.pill');
+        const displayTitle = s.name || live.title;
         const slidesBtn = live.googleSlidesUrl
           ? `<a class="card-btn card-btn--live" href="${escapeHtml(live.googleSlidesUrl)}" target="_blank" rel="noopener noreferrer">
                <span>${escapeHtml(t('liveProof.slidesBtn'))}</span>
@@ -1725,18 +1778,18 @@
           : '';
         return `
           <article class="live-card" data-style-num="${escapeHtml(s.num)}">
-            <div class="live-card__media" data-open-live="${escapeHtml(s.num)}" role="button" tabindex="0" aria-label="${escapeHtml(live.title || s.name)}">
-              <img class="live-card__img" src="${escapeHtml(coverImg)}" alt="${escapeHtml(live.title || s.name)}" loading="lazy" />
+            <div class="live-card__media" data-open-live="${escapeHtml(s.num)}" role="button" tabindex="0" aria-label="${escapeHtml(displayTitle)}">
+              <img class="live-card__img" src="${escapeHtml(coverImg)}" alt="${escapeHtml(displayTitle)}" loading="lazy" />
             </div>
             <div class="live-card__body">
               <div class="live-card__top">
                 <span class="live-pill">
                   <span class="live-dot live-dot--sm" aria-hidden="true"></span>
-                  ${escapeHtml(t('liveProof.pill'))}
+                  ${escapeHtml(pillTxt)}
                 </span>
                 <span class="live-card__num mono">#${escapeHtml(s.num)}</span>
               </div>
-              <h3 class="live-card__title" data-open-live="${escapeHtml(s.num)}">${escapeHtml(live.title || s.name)}</h3>
+              <h3 class="live-card__title" data-open-live="${escapeHtml(s.num)}">${escapeHtml(displayTitle)}</h3>
               <p class="live-card__meta">${escapeHtml(summaryTxt)}</p>
               <div class="live-card__actions">
                 <button class="card-btn card-btn--primary" type="button" data-open-live="${escapeHtml(s.num)}">
@@ -2020,7 +2073,18 @@
     if (!featured.length) return;
 
     if (!state.heroStyleNum || !featured.some((s) => s.num === state.heroStyleNum)) {
-      state.heroStyleNum = featured[0].num;
+      const nativeFirst = state.lang !== 'en' ? featured.find((s) => Boolean(getNativeStyleDeck(s))) : null;
+      state.heroStyleNum = (nativeFirst || featured[0]).num;
+      state.heroLayoutKey = (nativeFirst || featured[0]).archetype || (LAYOUTS[0] && LAYOUTS[0].key);
+    } else if (state.lang !== 'en' && !state.heroUserPicked) {
+      const curSt = getStyleByNum(state.heroStyleNum);
+      if (curSt && !getNativeStyleDeck(curSt)) {
+        const nativeFirst = featured.find((s) => Boolean(getNativeStyleDeck(s)));
+        if (nativeFirst) {
+          state.heroStyleNum = nativeFirst.num;
+          state.heroLayoutKey = nativeFirst.archetype || state.heroLayoutKey;
+        }
+      }
     }
 
     const activeStyle = getStyleByNum(state.heroStyleNum) || featured[0];
@@ -2286,7 +2350,7 @@
       if (els.modalPreviewPill) els.modalPreviewPill.hidden = true;
       if (els.modalPreviewNote) els.modalPreviewNote.hidden = true;
       if (els.modalSampleTopicNote) {
-        if (custom && state.lang !== 'en') {
+        if ((custom || !isShowingNativeDeck) && state.lang !== 'en') {
           els.modalSampleTopicNote.innerHTML = `<strong>${escapeHtml(t('modal.sampleTopicStrong'))}</strong> ${escapeHtml(t('modal.otherLayoutLangNote'))}`;
           els.modalSampleTopicNote.hidden = false;
         } else if (effectiveTopic) {
@@ -2481,9 +2545,9 @@
       `;
     }
 
-    // Ready-to-paste localized one-sentence prompt
+    // Ready-to-paste localized one-sentence prompt (matches active 3-slide vs 5-slide deck mode!)
     if (els.modalPromptText) {
-      els.modalPromptText.textContent = getUniversalRequest();
+      els.modalPromptText.textContent = getModalRequest(style);
     }
 
     // Personalize visual 4-step modal quick guide to THIS exact style & active language!
@@ -2740,9 +2804,24 @@
       if (style) copyStyleFileText(style, els.heroCopyComboBtn, false, state.heroLayoutKey);
     });
 
+    els.heroCopyReqBtn?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      copyText(getUniversalRequest(), els.heroCopyReqBtn, t('toasts.copiedRequest'));
+    });
+
+    document.querySelectorAll('[data-rail-target]').forEach((arrowBtn) => {
+      arrowBtn.addEventListener('click', () => {
+        const targetEl = document.getElementById(arrowBtn.getAttribute('data-rail-target'));
+        if (!targetEl) return;
+        const dir = Number(arrowBtn.getAttribute('data-rail-dir')) || 1;
+        targetEl.scrollBy({ left: dir * 280, behavior: 'smooth' });
+      });
+    });
+
     els.heroStageStrip?.addEventListener('click', (e) => {
       const btn = e.target.closest('[data-hero-style]');
       if (!btn) return;
+      state.heroUserPicked = true;
       state.heroStyleNum = btn.getAttribute('data-hero-style');
       const st = getStyleByNum(state.heroStyleNum);
       if (!state.heroLayoutLocked && st) {
@@ -2989,10 +3068,20 @@
       renderXrayOverlay(slide, style);
     });
 
+    const resetCopyBtn = (b) => {
+      if (!b) return;
+      b.classList.remove('is-copied');
+      const sp = b.querySelector('span');
+      if (sp && b.dataset.origLabel) sp.textContent = b.dataset.origLabel;
+    };
+
     const copyModalPrompt = (btn, persist = false) => {
       const style = getStyleByNum(state.modalStyleNum);
       if (style) {
-        copyText(getUniversalRequest(), btn, t('toasts.copiedRequest'), persist);
+        // Clear sibling Style Copy state so phone users never see both buttons stuck on "Copied"!
+        resetCopyBtn(els.modalCopyStyleBtn);
+        resetCopyBtn(els.mobileCopyStyleBtn);
+        copyText(getModalRequest(style), btn, t('toasts.copiedRequest'), persist);
         startModalGuideLoop(1);
       }
     };
@@ -3000,6 +3089,9 @@
     const copyModalStyleFile = (btn) => {
       const style = getStyleByNum(state.modalStyleNum);
       if (style) {
+        // Clear sibling Prompt Copy state so phone users never see both buttons stuck on "Copied"!
+        resetCopyBtn(els.modalCopyPromptBtn);
+        resetCopyBtn(els.mobileCopyPromptBtn);
         copyStyleFileText(style, btn, true, state.modalLayoutKey);
         startModalGuideLoop(0);
       }

@@ -37,7 +37,7 @@ window.EDITABLE_SLIDES_I18N.ar = {
     "sub": "شرائح الاستوديو تنشئ عروضاً جميلة. والآن يمكن لملفات الأساليب الـ 39 هذه أيضاً إنشاء عروض Google التقديمية التي يمكنك تعديلها بنفسك، بأي تخطيط من 10 تخطيطات (390 تركيبة). اختر أسلوباً وتخطيطاً، وحدّد المربع بجانب ملفاتك وملف الأسلوب في المصادر (يمين)، ثم الصق جملة واحدة في دردشة Gemini Notebook.",
     "ctaOpen": "افتح Gemini Notebook",
     "ctaBrowse": "جميع الأساليب الـ 39",
-    "qHow": "كيف يعمل (4 خطوات) ↓",
+    "qHow": "كيف يعمل ↓",
     "qMake": "اصنع أسلوبك الخاص ↓",
     "stats": {
       "styles": "أسلوباً فنياً",
@@ -57,7 +57,9 @@ window.EDITABLE_SLIDES_I18N.ar = {
     "hintDefault": "اضغط الشريحة لمعاينة الصفحات الثلاث · اختر أي تخطيط أعلاه لإعادة ترتيب هذا الأسلوب مباشرة",
     "sampleTopicPrefix": "موضوع نموذجي: {topic}",
     "sampleTopicTooltip": "ملفاتك المحددة في المصادر (يمين) هي التي تحدد الموضوع والرسوم. ملف الأسلوب هذا يتحكم بالمظهر والتخطيط فقط.",
-    "builtInSample": "تخطيط النموذج الأصلي"
+    "builtInSample": "تخطيط النموذج الأصلي",
+    "note": "يعمل اليوم في Gemini Notebook، وستصل تحسينات داخل التطبيق قريبًا.",
+    "copyRequestBtn": "نسخ جملة الطلب"
   },
   "gallery": {
     "heading": "جميع الأساليب الفنية الـ 39، و 10 تخطيطات للشرائح",
@@ -142,11 +144,12 @@ window.EDITABLE_SLIDES_I18N.ar = {
     "summary": "{slides} شرائح · {textBoxes} مربع نص · {tables} جدول قابل للتعديل · {notes} ملاحظات متحدث",
     "inspectBtn": "فحص الشرائح",
     "slidesBtn": "عروض Google",
-    "copyStyleBtn": "نسخ الأسلوب"
+    "copyStyleBtn": "نسخ الأسلوب",
+    "pill3": "عرض من 3 شرائح"
   },
   "howItWorks": {
     "eyebrow": "نصيحة عملية في Gemini Notebook",
-    "heading": "اصنع شرائح مثل هذه في 4 خطوات",
+    "heading": "اصنع شرائح مثل هذه",
     "sub": "إلى جانب شرائح الاستوديو، تمنحك دردشة Gemini Notebook طريقة عملية أخرى لبناء الشرائح. انسخ أو نزّل أي أسلوب أعلاه، والصق جملة واحدة في دردشة Gemini Notebook، ثم صدّر مباشرة إلى عروض Google التقديمية لتعديل النصوص والجداول وملاحظات المتحدث في أي وقت.",
     "startNotebook": "ابدأ دفتراً جديداً",
     "makeYourOwn": "اصنع أسلوبك الخاص ↓",
@@ -192,7 +195,14 @@ window.EDITABLE_SLIDES_I18N.ar = {
       "menuRename": "إعادة تسمية",
       "menuExport": "التصدير إلى عروض Google",
       "menuDownload": "تنزيل",
-      "gsMenus": ["ملف", "تعديل", "عرض", "إدراج", "تنسيق", "شريحة"],
+      "gsMenus": [
+        "ملف",
+        "تعديل",
+        "عرض",
+        "إدراج",
+        "تنسيق",
+        "شريحة"
+      ],
       "gsSlideshow": "عرض الشرائح",
       "gsShare": "مشاركة",
       "gsImg": "صورة",
@@ -213,7 +223,7 @@ window.EDITABLE_SLIDES_I18N.ar = {
           "srcStyle": "غواش.md",
           "fileName": "الغابات.pptx",
           "gsTitle": "الغابات",
-          "note": "مشروع شخصي من @bevelez · يعمل اليوم في Gemini Notebook، مع تحسينات داخل التطبيق قريبًا."
+          "note": "تعمل الغابات كإسفنجة حية عملاقة؛ فكل ورقة تمتص الكربون من الهواء وتلطف الحرارة تحت الأشجار."
         },
         {
           "pill": "طباعة خشبية",
@@ -357,7 +367,7 @@ window.EDITABLE_SLIDES_I18N.ar = {
     "mobileStartNb": "3. ابدأ دفتراً",
     "openSlides": "افتح في عروض Google التقديمية (إنشاء نسخة)",
     "mobileCopyTip": "في تطبيق عروض Google التقديمية: اضغط ⋮ ← المشاركة والتصدير ← إنشاء نسخة.",
-    "downloadMd": "تنزيل .md",
+    "downloadMd": "تنزيل ملف النمط",
     "guide": {
       "heading": "كيف تستخدم هذا الأسلوب",
       "step1Strong": "أضف وحدّد",
@@ -388,7 +398,7 @@ window.EDITABLE_SLIDES_I18N.ar = {
     "notesHeading": "ملاحظات المتحدث · {label}",
     "notesBadge": "مضمنة في ملاحظات المتحدث",
     "notesFallback": "تتضمن كل شريحة ملاحظات متحدث مدمجة داخل لوحة الملاحظات في PowerPoint وعروض Google التقديمية.",
-    "sideUseTitle": "استخدم هذا الأسلوب · 3 خطوات",
+    "sideUseTitle": "استخدم هذا النمط",
     "sideCopyStyle": "1. نسخ نص الأسلوب",
     "sideCopyCombo": "1. نسخ الأسلوب ({layout})",
     "sideCopyReq": "2. نسخ طلب الجملة الواحدة",
@@ -398,7 +408,13 @@ window.EDITABLE_SLIDES_I18N.ar = {
     "sideDownloadPptx": "تنزيل نموذج PowerPoint (.pptx)",
     "sideFormatsTitle": "يعمل أيضاً في باقي أدوات Gemini Notebook",
     "sideFormatsSub": "نفس ملف الأسلوب يعمل أيضاً للإنفوجرافيك وشرائح الاستوديو والفيديوهات القصيرة 9:16 والفيديوهات السينمائية 16:9 داخل Gemini Notebook.",
-    "sideFormatsChips": ["إنفوجرافيك", "شرائح", "فيديو قصير", "سينمائي", "عروض Google"],
+    "sideFormatsChips": [
+      "إنفوجرافيك",
+      "شرائح",
+      "فيديو قصير",
+      "سينمائي",
+      "عروض Google"
+    ],
     "sideFormatsLink": "استخدم هذا الأسلوب للإنفوجرافيك والفيديو والمزيد",
     "sideChecklistTitle": "قائمة عناصر التعديل",
     "checkTextBoxes": "مربعات نص قابلة للتحريك",
@@ -413,7 +429,8 @@ window.EDITABLE_SLIDES_I18N.ar = {
     "fontNumbers": "الأرقام",
     "sidePromptTitle": "طلب الجملة الواحدة",
     "copyBtn": "نسخ",
-    "sidePromptHint": "أضف ملفاتك مع ملف الأسلوب هذا إلى المصادر (يمين)، وحدّد المربع بجانب كل ملف، ثم الصق هذه الجملة في دردشة Gemini Notebook. أزل تحديد ملف الأسلوب عند الانتهاء حتى لا يغيّر بقية إجابات Gemini Notebook أو الملخصات الصوتية."
+    "sidePromptHint": "أضف ملفاتك مع ملف الأسلوب هذا إلى المصادر (يمين)، وحدّد المربع بجانب كل ملف، ثم الصق هذه الجملة في دردشة Gemini Notebook. أزل تحديد ملف الأسلوب عند الانتهاء حتى لا يغيّر بقية إجابات Gemini Notebook أو الملخصات الصوتية.",
+    "mobileClipboardTip": "على الهاتف، الصق الخطوة 1 أولًا في Gemini Notebook (إضافة مصادر ← نص منسوخ)، ثم عُد لنسخ الخطوة 2."
   },
   "toasts": {
     "copiedShort": "تم النسخ!",
@@ -428,19 +445,50 @@ window.EDITABLE_SLIDES_I18N.ar = {
     "buildMdFailed": "تعذّر إنشاء ملف .md المخصص. جرّب نسخ الأسلوب.",
     "copiedRequest": "تم نسخ الطلب! الصقه في دردشة Gemini Notebook.",
     "copiedRequestSame": "تم النسخ! نفس الجملة تعمل مع كل الأساليب.",
-    "copiedPromptCard": "تم النسخ! الصقه في دردشة Gemini Notebook مع تحديد الأسلوب في المصادر."
+    "copiedPromptCard": "تم النسخ! الصقه في دردشة Gemini Notebook مع تحديد الأسلوب في المصادر.",
+    "copiedStyleIntlHint": "(نص النمط بالإنجليزية وهذا طبيعي؛ سيُنشئ Gemini Notebook شرائحك بالعربية.)"
   },
   "layouts": {
-    "L01_PANORAMIC_HORIZON": { "label": "أفق بانورامي", "tagline": "رسم كامل الشريحة + عنوان مفتوح" },
-    "L02_CENTER_PROSCENIUM": { "label": "مسرح مركزي", "tagline": "لوحة وسطى + تكوين متماثل" },
-    "L03_TOP_FRIEZE_3COL": { "label": "شريط علوي + 3 أعمدة", "tagline": "بانر علوي عريض + 3 أعمدة بيانات" },
-    "L04_TECHNICAL_DRAFTING": { "label": "شبكة هندسية", "tagline": "شريط مواصفات جانبي + مقطع مؤطر" },
-    "L05_DIAGONAL_ZINE_SLASH": { "label": "قطع مائل", "tagline": "فاصل مائل جريء + رسم كامل" },
-    "L06_SWISS_MODULAR_GRID": { "label": "شبكة ملصق", "tagline": "مربعات منظمة + رقم كبير" },
-    "L07_WASHI_SCROLL_BLEED": { "label": "تخطيط مخطوطة", "tagline": "عنوان مؤطر + رسم متدرج الحواف" },
-    "L08_RETRO_HUD_BEZEL": { "label": "إطار كلاسيكي", "tagline": "شاشة رسم واسعة + صندوق سفلي" },
-    "L09_OBSIDIAN_MONOLITH": { "label": "تحريري داكن", "tagline": "خطوط رفيعة + لوحة رئيسية جانبية" },
-    "L10_MAGAZINE_COVER_SPREAD": { "label": "إطار مجلة", "tagline": "ترويسة مجلة + صورة مؤطرة" }
+    "L01_PANORAMIC_HORIZON": {
+      "label": "أفق بانورامي",
+      "tagline": "رسم كامل الشريحة + عنوان مفتوح"
+    },
+    "L02_CENTER_PROSCENIUM": {
+      "label": "مسرح مركزي",
+      "tagline": "لوحة وسطى + تكوين متماثل"
+    },
+    "L03_TOP_FRIEZE_3COL": {
+      "label": "شريط علوي + 3 أعمدة",
+      "tagline": "بانر علوي عريض + 3 أعمدة بيانات"
+    },
+    "L04_TECHNICAL_DRAFTING": {
+      "label": "شبكة هندسية",
+      "tagline": "شريط مواصفات جانبي + مقطع مؤطر"
+    },
+    "L05_DIAGONAL_ZINE_SLASH": {
+      "label": "قطع مائل",
+      "tagline": "فاصل مائل جريء + رسم كامل"
+    },
+    "L06_SWISS_MODULAR_GRID": {
+      "label": "شبكة ملصق",
+      "tagline": "مربعات منظمة + رقم كبير"
+    },
+    "L07_WASHI_SCROLL_BLEED": {
+      "label": "تخطيط مخطوطة",
+      "tagline": "عنوان مؤطر + رسم متدرج الحواف"
+    },
+    "L08_RETRO_HUD_BEZEL": {
+      "label": "إطار كلاسيكي",
+      "tagline": "شاشة رسم واسعة + صندوق سفلي"
+    },
+    "L09_OBSIDIAN_MONOLITH": {
+      "label": "تحريري داكن",
+      "tagline": "خطوط رفيعة + لوحة رئيسية جانبية"
+    },
+    "L10_MAGAZINE_COVER_SPREAD": {
+      "label": "إطار مجلة",
+      "tagline": "ترويسة مجلة + صورة مؤطرة"
+    }
   },
   "topics": {
     "Ancient Engineering": "الهندسة القديمة",

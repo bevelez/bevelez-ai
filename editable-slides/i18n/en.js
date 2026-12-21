@@ -35,7 +35,7 @@ window.EDITABLE_SLIDES_I18N.en = {
     "sub": "Studio Slide Deck makes beautiful decks. Now these 39 style files can also make Google Slides you can change yourself, in any of 10 slide layouts (390 combinations). Pick a style and layout, check the box beside your files and style file in Sources (left), and paste one sentence into Gemini Notebook Chat.",
     "ctaOpen": "Open Gemini Notebook",
     "ctaBrowse": "All 39 Styles",
-    "qHow": "How it works (4 steps) ↓",
+    "qHow": "How it works ↓",
     "qMake": "Make your own style ↓",
     "stats": {
       "styles": "Full Art Styles",
@@ -55,7 +55,9 @@ window.EDITABLE_SLIDES_I18N.en = {
     "hintDefault": "Tap the slide to inspect all 3 pages · Pick any layout above to rearrange this style live",
     "sampleTopicPrefix": "Sample topic: {topic}",
     "sampleTopicTooltip": "Your own checked files in Sources (left) set the topic and artwork. This style file only controls the look and layout.",
-    "builtInSample": "Built-in sample layout"
+    "builtInSample": "Built-in sample layout",
+    "note": "Works today in Gemini Notebook. In-app improvements are coming soon.",
+    "copyRequestBtn": "Copy 1-sentence request"
   },
   "gallery": {
     "heading": "All 39 art styles, 10 slide layouts",
@@ -140,11 +142,12 @@ window.EDITABLE_SLIDES_I18N.en = {
     "summary": "{slides} slides · {textBoxes} text boxes · {tables} editable table · {notes} speaker notes",
     "inspectBtn": "Inspect Slides",
     "slidesBtn": "Google Slides",
-    "copyStyleBtn": "Copy Style"
+    "copyStyleBtn": "Copy Style",
+    "pill3": "3-Slide Walkthrough"
   },
   "howItWorks": {
     "eyebrow": "Gemini Notebook Pro Tip",
-    "heading": "Make slides like these in 4 steps",
+    "heading": "Make slides like these",
     "sub": "Alongside Studio Slide Deck, Gemini Notebook Chat gives you another handy way to build slides. Copy or download any style above, paste one universal sentence in Gemini Notebook Chat, and export straight to Google Slides to edit text, tables, and speaker notes anytime.",
     "startNotebook": "Start a Notebook",
     "makeYourOwn": "Make Your Own Style ↓",
@@ -190,7 +193,14 @@ window.EDITABLE_SLIDES_I18N.en = {
       "menuRename": "Rename",
       "menuExport": "Export to Google Slides",
       "menuDownload": "Download",
-      "gsMenus": ["File", "Edit", "View", "Insert", "Format", "Slide"],
+      "gsMenus": [
+        "File",
+        "Edit",
+        "View",
+        "Insert",
+        "Format",
+        "Slide"
+      ],
       "gsSlideshow": "Slideshow",
       "gsShare": "Share",
       "gsImg": "Img",
@@ -211,7 +221,7 @@ window.EDITABLE_SLIDES_I18N.en = {
           "srcStyle": "Gouache.md",
           "fileName": "Forests.pptx",
           "gsTitle": "Forests",
-          "note": "Personal project by @bevelez · Works today in Gemini Notebook, with in-app improvements coming soon."
+          "note": "Whole woodlands act like giant living sponges. Every leaf pulls carbon from the sky and cools the air underneath."
         },
         {
           "pill": "Woodblock",
@@ -355,7 +365,7 @@ window.EDITABLE_SLIDES_I18N.en = {
     "mobileStartNb": "3. Start a Notebook",
     "openSlides": "Open in Google Slides (Make a Copy)",
     "mobileCopyTip": "In Google Slides app: tap ⋮ → Share & export → Make a copy.",
-    "downloadMd": "Download .md",
+    "downloadMd": "Download style file",
     "guide": {
       "heading": "How to use this style",
       "step1Strong": "Add & check",
@@ -386,7 +396,7 @@ window.EDITABLE_SLIDES_I18N.en = {
     "notesHeading": "Speaker Notes · {label}",
     "notesBadge": "Included in Speaker Notes",
     "notesFallback": "Every slide includes built-in presenter notes inside the PowerPoint and Google Slides Notes pane.",
-    "sideUseTitle": "Use this style · 3 steps",
+    "sideUseTitle": "Use this style",
     "sideCopyStyle": "1. Copy Style Text",
     "sideCopyCombo": "1. Copy Style ({layout})",
     "sideCopyReq": "2. Copy One-Sentence Request",
@@ -396,7 +406,13 @@ window.EDITABLE_SLIDES_I18N.en = {
     "sideDownloadPptx": "Download sample PowerPoint (.pptx)",
     "sideFormatsTitle": "Also Works Across Gemini Notebook",
     "sideFormatsSub": "This same style file also powers Infographics, Studio Slide Decks, 9:16 Video Shorts, and 16:9 Cinematic Videos inside Gemini Notebook.",
-    "sideFormatsChips": ["Infographic", "Slide Deck", "Video Short", "Cinematic", "Google Slides"],
+    "sideFormatsChips": [
+      "Infographic",
+      "Slide Deck",
+      "Video Short",
+      "Cinematic",
+      "Google Slides"
+    ],
     "sideFormatsLink": "Use this style for Infographics, Videos, and more",
     "sideChecklistTitle": "Editability Checklist",
     "checkTextBoxes": "Movable text boxes",
@@ -411,7 +427,8 @@ window.EDITABLE_SLIDES_I18N.en = {
     "fontNumbers": "Numbers",
     "sidePromptTitle": "One-Sentence Request",
     "copyBtn": "Copy",
-    "sidePromptHint": "Add your files plus this style file to Sources (left), check the box beside each file, and paste this sentence into Gemini Notebook Chat. Uncheck the style file when you finish so it does not change your other Gemini Notebook answers or Audio Overviews."
+    "sidePromptHint": "Add your files plus this style file to Sources (left), check the box beside each file, and paste this sentence into Gemini Notebook Chat. Uncheck the style file when you finish so it does not change your other Gemini Notebook answers or Audio Overviews.",
+    "mobileClipboardTip": "On a phone, paste Step 1 in Gemini Notebook (Add sources -> Copied text) first, then come back for Step 2."
   },
   "toasts": {
     "copiedShort": "Copied!",
@@ -426,19 +443,50 @@ window.EDITABLE_SLIDES_I18N.en = {
     "buildMdFailed": "Could not build custom .md file. Try Copy Style instead.",
     "copiedRequest": "Request copied! Paste it into Gemini Notebook Chat.",
     "copiedRequestSame": "Copied! Same sentence works with every style.",
-    "copiedPromptCard": "Copied! Paste into Gemini Notebook Chat with your style checked in Sources."
+    "copiedPromptCard": "Copied! Paste into Gemini Notebook Chat with your style checked in Sources.",
+    "copiedStyleIntlHint": ""
   },
   "layouts": {
-    "L01_PANORAMIC_HORIZON": { "label": "Horizon Panorama", "tagline": "Full-bleed art + open-sky title" },
-    "L02_CENTER_PROSCENIUM": { "label": "Center Stage", "tagline": "Centered plaque + symmetrical art" },
-    "L03_TOP_FRIEZE_3COL": { "label": "Banner + 3 Cols", "tagline": "Wide top banner + 3 stat columns" },
-    "L04_TECHNICAL_DRAFTING": { "label": "Blueprint Grid", "tagline": "Drafting sidebar + framed cutaway" },
-    "L05_DIAGONAL_ZINE_SLASH": { "label": "Split Angle", "tagline": "Bold diagonal slash + full art right" },
-    "L06_SWISS_MODULAR_GRID": { "label": "Poster Grid", "tagline": "Bold modular boxes + giant number" },
-    "L07_WASHI_SCROLL_BLEED": { "label": "Scroll Layout", "tagline": "Framed title plaque + feathered art" },
-    "L08_RETRO_HUD_BEZEL": { "label": "Retro Frame", "tagline": "Wide art screen + lower console box" },
-    "L09_OBSIDIAN_MONOLITH": { "label": "Dark Editorial", "tagline": "Hairline rules + right centerpiece" },
-    "L10_MAGAZINE_COVER_SPREAD": { "label": "Editorial Frame", "tagline": "Magazine masthead + framed centerpiece" }
+    "L01_PANORAMIC_HORIZON": {
+      "label": "Horizon Panorama",
+      "tagline": "Full-bleed art + open-sky title"
+    },
+    "L02_CENTER_PROSCENIUM": {
+      "label": "Center Stage",
+      "tagline": "Centered plaque + symmetrical art"
+    },
+    "L03_TOP_FRIEZE_3COL": {
+      "label": "Banner + 3 Cols",
+      "tagline": "Wide top banner + 3 stat columns"
+    },
+    "L04_TECHNICAL_DRAFTING": {
+      "label": "Blueprint Grid",
+      "tagline": "Drafting sidebar + framed cutaway"
+    },
+    "L05_DIAGONAL_ZINE_SLASH": {
+      "label": "Split Angle",
+      "tagline": "Bold diagonal slash + full art right"
+    },
+    "L06_SWISS_MODULAR_GRID": {
+      "label": "Poster Grid",
+      "tagline": "Bold modular boxes + giant number"
+    },
+    "L07_WASHI_SCROLL_BLEED": {
+      "label": "Scroll Layout",
+      "tagline": "Framed title plaque + feathered art"
+    },
+    "L08_RETRO_HUD_BEZEL": {
+      "label": "Retro Frame",
+      "tagline": "Wide art screen + lower console box"
+    },
+    "L09_OBSIDIAN_MONOLITH": {
+      "label": "Dark Editorial",
+      "tagline": "Hairline rules + right centerpiece"
+    },
+    "L10_MAGAZINE_COVER_SPREAD": {
+      "label": "Editorial Frame",
+      "tagline": "Magazine masthead + framed centerpiece"
+    }
   },
   "topics": {
     "Ancient Engineering": "Ancient Engineering",

@@ -37,7 +37,7 @@ window.EDITABLE_SLIDES_I18N.tr = {
     "sub": "Studio Slayt Sunusu harika sunumlar hazırlar. Şimdi bu 39 stil dosyasıyla 10 farklı slayt düzeninde (390 kombinasyon) kendi değiştirebileceğin Google Slaytlar da oluşturabilirsin. Bir stil ve düzen seç, Kaynaklar (sol) bölümünde kendi dosyalarının ve stil dosyasının yanındaki kutuyu işaretle ve Gemini Notebook Sohbet'e tek bir cümle yapıştır.",
     "ctaOpen": "Gemini Notebook'u Aç",
     "ctaBrowse": "39 Stilin Tümü",
-    "qHow": "Nasıl çalışır (4 adım) ↓",
+    "qHow": "Nasıl çalışır ↓",
     "qMake": "Kendi stilini oluştur ↓",
     "stats": {
       "styles": "Sanat Stili",
@@ -57,7 +57,9 @@ window.EDITABLE_SLIDES_I18N.tr = {
     "hintDefault": "3 sayfayı incelemek için slayta dokun · Bu stili canlı olarak yeniden dizmek için yukarıdan düzen seç",
     "sampleTopicPrefix": "Örnek konu: {topic}",
     "sampleTopicTooltip": "Konuyu ve görselleri Kaynaklar (sol) bölümünde işaretlediğin kendi dosyaların belirler. Bu stil dosyası yalnızca görünümü ve düzeni belirler.",
-    "builtInSample": "Varsayılan örnek düzen"
+    "builtInSample": "Varsayılan örnek düzen",
+    "note": "Bugün Gemini Notebook'ta çalışır. Uygulama içi iyileştirmeler yakında geliyor.",
+    "copyRequestBtn": "Tek cümlelik isteği kopyala"
   },
   "gallery": {
     "heading": "39 sanat stili, 10 slayt düzeni",
@@ -142,11 +144,12 @@ window.EDITABLE_SLIDES_I18N.tr = {
     "summary": "{slides} slayt · {textBoxes} metin kutusu · {tables} düzenlenebilir tablo · {notes} konuşmacı notu",
     "inspectBtn": "Slaytları İncele",
     "slidesBtn": "Google Slaytlar",
-    "copyStyleBtn": "Stili Kopyala"
+    "copyStyleBtn": "Stili Kopyala",
+    "pill3": "3 Slaytlık Örnek"
   },
   "howItWorks": {
     "eyebrow": "Gemini Notebook İpucu",
-    "heading": "4 adımda bunlar gibi slaytlar oluştur",
+    "heading": "Bunun gibi slaytlar oluşturun",
     "sub": "Studio Slayt Sunusu'nun yanında Gemini Notebook Sohbet de slayt hazırlamanın pratik bir yolunu sunar. Yukarıdan bir stili kopyala veya indir, Gemini Notebook Sohbet'e tek bir evrensel cümle yapıştır ve metinleri, tabloları, konuşmacı notlarını istediğin zaman düzenlemek için Google Slaytlar'a aktar.",
     "startNotebook": "Not Defteri Başlat",
     "makeYourOwn": "Kendi Stilini Oluştur ↓",
@@ -192,7 +195,14 @@ window.EDITABLE_SLIDES_I18N.tr = {
       "menuRename": "Yeniden adlandır",
       "menuExport": "Google Slaytlar'a aktar",
       "menuDownload": "İndir",
-      "gsMenus": ["Dosya", "Düzenle", "Görünüm", "Ekle", "Biçim", "Slayt"],
+      "gsMenus": [
+        "Dosya",
+        "Düzenle",
+        "Görünüm",
+        "Ekle",
+        "Biçim",
+        "Slayt"
+      ],
       "gsSlideshow": "Slayt Gösterisi",
       "gsShare": "Paylaş",
       "gsImg": "Görsel",
@@ -213,7 +223,7 @@ window.EDITABLE_SLIDES_I18N.tr = {
           "srcStyle": "Guaj.md",
           "fileName": "Ormanlar.pptx",
           "gsTitle": "Ormanlar",
-          "note": "@bevelez kişisel projesi · Bugün Gemini Notebook'ta çalışır, uygulama içi iyileştirmeler yakında geliyor."
+          "note": "Ormanlar dev birer canlı sünger gibi çalışır. Her yaprak havadaki karbonu tutar ve altındaki havayı serinletir."
         },
         {
           "pill": "Tahta Baskı",
@@ -357,7 +367,7 @@ window.EDITABLE_SLIDES_I18N.tr = {
     "mobileStartNb": "3. Not Defteri Başlat",
     "openSlides": "Google Slaytlar'da Aç (Kopya Oluştur)",
     "mobileCopyTip": "Google Slaytlar uygulamasında: ⋮ → Paylaş ve dışa aktar → Kopya oluştur.",
-    "downloadMd": ".md indir",
+    "downloadMd": "Stil dosyasını indir",
     "guide": {
       "heading": "Bu stil nasıl kullanılır",
       "step1Strong": "Ekle ve işaretle",
@@ -388,7 +398,7 @@ window.EDITABLE_SLIDES_I18N.tr = {
     "notesHeading": "Konuşmacı Notları · {label}",
     "notesBadge": "Konuşmacı Notlarına Dahil",
     "notesFallback": "Her slayt, PowerPoint ve Google Slaytlar Notlar bölmesinde yerleşik sunucu notlarıyla gelir.",
-    "sideUseTitle": "Bu stili kullan · 3 adım",
+    "sideUseTitle": "Bu stili kullan",
     "sideCopyStyle": "1. Stil Metnini Kopyala",
     "sideCopyCombo": "1. Stili Kopyala ({layout})",
     "sideCopyReq": "2. Tek Cümlelik İsteği Kopyala",
@@ -398,7 +408,13 @@ window.EDITABLE_SLIDES_I18N.tr = {
     "sideDownloadPptx": "Örnek PowerPoint (.pptx) indir",
     "sideFormatsTitle": "Gemini Notebook'un Diğer Özelliklerinde de Çalışır",
     "sideFormatsSub": "Aynı stil dosyası Gemini Notebook içinde İnfografikler, Studio Slayt Sunuları, 9:16 Kısa Videolar ve 16:9 Sinematik Videolar için de çalışır.",
-    "sideFormatsChips": ["İnfografik", "Slayt Sunusu", "Kısa Video", "Sinematik", "Google Slaytlar"],
+    "sideFormatsChips": [
+      "İnfografik",
+      "Slayt Sunusu",
+      "Kısa Video",
+      "Sinematik",
+      "Google Slaytlar"
+    ],
     "sideFormatsLink": "Bu stili İnfografikler, Videolar ve daha fazlasında kullan",
     "sideChecklistTitle": "Düzenlenebilirlik Listesi",
     "checkTextBoxes": "Taşınabilir metin kutuları",
@@ -413,7 +429,8 @@ window.EDITABLE_SLIDES_I18N.tr = {
     "fontNumbers": "Sayılar",
     "sidePromptTitle": "Tek Cümlelik İstek",
     "copyBtn": "Kopyala",
-    "sidePromptHint": "Kendi dosyalarını ve bu stil dosyasını Kaynaklar'a (sol) ekle, her dosyanın yanındaki kutuyu işaretle ve bu cümleyi Gemini Notebook Sohbet'e yapıştır. İşin bitince diğer Gemini Notebook yanıtlarını veya Sesli Özetleri değiştirmemesi için stil dosyasının işaretini kaldır."
+    "sidePromptHint": "Kendi dosyalarını ve bu stil dosyasını Kaynaklar'a (sol) ekle, her dosyanın yanındaki kutuyu işaretle ve bu cümleyi Gemini Notebook Sohbet'e yapıştır. İşin bitince diğer Gemini Notebook yanıtlarını veya Sesli Özetleri değiştirmemesi için stil dosyasının işaretini kaldır.",
+    "mobileClipboardTip": "Telefonda önce 1. Adımı Gemini Notebook'a (Kaynak ekle -> Kopyalanan metin) yapıştırın, sonra 2. Adım için geri dönün."
   },
   "toasts": {
     "copiedShort": "Kopyalandı!",
@@ -428,19 +445,50 @@ window.EDITABLE_SLIDES_I18N.tr = {
     "buildMdFailed": "Özel .md dosyası oluşturulamadı. Bunun yerine Stili Kopyala'yı dene.",
     "copiedRequest": "İstek kopyalandı! Gemini Notebook Sohbet'e yapıştır.",
     "copiedRequestSame": "Kopyalandı! Aynı cümle her stilde çalışır.",
-    "copiedPromptCard": "Kopyalandı! Kaynaklar'da stilin işaretliyken Gemini Notebook Sohbet'e yapıştır."
+    "copiedPromptCard": "Kopyalandı! Kaynaklar'da stilin işaretliyken Gemini Notebook Sohbet'e yapıştır.",
+    "copiedStyleIntlHint": "(Stil metni İngilizcedir, bu normaldir; Gemini Notebook slaytlarınızı Türkçe oluşturur.)"
   },
   "layouts": {
-    "L01_PANORAMIC_HORIZON": { "label": "Panoramik Ufuk", "tagline": "Tam ekran görsel + açık gökyüzü başlığı" },
-    "L02_CENTER_PROSCENIUM": { "label": "Merkez Sahne", "tagline": "Ortalanmış levha + simetrik görsel" },
-    "L03_TOP_FRIEZE_3COL": { "label": "Üst Bant + 3 Sütun", "tagline": "Geniş üst bant + 3 veri sütunu" },
-    "L04_TECHNICAL_DRAFTING": { "label": "Teknik Çizim", "tagline": "Yan bilgi sütunu + çerçeveli kesit" },
-    "L05_DIAGONAL_ZINE_SLASH": { "label": "Çapraz Bölme", "tagline": "Cesur çapraz çizgi + sağda tam görsel" },
-    "L06_SWISS_MODULAR_GRID": { "label": "Poster Izgarası", "tagline": "Net modüler kutular + büyük rakam" },
-    "L07_WASHI_SCROLL_BLEED": { "label": "Parşömen Düzeni", "tagline": "Çerçeveli başlık + yumuşak geçişli görsel" },
-    "L08_RETRO_HUD_BEZEL": { "label": "Retro Çerçeve", "tagline": "Geniş ekran görseli + alt konsol kutusu" },
-    "L09_OBSIDIAN_MONOLITH": { "label": "Koyu Editoryal", "tagline": "İnce çizgiler + sağda ana görsel" },
-    "L10_MAGAZINE_COVER_SPREAD": { "label": "Dergi Çerçevesi", "tagline": "Dergi başlığı + çerçeveli ana görsel" }
+    "L01_PANORAMIC_HORIZON": {
+      "label": "Panoramik Ufuk",
+      "tagline": "Tam ekran görsel + açık gökyüzü başlığı"
+    },
+    "L02_CENTER_PROSCENIUM": {
+      "label": "Merkez Sahne",
+      "tagline": "Ortalanmış levha + simetrik görsel"
+    },
+    "L03_TOP_FRIEZE_3COL": {
+      "label": "Üst Bant + 3 Sütun",
+      "tagline": "Geniş üst bant + 3 veri sütunu"
+    },
+    "L04_TECHNICAL_DRAFTING": {
+      "label": "Teknik Çizim",
+      "tagline": "Yan bilgi sütunu + çerçeveli kesit"
+    },
+    "L05_DIAGONAL_ZINE_SLASH": {
+      "label": "Çapraz Bölme",
+      "tagline": "Cesur çapraz çizgi + sağda tam görsel"
+    },
+    "L06_SWISS_MODULAR_GRID": {
+      "label": "Poster Izgarası",
+      "tagline": "Net modüler kutular + büyük rakam"
+    },
+    "L07_WASHI_SCROLL_BLEED": {
+      "label": "Parşömen Düzeni",
+      "tagline": "Çerçeveli başlık + yumuşak geçişli görsel"
+    },
+    "L08_RETRO_HUD_BEZEL": {
+      "label": "Retro Çerçeve",
+      "tagline": "Geniş ekran görseli + alt konsol kutusu"
+    },
+    "L09_OBSIDIAN_MONOLITH": {
+      "label": "Koyu Editoryal",
+      "tagline": "İnce çizgiler + sağda ana görsel"
+    },
+    "L10_MAGAZINE_COVER_SPREAD": {
+      "label": "Dergi Çerçevesi",
+      "tagline": "Dergi başlığı + çerçeveli ana görsel"
+    }
   },
   "topics": {
     "Ancient Engineering": "Antik Mühendislik",

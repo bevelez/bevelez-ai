@@ -37,7 +37,7 @@ window.EDITABLE_SLIDES_I18N['zh-tw'] = {
     "sub": "Studio 簡報能做出很漂亮的投影片。現在這 39 個風格檔案還能搭配 10 種版面（共 390 種組合），做出可以自己修改的 Google 簡報。選好風格與版面，在左側「來源」勾選你的檔案和風格檔案旁邊的核取方塊，再往 Gemini Notebook 對話貼上一句話就好。",
     "ctaOpen": "開啟 Gemini Notebook",
     "ctaBrowse": "瀏覽全部 39 種風格",
-    "qHow": "4 步驟教學 ↓",
+    "qHow": "查看使用方式 ↓",
     "qMake": "自訂專屬風格 ↓",
     "stats": {
       "styles": "完整藝術風格",
@@ -57,7 +57,9 @@ window.EDITABLE_SLIDES_I18N['zh-tw'] = {
     "hintDefault": "點擊投影片查看全部 3 頁 · 點選上方任意版面就能即時切換排版",
     "sampleTopicPrefix": "範例主題: {topic}",
     "sampleTopicTooltip": "你在左側「來源」勾選的檔案決定內容主題與插畫。風格檔案只負責畫面風格與版面設計。",
-    "builtInSample": "預設範例版面"
+    "builtInSample": "預設範例版面",
+    "note": "今天就能在 Gemini Notebook 中使用，應用程式內改進即將推出。",
+    "copyRequestBtn": "複製一句話指令"
   },
   "gallery": {
     "heading": "全部 39 種藝術風格，10 種簡報版面",
@@ -142,11 +144,12 @@ window.EDITABLE_SLIDES_I18N['zh-tw'] = {
     "summary": "{slides} 頁投影片 · {textBoxes} 個文字方塊 · {tables} 個可編輯表格 · {notes} 頁備忘稿",
     "inspectBtn": "檢視投影片",
     "slidesBtn": "Google 簡報",
-    "copyStyleBtn": "複製風格"
+    "copyStyleBtn": "複製風格",
+    "pill3": "3 頁完整範例"
   },
   "howItWorks": {
     "eyebrow": "Gemini Notebook 實用秘訣",
-    "heading": "4 步驟做出同款可編輯簡報",
+    "heading": "這樣製作同款投影片",
     "sub": "除了 Studio 簡報，Gemini Notebook 對話也提供另一種實用的簡報製作方式。複製或下載上方任意風格，在 Gemini Notebook 對話貼上一句通用指令，再匯出到 Google 簡報，文字、表格與演講者備忘稿都能隨時修改。",
     "startNotebook": "開啟新筆記本",
     "makeYourOwn": "自訂專屬風格 ↓",
@@ -192,7 +195,14 @@ window.EDITABLE_SLIDES_I18N['zh-tw'] = {
       "menuRename": "重新命名",
       "menuExport": "匯出至 Google 簡報",
       "menuDownload": "下載",
-      "gsMenus": ["檔案", "編輯", "檢視", "插入", "格式", "投影片"],
+      "gsMenus": [
+        "檔案",
+        "編輯",
+        "檢視",
+        "插入",
+        "格式",
+        "投影片"
+      ],
       "gsSlideshow": "投影片放映",
       "gsShare": "共用",
       "gsImg": "圖片",
@@ -213,7 +223,7 @@ window.EDITABLE_SLIDES_I18N['zh-tw'] = {
           "srcStyle": "水粉風格.md",
           "fileName": "森林簡報.pptx",
           "gsTitle": "森林簡報",
-          "note": "@bevelez 個人專案 · 今天就能在 Gemini Notebook 中使用，應用程式內改進即將推出。"
+          "note": "整座森林就像一塊巨大的活海綿，每一片綠葉都從空氣中吸收碳，並讓樹下更涼爽。"
         },
         {
           "pill": "浮世繪",
@@ -357,7 +367,7 @@ window.EDITABLE_SLIDES_I18N['zh-tw'] = {
     "mobileStartNb": "3. 開啟筆記本",
     "openSlides": "在 Google 簡報中開啟（建立副本）",
     "mobileCopyTip": "在 Google 簡報手機 App 中: 點選 ⋮ → 共用及匯出 → 建立副本。",
-    "downloadMd": "下載 .md",
+    "downloadMd": "下載風格檔案",
     "guide": {
       "heading": "如何使用這個風格",
       "step1Strong": "加入並勾選",
@@ -388,7 +398,7 @@ window.EDITABLE_SLIDES_I18N['zh-tw'] = {
     "notesHeading": "演講者備忘稿 · {label}",
     "notesBadge": "已附帶演講者備忘稿",
     "notesFallback": "每一頁都內建演講者備忘稿，可在 PowerPoint 與 Google 簡報的備忘稿區域直接檢視與修改。",
-    "sideUseTitle": "使用這個風格 · 3 步驟",
+    "sideUseTitle": "使用此風格",
     "sideCopyStyle": "1. 複製風格文字",
     "sideCopyCombo": "1. 複製風格（{layout}）",
     "sideCopyReq": "2. 複製一句話指令",
@@ -398,7 +408,13 @@ window.EDITABLE_SLIDES_I18N['zh-tw'] = {
     "sideDownloadPptx": "下載範例 PowerPoint (.pptx)",
     "sideFormatsTitle": "同樣適用 Gemini Notebook 其他功能",
     "sideFormatsSub": "同一份風格檔案也能在 Gemini Notebook 中用於資訊圖表、Studio 簡報、9:16 直式短片與 16:9 電影感影片。",
-    "sideFormatsChips": ["資訊圖表", "簡報", "短片", "電影感影片", "Google 簡報"],
+    "sideFormatsChips": [
+      "資訊圖表",
+      "簡報",
+      "短片",
+      "電影感影片",
+      "Google 簡報"
+    ],
     "sideFormatsLink": "將此風格用於資訊圖表、影片等更多格式",
     "sideChecklistTitle": "可編輯檢查清單",
     "checkTextBoxes": "可移動文字方塊",
@@ -413,7 +429,8 @@ window.EDITABLE_SLIDES_I18N['zh-tw'] = {
     "fontNumbers": "數字",
     "sidePromptTitle": "一句話指令",
     "copyBtn": "複製",
-    "sidePromptHint": "把你的檔案與這個風格檔案加進左側「來源」，勾選每個檔案旁邊的核取方塊，再把下面這句話貼進 Gemini Notebook 對話。完成後取消勾選風格檔案，才不會影響其他回答或語音摘要。"
+    "sidePromptHint": "把你的檔案與這個風格檔案加進左側「來源」，勾選每個檔案旁邊的核取方塊，再把下面這句話貼進 Gemini Notebook 對話。完成後取消勾選風格檔案，才不會影響其他回答或語音摘要。",
+    "mobileClipboardTip": "在手機上，請先將第 1 步貼到 Gemini Notebook（新增來源 → 複製的文字），再回來複製第 2 步。"
   },
   "toasts": {
     "copiedShort": "已複製！",
@@ -428,19 +445,50 @@ window.EDITABLE_SLIDES_I18N['zh-tw'] = {
     "buildMdFailed": "無法建立自訂 .md 檔案，請改用「複製風格」。",
     "copiedRequest": "指令已複製！直接貼進 Gemini Notebook 對話吧。",
     "copiedRequestSame": "已複製！每一種風格都適用這同一句話。",
-    "copiedPromptCard": "已複製！勾選風格檔案後貼進 Gemini Notebook 對話。"
+    "copiedPromptCard": "已複製！勾選風格檔案後貼進 Gemini Notebook 對話。",
+    "copiedStyleIntlHint": "（風格說明為英文屬正常現象，Gemini Notebook 仍會用繁體中文製作投影片）"
   },
   "layouts": {
-    "L01_PANORAMIC_HORIZON": { "label": "全景地平線", "tagline": "滿版插畫 + 開闊天際標題" },
-    "L02_CENTER_PROSCENIUM": { "label": "中央舞台", "tagline": "置中題牌 + 對稱構圖" },
-    "L03_TOP_FRIEZE_3COL": { "label": "頂部橫幅 + 三欄", "tagline": "寬幅橫圖 + 三欄數據" },
-    "L04_TECHNICAL_DRAFTING": { "label": "藍圖網格", "tagline": "側邊規格欄 + 剖面圖框" },
-    "L05_DIAGONAL_ZINE_SLASH": { "label": "斜角分割", "tagline": "大膽斜切 + 右側滿版插畫" },
-    "L06_SWISS_MODULAR_GRID": { "label": "海報網格", "tagline": "模組化方格 + 醒目大數字" },
-    "L07_WASHI_SCROLL_BLEED": { "label": "長卷版面", "tagline": "題簽外框 + 柔邊插畫" },
-    "L08_RETRO_HUD_BEZEL": { "label": "復古畫框", "tagline": "寬螢幕畫面 + 底部資訊盒" },
-    "L09_OBSIDIAN_MONOLITH": { "label": "深色雜誌", "tagline": "極細線條 + 右側視覺焦點" },
-    "L10_MAGAZINE_COVER_SPREAD": { "label": "雜誌畫框", "tagline": "雜誌刊頭 + 框景主圖" }
+    "L01_PANORAMIC_HORIZON": {
+      "label": "全景地平線",
+      "tagline": "滿版插畫 + 開闊天際標題"
+    },
+    "L02_CENTER_PROSCENIUM": {
+      "label": "中央舞台",
+      "tagline": "置中題牌 + 對稱構圖"
+    },
+    "L03_TOP_FRIEZE_3COL": {
+      "label": "頂部橫幅 + 三欄",
+      "tagline": "寬幅橫圖 + 三欄數據"
+    },
+    "L04_TECHNICAL_DRAFTING": {
+      "label": "藍圖網格",
+      "tagline": "側邊規格欄 + 剖面圖框"
+    },
+    "L05_DIAGONAL_ZINE_SLASH": {
+      "label": "斜角分割",
+      "tagline": "大膽斜切 + 右側滿版插畫"
+    },
+    "L06_SWISS_MODULAR_GRID": {
+      "label": "海報網格",
+      "tagline": "模組化方格 + 醒目大數字"
+    },
+    "L07_WASHI_SCROLL_BLEED": {
+      "label": "長卷版面",
+      "tagline": "題簽外框 + 柔邊插畫"
+    },
+    "L08_RETRO_HUD_BEZEL": {
+      "label": "復古畫框",
+      "tagline": "寬螢幕畫面 + 底部資訊盒"
+    },
+    "L09_OBSIDIAN_MONOLITH": {
+      "label": "深色雜誌",
+      "tagline": "極細線條 + 右側視覺焦點"
+    },
+    "L10_MAGAZINE_COVER_SPREAD": {
+      "label": "雜誌畫框",
+      "tagline": "雜誌刊頭 + 框景主圖"
+    }
   },
   "topics": {
     "Ancient Engineering": "古代建築工程",

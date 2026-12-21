@@ -37,7 +37,7 @@ window.EDITABLE_SLIDES_I18N.es = {
     "sub": "Las presentaciones de Studio se ven geniales. Ahora estos 39 archivos de estilo también pueden crear Presentaciones de Google que puedes cambiar tú mismo, en cualquiera de 10 diseños (390 combinaciones). Elige un estilo y diseño, marca la casilla al lado de tus archivos y del archivo de estilo en Fuentes (izquierda), y pega una frase en el Chat de Gemini Notebook.",
     "ctaOpen": "Abrir Gemini Notebook",
     "ctaBrowse": "Ver los 39 Estilos",
-    "qHow": "Cómo funciona (4 pasos) ↓",
+    "qHow": "Cómo funciona ↓",
     "qMake": "Crea tu propio estilo ↓",
     "stats": {
       "styles": "Estilos Artísticos",
@@ -57,7 +57,9 @@ window.EDITABLE_SLIDES_I18N.es = {
     "hintDefault": "Toca la diapositiva para ver las 3 páginas · Elige cualquier diseño arriba para reordenar este estilo en vivo",
     "sampleTopicPrefix": "Tema de muestra: {topic}",
     "sampleTopicTooltip": "Tus propios archivos marcados en Fuentes (izquierda) definen el tema y las ilustraciones. Este archivo de estilo solo controla el aspecto y el diseño.",
-    "builtInSample": "Diseño de muestra original"
+    "builtInSample": "Diseño de muestra original",
+    "note": "Funciona hoy en Gemini Notebook. Pronto llegarán mejoras dentro de la app.",
+    "copyRequestBtn": "Copiar frase"
   },
   "gallery": {
     "heading": "Los 39 estilos artísticos, 10 diseños de diapositiva",
@@ -142,11 +144,12 @@ window.EDITABLE_SLIDES_I18N.es = {
     "summary": "{slides} diapositivas · {textBoxes} cuadros de texto · {tables} tabla editable · {notes} notas del orador",
     "inspectBtn": "Ver Diapositivas",
     "slidesBtn": "Google Slides",
-    "copyStyleBtn": "Copiar Estilo"
+    "copyStyleBtn": "Copiar Estilo",
+    "pill3": "Ejemplo de 3 diapositivas"
   },
   "howItWorks": {
     "eyebrow": "Consejo Práctico de Gemini Notebook",
-    "heading": "Crea diapositivas así en 4 pasos",
+    "heading": "Crea diapositivas como estas",
     "sub": "Además de Studio Slide Deck, el Chat de Gemini Notebook te da otra forma práctica de hacer diapositivas. Copia o descarga cualquier estilo arriba, pega una frase universal en el Chat de Gemini Notebook y exporta a Presentaciones de Google para editar texto, tablas y notas del orador cuando quieras.",
     "startNotebook": "Crear un Cuaderno",
     "makeYourOwn": "Crea Tu Propio Estilo ↓",
@@ -192,7 +195,14 @@ window.EDITABLE_SLIDES_I18N.es = {
       "menuRename": "Cambiar nombre",
       "menuExport": "Exportar a Presentaciones",
       "menuDownload": "Descargar",
-      "gsMenus": ["Archivo", "Editar", "Ver", "Insertar", "Formato", "Diapositiva"],
+      "gsMenus": [
+        "Archivo",
+        "Editar",
+        "Ver",
+        "Insertar",
+        "Formato",
+        "Diapositiva"
+      ],
       "gsSlideshow": "Presentar",
       "gsShare": "Compartir",
       "gsImg": "Img",
@@ -213,7 +223,7 @@ window.EDITABLE_SLIDES_I18N.es = {
           "srcStyle": "Gouache.md",
           "fileName": "Bosques.pptx",
           "gsTitle": "Bosques",
-          "note": "Proyecto personal de @bevelez · Funciona hoy en Gemini Notebook, con mejoras en la app muy pronto."
+          "note": "Los bosques enteros actúan como esponjas vivas gigantes. Cada hoja absorbe carbono del aire y refresca el ambiente debajo."
         },
         {
           "pill": "Xilografía",
@@ -357,7 +367,7 @@ window.EDITABLE_SLIDES_I18N.es = {
     "mobileStartNb": "3. Crear Cuaderno",
     "openSlides": "Abrir en Presentaciones de Google (Hacer una Copia)",
     "mobileCopyTip": "En la app de Google Slides: toca ⋮ → Compartir y exportar → Hacer una copia.",
-    "downloadMd": "Descargar .md",
+    "downloadMd": "Descargar archivo de estilo",
     "guide": {
       "heading": "Cómo usar este estilo",
       "step1Strong": "Agrega y marca",
@@ -388,7 +398,7 @@ window.EDITABLE_SLIDES_I18N.es = {
     "notesHeading": "Notas del Orador · {label}",
     "notesBadge": "Incluido en Notas del Orador",
     "notesFallback": "Cada diapositiva incluye notas del presentador en el panel de Notas de PowerPoint y Presentaciones de Google.",
-    "sideUseTitle": "Usa este estilo · 3 pasos",
+    "sideUseTitle": "Usa este estilo",
     "sideCopyStyle": "1. Copiar Texto del Estilo",
     "sideCopyCombo": "1. Copiar Estilo ({layout})",
     "sideCopyReq": "2. Copiar Petición de Una Frase",
@@ -398,7 +408,13 @@ window.EDITABLE_SLIDES_I18N.es = {
     "sideDownloadPptx": "Descargar PowerPoint de muestra (.pptx)",
     "sideFormatsTitle": "También Funciona en Todo Gemini Notebook",
     "sideFormatsSub": "Este mismo archivo de estilo también sirve para Infografías, Presentaciones de Studio, Videos Cortos 9:16 y Videos Cinemáticos 16:9 dentro de Gemini Notebook.",
-    "sideFormatsChips": ["Infografía", "Presentación", "Video Corto", "Cinemático", "Google Slides"],
+    "sideFormatsChips": [
+      "Infografía",
+      "Presentación",
+      "Video Corto",
+      "Cinemático",
+      "Google Slides"
+    ],
     "sideFormatsLink": "Usa este estilo para Infografías, Videos y más",
     "sideChecklistTitle": "Lista de Edición",
     "checkTextBoxes": "Cuadros de texto movibles",
@@ -413,7 +429,8 @@ window.EDITABLE_SLIDES_I18N.es = {
     "fontNumbers": "Números",
     "sidePromptTitle": "Petición de Una Frase",
     "copyBtn": "Copiar",
-    "sidePromptHint": "Agrega tus archivos y este archivo de estilo a Fuentes (izquierda), marca la casilla al lado de cada archivo y pega esta frase en el Chat de Gemini Notebook. Desmarca el archivo de estilo al terminar para que no afecte tus otras respuestas ni tus Resúmenes de audio."
+    "sidePromptHint": "Agrega tus archivos y este archivo de estilo a Fuentes (izquierda), marca la casilla al lado de cada archivo y pega esta frase en el Chat de Gemini Notebook. Desmarca el archivo de estilo al terminar para que no afecte tus otras respuestas ni tus Resúmenes de audio.",
+    "mobileClipboardTip": "En el teléfono, pega primero el Paso 1 en Gemini Notebook (Agregar fuentes -> Texto copiado) y luego vuelve para el Paso 2."
   },
   "toasts": {
     "copiedShort": "¡Copiado!",
@@ -428,19 +445,50 @@ window.EDITABLE_SLIDES_I18N.es = {
     "buildMdFailed": "No se pudo crear el .md personalizado. Prueba con Copiar Estilo.",
     "copiedRequest": "¡Petición copiada! Pégala en el Chat de Gemini Notebook.",
     "copiedRequestSame": "¡Copiado! La misma frase funciona con todos los estilos.",
-    "copiedPromptCard": "¡Copiado! Pégalo en el Chat de Gemini Notebook con tu estilo marcado en Fuentes."
+    "copiedPromptCard": "¡Copiado! Pégalo en el Chat de Gemini Notebook con tu estilo marcado en Fuentes.",
+    "copiedStyleIntlHint": "(El texto del estilo está en inglés; es normal, Gemini Notebook creará tus diapositivas en español.)"
   },
   "layouts": {
-    "L01_PANORAMIC_HORIZON": { "label": "Horizonte Panorámico", "tagline": "Arte completo + título despejado" },
-    "L02_CENTER_PROSCENIUM": { "label": "Escenario Central", "tagline": "Placa centrada + arte simétrico" },
-    "L03_TOP_FRIEZE_3COL": { "label": "Banda Superior + 3 Col.", "tagline": "Franja superior + 3 columnas de datos" },
-    "L04_TECHNICAL_DRAFTING": { "label": "Cuadrícula Técnica", "tagline": "Barra lateral + diagrama enmarcado" },
-    "L05_DIAGONAL_ZINE_SLASH": { "label": "Corte Diagonal", "tagline": "Diagonal audaz + arte total a la derecha" },
-    "L06_SWISS_MODULAR_GRID": { "label": "Cuadrícula Póster", "tagline": "Bloques modulares + número gigante" },
-    "L07_WASHI_SCROLL_BLEED": { "label": "Diseño Pergamino", "tagline": "Título enmarcado + arte difuminado" },
-    "L08_RETRO_HUD_BEZEL": { "label": "Marco Retro", "tagline": "Pantalla amplia + panel inferior" },
-    "L09_OBSIDIAN_MONOLITH": { "label": "Editorial Oscuro", "tagline": "Líneas finas + pieza central derecha" },
-    "L10_MAGAZINE_COVER_SPREAD": { "label": "Marco Editorial", "tagline": "Cabecera de revista + arte enmarcado" }
+    "L01_PANORAMIC_HORIZON": {
+      "label": "Horizonte Panorámico",
+      "tagline": "Arte completo + título despejado"
+    },
+    "L02_CENTER_PROSCENIUM": {
+      "label": "Escenario Central",
+      "tagline": "Placa centrada + arte simétrico"
+    },
+    "L03_TOP_FRIEZE_3COL": {
+      "label": "Banda Superior + 3 Col.",
+      "tagline": "Franja superior + 3 columnas de datos"
+    },
+    "L04_TECHNICAL_DRAFTING": {
+      "label": "Cuadrícula Técnica",
+      "tagline": "Barra lateral + diagrama enmarcado"
+    },
+    "L05_DIAGONAL_ZINE_SLASH": {
+      "label": "Corte Diagonal",
+      "tagline": "Diagonal audaz + arte total a la derecha"
+    },
+    "L06_SWISS_MODULAR_GRID": {
+      "label": "Cuadrícula Póster",
+      "tagline": "Bloques modulares + número gigante"
+    },
+    "L07_WASHI_SCROLL_BLEED": {
+      "label": "Diseño Pergamino",
+      "tagline": "Título enmarcado + arte difuminado"
+    },
+    "L08_RETRO_HUD_BEZEL": {
+      "label": "Marco Retro",
+      "tagline": "Pantalla amplia + panel inferior"
+    },
+    "L09_OBSIDIAN_MONOLITH": {
+      "label": "Editorial Oscuro",
+      "tagline": "Líneas finas + pieza central derecha"
+    },
+    "L10_MAGAZINE_COVER_SPREAD": {
+      "label": "Marco Editorial",
+      "tagline": "Cabecera de revista + arte enmarcado"
+    }
   },
   "topics": {
     "Ancient Engineering": "Ingeniería Antigua",
