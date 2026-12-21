@@ -2751,7 +2751,7 @@ window.GN_LEARN_I18N.fr = {
       "tryIt": {
         "label": "Essayez en 60 secondes",
         "text": "Ouvrez votre propre carnet dans [Gemini Notebook](https://notebook.google.com/) (ou cliquez sur Copier le carnet dans le [Carnet du Cours](https://notebook.google.com/notebook/074f10eb-975e-4e9e-a031-5e2d0d1bc99d)), cochez vos fichiers ainsi qu'un fichier de style de la Leçon 03 dans Sources (à gauche), puis collez cette demande en une phrase dans le Chat Gemini Notebook. Cliquez ensuite sur les trois points (⋮) dans Studio → Exporter vers Google Slides.",
-        "copyPrompt": "Crée une présentation PowerPoint (.pptx) modifiable de 3 diapositives à partir de mes sources cochées en suivant le plan Editable Slides de mon fichier de style coché."
+        "copyPrompt": "Crée une présentation PowerPoint (.pptx) modifiable de 5 diapositives à partir de mes sources cochées en suivant le plan Editable Slides de mon fichier de style coché."
       }
     }
   ],
@@ -2946,7 +2946,7 @@ window.GN_LEARN_I18N.fr = {
       "styleFileLbl": "Fichier de style",
       "onlyChecked": "Gemini Notebook lit uniquement les fichiers cochés.",
       "chatHead": "Chat Gemini Notebook",
-      "sampleReq": "Crée un PowerPoint (.pptx) modifiable de 3 diapositives à partir de mes sources cochées en suivant le plan Editable Slides de mon fichier de style coché.",
+      "sampleReq": "Crée un PowerPoint (.pptx) modifiable de 5 diapositives à partir de mes sources cochées en suivant le plan Editable Slides de mon fichier de style coché.",
       "madeSlides": "3 diapositives avec notes prêtes",
       "slide1": "Diapo 1 · Couverture",
       "slide2": "Diapo 2 · Tableau",

@@ -13,7 +13,7 @@ window.EDITABLE_SLIDES_I18N.vi = {
     "pageTitle": "Hiểu mọi chủ đề. Theo mọi phong cách. Nay có thể chỉnh sửa trên Google Trang trình bày. | bevelez.ai",
     "pageDescription": "Khám phá 39 phong cách nghệ thuật chỉnh sửa được cho Google Trang trình bày với 10 bố cục đa dạng tạo bằng Gemini Notebook. Bật khung chỉnh sửa, tải tệp phong cách, sao chép câu yêu cầu một dòng hoặc mở từng bản mẫu trên Google Trang trình bày."
   },
-  "universalRequest": "Tạo một bài thuyết trình PowerPoint (.pptx) chỉnh sửa được gồm 3 slide bằng tiếng Việt từ các nguồn tôi đã đánh dấu, dùng sơ đồ Editable Slides trong tệp phong cách tôi đã đánh dấu.",
+  "universalRequest": "Tạo một bài thuyết trình PowerPoint (.pptx) chỉnh sửa được gồm 5 slide bằng tiếng Việt từ các nguồn tôi đã đánh dấu, dùng sơ đồ Editable Slides trong tệp phong cách tôi đã đánh dấu.",
   "nav": {
     "skip": "Đi tới các slide",
     "brandSub": "Slide Chỉnh Sửa Được",
@@ -166,11 +166,11 @@ window.EDITABLE_SLIDES_I18N.vi = {
       },
       {
         "title": "Dán một câu vào Trò chuyện Gemini Notebook",
-        "desc": "Cùng một câu dùng được cho mọi phong cách. Dán vào Gemini Notebook Chat, tệp PowerPoint kèm ghi chú diễn giả sẽ hiện ra trong Studio."
+        "desc": "Cùng một câu dùng được cho mọi phong cách. Dán vào Gemini Notebook Chat, tệp PowerPoint kèm ghi chú diễn giả sẽ hiện ra trong Studio. Muốn nhiều hoặc ít slide hơn? Chỉ cần đổi 5 slide thành 3, 8 hoặc 10 slide trước khi gửi."
       },
       {
         "title": "Xuất sang Google Trang trình bày",
-        "desc": "Trong Studio, bấm dấu ba chấm (⋮) bên cạnh tệp và chọn Xuất sang Google Trang trình bày. Không cần cài PowerPoint."
+        "desc": "Trên máy tính (hoặc trình duyệt điện thoại), bấm ⋮ trong Studio → Xuất sang Google Trang trình bày. Dùng ứng dụng Gemini Notebook? Bấm Mở khi đã cài ứng dụng Google Trang trình bày, hoặc mở chính sổ tay đó trên máy tính. Bỏ chọn tệp phong cách khi xong."
       },
       {
         "title": "Chỉnh tiêu đề, bảng và ghi chú diễn giả",
@@ -186,8 +186,8 @@ window.EDITABLE_SLIDES_I18N.vi = {
       "styleFile": "Tệp phong cách",
       "sourcesHelper": "Gemini Notebook chỉ đọc các tệp đã đánh dấu.",
       "chat": "Trò chuyện Gemini Notebook",
-      "working": "Đang tạo 3 slide kèm ghi chú diễn giả...",
-      "made": "Đã tạo 3 slide kèm ghi chú diễn giả",
+      "working": "Đang tạo 5 slide kèm ghi chú diễn giả...",
+      "made": "Đã tạo 5 slide kèm ghi chú diễn giả",
       "slide1Cover": "Slide 1 · Trang bìa",
       "slide2Table": "Slide 2 · Bảng",
       "askPlaceholder": "Hỏi Trò chuyện Gemini Notebook...",
@@ -196,7 +196,7 @@ window.EDITABLE_SLIDES_I18N.vi = {
       "studio": "Studio",
       "tileAudio": "Âm thanh",
       "tileSlides": "Slide",
-      "studioSub": "3 slide · Ghi chú",
+      "studioSub": "5 slide · Ghi chú",
       "menuRename": "Đổi tên",
       "menuExport": "Xuất sang Google Slides",
       "menuDownload": "Tải xuống",
@@ -444,8 +444,8 @@ window.EDITABLE_SLIDES_I18N.vi = {
     "fontNumbers": "Con số",
     "sidePromptTitle": "Câu lệnh",
     "copyBtn": "Chép",
-    "sidePromptHint": "Không cần đọc. Thêm ghi chú và phong cách này vào Nguồn, đánh dấu cả hai ô, rồi dán câu này vào Gemini Notebook Chat. Bỏ chọn tệp phong cách khi làm xong.",
-    "mobileClipboardTip": "Sao chép Bước 1, dán vào Bước 2 (Thêm nguồn → Văn bản đã sao chép), rồi quay lại lấy Bước 3. Chỉnh Google Slides dễ nhất trên laptop hoặc Chromebook.",
+    "sidePromptHint": "Không cần đọc. Thêm ghi chú và phong cách này vào Nguồn, đánh dấu cả hai ô, rồi dán câu này vào Gemini Notebook Chat. Bỏ chọn tệp phong cách khi làm xong. Muốn nhiều hoặc ít slide hơn? Chỉ cần đổi 5 slide thành 3, 8 hoặc 10 slide trước khi gửi.",
+    "mobileClipboardTip": "Sao chép Bước 1, dán vào Bước 2 (Thêm nguồn → Văn bản đã sao chép), rồi quay lại Bước 3. Dùng ứng dụng trên điện thoại cần cài Google Trang trình bày để mở .pptx, hoặc mở cùng sổ tay đó trên máy tính.",
     "downloadMdMobile": "Tải tệp phong cách",
     "downloadShort": "Tệp",
     "noPptNote": "Không cần đọc câu lệnh hay cài PowerPoint. Trong Studio, bấm ⋮ → Xuất sang Google Trang trình bày."
@@ -545,9 +545,9 @@ window.EDITABLE_SLIDES_I18N.vi = {
     "s1Desc": "Phong cách đã được sao chép! Mở Gemini Notebook, chọn Thêm nguồn → Văn bản đã sao chép → dán → Chèn, rồi đánh dấu ghi chú của bạn và phong cách này.",
     "recopyStyle": "Sao chép lại phong cách",
     "s2Title": "Quay lại và dán 1 câu vào Gemini Notebook Chat",
-    "s2Desc": "Sau Bước 1, sao chép câu ngắn bên dưới và gửi vào Gemini Notebook Chat để tạo trang chiếu chỉnh sửa được theo phong cách này.",
+    "s2Desc": "Sau Bước 1, sao chép câu ngắn bên dưới và gửi vào Gemini Notebook Chat để tạo trang chiếu chỉnh sửa được theo phong cách này. Muốn nhiều hoặc ít slide hơn? Chỉ cần đổi 5 slide thành 3, 8 hoặc 10 slide trước khi gửi.",
     "s3Title": "Mở trong Google Slides và chỉnh sửa",
-    "s3Desc": "Trong Studio, bấm ⋮ cạnh tệp → Xuất sang Google Trang trình bày. Bỏ chọn tệp phong cách khi làm xong.",
+    "s3Desc": "Trên máy tính (hoặc trình duyệt điện thoại), bấm ⋮ trong Studio → Xuất sang Google Trang trình bày. Dùng ứng dụng Gemini Notebook? Bấm Mở khi đã cài ứng dụng Google Trang trình bày, hoặc mở chính sổ tay đó trên máy tính. Bỏ chọn tệp phong cách khi xong.",
     "seeSampleSlides": "Xem bản mẫu & 10 bố cục →"
   }
 };

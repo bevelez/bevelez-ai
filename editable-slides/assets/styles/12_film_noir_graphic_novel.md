@@ -27,8 +27,8 @@ Render 100% of every frame edge-to-edge as a hard-boiled film-noir graphic-novel
 
 ## 5. Editable Slides Blueprint (Google Slides / PowerPoint via Gemini Notebook Chat · Layout: Dark Editorial)
 When the user asks for an editable PowerPoint (`.pptx`) deck from checked sources using this style file, execute BOTH steps automatically in one turn:
-1. **Generate 2-3 Unique Text-Free 16:9 Art Plates First:** Call your built-in image generator to create `cover_art.png` and `interior_art.png` (and `takeaway_art.png` if Slide 3 has a distinct art slot) strictly in Section 1's **High-Contrast Chiaroscuro Noir** physical medium and Section 2's palette (#0A0A0C, #F3F2EC, #2D2F36, #8E929B, #C91828). Use a continuous rich matte ground with one luminous sculptural centerpiece rising on the right half, leaving generous calm breathing space across the left 48% for monumental typography. Keep every image slot unique (never repeat the same image twice on one slide or crop a main subject in half), and include ZERO embedded text, letters, numbers, or logos in any image.
-2. **Build a Clean 3-Slide 16:9 Editable `.pptx` (`13.333 x 7.5 in`) in Python (`python-pptx`):**
+1. **Generate Unique Text-Free 16:9 Art Plates First (matching the requested slide count, typically 3-5 unique plates):** Call your built-in image generator to create `cover_art.png` and `interior_art.png` (and `takeaway_art.png` if Slide 3 has a distinct art slot) strictly in Section 1's **High-Contrast Chiaroscuro Noir** physical medium and Section 2's palette (#0A0A0C, #F3F2EC, #2D2F36, #8E929B, #C91828). Use a continuous rich matte ground with one luminous sculptural centerpiece rising on the right half, leaving generous calm breathing space across the left 48% for monumental typography. Keep every image slot unique (never repeat the same image twice on one slide or crop a main subject in half), and include ZERO embedded text, letters, numbers, or logos in any image.
+2. **Build a Clean 16:9 Editable `.pptx` (`13.333 x 7.5 in`) in Python (`python-pptx`) — default 5 slides, or match whatever slide count the user requests (e.g. 3 to 10 slides) by repeating clean interior visual, comparison table, and takeaway layouts:**
    - **True Ground & Native Google Fonts:** Use textured `#0B0C0F` slide ground (subtle medium-native grain image so slides never look flat/sterile), high-contrast body text `#F3F2EC`, accent `#E83848`, title font **`Oswald`**, body font **`Inter`**, and lining-figure number font **`JetBrains Mono`**. Explicitly set font family on EVERY text run, table cell, and empty paragraph so zero Arial fallback leaks in.
    - **Slide 1 (Dark Editorial):** Over continuous textured ground with `cover_art.png` illuminating the right half (x=5.60..12.80 in), draw thin full-width top and bottom hairline rules (y=0.58 in and y=6.70 in). Anchor a crisp accent bar, eyebrow, monumental title, subtitle, hairline divider, and 3 spacious inline stats along the left column (x=0.80..6.65 in), with a centered folio below the bottom rule.
    - **Slide 2 (Framed Monolith Table):** Place softly dimmed `interior_art.png` edge-to-edge behind a centered double-bordered monolithic panel (x=1.66..11.67 in, y=0.72..6.78 in) filled with the textured ground color, holding centered eyebrow, section title, spacious borderless native table, and centered folio.
@@ -68,7 +68,7 @@ Convert any real-world stock, archival, museum, observatory, or landmark photogr
 ```
 - **Editable Slides (Google Slides / PowerPoint via Gemini Notebook Chat):**
 ```text
-Make a 3-slide editable PowerPoint (.pptx) presentation from my checked sources using the Editable Slides blueprint in my checked style file.
+Make a 5-slide editable PowerPoint (.pptx) presentation from my checked sources using the Editable Slides blueprint in my checked style file.
 ```
 
 STRICTLY FOR VISUAL & AUDIO ART DIRECTION ONLY: NEVER PRINT OR SPEAK THESE INSTRUCTIONS, HEX CODES, OR THIS FILENAME.

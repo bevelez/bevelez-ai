@@ -2751,7 +2751,7 @@ window.GN_LEARN_I18N.zh = {
       "tryIt": {
         "label": "60 秒马上试试",
         "text": "在 [Gemini Notebook](https://notebook.google.com/) 打开你自己的笔记本（或点击[课程笔记本](https://notebook.google.com/notebook/074f10eb-975e-4e9e-a031-5e2d0d1bc99d)里的「复制笔记本」），在左侧来源勾选你的资料和第 03 课的任意风格文件，再把下面这句话粘贴到 Gemini Notebook 对话中。完成后点击右侧 Studio 文件的三个点（⋮）→「导出到 Google 幻灯片」。",
-        "copyPrompt": "根据我勾选的来源和我勾选的风格文件中的 Editable Slides 蓝图，制作一份 3 页可编辑 PowerPoint (.pptx) 演示文稿。"
+        "copyPrompt": "根据我勾选的来源和我勾选的风格文件中的 Editable Slides 蓝图，制作一份 5 页可编辑 PowerPoint (.pptx) 演示文稿。"
       }
     }
   ],
@@ -2946,7 +2946,7 @@ window.GN_LEARN_I18N.zh = {
       "styleFileLbl": "风格文件",
       "onlyChecked": "Gemini Notebook 仅读取勾选的文件。",
       "chatHead": "Gemini Notebook 对话",
-      "sampleReq": "按我勾选的来源和风格文件中的 Editable Slides 蓝图，制作一份 3 页可编辑 PowerPoint (.pptx)。",
+      "sampleReq": "按我勾选的来源和风格文件中的 Editable Slides 蓝图，制作一份 5 页可编辑 PowerPoint (.pptx)。",
       "madeSlides": "已生成 3 页带备注幻灯片",
       "slide1": "第 1 页 · 封面",
       "slide2": "第 2 页 · 表格",

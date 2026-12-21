@@ -13,7 +13,7 @@ window.EDITABLE_SLIDES_I18N.ja = {
     "pageTitle": "どんな内容も、好きなスタイルで。編集できる Google スライドに。 | bevelez.ai",
     "pageDescription": "Gemini Notebook で使える 39 種類のアートスタイルと 10 種類のレイアウト（全 390 通り）を体験。編集枠の確認、スタイルファイルのコピー、1 文リクエストのコピー、Google スライド実例の確認ができます。"
   },
-  "universalRequest": "チェックをオンにしたソースをもとに、チェックをオンにしたスタイルファイル内の Editable Slides 設計図を使って、編集可能な3枚の PowerPoint (.pptx) スライドを日本語で作ってください。",
+  "universalRequest": "チェックをオンにしたソースをもとに、チェックをオンにしたスタイルファイル内の Editable Slides 設計図を使って、編集可能な5枚の PowerPoint (.pptx) スライドを日本語で作ってください。",
   "nav": {
     "skip": "スライド一覧へ移動",
     "brandSub": "編集できるスライド",
@@ -166,11 +166,11 @@ window.EDITABLE_SLIDES_I18N.ja = {
       },
       {
         "title": "Gemini Notebook のチャットに 1 文貼る",
-        "desc": "どのスタイルでも同じ1文が使えます。Gemini Notebook Chatに貼り付けると、発表者ノート付きのPowerPointファイルがStudioに作成されます。"
+        "desc": "どのスタイルでも同じ1文が使えます。Gemini Notebook Chatに貼り付けると、発表者ノート付きのPowerPointファイルがStudioに作成されます。 枚数を変えたいときは、送信前に「5枚」を「3枚」「8枚」「10枚」に変えるだけです。"
       },
       {
         "title": "Google スライドへ書き出す",
-        "desc": "Studioのファイルの横にある「⋮」から「Googleスライドにエクスポート」を選びます。PowerPointアプリは不要です。"
+        "desc": "パソコン（またはスマホのブラウザ）では Studio の ⋮ → Google スライドにエクスポート をクリックします。Gemini Notebook アプリをお使いの場合は、Google スライドアプリをインストールした状態で「開く」をタップするか、同じノートブックをパソコンで開いてください。終わったらスタイルファイルのチェックを外します。"
       },
       {
         "title": "文字・表・スピーカーノートを自由に編集",
@@ -186,8 +186,8 @@ window.EDITABLE_SLIDES_I18N.ja = {
       "styleFile": "スタイルファイル",
       "sourcesHelper": "Gemini Notebook はチェック済みのファイルだけを読みます。",
       "chat": "Gemini Notebook のチャット",
-      "working": "スピーカーノート付きで 3 枚を作成中...",
-      "made": "ノート付きで 3 枚のスライドを作成しました",
+      "working": "スピーカーノート付きの5枚を作成中...",
+      "made": "スピーカーノート付きの5枚が完成",
       "slide1Cover": "スライド 1 · 表紙",
       "slide2Table": "スライド 2 · 表",
       "askPlaceholder": "Gemini Notebook のチャットに入力...",
@@ -196,7 +196,7 @@ window.EDITABLE_SLIDES_I18N.ja = {
       "studio": "Studio",
       "tileAudio": "音声",
       "tileSlides": "スライド",
-      "studioSub": "3 枚 · ノート付き",
+      "studioSub": "5枚 · ノート",
       "menuRename": "名前を変更",
       "menuExport": "Google スライドにエクスポート",
       "menuDownload": "ダウンロード",
@@ -444,8 +444,8 @@ window.EDITABLE_SLIDES_I18N.ja = {
     "fontNumbers": "数字",
     "sidePromptTitle": "貼り付ける1文",
     "copyBtn": "コピー",
-    "sidePromptHint": "読む必要はありません。資料とこのスタイルをソースに追加して両方のチェックを入れ、Gemini Notebook Chatに貼り付けてください。終わったらスタイルのチェックを外します。",
-    "mobileClipboardTip": "手順1をコピーし、手順2（ソースを追加 → コピーしたテキスト）に貼り付けてから手順3に戻ってください。編集はパソコンやChromebookが便利です。",
+    "sidePromptHint": "読む必要はありません。資料とこのスタイルをソースに追加して両方のチェックを入れ、Gemini Notebook Chatに貼り付けてください。終わったらスタイルのチェックを外します。 枚数を変えたいときは、送信前に「5枚」を「3枚」「8枚」「10枚」に変えるだけです。",
+    "mobileClipboardTip": "ステップ1をコピーしてステップ2（ソースを追加 → コピーしたテキスト）に貼り付け、戻ってステップ3をコピーします。アプリで .pptx を開くには Google スライドアプリが必要です（またはパソコンで同じノートブックを開いてください）。",
     "downloadMdMobile": "スタイルファイルをダウンロード",
     "downloadShort": "保存",
     "noPptNote": "文章を読んだり PowerPoint を持っていたりする必要はありません。Studio の「⋮」→「Google スライドにエクスポート」を選ぶだけです。"
@@ -545,9 +545,9 @@ window.EDITABLE_SLIDES_I18N.ja = {
     "s1Desc": "コピー済みです！Gemini Notebookを開き、「ソースを追加 → コピーしたテキスト → 貼り付け → 挿入」を選んでください。自分の資料とこのスタイルの両方にチェックを入れます。",
     "recopyStyle": "もう一度コピー",
     "s2Title": "ここに戻って1文をコピーし、Gemini Notebook Chatに貼る",
-    "s2Desc": "手順1のあと、下の1文をコピーしてGemini Notebook Chatに送信すると、このスタイルで編集できるスライドが作られます。",
+    "s2Desc": "手順1のあと、下の1文をコピーしてGemini Notebook Chatに送信すると、このスタイルで編集できるスライドが作られます。 枚数を変えたいときは、送信前に「5枚」を「3枚」「8枚」「10枚」に変えるだけです。",
     "s3Title": "Googleスライドで開いて編集する",
-    "s3Desc": "Studioでファイルの横の「⋮」→「Googleスライドにエクスポート」を選びます。終わったらスタイルのチェックを外してください。",
+    "s3Desc": "パソコン（またはスマホのブラウザ）では Studio の ⋮ → Google スライドにエクスポート をクリックします。Gemini Notebook アプリをお使いの場合は、Google スライドアプリをインストールした状態で「開く」をタップするか、同じノートブックをパソコンで開いてください。終わったらスタイルファイルのチェックを外します。",
     "seeSampleSlides": "サンプルと10レイアウトを見る →"
   }
 };

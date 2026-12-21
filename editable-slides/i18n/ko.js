@@ -13,7 +13,7 @@ window.EDITABLE_SLIDES_I18N.ko = {
     "pageTitle": "무엇이든 이해하세요. 원하는 스타일로. 이제 편집 가능한 Google 슬라이드로. | bevelez.ai",
     "pageDescription": "Gemini Notebook으로 만든 10가지 레이아웃과 39가지 편집 가능한 Google 슬라이드 아트 스타일을 살펴보세요. 편집 테두리를 켜고, 스타일 파일을 복사하거나 다운로드하고, 한 문장 요청을 복사해 바로 사용해 보세요."
   },
-  "universalRequest": "선택한 소스를 바탕으로, 선택한 스타일 파일 안의 Editable Slides 설계도를 사용해 한국어로 편집 가능한 3장짜리 PowerPoint(.pptx) 프레젠테이션을 만들어 주세요.",
+  "universalRequest": "선택한 소스를 바탕으로, 선택한 스타일 파일 안의 Editable Slides 설계도를 사용해 한국어로 편집 가능한 5장짜리 PowerPoint(.pptx) 프레젠테이션을 만들어 주세요.",
   "nav": {
     "skip": "슬라이드로 바로가기",
     "brandSub": "편집 가능한 슬라이드",
@@ -166,11 +166,11 @@ window.EDITABLE_SLIDES_I18N.ko = {
       },
       {
         "title": "Gemini Notebook 채팅에 한 문장 붙여넣기",
-        "desc": "모든 스타일에 똑같은 한 문장을 씁니다. Gemini Notebook Chat에 붙여넣으면 발표자 노트가 포함된 PowerPoint 파일이 Studio에 만들어집니다."
+        "desc": "모든 스타일에 똑같은 한 문장을 씁니다. Gemini Notebook Chat에 붙여넣으면 발표자 노트가 포함된 PowerPoint 파일이 Studio에 만들어집니다. 슬라이드 수를 바꾸고 싶나요? 보내기 전에 '5장'을 '3장', '8장' 또는 '10장'으로 바꾸기만 하면 됩니다."
       },
       {
         "title": "Google 슬라이드로 내보내기",
-        "desc": "Studio에서 파일 옆 점 세 개(⋮)를 눌러 Google 슬라이드로 내보내기를 선택하세요. PowerPoint가 없어도 됩니다."
+        "desc": "컴퓨터(또는 모바일 웹 브라우저)에서는 Studio의 ⋮ → Google 프레젠테이션으로 내보내기를 클릭하세요. Gemini Notebook 앱을 쓰신다면 Google 프레젠테이션 앱을 설치한 상태에서 열기를 누르거나, 컴퓨터에서 같은 노트북을 여세요. 끝나면 스타일 파일 체크를 해제하세요."
       },
       {
         "title": "제목, 표, 발표자 노트를 자유롭게 수정하기",
@@ -186,8 +186,8 @@ window.EDITABLE_SLIDES_I18N.ko = {
       "styleFile": "스타일 파일",
       "sourcesHelper": "Gemini Notebook은 체크한 파일만 읽어요.",
       "chat": "Gemini Notebook 채팅",
-      "working": "발표자 노트가 포함된 3장 슬라이드 만드는 중...",
-      "made": "발표자 노트가 담긴 3장 슬라이드를 만들었어요",
+      "working": "발표자 노트가 포함된 5장 생성 중...",
+      "made": "발표자 노트가 포함된 5장 완성",
       "slide1Cover": "슬라이드 1 · 표지",
       "slide2Table": "슬라이드 2 · 표",
       "askPlaceholder": "Gemini Notebook 채팅에 질문하기...",
@@ -196,7 +196,7 @@ window.EDITABLE_SLIDES_I18N.ko = {
       "studio": "Studio",
       "tileAudio": "오디오",
       "tileSlides": "슬라이드",
-      "studioSub": "3장 · 노트 포함",
+      "studioSub": "5장 · 노트",
       "menuRename": "이름 바꾸기",
       "menuExport": "Google 슬라이드로 내보내기",
       "menuDownload": "다운로드",
@@ -444,8 +444,8 @@ window.EDITABLE_SLIDES_I18N.ko = {
     "fontNumbers": "숫자",
     "sidePromptTitle": "한 문장 요청",
     "copyBtn": "복사",
-    "sidePromptHint": "읽어보지 않아도 됩니다. 자료와 이 스타일을 소스에 넣고 둘 다 체크한 뒤 Gemini Notebook Chat에 붙여넣으세요. 끝나면 스타일 체크를 해제하세요.",
-    "mobileClipboardTip": "1단계를 복사해 2단계(소스 추가 → 복사된 텍스트)에 붙여넣은 뒤 3단계로 돌아오세요. 편집은 노트북이나 크롬북이 가장 편합니다.",
+    "sidePromptHint": "읽어보지 않아도 됩니다. 자료와 이 스타일을 소스에 넣고 둘 다 체크한 뒤 Gemini Notebook Chat에 붙여넣으세요. 끝나면 스타일 체크를 해제하세요. 슬라이드 수를 바꾸고 싶나요? 보내기 전에 '5장'을 '3장', '8장' 또는 '10장'으로 바꾸기만 하면 됩니다.",
+    "mobileClipboardTip": "1단계를 복사해 2단계(소스 추가 → 복사된 텍스트)에 붙여넣은 뒤 돌아와 3단계를 복사하세요. 앱에서 .pptx를 열려면 Google 프레젠테이션 앱이 필요하며, 컴퓨터에서 같은 노트북을 열어도 됩니다.",
     "downloadMdMobile": "스타일 파일 다운로드",
     "downloadShort": "파일",
     "noPptNote": "내용을 읽거나 PowerPoint가 없어도 됩니다. Studio에서 ⋮ → Google 프레젠테이션으로 내보내기를 클릭하세요."
@@ -545,9 +545,9 @@ window.EDITABLE_SLIDES_I18N.ko = {
     "s1Desc": "이미 복사되었습니다! Gemini Notebook을 열고 소스 추가 → 복사된 텍스트 → 붙여넣기 → 삽입을 누른 뒤 내 자료와 이 스타일을 모두 체크하세요.",
     "recopyStyle": "스타일 다시 복사",
     "s2Title": "돌아와서 한 문장을 Gemini Notebook Chat에 붙여넣기",
-    "s2Desc": "1단계를 마친 뒤 아래 짧은 문장을 복사해 Gemini Notebook Chat에 보내면 이 스타일로 수정 가능한 슬라이드가 만들어집니다.",
+    "s2Desc": "1단계를 마친 뒤 아래 짧은 문장을 복사해 Gemini Notebook Chat에 보내면 이 스타일로 수정 가능한 슬라이드가 만들어집니다. 슬라이드 수를 바꾸고 싶나요? 보내기 전에 '5장'을 '3장', '8장' 또는 '10장'으로 바꾸기만 하면 됩니다.",
     "s3Title": "Google 슬라이드에서 열고 수정하기",
-    "s3Desc": "Studio에서 파일 옆 점 세 개(⋮) → Google 슬라이드로 내보내기를 누르세요. 끝나면 스타일 체크를 해제하세요.",
+    "s3Desc": "컴퓨터(또는 모바일 웹 브라우저)에서는 Studio의 ⋮ → Google 프레젠테이션으로 내보내기를 클릭하세요. Gemini Notebook 앱을 쓰신다면 Google 프레젠테이션 앱을 설치한 상태에서 열기를 누르거나, 컴퓨터에서 같은 노트북을 여세요. 끝나면 스타일 파일 체크를 해제하세요.",
     "seeSampleSlides": "샘플 슬라이드 및 10가지 레이아웃 보기 →"
   }
 };

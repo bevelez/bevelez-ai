@@ -13,7 +13,7 @@ window.EDITABLE_SLIDES_I18N.zh = {
     "pageTitle": "读懂一切，风格任选。现在还能导出可编辑的 Google 幻灯片。 | bevelez.ai",
     "pageDescription": "探索 Gemini Notebook 的 39 种艺术风格与 10 种版式（共 390 种组合）。开启可编辑边框、下载风格文件、复制一句话指令，或直接在 Google 幻灯片中打开示例。"
   },
-  "universalRequest": "请根据我勾选的来源文件，按照我勾选的风格文件中的 Editable Slides 蓝图，用简体中文制作一份3页可编辑的 PowerPoint (.pptx) 演示文稿。",
+  "universalRequest": "请根据我勾选的来源文件，按照我勾选的风格文件中的 Editable Slides 蓝图，用简体中文制作一份5页可编辑的 PowerPoint (.pptx) 演示文稿。",
   "nav": {
     "skip": "跳到幻灯片列表",
     "brandSub": "可编辑幻灯片",
@@ -166,11 +166,11 @@ window.EDITABLE_SLIDES_I18N.zh = {
       },
       {
         "title": "在 Gemini Notebook 对话中粘贴一句话",
-        "desc": "所有风格都用同一句话。把它粘贴到 Gemini Notebook Chat，Studio 中就会生成带演讲者备注的 PowerPoint 文件。"
+        "desc": "所有风格都用同一句话。把它粘贴到 Gemini Notebook Chat，Studio 中就会生成带演讲者备注的 PowerPoint 文件。 想要更多或更少页？发送前把“5页”改成“3页”“8页”或“10页”即可。"
       },
       {
         "title": "导出到 Google 幻灯片",
-        "desc": "在 Studio 中点击文件旁边的三个点 (⋮)，选择“导出到 Google Slides”。无需安装 PowerPoint。"
+        "desc": "在电脑（或手机浏览器）上，点击 Studio 中的 ⋮ → 导出到 Google 幻灯片。使用 Gemini Notebook 应用？请安装 Google 幻灯片应用后点击打开，或在电脑上打开同一个笔记本。完成后取消勾选样式文件。"
       },
       {
         "title": "自由编辑标题、表格和演讲者备注",
@@ -186,8 +186,8 @@ window.EDITABLE_SLIDES_I18N.zh = {
       "styleFile": "风格文件",
       "sourcesHelper": "Gemini Notebook 只会读取已勾选的文件。",
       "chat": "Gemini Notebook 对话",
-      "working": "正在生成 3 页带备注的幻灯片...",
-      "made": "已生成 3 页带演讲者备注的幻灯片",
+      "working": "正在生成含演讲者备注的5页幻灯片...",
+      "made": "已生成5页含演讲者备注的幻灯片",
       "slide1Cover": "第 1 页 · 封面",
       "slide2Table": "第 2 页 · 表格",
       "askPlaceholder": "向 Gemini Notebook 对话提问...",
@@ -196,7 +196,7 @@ window.EDITABLE_SLIDES_I18N.zh = {
       "studio": "Studio",
       "tileAudio": "音频",
       "tileSlides": "演示文稿",
-      "studioSub": "3 页 · 含备注",
+      "studioSub": "5页 · 备注",
       "menuRename": "重命名",
       "menuExport": "导出到 Google 幻灯片",
       "menuDownload": "下载",
@@ -444,8 +444,8 @@ window.EDITABLE_SLIDES_I18N.zh = {
     "fontNumbers": "数字",
     "sidePromptTitle": "这一句话",
     "copyBtn": "复制",
-    "sidePromptHint": "不用细看。将你的资料和此风格添加到来源、勾选两个复选框，再把这句话粘贴到 Gemini Notebook Chat。完成后取消勾选风格文件即可。",
-    "mobileClipboardTip": "先复制第 1 步，在第 2 步中粘贴（添加来源 → 复制的文本），再回来复制第 3 步。用电脑或 Chromebook 编辑更顺手。",
+    "sidePromptHint": "不用细看。将你的资料和此风格添加到来源、勾选两个复选框，再把这句话粘贴到 Gemini Notebook Chat。完成后取消勾选风格文件即可。 想要更多或更少页？发送前把“5页”改成“3页”“8页”或“10页”即可。",
+    "mobileClipboardTip": "复制第1步，在第2步（添加来源 → 复制的文字）中粘贴，再回来复制第3步。使用手机应用时，需要安装 Google 幻灯片应用才能打开 .pptx，或在电脑上打开同一个笔记本。",
     "downloadMdMobile": "下载样式文件",
     "downloadShort": "文件",
     "noPptNote": "无需阅读内容，也不用安装 PowerPoint。在 Studio 中点击 ⋮ → 导出到 Google 幻灯片即可。"
@@ -545,9 +545,9 @@ window.EDITABLE_SLIDES_I18N.zh = {
     "s1Desc": "风格已经复制好了！打开 Gemini Notebook，点击“添加来源 → 复制的文本 → 粘贴 → 插入”，再勾选你的资料和此风格。",
     "recopyStyle": "重新复制风格",
     "s2Title": "回来复制这一句话，发给 Gemini Notebook Chat",
-    "s2Desc": "完成第 1 步后，复制下面这句简短指令发到 Gemini Notebook Chat，它会按这个风格生成可编辑幻灯片。",
+    "s2Desc": "完成第 1 步后，复制下面这句简短指令发到 Gemini Notebook Chat，它会按这个风格生成可编辑幻灯片。 想要更多或更少页？发送前把“5页”改成“3页”“8页”或“10页”即可。",
     "s3Title": "在 Google Slides 中打开并修改",
-    "s3Desc": "在 Studio 点击文件旁的三个点 (⋮) → 导出到 Google Slides。完成后取消勾选风格文件即可。",
+    "s3Desc": "在电脑（或手机浏览器）上，点击 Studio 中的 ⋮ → 导出到 Google 幻灯片。使用 Gemini Notebook 应用？请安装 Google 幻灯片应用后点击打开，或在电脑上打开同一个笔记本。完成后取消勾选样式文件。",
     "seeSampleSlides": "查看示例幻灯片和 10 种版式 →"
   }
 };

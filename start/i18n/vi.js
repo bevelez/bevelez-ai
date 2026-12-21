@@ -2751,7 +2751,7 @@ window.GN_LEARN_I18N.vi = {
       "tryIt": {
         "label": "Thử trong 60 giây",
         "text": "Mở sổ tay của riêng bạn trong [Gemini Notebook](https://notebook.google.com/) (hoặc bấm Sao chép sổ tay từ [Sổ Tay Khóa Học](https://notebook.google.com/notebook/074f10eb-975e-4e9e-a031-5e2d0d1bc99d)), đánh dấu tệp của bạn cùng một tệp phong cách từ Bài 03 trong Nguồn (bên trái), rồi dán câu yêu cầu một dòng này vào Trò chuyện Gemini Notebook. Sau đó bấm dấu ba chấm (⋮) trên tệp ở Studio → Xuất sang Google Trang trình bày.",
-        "copyPrompt": "Tạo bài thuyết trình PowerPoint (.pptx) 3 trang chỉnh sửa được từ các nguồn tôi đã đánh dấu bằng bản thiết kế Editable Slides trong tệp phong cách tôi đã đánh dấu."
+        "copyPrompt": "Tạo bài thuyết trình PowerPoint (.pptx) 5 trang chỉnh sửa được từ các nguồn tôi đã đánh dấu bằng bản thiết kế Editable Slides trong tệp phong cách tôi đã đánh dấu."
       }
     }
   ],
@@ -2946,7 +2946,7 @@ window.GN_LEARN_I18N.vi = {
       "styleFileLbl": "Tệp phong cách",
       "onlyChecked": "Gemini Notebook chỉ đọc các tệp đã đánh dấu.",
       "chatHead": "Trò chuyện Gemini Notebook",
-      "sampleReq": "Tạo tệp PowerPoint (.pptx) 3 trang chỉnh sửa được từ các nguồn đã đánh dấu theo bản thiết kế Editable Slides trong tệp phong cách đã đánh dấu.",
+      "sampleReq": "Tạo tệp PowerPoint (.pptx) 5 trang chỉnh sửa được từ các nguồn đã đánh dấu theo bản thiết kế Editable Slides trong tệp phong cách đã đánh dấu.",
       "madeSlides": "Đã tạo 3 slide kèm ghi chú",
       "slide1": "Trang 1 · Bìa",
       "slide2": "Trang 2 · Bảng",

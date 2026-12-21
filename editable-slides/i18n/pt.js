@@ -13,7 +13,7 @@ window.EDITABLE_SLIDES_I18N.pt = {
     "pageTitle": "Entenda qualquer assunto. Em qualquer estilo. Agora como Google Slides editáveis. | bevelez.ai",
     "pageDescription": "Explore 39 estilos artísticos editáveis para Google Slides em 10 layouts variados feitos com o Gemini Notebook. Ative as bordas editáveis, baixe qualquer arquivo de estilo, copie o pedido de uma frase ou abra cada apresentação no Google Slides."
   },
-  "universalRequest": "Crie uma apresentação editável em PowerPoint (.pptx) de 3 slides em português a partir das minhas fontes marcadas, usando o plano de Editable Slides do meu arquivo de estilo marcado.",
+  "universalRequest": "Crie uma apresentação editável em PowerPoint (.pptx) de 5 slides em português a partir das minhas fontes marcadas, usando o plano de Editable Slides do meu arquivo de estilo marcado.",
   "nav": {
     "skip": "Ir para os slides",
     "brandSub": "Slides Editáveis",
@@ -166,11 +166,11 @@ window.EDITABLE_SLIDES_I18N.pt = {
       },
       {
         "title": "Cole uma frase no Chat do Gemini Notebook",
-        "desc": "A mesma frase funciona com todos os estilos. Cole no Gemini Notebook Chat e um arquivo PowerPoint com notas do apresentador aparece no Studio."
+        "desc": "A mesma frase funciona com todos os estilos. Cole no Gemini Notebook Chat e um arquivo PowerPoint com notas do apresentador aparece no Studio. Quer mais ou menos slides? Basta trocar 5 slides por 3, 8 ou 10 antes de enviar."
       },
       {
         "title": "Exporte para o Google Slides",
-        "desc": "No Studio, clique nos três pontos (⋮) ao lado do arquivo e escolha Exportar para o Google Slides. Não precisa ter PowerPoint."
+        "desc": "No computador (ou navegador do celular), clique em ⋮ no Studio → Exportar para o Apresentações Google. Usando o app Gemini Notebook? Toque em Abrir com o app Apresentações Google instalado, ou abra o mesmo caderno no computador. Desmarque o arquivo de estilo ao terminar."
       },
       {
         "title": "Edite títulos, tabelas e notas do apresentador",
@@ -186,8 +186,8 @@ window.EDITABLE_SLIDES_I18N.pt = {
       "styleFile": "Arquivo de estilo",
       "sourcesHelper": "O Gemini Notebook só lê arquivos marcados.",
       "chat": "Chat do Gemini Notebook",
-      "working": "Montando 3 slides com notas do apresentador...",
-      "made": "3 slides criados com notas do apresentador",
+      "working": "Criando 5 slides com notas do apresentador...",
+      "made": "5 slides prontos com notas do apresentador",
       "slide1Cover": "Slide 1 · Capa",
       "slide2Table": "Slide 2 · Tabela",
       "askPlaceholder": "Pergunte ao Chat do Gemini Notebook...",
@@ -196,7 +196,7 @@ window.EDITABLE_SLIDES_I18N.pt = {
       "studio": "Studio",
       "tileAudio": "Áudio",
       "tileSlides": "Slides",
-      "studioSub": "3 slides · Notas",
+      "studioSub": "5 slides · Notas",
       "menuRename": "Renomear",
       "menuExport": "Exportar para Google Slides",
       "menuDownload": "Baixar",
@@ -444,8 +444,8 @@ window.EDITABLE_SLIDES_I18N.pt = {
     "fontNumbers": "Números",
     "sidePromptTitle": "A frase única",
     "copyBtn": "Copiar",
-    "sidePromptHint": "Não precisa ler. Adicione suas anotações e este estilo em Fontes, marque as duas caixas e cole esta frase no Gemini Notebook Chat. Desmarque o estilo ao terminar.",
-    "mobileClipboardTip": "Copie o Passo 1, cole no Passo 2 (Adicionar fontes → Texto copiado) e volte para o Passo 3. É mais fácil editar no notebook ou Chromebook.",
+    "sidePromptHint": "Não precisa ler. Adicione suas anotações e este estilo em Fontes, marque as duas caixas e cole esta frase no Gemini Notebook Chat. Desmarque o estilo ao terminar. Quer mais ou menos slides? Basta trocar 5 slides por 3, 8 ou 10 antes de enviar.",
+    "mobileClipboardTip": "Copie o Passo 1, cole no Passo 2 (Adicionar fontes → Texto copiado) e volte para o Passo 3. No app do celular, é preciso ter o Apresentações Google para abrir .pptx, ou abra o mesmo caderno no computador.",
     "downloadMdMobile": "Baixar arquivo de estilo",
     "downloadShort": "Arquivo",
     "noPptNote": "Não precisa ler nem ter o PowerPoint. No Studio, clique em ⋮ → Exportar para o Apresentações Google."
@@ -545,9 +545,9 @@ window.EDITABLE_SLIDES_I18N.pt = {
     "s1Desc": "Seu estilo já está copiado! Abra o Gemini Notebook, toque em Adicionar fontes → Texto copiado → colar → Inserir, e marque suas anotações e este estilo.",
     "recopyStyle": "Copiar estilo novamente",
     "s2Title": "Volte e cole 1 frase no Gemini Notebook Chat",
-    "s2Desc": "Depois do Passo 1, copie esta frase curta e envie no Gemini Notebook Chat para criar slides editáveis nesse estilo.",
+    "s2Desc": "Depois do Passo 1, copie esta frase curta e envie no Gemini Notebook Chat para criar slides editáveis nesse estilo. Quer mais ou menos slides? Basta trocar 5 slides por 3, 8 ou 10 antes de enviar.",
     "s3Title": "Abra no Google Slides e edite",
-    "s3Desc": "No Studio, clique em ⋮ ao lado do arquivo e escolha Exportar para o Google Slides. Desmarque o estilo ao terminar.",
+    "s3Desc": "No computador (ou navegador do celular), clique em ⋮ no Studio → Exportar para o Apresentações Google. Usando o app Gemini Notebook? Toque em Abrir com o app Apresentações Google instalado, ou abra o mesmo caderno no computador. Desmarque o arquivo de estilo ao terminar.",
     "seeSampleSlides": "Ver exemplos e 10 layouts →"
   }
 };

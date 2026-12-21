@@ -13,7 +13,7 @@ window.EDITABLE_SLIDES_I18N.tr = {
     "pageTitle": "Her konuyu anla. İstediğin stilde. Artık düzenlenebilir Google Slaytlar olarak. | bevelez.ai",
     "pageDescription": "Gemini Notebook ile hazırlanan 10 farklı düzende 39 düzenlenebilir Google Slaytlar sanat stilini keşfet. Düzenlenebilir kutuları aç, stil dosyasını indir, tek cümlelik isteği kopyala veya sunumları Google Slaytlar'da aç."
   },
-  "universalRequest": "İşaretlediğim kaynaklardan, işaretlediğim stil dosyasındaki Editable Slides planını kullanarak Türkçe dilinde 3 slaytlık düzenlenebilir bir PowerPoint (.pptx) sunumu oluştur.",
+  "universalRequest": "İşaretlediğim kaynaklardan, işaretlediğim stil dosyasındaki Editable Slides planını kullanarak Türkçe dilinde 5 slaytlık düzenlenebilir bir PowerPoint (.pptx) sunumu oluştur.",
   "nav": {
     "skip": "Slaytlara geç",
     "brandSub": "Düzenlenebilir Slaytlar",
@@ -166,11 +166,11 @@ window.EDITABLE_SLIDES_I18N.tr = {
       },
       {
         "title": "Gemini Notebook Sohbet'e tek bir cümle yapıştır",
-        "desc": "Aynı cümle her stil için çalışır. Gemini Notebook Chat'e yapıştırdığında konuşmacı notlu PowerPoint dosyası Studio'da hazır olur."
+        "desc": "Aynı cümle her stil için çalışır. Gemini Notebook Chat'e yapıştırdığında konuşmacı notlu PowerPoint dosyası Studio'da hazır olur. Daha fazla veya daha az slayt mı istiyorsunuz? Göndermeden önce 5 slayt yerine 3, 8 veya 10 yazmanız yeterli."
       },
       {
         "title": "Google Slaytlar'a dışa aktar",
-        "desc": "Studio'da dosyanın yanındaki üç noktaya (⋮) tıkla ve Google Slaytlar'a aktar'ı seç. PowerPoint gerekmez."
+        "desc": "Bilgisayarda (veya mobil tarayıcıda) Studio'da ⋮ → Google Slaytlar'a aktar seçeneğine tıklayın. Gemini Notebook uygulamasını mı kullanıyorsunuz? Google Slaytlar uygulaması yüklüyken Aç'a dokunun veya aynı not defterini bilgisayarınızda açın. Bitince stil dosyasının işaretini kaldırın."
       },
       {
         "title": "Başlıkları, tabloları ve konuşmacı notlarını düzenle",
@@ -186,8 +186,8 @@ window.EDITABLE_SLIDES_I18N.tr = {
       "styleFile": "Stil dosyası",
       "sourcesHelper": "Gemini Notebook yalnızca işaretli dosyaları okur.",
       "chat": "Gemini Notebook Sohbet",
-      "working": "Konuşmacı notlarıyla 3 slayt hazırlanıyor...",
-      "made": "Konuşmacı notlarıyla 3 slayt oluşturuldu",
+      "working": "Konuşmacı notlu 5 slayt oluşturuluyor...",
+      "made": "Konuşmacı notlu 5 slayt hazır",
       "slide1Cover": "Slayt 1 · Kapak",
       "slide2Table": "Slayt 2 · Tablo",
       "askPlaceholder": "Gemini Notebook Sohbet'e sor...",
@@ -196,7 +196,7 @@ window.EDITABLE_SLIDES_I18N.tr = {
       "studio": "Studio",
       "tileAudio": "Ses",
       "tileSlides": "Slayt Sunusu",
-      "studioSub": "3 slayt · Notlar",
+      "studioSub": "5 slayt · Notlar",
       "menuRename": "Yeniden adlandır",
       "menuExport": "Google Slaytlar'a aktar",
       "menuDownload": "İndir",
@@ -444,8 +444,8 @@ window.EDITABLE_SLIDES_I18N.tr = {
     "fontNumbers": "Sayılar",
     "sidePromptTitle": "Tek Cümle",
     "copyBtn": "Kopyala",
-    "sidePromptHint": "Okumana gerek yok. Notlarını ve bu stili Kaynaklar'a ekle, iki kutuyu da işaretle ve cümleyi Gemini Notebook Chat'e yapıştır. Bitince stil dosyasının işaretini kaldır.",
-    "mobileClipboardTip": "Adım 1'i kopyala, Adım 2'de yapıştır (Kaynak ekle → Kopyalanan metin), sonra Adım 3 için dön. Düzenlemek dizüstü veya Chromebook'ta daha kolaydır.",
+    "sidePromptHint": "Okumana gerek yok. Notlarını ve bu stili Kaynaklar'a ekle, iki kutuyu da işaretle ve cümleyi Gemini Notebook Chat'e yapıştır. Bitince stil dosyasının işaretini kaldır. Daha fazla veya daha az slayt mı istiyorsunuz? Göndermeden önce 5 slayt yerine 3, 8 veya 10 yazmanız yeterli.",
+    "mobileClipboardTip": "Adım 1'i kopyalayıp Adım 2'ye (Kaynak ekle → Kopyalanan metin) yapıştırın, sonra Adım 3 için geri dönün. Mobil uygulamada .pptx açmak için Google Slaytlar uygulaması gerekir veya aynı not defterini bilgisayarda açabilirsiniz.",
     "downloadMdMobile": "Stil dosyasını indir",
     "downloadShort": "Dosya",
     "noPptNote": "Okumanıza veya PowerPoint sahibi olmanıza gerek yok. Studio'da ⋮ → Google Slaytlar'a aktar seçeneğine tıklayın."
@@ -545,9 +545,9 @@ window.EDITABLE_SLIDES_I18N.tr = {
     "s1Desc": "Stil kopyalandı! Gemini Notebook'u aç, Kaynak ekle → Kopyalanan metin → yapıştır → Ekle adımlarını izle, sonra notlarının ve bu stilin kutusunu işaretle.",
     "recopyStyle": "Stili tekrar kopyala",
     "s2Title": "Geri dön ve Gemini Notebook Chat'e 1 cümle yapıştır",
-    "s2Desc": "Adım 1'den sonra bu kısa cümleyi kopyalayıp Gemini Notebook Chat'e gönder; bu stilde düzenlenebilir slaytlar hazırlanır.",
+    "s2Desc": "Adım 1'den sonra bu kısa cümleyi kopyalayıp Gemini Notebook Chat'e gönder; bu stilde düzenlenebilir slaytlar hazırlanır. Daha fazla veya daha az slayt mı istiyorsunuz? Göndermeden önce 5 slayt yerine 3, 8 veya 10 yazmanız yeterli.",
     "s3Title": "Google Slaytlar'da aç ve düzenle",
-    "s3Desc": "Studio'da dosyanın yanındaki ⋮ simgesine dokun → Google Slaytlar'a aktar. Bitince stil dosyasının işaretini kaldır.",
+    "s3Desc": "Bilgisayarda (veya mobil tarayıcıda) Studio'da ⋮ → Google Slaytlar'a aktar seçeneğine tıklayın. Gemini Notebook uygulamasını mı kullanıyorsunuz? Google Slaytlar uygulaması yüklüyken Aç'a dokunun veya aynı not defterini bilgisayarınızda açın. Bitince stil dosyasının işaretini kaldırın.",
     "seeSampleSlides": "Örnek slaytları ve 10 düzeni gör →"
   }
 };

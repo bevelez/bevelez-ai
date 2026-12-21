@@ -13,7 +13,7 @@ window.EDITABLE_SLIDES_I18N.it = {
     "pageTitle": "Capisci qualsiasi argomento. In qualsiasi stile. Ora come Presentazioni Google modificabili. | bevelez.ai",
     "pageDescription": "Esplora 39 stili artistici modificabili per Presentazioni Google in 10 layout diversi realizzati con Gemini Notebook. Attiva i riquadri modificabili, scarica qualsiasi file di stile, copia la richiesta di una frase o apri ogni presentazione in Presentazioni Google."
   },
-  "universalRequest": "Crea una presentazione PowerPoint (.pptx) modificabile di 3 diapositive in italiano dalle mie fonti spuntate, usando lo schema Editable Slides nel mio file di stile spuntato.",
+  "universalRequest": "Crea una presentazione PowerPoint (.pptx) modificabile di 5 diapositive in italiano dalle mie fonti spuntate, usando lo schema Editable Slides nel mio file di stile spuntato.",
   "nav": {
     "skip": "Vai alle diapositive",
     "brandSub": "Diapositive Modificabili",
@@ -166,11 +166,11 @@ window.EDITABLE_SLIDES_I18N.it = {
       },
       {
         "title": "Incolla una frase nella Chat di Gemini Notebook",
-        "desc": "La stessa frase funziona con ogni stile. Incollala in Gemini Notebook Chat e in Studio apparirà un file PowerPoint con le note del relatore."
+        "desc": "La stessa frase funziona con ogni stile. Incollala in Gemini Notebook Chat e in Studio apparirà un file PowerPoint con le note del relatore. Vuoi più o meno diapositive? Cambia 5 diapositive in 3, 8 o 10 prima di inviare."
       },
       {
         "title": "Esporta in Presentazioni Google",
-        "desc": "In Studio fai clic sui tre puntini (⋮) accanto al file e scegli Esporta in Presentazioni Google. Non serve avere PowerPoint."
+        "desc": "Su computer (o browser mobile), fai clic su ⋮ in Studio → Esporta in Presentazioni Google. Usi l'app Gemini Notebook? Tocca Apri con l'app Presentazioni Google installata, oppure apri lo stesso taccuino su computer. Deseleziona il file di stile quando hai finito."
       },
       {
         "title": "Modifica titoli, tabelle e note del relatore",
@@ -186,8 +186,8 @@ window.EDITABLE_SLIDES_I18N.it = {
       "styleFile": "File di stile",
       "sourcesHelper": "Gemini Notebook legge solo i file spuntati.",
       "chat": "Chat di Gemini Notebook",
-      "working": "Creazione di 3 diapositive con note del relatore...",
-      "made": "Create 3 diapositive con note del relatore",
+      "working": "Creazione di 5 diapositive con note...",
+      "made": "5 diapositive create con note",
       "slide1Cover": "Diapo 1 · Copertina",
       "slide2Table": "Diapo 2 · Tabella",
       "askPlaceholder": "Chiedi alla Chat di Gemini Notebook...",
@@ -196,7 +196,7 @@ window.EDITABLE_SLIDES_I18N.it = {
       "studio": "Studio",
       "tileAudio": "Audio",
       "tileSlides": "Presentazione",
-      "studioSub": "3 diapo · Note",
+      "studioSub": "5 slide · Note",
       "menuRename": "Rinomina",
       "menuExport": "Esporta in Presentazioni",
       "menuDownload": "Scarica",
@@ -444,8 +444,8 @@ window.EDITABLE_SLIDES_I18N.it = {
     "fontNumbers": "Numeri",
     "sidePromptTitle": "La frase",
     "copyBtn": "Copia",
-    "sidePromptHint": "Non serve leggerla. Aggiungi i tuoi appunti e questo stile in Fonti, seleziona entrambe le caselle e incolla la frase in Gemini Notebook Chat. Deseleziona lo stile quando hai finito.",
-    "mobileClipboardTip": "Copia il Passaggio 1, incollalo nel Passaggio 2 (Aggiungi fonti → Testo copiato), poi torna per il Passaggio 3. Più comodo modificare su laptop o Chromebook.",
+    "sidePromptHint": "Non serve leggerla. Aggiungi i tuoi appunti e questo stile in Fonti, seleziona entrambe le caselle e incolla la frase in Gemini Notebook Chat. Deseleziona lo stile quando hai finito. Vuoi più o meno diapositive? Cambia 5 diapositive in 3, 8 o 10 prima di inviare.",
+    "mobileClipboardTip": "Copia il Passo 1, incollalo nel Passo 2 (Aggiungi fonti → Testo copiato), poi torna per il Passo 3. Nell'app mobile serve l'app Presentazioni Google per aprire .pptx, oppure apri lo stesso taccuino su computer.",
     "downloadMdMobile": "Scarica file di stile",
     "downloadShort": "File",
     "noPptNote": "Non serve leggerla né avere PowerPoint. In Studio, fai clic su ⋮ → Esporta in Presentazioni Google."
@@ -545,9 +545,9 @@ window.EDITABLE_SLIDES_I18N.it = {
     "s1Desc": "Lo stile è già copiato! Apri Gemini Notebook, scegli Aggiungi fonti → Testo copiato → incolla → Inserisci, poi seleziona i tuoi appunti e questo stile.",
     "recopyStyle": "Copia di nuovo lo stile",
     "s2Title": "Torna e incolla 1 frase in Gemini Notebook Chat",
-    "s2Desc": "Dopo il Passaggio 1, copia questa breve frase e inviala in Gemini Notebook Chat per creare slide modificabili in questo stile.",
+    "s2Desc": "Dopo il Passaggio 1, copia questa breve frase e inviala in Gemini Notebook Chat per creare slide modificabili in questo stile. Vuoi più o meno diapositive? Cambia 5 diapositive in 3, 8 o 10 prima di inviare.",
     "s3Title": "Apri in Google Slides e modifica",
-    "s3Desc": "In Studio clicca ⋮ accanto al file e scegli Esporta in Presentazioni Google. Deseleziona lo stile quando hai finito.",
+    "s3Desc": "Su computer (o browser mobile), fai clic su ⋮ in Studio → Esporta in Presentazioni Google. Usi l'app Gemini Notebook? Tocca Apri con l'app Presentazioni Google installata, oppure apri lo stesso taccuino su computer. Deseleziona il file di stile quando hai finito.",
     "seeSampleSlides": "Vedi esempi e 10 layout →"
   }
 };

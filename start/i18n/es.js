@@ -2751,7 +2751,7 @@ window.GN_LEARN_I18N.es = {
       "tryIt": {
         "label": "Pruébalo en 60 segundos",
         "text": "Abre tu propio cuaderno en [Gemini Notebook](https://notebook.google.com/) (o haz clic en Copiar cuaderno en el [Cuaderno del Curso](https://notebook.google.com/notebook/074f10eb-975e-4e9e-a031-5e2d0d1bc99d)), marca tus archivos junto con un archivo de estilo de la Lección 03 en Fuentes (izquierda) y pega esta petición de una frase en el Chat de Gemini Notebook. Luego toca los tres puntos (⋮) del archivo en Studio → Exportar a Presentaciones de Google.",
-        "copyPrompt": "Crea una presentación PowerPoint (.pptx) editable de 3 diapositivas a partir de mis fuentes marcadas usando el plano Editable Slides de mi archivo de estilo marcado."
+        "copyPrompt": "Crea una presentación PowerPoint (.pptx) editable de 5 diapositivas a partir de mis fuentes marcadas usando el plano Editable Slides de mi archivo de estilo marcado."
       }
     }
   ],
@@ -2946,7 +2946,7 @@ window.GN_LEARN_I18N.es = {
       "styleFileLbl": "Archivo de estilo",
       "onlyChecked": "Gemini Notebook solo lee los archivos marcados.",
       "chatHead": "Chat de Gemini Notebook",
-      "sampleReq": "Crea una presentación PowerPoint (.pptx) editable de 3 diapositivas con mis fuentes marcadas usando el plano Editable Slides de mi archivo de estilo marcado.",
+      "sampleReq": "Crea una presentación PowerPoint (.pptx) editable de 5 diapositivas con mis fuentes marcadas usando el plano Editable Slides de mi archivo de estilo marcado.",
       "madeSlides": "3 diapositivas con notas listas",
       "slide1": "Diapositiva 1 · Portada",
       "slide2": "Diapositiva 2 · Tabla",

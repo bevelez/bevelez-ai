@@ -2751,7 +2751,7 @@ window.GN_LEARN_I18N.it = {
       "tryIt": {
         "label": "Provalo in 60 secondi",
         "text": "Apri un tuo taccuino in [Gemini Notebook](https://notebook.google.com/) (oppure clicca Copia taccuino nel [Taccuino del Corso](https://notebook.google.com/notebook/074f10eb-975e-4e9e-a031-5e2d0d1bc99d)), spunta i tuoi file insieme a un file di stile della Lezione 03 in Fonti (a sinistra) e incolla questa richiesta in una frase nella Chat di Gemini Notebook. Poi clicca i tre puntini (⋮) sul file in Studio → Esporta in Presentazioni Google.",
-        "copyPrompt": "Crea una presentazione PowerPoint (.pptx) modificabile di 3 diapositive dalle mie fonti spuntate seguendo lo schema Editable Slides del mio file di stile spuntato."
+        "copyPrompt": "Crea una presentazione PowerPoint (.pptx) modificabile di 5 diapositive dalle mie fonti spuntate seguendo lo schema Editable Slides del mio file di stile spuntato."
       }
     }
   ],
@@ -2946,7 +2946,7 @@ window.GN_LEARN_I18N.it = {
       "styleFileLbl": "File di stile",
       "onlyChecked": "Gemini Notebook legge solo i file spuntati.",
       "chatHead": "Chat di Gemini Notebook",
-      "sampleReq": "Crea una presentazione PowerPoint (.pptx) modificabile di 3 diapositive dalle mie fonti spuntate seguendo lo schema Editable Slides del mio file di stile spuntato.",
+      "sampleReq": "Crea una presentazione PowerPoint (.pptx) modificabile di 5 diapositive dalle mie fonti spuntate seguendo lo schema Editable Slides del mio file di stile spuntato.",
       "madeSlides": "3 diapositive con note pronte",
       "slide1": "Slide 1 · Copertina",
       "slide2": "Slide 2 · Tabella",

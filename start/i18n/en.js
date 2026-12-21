@@ -2748,7 +2748,7 @@ window.GN_LEARN_I18N.en = {
       "tryIt": {
         "label": "Try it in 60 seconds",
         "text": "Open your own notebook in [Gemini Notebook](https://notebook.google.com/) (or click Copy notebook on the [Course Notebook](https://notebook.google.com/notebook/074f10eb-975e-4e9e-a031-5e2d0d1bc99d)), check your files plus a style file from Lesson 03 in Sources (left), and paste this one-sentence request into Gemini Notebook Chat. Then click the three dots (⋮) on the file in Studio → Export to Google Slides.",
-        "copyPrompt": "Make a 3-slide editable PowerPoint (.pptx) presentation from my checked sources using the Editable Slides blueprint in my checked style file."
+        "copyPrompt": "Make a 5-slide editable PowerPoint (.pptx) presentation from my checked sources using the Editable Slides blueprint in my checked style file."
       }
     }
   ],
@@ -2943,7 +2943,7 @@ window.GN_LEARN_I18N.en = {
       "styleFileLbl": "Style file",
       "onlyChecked": "Gemini Notebook only reads checked files.",
       "chatHead": "Gemini Notebook Chat",
-      "sampleReq": "Make a 3-slide editable PowerPoint (.pptx) presentation from my checked sources using the Editable Slides blueprint in my checked style file.",
+      "sampleReq": "Make a 5-slide editable PowerPoint (.pptx) presentation from my checked sources using the Editable Slides blueprint in my checked style file.",
       "madeSlides": "Made 3 slides with speaker notes",
       "slide1": "Slide 1 · Cover",
       "slide2": "Slide 2 · Table",

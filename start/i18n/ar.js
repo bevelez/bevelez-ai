@@ -2752,7 +2752,7 @@ window.GN_LEARN_I18N.ar = {
       "tryIt": {
         "label": "جربها في 60 ثانية",
         "text": "افتح دفترك الخاص في [Gemini Notebook](https://notebook.google.com/) (أو انقر على نسخ الدفتر في [دفتر الدورة](https://notebook.google.com/notebook/074f10eb-975e-4e9e-a031-5e2d0d1bc99d))، وحدّد ملفاتك مع ملف أسلوب من الدرس 03 في المصادر، ثم الصق طلب الجملة الواحدة هذا في دردشة Gemini Notebook. بعد ذلك انقر على النقاط الثلاث (⋮) للملف في الاستوديو ← التصدير إلى عروض Google التقديمية.",
-        "copyPrompt": "أنشئ عرض PowerPoint (.pptx) قابلاً للتعديل من 3 شرائح من مصادري المحدّدة باستخدام مخطط Editable Slides في ملف الأسلوب المحدّد."
+        "copyPrompt": "أنشئ عرض PowerPoint (.pptx) قابلاً للتعديل من 5 شرائح من مصادري المحدّدة باستخدام مخطط Editable Slides في ملف الأسلوب المحدّد."
       }
     }
   ],
@@ -2947,7 +2947,7 @@ window.GN_LEARN_I18N.ar = {
       "styleFileLbl": "ملف أسلوب",
       "onlyChecked": "يقرأ Gemini Notebook الملفات المحدّدة فقط.",
       "chatHead": "دردشة Gemini Notebook",
-      "sampleReq": "أنشئ عرض PowerPoint (.pptx) قابلاً للتعديل من 3 شرائح من مصادري المحدّدة باستخدام مخطط Editable Slides في ملف الأسلوب المحدّد.",
+      "sampleReq": "أنشئ عرض PowerPoint (.pptx) قابلاً للتعديل من 5 شرائح من مصادري المحدّدة باستخدام مخطط Editable Slides في ملف الأسلوب المحدّد.",
       "madeSlides": "تم إنشاء 3 شرائح مع ملاحظات",
       "slide1": "الشريحة 1 · غلاف",
       "slide2": "الشريحة 2 · جدول",

@@ -11,7 +11,7 @@ window.EDITABLE_SLIDES_I18N.en = {
     "pageTitle": "Understand anything. In any style. Now as editable Google Slides. | bevelez.ai",
     "pageDescription": "Explore all 39 editable Google Slides art styles across 10 varied layouts and 22 topics made with Gemini Notebook. Toggle editable outlines, download any style file, copy the one-sentence request, or open each deck in Google Slides."
   },
-  "universalRequest": "Make a 3-slide editable PowerPoint (.pptx) presentation from my checked sources using the Editable Slides blueprint in my checked style file.",
+  "universalRequest": "Make a 5-slide editable PowerPoint (.pptx) presentation from my checked sources using the Editable Slides blueprint in my checked style file.",
   "nav": {
     "skip": "Skip to slides",
     "brandSub": "Editable Slides",
@@ -164,11 +164,11 @@ window.EDITABLE_SLIDES_I18N.en = {
       },
       {
         "title": "Paste one sentence in Gemini Notebook Chat",
-        "desc": "The same sentence works for every style. Paste it into Gemini Notebook Chat, and a PowerPoint file with speaker notes shows up in Studio."
+        "desc": "The same sentence works for every style. Paste it into Gemini Notebook Chat, and a PowerPoint file with speaker notes shows up in Studio. Want more or fewer slides? Just change 5-slide to 3-slide, 8-slide, or 10-slide before sending."
       },
       {
         "title": "Export to Google Slides",
-        "desc": "In Studio, click the three dots (⋮) beside your file and pick Export to Google Slides. No need to own PowerPoint."
+        "desc": "On a computer (or mobile web browser), click ⋮ in Studio → Export to Google Slides. Using the Gemini Notebook app? Tap Open with the Google Slides app installed, or open the same notebook on your computer. Uncheck the style file when done."
       },
       {
         "title": "Edit titles, tables, and speaker notes",
@@ -184,8 +184,8 @@ window.EDITABLE_SLIDES_I18N.en = {
       "styleFile": "Style file",
       "sourcesHelper": "Gemini Notebook only reads checked files.",
       "chat": "Gemini Notebook Chat",
-      "working": "Building 3 slides with speaker notes...",
-      "made": "Made 3 slides with speaker notes",
+      "working": "Building 5 slides with speaker notes...",
+      "made": "Made 5 slides with speaker notes",
       "slide1Cover": "Slide 1 · Cover",
       "slide2Table": "Slide 2 · Table",
       "askPlaceholder": "Ask Gemini Notebook Chat...",
@@ -194,7 +194,7 @@ window.EDITABLE_SLIDES_I18N.en = {
       "studio": "Studio",
       "tileAudio": "Audio",
       "tileSlides": "Slide Deck",
-      "studioSub": "3 slides · Notes",
+      "studioSub": "5 slides · Notes",
       "menuRename": "Rename",
       "menuExport": "Export to Google Slides",
       "menuDownload": "Download",
@@ -442,8 +442,8 @@ window.EDITABLE_SLIDES_I18N.en = {
     "fontNumbers": "Numbers",
     "sidePromptTitle": "The One Sentence",
     "copyBtn": "Copy",
-    "sidePromptHint": "No need to read it. Add your notes and this style to Sources, check both boxes, and paste this sentence into Gemini Notebook Chat. Uncheck the style file when you finish.",
-    "mobileClipboardTip": "Copy Step 1, paste it in Step 2 (Add sources → Copied text), then come back for Step 3. Easiest to edit Google Slides on a laptop or Chromebook.",
+    "sidePromptHint": "No need to read it. Add your notes and this style to Sources, check both boxes, and paste this sentence into Gemini Notebook Chat. Uncheck the style file when you finish. Want more or fewer slides? Just change 5-slide to 3-slide, 8-slide, or 10-slide before sending.",
+    "mobileClipboardTip": "Copy Step 1, paste in Step 2 (Add sources → Copied text), then come back for Step 3. Using the Gemini Notebook app? Tap Open with the Google Slides app installed, or open the same notebook on your computer.",
     "downloadMdMobile": "Download style file",
     "downloadShort": "File",
     "noPptNote": "No need to read it or own PowerPoint. In Studio, click ⋮ → Export to Google Slides."
@@ -543,9 +543,9 @@ window.EDITABLE_SLIDES_I18N.en = {
     "s1Desc": "Your style is already copied! Open Gemini Notebook, tap Add sources → Copied text → paste → Insert. Then check the box beside your notes and this style.",
     "recopyStyle": "Copy style again",
     "s2Title": "Come back and paste 1 sentence in Gemini Notebook Chat",
-    "s2Desc": "After you paste the style in Step 1, copy this short sentence and send it in Gemini Notebook Chat. It tells Gemini Notebook to build editable slides in your style.",
+    "s2Desc": "After you paste the style in Step 1, copy this short sentence and send it in Gemini Notebook Chat. It tells Gemini Notebook to build editable slides in your style. Want more or fewer slides? Just change 5-slide to 3-slide, 8-slide, or 10-slide before sending.",
     "s3Title": "Open in Google Slides & edit",
-    "s3Desc": "In Studio, tap the three dots (⋮) beside your file and pick Export to Google Slides. Uncheck the style file when you finish.",
+    "s3Desc": "On a computer (or mobile web browser), click ⋮ in Studio → Export to Google Slides. Using the Gemini Notebook app? Tap Open with the Google Slides app installed, or open the same notebook on your computer. Uncheck the style file when done.",
     "seeSampleSlides": "See sample slides & 10 layouts →"
   }
 };

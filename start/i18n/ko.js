@@ -2751,7 +2751,7 @@ window.GN_LEARN_I18N.ko = {
       "tryIt": {
         "label": "60초 만에 따라 해 보기",
         "text": "[Gemini Notebook](https://notebook.google.com/)에서 내 노트북을 열거나([코스 노트북](https://notebook.google.com/notebook/074f10eb-975e-4e9e-a031-5e2d0d1bc99d)을 복사한 뒤), 왼쪽 소스에서 내 파일과 03강의 스타일 파일을 체크하고 아래 한 문장 요청을 Gemini Notebook 채팅에 붙여 넣으세요. 완성되면 Studio 파일의 점 세 개(⋮) → Google 슬라이드로 내보내기를 누르면 됩니다.",
-        "copyPrompt": "체크한 소스와 체크한 스타일 파일의 Editable Slides 설계도를 사용해 편집 가능한 3장짜리 PowerPoint(.pptx) 프레젠테이션을 만들어 주세요."
+        "copyPrompt": "체크한 소스와 체크한 스타일 파일의 Editable Slides 설계도를 사용해 편집 가능한 5장짜리 PowerPoint(.pptx) 프레젠테이션을 만들어 주세요."
       }
     }
   ],
@@ -2946,7 +2946,7 @@ window.GN_LEARN_I18N.ko = {
       "styleFileLbl": "스타일 파일",
       "onlyChecked": "체크된 파일만 읽습니다.",
       "chatHead": "Gemini Notebook 채팅",
-      "sampleReq": "체크한 소스와 스타일 파일의 Editable Slides 설계도를 사용해 편집 가능한 3장 PowerPoint(.pptx)를 만들어 줘.",
+      "sampleReq": "체크한 소스와 스타일 파일의 Editable Slides 설계도를 사용해 편집 가능한 5장 PowerPoint(.pptx)를 만들어 줘.",
       "madeSlides": "노트 포함 슬라이드 3장 완성",
       "slide1": "슬라이드 1 · 표지",
       "slide2": "슬라이드 2 · 표",

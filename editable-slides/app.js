@@ -259,7 +259,7 @@
   }
 
   function getUniversalRequest() {
-    return t('universalRequest') || DATA.universalRequest || 'Make a 3-slide editable PowerPoint (.pptx) presentation from my checked sources using the Editable Slides blueprint in my checked style file.';
+    return t('universalRequest') || DATA.universalRequest || 'Make a 5-slide editable PowerPoint (.pptx) presentation from my checked sources using the Editable Slides blueprint in my checked style file.';
   }
 
   function getModalRequest(style) {
@@ -3494,9 +3494,9 @@
                 <div class="wf-nb-pane__head"><span data-wf="chatHead">Gemini Notebook Chat</span></div>
                 <div class="wf-nb-pane__body">
                   <div class="wf-chat-prompt" data-wf="chatPrompt">${escapeHtml(getUniversalRequest())}</div>
-                  <div class="wf-chat-working"><span class="wf-chat-working__dot"></span><span data-wf="chatWorking">Building 3 slides with speaker notes...</span></div>
+                  <div class="wf-chat-working"><span class="wf-chat-working__dot"></span><span data-wf="chatWorking">Building 5 slides with speaker notes...</span></div>
                   <div class="wf-chat-reply">
-                    <div class="wf-chat-thoughts"><span class="wf-chat-thoughts__dot"></span><span data-wf="chatMade">Made 3 slides with speaker notes</span></div>
+                    <div class="wf-chat-thoughts"><span class="wf-chat-thoughts__dot"></span><span data-wf="chatMade">Made 5 slides with speaker notes</span></div>
                     <div class="wf-chat-art">
                       <div class="wf-chat-art-card"><img data-wf="imgS1" src="${escapeHtml(st0.s1)}" alt="Slide 1" /><span data-wf="artS1">Slide 1 · Cover</span></div>
                       <div class="wf-chat-art-card"><img data-wf="imgS2" src="${escapeHtml(st0.s2)}" alt="Slide 2" /><span data-wf="artS2">Slide 2 · Table</span></div>

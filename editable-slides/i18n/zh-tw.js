@@ -13,7 +13,7 @@ window.EDITABLE_SLIDES_I18N['zh-tw'] = {
     "pageTitle": "讀懂任何主題，風格隨心挑。現在還能匯出可編輯的 Google 簡報。 | bevelez.ai",
     "pageDescription": "探索 Gemini Notebook 的 39 種藝術風格與 10 種版面配置（共 390 種組合）。開啟可編輯外框、下載風格檔案、複製一句話指令，或直接開啟 Google 簡報範例。"
   },
-  "universalRequest": "請根據我勾選的來源檔案，按照我勾選的風格檔案中的 Editable Slides 藍圖，用繁體中文製作一份3頁可編輯的 PowerPoint (.pptx) 簡報。",
+  "universalRequest": "請根據我勾選的來源檔案，按照我勾選的風格檔案中的 Editable Slides 藍圖，用繁體中文製作一份5頁可編輯的 PowerPoint (.pptx) 簡報。",
   "nav": {
     "skip": "跳至簡報列表",
     "brandSub": "可編輯簡報",
@@ -166,11 +166,11 @@ window.EDITABLE_SLIDES_I18N['zh-tw'] = {
       },
       {
         "title": "在 Gemini Notebook 對話中貼上一句話",
-        "desc": "所有風格都用同一句話。貼到 Gemini Notebook Chat 後，Studio 就會出現附演講者備忘稿的 PowerPoint 檔案。"
+        "desc": "所有風格都用同一句話。貼到 Gemini Notebook Chat 後，Studio 就會出現附演講者備忘稿的 PowerPoint 檔案。 想要更多或更少頁？送出前把「5頁」改成「3頁」「8頁」或「10頁」即可。"
       },
       {
         "title": "匯出到 Google 簡報",
-        "desc": "在 Studio 中點擊檔案旁的三個點 (⋮)，選擇「匯出至 Google 簡報」。不需要安裝 PowerPoint。"
+        "desc": "在電腦（或手機瀏覽器）上，點擊 Studio 中的 ⋮ → 匯出到 Google 簡報。使用 Gemini Notebook 應用程式？請先安裝 Google 簡報應用程式再點擊開啟，或在電腦上開啟同一個筆記本。完成後取消勾選樣式檔案。"
       },
       {
         "title": "自由編輯標題、表格與演講者備忘稿",
@@ -186,8 +186,8 @@ window.EDITABLE_SLIDES_I18N['zh-tw'] = {
       "styleFile": "風格檔案",
       "sourcesHelper": "Gemini Notebook 只會讀取已勾選的檔案。",
       "chat": "Gemini Notebook 對話",
-      "working": "正在建立 3 頁附備忘稿的投影片...",
-      "made": "已建立 3 頁附演講者備忘稿的投影片",
+      "working": "正在製作含演講者備忘稿的5頁簡報...",
+      "made": "已完成5頁含演講者備忘稿的簡報",
       "slide1Cover": "第 1 頁 · 封面",
       "slide2Table": "第 2 頁 · 表格",
       "askPlaceholder": "向 Gemini Notebook 對話提問...",
@@ -196,7 +196,7 @@ window.EDITABLE_SLIDES_I18N['zh-tw'] = {
       "studio": "Studio",
       "tileAudio": "語音",
       "tileSlides": "簡報",
-      "studioSub": "3 頁 · 附備忘稿",
+      "studioSub": "5頁 · 備忘稿",
       "menuRename": "重新命名",
       "menuExport": "匯出至 Google 簡報",
       "menuDownload": "下載",
@@ -444,8 +444,8 @@ window.EDITABLE_SLIDES_I18N['zh-tw'] = {
     "fontNumbers": "數字",
     "sidePromptTitle": "這一句話",
     "copyBtn": "複製",
-    "sidePromptHint": "不必細看。將你的筆記與此風格加入來源、勾選兩個核取方塊，再把這句話貼到 Gemini Notebook Chat。完成後取消勾選風格檔即可。",
-    "mobileClipboardTip": "先複製步驟 1，在步驟 2 中貼上（新增來源 → 複製的文字），再回來複製步驟 3。用電腦或 Chromebook 編輯最輕鬆。",
+    "sidePromptHint": "不必細看。將你的筆記與此風格加入來源、勾選兩個核取方塊，再把這句話貼到 Gemini Notebook Chat。完成後取消勾選風格檔即可。 想要更多或更少頁？送出前把「5頁」改成「3頁」「8頁」或「10頁」即可。",
+    "mobileClipboardTip": "複製第1步，在第2步（新增來源 → 複製的文字）貼上，再回來複製第3步。使用手機應用程式時，需安裝 Google 簡報應用程式才能開啟 .pptx，或在電腦上開啟同一個筆記本。",
     "downloadMdMobile": "下載樣式檔案",
     "downloadShort": "檔案",
     "noPptNote": "不需要閱讀內容，也不必擁有 PowerPoint。在 Studio 中點擊 ⋮ → 匯出到 Google 簡報即可。"
@@ -545,9 +545,9 @@ window.EDITABLE_SLIDES_I18N['zh-tw'] = {
     "s1Desc": "風格已經複製好了！開啟 Gemini Notebook，點選「新增來源 → 複製的文字 → 貼上 → 插入」，再勾選你的筆記與此風格。",
     "recopyStyle": "重新複製風格",
     "s2Title": "回來複製這一句話，送到 Gemini Notebook Chat",
-    "s2Desc": "完成步驟 1 後，複製下面這句簡短指令送到 Gemini Notebook Chat，它會用這個風格製作可編輯簡報。",
+    "s2Desc": "完成步驟 1 後，複製下面這句簡短指令送到 Gemini Notebook Chat，它會用這個風格製作可編輯簡報。 想要更多或更少頁？送出前把「5頁」改成「3頁」「8頁」或「10頁」即可。",
     "s3Title": "用 Google 簡報開啟並修改",
-    "s3Desc": "在 Studio 點選檔案旁的三個點 (⋮) → 匯出至 Google 簡報。完成後取消勾選風格檔即可。",
+    "s3Desc": "在電腦（或手機瀏覽器）上，點擊 Studio 中的 ⋮ → 匯出到 Google 簡報。使用 Gemini Notebook 應用程式？請先安裝 Google 簡報應用程式再點擊開啟，或在電腦上開啟同一個筆記本。完成後取消勾選樣式檔案。",
     "seeSampleSlides": "查看範例簡報與 10 種版面 →"
   }
 };

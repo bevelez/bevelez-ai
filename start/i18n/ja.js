@@ -2751,7 +2751,7 @@ window.GN_LEARN_I18N.ja = {
       "tryIt": {
         "label": "60秒で試してみよう",
         "text": "[Gemini Notebook](https://notebook.google.com/) で自分のノートブックを開く（または[コースノートブック](https://notebook.google.com/notebook/074f10eb-975e-4e9e-a031-5e2d0d1bc99d)をコピーする）と、左側のソースで資料とレッスン 03 のスタイルファイルにチェックを入れて下の 1 文を Gemini Notebook のチャットに貼るだけで、編集できるスライドを作れます。完了したら Studio の三点メニュー（⋮）→「Google スライドにエクスポート」を押してください。",
-        "copyPrompt": "チェックしたソースとチェックしたスタイルファイルの Editable Slides 設計図を使って、編集できる 3 枚の PowerPoint (.pptx) プレゼンテーションを作ってください。"
+        "copyPrompt": "チェックしたソースとチェックしたスタイルファイルの Editable Slides 設計図を使って、編集できる 5 枚の PowerPoint (.pptx) プレゼンテーションを作ってください。"
       }
     }
   ],
@@ -2946,7 +2946,7 @@ window.GN_LEARN_I18N.ja = {
       "styleFileLbl": "スタイル",
       "onlyChecked": "チェック済みのファイルだけを読み込みます。",
       "chatHead": "Gemini Notebook のチャット",
-      "sampleReq": "チェックしたソースとスタイルファイルの Editable Slides 設計図を使って、編集できる 3 枚の PowerPoint (.pptx) を作って。",
+      "sampleReq": "チェックしたソースとスタイルファイルの Editable Slides 設計図を使って、編集できる 5 枚の PowerPoint (.pptx) を作って。",
       "madeSlides": "ノート付きスライド 3 枚を作成",
       "slide1": "1 枚目 · 表紙",
       "slide2": "2 枚目 · 比較表",
