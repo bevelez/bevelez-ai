@@ -8426,3 +8426,53 @@ html[lang="zh-Hant"] .hero__gold {
   }
 }
 
+
+/* === COGNITIVE OVERLOAD REDUCTION (CALM MODAL + SHEET) === */
+#modalLiveBadge,
+#modalTopicBadge,
+#modalQuickGuide {
+  display: none !important;
+}
+
+.formats-link--quiet {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--ink-sec);
+  padding: 6px 2px;
+  text-decoration: none;
+}
+
+.formats-link--quiet:hover {
+  color: var(--accent-blue);
+}
+
+.how-sheet__head {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--bg-elev);
+  padding-top: 4px;
+  padding-bottom: 10px;
+}
+
+.wf-chat-prompt {
+  height: auto !important;
+  max-height: none !important;
+  overflow: visible !important;
+}
+
+@media (max-width: 760px) {
+  .how-sheet__step {
+    padding: 11px 12px;
+    gap: 10px;
+  }
+  .how-sheet__steps {
+    gap: 8px;
+  }
+  .sample-topic-callout {
+    font-size: 12.5px;
+    padding: 9px 12px;
+  }
+}

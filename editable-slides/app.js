@@ -847,6 +847,11 @@
       lastCopiedStyleNum = styleObj.num;
       lastCopiedLayoutKey = layoutKey || styleObj.archetype || null;
     }
+    // Never pop the bottom pill on top of an already-open style modal (steps 1-2-3 are right there)
+    if (els.modal && !els.modal.hidden) {
+      hideNextStepBar();
+      return;
+    }
     if (!els.nextStepBar || !els.nextStepMsg) {
       showToast(msg, 3600);
       return;
@@ -2320,6 +2325,8 @@
     const boxes = (slide && Array.isArray(slide.boxes) ? slide.boxes : []).filter((b) => b && b.w > 0 && b.h > 0);
     els.xrayToggleBtn.setAttribute('aria-checked', state.xrayOn ? 'true' : 'false');
     els.xrayLayer.hidden = !state.xrayOn;
+    const xrayBarEl = document.getElementById('xrayBar');
+    if (xrayBarEl) xrayBarEl.hidden = !state.xrayOn;
 
     if (!state.xrayOn) {
       els.xrayLayer.innerHTML = '';

@@ -722,8 +722,8 @@
             <div class="layout-picker__rail" id="modalLayoutRail" role="tablist" aria-label="Choose a slide layout for this style"></div>
           </section>
 
-          <!-- X-RAY LEGEND & INTERACTIVE BOX INSPECTOR -->
-          <div class="xray-bar" id="xrayBar">
+          <!-- X-RAY LEGEND & INTERACTIVE BOX INSPECTOR (ONLY SHOWN WHEN X-RAY IS ON!) -->
+          <div class="xray-bar" id="xrayBar" hidden>
             <div class="xray-bar__legend">
               <span class="xray-key"><i class="xray-swatch xray-swatch--text"></i><span data-i18n="modal.legendText">Movable Text</span></span>
               <span class="xray-key"><i class="xray-swatch xray-swatch--table"></i><span data-i18n="modal.legendTable">Editable Table</span></span>
@@ -834,17 +834,19 @@
             </div>
           </section>
 
-          <!-- LIVE SPEAKER NOTES PREVIEW -->
-          <section class="notes-panel" aria-labelledby="notesPanelHeading">
-            <div class="notes-panel__head">
+          <!-- LIVE SPEAKER NOTES PREVIEW (FOLDED FOR CALMER VIEW) -->
+          <details class="side-card side-card--details notes-panel" aria-labelledby="notesPanelHeading">
+            <summary class="side-card__summary">
               <div class="notes-panel__title-row">
                 <svg class="ico" aria-hidden="true"><use href="#i-notes" /></svg>
                 <h3 class="notes-panel__title" id="notesPanelHeading">Speaker Notes · Slide 1</h3>
               </div>
-              <span class="notes-panel__badge" data-i18n="modal.notesBadge">Included in Speaker Notes</span>
+              <svg class="ico side-card__chev" aria-hidden="true"><use href="#i-chev-down" /></svg>
+            </summary>
+            <div class="side-card__details-body">
+              <p class="notes-panel__text" id="modalSpeakerNotes" dir="auto"></p>
             </div>
-            <p class="notes-panel__text" id="modalSpeakerNotes" dir="auto"></p>
-          </section>
+          </details>
         </div>
 
         <!-- RIGHT: ORDERED 1-2-3 ACTIONS, SAMPLE PREVIEW, CHECKLIST, PALETTE & PROMPT -->
@@ -873,7 +875,7 @@
               <svg class="ico" aria-hidden="true"><use href="#i-copy" /></svg>
               <span data-i18n="modal.sideCopyReq">3. Copy the sentence</span>
             </button>
-            <p class="no-ppt-note" data-i18n="modal.noPptNote">No need to read it or own PowerPoint. Just paste it, and 1 click opens it in Google Slides.</p>
+            <p class="no-ppt-note" data-i18n="modal.noPptNote">No need to read it or own PowerPoint. In Studio, click &#8942; &rarr; Export to Google Slides.</p>
 
             <div class="cta-divider" aria-hidden="true"></div>
             <div class="cta-group-lbl mono" data-i18n="modal.sideSeeSample">See this sample</div>
@@ -891,25 +893,6 @@
             </a>
           </div>
 
-          <!-- ALL OTHER GEMINI NOTEBOOK FORMATS THIS SAME STYLE FILE POWERS -->
-          <div class="side-card side-card--formats">
-            <h3 class="side-card__title" data-i18n="modal.sideFormatsTitle">Also Works Across Gemini Notebook</h3>
-            <p class="formats-sub" data-i18n="modal.sideFormatsSub">This same style file also works for Infographics, Studio Slide Decks, tall Video Shorts, and wide Cinematic Videos inside Gemini Notebook.</p>
-            <div class="formats-chips" id="modalFormatsChips" aria-hidden="true">
-              <span>Infographic</span><span>Slide Deck</span><span>Video Short</span><span>Cinematic</span><span>Google Slides</span>
-            </div>
-            <a class="formats-link" id="modalSecretMenuLink" href="../gemini-notebook-secret-menu/" target="_blank" rel="noopener noreferrer">
-              <span data-i18n="modal.sideFormatsLink">Use this style for Infographics, Videos, and more</span>
-              <svg class="ico ico--arrow" aria-hidden="true"><use href="#i-arrow-up-right" /></svg>
-            </a>
-          </div>
-
-          <!-- EDITABILITY CHECKLIST -->
-          <div class="side-card">
-            <h3 class="side-card__title" data-i18n="modal.sideChecklistTitle">What you can edit</h3>
-            <ul class="receipt-list" id="modalReceiptList"></ul>
-          </div>
-
           <!-- PALETTE & GOOGLE FONTS (FOLDED FOR CALMER VIEW) -->
           <details class="side-card side-card--details">
             <summary class="side-card__summary">
@@ -922,18 +905,28 @@
             </div>
           </details>
 
-          <!-- ONE-SENTENCE GEMINI NOTEBOOK CHAT REQUEST -->
-          <div class="side-card side-card--prompt">
-            <div class="side-card__head">
-              <h3 class="side-card__title" data-i18n="modal.sidePromptTitle">The One Sentence</h3>
-              <button class="mini-copy-btn" id="modalPromptBoxCopyBtn" type="button">
+          <!-- ONE-SENTENCE GEMINI NOTEBOOK CHAT REQUEST (FOLDED FOR CALMER VIEW) -->
+          <details class="side-card side-card--details side-card--prompt">
+            <summary class="side-card__summary">
+              <span class="side-card__title" data-i18n="modal.sidePromptTitle">The One Sentence</span>
+              <svg class="ico side-card__chev" aria-hidden="true"><use href="#i-chev-down" /></svg>
+            </summary>
+            <div class="side-card__details-body">
+              <p class="prompt-hint" data-i18n="modal.sidePromptHint">No need to read it. Add your notes and this style to Sources, check both boxes, and paste this sentence into Gemini Notebook Chat. Uncheck the style file when you finish.</p>
+              <pre class="prompt-box prompt-box--open" id="modalPromptText"></pre>
+              <button class="mini-copy-btn" id="modalPromptBoxCopyBtn" type="button" style="margin-top:8px;">
                 <svg class="ico" aria-hidden="true"><use href="#i-copy" /></svg>
                 <span data-i18n="modal.copyBtn">Copy</span>
               </button>
             </div>
-            <p class="prompt-hint" data-i18n="modal.sidePromptHint">No need to read it. Add your notes and this style to Sources, check both boxes, and paste this sentence into Gemini Notebook Chat. Uncheck the style file when you finish.</p>
-            <pre class="prompt-box prompt-box--open" id="modalPromptText"></pre>
-          </div>
+          </details>
+
+          <!-- QUIET CROSS-FORMAT LINK (NO PILL SOUP) -->
+          <a class="formats-link formats-link--quiet" id="modalSecretMenuLink" href="../gemini-notebook-secret-menu/" target="_blank" rel="noopener noreferrer">
+            <span data-i18n="modal.sideFormatsLink">Use this style for Infographics, Videos, and more</span>
+            <svg class="ico ico--arrow" aria-hidden="true"><use href="#i-arrow-up-right" /></svg>
+          </a>
+          <ul class="receipt-list" id="modalReceiptList" hidden></ul>
         </aside>
       </div>
     </div>
