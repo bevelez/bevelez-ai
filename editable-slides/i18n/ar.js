@@ -457,7 +457,7 @@ window.EDITABLE_SLIDES_I18N.ar = {
     "copiedStyleIntlHint": "(نص النمط بالإنجليزية وهذا طبيعي؛ سيُنشئ Gemini Notebook شرائحك بالعربية.)",
     "barCopySentence": "نسخ الجملة",
     "barSentenceCopied": "تم نسخ الجملة! الصقها في Gemini Notebook Chat. عند الانتهاء ألغِ تحديد ملف الأسلوب في المصادر.",
-    "showMeHow": "أرني كيف",
+    "showMeHow": "أرني طريقة الاستخدام",
     "copiedShortStyle": "✓ تم نسخ الأسلوب #{num}",
     "copiedShortPill": "✓ تم نسخ الأسلوب"
   },

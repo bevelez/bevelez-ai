@@ -457,7 +457,7 @@ window.EDITABLE_SLIDES_I18N.zh = {
     "copiedStyleIntlHint": "（风格说明为英文属正常现象，Gemini Notebook 仍会用中文生成幻灯片）",
     "barCopySentence": "复制这一句话",
     "barSentenceCopied": "已复制！请粘贴到 Gemini Notebook Chat。完成后请在来源中取消勾选风格文件。",
-    "showMeHow": "教我怎么用",
+    "showMeHow": "教我怎么使用",
     "copiedShortStyle": "✓ 已复制风格 #{num}",
     "copiedShortPill": "✓ 已复制风格"
   },

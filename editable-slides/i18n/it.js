@@ -457,7 +457,7 @@ window.EDITABLE_SLIDES_I18N.it = {
     "copiedStyleIntlHint": "(Il file di stile è in inglese, è normale: Gemini Notebook creerà le tue slide in italiano.)",
     "barCopySentence": "Copia la frase",
     "barSentenceCopied": "Frase copiata! Incollala in Gemini Notebook Chat. Quando hai finito deseleziona lo stile in Fonti.",
-    "showMeHow": "Mostrami come",
+    "showMeHow": "Mostrami come usarlo",
     "copiedShortStyle": "✓ Stile #{num} copiato!",
     "copiedShortPill": "✓ Stile copiato!"
   },

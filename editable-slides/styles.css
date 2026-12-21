@@ -8316,8 +8316,11 @@ html[lang="zh-Hant"] .hero__gold {
 
   .next-step-bar {
     bottom: 14px;
-    padding: 7px 9px 7px 14px;
+    padding: 8px 10px 8px 14px;
     gap: 8px;
+    border-radius: 18px;
+    flex-wrap: wrap;
+    justify-content: center;
   }
 
   .next-step-bar__msg {

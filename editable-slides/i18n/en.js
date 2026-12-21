@@ -455,7 +455,7 @@ window.EDITABLE_SLIDES_I18N.en = {
     "copiedStyleIntlHint": "",
     "barCopySentence": "Copy the sentence",
     "barSentenceCopied": "Sentence copied! Paste it in Gemini Notebook Chat. When done, uncheck the style file in Sources.",
-    "showMeHow": "Show me how",
+    "showMeHow": "Show me how to use it",
     "copiedShortStyle": "✓ Style #{num} copied!",
     "copiedShortPill": "✓ Style copied!"
   },

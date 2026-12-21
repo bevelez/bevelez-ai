@@ -457,7 +457,7 @@ window.EDITABLE_SLIDES_I18N.tr = {
     "copiedStyleIntlHint": "(Stil metni İngilizcedir, bu normaldir; Gemini Notebook slaytlarınızı Türkçe oluşturur.)",
     "barCopySentence": "Cümleyi kopyala",
     "barSentenceCopied": "Cümle kopyalandı! Gemini Notebook Chat'e yapıştır. Bitince Kaynaklar'dan stil işaretini kaldır.",
-    "showMeHow": "Nasıl yapıldığını göster",
+    "showMeHow": "Nasıl kullanıldığını göster",
     "copiedShortStyle": "✓ Stil #{num} kopyalandı!",
     "copiedShortPill": "✓ Stil kopyalandı!"
   },

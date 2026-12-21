@@ -457,7 +457,7 @@ window.EDITABLE_SLIDES_I18N.ko = {
     "copiedStyleIntlHint": "(스타일 텍스트는 영어지만 정상입니다. Gemini Notebook이 슬라이드는 한국어로 만들어 줍니다.)",
     "barCopySentence": "한 문장 복사",
     "barSentenceCopied": "복사 완료! Gemini Notebook Chat에 붙여넣으세요. 끝나면 소스에서 스타일 체크를 해제하세요.",
-    "showMeHow": "사용법 보기",
+    "showMeHow": "사용 방법 보기",
     "copiedShortStyle": "✓ 스타일 #{num} 복사됨",
     "copiedShortPill": "✓ 스타일 복사됨"
   },
