@@ -213,7 +213,7 @@ window.EDITABLE_SLIDES_I18N.it = {
           "srcStyle": "Tempera.md",
           "fileName": "Foreste.pptx",
           "gsTitle": "Foreste",
-          "note": "Interi boschi funzionano come grandi spugne vive. Ogni foglia assorbe carbonio dal cielo e rinfresca l'aria sotto."
+          "note": "Progetto personale di @bevelez · Funziona oggi in Gemini Notebook, con miglioramenti in arrivo nell'app."
         },
         {
           "pill": "Xilografia",

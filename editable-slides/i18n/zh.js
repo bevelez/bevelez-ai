@@ -213,7 +213,7 @@ window.EDITABLE_SLIDES_I18N.zh = {
           "srcStyle": "水粉风格.md",
           "fileName": "森林演示.pptx",
           "gsTitle": "森林演示",
-          "note": "整片森林就像一块巨大的活海绵，每一片绿叶都在吸收二氧化碳，并为林下带来清凉空气。"
+          "note": "@bevelez 个人项目 · 今天就能在 Gemini Notebook 中使用，应用内改进即将推出。"
         },
         {
           "pill": "浮世绘",

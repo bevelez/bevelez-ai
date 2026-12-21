@@ -213,7 +213,7 @@ window.EDITABLE_SLIDES_I18N.tr = {
           "srcStyle": "Guaj.md",
           "fileName": "Ormanlar.pptx",
           "gsTitle": "Ormanlar",
-          "note": "Ormanlar dev birer canlı sünger gibi çalışır. Her yaprak havadaki karbonu tutar ve altındaki havayı serinletir."
+          "note": "@bevelez kişisel projesi · Bugün Gemini Notebook'ta çalışır, uygulama içi iyileştirmeler yakında geliyor."
         },
         {
           "pill": "Tahta Baskı",

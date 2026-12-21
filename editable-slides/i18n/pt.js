@@ -213,7 +213,7 @@ window.EDITABLE_SLIDES_I18N.pt = {
           "srcStyle": "Guache.md",
           "fileName": "Florestas.pptx",
           "gsTitle": "Florestas",
-          "note": "Florestas inteiras funcionam como grandes esponjas vivas. Cada folha absorve carbono do céu e refresca o ar embaixo."
+          "note": "Projeto pessoal de @bevelez · Funciona hoje no Gemini Notebook, com melhorias no app em breve."
         },
         {
           "pill": "Xilogravura",

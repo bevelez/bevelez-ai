@@ -473,7 +473,42 @@ html[data-theme="light"] .hero__accent {
   line-height: 1.54;
   color: var(--ink-sec);
   max-width: 52ch;
-  margin-bottom: 20px;
+  margin-bottom: 12px;
+}
+
+.hero__note {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13.5px;
+  line-height: 1.4;
+  font-weight: 500;
+  color: rgba(214, 228, 255, 0.88);
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgba(11, 20, 38, 0.66);
+  border: 1px solid rgba(138, 180, 248, 0.28);
+  backdrop-filter: blur(8px);
+  margin-bottom: 18px;
+  max-width: 100%;
+}
+
+.hero__note-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #6ea8fe;
+  flex-shrink: 0;
+}
+
+html[data-theme="light"] .hero__note {
+  color: #1f2b42;
+  background: rgba(255, 253, 248, 0.86);
+  border-color: rgba(26, 104, 224, 0.24);
+}
+
+html[data-theme="light"] .hero__note-dot {
+  background: #1a68e0;
 }
 
 .hero__ctas {
@@ -2580,6 +2615,14 @@ html[data-theme="light"] .xray-toggle[aria-checked="true"] {
   .hero__sub {
     font-size: 13.5px;
     line-height: 1.42;
+    margin-bottom: 8px;
+  }
+
+  .hero__note {
+    font-size: 12px;
+    line-height: 1.35;
+    padding: 5px 10px;
+    border-radius: 12px;
     margin-bottom: 12px;
   }
 

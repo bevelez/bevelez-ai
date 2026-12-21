@@ -213,7 +213,7 @@ window.EDITABLE_SLIDES_I18N.es = {
           "srcStyle": "Gouache.md",
           "fileName": "Bosques.pptx",
           "gsTitle": "Bosques",
-          "note": "Los bosques enteros actúan como esponjas vivas gigantes. Cada hoja absorbe carbono del aire y refresca el ambiente debajo."
+          "note": "Proyecto personal de @bevelez · Funciona hoy en Gemini Notebook, con mejoras en la app muy pronto."
         },
         {
           "pill": "Xilografía",

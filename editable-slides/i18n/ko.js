@@ -213,7 +213,7 @@ window.EDITABLE_SLIDES_I18N.ko = {
           "srcStyle": "과슈.md",
           "fileName": "숲_발표.pptx",
           "gsTitle": "숲_발표",
-          "note": "숲 전체가 거대한 살아 있는 스펀지처럼 움직여요. 잎마다 하늘의 탄소를 흡수하고 아래 공기를 시원하게 지켜 줍니다."
+          "note": "@bevelez의 개인 프로젝트 · 지금 Gemini Notebook에서 바로 사용할 수 있으며, 앱 내 개선 사항도 곧 출시됩니다."
         },
         {
           "pill": "목판화",

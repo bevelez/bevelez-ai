@@ -213,7 +213,7 @@ window.EDITABLE_SLIDES_I18N.vi = {
           "srcStyle": "Mau_Bot.md",
           "fileName": "Rung_Cay.pptx",
           "gsTitle": "Rừng Cây",
-          "note": "Cả khu rừng hoạt động như miếng bọt biển khổng lồ còn sống. Từng chiếc lá hấp thụ khí cacbon và làm mát không khí bên dưới."
+          "note": "Dự án cá nhân của @bevelez · Dùng được ngay hôm nay trong Gemini Notebook, sắp có thêm cải tiến ngay trong ứng dụng."
         },
         {
           "pill": "Khắc Gỗ",

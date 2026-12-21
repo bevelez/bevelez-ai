@@ -213,7 +213,7 @@ window.EDITABLE_SLIDES_I18N.fr = {
           "srcStyle": "Gouache.md",
           "fileName": "Forets.pptx",
           "gsTitle": "Forêts",
-          "note": "Les forêts agissent comme de grandes éponges vivantes. Chaque feuille capte du carbone et rafraîchit l'air sous la canopée."
+          "note": "Projet personnel de @bevelez · Fonctionne aujourd'hui dans Gemini Notebook, avec des améliorations bientôt dans l'app."
         },
         {
           "pill": "Estampe",

@@ -211,7 +211,7 @@ window.EDITABLE_SLIDES_I18N.en = {
           "srcStyle": "Gouache.md",
           "fileName": "Forests.pptx",
           "gsTitle": "Forests",
-          "note": "Whole woodlands act like giant living sponges. Every leaf pulls carbon from the sky and cools the air underneath."
+          "note": "Personal project by @bevelez · Works today in Gemini Notebook, with in-app improvements coming soon."
         },
         {
           "pill": "Woodblock",

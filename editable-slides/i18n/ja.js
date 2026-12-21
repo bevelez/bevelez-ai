@@ -213,7 +213,7 @@ window.EDITABLE_SLIDES_I18N.ja = {
           "srcStyle": "ガッシュ.md",
           "fileName": "森のスライド.pptx",
           "gsTitle": "森のスライド",
-          "note": "森全体が大きな生きているスポンジのように働き、葉の一枚一枚が空気を冷やして二酸化炭素を取り込みます。"
+          "note": "@bevelez の個人プロジェクト · 今日の Gemini Notebook で使えます。アプリ内の改善もまもなく登場予定です。"
         },
         {
           "pill": "浮世絵木版",
