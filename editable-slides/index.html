@@ -143,7 +143,7 @@
 
       <nav class="topnav" aria-label="Page sections">
         <a href="#gallery" data-i18n="nav.allStyles">All 39 Styles</a>
-        <a href="#global-proofs" id="navGlobalProofs" hidden><span data-i18n="nav.globalProofs">In Your Language</span> <span class="nav-count" id="navGlobalProofsCount">0</span></a>
+        <a href="#global-proofs" id="navGlobalProofs" hidden><span data-i18n="nav.globalProofs">In Your Language</span> <span class="nav-count" id="navGlobalProofsCount">12</span></a>
         <a href="#live-proof"><span data-i18n="nav.liveDecks">5-Slide Decks</span> <span class="nav-count" id="navLiveCount">6</span></a>
         <a href="#how-it-works" data-i18n="nav.howItWorks">How It Works</a>
         <a href="../gemini-notebook-secret-menu/#compiler" data-i18n="nav.styleMaker">Style Maker</a>
@@ -272,28 +272,7 @@
       </div>
     </section>
 
-    <!-- REAL EDITABLE GOOGLE SLIDES IN YOUR LANGUAGE (#global-proofs, hidden automatically when proofs is empty!) -->
-    <section class="section global-proofs-section" id="global-proofs" aria-labelledby="globalProofsHeading" hidden>
-      <div class="container">
-        <div class="section-head section-head--global">
-          <div>
-            <div class="section-kicker">
-              <span class="live-dot" aria-hidden="true"></span>
-              <span data-i18n="globalProofs.kicker">Global Languages · Real Gemini Notebook Exports</span>
-            </div>
-            <h2 class="section-title" id="globalProofsHeading" data-i18n="globalProofs.heading">Real Editable Google Slides in Your Language</h2>
-            <p class="section-sub" data-i18n="globalProofs.sub">
-              Gemini Notebook works in 80+ languages. Add notes in your own language alongside any style file, and it creates editable Google Slides natively in that language.
-            </p>
-          </div>
-          <div class="global-proofs-status" id="globalProofsStatus" hidden></div>
-        </div>
-        <div class="global-proofs-pills" id="globalProofsPills" role="tablist" aria-label="Filter decks by language"></div>
-        <div class="global-proofs-grid" id="globalProofsGrid" aria-live="polite"></div>
-      </div>
-    </section>
-
-    <!-- ALL 39 STYLES GALLERY (MOVED RIGHT UP SO MOBILE & DESKTOP HIT RECEIPTS IMMEDIATELY!) -->
+    <!-- ALL 39 STYLES GALLERY (FIRST BELOW HERO SO VISITORS HIT ALL 39 STYLES IMMEDIATELY!) -->
     <section class="section gallery-section" id="gallery" aria-labelledby="galleryHeading">
       <div class="container">
         <div class="section-head section-head--gallery">
@@ -395,6 +374,27 @@
           </div>
         </div>
         <div class="mix-proof-grid" id="mixProofGrid"></div>
+      </div>
+    </section>
+
+    <!-- REAL EDITABLE GOOGLE SLIDES IN YOUR LANGUAGE (#global-proofs — BELOW GALLERY, DEFAULTS TO VISITOR'S ACTIVE LANGUAGE!) -->
+    <section class="section global-proofs-section" id="global-proofs" aria-labelledby="globalProofsHeading" hidden>
+      <div class="container">
+        <div class="section-head section-head--global">
+          <div>
+            <div class="section-kicker">
+              <span class="live-dot" aria-hidden="true"></span>
+              <span data-i18n="globalProofs.kicker">Global Languages · Real Gemini Notebook Exports</span>
+            </div>
+            <h2 class="section-title" id="globalProofsHeading" data-i18n="globalProofs.heading">Real Editable Google Slides in Your Language</h2>
+            <p class="section-sub" data-i18n="globalProofs.sub">
+              Gemini Notebook works in 80+ languages. Add notes in your own language alongside any style file, and it creates editable Google Slides natively in that language.
+            </p>
+          </div>
+          <div class="global-proofs-status" id="globalProofsStatus" hidden></div>
+        </div>
+        <div class="global-proofs-pills" id="globalProofsPills" role="tablist" aria-label="Filter decks by language"></div>
+        <div class="global-proofs-grid" id="globalProofsGrid" aria-live="polite"></div>
       </div>
     </section>
 

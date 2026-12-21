@@ -29,7 +29,7 @@
   const state = {
     lang: 'en',
     locale: null,
-    globalProofFilter: 'all',
+    globalProofFilter: 'en',
     filter: 'all',
     archetypeFilter: 'all',
     search: '',
@@ -538,13 +538,48 @@
     return null;
   }
 
+  function buildEnglishSpotlightProofs() {
+    const picks = ['32', '01', '07'];
+    const out = [];
+    for (const num of picks) {
+      const style = STYLES.find((s) => s.num === num);
+      if (!style) continue;
+      const layoutKey = style.archetype || '';
+      const combo = getRealCombo(style, layoutKey);
+      const slides = (combo && Array.isArray(combo.slides) && combo.slides.length) ? combo.slides : (style.slides || []);
+      const coverImg = (slides[0] && slides[0].img) || style.thumb || '';
+      const slidesUrl = (combo && combo.slidesUrl) || style.googleSlidesUrl || '';
+      const topicEn = (combo && combo.topic) || style.topic || '';
+      if (!coverImg && !slidesUrl) continue;
+      out.push({
+        id: `en_${num}`,
+        lang: 'en',
+        langLabel: 'English',
+        styleNum: num,
+        styleName: style.name,
+        layoutKey,
+        layoutLabel: style.archetypeLabel || '',
+        topicNative: topicEn,
+        topicEn,
+        coverImg,
+        slidesUrl,
+        pptxUrl: derivePptxUrl(slidesUrl, style.pptxUrl || ''),
+        slides,
+        counts: (combo && combo.counts) || style.counts || null
+      });
+    }
+    return out;
+  }
+
   function renderGlobalProofsSection() {
     if (!els.globalProofsSection || !els.globalProofsGrid) return;
     const store = getGlobalProofsStore();
     const rawProofs = Array.isArray(store.proofs) ? store.proofs : [];
-    const proofs = rawProofs.map((p) => normalizeProofEntry(p)).filter((p) => p && (p.coverImg || p.slidesUrl));
+    const globalProofs = rawProofs.map((p) => normalizeProofEntry(p)).filter((p) => p && (p.coverImg || p.slidesUrl));
+    const englishProofs = buildEnglishSpotlightProofs();
+    const proofs = [...englishProofs, ...globalProofs];
 
-    if (!proofs.length) {
+    if (!globalProofs.length) {
       els.globalProofsSection.hidden = true;
       if (els.navGlobalProofs) els.navGlobalProofs.hidden = true;
       return;
@@ -552,9 +587,8 @@
 
     els.globalProofsSection.hidden = false;
     if (els.navGlobalProofs) els.navGlobalProofs.hidden = false;
-    if (els.navGlobalProofsCount) els.navGlobalProofsCount.textContent = String(proofs.length);
 
-    // Count languages in proofs (preserving SUPPORTED_LOCALES order)
+    // Count languages in proofs (preserving SUPPORTED_LOCALES order, English first!)
     const langCounts = new Map();
     const langLabels = new Map();
     for (const p of proofs) {
@@ -566,15 +600,14 @@
       ...[...langCounts.keys()].filter((c) => !LOCALE_BY_CODE[c])
     ];
 
+    if (els.navGlobalProofsCount) els.navGlobalProofsCount.textContent = String(orderedLangs.length);
+
     if (state.globalProofFilter !== 'all' && !langCounts.has(state.globalProofFilter)) {
-      state.globalProofFilter = 'all';
+      state.globalProofFilter = langCounts.has(state.lang) ? state.lang : (langCounts.has('en') ? 'en' : 'all');
     }
 
     if (els.globalProofsPills) {
-      const allActive = state.globalProofFilter === 'all' ? ' is-active' : '';
-      const pills = [
-        `<button class="gp-pill${allActive}" type="button" role="tab" aria-selected="${allActive ? 'true' : 'false'}" data-gp-filter="all">${escapeHtml(t('globalProofs.allLangs'))} <span class="gp-pill__count mono">${proofs.length}</span></button>`
-      ];
+      const pills = [];
       for (const lc of orderedLangs) {
         const isAct = state.globalProofFilter === lc ? ' is-active' : '';
         const lbl = langLabels.get(lc) || lc.toUpperCase();
@@ -582,15 +615,19 @@
           `<button class="gp-pill${isAct}" type="button" role="tab" aria-selected="${isAct ? 'true' : 'false'}" data-gp-filter="${escapeHtml(lc)}">${escapeHtml(lbl)} <span class="gp-pill__count mono">${langCounts.get(lc)}</span></button>`
         );
       }
+      const allActive = state.globalProofFilter === 'all' ? ' is-active' : '';
+      pills.push(
+        `<button class="gp-pill${allActive}" type="button" role="tab" aria-selected="${allActive ? 'true' : 'false'}" data-gp-filter="all">${escapeHtml(t('globalProofs.allLangs'))} <span class="gp-pill__count mono">${proofs.length}</span></button>`
+      );
       els.globalProofsPills.innerHTML = pills.join('');
     }
 
-    // Filter + automatically prioritize active site language proofs to the very top!
+    // Filter + automatically prioritize active site language proofs when viewing All Languages
     let visible = state.globalProofFilter === 'all'
       ? [...proofs]
       : proofs.filter((p) => p.lang === state.globalProofFilter);
 
-    const hasActiveLangMatch = state.lang !== 'en' && visible.some((p) => p.lang === state.lang);
+    const hasActiveLangMatch = visible.some((p) => p.lang === state.lang);
     if (hasActiveLangMatch && state.globalProofFilter === 'all') {
       visible.sort((a, b) => {
         const aMatch = a.lang === state.lang ? 0 : 1;
@@ -600,7 +637,7 @@
     }
 
     if (els.globalProofsStatus) {
-      if (hasActiveLangMatch) {
+      if (state.globalProofFilter === 'all' && state.lang !== 'en' && hasActiveLangMatch) {
         const meta = LOCALE_BY_CODE[state.lang];
         els.globalProofsStatus.textContent = t('globalProofs.showingFirst', { lang: (meta && meta.nativeName) || state.lang });
         els.globalProofsStatus.hidden = false;
@@ -687,7 +724,7 @@
 
       state.lang = effectiveCode;
       state.locale = merged;
-      state.globalProofFilter = 'all';
+      state.globalProofFilter = effectiveCode;
 
       safeStorageSet(STORAGE_LANG_KEY, effectiveCode);
       if (options.updateUrl !== false) {
