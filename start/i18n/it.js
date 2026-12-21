@@ -2493,7 +2493,7 @@ window.GN_LEARN_I18N.it = {
           ],
           "steps": [
             "Gestisci le [App collegate](https://notebook.google.com/apps) oppure aggiungi libri idonei acquistati su Google Play Books (Expert Intelligence) e Libri di testo direttamente in Fonti.",
-            "Apri e consulta i tuoi quaderni dentro l'[app Gemini](https://gemini.google.com/) e in Modalità IA su Google Search.",
+            "Usa i tuoi quaderni dentro l'[app Gemini](https://gemini.google.com/) (scrivi @GeminiNotebook in Chat o in modalità Attività) e in Modalità IA su Google Search.",
             "Controlla le statistiche delle visite degli ultimi 7 giorni (Altre opzioni ⋮ → Statistiche), o attiva Rimuovi filigrane in Impostazioni sui [piani Google AI](https://one.google.com/about/google-ai-plans/) Pro e Ultra."
           ],
           "animId": "anim-11-connectors-pro",
@@ -3012,7 +3012,11 @@ window.GN_LEARN_I18N.it = {
       "web": "Web e YouTube",
       "synced": "Sincronizzato da solo",
       "geminiApp": "App Gemini",
-      "aiMode": "Modalità IA in Search"
+      "aiMode": "Modalità IA in Search",
+      "chatMode": "Chat",
+      "taskMode": "Attività",
+      "taskReady": "Modalità Attività",
+      "taskPrompt": "controlla le fonti e prepara i prossimi passi"
     }
   },
   "footer": {

@@ -2493,7 +2493,7 @@ window.GN_LEARN_I18N.vi = {
           ],
           "steps": [
             "Quản lý [Ứng dụng đã kết nối](https://notebook.google.com/apps) hoặc thêm sách Google Play Books đã mua đủ điều kiện (Expert Intelligence) và Sách giáo khoa ngay trong bảng Nguồn.",
-            "Mở và đặt câu hỏi với sổ tay của bạn trong [ứng dụng Gemini](https://gemini.google.com/) và Chế độ AI trên Google Tìm kiếm.",
+            "Dùng sổ tay của bạn ngay trong [ứng dụng Gemini](https://gemini.google.com/) (gõ @GeminiNotebook trong Trò chuyện hoặc chế độ Tác vụ) và Chế độ AI trên Google Tìm kiếm.",
             "Xem thống kê lượt khách 7 ngày (Tùy chọn khác ⋮ → Phân tích), hoặc bật Xóa hình mờ trong Cài đặt trên các [gói Google AI](https://one.google.com/about/google-ai-plans/) Pro và Ultra."
           ],
           "animId": "anim-11-connectors-pro",
@@ -3012,7 +3012,11 @@ window.GN_LEARN_I18N.vi = {
       "web": "Web & YouTube",
       "synced": "Tự động đồng bộ",
       "geminiApp": "Ứng dụng Gemini",
-      "aiMode": "Chế độ AI trong Tìm kiếm"
+      "aiMode": "Chế độ AI trong Tìm kiếm",
+      "chatMode": "Trò chuyện",
+      "taskMode": "Tác vụ",
+      "taskReady": "Chế độ Tác vụ",
+      "taskPrompt": "xem tài liệu và soạn các bước tiếp theo"
     }
   },
   "footer": {

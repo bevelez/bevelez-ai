@@ -2493,7 +2493,7 @@ window.GN_LEARN_I18N.zh = {
           ],
           "steps": [
             "管理 [已连接的应用](https://notebook.google.com/apps)，或直接在来源里添加符合条件的已购 Google Play Books（Expert Intelligence）和电子教材。",
-            "在 [Gemini 应用](https://gemini.google.com/) 和 Google 搜索中的 AI 模式里直接打开并向你的笔记本提问。",
+            "在 [Gemini 应用](https://gemini.google.com/)（在对话或任务模式中输入 @GeminiNotebook）和 Google 搜索的 AI 模式里直接使用你的笔记本。",
             "查看近 7 天访客统计（更多选项 ⋮ → 访问统计），或在 Pro 和 Ultra [Google AI 方案](https://one.google.com/about/google-ai-plans/) 的设置中开启“去除水印”。"
           ],
           "animId": "anim-11-connectors-pro",
@@ -3012,7 +3012,11 @@ window.GN_LEARN_I18N.zh = {
       "web": "网页与 YouTube",
       "synced": "已自动同步",
       "geminiApp": "Gemini 应用",
-      "aiMode": "Google 搜索 AI 模式"
+      "aiMode": "Google 搜索 AI 模式",
+      "chatMode": "对话",
+      "taskMode": "任务",
+      "taskReady": "任务模式",
+      "taskPrompt": "查看我的研究并起草下一步计划"
     }
   },
   "footer": {

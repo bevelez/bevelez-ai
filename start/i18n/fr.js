@@ -2493,7 +2493,7 @@ window.GN_LEARN_I18N.fr = {
           ],
           "steps": [
             "Gérez vos [Applis connectées](https://notebook.google.com/apps) ou ajoutez des livres Google Play Books achetés éligibles (Expert Intelligence) et des Manuels scolaires directement dans Sources.",
-            "Ouvrez et interrogez vos carnets dans l'[appli Gemini](https://gemini.google.com/) et le Mode IA de Google Search.",
+            "Utilisez vos carnets dans l'[appli Gemini](https://gemini.google.com/) (tapez @GeminiNotebook dans Chat ou en mode Tâches) et dans le Mode IA de Google Search.",
             "Consultez les stats de visites sur 7 jours (Plus d'options ⋮ → Statistiques), ou activez Retirer les filigranes dans Paramètres sur les [offres Google AI](https://one.google.com/about/google-ai-plans/) Pro et Ultra."
           ],
           "animId": "anim-11-connectors-pro",
@@ -3012,7 +3012,11 @@ window.GN_LEARN_I18N.fr = {
       "web": "Web et YouTube",
       "synced": "Synchro auto",
       "geminiApp": "Appli Gemini",
-      "aiMode": "Mode IA dans Search"
+      "aiMode": "Mode IA dans Search",
+      "chatMode": "Chat",
+      "taskMode": "Tâches",
+      "taskReady": "Mode Tâches",
+      "taskPrompt": "vérifie mes sources et rédige les étapes"
     }
   },
   "footer": {

@@ -2493,7 +2493,7 @@ window.GN_LEARN_I18N.ko = {
           ],
           "steps": [
             "[연결된 앱](https://notebook.google.com/apps)을 관리하거나 소스에서 구매한 지원 대상 Google Play Books(Expert Intelligence)와 교재를 바로 추가해요.",
-            "[Gemini 앱](https://gemini.google.com/)과 Google 검색의 AI 모드 안에서 내 노트북을 열고 바로 질문해요.",
+            "[Gemini 앱](https://gemini.google.com/)(채팅 또는 작업 모드에서 @GeminiNotebook 입력)과 Google 검색의 AI 모드 안에서 내 노트북을 바로 활용할 수 있어요.",
             "최근 7일 방문자 통계(옵션 더보기 ⋮ → 통계)를 확인하거나, Pro·Ultra [Google AI 플랜](https://one.google.com/about/google-ai-plans/)의 설정에서 워터마크 제거를 켜세요."
           ],
           "animId": "anim-11-connectors-pro",
@@ -3012,7 +3012,11 @@ window.GN_LEARN_I18N.ko = {
       "web": "웹 & YouTube",
       "synced": "자동 동기화됨",
       "geminiApp": "Gemini 앱",
-      "aiMode": "검색의 AI 모드"
+      "aiMode": "검색의 AI 모드",
+      "chatMode": "채팅",
+      "taskMode": "작업",
+      "taskReady": "작업 모드",
+      "taskPrompt": "자료 확인 후 다음 단계 정리"
     }
   },
   "footer": {

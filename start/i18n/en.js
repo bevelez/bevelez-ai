@@ -2490,7 +2490,7 @@ window.GN_LEARN_I18N.en = {
           ],
           "steps": [
             "Manage [Connected apps](https://notebook.google.com/apps) or add eligible purchased Google Play Books (Expert Intelligence) and Textbooks right in Sources.",
-            "Open and ask your notebooks inside the [Gemini app](https://gemini.google.com/) and AI Mode in Google Search.",
+            "Use your notebooks inside the [Gemini app](https://gemini.google.com/) (type @GeminiNotebook in Chat or Task mode) and AI Mode in Google Search.",
             "Check 7-day visitor stats (More options ⋮ → Analytics), or turn on Remove watermarks in Settings on Pro and Ultra [Google AI plans](https://one.google.com/about/google-ai-plans/)."
           ],
           "animId": "anim-11-connectors-pro",
@@ -3009,7 +3009,11 @@ window.GN_LEARN_I18N.en = {
       "web": "Web & YouTube",
       "synced": "Auto-synced",
       "geminiApp": "Gemini app",
-      "aiMode": "AI Mode in Search"
+      "aiMode": "AI Mode in Search",
+      "chatMode": "Chat",
+      "taskMode": "Task",
+      "taskReady": "Task mode",
+      "taskPrompt": "check my research & draft next steps"
     }
   },
   "footer": {

@@ -2493,7 +2493,7 @@ window.GN_LEARN_I18N.es = {
           ],
           "steps": [
             "Administra tus [Apps conectadas](https://notebook.google.com/apps) o agrega libros comprados elegibles de Google Play Books (Expert Intelligence) y Libros de texto directo en Fuentes.",
-            "Abre y consulta tus cuadernos dentro de la [app de Gemini](https://gemini.google.com/) y en el Modo IA de Google Search.",
+            "Usa tus cuadernos dentro de la [app de Gemini](https://gemini.google.com/) (escribe @GeminiNotebook en Chat o en modo Tareas) y en el Modo IA de Google Search.",
             "Consulta estadísticas de visitantes de los últimos 7 días (Más opciones ⋮ → Estadísticas), o activa Quitar marcas de agua en Configuración en los [planes de Google AI](https://one.google.com/about/google-ai-plans/) Pro y Ultra."
           ],
           "animId": "anim-11-connectors-pro",
@@ -3012,7 +3012,11 @@ window.GN_LEARN_I18N.es = {
       "web": "Web y YouTube",
       "synced": "Sincronizado solo",
       "geminiApp": "App de Gemini",
-      "aiMode": "Modo IA en Search"
+      "aiMode": "Modo IA en Search",
+      "chatMode": "Chat",
+      "taskMode": "Tareas",
+      "taskReady": "Modo Tareas",
+      "taskPrompt": "revisa mis fuentes y redacta próximos pasos"
     }
   },
   "footer": {

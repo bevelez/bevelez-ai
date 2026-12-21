@@ -2494,7 +2494,7 @@ window.GN_LEARN_I18N.ar = {
           ],
           "steps": [
             "أدر [التطبيقات المتصلة](https://notebook.google.com/apps) أو أضف كتب Google Play Books المشتراة المؤهلة (ميزة Expert Intelligence) والكتب الدراسية مباشرة في لوحة المصادر.",
-            "افتح دفاترك واسألها داخل [تطبيق Gemini](https://gemini.google.com/) ووضع الذكاء الاصطناعي في بحث Google.",
+            "استخدم دفاترك داخل [تطبيق Gemini](https://gemini.google.com/) (اكتب @GeminiNotebook في الدردشة أو وضع المهام) وفي وضع الذكاء الاصطناعي في بحث Google.",
             "تابع إحصاءات الزوار لآخر 7 أيام (خيارات إضافية ⋮ ← التحليلات)، أو فعل إزالة العلامات المائية من الإعدادات في خطتي Pro و Ultra من [خطط Google AI](https://one.google.com/about/google-ai-plans/)."
           ],
           "animId": "anim-11-connectors-pro",
@@ -3013,7 +3013,11 @@ window.GN_LEARN_I18N.ar = {
       "web": "الويب و YouTube",
       "synced": "متزامن تلقائيا",
       "geminiApp": "تطبيق Gemini",
-      "aiMode": "وضع الذكاء الاصطناعي في البحث"
+      "aiMode": "وضع الذكاء الاصطناعي في البحث",
+      "chatMode": "دردشة",
+      "taskMode": "مهام",
+      "taskReady": "وضع المهام",
+      "taskPrompt": "راجع أبحاثي واكتب الخطوات التالية"
     }
   },
   "footer": {

@@ -2493,7 +2493,7 @@ window.GN_LEARN_I18N.ja = {
           ],
           "steps": [
             "[連携アプリ](https://notebook.google.com/apps)を管理したり、対象となる購入済みの Google Play Books（Expert Intelligence）や教科書をソースから直接追加します。",
-            "[Gemini アプリ](https://gemini.google.com/)や Google 検索の AI モードの中から、そのまま自分のノートブックを開いて質問できます。",
+            "[Gemini アプリ](https://gemini.google.com/)（チャットやタスクモードで @GeminiNotebook と入力）や Google 検索の AI モードから、自分のノートブックをそのまま使えます。",
             "過去7日間の訪問者統計（その他のオプション ⋮ → アナリティクス）を確認したり、Pro・Ultra の [Google AI プラン](https://one.google.com/about/google-ai-plans/)の設定から「透かしを削除」をオンにできます。"
           ],
           "animId": "anim-11-connectors-pro",
@@ -3012,7 +3012,11 @@ window.GN_LEARN_I18N.ja = {
       "web": "Web と YouTube",
       "synced": "自動同期",
       "geminiApp": "Gemini アプリ",
-      "aiMode": "検索の AI モード"
+      "aiMode": "検索の AI モード",
+      "chatMode": "チャット",
+      "taskMode": "タスク",
+      "taskReady": "タスクモード",
+      "taskPrompt": "ノートを確認して次の手順を作成"
     }
   },
   "footer": {

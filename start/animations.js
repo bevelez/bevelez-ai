@@ -2510,6 +2510,7 @@
         '<div class="gna-nb3__src-row"><span class="gna-nb3__chk is-checked">' + ICONS.check + '</span><span class="gna-nb3__fname">Roadmap (' + esc(a11.synced || 'Auto-synced') + ')</span></div>' +
       '</div>';
 
+    var geminiStarSvg = '<svg viewBox="0 0 24 24" width="12" height="12" fill="currentColor" aria-hidden="true"><path d="M12 2C12.8 7.2 16.8 11.2 22 12C16.8 12.8 12.8 16.8 12 22C11.2 16.8 7.2 12.8 2 12C7.2 11.2 11.2 7.2 12 2Z"/></svg>';
     var chatHtml =
       '<div class="gna-nb3__a-bubble gna-a11__cite-ans">' +
         '<span>' + esc(ch.chapterLink) + ' </span>' +
@@ -2517,10 +2518,20 @@
         '<span class="gna-nb3__cite gna-ltr-num">2</span>' +
       '</div>' +
       '<div class="gna-a11__bridge">' +
-        '<span class="gna-a11__at-pill gna-ltr-num">@Gemini Notebook</span>' +
+        '<div class="gna-a11__gapp-top">' +
+          '<span class="gna-a11__gapp-brand">' + geminiStarSvg + '<span>' + esc(a11.geminiApp || 'Gemini app') + '</span></span>' +
+          '<div class="gna-a11__mode-toggle" aria-hidden="true">' +
+            '<span class="gna-a11__mode">' + esc(a11.chatMode || 'Chat') + '</span>' +
+            '<span class="gna-a11__mode is-task">' + esc(a11.taskMode || 'Task') + '</span>' +
+          '</div>' +
+        '</div>' +
+        '<div class="gna-a11__gapp-input">' +
+          '<span class="gna-a11__at-pill gna-ltr-num">@GeminiNotebook</span>' +
+          '<span class="gna-a11__gapp-prompt">' + esc(a11.taskPrompt || 'check my research & draft next steps') + '</span>' +
+        '</div>' +
         '<div class="gna-a11__targets">' +
-          '<span>' + ICONS.extArrow + ' ' + esc(a11.geminiApp || 'Gemini app') + '</span>' +
-          '<span>' + ICONS.search + ' ' + esc(a11.aiMode || 'AI Mode in Search') + '</span>' +
+          '<span class="gna-a11__target-task">' + ICONS.check + '<span>' + esc(a11.taskReady || 'Task mode') + '</span></span>' +
+          '<span>' + ICONS.search + '<span>' + esc(a11.aiMode || 'AI Mode in Search') + '</span></span>' +
         '</div>' +
       '</div>';
 
@@ -2535,7 +2546,7 @@
       '<div class="gna-nb3__callout">' +
         '<span class="gna-callout-msg gna-callout--s0">' + ICONS.plus + '<span>' + esc(a1.sources || 'Sources') + ': ' + esc(a11.drive || 'Drive') + ' · ' + esc(a11.books || 'Play Books') + ' · ' + esc(a11.web || 'Web') + '</span></span>' +
         '<span class="gna-callout-msg gna-callout--s1">' + ICONS.book + '<span>' + esc(ch.ebookCitations) + '</span></span>' +
-        '<span class="gna-callout-msg gna-callout--s2 gna-callout--gold">' + ICONS.spark + '<span><bdi>@Gemini Notebook</bdi> → ' + esc(a11.geminiApp || 'Gemini app') + ' &amp; ' + esc(a11.aiMode || 'AI Mode in Search') + '</span></span>' +
+        '<span class="gna-callout-msg gna-callout--s2 gna-callout--gold">' + ICONS.spark + '<span><bdi>@GeminiNotebook</bdi> → ' + esc(a11.geminiApp || 'Gemini app') + ' (' + esc(a11.taskReady || 'Task mode') + ') &amp; ' + esc(a11.aiMode || 'AI Mode in Search') + '</span></span>' +
       '</div>';
 
     return buildNb3Stage({

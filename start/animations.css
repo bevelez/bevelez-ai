@@ -5022,13 +5022,16 @@
 
 .gna-a11__bridge {
   margin-block-start: auto;
-  padding: 8px;
+  padding: 8px 9px;
   border-radius: 12px;
-  background: #171717;
-  border: 1px solid rgba(236, 223, 119, 0.40);
+  background: linear-gradient(155deg, #161b26 0%, #141418 100%);
+  border: 1px solid rgba(118, 160, 255, 0.34);
   display: flex;
   flex-direction: column;
   gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
   opacity: 0.24;
   transform: translateY(4px);
   transition: all 0.28s var(--gna-ease);
@@ -5037,37 +5040,168 @@
 .gna-a11[data-active-step="2"] .gna-a11__bridge {
   opacity: 1;
   transform: none;
+  border-color: rgba(118, 160, 255, 0.58);
+  box-shadow: 0 6px 18px rgba(49, 134, 255, 0.14);
+}
+
+.gna-a11__gapp-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 6px;
+  min-width: 0;
+}
+
+.gna-a11__gapp-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 9.5px;
+  font-weight: 600;
+  color: #f4f6fb;
+  white-space: nowrap;
+}
+
+.gna-a11__gapp-brand svg {
+  width: 11px;
+  height: 11px;
+  color: #76bbff;
+  flex-shrink: 0;
+}
+
+.gna-a11__mode-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  flex-shrink: 0;
+}
+
+.gna-a11__mode {
+  padding: 1.5px 6px;
+  border-radius: 9999px;
+  font-size: 8.5px;
+  font-weight: 500;
+  line-height: 1.2;
+  color: rgba(255, 255, 255, 0.56);
+  transition: all 0.28s var(--gna-ease);
+}
+
+.gna-a11[data-active-step="2"] .gna-a11__mode.is-task {
+  background: var(--gna-blue);
+  color: #ffffff;
+  font-weight: 600;
+}
+
+.gna-a11__gapp-input {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 5px;
+  padding: 6px 7px;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.045);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  min-width: 0;
+  max-width: 100%;
 }
 
 .gna-a11__at-pill {
   align-self: flex-start;
-  padding: 2.5px 8px;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 2px 7px;
   border-radius: 9999px;
-  background: var(--gna-blue);
-  color: #ffffff;
+  background: rgba(49, 134, 255, 0.22);
+  border: 1px solid rgba(118, 187, 255, 0.45);
+  color: #9ecbff;
   font-family: var(--gna-mono);
-  font-size: 9.5px;
-  font-weight: 500;
+  font-size: 8.5px;
+  font-weight: 600;
+}
+
+.gna-a11__gapp-prompt {
+  font-size: 9px;
+  line-height: 1.3;
+  color: #e6eaf2;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .gna-a11__targets {
   display: flex;
   flex-wrap: wrap;
-  gap: 5px;
+  gap: 4px 5px;
+  min-width: 0;
 }
 
-.gna-a11__targets span {
+.gna-a11__targets > span {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  padding: 3px 7px;
+  padding: 2.5px 7px;
   border-radius: 8px;
-  background: #1f1f1f;
+  background: #1f1f24;
   color: #e6e6e6;
-  font-size: 9.5px;
+  font-size: 8.5px;
+  line-height: 1.2;
+  max-width: 100%;
 }
 
-.gna-a11__targets svg { width: 10px; height: 10px; color: var(--gna-gold); }
+.gna-a11__targets > span.gna-a11__target-task {
+  background: rgba(52, 168, 83, 0.16);
+  border: 1px solid rgba(110, 214, 140, 0.32);
+  color: #9de8b2;
+}
+
+.gna-a11__targets svg {
+  width: 10px;
+  height: 10px;
+  color: var(--gna-gold);
+  flex-shrink: 0;
+}
+
+.gna-a11__targets .gna-a11__target-task svg {
+  color: #7ee098;
+}
+
+@media (max-width: 600px) {
+  .gna-a11__bridge {
+    padding: 6px;
+    gap: 4px;
+  }
+  .gna-a11__gapp-brand {
+    font-size: 8px;
+  }
+  .gna-a11__mode {
+    padding: 1px 4px;
+    font-size: 7px;
+  }
+  .gna-a11__gapp-input {
+    padding: 4px 5px;
+  }
+  .gna-a11__at-pill {
+    padding: 1.5px 5px;
+    font-size: 7px;
+  }
+  .gna-a11__gapp-prompt {
+    font-size: 7.5px;
+  }
+  .gna-a11__targets > span {
+    padding: 2px 5px;
+    font-size: 7.5px;
+  }
+  .gna-a11__targets svg {
+    width: 8px;
+    height: 8px;
+  }
+}
 
 /* ==========================================================================
    RESPONSIVE 3-PANE TUNING (Keeps all 3 Panes Side-by-Side on 390px Mobile!)
