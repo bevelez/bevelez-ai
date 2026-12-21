@@ -1158,6 +1158,9 @@ window.GN_LEARN_I18N.vi = {
   },
   "showInNotebook": {
     "btnLabel": "Xem trong Notebook",
+    "btnLabelGemini": "Xem trong ứng dụng Gemini",
+    "modalTitleGemini": "Vị trí tính năng này trong ứng dụng Gemini",
+    "openGeminiCta": "Mở ứng dụng Gemini",
     "modalTitle": "Vị trí tính năng này trong Gemini Notebook",
     "closeLabel": "Đóng",
     "openAppCta": "Mở Gemini Notebook",
@@ -3024,7 +3027,14 @@ window.GN_LEARN_I18N.vi = {
       "chatMode": "Trò chuyện",
       "taskMode": "Tác vụ",
       "taskReady": "Chế độ Tác vụ",
-      "taskPrompt": "xem tài liệu và soạn các bước tiếp theo"
+      "taskPrompt": "xem tài liệu và soạn các bước tiếp theo",
+      "settings": "Cài đặt",
+      "moreOptions": "Tùy chọn khác",
+      "analytics": "Số liệu phân tích",
+      "visitors7d": "Khách truy cập · 7 ngày qua",
+      "days7": "7 ngày",
+      "watermarks": "Xóa hình mờ",
+      "toggleOn": "Bật"
     }
   },
   "footer": {

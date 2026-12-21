@@ -1158,6 +1158,9 @@ window.GN_LEARN_I18N.ja = {
   },
   "showInNotebook": {
     "btnLabel": "Notebook 内で見る",
+    "btnLabelGemini": "Gemini アプリで見る",
+    "modalTitleGemini": "Gemini アプリでの場所",
+    "openGeminiCta": "Gemini アプリを開く",
     "modalTitle": "Gemini Notebook での場所",
     "closeLabel": "閉じる",
     "openAppCta": "Gemini Notebook を開く",
@@ -3024,7 +3027,14 @@ window.GN_LEARN_I18N.ja = {
       "chatMode": "チャット",
       "taskMode": "タスク",
       "taskReady": "タスクモード",
-      "taskPrompt": "ノートを確認して次の手順を作成"
+      "taskPrompt": "ノートを確認して次の手順を作成",
+      "settings": "設定",
+      "moreOptions": "その他のオプション",
+      "analytics": "アナリティクス",
+      "visitors7d": "訪問者 · 過去 7 日間",
+      "days7": "7 日間",
+      "watermarks": "透かしを削除",
+      "toggleOn": "オン"
     }
   },
   "footer": {

@@ -447,9 +447,12 @@
       },
       showInNotebook: {
         btnLabel: 'Show in Notebook',
+        btnLabelGemini: 'Show in Gemini app',
         modalTitle: 'Where to find this in Gemini Notebook',
+        modalTitleGemini: 'Where to find this in the Gemini app',
         closeLabel: 'Close',
         openAppCta: 'Open Gemini Notebook',
+        openGeminiCta: 'Open Gemini app',
         zoomIn: 'Zoom to highlight',
         zoomOut: 'Reset zoom'
       },
@@ -535,7 +538,7 @@
         return;
       }
       var script = document.createElement('script');
-      script.src = './i18n/' + code + '.js';
+      script.src = './i18n/' + code + '.js?v=20261221c';
       script.async = true;
       script.onload = function () {
         if (window.GN_LEARN_I18N && window.GN_LEARN_I18N[code]) {
@@ -3547,6 +3550,7 @@
       "views": [
         {
           "tab": "Gemini App (Task mode)",
+          "isGeminiApp": true,
           "img": "assets/nb_real/11_gemini_app_task_mode.webp",
           "caption": "Open gemini.google.com, switch to Task mode, and type @GeminiNotebook to pull in your research notebooks.",
           "boxes": [
@@ -4192,17 +4196,24 @@
     return svg;
   }
 
-  function createShowInNotebookBtn(spotKey, extraClass) {
+  function createShowInNotebookBtn(spotKey, extraClass, opts) {
     var loc = state.locale || {};
-    var label = (loc.showInNotebook && loc.showInNotebook.btnLabel) || 'Show in Notebook';
+    var str = loc.showInNotebook || {};
+    var label = str.btnLabel || 'Show in Notebook';
     var btn = el('button', 'show-in-nb-btn' + (extraClass ? ' ' + extraClass : ''));
     btn.type = 'button';
     btn.setAttribute('data-spot-key', spotKey);
     btn.appendChild(createCrosshairSvg());
-    btn.appendChild(el('span', '', label));
+    if (opts && opts.geminiStepLabel) {
+      btn.appendChild(el('span', 'show-in-nb-btn__lbl show-in-nb-btn__lbl--nb', label));
+      btn.appendChild(el('span', 'show-in-nb-btn__lbl show-in-nb-btn__lbl--gapp', str.btnLabelGemini || 'Show in Gemini app'));
+    } else {
+      btn.appendChild(el('span', '', label));
+    }
     btn.addEventListener('click', function (ev) {
       ev.stopPropagation();
-      openSpotLightbox(spotKey, btn);
+      var tabOverride = (opts && typeof opts.getInitialTab === 'function') ? opts.getInitialTab() : undefined;
+      openSpotLightbox(spotKey, btn, tabOverride);
     });
     return btn;
   }
@@ -4463,6 +4474,7 @@
       title: (locSpot && locSpot.title) || cfg.title || '',
       tab: (locView && locView.tab) || baseView.tab || ('View ' + (viewIdx + 1)),
       img: baseView.img,
+      isGeminiApp: Boolean(baseView.isGeminiApp),
       caption: (locView && locView.caption) || baseView.caption || '',
       boxes: boxes
     };
@@ -4517,16 +4529,28 @@
     var view = getLocalizedSpotView(state.spotKey, cfg, viewIdx);
 
     var eyebrowSpan = $('nbSpotEyebrow') && $('nbSpotEyebrow').querySelector('span');
-    if (eyebrowSpan) setBidiText(eyebrowSpan, str.modalTitle || 'Where to find this in Gemini Notebook');
+    if (eyebrowSpan) {
+      var modalEyebrow = view.isGeminiApp
+        ? (str.modalTitleGemini || 'Where to find this in the Gemini app')
+        : (str.modalTitle || 'Where to find this in Gemini Notebook');
+      setBidiText(eyebrowSpan, modalEyebrow);
+    }
     if ($('nbSpotTitle')) setBidiText($('nbSpotTitle'), view.title);
     if ($('nbSpotClose')) $('nbSpotClose').setAttribute('aria-label', str.closeLabel || 'Close');
     if ($('nbSpotCaption')) setBidiText($('nbSpotCaption'), view.caption);
 
     var openBtn = $('nbSpotOpenBtn');
     if (openBtn) {
-      openBtn.href = mediaRegistry().defaultUrl || 'https://notebook.google.com/';
+      openBtn.href = view.isGeminiApp
+        ? 'https://gemini.google.com/'
+        : (mediaRegistry().defaultUrl || 'https://notebook.google.com/');
       var openSpan = openBtn.querySelector('span');
-      if (openSpan) setBidiText(openSpan, str.openAppCta || (loc.nav && loc.nav.openNotebookCta) || 'Open Gemini Notebook');
+      if (openSpan) {
+        var ctaTxt = view.isGeminiApp
+          ? (str.openGeminiCta || 'Open Gemini app')
+          : (str.openAppCta || (loc.nav && loc.nav.openNotebookCta) || 'Open Gemini Notebook');
+        setBidiText(openSpan, ctaTxt);
+      }
     }
 
     var tabsWrap = $('nbSpotTabs');
@@ -4571,11 +4595,13 @@
     }
   }
 
-  function openSpotLightbox(spotKey, triggerEl) {
+  function openSpotLightbox(spotKey, triggerEl, tabOverride) {
     var entry = NB_SPOT_CONFIGS[spotKey];
     if (!entry) return;
     var resolvedKey = entry.aliasOf || spotKey;
-    var resolvedTab = typeof entry.initialTab === 'number' ? entry.initialTab : 0;
+    var resolvedTab = typeof tabOverride === 'number'
+      ? tabOverride
+      : (typeof entry.initialTab === 'number' ? entry.initialTab : 0);
     if (!NB_SPOT_CONFIGS[resolvedKey]) return;
 
     var modal = ensureSpotModalDom();
@@ -6220,7 +6246,19 @@
           if (conceptSpotKey && NB_SPOT_CONFIGS[conceptSpotKey]) {
             var metaRight = visualCol.querySelector('.gna-nb3-meta__right');
             if (metaRight) {
-              var spotBtn = createShowInNotebookBtn(conceptSpotKey);
+              var spotOpts = concept.animId === 'anim-11-connectors-pro'
+                ? {
+                    geminiStepLabel: true,
+                    getInitialTab: function () {
+                      var st = visualCol.querySelector('.gna-stage');
+                      var step = st ? Number(st.getAttribute('data-active-step') || 0) : 0;
+                      if (step === 1) return 0; /* Gemini App (Task mode) */
+                      if (step === 2) return 1; /* Settings & Usage */
+                      return 2; /* Play Books & Drive */
+                    }
+                  }
+                : null;
+              var spotBtn = createShowInNotebookBtn(conceptSpotKey, '', spotOpts);
               var toggleInBar = metaRight.querySelector('.gna-toggle');
               if (toggleInBar) metaRight.insertBefore(spotBtn, toggleInBar);
               else metaRight.appendChild(spotBtn);

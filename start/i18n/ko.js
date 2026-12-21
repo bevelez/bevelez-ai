@@ -1158,6 +1158,9 @@ window.GN_LEARN_I18N.ko = {
   },
   "showInNotebook": {
     "btnLabel": "노트북에서 보기",
+    "btnLabelGemini": "Gemini 앱에서 보기",
+    "modalTitleGemini": "Gemini 앱에서 찾는 위치",
+    "openGeminiCta": "Gemini 앱 열기",
     "modalTitle": "Gemini Notebook에서 찾는 위치",
     "closeLabel": "닫기",
     "openAppCta": "Gemini Notebook 열기",
@@ -3024,7 +3027,14 @@ window.GN_LEARN_I18N.ko = {
       "chatMode": "채팅",
       "taskMode": "작업",
       "taskReady": "작업 모드",
-      "taskPrompt": "자료 확인 후 다음 단계 정리"
+      "taskPrompt": "자료 확인 후 다음 단계 정리",
+      "settings": "설정",
+      "moreOptions": "옵션 더보기",
+      "analytics": "분석",
+      "visitors7d": "방문자 · 최근 7일",
+      "days7": "7일",
+      "watermarks": "워터마크 삭제",
+      "toggleOn": "사용"
     }
   },
   "footer": {

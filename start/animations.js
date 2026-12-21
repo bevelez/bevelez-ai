@@ -506,6 +506,7 @@
 
         /* Unified 3-Pane Gemini Notebook Window */
         '<div class="' + shellCls + '">' +
+          (cfg.viewportSceneHtml ? '<div class="gna-nb3__vp">' : '') +
           /* Top Chrome Bar */
           '<div class="gna-nb3__bar">' +
             '<div class="gna-nb3__brand">' +
@@ -565,6 +566,9 @@
             /* Optional Overlay (e.g. Home screen Create New, Share Dialog, Cross-Pane Beams) */
             (cfg.overlayHtml || '') +
           '</div>' +
+
+          /* Optional second full-window scene (e.g. a separate app) that crossfades over the Gemini Notebook window */
+          (cfg.viewportSceneHtml ? cfg.viewportSceneHtml + '</div>' : '') +
 
           /* Optional Live Action Wayfinder Footer Strip inside Window */
           (cfg.calloutHtml || '') +
@@ -2488,65 +2492,167 @@
   }
 
   /* ========================================================================
-     ANIM 11 (NEW · 3 STEPS): CONNECTORS, PLAY BOOKS & GEMINI APP
-     0: Left Sources + Add shows Connectors (Drive, Play Books, Web/YouTube)
-     1: Purchased e-book + Drive Docs snap into Sources with instant [1] citations
-     2: @Gemini Notebook pill bridges straight into main Gemini app & Google Search!
+     ANIM 11 (3 STEPS · LOCKSTEP WITH #c-6-2): TWO SEPARATE APPS
+     0: Gemini Notebook · Sources connectors (Drive, Play Books, Web & YouTube)
+        + checked e-book & auto-synced Doc, grounded [1] [2] answer in Chat
+     1: FULL-STAGE CROSSFADE to the standalone Gemini app (gemini.google.com):
+        own rail, glow canvas, sparkle, composer with @GeminiNotebook,
+        Chat | Task switcher under the composer + AI Mode in Search
+     2: Back in Gemini Notebook · ⋮ More options → Analytics (7 days) and
+        Settings → Remove watermarks (Pro · Ultra) popover, top-right
      ======================================================================== */
   function buildAnim11(localeObj) {
+    var uid = nextUid();
     var animDict = getAnimDict(localeObj);
     var a1 = animDict.anim1 || {};
+    var a6 = animDict.anim6 || {};
     var a11 = animDict.anim11 || {};
     var ch = getChromeLabels(animDict);
 
+    var gAppLbl = a11.geminiApp || 'Gemini app';
+    var settingsLbl = a11.settings || 'Settings';
+    var moreLbl = a11.moreOptions || 'More options';
+    var analyticsLbl = a11.analytics || 'Analytics';
+    var visitorsLbl = a11.visitors7d || 'Visitors · last 7 days';
+    var days7Lbl = a11.days7 || '7 days';
+    var wmLbl = a11.watermarks || 'Remove watermarks';
+    var onLbl = a11.toggleOn || 'On';
+
+    var dotsSvg = '<svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><circle cx="8" cy="3.2" r="1.35"/><circle cx="8" cy="8" r="1.35"/><circle cx="8" cy="12.8" r="1.35"/></svg>';
+
+    /* ---------------- Scene A · Gemini Notebook 3 panes ---------------- */
     var sourcesHtml =
       '<div class="gna-a11__connectors">' +
-        '<div class="gna-a11__conn is-hi">' + ICONS.doc + '<span>' + esc(a11.drive || 'Google Drive') + '</span></div>' +
+        '<div class="gna-a11__conn is-hi">' + ICONS.drive + '<span>' + esc(a11.drive || 'Google Drive') + '</span></div>' +
         '<div class="gna-a11__conn is-hi">' + ICONS.book + '<span>' + esc(a11.books || 'Play Books') + '</span><span class="gna-click-dot" aria-hidden="true"></span></div>' +
-        '<div class="gna-a11__conn">' + ICONS.video + '<span>' + esc(a11.web || 'Web & YouTube') + '</span></div>' +
+        '<div class="gna-a11__conn is-hi">' + ICONS.video + '<span>' + esc(a11.web || 'Web & YouTube') + '</span></div>' +
       '</div>' +
       '<div class="gna-nb3__src-list gna-a11__loaded">' +
         '<div class="gna-nb3__src-row"><span class="gna-nb3__chk is-checked">' + ICONS.check + '</span><span class="gna-nb3__fname">Design_Book.epub</span></div>' +
         '<div class="gna-nb3__src-row"><span class="gna-nb3__chk is-checked">' + ICONS.check + '</span><span class="gna-nb3__fname">Roadmap (' + esc(a11.synced || 'Auto-synced') + ')</span></div>' +
       '</div>';
 
-    var geminiStarSvg = '<svg viewBox="0 0 24 24" width="12" height="12" fill="currentColor" aria-hidden="true"><path d="M12 2C12.8 7.2 16.8 11.2 22 12C16.8 12.8 12.8 16.8 12 22C11.2 16.8 7.2 12.8 2 12C7.2 11.2 11.2 7.2 12 2Z"/></svg>';
     var chatHtml =
       '<div class="gna-nb3__a-bubble gna-a11__cite-ans">' +
         '<span>' + esc(ch.chapterLink) + ' </span>' +
         '<span class="gna-nb3__cite gna-ltr-num">1</span> ' +
         '<span class="gna-nb3__cite gna-ltr-num">2</span>' +
       '</div>' +
-      '<div class="gna-a11__bridge">' +
-        '<div class="gna-a11__gapp-top">' +
-          '<span class="gna-a11__gapp-brand">' + geminiStarSvg + '<span>' + esc(a11.geminiApp || 'Gemini app') + '</span></span>' +
-          '<div class="gna-a11__mode-toggle" aria-hidden="true">' +
-            '<span class="gna-a11__mode">' + esc(a11.chatMode || 'Chat') + '</span>' +
-            '<span class="gna-a11__mode is-task">' + esc(a11.taskMode || 'Task') + '</span>' +
-          '</div>' +
-        '</div>' +
-        '<div class="gna-a11__gapp-input">' +
-          '<span class="gna-a11__at-pill gna-ltr-num">@GeminiNotebook</span>' +
-          '<span class="gna-a11__gapp-prompt">' + esc(a11.taskPrompt || 'check my research & draft next steps') + '</span>' +
-        '</div>' +
-        '<div class="gna-a11__targets">' +
-          '<span class="gna-a11__target-task">' + ICONS.check + '<span>' + esc(a11.taskReady || 'Task mode') + '</span></span>' +
-          '<span>' + ICONS.search + '<span>' + esc(a11.aiMode || 'AI Mode in Search') + '</span></span>' +
-        '</div>' +
+      '<div class="gna-nb3__composer gna-a11__composer">' +
+        '<span class="gna-nb3__composer-ph">' + esc(ch.askPlaceholder) + '</span>' +
+        '<span class="gna-nb3__composer-send" aria-hidden="true">' + ICONS.arrowUp + '</span>' +
       '</div>';
 
     var studioHtml =
       '<div class="gna-nb3__studio-stack">' +
-        '<div class="gna-nb3__stile gna-st--blue">' + ICONS.wave + '<span>' + esc((animDict.anim6 && animDict.anim6.audio) || 'Audio') + '</span></div>' +
-        '<div class="gna-nb3__stile gna-st--pink">' + ICONS.slide + '<span>' + esc((animDict.anim6 && animDict.anim6.slides) || 'Slide Deck') + '</span></div>' +
-        '<div class="gna-nb3__stile gna-st--purple">' + ICONS.nodes + '<span>' + esc((animDict.anim6 && animDict.anim6.mindmap) || 'Mind Map') + '</span></div>' +
+        '<div class="gna-nb3__stile gna-st--blue">' + ICONS.wave + '<span>' + esc(a6.audio || 'Audio') + '</span></div>' +
+        '<div class="gna-nb3__stile gna-st--pink">' + ICONS.slide + '<span>' + esc(a6.slides || 'Slide Deck') + '</span></div>' +
+        '<div class="gna-nb3__stile gna-st--purple">' + ICONS.nodes + '<span>' + esc(a6.mindmap || 'Mind Map') + '</span></div>' +
+      '</div>';
+
+    /* ⋮ More options button lives in the Gemini Notebook top bar */
+    var topExtraHtml = '<span class="gna-11__more" aria-hidden="true">' + dotsSvg + '</span>';
+
+    /* Step 2 popover: ⋮ → Analytics (7 days) + Settings → Remove watermarks */
+    var popHtml =
+      '<div class="gna-11__pop" aria-hidden="true">' +
+        '<div class="gna-11__pop-sec">' + dotsSvg + '<span>' + esc(moreLbl) + '</span></div>' +
+        '<div class="gna-11__pop-row">' +
+          '<div class="gna-11__pop-l">' +
+            '<span class="gna-11__pop-t">' + ICONS.chart + '<span>' + esc(analyticsLbl) + '</span></span>' +
+            '<span class="gna-11__pop-s">' + esc(visitorsLbl) + '</span>' +
+          '</div>' +
+          '<div class="gna-11__spark" dir="ltr">' +
+            '<i style="--bh:34%"></i><i style="--bh:52%"></i><i style="--bh:44%"></i><i style="--bh:68%"></i><i style="--bh:58%"></i><i style="--bh:82%"></i><i style="--bh:100%"></i>' +
+          '</div>' +
+        '</div>' +
+        '<div class="gna-11__pop-sec">' + ICONS.gear + '<span>' + esc(settingsLbl) + '</span></div>' +
+        '<div class="gna-11__pop-row">' +
+          '<div class="gna-11__pop-l">' +
+            '<span class="gna-11__pop-t"><span>' + esc(wmLbl) + '</span></span>' +
+            '<span class="gna-11__badge"><bdi dir="ltr">Pro · Ultra</bdi></span>' +
+          '</div>' +
+          '<div class="gna-11__tgl-wrap"><span class="gna-11__tgl-lbl">' + esc(onLbl) + '</span><span class="gna-11__tgl"><i></i></span></div>' +
+        '</div>' +
+      '</div>';
+
+    /* ---------------- Scene B · Standalone Gemini app ---------------- */
+    var gStarSvg =
+      '<svg viewBox="0 0 24 24" aria-hidden="true">' +
+        '<defs>' +
+          '<linearGradient id="gna11gv' + uid + '" x1="0.5" y1="0" x2="0.5" y2="1">' +
+            '<stop offset="0" stop-color="#EA4335"/><stop offset="0.38" stop-color="#FBBC04"/><stop offset="0.72" stop-color="#34A853"/><stop offset="1" stop-color="#34A853"/>' +
+          '</linearGradient>' +
+          '<linearGradient id="gna11gh' + uid + '" x1="0" y1="0.5" x2="1" y2="0.5">' +
+            '<stop offset="0.18" stop-color="#4285F4" stop-opacity="0"/><stop offset="0.62" stop-color="#4285F4" stop-opacity="0.92"/><stop offset="1" stop-color="#4285F4"/>' +
+          '</linearGradient>' +
+        '</defs>' +
+        '<path fill="url(#gna11gv' + uid + ')" d="M12 24A14.3 14.3 0 0 0 0 12 14.3 14.3 0 0 0 12 0a14.3 14.3 0 0 0 12 12 14.3 14.3 0 0 0-12 12"/>' +
+        '<path fill="url(#gna11gh' + uid + ')" d="M12 24A14.3 14.3 0 0 0 0 12 14.3 14.3 0 0 0 12 0a14.3 14.3 0 0 0 12 12 14.3 14.3 0 0 0-12 12"/>' +
+      '</svg>';
+
+    var rs = ' viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"';
+    var railPanel = '<svg' + rs + '><rect x="2.5" y="2.5" width="11" height="11" rx="2.5"/><path d="M6.5 2.8v10.4"/></svg>';
+    var railSpark = '<svg' + rs + '><path d="M8 2.2c.4 2.9 2.9 5.4 5.8 5.8-2.9.4-5.4 2.9-5.8 5.8-.4-2.9-2.9-5.4-5.8-5.8 2.9-.4 5.4-2.9 5.8-5.8z"/></svg>';
+    var railPen = '<svg' + rs + '><path d="M3 13l1-3.2 6.6-6.6a1.6 1.6 0 0 1 2.2 2.2L6.2 12z"/></svg>';
+    var railGrid = '<svg' + rs + '><circle cx="5" cy="5" r="1.7"/><circle cx="11" cy="5" r="1.7"/><circle cx="5" cy="11" r="1.7"/><circle cx="11" cy="11" r="1.7"/></svg>';
+    var railClock = '<svg' + rs + '><circle cx="8" cy="8" r="5.6"/><path d="M8 5v3.2l2 1.3"/></svg>';
+    var micSvg = '<svg' + rs + '><rect x="6" y="2" width="4" height="7.5" rx="2"/><path d="M3.8 7.8a4.2 4.2 0 0 0 8.4 0M8 12v2"/></svg>';
+    var plusSvg = '<svg' + rs.replace('1.4', '1.6') + '><path d="M8 3v10M3 8h10"/></svg>';
+
+    var gAppHtml =
+      '<div class="gna-11__gapp">' +
+        '<div class="gna-11__g-rail" aria-hidden="true">' +
+          '<span class="gna-11__g-ico">' + railPanel + '</span>' +
+          '<span class="gna-11__g-ico is-dot">' + railSpark + '</span>' +
+          '<span class="gna-11__g-ico is-on">' + railPen + '</span>' +
+          '<span class="gna-11__g-ico">' + ICONS.search + '</span>' +
+          '<span class="gna-11__g-ico">' + railGrid + '</span>' +
+          '<span class="gna-11__g-ico">' + railClock + '</span>' +
+          '<span class="gna-11__g-rail-sp"></span>' +
+          '<span class="gna-11__g-ico">' + ICONS.gear + '</span>' +
+          '<span class="gna-11__g-me"></span>' +
+        '</div>' +
+        '<div class="gna-11__g-main">' +
+          '<div class="gna-11__g-top">' +
+            '<span class="gna-11__g-url">' + ICONS.lock + '<bdi dir="ltr">gemini.google.com</bdi></span>' +
+            '<span class="gna-11__g-top-r" aria-hidden="true">' +
+              '<span class="gna-11__g-pill">' + railPen + '</span>' +
+              '<span class="gna-11__g-user"></span>' +
+            '</span>' +
+          '</div>' +
+          '<div class="gna-11__g-center">' +
+            '<span class="gna-11__g-star">' + gStarSvg + '</span>' +
+            '<div class="gna-11__g-title">' + esc(gAppLbl) + '</div>' +
+            '<div class="gna-11__g-composer">' +
+              '<div class="gna-11__g-text">' +
+                '<bdi dir="ltr" class="gna-11__g-at">@GeminiNotebook</bdi> ' +
+                '<span class="gna-11__g-prompt">' + esc(a11.taskPrompt || 'check my research & draft next steps') + '<i class="gna-11__g-caret" aria-hidden="true"></i></span>' +
+              '</div>' +
+              '<div class="gna-11__g-tools" aria-hidden="true">' +
+                '<span class="gna-11__g-plus">' + plusSvg + '</span>' +
+                '<span class="gna-11__g-tools-r">' +
+                  '<span class="gna-11__g-mic">' + micSvg + '</span>' +
+                  '<span class="gna-11__g-send">' + ICONS.arrowUp + '</span>' +
+                '</span>' +
+              '</div>' +
+            '</div>' +
+            '<div class="gna-11__g-modes">' +
+              '<span class="gna-11__g-mode">' + esc(a11.chatMode || 'Chat') + '</span>' +
+              '<span class="gna-11__g-mode is-on">' + esc(a11.taskMode || 'Task') + '</span>' +
+            '</div>' +
+          '</div>' +
+          '<div class="gna-11__g-foot">' +
+            '<span class="gna-11__g-ai">' + ICONS.search + '<span>' + esc(a11.aiMode || 'AI Mode in Search') + '</span></span>' +
+          '</div>' +
+        '</div>' +
       '</div>';
 
     var calloutHtml =
-      '<div class="gna-nb3__callout">' +
-        '<span class="gna-callout-msg gna-callout--s0">' + ICONS.plus + '<span>' + esc(a1.sources || 'Sources') + ': ' + esc(a11.drive || 'Drive') + ' · ' + esc(a11.books || 'Play Books') + ' · ' + esc(a11.web || 'Web') + '</span></span>' +
-        '<span class="gna-callout-msg gna-callout--s1">' + ICONS.book + '<span>' + esc(ch.ebookCitations) + '</span></span>' +
-        '<span class="gna-callout-msg gna-callout--s2 gna-callout--gold">' + ICONS.spark + '<span><bdi>@GeminiNotebook</bdi> → ' + esc(a11.geminiApp || 'Gemini app') + ' (' + esc(a11.taskReady || 'Task mode') + ') &amp; ' + esc(a11.aiMode || 'AI Mode in Search') + '</span></span>' +
+      '<div class="gna-nb3__callout" aria-live="polite">' +
+        '<span class="gna-callout-msg gna-callout--s0">' + ICONS.layers + '<span>' + esc(a1.sources || 'Sources') + ': ' + esc(a11.drive || 'Google Drive') + ' · ' + esc(a11.books || 'Play Books') + ' · ' + esc(a11.web || 'Web & YouTube') + '</span></span>' +
+        '<span class="gna-callout-msg gna-callout--s1 gna-callout--gold">' + ICONS.globe + '<span><bdi dir="ltr">gemini.google.com</bdi>: <bdi dir="ltr">@GeminiNotebook</bdi> · ' + esc(a11.taskReady || 'Task mode') + ' · ' + esc(a11.aiMode || 'AI Mode in Search') + '</span></span>' +
+        '<span class="gna-callout-msg gna-callout--s2">' + ICONS.gear + '<span>' + esc(moreLbl) + ' → ' + esc(analyticsLbl) + ' (' + esc(days7Lbl) + ') · ' + esc(settingsLbl) + ' → ' + esc(wmLbl) + '</span></span>' +
       '</div>';
 
     return buildNb3Stage({
@@ -2557,9 +2663,12 @@
       animDict: animDict,
       nbTitle: a11.nbTitle || ch.nbTitle11,
       ariaLabel: a11.title || 'Connectors, Play Books & Gemini App',
+      topExtraHtml: topExtraHtml,
       sourcesHtml: sourcesHtml,
       chatHtml: chatHtml,
       studioHtml: studioHtml,
+      overlayHtml: popHtml,
+      viewportSceneHtml: gAppHtml,
       calloutHtml: calloutHtml
     });
   }

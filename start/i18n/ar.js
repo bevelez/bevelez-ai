@@ -1159,6 +1159,9 @@ window.GN_LEARN_I18N.ar = {
   },
   "showInNotebook": {
     "btnLabel": "أرني في Notebook",
+    "btnLabelGemini": "أرني في تطبيق Gemini",
+    "modalTitleGemini": "أين تجد هذه الميزة في تطبيق Gemini",
+    "openGeminiCta": "افتح تطبيق Gemini",
     "modalTitle": "أين تجد هذه الميزة في Gemini Notebook",
     "closeLabel": "إغلاق",
     "openAppCta": "افتح Gemini Notebook",
@@ -3025,7 +3028,14 @@ window.GN_LEARN_I18N.ar = {
       "chatMode": "دردشة",
       "taskMode": "مهام",
       "taskReady": "وضع المهام",
-      "taskPrompt": "راجع أبحاثي واكتب الخطوات التالية"
+      "taskPrompt": "راجع أبحاثي واكتب الخطوات التالية",
+      "settings": "الإعدادات",
+      "moreOptions": "خيارات إضافية",
+      "analytics": "الإحصاءات",
+      "visitors7d": "الزوار · آخر 7 أيام",
+      "days7": "7 أيام",
+      "watermarks": "إزالة العلامات المائية",
+      "toggleOn": "مفعّل"
     }
   },
   "footer": {

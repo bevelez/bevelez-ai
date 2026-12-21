@@ -1158,6 +1158,9 @@ window.GN_LEARN_I18N.zh = {
   },
   "showInNotebook": {
     "btnLabel": "在笔记本中查看",
+    "btnLabelGemini": "在 Gemini 应用中查看",
+    "modalTitleGemini": "在 Gemini 应用中哪里找到这项功能",
+    "openGeminiCta": "打开 Gemini 应用",
     "modalTitle": "在 Gemini Notebook 中哪里找到这项功能",
     "closeLabel": "关闭",
     "openAppCta": "打开 Gemini Notebook",
@@ -3024,7 +3027,14 @@ window.GN_LEARN_I18N.zh = {
       "chatMode": "对话",
       "taskMode": "任务",
       "taskReady": "任务模式",
-      "taskPrompt": "查看我的研究并起草下一步计划"
+      "taskPrompt": "查看我的研究并起草下一步计划",
+      "settings": "设置",
+      "moreOptions": "更多选项",
+      "analytics": "分析",
+      "visitors7d": "访客 · 过去 7 天",
+      "days7": "7 天",
+      "watermarks": "移除水印",
+      "toggleOn": "已开启"
     }
   },
   "footer": {

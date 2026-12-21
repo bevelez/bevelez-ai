@@ -1158,6 +1158,9 @@ window.GN_LEARN_I18N.es = {
   },
   "showInNotebook": {
     "btnLabel": "Ver en Notebook",
+    "btnLabelGemini": "Ver en la app de Gemini",
+    "modalTitleGemini": "Dónde encontrar esto en la app de Gemini",
+    "openGeminiCta": "Abrir la app de Gemini",
     "modalTitle": "Dónde encontrar esto en Gemini Notebook",
     "closeLabel": "Cerrar",
     "openAppCta": "Abrir Gemini Notebook",
@@ -3024,7 +3027,14 @@ window.GN_LEARN_I18N.es = {
       "chatMode": "Chat",
       "taskMode": "Tareas",
       "taskReady": "Modo Tareas",
-      "taskPrompt": "revisa mis fuentes y redacta próximos pasos"
+      "taskPrompt": "revisa mis fuentes y redacta próximos pasos",
+      "settings": "Configuración",
+      "moreOptions": "Más opciones",
+      "analytics": "Estadísticas",
+      "visitors7d": "Visitantes · últimos 7 días",
+      "days7": "7 días",
+      "watermarks": "Quitar marcas de agua",
+      "toggleOn": "Activado"
     }
   },
   "footer": {
