@@ -312,7 +312,14 @@ window.EDITABLE_SLIDES_I18N.zh = {
     "guideDeck": "总览演示稿（全 39 种）↗",
     "styleMaker": "风格制作器笔记本 ↗",
     "helpGuide": "帮助指南笔记本 ↗",
-    "startGuide": "入门指南"
+    "startGuide": "入门指南",
+    "githubAgents": "GitHub（AI 智能体用）↗",
+    "agentToggle": "正在使用 AI 智能体？",
+    "agentDesc": "将 Antigravity、Claude Code、Codex、Cursor 或你自己的智能体指向 GitHub 仓库（含 AGENTS.md、SKILL.md、llms.txt 与 catalog_390.json）。结合公测版 Gemini Notebook API 与 MCP 服务器，即可自动创建笔记本并导入你的资料与风格文件。",
+    "agentCopyBtn": "复制智能体提示词",
+    "agentGithubBtn": "GitHub 仓库",
+    "agentApiBtn": "Gemini Notebook API 与 MCP 文档",
+    "agentCopied": "已复制！直接粘贴到你的 AI 智能体即可。"
   },
   "modal": {
     "prevStyle": "上一个风格",

@@ -312,7 +312,14 @@ window.EDITABLE_SLIDES_I18N.pt = {
     "guideDeck": "Guia Completo (39 Estilos) ↗",
     "styleMaker": "Notebook Criador de Estilos ↗",
     "helpGuide": "Notebook de Ajuda ↗",
-    "startGuide": "Guia Inicial"
+    "startGuide": "Guia Inicial",
+    "githubAgents": "GitHub (Para agentes) ↗",
+    "agentToggle": "Usando um agente de IA?",
+    "agentDesc": "Aponte o Antigravity, Claude Code, Codex, Cursor ou seu próprio agente para o repositório no GitHub (AGENTS.md, SKILL.md, llms.txt e catalog_390.json). Combine com a API e o servidor MCP em prévia pública do Gemini Notebook para criar o caderno e enviar fontes e estilo automaticamente.",
+    "agentCopyBtn": "Copiar prompt para agente",
+    "agentGithubBtn": "Repositório GitHub",
+    "agentApiBtn": "Docs da API e MCP do Gemini Notebook",
+    "agentCopied": "Prompt copiado! Cole no seu agente de IA."
   },
   "modal": {
     "prevStyle": "Estilo anterior",

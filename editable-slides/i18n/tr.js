@@ -312,7 +312,14 @@ window.EDITABLE_SLIDES_I18N.tr = {
     "guideDeck": "Rehber Sunum (39 Stil) ↗",
     "styleMaker": "Stil Oluşturucu Defteri ↗",
     "helpGuide": "Yardım Rehberi Defteri ↗",
-    "startGuide": "Başlangıç Rehberi"
+    "startGuide": "Başlangıç Rehberi",
+    "githubAgents": "GitHub (Ajanlar İçin) ↗",
+    "agentToggle": "Yapay zeka ajanı mı kullanıyorsun?",
+    "agentDesc": "Antigravity, Claude Code, Codex, Cursor veya kendi ajanını GitHub depomuza yönlendir (AGENTS.md, SKILL.md, llms.txt ve catalog_390.json). Herkese açık önizlemedeki Gemini Notebook API ve MCP sunucusuyla birlikte kullanarak defter oluşturmayı ve kaynak + stil dosyası eklemeyi otomatikleştir.",
+    "agentCopyBtn": "Ajan istemini kopyala",
+    "agentGithubBtn": "GitHub Deposu",
+    "agentApiBtn": "Gemini Notebook API & MCP Belgeleri",
+    "agentCopied": "Kopyalandı! Yapay zeka ajanına yapıştırabilirsin."
   },
   "modal": {
     "prevStyle": "Önceki stil",

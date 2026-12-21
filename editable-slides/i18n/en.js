@@ -310,7 +310,14 @@ window.EDITABLE_SLIDES_I18N.en = {
     "guideDeck": "Guide Deck (All 39) ↗",
     "styleMaker": "Style Maker Notebook ↗",
     "helpGuide": "Help Guide Notebook ↗",
-    "startGuide": "Start Guide"
+    "startGuide": "Start Guide",
+    "githubAgents": "GitHub (For Agents) ↗",
+    "agentToggle": "Using an AI agent?",
+    "agentDesc": "Point Antigravity, Claude Code, Codex, Cursor, or your own agent at our GitHub repo (AGENTS.md, SKILL.md, llms.txt, and catalog_390.json). Pair it with Google's public-preview Gemini Notebook API and MCP server so your agent creates the notebook and adds your sources and style file automatically.",
+    "agentCopyBtn": "Copy agent prompt",
+    "agentGithubBtn": "GitHub Repo",
+    "agentApiBtn": "Gemini Notebook API & MCP Docs",
+    "agentCopied": "Agent prompt copied! Paste it into your AI agent."
   },
   "modal": {
     "prevStyle": "Previous style",

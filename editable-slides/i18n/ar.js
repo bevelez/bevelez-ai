@@ -312,7 +312,14 @@ window.EDITABLE_SLIDES_I18N.ar = {
     "guideDeck": "عرض الدليل (39 أسلوباً) ↗",
     "styleMaker": "دفتر صانع الأساليب ↗",
     "helpGuide": "دفتر دليل المساعدة ↗",
-    "startGuide": "دليل البداية"
+    "startGuide": "دليل البداية",
+    "githubAgents": "GitHub (للوكلاء الذكيين) ↗",
+    "agentToggle": "هل تستخدم وكيلاً للذكاء الاصطناعي؟",
+    "agentDesc": "وجّه Antigravity أو Claude Code أو Codex أو Cursor أو وكيلك الخاص إلى مستودع GitHub (يتضمن AGENTS.md وSKILL.md وllms.txt وcatalog_390.json). اربطه مع واجهة برمجة Gemini Notebook وخادم MCP في المعاينة العامة لإنشاء الدفتر وإضافة المصادر وملف الأسلوب تلقائيًا.",
+    "agentCopyBtn": "نسخ أمر الوكيل",
+    "agentGithubBtn": "مستودع GitHub",
+    "agentApiBtn": "مستندات API وMCP لـ Gemini Notebook",
+    "agentCopied": "تم نسخ الأمر! الصقه في وكيل الذكاء الاصطناعي."
   },
   "modal": {
     "prevStyle": "الأسلوب السابق",

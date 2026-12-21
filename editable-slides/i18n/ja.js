@@ -312,7 +312,14 @@ window.EDITABLE_SLIDES_I18N.ja = {
     "guideDeck": "ガイド集（全 39 種）↗",
     "styleMaker": "スタイルメーカー ↗",
     "helpGuide": "ヘルプガイド ↗",
-    "startGuide": "スタートガイド"
+    "startGuide": "スタートガイド",
+    "githubAgents": "GitHub（エージェント向け）↗",
+    "agentToggle": "AIエージェントを使っていますか？",
+    "agentDesc": "Antigravity、Claude Code、Codex、CursorなどのAIエージェントにGitHubリポジトリ（AGENTS.md、SKILL.md、llms.txt、catalog_390.json）を指定できます。公開プレビュー中のGemini Notebook APIとMCPサーバーと組み合わせれば、ノートブック作成からソースとスタイルファイルの追加まで自動化できます。",
+    "agentCopyBtn": "エージェント用プロンプトをコピー",
+    "agentGithubBtn": "GitHubリポジトリ",
+    "agentApiBtn": "Gemini Notebook API・MCPドキュメント",
+    "agentCopied": "コピーしました！お使いのAIエージェントに貼り付けてください。"
   },
   "modal": {
     "prevStyle": "前のスタイル",

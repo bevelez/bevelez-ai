@@ -109,6 +109,7 @@
     howSheetRecopyBtn: document.getElementById('howSheetRecopyBtn'),
     howSheetCopyReqBtn: document.getElementById('howSheetCopyReqBtn'),
     howSheetInspectBtn: document.getElementById('howSheetInspectBtn'),
+    copyAgentPromptBtn: document.getElementById('copyAgentPromptBtn'),
 
     // Modal
     modal: document.getElementById('receiptModal'),
@@ -2948,6 +2949,10 @@
       const lKey = lastCopiedLayoutKey;
       closeHowSheet();
       if (num) openModal(num, { preferLive: false, layoutKey: lKey });
+    });
+    els.copyAgentPromptBtn?.addEventListener('click', () => {
+      const prompt = 'Read https://raw.githubusercontent.com/bevelez/gemini-notebook-editable-slides/main/llms.txt and AGENTS.md, then pick the best editable slide style and layout for my topic and give me the ready-to-use .md style file and steps (or load it via the Gemini Notebook API/MCP server if configured).';
+      copyText(prompt, els.copyAgentPromptBtn, t('footer.agentCopied') || 'Agent prompt copied!');
     });
     window.addEventListener('keydown', (e) => {
       if (e.key === 'Escape' && els.howToSheet && !els.howToSheet.hidden) {

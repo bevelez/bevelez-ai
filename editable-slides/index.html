@@ -17,6 +17,9 @@
   <meta name="twitter:title" content="Understand anything. In any style. Now as editable Google Slides." />
   <meta name="twitter:description" content="39 style files for Gemini Notebook that also make editable Google Slides alongside Studio Slide Deck." />
   <meta name="twitter:image" content="https://bevelez.ai/editable-slides/assets/og_editable_slides_1200x630.jpg" />
+  <!-- For AI agents: machine-readable catalog of all 39 styles, 10 layouts, 390 .md blueprints, and 526 decks -->
+  <link rel="describedby" type="text/markdown" href="https://raw.githubusercontent.com/bevelez/gemini-notebook-editable-slides/main/llms.txt" title="AI Agent Index (llms.txt)" />
+  <link rel="alternate" type="application/json" href="https://raw.githubusercontent.com/bevelez/gemini-notebook-editable-slides/main/catalog_390.json" title="Editable Slides JSON Catalog" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' fill='%230a0a0c'/%3E%3Crect x='4' y='4' width='56' height='56' fill='none' stroke='%23d99622' stroke-opacity='0.7' stroke-width='2'/%3E%3Cpath d='M21 44V20h12.5c5.2 0 8.5 2.5 8.5 6.4 0 2.7-1.7 4.7-4.4 5.5 3.4.8 5.4 3 5.4 6.2 0 4.3-3.6 5.9-9.2 5.9H21zm5.4-14.3h6.4c2.4 0 3.8-1 3.8-2.8s-1.4-2.7-3.8-2.7h-6.4v5.5zm0 10.1h7c2.7 0 4.2-1 4.2-3.1 0-2-1.5-3.1-4.2-3.1h-7v6.2z' fill='%23f4f1ea'/%3E%3Crect x='44' y='40' width='5' height='4' fill='%23d99622'/%3E%3C/svg%3E" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -566,9 +569,38 @@
         <a href="https://notebook.google.com/notebook/74eec442-ec94-4b84-b2cd-2f6b2eeaa720" target="_blank" rel="noopener noreferrer" data-i18n="footer.styleMaker">Style Maker Notebook ↗</a>
         <a href="https://notebook.google.com/notebook/074f10eb-975e-4e9e-a031-5e2d0d1bc99d" target="_blank" rel="noopener noreferrer" data-i18n="footer.helpGuide">Help Guide Notebook ↗</a>
         <a href="../start/#c-3-2b" data-i18n="footer.startGuide">Start Guide</a>
+        <a href="https://github.com/bevelez/gemini-notebook-editable-slides#point-your-ai-agent-at-this-repo" target="_blank" rel="noopener noreferrer" data-i18n="footer.githubAgents">GitHub (For Agents) ↗</a>
         <a href="../">bevelez.ai</a>
         <span class="footer__lang mono" id="footerLangBadge">EN · English</span>
       </div>
+    </div>
+
+    <!-- Quiet collapsed footer drawer for builders & AI agents (zero clutter for everyday visitors!) -->
+    <div class="container footer-agent-wrap">
+      <details class="footer-agent" id="footerAgentDrawer">
+        <summary class="footer-agent__summary">
+          <span class="footer-agent__dot" aria-hidden="true"></span>
+          <span data-i18n="footer.agentToggle">Using an AI agent?</span>
+          <svg class="ico footer-agent__chev" aria-hidden="true"><use href="#i-chev-down" /></svg>
+        </summary>
+        <div class="footer-agent__body">
+          <p class="footer-agent__desc" data-i18n="footer.agentDesc">Point Antigravity, Claude Code, Codex, Cursor, or your own agent at our GitHub repo (AGENTS.md, SKILL.md, llms.txt, and catalog_390.json). Pair it with Google's public-preview Gemini Notebook API and MCP server so your agent creates the notebook and adds your sources and style file automatically.</p>
+          <div class="footer-agent__actions">
+            <button class="btn btn--surface btn--sm" id="copyAgentPromptBtn" type="button">
+              <svg class="ico" aria-hidden="true"><use href="#i-copy" /></svg>
+              <span data-i18n="footer.agentCopyBtn">Copy agent prompt</span>
+            </button>
+            <a class="btn btn--ghost btn--sm" href="https://github.com/bevelez/gemini-notebook-editable-slides" target="_blank" rel="noopener noreferrer">
+              <span data-i18n="footer.agentGithubBtn">GitHub Repo</span>
+              <svg class="ico ico--arrow" aria-hidden="true"><use href="#i-arrow-up-right" /></svg>
+            </a>
+            <a class="btn btn--ghost btn--sm" href="https://developers.google.com/notebook/docs" target="_blank" rel="noopener noreferrer">
+              <span data-i18n="footer.agentApiBtn">Gemini Notebook API &amp; MCP Docs</span>
+              <svg class="ico ico--arrow" aria-hidden="true"><use href="#i-arrow-up-right" /></svg>
+            </a>
+          </div>
+        </div>
+      </details>
     </div>
   </footer>
 

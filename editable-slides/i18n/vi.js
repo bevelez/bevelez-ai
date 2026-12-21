@@ -312,7 +312,14 @@ window.EDITABLE_SLIDES_I18N.vi = {
     "guideDeck": "Bộ Mẫu Tổng Hợp (39) ↗",
     "styleMaker": "Sổ Tay Tạo Phong Cách ↗",
     "helpGuide": "Sổ Tay Hướng Dẫn ↗",
-    "startGuide": "Hướng Dẫn Bắt Đầu"
+    "startGuide": "Hướng Dẫn Bắt Đầu",
+    "githubAgents": "GitHub (Cho AI Agent) ↗",
+    "agentToggle": "Đang dùng AI Agent?",
+    "agentDesc": "Trỏ Antigravity, Claude Code, Codex, Cursor hoặc agent của bạn tới kho GitHub (gồm AGENTS.md, SKILL.md, llms.txt và catalog_390.json). Kết hợp với Gemini Notebook API và máy chủ MCP bản xem trước công khai để tự động tạo sổ tay và đẩy nguồn cùng tệp phong cách vào.",
+    "agentCopyBtn": "Sao chép câu lệnh cho agent",
+    "agentGithubBtn": "Kho GitHub",
+    "agentApiBtn": "Tài liệu API & MCP Gemini Notebook",
+    "agentCopied": "Đã sao chép! Dán trực tiếp vào AI agent của bạn."
   },
   "modal": {
     "prevStyle": "Phong cách trước",

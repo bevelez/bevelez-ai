@@ -312,7 +312,14 @@ window.EDITABLE_SLIDES_I18N.ko = {
     "guideDeck": "가이드 모음 (39종) ↗",
     "styleMaker": "스타일 메이커 노트북 ↗",
     "helpGuide": "도움말 가이드 노트북 ↗",
-    "startGuide": "시작 가이드"
+    "startGuide": "시작 가이드",
+    "githubAgents": "GitHub (에이전트용) ↗",
+    "agentToggle": "AI 에이전트를 사용 중이신가요?",
+    "agentDesc": "Antigravity, Claude Code, Codex, Cursor 또는 나만의 에이전트를 GitHub 저장소(AGENTS.md, SKILL.md, llms.txt, catalog_390.json)에 연결해 보세요. 공개 프리뷰 Gemini Notebook API 및 MCP 서버와 함께 쓰면 노트북 생성과 소스·스타일 파일 추가를 자동화할 수 있습니다.",
+    "agentCopyBtn": "에이전트 프롬프트 복사",
+    "agentGithubBtn": "GitHub 저장소",
+    "agentApiBtn": "Gemini Notebook API & MCP 문서",
+    "agentCopied": "복사 완료! AI 에이전트에 바로 붙여넣으세요."
   },
   "modal": {
     "prevStyle": "이전 스타일",
