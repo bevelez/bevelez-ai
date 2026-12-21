@@ -1355,6 +1355,14 @@ window.GN_LEARN_I18N.fr = {
         "title": "Paramètres, Applis connectées, Notifications et Utilisation",
         "views": [
           {
+            "tab": "Appli Gemini (Tâches)",
+            "caption": "Ouvrez gemini.google.com, passez en mode Tâches et tapez @GeminiNotebook pour appeler vos carnets.",
+            "labels": [
+              "1. Tapez @GeminiNotebook",
+              "2. Passez en mode Tâches"
+            ]
+          },
+          {
             "tab": "Paramètres et Utilisation",
             "caption": "Cliquez sur la roue dentée en haut à droite pour Applis connectées, Notifications, Langue de sortie, Retirer les filigranes et Utilisation.",
             "labels": [

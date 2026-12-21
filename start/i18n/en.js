@@ -1352,6 +1352,14 @@ window.GN_LEARN_I18N.en = {
         "title": "Settings, Connected Apps, Notifications & Usage",
         "views": [
           {
+            "tab": "Gemini App (Task mode)",
+            "caption": "Open gemini.google.com, switch to Task mode, and type @GeminiNotebook to pull in your research notebooks.",
+            "labels": [
+              "1. Type @GeminiNotebook",
+              "2. Switch to Task mode"
+            ]
+          },
+          {
             "tab": "Settings & Usage",
             "caption": "Click the top-right gear icon for Connected apps, Notifications, Output language, Remove watermarks, and Usage.",
             "labels": [

@@ -1355,6 +1355,14 @@ window.GN_LEARN_I18N.vi = {
         "title": "Cài đặt, Ứng dụng đã kết nối, Thông báo & Mức sử dụng",
         "views": [
           {
+            "tab": "Ứng dụng Gemini (Tác vụ)",
+            "caption": "Mở gemini.google.com, chuyển sang chế độ Tác vụ và gõ @GeminiNotebook để gọi sổ tay của bạn.",
+            "labels": [
+              "1. Gõ @GeminiNotebook",
+              "2. Chuyển chế độ Tác vụ"
+            ]
+          },
+          {
             "tab": "Cài đặt & Mức sử dụng",
             "caption": "Bấm biểu tượng bánh răng góc trên bên phải để mở Ứng dụng đã kết nối, Thông báo, Ngôn ngữ đầu ra, Xóa hình mờ và Mức sử dụng.",
             "labels": [

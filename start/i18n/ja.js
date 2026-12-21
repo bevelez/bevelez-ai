@@ -1355,6 +1355,14 @@ window.GN_LEARN_I18N.ja = {
         "title": "設定・連携アプリ・通知・利用状況",
         "views": [
           {
+            "tab": "Gemini アプリ（タスク）",
+            "caption": "gemini.google.com を開いてタスクモードに切り替え、@GeminiNotebook と入力して自分のノートブックを呼び出します。",
+            "labels": [
+              "1. @GeminiNotebook と入力",
+              "2. タスクモードへ切替"
+            ]
+          },
+          {
             "tab": "設定と利用状況",
             "caption": "右上の歯車アイコンを押すと、連携アプリ、通知、出力言語、透かし削除、利用状況を確認できます。",
             "labels": [

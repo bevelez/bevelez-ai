@@ -3543,8 +3543,41 @@
       ]
     },
     "settings": {
-      "title": "Settings, Connected Apps, Notifications & Usage",
+      "title": "Gemini App (Task Mode), Connected Apps, Play Books & Settings",
       "views": [
+        {
+          "tab": "Gemini App (Task mode)",
+          "img": "assets/nb_real/11_gemini_app_task_mode.webp",
+          "caption": "Open gemini.google.com, switch to Task mode, and type @GeminiNotebook to pull in your research notebooks.",
+          "boxes": [
+            {
+              "rect": [
+                26.0,
+                53.8,
+                52.0,
+                13.0
+              ],
+              "label": "1. Type @GeminiNotebook",
+              "lp": [
+                720,
+                420
+              ]
+            },
+            {
+              "rect": [
+                47.4,
+                68.2,
+                9.2,
+                5.4
+              ],
+              "label": "2. Switch to Task mode",
+              "lp": [
+                748,
+                765
+              ]
+            }
+          ]
+        },
         {
           "tab": "Settings & Usage",
           "img": "assets/nb_real/09_settings_menu.webp",

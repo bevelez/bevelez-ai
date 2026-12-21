@@ -1355,6 +1355,14 @@ window.GN_LEARN_I18N.ko = {
         "title": "설정, 연결된 앱, 알림 & 사용량",
         "views": [
           {
+            "tab": "Gemini 앱 (작업 모드)",
+            "caption": "gemini.google.com을 열고 작업 모드로 전환한 뒤 @GeminiNotebook을 입력해 내 노트북을 불러오세요.",
+            "labels": [
+              "1. @GeminiNotebook 입력",
+              "2. 작업 모드로 전환"
+            ]
+          },
+          {
             "tab": "설정 & 사용량",
             "caption": "오른쪽 위 톱니바퀴 아이콘을 눌러 연결된 앱, 알림, 출력 언어, 워터마크 제거, 사용량을 확인하세요.",
             "labels": [

@@ -1355,6 +1355,14 @@ window.GN_LEARN_I18N.pt = {
         "title": "Configurações, Apps conectados, Notificações e Uso",
         "views": [
           {
+            "tab": "App Gemini (Tarefas)",
+            "caption": "Abra gemini.google.com, mude para o modo Tarefas e digite @GeminiNotebook para usar seus cadernos.",
+            "labels": [
+              "1. Digite @GeminiNotebook",
+              "2. Mude para Tarefas"
+            ]
+          },
+          {
             "tab": "Configurações e Uso",
             "caption": "Clique no ícone de engrenagem no alto à direita para Apps conectados, Notificações, Idioma de saída, Remover marcas d'água e Uso.",
             "labels": [

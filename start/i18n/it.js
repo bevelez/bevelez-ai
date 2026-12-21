@@ -1355,6 +1355,14 @@ window.GN_LEARN_I18N.it = {
         "title": "Impostazioni, App collegate, Notifiche e Utilizzo",
         "views": [
           {
+            "tab": "App Gemini (Attività)",
+            "caption": "Apri gemini.google.com, passa alla modalità Attività e scrivi @GeminiNotebook per richiamare i tuoi quaderni.",
+            "labels": [
+              "1. Scrivi @GeminiNotebook",
+              "2. Passa ad Attività"
+            ]
+          },
+          {
             "tab": "Impostazioni e Utilizzo",
             "caption": "Clicca sull'icona ingranaggio in alto a destra per App collegate, Notifiche, Lingua di output, Rimuovi filigrane e Utilizzo.",
             "labels": [

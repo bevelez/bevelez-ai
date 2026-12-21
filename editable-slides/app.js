@@ -1605,7 +1605,19 @@
     });
     if (els.statTotalStyles) els.statTotalStyles.textContent = String(STYLES.length);
     if (els.statTotalLayouts) els.statTotalLayouts.textContent = String(ARCHETYPES.length || 10);
-    if (els.statPptxCount) els.statPptxCount.textContent = String(STYLES.filter((s) => s.pptxUrl).length);
+    if (els.statPptxCount) {
+      const combosMap = (window.EDITABLE_SLIDES_COMBOS && window.EDITABLE_SLIDES_COMBOS.combos) || {};
+      const enComboCount = Object.keys(combosMap).length;
+      const enTotal = Math.max(STYLES.length, STYLES.length + enComboCount);
+      const gpStore = getGlobalProofsStore();
+      let globalTotal = 0;
+      if (gpStore && gpStore.byLangStyle && typeof gpStore.byLangStyle === 'object') {
+        for (const langObj of Object.values(gpStore.byLangStyle)) {
+          if (langObj && typeof langObj === 'object') globalTotal += Object.keys(langObj).length;
+        }
+      }
+      els.statPptxCount.textContent = String(enTotal + globalTotal);
+    }
     if (els.navLiveCount) els.navLiveCount.textContent = String(counts.live);
   }
 

@@ -1355,6 +1355,14 @@ window.GN_LEARN_I18N.zh = {
         "title": "设置、已连接的应用、通知与使用量",
         "views": [
           {
+            "tab": "Gemini 应用（任务模式）",
+            "caption": "打开 gemini.google.com，切换到任务模式并输入 @GeminiNotebook，即可调用你的笔记本。",
+            "labels": [
+              "1. 输入 @GeminiNotebook",
+              "2. 切换到任务模式"
+            ]
+          },
+          {
             "tab": "设置与使用量",
             "caption": "点右上角齿轮图标，管理已连接的应用、通知、输出语言、去除水印和剩余使用量。",
             "labels": [
