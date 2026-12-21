@@ -190,11 +190,6 @@
             Pick an art style you love. Add it to Gemini Notebook with your notes. Get Google Slides you can change yourself.
           </p>
 
-          <p class="hero__note">
-            <span class="hero__note-dot" aria-hidden="true"></span>
-            <span data-i18n="hero.note">Works today in Gemini Notebook. In-app improvements are coming soon.</span>
-          </p>
-
           <div class="hero__ctas">
             <a class="btn btn--primary btn--lg" href="#gallery">
               <span data-i18n="hero.ctaBrowse">Pick a Style</span>
@@ -685,20 +680,20 @@
 
           <!-- MOBILE 1-TAP QUICK ACTIONS (ABOVE THE FOLD ON PHONE — RIGHT UNDER SLIDE!) -->
           <div class="mobile-quick-ctas" id="mobileQuickCtas">
-            <a class="btn btn--surface mobile-quick-ctas__full" id="mobileNotebookBtn" href="https://notebook.google.com/" target="_blank" rel="noopener noreferrer">
+            <button class="btn btn--primary mobile-quick-ctas__full" id="mobileCopyStyleBtn" type="button">
+              <svg class="ico" aria-hidden="true"><use href="#i-copy" /></svg>
+              <span>1. Copy this style</span>
+            </button>
+            <a class="btn btn--surface" id="mobileNotebookBtn" href="https://notebook.google.com/" target="_blank" rel="noopener noreferrer">
               <svg class="gn-logo gn-logo--btn" viewBox="0 0 183 132" aria-hidden="true"><use href="#gn-logo" /></svg>
-              <span data-i18n="modal.mobileStartNb">1. Open Gemini Notebook</span>
+              <span data-i18n="modal.mobileStartNb">2. Open Notebook</span>
               <svg class="ico ico--arrow" aria-hidden="true"><use href="#i-arrow-up-right" /></svg>
             </a>
-            <button class="btn btn--primary" id="mobileCopyStyleBtn" type="button">
-              <svg class="ico" aria-hidden="true"><use href="#i-copy" /></svg>
-              <span>2. Copy this style</span>
-            </button>
             <button class="btn btn--surface" id="mobileCopyPromptBtn" type="button">
               <svg class="ico" aria-hidden="true"><use href="#i-copy" /></svg>
-              <span data-i18n="modal.mobileCopyReq">3. Copy the sentence</span>
+              <span data-i18n="modal.mobileCopyReq">3. Copy sentence</span>
             </button>
-            <p class="mobile-clip-tip mobile-quick-ctas__full" data-i18n="modal.mobileClipboardTip">On a phone, paste Step 2 in Gemini Notebook (Add sources &rarr; Copied text) first, then come back for Step 3. Easiest to edit Google Slides on a laptop or Chromebook.</p>
+            <p class="mobile-clip-tip mobile-quick-ctas__full" data-i18n="modal.mobileClipboardTip">Copy Step 1, paste it in Step 2 (Add sources &rarr; Copied text), then come back for Step 3. Easiest to edit Google Slides on a laptop or Chromebook.</p>
             <a class="btn btn--live mobile-quick-ctas__full" id="mobileLiveSlidesBtn" href="#" target="_blank" rel="noopener noreferrer" hidden>
               <svg class="ico" aria-hidden="true"><use href="#i-slides" /></svg>
               <span data-i18n="modal.openSlides">Open in Google Slides (Make a Copy)</span>
@@ -857,22 +852,22 @@
           <div class="cta-stack">
             <div class="cta-group-lbl mono" data-i18n="modal.sideUseTitle">Use this style</div>
 
-            <a class="btn btn--surface btn--full" id="modalNotebookBtn" href="https://notebook.google.com/" target="_blank" rel="noopener noreferrer">
-              <svg class="gn-logo gn-logo--btn" viewBox="0 0 183 132" aria-hidden="true"><use href="#gn-logo" /></svg>
-              <span data-i18n="modal.sideStartNb">1. Open Gemini Notebook</span>
-              <svg class="ico ico--arrow" aria-hidden="true"><use href="#i-arrow-up-right" /></svg>
-            </a>
-
             <div class="cta-style-row">
               <button class="btn btn--primary btn--full" id="modalCopyStyleBtn" type="button">
                 <svg class="ico" aria-hidden="true"><use href="#i-copy" /></svg>
-                <span>2. Copy this style</span>
+                <span>1. Copy this style</span>
               </button>
               <a class="btn btn--surface cta-dl-btn" id="modalDownloadStyleBtn" href="#" download title="Download style file (for computer)">
                 <svg class="ico" aria-hidden="true"><use href="#i-download" /></svg>
                 <span data-i18n="modal.downloadShort">File</span>
               </a>
             </div>
+
+            <a class="btn btn--surface btn--full" id="modalNotebookBtn" href="https://notebook.google.com/" target="_blank" rel="noopener noreferrer">
+              <svg class="gn-logo gn-logo--btn" viewBox="0 0 183 132" aria-hidden="true"><use href="#gn-logo" /></svg>
+              <span data-i18n="modal.sideStartNb">2. Open Gemini Notebook</span>
+              <svg class="ico ico--arrow" aria-hidden="true"><use href="#i-arrow-up-right" /></svg>
+            </a>
 
             <button class="btn btn--surface btn--full" id="modalCopyPromptBtn" type="button">
               <svg class="ico" aria-hidden="true"><use href="#i-copy" /></svg>
@@ -1009,10 +1004,6 @@
           </div>
         </li>
       </ol>
-
-      <div class="how-sheet__foot">
-        <button class="how-sheet__more-btn" id="howSheetInspectBtn" type="button" data-i18n="howSheet.seeSampleSlides">See sample slides &amp; 10 layouts &rarr;</button>
-      </div>
     </div>
   </div>
 

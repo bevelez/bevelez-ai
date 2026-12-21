@@ -3083,41 +3083,44 @@ html[data-theme="light"] .hero-copy-combo--req {
     font-size: 12.5px;
   }
 
-  /* Tight mobile hero so the 10-Layout Art Stage is front-and-center ABOVE THE FOLD! */
+  /* Tight mobile hero so the colorful art stage pulls cleanly above the fold on Fold 8 & iPhone! */
   .hero {
-    padding: 16px 0 20px;
+    padding: 10px 0 18px;
   }
 
   .hero__layout {
-    gap: 14px;
+    gap: 10px;
   }
 
   .hero__eyebrow {
-    font-size: 11.5px;
-    padding: 4px 10px 4px 8px;
-    margin-bottom: 9px;
+    font-size: 11px;
+    padding: 3px 10px 3px 8px;
+    margin-bottom: 6px;
   }
 
   .hero__title {
-    font-size: 27px;
-    line-height: 1.08;
-    margin-bottom: 7px;
+    font-size: 25px;
+    line-height: 1.06;
+    margin-bottom: 5px;
     max-width: none;
     text-wrap: balance;
   }
 
   .hero__sub {
-    font-size: 13.5px;
-    line-height: 1.42;
-    margin-bottom: 8px;
+    font-size: 13px;
+    line-height: 1.36;
+    margin-bottom: 10px;
   }
 
-  .hero__note {
+  .hero__quicklinks {
+    margin-top: 8px;
+    margin-bottom: 4px;
+    font-size: 12.5px;
+  }
+
+  .hero__summary {
+    margin-top: 2px;
     font-size: 12px;
-    line-height: 1.35;
-    padding: 5px 10px;
-    border-radius: 12px;
-    margin-bottom: 12px;
   }
 
   .hero__ctas {
@@ -3269,7 +3272,8 @@ html[data-theme="light"] .hero-copy-combo--req {
   }
 
   .modal__title-wrap {
-    gap: 9px;
+    gap: 8px;
+    align-items: center;
   }
 
   .modal__num {
@@ -3278,11 +3282,13 @@ html[data-theme="light"] .hero-copy-combo--req {
   }
 
   .modal__title {
-    font-size: 16.5px;
+    font-size: 16px;
   }
 
-  .modal__medium {
-    display: none;
+  .modal__medium,
+  .modal__meta-tags,
+  #modalLiveBadge {
+    display: none !important;
   }
 
   .modal__nav .icon-btn {
@@ -3294,8 +3300,8 @@ html[data-theme="light"] .hero-copy-combo--req {
     display: flex;
     flex-direction: column;
     width: 100%;
-    padding: 12px 16px 24px;
-    gap: 12px;
+    padding: 10px 14px 24px;
+    gap: 10px;
     overflow-x: hidden;
   }
 
@@ -3315,38 +3321,36 @@ html[data-theme="light"] .hero-copy-combo--req {
     gap: 8px;
   }
 
+  /* On phones, swipe dots below the slide replace the noisy horizontal tab strip */
   .slide-tabs {
-    width: 100%;
-    max-width: 100%;
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    scrollbar-width: none;
-    -webkit-overflow-scrolling: touch;
-    gap: 6px;
-    padding-right: 16px;
-  }
-
-  .slide-tabs::-webkit-scrollbar {
     display: none;
-  }
-
-  .slide-tab {
-    white-space: nowrap;
-    flex-shrink: 0;
-    padding: 6px 10px;
-    font-size: 12px;
   }
 
   .stage-toolbar__right {
     width: 100%;
-    justify-content: space-between;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+
+  .deck-mode-switch {
+    width: 100%;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .deck-mode-btn {
+    text-align: center;
+    justify-content: center;
   }
 
   .xray-toggle {
-    flex: 1;
+    width: 100%;
+    flex: none;
     justify-content: space-between;
-    padding: 6px 11px;
-    font-size: 12.5px;
+    padding: 8px 12px;
+    font-size: 13px;
   }
 
   .slide-stage {
