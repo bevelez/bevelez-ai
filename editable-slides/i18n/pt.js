@@ -443,7 +443,7 @@ window.EDITABLE_SLIDES_I18N.pt = {
     "copyBtn": "Copiar",
     "sidePromptHint": "Não precisa ler. Adicione suas anotações e este estilo em Fontes, marque as duas caixas e cole esta frase no Gemini Notebook Chat. Desmarque o estilo ao terminar.",
     "mobileClipboardTip": "Copie o Passo 1, cole no Passo 2 (Adicionar fontes → Texto copiado) e volte para o Passo 3. É mais fácil editar no notebook ou Chromebook.",
-    "downloadMdMobile": "Baixar arquivo (para computador)",
+    "downloadMdMobile": "Baixar arquivo de estilo",
     "downloadShort": "Arquivo",
     "noPptNote": "Não precisa ler nem ter PowerPoint. É só colar e com 1 clique abre no Google Slides."
   },

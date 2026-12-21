@@ -443,7 +443,7 @@ window.EDITABLE_SLIDES_I18N.ja = {
     "copyBtn": "コピー",
     "sidePromptHint": "読む必要はありません。資料とこのスタイルをソースに追加して両方のチェックを入れ、Gemini Notebook Chatに貼り付けてください。終わったらスタイルのチェックを外します。",
     "mobileClipboardTip": "手順1をコピーし、手順2（ソースを追加 → コピーしたテキスト）に貼り付けてから手順3に戻ってください。編集はパソコンやChromebookが便利です。",
-    "downloadMdMobile": "ファイルを保存（パソコン用）",
+    "downloadMdMobile": "スタイルファイルをダウンロード",
     "downloadShort": "保存",
     "noPptNote": "文章を読んだりPowerPointを持っていたりする必要はありません。そのまま貼るだけでGoogleスライドで開けます。"
   },

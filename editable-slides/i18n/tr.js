@@ -443,7 +443,7 @@ window.EDITABLE_SLIDES_I18N.tr = {
     "copyBtn": "Kopyala",
     "sidePromptHint": "Okumana gerek yok. Notlarını ve bu stili Kaynaklar'a ekle, iki kutuyu da işaretle ve cümleyi Gemini Notebook Chat'e yapıştır. Bitince stil dosyasının işaretini kaldır.",
     "mobileClipboardTip": "Adım 1'i kopyala, Adım 2'de yapıştır (Kaynak ekle → Kopyalanan metin), sonra Adım 3 için dön. Düzenlemek dizüstü veya Chromebook'ta daha kolaydır.",
-    "downloadMdMobile": "Dosyayı indir (bilgisayar için)",
+    "downloadMdMobile": "Stil dosyasını indir",
     "downloadShort": "Dosya",
     "noPptNote": "Okumana veya PowerPoint'e sahip olmana gerek yok. Sadece yapıştır, 1 tıkla Google Slaytlar'da açılır."
   },

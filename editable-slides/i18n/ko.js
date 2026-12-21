@@ -443,7 +443,7 @@ window.EDITABLE_SLIDES_I18N.ko = {
     "copyBtn": "복사",
     "sidePromptHint": "읽어보지 않아도 됩니다. 자료와 이 스타일을 소스에 넣고 둘 다 체크한 뒤 Gemini Notebook Chat에 붙여넣으세요. 끝나면 스타일 체크를 해제하세요.",
     "mobileClipboardTip": "1단계를 복사해 2단계(소스 추가 → 복사된 텍스트)에 붙여넣은 뒤 3단계로 돌아오세요. 편집은 노트북이나 크롬북이 가장 편합니다.",
-    "downloadMdMobile": "파일 다운로드 (컴퓨터용)",
+    "downloadMdMobile": "스타일 파일 다운로드",
     "downloadShort": "파일",
     "noPptNote": "읽어보거나 PowerPoint가 있을 필요는 없습니다. 그대로 붙여넣고 한 번 누르면 Google 슬라이드에서 열립니다."
   },

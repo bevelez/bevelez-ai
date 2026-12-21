@@ -441,7 +441,7 @@ window.EDITABLE_SLIDES_I18N.en = {
     "copyBtn": "Copy",
     "sidePromptHint": "No need to read it. Add your notes and this style to Sources, check both boxes, and paste this sentence into Gemini Notebook Chat. Uncheck the style file when you finish.",
     "mobileClipboardTip": "Copy Step 1, paste it in Step 2 (Add sources → Copied text), then come back for Step 3. Easiest to edit Google Slides on a laptop or Chromebook.",
-    "downloadMdMobile": "Download file (for computer)",
+    "downloadMdMobile": "Download style file",
     "downloadShort": "File",
     "noPptNote": "No need to read it or own PowerPoint. Just paste it, and 1 click opens it in Google Slides."
   },

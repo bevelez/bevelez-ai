@@ -443,7 +443,7 @@ window.EDITABLE_SLIDES_I18N.ar = {
     "copyBtn": "نسخ",
     "sidePromptHint": "لا داعي لقراءتها. أضف ملاحظاتك وهذا الأسلوب في المصادر، وضع علامة في المربعين، والصق الجملة في Gemini Notebook Chat. ألغِ تحديد ملف الأسلوب عند الانتهاء.",
     "mobileClipboardTip": "انسخ الخطوة 1، والصقها في الخطوة 2 (إضافة مصادر ← نص منسوخ)، ثم عد للخطوة 3. التعديل أسهل على الكمبيوتر المحمول أو Chromebook.",
-    "downloadMdMobile": "تنزيل الملف (للكمبيوتر)",
+    "downloadMdMobile": "تنزيل ملف النمط",
     "downloadShort": "ملف",
     "noPptNote": "لا تحتاج لقراءتها أو امتلاك PowerPoint. فقط الصقها، وبنقرة واحدة تفتح في Google Slides."
   },

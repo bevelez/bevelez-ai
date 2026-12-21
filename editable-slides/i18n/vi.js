@@ -443,7 +443,7 @@ window.EDITABLE_SLIDES_I18N.vi = {
     "copyBtn": "Chép",
     "sidePromptHint": "Không cần đọc. Thêm ghi chú và phong cách này vào Nguồn, đánh dấu cả hai ô, rồi dán câu này vào Gemini Notebook Chat. Bỏ chọn tệp phong cách khi làm xong.",
     "mobileClipboardTip": "Sao chép Bước 1, dán vào Bước 2 (Thêm nguồn → Văn bản đã sao chép), rồi quay lại lấy Bước 3. Chỉnh Google Slides dễ nhất trên laptop hoặc Chromebook.",
-    "downloadMdMobile": "Tải tệp (cho máy tính)",
+    "downloadMdMobile": "Tải tệp phong cách",
     "downloadShort": "Tệp",
     "noPptNote": "Không cần đọc hay cài PowerPoint. Chỉ cần dán vào, bấm 1 lần là mở trong Google Slides."
   },

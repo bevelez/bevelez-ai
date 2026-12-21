@@ -443,7 +443,7 @@ window.EDITABLE_SLIDES_I18N.zh = {
     "copyBtn": "复制",
     "sidePromptHint": "不用细看。将你的资料和此风格添加到来源、勾选两个复选框，再把这句话粘贴到 Gemini Notebook Chat。完成后取消勾选风格文件即可。",
     "mobileClipboardTip": "先复制第 1 步，在第 2 步中粘贴（添加来源 → 复制的文本），再回来复制第 3 步。用电脑或 Chromebook 编辑更顺手。",
-    "downloadMdMobile": "下载文件（电脑用）",
+    "downloadMdMobile": "下载样式文件",
     "downloadShort": "文件",
     "noPptNote": "不用细看也不用装 PowerPoint，直接粘贴，点一下就能在 Google Slides 打开。"
   },

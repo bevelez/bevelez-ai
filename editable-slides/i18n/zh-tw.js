@@ -443,7 +443,7 @@ window.EDITABLE_SLIDES_I18N['zh-tw'] = {
     "copyBtn": "複製",
     "sidePromptHint": "不必細看。將你的筆記與此風格加入來源、勾選兩個核取方塊，再把這句話貼到 Gemini Notebook Chat。完成後取消勾選風格檔即可。",
     "mobileClipboardTip": "先複製步驟 1，在步驟 2 中貼上（新增來源 → 複製的文字），再回來複製步驟 3。用電腦或 Chromebook 編輯最輕鬆。",
-    "downloadMdMobile": "下載檔案（電腦用）",
+    "downloadMdMobile": "下載樣式檔案",
     "downloadShort": "檔案",
     "noPptNote": "不必細看也不用安裝 PowerPoint，直接貼上，點一下就能用 Google 簡報開啟。"
   },
