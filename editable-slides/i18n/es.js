@@ -245,7 +245,9 @@ window.EDITABLE_SLIDES_I18N.es = {
           "gsTitle": "Arcos",
           "note": "Hace dos mil años, los constructores formaron arcos de piedra curvos que desvían el peso hacia pilares sólidos."
         }
-      ]
+      ],
+      "restart": "Reiniciar",
+      "stepOf": "Paso {n} de {total}"
     },
     "browseStyles": "Elegir estilo ↓"
   },
@@ -454,7 +456,10 @@ window.EDITABLE_SLIDES_I18N.es = {
     "copiedPromptCard": "¡Copiado! Pégalo en el Chat de Gemini Notebook con tu estilo marcado en Fuentes.",
     "copiedStyleIntlHint": "(El texto del estilo está en inglés; es normal, Gemini Notebook creará tus diapositivas en español.)",
     "barCopySentence": "Copiar la frase",
-    "barSentenceCopied": "¡Frase copiada! Pégala en Gemini Notebook Chat. Al terminar, desmarca el estilo en Fuentes."
+    "barSentenceCopied": "¡Frase copiada! Pégala en Gemini Notebook Chat. Al terminar, desmarca el estilo en Fuentes.",
+    "showMeHow": "Muéstrame cómo",
+    "copiedShortStyle": "✓ ¡Estilo #{num} copiado!",
+    "copiedShortPill": "✓ ¡Estilo copiado!"
   },
   "layouts": {
     "L01_PANORAMIC_HORIZON": {
@@ -521,5 +526,18 @@ window.EDITABLE_SLIDES_I18N.es = {
     "The Science of Sleep": "La Ciencia del Sueño",
     "Why Twilight Turns Blue": "Por Qué el Crepúsculo es Azul",
     "Zelda Game Design": "Diseño de Juegos de Aventura"
+  },
+  "howSheet": {
+    "kicker": "Guía rápida en 3 pasos",
+    "titleDefault": "Cómo usar este estilo",
+    "titleWithStyle": "Cómo usar #{num} {name}",
+    "s1Title": "Pega este estilo en Fuentes",
+    "s1Desc": "¡Tu estilo ya está copiado! Abre Gemini Notebook, toca Agregar fuentes → Texto copiado → pegar → Insertar. Luego marca la casilla de tus notas y este estilo.",
+    "recopyStyle": "Copiar estilo otra vez",
+    "s2Title": "Vuelve y pega 1 frase en Gemini Notebook Chat",
+    "s2Desc": "Después de pegar el estilo en el Paso 1, copia esta frase corta y envíala en Gemini Notebook Chat para crear diapositivas editables con tu estilo.",
+    "s3Title": "Abre en Google Slides y edita",
+    "s3Desc": "En Studio, toca los tres puntos (⋮) junto a tu archivo y elige Exportar a Google Slides. Desmarca el estilo al terminar.",
+    "seeSampleSlides": "Ver ejemplos y 10 diseños →"
   }
 };

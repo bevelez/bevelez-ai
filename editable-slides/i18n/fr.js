@@ -245,7 +245,9 @@ window.EDITABLE_SLIDES_I18N.fr = {
           "gsTitle": "Arches",
           "note": "Il y a deux mille ans, les bâtisseurs ont créé des arches de pierre courbes qui renvoient le poids vers de solides piliers."
         }
-      ]
+      ],
+      "restart": "Rejouer",
+      "stepOf": "Étape {n} sur {total}"
     },
     "browseStyles": "Choisir un style ↓"
   },
@@ -454,7 +456,10 @@ window.EDITABLE_SLIDES_I18N.fr = {
     "copiedPromptCard": "Copié ! Collez dans le Chat Gemini Notebook avec votre style coché dans Sources.",
     "copiedStyleIntlHint": "(Le fichier de style est en anglais : c'est normal, Gemini Notebook créera vos diapositives en français.)",
     "barCopySentence": "Copier la phrase",
-    "barSentenceCopied": "Phrase copiée ! Collez-la dans Gemini Notebook Chat. Pensez à décocher le style dans Sources ensuite."
+    "barSentenceCopied": "Phrase copiée ! Collez-la dans Gemini Notebook Chat. Pensez à décocher le style dans Sources ensuite.",
+    "showMeHow": "Montre-moi comment",
+    "copiedShortStyle": "✓ Style #{num} copié !",
+    "copiedShortPill": "✓ Style copié !"
   },
   "layouts": {
     "L01_PANORAMIC_HORIZON": {
@@ -521,5 +526,18 @@ window.EDITABLE_SLIDES_I18N.fr = {
     "The Science of Sleep": "La Science du Sommeil",
     "Why Twilight Turns Blue": "Pourquoi le Crépuscule Est Bleu",
     "Zelda Game Design": "Conception de Jeux d'Aventure"
+  },
+  "howSheet": {
+    "kicker": "Guide rapide en 3 étapes",
+    "titleDefault": "Comment utiliser ce style",
+    "titleWithStyle": "Comment utiliser #{num} {name}",
+    "s1Title": "Collez ce style dans Sources",
+    "s1Desc": "Votre style est déjà copié ! Ouvrez Gemini Notebook, choisissez Ajouter des sources → Texte copié → coller → Insérer, puis cochez vos notes et ce style.",
+    "recopyStyle": "Copier le style à nouveau",
+    "s2Title": "Revenez copier 1 phrase pour Gemini Notebook Chat",
+    "s2Desc": "Après l'étape 1, copiez cette courte phrase et envoyez-la dans Gemini Notebook Chat pour créer des diapositives modifiables dans ce style.",
+    "s3Title": "Ouvrez dans Google Slides et modifiez",
+    "s3Desc": "Dans Studio, cliquez sur ⋮ à côté de votre fichier puis Exporter vers Google Slides. Décochez le style ensuite.",
+    "seeSampleSlides": "Voir les exemples et 10 mises en page →"
   }
 };

@@ -245,7 +245,9 @@ window.EDITABLE_SLIDES_I18N.pt = {
           "gsTitle": "Arcos",
           "note": "Há dois mil anos, construtores moldaram arcos curvos de pedra que desviam o peso para pilares firmes nas laterais."
         }
-      ]
+      ],
+      "restart": "Reiniciar",
+      "stepOf": "Passo {n} de {total}"
     },
     "browseStyles": "Escolher estilo ↓"
   },
@@ -454,7 +456,10 @@ window.EDITABLE_SLIDES_I18N.pt = {
     "copiedPromptCard": "Copiado! Cole no Chat do Gemini Notebook com seu estilo marcado em Fontes.",
     "copiedStyleIntlHint": "(O texto do estilo está em inglês, isso é normal; o Gemini Notebook gera seus slides em português.)",
     "barCopySentence": "Copiar a frase",
-    "barSentenceCopied": "Frase copiada! Cole no Gemini Notebook Chat. Ao terminar, desmarque o estilo em Fontes."
+    "barSentenceCopied": "Frase copiada! Cole no Gemini Notebook Chat. Ao terminar, desmarque o estilo em Fontes.",
+    "showMeHow": "Mostre como usar",
+    "copiedShortStyle": "✓ Estilo #{num} copiado!",
+    "copiedShortPill": "✓ Estilo copiado!"
   },
   "layouts": {
     "L01_PANORAMIC_HORIZON": {
@@ -521,5 +526,18 @@ window.EDITABLE_SLIDES_I18N.pt = {
     "The Science of Sleep": "A Ciência do Sono",
     "Why Twilight Turns Blue": "Por Que o Crepúsculo Fica Azul",
     "Zelda Game Design": "Design de Jogos de Aventura"
+  },
+  "howSheet": {
+    "kicker": "Guia rápido em 3 passos",
+    "titleDefault": "Como usar este estilo",
+    "titleWithStyle": "Como usar #{num} {name}",
+    "s1Title": "Cole este estilo em Fontes",
+    "s1Desc": "Seu estilo já está copiado! Abra o Gemini Notebook, toque em Adicionar fontes → Texto copiado → colar → Inserir, e marque suas anotações e este estilo.",
+    "recopyStyle": "Copiar estilo novamente",
+    "s2Title": "Volte e cole 1 frase no Gemini Notebook Chat",
+    "s2Desc": "Depois do Passo 1, copie esta frase curta e envie no Gemini Notebook Chat para criar slides editáveis nesse estilo.",
+    "s3Title": "Abra no Google Slides e edite",
+    "s3Desc": "No Studio, clique em ⋮ ao lado do arquivo e escolha Exportar para o Google Slides. Desmarque o estilo ao terminar.",
+    "seeSampleSlides": "Ver exemplos e 10 layouts →"
   }
 };

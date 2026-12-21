@@ -245,7 +245,9 @@ window.EDITABLE_SLIDES_I18N.ko = {
           "gsTitle": "아치건축",
           "note": "이천 년 전 건축가들은 무거운 무게를 양옆의 단단한 기둥으로 고르게 흘려보내는 곡선 아치를 만들었어요."
         }
-      ]
+      ],
+      "restart": "처음부터",
+      "stepOf": "{n} / {total}단계"
     },
     "browseStyles": "스타일 고르기 ↓"
   },
@@ -454,7 +456,10 @@ window.EDITABLE_SLIDES_I18N.ko = {
     "copiedPromptCard": "복사했어요! 소스에서 스타일을 체크한 뒤 Gemini Notebook 채팅에 붙여 넣으세요.",
     "copiedStyleIntlHint": "(스타일 텍스트는 영어지만 정상입니다. Gemini Notebook이 슬라이드는 한국어로 만들어 줍니다.)",
     "barCopySentence": "한 문장 복사",
-    "barSentenceCopied": "복사 완료! Gemini Notebook Chat에 붙여넣으세요. 끝나면 소스에서 스타일 체크를 해제하세요."
+    "barSentenceCopied": "복사 완료! Gemini Notebook Chat에 붙여넣으세요. 끝나면 소스에서 스타일 체크를 해제하세요.",
+    "showMeHow": "사용법 보기",
+    "copiedShortStyle": "✓ 스타일 #{num} 복사됨",
+    "copiedShortPill": "✓ 스타일 복사됨"
   },
   "layouts": {
     "L01_PANORAMIC_HORIZON": {
@@ -521,5 +526,18 @@ window.EDITABLE_SLIDES_I18N.ko = {
     "The Science of Sleep": "수면의 과학",
     "Why Twilight Turns Blue": "황혼이 파랗게 물드는 이유",
     "Zelda Game Design": "모험 게임 디자인"
+  },
+  "howSheet": {
+    "kicker": "간단한 3단계 안내",
+    "titleDefault": "이 스타일 사용 방법",
+    "titleWithStyle": "#{num} {name} 사용 방법",
+    "s1Title": "이 스타일을 소스에 붙여넣기",
+    "s1Desc": "이미 복사되었습니다! Gemini Notebook을 열고 소스 추가 → 복사된 텍스트 → 붙여넣기 → 삽입을 누른 뒤 내 자료와 이 스타일을 모두 체크하세요.",
+    "recopyStyle": "스타일 다시 복사",
+    "s2Title": "돌아와서 한 문장을 Gemini Notebook Chat에 붙여넣기",
+    "s2Desc": "1단계를 마친 뒤 아래 짧은 문장을 복사해 Gemini Notebook Chat에 보내면 이 스타일로 수정 가능한 슬라이드가 만들어집니다.",
+    "s3Title": "Google 슬라이드에서 열고 수정하기",
+    "s3Desc": "Studio에서 파일 옆 점 세 개(⋮) → Google 슬라이드로 내보내기를 누르세요. 끝나면 스타일 체크를 해제하세요.",
+    "seeSampleSlides": "샘플 슬라이드 및 10가지 레이아웃 보기 →"
   }
 };

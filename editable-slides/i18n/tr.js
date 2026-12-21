@@ -245,7 +245,9 @@ window.EDITABLE_SLIDES_I18N.tr = {
           "gsTitle": "Kemerler",
           "note": "İki bin yıl önceki ustalar, ağır taş yükünü yanlardaki sağlam ayaklara aktaran kavisli kemerler tasarladı."
         }
-      ]
+      ],
+      "restart": "Baştan",
+      "stepOf": "Adım {n} / {total}"
     },
     "browseStyles": "Stil Seç ↓"
   },
@@ -454,7 +456,10 @@ window.EDITABLE_SLIDES_I18N.tr = {
     "copiedPromptCard": "Kopyalandı! Kaynaklar'da stilin işaretliyken Gemini Notebook Sohbet'e yapıştır.",
     "copiedStyleIntlHint": "(Stil metni İngilizcedir, bu normaldir; Gemini Notebook slaytlarınızı Türkçe oluşturur.)",
     "barCopySentence": "Cümleyi kopyala",
-    "barSentenceCopied": "Cümle kopyalandı! Gemini Notebook Chat'e yapıştır. Bitince Kaynaklar'dan stil işaretini kaldır."
+    "barSentenceCopied": "Cümle kopyalandı! Gemini Notebook Chat'e yapıştır. Bitince Kaynaklar'dan stil işaretini kaldır.",
+    "showMeHow": "Nasıl yapıldığını göster",
+    "copiedShortStyle": "✓ Stil #{num} kopyalandı!",
+    "copiedShortPill": "✓ Stil kopyalandı!"
   },
   "layouts": {
     "L01_PANORAMIC_HORIZON": {
@@ -521,5 +526,18 @@ window.EDITABLE_SLIDES_I18N.tr = {
     "The Science of Sleep": "Uyku Bilimi",
     "Why Twilight Turns Blue": "Alacakaranlık Neden Mavi Olur",
     "Zelda Game Design": "Macera Oyunu Tasarımı"
+  },
+  "howSheet": {
+    "kicker": "Hızlı 3 Adım Rehberi",
+    "titleDefault": "Bu stil nasıl kullanılır",
+    "titleWithStyle": "#{num} {name} nasıl kullanılır",
+    "s1Title": "Bu stili Kaynaklar'a yapıştır",
+    "s1Desc": "Stil kopyalandı! Gemini Notebook'u aç, Kaynak ekle → Kopyalanan metin → yapıştır → Ekle adımlarını izle, sonra notlarının ve bu stilin kutusunu işaretle.",
+    "recopyStyle": "Stili tekrar kopyala",
+    "s2Title": "Geri dön ve Gemini Notebook Chat'e 1 cümle yapıştır",
+    "s2Desc": "Adım 1'den sonra bu kısa cümleyi kopyalayıp Gemini Notebook Chat'e gönder; bu stilde düzenlenebilir slaytlar hazırlanır.",
+    "s3Title": "Google Slaytlar'da aç ve düzenle",
+    "s3Desc": "Studio'da dosyanın yanındaki ⋮ simgesine dokun → Google Slaytlar'a aktar. Bitince stil dosyasının işaretini kaldır.",
+    "seeSampleSlides": "Örnek slaytları ve 10 düzeni gör →"
   }
 };

@@ -365,14 +365,6 @@
               Tap any card to see all 3 pages, copy the style, or open a sample straight in Google Slides.
             </p>
           </div>
-          <div class="gallery-guide-cta">
-            <a class="btn btn--live" href="https://docs.google.com/presentation/d/1mGCBM75ahuhH8Nq2tb33Nsr44MIA2uTxA6Wxba6W_yY/edit?usp=sharing" target="_blank" rel="noopener noreferrer">
-              <svg class="ico" aria-hidden="true"><use href="#i-slides" /></svg>
-              <span data-i18n="gallery.guideCta">Guide Deck (All 39 Styles)</span>
-              <svg class="ico ico--arrow" aria-hidden="true"><use href="#i-arrow-up-right" /></svg>
-            </a>
-            <span class="gallery-guide-cta__hint" data-i18n="gallery.guideHint">Browse on phone or computer: File &rarr; Make a copy (mobile: &#8942; &rarr; Share &amp; export &rarr; Make a copy).</span>
-          </div>
         </div>
 
         <!-- Sticky Controls Bar -->
@@ -920,25 +912,75 @@
     </div>
   </div>
 
-  <!-- Interactive 2-step next-action bar (appears whenever any style is copied!) -->
+  <!-- Calm 1-line Style Copied bar with optional "Show me how" button (never overwhelms!) -->
   <div class="next-step-bar" id="nextStepBar" role="status" aria-live="polite" hidden>
-    <div class="next-step-bar__head">
-      <span class="next-step-bar__msg" id="nextStepMsg"></span>
-      <button class="next-step-bar__close" id="nextStepCloseBtn" type="button" aria-label="Close" data-i18n-aria="modal.close">
-        <svg class="ico" aria-hidden="true"><use href="#i-close" /></svg>
-      </button>
-    </div>
-    <div class="next-step-bar__actions">
-      <button class="btn btn--primary btn--sm" id="nextStepCopyReqBtn" type="button">
-        <svg class="ico" aria-hidden="true"><use href="#i-copy" /></svg>
-        <span data-i18n="toasts.barCopySentence">Copy the sentence</span>
-      </button>
-      <a class="btn btn--surface btn--sm" id="nextStepOpenNbBtn" href="https://notebook.google.com/" target="_blank" rel="noopener noreferrer">
-        <svg class="gn-logo gn-logo--btn" viewBox="0 0 183 132" aria-hidden="true"><use href="#gn-logo" /></svg>
-        <span class="show-sm-inline" data-i18n="nav.openNotebookFull">Open Gemini Notebook</span>
-        <span class="show-xs-inline" data-i18n="nav.openNotebookShort">Open Notebook</span>
-        <svg class="ico ico--arrow" aria-hidden="true"><use href="#i-arrow-up-right" /></svg>
-      </a>
+    <span class="next-step-bar__msg" id="nextStepMsg">✓ Style copied!</span>
+    <button class="btn btn--primary btn--sm next-step-bar__how" id="nextStepShowHowBtn" type="button">
+      <span data-i18n="toasts.showMeHow">Show me how</span>
+    </button>
+    <button class="next-step-bar__close" id="nextStepCloseBtn" type="button" aria-label="Close" data-i18n-aria="modal.close">
+      <svg class="ico" aria-hidden="true"><use href="#i-close" /></svg>
+    </button>
+  </div>
+
+  <!-- Clean, calm 3-step "Show me how" sheet (opens only when user taps "Show me how"!) -->
+  <div class="how-sheet" id="howToSheet" role="dialog" aria-modal="true" aria-labelledby="howSheetTitle" hidden>
+    <div class="how-sheet__backdrop" data-close-how-sheet="true"></div>
+    <div class="how-sheet__card" role="document">
+      <div class="how-sheet__drag" aria-hidden="true"></div>
+      <div class="how-sheet__head">
+        <div>
+          <div class="how-sheet__kicker mono" data-i18n="howSheet.kicker">Quick 3-Step Guide</div>
+          <h3 class="how-sheet__title" id="howSheetTitle">How to use this style</h3>
+        </div>
+        <button class="icon-btn icon-btn--close" id="howSheetCloseBtn" type="button" aria-label="Close" data-i18n-aria="modal.close">
+          <svg class="ico" aria-hidden="true"><use href="#i-close" /></svg>
+        </button>
+      </div>
+
+      <ol class="how-sheet__steps">
+        <li class="how-sheet__step">
+          <span class="how-sheet__num mono">1</span>
+          <div class="how-sheet__step-body">
+            <div class="how-sheet__step-title" data-i18n="howSheet.s1Title">Paste this style into Sources</div>
+            <p class="how-sheet__step-desc" data-i18n="howSheet.s1Desc">Your style is already copied! Open Gemini Notebook, tap Add sources &rarr; Copied text &rarr; paste &rarr; Insert. Then check the box beside your notes and this style.</p>
+            <div class="how-sheet__step-actions">
+              <a class="btn btn--primary btn--sm" href="https://notebook.google.com/" target="_blank" rel="noopener noreferrer">
+                <svg class="gn-logo gn-logo--btn" viewBox="0 0 183 132" aria-hidden="true"><use href="#gn-logo" /></svg>
+                <span data-i18n="nav.openNotebookFull">Open Gemini Notebook</span>
+                <svg class="ico ico--arrow" aria-hidden="true"><use href="#i-arrow-up-right" /></svg>
+              </a>
+              <button class="how-sheet__link-btn" id="howSheetRecopyBtn" type="button" data-i18n="howSheet.recopyStyle">Copy style again</button>
+            </div>
+          </div>
+        </li>
+
+        <li class="how-sheet__step">
+          <span class="how-sheet__num mono">2</span>
+          <div class="how-sheet__step-body">
+            <div class="how-sheet__step-title" data-i18n="howSheet.s2Title">Come back and paste 1 sentence in Gemini Notebook Chat</div>
+            <p class="how-sheet__step-desc" data-i18n="howSheet.s2Desc">After you paste the style in Step 1, copy this short sentence and send it in Gemini Notebook Chat. It tells Gemini Notebook to build editable slides in your style.</p>
+            <div class="how-sheet__step-actions">
+              <button class="btn btn--surface btn--sm" id="howSheetCopyReqBtn" type="button">
+                <svg class="ico" aria-hidden="true"><use href="#i-copy" /></svg>
+                <span data-i18n="toasts.barCopySentence">Copy the sentence</span>
+              </button>
+            </div>
+          </div>
+        </li>
+
+        <li class="how-sheet__step">
+          <span class="how-sheet__num mono">3</span>
+          <div class="how-sheet__step-body">
+            <div class="how-sheet__step-title" data-i18n="howSheet.s3Title">Open in Google Slides &amp; edit</div>
+            <p class="how-sheet__step-desc" data-i18n="howSheet.s3Desc">In Studio, tap the three dots (&#8942;) beside your file and pick Export to Google Slides. Uncheck the style file when you finish.</p>
+          </div>
+        </li>
+      </ol>
+
+      <div class="how-sheet__foot">
+        <button class="how-sheet__more-btn" id="howSheetInspectBtn" type="button" data-i18n="howSheet.seeSampleSlides">See sample slides &amp; 10 layouts &rarr;</button>
+      </div>
     </div>
   </div>
 

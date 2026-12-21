@@ -102,7 +102,13 @@
     nextStepBar: document.getElementById('nextStepBar'),
     nextStepMsg: document.getElementById('nextStepMsg'),
     nextStepCloseBtn: document.getElementById('nextStepCloseBtn'),
-    nextStepCopyReqBtn: document.getElementById('nextStepCopyReqBtn'),
+    nextStepShowHowBtn: document.getElementById('nextStepShowHowBtn'),
+    howToSheet: document.getElementById('howToSheet'),
+    howSheetTitle: document.getElementById('howSheetTitle'),
+    howSheetCloseBtn: document.getElementById('howSheetCloseBtn'),
+    howSheetRecopyBtn: document.getElementById('howSheetRecopyBtn'),
+    howSheetCopyReqBtn: document.getElementById('howSheetCopyReqBtn'),
+    howSheetInspectBtn: document.getElementById('howSheetInspectBtn'),
 
     // Modal
     modal: document.getElementById('receiptModal'),
@@ -794,6 +800,8 @@
 
   let toastTimer = null;
   let nextBarTimer = null;
+  let lastCopiedStyleNum = null;
+  let lastCopiedLayoutKey = null;
   const styleTextCache = new Map();
 
   function hideNextStepBar() {
@@ -801,22 +809,52 @@
     if (els.nextStepBar) els.nextStepBar.hidden = true;
   }
 
-  function showNextStepBar(msg, duration = 16000) {
-    if (!els.nextStepBar || !els.nextStepMsg) {
-      showToast(msg, 4200);
-      return;
+  function closeHowSheet() {
+    if (els.howToSheet) els.howToSheet.hidden = true;
+  }
+
+  function openHowSheet() {
+    if (!els.howToSheet) return;
+    hideNextStepBar();
+    const style = lastCopiedStyleNum ? getStyleByNum(lastCopiedStyleNum) : null;
+    if (els.howSheetTitle) {
+      els.howSheetTitle.textContent = style
+        ? t('howSheet.titleWithStyle', { num: style.num, name: style.name })
+        : t('howSheet.titleDefault');
     }
-    hideToast();
-    els.nextStepMsg.textContent = msg;
-    if (els.nextStepCopyReqBtn) {
-      resetCopyBtn(els.nextStepCopyReqBtn);
-      const sp = els.nextStepCopyReqBtn.querySelector('span');
+    if (els.howSheetCopyReqBtn) {
+      resetCopyBtn(els.howSheetCopyReqBtn);
+      const sp = els.howSheetCopyReqBtn.querySelector('span');
       if (sp) {
         const lbl = t('toasts.barCopySentence') || 'Copy the sentence';
-        els.nextStepCopyReqBtn.dataset.origLabel = lbl;
+        els.howSheetCopyReqBtn.dataset.origLabel = lbl;
         sp.textContent = lbl;
       }
     }
+    if (els.howSheetRecopyBtn) {
+      els.howSheetRecopyBtn.hidden = !style;
+      els.howSheetRecopyBtn.textContent = t('howSheet.recopyStyle') || 'Copy style again';
+    }
+    if (els.howSheetInspectBtn) {
+      els.howSheetInspectBtn.hidden = !style || !els.modal?.hidden;
+    }
+    els.howToSheet.hidden = false;
+  }
+
+  function showNextStepBar(msg, styleObj = null, layoutKey = null, duration = 9000) {
+    if (styleObj) {
+      lastCopiedStyleNum = styleObj.num;
+      lastCopiedLayoutKey = layoutKey || styleObj.archetype || null;
+    }
+    if (!els.nextStepBar || !els.nextStepMsg) {
+      showToast(msg, 3600);
+      return;
+    }
+    hideToast();
+    const shortMsg = styleObj
+      ? (t('toasts.copiedShortStyle', { num: styleObj.num }) || '✓ Style copied!')
+      : (t('toasts.copiedShortPill') || '✓ Style copied!');
+    els.nextStepMsg.textContent = shortMsg;
     els.nextStepBar.hidden = false;
     clearTimeout(nextBarTimer);
     nextBarTimer = setTimeout(() => {
@@ -1505,14 +1543,14 @@
     const cached = styleTextCache.get(style.num);
     if (cached) {
       const finalTxt = custom && layout ? swapStyleFileLayout(cached, layout) : cached;
-      await copyText(finalTxt, btn, toastMsg, persist, true);
+      await copyText(finalTxt, btn, toastMsg, persist, { style, layoutKey });
       return;
     }
     try {
       if (navigator.clipboard && typeof navigator.clipboard.write === 'function' && typeof window.ClipboardItem === 'function') {
         const blobPromise = getFinalStyleText(style, layoutKey).then((txt) => new Blob([txt], { type: 'text/plain' }));
         await navigator.clipboard.write([new window.ClipboardItem({ 'text/plain': blobPromise })]);
-        showNextStepBar(toastMsg);
+        showNextStepBar(toastMsg, style, layoutKey);
         markCopiedButton(btn, persist);
         return;
       }
@@ -1522,7 +1560,7 @@
     try {
       const txt = await getFinalStyleText(style, layoutKey);
       if (txt) {
-        await copyText(txt, btn, toastMsg, persist, true);
+        await copyText(txt, btn, toastMsg, persist, { style, layoutKey });
       }
     } catch (_) {
       showToast(t('toasts.copyStyleFailed'), 3200);
@@ -1564,7 +1602,8 @@
       ta.remove();
     }
     if (useNextBar) {
-      showNextStepBar(doneLabel || t('toasts.copiedStyle'));
+      const meta = typeof useNextBar === 'object' ? useNextBar : {};
+      showNextStepBar(doneLabel || t('toasts.copiedStyle'), meta.style || null, meta.layoutKey || null);
     } else {
       showToast(doneLabel || t('toasts.copiedClipboard'), 3800);
     }
@@ -2870,15 +2909,25 @@
     });
 
     els.nextStepCloseBtn?.addEventListener('click', () => hideNextStepBar());
-    els.nextStepBar?.addEventListener('mouseenter', () => clearTimeout(nextBarTimer));
-    els.nextStepBar?.addEventListener('mouseleave', () => {
-      if (els.nextStepBar && !els.nextStepBar.hidden) {
-        clearTimeout(nextBarTimer);
-        nextBarTimer = setTimeout(() => hideNextStepBar(), 9000);
+    els.nextStepShowHowBtn?.addEventListener('click', () => openHowSheet());
+    els.howSheetCloseBtn?.addEventListener('click', () => closeHowSheet());
+    els.howToSheet?.addEventListener('click', (e) => {
+      if (e.target.closest('[data-close-how-sheet]')) closeHowSheet();
+    });
+    els.howSheetRecopyBtn?.addEventListener('click', async () => {
+      const style = lastCopiedStyleNum ? getStyleByNum(lastCopiedStyleNum) : null;
+      if (!style) return;
+      const txt = await getFinalStyleText(style, lastCopiedLayoutKey);
+      if (txt) {
+        try { await navigator.clipboard.writeText(txt); } catch (_) {}
+        els.howSheetRecopyBtn.textContent = t('toasts.copiedPersist') || '✓ Copied';
+        setTimeout(() => {
+          if (els.howSheetRecopyBtn) els.howSheetRecopyBtn.textContent = t('howSheet.recopyStyle') || 'Copy style again';
+        }, 2200);
       }
     });
-    els.nextStepCopyReqBtn?.addEventListener('click', async () => {
-      const style = state.modalStyleNum ? getStyleByNum(state.modalStyleNum) : null;
+    els.howSheetCopyReqBtn?.addEventListener('click', async () => {
+      const style = lastCopiedStyleNum ? getStyleByNum(lastCopiedStyleNum) : null;
       const reqText = style ? getModalRequest(style) : getUniversalRequest();
       try {
         await navigator.clipboard.writeText(reqText);
@@ -2892,12 +2941,18 @@
         document.execCommand('copy');
         ta.remove();
       }
-      markCopiedButton(els.nextStepCopyReqBtn, true);
-      if (els.nextStepMsg) {
-        els.nextStepMsg.textContent = t('toasts.barSentenceCopied') || t('toasts.copiedRequest');
+      markCopiedButton(els.howSheetCopyReqBtn, true);
+    });
+    els.howSheetInspectBtn?.addEventListener('click', () => {
+      const num = lastCopiedStyleNum;
+      const lKey = lastCopiedLayoutKey;
+      closeHowSheet();
+      if (num) openModal(num, { preferLive: false, layoutKey: lKey });
+    });
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && els.howToSheet && !els.howToSheet.hidden) {
+        closeHowSheet();
       }
-      clearTimeout(nextBarTimer);
-      nextBarTimer = setTimeout(() => hideNextStepBar(), 12000);
     });
 
     document.querySelectorAll('[data-rail-target]').forEach((arrowBtn) => {
@@ -3345,8 +3400,14 @@
           </div>
           <div class="wf-meta__right">
             <div class="wf-style-bar">${pillsHtml}</div>
+            <button type="button" class="wf-pause-btn" data-wf="restartBtn" aria-label="Restart animation">&#8634; Restart</button>
             <button type="button" class="wf-pause-btn" data-wf="pauseBtn">&#10074;&#10074; Pause</button>
           </div>
+        </div>
+
+        <div class="wf-callout" aria-live="polite">
+          <span class="wf-callout__dot"></span>
+          <span data-wf="callout"></span>
         </div>
 
         <div class="wf-viewport">
@@ -3481,11 +3542,6 @@
 
           <div class="wf-cursor">${CURSOR_SVG}</div>
         </div>
-
-        <div class="wf-callout" aria-live="polite">
-          <span class="wf-callout__dot"></span>
-          <span data-wf="callout"></span>
-        </div>
       </div>
     `;
 
@@ -3569,7 +3625,7 @@
       const oneSrc = step === 0 && phase === 'a';
       q('srcCount').textContent = oneSrc ? '1 / 2' : '2 / 2';
       q('composerSrc').textContent = oneSrc ? t('howItWorks.anim.oneSource') : t('howItWorks.anim.twoSources');
-      q('counter').textContent = `${step + 1} / 4`;
+      q('counter').textContent = t('howItWorks.anim.stepOf', { n: step + 1, total: 4 }) || `Step ${step + 1} of 4`;
       q('callout').textContent = (Array.isArray(callouts) && callouts[step]) || '';
       q('editPill').textContent = (step === 3 && phase === 'b')
         ? t('howItWorks.anim.gsEdited', { before: st.editBefore, after: st.editAfter })
@@ -3577,6 +3633,8 @@
       q('pauseBtn').innerHTML = paused
         ? `&#9654; ${escapeHtml(t('howItWorks.anim.play') || 'Play')}`
         : `&#10074;&#10074; ${escapeHtml(t('howItWorks.anim.pause') || 'Pause')}`;
+      const wfRb = q('restartBtn');
+      if (wfRb) wfRb.innerHTML = `&#8634; ${escapeHtml(t('howItWorks.anim.restart') || 'Restart')}`;
       root.dataset.step = String(step);
       root.dataset.phase = phase;
       root.querySelectorAll('[data-wf-dot]').forEach((d, i) => d.classList.toggle('is-active', i === step));
@@ -3623,6 +3681,10 @@
       sync();
       tick();
     });
+    q('restartBtn')?.addEventListener('click', () => {
+      paused = false;
+      goTo(0, 'a');
+    });
 
     applyLocale();
     tick();
@@ -3653,8 +3715,14 @@
             <span class="wf-counter mono" data-sm="counter">${step + 1} / 3</span>
           </div>
           <div class="wf-meta__right">
+            <button type="button" class="wf-pause-btn" data-sm="restartBtn" aria-label="Restart animation">&#8634; Restart</button>
             <button type="button" class="wf-pause-btn" data-sm="pauseBtn">&#10074;&#10074; Pause</button>
           </div>
+        </div>
+
+        <div class="wf-callout" aria-live="polite">
+          <span class="wf-callout__dot sm-callout__dot"></span>
+          <span data-sm="callout"></span>
         </div>
 
         <div class="sm-viewport">
@@ -3732,11 +3800,6 @@
             </div>
           </div>
         </div>
-
-        <div class="wf-callout" aria-live="polite">
-          <span class="wf-callout__dot sm-callout__dot"></span>
-          <span data-sm="callout"></span>
-        </div>
       </div>
     `;
 
@@ -3771,7 +3834,7 @@
     function sync() {
       const callouts = t('styleMaker.anim.callouts') || [];
       root.dataset.smStep = String(step);
-      q('counter').textContent = `${step + 1} / 3`;
+      q('counter').textContent = t('howItWorks.anim.stepOf', { n: step + 1, total: 3 }) || `Step ${step + 1} of 3`;
       q('callout').textContent = (Array.isArray(callouts) && callouts[step]) || '';
       q('nbTitle').textContent = step === 2 ? t('styleMaker.anim.nbTitleYours') : t('styleMaker.anim.nbTitleMaker');
       q('nbChip').textContent = step === 2 ? t('styleMaker.anim.nbChipInserted') : t('styleMaker.anim.nbChipPublic');
@@ -3780,6 +3843,8 @@
       q('pauseBtn').innerHTML = paused
         ? `&#9654; ${escapeHtml(t('howItWorks.anim.play') || 'Play')}`
         : `&#10074;&#10074; ${escapeHtml(t('howItWorks.anim.pause') || 'Pause')}`;
+      const smRb = q('restartBtn');
+      if (smRb) smRb.innerHTML = `&#8634; ${escapeHtml(t('howItWorks.anim.restart') || 'Restart')}`;
       root.querySelectorAll('[data-sm-dot]').forEach((d, i) => d.classList.toggle('is-active', i === step));
       stepBtns.forEach((b) => {
         const active = Number(b.dataset.smGo) === step;
@@ -3810,6 +3875,10 @@
       paused = !paused;
       sync();
       tick();
+    });
+    q('restartBtn')?.addEventListener('click', () => {
+      paused = false;
+      goTo(0);
     });
 
     applyLocale();

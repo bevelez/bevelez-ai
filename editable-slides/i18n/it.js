@@ -245,7 +245,9 @@ window.EDITABLE_SLIDES_I18N.it = {
           "gsTitle": "Archi",
           "note": "Duemila anni fa i costruttori crearono archi di pietra curvi che scaricano il peso sui solidi pilastri laterali."
         }
-      ]
+      ],
+      "restart": "Ricomincia",
+      "stepOf": "Passaggio {n} di {total}"
     },
     "browseStyles": "Scegli uno stile ↓"
   },
@@ -454,7 +456,10 @@ window.EDITABLE_SLIDES_I18N.it = {
     "copiedPromptCard": "Copiato! Incolla nella Chat di Gemini Notebook con lo stile spuntato in Fonti.",
     "copiedStyleIntlHint": "(Il file di stile è in inglese, è normale: Gemini Notebook creerà le tue slide in italiano.)",
     "barCopySentence": "Copia la frase",
-    "barSentenceCopied": "Frase copiata! Incollala in Gemini Notebook Chat. Quando hai finito deseleziona lo stile in Fonti."
+    "barSentenceCopied": "Frase copiata! Incollala in Gemini Notebook Chat. Quando hai finito deseleziona lo stile in Fonti.",
+    "showMeHow": "Mostrami come",
+    "copiedShortStyle": "✓ Stile #{num} copiato!",
+    "copiedShortPill": "✓ Stile copiato!"
   },
   "layouts": {
     "L01_PANORAMIC_HORIZON": {
@@ -521,5 +526,18 @@ window.EDITABLE_SLIDES_I18N.it = {
     "The Science of Sleep": "La Scienza del Sonno",
     "Why Twilight Turns Blue": "Perché il Crepuscolo È Blu",
     "Zelda Game Design": "Design dei Giochi d'Avventura"
+  },
+  "howSheet": {
+    "kicker": "Guida rapida in 3 passaggi",
+    "titleDefault": "Come usare questo stile",
+    "titleWithStyle": "Come usare #{num} {name}",
+    "s1Title": "Incolla questo stile in Fonti",
+    "s1Desc": "Lo stile è già copiato! Apri Gemini Notebook, scegli Aggiungi fonti → Testo copiato → incolla → Inserisci, poi seleziona i tuoi appunti e questo stile.",
+    "recopyStyle": "Copia di nuovo lo stile",
+    "s2Title": "Torna e incolla 1 frase in Gemini Notebook Chat",
+    "s2Desc": "Dopo il Passaggio 1, copia questa breve frase e inviala in Gemini Notebook Chat per creare slide modificabili in questo stile.",
+    "s3Title": "Apri in Google Slides e modifica",
+    "s3Desc": "In Studio clicca ⋮ accanto al file e scegli Esporta in Presentazioni Google. Deseleziona lo stile quando hai finito.",
+    "seeSampleSlides": "Vedi esempi e 10 layout →"
   }
 };

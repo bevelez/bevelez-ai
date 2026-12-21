@@ -245,7 +245,9 @@ window.EDITABLE_SLIDES_I18N.ja = {
           "gsTitle": "アーチ建築",
           "note": "二千年前の建築家たちは、カーブした石の輪で重い荷重を左右の頑丈な柱へ逃がす仕組みを生み出しました。"
         }
-      ]
+      ],
+      "restart": "最初から",
+      "stepOf": "ステップ {n} / {total}"
     },
     "browseStyles": "スタイルを選ぶ ↓"
   },
@@ -454,7 +456,10 @@ window.EDITABLE_SLIDES_I18N.ja = {
     "copiedPromptCard": "コピーしました！ソースでスタイルをチェックしてから Gemini Notebook のチャットに貼ってください。",
     "copiedStyleIntlHint": "（スタイル指示文は英語ですが、スライドは自動で日本語になります）",
     "barCopySentence": "1文をコピー",
-    "barSentenceCopied": "1文をコピーしました！Gemini Notebook Chatに貼り付けてください。終わったらソースのチェックを外しましょう。"
+    "barSentenceCopied": "1文をコピーしました！Gemini Notebook Chatに貼り付けてください。終わったらソースのチェックを外しましょう。",
+    "showMeHow": "使い方を見る",
+    "copiedShortStyle": "✓ スタイル #{num} をコピーしました",
+    "copiedShortPill": "✓ スタイルをコピーしました"
   },
   "layouts": {
     "L01_PANORAMIC_HORIZON": {
@@ -521,5 +526,18 @@ window.EDITABLE_SLIDES_I18N.ja = {
     "The Science of Sleep": "睡眠の科学",
     "Why Twilight Turns Blue": "夕暮れが青くなる理由",
     "Zelda Game Design": "冒険ゲームの設計"
+  },
+  "howSheet": {
+    "kicker": "かんたん3ステップ",
+    "titleDefault": "このスタイルの使い方",
+    "titleWithStyle": "#{num} {name} の使い方",
+    "s1Title": "このスタイルをソースに貼り付ける",
+    "s1Desc": "コピー済みです！Gemini Notebookを開き、「ソースを追加 → コピーしたテキスト → 貼り付け → 挿入」を選んでください。自分の資料とこのスタイルの両方にチェックを入れます。",
+    "recopyStyle": "もう一度コピー",
+    "s2Title": "ここに戻って1文をコピーし、Gemini Notebook Chatに貼る",
+    "s2Desc": "手順1のあと、下の1文をコピーしてGemini Notebook Chatに送信すると、このスタイルで編集できるスライドが作られます。",
+    "s3Title": "Googleスライドで開いて編集する",
+    "s3Desc": "Studioでファイルの横の「⋮」→「Googleスライドにエクスポート」を選びます。終わったらスタイルのチェックを外してください。",
+    "seeSampleSlides": "サンプルと10レイアウトを見る →"
   }
 };

@@ -245,7 +245,9 @@ window.EDITABLE_SLIDES_I18N.vi = {
           "gsTitle": "Vòm Cổ",
           "note": "Hai nghìn năm trước, thợ xây tạo nên những vòng đá cong giúp truyền sức nặng sang hai trụ đá vững chắc."
         }
-      ]
+      ],
+      "restart": "Xem lại",
+      "stepOf": "Bước {n} / {total}"
     },
     "browseStyles": "Chọn phong cách ↓"
   },
@@ -454,7 +456,10 @@ window.EDITABLE_SLIDES_I18N.vi = {
     "copiedPromptCard": "Đã sao chép! Dán vào Trò chuyện Gemini Notebook khi đã đánh dấu phong cách ở Nguồn.",
     "copiedStyleIntlHint": "(Nội dung phong cách bằng tiếng Anh là bình thường; Gemini Notebook vẫn tạo trang trình bày bằng tiếng Việt.)",
     "barCopySentence": "Sao chép câu lệnh",
-    "barSentenceCopied": "Đã sao chép! Dán vào Gemini Notebook Chat. Khi xong, nhớ bỏ chọn tệp phong cách trong Nguồn."
+    "barSentenceCopied": "Đã sao chép! Dán vào Gemini Notebook Chat. Khi xong, nhớ bỏ chọn tệp phong cách trong Nguồn.",
+    "showMeHow": "Xem cách làm",
+    "copiedShortStyle": "✓ Đã sao chép mẫu #{num}!",
+    "copiedShortPill": "✓ Đã sao chép phong cách!"
   },
   "layouts": {
     "L01_PANORAMIC_HORIZON": {
@@ -521,5 +526,18 @@ window.EDITABLE_SLIDES_I18N.vi = {
     "The Science of Sleep": "Khoa Học Giấc Ngủ",
     "Why Twilight Turns Blue": "Vì Sao Hoàng Hôn Ngả Xanh",
     "Zelda Game Design": "Thiết Kế Trò Chơi Phiêu Lưu"
+  },
+  "howSheet": {
+    "kicker": "Hướng dẫn nhanh 3 bước",
+    "titleDefault": "Cách dùng phong cách này",
+    "titleWithStyle": "Cách dùng #{num} {name}",
+    "s1Title": "Dán phong cách này vào Nguồn",
+    "s1Desc": "Phong cách đã được sao chép! Mở Gemini Notebook, chọn Thêm nguồn → Văn bản đã sao chép → dán → Chèn, rồi đánh dấu ghi chú của bạn và phong cách này.",
+    "recopyStyle": "Sao chép lại phong cách",
+    "s2Title": "Quay lại và dán 1 câu vào Gemini Notebook Chat",
+    "s2Desc": "Sau Bước 1, sao chép câu ngắn bên dưới và gửi vào Gemini Notebook Chat để tạo trang chiếu chỉnh sửa được theo phong cách này.",
+    "s3Title": "Mở trong Google Slides và chỉnh sửa",
+    "s3Desc": "Trong Studio, bấm ⋮ cạnh tệp → Xuất sang Google Trang trình bày. Bỏ chọn tệp phong cách khi làm xong.",
+    "seeSampleSlides": "Xem bản mẫu & 10 bố cục →"
   }
 };

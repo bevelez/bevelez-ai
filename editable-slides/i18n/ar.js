@@ -245,7 +245,9 @@ window.EDITABLE_SLIDES_I18N.ar = {
           "gsTitle": "الأقواس",
           "note": "صمّم البناؤون قبل ألفي عام أقواساً حجرية مقوّسة تنقل الثقل بأمان إلى الأعمدة الجانبية القوية."
         }
-      ]
+      ],
+      "restart": "إعادة",
+      "stepOf": "الخطوة {n} من {total}"
     },
     "browseStyles": "اختر أسلوبًا ↓"
   },
@@ -454,7 +456,10 @@ window.EDITABLE_SLIDES_I18N.ar = {
     "copiedPromptCard": "تم النسخ! الصقه في دردشة Gemini Notebook مع تحديد الأسلوب في المصادر.",
     "copiedStyleIntlHint": "(نص النمط بالإنجليزية وهذا طبيعي؛ سيُنشئ Gemini Notebook شرائحك بالعربية.)",
     "barCopySentence": "نسخ الجملة",
-    "barSentenceCopied": "تم نسخ الجملة! الصقها في Gemini Notebook Chat. عند الانتهاء ألغِ تحديد ملف الأسلوب في المصادر."
+    "barSentenceCopied": "تم نسخ الجملة! الصقها في Gemini Notebook Chat. عند الانتهاء ألغِ تحديد ملف الأسلوب في المصادر.",
+    "showMeHow": "أرني كيف",
+    "copiedShortStyle": "✓ تم نسخ الأسلوب #{num}",
+    "copiedShortPill": "✓ تم نسخ الأسلوب"
   },
   "layouts": {
     "L01_PANORAMIC_HORIZON": {
@@ -521,5 +526,18 @@ window.EDITABLE_SLIDES_I18N.ar = {
     "The Science of Sleep": "علم النوم",
     "Why Twilight Turns Blue": "لماذا يزرقّ الشفق",
     "Zelda Game Design": "تصميم ألعاب المغامرة"
+  },
+  "howSheet": {
+    "kicker": "دليل سريع من 3 خطوات",
+    "titleDefault": "كيف تستخدم هذا الأسلوب",
+    "titleWithStyle": "كيف تستخدم #{num} {name}",
+    "s1Title": "الصق هذا الأسلوب في المصادر",
+    "s1Desc": "تم نسخ الأسلوب بالفعل! افتح Gemini Notebook، واضغط إضافة مصادر ← نص منسوخ ← لصق ← إدراج، ثم ضع علامة بجانب ملاحظاتك وهذا الأسلوب.",
+    "recopyStyle": "نسخ الأسلوب مجددًا",
+    "s2Title": "عُد هنا والصق جملة واحدة في Gemini Notebook Chat",
+    "s2Desc": "بعد لصق الأسلوب في الخطوة 1، انسخ هذه الجملة القصيرة وأرسلها في Gemini Notebook Chat لإنشاء شرائح قابلة للتعديل بهذا الأسلوب.",
+    "s3Title": "افتح في Google Slides وعدّل",
+    "s3Desc": "في Studio، اضغط النقاط الثلاث (⋮) بجانب ملفك واختر التصدير إلى العروض التقديمية من Google. ألغِ تحديد ملف الأسلوب عند الانتهاء.",
+    "seeSampleSlides": "عرض الشرائح النموذجية و10 تخطيطات ←"
   }
 };

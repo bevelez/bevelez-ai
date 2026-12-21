@@ -635,22 +635,23 @@ html[data-theme="light"] .hero__note-dot {
   gap: 10px;
 }
 
-/* Interactive 2-step next-action bar (replaces dead-end Copy Style toast!) */
+/* Calm 1-line Style Copied pill with optional "Show me how" trigger */
 .next-step-bar {
   position: fixed;
-  bottom: 18px;
+  bottom: 20px;
   left: 50%;
   transform: translateX(-50%);
   z-index: 230;
-  width: min(94vw, 540px);
-  padding: 13px 15px;
-  border-radius: 16px;
+  width: max-content;
+  max-width: min(94vw, 460px);
+  padding: 8px 10px 8px 16px;
+  border-radius: 999px;
   background: rgba(15, 20, 32, 0.97);
-  border: 1px solid rgba(114, 174, 255, 0.38);
+  border: 1px solid rgba(114, 174, 255, 0.42);
   color: #f4f7fc;
-  box-shadow: 0 16px 42px rgba(0, 0, 0, 0.58);
-  display: flex;
-  flex-direction: column;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.56);
+  display: inline-flex;
+  align-items: center;
   gap: 10px;
   backdrop-filter: blur(14px);
 }
@@ -661,22 +662,24 @@ html[data-theme="light"] .hero__note-dot {
 
 html[data-theme="light"] .next-step-bar {
   background: rgba(255, 253, 249, 0.98);
-  border-color: rgba(26, 115, 232, 0.32);
+  border-color: rgba(26, 115, 232, 0.34);
   color: #16181f;
-  box-shadow: 0 14px 36px rgba(20, 24, 34, 0.22);
-}
-
-.next-step-bar__head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 10px;
+  box-shadow: 0 12px 32px rgba(20, 24, 34, 0.2);
 }
 
 .next-step-bar__msg {
   font-size: 13.5px;
-  line-height: 1.45;
-  font-weight: 500;
+  line-height: 1.25;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.next-step-bar__how {
+  min-height: 34px;
+  padding: 6px 13px;
+  font-size: 13px;
+  border-radius: 999px;
+  white-space: nowrap;
 }
 
 .next-step-bar__close {
@@ -702,18 +705,196 @@ html[data-theme="light"] .next-step-bar__close {
   border-color: rgba(20, 20, 24, 0.16);
 }
 
-.next-step-bar__actions {
+/* Clean, calm 3-step "Show me how" sheet */
+.how-sheet {
+  position: fixed;
+  inset: 0;
+  height: 100%;
+  max-height: 100dvh;
+  z-index: 260;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 16px;
+}
+
+.how-sheet[hidden] {
+  display: none;
+}
+
+@media (min-width: 640px) {
+  .how-sheet {
+    align-items: center;
+  }
+}
+
+.how-sheet__backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(5, 7, 12, 0.74);
+  backdrop-filter: blur(6px);
+}
+
+.how-sheet__card {
+  position: relative;
+  z-index: 1;
+  width: min(100%, 490px);
+  max-height: min(88%, 88dvh);
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  border-radius: 22px;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  padding: 16px 20px calc(20px + env(safe-area-inset-bottom, 0px));
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.62);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.how-sheet__drag {
+  width: 40px;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--border-strong);
+  margin: 0 auto -6px;
+}
+
+@media (min-width: 640px) {
+  .how-sheet__drag {
+    display: none;
+  }
+}
+
+.how-sheet__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.how-sheet__kicker {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--accent);
+  margin-bottom: 4px;
+}
+
+.how-sheet__title {
+  margin: 0;
+  font-size: 19px;
+  line-height: 1.24;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.how-sheet__steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.how-sheet__step {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 13px 14px;
+  border-radius: 14px;
+  background: var(--bg-soft, rgba(255, 255, 255, 0.03));
+  border: 1px solid var(--border);
+}
+
+html[data-theme="light"] .how-sheet__step {
+  background: rgba(20, 24, 34, 0.03);
+}
+
+.how-sheet__num {
+  width: 28px;
+  height: 28px;
+  border-radius: 9px;
+  flex-shrink: 0;
+  background: rgba(49, 134, 255, 0.16);
+  border: 1px solid rgba(49, 134, 255, 0.36);
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: 1px;
+}
+
+.how-sheet__step-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.how-sheet__step-title {
+  font-size: 14.5px;
+  font-weight: 700;
+  color: var(--ink);
+  line-height: 1.3;
+}
+
+.how-sheet__step-desc {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--ink-sec);
+}
+
+.how-sheet__step-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
+  margin-top: 4px;
 }
 
-.next-step-bar__actions .btn {
-  flex: 1 1 auto;
+.how-sheet__link-btn {
+  background: none;
+  border: none;
+  padding: 4px 2px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ink-sec);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.how-sheet__link-btn:hover {
+  color: var(--ink);
+}
+
+.how-sheet__foot {
+  border-top: 1px solid var(--border);
+  padding-top: 12px;
+  display: flex;
   justify-content: center;
-  min-height: 38px;
+}
+
+.how-sheet__more-btn {
+  background: none;
+  border: none;
+  padding: 6px 10px;
   font-size: 13px;
+  font-weight: 600;
+  color: var(--accent);
+  cursor: pointer;
+}
+
+.how-sheet__more-btn:hover {
+  text-decoration: underline;
 }
 
 .hero__stats {
@@ -1913,6 +2094,8 @@ html[data-theme="light"] .style-card__title:hover {
 .modal {
   position: fixed;
   inset: 0;
+  height: 100%;
+  max-height: 100dvh;
   z-index: 160;
   display: flex;
   align-items: center;
@@ -1937,7 +2120,7 @@ html[data-theme="light"] .style-card__title:hover {
   z-index: 1;
   width: 100%;
   max-width: 1260px;
-  max-height: calc(100vh - 40px);
+  max-height: min(calc(100% - 40px), calc(100dvh - 40px));
   background: var(--bg-elev);
   border: 1px solid var(--border-strong);
   border-radius: 22px;
@@ -3052,28 +3235,37 @@ html[data-theme="light"] .hero-copy-combo--req {
   /* Bottom-sheet swipe-worthy Mobile Modal (Parity with Original Secret Menu Booth!) */
   .modal {
     padding: 0;
-    align-items: flex-end;
+    align-items: stretch;
+    height: 100%;
+    height: 100dvh;
   }
 
   .modal__sheet {
-    max-height: 94vh;
-    border-radius: 20px 20px 0 0;
-    border-bottom: none;
+    height: 100%;
+    max-height: 100%;
+    max-height: 100dvh;
+    border-radius: 0;
+    border: none;
+    padding-top: env(safe-area-inset-top, 0px);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
   }
 
   .modal__drag-pill {
-    display: block;
-    width: 38px;
-    height: 4px;
-    border-radius: 999px;
-    background: var(--border-strong);
-    margin: 8px auto 2px;
-    flex-shrink: 0;
+    display: none;
   }
 
   .modal__header {
-    padding: 8px 16px 10px;
+    padding: 10px 14px;
     gap: 8px;
+    flex-shrink: 0;
+  }
+
+  .modal__body {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
   }
 
   .modal__title-wrap {
@@ -4379,12 +4571,14 @@ html[data-theme="light"] .hero-copy-combo--req {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 9px 12px;
+  padding: 10px 13px;
   border-radius: 10px;
-  background: #14151a;
-  border: 1px solid rgba(255, 255, 255, 0.09);
-  font-size: 12.2px;
-  color: #d6d6d6;
+  background: #161922;
+  border: 1px solid rgba(114, 174, 255, 0.24);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.38;
+  color: #f0f4fc;
 }
 
 .wf-callout__dot {
@@ -4402,7 +4596,7 @@ html[data-theme="light"] .hero-copy-combo--req {
 @media (max-width: 900px) {
   .wf-card { padding: 18px 16px; }
   .wf-grid { grid-template-columns: 1fr; gap: 16px; }
-  .wf-visual { order: -1; max-width: 100%; }
+  .wf-visual { max-width: 100%; }
   .wf-viewport { aspect-ratio: auto; min-height: 315px; }
   .wf-stage[data-step="0"] .wf-nb-panes,
   .wf-stage[data-step="1"] .wf-nb-panes,
@@ -8121,21 +8315,27 @@ html[lang="zh-Hant"] .hero__gold {
   }
 
   .next-step-bar {
-    bottom: 12px;
-    padding: 12px 13px;
-  }
-
-  .next-step-bar__actions {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
+    bottom: 14px;
+    padding: 7px 9px 7px 14px;
     gap: 8px;
   }
 
-  .next-step-bar__actions .btn {
-    min-width: 0;
-    padding: 8px 10px;
+  .next-step-bar__msg {
+    font-size: 13px;
+  }
+
+  .next-step-bar__how {
     font-size: 12.5px;
-    white-space: nowrap;
+    padding: 6px 11px;
+  }
+
+  .how-sheet {
+    padding: 0;
+  }
+
+  .how-sheet__card {
+    border-radius: 22px 22px 0 0;
+    padding: 12px 16px 24px;
   }
 }
 

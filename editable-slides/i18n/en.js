@@ -243,7 +243,9 @@ window.EDITABLE_SLIDES_I18N.en = {
           "gsTitle": "Arches",
           "note": "Builders two thousand years ago shaped curved stone rings that push heavy weight sideways into solid piers."
         }
-      ]
+      ],
+      "restart": "Restart",
+      "stepOf": "Step {n} of {total}"
     },
     "browseStyles": "Pick a Style ↓"
   },
@@ -452,7 +454,10 @@ window.EDITABLE_SLIDES_I18N.en = {
     "copiedPromptCard": "Copied! Paste into Gemini Notebook Chat with your style checked in Sources.",
     "copiedStyleIntlHint": "",
     "barCopySentence": "Copy the sentence",
-    "barSentenceCopied": "Sentence copied! Paste it in Gemini Notebook Chat. When done, uncheck the style file in Sources."
+    "barSentenceCopied": "Sentence copied! Paste it in Gemini Notebook Chat. When done, uncheck the style file in Sources.",
+    "showMeHow": "Show me how",
+    "copiedShortStyle": "✓ Style #{num} copied!",
+    "copiedShortPill": "✓ Style copied!"
   },
   "layouts": {
     "L01_PANORAMIC_HORIZON": {
@@ -519,5 +524,18 @@ window.EDITABLE_SLIDES_I18N.en = {
     "The Science of Sleep": "The Science of Sleep",
     "Why Twilight Turns Blue": "Why Twilight Turns Blue",
     "Zelda Game Design": "Zelda Game Design"
+  },
+  "howSheet": {
+    "kicker": "Quick 3-Step Guide",
+    "titleDefault": "How to use this style",
+    "titleWithStyle": "How to use #{num} {name}",
+    "s1Title": "Paste this style into Sources",
+    "s1Desc": "Your style is already copied! Open Gemini Notebook, tap Add sources → Copied text → paste → Insert. Then check the box beside your notes and this style.",
+    "recopyStyle": "Copy style again",
+    "s2Title": "Come back and paste 1 sentence in Gemini Notebook Chat",
+    "s2Desc": "After you paste the style in Step 1, copy this short sentence and send it in Gemini Notebook Chat. It tells Gemini Notebook to build editable slides in your style.",
+    "s3Title": "Open in Google Slides & edit",
+    "s3Desc": "In Studio, tap the three dots (⋮) beside your file and pick Export to Google Slides. Uncheck the style file when you finish.",
+    "seeSampleSlides": "See sample slides & 10 layouts →"
   }
 };

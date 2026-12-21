@@ -245,7 +245,9 @@ window.EDITABLE_SLIDES_I18N.zh = {
           "gsTitle": "古代拱桥",
           "note": "两千年前的工匠把石块砌成弧形拱圈，把沉重压力稳稳分散到两侧坚固的桥墩上。"
         }
-      ]
+      ],
+      "restart": "重播",
+      "stepOf": "第 {n} 步（共 {total} 步）"
     },
     "browseStyles": "挑选风格 ↓"
   },
@@ -454,7 +456,10 @@ window.EDITABLE_SLIDES_I18N.zh = {
     "copiedPromptCard": "已复制！勾选风格文件后粘贴到 Gemini Notebook 对话中。",
     "copiedStyleIntlHint": "（风格说明为英文属正常现象，Gemini Notebook 仍会用中文生成幻灯片）",
     "barCopySentence": "复制这一句话",
-    "barSentenceCopied": "已复制！请粘贴到 Gemini Notebook Chat。完成后请在来源中取消勾选风格文件。"
+    "barSentenceCopied": "已复制！请粘贴到 Gemini Notebook Chat。完成后请在来源中取消勾选风格文件。",
+    "showMeHow": "教我怎么用",
+    "copiedShortStyle": "✓ 已复制风格 #{num}",
+    "copiedShortPill": "✓ 已复制风格"
   },
   "layouts": {
     "L01_PANORAMIC_HORIZON": {
@@ -521,5 +526,18 @@ window.EDITABLE_SLIDES_I18N.zh = {
     "The Science of Sleep": "睡眠的科学",
     "Why Twilight Turns Blue": "黄昏为何泛蓝",
     "Zelda Game Design": "冒险游戏设计"
+  },
+  "howSheet": {
+    "kicker": "3 步快速指南",
+    "titleDefault": "如何使用此风格",
+    "titleWithStyle": "如何使用 #{num} {name}",
+    "s1Title": "将此风格粘贴到来源",
+    "s1Desc": "风格已经复制好了！打开 Gemini Notebook，点击“添加来源 → 复制的文本 → 粘贴 → 插入”，再勾选你的资料和此风格。",
+    "recopyStyle": "重新复制风格",
+    "s2Title": "回来复制这一句话，发给 Gemini Notebook Chat",
+    "s2Desc": "完成第 1 步后，复制下面这句简短指令发到 Gemini Notebook Chat，它会按这个风格生成可编辑幻灯片。",
+    "s3Title": "在 Google Slides 中打开并修改",
+    "s3Desc": "在 Studio 点击文件旁的三个点 (⋮) → 导出到 Google Slides。完成后取消勾选风格文件即可。",
+    "seeSampleSlides": "查看示例幻灯片和 10 种版式 →"
   }
 };
