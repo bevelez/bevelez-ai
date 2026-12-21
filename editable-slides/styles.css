@@ -226,6 +226,7 @@ img {
   align-items: center;
   gap: 9px;
   min-width: 0;
+  flex-shrink: 0;
 }
 
 .brand {
@@ -237,6 +238,7 @@ img {
   font-size: 16px;
   letter-spacing: -0.02em;
   color: var(--ink);
+  white-space: nowrap;
 }
 
 .brand__sep {
@@ -258,16 +260,23 @@ img {
 .topnav {
   display: flex;
   align-items: center;
-  gap: clamp(12px, 1.35vw, 20px);
+  gap: clamp(10px, 1.15vw, 18px);
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.topnav::-webkit-scrollbar {
+  display: none;
 }
 
 .topnav a {
-  font-size: 13.5px;
+  font-size: 13px;
   font-weight: 500;
   color: var(--ink-sec);
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
   white-space: nowrap;
   flex-shrink: 0;
   transition: color 0.16s ease;
@@ -291,6 +300,7 @@ img {
   display: flex;
   align-items: center;
   gap: 10px;
+  flex-shrink: 0;
 }
 
 .icon-btn {
@@ -1157,19 +1167,19 @@ html[data-theme="light"] .step-item__num {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
 }
 
 .filter-pill {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 7px 11px;
+  padding: 6.5px 10px;
   border-radius: var(--radius-pill);
   border: 1px solid var(--border);
   background: transparent;
   color: var(--ink-sec);
-  font-size: 12.5px;
+  font-size: 12.2px;
   font-weight: 500;
   transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
 }
@@ -1204,19 +1214,18 @@ html[data-theme="light"] .step-item__num {
 .controls-right {
   display: flex;
   align-items: center;
-  gap: 10px;
-  flex: 1;
+  gap: 8px;
+  flex: 1 0 auto;
   justify-content: flex-end;
-  min-width: 240px;
 }
 
 .search-box {
   position: relative;
   display: flex;
   align-items: center;
-  flex: 1;
-  min-width: 185px;
-  max-width: 280px;
+  flex: 1 1 195px;
+  min-width: 195px;
+  max-width: 260px;
 }
 
 .search-box__ico {

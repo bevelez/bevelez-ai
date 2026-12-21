@@ -17,12 +17,12 @@ window.EDITABLE_SLIDES_I18N.fr = {
   "nav": {
     "skip": "Aller aux diapositives",
     "brandSub": "Diapositives Modifiables",
-    "allStyles": "Les 39 Styles",
+    "allStyles": "39 Styles",
     "globalProofs": "Dans Votre Langue",
-    "liveDecks": "Exemples de 5 Diapos",
-    "howItWorks": "Comment Ça Marche",
+    "liveDecks": "5 Diapos",
+    "howItWorks": "Comment",
     "styleMaker": "Créateur de Styles",
-    "startGuide": "Guide de Départ",
+    "startGuide": "Guide",
     "themeToggleLabel": "Basculer le fond clair ou sombre",
     "langBtnLabel": "Choisir la langue",
     "langMenuLabel": "Langues",
@@ -70,9 +70,9 @@ window.EDITABLE_SLIDES_I18N.fr = {
       "painterly": "Illustration et Verre",
       "blueprint": "Plan et Rétro",
       "isometric": "3D et Isométrique",
-      "live": "Exemples 5 Diapos"
+      "live": "5 Diapos"
     },
-    "searchPlaceholder": "Rechercher un style ou un sujet...",
+    "searchPlaceholder": "Chercher un style...",
     "clearSearch": "Effacer la recherche",
     "sortNumber": "De 01 à 39",
     "sortHue": "Par Couleur",
