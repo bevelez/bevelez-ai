@@ -1994,7 +1994,7 @@ window.GN_LEARN_I18N.fr = {
           ],
           "steps": [
             "Dans Studio (à droite), touchez Diaporama, choisissez Présentateur ou Détaillé, et cochez Vérifier les notes du plan.",
-            "Touchez Réviser et tapez une courte note pour modifier n'importe quelle diapo, ou utilisez Supprimer, Restaurer et Réorganiser.",
+            "Touchez Réviser et tapez une courte note pour modifier n'importe quelle diapo (comme décaler un graphique ou mettre à jour un chiffre), ou utilisez Supprimer, Restaurer et Réorganiser.",
             "Cliquez sur Lancer le diaporama pour présenter tout de suite, ou téléchargez en PDF ou PowerPoint (.pptx)."
           ],
           "animId": "anim-6b-slide-revise",
@@ -2004,13 +2004,13 @@ window.GN_LEARN_I18N.fr = {
           "id": "c-3-2b",
           "title": "Créez des Google Slides dans n'importe quel style, puis modifiez-les",
           "body": [
-            "Gemini Notebook vous offre deux excellentes façons de créer des diapositives. En complément pratique de Diaporama dans Studio, ajoutez un fichier de style à vos sources et demandez au Chat Gemini Notebook un fichier PowerPoint dans ce style artistique. Google Slides ouvre directement les fichiers PowerPoint avec de vraies zones de texte, des tableaux et des notes du présentateur modifiables."
+            "Gemini Notebook vous offre deux excellentes façons de créer des diapositives. En plus de Présentation dans Studio, choisissez l’un des 39 styles artistiques et l’une des 10 mises en page (390 combinaisons) sur bevelez.ai/editable-slides, ajoutez ce fichier de style à vos sources et demandez au chat Gemini Notebook un fichier PowerPoint. Google Slides ouvre proprement les fichiers PowerPoint, avec de vraies zones de texte, des tableaux et des notes de présentation modifiables à tout moment."
           ],
           "steps": [
             {
               "pane": "Sources (à gauche)",
               "title": "Cochez la case de vos fichiers et d'un fichier de style",
-              "text": "Ajoutez vos notes ou fichiers PDF ainsi qu'un fichier de style, puis cochez la case à côté de chaque fichier à utiliser."
+              "text": "Choisissez un style artistique et l’une des 10 mises en page sur bevelez.ai/editable-slides, ajoutez vos notes ou PDF plus ce fichier de style, puis cochez la case à côté de chaque fichier à utiliser."
             },
             {
               "pane": "Chat Gemini Notebook (au centre)",
@@ -2025,14 +2025,14 @@ window.GN_LEARN_I18N.fr = {
             {
               "pane": "Google Slides",
               "title": "Modifiez titres, tableaux et notes du présentateur",
-              "text": "Cliquez sur n'importe quel titre, chiffre, cellule de tableau, image ou note du présentateur dans Google Slides pour le modifier."
+              "text": "Cliquez sur n'importe quel titre, chiffre, graphique, cellule de tableau, image ou note du présentateur dans Google Slides pour le modifier, le déplacer ou le redimensionner."
             }
           ],
           "animId": "anim-6c-editable-slides",
           "resources": [
             {
               "title": "Exemples de Styles et Diapositives",
-              "desc": "Découvrez des exemples dans 39 styles artistiques, téléchargez n'importe quel fichier de style et copiez la demande en une phrase.",
+              "desc": "Prévisualisez 39 styles artistiques dans les 10 mises en page (390 combinaisons), copiez n’importe quelle combinaison et ouvrez des exemples dans Google Slides.",
               "href": "../editable-slides/"
             },
             {

@@ -1994,7 +1994,7 @@ window.GN_LEARN_I18N.es = {
           ],
           "steps": [
             "En Studio (derecha), toca Presentación, elige Presentador o Detalladas y marca Revisar notas del esquema.",
-            "Toca Revisar y escribe una nota rápida para cambiar cualquier diapositiva, o usa Eliminar, Restaurar y Reordenar.",
+            "Toca Revisar y escribe una nota rápida para cambiar cualquier diapositiva (como mover un gráfico o actualizar un número), o usa Eliminar, Restaurar y Reordenar.",
             "Haz clic en Iniciar presentación para exponer enseguida, o descarga en PDF o PowerPoint (.pptx)."
           ],
           "animId": "anim-6b-slide-revise",
@@ -2004,13 +2004,13 @@ window.GN_LEARN_I18N.es = {
           "id": "c-3-2b",
           "title": "Crea diapositivas en Presentaciones de Google con cualquier estilo y edítalas",
           "body": [
-            "Gemini Notebook te ofrece dos grandes formas de crear diapositivas. Como consejo extra junto a Presentación en Studio, agrega un archivo de estilo a tus fuentes y pídele al Chat de Gemini Notebook un archivo PowerPoint con ese estilo artístico. Presentaciones de Google abre archivos PowerPoint sin problemas, con cuadros de texto reales, tablas y notas del orador que puedes editar cuando quieras."
+            "Gemini Notebook te ofrece dos excelentes formas de crear diapositivas. Como consejo práctico junto a Presentaciones en Studio, elige cualquiera de los 39 estilos artísticos y cualquiera de los 10 diseños de diapositiva (390 combinaciones) en bevelez.ai/editable-slides, agrega ese archivo de estilo a tus fuentes y pídele al chat de Gemini Notebook un archivo de PowerPoint. Presentaciones de Google abre archivos de PowerPoint sin problemas, con cuadros de texto, tablas y notas del orador que puedes editar cuando quieras."
           ],
           "steps": [
             {
               "pane": "Fuentes (izquierda)",
               "title": "Marca la casilla de tus archivos y de un archivo de estilo",
-              "text": "Agrega tus apuntes o archivos PDF junto con un archivo de estilo, y marca la casilla al lado de cada archivo que quieras usar."
+              "text": "Elige un estilo artístico y cualquiera de los 10 diseños de diapositiva en bevelez.ai/editable-slides, agrega tus notas o PDF junto con ese archivo de estilo y marca la casilla al lado de cada archivo que quieras usar."
             },
             {
               "pane": "Chat de Gemini Notebook (centro)",
@@ -2025,14 +2025,14 @@ window.GN_LEARN_I18N.es = {
             {
               "pane": "Presentaciones de Google",
               "title": "Edita títulos, tablas y notas del orador",
-              "text": "Haz clic en cualquier título, número, celda de tabla, imagen o nota del orador dentro de Presentaciones de Google para cambiarlo."
+              "text": "Haz clic en cualquier título, número, gráfico, celda de tabla, imagen o nota del orador dentro de Presentaciones de Google para cambiarlo, moverlo o ajustar su tamaño."
             }
           ],
           "animId": "anim-6c-editable-slides",
           "resources": [
             {
               "title": "Estilos y Diapositivas de Muestra",
-              "desc": "Mira ejemplos en 39 estilos artísticos, descarga cualquier archivo de estilo y copia la petición de una frase.",
+              "desc": "Explora 39 estilos artísticos en los 10 diseños de diapositiva (390 combinaciones), copia cualquier combinación y abre muestras en Presentaciones de Google.",
               "href": "../editable-slides/"
             },
             {

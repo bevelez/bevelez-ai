@@ -1994,7 +1994,7 @@ window.GN_LEARN_I18N.pt = {
           ],
           "steps": [
             "No Studio (à direita), toque em Apresentação de Slides, escolha Apresentador ou Detalhados e marque Revisar notas do roteiro.",
-            "Toque em Revisar e digite uma nota rápida para alterar qualquer slide, ou use Excluir, Restaurar e Reordenar.",
+            "Toque em Revisar e digite uma nota rápida para alterar qualquer slide (como ajustar um gráfico ou atualizar um número), ou use Excluir, Restaurar e Reordenar.",
             "Clique em Iniciar apresentação para apresentar na hora, ou baixe em PDF ou PowerPoint (.pptx)."
           ],
           "animId": "anim-6b-slide-revise",
@@ -2004,13 +2004,13 @@ window.GN_LEARN_I18N.pt = {
           "id": "c-3-2b",
           "title": "Crie slides no Google Slides em qualquer estilo artístico e edite tudo",
           "body": [
-            "O Gemini Notebook oferece dois jeitos ótimos de fazer slides. Como dica extra junto da Apresentação de Slides do Studio, adicione um arquivo de estilo às suas fontes e peça ao Chat do Gemini Notebook um PowerPoint nesse estilo artístico. O Apresentações Google abre arquivos PowerPoint perfeitamente, com caixas de texto reais, tabelas e notas do apresentador editáveis."
+            "O Gemini Notebook oferece duas ótimas formas de criar slides. Como dica prática ao lado do Slide Deck no Studio, escolha qualquer um dos 39 estilos artísticos e qualquer um dos 10 layouts de slide (390 combinações) em bevelez.ai/editable-slides, adicione esse arquivo de estilo às suas fontes e peça ao chat do Gemini Notebook um arquivo PowerPoint. O Apresentações Google abre arquivos PowerPoint de forma limpa, com caixas de texto, tabelas e notas do apresentador editáveis a qualquer momento."
           ],
           "steps": [
             {
               "pane": "Fontes (à esquerda)",
               "title": "Marque a caixa dos seus arquivos e de um arquivo de estilo",
-              "text": "Adicione suas notas ou PDFs junto com um arquivo de estilo e marque a caixa ao lado de cada arquivo que quiser usar."
+              "text": "Escolha um estilo artístico e qualquer um dos 10 layouts de slide em bevelez.ai/editable-slides, adicione suas notas ou PDFs com esse arquivo de estilo e marque a caixa ao lado de cada arquivo que quiser usar."
             },
             {
               "pane": "Chat do Gemini Notebook (centro)",
@@ -2025,14 +2025,14 @@ window.GN_LEARN_I18N.pt = {
             {
               "pane": "Apresentações Google",
               "title": "Edite títulos, tabelas e notas do apresentador",
-              "text": "Clique em qualquer título, número, célula da tabela, imagem ou nota do apresentador direto no Apresentações Google para alterar."
+              "text": "Clique em qualquer título, número, gráfico, célula da tabela, imagem ou nota do apresentador direto no Apresentações Google para alterar, mover ou redimensionar."
             }
           ],
           "animId": "anim-6c-editable-slides",
           "resources": [
             {
               "title": "Estilos e Slides de Exemplo",
-              "desc": "Veja slides de exemplo em 39 estilos artísticos, baixe qualquer arquivo de estilo e copie o pedido de uma frase.",
+              "desc": "Veja 39 estilos artísticos em todos os 10 layouts de slide (390 combinações), copie qualquer combinação e abra exemplos no Apresentações Google.",
               "href": "../editable-slides/"
             },
             {

@@ -41,6 +41,12 @@ if (initialMetaTheme) {
   initialMetaTheme.setAttribute('content', initialTheme === 'light' ? '#e7e3da' : '#0a0a0c');
 }
 
+const isWarmCache = Boolean(
+  typeof navigator !== 'undefined' &&
+  'serviceWorker' in navigator &&
+  navigator.serviceWorker.controller
+);
+
 const loader = createGracefulLoader({
   title: 'bevelez.ai',
   subtitle: 'BRANDON EDWARD VELEZ',
@@ -48,7 +54,8 @@ const loader = createGracefulLoader({
   bg: initialTheme === 'light' ? '#e7e3da' : '#09101a',
   bgMid: initialTheme === 'light' ? '#f3f1eb' : '#11222e',
   light: initialTheme === 'light',
-  minShowMs: 110,
+  warmStart: isWarmCache,
+  minShowMs: isWarmCache ? 0 : 110,
   maxWaitMs: 6800,
   autoTrackNet: false
 });

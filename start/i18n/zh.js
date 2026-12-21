@@ -1994,7 +1994,7 @@ window.GN_LEARN_I18N.zh = {
           ],
           "steps": [
             "在 Studio（右侧）点“幻灯片”，选择演讲版或详细版，并勾选“查看大纲备注”。",
-            "点“修改”写一句简短说明就能改任意一页，也可以删除、恢复或调整页面顺序。",
+            "点“修改”写一句简短说明（例如微调图表位置或更新数字）就能改任意一页，也可以删除、恢复或调整页面顺序。",
             "点“开始放映”立刻演示，或下载为 PDF 或 PowerPoint (.pptx)。"
           ],
           "animId": "anim-6b-slide-revise",
@@ -2004,13 +2004,13 @@ window.GN_LEARN_I18N.zh = {
           "id": "c-3-2b",
           "title": "用任意艺术风格生成 Google 幻灯片，并直接编辑",
           "body": [
-            "Gemini Notebook 给你准备了两种超好用的幻灯片做法。除了 Studio 幻灯片之外，你还可以把一个风格文件放进来源里，让 Gemini Notebook 对话按该艺术风格生成 PowerPoint 文件。Google 幻灯片能直接打开 PowerPoint 文件，里面的文本框、表格和演讲者备注随时都能自由编辑。"
+            "Gemini Notebook 给你准备了两种超好用的幻灯片做法。除了 Studio 幻灯片之外，你还可以在 bevelez.ai/editable-slides 从 39 种艺术风格和 10 种幻灯片版式（共 390 种组合）里任选搭配，把这个风格文件加进来源，让 Gemini Notebook 对话生成 PowerPoint 文件。Google 幻灯片能直接打开 PowerPoint 文件，让你随时修改文本框、表格和演讲者备注。"
           ],
           "steps": [
             {
               "pane": "来源（左侧）",
               "title": "勾选你的资料文件和一个风格文件",
-              "text": "添加你的笔记或 PDF 资料，再加上一个风格文件，并勾选每个要使用的文件旁边的复选框。"
+              "text": "在 bevelez.ai/editable-slides 任选一种艺术风格和 10 种版式之一，把你的笔记或 PDF 连同该风格文件加入来源，并勾选每个要使用的文件旁边的复选框。"
             },
             {
               "pane": "Gemini Notebook 对话（中间）",
@@ -2025,14 +2025,14 @@ window.GN_LEARN_I18N.zh = {
             {
               "pane": "Google 幻灯片",
               "title": "直接编辑标题、表格和演讲者备注",
-              "text": "在 Google 幻灯片里直接点击任意标题、数字、表格单元格、图片或演讲者备注即可修改。"
+              "text": "在 Google 幻灯片里直接点击任意标题、数字、图表、表格单元格、图片或演讲者备注即可修改、移动或调整大小。"
             }
           ],
           "animId": "anim-6c-editable-slides",
           "resources": [
             {
               "title": "风格与幻灯片示例",
-              "desc": "浏览 39 种艺术风格的示例幻灯片，下载任意风格文件，并复制一句话指令。",
+              "desc": "实时预览 39 种艺术风格搭配 10 种版式（390 种组合），一键复制专属组合并打开 Google 幻灯片示例。",
               "href": "../editable-slides/"
             },
             {

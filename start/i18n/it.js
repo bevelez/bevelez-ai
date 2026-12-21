@@ -1994,7 +1994,7 @@ window.GN_LEARN_I18N.it = {
           ],
           "steps": [
             "In Studio (a destra), tocca Presentazione, scegli Relatore o Dettagliate e spunta Rivedi note della scaletta.",
-            "Tocca Rivedi e scrivi una breve nota per cambiare qualsiasi slide, oppure usa Elimina, Ripristina e Riordina.",
+            "Tocca Rivedi e scrivi una breve nota per cambiare qualsiasi slide (come spostare un grafico o aggiornare un numero), oppure usa Elimina, Ripristina e Riordina.",
             "Clicca su Avvia presentazione per presentare subito, oppure scarica in PDF o PowerPoint (.pptx)."
           ],
           "animId": "anim-6b-slide-revise",
@@ -2004,13 +2004,13 @@ window.GN_LEARN_I18N.it = {
           "id": "c-3-2b",
           "title": "Crea diapositive in Presentazioni Google in qualsiasi stile e modificale",
           "body": [
-            "Gemini Notebook ti offre due ottimi modi per creare diapositive. Come consiglio extra accanto a Presentazione in Studio, aggiungi un file di stile alle tue fonti e chiedi alla Chat di Gemini Notebook un file PowerPoint con quello stile artistico. Presentazioni Google apre subito i file PowerPoint con vere caselle di testo, tabelle e note del relatore modificabili."
+            "Gemini Notebook ti offre due ottimi modi per creare diapositive. Come consiglio pratico accanto a Presentazioni in Studio, scegli uno dei 39 stili artistici e uno dei 10 layout di diapositiva (390 combinazioni) su bevelez.ai/editable-slides, aggiungi quel file di stile alle fonti e chiedi alla chat di Gemini Notebook un file PowerPoint. Presentazioni Google apre i file PowerPoint in modo pulito, con caselle di testo, tabelle e note del relatore modificabili quando vuoi."
           ],
           "steps": [
             {
               "pane": "Fonti (a sinistra)",
               "title": "Spunta la casella dei tuoi file e di un file di stile",
-              "text": "Aggiungi i tuoi appunti o PDF insieme a un file di stile, poi spunta la casella accanto a ogni file che vuoi usare."
+              "text": "Scegli uno stile artistico e uno dei 10 layout di diapositiva su bevelez.ai/editable-slides, aggiungi i tuoi appunti o PDF insieme a quel file di stile e seleziona la casella accanto a ciascun file da usare."
             },
             {
               "pane": "Chat di Gemini Notebook (al centro)",
@@ -2025,14 +2025,14 @@ window.GN_LEARN_I18N.it = {
             {
               "pane": "Presentazioni Google",
               "title": "Modifica titoli, tabelle e note del relatore",
-              "text": "Clicca qualsiasi titolo, numero, cella di tabella, immagine o nota del relatore dentro Presentazioni Google per cambiarlo."
+              "text": "Clicca qualsiasi titolo, numero, grafico, cella di tabella, immagine o nota del relatore dentro Presentazioni Google per cambiarlo, spostarlo o ridimensionarlo."
             }
           ],
           "animId": "anim-6c-editable-slides",
           "resources": [
             {
               "title": "Stili e Diapositive di Esempio",
-              "desc": "Guarda esempi in 39 stili artistici, scarica qualsiasi file di stile e copia la richiesta in una frase.",
+              "desc": "Guarda 39 stili artistici in tutti i 10 layout (390 combinazioni), copia la combinazione che preferisci e apri gli esempi in Presentazioni Google.",
               "href": "../editable-slides/"
             },
             {

@@ -1991,7 +1991,7 @@ window.GN_LEARN_I18N.en = {
           ],
           "steps": [
             "In Studio (right), tap Slide Deck, pick Presenter or Detailed, and check Review outline notes.",
-            "Tap Revise and type a quick note to change any slide, or Delete, Restore, and Reorder slides.",
+            "Tap Revise and type a quick note to change any slide (like nudging a chart or updating a number), or Delete, Restore, and Reorder slides.",
             "Click Start slideshow to present right away, or download as PDF or PowerPoint (.pptx)."
           ],
           "animId": "anim-6b-slide-revise",
@@ -2001,13 +2001,13 @@ window.GN_LEARN_I18N.en = {
           "id": "c-3-2b",
           "title": "Make Google Slides in any art style, then edit them",
           "body": [
-            "Gemini Notebook gives you two great ways to build slides. As a handy pro tip alongside Studio Slide Deck, add a style file to your sources and ask Gemini Notebook Chat for a PowerPoint file in that art style. Google Slides opens PowerPoint files cleanly, giving you real text boxes, tables, and speaker notes you can edit anytime."
+            "Gemini Notebook gives you two great ways to build slides. As a handy pro tip alongside Studio Slide Deck, pick any of 39 art styles and any of 10 slide layouts (390 combinations) at bevelez.ai/editable-slides, add that style file to your sources, and ask Gemini Notebook Chat for a PowerPoint file. Google Slides opens PowerPoint files cleanly, giving you real text boxes, tables, and speaker notes you can edit anytime."
           ],
           "steps": [
             {
               "pane": "Sources (left)",
               "title": "Check the boxes for your files and a style file",
-              "text": "Add your notes or PDFs plus one style file, then check the box beside each file you want to use."
+              "text": "Pick any art style and any of 10 slide layouts at bevelez.ai/editable-slides, add your notes or PDFs plus that style file, and check the box beside each file you want to use."
             },
             {
               "pane": "Gemini Notebook Chat (center)",
@@ -2022,14 +2022,14 @@ window.GN_LEARN_I18N.en = {
             {
               "pane": "Google Slides",
               "title": "Edit titles, tables, and speaker notes",
-              "text": "Click any title, number, table cell, picture, or speaker note right inside Google Slides to change it."
+              "text": "Click any title, number, chart, table cell, picture, or speaker note right inside Google Slides to change, move, or resize it."
             }
           ],
           "animId": "anim-6c-editable-slides",
           "resources": [
             {
               "title": "Sample Styles & Slides",
-              "desc": "See sample slides in 39 art styles, download any style file, and copy the one-sentence request.",
+              "desc": "Preview 39 art styles across all 10 slide layouts (390 combinations), copy any combo, and open sample Google Slides.",
               "href": "../editable-slides/"
             },
             {

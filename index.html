@@ -26,7 +26,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
-  <link rel="modulepreload" href="./main.js?v=45" />
+  <link rel="modulepreload" href="./main.js?v=46" />
   <link rel="modulepreload" href="./audio.js?v=15" />
   <link rel="modulepreload" href="./radio.js?v=6" />
   <link rel="modulepreload" href="./engine/afterlight/loader-ui.js" />
@@ -200,11 +200,11 @@
           <span class="spectrum-hairline" aria-hidden="true"></span>
         </a>
 
-        <a class="featured-anchor featured-anchor-secondary" id="btn-editable-slides" href="/editable-slides/" title="Open Editable Slides: 39 art styles in real editable Google Slides for Gemini Notebook">
+        <a class="featured-anchor featured-anchor-secondary" id="btn-editable-slides" href="/editable-slides/" title="Open Editable Slides: 39 art styles across 10 slide layouts (390 combinations) in Google Slides for Gemini Notebook">
           <span class="featured-top">
             <span class="featured-idx">04</span>
             <span class="featured-title">EDITABLE SLIDES</span>
-            <span class="featured-sub">39 ART STYLES &middot; GOOGLE SLIDES PRO TIP</span>
+            <span class="featured-sub">39 ART STYLES &times; 10 LAYOUTS &middot; GOOGLE SLIDES</span>
             <span class="featured-arrow" aria-hidden="true">&nearr;</span>
           </span>
           <span class="spectrum-hairline" aria-hidden="true"></span>
@@ -282,7 +282,7 @@
         <span class="row-num">04</span>
         <span class="row-body">
           <span class="row-title">Editable Slides</span>
-          <span class="row-sub">39 art styles in real editable Google Slides for Gemini Notebook</span>
+          <span class="row-sub">39 art styles across 10 slide layouts (390 combos) in Google Slides for Gemini Notebook</span>
         </span>
         <span class="row-arrow" aria-hidden="true">&nearr;</span>
       </a>
@@ -368,7 +368,7 @@
         <span class="row-num">02</span>
         <span class="row-body">
           <span class="row-title">Editable Slides</span>
-          <span class="row-sub">39 art styles in real editable Google Slides</span>
+          <span class="row-sub">39 art styles &times; 10 layouts in real editable Google Slides</span>
         </span>
         <span class="row-arrow" aria-hidden="true">&nearr;</span>
       </a>
@@ -443,6 +443,13 @@
     })();
   </script>
 
-  <script type="module" src="./main.js?v=45"></script>
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(() => {});
+      });
+    }
+  </script>
+  <script type="module" src="./main.js?v=46"></script>
 </body>
 </html>

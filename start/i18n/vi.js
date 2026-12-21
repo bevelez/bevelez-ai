@@ -1994,7 +1994,7 @@ window.GN_LEARN_I18N.vi = {
           ],
           "steps": [
             "Trong Studio (bên phải), chạm Bộ trang trình bày, chọn Người thuyết trình hoặc Chi tiết rồi đánh dấu Xem lại ghi chú dàn ý.",
-            "Chạm Chỉnh sửa và gõ ghi chú ngắn để thay đổi bất kỳ trang nào, hoặc Xóa, Khôi phục và Sắp xếp lại các trang.",
+            "Chạm Chỉnh sửa và gõ ghi chú ngắn để thay đổi bất kỳ trang nào (như dịch nhẹ biểu đồ hay sửa một con số), hoặc Xóa, Khôi phục và Sắp xếp lại các trang.",
             "Bấm Bắt đầu trình chiếu để trình bày ngay, hoặc tải xuống dưới dạng PDF hay PowerPoint (.pptx)."
           ],
           "animId": "anim-6b-slide-revise",
@@ -2004,13 +2004,13 @@ window.GN_LEARN_I18N.vi = {
           "id": "c-3-2b",
           "title": "Tạo Google Trang trình bày theo mọi phong cách nghệ thuật rồi tự chỉnh sửa",
           "body": [
-            "Gemini Notebook mang đến hai cách tuyệt vời để làm slide. Bên cạnh Bộ trang trình bày trong Studio, bạn có thể thêm một tệp phong cách vào nguồn tài liệu rồi nhờ Trò chuyện Gemini Notebook tạo tệp PowerPoint đúng phong cách đó. Google Trang trình bày mở gọn tệp PowerPoint với đầy đủ ô chữ thật, bảng thật và ghi chú diễn giả để bạn chỉnh sửa bất cứ lúc nào."
+            "Gemini Notebook mang đến hai cách tuyệt vời để làm slide. Bên cạnh Bộ trang trình bày trong Studio, hãy chọn bất kỳ phong cách nào trong 39 phong cách nghệ thuật và 1 trong 10 bố cục slide (390 cách kết hợp) tại bevelez.ai/editable-slides, thêm tệp phong cách đó vào nguồn rồi nhờ Trò chuyện Gemini Notebook tạo tệp PowerPoint. Google Trang trình bày mở tệp PowerPoint rất gọn gàng, giúp bạn chỉnh sửa ô chữ, bảng và ghi chú diễn giả bất cứ lúc nào."
           ],
           "steps": [
             {
               "pane": "Nguồn (bên trái)",
               "title": "Đánh dấu ô vuông bên cạnh tài liệu và tệp phong cách",
-              "text": "Thêm ghi chú hoặc tệp PDF của bạn cùng một tệp phong cách, rồi đánh dấu ô vuông bên cạnh mỗi tệp muốn dùng."
+              "text": "Chọn một phong cách nghệ thuật và 1 trong 10 bố cục slide tại bevelez.ai/editable-slides, thêm ghi chú hoặc tệp PDF cùng tệp phong cách đó vào nguồn, rồi đánh dấu ô vuông bên cạnh mỗi tệp muốn dùng."
             },
             {
               "pane": "Trò chuyện Gemini Notebook (ở giữa)",
@@ -2025,14 +2025,14 @@ window.GN_LEARN_I18N.vi = {
             {
               "pane": "Google Trang trình bày",
               "title": "Chỉnh sửa tiêu đề, bảng và ghi chú diễn giả",
-              "text": "Bấm vào bất kỳ tiêu đề, con số, ô bảng, hình ảnh hay ghi chú diễn giả nào ngay trong Google Trang trình bày để thay đổi."
+              "text": "Bấm vào bất kỳ tiêu đề, con số, biểu đồ, ô bảng, hình ảnh hay ghi chú diễn giả nào ngay trong Google Trang trình bày để thay đổi, di chuyển hoặc đổi kích thước."
             }
           ],
           "animId": "anim-6c-editable-slides",
           "resources": [
             {
               "title": "Mẫu Phong Cách & Trang Trình Bày",
-              "desc": "Xem mẫu slide ở 39 phong cách nghệ thuật, tải bất kỳ tệp phong cách nào và sao chép câu yêu cầu một dòng.",
+              "desc": "Xem trước 39 phong cách nghệ thuật trên cả 10 bố cục slide (390 cách kết hợp), sao chép mọi bản phối và mở mẫu trên Google Trang trình bày.",
               "href": "../editable-slides/"
             },
             {

@@ -1,41 +1,92 @@
 (() => {
   'use strict';
 
-  const DATA = window.EDITABLE_SLIDES_DATA || { styles: [], liveProofIds: [], archetypes: [], notebookUrl: 'https://notebook.google.com/' };
+  const DATA = window.EDITABLE_SLIDES_DATA || { styles: [], liveProofIds: [], archetypes: [], layouts: [], notebookUrl: 'https://notebook.google.com/' };
   const STYLES = Array.isArray(DATA.styles) ? DATA.styles : [];
   const ARCHETYPES = Array.isArray(DATA.archetypes) ? DATA.archetypes : [];
+  const LAYOUTS = Array.isArray(DATA.layouts) && DATA.layouts.length ? DATA.layouts : ARCHETYPES;
+
+  const STORAGE_LANG_KEY = 'editable_slides_lang';
+  const START_STORAGE_LANG_KEY = 'gn_learn_lang';
+
+  const SUPPORTED_LOCALES = [
+    { code: 'en', bcp47: 'en', shortCode: 'EN', btnCode: 'EN', nativeName: 'English', dir: 'ltr', fontUrl: '' },
+    { code: 'ja', bcp47: 'ja', shortCode: 'JA', btnCode: 'JA', nativeName: '日本語', dir: 'ltr', fontUrl: 'https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;600;700&display=swap' },
+    { code: 'zh', bcp47: 'zh-Hans', shortCode: 'ZH', btnCode: '中文', nativeName: '简体中文', dir: 'ltr', fontUrl: 'https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;600;700&display=swap' },
+    { code: 'zh-tw', bcp47: 'zh-Hant', shortCode: 'ZH-TW', btnCode: '繁中', nativeName: '繁體中文', dir: 'ltr', fontUrl: 'https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600;700&display=swap' },
+    { code: 'tr', bcp47: 'tr', shortCode: 'TR', btnCode: 'TR', nativeName: 'Türkçe', dir: 'ltr', fontUrl: '' },
+    { code: 'es', bcp47: 'es', shortCode: 'ES', btnCode: 'ES', nativeName: 'Español', dir: 'ltr', fontUrl: '' },
+    { code: 'pt', bcp47: 'pt', shortCode: 'PT', btnCode: 'PT', nativeName: 'Português', dir: 'ltr', fontUrl: '' },
+    { code: 'ko', bcp47: 'ko', shortCode: 'KO', btnCode: 'KO', nativeName: '한국어', dir: 'ltr', fontUrl: 'https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700&display=swap' },
+    { code: 'fr', bcp47: 'fr', shortCode: 'FR', btnCode: 'FR', nativeName: 'Français', dir: 'ltr', fontUrl: '' },
+    { code: 'it', bcp47: 'it', shortCode: 'IT', btnCode: 'IT', nativeName: 'Italiano', dir: 'ltr', fontUrl: '' },
+    { code: 'vi', bcp47: 'vi', shortCode: 'VI', btnCode: 'VI', nativeName: 'Tiếng Việt', dir: 'ltr', fontUrl: 'https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;500;600;700&display=swap' },
+    { code: 'ar', bcp47: 'ar', shortCode: 'AR', btnCode: 'AR', nativeName: 'العربية', dir: 'rtl', fontUrl: 'https://fonts.googleapis.com/css2?family=Noto+Sans+Arabic:wght@400;500;600;700&display=swap' }
+  ];
+
+  const LOCALE_BY_CODE = Object.fromEntries(SUPPORTED_LOCALES.map((l) => [l.code, l]));
 
   const state = {
+    lang: 'en',
+    locale: null,
+    globalProofFilter: 'all',
     filter: 'all',
     archetypeFilter: 'all',
     search: '',
     sort: 'number',
     theme: localStorage.getItem('editable_slides_theme') || 'dark',
     heroStyleNum: null,
+    heroLayoutKey: null,
+    heroLayoutLocked: false,
     heroXrayOn: true,
     modalStyleNum: null,
+    modalLayoutKey: null,
     deckMode: 'standard', // 'standard' | 'live'
     slideIndex: 0,
     xrayOn: false,
     selectedBoxIdx: null
   };
 
+  let wfAnimApi = null;
+  let smAnimApi = null;
+  let userScrolledSinceLangSwitch = false;
+
   // DOM refs
   const els = {
+    langSwitcher: document.getElementById('langSwitcher'),
+    langBtn: document.getElementById('langBtn'),
+    langBtnCode: document.getElementById('langBtnCode'),
+    langMenu: document.getElementById('langMenu'),
+    footerLangBadge: document.getElementById('footerLangBadge'),
+    navGlobalProofs: document.getElementById('navGlobalProofs'),
+    navGlobalProofsCount: document.getElementById('navGlobalProofsCount'),
+    globalProofsSection: document.getElementById('global-proofs'),
+    globalProofsStatus: document.getElementById('globalProofsStatus'),
+    globalProofsPills: document.getElementById('globalProofsPills'),
+    globalProofsGrid: document.getElementById('globalProofsGrid'),
     heroArchetypeRail: document.getElementById('heroArchetypeRail'),
+    heroMixStatus: document.getElementById('heroMixStatus'),
     heroStageDot: document.getElementById('heroStageDot'),
     heroStageName: document.getElementById('heroStageName'),
     heroStageArch: document.getElementById('heroStageArch'),
+    heroPreviewBadge: document.getElementById('heroPreviewBadge'),
     heroStageTopic: document.getElementById('heroStageTopic'),
     heroStageCanvas: document.getElementById('heroStageCanvas'),
     heroStageImg: document.getElementById('heroStageImg'),
+    heroLivePreview: document.getElementById('heroLivePreview'),
     heroXrayLayer: document.getElementById('heroXrayLayer'),
     heroXrayBtn: document.getElementById('heroXrayBtn'),
+    heroCopyComboBtn: document.getElementById('heroCopyComboBtn'),
+    heroCopyComboLbl: document.getElementById('heroCopyComboLbl'),
     heroStageStrip: document.getElementById('heroStageStrip'),
+    heroStageHint: document.getElementById('heroStageHint'),
+    mixProofSection: document.getElementById('mix-proof'),
+    mixProofGrid: document.getElementById('mixProofGrid'),
     liveProofGrid: document.getElementById('liveProofGrid'),
     styleGrid: document.getElementById('styleGrid'),
     emptyState: document.getElementById('emptyState'),
     galleryCountText: document.getElementById('galleryCountText'),
+    galleryStatusTip: document.getElementById('galleryStatusTip'),
     filterPills: document.getElementById('filterPills'),
     archFilterRow: document.getElementById('archFilterRow'),
     searchInput: document.getElementById('searchInput'),
@@ -54,6 +105,7 @@
     modalStyleName: document.getElementById('modalStyleName'),
     modalArchBadge: document.getElementById('modalArchBadge'),
     modalTopicBadge: document.getElementById('modalTopicBadge'),
+    modalNativeBadge: document.getElementById('modalNativeBadge'),
     modalStyleMedium: document.getElementById('modalStyleMedium'),
     modalLiveBadge: document.getElementById('modalLiveBadge'),
     modalPrevStyleBtn: document.getElementById('modalPrevStyleBtn'),
@@ -65,6 +117,16 @@
     xrayToggleBtn: document.getElementById('xrayToggleBtn'),
     slideStage: document.getElementById('slideStage'),
     modalSlideImg: document.getElementById('modalSlideImg'),
+    modalLivePreview: document.getElementById('modalLivePreview'),
+    modalPreviewPill: document.getElementById('modalPreviewPill'),
+    modalPreviewNote: document.getElementById('modalPreviewNote'),
+    modalSampleTopicNote: document.getElementById('modalSampleTopicNote'),
+    modalLayoutPicker: document.getElementById('modalLayoutPicker'),
+    modalLayoutRail: document.getElementById('modalLayoutRail'),
+    modalLayoutStatus: document.getElementById('modalLayoutStatus'),
+    modalLayoutResetBtn: document.getElementById('modalLayoutResetBtn'),
+    modalSecretMenuLink: document.getElementById('modalSecretMenuLink'),
+    modalFormatsChips: document.getElementById('modalFormatsChips'),
     xrayLayer: document.getElementById('xrayLayer'),
     xrayInspector: document.getElementById('xrayInspector'),
     slidePrevBtn: document.getElementById('slidePrevBtn'),
@@ -86,11 +148,594 @@
     modalPaletteRow: document.getElementById('modalPaletteRow'),
     modalFontsGrid: document.getElementById('modalFontsGrid'),
     modalPromptText: document.getElementById('modalPromptText'),
-    modalPromptBoxCopyBtn: document.getElementById('modalPromptBoxCopyBtn')
+    modalPromptBoxCopyBtn: document.getElementById('modalPromptBoxCopyBtn'),
+    modalGuideHeading: document.getElementById('modalGuideHeading'),
+    mgStage: document.getElementById('mgStage'),
+    mgCounter: document.getElementById('mgCounter'),
+    mgPauseBtn: document.getElementById('mgPauseBtn'),
+    mgStyleFile: document.getElementById('mgStyleFile'),
+    mgDoneTxt: document.getElementById('mgDoneTxt'),
+    mgDeckFile: document.getElementById('mgDeckFile'),
+    mgStudioFile: document.getElementById('mgStudioFile'),
+    mgGsTitle: document.getElementById('mgGsTitle'),
+    mgSlideImg: document.getElementById('mgSlideImg')
   };
+
+  /* ==========================================================================
+     12-LANGUAGE I18N ENGINE + SCROLL ANCHOR PRESERVATION + GLOBAL PROOFS
+     ========================================================================== */
+  function safeStorageGet(key) {
+    try {
+      return window.localStorage.getItem(key);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function safeStorageSet(key, val) {
+    try {
+      window.localStorage.setItem(key, val);
+    } catch (_) {}
+  }
+
+  function mergeWithFallback(target, fallback) {
+    if (target === undefined || target === null) return fallback;
+    if (Array.isArray(fallback)) {
+      return Array.isArray(target) && target.length ? target : fallback;
+    }
+    if (typeof fallback === 'object' && fallback !== null) {
+      if (typeof target !== 'object' || Array.isArray(target)) return fallback;
+      const out = {};
+      for (const k of Object.keys(fallback)) {
+        out[k] = mergeWithFallback(target[k], fallback[k]);
+      }
+      for (const tk of Object.keys(target)) {
+        if (!(tk in out)) out[tk] = target[tk];
+      }
+      return out;
+    }
+    return target;
+  }
+
+  function getBaseEnglish() {
+    return (window.EDITABLE_SLIDES_I18N && window.EDITABLE_SLIDES_I18N.en) || {};
+  }
+
+  function getNestedVal(obj, path) {
+    if (!obj || !path) return undefined;
+    const parts = String(path).split('.');
+    let cur = obj;
+    for (const p of parts) {
+      if (cur === null || cur === undefined) return undefined;
+      cur = cur[p];
+    }
+    return cur;
+  }
+
+  function formatTemplate(str, vars) {
+    if (!vars) return String(str ?? '');
+    return String(str ?? '').replace(/\{([a-zA-Z0-9_]+)\}/g, (_, k) =>
+      vars[k] !== undefined && vars[k] !== null ? String(vars[k]) : ''
+    );
+  }
+
+  function t(path, vars) {
+    const val = getNestedVal(state.locale, path);
+    const resolved = val !== undefined && val !== null ? val : getNestedVal(getBaseEnglish(), path);
+    if (resolved === undefined || resolved === null) return '';
+    return typeof resolved === 'string' ? formatTemplate(resolved, vars) : resolved;
+  }
+
+  function tLayout(layoutOrKey) {
+    const key = typeof layoutOrKey === 'string' ? layoutOrKey : layoutOrKey?.key;
+    const base = typeof layoutOrKey === 'object' && layoutOrKey ? layoutOrKey : getLayoutByKey(key);
+    const dict = key ? getNestedVal(state.locale, `layouts.${key}`) : null;
+    return {
+      label: (dict && dict.label) || (base && (base.label || base.shortLabel)) || '',
+      tagline: (dict && dict.tagline) || (base && base.tagline) || ''
+    };
+  }
+
+  function tTopic(topicEn) {
+    if (!topicEn) return '';
+    const map = state.locale && state.locale.topics;
+    return (map && map[topicEn]) || topicEn;
+  }
+
+  function tFamily(familyKey, fallback = '') {
+    return t(`gallery.filters.${familyKey}`) || fallback;
+  }
+
+  function getUniversalRequest() {
+    return t('universalRequest') || DATA.universalRequest || 'Make a 3-slide editable PowerPoint (.pptx) presentation from my checked sources using the Editable Slides blueprint in my checked style file.';
+  }
+
+  function tSlideLabel(rawLabel, idx) {
+    const raw = String(rawLabel || '').trim();
+    const low = raw.toLowerCase();
+    const n = idx + 1;
+    let role = '';
+    if (low.includes('cover')) role = t('modal.slideLabels.cover');
+    else if (low.includes('table')) role = t('modal.slideLabels.table');
+    else if (low.includes('takeaway')) role = t('modal.slideLabels.takeaways');
+    else if (low.includes('pillar')) role = t('modal.slideLabels.pillars');
+    else if (low.includes('number')) role = t('modal.slideLabels.numbers');
+    else if (low.includes('habit')) role = t('modal.slideLabels.habits');
+    if (role) return `${n}. ${role}`;
+    return raw ? raw.replace(/^Slide\s+(\d+):\s*/i, '$1. ') : t('modal.slideLabels.slidePrefix', { n });
+  }
+
+  function normalizeLangCode(raw) {
+    if (!raw || typeof raw !== 'string') return null;
+    const clean = raw.trim().toLowerCase().replace(/_/g, '-');
+    if (clean === 'zh-tw' || clean === 'zh-hant' || clean === 'zh-hk' || clean === 'zh-mo' || clean.startsWith('zh-hant-')) {
+      return 'zh-tw';
+    }
+    if (LOCALE_BY_CODE[clean]) return clean;
+    const primary = clean.split('-')[0];
+    if (LOCALE_BY_CODE[primary]) return primary;
+    return null;
+  }
+
+  function resolveInitialLocale() {
+    try {
+      const params = new URLSearchParams(window.location.search || '');
+      const fromUrl = normalizeLangCode(params.get('lang'));
+      if (fromUrl) {
+        safeStorageSet(STORAGE_LANG_KEY, fromUrl);
+        return fromUrl;
+      }
+    } catch (_) {}
+    const stored = normalizeLangCode(safeStorageGet(STORAGE_LANG_KEY) || safeStorageGet(START_STORAGE_LANG_KEY));
+    if (stored) return stored;
+    const navLangs = Array.isArray(navigator.languages) && navigator.languages.length
+      ? navigator.languages
+      : [navigator.language];
+    for (const nl of navLangs) {
+      const m = normalizeLangCode(nl);
+      if (m) return m;
+    }
+    return 'en';
+  }
+
+  function ensureLocaleFont(code) {
+    const meta = LOCALE_BY_CODE[code];
+    if (!meta || !meta.fontUrl) return;
+    const id = `font-locale-${code}`;
+    if (document.getElementById(id)) return;
+    const link = document.createElement('link');
+    link.id = id;
+    link.rel = 'stylesheet';
+    link.href = meta.fontUrl;
+    document.head.appendChild(link);
+  }
+
+  function loadLocaleScript(code) {
+    return new Promise((resolve) => {
+      window.EDITABLE_SLIDES_I18N = window.EDITABLE_SLIDES_I18N || {};
+      if (window.EDITABLE_SLIDES_I18N[code]) {
+        resolve({ code, loaded: true });
+        return;
+      }
+      const script = document.createElement('script');
+      script.src = `./i18n/${code}.js`;
+      script.async = true;
+      script.onload = () => {
+        resolve({ code, loaded: Boolean(window.EDITABLE_SLIDES_I18N && window.EDITABLE_SLIDES_I18N[code]) });
+      };
+      script.onerror = () => {
+        if (script.parentNode) script.parentNode.removeChild(script);
+        resolve({ code, loaded: false });
+      };
+      document.head.appendChild(script);
+    });
+  }
+
+  function syncUrlLanguage(code, explicitSwitch) {
+    try {
+      const url = new URL(window.location.href);
+      if (code === 'en' && !explicitSwitch && !url.searchParams.has('lang')) return;
+      url.searchParams.set('lang', code);
+      window.history.replaceState(null, '', url.pathname + url.search + url.hash);
+    } catch (_) {}
+  }
+
+  function captureScrollAnchor() {
+    const scrollY = window.scrollY || document.documentElement.scrollTop || 0;
+    if (scrollY < 40) return { topOfPage: true, scrollY: 0 };
+    const candidates = document.querySelectorAll(
+      '#styleGrid .style-card[data-style-num], #globalProofsGrid .global-proof-card[data-gp-id], #liveProofGrid .live-card[data-style-num], #controlsBar, #make-your-own, #how-it-works, #live-proof, #mix-proof, #gallery, #global-proofs, #hero, #footer'
+    );
+    const headerBottom = 64;
+    const targetY = 96;
+    let best = null;
+    let bestScore = Infinity;
+    for (const node of candidates) {
+      if (node.hidden) continue;
+      const rect = node.getBoundingClientRect();
+      if (rect.height < 20) continue;
+      let selector = '';
+      if (node.id) selector = `#${node.id}`;
+      else if (node.classList.contains('style-card') && node.dataset.styleNum) selector = `#styleGrid .style-card[data-style-num="${node.dataset.styleNum}"]`;
+      else if (node.classList.contains('global-proof-card') && node.dataset.gpId) selector = `#globalProofsGrid .global-proof-card[data-gp-id="${node.dataset.gpId}"]`;
+      else if (node.classList.contains('live-card') && node.dataset.styleNum) selector = `#liveProofGrid .live-card[data-style-num="${node.dataset.styleNum}"]`;
+      if (!selector) continue;
+      // Strongly prefer elements whose top edge is actually visible in the upper viewport band
+      const topVisible = rect.top >= headerBottom - 12 && rect.top <= 360;
+      const straddles = rect.top < headerBottom - 12 && rect.bottom >= targetY + 80;
+      const dist = Math.abs(rect.top - targetY);
+      const score = dist - (topVisible ? 600 : 0) - (straddles ? 260 : 0);
+      if (score < bestScore) {
+        bestScore = score;
+        best = { selector, top: rect.top, scrollY };
+      }
+    }
+    return best || { selector: null, top: 0, scrollY };
+  }
+
+  function restoreScrollAnchor(anchor) {
+    if (!anchor) return;
+    const html = document.documentElement;
+    const prevBehavior = html.style.scrollBehavior;
+    html.style.scrollBehavior = 'auto';
+    if (anchor.topOfPage) {
+      window.scrollTo(0, 0);
+    } else if (anchor.selector) {
+      const node = document.querySelector(anchor.selector);
+      if (node && !node.hidden) {
+        const delta = node.getBoundingClientRect().top - anchor.top;
+        if (Math.abs(delta) > 0.5) {
+          window.scrollBy(0, delta);
+        }
+      } else {
+        window.scrollTo(0, anchor.scrollY || 0);
+      }
+    } else {
+      window.scrollTo(0, anchor.scrollY || 0);
+    }
+    html.style.scrollBehavior = prevBehavior;
+  }
+
+  function renderLanguageMenu() {
+    if (!els.langMenu) return;
+    const currentMeta = LOCALE_BY_CODE[state.lang] || SUPPORTED_LOCALES[0];
+    if (els.langBtnCode) els.langBtnCode.textContent = currentMeta.btnCode || currentMeta.shortCode;
+    if (els.footerLangBadge) els.footerLangBadge.textContent = `${currentMeta.shortCode} · ${currentMeta.nativeName}`;
+
+    els.langMenu.innerHTML = SUPPORTED_LOCALES.map((item) => {
+      const active = item.code === state.lang;
+      const dirAttr = item.dir === 'rtl' ? ' dir="rtl"' : '';
+      return `
+        <button class="lang-option${active ? ' is-active' : ''}" type="button" role="menuitemradio" aria-checked="${active ? 'true' : 'false'}" data-lang="${escapeHtml(item.code)}" dir="ltr">
+          <span class="lang-option__name"${dirAttr}>${escapeHtml(item.nativeName)}</span>
+          <span class="lang-option__meta">
+            <span class="lang-option__code mono">${escapeHtml(item.shortCode)}</span>
+            <svg class="ico lang-option__check" aria-hidden="true"><use href="#i-check" /></svg>
+          </span>
+        </button>
+      `;
+    }).join('');
+  }
+
+  function closeLangMenu(restoreFocus = false) {
+    if (!els.langMenu || !els.langBtn) return;
+    els.langMenu.hidden = true;
+    els.langBtn.setAttribute('aria-expanded', 'false');
+    if (restoreFocus) {
+      try { els.langBtn.focus({ preventScroll: true }); } catch (_) { els.langBtn.focus(); }
+    }
+  }
+
+  function toggleLangMenu() {
+    if (!els.langMenu || !els.langBtn) return;
+    const opening = els.langMenu.hidden;
+    els.langMenu.hidden = !opening;
+    els.langBtn.setAttribute('aria-expanded', opening ? 'true' : 'false');
+    if (opening) {
+      const activeOpt = els.langMenu.querySelector('.lang-option.is-active') || els.langMenu.querySelector('.lang-option');
+      if (activeOpt) {
+        try { activeOpt.focus({ preventScroll: true }); } catch (_) { activeOpt.focus(); }
+      }
+    }
+  }
+
+  function applyStaticI18n() {
+    document.querySelectorAll('[data-i18n]').forEach((node) => {
+      const key = node.getAttribute('data-i18n');
+      const val = t(key);
+      if (typeof val === 'string' && val) {
+        node.textContent = val;
+      }
+    });
+    document.querySelectorAll('[data-i18n-placeholder]').forEach((node) => {
+      const val = t(node.getAttribute('data-i18n-placeholder'));
+      if (typeof val === 'string' && val) node.setAttribute('placeholder', val);
+    });
+    document.querySelectorAll('[data-i18n-aria]').forEach((node) => {
+      const val = t(node.getAttribute('data-i18n-aria'));
+      if (typeof val === 'string' && val) node.setAttribute('aria-label', val);
+    });
+    document.querySelectorAll('[data-i18n-title]').forEach((node) => {
+      const val = t(node.getAttribute('data-i18n-title'));
+      if (typeof val === 'string' && val) node.setAttribute('title', val);
+    });
+    if (els.modalFormatsChips) {
+      const chips = t('modal.sideFormatsChips');
+      if (Array.isArray(chips) && chips.length) {
+        els.modalFormatsChips.innerHTML = chips.map((c) => `<span>${escapeHtml(c)}</span>`).join('');
+      }
+    }
+  }
+
+  function getGlobalProofsStore() {
+    return window.EDITABLE_SLIDES_I18N_PROOFS || { proofs: [], byLangStyle: {} };
+  }
+
+  function derivePptxUrl(slidesUrl, explicitPptx) {
+    if (explicitPptx) return explicitPptx;
+    const m = slidesUrl && String(slidesUrl).match(/\/d\/([a-zA-Z0-9_-]+)/);
+    return m ? `https://docs.google.com/presentation/d/${m[1]}/export/pptx` : '';
+  }
+
+  function normalizeProofEntry(raw, fallbackLang = '', fallbackNum = '') {
+    if (!raw || typeof raw !== 'object') return null;
+    const lang = normalizeLangCode(raw.lang || fallbackLang) || raw.lang || fallbackLang || '';
+    const styleNum = String(raw.styleNum || raw.style_num || fallbackNum || '').padStart(2, '0');
+    const styleObj = styleNum ? getStyleByNum(styleNum) : null;
+    const layoutKey = raw.layoutKey || raw.layout_key || (styleObj && styleObj.archetype) || '';
+    const layoutObj = getLayoutByKey(layoutKey) || getLayoutBySlug(raw.layoutSlug || raw.layout_slug);
+    const slidesUrl = raw.slidesUrl || raw.slides_url || raw.googleSlidesUrl || raw.google_slides_url || '';
+    const rawSlides = Array.isArray(raw.slides) ? raw.slides : [];
+    let slides = rawSlides;
+    if (!slides.length && (raw.s1_webp || raw.s1Webp || raw.coverImg || raw.cover_img)) {
+      const s1 = raw.s1_webp || raw.s1Webp || raw.coverImg || raw.cover_img;
+      const s2 = raw.s2_webp || raw.s2Webp || '';
+      const s3 = raw.s3_webp || raw.s3Webp || '';
+      const rawBoxes = Array.isArray(raw.boxes) ? raw.boxes : [];
+      const rawNotes = Array.isArray(raw.notes) ? raw.notes : [];
+      slides = [s1, s2, s3]
+        .map((img, i) => (img ? { index: i + 1, img, boxes: rawBoxes[i] || [], notes: rawNotes[i] || '' } : null))
+        .filter(Boolean);
+    }
+    const coverImg = raw.coverImg || raw.cover_img || raw.s1_webp || raw.s1Webp || (slides[0] && slides[0].img) || '';
+    const locMeta = LOCALE_BY_CODE[lang];
+    return {
+      id: raw.id || `gp_${lang}_${styleNum}_${layoutObj?.slug || 'default'}`,
+      lang,
+      langLabel: raw.langLabel || raw.lang_label || (locMeta && locMeta.nativeName) || lang.toUpperCase(),
+      styleNum,
+      styleName: raw.styleName || raw.style_name || (styleObj && styleObj.name) || `#${styleNum}`,
+      layoutKey: (layoutObj && layoutObj.key) || layoutKey,
+      layoutLabel: raw.layoutLabel || raw.layout_label || (layoutObj && layoutObj.label) || '',
+      topicNative: raw.topicNative || raw.topic_native || raw.topic || '',
+      topicEn: raw.topicEn || raw.topic_en || '',
+      coverImg,
+      slidesUrl,
+      pptxUrl: derivePptxUrl(slidesUrl, raw.pptxUrl || raw.pptx_url),
+      slides,
+      counts: raw.counts || raw.receipt || null
+    };
+  }
+
+  function getNativeStyleDeck(style, lang = state.lang) {
+    if (!style || !lang || lang === 'en') return null;
+    const store = getGlobalProofsStore();
+    const langMap = store.byLangStyle && (store.byLangStyle[lang] || store.byLangStyle[lang.toLowerCase()]);
+    if (langMap) {
+      const direct = langMap[style.num] || langMap[String(Number(style.num))];
+      if (direct) {
+        const norm = normalizeProofEntry(direct, lang, style.num);
+        if (norm && (norm.slides.length || norm.coverImg)) return norm;
+      }
+    }
+    const proofs = Array.isArray(store.proofs) ? store.proofs : [];
+    for (const p of proofs) {
+      const norm = normalizeProofEntry(p);
+      if (norm && norm.lang === lang && norm.styleNum === style.num && (!norm.layoutKey || norm.layoutKey === style.archetype)) {
+        if (norm.slides.length || norm.coverImg) return norm;
+      }
+    }
+    return null;
+  }
+
+  function renderGlobalProofsSection() {
+    if (!els.globalProofsSection || !els.globalProofsGrid) return;
+    const store = getGlobalProofsStore();
+    const rawProofs = Array.isArray(store.proofs) ? store.proofs : [];
+    const proofs = rawProofs.map((p) => normalizeProofEntry(p)).filter((p) => p && (p.coverImg || p.slidesUrl));
+
+    if (!proofs.length) {
+      els.globalProofsSection.hidden = true;
+      if (els.navGlobalProofs) els.navGlobalProofs.hidden = true;
+      return;
+    }
+
+    els.globalProofsSection.hidden = false;
+    if (els.navGlobalProofs) els.navGlobalProofs.hidden = false;
+    if (els.navGlobalProofsCount) els.navGlobalProofsCount.textContent = String(proofs.length);
+
+    // Count languages in proofs (preserving SUPPORTED_LOCALES order)
+    const langCounts = new Map();
+    const langLabels = new Map();
+    for (const p of proofs) {
+      langCounts.set(p.lang, (langCounts.get(p.lang) || 0) + 1);
+      if (!langLabels.has(p.lang)) langLabels.set(p.lang, p.langLabel);
+    }
+    const orderedLangs = [
+      ...SUPPORTED_LOCALES.map((l) => l.code).filter((c) => langCounts.has(c)),
+      ...[...langCounts.keys()].filter((c) => !LOCALE_BY_CODE[c])
+    ];
+
+    if (state.globalProofFilter !== 'all' && !langCounts.has(state.globalProofFilter)) {
+      state.globalProofFilter = 'all';
+    }
+
+    if (els.globalProofsPills) {
+      const allActive = state.globalProofFilter === 'all' ? ' is-active' : '';
+      const pills = [
+        `<button class="gp-pill${allActive}" type="button" role="tab" aria-selected="${allActive ? 'true' : 'false'}" data-gp-filter="all">${escapeHtml(t('globalProofs.allLangs'))} <span class="gp-pill__count mono">${proofs.length}</span></button>`
+      ];
+      for (const lc of orderedLangs) {
+        const isAct = state.globalProofFilter === lc ? ' is-active' : '';
+        const lbl = langLabels.get(lc) || lc.toUpperCase();
+        pills.push(
+          `<button class="gp-pill${isAct}" type="button" role="tab" aria-selected="${isAct ? 'true' : 'false'}" data-gp-filter="${escapeHtml(lc)}">${escapeHtml(lbl)} <span class="gp-pill__count mono">${langCounts.get(lc)}</span></button>`
+        );
+      }
+      els.globalProofsPills.innerHTML = pills.join('');
+    }
+
+    // Filter + automatically prioritize active site language proofs to the very top!
+    let visible = state.globalProofFilter === 'all'
+      ? [...proofs]
+      : proofs.filter((p) => p.lang === state.globalProofFilter);
+
+    const hasActiveLangMatch = state.lang !== 'en' && visible.some((p) => p.lang === state.lang);
+    if (hasActiveLangMatch && state.globalProofFilter === 'all') {
+      visible.sort((a, b) => {
+        const aMatch = a.lang === state.lang ? 0 : 1;
+        const bMatch = b.lang === state.lang ? 0 : 1;
+        return aMatch - bMatch;
+      });
+    }
+
+    if (els.globalProofsStatus) {
+      if (hasActiveLangMatch) {
+        const meta = LOCALE_BY_CODE[state.lang];
+        els.globalProofsStatus.textContent = t('globalProofs.showingFirst', { lang: (meta && meta.nativeName) || state.lang });
+        els.globalProofsStatus.hidden = false;
+      } else {
+        els.globalProofsStatus.hidden = true;
+      }
+    }
+
+    els.globalProofsGrid.innerHTML = visible.map((p) => {
+      const isMatch = p.lang === state.lang;
+      const layoutInfo = tLayout(p.layoutKey);
+      const layoutTxt = layoutInfo.label || p.layoutLabel;
+      const titleDir = p.lang === 'ar' ? ' dir="rtl"' : '';
+      const matchBadge = isMatch
+        ? `<span class="global-proof-card__match-chip">${escapeHtml(t('globalProofs.yourLangBadge'))}</span>`
+        : '';
+      const openSlidesBtn = p.slidesUrl
+        ? `<a class="card-btn card-btn--live" href="${escapeHtml(p.slidesUrl)}" target="_blank" rel="noopener noreferrer">
+             <svg class="ico" aria-hidden="true"><use href="#i-slides" /></svg>
+             <span>${escapeHtml(t('globalProofs.openSlides'))}</span>
+             <svg class="ico ico--arrow" aria-hidden="true"><use href="#i-arrow-up-right" /></svg>
+           </a>`
+        : '';
+      const copyStyleBtn = p.styleNum
+        ? `<button class="card-btn" type="button" data-copy-combo-style="${escapeHtml(p.styleNum)}" data-copy-combo-layout="${escapeHtml(p.layoutKey)}">
+             <svg class="ico" aria-hidden="true"><use href="#i-copy" /></svg>
+             <span>${escapeHtml(t('globalProofs.copyStyle'))}</span>
+           </button>`
+        : '';
+      const mediaAction = p.styleNum
+        ? `data-open-style="${escapeHtml(p.styleNum)}" data-open-layout="${escapeHtml(p.layoutKey)}" role="button" tabindex="0"`
+        : '';
+      return `
+        <article class="global-proof-card${isMatch ? ' is-active-lang' : ''}" data-gp-id="${escapeHtml(p.id)}" data-gp-lang="${escapeHtml(p.lang)}">
+          <div class="global-proof-card__media" ${mediaAction}>
+            <img src="${escapeHtml(p.coverImg)}" alt="${escapeHtml(p.topicNative || p.styleName)} (${escapeHtml(p.langLabel)})" loading="lazy" />
+            <span class="global-proof-card__lang-chip">${escapeHtml(p.langLabel)}</span>
+            ${matchBadge}
+          </div>
+          <div class="global-proof-card__body">
+            <div class="global-proof-card__top">
+              <span class="mini-badge mini-badge--arch">${escapeHtml(layoutTxt)}</span>
+              <span class="live-card__num mono">#${escapeHtml(p.styleNum)}</span>
+            </div>
+            <h3 class="global-proof-card__title"${titleDir}>${escapeHtml(p.topicNative || p.styleName)}</h3>
+            <p class="global-proof-card__meta">${escapeHtml(p.styleName)}${layoutTxt ? ` · ${escapeHtml(layoutTxt)}` : ''}</p>
+            <div class="global-proof-card__actions">
+              ${openSlidesBtn}
+              ${copyStyleBtn}
+            </div>
+          </div>
+        </article>
+      `;
+    }).join('');
+  }
+
+  function renderAllForLocale() {
+    renderLanguageMenu();
+    applyStaticI18n();
+    renderArchetypeFilters();
+    renderHeroStage();
+    renderGlobalProofsSection();
+    renderMixProofStrip();
+    renderLiveProofStrip();
+    renderStyleGrid();
+    if (wfAnimApi) wfAnimApi.applyLocale();
+    if (smAnimApi) smAnimApi.applyLocale();
+    if (state.modalStyleNum && els.modal && !els.modal.hidden) {
+      renderModal();
+    }
+  }
+
+  function setLanguage(code, options = {}) {
+    const targetCode = normalizeLangCode(code) || 'en';
+    const savedAnchor = options.explicit ? captureScrollAnchor() : null;
+    userScrolledSinceLangSwitch = false;
+
+    return loadLocaleScript(targetCode).then((result) => {
+      const effectiveCode = result.loaded ? targetCode : 'en';
+      const effectiveMeta = LOCALE_BY_CODE[effectiveCode] || SUPPORTED_LOCALES[0];
+      const baseEn = getBaseEnglish();
+      const rawDict = (window.EDITABLE_SLIDES_I18N && window.EDITABLE_SLIDES_I18N[effectiveCode]) || baseEn;
+      const merged = effectiveCode === 'en' ? baseEn : mergeWithFallback(rawDict, baseEn);
+
+      state.lang = effectiveCode;
+      state.locale = merged;
+      state.globalProofFilter = 'all';
+
+      safeStorageSet(STORAGE_LANG_KEY, effectiveCode);
+      if (options.updateUrl !== false) {
+        syncUrlLanguage(effectiveCode, Boolean(options.explicit));
+      }
+
+      const dir = (merged.meta && merged.meta.dir) || effectiveMeta.dir || 'ltr';
+      document.documentElement.setAttribute('lang', effectiveMeta.bcp47 || effectiveCode);
+      document.documentElement.setAttribute('dir', dir);
+      ensureLocaleFont(effectiveCode);
+
+      if (merged.meta && merged.meta.pageTitle) document.title = merged.meta.pageTitle;
+      const descMeta = document.querySelector('meta[name="description"]');
+      if (descMeta && merged.meta && merged.meta.pageDescription) {
+        descMeta.setAttribute('content', merged.meta.pageDescription);
+      }
+
+      renderAllForLocale();
+
+      if (savedAnchor) {
+        restoreScrollAnchor(savedAnchor);
+        window.requestAnimationFrame(() => {
+          if (!userScrolledSinceLangSwitch) restoreScrollAnchor(savedAnchor);
+        });
+        if (document.fonts && document.fonts.ready) {
+          document.fonts.ready.then(() => {
+            if (!userScrolledSinceLangSwitch) restoreScrollAnchor(savedAnchor);
+          });
+        }
+      }
+
+      try {
+        window.dispatchEvent(new CustomEvent('es:langchange', { detail: { code: effectiveCode, dir } }));
+      } catch (_) {}
+    });
+  }
+
+  let mgStep = 0;
+  let mgPaused = false;
+  let mgTimer = null;
 
   let toastTimer = null;
   const styleTextCache = new Map();
+
+  function hideToast() {
+    clearTimeout(toastTimer);
+    if (els.toast) els.toast.hidden = true;
+  }
 
   function showToast(msg, duration = 2600) {
     if (!els.toast) return;
@@ -124,26 +769,646 @@
       btn.dataset.origLabel = labelEl.textContent;
     }
     btn.classList.add('is-copied');
-    if (labelEl) labelEl.textContent = persist ? '✓ Copied' : 'Copied!';
+    if (labelEl) labelEl.textContent = persist ? (t('toasts.copiedPersist') || '✓ Copied') : (t('toasts.copiedShort') || 'Copied!');
     if (!persist) {
       setTimeout(() => {
         btn.classList.remove('is-copied');
-        if (labelEl && btn.dataset.origLabel) labelEl.textContent = btn.dataset.origLabel;
+        if (labelEl && btn.dataset.origLabel) {
+          const i18nKey = labelEl.getAttribute('data-i18n');
+          labelEl.textContent = i18nKey ? t(i18nKey) : btn.dataset.origLabel;
+        }
       }, 1700);
     }
   }
 
-  async function copyStyleFileText(style, btn, persist = false) {
+  function getLayoutByKey(key) {
+    if (!key) return null;
+    return LAYOUTS.find((l) => l.key === key || l.code === key || l.slug === key) || null;
+  }
+
+  function getLayoutBySlug(slug) {
+    if (!slug) return null;
+    const s = String(slug).toLowerCase().trim();
+    return LAYOUTS.find((l) => (l.slug && l.slug.toLowerCase() === s) || l.key.toLowerCase() === s || (l.code && l.code.toLowerCase() === s)) || null;
+  }
+
+  function isCustomLayout(style, layoutKey) {
+    return Boolean(style && layoutKey && layoutKey !== style.archetype);
+  }
+
+  function getRealCombo(style, layoutKey) {
+    if (!style || !layoutKey || !isCustomLayout(style, layoutKey)) return null;
+    const map = window.EDITABLE_SLIDES_COMBOS && window.EDITABLE_SLIDES_COMBOS.combos;
+    if (!map) return null;
+    const hit = map[`${style.num}__${layoutKey}`];
+    return hit && Array.isArray(hit.slides) && hit.slides.length >= 3 ? hit : null;
+  }
+
+  function getComboFileName(style, layoutKey) {
+    if (!style) return 'style.md';
+    const baseName = style.styleFileName || `${style.num}_${style.slug}.md`;
+    if (!isCustomLayout(style, layoutKey)) return baseName;
+    const layout = getLayoutByKey(layoutKey);
+    if (!layout || !layout.slug) return baseName;
+    const suffix = layout.slug.replace(/-/g, '_');
+    return baseName.replace(/\.md$/i, `_${suffix}.md`);
+  }
+
+  function swapStyleFileLayout(mdText, layout) {
+    if (!mdText || !layout || !layout.s1Line) return mdText;
+    let out = mdText.replace(
+      /(## 5\. Editable Slides Blueprint[^\n]*?Layout:\s*)([^\)\n]+)(\))/,
+      `$1${layout.label}$3`
+    );
+    if (layout.artHint) {
+      out = out.replace(
+        /(\)\.\s*)([^\n]+?)(\s*Keep every image slot unique)/,
+        (_, p1, _old, p3) => `${p1}${layout.artHint}${p3}`
+      );
+    }
+    const block = [layout.s1Line, layout.s2Line, layout.s3Line].join('\n');
+    out = out.replace(
+      /   - \*\*Slide 1 \([\s\S]*?(?=\n   - \*\*Mandatory Google Slides Export)/,
+      () => block
+    );
+    return out;
+  }
+
+  async function getFinalStyleText(style, layoutKey) {
+    const raw = await fetchStyleText(style);
+    if (!raw || !isCustomLayout(style, layoutKey)) return raw;
+    const layout = getLayoutByKey(layoutKey);
+    return layout ? swapStyleFileLayout(raw, layout) : raw;
+  }
+
+  function getLayoutSvg(layoutKey, colors = null) {
+    const bg = (colors && colors.bg) || '#1a2030';
+    const art = (colors && colors.art) || (colors && colors.accent) || '#3b82f6';
+    const ink = (colors && colors.ink) || '#f4f7fb';
+    const line = (colors && colors.frame) || 'rgba(255,255,255,0.45)';
+    let inner = '';
+    switch (layoutKey) {
+      case 'L01_PANORAMIC_HORIZON':
+        inner = `
+          <rect width="48" height="27" fill="${art}" opacity="0.58"/>
+          <rect width="26" height="27" fill="${bg}" opacity="0.62"/>
+          <rect x="3" y="4" width="16" height="3" rx="0.8" fill="${ink}"/>
+          <rect x="3" y="8.5" width="12" height="1.6" rx="0.6" fill="${ink}" opacity="0.72"/>
+          <line x1="3" y1="20" x2="45" y2="20" stroke="${line}" stroke-width="0.9"/>
+          <rect x="3" y="22" width="8" height="2.4" rx="0.6" fill="${art}"/>
+          <rect x="16" y="22" width="8" height="2.4" rx="0.6" fill="${ink}" opacity="0.8"/>
+          <rect x="29" y="22" width="8" height="2.4" rx="0.6" fill="${ink}" opacity="0.8"/>`;
+        break;
+      case 'L02_CENTER_PROSCENIUM':
+        inner = `
+          <rect width="48" height="27" fill="${bg}"/>
+          <path d="M5,23 V10 A19,8 0 0 1 43,10 V23 Z" fill="${art}" opacity="0.62" stroke="${line}" stroke-width="1"/>
+          <rect x="10" y="13.5" width="28" height="8" rx="1" fill="${bg}" stroke="${line}" stroke-width="1"/>
+          <rect x="15" y="16" width="18" height="2.2" rx="0.6" fill="${ink}"/>
+          <rect x="17" y="23" width="14" height="2" rx="0.5" fill="${art}"/>`;
+        break;
+      case 'L03_TOP_FRIEZE_3COL':
+        inner = `
+          <rect width="48" height="27" fill="${bg}"/>
+          <rect width="48" height="12.5" fill="${art}" opacity="0.78"/>
+          <line x1="0" y1="13" x2="48" y2="13" stroke="${line}" stroke-width="1.2"/>
+          <rect x="3" y="16" width="15" height="3" rx="0.7" fill="${ink}"/>
+          <rect x="3" y="20.5" width="12" height="1.6" rx="0.5" fill="${ink}" opacity="0.65"/>
+          <line x1="22" y1="15" x2="22" y2="24.5" stroke="${line}" stroke-width="0.9"/>
+          <rect x="25" y="17" width="5" height="5" rx="0.6" fill="${art}"/>
+          <rect x="32.5" y="17" width="5" height="5" rx="0.6" fill="${ink}" opacity="0.72"/>
+          <rect x="40" y="17" width="5" height="5" rx="0.6" fill="${ink}" opacity="0.72"/>`;
+        break;
+      case 'L04_TECHNICAL_DRAFTING':
+        inner = `
+          <rect width="48" height="27" fill="${bg}"/>
+          <rect x="2" y="2" width="44" height="23" fill="none" stroke="${line}" stroke-width="0.8" stroke-dasharray="2 1.5"/>
+          <rect x="4.5" y="4.5" width="15" height="2.6" rx="0.6" fill="${ink}"/>
+          <rect x="4.5" y="10" width="14" height="1.5" rx="0.5" fill="${art}"/>
+          <rect x="4.5" y="14" width="14" height="1.5" rx="0.5" fill="${ink}" opacity="0.7"/>
+          <rect x="4.5" y="18" width="14" height="1.5" rx="0.5" fill="${ink}" opacity="0.7"/>
+          <rect x="23" y="4.5" width="20.5" height="18" rx="0.8" fill="${art}" opacity="0.66" stroke="${line}" stroke-width="1"/>`;
+        break;
+      case 'L05_DIAGONAL_ZINE_SLASH':
+        inner = `
+          <rect width="48" height="27" fill="${bg}"/>
+          <polygon points="27,0 48,0 48,27 18,27" fill="${art}" opacity="0.86"/>
+          <line x1="27" y1="0" x2="18" y2="27" stroke="${ink}" stroke-width="1.4"/>
+          <rect x="3" y="5" width="15" height="3.2" rx="0.7" fill="${ink}"/>
+          <rect x="3" y="10.5" width="12" height="1.6" rx="0.5" fill="${ink}" opacity="0.7"/>
+          <rect x="3" y="19" width="11" height="2.2" rx="0.5" fill="${art}"/>`;
+        break;
+      case 'L06_SWISS_MODULAR_GRID':
+        inner = `
+          <rect width="48" height="27" fill="${bg}"/>
+          <rect x="2" y="2" width="44" height="23" fill="none" stroke="${line}" stroke-width="1.3"/>
+          <line x1="21" y1="2" x2="21" y2="25" stroke="${line}" stroke-width="1.2"/>
+          <line x1="2" y1="10" x2="21" y2="10" stroke="${line}" stroke-width="1.1"/>
+          <line x1="2" y1="19" x2="21" y2="19" stroke="${line}" stroke-width="1.1"/>
+          <rect x="4" y="4" width="6" height="4.2" rx="0.5" fill="${art}"/>
+          <rect x="4" y="12.5" width="14" height="3" rx="0.5" fill="${ink}"/>
+          <rect x="23.5" y="4.2" width="20" height="18.6" fill="${art}" opacity="0.72" stroke="${line}" stroke-width="0.9"/>`;
+        break;
+      case 'L07_WASHI_SCROLL_BLEED':
+        inner = `
+          <rect width="48" height="27" fill="${bg}"/>
+          <path d="M23,0 H48 V27 H19 Q24,18 22,11 T23,0 Z" fill="${art}" opacity="0.64"/>
+          <rect x="3" y="3.5" width="17" height="8" rx="0.8" fill="${bg}" stroke="${ink}" stroke-width="1"/>
+          <rect x="5" y="6" width="12" height="2.4" rx="0.5" fill="${ink}"/>
+          <rect x="3.5" y="15" width="14" height="1.6" rx="0.5" fill="${ink}" opacity="0.7"/>
+          <rect x="3.5" y="20" width="13" height="2" rx="0.5" fill="${art}"/>`;
+        break;
+      case 'L08_RETRO_HUD_BEZEL':
+        inner = `
+          <rect width="48" height="27" fill="${art}" opacity="0.62"/>
+          <rect x="1.5" y="1.5" width="45" height="24" rx="2" fill="none" stroke="${line}" stroke-width="1"/>
+          <rect x="4" y="13.5" width="40" height="10" rx="1" fill="${bg}" stroke="${line}" stroke-width="1.2"/>
+          <rect x="6.5" y="16" width="17" height="2.6" rx="0.5" fill="${ink}"/>
+          <rect x="6.5" y="20" width="13" height="1.4" rx="0.4" fill="${ink}" opacity="0.65"/>
+          <line x1="29" y1="15.5" x2="29" y2="21.5" stroke="${line}" stroke-width="0.9"/>
+          <rect x="31.5" y="16" width="10" height="1.6" rx="0.4" fill="${art}"/>
+          <rect x="31.5" y="19.5" width="10" height="1.6" rx="0.4" fill="${ink}" opacity="0.7"/>`;
+        break;
+      case 'L09_OBSIDIAN_MONOLITH':
+        inner = `
+          <rect width="48" height="27" fill="${bg}"/>
+          <rect x="27" y="3" width="18" height="21" fill="${art}" opacity="0.68"/>
+          <line x1="3" y1="3.2" x2="45" y2="3.2" stroke="${line}" stroke-width="1"/>
+          <line x1="3" y1="23.8" x2="45" y2="23.8" stroke="${line}" stroke-width="0.9"/>
+          <rect x="3.5" y="6.5" width="16" height="3" rx="0.6" fill="${ink}"/>
+          <rect x="3.5" y="11.5" width="13" height="1.6" rx="0.5" fill="${ink}" opacity="0.68"/>
+          <rect x="3.5" y="18.5" width="15" height="2" rx="0.5" fill="${art}"/>`;
+        break;
+      case 'L10_MAGAZINE_COVER_SPREAD':
+      default:
+        inner = `
+          <rect width="48" height="27" fill="${bg}"/>
+          <line x1="3" y1="4.5" x2="45" y2="4.5" stroke="${line}" stroke-width="0.9"/>
+          <rect x="3" y="6" width="22" height="2.8" rx="0.5" fill="${ink}"/>
+          <rect x="29" y="6.3" width="16" height="2" rx="0.5" fill="${ink}" opacity="0.6"/>
+          <rect x="3" y="10.8" width="42" height="10.4" fill="${art}" opacity="0.74" stroke="${line}" stroke-width="0.9"/>
+          <rect x="3" y="23" width="11" height="1.8" rx="0.4" fill="${art}"/>
+          <rect x="18.5" y="23" width="11" height="1.8" rx="0.4" fill="${ink}" opacity="0.75"/>
+          <rect x="34" y="23" width="11" height="1.8" rx="0.4" fill="${ink}" opacity="0.75"/>`;
+        break;
+    }
+    return `<svg class="layout-mini-svg" viewBox="0 0 48 27" aria-hidden="true">${inner}</svg>`;
+  }
+
+  function renderLiveLayoutHtml(style, layout, slideIdx = 0) {
+    if (!style || !layout || !style.preview) return '';
+    const p = style.preview;
+    const f = style.fonts || {};
+    const plate = escapeHtml(p.plate);
+    const s1 = p.s1 || {};
+    const s2 = p.s2 || {};
+    const s3 = p.s3 || {};
+    const stats = Array.isArray(s1.stats) ? s1.stats : [];
+    const headers = Array.isArray(s2.headers) ? s2.headers : ['Item', 'How It Works'];
+    const rows = Array.isArray(s2.rows) ? s2.rows : [];
+    const habits = Array.isArray(s3.habits) ? s3.habits : [];
+    const folio = `${String(slideIdx + 1).padStart(2, '0')} / 03 · ${escapeHtml((style.name || '').toUpperCase())}`;
+
+    const vars = [
+      `--lp-bg:${escapeHtml(p.bg || style.bgHex || '#111622')}`,
+      `--lp-secbg:${escapeHtml(p.secBg || p.bg || '#192234')}`,
+      `--lp-ink:${escapeHtml(p.ink || '#ffffff')}`,
+      `--lp-muted:${escapeHtml(p.muted || 'rgba(255,255,255,0.82)')}`,
+      `--lp-acc:${escapeHtml(p.accent || style.accentHex || '#f4c542')}`,
+      `--lp-frame:${escapeHtml(p.frame || p.accent || '#f4c542')}`,
+      `--lp-pbg:${escapeHtml(p.pBg || p.bg || '#111622')}`,
+      `--lp-pink:${escapeHtml(p.pInk || p.ink || '#ffffff')}`,
+      `--lp-pmuted:${escapeHtml(p.pMuted || p.muted || '#d8e3f2')}`,
+      `--lp-title-font:'${escapeHtml(f.title || 'Fraunces')}'`,
+      `--lp-body-font:'${escapeHtml(f.body || 'Plus Jakarta Sans')}'`,
+      `--lp-num-font:'${escapeHtml(f.num || 'Space Grotesk')}'`,
+      `--lp-eyebrow-font:'${escapeHtml(p.eyebrowFont || f.body || 'DM Sans')}'`
+    ].join(';');
+
+    const tblHtml = (plaque = false) => `
+      <table class="lp-tbl${plaque ? ' lp-tbl--plaque' : ''}">
+        <thead><tr>${headers.map((h) => `<th>${escapeHtml(h)}</th>`).join('')}</tr></thead>
+        <tbody>${rows.map((r) => `<tr>${r.map((c) => `<td>${escapeHtml(c)}</td>`).join('')}</tr>`).join('')}</tbody>
+      </table>`;
+
+    const k = layout.key;
+    let body = '';
+
+    // -------- SLIDE 1: COVER (ALL 10 LAYOUTS!) --------
+    if (slideIdx === 0) {
+      if (k === 'L01_PANORAMIC_HORIZON') {
+        body = `<div class="lp-root lp-l01-s1" style="${vars}">
+          <div class="lp-bg-art"><img class="lp-plate" src="${plate}" alt="" /></div>
+          <div class="lp-scrim"></div>
+          <div class="lp-copy">
+            <div class="lp-accent-dash"></div>
+            <div class="lp-eyebrow">${escapeHtml(s1.eyebrow)}</div>
+            <div class="lp-title">${escapeHtml(s1.title)}</div>
+            <div class="lp-lead">${escapeHtml(s1.lead)}</div>
+          </div>
+          <div class="lp-stats">
+            ${stats.map(([v, l], i) => `<div><div class="lp-stat-val${i === 0 ? ' lp-stat-val--acc' : ''}">${escapeHtml(v)}</div><div class="lp-stat-lbl">${escapeHtml(l)}</div></div>`).join('')}
+            <div class="lp-folio" style="text-align:right">${folio}</div>
+          </div>
+        </div>`;
+      } else if (k === 'L02_CENTER_PROSCENIUM') {
+        body = `<div class="lp-root lp-l02-s1" style="${vars}">
+          <div class="lp-bg-art"><img class="lp-plate" src="${plate}" alt="" /></div>
+          <div class="lp-top-badge">01 / 03 · ${escapeHtml(s1.eyebrow)}</div>
+          <div class="lp-plaque">
+            <div class="lp-title">${escapeHtml(s1.title)}</div>
+            <div class="lp-plaque-rule"></div>
+            <div class="lp-lead">${escapeHtml(s1.lead)}</div>
+          </div>
+          <div class="lp-stat-strip">
+            ${stats.map(([v, l]) => `<div><div class="lp-stat-val">${escapeHtml(v)}</div><div class="lp-stat-lbl">${escapeHtml(l)}</div></div>`).join('')}
+          </div>
+        </div>`;
+      } else if (k === 'L03_TOP_FRIEZE_3COL') {
+        body = `<div class="lp-root lp-l03-s1" style="${vars}">
+          <div class="lp-banner"><img class="lp-plate" src="${plate}" alt="" /></div>
+          <div class="lp-lower">
+            <div class="lp-left">
+              <div class="lp-eyebrow">${escapeHtml(s1.eyebrow)}</div>
+              <div class="lp-title">${escapeHtml(s1.title)}</div>
+              <div class="lp-lead">${escapeHtml(s1.lead)}</div>
+            </div>
+            <div class="lp-cols">
+              ${stats.map(([v, l], i) => `<div class="lp-col"><div class="lp-stat-val${i === 0 ? ' lp-stat-val--acc' : ''}">${escapeHtml(v)}</div><div class="lp-stat-lbl">${escapeHtml(l)}</div></div>`).join('')}
+            </div>
+          </div>
+        </div>`;
+      } else if (k === 'L04_TECHNICAL_DRAFTING') {
+        body = `<div class="lp-root lp-l04-gridbg lp-l04-s1" style="${vars}">
+          <div class="lp-left">
+            <div class="lp-spec-pill">SPEC SHEET 01 // ${escapeHtml(s1.eyebrow)}</div>
+            <div class="lp-title">${escapeHtml(s1.title)}</div>
+            <div class="lp-lead">${escapeHtml(s1.lead)}</div>
+            <div class="lp-spec-rows">
+              ${stats.map(([v, l], i) => `<div class="lp-spec-row"><span class="lp-spec-num">0${i + 1}</span><span class="lp-spec-val">${escapeHtml(v)}</span><span class="lp-spec-lbl">${escapeHtml(l)}</span></div>`).join('')}
+            </div>
+          </div>
+          <div class="lp-cutaway"><img class="lp-plate" src="${plate}" alt="" /></div>
+        </div>`;
+      } else if (k === 'L05_DIAGONAL_ZINE_SLASH') {
+        body = `<div class="lp-root lp-l05-s1" style="${vars}">
+          <div class="lp-diag-art"><img class="lp-plate" src="${plate}" alt="" /></div>
+          <svg class="lp-diag-edge" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+            <line x1="55" y1="0" x2="38" y2="100" stroke="${escapeHtml(p.frame || p.accent || '#fff')}" stroke-width="0.9" />
+            <line x1="55.8" y1="0" x2="38.8" y2="100" stroke="${escapeHtml(p.ink || '#fff')}" stroke-width="0.35" opacity="0.65" />
+          </svg>
+          <div class="lp-left">
+            <div class="lp-eyebrow-box">${escapeHtml(s1.eyebrow)}</div>
+            <div class="lp-title">${escapeHtml(s1.title)}</div>
+            <div class="lp-lead-bar"><div class="lp-lead" style="color:var(--lp-ink)">${escapeHtml(s1.lead)}</div></div>
+            <div class="lp-stats">
+              ${stats.map(([v, l]) => `<div><div class="lp-stat-val">${escapeHtml(v)}</div><div class="lp-stat-lbl">${escapeHtml(l)}</div></div>`).join('')}
+            </div>
+            <div class="lp-folio">${folio}</div>
+          </div>
+        </div>`;
+      } else if (k === 'L06_SWISS_MODULAR_GRID') {
+        body = `<div class="lp-root lp-l06-s1" style="${vars}">
+          <div class="lp-l06-frame">
+            <div class="lp-left">
+              <div class="lp-top-cell">
+                <div class="lp-l06-bignum">${escapeHtml(style.num)}</div>
+                <div>
+                  <div class="lp-eyebrow-box" style="background:var(--lp-pbg);color:var(--lp-pink);padding:0.35cqw 0.8cqw;font-size:0.95cqw;font-weight:700;text-transform:uppercase">${escapeHtml(s1.eyebrow)}</div>
+                  <div class="lp-folio" style="margin-top:0.5cqw">01 / 03</div>
+                </div>
+              </div>
+              <div class="lp-mid-cell">
+                <div class="lp-title">${escapeHtml(s1.title)}</div>
+                <div class="lp-lead">${escapeHtml(s1.lead)}</div>
+              </div>
+              <div class="lp-bot-cells">
+                ${stats.map(([v, l]) => `<div class="lp-l06-stat-cell"><div class="lp-stat-val">${escapeHtml(v)}</div><div class="lp-stat-lbl">${escapeHtml(l)}</div></div>`).join('')}
+              </div>
+            </div>
+            <div class="lp-right-art"><img class="lp-plate" src="${plate}" alt="" /></div>
+          </div>
+        </div>`;
+      } else if (k === 'L07_WASHI_SCROLL_BLEED') {
+        body = `<div class="lp-root lp-l07-s1" style="${vars}">
+          <div class="lp-feather-art"><img class="lp-plate" src="${plate}" alt="" /></div>
+          <div class="lp-left">
+            <div class="lp-cartouche">
+              <div class="lp-eyebrow" style="color:var(--lp-pmuted)">${escapeHtml(s1.eyebrow)}</div>
+              <div class="lp-title">${escapeHtml(s1.title)}</div>
+            </div>
+            <div class="lp-lead">${escapeHtml(s1.lead)}</div>
+            <div class="lp-stats">
+              ${stats.map(([v, l], i) => `<div><div class="lp-stat-val${i === 0 ? ' lp-stat-val--acc' : ''}">${escapeHtml(v)}</div><div class="lp-stat-lbl">${escapeHtml(l)}</div></div>`).join('')}
+            </div>
+            <div class="lp-folio" style="margin-top:auto">${folio}</div>
+          </div>
+        </div>`;
+      } else if (k === 'L08_RETRO_HUD_BEZEL') {
+        body = `<div class="lp-root lp-l08-s1" style="${vars}">
+          <div class="lp-bg-art"><img class="lp-plate" src="${plate}" alt="" /></div>
+          <div class="lp-l08-bezel"></div>
+          <div class="lp-folio-pill">${folio}</div>
+          <div class="lp-console">
+            <div>
+              <div class="lp-eyebrow" style="color:var(--lp-pmuted)">&gt; ${escapeHtml(s1.eyebrow)}</div>
+              <div class="lp-title">${escapeHtml(s1.title)}</div>
+              <div class="lp-lead">${escapeHtml(s1.lead)}</div>
+            </div>
+            <div class="lp-hud-stats">
+              ${stats.map(([v, l]) => `<div class="lp-hud-stat-row"><span class="lp-stat-val" style="font-size:1.95cqw;color:var(--lp-pmuted)">${escapeHtml(v)}</span><span class="lp-stat-lbl" style="margin:0;color:var(--lp-pink)">${escapeHtml(l)}</span></div>`).join('')}
+            </div>
+          </div>
+        </div>`;
+      } else if (k === 'L09_OBSIDIAN_MONOLITH') {
+        body = `<div class="lp-root lp-l09-s1" style="${vars}">
+          <div class="lp-right-art"><img class="lp-plate" src="${plate}" alt="" /></div>
+          <div class="lp-top-rule"></div>
+          <div class="lp-copy">
+            <div style="width:14cqw;height:0.35cqw;background:var(--lp-acc)"></div>
+            <div class="lp-eyebrow">${escapeHtml(s1.eyebrow)}</div>
+            <div class="lp-title">${escapeHtml(s1.title)}</div>
+            <div class="lp-lead">${escapeHtml(s1.lead)}</div>
+            <div class="lp-stats">
+              ${stats.map(([v, l], i) => `<div><div class="lp-stat-val${i === 0 ? ' lp-stat-val--acc' : ''}" style="font-size:2.35cqw">${escapeHtml(v)}</div><div class="lp-stat-lbl">${escapeHtml(l)}</div></div>`).join('')}
+            </div>
+          </div>
+          <div class="lp-bot-rule"></div>
+          <div class="lp-bot-folio lp-folio">${folio}</div>
+        </div>`;
+      } else {
+        // L10_MAGAZINE_COVER_SPREAD
+        body = `<div class="lp-root lp-l10-s1" style="${vars}">
+          <div class="lp-l10-masthead">
+            <span class="lp-eyebrow">${escapeHtml(s1.eyebrow)}</span>
+            <span class="lp-folio">NO. ${escapeHtml(style.num)} · ${escapeHtml((style.name || '').toUpperCase())}</span>
+          </div>
+          <div class="lp-l10-split-head">
+            <div class="lp-title">${escapeHtml(s1.title)}</div>
+            <div class="lp-lead">${escapeHtml(s1.lead)}</div>
+          </div>
+          <div class="lp-l10-window"><img class="lp-plate" src="${plate}" alt="" /></div>
+          <div class="lp-l10-foot-stats">
+            ${stats.map(([v, l], i) => `<div class="lp-l10-inline-stat"><span class="lp-stat-val${i === 0 ? ' lp-stat-val--acc' : ''}">${escapeHtml(v)}</span><span class="lp-stat-lbl" style="margin:0">${escapeHtml(l)}</span></div>`).join('')}
+          </div>
+        </div>`;
+      }
+    }
+    // -------- SLIDE 2: EDITABLE TABLE (ALL 10 LAYOUTS!) --------
+    else if (slideIdx === 1) {
+      const s2Title = (s2.title || 'Key Comparison').replace(/\n/g, ' ');
+      const p2 = `<img class="lp-plate lp-plate--s2" src="${plate}" alt="" />`;
+      if (k === 'L01_PANORAMIC_HORIZON') {
+        body = `<div class="lp-root lp-l01-s2" style="${vars}">
+          <div class="lp-bg-art">${p2}</div>
+          <div class="lp-scrim"></div>
+          <div class="lp-body">
+            <div class="lp-eyebrow">${escapeHtml(s2.eyebrow)}</div>
+            <div class="lp-title" style="font-size:3.1cqw">${escapeHtml(s2Title)}</div>
+            ${tblHtml(false)}
+          </div>
+        </div>`;
+      } else if (k === 'L02_CENTER_PROSCENIUM') {
+        body = `<div class="lp-root lp-l02-s2" style="${vars}">
+          <div class="lp-arch-plate">${p2}</div>
+          <div class="lp-right">
+            <div class="lp-eyebrow">${escapeHtml(s2.eyebrow)}</div>
+            <div class="lp-title" style="font-size:2.9cqw">${escapeHtml(s2.title)}</div>
+            ${tblHtml(false)}
+          </div>
+        </div>`;
+      } else if (k === 'L03_TOP_FRIEZE_3COL') {
+        body = `<div class="lp-root lp-l03-s2" style="${vars}">
+          <div class="lp-top-frieze">${p2}</div>
+          <div class="lp-split">
+            <div style="display:flex;flex-direction:column;gap:0.9cqw">
+              <div class="lp-eyebrow">${escapeHtml(s2.eyebrow)}</div>
+              <div class="lp-title" style="font-size:2.6cqw">${escapeHtml(s2.title)}</div>
+              <div class="lp-lead" style="font-size:1.2cqw">${escapeHtml(s1.lead)}</div>
+            </div>
+            <div>${tblHtml(false)}</div>
+          </div>
+        </div>`;
+      } else if (k === 'L04_TECHNICAL_DRAFTING') {
+        body = `<div class="lp-root lp-l04-gridbg lp-l04-s2" style="${vars}">
+          <div>
+            <div class="lp-spec-pill">SPEC SHEET 02 // ${escapeHtml(s2.eyebrow)}</div>
+            <div class="lp-title" style="font-size:2.9cqw;margin-top:0.6cqw">${escapeHtml(s2Title)}</div>
+          </div>
+          <div class="lp-split">
+            <div class="lp-art-box">${p2}</div>
+            <div class="lp-sched-box">${tblHtml(true)}</div>
+          </div>
+        </div>`;
+      } else if (k === 'L05_DIAGONAL_ZINE_SLASH') {
+        body = `<div class="lp-root lp-l05-s2" style="${vars}">
+          <div class="lp-bot-slash">${p2}</div>
+          <div class="lp-top-wrap">
+            <div style="display:flex;justify-content:space-between;align-items:center">
+              <span class="lp-spec-pill" style="border:none">${escapeHtml(s2.eyebrow)}</span>
+              <span class="lp-folio">${folio}</span>
+            </div>
+            <div class="lp-title" style="font-size:3cqw">${escapeHtml(s2Title)}</div>
+            ${tblHtml(false)}
+          </div>
+        </div>`;
+      } else if (k === 'L06_SWISS_MODULAR_GRID') {
+        body = `<div class="lp-root lp-l06-s2" style="${vars}">
+          <div class="lp-l06-frame">
+            <div class="lp-head-band">
+              <div class="lp-l06-bignum" style="font-size:5.2cqw">02</div>
+              <div>
+                <div class="lp-eyebrow">${escapeHtml(s2.eyebrow)}</div>
+                <div class="lp-title" style="font-size:2.85cqw">${escapeHtml(s2Title)}</div>
+              </div>
+            </div>
+            <div class="lp-body-split">
+              <div class="lp-tbl-cell">${tblHtml(false)}</div>
+              <div class="lp-art-cell">${p2}</div>
+            </div>
+          </div>
+        </div>`;
+      } else if (k === 'L07_WASHI_SCROLL_BLEED') {
+        body = `<div class="lp-root lp-l07-s2" style="${vars}">
+          <div class="lp-corner-bleed">${p2}</div>
+          <div class="lp-spec-pill" style="position:relative;z-index:2">${escapeHtml(s2.eyebrow)}</div>
+          <div class="lp-title" style="font-size:2.9cqw;text-align:center;position:relative;z-index:2">${escapeHtml(s2Title)}</div>
+          <div class="lp-scroll-tbl">${tblHtml(false)}</div>
+        </div>`;
+      } else if (k === 'L08_RETRO_HUD_BEZEL') {
+        body = `<div class="lp-root lp-l08-s2" style="${vars}">
+          <div class="lp-monitor">${p2}</div>
+          <div class="lp-console-s2">
+            <div>
+              <div class="lp-eyebrow" style="color:var(--lp-pmuted)">&gt; ${escapeHtml(s2.eyebrow)}</div>
+              <div class="lp-title" style="font-size:2.4cqw;color:var(--lp-pink);margin-top:0.5cqw">${escapeHtml(s2.title)}</div>
+            </div>
+            <div>${tblHtml(true)}</div>
+          </div>
+        </div>`;
+      } else if (k === 'L09_OBSIDIAN_MONOLITH') {
+        body = `<div class="lp-root lp-l09-s2" style="${vars}">
+          <div class="lp-dim-art">${p2}</div>
+          <div class="lp-monolith">
+            <div class="lp-eyebrow" style="text-align:center">${escapeHtml(s2.eyebrow)}</div>
+            <div class="lp-title" style="font-size:2.8cqw;text-align:center">${escapeHtml(s2Title)}</div>
+            ${tblHtml(false)}
+          </div>
+        </div>`;
+      } else {
+        body = `<div class="lp-root lp-l10-s2" style="${vars}">
+          <div class="lp-l10-masthead"><span class="lp-eyebrow">PAGE 02 · ${escapeHtml(s2.eyebrow)}</span><span class="lp-folio">${folio}</span></div>
+          <div class="lp-bridge">${p2}</div>
+          <div class="lp-spread">
+            <div style="display:flex;flex-direction:column;gap:0.9cqw">
+              <div class="lp-title" style="font-size:2.85cqw">${escapeHtml(s2.title)}</div>
+              <div style="width:9cqw;height:0.28cqw;background:var(--lp-acc)"></div>
+              <div class="lp-lead">${escapeHtml(s1.lead)}</div>
+            </div>
+            <div>${tblHtml(false)}</div>
+          </div>
+        </div>`;
+      }
+    }
+    // -------- SLIDE 3: TAKEAWAYS (ALL 10 LAYOUTS!) --------
+    else {
+      const s3Title = (s3.title || 'Three Key Takeaways').replace(/\n/g, ' ');
+      const p3 = `<img class="lp-plate lp-plate--s3" src="${plate}" alt="" />`;
+      if (k === 'L01_PANORAMIC_HORIZON') {
+        body = `<div class="lp-root lp-l01-s3" style="${vars}">
+          <div class="lp-bg-art">${p3}</div>
+          <div class="lp-scrim"></div>
+          <div class="lp-head">
+            <div><div class="lp-eyebrow">${escapeHtml(s3.eyebrow)}</div><div class="lp-title" style="font-size:3.1cqw">${escapeHtml(s3Title)}</div></div>
+            <div class="lp-folio">${folio}</div>
+          </div>
+          <div class="lp-cards">
+            ${habits.map(([n, h, pTxt]) => `<div class="lp-vista-card"><div class="lp-vista-card__num">${escapeHtml(n)}</div><div class="lp-vista-card__h">${escapeHtml(h)}</div><div class="lp-vista-card__p">${escapeHtml(pTxt)}</div></div>`).join('')}
+          </div>
+        </div>`;
+      } else if (k === 'L02_CENTER_PROSCENIUM') {
+        body = `<div class="lp-root lp-l03-s3" style="${vars}">
+          <div style="text-align:center">
+            <div class="lp-eyebrow">${escapeHtml(s3.eyebrow)}</div>
+            <div class="lp-title" style="font-size:2.85cqw">${escapeHtml(s3Title)}</div>
+          </div>
+          <div class="lp-triptych">
+            ${habits.map(([n, h, pTxt], i) => `<div class="lp-triptych__item"><div class="lp-triptych__img lp-triptych__img--arch lp-triptych__img--${i + 1}"><img class="lp-plate" src="${plate}" alt="" /></div><div class="lp-vista-card__num" style="text-align:center">${escapeHtml(n)}</div><div class="lp-vista-card__h" style="text-align:center">${escapeHtml(h)}</div><div class="lp-vista-card__p" style="text-align:center">${escapeHtml(pTxt)}</div></div>`).join('')}
+          </div>
+        </div>`;
+      } else if (k === 'L03_TOP_FRIEZE_3COL') {
+        body = `<div class="lp-root lp-l03-s3-banner" style="${vars}">
+          <div class="lp-s3-topband">${p3}</div>
+          <div class="lp-s3-lower">
+            <div style="display:flex;justify-content:space-between;align-items:baseline">
+              <div><div class="lp-eyebrow">${escapeHtml(s3.eyebrow)}</div><div class="lp-title" style="font-size:2.8cqw">${escapeHtml(s3Title)}</div></div>
+              <div class="lp-folio">${folio}</div>
+            </div>
+            <div class="lp-s3-3cols">
+              ${habits.map(([n, h, pTxt]) => `<div class="lp-s3-colbox"><div class="lp-vista-card__num">${escapeHtml(n)}</div><div class="lp-vista-card__h">${escapeHtml(h)}</div><div class="lp-vista-card__p">${escapeHtml(pTxt)}</div></div>`).join('')}
+            </div>
+          </div>
+        </div>`;
+      } else if (k === 'L04_TECHNICAL_DRAFTING') {
+        const h0 = habits[0] || ['01', '', ''];
+        const h1 = habits[1] || ['02', '', ''];
+        const h2 = habits[2] || ['03', '', ''];
+        body = `<div class="lp-root lp-l04-gridbg lp-l04-s3" style="${vars}">
+          <div><div class="lp-spec-pill">SPEC SHEET 03 // ${escapeHtml(s3.eyebrow)}</div><div class="lp-title" style="font-size:2.8cqw;margin-top:0.5cqw">${escapeHtml(s3Title)}</div></div>
+          <div class="lp-tri">
+            <div style="display:flex;flex-direction:column;gap:2cqw">
+              <div><div class="lp-vista-card__num">${escapeHtml(h0[0])}</div><div class="lp-vista-card__h">${escapeHtml(h0[1])}</div><div class="lp-vista-card__p">${escapeHtml(h0[2])}</div></div>
+              <div><div class="lp-vista-card__num">${escapeHtml(h1[0])}</div><div class="lp-vista-card__h">${escapeHtml(h1[1])}</div><div class="lp-vista-card__p">${escapeHtml(h1[2])}</div></div>
+            </div>
+            <div class="lp-center-art">${p3}</div>
+            <div><div class="lp-vista-card__num">${escapeHtml(h2[0])}</div><div class="lp-vista-card__h">${escapeHtml(h2[1])}</div><div class="lp-vista-card__p">${escapeHtml(h2[2])}</div></div>
+          </div>
+        </div>`;
+      } else if (k === 'L05_DIAGONAL_ZINE_SLASH') {
+        body = `<div class="lp-root lp-l05-s3" style="${vars}">
+          <div class="lp-corner-art">${p3}</div>
+          <div style="position:relative;z-index:2">
+            <div class="lp-eyebrow">${escapeHtml(s3.eyebrow)}</div>
+            <div class="lp-title" style="font-size:2.9cqw">${escapeHtml(s3Title)}</div>
+          </div>
+          <div class="lp-strips">
+            ${habits.map(([n, h, pTxt]) => `<div class="lp-zine-strip"><span class="lp-vista-card__num" style="font-size:2.1cqw">${escapeHtml(n)}</span><div><div class="lp-vista-card__h" style="color:var(--lp-pink)">${escapeHtml(h)}</div><div class="lp-vista-card__p" style="color:var(--lp-pmuted)">${escapeHtml(pTxt)}</div></div></div>`).join('')}
+          </div>
+        </div>`;
+      } else if (k === 'L06_SWISS_MODULAR_GRID') {
+        body = `<div class="lp-root lp-l06-s3" style="${vars}">
+          <div class="lp-l06-frame">
+            <div class="lp-s3-head"><div class="lp-title" style="font-size:2.7cqw">${escapeHtml(s3Title)}</div><div class="lp-folio">${folio}</div></div>
+            <div class="lp-s3-cols">
+              ${habits.map(([n, h, pTxt]) => `<div class="lp-s3-col"><div class="lp-l06-bignum" style="font-size:4.2cqw">${escapeHtml(n)}</div><div class="lp-vista-card__h">${escapeHtml(h)}</div><div class="lp-vista-card__p">${escapeHtml(pTxt)}</div></div>`).join('')}
+            </div>
+            <div class="lp-s3-band">${p3}</div>
+          </div>
+        </div>`;
+      } else if (k === 'L07_WASHI_SCROLL_BLEED') {
+        body = `<div class="lp-root lp-l07-s3" style="${vars}">
+          <div style="text-align:center;position:relative;z-index:2"><div class="lp-eyebrow">${escapeHtml(s3.eyebrow)}</div><div class="lp-title" style="font-size:2.85cqw">${escapeHtml(s3Title)}</div></div>
+          <div class="lp-seals">
+            ${habits.map(([n, h, pTxt]) => `<div><div class="lp-seal-num">${escapeHtml(n)}</div><div class="lp-vista-card__h">${escapeHtml(h)}</div><div class="lp-vista-card__p" style="margin-top:0.4cqw">${escapeHtml(pTxt)}</div></div>`).join('')}
+          </div>
+          <div class="lp-bot-feather">${p3}</div>
+        </div>`;
+      } else if (k === 'L08_RETRO_HUD_BEZEL') {
+        body = `<div class="lp-root lp-l08-s3" style="${vars}">
+          <div class="lp-box">
+            <div class="lp-eyebrow" style="color:var(--lp-pmuted)">&gt; ${escapeHtml(s3.eyebrow)}</div>
+            <div class="lp-title" style="font-size:2.35cqw;color:var(--lp-pink)">${escapeHtml(s3.title)}</div>
+            <div style="flex:1;overflow:hidden;border:1.5px solid var(--lp-frame)">${p3}</div>
+          </div>
+          <div class="lp-box" style="justify-content:center;gap:1.5cqw">
+            ${habits.map(([n, h, pTxt]) => `<div style="border-bottom:1px solid color-mix(in srgb,var(--lp-pmuted) 35%,transparent);padding-bottom:1cqw"><div class="lp-vista-card__num" style="color:var(--lp-pmuted)">${escapeHtml(n)} · ${escapeHtml(h)}</div><div class="lp-vista-card__p" style="color:var(--lp-pink);opacity:0.86;margin-top:0.35cqw">${escapeHtml(pTxt)}</div></div>`).join('')}
+          </div>
+        </div>`;
+      } else if (k === 'L09_OBSIDIAN_MONOLITH') {
+        body = `<div class="lp-root lp-l09-s3" style="${vars}">
+          <div style="display:flex;flex-direction:column;gap:1.4cqw">
+            <div><div class="lp-eyebrow">${escapeHtml(s3.eyebrow)}</div><div class="lp-title" style="font-size:2.8cqw">${escapeHtml(s3Title)}</div></div>
+            <div class="lp-l09-pillars">
+              ${habits.map(([n, h, pTxt]) => `<div class="lp-pillar"><div class="lp-vista-card__num">${escapeHtml(n)}</div><div class="lp-vista-card__h">${escapeHtml(h)}</div><div class="lp-vista-card__p">${escapeHtml(pTxt)}</div></div>`).join('')}
+            </div>
+          </div>
+          <div style="border:1.5px solid var(--lp-frame);overflow:hidden">${p3}</div>
+        </div>`;
+      } else {
+        body = `<div class="lp-root lp-l10-s3" style="${vars}">
+          <div class="lp-l10-masthead"><span class="lp-eyebrow">PAGE 03 · ${escapeHtml(s3.eyebrow)}</span><span class="lp-folio">${folio}</span></div>
+          <div class="lp-toc-grid">
+            <div style="display:flex;flex-direction:column;gap:1.2cqw;justify-content:center">
+              <div class="lp-title" style="font-size:2.7cqw">${escapeHtml(s3Title)}</div>
+              <div class="lp-toc-list">
+                ${habits.map(([n, h, pTxt]) => `<div class="lp-toc-item"><span class="lp-vista-card__num" style="font-size:2cqw">${escapeHtml(n)}</span><div><div class="lp-vista-card__h">${escapeHtml(h)}</div><div class="lp-vista-card__p">${escapeHtml(pTxt)}</div></div></div>`).join('')}
+              </div>
+            </div>
+            <div style="border:1.4px solid var(--lp-frame);overflow:hidden">${p3}</div>
+          </div>
+        </div>`;
+      }
+    }
+    return body;
+  }
+
+  async function copyStyleFileText(style, btn, persist = false, layoutKey = null) {
     if (!style || !style.styleFileUrl) return;
-    const toastMsg = 'Style copied! In Gemini Notebook: Add sources → Copied text → paste → Insert.';
+    const custom = isCustomLayout(style, layoutKey);
+    const layout = custom ? getLayoutByKey(layoutKey) : null;
+    const layoutDisplay = layout ? tLayout(layout).label : '';
+    const toastMsg = custom && layout
+      ? t('toasts.copiedCombo', { style: style.name, layout: layoutDisplay })
+      : t('toasts.copiedStyle');
     const cached = styleTextCache.get(style.num);
     if (cached) {
-      await copyText(cached, btn, toastMsg, persist);
+      const finalTxt = custom && layout ? swapStyleFileLayout(cached, layout) : cached;
+      await copyText(finalTxt, btn, toastMsg, persist);
       return;
     }
     try {
       if (navigator.clipboard && typeof navigator.clipboard.write === 'function' && typeof window.ClipboardItem === 'function') {
-        const blobPromise = fetchStyleText(style).then((txt) => new Blob([txt], { type: 'text/plain' }));
+        const blobPromise = getFinalStyleText(style, layoutKey).then((txt) => new Blob([txt], { type: 'text/plain' }));
         await navigator.clipboard.write([new window.ClipboardItem({ 'text/plain': blobPromise })]);
         showToast(toastMsg, 3600);
         markCopiedButton(btn, persist);
@@ -153,12 +1418,32 @@
       // Fallback below
     }
     try {
-      const txt = await fetchStyleText(style);
+      const txt = await getFinalStyleText(style, layoutKey);
       if (txt) {
         await copyText(txt, btn, toastMsg, persist);
       }
     } catch (_) {
-      showToast('Could not copy style text. Use Download .md instead.', 3200);
+      showToast(t('toasts.copyStyleFailed'), 3200);
+    }
+  }
+
+  async function downloadComboStyleFile(style, layoutKey) {
+    if (!style || !style.styleFileUrl) return;
+    const fname = getComboFileName(style, layoutKey);
+    try {
+      const txt = await getFinalStyleText(style, layoutKey);
+      const blob = new Blob([txt], { type: 'text/markdown;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = fname;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1200);
+      showToast(t('toasts.savedCustomMd', { file: fname }), 3800);
+    } catch (_) {
+      showToast(t('toasts.buildMdFailed'), 3200);
     }
   }
 
@@ -176,7 +1461,7 @@
       document.execCommand('copy');
       ta.remove();
     }
-    showToast(doneLabel || 'Copied to clipboard', 3200);
+    showToast(doneLabel || t('toasts.copiedClipboard'), 3200);
     markCopiedButton(btn, persist);
   }
 
@@ -194,15 +1479,23 @@
   }
 
   function getHeroPool() {
-    if (Array.isArray(DATA.heroShowcaseIds) && DATA.heroShowcaseIds.length) {
-      const list = DATA.heroShowcaseIds.map((n) => getStyleByNum(n)).filter(Boolean);
-      if (list.length) return list;
+    const priority = ['32', '15', '24', '01', '07', '09', '04', '16', '20', '08'];
+    const ordered = [];
+    const seen = new Set();
+    for (const n of priority) {
+      const st = getStyleByNum(n);
+      if (st && !seen.has(st.num)) {
+        ordered.push(st);
+        seen.add(st.num);
+      }
     }
-    if (Array.isArray(DATA.liveProofIds) && DATA.liveProofIds.length) {
-      const list = DATA.liveProofIds.map((n) => getStyleByNum(n)).filter(Boolean);
-      if (list.length) return list;
+    for (const st of STYLES) {
+      if (!seen.has(st.num)) {
+        ordered.push(st);
+        seen.add(st.num);
+      }
     }
-    return STYLES.slice(0, 10);
+    return ordered;
   }
 
   function getFilteredStyles() {
@@ -217,15 +1510,22 @@
         return false;
       }
       if (!q) return true;
+      const nativeDeck = getNativeStyleDeck(s);
+      const layoutLoc = tLayout(s.archetype);
       const hay = [
         s.num,
         s.name,
         s.medium,
         s.familyLabel,
+        tFamily(s.family, s.familyLabel),
         s.archetypeCode,
         s.archetypeLabel,
         s.archetypeShort,
+        layoutLoc.label,
+        layoutLoc.tagline,
         s.topic,
+        tTopic(s.topic),
+        nativeDeck?.topicNative,
         s.themeMode,
         s.fonts?.title,
         s.fonts?.body,
@@ -274,25 +1574,72 @@
 
   function renderArchetypeFilters() {
     if (!els.archFilterRow) return;
-    if (!ARCHETYPES.length) {
+    if (!LAYOUTS.length) {
       els.archFilterRow.hidden = true;
       return;
     }
     els.archFilterRow.hidden = false;
     const allActive = state.archetypeFilter === 'all' ? ' is-active' : '';
     const pills = [
-      `<button class="arch-pill${allActive}" type="button" data-arch-filter="all">All ${ARCHETYPES.length} Layouts</button>`
+      `<button class="arch-pill arch-pill--all${allActive}" type="button" data-arch-filter="all">${escapeHtml(t('gallery.allLayouts', { count: LAYOUTS.length }))}</button>`
     ];
-    for (const a of ARCHETYPES) {
-      const active = state.archetypeFilter === a.key ? ' is-active' : '';
+    for (const l of LAYOUTS) {
+      const active = state.archetypeFilter === l.key ? ' is-active' : '';
+      const svg = getLayoutSvg(l.key, { bg: '#161b26', art: l.color || '#3186FF', ink: '#f2f5fb', frame: 'rgba(255,255,255,0.45)' });
+      const loc = tLayout(l);
       pills.push(
-        `<button class="arch-pill${active}" type="button" data-arch-filter="${escapeHtml(a.key)}">` +
-        `<span class="arch-pill__dot" style="background:${escapeHtml(a.color || '#3186FF')}"></span>` +
-        `<span>${escapeHtml(a.shortLabel || a.label)}</span>` +
+        `<button class="arch-pill${active}" type="button" data-arch-filter="${escapeHtml(l.key)}" title="${escapeHtml(loc.tagline || loc.label)}">` +
+        svg +
+        `<span>${escapeHtml(loc.label)}</span>` +
         `</button>`
       );
     }
     els.archFilterRow.innerHTML = pills.join('');
+  }
+
+  function renderMixProofStrip() {
+    if (!els.mixProofSection || !els.mixProofGrid) return;
+    const decks = Array.isArray(DATA.mixProofDecks) ? DATA.mixProofDecks : [];
+    if (!decks.length) {
+      els.mixProofSection.hidden = true;
+      return;
+    }
+    els.mixProofSection.hidden = false;
+    const locItems = t('mixProof.items') || [];
+    els.mixProofGrid.innerHTML = decks.map((d, idx) => {
+      const locItem = (Array.isArray(locItems) && locItems[idx]) || {};
+      const layoutTxt = tLayout(d.layoutKey).label || d.layoutLabel;
+      const slidesBtn = d.googleSlidesUrl
+        ? `<a class="card-btn card-btn--live" href="${escapeHtml(d.googleSlidesUrl)}" target="_blank" rel="noopener noreferrer">
+             <span>${escapeHtml(t('mixProof.googleSlides'))}</span>
+             <svg class="ico ico--arrow" aria-hidden="true"><use href="#i-arrow-up-right" /></svg>
+           </a>`
+        : '';
+      return `
+        <article class="mix-proof-card">
+          <div class="mix-proof-card__media" data-open-style="${escapeHtml(d.styleNum)}" data-open-layout="${escapeHtml(d.layoutKey)}" role="button" tabindex="0">
+            <img src="${escapeHtml(d.coverImg)}" alt="${escapeHtml(d.styleName)} (${escapeHtml(layoutTxt)})" loading="lazy" />
+          </div>
+          <div class="mix-proof-card__body">
+            <div class="mix-proof-card__top">
+              <span class="live-pill"><span class="live-dot live-dot--sm" aria-hidden="true"></span>${escapeHtml(layoutTxt)}</span>
+              <span class="live-card__num mono">#${escapeHtml(d.styleNum)}</span>
+            </div>
+            <h3 class="mix-proof-card__title">${escapeHtml(locItem.title || d.title)}</h3>
+            <p class="mix-proof-card__desc">${escapeHtml(locItem.desc || d.desc)}</p>
+            <div class="mix-proof-card__actions">
+              <button class="card-btn card-btn--primary" type="button" data-open-style="${escapeHtml(d.styleNum)}" data-open-layout="${escapeHtml(d.layoutKey)}">
+                <span>${escapeHtml(t('mixProof.tryMix'))}</span>
+              </button>
+              <button class="card-btn" type="button" data-copy-combo-style="${escapeHtml(d.styleNum)}" data-copy-combo-layout="${escapeHtml(d.layoutKey)}">
+                <svg class="ico" aria-hidden="true"><use href="#i-copy" /></svg>
+                <span>${escapeHtml(t('mixProof.copyStyle'))}</span>
+              </button>
+              ${slidesBtn}
+            </div>
+          </div>
+        </article>`;
+    }).join('');
   }
 
   function renderLiveProofStrip() {
@@ -314,36 +1661,43 @@
       .map((s) => {
         const live = s.liveDeck;
         const coverImg = (live.slides && live.slides[0] && live.slides[0].img) || (s.slides[0] && s.slides[0].img) || '';
+        const r = live.receipt || {};
+        const summaryTxt = t('liveProof.summary', {
+          slides: r.slides || live.slideCount || 5,
+          textBoxes: r.textBoxes || 30,
+          tables: r.tables || 1,
+          notes: r.notes || live.slideCount || 5
+        });
         const slidesBtn = live.googleSlidesUrl
           ? `<a class="card-btn card-btn--live" href="${escapeHtml(live.googleSlidesUrl)}" target="_blank" rel="noopener noreferrer">
-               <span>Google Slides</span>
-               <svg class="ico" aria-hidden="true"><use href="#i-arrow-up-right" /></svg>
+               <span>${escapeHtml(t('liveProof.slidesBtn'))}</span>
+               <svg class="ico ico--arrow" aria-hidden="true"><use href="#i-arrow-up-right" /></svg>
              </a>`
           : '';
         return `
           <article class="live-card" data-style-num="${escapeHtml(s.num)}">
-            <div class="live-card__media" data-open-live="${escapeHtml(s.num)}" role="button" tabindex="0" aria-label="Inspect ${escapeHtml(live.title || s.name)} live receipt">
-              <img class="live-card__img" src="${escapeHtml(coverImg)}" alt="${escapeHtml(live.title || s.name)} real Google Slides cover" loading="lazy" />
+            <div class="live-card__media" data-open-live="${escapeHtml(s.num)}" role="button" tabindex="0" aria-label="${escapeHtml(live.title || s.name)}">
+              <img class="live-card__img" src="${escapeHtml(coverImg)}" alt="${escapeHtml(live.title || s.name)}" loading="lazy" />
             </div>
             <div class="live-card__body">
               <div class="live-card__top">
                 <span class="live-pill">
                   <span class="live-dot live-dot--sm" aria-hidden="true"></span>
-                  5-Slide Walkthrough
+                  ${escapeHtml(t('liveProof.pill'))}
                 </span>
                 <span class="live-card__num mono">#${escapeHtml(s.num)}</span>
               </div>
               <h3 class="live-card__title" data-open-live="${escapeHtml(s.num)}">${escapeHtml(live.title || s.name)}</h3>
-              <p class="live-card__meta">${escapeHtml(live.summary || `${live.slideCount || 5} slides · Editable table · Speaker notes`)}</p>
+              <p class="live-card__meta">${escapeHtml(summaryTxt)}</p>
               <div class="live-card__actions">
                 <button class="card-btn card-btn--primary" type="button" data-open-live="${escapeHtml(s.num)}">
                   <svg class="ico" aria-hidden="true"><use href="#i-layers" /></svg>
-                  <span>Inspect Slides</span>
+                  <span>${escapeHtml(t('liveProof.inspectBtn'))}</span>
                 </button>
                 ${slidesBtn}
                 <button class="card-btn" type="button" data-copy-style-file="${escapeHtml(s.num)}">
                   <svg class="ico" aria-hidden="true"><use href="#i-copy" /></svg>
-                  <span>Copy Style</span>
+                  <span>${escapeHtml(t('liveProof.copyStyleBtn'))}</span>
                 </button>
               </div>
             </div>
@@ -357,7 +1711,13 @@
     if (!els.styleGrid) return;
     const list = getFilteredStyles();
     if (els.galleryCountText) {
-      els.galleryCountText.textContent = `Showing ${list.length} of ${STYLES.length} styles`;
+      els.galleryCountText.textContent = t('gallery.showingCount', { shown: list.length, total: STYLES.length });
+    }
+    if (els.galleryStatusTip) {
+      const activeLayout = state.archetypeFilter !== 'all' ? getLayoutByKey(state.archetypeFilter) : null;
+      els.galleryStatusTip.textContent = activeLayout
+        ? t('gallery.tipFiltered', { layout: tLayout(activeLayout).label })
+        : t('gallery.tipDefault');
     }
 
     if (!list.length) {
@@ -369,41 +1729,49 @@
 
     els.styleGrid.innerHTML = list
       .map((s) => {
-        const s1 = (s.slides && s.slides[0] && s.slides[0].img) || '';
-        const s2 = (s.slides && s.slides[1] && s.slides[1].img) || s1;
-        const s3 = (s.slides && s.slides[2] && s.slides[2].img) || s1;
+        const nativeDeck = getNativeStyleDeck(s);
+        const effSlides = nativeDeck && nativeDeck.slides && nativeDeck.slides.length ? nativeDeck.slides : (s.slides || []);
+        const s1 = (effSlides[0] && effSlides[0].img) || (s.slides && s.slides[0] && s.slides[0].img) || '';
+        const s2 = (effSlides[1] && effSlides[1].img) || (s.slides && s.slides[1] && s.slides[1].img) || s1;
+        const s3 = (effSlides[2] && effSlides[2].img) || (s.slides && s.slides[2] && s.slides[2].img) || s1;
         const fontLabel = `${s.fonts?.title || 'Space Grotesk'} · ${s.fonts?.body || 'Inter'}`;
-        const slideCount = (s.slides && s.slides.length) || 3;
-        const receiptLabel = `${slideCount} slides · Editable table · Speaker notes`;
+        const slideCount = effSlides.length || 3;
+        const receiptLabel = t('gallery.card.receipt', { count: slideCount });
         const paletteHtml = (s.palette || [])
           .slice(0, 5)
           .map(
             (hex) =>
-              `<button class="palette-dot" type="button" style="background:${escapeHtml(hex)}" title="Copy ${escapeHtml(hex)}" aria-label="Copy color ${escapeHtml(hex)}" data-copy-hex="${escapeHtml(hex)}"></button>`
+              `<button class="palette-dot" type="button" style="background:${escapeHtml(hex)}" title="${escapeHtml(t('gallery.card.copyColor', { hex }))}" aria-label="${escapeHtml(t('gallery.card.copyColor', { hex }))}" data-copy-hex="${escapeHtml(hex)}"></button>`
           )
           .join('');
         const liveTag = s.liveDeck
-          ? `<span class="style-card__live-tag"><span class="live-dot live-dot--sm" aria-hidden="true"></span>5-Slide</span>`
+          ? `<span class="style-card__live-tag"><span class="live-dot live-dot--sm" aria-hidden="true"></span>${escapeHtml(t('gallery.card.liveTag'))}</span>`
           : '';
-        const archTag = s.archetypeShort || s.archetypeLabel
-          ? `<span class="mini-badge mini-badge--arch"><i class="mini-badge__dot" style="background:${escapeHtml(s.archetypeColor || '#3186FF')}"></i>${escapeHtml(s.archetypeShort || s.archetypeLabel)}</span>`
+        const layoutDisplay = tLayout(s.archetype).label || s.archetypeShort || s.archetypeLabel;
+        const archTag = layoutDisplay
+          ? `<span class="mini-badge mini-badge--arch"><i class="mini-badge__dot" style="background:${escapeHtml(s.archetypeColor || '#3186FF')}"></i>${escapeHtml(t('gallery.card.shownIn', { layout: layoutDisplay }))}</span>`
           : '';
-        const topicTag = s.topic
-          ? `<span class="mini-badge mini-badge--topic">${escapeHtml(s.topic)}</span>`
+        const topicTxt = (nativeDeck && nativeDeck.topicNative) || tTopic(s.topic);
+        const topicTag = topicTxt
+          ? `<span class="mini-badge mini-badge--topic">${escapeHtml(topicTxt)}</span>`
+          : '';
+        const nativeTag = nativeDeck
+          ? `<span class="mini-badge mini-badge--native">${escapeHtml(t('modal.nativeDeckBadge'))}</span>`
           : '';
         const copyStyleBtn = s.styleFileUrl
-          ? `<button class="card-btn" type="button" data-copy-style-file="${escapeHtml(s.num)}" title="Copy full style text to paste into Gemini Notebook Sources" aria-label="Copy ${escapeHtml(s.name)} style text">
+          ? `<button class="card-btn" type="button" data-copy-style-file="${escapeHtml(s.num)}" aria-label="${escapeHtml(t('gallery.card.copyStyle'))} ${escapeHtml(s.name)}">
                <svg class="ico" aria-hidden="true"><use href="#i-copy" /></svg>
-               <span>Copy Style</span>
+               <span>${escapeHtml(t('gallery.card.copyStyle'))}</span>
              </button>`
           : '';
-        const slidesLink = s.googleSlidesUrl
-          ? `<a class="card-btn card-btn--live" href="${escapeHtml(s.googleSlidesUrl)}" target="_blank" rel="noopener noreferrer" title="Open in Google Slides (click File → Make a copy)" aria-label="Open ${escapeHtml(s.name)} in Google Slides">
-               <span>Slides</span>
-               <svg class="ico" aria-hidden="true"><use href="#i-arrow-up-right" /></svg>
+        const cardSlidesUrl = (nativeDeck && nativeDeck.slidesUrl) || s.googleSlidesUrl;
+        const slidesLink = cardSlidesUrl
+          ? `<a class="card-btn card-btn--live" href="${escapeHtml(cardSlidesUrl)}" target="_blank" rel="noopener noreferrer" aria-label="${escapeHtml(s.name)} Google Slides">
+               <span>${escapeHtml(t('gallery.card.slides'))}</span>
+               <svg class="ico ico--arrow" aria-hidden="true"><use href="#i-arrow-up-right" /></svg>
              </a>`
           : (s.pptxUrl
-              ? `<a class="card-btn" href="${escapeHtml(s.pptxUrl)}" download="${escapeHtml(s.pptxName || '')}" title="Download sample PowerPoint file" aria-label="Download ${escapeHtml(s.name)} PowerPoint file">
+              ? `<a class="card-btn" href="${escapeHtml(s.pptxUrl)}" download="${escapeHtml(s.pptxName || '')}" aria-label="${escapeHtml(s.name)} .pptx">
                    <svg class="ico" aria-hidden="true"><use href="#i-download" /></svg>
                    <span>.pptx</span>
                  </a>`
@@ -412,19 +1780,19 @@
         return `
           <article class="style-card" data-style-num="${escapeHtml(s.num)}">
             <div class="style-card__media">
-              <div class="style-card__cover" data-open-style="${escapeHtml(s.num)}" data-open-slide="0" role="button" tabindex="0" aria-label="Inspect ${escapeHtml(s.name)} cover slide">
-                <img class="style-card__img" src="${escapeHtml(s1)}" alt="${escapeHtml(s.name)} Google Slides cover" loading="lazy" />
-                <span class="slide-chip">Cover</span>
-                <span class="style-card__hover-hint">Inspect &amp; toggle outlines</span>
+              <div class="style-card__cover" data-open-style="${escapeHtml(s.num)}" data-open-slide="0" role="button" tabindex="0" aria-label="${escapeHtml(s.name)} ${escapeHtml(t('gallery.card.cover'))}">
+                <img class="style-card__img" src="${escapeHtml(s1)}" alt="${escapeHtml(s.name)}" loading="lazy" />
+                <span class="slide-chip">${escapeHtml(t('gallery.card.cover'))}</span>
+                <span class="style-card__hover-hint">${escapeHtml(t('gallery.card.hoverHint'))}</span>
               </div>
               <div class="style-card__subs">
-                <div class="style-card__sub-tile" data-open-style="${escapeHtml(s.num)}" data-open-slide="1" role="button" tabindex="0" aria-label="Inspect ${escapeHtml(s.name)} native table slide">
-                  <img class="style-card__img" src="${escapeHtml(s2)}" alt="${escapeHtml(s.name)} native editable table slide" loading="lazy" />
-                  <span class="slide-chip">Table</span>
+                <div class="style-card__sub-tile" data-open-style="${escapeHtml(s.num)}" data-open-slide="1" role="button" tabindex="0" aria-label="${escapeHtml(s.name)} ${escapeHtml(t('gallery.card.table'))}">
+                  <img class="style-card__img" src="${escapeHtml(s2)}" alt="${escapeHtml(s.name)}" loading="lazy" />
+                  <span class="slide-chip">${escapeHtml(t('gallery.card.table'))}</span>
                 </div>
-                <div class="style-card__sub-tile" data-open-style="${escapeHtml(s.num)}" data-open-slide="2" role="button" tabindex="0" aria-label="Inspect ${escapeHtml(s.name)} takeaways slide">
-                  <img class="style-card__img" src="${escapeHtml(s3)}" alt="${escapeHtml(s.name)} takeaways slide" loading="lazy" />
-                  <span class="slide-chip">Takeaways</span>
+                <div class="style-card__sub-tile" data-open-style="${escapeHtml(s.num)}" data-open-slide="2" role="button" tabindex="0" aria-label="${escapeHtml(s.name)} ${escapeHtml(t('gallery.card.takeaways'))}">
+                  <img class="style-card__img" src="${escapeHtml(s3)}" alt="${escapeHtml(s.name)}" loading="lazy" />
+                  <span class="slide-chip">${escapeHtml(t('gallery.card.takeaways'))}</span>
                 </div>
               </div>
             </div>
@@ -437,13 +1805,13 @@
                 <div class="palette-dots" aria-label="5-color palette">${paletteHtml}</div>
               </div>
 
-              ${archTag || topicTag ? `<div class="style-card__tags">${archTag}${topicTag}</div>` : ''}
+              ${archTag || topicTag || nativeTag ? `<div class="style-card__tags">${archTag}${topicTag}${nativeTag}</div>` : ''}
 
               <h3 class="style-card__title" data-open-style="${escapeHtml(s.num)}">${escapeHtml(s.name)}</h3>
               <p class="style-card__medium">${escapeHtml(s.medium)}</p>
 
               <div class="style-card__badges">
-                <div class="font-badge" title="Google Fonts used in this deck">
+                <div class="font-badge" title="Google Fonts">
                   <svg class="ico" aria-hidden="true"><use href="#i-font" /></svg>
                   <span>${escapeHtml(fontLabel)}</span>
                 </div>
@@ -456,7 +1824,7 @@
               <div class="style-card__footer">
                 <button class="card-btn card-btn--primary card-btn--grow" type="button" data-open-style="${escapeHtml(s.num)}">
                   <svg class="ico" aria-hidden="true"><use href="#i-layers" /></svg>
-                  <span>Inspect</span>
+                  <span>${escapeHtml(t('gallery.card.inspect'))}</span>
                 </button>
                 ${copyStyleBtn}
                 ${slidesLink}
@@ -473,6 +1841,7 @@
     if (state.deckMode === 'live' && style.liveDeck && style.liveDeck.slides && style.liveDeck.slides.length) {
       return {
         isLiveView: true,
+        isNativeDeck: false,
         slides: style.liveDeck.slides,
         receipt: style.liveDeck.receipt || style.receipt,
         pptxUrl: style.liveDeck.pptxUrl || style.pptxUrl,
@@ -480,8 +1849,33 @@
         googleSlidesUrl: style.liveDeck.googleSlidesUrl || null
       };
     }
+    const nativeDeck = getNativeStyleDeck(style);
+    if (nativeDeck && nativeDeck.slides && nativeDeck.slides.length) {
+      const mergedSlides = (style.slides || []).map((orig, i) => {
+        const ns = nativeDeck.slides[i];
+        return ns
+          ? {
+              ...orig,
+              img: ns.img || orig.img,
+              boxes: Array.isArray(ns.boxes) && ns.boxes.length ? ns.boxes : orig.boxes,
+              notes: ns.notes || orig.notes
+            }
+          : orig;
+      });
+      return {
+        isLiveView: false,
+        isNativeDeck: true,
+        nativeTopic: nativeDeck.topicNative || '',
+        slides: mergedSlides.length ? mergedSlides : nativeDeck.slides,
+        receipt: nativeDeck.counts || style.receipt || {},
+        pptxUrl: nativeDeck.pptxUrl || style.pptxUrl,
+        pptxName: `${style.num}_${style.slug}_${state.lang}_editable.pptx`,
+        googleSlidesUrl: nativeDeck.slidesUrl || style.googleSlidesUrl
+      };
+    }
     return {
       isLiveView: false,
+      isNativeDeck: false,
       slides: style.slides || [],
       receipt: style.receipt || {},
       pptxUrl: style.pptxUrl,
@@ -492,31 +1886,27 @@
 
   function getShortBoxTag(box) {
     const kind = box.kind || 'text';
-    if (kind === 'table') return 'Editable Table';
-    if (kind === 'art') return box.w >= 0.90 && box.h >= 0.85 ? 'Edge-to-Edge Art' : 'Art Layer';
-    if (kind === 'rule') return 'Accent Rule';
-    if (box.shortLabel) return box.shortLabel;
-    const lbl = (box.label || '').trim();
-    if (lbl && lbl.length <= 16) return lbl;
-    return 'Text Box';
+    if (kind === 'table') return t('modal.boxTags.table');
+    if (kind === 'art') return box.w >= 0.90 && box.h >= 0.85 ? t('modal.boxTags.artFull') : t('modal.boxTags.artLayer');
+    if (kind === 'rule') return t('modal.boxTags.rule');
+    if (state.lang === 'en') {
+      if (box.shortLabel) return box.shortLabel;
+      const lbl = (box.label || '').trim();
+      if (lbl && lbl.length <= 16) return lbl;
+    }
+    return t('modal.boxTags.text');
   }
 
   function getBoxDescription(box, style) {
     if (!box) return '';
     const kind = box.kind || 'text';
     const detail = box.detail || box.label || '';
-    if (kind === 'table') {
-      return `Selected: Editable Table · Click any cell in Google Slides to edit text or numbers.`;
-    }
-    if (kind === 'art') {
-      return `Selected: Swappable Art Canvas · Drag, crop, or swap this artwork directly in Google Slides.`;
-    }
-    if (kind === 'rule') {
-      return `Selected: Accent Line · Editable shape line or frame.`;
-    }
+    if (kind === 'table') return t('modal.boxDesc.table');
+    if (kind === 'art') return t('modal.boxDesc.art');
+    if (kind === 'rule') return t('modal.boxDesc.rule');
     const snippet = detail && detail.toLowerCase() !== 'text box' ? ` "${detail.slice(0, 44)}${detail.length > 44 ? '...' : ''}"` : '';
     const fontHint = style?.fonts?.title ? ` (${style.fonts.title} / ${style.fonts.body})` : '';
-    return `Selected: Editable Text Box${snippet}${fontHint} · Click and retype any word in Google Slides.`;
+    return t('modal.boxDesc.text', { snippet, fontHint });
   }
 
   function renderBoxMarkup(boxes, selectedIdx, compactHero = false) {
@@ -566,6 +1956,15 @@
     };
   }
 
+  function centerChildHorizontally(container, child) {
+    if (!container || !child) return;
+    const cRect = container.getBoundingClientRect();
+    const elRect = child.getBoundingClientRect();
+    if (!cRect.width || !elRect.width) return;
+    const delta = (elRect.left + elRect.width / 2) - (cRect.left + cRect.width / 2);
+    container.scrollLeft += delta;
+  }
+
   function renderHeroStage() {
     if (!els.heroStageImg || !els.heroStageStrip) return;
     const featured = getHeroPool();
@@ -576,67 +1975,119 @@
     }
 
     const activeStyle = getStyleByNum(state.heroStyleNum) || featured[0];
-    const activeSlide = (activeStyle.slides && activeStyle.slides[0]) || (activeStyle.liveDeck && activeStyle.liveDeck.slides && activeStyle.liveDeck.slides[0]) || {};
+    if (!state.heroLayoutKey) {
+      state.heroLayoutKey = activeStyle.archetype || (LAYOUTS[0] && LAYOUTS[0].key);
+    }
+    const activeLayout = getLayoutByKey(state.heroLayoutKey) || getLayoutByKey(activeStyle.archetype) || LAYOUTS[0];
+    const custom = isCustomLayout(activeStyle, activeLayout?.key);
+    const realCombo = getRealCombo(activeStyle, activeLayout?.key);
+    const nativeDeck = !custom ? getNativeStyleDeck(activeStyle) : null;
+    const activeSlide = realCombo
+      ? realCombo.slides[0]
+      : (nativeDeck && nativeDeck.slides && nativeDeck.slides[0]) || ((activeStyle.slides && activeStyle.slides[0]) || {});
+    const activeLayoutLoc = tLayout(activeLayout);
 
-    // Render 10-Layout Pill Rail above the hero slide
+    // Render 10-Layout Mini-Drawing Rail (Switching layout KEEPS the active art style!)
     if (els.heroArchetypeRail) {
-      els.heroArchetypeRail.innerHTML = featured
-        .map((s) => {
-          const active = s.num === activeStyle.num ? ' is-active' : '';
-          const dotColor = s.archetypeColor || (s.palette && s.palette[2]) || '#3186FF';
-          const label = s.archetypeShort || s.archetypeLabel || s.name.split(' ')[0];
+      const p = activeStyle.preview || {};
+      const svgColors = {
+        bg: p.bg || activeStyle.bgHex || '#161b26',
+        art: p.accent || activeStyle.accentHex || '#3186FF',
+        ink: p.ink || '#f5f7fb',
+        frame: p.frame || 'rgba(255,255,255,0.45)'
+      };
+      els.heroArchetypeRail.innerHTML = LAYOUTS
+        .map((l) => {
+          const active = activeLayout && l.key === activeLayout.key ? ' is-active' : '';
+          const isHome = l.key === activeStyle.archetype;
+          const svg = getLayoutSvg(l.key, svgColors);
+          const loc = tLayout(l);
           return `
-            <button class="hero-rail-pill${active}" type="button" role="tab" aria-selected="${active ? 'true' : 'false'}" data-hero-style="${escapeHtml(s.num)}">
-              <span class="hero-rail-pill__dot" style="background:${escapeHtml(dotColor)}"></span>
-              <span>${escapeHtml(label)}</span>
+            <button class="hero-rail-pill${active}" type="button" role="tab" aria-selected="${active ? 'true' : 'false'}" data-hero-layout="${escapeHtml(l.key)}" title="${escapeHtml(loc.label)}: ${escapeHtml(loc.tagline)}">
+              ${svg}
+              <span>${escapeHtml(loc.label)}</span>
+              ${isHome ? `<span class="hero-rail-pill__sample" title="${escapeHtml(t('hero.builtInSample'))}"></span>` : ''}
             </button>
           `;
         })
         .join('');
+      const actHeroPill = els.heroArchetypeRail.querySelector('.hero-rail-pill.is-active');
+      if (actHeroPill) {
+        centerChildHorizontally(els.heroArchetypeRail, actHeroPill);
+      }
     }
 
     if (els.heroStageDot) {
-      els.heroStageDot.style.background = activeStyle.archetypeColor || '#22c58b';
+      els.heroStageDot.style.background = activeLayout?.color || activeStyle.archetypeColor || '#22c58b';
     }
     if (els.heroStageName) {
       els.heroStageName.textContent = `#${activeStyle.num} ${activeStyle.name}`;
     }
     if (els.heroStageArch) {
-      if (activeStyle.archetypeShort || activeStyle.archetypeLabel) {
-        els.heroStageArch.textContent = activeStyle.archetypeShort || activeStyle.archetypeLabel;
-        els.heroStageArch.hidden = false;
-      } else {
-        els.heroStageArch.hidden = true;
-      }
+      els.heroStageArch.textContent = activeLayoutLoc.label || (activeStyle.archetypeLabel || '');
+      els.heroStageArch.hidden = !els.heroStageArch.textContent;
+    }
+    if (els.heroPreviewBadge) {
+      els.heroPreviewBadge.hidden = !custom || Boolean(realCombo);
     }
     if (els.heroStageTopic) {
-      if (activeStyle.topic) {
-        els.heroStageTopic.textContent = activeStyle.topic;
+      const heroTopic = (realCombo && tTopic(realCombo.topic)) || (nativeDeck && nativeDeck.topicNative) || tTopic(activeStyle.topic);
+      if (heroTopic) {
+        els.heroStageTopic.textContent = t('hero.sampleTopicPrefix', { topic: heroTopic });
+        els.heroStageTopic.title = t('hero.sampleTopicTooltip');
         els.heroStageTopic.hidden = false;
       } else {
         els.heroStageTopic.hidden = true;
       }
     }
+    if (els.heroCopyComboLbl) {
+      els.heroCopyComboLbl.textContent = custom && activeLayout
+        ? t('hero.copyCombo', { num: activeStyle.num, layout: activeLayoutLoc.label })
+        : t('hero.copyStyle', { num: activeStyle.num });
+    }
+    if (els.heroStageHint) {
+      els.heroStageHint.textContent = (realCombo || nativeDeck) && activeLayout
+        ? t('hero.hintRealCombo', { layout: activeLayoutLoc.label })
+        : custom && activeLayout
+          ? t('hero.hintPreview')
+          : t('hero.hintDefault');
+    }
 
-    els.heroStageImg.src = activeSlide.img || '';
-    els.heroStageImg.alt = `${activeStyle.name} editable Google Slides cover`;
+    if (custom && !realCombo && els.heroLivePreview && activeStyle.preview) {
+      els.heroStageImg.hidden = true;
+      els.heroLivePreview.innerHTML = renderLiveLayoutHtml(activeStyle, activeLayout, 0);
+      els.heroLivePreview.hidden = false;
+    } else {
+      if (els.heroLivePreview) {
+        els.heroLivePreview.hidden = true;
+        els.heroLivePreview.innerHTML = '';
+      }
+      els.heroStageImg.hidden = false;
+      els.heroStageImg.src = activeSlide.img || '';
+      els.heroStageImg.alt = `${activeStyle.name} (${activeLayoutLoc.label}) Google Slides`;
+    }
+
+    const boxesForHero = custom && !realCombo && activeLayout?.sampleBoxes?.[0]
+      ? activeLayout.sampleBoxes[0]
+      : (activeSlide.boxes || []);
 
     if (els.heroXrayBtn) {
       els.heroXrayBtn.setAttribute('aria-checked', state.heroXrayOn ? 'true' : 'false');
     }
     if (els.heroXrayLayer) {
       els.heroXrayLayer.hidden = !state.heroXrayOn;
-      els.heroXrayLayer.innerHTML = state.heroXrayOn ? renderBoxMarkup(activeSlide.boxes || [], null, true).html : '';
+      els.heroXrayLayer.innerHTML = state.heroXrayOn ? renderBoxMarkup(boxesForHero, null, true).html : '';
     }
 
     els.heroStageStrip.innerHTML = featured
       .map((s) => {
-        const sl = (s.slides && s.slides[0]) || (s.liveDeck && s.liveDeck.slides && s.liveDeck.slides[0]) || {};
+        const sNative = getNativeStyleDeck(s);
+        const sl = (sNative && sNative.slides && sNative.slides[0]) || (s.slides && s.slides[0]) || {};
         const active = s.num === activeStyle.num ? ' is-active' : '';
         const tag = `#${s.num}`;
         return `
-          <button class="hero-thumb-btn${active}" type="button" data-hero-style="${escapeHtml(s.num)}" title="${escapeHtml(s.name)}" aria-label="Preview ${escapeHtml(s.name)}">
-            <img src="${escapeHtml(sl.img || '')}" alt="${escapeHtml(s.name)}" loading="eager" />
+          <button class="hero-thumb-btn${active}" type="button" data-hero-style="${escapeHtml(s.num)}" title="#${escapeHtml(s.num)} ${escapeHtml(s.name)}" aria-label="${escapeHtml(s.name)}">
+            <img src="${escapeHtml(sl.img || '')}" alt="${escapeHtml(s.name)}" loading="lazy" />
             <span class="hero-thumb-btn__tag">${escapeHtml(tag)}</span>
           </button>
         `;
@@ -662,7 +2113,7 @@
     if (!state.xrayOn) {
       els.xrayLayer.innerHTML = '';
       if (els.xrayInspector) {
-        els.xrayInspector.innerHTML = `${boxes.length} editable pieces on this slide · Turn on Show Editable Outlines <span class="kbd-hint">(or press X)</span> to inspect them.`;
+        els.xrayInspector.textContent = t('modal.inspectorDefault', { count: boxes.length });
       }
       return;
     }
@@ -674,7 +2125,7 @@
       const activeBox = state.selectedBoxIdx !== null ? visibleBoxes[state.selectedBoxIdx] : null;
       els.xrayInspector.textContent = activeBox
         ? getBoxDescription(activeBox, style)
-        : `Showing ${visibleBoxes.length} movable pieces on this slide · Tap any outline to inspect it.`;
+        : t('modal.inspectorActive', { count: visibleBoxes.length });
     }
   }
 
@@ -688,27 +2139,42 @@
     if (state.slideIndex < 0) state.slideIndex = Math.max(0, slides.length - 1);
     const slide = slides[state.slideIndex] || slides[0] || {};
 
+    const activeLayout = getLayoutByKey(state.modalLayoutKey) || getLayoutByKey(style.archetype) || LAYOUTS[0];
+    const activeLayoutLoc = tLayout(activeLayout);
+    const custom = state.deckMode === 'standard' && isCustomLayout(style, activeLayout?.key);
+    const realCombo = state.deckMode === 'standard' ? getRealCombo(style, activeLayout?.key) : null;
+    const realSlide = realCombo ? (realCombo.slides[state.slideIndex] || realCombo.slides[0]) : null;
+    const effectiveSlide = realSlide ? { ...slide, img: realSlide.img, boxes: realSlide.boxes || slide.boxes, notes: realSlide.notes || slide.notes } : slide;
+    const isShowingNativeDeck = Boolean(!custom && deck.isNativeDeck);
+
     // Header
     els.modalStyleNum.textContent = `#${style.num}`;
     els.modalStyleName.textContent = style.name;
-    els.modalStyleMedium.textContent = `${style.medium} · ${style.familyLabel}`;
+    els.modalStyleMedium.textContent = `${style.medium} · ${tFamily(style.family, style.familyLabel)}`;
     els.modalLiveBadge.hidden = !style.liveDeck;
 
     if (els.modalArchBadge) {
-      if (style.archetypeShort || style.archetypeLabel) {
-        els.modalArchBadge.textContent = style.archetypeShort || style.archetypeLabel;
+      const badgeLabel = activeLayoutLoc.label || style.archetypeShort || style.archetypeLabel;
+      if (badgeLabel) {
+        els.modalArchBadge.textContent = custom ? t('modal.customMixBadge', { layout: badgeLabel }) : badgeLabel;
         els.modalArchBadge.hidden = false;
       } else {
         els.modalArchBadge.hidden = true;
       }
     }
+    const effectiveTopic = (realCombo && tTopic(realCombo.topic)) || (isShowingNativeDeck && deck.nativeTopic) || tTopic(style.topic);
     if (els.modalTopicBadge) {
-      if (style.topic) {
-        els.modalTopicBadge.textContent = style.topic;
+      if (effectiveTopic) {
+        els.modalTopicBadge.textContent = t('hero.sampleTopicPrefix', { topic: effectiveTopic });
+        els.modalTopicBadge.title = t('hero.sampleTopicTooltip');
         els.modalTopicBadge.hidden = false;
       } else {
         els.modalTopicBadge.hidden = true;
       }
+    }
+    if (els.modalNativeBadge) {
+      els.modalNativeBadge.textContent = t('modal.nativeDeckBadge');
+      els.modalNativeBadge.hidden = !isShowingNativeDeck;
     }
 
     // Deck mode toggle
@@ -724,15 +2190,11 @@
     if (els.modalSlideTabs) {
       els.modalSlideTabs.innerHTML = slides
         .map(
-          (sl, i) => {
-            const rawLbl = sl.label || `Slide ${i + 1}`;
-            const compactLbl = rawLbl.replace(/^Slide\s+(\d+):\s*/i, '$1. ');
-            return `
-              <button class="slide-tab${i === state.slideIndex ? ' is-active' : ''}" type="button" role="tab" aria-selected="${i === state.slideIndex ? 'true' : 'false'}" data-slide-idx="${i}">
-                ${escapeHtml(compactLbl)}
-              </button>
-            `;
-          }
+          (sl, i) => `
+            <button class="slide-tab${i === state.slideIndex ? ' is-active' : ''}" type="button" role="tab" aria-selected="${i === state.slideIndex ? 'true' : 'false'}" data-slide-idx="${i}">
+              ${escapeHtml(tSlideLabel(sl.label, i))}
+            </button>
+          `
         )
         .join('');
     }
@@ -742,45 +2204,134 @@
       els.modalSlideDots.innerHTML = slides
         .map(
           (_, i) => `
-            <button class="slide-dot${i === state.slideIndex ? ' is-active' : ''}" type="button" data-slide-idx="${i}" aria-label="Go to slide ${i + 1}"></button>
+            <button class="slide-dot${i === state.slideIndex ? ' is-active' : ''}" type="button" data-slide-idx="${i}" aria-label="${escapeHtml(t('modal.slideLabels.slidePrefix', { n: i + 1 }))}"></button>
           `
         )
         .join('');
     }
 
-    // Slide image
-    if (els.modalSlideImg) {
-      els.modalSlideImg.src = slide.img || '';
-      els.modalSlideImg.alt = `${style.name} ${slide.label || `Slide ${state.slideIndex + 1}`} in Google Slides`;
+    // Slide image OR Live 390-Combo Layout Preview (real exported Gemini Notebook slide takes priority whenever ready!)
+    const showLivePreview = Boolean(custom && !realCombo && els.modalLivePreview && style.preview && state.slideIndex < 3);
+    if (showLivePreview) {
+      if (els.modalSlideImg) els.modalSlideImg.hidden = true;
+      els.modalLivePreview.innerHTML = renderLiveLayoutHtml(style, activeLayout, state.slideIndex);
+      els.modalLivePreview.hidden = false;
+      if (els.modalPreviewPill) {
+        els.modalPreviewPill.textContent = t('modal.previewPill', { layout: activeLayoutLoc.label });
+        els.modalPreviewPill.hidden = false;
+      }
+      if (els.modalPreviewNote) els.modalPreviewNote.hidden = false;
+      if (els.modalSampleTopicNote) {
+        if (state.lang !== 'en') {
+          els.modalSampleTopicNote.textContent = t('modal.otherLayoutLangNote');
+          els.modalSampleTopicNote.hidden = false;
+        } else {
+          els.modalSampleTopicNote.hidden = true;
+        }
+      }
+    } else {
+      if (els.modalLivePreview) {
+        els.modalLivePreview.hidden = true;
+        els.modalLivePreview.innerHTML = '';
+      }
+      if (els.modalPreviewPill) els.modalPreviewPill.hidden = true;
+      if (els.modalPreviewNote) els.modalPreviewNote.hidden = true;
+      if (els.modalSampleTopicNote) {
+        if (custom && state.lang !== 'en') {
+          els.modalSampleTopicNote.innerHTML = `<strong>${escapeHtml(t('modal.sampleTopicStrong'))}</strong> ${escapeHtml(t('modal.otherLayoutLangNote'))}`;
+          els.modalSampleTopicNote.hidden = false;
+        } else if (effectiveTopic) {
+          els.modalSampleTopicNote.innerHTML = `<strong>${escapeHtml(t('modal.sampleTopicStrong'))}</strong> ${escapeHtml(t('modal.sampleTopicBefore'))}<strong>${escapeHtml(effectiveTopic)}</strong>${escapeHtml(t('modal.sampleTopicAfter'))}`;
+          els.modalSampleTopicNote.hidden = false;
+        } else {
+          els.modalSampleTopicNote.hidden = true;
+        }
+      }
+      if (els.modalSlideImg) {
+        els.modalSlideImg.hidden = false;
+        els.modalSlideImg.src = effectiveSlide.img || '';
+        els.modalSlideImg.alt = `${style.name} (${activeLayoutLoc.label}) ${tSlideLabel(effectiveSlide.label, state.slideIndex)}`;
+      }
     }
 
-    // X-Ray overlay
-    renderXrayOverlay(slide, style);
+    // Visual 10-Layout Picker inside Modal (hidden only during 5-Slide Live Deck view)
+    if (els.modalLayoutPicker && els.modalLayoutRail) {
+      const hidePicker = state.deckMode === 'live';
+      els.modalLayoutPicker.hidden = hidePicker;
+      if (!hidePicker) {
+        const p = style.preview || {};
+        const svgColors = {
+          bg: p.bg || style.bgHex || '#161b26',
+          art: p.accent || style.accentHex || '#3186FF',
+          ink: p.ink || '#f5f7fb',
+          frame: p.frame || 'rgba(255,255,255,0.45)'
+        };
+        els.modalLayoutRail.innerHTML = LAYOUTS.map((l) => {
+          const isAct = activeLayout && l.key === activeLayout.key;
+          const isHome = l.key === style.archetype;
+          const loc = tLayout(l);
+          return `
+            <button class="layout-chip${isAct ? ' is-active' : ''}" type="button" role="tab" aria-selected="${isAct ? 'true' : 'false'}" data-modal-layout="${escapeHtml(l.key)}" title="${escapeHtml(loc.label)}: ${escapeHtml(loc.tagline)}">
+              ${isHome ? `<span class="layout-chip__sample">${escapeHtml(t('modal.sampleChipTag'))}</span>` : ''}
+              ${getLayoutSvg(l.key, svgColors)}
+              <span class="layout-chip__name">${escapeHtml(loc.label)}</span>
+            </button>
+          `;
+        }).join('');
+        const actModalChip = els.modalLayoutRail.querySelector('.layout-chip.is-active');
+        if (actModalChip) {
+          centerChildHorizontally(els.modalLayoutRail, actModalChip);
+        }
+        if (els.modalLayoutStatus) {
+          els.modalLayoutStatus.textContent = custom && activeLayout
+            ? t('modal.customMixStatus', { style: style.name, layout: activeLayoutLoc.label })
+            : t('modal.sampleLayoutStatus', { layout: activeLayoutLoc.label });
+          els.modalLayoutStatus.classList.toggle('is-custom', custom);
+        }
+        if (els.modalLayoutResetBtn) {
+          els.modalLayoutResetBtn.hidden = !custom;
+        }
+      }
+    }
+
+    // X-Ray overlay (real Google Slides boxes whenever exported, canonical box map only for CSS previews!)
+    const xraySlide = showLivePreview && activeLayout?.sampleBoxes?.[state.slideIndex]
+      ? { ...effectiveSlide, boxes: activeLayout.sampleBoxes[state.slideIndex] }
+      : effectiveSlide;
+    renderXrayOverlay(xraySlide, style);
 
     // Speaker notes
     if (els.notesPanelHeading) {
-      els.notesPanelHeading.textContent = `Speaker Notes · ${slide.label || `Slide ${state.slideIndex + 1}`}`;
+      els.notesPanelHeading.textContent = t('modal.notesHeading', { label: tSlideLabel(effectiveSlide.label, state.slideIndex) });
     }
     if (els.modalSpeakerNotes) {
-      els.modalSpeakerNotes.textContent =
-        slide.notes || 'Every slide includes built-in presenter notes inside the PowerPoint and Google Slides Notes pane.';
+      els.modalSpeakerNotes.textContent = effectiveSlide.notes || t('modal.notesFallback');
     }
 
-    // Download Style File (desktop & mobile)
+    // Download Style File (desktop & mobile) + live Combo Filename & Button Labels!
+    const comboFileName = getComboFileName(style, activeLayout?.key);
     const styleDlTargets = [els.modalDownloadStyleBtn, els.mobileDownloadStyleBtn].filter(Boolean);
     for (const sBtn of styleDlTargets) {
       if (style.styleFileUrl) {
         sBtn.href = style.styleFileUrl;
-        sBtn.setAttribute('download', style.styleFileName || `${style.num}_${style.slug}.md`);
+        sBtn.setAttribute('download', comboFileName);
         sBtn.hidden = false;
       } else {
         sBtn.hidden = true;
       }
     }
+    if (els.modalSecretMenuLink) {
+      els.modalSecretMenuLink.href = `../gemini-notebook-secret-menu/#s${style.num}`;
+    }
 
-    // Download sample .pptx
+    // Download sample .pptx (for real live mixes & native decks, link directly to Google Slides native PPTX export!)
     if (els.modalDownloadPptxBtn) {
-      if (deck.pptxUrl) {
+      const realPresMatch = realCombo && realCombo.slidesUrl && realCombo.slidesUrl.match(/\/d\/([a-zA-Z0-9_-]+)/);
+      if (realPresMatch) {
+        els.modalDownloadPptxBtn.href = `https://docs.google.com/presentation/d/${realPresMatch[1]}/export/pptx`;
+        els.modalDownloadPptxBtn.setAttribute('download', `${style.num}_${style.slug}_${(activeLayout?.slug || 'mix').replace(/-/g, '_')}_editable.pptx`);
+        els.modalDownloadPptxBtn.hidden = false;
+      } else if (deck.pptxUrl) {
         els.modalDownloadPptxBtn.href = deck.pptxUrl;
         els.modalDownloadPptxBtn.setAttribute('download', deck.pptxName || `${style.num}_${style.slug}_editable.pptx`);
         els.modalDownloadPptxBtn.hidden = false;
@@ -789,44 +2340,60 @@
       }
     }
 
+    const effectiveSlidesUrl = (realCombo && realCombo.slidesUrl) || deck.googleSlidesUrl;
     const liveSlidesTargets = [els.modalLiveSlidesBtn, els.mobileLiveSlidesBtn].filter(Boolean);
     for (const lBtn of liveSlidesTargets) {
-      if (deck.googleSlidesUrl) {
-        lBtn.href = deck.googleSlidesUrl;
+      if (effectiveSlidesUrl) {
+        lBtn.href = effectiveSlidesUrl;
         lBtn.hidden = false;
       } else {
         lBtn.hidden = true;
       }
     }
     if (els.modalCopyTipNote) {
-      els.modalCopyTipNote.hidden = !deck.googleSlidesUrl;
+      els.modalCopyTipNote.hidden = !effectiveSlidesUrl;
     }
 
-    // Reset modal button copied states when switching styles
+    // Reset modal button copied states & sync Copy Style label to selected layout!
     [els.modalCopyStyleBtn, els.mobileCopyStyleBtn, els.modalCopyPromptBtn, els.mobileCopyPromptBtn].forEach((b) => {
       if (!b) return;
       b.classList.remove('is-copied');
       const sp = b.querySelector('span');
-      if (sp && b.dataset.origLabel) sp.textContent = b.dataset.origLabel;
+      if (sp) {
+        if (b === els.modalCopyStyleBtn) {
+          const lbl = custom && activeLayout ? t('modal.sideCopyCombo', { layout: activeLayoutLoc.label }) : t('modal.sideCopyStyle');
+          b.dataset.origLabel = lbl;
+          sp.textContent = lbl;
+        } else if (b === els.mobileCopyStyleBtn) {
+          const lbl = custom && activeLayout ? t('modal.mobileCopyCombo', { layout: activeLayoutLoc.label }) : t('modal.mobileCopyStyle');
+          b.dataset.origLabel = lbl;
+          sp.textContent = lbl;
+        } else {
+          const i18nKey = sp.getAttribute('data-i18n');
+          const lbl = i18nKey ? t(i18nKey) : (b.dataset.origLabel || sp.textContent);
+          b.dataset.origLabel = lbl;
+          sp.textContent = lbl;
+        }
+      }
     });
 
-    // Receipt checklist (plain English — no internal "0 shadows" QA jargon!)
-    const r = deck.receipt || {};
+    // Receipt checklist (uses real exported counts for live combos & native decks!)
+    const r = (realCombo && realCombo.counts) || deck.receipt || {};
     const totalSlides = r.slides || slides.length || 3;
     const notesCount = r.notes ?? totalSlides;
     if (els.modalReceiptList) {
       els.modalReceiptList.innerHTML = `
         <li class="receipt-item">
-          <span class="receipt-item__left"><svg class="ico" aria-hidden="true"><use href="#i-check" /></svg>Movable text boxes</span>
-          <span class="receipt-item__val mono">${escapeHtml(r.textBoxes ?? 12)} text boxes</span>
+          <span class="receipt-item__left"><svg class="ico" aria-hidden="true"><use href="#i-check" /></svg>${escapeHtml(t('modal.checkTextBoxes'))}</span>
+          <span class="receipt-item__val mono">${escapeHtml(t('modal.checkTextBoxesVal', { n: r.textBoxes ?? 12 }))}</span>
         </li>
         <li class="receipt-item">
-          <span class="receipt-item__left"><svg class="ico" aria-hidden="true"><use href="#i-check" /></svg>Editable table</span>
-          <span class="receipt-item__val mono">${escapeHtml(r.tables ?? 1)} editable table</span>
+          <span class="receipt-item__left"><svg class="ico" aria-hidden="true"><use href="#i-check" /></svg>${escapeHtml(t('modal.checkTable'))}</span>
+          <span class="receipt-item__val mono">${escapeHtml(t('modal.checkTableVal', { n: r.tables ?? 1 }))}</span>
         </li>
         <li class="receipt-item">
-          <span class="receipt-item__left"><svg class="ico" aria-hidden="true"><use href="#i-check" /></svg>Built-in speaker notes</span>
-          <span class="receipt-item__val mono">${escapeHtml(notesCount)} of ${escapeHtml(totalSlides)} slides</span>
+          <span class="receipt-item__left"><svg class="ico" aria-hidden="true"><use href="#i-check" /></svg>${escapeHtml(t('modal.checkNotes'))}</span>
+          <span class="receipt-item__val mono">${escapeHtml(t('modal.checkNotesVal', { n: notesCount, total: totalSlides }))}</span>
         </li>
       `;
     }
@@ -837,7 +2404,7 @@
         .slice(0, 5)
         .map(
           (hex) => `
-            <button class="palette-chip" type="button" data-copy-hex="${escapeHtml(hex)}" title="Copy ${escapeHtml(hex)}">
+            <button class="palette-chip" type="button" data-copy-hex="${escapeHtml(hex)}" title="${escapeHtml(t('gallery.card.copyColor', { hex }))}">
               <span class="palette-chip__swatch" style="background:${escapeHtml(hex)}"></span>
               <span class="palette-chip__hex">${escapeHtml(hex.toUpperCase())}</span>
             </button>
@@ -851,24 +2418,111 @@
       const f = style.fonts || {};
       els.modalFontsGrid.innerHTML = `
         <div class="font-chip">
-          <span class="font-chip__role">Titles</span>
+          <span class="font-chip__role">${escapeHtml(t('modal.fontTitles'))}</span>
           <span class="font-chip__name" title="${escapeHtml(f.title || '')}">${escapeHtml(f.title || 'Space Grotesk')}</span>
         </div>
         <div class="font-chip">
-          <span class="font-chip__role">Body</span>
+          <span class="font-chip__role">${escapeHtml(t('modal.fontBody'))}</span>
           <span class="font-chip__name" title="${escapeHtml(f.body || '')}">${escapeHtml(f.body || 'Inter')}</span>
         </div>
         <div class="font-chip">
-          <span class="font-chip__role">Numbers</span>
+          <span class="font-chip__role">${escapeHtml(t('modal.fontNumbers'))}</span>
           <span class="font-chip__name" title="${escapeHtml(f.num || '')}">${escapeHtml(f.num || 'DM Sans')}</span>
         </div>
       `;
     }
 
-    // Ready-to-paste prompt
+    // Ready-to-paste localized one-sentence prompt
     if (els.modalPromptText) {
-      els.modalPromptText.textContent = style.chatPrompt || '';
+      els.modalPromptText.textContent = getUniversalRequest();
     }
+
+    // Personalize visual 4-step modal quick guide to THIS exact style & active language!
+    syncModalQuickGuideContent(style, slides);
+    renderModalGuideStep();
+  }
+
+  function syncModalQuickGuideContent(style, slides) {
+    if (!els.mgStage || !style) return;
+    const activeLayout = getLayoutByKey(state.modalLayoutKey) || getLayoutByKey(style.archetype);
+    const fn = getComboFileName(style, activeLayout?.key);
+    const notesBase = (t('modal.guide.notesFile') || 'Your_Notes.pdf').replace(/\.[^.]+$/, '');
+    const shortDeck = state.lang === 'en'
+      ? `${(style.topic || style.name || 'My_Slides').replace(/[^A-Za-z0-9]+/g, '_').replace(/^_|_$/g, '')}.pptx`
+      : `${notesBase}.pptx`;
+    const coverImg = (slides && slides[0] && slides[0].img) || (style.slides && style.slides[0] && style.slides[0].img) || '';
+    if (els.modalGuideHeading) els.modalGuideHeading.textContent = t('modal.guide.heading');
+    if (els.mgStyleFile) els.mgStyleFile.textContent = fn;
+    if (els.mgDoneTxt) {
+      const readyTpl = t('modal.guide.readyInStudio', { file: '__FILE__' });
+      const parts = readyTpl.split('__FILE__');
+      els.mgDoneTxt.innerHTML = `${escapeHtml(parts[0] || '')}<strong id="mgDeckFile">${escapeHtml(shortDeck)}</strong>${escapeHtml(parts[1] || '')}`;
+    } else if (els.mgDeckFile) {
+      els.mgDeckFile.textContent = shortDeck;
+    }
+    if (els.mgStudioFile) els.mgStudioFile.textContent = shortDeck;
+    if (els.mgGsTitle) els.mgGsTitle.textContent = `${style.name} · Google Slides`;
+    if (els.mgSlideImg) {
+      els.mgSlideImg.src = coverImg;
+      els.mgSlideImg.alt = `${style.name} Google Slides`;
+    }
+  }
+
+  function renderModalGuideStep() {
+    if (!els.mgStage) return;
+    els.mgStage.dataset.mgStep = String(mgStep);
+    if (els.mgCounter) els.mgCounter.textContent = `${mgStep + 1} / 4`;
+    if (els.mgPauseBtn) {
+      els.mgPauseBtn.innerHTML = mgPaused
+        ? `&#9654; ${escapeHtml(t('howItWorks.anim.play') || 'Play')}`
+        : `&#10074;&#10074; ${escapeHtml(t('howItWorks.anim.pause') || 'Pause')}`;
+    }
+    els.mgStage.querySelectorAll('[data-mg-go]').forEach((b) => {
+      const active = Number(b.getAttribute('data-mg-go')) === mgStep;
+      b.classList.toggle('is-active', active);
+      b.setAttribute('aria-selected', active ? 'true' : 'false');
+    });
+  }
+
+  function startModalGuideLoop(resetTo = null) {
+    clearTimeout(mgTimer);
+    if (!els.mgStage) return;
+    const reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (typeof resetTo === 'number') {
+      mgStep = ((resetTo % 4) + 4) % 4;
+    } else if (reduced) {
+      mgStep = 0;
+    }
+    renderModalGuideStep();
+    if (mgPaused || reduced || !els.modal || els.modal.hidden) return;
+    const durations = [3200, 3200, 3000, 3800];
+    mgTimer = setTimeout(() => {
+      mgStep = (mgStep + 1) % 4;
+      startModalGuideLoop();
+    }, durations[mgStep] || 3200);
+  }
+
+  function stopModalGuideLoop() {
+    clearTimeout(mgTimer);
+  }
+
+  function syncModalUrl(style) {
+    if (!style) return;
+    try {
+      const url = new URL(window.location.href);
+      const activeLayout = getLayoutByKey(state.modalLayoutKey);
+      const custom = isCustomLayout(style, activeLayout?.key);
+      if (custom && activeLayout?.slug) {
+        url.searchParams.set('style', style.num);
+        url.searchParams.set('layout', activeLayout.slug);
+        url.hash = '';
+      } else {
+        url.searchParams.delete('style');
+        url.searchParams.delete('layout');
+        url.hash = `#style-${style.num}`;
+      }
+      history.replaceState(null, '', url.pathname + url.search + url.hash);
+    } catch (_) {}
   }
 
   function openModal(num, options = {}) {
@@ -878,6 +2532,8 @@
     state.modalStyleNum = style.num;
     state.deckMode = options.preferLive && style.liveDeck && style.liveDeck.slides?.length ? 'live' : 'standard';
     state.slideIndex = Number(options.slideIndex) || 0;
+    const requestedLayout = options.layoutKey ? getLayoutByKey(options.layoutKey) : null;
+    state.modalLayoutKey = requestedLayout ? requestedLayout.key : (style.archetype || (LAYOUTS[0] && LAYOUTS[0].key));
     if (typeof options.xrayOn === 'boolean') {
       state.xrayOn = options.xrayOn;
     }
@@ -888,25 +2544,32 @@
     renderModal();
     els.modal.hidden = false;
     document.body.classList.add('modal-open');
-    els.modalCloseBtn?.focus({ preventScroll: true });
-
-    try {
-      const hash = `#style-${style.num}`;
-      if (window.location.hash !== hash) {
-        history.replaceState(null, '', hash);
+    requestAnimationFrame(() => {
+      const actChip = els.modalLayoutRail?.querySelector('.layout-chip.is-active');
+      if (actChip) {
+        centerChildHorizontally(els.modalLayoutRail, actChip);
       }
-    } catch (_) {}
+    });
+    els.modalCloseBtn?.focus({ preventScroll: true });
+    mgPaused = false;
+    startModalGuideLoop(0);
+    syncModalUrl(style);
   }
 
   function closeModal() {
     if (!els.modal || els.modal.hidden) return;
+    stopModalGuideLoop();
     els.modal.hidden = true;
     document.body.classList.remove('modal-open');
     state.modalStyleNum = null;
+    state.modalLayoutKey = null;
     try {
-      if (window.location.hash.startsWith('#style-')) {
-        history.replaceState(null, '', window.location.pathname + window.location.search);
-      }
+      const url = new URL(window.location.href);
+      let changed = false;
+      if (url.searchParams.has('style')) { url.searchParams.delete('style'); changed = true; }
+      if (url.searchParams.has('layout')) { url.searchParams.delete('layout'); changed = true; }
+      if (url.hash && url.hash.startsWith('#style-')) { url.hash = ''; changed = true; }
+      if (changed) history.replaceState(null, '', url.pathname + url.search + url.hash);
     } catch (_) {}
   }
 
@@ -957,6 +2620,55 @@
 
   // Event wiring
   function bindEvents() {
+    // Track manual user scroll so async font-ready scroll restoration never fights the user
+    window.addEventListener('wheel', () => { userScrolledSinceLangSwitch = true; }, { passive: true });
+    window.addEventListener('touchmove', () => { userScrolledSinceLangSwitch = true; }, { passive: true });
+
+    // 12-Language Switcher Pill
+    els.langBtn?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      toggleLangMenu();
+    });
+
+    els.langMenu?.addEventListener('click', (e) => {
+      const opt = e.target.closest('.lang-option');
+      if (!opt) return;
+      const code = opt.getAttribute('data-lang');
+      closeLangMenu(false);
+      if (code && code !== state.lang) {
+        setLanguage(code, { explicit: true });
+      }
+    });
+
+    els.langMenu?.addEventListener('keydown', (e) => {
+      const opts = Array.from(els.langMenu.querySelectorAll('.lang-option'));
+      const curIdx = opts.indexOf(document.activeElement);
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        closeLangMenu(true);
+      } else if (e.key === 'ArrowDown' && opts.length) {
+        e.preventDefault();
+        opts[(curIdx + 1 + opts.length) % opts.length].focus();
+      } else if (e.key === 'ArrowUp' && opts.length) {
+        e.preventDefault();
+        opts[(curIdx - 1 + opts.length) % opts.length].focus();
+      }
+    });
+
+    document.addEventListener('click', (e) => {
+      if (els.langMenu && !els.langMenu.hidden && els.langSwitcher && !els.langSwitcher.contains(e.target)) {
+        closeLangMenu(false);
+      }
+    });
+
+    // Global Proofs language filter pills
+    els.globalProofsPills?.addEventListener('click', (e) => {
+      const pill = e.target.closest('[data-gp-filter]');
+      if (!pill) return;
+      state.globalProofFilter = pill.getAttribute('data-gp-filter') || 'all';
+      renderGlobalProofsSection();
+    });
+
     // Hero live stage controls
     els.heroXrayBtn?.addEventListener('click', () => {
       state.heroXrayOn = !state.heroXrayOn;
@@ -965,18 +2677,61 @@
 
     els.heroStageCanvas?.addEventListener('click', () => {
       if (state.heroStyleNum) {
-        openModal(state.heroStyleNum, { preferLive: false, xrayOn: state.heroXrayOn });
+        openModal(state.heroStyleNum, {
+          preferLive: false,
+          xrayOn: state.heroXrayOn,
+          layoutKey: state.heroLayoutKey
+        });
       }
     });
 
-    const handleHeroSelect = (e) => {
+    els.heroCopyComboBtn?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const style = getStyleByNum(state.heroStyleNum);
+      if (style) copyStyleFileText(style, els.heroCopyComboBtn, false, state.heroLayoutKey);
+    });
+
+    els.heroStageStrip?.addEventListener('click', (e) => {
       const btn = e.target.closest('[data-hero-style]');
       if (!btn) return;
       state.heroStyleNum = btn.getAttribute('data-hero-style');
+      const st = getStyleByNum(state.heroStyleNum);
+      if (!state.heroLayoutLocked && st) {
+        state.heroLayoutKey = st.archetype;
+      }
       renderHeroStage();
-    };
-    els.heroStageStrip?.addEventListener('click', handleHeroSelect);
-    els.heroArchetypeRail?.addEventListener('click', handleHeroSelect);
+    });
+
+    els.heroArchetypeRail?.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-hero-layout]');
+      if (!btn) return;
+      hideToast();
+      state.heroLayoutKey = btn.getAttribute('data-hero-layout');
+      state.heroLayoutLocked = true;
+      renderHeroStage();
+    });
+
+    els.modalLayoutRail?.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-modal-layout]');
+      if (!btn) return;
+      const style = getStyleByNum(state.modalStyleNum);
+      if (!style) return;
+      hideToast();
+      state.modalLayoutKey = btn.getAttribute('data-modal-layout');
+      state.selectedBoxIdx = null;
+      renderModal();
+      syncModalUrl(style);
+    });
+
+    els.modalLayoutResetBtn?.addEventListener('click', () => {
+      const style = getStyleByNum(state.modalStyleNum);
+      if (!style) return;
+      hideToast();
+      state.modalLayoutKey = style.archetype;
+      state.selectedBoxIdx = null;
+      renderModal();
+      syncModalUrl(style);
+    });
 
     attachHorizontalSwipe(els.heroStageCanvas, () => stepHeroStyle(1), () => stepHeroStyle(-1));
     attachHorizontalSwipe(els.slideStage, () => stepSlide(1), () => stepSlide(-1));
@@ -1057,7 +2812,7 @@
       if (hexBtn) {
         e.stopPropagation();
         const hex = hexBtn.getAttribute('data-copy-hex');
-        copyText(hex, null, `Copied color ${hex}`);
+        copyText(hex, null, t('toasts.copiedColor', { hex }));
         return;
       }
 
@@ -1073,7 +2828,7 @@
       if (copyStyleBtn) {
         e.stopPropagation();
         const style = getStyleByNum(copyStyleBtn.getAttribute('data-copy-style'));
-        if (style) copyText(style.chatPrompt, copyStyleBtn, 'Copied! Paste into Gemini Notebook Chat with your style checked in Sources.');
+        if (style) copyText(getUniversalRequest(), copyStyleBtn, t('toasts.copiedPromptCard'));
         return;
       }
 
@@ -1083,10 +2838,20 @@
         return;
       }
 
+      const copyComboBtn = e.target.closest('[data-copy-combo-style]');
+      if (copyComboBtn) {
+        e.stopPropagation();
+        const style = getStyleByNum(copyComboBtn.getAttribute('data-copy-combo-style'));
+        const lKey = copyComboBtn.getAttribute('data-copy-combo-layout');
+        if (style) copyStyleFileText(style, copyComboBtn, false, lKey);
+        return;
+      }
+
       const openStyleTrigger = e.target.closest('[data-open-style]');
       if (openStyleTrigger) {
         const slideIdx = Number(openStyleTrigger.getAttribute('data-open-slide') || 0);
-        openModal(openStyleTrigger.getAttribute('data-open-style'), { preferLive: false, slideIndex: slideIdx });
+        const lKey = openStyleTrigger.getAttribute('data-open-layout') || null;
+        openModal(openStyleTrigger.getAttribute('data-open-style'), { preferLive: false, slideIndex: slideIdx, layoutKey: lKey });
         return;
       }
 
@@ -1118,10 +2883,21 @@
         state.selectedBoxIdx = idx;
         const style = getStyleByNum(state.modalStyleNum);
         const deck = getActiveDeck(style);
-        const slide = deck?.slides?.[state.slideIndex];
+        const slide = getActiveXraySlide(style, deck);
         renderXrayOverlay(slide, style);
       }
     });
+
+    function getActiveXraySlide(style, deck) {
+      const slide = deck?.slides?.[state.slideIndex];
+      if (!slide) return slide;
+      const activeLayout = getLayoutByKey(state.modalLayoutKey);
+      const custom = state.deckMode === 'standard' && isCustomLayout(style, activeLayout?.key);
+      if (custom && activeLayout?.sampleBoxes?.[state.slideIndex]) {
+        return { ...slide, boxes: activeLayout.sampleBoxes[state.slideIndex] };
+      }
+      return slide;
+    }
 
     // Hover inspector on X-Ray boxes
     els.xrayLayer?.addEventListener('mouseover', (e) => {
@@ -1130,7 +2906,7 @@
       const idx = Number(xrayBox.getAttribute('data-box-idx'));
       const style = getStyleByNum(state.modalStyleNum);
       const deck = getActiveDeck(style);
-      const slide = deck?.slides?.[state.slideIndex];
+      const slide = getActiveXraySlide(style, deck);
       const boxes = (slide?.boxes || []).filter((b) => b && b.w > 0 && b.h > 0 && (b.kind !== 'rule' || slide.boxes.length <= 12));
       if (els.xrayInspector && boxes[idx]) {
         els.xrayInspector.textContent = getBoxDescription(boxes[idx], style);
@@ -1160,19 +2936,41 @@
       state.selectedBoxIdx = null;
       const style = getStyleByNum(state.modalStyleNum);
       const deck = getActiveDeck(style);
-      const slide = deck?.slides?.[state.slideIndex];
+      const slide = getActiveXraySlide(style, deck);
       renderXrayOverlay(slide, style);
     });
 
     const copyModalPrompt = (btn, persist = false) => {
       const style = getStyleByNum(state.modalStyleNum);
-      if (style) copyText(style.chatPrompt, btn, 'Copied! Paste into Gemini Notebook Chat with your style checked in Sources.', persist);
+      if (style) {
+        copyText(getUniversalRequest(), btn, t('toasts.copiedRequest'), persist);
+        startModalGuideLoop(1);
+      }
     };
 
     const copyModalStyleFile = (btn) => {
       const style = getStyleByNum(state.modalStyleNum);
-      if (style) copyStyleFileText(style, btn, true);
+      if (style) {
+        copyStyleFileText(style, btn, true, state.modalLayoutKey);
+        startModalGuideLoop(0);
+      }
     };
+
+    els.mgStage?.querySelectorAll('[data-mg-go]').forEach((b) => {
+      b.addEventListener('click', () => {
+        startModalGuideLoop(Number(b.getAttribute('data-mg-go')) || 0);
+      });
+    });
+
+    els.mgPauseBtn?.addEventListener('click', () => {
+      mgPaused = !mgPaused;
+      if (mgPaused) {
+        stopModalGuideLoop();
+        renderModalGuideStep();
+      } else {
+        startModalGuideLoop();
+      }
+    });
 
     els.modalCopyStyleBtn?.addEventListener('click', () => copyModalStyleFile(els.modalCopyStyleBtn));
     els.mobileCopyStyleBtn?.addEventListener('click', () => copyModalStyleFile(els.mobileCopyStyleBtn));
@@ -1181,16 +2979,21 @@
     els.modalPromptBoxCopyBtn?.addEventListener('click', () => copyModalPrompt(els.modalPromptBoxCopyBtn, false));
 
     [els.modalDownloadStyleBtn, els.mobileDownloadStyleBtn].forEach((dl) => {
-      dl?.addEventListener('click', () => {
-        showToast('Saved .md file. In Gemini Notebook: Add sources → Upload (no need to open it).', 3800);
+      dl?.addEventListener('click', (e) => {
+        const style = getStyleByNum(state.modalStyleNum);
+        if (style && isCustomLayout(style, state.modalLayoutKey)) {
+          e.preventDefault();
+          downloadComboStyleFile(style, state.modalLayoutKey);
+          return;
+        }
+        showToast(t('toasts.savedMd'), 3800);
       });
     });
 
     if (els.wfCopyReqBtn) {
       const doCopyWfReq = (ev) => {
         ev.stopPropagation();
-        const req = DATA.universalRequest || 'Make a 3-slide editable PowerPoint (.pptx) presentation from my checked sources using the Editable Slides blueprint in my checked style file.';
-        copyText(req, els.wfCopyReqBtn, 'Copied! Same sentence works with every style.');
+        copyText(getUniversalRequest(), els.wfCopyReqBtn, t('toasts.copiedRequestSame'));
       };
       els.wfCopyReqBtn.addEventListener('click', doCopyWfReq);
       els.wfCopyReqBtn.addEventListener('keydown', (ev) => {
@@ -1201,8 +3004,12 @@
       });
     }
 
-    // Global modal shortcuts
+    // Global modal & language menu shortcuts
     window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && els.langMenu && !els.langMenu.hidden) {
+        closeLangMenu(true);
+        return;
+      }
       if (!els.modal || els.modal.hidden) return;
       if (e.key === 'Escape') {
         closeModal();
@@ -1217,6 +3024,19 @@
   }
 
   function handleInitialHash() {
+    // Support shareable ?style=32&layout=split-angle links as well as #style-32
+    try {
+      const params = new URLSearchParams(window.location.search || '');
+      const qStyle = params.get('style');
+      const qLayout = params.get('layout');
+      if (qStyle && /^\d{1,2}$/.test(qStyle)) {
+        const num = qStyle.padStart(2, '0');
+        const layout = qLayout ? getLayoutBySlug(qLayout) : null;
+        openModal(num, { preferLive: false, layoutKey: layout ? layout.key : null });
+        return;
+      }
+    } catch (_) {}
+
     const hash = window.location.hash || '';
     const m = hash.match(/^#style-(\d{1,2})(?:-(live))?(?:-(xray))?$/i);
     if (!m) return;
@@ -1229,16 +3049,10 @@
 
   function initWorkflowMiniAnim() {
     const slot = document.getElementById('esWorkflowAnimSlot');
-    if (!slot) return;
+    if (!slot) return null;
 
-    const WF_STYLES = [
+    const WF_GEOM = [
       {
-        pill: 'Gouache',
-        nbTitle: 'Forest Science',
-        srcNotes: 'Forests.pdf',
-        srcStyle: 'Gouache.md',
-        fileName: 'Forests.pptx',
-        gsTitle: 'Forests',
         s1: './assets/thumbs/15_1990s_theatrical_gouache_s1.webp',
         s2: './assets/thumbs/15_1990s_theatrical_gouache_s2.webp',
         s3: './assets/thumbs/15_1990s_theatrical_gouache_s3.webp',
@@ -1247,16 +3061,9 @@
         editBefore: '31%',
         editAfter: '33%',
         editBg: '#1b4634',
-        editInk: '#f7c659',
-        note: 'Whole woodlands act like giant living sponges. Every leaf pulls carbon from the sky and cools the air underneath.'
+        editInk: '#f7c659'
       },
       {
-        pill: 'Woodblock',
-        nbTitle: 'Earth Science',
-        srcNotes: 'Plates.pdf',
-        srcStyle: 'Woodblock.md',
-        fileName: 'Plates.pptx',
-        gsTitle: 'Plates',
         s1: './assets/thumbs/01_ukiyoe_edo_woodblock_s1.webp',
         s2: './assets/thumbs/01_ukiyoe_edo_woodblock_s2.webp',
         s3: './assets/thumbs/01_ukiyoe_edo_woodblock_s3.webp',
@@ -1265,16 +3072,9 @@
         editBefore: '7',
         editAfter: '8',
         editBg: '#efe6d2',
-        editInk: '#8c2b1e',
-        note: 'Earth feels rock solid under our feet, yet its outer crust is broken into seven giant stone slabs called tectonic plates.'
+        editInk: '#8c2b1e'
       },
       {
-        pill: 'Stained Glass',
-        nbTitle: 'Ancient Arches',
-        srcNotes: 'Arches.pdf',
-        srcStyle: 'Glass.md',
-        fileName: 'Arches.pptx',
-        gsTitle: 'Arches',
         s1: './assets/thumbs/07_stained_glass_mosaic_s1.webp',
         s2: './assets/thumbs/07_stained_glass_mosaic_s2.webp',
         s3: './assets/thumbs/07_stained_glass_mosaic_s3.webp',
@@ -1283,19 +3083,11 @@
         editBefore: '2,000',
         editAfter: '2,100',
         editBg: '#281433',
-        editInk: '#f5c84c',
-        note: 'Builders two thousand years ago shaped curved stone rings that push heavy weight sideways into solid piers.'
+        editInk: '#f5c84c'
       }
     ];
 
-    const CALLOUTS = [
-      'Step 1 · Check the boxes for your files and a style file in Sources (left)',
-      'Step 2 · Gemini Notebook Chat makes a PowerPoint file and puts it in Studio (right)',
-      'Step 3 · Click the three dots (⋮) in Studio and pick Export to Google Slides',
-      'Step 4 · Click any title, number, table, or speaker note in Google Slides to change it'
-    ];
     const DURATIONS = [3200, 3600, 3200, 5600];
-    const REQ_TEXT = DATA.universalRequest || 'Make a 3-slide editable PowerPoint (.pptx) presentation from my checked sources using the Editable Slides blueprint in my checked style file.';
     const CURSOR_SVG = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none"><path d="M5 3L19 12.2L12.3 13.7L9.4 20L5 3Z" fill="#ffffff" stroke="#0d1117" stroke-width="1.6" stroke-linejoin="round"/></svg>';
     const SLIDERS_SVG = '<svg viewBox="0 0 16 16" width="10" height="10" fill="none" stroke="currentColor" stroke-width="1.5"><line x1="2" y1="5" x2="14" y2="5"/><circle cx="6" cy="5" r="1.5" fill="currentColor"/><line x1="2" y1="11" x2="14" y2="11"/><circle cx="11" cy="11" r="1.5" fill="currentColor"/></svg>';
 
@@ -1306,9 +3098,15 @@
     let stepTimer = null;
     let phaseTimer = null;
 
-    const st0 = WF_STYLES[0];
-    const pillsHtml = WF_STYLES.map((s, i) =>
-      `<button type="button" class="wf-style-pill${i === 0 ? ' is-active' : ''}" data-wf-style="${i}">${escapeHtml(s.pill)}</button>`
+    function getWfStyles() {
+      const locStyles = t('howItWorks.anim.styles');
+      const arr = Array.isArray(locStyles) ? locStyles : [];
+      return WF_GEOM.map((g, i) => ({ ...g, ...(arr[i] || {}) }));
+    }
+
+    const st0 = getWfStyles()[0];
+    const pillsHtml = getWfStyles().map((s, i) =>
+      `<button type="button" class="wf-style-pill${i === 0 ? ' is-active' : ''}" data-wf-style="${i}">${escapeHtml(s.pill || '')}</button>`
     ).join('');
 
     slot.innerHTML = `
@@ -1331,45 +3129,45 @@
             <div class="wf-nb-bar">
               <div class="wf-nb-bar__left">
                 <svg class="gn-logo wf-gn-ico" viewBox="0 0 183 132" aria-hidden="true"><use href="#gn-logo" /></svg>
-                <span class="wf-nb-bar__title" data-wf="nbTitle">${escapeHtml(st0.nbTitle)}</span>
+                <span class="wf-nb-bar__title" data-wf="nbTitle">${escapeHtml(st0.nbTitle || '')}</span>
               </div>
               <div class="wf-nb-bar__right">
-                <span class="wf-nb-chip">Share</span>
+                <span class="wf-nb-chip" data-wf="nbShare">Share</span>
                 <span class="wf-nb-avatar"></span>
               </div>
             </div>
 
             <div class="wf-nb-panes">
               <div class="wf-nb-pane wf-nb-pane--sources">
-                <div class="wf-nb-pane__head"><span>Sources</span><span class="wf-nb-pane__sub mono" data-wf="srcCount">2 / 2</span></div>
+                <div class="wf-nb-pane__head"><span data-wf="srcHead">Sources</span><span class="wf-nb-pane__sub mono" data-wf="srcCount">2 / 2</span></div>
                 <div class="wf-nb-pane__body">
                   <div class="wf-src-row">
-                    <div class="wf-src-row__top"><span class="wf-src-chk">&#10003;</span><span class="wf-src-name" data-wf="srcNotes">${escapeHtml(st0.srcNotes)}</span></div>
-                    <span class="wf-src-tag">Your file</span>
+                    <div class="wf-src-row__top"><span class="wf-src-chk">&#10003;</span><span class="wf-src-name" data-wf="srcNotes">${escapeHtml(st0.srcNotes || '')}</span></div>
+                    <span class="wf-src-tag" data-wf="yourFileTag">Your file</span>
                   </div>
                   <div class="wf-src-row wf-src-row--style">
-                    <div class="wf-src-row__top"><span class="wf-src-chk">&#10003;</span><span class="wf-src-name" data-wf="srcStyle">${escapeHtml(st0.srcStyle)}</span></div>
-                    <span class="wf-src-tag">Style file</span>
+                    <div class="wf-src-row__top"><span class="wf-src-chk">&#10003;</span><span class="wf-src-name" data-wf="srcStyle">${escapeHtml(st0.srcStyle || '')}</span></div>
+                    <span class="wf-src-tag" data-wf="styleFileTag">Style file</span>
                   </div>
-                  <div class="wf-src-helper">Gemini Notebook only reads checked files.</div>
+                  <div class="wf-src-helper" data-wf="srcHelper">Gemini Notebook only reads checked files.</div>
                 </div>
               </div>
 
               <div class="wf-nb-pane wf-nb-pane--chat">
-                <div class="wf-nb-pane__head"><span>Gemini Notebook Chat</span></div>
+                <div class="wf-nb-pane__head"><span data-wf="chatHead">Gemini Notebook Chat</span></div>
                 <div class="wf-nb-pane__body">
-                  <div class="wf-chat-prompt">${escapeHtml(REQ_TEXT)}</div>
-                  <div class="wf-chat-working"><span class="wf-chat-working__dot"></span><span>Building 3 slides with speaker notes...</span></div>
+                  <div class="wf-chat-prompt" data-wf="chatPrompt">${escapeHtml(getUniversalRequest())}</div>
+                  <div class="wf-chat-working"><span class="wf-chat-working__dot"></span><span data-wf="chatWorking">Building 3 slides with speaker notes...</span></div>
                   <div class="wf-chat-reply">
-                    <div class="wf-chat-thoughts"><span class="wf-chat-thoughts__dot"></span><span>Made 3 slides with speaker notes</span></div>
+                    <div class="wf-chat-thoughts"><span class="wf-chat-thoughts__dot"></span><span data-wf="chatMade">Made 3 slides with speaker notes</span></div>
                     <div class="wf-chat-art">
-                      <div class="wf-chat-art-card"><img data-wf="imgS1" src="${escapeHtml(st0.s1)}" alt="Slide 1 preview" /><span>Slide 1 · Cover</span></div>
-                      <div class="wf-chat-art-card"><img data-wf="imgS2" src="${escapeHtml(st0.s2)}" alt="Slide 2 preview" /><span>Slide 2 · Table</span></div>
+                      <div class="wf-chat-art-card"><img data-wf="imgS1" src="${escapeHtml(st0.s1)}" alt="Slide 1" /><span data-wf="artS1">Slide 1 · Cover</span></div>
+                      <div class="wf-chat-art-card"><img data-wf="imgS2" src="${escapeHtml(st0.s2)}" alt="Slide 2" /><span data-wf="artS2">Slide 2 · Table</span></div>
                     </div>
                   </div>
-                  <div class="wf-chat-done"><span class="wf-pptx-badge">P</span><span data-wf="doneFile">${escapeHtml(st0.fileName)}</span></div>
+                  <div class="wf-chat-done"><span class="wf-pptx-badge">P</span><span data-wf="doneFile">${escapeHtml(st0.fileName || '')}</span></div>
                   <div class="wf-composer">
-                    <span class="wf-composer__input">Ask Gemini Notebook Chat...</span>
+                    <span class="wf-composer__input" data-wf="askPlaceholder">Ask Gemini Notebook Chat...</span>
                     <div class="wf-composer__bar">
                       <span class="wf-composer__left"><span class="wf-sliders">${SLIDERS_SVG}</span><span data-wf="composerSrc">2 sources</span></span>
                       <span class="wf-send-btn">&#8593;</span>
@@ -1379,27 +3177,27 @@
               </div>
 
               <div class="wf-nb-pane wf-nb-pane--studio">
-                <div class="wf-nb-pane__head"><span>Studio</span></div>
+                <div class="wf-nb-pane__head"><span data-wf="studioHead">Studio</span></div>
                 <div class="wf-nb-pane__body">
                   <div class="wf-studio-tiles">
-                    <span class="wf-studio-tile wf-studio-tile--audio"><i></i>Audio</span>
-                    <span class="wf-studio-tile wf-studio-tile--slides"><i></i>Slide Deck</span>
+                    <span class="wf-studio-tile wf-studio-tile--audio"><i></i><span data-wf="tileAudio">Audio</span></span>
+                    <span class="wf-studio-tile wf-studio-tile--slides"><i></i><span data-wf="tileSlides">Slide Deck</span></span>
                   </div>
                   <div class="wf-studio-card">
                     <div class="wf-studio-card__top">
                       <div class="wf-studio-card__info">
                         <span class="wf-pptx-badge">P</span>
                         <div style="min-width:0">
-                          <div class="wf-studio-name" data-wf="studioFile">${escapeHtml(st0.fileName)}</div>
-                          <div class="wf-studio-sub">3 slides · Notes</div>
+                          <div class="wf-studio-name" data-wf="studioFile">${escapeHtml(st0.fileName || '')}</div>
+                          <div class="wf-studio-sub" data-wf="studioSub">3 slides · Notes</div>
                         </div>
                       </div>
                       <span class="wf-studio-dots">&#8942;</span>
                     </div>
                     <div class="wf-studio-menu">
-                      <div class="wf-studio-menu-item">Rename</div>
-                      <div class="wf-studio-menu-item is-selected"><span class="wf-gs-mini"></span><span>Export to Google Slides</span></div>
-                      <div class="wf-studio-menu-item">Download</div>
+                      <div class="wf-studio-menu-item" data-wf="menuRename">Rename</div>
+                      <div class="wf-studio-menu-item is-selected"><span class="wf-gs-mini"></span><span data-wf="menuExport">Export to Google Slides</span></div>
+                      <div class="wf-studio-menu-item" data-wf="menuDownload">Download</div>
                     </div>
                   </div>
                 </div>
@@ -1413,19 +3211,19 @@
                 <div class="wf-gs-topbar__left">
                   <span class="wf-gs-doc-ico"></span>
                   <div>
-                    <div class="wf-gs-title" data-wf="gsTitle">${escapeHtml(st0.gsTitle)}</div>
-                    <div class="wf-gs-menus"><span>File</span><span>Edit</span><span>View</span><span>Insert</span><span>Format</span><span>Slide</span></div>
+                    <div class="wf-gs-title" data-wf="gsTitle">${escapeHtml(st0.gsTitle || '')}</div>
+                    <div class="wf-gs-menus" data-wf="gsMenus"><span>File</span><span>Edit</span><span>View</span><span>Insert</span><span>Format</span><span>Slide</span></div>
                   </div>
                 </div>
                 <div class="wf-gs-topbar__right">
-                  <span class="wf-gs-pill">Slideshow</span>
-                  <span class="wf-gs-pill wf-gs-pill--share">Share</span>
+                  <span class="wf-gs-pill" data-wf="gsSlideshow">Slideshow</span>
+                  <span class="wf-gs-pill wf-gs-pill--share" data-wf="gsShare">Share</span>
                 </div>
               </div>
               <div class="wf-gs-toolbar">
                 <span>+</span><span class="wf-gs-sep"></span>
                 <span>&#8630;</span><span>&#8631;</span><span class="wf-gs-sep"></span>
-                <span class="wf-gs-tb-on">T</span><span>Img</span><span class="wf-gs-sep"></span>
+                <span class="wf-gs-tb-on">T</span><span data-wf="gsImg">Img</span><span class="wf-gs-sep"></span>
                 <span>DM Sans</span><span>18</span><span><strong>B</strong></span>
               </div>
               <div class="wf-gs-workspace">
@@ -1437,7 +3235,7 @@
                 <div class="wf-gs-main">
                   <div class="wf-gs-canvas">
                     <div class="wf-gs-frame">
-                      <img data-wf="mainSlide" src="${escapeHtml(st0.s1)}" alt="Editable slide in Google Slides" />
+                      <img data-wf="mainSlide" src="${escapeHtml(st0.s1)}" alt="Google Slides" />
                       <div class="wf-gs-box" data-wf="titleBox"></div>
                       <div class="wf-gs-box wf-gs-box--edit" data-wf="statBox">
                         <span class="wf-gs-edit-pill" data-wf="editPill">Edited: 31% &#8594; 33%</span>
@@ -1448,8 +3246,8 @@
                     </div>
                   </div>
                   <div class="wf-gs-notes">
-                    <span class="wf-gs-notes__lbl">Speaker notes</span>
-                    <span class="wf-gs-notes__txt" data-wf="gsNote">${escapeHtml(st0.note)}</span>
+                    <span class="wf-gs-notes__lbl" data-wf="gsNotesLbl">Speaker notes</span>
+                    <span class="wf-gs-notes__txt" data-wf="gsNote">${escapeHtml(st0.note || '')}</span>
                   </div>
                 </div>
               </div>
@@ -1461,7 +3259,7 @@
 
         <div class="wf-callout" aria-live="polite">
           <span class="wf-callout__dot"></span>
-          <span data-wf="callout">${escapeHtml(CALLOUTS[0])}</span>
+          <span data-wf="callout"></span>
         </div>
       </div>
     `;
@@ -1470,15 +3268,51 @@
     const q = (k) => root.querySelector(`[data-wf="${k}"]`);
     const stepBtns = Array.from(document.querySelectorAll('[data-wf-go]'));
 
+    function applyLocale() {
+      const styles = getWfStyles();
+      root.querySelectorAll('[data-wf-style]').forEach((b, i) => {
+        if (styles[i] && styles[i].pill) b.textContent = styles[i].pill;
+      });
+      q('nbShare').textContent = t('howItWorks.anim.share');
+      q('srcHead').textContent = t('howItWorks.anim.sources');
+      q('yourFileTag').textContent = t('howItWorks.anim.yourFile');
+      q('styleFileTag').textContent = t('howItWorks.anim.styleFile');
+      q('srcHelper').textContent = t('howItWorks.anim.sourcesHelper');
+      q('chatHead').textContent = t('howItWorks.anim.chat');
+      q('chatPrompt').textContent = getUniversalRequest();
+      q('chatWorking').textContent = t('howItWorks.anim.working');
+      q('chatMade').textContent = t('howItWorks.anim.made');
+      q('artS1').textContent = t('howItWorks.anim.slide1Cover');
+      q('artS2').textContent = t('howItWorks.anim.slide2Table');
+      q('askPlaceholder').textContent = t('howItWorks.anim.askPlaceholder');
+      q('studioHead').textContent = t('howItWorks.anim.studio');
+      q('tileAudio').textContent = t('howItWorks.anim.tileAudio');
+      q('tileSlides').textContent = t('howItWorks.anim.tileSlides');
+      q('studioSub').textContent = t('howItWorks.anim.studioSub');
+      q('menuRename').textContent = t('howItWorks.anim.menuRename');
+      q('menuExport').textContent = t('howItWorks.anim.menuExport');
+      q('menuDownload').textContent = t('howItWorks.anim.menuDownload');
+      const menus = t('howItWorks.anim.gsMenus');
+      if (Array.isArray(menus) && menus.length) {
+        q('gsMenus').innerHTML = menus.map((m) => `<span>${escapeHtml(m)}</span>`).join('');
+      }
+      q('gsSlideshow').textContent = t('howItWorks.anim.gsSlideshow');
+      q('gsShare').textContent = t('howItWorks.anim.gsShare');
+      q('gsImg').textContent = t('howItWorks.anim.gsImg');
+      q('gsNotesLbl').textContent = t('howItWorks.anim.gsSpeakerNotes');
+      applyStyle();
+    }
+
     function applyStyle() {
-      const st = WF_STYLES[styleIdx];
-      q('nbTitle').textContent = st.nbTitle;
-      q('srcNotes').textContent = st.srcNotes;
-      q('srcStyle').textContent = st.srcStyle;
-      q('doneFile').textContent = st.fileName;
-      q('studioFile').textContent = st.fileName;
-      q('gsTitle').textContent = st.gsTitle;
-      q('gsNote').textContent = st.note;
+      const styles = getWfStyles();
+      const st = styles[styleIdx] || styles[0];
+      q('nbTitle').textContent = st.nbTitle || '';
+      q('srcNotes').textContent = st.srcNotes || '';
+      q('srcStyle').textContent = st.srcStyle || '';
+      q('doneFile').textContent = st.fileName || '';
+      q('studioFile').textContent = st.fileName || '';
+      q('gsTitle').textContent = st.gsTitle || '';
+      q('gsNote').textContent = st.note || '';
       q('imgS1').src = st.s1;
       q('imgS2').src = st.s2;
       q('t1').src = st.s1;
@@ -1504,16 +3338,20 @@
     }
 
     function sync() {
-      const st = WF_STYLES[styleIdx];
+      const styles = getWfStyles();
+      const st = styles[styleIdx] || styles[0];
+      const callouts = t('howItWorks.anim.callouts') || [];
       const oneSrc = step === 0 && phase === 'a';
       q('srcCount').textContent = oneSrc ? '1 / 2' : '2 / 2';
-      q('composerSrc').textContent = oneSrc ? '1 source' : '2 sources';
+      q('composerSrc').textContent = oneSrc ? t('howItWorks.anim.oneSource') : t('howItWorks.anim.twoSources');
       q('counter').textContent = `${step + 1} / 4`;
-      q('callout').textContent = CALLOUTS[step];
+      q('callout').textContent = (Array.isArray(callouts) && callouts[step]) || '';
       q('editPill').textContent = (step === 3 && phase === 'b')
-        ? `Edited: ${st.editBefore} \u2192 ${st.editAfter}`
-        : 'Click any text or number to edit';
-      q('pauseBtn').innerHTML = paused ? '&#9654; Play' : '&#10074;&#10074; Pause';
+        ? t('howItWorks.anim.gsEdited', { before: st.editBefore, after: st.editAfter })
+        : t('howItWorks.anim.gsClickEdit');
+      q('pauseBtn').innerHTML = paused
+        ? `&#9654; ${escapeHtml(t('howItWorks.anim.play') || 'Play')}`
+        : `&#10074;&#10074; ${escapeHtml(t('howItWorks.anim.pause') || 'Pause')}`;
       root.dataset.step = String(step);
       root.dataset.phase = phase;
       root.querySelectorAll('[data-wf-dot]').forEach((d, i) => d.classList.toggle('is-active', i === step));
@@ -1561,19 +3399,15 @@
       tick();
     });
 
-    applyStyle();
+    applyLocale();
     tick();
+    return { applyLocale };
   }
 
   function initStyleMakerMiniAnim() {
     const slot = document.getElementById('smWorkflowAnimSlot');
-    if (!slot) return;
+    if (!slot) return null;
 
-    const CALLOUTS = [
-      'Step 1 · Open the public Style Maker notebook (guide files already loaded)',
-      'Step 2 · Describe any look in Gemini Notebook Chat to generate your style file',
-      'Step 3 · Copy the reply into your notebook via Add sources → Copied text → Insert'
-    ];
     const DURATIONS = [3000, 3800, 4200];
     const wpa = getStyleByNum('19') || STYLES[0] || { slides: [] };
     const smS1 = (wpa.slides && wpa.slides[0] && wpa.slides[0].img) || './assets/thumbs/15_1990s_theatrical_gouache_s1.webp';
@@ -1589,7 +3423,7 @@
         <div class="wf-meta">
           <div class="wf-meta__left">
             <div class="wf-dots">
-              ${[0, 1, 2].map((i) => `<button type="button" class="wf-dot${i === step ? ' is-active' : ''}" data-sm-dot="${i}" aria-label="Make your own step ${i + 1}"></button>`).join('')}
+              ${[0, 1, 2].map((i) => `<button type="button" class="wf-dot${i === step ? ' is-active' : ''}" data-sm-dot="${i}" aria-label="Step ${i + 1}"></button>`).join('')}
             </div>
             <span class="wf-counter mono" data-sm="counter">${step + 1} / 3</span>
           </div>
@@ -1611,48 +3445,46 @@
           </div>
 
           <div class="sm-panes">
-            <!-- LEFT: SOURCES PANE (Step 1: Style Maker guide ready; Step 3: Add sources -> Copied text -> Park_Poster.md checked!) -->
             <div class="wf-nb-pane sm-pane-sources">
-              <div class="wf-nb-pane__head"><span>Sources</span><span class="wf-nb-pane__sub mono" data-sm="srcCount">2 / 2</span></div>
+              <div class="wf-nb-pane__head"><span data-sm="srcHead">Sources</span><span class="wf-nb-pane__sub mono" data-sm="srcCount">2 / 2</span></div>
               <div class="wf-nb-pane__body">
                 <div class="sm-src-group sm-src-group--maker">
                   <div class="wf-src-row">
-                    <div class="wf-src-row__top"><span class="wf-src-chk">&#10003;</span><span class="wf-src-name">Style_Maker_Guide</span></div>
-                    <span class="wf-src-tag">Ready to use</span>
+                    <div class="wf-src-row__top"><span class="wf-src-chk">&#10003;</span><span class="wf-src-name" data-sm="guideFile">Style_Maker_Guide</span></div>
+                    <span class="wf-src-tag" data-sm="guideTag">Ready to use</span>
                   </div>
                   <div class="wf-src-row">
-                    <div class="wf-src-row__top"><span class="wf-src-chk">&#10003;</span><span class="wf-src-name">Editable_Slides_Spec</span></div>
-                    <span class="wf-src-tag">Built in</span>
+                    <div class="wf-src-row__top"><span class="wf-src-chk">&#10003;</span><span class="wf-src-name" data-sm="specFile">Editable_Slides_Spec</span></div>
+                    <span class="wf-src-tag" data-sm="specTag">Built in</span>
                   </div>
-                  <div class="wf-src-helper">Nothing to install or configure.</div>
+                  <div class="wf-src-helper" data-sm="helper">Nothing to install or configure.</div>
                 </div>
 
                 <div class="sm-src-group sm-src-group--yours">
-                  <div class="sm-add-pill">+ Add sources &rarr; Copied text</div>
+                  <div class="sm-add-pill" data-sm="addPill">+ Add sources &rarr; Copied text</div>
                   <div class="wf-src-row">
-                    <div class="wf-src-row__top"><span class="wf-src-chk">&#10003;</span><span class="wf-src-name">Trip_Notes.pdf</span></div>
-                    <span class="wf-src-tag">Your file</span>
+                    <div class="wf-src-row__top"><span class="wf-src-chk">&#10003;</span><span class="wf-src-name" data-sm="tripFile">Trip_Notes.pdf</span></div>
+                    <span class="wf-src-tag" data-sm="yourFileTag">Your file</span>
                   </div>
                   <div class="wf-src-row wf-src-row--style sm-new-style-row">
-                    <div class="wf-src-row__top"><span class="wf-src-chk">&#10003;</span><span class="wf-src-name">Park_Poster.md</span></div>
-                    <span class="wf-src-tag">Your custom style</span>
+                    <div class="wf-src-row__top"><span class="wf-src-chk">&#10003;</span><span class="wf-src-name" data-sm="customStyleFile">Park_Poster.md</span></div>
+                    <span class="wf-src-tag" data-sm="customStyleTag">Your custom style</span>
                   </div>
                 </div>
               </div>
             </div>
 
-            <!-- RIGHT: GEMINI NOTEBOOK CHAT & GENERATED STYLE CARD -->
             <div class="wf-nb-pane sm-pane-chat">
-              <div class="wf-nb-pane__head"><span>Gemini Notebook Chat</span></div>
+              <div class="wf-nb-pane__head"><span data-sm="chatHead">Gemini Notebook Chat</span></div>
               <div class="wf-nb-pane__body sm-chat-body">
-                <div class="sm-prompt-bubble">1970s national park poster in warm ochre, pine green, and sunlit sky blue</div>
+                <div class="sm-prompt-bubble" data-sm="promptBubble">1970s national park poster in warm ochre, pine green, and sunlit sky blue</div>
 
                 <div class="sm-reply-card">
                   <div class="sm-reply-top">
-                    <span class="sm-reply-badge">Style file ready</span>
+                    <span class="sm-reply-badge" data-sm="replyBadge">Style file ready</span>
                     <span class="sm-copy-chip" data-sm="copyChip">Copy reply</span>
                   </div>
-                  <div class="sm-reply-name mono">Park_Poster.md</div>
+                  <div class="sm-reply-name mono" data-sm="replyFileName">Park_Poster.md</div>
                   <div class="sm-swatches" aria-hidden="true">
                     <span style="background:#D95A2B"></span>
                     <span style="background:#F2B63D"></span>
@@ -1660,15 +3492,15 @@
                     <span style="background:#5899C4"></span>
                     <span style="background:#FAF3E3"></span>
                   </div>
-                  <div class="sm-reply-meta">Works in Google Slides &amp; Studio Slide Deck</div>
+                  <div class="sm-reply-meta" data-sm="replyMeta">Works in Google Slides &amp; Studio Slide Deck</div>
                 </div>
 
                 <div class="sm-ready-strip">
-                  <div class="sm-ready-head">Ready to build slides in your custom look</div>
+                  <div class="sm-ready-head" data-sm="readyHead">Ready to build slides in your custom look</div>
                   <div class="sm-ready-thumbs">
-                    <div class="sm-ready-thumb"><img src="${escapeHtml(smS1)}" alt="Custom poster style cover preview" loading="lazy" /><span>Cover</span></div>
-                    <div class="sm-ready-thumb"><img src="${escapeHtml(smS2)}" alt="Custom poster style table preview" loading="lazy" /><span>Table</span></div>
-                    <div class="sm-ready-thumb"><img src="${escapeHtml(smS3)}" alt="Custom poster style takeaways preview" loading="lazy" /><span>Notes</span></div>
+                    <div class="sm-ready-thumb"><img src="${escapeHtml(smS1)}" alt="Cover" loading="lazy" /><span data-sm="thumbCover">Cover</span></div>
+                    <div class="sm-ready-thumb"><img src="${escapeHtml(smS2)}" alt="Table" loading="lazy" /><span data-sm="thumbTable">Table</span></div>
+                    <div class="sm-ready-thumb"><img src="${escapeHtml(smS3)}" alt="Notes" loading="lazy" /><span data-sm="thumbNotes">Notes</span></div>
                   </div>
                 </div>
               </div>
@@ -1678,7 +3510,7 @@
 
         <div class="wf-callout" aria-live="polite">
           <span class="wf-callout__dot sm-callout__dot"></span>
-          <span data-sm="callout">${escapeHtml(CALLOUTS[step])}</span>
+          <span data-sm="callout"></span>
         </div>
       </div>
     `;
@@ -1687,15 +3519,42 @@
     const q = (k) => root.querySelector(`[data-sm="${k}"]`);
     const stepBtns = Array.from(document.querySelectorAll('[data-sm-go]'));
 
+    function applyLocale() {
+      q('srcHead').textContent = t('styleMaker.anim.sources');
+      q('guideFile').textContent = t('styleMaker.anim.guideFile');
+      q('guideTag').textContent = t('styleMaker.anim.guideTag');
+      q('specFile').textContent = t('styleMaker.anim.specFile');
+      q('specTag').textContent = t('styleMaker.anim.specTag');
+      q('helper').textContent = t('styleMaker.anim.helper');
+      q('addPill').textContent = t('styleMaker.anim.addPill');
+      q('tripFile').textContent = t('styleMaker.anim.tripFile');
+      q('yourFileTag').textContent = t('styleMaker.anim.yourFileTag');
+      q('customStyleFile').textContent = t('styleMaker.anim.customStyleFile');
+      q('customStyleTag').textContent = t('styleMaker.anim.customStyleTag');
+      q('chatHead').textContent = t('styleMaker.anim.chat');
+      q('promptBubble').textContent = t('styleMaker.anim.promptBubble');
+      q('replyBadge').textContent = t('styleMaker.anim.replyBadge');
+      q('replyFileName').textContent = t('styleMaker.anim.customStyleFile');
+      q('replyMeta').textContent = t('styleMaker.anim.replyMeta');
+      q('readyHead').textContent = t('styleMaker.anim.readyHead');
+      q('thumbCover').textContent = t('styleMaker.anim.thumbCover');
+      q('thumbTable').textContent = t('styleMaker.anim.thumbTable');
+      q('thumbNotes').textContent = t('styleMaker.anim.thumbNotes');
+      sync();
+    }
+
     function sync() {
+      const callouts = t('styleMaker.anim.callouts') || [];
       root.dataset.smStep = String(step);
       q('counter').textContent = `${step + 1} / 3`;
-      q('callout').textContent = CALLOUTS[step];
-      q('nbTitle').textContent = step === 2 ? 'Your Notebook' : 'Style Maker';
-      q('nbChip').textContent = step === 2 ? 'Copied text inserted' : 'Public Notebook';
+      q('callout').textContent = (Array.isArray(callouts) && callouts[step]) || '';
+      q('nbTitle').textContent = step === 2 ? t('styleMaker.anim.nbTitleYours') : t('styleMaker.anim.nbTitleMaker');
+      q('nbChip').textContent = step === 2 ? t('styleMaker.anim.nbChipInserted') : t('styleMaker.anim.nbChipPublic');
       q('srcCount').textContent = '2 / 2';
-      q('copyChip').textContent = step === 2 ? '✓ Copied' : 'Copy reply';
-      q('pauseBtn').innerHTML = paused ? '&#9654; Play' : '&#10074;&#10074; Pause';
+      q('copyChip').textContent = step === 2 ? t('styleMaker.anim.copiedReply') : t('styleMaker.anim.copyReply');
+      q('pauseBtn').innerHTML = paused
+        ? `&#9654; ${escapeHtml(t('howItWorks.anim.play') || 'Play')}`
+        : `&#10074;&#10074; ${escapeHtml(t('howItWorks.anim.pause') || 'Pause')}`;
       root.querySelectorAll('[data-sm-dot]').forEach((d, i) => d.classList.toggle('is-active', i === step));
       stepBtns.forEach((b) => {
         const active = Number(b.dataset.smGo) === step;
@@ -1728,21 +3587,23 @@
       tick();
     });
 
-    sync();
+    applyLocale();
     tick();
+    return { applyLocale };
   }
 
   function init() {
+    state.locale = getBaseEnglish();
     applyTheme(state.theme);
     updateCounts();
-    renderArchetypeFilters();
-    renderHeroStage();
-    renderLiveProofStrip();
-    renderStyleGrid();
-    initWorkflowMiniAnim();
-    initStyleMakerMiniAnim();
+    wfAnimApi = initWorkflowMiniAnim();
+    smAnimApi = initStyleMakerMiniAnim();
     bindEvents();
-    handleInitialHash();
+
+    const initialLang = resolveInitialLocale();
+    setLanguage(initialLang, { updateUrl: false }).then(() => {
+      handleInitialHash();
+    });
     window.addEventListener('hashchange', handleInitialHash);
   }
 

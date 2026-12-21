@@ -38,6 +38,16 @@ const CSS = /* css */ `
   transform: scale(1.015);
   pointer-events: none;
 }
+.al-loader-curtain.al-ld-warm {
+  transition: opacity 0.28s cubic-bezier(0.22, 1, 0.36, 1), visibility 0.28s ease;
+}
+.al-loader-curtain.al-ld-warm .al-ld-card {
+  opacity: 0;
+  transition: opacity 0.25s ease;
+}
+.al-loader-curtain.al-ld-warm.al-ld-warm-reveal .al-ld-card {
+  opacity: 1;
+}
 .al-ld-card {
   width: min(300px, calc(100vw - 44px));
   display: flex;
@@ -178,6 +188,7 @@ export function createGracefulLoader(opts = {}) {
     bg = '#09090c',
     bgMid = '#16151a',
     light = false,
+    warmStart = false,
     autoTrackNet = true,
     minShowMs = 280,
     maxWaitMs = 9000,
@@ -202,7 +213,7 @@ export function createGracefulLoader(opts = {}) {
   if (existing) existing.remove();
 
   const el = document.createElement('div');
-  el.className = 'al-loader-curtain' + (light ? ' al-ld-light' : '');
+  el.className = 'al-loader-curtain' + (light ? ' al-ld-light' : '') + (warmStart ? ' al-ld-warm' : '');
   el.setAttribute('role', 'status');
   el.setAttribute('aria-live', 'polite');
   if (!light) {
@@ -243,6 +254,14 @@ export function createGracefulLoader(opts = {}) {
   let finished = false;
   let unsubNet = null;
   let safetyTimer = null;
+  let warmRevealTimer = null;
+
+  if (warmStart) {
+    // Only show the progress card on a warm cached visit if GPU compile takes >650ms
+    warmRevealTimer = setTimeout(() => {
+      if (!finished) el.classList.add('al-ld-warm-reveal');
+    }, 650);
+  }
 
   function renderProgress(ratio, statusText) {
     if (finished) return;
@@ -270,6 +289,7 @@ export function createGracefulLoader(opts = {}) {
     finished = true;
     if (unsubNet) { unsubNet(); unsubNet = null; }
     if (safetyTimer) { clearTimeout(safetyTimer); safetyTimer = null; }
+    if (warmRevealTimer) { clearTimeout(warmRevealTimer); warmRevealTimer = null; }
     fillEl.style.width = '100%';
     pctEl.textContent = '100%';
     statusEl.textContent = 'Ready';
@@ -315,6 +335,7 @@ export function createGracefulLoader(opts = {}) {
     remove() {
       if (unsubNet) { unsubNet(); unsubNet = null; }
       if (safetyTimer) { clearTimeout(safetyTimer); safetyTimer = null; }
+      if (warmRevealTimer) { clearTimeout(warmRevealTimer); warmRevealTimer = null; }
       if (el.parentNode) el.parentNode.removeChild(el);
     },
   };
