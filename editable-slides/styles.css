@@ -519,6 +519,203 @@ html[data-theme="light"] .hero__note-dot {
   margin-bottom: 24px;
 }
 
+.hero__summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  font-size: 13.5px;
+  color: var(--ink-sec);
+  line-height: 1.4;
+}
+
+.hero__summary-item strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.hero__summary-dot {
+  color: var(--ink-ter);
+}
+
+.steps-section--top {
+  padding-top: 12px;
+  padding-bottom: 34px;
+}
+
+.search-box__input::-webkit-search-cancel-button,
+.search-box__input::-webkit-search-decoration {
+  -webkit-appearance: none;
+  appearance: none;
+  display: none;
+}
+
+.arch-filter-details {
+  border-top: 1px solid var(--border);
+  padding-top: 10px;
+}
+
+.arch-filter-summary {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
+  padding: 2px 0;
+}
+
+.arch-filter-summary::-webkit-details-marker {
+  display: none;
+}
+
+.arch-filter-summary__chev {
+  margin-inline-start: auto;
+  width: 15px;
+  height: 15px;
+  color: var(--ink-ter);
+  transition: transform 0.18s ease;
+}
+
+.arch-filter-details[open] .arch-filter-summary__chev {
+  transform: rotate(180deg);
+}
+
+.arch-filter-details .arch-filter-wrap {
+  border-top: none;
+  padding-top: 10px;
+}
+
+.no-ppt-note {
+  margin: -2px 0 2px;
+  font-size: 12px;
+  line-height: 1.42;
+  color: var(--ink-sec);
+}
+
+.side-card--details {
+  padding: 0;
+}
+
+.side-card__summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 13px 15px;
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
+}
+
+.side-card__summary::-webkit-details-marker {
+  display: none;
+}
+
+.side-card__summary .side-card__title {
+  margin: 0;
+}
+
+.side-card__chev {
+  width: 15px;
+  height: 15px;
+  color: var(--ink-ter);
+  transition: transform 0.18s ease;
+}
+
+.side-card--details[open] .side-card__chev {
+  transform: rotate(180deg);
+}
+
+.side-card__details-body {
+  padding: 0 15px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* Interactive 2-step next-action bar (replaces dead-end Copy Style toast!) */
+.next-step-bar {
+  position: fixed;
+  bottom: 18px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 230;
+  width: min(94vw, 540px);
+  padding: 13px 15px;
+  border-radius: 16px;
+  background: rgba(15, 20, 32, 0.97);
+  border: 1px solid rgba(114, 174, 255, 0.38);
+  color: #f4f7fc;
+  box-shadow: 0 16px 42px rgba(0, 0, 0, 0.58);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  backdrop-filter: blur(14px);
+}
+
+.next-step-bar[hidden] {
+  display: none;
+}
+
+html[data-theme="light"] .next-step-bar {
+  background: rgba(255, 253, 249, 0.98);
+  border-color: rgba(26, 115, 232, 0.32);
+  color: #16181f;
+  box-shadow: 0 14px 36px rgba(20, 24, 34, 0.22);
+}
+
+.next-step-bar__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.next-step-bar__msg {
+  font-size: 13.5px;
+  line-height: 1.45;
+  font-weight: 500;
+}
+
+.next-step-bar__close {
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: transparent;
+  color: inherit;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  opacity: 0.78;
+}
+
+.next-step-bar__close:hover {
+  opacity: 1;
+}
+
+html[data-theme="light"] .next-step-bar__close {
+  border-color: rgba(20, 20, 24, 0.16);
+}
+
+.next-step-bar__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.next-step-bar__actions .btn {
+  flex: 1 1 auto;
+  justify-content: center;
+  min-height: 38px;
+  font-size: 13px;
+}
+
 .hero__stats {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -7891,5 +8088,46 @@ html[lang="zh-Hant"] .hero__gold {
 [dir="rtl"] .hero-thumb-btn__tag {
   left: auto;
   right: 4px;
+}
+
+/* Mobile search stacking placed AFTER 780px media query so it is never overridden! */
+@media (max-width: 560px) {
+  .controls-right {
+    flex-wrap: wrap;
+    width: 100%;
+  }
+
+  .search-box {
+    flex: 1 0 100%;
+    width: 100%;
+    max-width: none;
+  }
+
+  .sort-toggle {
+    width: 100%;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .sort-btn {
+    text-align: center;
+    justify-content: center;
+  }
+
+  .hero__summary {
+    font-size: 12.5px;
+    gap: 5px 8px;
+    margin-top: 8px;
+  }
+
+  .next-step-bar {
+    bottom: 12px;
+    padding: 12px 13px;
+  }
+
+  .next-step-bar__actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
 }
 

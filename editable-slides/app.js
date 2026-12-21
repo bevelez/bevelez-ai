@@ -38,7 +38,7 @@
     heroStyleNum: null,
     heroLayoutKey: null,
     heroLayoutLocked: false,
-    heroXrayOn: true,
+    heroXrayOn: false,
     modalStyleNum: null,
     modalLayoutKey: null,
     deckMode: 'standard', // 'standard' | 'live'
@@ -99,6 +99,10 @@
     statPptxCount: document.getElementById('statPptxCount'),
     navLiveCount: document.getElementById('navLiveCount'),
     toast: document.getElementById('toast'),
+    nextStepBar: document.getElementById('nextStepBar'),
+    nextStepMsg: document.getElementById('nextStepMsg'),
+    nextStepCloseBtn: document.getElementById('nextStepCloseBtn'),
+    nextStepCopyReqBtn: document.getElementById('nextStepCopyReqBtn'),
 
     // Modal
     modal: document.getElementById('receiptModal'),
@@ -789,7 +793,36 @@
   let mgTimer = null;
 
   let toastTimer = null;
+  let nextBarTimer = null;
   const styleTextCache = new Map();
+
+  function hideNextStepBar() {
+    clearTimeout(nextBarTimer);
+    if (els.nextStepBar) els.nextStepBar.hidden = true;
+  }
+
+  function showNextStepBar(msg, duration = 16000) {
+    if (!els.nextStepBar || !els.nextStepMsg) {
+      showToast(msg, 4200);
+      return;
+    }
+    hideToast();
+    els.nextStepMsg.textContent = msg;
+    if (els.nextStepCopyReqBtn) {
+      resetCopyBtn(els.nextStepCopyReqBtn);
+      const sp = els.nextStepCopyReqBtn.querySelector('span');
+      if (sp) {
+        const lbl = t('toasts.barCopySentence') || 'Copy the sentence';
+        els.nextStepCopyReqBtn.dataset.origLabel = lbl;
+        sp.textContent = lbl;
+      }
+    }
+    els.nextStepBar.hidden = false;
+    clearTimeout(nextBarTimer);
+    nextBarTimer = setTimeout(() => {
+      hideNextStepBar();
+    }, duration);
+  }
 
   function hideToast() {
     clearTimeout(toastTimer);
@@ -798,12 +831,20 @@
 
   function showToast(msg, duration = 2600) {
     if (!els.toast) return;
+    hideNextStepBar();
     els.toast.textContent = msg;
     els.toast.hidden = false;
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => {
       els.toast.hidden = true;
     }, duration);
+  }
+
+  function resetCopyBtn(b) {
+    if (!b) return;
+    b.classList.remove('is-copied');
+    const sp = b.querySelector('span');
+    if (sp && b.dataset.origLabel) sp.textContent = b.dataset.origLabel;
   }
 
   function fetchStyleText(style) {
@@ -1464,14 +1505,14 @@
     const cached = styleTextCache.get(style.num);
     if (cached) {
       const finalTxt = custom && layout ? swapStyleFileLayout(cached, layout) : cached;
-      await copyText(finalTxt, btn, toastMsg, persist);
+      await copyText(finalTxt, btn, toastMsg, persist, true);
       return;
     }
     try {
       if (navigator.clipboard && typeof navigator.clipboard.write === 'function' && typeof window.ClipboardItem === 'function') {
         const blobPromise = getFinalStyleText(style, layoutKey).then((txt) => new Blob([txt], { type: 'text/plain' }));
         await navigator.clipboard.write([new window.ClipboardItem({ 'text/plain': blobPromise })]);
-        showToast(toastMsg, 3600);
+        showNextStepBar(toastMsg);
         markCopiedButton(btn, persist);
         return;
       }
@@ -1481,7 +1522,7 @@
     try {
       const txt = await getFinalStyleText(style, layoutKey);
       if (txt) {
-        await copyText(txt, btn, toastMsg, persist);
+        await copyText(txt, btn, toastMsg, persist, true);
       }
     } catch (_) {
       showToast(t('toasts.copyStyleFailed'), 3200);
@@ -1508,7 +1549,7 @@
     }
   }
 
-  async function copyText(text, btn, doneLabel, persist = false) {
+  async function copyText(text, btn, doneLabel, persist = false, useNextBar = false) {
     if (!text) return;
     try {
       await navigator.clipboard.writeText(text);
@@ -1522,7 +1563,11 @@
       document.execCommand('copy');
       ta.remove();
     }
-    showToast(doneLabel || t('toasts.copiedClipboard'), 3200);
+    if (useNextBar) {
+      showNextStepBar(doneLabel || t('toasts.copiedStyle'));
+    } else {
+      showToast(doneLabel || t('toasts.copiedClipboard'), 3800);
+    }
     markCopiedButton(btn, persist);
   }
 
@@ -1573,11 +1618,30 @@
     strategy: ['06', '08', '22', '25', '34'],
     executive: ['08', '14', '22', '34', '35', '36'],
     science: ['01', '02', '06', '09', '11', '15', '20', '31', '32', '34'],
-    school: ['04', '05', '15', '16', '17', '21', '26', '28', '38'],
-    lesson: ['04', '11', '15', '16', '21', '26', '31', '38'],
-    teacher: ['04', '15', '16', '21', '25', '31', '38'],
-    classroom: ['04', '15', '16', '21', '28', '38'],
-    education: ['02', '06', '11', '15', '16', '21', '31']
+    school: ['04', '05', '15', '16', '17', '21', '26', '28', '38', '39'],
+    lesson: ['04', '11', '15', '16', '21', '26', '31', '38', '39'],
+    teacher: ['04', '15', '16', '17', '21', '25', '28', '31', '38', '39'],
+    classroom: ['04', '15', '16', '17', '21', '28', '38', '39'],
+    education: ['02', '06', '11', '15', '16', '21', '31', '38'],
+    kids: ['04', '10', '15', '17', '21', '23', '26', '28', '32', '38', '39'],
+    child: ['04', '17', '21', '23', '28', '38', '39'],
+    cute: ['04', '10', '17', '21', '23', '26', '27', '28', '38', '39'],
+    fun: ['05', '10', '15', '17', '21', '23', '26', '28', '32', '38'],
+    colorful: ['03', '07', '15', '17', '19', '21', '24', '28', '32', '38', '39'],
+    bright: ['03', '15', '17', '21', '24', '28', '32', '38'],
+    crayon: ['17', '21', '23', '38', '39'],
+    pencil: ['16', '21', '38', '39'],
+    elementary: ['04', '15', '17', '21', '23', '28', '38', '39'],
+    math: ['02', '06', '20', '22', '25', '28', '31', '34'],
+    fraction: ['02', '06', '21', '25', '28', '31'],
+    reading: ['04', '11', '15', '16', '21', '35', '38', '39'],
+    book: ['04', '11', '15', '16', '21', '35', '38', '39'],
+    story: ['04', '10', '15', '16', '21', '27', '38', '39'],
+    history: ['01', '07', '11', '13', '19', '35', '37'],
+    nature: ['01', '04', '15', '19', '21', '32', '38', '39'],
+    animals: ['04', '15', '17', '21', '23', '32', '38'],
+    space: ['09', '20', '24', '33', '39'],
+    game: ['05', '10', '20', '26', '28', '32', '33']
   };
 
   function getFilteredStyles() {
@@ -1904,19 +1968,13 @@
                   <span class="style-card__num mono">#${escapeHtml(s.num)}</span>
                   ${liveTag}
                 </div>
-                <div class="palette-dots" aria-label="5-color palette">${paletteHtml}</div>
               </div>
 
               ${archTag || topicTag || nativeTag ? `<div class="style-card__tags">${archTag}${topicTag}${nativeTag}</div>` : ''}
 
               <h3 class="style-card__title" data-open-style="${escapeHtml(s.num)}">${escapeHtml(s.name)}</h3>
-              <p class="style-card__medium">${escapeHtml(s.medium)}</p>
 
               <div class="style-card__badges">
-                <div class="font-badge" title="Google Fonts">
-                  <svg class="ico" aria-hidden="true"><use href="#i-font" /></svg>
-                  <span>${escapeHtml(fontLabel)}</span>
-                </div>
                 <div class="receipt-badge">
                   <svg class="ico" aria-hidden="true"><use href="#i-check" /></svg>
                   <span>${escapeHtml(receiptLabel)}</span>
@@ -2800,13 +2858,46 @@
 
     els.heroCopyComboBtn?.addEventListener('click', (e) => {
       e.stopPropagation();
+      resetCopyBtn(els.heroCopyReqBtn);
       const style = getStyleByNum(state.heroStyleNum);
-      if (style) copyStyleFileText(style, els.heroCopyComboBtn, false, state.heroLayoutKey);
+      if (style) copyStyleFileText(style, els.heroCopyComboBtn, true, state.heroLayoutKey);
     });
 
     els.heroCopyReqBtn?.addEventListener('click', (e) => {
       e.stopPropagation();
-      copyText(getUniversalRequest(), els.heroCopyReqBtn, t('toasts.copiedRequest'));
+      resetCopyBtn(els.heroCopyComboBtn);
+      copyText(getUniversalRequest(), els.heroCopyReqBtn, t('toasts.copiedRequest'), true);
+    });
+
+    els.nextStepCloseBtn?.addEventListener('click', () => hideNextStepBar());
+    els.nextStepBar?.addEventListener('mouseenter', () => clearTimeout(nextBarTimer));
+    els.nextStepBar?.addEventListener('mouseleave', () => {
+      if (els.nextStepBar && !els.nextStepBar.hidden) {
+        clearTimeout(nextBarTimer);
+        nextBarTimer = setTimeout(() => hideNextStepBar(), 9000);
+      }
+    });
+    els.nextStepCopyReqBtn?.addEventListener('click', async () => {
+      const style = state.modalStyleNum ? getStyleByNum(state.modalStyleNum) : null;
+      const reqText = style ? getModalRequest(style) : getUniversalRequest();
+      try {
+        await navigator.clipboard.writeText(reqText);
+      } catch (_) {
+        const ta = document.createElement('textarea');
+        ta.value = reqText;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        ta.remove();
+      }
+      markCopiedButton(els.nextStepCopyReqBtn, true);
+      if (els.nextStepMsg) {
+        els.nextStepMsg.textContent = t('toasts.barSentenceCopied') || t('toasts.copiedRequest');
+      }
+      clearTimeout(nextBarTimer);
+      nextBarTimer = setTimeout(() => hideNextStepBar(), 12000);
     });
 
     document.querySelectorAll('[data-rail-target]').forEach((arrowBtn) => {
@@ -3067,13 +3158,6 @@
       const slide = getActiveXraySlide(style, deck);
       renderXrayOverlay(slide, style);
     });
-
-    const resetCopyBtn = (b) => {
-      if (!b) return;
-      b.classList.remove('is-copied');
-      const sp = b.querySelector('span');
-      if (sp && b.dataset.origLabel) sp.textContent = b.dataset.origLabel;
-    };
 
     const copyModalPrompt = (btn, persist = false) => {
       const style = getStyleByNum(state.modalStyleNum);

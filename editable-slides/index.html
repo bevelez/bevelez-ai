@@ -142,10 +142,10 @@
       </div>
 
       <nav class="topnav" aria-label="Page sections">
+        <a href="#how-it-works" data-i18n="nav.howItWorks">How It Works</a>
         <a href="#gallery" data-i18n="nav.allStyles">All 39 Styles</a>
         <a href="#global-proofs" id="navGlobalProofs" hidden><span data-i18n="nav.globalProofs">In Your Language</span> <span class="nav-count" id="navGlobalProofsCount">12</span></a>
         <a href="#live-proof"><span data-i18n="nav.liveDecks">5-Slide Decks</span> <span class="nav-count" id="navLiveCount">6</span></a>
-        <a href="#how-it-works" data-i18n="nav.howItWorks">How It Works</a>
         <a href="#make-your-own" data-i18n="nav.styleMaker">Style Maker</a>
         <a href="../start/#c-3-2b" data-i18n="nav.startGuide">Start Guide</a>
       </nav>
@@ -184,7 +184,7 @@
           <h1 class="hero__title" id="heroTitle"><span data-i18n="hero.titlePart1">Understand anything.</span> <span class="hero__gold" data-i18n="hero.titleGold">In any style.</span> <span class="hero__subline" data-i18n="hero.titleSubline">Now as editable Google Slides.</span></h1>
 
           <p class="hero__sub" data-i18n="hero.sub">
-            Studio Slide Deck makes beautiful decks. Now these 39 style files can also make Google Slides you can change yourself, in any of 10 slide layouts (390 combinations). Pick a style and layout, check the box beside your files and style file in Sources (left), and paste one sentence into Gemini Notebook Chat.
+            Pick an art style you love. Add it to Gemini Notebook with your notes. Get Google Slides you can change yourself.
           </p>
 
           <p class="hero__note">
@@ -194,7 +194,7 @@
 
           <div class="hero__ctas">
             <a class="btn btn--primary btn--lg" href="#gallery">
-              <span data-i18n="hero.ctaBrowse">All 39 Styles</span>
+              <span data-i18n="hero.ctaBrowse">Pick a Style</span>
               <svg class="ico" aria-hidden="true"><use href="#i-arrow-down" /></svg>
             </a>
             <a class="btn btn--ghost btn--lg" href="https://notebook.google.com/" target="_blank" rel="noopener noreferrer">
@@ -210,39 +210,28 @@
             <a class="hero__qlink" href="#make-your-own" data-i18n="hero.qMake">Make your own style &darr;</a>
           </div>
 
-          <div class="hero__stats" role="list" aria-label="Verified receipt counts">
-            <div class="stat-pill" role="listitem">
-              <span class="stat-pill__num mono" id="statTotalStyles">39</span>
-              <span class="stat-pill__label" data-i18n="hero.stats.styles">Full Art Styles</span>
-            </div>
-            <div class="stat-pill" role="listitem">
-              <span class="stat-pill__num mono" id="statTotalLayouts">10</span>
-              <span class="stat-pill__label" data-i18n="hero.stats.layouts">Slide Layouts</span>
-            </div>
-            <div class="stat-pill" role="listitem">
-              <span class="stat-pill__num mono">390</span>
-              <span class="stat-pill__label" data-i18n="hero.stats.combos">Style + Layout Combos</span>
-            </div>
-            <div class="stat-pill" role="listitem">
-              <span class="stat-pill__num mono" id="statPptxCount">39</span>
-              <span class="stat-pill__label" data-i18n="hero.stats.samples">Sample Google Slides</span>
-            </div>
+          <div class="hero__summary" aria-label="Gallery highlights">
+            <span class="hero__summary-item"><strong class="mono" id="statTotalStyles">39</strong> <span data-i18n="hero.stats.styles">styles</span></span>
+            <span class="hero__summary-dot" aria-hidden="true">&middot;</span>
+            <span class="hero__summary-item"><strong class="mono" id="statPptxCount">526</strong> <span data-i18n="hero.stats.samples">sample slides</span></span>
+            <span class="hero__summary-dot" aria-hidden="true">&middot;</span>
+            <span class="hero__summary-item"><strong class="mono" id="statLangCount">12</strong> <span data-i18n="hero.stats.langs">languages</span></span>
           </div>
         </div>
 
-        <!-- LIVE INTERACTIVE 390-COMBO MIXER (39 ART STYLES x 10 SLIDE LAYOUTS!) -->
+        <!-- LIVE INTERACTIVE STYLE PREVIEW (STYLE FIRST, LAYOUT OPTIONAL!) -->
         <div class="hero-stage" id="heroStage">
           <div class="hero-mixer-label">
-            <span class="hero-mixer-label__txt"><span data-i18n="hero.mixerPickLayout">1. Pick a layout</span> <span class="mono">(10)</span></span>
-            <span class="hero-mixer-label__sub" id="heroMixStatus" data-i18n="hero.mixerSub">39 art styles &times; 10 layouts = 390 ways to make your slides</span>
+            <span class="hero-mixer-label__txt"><span data-i18n="hero.mixerPickStyle">1. Pick a style</span> <span class="mono">(39)</span></span>
+            <span class="hero-mixer-label__sub" id="heroMixStatus" data-i18n="hero.mixerSub">Tap any look below to preview it live</span>
           </div>
-          <!-- Scrollable 10-Layout Mini-Drawing Rail (Keeps Current Art Style!) -->
+          <!-- Horizontal Swipeable All-39 Styles Strip (FIRST!) -->
           <div class="rail-scroll-wrap">
-            <button class="rail-arrow rail-arrow--prev" type="button" data-rail-target="heroArchetypeRail" data-rail-dir="-1" aria-label="Scroll layouts left">
+            <button class="rail-arrow rail-arrow--prev" type="button" data-rail-target="heroStageStrip" data-rail-dir="-1" aria-label="Scroll styles left">
               <svg class="ico" aria-hidden="true"><use href="#i-arrow-left" /></svg>
             </button>
-            <div class="hero-rail" id="heroArchetypeRail" role="tablist" aria-label="Pick any of 10 slide layouts"></div>
-            <button class="rail-arrow rail-arrow--next" type="button" data-rail-target="heroArchetypeRail" data-rail-dir="1" aria-label="Scroll layouts right">
+            <div class="hero-stage__strip" id="heroStageStrip" aria-label="Switch art styles"></div>
+            <button class="rail-arrow rail-arrow--next" type="button" data-rail-target="heroStageStrip" data-rail-dir="1" aria-label="Scroll styles right">
               <svg class="ico" aria-hidden="true"><use href="#i-arrow-right" /></svg>
             </button>
           </div>
@@ -259,8 +248,8 @@
                 <span class="mini-badge mini-badge--topic" id="heroStageTopic">Plate Tectonics</span>
               </div>
             </div>
-            <button class="hero-xray-pill" id="heroXrayBtn" type="button" role="switch" aria-checked="true">
-              <span data-i18n="hero.outlinesBtn">Outlines</span>
+            <button class="hero-xray-pill" id="heroXrayBtn" type="button" role="switch" aria-checked="false">
+              <span data-i18n="hero.outlinesBtn">Show what I can edit</span>
               <span class="hero-xray-pill__dot" aria-hidden="true"></span>
             </button>
           </div>
@@ -268,11 +257,11 @@
           <div class="hero-stage__canvas" id="heroStageCanvas" role="button" tabindex="0" aria-label="Open this style and layout combo">
             <img class="hero-stage__img" id="heroStageImg" src="" alt="Real editable Google Slides preview" />
             <div class="live-preview-host" id="heroLivePreview" hidden></div>
-            <div class="xray-layer xray-layer--hero" id="heroXrayLayer"></div>
+            <div class="xray-layer xray-layer--hero" id="heroXrayLayer" hidden></div>
           </div>
 
           <div class="hero-mixer-label hero-mixer-label--styles">
-            <span class="hero-mixer-label__txt"><span data-i18n="hero.mixerPickStyle">2. Pick any art style</span> <span class="mono">(39)</span></span>
+            <span class="hero-mixer-label__txt"><span data-i18n="hero.mixerPickLayout">2. Pick a layout (optional)</span></span>
             <div class="hero-copy-actions">
               <button class="hero-copy-combo" id="heroCopyComboBtn" type="button">
                 <svg class="ico" aria-hidden="true"><use href="#i-copy" /></svg>
@@ -280,21 +269,88 @@
               </button>
               <button class="hero-copy-combo hero-copy-combo--req" id="heroCopyReqBtn" type="button">
                 <svg class="ico" aria-hidden="true"><use href="#i-copy" /></svg>
-                <span data-i18n="hero.copyRequestBtn">Copy 1-sentence request</span>
+                <span data-i18n="hero.copyRequestBtn">Copy the sentence</span>
               </button>
             </div>
           </div>
-          <!-- Horizontal Swipeable All-39 Styles Strip -->
+          <!-- Scrollable 10-Layout Mini-Drawing Rail (Optional!) -->
           <div class="rail-scroll-wrap">
-            <button class="rail-arrow rail-arrow--prev" type="button" data-rail-target="heroStageStrip" data-rail-dir="-1" aria-label="Scroll styles left">
+            <button class="rail-arrow rail-arrow--prev" type="button" data-rail-target="heroArchetypeRail" data-rail-dir="-1" aria-label="Scroll layouts left">
               <svg class="ico" aria-hidden="true"><use href="#i-arrow-left" /></svg>
             </button>
-            <div class="hero-stage__strip" id="heroStageStrip" aria-label="Switch art styles"></div>
-            <button class="rail-arrow rail-arrow--next" type="button" data-rail-target="heroStageStrip" data-rail-dir="1" aria-label="Scroll styles right">
+            <div class="hero-rail" id="heroArchetypeRail" role="tablist" aria-label="Pick any of 10 slide layouts"></div>
+            <button class="rail-arrow rail-arrow--next" type="button" data-rail-target="heroArchetypeRail" data-rail-dir="1" aria-label="Scroll layouts right">
               <svg class="ico" aria-hidden="true"><use href="#i-arrow-right" /></svg>
             </button>
           </div>
-          <div class="hero-stage__hint" id="heroStageHint">Tap the slide to inspect all 3 pages (Cover, Table, Takeaways) or switch layouts above</div>
+          <div class="hero-stage__hint" id="heroStageHint">Tap the slide to see all 3 pages.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- HOW IT WORKS: RIGHT UNDER HERO SO VISITORS SEE 1-2-3-DONE BEFORE THE 39 STYLES! -->
+    <section class="section steps-section steps-section--top" id="how-it-works" aria-labelledby="stepsHeading">
+      <div class="container">
+        <div class="steps-card wf-card">
+          <div class="wf-card__head">
+            <div>
+              <div class="wf-eyebrow mono" data-i18n="howItWorks.eyebrow">How It Works &middot; 4 Easy Steps</div>
+              <h2 class="wf-title" id="stepsHeading" data-i18n="howItWorks.heading">Make slides like these</h2>
+              <p class="wf-sub" data-i18n="howItWorks.sub">Pick any style below, paste one sentence into Gemini Notebook Chat, and open your slides in Google Slides to change any word, number, or table.</p>
+            </div>
+            <div class="wf-head-actions">
+              <a class="btn btn--primary" href="https://notebook.google.com/" target="_blank" rel="noopener noreferrer">
+                <span data-i18n="howItWorks.startNotebook">Open Gemini Notebook</span>
+                <svg class="ico ico--arrow" aria-hidden="true"><use href="#i-arrow-up-right" /></svg>
+              </a>
+              <a class="btn btn--surface" href="#gallery">
+                <span data-i18n="howItWorks.browseStyles">Pick a Style &darr;</span>
+              </a>
+            </div>
+          </div>
+
+          <div class="wf-grid">
+            <div class="wf-steps" role="tablist" aria-label="Editable slides workflow steps">
+              <button type="button" class="wf-step is-active" data-wf-go="0" role="tab" aria-selected="true">
+                <span class="wf-step__num mono">01</span>
+                <span class="wf-step__body">
+                  <span class="wf-step__title" data-i18n="howItWorks.steps.0.title">Add your files and one style to Sources</span>
+                  <span class="wf-step__desc" data-i18n="howItWorks.steps.0.desc">In Gemini Notebook, add your notes in Sources and check the box beside each file. Tap Copy style on any card below, then pick Add sources &rarr; Copied text &rarr; paste &rarr; Insert, and check the box beside it too.</span>
+                </span>
+              </button>
+              <div class="wf-step-with-action">
+                <button type="button" class="wf-step" data-wf-go="1" role="tab" aria-selected="false">
+                  <span class="wf-step__num mono">02</span>
+                  <span class="wf-step__body">
+                    <span class="wf-step__title" data-i18n="howItWorks.steps.1.title">Paste one sentence in Gemini Notebook Chat</span>
+                    <span class="wf-step__desc" data-i18n="howItWorks.steps.1.desc">The same sentence works for every style. Paste it into Gemini Notebook Chat, and a PowerPoint file with speaker notes shows up in Studio.</span>
+                  </span>
+                </button>
+                <div class="wf-step__action-row">
+                  <button class="wf-inline-copy" id="wfCopyReqBtn" type="button">
+                    <svg class="ico" aria-hidden="true"><use href="#i-copy" /></svg>
+                    <span data-i18n="howItWorks.copyReqBtn">Copy the sentence</span>
+                  </button>
+                </div>
+              </div>
+              <button type="button" class="wf-step" data-wf-go="2" role="tab" aria-selected="false">
+                <span class="wf-step__num mono">03</span>
+                <span class="wf-step__body">
+                  <span class="wf-step__title" data-i18n="howItWorks.steps.2.title">Export to Google Slides</span>
+                  <span class="wf-step__desc" data-i18n="howItWorks.steps.2.desc">In Studio, click the three dots (&#8942;) beside your file and pick Export to Google Slides. No need to own PowerPoint.</span>
+                </span>
+              </button>
+              <button type="button" class="wf-step" data-wf-go="3" role="tab" aria-selected="false">
+                <span class="wf-step__num mono">04</span>
+                <span class="wf-step__body">
+                  <span class="wf-step__title" data-i18n="howItWorks.steps.3.title">Edit titles, tables, and speaker notes</span>
+                  <span class="wf-step__desc" data-i18n="howItWorks.steps.3.desc">Click any title, number, chart, table, or picture in Google Slides to change, move, or resize it. When you finish, uncheck the style file in Sources so it does not change your other Gemini Notebook answers or Audio Overviews.</span>
+                </span>
+              </button>
+            </div>
+
+            <div class="wf-visual" id="esWorkflowAnimSlot"></div>
+          </div>
         </div>
       </div>
     </section>
@@ -306,7 +362,7 @@
           <div>
             <h2 class="section-title" id="galleryHeading" data-i18n="gallery.heading">All 39 art styles, 10 slide layouts</h2>
             <p class="section-sub" data-i18n="gallery.sub">
-              Every art style works with all 10 slide layouts (390 combinations). Tap any card below to preview it in any layout across all 3 pages, copy your custom-matched style file, toggle Editable Outlines, or open a sample straight in Google Slides.
+              Tap any card to see all 3 pages, copy the style, or open a sample straight in Google Slides.
             </p>
           </div>
           <div class="gallery-guide-cta">
@@ -354,32 +410,35 @@
               </label>
 
               <div class="sort-toggle" role="group" aria-label="Sort order">
-                <button class="sort-btn is-active" type="button" data-sort="number" aria-pressed="true" data-i18n="gallery.sortNumber">01 to 39</button>
-                <button class="sort-btn" type="button" data-sort="hue" aria-pressed="false" data-i18n="gallery.sortHue">Color Flow</button>
+                <button class="sort-btn is-active" type="button" data-sort="number" aria-pressed="true" data-i18n="gallery.sortNumber">Number order</button>
+                <button class="sort-btn" type="button" data-sort="hue" aria-pressed="false" data-i18n="gallery.sortHue">By color</button>
               </div>
             </div>
           </div>
 
-          <!-- 10-Layout Visual Drawings Bar -->
-          <div class="arch-filter-wrap">
-            <div class="arch-filter-head">
-              <span class="arch-filter-head__title" data-i18n="gallery.layoutsTitle">10 Slide Layouts</span>
+          <!-- 10-Layout Visual Drawings Bar (Tucked inside a calm disclosure so Screen 2 stays light!) -->
+          <details class="arch-filter-details" id="archFilterDetails">
+            <summary class="arch-filter-summary">
+              <span class="arch-filter-head__title" data-i18n="gallery.layoutsToggle">More filters: 10 Slide Layouts</span>
               <span class="arch-filter-head__sub" data-i18n="gallery.layoutsSub">Every style works with every layout. Filter samples below, or open any style to switch layouts.</span>
+              <svg class="ico arch-filter-summary__chev" aria-hidden="true"><use href="#i-chev-down" /></svg>
+            </summary>
+            <div class="arch-filter-wrap">
+              <div class="arch-filter-row" id="archFilterRow" aria-label="Filter by slide layout" hidden></div>
             </div>
-            <div class="arch-filter-row" id="archFilterRow" aria-label="Filter by slide layout" hidden></div>
-          </div>
+          </details>
         </div>
 
         <div class="gallery-status">
           <span id="galleryCountText">Showing 39 of 39 styles</span>
-          <span class="gallery-status__tip" id="galleryStatusTip">Tip: Open any style to preview it in all 10 slide layouts and copy that exact combo.</span>
+          <span class="gallery-status__tip" id="galleryStatusTip">Tip: Tap Copy style on any card, or open a card to pick from 10 layouts.</span>
         </div>
 
         <div class="style-grid" id="styleGrid" aria-live="polite"></div>
 
         <div class="empty-state" id="emptyState" hidden>
           <p class="empty-state__title" data-i18n="gallery.emptyTitle">No styles match that search yet.</p>
-          <p class="empty-state__sub" data-i18n="gallery.emptySub">Try searching for woodblock, cyanotype, gouache, plate tectonics, or Swiss.</p>
+          <p class="empty-state__sub" data-i18n="gallery.emptySub">Try searching for storybook, watercolor, clay, comic, kids, or science.</p>
           <button class="btn btn--ghost btn--sm" id="resetFiltersBtn" type="button" data-i18n="gallery.emptyReset">Show all 39 styles</button>
         </div>
       </div>
@@ -445,78 +504,15 @@
       </div>
     </section>
 
-    <!-- HOW IT WORKS: 4-STEP INTERACTIVE WORKFLOW + INLINE MAKE YOUR OWN STYLE CARD -->
-    <section class="section steps-section" id="how-it-works" aria-labelledby="stepsHeading">
+    <!-- MAKE YOUR OWN STYLE (AT BOTTOM AFTER BROWSING ALL 39 STYLES) -->
+    <section class="section steps-section" id="make-your-own" aria-labelledby="smHeading">
       <div class="container">
-        <div class="steps-card wf-card">
-          <div class="wf-card__head">
-            <div>
-              <div class="wf-eyebrow mono" data-i18n="howItWorks.eyebrow">Gemini Notebook Pro Tip</div>
-              <h2 class="wf-title" id="stepsHeading" data-i18n="howItWorks.heading">Make slides like these</h2>
-              <p class="wf-sub" data-i18n="howItWorks.sub">Alongside Studio Slide Deck, Gemini Notebook Chat gives you another handy way to build slides. Copy or download any style above, paste one universal sentence in Gemini Notebook Chat, and export straight to Google Slides to edit text, tables, and speaker notes anytime.</p>
-            </div>
-            <div class="wf-head-actions">
-              <a class="btn btn--primary" href="https://notebook.google.com/" target="_blank" rel="noopener noreferrer">
-                <span data-i18n="howItWorks.startNotebook">Start a Notebook</span>
-                <svg class="ico ico--arrow" aria-hidden="true"><use href="#i-arrow-up-right" /></svg>
-              </a>
-              <a class="btn btn--surface" href="#make-your-own">
-                <span data-i18n="howItWorks.makeYourOwn">Make Your Own Style &darr;</span>
-              </a>
-            </div>
-          </div>
-
-          <div class="wf-grid">
-            <div class="wf-steps" role="tablist" aria-label="Editable slides workflow steps">
-              <button type="button" class="wf-step is-active" data-wf-go="0" role="tab" aria-selected="true">
-                <span class="wf-step__num mono">01</span>
-                <span class="wf-step__body">
-                  <span class="wf-step__title" data-i18n="howItWorks.steps.0.title">Add your files and one style to Sources</span>
-                  <span class="wf-step__desc" data-i18n="howItWorks.steps.0.desc">In Gemini Notebook, add your files to Sources and check the box beside each file. Tap Copy Style on any card above, pick Add sources &rarr; Copied text &rarr; paste &rarr; Insert (or upload the .md file), and check the box beside it too.</span>
-                </span>
-              </button>
-              <div class="wf-step-with-action">
-                <button type="button" class="wf-step" data-wf-go="1" role="tab" aria-selected="false">
-                  <span class="wf-step__num mono">02</span>
-                  <span class="wf-step__body">
-                    <span class="wf-step__title" data-i18n="howItWorks.steps.1.title">Paste one sentence in Gemini Notebook Chat</span>
-                    <span class="wf-step__desc" data-i18n="howItWorks.steps.1.desc">The same one-sentence request works for every style. Paste it into Gemini Notebook Chat, and your styled PowerPoint file with speaker notes appears in Studio.</span>
-                  </span>
-                </button>
-                <div class="wf-step__action-row">
-                  <button class="wf-inline-copy" id="wfCopyReqBtn" type="button">
-                    <svg class="ico" aria-hidden="true"><use href="#i-copy" /></svg>
-                    <span data-i18n="howItWorks.copyReqBtn">Copy One-Sentence Request</span>
-                  </button>
-                </div>
-              </div>
-              <button type="button" class="wf-step" data-wf-go="2" role="tab" aria-selected="false">
-                <span class="wf-step__num mono">03</span>
-                <span class="wf-step__body">
-                  <span class="wf-step__title" data-i18n="howItWorks.steps.2.title">Export to Google Slides</span>
-                  <span class="wf-step__desc" data-i18n="howItWorks.steps.2.desc">In Studio, click the three dots (&#8942;) beside your file and pick Export to Google Slides.</span>
-                </span>
-              </button>
-              <button type="button" class="wf-step" data-wf-go="3" role="tab" aria-selected="false">
-                <span class="wf-step__num mono">04</span>
-                <span class="wf-step__body">
-                  <span class="wf-step__title" data-i18n="howItWorks.steps.3.title">Edit titles, tables, and speaker notes</span>
-                  <span class="wf-step__desc" data-i18n="howItWorks.steps.3.desc">Click any title, number, chart, table, or picture in Google Slides to change, move, or resize it. When you finish, uncheck the style file in Sources so it does not change your other Gemini Notebook answers or Audio Overviews.</span>
-                </span>
-              </button>
-            </div>
-
-            <div class="wf-visual" id="esWorkflowAnimSlot"></div>
-          </div>
-        </div>
-
-        <!-- INLINE MINIMALISTIC MAKE YOUR OWN STYLE CARD (DIRECTLY UNDERNEATH FOR NATURAL MOBILE SCROLLING) -->
-        <div class="steps-card wf-card sm-card" id="make-your-own" aria-labelledby="smHeading">
+        <div class="steps-card wf-card sm-card">
           <div class="wf-card__head sm-card__head">
             <div>
               <div class="wf-eyebrow sm-eyebrow mono" data-i18n="styleMaker.eyebrow">Make Your Own Style &middot; 3 Quick Steps</div>
               <h2 class="wf-title" id="smHeading" data-i18n="styleMaker.heading">Don't see your look? Build your own in Gemini Notebook.</h2>
-              <p class="wf-sub" data-i18n="styleMaker.sub">Open the public Style Maker notebook, describe any mood, art era, or colors (or add a reference picture), and Gemini Notebook Chat writes one reusable style file for both editable Google Slides and Studio Slide Deck.</p>
+              <p class="wf-sub" data-i18n="styleMaker.sub">Open the public Style Maker notebook, tell it a mood, art era, or colors (or add a picture), and Gemini Notebook Chat writes a style file you can use again and again.</p>
             </div>
             <div class="wf-head-actions">
               <a class="btn btn--primary" href="https://notebook.google.com/notebook/74eec442-ec94-4b84-b2cd-2f6b2eeaa720" target="_blank" rel="noopener noreferrer">
@@ -637,7 +633,7 @@
 
               <button class="xray-toggle" id="xrayToggleBtn" type="button" role="switch" aria-checked="false">
                 <svg class="ico" aria-hidden="true"><use href="#i-layers" /></svg>
-                <span data-i18n="modal.showOutlines">Show Editable Outlines</span>
+                <span data-i18n="modal.showOutlines">Show what I can edit</span>
                 <span class="xray-toggle__pill" aria-hidden="true"><span class="xray-toggle__knob"></span></span>
               </button>
             </div>
@@ -657,6 +653,39 @@
             </button>
           </div>
 
+          <!-- MOBILE CAROUSEL DOTS + SWIPE HINT -->
+          <div class="slide-dots-row" id="modalSlideDotsRow">
+            <div class="slide-dots" id="modalSlideDots" aria-label="Slide indicator"></div>
+            <span class="slide-swipe-hint" data-i18n="modal.swipeHint">Swipe slide left or right</span>
+          </div>
+
+          <!-- MOBILE 1-TAP QUICK ACTIONS (ABOVE THE FOLD ON PHONE — RIGHT UNDER SLIDE!) -->
+          <div class="mobile-quick-ctas" id="mobileQuickCtas">
+            <a class="btn btn--surface mobile-quick-ctas__full" id="mobileNotebookBtn" href="https://notebook.google.com/" target="_blank" rel="noopener noreferrer">
+              <svg class="gn-logo gn-logo--btn" viewBox="0 0 183 132" aria-hidden="true"><use href="#gn-logo" /></svg>
+              <span data-i18n="modal.mobileStartNb">1. Open Gemini Notebook</span>
+              <svg class="ico ico--arrow" aria-hidden="true"><use href="#i-arrow-up-right" /></svg>
+            </a>
+            <button class="btn btn--primary" id="mobileCopyStyleBtn" type="button">
+              <svg class="ico" aria-hidden="true"><use href="#i-copy" /></svg>
+              <span>2. Copy this style</span>
+            </button>
+            <button class="btn btn--surface" id="mobileCopyPromptBtn" type="button">
+              <svg class="ico" aria-hidden="true"><use href="#i-copy" /></svg>
+              <span data-i18n="modal.mobileCopyReq">3. Copy the sentence</span>
+            </button>
+            <p class="mobile-clip-tip mobile-quick-ctas__full" data-i18n="modal.mobileClipboardTip">On a phone, paste Step 2 in Gemini Notebook (Add sources &rarr; Copied text) first, then come back for Step 3. Easiest to edit Google Slides on a laptop or Chromebook.</p>
+            <a class="btn btn--live mobile-quick-ctas__full" id="mobileLiveSlidesBtn" href="#" target="_blank" rel="noopener noreferrer" hidden>
+              <svg class="ico" aria-hidden="true"><use href="#i-slides" /></svg>
+              <span data-i18n="modal.openSlides">Open in Google Slides (Make a Copy)</span>
+              <svg class="ico ico--arrow" aria-hidden="true"><use href="#i-arrow-up-right" /></svg>
+            </a>
+            <div class="mobile-quick-ctas__foot mobile-quick-ctas__full">
+              <span class="mobile-quick-ctas__tip" data-i18n="modal.mobileCopyTip">In Google Slides app: tap &#8942; &rarr; Share &amp; export &rarr; Make a copy.</span>
+              <a class="mobile-quick-ctas__dl" id="mobileDownloadStyleBtn" href="#" data-i18n="modal.downloadMdMobile" download>Download file (for computer)</a>
+            </div>
+          </div>
+
           <div class="preview-honest-callout" id="modalPreviewNote" hidden>
             <strong data-i18n="modal.previewNoteStrong">Layout Preview:</strong> <span data-i18n="modal.previewNoteBody">We reuse this style's sample artwork here so you can instantly compare all 10 layouts. When you run it in Gemini Notebook, it creates brand-new artwork for your own topic on every slide.</span>
           </div>
@@ -674,48 +703,15 @@
             <div class="layout-picker__rail" id="modalLayoutRail" role="tablist" aria-label="Choose a slide layout for this style"></div>
           </section>
 
-          <!-- MOBILE CAROUSEL DOTS + SWIPE HINT -->
-          <div class="slide-dots-row" id="modalSlideDotsRow">
-            <div class="slide-dots" id="modalSlideDots" aria-label="Slide indicator"></div>
-            <span class="slide-swipe-hint" data-i18n="modal.swipeHint">Swipe slide left or right</span>
-          </div>
-
           <!-- X-RAY LEGEND & INTERACTIVE BOX INSPECTOR -->
           <div class="xray-bar" id="xrayBar">
             <div class="xray-bar__legend">
               <span class="xray-key"><i class="xray-swatch xray-swatch--text"></i><span data-i18n="modal.legendText">Movable Text</span></span>
               <span class="xray-key"><i class="xray-swatch xray-swatch--table"></i><span data-i18n="modal.legendTable">Editable Table</span></span>
-              <span class="xray-key"><i class="xray-swatch xray-swatch--art"></i><span data-i18n="modal.legendArt">Art Canvas</span></span>
+              <span class="xray-key"><i class="xray-swatch xray-swatch--art"></i><span data-i18n="modal.legendArt">Background art</span></span>
             </div>
             <div class="xray-bar__inspector" id="xrayInspector">
-              Turn on Show Editable Outlines <span class="kbd-hint">(or press X)</span> to inspect every movable Google Slides piece.
-            </div>
-          </div>
-
-          <!-- MOBILE 1-TAP QUICK ACTIONS (VISIBLE RIGHT BELOW SLIDE ON PHONE!) -->
-          <div class="mobile-quick-ctas" id="mobileQuickCtas">
-            <button class="btn btn--primary" id="mobileCopyStyleBtn" type="button">
-              <svg class="ico" aria-hidden="true"><use href="#i-copy" /></svg>
-              <span>1. Copy Style</span>
-            </button>
-            <button class="btn btn--surface" id="mobileCopyPromptBtn" type="button">
-              <svg class="ico" aria-hidden="true"><use href="#i-copy" /></svg>
-              <span data-i18n="modal.mobileCopyReq">2. Copy Request</span>
-            </button>
-            <p class="mobile-clip-tip mobile-quick-ctas__full" data-i18n="modal.mobileClipboardTip">On a phone, paste Step 1 in Gemini Notebook (Add sources -&gt; Copied text) first, then come back for Step 2.</p>
-            <a class="btn btn--surface mobile-quick-ctas__full" id="mobileNotebookBtn" href="https://notebook.google.com/" target="_blank" rel="noopener noreferrer">
-              <svg class="gn-logo gn-logo--btn" viewBox="0 0 183 132" aria-hidden="true"><use href="#gn-logo" /></svg>
-              <span data-i18n="modal.mobileStartNb">3. Start a Notebook</span>
-              <svg class="ico ico--arrow" aria-hidden="true"><use href="#i-arrow-up-right" /></svg>
-            </a>
-            <a class="btn btn--live mobile-quick-ctas__full" id="mobileLiveSlidesBtn" href="#" target="_blank" rel="noopener noreferrer" hidden>
-              <svg class="ico" aria-hidden="true"><use href="#i-slides" /></svg>
-              <span data-i18n="modal.openSlides">Open in Google Slides (Make a Copy)</span>
-              <svg class="ico ico--arrow" aria-hidden="true"><use href="#i-arrow-up-right" /></svg>
-            </a>
-            <div class="mobile-quick-ctas__foot mobile-quick-ctas__full">
-              <span class="mobile-quick-ctas__tip" data-i18n="modal.mobileCopyTip">In Google Slides app: tap &#8942; &rarr; Share &amp; export &rarr; Make a copy.</span>
-              <a class="mobile-quick-ctas__dl" id="mobileDownloadStyleBtn" href="#" data-i18n="modal.downloadMd" download>Download style file</a>
+              Turn on Show what I can edit to see every movable Google Slides piece.
             </div>
           </div>
 
@@ -837,27 +833,28 @@
           <div class="cta-stack">
             <div class="cta-group-lbl mono" data-i18n="modal.sideUseTitle">Use this style</div>
 
+            <a class="btn btn--surface btn--full" id="modalNotebookBtn" href="https://notebook.google.com/" target="_blank" rel="noopener noreferrer">
+              <svg class="gn-logo gn-logo--btn" viewBox="0 0 183 132" aria-hidden="true"><use href="#gn-logo" /></svg>
+              <span data-i18n="modal.sideStartNb">1. Open Gemini Notebook</span>
+              <svg class="ico ico--arrow" aria-hidden="true"><use href="#i-arrow-up-right" /></svg>
+            </a>
+
             <div class="cta-style-row">
               <button class="btn btn--primary btn--full" id="modalCopyStyleBtn" type="button">
                 <svg class="ico" aria-hidden="true"><use href="#i-copy" /></svg>
-                <span>1. Copy Style Text</span>
+                <span>2. Copy this style</span>
               </button>
-              <a class="btn btn--surface cta-dl-btn" id="modalDownloadStyleBtn" href="#" download title="Download style file to upload into Gemini Notebook">
+              <a class="btn btn--surface cta-dl-btn" id="modalDownloadStyleBtn" href="#" download title="Download style file (for computer)">
                 <svg class="ico" aria-hidden="true"><use href="#i-download" /></svg>
-                <span dir="ltr" style="unicode-bidi:isolate">.md</span>
+                <span data-i18n="modal.downloadShort">File</span>
               </a>
             </div>
 
             <button class="btn btn--surface btn--full" id="modalCopyPromptBtn" type="button">
               <svg class="ico" aria-hidden="true"><use href="#i-copy" /></svg>
-              <span data-i18n="modal.sideCopyReq">2. Copy One-Sentence Request</span>
+              <span data-i18n="modal.sideCopyReq">3. Copy the sentence</span>
             </button>
-
-            <a class="btn btn--surface btn--full" id="modalNotebookBtn" href="https://notebook.google.com/" target="_blank" rel="noopener noreferrer">
-              <svg class="gn-logo gn-logo--btn" viewBox="0 0 183 132" aria-hidden="true"><use href="#gn-logo" /></svg>
-              <span data-i18n="modal.sideStartNb">3. Start a Notebook</span>
-              <svg class="ico ico--arrow" aria-hidden="true"><use href="#i-arrow-up-right" /></svg>
-            </a>
+            <p class="no-ppt-note" data-i18n="modal.noPptNote">No need to read it or own PowerPoint. Just paste it, and 1 click opens it in Google Slides.</p>
 
             <div class="cta-divider" aria-hidden="true"></div>
             <div class="cta-group-lbl mono" data-i18n="modal.sideSeeSample">See this sample</div>
@@ -871,14 +868,14 @@
 
             <a class="sample-pptx-link" id="modalDownloadPptxBtn" href="#" download>
               <svg class="ico" aria-hidden="true"><use href="#i-download" /></svg>
-              <span data-i18n="modal.sideDownloadPptx">Download sample PowerPoint (.pptx)</span>
+              <span data-i18n="modal.sideDownloadPptx">Download sample PowerPoint file</span>
             </a>
           </div>
 
           <!-- ALL OTHER GEMINI NOTEBOOK FORMATS THIS SAME STYLE FILE POWERS -->
           <div class="side-card side-card--formats">
             <h3 class="side-card__title" data-i18n="modal.sideFormatsTitle">Also Works Across Gemini Notebook</h3>
-            <p class="formats-sub" data-i18n="modal.sideFormatsSub">This same style file also powers Infographics, Studio Slide Decks, 9:16 Video Shorts, and 16:9 Cinematic Videos inside Gemini Notebook.</p>
+            <p class="formats-sub" data-i18n="modal.sideFormatsSub">This same style file also works for Infographics, Studio Slide Decks, tall Video Shorts, and wide Cinematic Videos inside Gemini Notebook.</p>
             <div class="formats-chips" id="modalFormatsChips" aria-hidden="true">
               <span>Infographic</span><span>Slide Deck</span><span>Video Short</span><span>Cinematic</span><span>Google Slides</span>
             </div>
@@ -890,31 +887,57 @@
 
           <!-- EDITABILITY CHECKLIST -->
           <div class="side-card">
-            <h3 class="side-card__title" data-i18n="modal.sideChecklistTitle">Editability Checklist</h3>
+            <h3 class="side-card__title" data-i18n="modal.sideChecklistTitle">What you can edit</h3>
             <ul class="receipt-list" id="modalReceiptList"></ul>
           </div>
 
-          <!-- PALETTE & GOOGLE FONTS -->
-          <div class="side-card">
-            <h3 class="side-card__title" data-i18n="modal.sidePaletteTitle">5-Color Palette &amp; Google Fonts</h3>
-            <div class="palette-row" id="modalPaletteRow"></div>
-            <div class="fonts-grid" id="modalFontsGrid"></div>
-          </div>
+          <!-- PALETTE & GOOGLE FONTS (FOLDED FOR CALMER VIEW) -->
+          <details class="side-card side-card--details">
+            <summary class="side-card__summary">
+              <span class="side-card__title" data-i18n="modal.sidePaletteTitle">Colors &amp; Google Fonts</span>
+              <svg class="ico side-card__chev" aria-hidden="true"><use href="#i-chev-down" /></svg>
+            </summary>
+            <div class="side-card__details-body">
+              <div class="palette-row" id="modalPaletteRow"></div>
+              <div class="fonts-grid" id="modalFontsGrid"></div>
+            </div>
+          </details>
 
           <!-- ONE-SENTENCE GEMINI NOTEBOOK CHAT REQUEST -->
           <div class="side-card side-card--prompt">
             <div class="side-card__head">
-              <h3 class="side-card__title" data-i18n="modal.sidePromptTitle">One-Sentence Request</h3>
+              <h3 class="side-card__title" data-i18n="modal.sidePromptTitle">The One Sentence</h3>
               <button class="mini-copy-btn" id="modalPromptBoxCopyBtn" type="button">
                 <svg class="ico" aria-hidden="true"><use href="#i-copy" /></svg>
                 <span data-i18n="modal.copyBtn">Copy</span>
               </button>
             </div>
-            <p class="prompt-hint" data-i18n="modal.sidePromptHint">Add your files plus this style file to Sources (left), check the box beside each file, and paste this sentence into Gemini Notebook Chat. Uncheck the style file when you finish so it does not change your other Gemini Notebook answers or Audio Overviews.</p>
+            <p class="prompt-hint" data-i18n="modal.sidePromptHint">No need to read it. Add your notes and this style to Sources, check both boxes, and paste this sentence into Gemini Notebook Chat. Uncheck the style file when you finish.</p>
             <pre class="prompt-box prompt-box--open" id="modalPromptText"></pre>
           </div>
         </aside>
       </div>
+    </div>
+  </div>
+
+  <!-- Interactive 2-step next-action bar (appears whenever any style is copied!) -->
+  <div class="next-step-bar" id="nextStepBar" role="status" aria-live="polite" hidden>
+    <div class="next-step-bar__head">
+      <span class="next-step-bar__msg" id="nextStepMsg"></span>
+      <button class="next-step-bar__close" id="nextStepCloseBtn" type="button" aria-label="Close" data-i18n-aria="modal.close">
+        <svg class="ico" aria-hidden="true"><use href="#i-close" /></svg>
+      </button>
+    </div>
+    <div class="next-step-bar__actions">
+      <button class="btn btn--primary btn--sm" id="nextStepCopyReqBtn" type="button">
+        <svg class="ico" aria-hidden="true"><use href="#i-copy" /></svg>
+        <span data-i18n="toasts.barCopySentence">Copy the sentence</span>
+      </button>
+      <a class="btn btn--surface btn--sm" id="nextStepOpenNbBtn" href="https://notebook.google.com/" target="_blank" rel="noopener noreferrer">
+        <svg class="gn-logo gn-logo--btn" viewBox="0 0 183 132" aria-hidden="true"><use href="#gn-logo" /></svg>
+        <span data-i18n="nav.openNotebookFull">Open Gemini Notebook</span>
+        <svg class="ico ico--arrow" aria-hidden="true"><use href="#i-arrow-up-right" /></svg>
+      </a>
     </div>
   </div>
 
