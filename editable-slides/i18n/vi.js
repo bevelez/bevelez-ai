@@ -464,7 +464,7 @@ window.EDITABLE_SLIDES_I18N.vi = {
     "copiedStyleIntlHint": "(Nội dung phong cách bằng tiếng Anh là bình thường; Gemini Notebook vẫn tạo trang trình bày bằng tiếng Việt.)",
     "barCopySentence": "Sao chép câu lệnh",
     "barSentenceCopied": "Đã sao chép! Dán vào Gemini Notebook Chat. Khi xong, nhớ bỏ chọn tệp phong cách trong Nguồn.",
-    "showMeHow": "Xem cách dùng",
+    "showMeHow": "Cách dùng",
     "copiedShortStyle": "✓ Đã sao chép mẫu #{num}!",
     "copiedShortPill": "✓ Đã sao chép phong cách!"
   },
