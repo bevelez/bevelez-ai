@@ -43,7 +43,7 @@ window.EDITABLE_SLIDES_I18N.pt = {
       "styles": "estilos",
       "layouts": "Layouts de Slide",
       "combos": "Combinações Totais",
-      "samples": "exemplos",
+      "samples": "apresentações de exemplo",
       "langs": "idiomas"
     },
     "mixerPickLayout": "2. Escolha um layout (opcional)",
@@ -143,8 +143,8 @@ window.EDITABLE_SLIDES_I18N.pt = {
   },
   "liveProof": {
     "kicker": "Exemplos Estendidos de 5 Slides",
-    "heading": "6 apresentações de 5 slides exportadas do Gemini Notebook",
-    "sub": "Quer ver um deck mais longo? Cada exemplo de 5 slides abaixo foi criado com uma única frase no Chat do Gemini Notebook e exportado direto para o Google Slides. Abra qualquer um para inspecionar os 5 slides ou criar sua cópia.",
+    "heading": "6 apresentações estendidas exportadas do Gemini Notebook",
+    "sub": "Quer ver mais exemplos? Cada apresentação abaixo foi criada com uma frase no Gemini Notebook Chat e exportada direto para o Apresentações Google.",
     "pill": "Exemplo de 5 Slides",
     "summary": "{slides} slides · {textBoxes} caixas de texto · {tables} tabela editável · {notes} notas do apresentador",
     "inspectBtn": "Ver Slides",
@@ -448,7 +448,8 @@ window.EDITABLE_SLIDES_I18N.pt = {
     "mobileClipboardTip": "Copie o Passo 1, cole no Passo 2 (Adicionar fontes → Texto copiado) e volte para o Passo 3. No app do celular, é preciso ter o Apresentações Google para abrir .pptx, ou abra o mesmo caderno no computador.",
     "downloadMdMobile": "Baixar arquivo de estilo",
     "downloadShort": "Arquivo",
-    "noPptNote": "Não precisa ler nem ter o PowerPoint. No Studio, clique em ⋮ → Exportar para o Apresentações Google."
+    "noPptNote": "Não precisa ler nem ter o PowerPoint. No Studio, clique em ⋮ → Exportar para o Apresentações Google.",
+    "deckLive3": "Exemplo extra"
   },
   "toasts": {
     "copiedShort": "Copiado!",

@@ -43,7 +43,7 @@ window.EDITABLE_SLIDES_I18N.ko = {
       "styles": "스타일",
       "layouts": "슬라이드 레이아웃",
       "combos": "스타일 + 레이아웃 조합",
-      "samples": "샘플 슬라이드",
+      "samples": "샘플 덱",
       "langs": "개 언어"
     },
     "mixerPickLayout": "2. 레이아웃 고르기 (선택)",
@@ -143,8 +143,8 @@ window.EDITABLE_SLIDES_I18N.ko = {
   },
   "liveProof": {
     "kicker": "5장 확장 실전 예시",
-    "heading": "Gemini Notebook에서 내보낸 5장짜리 슬라이드 예시 6개",
-    "sub": "조금 더 긴 슬라이드가 궁금하신가요? 아래 5장 예시들은 모두 Gemini Notebook 채팅에 한 문장을 넣어 만들고 Google 슬라이드로 바로 내보낸 결과물이에요. 열어서 5장을 모두 보거나 사본을 만들어 보세요.",
+    "heading": "Gemini Notebook에서 내보낸 6개의 확장 워크스루 덱",
+    "sub": "더 많은 예시를 보고 싶나요? 아래 각 덱은 Gemini Notebook Chat의 한 문장으로 만들어져 Google 프레젠테이션으로 바로 내보내졌습니다.",
     "pill": "5장 실전 예시",
     "summary": "슬라이드 {slides}장 · 텍스트 상자 {textBoxes}개 · 편집 표 {tables}개 · 발표자 노트 {notes}장",
     "inspectBtn": "슬라이드 보기",
@@ -448,7 +448,8 @@ window.EDITABLE_SLIDES_I18N.ko = {
     "mobileClipboardTip": "1단계를 복사해 2단계(소스 추가 → 복사된 텍스트)에 붙여넣은 뒤 돌아와 3단계를 복사하세요. 앱에서 .pptx를 열려면 Google 프레젠테이션 앱이 필요하며, 컴퓨터에서 같은 노트북을 열어도 됩니다.",
     "downloadMdMobile": "스타일 파일 다운로드",
     "downloadShort": "파일",
-    "noPptNote": "내용을 읽거나 PowerPoint가 없어도 됩니다. Studio에서 ⋮ → Google 프레젠테이션으로 내보내기를 클릭하세요."
+    "noPptNote": "내용을 읽거나 PowerPoint가 없어도 됩니다. Studio에서 ⋮ → Google 프레젠테이션으로 내보내기를 클릭하세요.",
+    "deckLive3": "확장 덱"
   },
   "toasts": {
     "copiedShort": "복사했어요!",

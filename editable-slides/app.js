@@ -2434,12 +2434,17 @@
       els.modalNativeBadge.hidden = !isShowingNativeDeck;
     }
 
-    // Deck mode toggle
+    // Deck mode toggle (honestly label 3-slide live walkthroughs like #16 instead of "5-Slide Deck")
     const hasLiveSlides = Boolean(style.liveDeck && style.liveDeck.slides && style.liveDeck.slides.length);
     if (els.modalDeckModeSwitch) {
       els.modalDeckModeSwitch.hidden = !hasLiveSlides;
+      const liveCnt = (style.liveDeck && (style.liveDeck.receipt?.slides || style.liveDeck.slideCount || style.liveDeck.slides?.length)) || 5;
       els.modalDeckModeSwitch.querySelectorAll('.deck-mode-btn').forEach((btn) => {
-        btn.classList.toggle('is-active', btn.getAttribute('data-deck-mode') === state.deckMode);
+        const mode = btn.getAttribute('data-deck-mode');
+        btn.classList.toggle('is-active', mode === state.deckMode);
+        if (mode === 'live') {
+          btn.textContent = liveCnt < 5 ? (t('modal.deckLive3') || 'Walkthrough') : (t('modal.deckLive') || '5-Slide Deck');
+        }
       });
     }
 

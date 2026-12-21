@@ -43,7 +43,7 @@ window.EDITABLE_SLIDES_I18N.ja = {
       "styles": "スタイル",
       "layouts": "スライド配置",
       "combos": "組み合わせ数",
-      "samples": "実例スライド",
+      "samples": "サンプルデッキ",
       "langs": "言語"
     },
     "mixerPickLayout": "2. レイアウトを選ぶ（任意）",
@@ -143,8 +143,8 @@ window.EDITABLE_SLIDES_I18N.ja = {
   },
   "liveProof": {
     "kicker": "5 枚構成のロング実例",
-    "heading": "Gemini Notebook から書き出した 5 枚スライド実例 6 本",
-    "sub": "もう少し長いスライドを見たい方へ。下の 5 枚デッキはどれも Gemini Notebook のチャットに 1 文貼って作成し、Google スライドへ直接書き出したものです。開いて全 5 枚を確認したり、自分のコピーを作ったりできます。",
+    "heading": "Gemini Notebook から書き出した 6 つの拡張サンプルデッキ",
+    "sub": "さらに詳しい例を見たいですか？下の各デッキは Gemini Notebook Chat の1文から作成され、Google スライドへ直接エクスポートされたものです。",
     "pill": "5 枚スライド実例",
     "summary": "スライド {slides} 枚 · テキスト枠 {textBoxes} 個 · 編集できる表 {tables} 個 · ノート {notes} 枚",
     "inspectBtn": "スライドを見る",
@@ -448,7 +448,8 @@ window.EDITABLE_SLIDES_I18N.ja = {
     "mobileClipboardTip": "ステップ1をコピーしてステップ2（ソースを追加 → コピーしたテキスト）に貼り付け、戻ってステップ3をコピーします。アプリで .pptx を開くには Google スライドアプリが必要です（またはパソコンで同じノートブックを開いてください）。",
     "downloadMdMobile": "スタイルファイルをダウンロード",
     "downloadShort": "保存",
-    "noPptNote": "文章を読んだり PowerPoint を持っていたりする必要はありません。Studio の「⋮」→「Google スライドにエクスポート」を選ぶだけです。"
+    "noPptNote": "文章を読んだり PowerPoint を持っていたりする必要はありません。Studio の「⋮」→「Google スライドにエクスポート」を選ぶだけです。",
+    "deckLive3": "拡張版"
   },
   "toasts": {
     "copiedShort": "コピーしました！",

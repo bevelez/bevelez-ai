@@ -43,7 +43,7 @@ window.EDITABLE_SLIDES_I18N.fr = {
       "styles": "styles",
       "layouts": "Mises en Page",
       "combos": "Combinaisons Style + Mise en Page",
-      "samples": "exemples",
+      "samples": "présentations exemples",
       "langs": "langues"
     },
     "mixerPickLayout": "2. Choisissez une mise en page (facultatif)",
@@ -143,8 +143,8 @@ window.EDITABLE_SLIDES_I18N.fr = {
   },
   "liveProof": {
     "kicker": "Exemples Complets de 5 Diapositives",
-    "heading": "6 présentations de 5 diapositives exportées depuis Gemini Notebook",
-    "sub": "Envie de voir une présentation plus longue ? Chaque exemple de 5 diapositives ci-dessous a été créé avec une seule phrase dans le Chat Gemini Notebook et exporté directement vers Google Slides. Ouvrez-en un pour voir les 5 pages ou faire votre propre copie.",
+    "heading": "6 présentations détaillées exportées depuis Gemini Notebook",
+    "sub": "Envie de voir plus d'exemples ? Chaque présentation ci-dessous a été créée en une phrase dans Gemini Notebook Chat et exportée vers Google Slides.",
     "pill": "Exemple 5 Diapos",
     "summary": "{slides} diapos · {textBoxes} zones de texte · {tables} tableau modifiable · {notes} notes du présentateur",
     "inspectBtn": "Voir les Diapos",
@@ -448,7 +448,8 @@ window.EDITABLE_SLIDES_I18N.fr = {
     "mobileClipboardTip": "Copiez l'étape 1, collez-la à l'étape 2 (Ajouter des sources → Texte copié), puis revenez pour l'étape 3. Sur l'appli mobile, installez Google Slides pour ouvrir le .pptx, ou ouvrez le même carnet sur ordinateur.",
     "downloadMdMobile": "Télécharger le fichier de style",
     "downloadShort": "Fichier",
-    "noPptNote": "Inutile de la lire ni de posséder PowerPoint. Dans Studio, cliquez sur ⋮ → Exporter vers Google Slides."
+    "noPptNote": "Inutile de la lire ni de posséder PowerPoint. Dans Studio, cliquez sur ⋮ → Exporter vers Google Slides.",
+    "deckLive3": "Démo longue"
   },
   "toasts": {
     "copiedShort": "Copié !",

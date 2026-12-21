@@ -43,7 +43,7 @@ window.EDITABLE_SLIDES_I18N['zh-tw'] = {
       "styles": "種風格",
       "layouts": "簡報版面",
       "combos": "風格與版面組合",
-      "samples": "份範例簡報",
+      "samples": "套範例簡報",
       "langs": "種語言"
     },
     "mixerPickLayout": "2. 挑選版面（選填）",
@@ -143,8 +143,8 @@ window.EDITABLE_SLIDES_I18N['zh-tw'] = {
   },
   "liveProof": {
     "kicker": "5 頁完整簡報實例",
-    "heading": "6 份由 Gemini Notebook 直接匯出的 5 頁簡報",
-    "sub": "想看篇幅更長的簡報？下方 6 份 5 頁範例都是在 Gemini Notebook 對話中用一句話建立，並直接匯出成 Google 簡報。點開就能檢視全部 5 頁，或建立自己的副本。",
+    "heading": "從 Gemini Notebook 匯出的 6 套擴展示範簡報",
+    "sub": "想看更多完整範例？下方每套簡報都由 Gemini Notebook Chat 一句話生成，並直接匯出到 Google 簡報。",
     "pill": "5 頁完整範例",
     "summary": "{slides} 頁投影片 · {textBoxes} 個文字方塊 · {tables} 個可編輯表格 · {notes} 頁備忘稿",
     "inspectBtn": "檢視投影片",
@@ -448,7 +448,8 @@ window.EDITABLE_SLIDES_I18N['zh-tw'] = {
     "mobileClipboardTip": "複製第1步，在第2步（新增來源 → 複製的文字）貼上，再回來複製第3步。使用手機應用程式時，需安裝 Google 簡報應用程式才能開啟 .pptx，或在電腦上開啟同一個筆記本。",
     "downloadMdMobile": "下載樣式檔案",
     "downloadShort": "檔案",
-    "noPptNote": "不需要閱讀內容，也不必擁有 PowerPoint。在 Studio 中點擊 ⋮ → 匯出到 Google 簡報即可。"
+    "noPptNote": "不需要閱讀內容，也不必擁有 PowerPoint。在 Studio 中點擊 ⋮ → 匯出到 Google 簡報即可。",
+    "deckLive3": "擴充版"
   },
   "toasts": {
     "copiedShort": "已複製！",

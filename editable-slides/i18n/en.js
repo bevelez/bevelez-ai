@@ -41,7 +41,7 @@ window.EDITABLE_SLIDES_I18N.en = {
       "styles": "styles",
       "layouts": "Slide Layouts",
       "combos": "Style + Layout Combos",
-      "samples": "sample slides",
+      "samples": "sample decks",
       "langs": "languages"
     },
     "mixerPickLayout": "2. Pick a layout (optional)",
@@ -141,8 +141,8 @@ window.EDITABLE_SLIDES_I18N.en = {
   },
   "liveProof": {
     "kicker": "Extended 5-Slide Walkthroughs",
-    "heading": "6 extended 5-slide decks exported from Gemini Notebook",
-    "sub": "Want to see a longer deck? Each 5-slide walkthrough below was created from one sentence inside Gemini Notebook Chat and exported straight to Google Slides. Open any deck to inspect all 5 slides or make your own copy in Google Slides.",
+    "heading": "6 extended walkthrough decks exported from Gemini Notebook",
+    "sub": "Want to see more examples? Each walkthrough below was created from one sentence inside Gemini Notebook Chat and exported straight to Google Slides. Open any deck to inspect every slide or make your own copy in Google Slides.",
     "pill": "5-Slide Walkthrough",
     "summary": "{slides} slides · {textBoxes} text boxes · {tables} editable table · {notes} speaker notes",
     "inspectBtn": "Inspect Slides",
@@ -446,7 +446,8 @@ window.EDITABLE_SLIDES_I18N.en = {
     "mobileClipboardTip": "Copy Step 1, paste in Step 2 (Add sources → Copied text), then come back for Step 3. Using the Gemini Notebook app? Tap Open with the Google Slides app installed, or open the same notebook on your computer.",
     "downloadMdMobile": "Download style file",
     "downloadShort": "File",
-    "noPptNote": "No need to read it or own PowerPoint. In Studio, click ⋮ → Export to Google Slides."
+    "noPptNote": "No need to read it or own PowerPoint. In Studio, click ⋮ → Export to Google Slides.",
+    "deckLive3": "Walkthrough"
   },
   "toasts": {
     "copiedShort": "Copied!",

@@ -43,7 +43,7 @@ window.EDITABLE_SLIDES_I18N.tr = {
       "styles": "stil",
       "layouts": "Slayt Düzeni",
       "combos": "Stil + Düzen Eşleşmesi",
-      "samples": "örnek slayt",
+      "samples": "örnek sunum",
       "langs": "dil"
     },
     "mixerPickLayout": "2. Bir düzen seç (isteğe bağlı)",
@@ -143,8 +143,8 @@ window.EDITABLE_SLIDES_I18N.tr = {
   },
   "liveProof": {
     "kicker": "5 Slaytlık Genişletilmiş Örnekler",
-    "heading": "Gemini Notebook'tan dışa aktarılan 6 adet 5 slaytlık sunum",
-    "sub": "Daha uzun bir sunum görmek ister misin? Aşağıdaki 5 slaytlık her örnek, Gemini Notebook Sohbet'te tek bir cümleyle oluşturuldu ve doğrudan Google Slaytlar'a aktarıldı. 5 slaydın tamamını incele veya kendi kopyanı oluştur.",
+    "heading": "Gemini Notebook'tan dışa aktarılan 6 genişletilmiş sunum",
+    "sub": "Daha fazla örnek görmek ister misiniz? Aşağıdaki her sunum Gemini Notebook Chat'te tek cümleyle oluşturuldu ve doğrudan Google Slaytlar'a aktarıldı.",
     "pill": "5 Slaytlık Örnek",
     "summary": "{slides} slayt · {textBoxes} metin kutusu · {tables} düzenlenebilir tablo · {notes} konuşmacı notu",
     "inspectBtn": "Slaytları İncele",
@@ -448,7 +448,8 @@ window.EDITABLE_SLIDES_I18N.tr = {
     "mobileClipboardTip": "Adım 1'i kopyalayıp Adım 2'ye (Kaynak ekle → Kopyalanan metin) yapıştırın, sonra Adım 3 için geri dönün. Mobil uygulamada .pptx açmak için Google Slaytlar uygulaması gerekir veya aynı not defterini bilgisayarda açabilirsiniz.",
     "downloadMdMobile": "Stil dosyasını indir",
     "downloadShort": "Dosya",
-    "noPptNote": "Okumanıza veya PowerPoint sahibi olmanıza gerek yok. Studio'da ⋮ → Google Slaytlar'a aktar seçeneğine tıklayın."
+    "noPptNote": "Okumanıza veya PowerPoint sahibi olmanıza gerek yok. Studio'da ⋮ → Google Slaytlar'a aktar seçeneğine tıklayın.",
+    "deckLive3": "Genişletilmiş"
   },
   "toasts": {
     "copiedShort": "Kopyalandı!",

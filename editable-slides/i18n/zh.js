@@ -43,7 +43,7 @@ window.EDITABLE_SLIDES_I18N.zh = {
       "styles": "种风格",
       "layouts": "幻灯片版式",
       "combos": "风格与版式组合",
-      "samples": "份示例幻灯片",
+      "samples": "套示例幻灯片",
       "langs": "种语言"
     },
     "mixerPickLayout": "2. 挑选版式（可选）",
@@ -143,8 +143,8 @@ window.EDITABLE_SLIDES_I18N.zh = {
   },
   "liveProof": {
     "kicker": "5 页完整演示实录",
-    "heading": "6 份由 Gemini Notebook 直接导出的 5 页演示稿",
-    "sub": "想看更完整的演示稿？下面 6 份 5 页演示稿都是在 Gemini Notebook 对话中用一句话生成，并直接导出到 Google 幻灯片。点开即可逐页查看，或直接保存自己的副本。",
+    "heading": "从 Gemini Notebook 导出的 6 套扩展演示文稿",
+    "sub": "想看更多完整示例？下方每套演示文稿都由 Gemini Notebook Chat 一句话生成，并直接导出到 Google 幻灯片。",
     "pill": "5 页演示实录",
     "summary": "{slides} 页幻灯片 · {textBoxes} 个文本框 · {tables} 个可编辑表格 · {notes} 页备注",
     "inspectBtn": "查看幻灯片",
@@ -448,7 +448,8 @@ window.EDITABLE_SLIDES_I18N.zh = {
     "mobileClipboardTip": "复制第1步，在第2步（添加来源 → 复制的文字）中粘贴，再回来复制第3步。使用手机应用时，需要安装 Google 幻灯片应用才能打开 .pptx，或在电脑上打开同一个笔记本。",
     "downloadMdMobile": "下载样式文件",
     "downloadShort": "文件",
-    "noPptNote": "无需阅读内容，也不用安装 PowerPoint。在 Studio 中点击 ⋮ → 导出到 Google 幻灯片即可。"
+    "noPptNote": "无需阅读内容，也不用安装 PowerPoint。在 Studio 中点击 ⋮ → 导出到 Google 幻灯片即可。",
+    "deckLive3": "扩展版"
   },
   "toasts": {
     "copiedShort": "已复制！",

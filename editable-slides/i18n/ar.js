@@ -43,7 +43,7 @@ window.EDITABLE_SLIDES_I18N.ar = {
       "styles": "أسلوبًا",
       "layouts": "تخطيطات للشرائح",
       "combos": "تركيبة أسلوب وتخطيط",
-      "samples": "نموذج شرائح",
+      "samples": "عروض نموذجية",
       "langs": "لغة"
     },
     "mixerPickLayout": "2. اختر تخطيطًا (اختياري)",
@@ -143,8 +143,8 @@ window.EDITABLE_SLIDES_I18N.ar = {
   },
   "liveProof": {
     "kicker": "عروض موسّعة من 5 شرائح",
-    "heading": "6 عروض من 5 شرائح مصدّرة من Gemini Notebook",
-    "sub": "هل تريد رؤية عرض أطول؟ كل عرض من 5 شرائح أدناه أُنشئ بجملة واحدة داخل دردشة Gemini Notebook وصُدّر مباشرة إلى عروض Google التقديمية. افتح أي عرض لمعاينة الشرائح الخمس أو عمل نسختك الخاصة.",
+    "heading": "6 عروض توضيحية موسّعة مُصدَّرة من Gemini Notebook",
+    "sub": "هل تريد رؤية مزيد من الأمثلة؟ كل عرض أدناه أُنشئ من جملة واحدة في Gemini Notebook Chat وصُدّر مباشرة إلى العروض التقديمية من Google.",
     "pill": "عرض 5 شرائح",
     "summary": "{slides} شرائح · {textBoxes} مربع نص · {tables} جدول قابل للتعديل · {notes} ملاحظات متحدث",
     "inspectBtn": "فحص الشرائح",
@@ -448,7 +448,8 @@ window.EDITABLE_SLIDES_I18N.ar = {
     "mobileClipboardTip": "انسخ الخطوة 1 وألصقها في الخطوة 2 (إضافة مصادر ← نص منسوخ)، ثم عد للخطوة 3. في تطبيق الهاتف يلزم تطبيق العروض التقديمية من Google لفتح .pptx، أو افتح الدفتر نفسه على الكمبيوتر.",
     "downloadMdMobile": "تنزيل ملف النمط",
     "downloadShort": "ملف",
-    "noPptNote": "لا حاجة لقراءتها أو لامتلاك PowerPoint. في Studio، انقر على ⋮ ← التصدير إلى العروض التقديمية من Google."
+    "noPptNote": "لا حاجة لقراءتها أو لامتلاك PowerPoint. في Studio، انقر على ⋮ ← التصدير إلى العروض التقديمية من Google.",
+    "deckLive3": "عرض موسّع"
   },
   "toasts": {
     "copiedShort": "تم النسخ!",

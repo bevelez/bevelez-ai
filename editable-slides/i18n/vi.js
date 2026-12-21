@@ -43,7 +43,7 @@ window.EDITABLE_SLIDES_I18N.vi = {
       "styles": "phong cách",
       "layouts": "Bố Cục Slide",
       "combos": "Cách Kết Hợp",
-      "samples": "bản mẫu",
+      "samples": "bộ slide mẫu",
       "langs": "ngôn ngữ"
     },
     "mixerPickLayout": "2. Chọn bố cục (không bắt buộc)",
@@ -143,8 +143,8 @@ window.EDITABLE_SLIDES_I18N.vi = {
   },
   "liveProof": {
     "kicker": "Bộ Mẫu Mở Rộng 5 Slide",
-    "heading": "6 bộ slide 5 trang xuất trực tiếp từ Gemini Notebook",
-    "sub": "Muốn xem bài thuyết trình dài hơn? Mỗi bộ 5 slide dưới đây đều được tạo từ một câu trong Trò chuyện Gemini Notebook rồi xuất thẳng sang Google Trang trình bày. Mở ra để xem đủ 5 trang hoặc tạo bản sao riêng.",
+    "heading": "6 bộ slide mở rộng xuất từ Gemini Notebook",
+    "sub": "Muốn xem thêm ví dụ? Mỗi bộ slide bên dưới được tạo bằng một câu trong Gemini Notebook Chat và xuất thẳng sang Google Trang trình bày.",
     "pill": "Mẫu 5 Slide",
     "summary": "{slides} slide · {textBoxes} khung chữ · {tables} bảng sửa được · {notes} ghi chú diễn giả",
     "inspectBtn": "Xem Các Slide",
@@ -448,7 +448,8 @@ window.EDITABLE_SLIDES_I18N.vi = {
     "mobileClipboardTip": "Sao chép Bước 1, dán vào Bước 2 (Thêm nguồn → Văn bản đã sao chép), rồi quay lại Bước 3. Dùng ứng dụng trên điện thoại cần cài Google Trang trình bày để mở .pptx, hoặc mở cùng sổ tay đó trên máy tính.",
     "downloadMdMobile": "Tải tệp phong cách",
     "downloadShort": "Tệp",
-    "noPptNote": "Không cần đọc câu lệnh hay cài PowerPoint. Trong Studio, bấm ⋮ → Xuất sang Google Trang trình bày."
+    "noPptNote": "Không cần đọc câu lệnh hay cài PowerPoint. Trong Studio, bấm ⋮ → Xuất sang Google Trang trình bày.",
+    "deckLive3": "Bản mở rộng"
   },
   "toasts": {
     "copiedShort": "Đã sao chép!",
