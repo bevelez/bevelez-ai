@@ -1652,6 +1652,13 @@
   const SEARCH_SYNONYMS = {
     business: ['06', '08', '16', '22', '25', '34', '35'],
     corporate: ['06', '08', '16', '22', '25', '34', '35'],
+    company: ['06', '08', '16', '22', '25', '34', '35'],
+    brand: ['06', '08', '16', '22', '25', '34', '35'],
+    template: ['06', '08', '16', '22', '25', '34', '35'],
+    logo: ['06', '08', '16', '22', '25', '34', '35'],
+    work: ['06', '08', '16', '22', '25', '34', '35'],
+    office: ['06', '08', '16', '22', '25', '34', '35'],
+    workspace: ['06', '08', '16', '22', '25', '34', '35'],
     marketing: ['03', '08', '15', '18', '22', '24', '34'],
     report: ['06', '08', '11', '16', '22', '25', '31'],
     data: ['02', '06', '20', '22', '25', '31', '34'],
@@ -1683,11 +1690,30 @@
     book: ['04', '11', '15', '16', '21', '35', '38', '39'],
     story: ['04', '10', '15', '16', '21', '27', '38', '39'],
     history: ['01', '07', '11', '13', '19', '35', '37'],
+    'civil war': ['01', '07', '11', '13', '19', '35', '37'],
+    ww2: ['01', '11', '12', '19', '22', '35', '37'],
+    'world war': ['01', '11', '12', '19', '22', '35', '37'],
+    timeline: ['01', '02', '06', '11', '19', '22', '31'],
+    rome: ['01', '07', '11', '13', '14', '35'],
+    biography: ['01', '11', '13', '15', '16', '19', '35'],
+    'social studies': ['01', '07', '11', '13', '15', '19', '35'],
     nature: ['01', '04', '15', '19', '21', '32', '38', '39'],
     animals: ['04', '15', '17', '21', '23', '32', '38'],
     space: ['09', '20', '24', '33', '39'],
     game: ['05', '10', '20', '26', '28', '32', '33']
   };
+
+  const BRAND_SEARCH_RE = /\b(company|brand|template|logo|work|office|workspace|corporate)\b/i;
+
+  function queryMatchesText(hay, q) {
+    if (!q) return true;
+    // Use start-of-word matching for pure ASCII Latin queries so "rome" never matches "monochrome"
+    if (/^[a-z0-9\s-]+$/.test(q) && q.length >= 2) {
+      const escaped = q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      return new RegExp(`(?:^|[^a-z0-9])${escaped}`).test(hay);
+    }
+    return hay.includes(q);
+  }
 
   function getFilteredStyles() {
     const q = state.search.trim().toLowerCase();
@@ -1702,7 +1728,8 @@
       }
       if (!q) return true;
       for (const [kw, nums] of Object.entries(SEARCH_SYNONYMS)) {
-        if ((q.includes(kw) || kw.includes(q)) && q.length >= 3 && nums.includes(s.num)) {
+        const kwMatch = q === kw || (q.length >= 3 && (queryMatchesText(q, kw) || (kw.startsWith(q) && q.length >= 4)));
+        if (kwMatch && nums.includes(s.num)) {
           return true;
         }
       }
@@ -1731,7 +1758,7 @@
         .filter(Boolean)
         .join(' ')
         .toLowerCase();
-      return hay.includes(q);
+      return queryMatchesText(hay, q);
     });
 
     if (state.sort === 'hue') {
@@ -1929,6 +1956,18 @@
       els.galleryStatusTip.textContent = activeLayout
         ? t('gallery.tipFiltered', { layout: tLayout(activeLayout).label })
         : t('gallery.tipDefault');
+    }
+
+    const brandNudgeEl = document.getElementById('brandSearchNudge');
+    if (brandNudgeEl) {
+      if (state.search && BRAND_SEARCH_RE.test(state.search.trim())) {
+        const nudgeText = t('gallery.brandNudge') || "Want your company's own colors?";
+        const nudgeLink = t('gallery.brandNudgeLink') || 'Make a style with Style Maker ↓';
+        brandNudgeEl.innerHTML = `<span>${escapeHtml(nudgeText)}</span> <a href="#make-your-own">${escapeHtml(nudgeLink)}</a>`;
+        brandNudgeEl.hidden = false;
+      } else {
+        brandNudgeEl.hidden = true;
+      }
     }
 
     if (!list.length) {
@@ -2958,7 +2997,7 @@
       if (num) openModal(num, { preferLive: false, layoutKey: lKey });
     });
     els.copyAgentPromptBtn?.addEventListener('click', () => {
-      const prompt = 'Read https://raw.githubusercontent.com/bevelez/gemini-notebook-editable-slides/main/llms.txt and AGENTS.md, then pick the best editable slide style and layout for my topic and give me the ready-to-use .md style file and steps (or load it via the Gemini Notebook API/MCP server if configured).';
+      const prompt = 'Read https://raw.githubusercontent.com/bevelez/gemini-notebook-editable-slides/main/llms.txt and https://raw.githubusercontent.com/bevelez/gemini-notebook-editable-slides/main/AGENTS.md, then pick the best editable slide style and layout for my topic and give me the ready-to-use .md style file and steps (or load it via the official Gemini Notebook API/MCP server if configured).';
       copyText(prompt, els.copyAgentPromptBtn, t('footer.agentCopied') || 'Agent prompt copied!');
     });
     window.addEventListener('keydown', (e) => {

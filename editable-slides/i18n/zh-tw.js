@@ -86,7 +86,7 @@ window.EDITABLE_SLIDES_I18N['zh-tw'] = {
     "tipDefault": "提示：點擊卡片上的「複製風格」，或點開卡片切換 10 種版面。",
     "tipFiltered": "目前顯示使用「{layout}」製作的範例。想把其他風格換成「{layout}」？點開任意風格即可在裡面切換。",
     "emptyTitle": "找不到符合的風格。",
-    "emptySub": "試試搜尋 繪本、水彩、黏土、漫畫、兒童 或 科學。",
+    "emptySub": "試著搜尋繪本、水彩、歷史、兒童、科學，或用 Style Maker 製作自己的風格。",
     "emptyReset": "顯示全部 39 種風格",
     "card": {
       "cover": "封面",
@@ -101,7 +101,10 @@ window.EDITABLE_SLIDES_I18N['zh-tw'] = {
       "slides": "範例",
       "copyColor": "複製 {hex}"
     },
-    "layoutsToggle": "更多篩選：10 種版面"
+    "layoutsToggle": "更多篩選：10 種版面",
+    "emptyMakeOwn": "製作自己的風格 ↓",
+    "brandNudge": "想套用自己公司的品牌配色？",
+    "brandNudgeLink": "用 Style Maker 製作樣式 ↓"
   },
   "globalProofs": {
     "kicker": "多語言實測 · Gemini Notebook 真實匯出",
@@ -263,7 +266,7 @@ window.EDITABLE_SLIDES_I18N['zh-tw'] = {
       },
       {
         "title": "在 Gemini Notebook 對話描述想要的畫風",
-        "desc": "輸入氛圍、藝術年代或配色（或上傳參考圖片），Gemini Notebook 對話一次回覆就能寫出完整的風格檔案。"
+        "desc": "輸入想要的風格、藝術時期或配色（也可以上傳圖片，例如團隊簡報截圖或品牌配色）。Gemini Notebook Chat 一次回覆就能寫好完整的樣式檔案。"
       },
       {
         "title": "貼進「來源」並製作簡報",
@@ -445,7 +448,7 @@ window.EDITABLE_SLIDES_I18N['zh-tw'] = {
     "mobileClipboardTip": "先複製步驟 1，在步驟 2 中貼上（新增來源 → 複製的文字），再回來複製步驟 3。用電腦或 Chromebook 編輯最輕鬆。",
     "downloadMdMobile": "下載樣式檔案",
     "downloadShort": "檔案",
-    "noPptNote": "不必細看也不用安裝 PowerPoint，直接貼上，點一下就能用 Google 簡報開啟。"
+    "noPptNote": "不需要閱讀內容，也不必擁有 PowerPoint。在 Studio 中點擊 ⋮ → 匯出到 Google 簡報即可。"
   },
   "toasts": {
     "copiedShort": "已複製！",

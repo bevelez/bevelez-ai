@@ -86,7 +86,7 @@ window.EDITABLE_SLIDES_I18N.zh = {
     "tipDefault": "提示：点击卡片上的“复制风格”，或点开卡片切换 10 种版式。",
     "tipFiltered": "当前显示使用“{layout}”制作的示例。想把其他风格换成“{layout}”？点开任意风格并在里面选择即可。",
     "emptyTitle": "还没有找到匹配的风格。",
-    "emptySub": "试试搜索 绘本、水彩、黏土、漫画、儿童 或 科学。",
+    "emptySub": "试试搜索绘本、水彩、历史、儿童、科学，或用 Style Maker 制作自己的风格。",
     "emptyReset": "显示全部 39 种风格",
     "card": {
       "cover": "封面",
@@ -101,7 +101,10 @@ window.EDITABLE_SLIDES_I18N.zh = {
       "slides": "示例",
       "copyColor": "复制 {hex}"
     },
-    "layoutsToggle": "更多筛选：10 种版式"
+    "layoutsToggle": "更多筛选：10 种版式",
+    "emptyMakeOwn": "制作自己的风格 ↓",
+    "brandNudge": "想用自己公司的品牌配色？",
+    "brandNudgeLink": "用 Style Maker 制作样式 ↓"
   },
   "globalProofs": {
     "kicker": "多语言实测 · Gemini Notebook 真实导出",
@@ -263,7 +266,7 @@ window.EDITABLE_SLIDES_I18N.zh = {
       },
       {
         "title": "在 Gemini Notebook 对话中描述想要的画风",
-        "desc": "输入氛围、艺术年代或配色（也可以上传一张图片），Gemini Notebook 对话一次回复就能生成完整的风格文件。"
+        "desc": "输入想要的风格、艺术时期或配色（也可以上传图片，比如团队幻灯片截图或品牌配色）。Gemini Notebook Chat 一次回复即可生成完整的样式文件。"
       },
       {
         "title": "粘贴到“来源”并生成幻灯片",
@@ -445,7 +448,7 @@ window.EDITABLE_SLIDES_I18N.zh = {
     "mobileClipboardTip": "先复制第 1 步，在第 2 步中粘贴（添加来源 → 复制的文本），再回来复制第 3 步。用电脑或 Chromebook 编辑更顺手。",
     "downloadMdMobile": "下载样式文件",
     "downloadShort": "文件",
-    "noPptNote": "不用细看也不用装 PowerPoint，直接粘贴，点一下就能在 Google Slides 打开。"
+    "noPptNote": "无需阅读内容，也不用安装 PowerPoint。在 Studio 中点击 ⋮ → 导出到 Google 幻灯片即可。"
   },
   "toasts": {
     "copiedShort": "已复制！",

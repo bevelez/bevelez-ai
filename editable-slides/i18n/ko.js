@@ -86,7 +86,7 @@ window.EDITABLE_SLIDES_I18N.ko = {
     "tipDefault": "팁: 카드에서 스타일을 바로 복사하거나 열어서 10가지 레이아웃 중 고르세요.",
     "tipFiltered": "{layout} 레이아웃으로 만든 예시를 보고 있어요. 다른 스타일을 {layout} 배치로 쓰고 싶다면 카드를 열어 안에서 골라 보세요.",
     "emptyTitle": "검색 결과와 일치하는 스타일이 아직 없어요.",
-    "emptySub": "동화, 수채화, 클레이, 만화, 어린이, 과학 등으로 검색해 보세요.",
+    "emptySub": "동화, 수채화, 역사, 어린이, 과학 등으로 검색하거나 Style Maker로 나만의 스타일을 만들어 보세요.",
     "emptyReset": "39가지 스타일 모두 보기",
     "card": {
       "cover": "표지",
@@ -101,7 +101,10 @@ window.EDITABLE_SLIDES_I18N.ko = {
       "slides": "샘플",
       "copyColor": "{hex} 복사"
     },
-    "layoutsToggle": "추가 필터: 10가지 레이아웃"
+    "layoutsToggle": "추가 필터: 10가지 레이아웃",
+    "emptyMakeOwn": "나만의 스타일 만들기 ↓",
+    "brandNudge": "우리 회사 브랜드 색상을 쓰고 싶나요?",
+    "brandNudgeLink": "Style Maker로 스타일 만들기 ↓"
   },
   "globalProofs": {
     "kicker": "다국어 실전 예시 · Gemini Notebook 실제 내보내기",
@@ -263,7 +266,7 @@ window.EDITABLE_SLIDES_I18N.ko = {
       },
       {
         "title": "Gemini Notebook 채팅에 원하는 느낌 설명하기",
-        "desc": "분위기, 미술 시대, 색감(또는 참고 이미지)을 입력하면 Gemini Notebook 채팅이 한 번의 답변으로 완성된 스타일 파일을 작성해요."
+        "desc": "원하는 분위기, 예술 사조, 색상 팔레트를 입력하거나 팀 슬라이드 스크린샷이나 브랜드 색상 이미지를 올려 보세요. Gemini Notebook Chat이 한 번의 답변으로 완성된 스타일 파일을 작성합니다."
       },
       {
         "title": "소스에 붙여 넣고 슬라이드 만들기",
@@ -445,7 +448,7 @@ window.EDITABLE_SLIDES_I18N.ko = {
     "mobileClipboardTip": "1단계를 복사해 2단계(소스 추가 → 복사된 텍스트)에 붙여넣은 뒤 3단계로 돌아오세요. 편집은 노트북이나 크롬북이 가장 편합니다.",
     "downloadMdMobile": "스타일 파일 다운로드",
     "downloadShort": "파일",
-    "noPptNote": "읽어보거나 PowerPoint가 있을 필요는 없습니다. 그대로 붙여넣고 한 번 누르면 Google 슬라이드에서 열립니다."
+    "noPptNote": "내용을 읽거나 PowerPoint가 없어도 됩니다. Studio에서 ⋮ → Google 프레젠테이션으로 내보내기를 클릭하세요."
   },
   "toasts": {
     "copiedShort": "복사했어요!",

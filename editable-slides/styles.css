@@ -8476,3 +8476,159 @@ html[lang="zh-Hant"] .hero__gold {
     padding: 9px 12px;
   }
 }
+
+/* === 5-PERSONA FOLD 8 & LIGHT MODE POLISH === */
+
+/* 1. Brand-search invisible Style Maker nudge (ONLY visible on company/brand/template/logo queries) */
+.brand-search-nudge {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  margin-bottom: 14px;
+  border-radius: 12px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  font-size: 13.5px;
+  color: var(--ink-sec);
+}
+.brand-search-nudge[hidden] { display: none !important; }
+.brand-search-nudge a {
+  color: var(--accent-blue);
+  font-weight: 600;
+  text-decoration: none;
+}
+.brand-search-nudge a:hover { text-decoration: underline; }
+
+.empty-state__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+/* 2. P1 Light Mode #how-it-works dark-stage toolbar contrast fix */
+[data-theme="light"] .wf-stage .wf-counter {
+  color: rgba(245, 244, 240, 0.78);
+}
+[data-theme="light"] .wf-stage .wf-pause-btn {
+  color: #f5f4f0;
+  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(255, 255, 255, 0.22);
+}
+[data-theme="light"] .wf-stage .wf-pause-btn:hover {
+  background: rgba(255, 255, 255, 0.18);
+}
+[data-theme="light"] .wf-stage .wf-dot {
+  background: rgba(255, 255, 255, 0.32);
+}
+[data-theme="light"] .wf-stage .wf-dot.is-active {
+  background: #4fa0ff;
+}
+
+/* AA contrast polish (Light muted copy + Dark active step badge) */
+[data-theme="light"] #heroMixStatus,
+[data-theme="light"] #galleryCountText {
+  color: rgba(20, 20, 24, 0.68);
+}
+.wf-step.is-active .wf-step__num {
+  background: #1d66db;
+  color: #ffffff;
+}
+.no-ppt-note {
+  font-size: 13px;
+  color: var(--ink-sec);
+}
+
+/* 3. Keep Edge-to-Edge Art X-ray tag inside slide frame (never protrudes below stage) */
+.xray-box--art .xray-tag {
+  top: 6px;
+  bottom: auto;
+}
+
+/* 4. P1 Unfolded Galaxy Z Fold 8 inner screen (680px..1100px): 2-column card grids */
+@media (min-width: 680px) and (max-width: 1100px) {
+  .style-grid,
+  .mix-proof-grid,
+  .global-proofs-grid,
+  .live-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+  }
+}
+
+/* 5. P0 Fold 8 Cover (<=560px) Language dropdown zero-clip (both LTR & RTL!) */
+@media (max-width: 560px) {
+  #langMenu,
+  .lang-menu {
+    position: fixed;
+    top: 58px;
+    inset-inline-end: 12px;
+    inset-inline-start: auto;
+    width: min(240px, calc(100vw - 24px));
+    max-height: calc(100dvh - 80px);
+    overflow-y: auto;
+    z-index: 260;
+  }
+}
+
+/* 6. P2 Narrow cover hero label no premature truncation */
+@media (max-width: 520px) {
+  .hero-stage__label {
+    flex: 1 0 100%;
+    max-width: 100%;
+  }
+}
+
+/* 7. P0 Narrow Fold 8 Cover (<=420px / <=400px) modal buttons + Stained Glass pill + fonts */
+@media (max-width: 760px) {
+  .mobile-quick-ctas {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .mobile-quick-ctas > * {
+    min-width: 0;
+    max-width: 100%;
+  }
+  .mobile-quick-ctas__foot {
+    flex-wrap: wrap;
+    gap: 6px 12px;
+  }
+}
+
+@media (max-width: 420px) {
+  .wf-gs-edit-pill {
+    left: auto;
+    right: 6px;
+    max-width: calc(100% - 12px);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+
+@media (max-width: 400px) {
+  .mobile-quick-ctas {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .mobile-quick-ctas .btn {
+    width: 100%;
+    white-space: normal;
+  }
+  .fonts-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .font-chip__name {
+    white-space: normal;
+    word-break: break-word;
+  }
+  .style-card__actions {
+    align-items: stretch;
+  }
+  .style-card__actions .card-btn {
+    padding-left: 8px;
+    padding-right: 8px;
+    font-size: 12px;
+  }
+}

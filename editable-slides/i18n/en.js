@@ -84,7 +84,7 @@ window.EDITABLE_SLIDES_I18N.en = {
     "tipDefault": "Tip: Tap Copy style on any card, or open a card to pick from 10 layouts.",
     "tipFiltered": "Showing samples built in {layout}. Want another style in {layout}? Open any style and pick {layout} inside.",
     "emptyTitle": "No styles match that search yet.",
-    "emptySub": "Try searching for storybook, watercolor, clay, comic, kids, or science.",
+    "emptySub": "Try searching for storybook, watercolor, history, kids, science, or make your own with Style Maker.",
     "emptyReset": "Show all 39 styles",
     "card": {
       "cover": "Cover",
@@ -99,7 +99,10 @@ window.EDITABLE_SLIDES_I18N.en = {
       "slides": "Sample",
       "copyColor": "Copy {hex}"
     },
-    "layoutsToggle": "More filters: 10 Slide Layouts"
+    "layoutsToggle": "More filters: 10 Slide Layouts",
+    "emptyMakeOwn": "Make your own style ↓",
+    "brandNudge": "Want your company's own colors?",
+    "brandNudgeLink": "Make a style with Style Maker ↓"
   },
   "globalProofs": {
     "kicker": "Global Languages · Real Gemini Notebook Exports",
@@ -261,7 +264,7 @@ window.EDITABLE_SLIDES_I18N.en = {
       },
       {
         "title": "Describe any look in Gemini Notebook Chat",
-        "desc": "Type a vibe, art era, or palette (or upload an image). Gemini Notebook Chat writes one complete style file in a single reply."
+        "desc": "Type a look, art era, or color palette (or upload an image, like a screenshot of your team's slides or your brand colors). Gemini Notebook Chat writes one complete style file in a single reply."
       },
       {
         "title": "Paste into Sources and make slides",
@@ -443,7 +446,7 @@ window.EDITABLE_SLIDES_I18N.en = {
     "mobileClipboardTip": "Copy Step 1, paste it in Step 2 (Add sources → Copied text), then come back for Step 3. Easiest to edit Google Slides on a laptop or Chromebook.",
     "downloadMdMobile": "Download style file",
     "downloadShort": "File",
-    "noPptNote": "No need to read it or own PowerPoint. Just paste it, and 1 click opens it in Google Slides."
+    "noPptNote": "No need to read it or own PowerPoint. In Studio, click ⋮ → Export to Google Slides."
   },
   "toasts": {
     "copiedShort": "Copied!",

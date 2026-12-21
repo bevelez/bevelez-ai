@@ -86,7 +86,7 @@ window.EDITABLE_SLIDES_I18N.it = {
     "tipDefault": "Consiglio: tocca Copia stile su una scheda, oppure aprila per scegliere tra 10 layout.",
     "tipFiltered": "Stai vedendo esempi creati con {layout}. Vuoi un altro stile in {layout}? Apri quello stile e scegli {layout} all'interno.",
     "emptyTitle": "Nessuno stile corrisponde a questa ricerca.",
-    "emptySub": "Prova a cercare fiaba, acquerello, argilla, fumetto, bambini o scienza.",
+    "emptySub": "Prova a cercare fiaba, acquerello, storia, bambini, scienze, oppure crea il tuo con Style Maker.",
     "emptyReset": "Mostra tutti i 39 stili",
     "card": {
       "cover": "Copertina",
@@ -101,7 +101,10 @@ window.EDITABLE_SLIDES_I18N.it = {
       "slides": "Esempio",
       "copyColor": "Copia {hex}"
     },
-    "layoutsToggle": "Altri filtri: 10 layout"
+    "layoutsToggle": "Altri filtri: 10 layout",
+    "emptyMakeOwn": "Crea il tuo stile ↓",
+    "brandNudge": "Vuoi usare i colori della tua azienda?",
+    "brandNudgeLink": "Crea uno stile con Style Maker ↓"
   },
   "globalProofs": {
     "kicker": "Lingue del Mondo · Veri Export di Gemini Notebook",
@@ -263,7 +266,7 @@ window.EDITABLE_SLIDES_I18N.it = {
       },
       {
         "title": "Descrivi qualsiasi stile nella Chat di Gemini Notebook",
-        "desc": "Scrivi un'atmosfera, un periodo artistico o una palette (o carica un'immagine). La Chat di Gemini Notebook scrive un file di stile completo in una sola risposta."
+        "desc": "Scrivi uno stile, un'epoca artistica o una palette (oppure carica un'immagine, come uno screenshot delle slide del tuo team o i colori del tuo brand). Gemini Notebook Chat crea il file di stile completo in una sola risposta."
       },
       {
         "title": "Incollalo in Fonti e crea le diapositive",
@@ -445,7 +448,7 @@ window.EDITABLE_SLIDES_I18N.it = {
     "mobileClipboardTip": "Copia il Passaggio 1, incollalo nel Passaggio 2 (Aggiungi fonti → Testo copiato), poi torna per il Passaggio 3. Più comodo modificare su laptop o Chromebook.",
     "downloadMdMobile": "Scarica file di stile",
     "downloadShort": "File",
-    "noPptNote": "Non serve leggerla né avere PowerPoint. Incollala e con 1 clic si apre in Google Slides."
+    "noPptNote": "Non serve leggerla né avere PowerPoint. In Studio, fai clic su ⋮ → Esporta in Presentazioni Google."
   },
   "toasts": {
     "copiedShort": "Copiato!",

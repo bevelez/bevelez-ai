@@ -86,7 +86,7 @@ window.EDITABLE_SLIDES_I18N.ar = {
     "tipDefault": "نصيحة: اضغط نسخ الأسلوب على أي بطاقة، أو افتحها للاختيار من بين 10 تخطيطات.",
     "tipFiltered": "عرض النماذج المبنية بتخطيط {layout}. تريد أسلوباً آخر بتخطيط {layout}؟ افتح أي أسلوب واختر {layout} بالداخل.",
     "emptyTitle": "لا توجد أساليب تطابق هذا البحث بعد.",
-    "emptySub": "جرّب البحث عن قصة، ألوان مائية، صلصال، قصص مصورة، أطفال، أو علوم.",
+    "emptySub": "جرّب البحث عن قصة أو ألوان مائية أو تاريخ أو أطفال أو علوم، أو اصنع نمطك الخاص في Style Maker.",
     "emptyReset": "عرض جميع الأساليب الـ 39",
     "card": {
       "cover": "الغلاف",
@@ -101,7 +101,10 @@ window.EDITABLE_SLIDES_I18N.ar = {
       "slides": "نموذج",
       "copyColor": "نسخ اللون {hex}"
     },
-    "layoutsToggle": "فلاتر إضافية: 10 تخطيطات"
+    "layoutsToggle": "فلاتر إضافية: 10 تخطيطات",
+    "emptyMakeOwn": "اصنع نمطك الخاص ↓",
+    "brandNudge": "هل تريد ألوان شركتك الخاصة؟",
+    "brandNudgeLink": "اصنع نمطًا باستخدام Style Maker ↓"
   },
   "globalProofs": {
     "kicker": "لغات العالم · عروض حقيقية من Gemini Notebook",
@@ -263,7 +266,7 @@ window.EDITABLE_SLIDES_I18N.ar = {
       },
       {
         "title": "صف أي مظهر تريده في دردشة Gemini Notebook",
-        "desc": "اكتب طابعاً أو حقبة فنية أو لوحة ألوان (أو ارفع صورة). تكتب دردشة Gemini Notebook ملف أسلوب كاملاً في رد واحد."
+        "desc": "اكتب النمط أو الحقبة الفنية أو لوحة الألوان (أو ارفع صورة مثل لقطة شاشة لشرائح فريقك أو ألوان علامتك التجارية). سيكتب Gemini Notebook Chat ملف نمط كاملًا في رد واحد."
       },
       {
         "title": "الصقه في المصادر واصنع الشرائح",
@@ -445,7 +448,7 @@ window.EDITABLE_SLIDES_I18N.ar = {
     "mobileClipboardTip": "انسخ الخطوة 1، والصقها في الخطوة 2 (إضافة مصادر ← نص منسوخ)، ثم عد للخطوة 3. التعديل أسهل على الكمبيوتر المحمول أو Chromebook.",
     "downloadMdMobile": "تنزيل ملف النمط",
     "downloadShort": "ملف",
-    "noPptNote": "لا تحتاج لقراءتها أو امتلاك PowerPoint. فقط الصقها، وبنقرة واحدة تفتح في Google Slides."
+    "noPptNote": "لا حاجة لقراءتها أو لامتلاك PowerPoint. في Studio، انقر على ⋮ ← التصدير إلى العروض التقديمية من Google."
   },
   "toasts": {
     "copiedShort": "تم النسخ!",

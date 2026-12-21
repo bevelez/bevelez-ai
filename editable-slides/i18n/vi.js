@@ -86,7 +86,7 @@ window.EDITABLE_SLIDES_I18N.vi = {
     "tipDefault": "Mẹo: chạm Sao chép phong cách trên thẻ bất kỳ, hoặc mở thẻ để chọn trong 10 bố cục.",
     "tipFiltered": "Đang hiện các mẫu làm theo bố cục {layout}. Muốn dùng phong cách khác với {layout}? Mở phong cách đó rồi chọn {layout} bên trong.",
     "emptyTitle": "Chưa tìm thấy phong cách nào khớp từ khóa này.",
-    "emptySub": "Thử tìm truyện tranh, màu nước, đất sét, thiếu nhi hoặc khoa học.",
+    "emptySub": "Thử tìm truyện tranh, màu nước, lịch sử, thiếu nhi, khoa học hoặc tự tạo với Style Maker.",
     "emptyReset": "Hiện cả 39 phong cách",
     "card": {
       "cover": "Trang Bìa",
@@ -101,7 +101,10 @@ window.EDITABLE_SLIDES_I18N.vi = {
       "slides": "Bản mẫu",
       "copyColor": "Chép màu {hex}"
     },
-    "layoutsToggle": "Thêm bộ lọc: 10 bố cục"
+    "layoutsToggle": "Thêm bộ lọc: 10 bố cục",
+    "emptyMakeOwn": "Tự tạo phong cách của bạn ↓",
+    "brandNudge": "Muốn dùng màu thương hiệu của công ty bạn?",
+    "brandNudgeLink": "Tạo phong cách bằng Style Maker ↓"
   },
   "globalProofs": {
     "kicker": "Đa Ngôn Ngữ · Bản Xuất Thật Từ Gemini Notebook",
@@ -263,7 +266,7 @@ window.EDITABLE_SLIDES_I18N.vi = {
       },
       {
         "title": "Mô tả phong cách bạn muốn trong Trò chuyện Gemini Notebook",
-        "desc": "Gõ phong cách, thời kỳ hay màu sắc (hoặc tải ảnh mẫu). Trò chuyện Gemini Notebook viết trọn bộ tệp phong cách chỉ trong một lần trả lời."
+        "desc": "Nhập phong cách, thời kỳ nghệ thuật hoặc bảng màu (hoặc tải lên hình ảnh như ảnh chụp slide của nhóm hay màu thương hiệu của bạn). Gemini Notebook Chat viết trọn bộ tệp phong cách trong một lần trả lời."
       },
       {
         "title": "Dán vào Nguồn và tạo slide",
@@ -445,7 +448,7 @@ window.EDITABLE_SLIDES_I18N.vi = {
     "mobileClipboardTip": "Sao chép Bước 1, dán vào Bước 2 (Thêm nguồn → Văn bản đã sao chép), rồi quay lại lấy Bước 3. Chỉnh Google Slides dễ nhất trên laptop hoặc Chromebook.",
     "downloadMdMobile": "Tải tệp phong cách",
     "downloadShort": "Tệp",
-    "noPptNote": "Không cần đọc hay cài PowerPoint. Chỉ cần dán vào, bấm 1 lần là mở trong Google Slides."
+    "noPptNote": "Không cần đọc câu lệnh hay cài PowerPoint. Trong Studio, bấm ⋮ → Xuất sang Google Trang trình bày."
   },
   "toasts": {
     "copiedShort": "Đã sao chép!",

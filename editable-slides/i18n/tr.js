@@ -86,7 +86,7 @@ window.EDITABLE_SLIDES_I18N.tr = {
     "tipDefault": "İpucu: Kartta Stili kopyala'ya dokun veya 10 düzen arasından seçmek için kartı aç.",
     "tipFiltered": "{layout} düzeniyle oluşturulan örnekler gösteriliyor. Başka bir stili {layout} düzeninde mi istiyorsun? O stili açıp içeriden {layout} seç.",
     "emptyTitle": "Bu aramaya uyan bir stil bulunamadı.",
-    "emptySub": "masal, suluboya, kil, çizgi roman, çocuklar veya bilim aramayı dene.",
+    "emptySub": "Hikaye, suluboya, tarih, çocuklar veya bilim aramayı deneyin ya da Style Maker ile kendi stilinizi oluşturun.",
     "emptyReset": "39 stilin tümünü göster",
     "card": {
       "cover": "Kapak",
@@ -101,7 +101,10 @@ window.EDITABLE_SLIDES_I18N.tr = {
       "slides": "Örnek",
       "copyColor": "{hex} kopyala"
     },
-    "layoutsToggle": "Daha fazla filtre: 10 Slayt Düzeni"
+    "layoutsToggle": "Daha fazla filtre: 10 Slayt Düzeni",
+    "emptyMakeOwn": "Kendi stilini oluştur ↓",
+    "brandNudge": "Şirketinizin kendi renklerini mi istiyorsunuz?",
+    "brandNudgeLink": "Style Maker ile stil oluşturun ↓"
   },
   "globalProofs": {
     "kicker": "Dünya Dilleri · Gerçek Gemini Notebook Çıktıları",
@@ -263,7 +266,7 @@ window.EDITABLE_SLIDES_I18N.tr = {
       },
       {
         "title": "Gemini Notebook Sohbet'te istediğin görünümü tarif et",
-        "desc": "Bir atmosfer, sanat dönemi veya renk paleti yaz (ya da bir görsel yükle). Gemini Notebook Sohbet tek yanıtta eksiksiz bir stil dosyası yazar."
+        "desc": "Bir görünüm, sanat dönemi veya renk paleti yazın (ya da ekibinizin slaytlarının ekran görüntüsü veya marka renkleriniz gibi bir görsel yükleyin). Gemini Notebook Chat tek yanıtta eksiksiz stil dosyasını yazar."
       },
       {
         "title": "Kaynaklar'a yapıştır ve slaytları oluştur",
@@ -445,7 +448,7 @@ window.EDITABLE_SLIDES_I18N.tr = {
     "mobileClipboardTip": "Adım 1'i kopyala, Adım 2'de yapıştır (Kaynak ekle → Kopyalanan metin), sonra Adım 3 için dön. Düzenlemek dizüstü veya Chromebook'ta daha kolaydır.",
     "downloadMdMobile": "Stil dosyasını indir",
     "downloadShort": "Dosya",
-    "noPptNote": "Okumana veya PowerPoint'e sahip olmana gerek yok. Sadece yapıştır, 1 tıkla Google Slaytlar'da açılır."
+    "noPptNote": "Okumanıza veya PowerPoint sahibi olmanıza gerek yok. Studio'da ⋮ → Google Slaytlar'a aktar seçeneğine tıklayın."
   },
   "toasts": {
     "copiedShort": "Kopyalandı!",

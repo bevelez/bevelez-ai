@@ -86,7 +86,7 @@ window.EDITABLE_SLIDES_I18N.ja = {
     "tipDefault": "ヒント：カードでスタイルをコピーするか、開いて10種類のレイアウトから選べます。",
     "tipFiltered": "{layout} で作った見本を表示中。別のスタイルを {layout} にしたいときは、カードを開いて中で選べます。",
     "emptyTitle": "一致するスタイルが見つかりませんでした。",
-    "emptySub": "絵本、水彩、粘土、コミック、子ども、科学などで検索してみてください。",
+    "emptySub": "絵本、水彩、歴史、子ども、理科などで検索するか、Style Maker で自分だけのスタイルを作ってみてください。",
     "emptyReset": "全 39 スタイルを表示",
     "card": {
       "cover": "表紙",
@@ -101,7 +101,10 @@ window.EDITABLE_SLIDES_I18N.ja = {
       "slides": "実例",
       "copyColor": "{hex} をコピー"
     },
-    "layoutsToggle": "さらに絞り込む：10レイアウト"
+    "layoutsToggle": "さらに絞り込む：10レイアウト",
+    "emptyMakeOwn": "自分のスタイルを作る ↓",
+    "brandNudge": "自社ブランドの配色を使いたいですか？",
+    "brandNudgeLink": "Style Maker でスタイルを作る ↓"
   },
   "globalProofs": {
     "kicker": "多言語対応 · Gemini Notebook の実例",
@@ -263,7 +266,7 @@ window.EDITABLE_SLIDES_I18N.ja = {
       },
       {
         "title": "Gemini Notebook のチャットに理想の見た目を伝える",
-        "desc": "雰囲気、アートの時代、配色を入力（または画像をアップロード）すると、Gemini Notebook のチャットが 1 回の返答で完成スタイルファイルを書き出します。"
+        "desc": "雰囲気やアート時代、配色を入力するだけ（チームのスライドのスクリーンショットやブランドカラーの画像をアップロードしてもOK）。Gemini Notebook Chat が1回の返信でスタイルファイルを作成します。"
       },
       {
         "title": "ソースに貼ってスライドを作る",
@@ -445,7 +448,7 @@ window.EDITABLE_SLIDES_I18N.ja = {
     "mobileClipboardTip": "手順1をコピーし、手順2（ソースを追加 → コピーしたテキスト）に貼り付けてから手順3に戻ってください。編集はパソコンやChromebookが便利です。",
     "downloadMdMobile": "スタイルファイルをダウンロード",
     "downloadShort": "保存",
-    "noPptNote": "文章を読んだりPowerPointを持っていたりする必要はありません。そのまま貼るだけでGoogleスライドで開けます。"
+    "noPptNote": "文章を読んだり PowerPoint を持っていたりする必要はありません。Studio の「⋮」→「Google スライドにエクスポート」を選ぶだけです。"
   },
   "toasts": {
     "copiedShort": "コピーしました！",

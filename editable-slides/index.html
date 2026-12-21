@@ -424,12 +424,17 @@
           <span class="gallery-status__tip" id="galleryStatusTip">Tip: Tap Copy style on any card, or open a card to pick from 10 layouts.</span>
         </div>
 
+        <div class="brand-search-nudge" id="brandSearchNudge" hidden></div>
+
         <div class="style-grid" id="styleGrid" aria-live="polite"></div>
 
         <div class="empty-state" id="emptyState" hidden>
           <p class="empty-state__title" data-i18n="gallery.emptyTitle">No styles match that search yet.</p>
-          <p class="empty-state__sub" data-i18n="gallery.emptySub">Try searching for storybook, watercolor, clay, comic, kids, or science.</p>
-          <button class="btn btn--ghost btn--sm" id="resetFiltersBtn" type="button" data-i18n="gallery.emptyReset">Show all 39 styles</button>
+          <p class="empty-state__sub" data-i18n="gallery.emptySub">Try searching for storybook, watercolor, history, kids, science, or make your own with Style Maker.</p>
+          <div class="empty-state__actions">
+            <button class="btn btn--ghost btn--sm" id="resetFiltersBtn" type="button" data-i18n="gallery.emptyReset">Show all 39 styles</button>
+            <a class="btn btn--surface btn--sm" href="#make-your-own" data-i18n="gallery.emptyMakeOwn">Make your own style &darr;</a>
+          </div>
         </div>
       </div>
     </section>
