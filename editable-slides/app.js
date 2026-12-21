@@ -38,7 +38,7 @@
     heroStyleNum: null,
     heroLayoutKey: null,
     heroLayoutLocked: false,
-    heroXrayOn: false,
+    heroXrayOn: true,
     modalStyleNum: null,
     modalLayoutKey: null,
     deckMode: 'standard', // 'standard' | 'live'

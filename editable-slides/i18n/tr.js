@@ -34,36 +34,37 @@ window.EDITABLE_SLIDES_I18N.tr = {
     "titlePart1": "Her konuyu anla.",
     "titleGold": "İstediğin stilde.",
     "titleSubline": "Artık düzenlenebilir Google Slaytlar olarak.",
-    "sub": "Studio Slayt Sunusu harika sunumlar hazırlar. Şimdi bu 39 stil dosyasıyla 10 farklı slayt düzeninde (390 kombinasyon) kendi değiştirebileceğin Google Slaytlar da oluşturabilirsin. Bir stil ve düzen seç, Kaynaklar (sol) bölümünde kendi dosyalarının ve stil dosyasının yanındaki kutuyu işaretle ve Gemini Notebook Sohbet'e tek bir cümle yapıştır.",
+    "sub": "Beğendiğin bir stil seç, notlarınla birlikte Gemini Notebook'a ekle ve kendin düzenleyebileceğin Google Slaytlar oluştur.",
     "ctaOpen": "Gemini Notebook'u Aç",
-    "ctaBrowse": "39 Stilin Tümü",
+    "ctaBrowse": "Stil Seç",
     "qHow": "Nasıl çalışır ↓",
     "qMake": "Kendi stilini oluştur ↓",
     "stats": {
-      "styles": "Sanat Stili",
+      "styles": "stil",
       "layouts": "Slayt Düzeni",
       "combos": "Stil + Düzen Eşleşmesi",
-      "samples": "Örnek Google Slaytlar"
+      "samples": "örnek slayt",
+      "langs": "dil"
     },
-    "mixerPickLayout": "1. Bir düzen seç",
-    "mixerSub": "39 sanat stili × 10 düzen = 390 farklı sunum yolu",
-    "mixerPickStyle": "2. Herhangi bir sanat stili seç",
+    "mixerPickLayout": "2. Bir düzen seç (isteğe bağlı)",
+    "mixerSub": "Canlı görmek için aşağıdan dokun",
+    "mixerPickStyle": "1. Bir stil seç",
     "previewBadge": "Canlı Önizleme",
-    "outlinesBtn": "Çerçeveler",
-    "copyStyle": "#{num} stilini kopyala",
+    "outlinesBtn": "Düzenlenebilir yerleri göster",
+    "copyStyle": "Stili kopyala",
     "copyCombo": "#{num} + {layout} kopyala",
-    "hintRealCombo": "Gerçek Gemini Notebook Google Slaytlar çıktısı ({layout}) · 3 sayfanın tamamını incelemek için slayta dokun",
+    "hintRealCombo": "Gerçek Google Slaytlar örneği ({layout}) · 3 sayfayı görmek için dokun",
     "hintPreview": "Örnek görselle düzen önizlemesi · Gemini Notebook kendi konun için her slaytta yepyeni görseller oluşturur",
-    "hintDefault": "3 sayfayı incelemek için slayta dokun · Bu stili canlı olarak yeniden dizmek için yukarıdan düzen seç",
+    "hintDefault": "3 sayfanın tamamını görmek için slayta dokun.",
     "sampleTopicPrefix": "Örnek konu: {topic}",
     "sampleTopicTooltip": "Konuyu ve görselleri Kaynaklar (sol) bölümünde işaretlediğin kendi dosyaların belirler. Bu stil dosyası yalnızca görünümü ve düzeni belirler.",
     "builtInSample": "Varsayılan örnek düzen",
     "note": "Bugün Gemini Notebook'ta çalışır. Uygulama içi iyileştirmeler yakında geliyor.",
-    "copyRequestBtn": "Tek cümlelik isteği kopyala"
+    "copyRequestBtn": "Cümleyi kopyala"
   },
   "gallery": {
     "heading": "39 sanat stili, 10 slayt düzeni",
-    "sub": "Her sanat stili 10 slayt düzeninin tümüyle çalışır (390 kombinasyon). Aşağıdaki herhangi bir karta dokunarak 3 sayfayı farklı düzenlerde incele, seçtiğin düzene uyarlanmış stil dosyasını kopyala, Düzenlenebilir Çerçeveleri aç veya örneği doğrudan Google Slaytlar'da gör.",
+    "sub": "3 sayfayı görmek, stili kopyalamak veya Google Slaytlar'da örnek açmak için herhangi bir karta dokun.",
     "guideCta": "Rehber Sunum (39 Stilin Tümü)",
     "guideHint": "Telefon veya bilgisayarda incele: Dosya → Kopyasını oluştur (mobil: ⋮ → Paylaş ve dışa aktar → Kopya oluştur).",
     "filters": {
@@ -76,30 +77,31 @@ window.EDITABLE_SLIDES_I18N.tr = {
     },
     "searchPlaceholder": "Stil veya konu ara...",
     "clearSearch": "Aramayı temizle",
-    "sortNumber": "01'den 39'a",
-    "sortHue": "Renk Akışı",
+    "sortNumber": "Numara sırası",
+    "sortHue": "Renge göre",
     "layoutsTitle": "10 Slayt Düzeni",
     "layoutsSub": "Her stil her düzenle çalışır. Aşağıdaki örnekleri filtrele veya düzen değiştirmek için bir stili aç.",
     "allLayouts": "Tüm {count} Düzen",
     "showingCount": "{total} stilden {shown} tanesi gösteriliyor",
-    "tipDefault": "İpucu: Herhangi bir stili açıp 10 düzenin tümünde önizleyebilir ve o eşleşmeyi hemen kopyalayabilirsin.",
+    "tipDefault": "İpucu: Kartta Stili kopyala'ya dokun veya 10 düzen arasından seçmek için kartı aç.",
     "tipFiltered": "{layout} düzeniyle oluşturulan örnekler gösteriliyor. Başka bir stili {layout} düzeninde mi istiyorsun? O stili açıp içeriden {layout} seç.",
     "emptyTitle": "Bu aramaya uyan bir stil bulunamadı.",
-    "emptySub": "Tahta baskı, siyanotip, guaj, levha tektoniği veya İsviçre gibi kelimelerle aramayı dene.",
+    "emptySub": "masal, suluboya, kil, çizgi roman, çocuklar veya bilim aramayı dene.",
     "emptyReset": "39 stilin tümünü göster",
     "card": {
       "cover": "Kapak",
       "table": "Tablo",
       "takeaways": "Özet",
-      "hoverHint": "İncele ve çerçeveleri aç",
+      "hoverHint": "3 sayfayı gör ve kopyala",
       "liveTag": "5 Slayt",
       "shownIn": "Gösterilen düzen: {layout}",
       "receipt": "{count} slayt · Düzenlenebilir tablo · Konuşmacı notları",
-      "inspect": "İncele",
-      "copyStyle": "Stili Kopyala",
-      "slides": "Slaytlar",
+      "inspect": "Gör ve Kullan",
+      "copyStyle": "Stili kopyala",
+      "slides": "Örnek",
       "copyColor": "{hex} kopyala"
-    }
+    },
+    "layoutsToggle": "Daha fazla filtre: 10 Slayt Düzeni"
   },
   "globalProofs": {
     "kicker": "Dünya Dilleri · Gerçek Gemini Notebook Çıktıları",
@@ -148,24 +150,24 @@ window.EDITABLE_SLIDES_I18N.tr = {
     "pill3": "3 Slaytlık Örnek"
   },
   "howItWorks": {
-    "eyebrow": "Gemini Notebook İpucu",
+    "eyebrow": "Nasıl Çalışır · 4 Kolay Adım",
     "heading": "Bunun gibi slaytlar oluşturun",
-    "sub": "Studio Slayt Sunusu'nun yanında Gemini Notebook Sohbet de slayt hazırlamanın pratik bir yolunu sunar. Yukarıdan bir stili kopyala veya indir, Gemini Notebook Sohbet'e tek bir evrensel cümle yapıştır ve metinleri, tabloları, konuşmacı notlarını istediğin zaman düzenlemek için Google Slaytlar'a aktar.",
-    "startNotebook": "Not Defteri Başlat",
+    "sub": "Aşağıdan bir stil seçip Kaynaklar'ına yükle veya yapıştır, Gemini Notebook Chat'e tek bir cümle yapıştır ve Google Slaytlar'da açıp istediğin yazıyı, sayıyı veya tabloyu değiştir.",
+    "startNotebook": "Gemini Notebook'u Aç",
     "makeYourOwn": "Kendi Stilini Oluştur ↓",
-    "copyReqBtn": "Tek Cümlelik İsteği Kopyala",
+    "copyReqBtn": "Cümleyi kopyala",
     "steps": [
       {
         "title": "Dosyalarını ve bir stili Kaynaklar'a ekle",
-        "desc": "Gemini Notebook'ta dosyalarını Kaynaklar'a ekle ve her dosyanın yanındaki kutuyu işaretle. Yukarıdaki herhangi bir kartta Stili Kopyala'ya dokun, Kaynak ekle → Kopyalanan metin → yapıştır → Ekle yolunu seç (veya .md dosyasını yükle) ve onun yanındaki kutuyu da işaretle."
+        "desc": "Gemini Notebook'ta notlarını Kaynaklar'a ekle ve her dosyanın yanındaki kutuyu işaretle. Aşağıdan bir kartta Stili kopyala'ya dokun, Kaynak ekle → Kopyalanan metin → yapıştır → Ekle adımlarını izle ve kutusunu işaretle."
       },
       {
         "title": "Gemini Notebook Sohbet'e tek bir cümle yapıştır",
-        "desc": "Aynı tek cümlelik istek her stil için çalışır. Gemini Notebook Sohbet'e yapıştırdığında konuşmacı notlarıyla birlikte PowerPoint dosyan Studio'da belirir."
+        "desc": "Aynı cümle her stil için çalışır. Gemini Notebook Chat'e yapıştırdığında konuşmacı notlu PowerPoint dosyası Studio'da hazır olur."
       },
       {
         "title": "Google Slaytlar'a dışa aktar",
-        "desc": "Studio'da dosyanın yanındaki üç noktaya (⋮) tıkla ve Google Slaytlar'a aktar seçeneğini seç."
+        "desc": "Studio'da dosyanın yanındaki üç noktaya (⋮) tıkla ve Google Slaytlar'a aktar'ı seç. PowerPoint gerekmez."
       },
       {
         "title": "Başlıkları, tabloları ve konuşmacı notlarını düzenle",
@@ -244,12 +246,13 @@ window.EDITABLE_SLIDES_I18N.tr = {
           "note": "İki bin yıl önceki ustalar, ağır taş yükünü yanlardaki sağlam ayaklara aktaran kavisli kemerler tasarladı."
         }
       ]
-    }
+    },
+    "browseStyles": "Stil Seç ↓"
   },
   "styleMaker": {
     "eyebrow": "Kendi Stilini Oluştur · 3 Hızlı Adım",
     "heading": "Aradığın görünüm yok mu? Gemini Notebook'ta kendin oluştur.",
-    "sub": "Herkese açık Stil Oluşturucu not defterini aç, istediğin havayı, sanat dönemini veya renkleri yaz (ya da örnek bir görsel ekle). Gemini Notebook Sohbet hem düzenlenebilir Google Slaytlar hem de Studio Slayt Sunusu için tekrar kullanabileceğin bir stil dosyası yazar.",
+    "sub": "Herkese açık Style Maker defterini aç, bir atmosfer, dönem veya renkler söyle (veya resim ekle), Gemini Notebook Chat tekrar kullanabileceğin bir stil dosyası yazsın.",
     "openBtn": "Stil Oluşturucu Defterini Aç",
     "steps": [
       {
@@ -319,7 +322,7 @@ window.EDITABLE_SLIDES_I18N.tr = {
     "customMixBadge": "{layout} (Özel eşleşme)",
     "deckStandard": "3 Slayt",
     "deckLive": "5 Slaytlık Sunum",
-    "showOutlines": "Düzenlenebilir Çerçeveleri Göster",
+    "showOutlines": "Düzenlenebilir yerleri göster",
     "previewPill": "Düzen Önizlemesi · {layout}",
     "previewNoteStrong": "Düzen Önizlemesi:",
     "previewNoteBody": "10 düzeni anında karşılaştırabilmen için bu stilin örnek görselini yeniden kullanıyoruz. Gemini Notebook'ta çalıştırdığında her slaytta senin konun için yepyeni görseller oluşturur.",
@@ -336,8 +339,8 @@ window.EDITABLE_SLIDES_I18N.tr = {
     "swipeHint": "Slaytı sola veya sağa kaydır",
     "legendText": "Taşınabilir Metin",
     "legendTable": "Düzenlenebilir Tablo",
-    "legendArt": "Görsel Alanı",
-    "inspectorDefault": "Bu slaytta {count} düzenlenebilir parça var · İncelemek için Düzenlenebilir Çerçeveleri Göster'i aç (veya X'e bas).",
+    "legendArt": "Arka plan görseli",
+    "inspectorDefault": "Bu slaytta {count} düzenlenebilir parça var · Görmek için \"Düzenlenebilir yerleri göster\"i aç.",
     "inspectorActive": "Bu slaytta {count} taşınabilir parça gösteriliyor · İncelemek için herhangi bir çerçeveye dokun.",
     "boxTags": {
       "table": "Düzenlenebilir Tablo",
@@ -361,17 +364,17 @@ window.EDITABLE_SLIDES_I18N.tr = {
       "habits": "Günlük Alışkanlıklar",
       "slidePrefix": "Slayt {n}"
     },
-    "mobileCopyStyle": "1. Stili Kopyala",
-    "mobileCopyCombo": "1. Kopyala ({layout})",
-    "mobileCopyReq": "2. İsteği Kopyala",
-    "mobileStartNb": "3. Not Defteri Başlat",
+    "mobileCopyStyle": "2. Stili kopyala",
+    "mobileCopyCombo": "2. Kopyala ({layout})",
+    "mobileCopyReq": "3. Cümleyi kopyala",
+    "mobileStartNb": "1. Gemini Notebook'u Aç",
     "openSlides": "Google Slaytlar'da Aç (Kopya Oluştur)",
     "mobileCopyTip": "Google Slaytlar uygulamasında: ⋮ → Paylaş ve dışa aktar → Kopya oluştur.",
-    "downloadMd": "Stil dosyasını indir",
+    "downloadMd": "Dosyayı indir",
     "guide": {
       "heading": "Bu stil nasıl kullanılır",
       "step1Strong": "Ekle ve işaretle",
-      "step1Rest": " dosyalarını + bu stili Kaynaklar'da",
+      "step1Rest": " notlarını ve bu stili Kaynaklar'a ekle",
       "step2Strong": "İsteği yapıştır",
       "step2Rest": " Gemini Notebook Sohbet içine",
       "step3Strong": "Dışa aktar",
@@ -380,7 +383,7 @@ window.EDITABLE_SLIDES_I18N.tr = {
       "step4Rest": " ve bitince stilin işaretini kaldır",
       "sources": "Kaynaklar",
       "checkedChip": "2 / 2 işaretli",
-      "addRow": "+ Kaynak ekle → Kopyalanan stili yapıştır",
+      "addRow": "+ Kaynak ekle → Kopyalanan metin",
       "notesFile": "Notlarin.pdf",
       "setsTopic": "Konu ve görseli belirler",
       "setsLook": "Görünüm ve düzeni belirler",
@@ -399,15 +402,15 @@ window.EDITABLE_SLIDES_I18N.tr = {
     "notesBadge": "Konuşmacı Notlarına Dahil",
     "notesFallback": "Her slayt, PowerPoint ve Google Slaytlar Notlar bölmesinde yerleşik sunucu notlarıyla gelir.",
     "sideUseTitle": "Bu stili kullan",
-    "sideCopyStyle": "1. Stil Metnini Kopyala",
-    "sideCopyCombo": "1. Stili Kopyala ({layout})",
-    "sideCopyReq": "2. Tek Cümlelik İsteği Kopyala",
-    "sideStartNb": "3. Not Defteri Başlat",
+    "sideCopyStyle": "2. Stili kopyala",
+    "sideCopyCombo": "2. Kopyala ({layout})",
+    "sideCopyReq": "3. Cümleyi kopyala",
+    "sideStartNb": "1. Gemini Notebook'u Aç",
     "sideSeeSample": "Bu örneği gör",
     "sideCopyTip": "Asıl dosyanın temiz kalması için salt okunur açılır. Dosya → Kopyasını oluştur seçeneğine tıkla (mobilde: ⋮ → Paylaş ve dışa aktar → Kopya oluştur).",
-    "sideDownloadPptx": "Örnek PowerPoint (.pptx) indir",
+    "sideDownloadPptx": "Örnek PowerPoint dosyasını indir",
     "sideFormatsTitle": "Gemini Notebook'un Diğer Özelliklerinde de Çalışır",
-    "sideFormatsSub": "Aynı stil dosyası Gemini Notebook içinde İnfografikler, Studio Slayt Sunuları, 9:16 Kısa Videolar ve 16:9 Sinematik Videolar için de çalışır.",
+    "sideFormatsSub": "Aynı stil dosyası Gemini Notebook'ta İnfografik, Studio Slaytları, dikey kısa videolar ve geniş sinematik videolar için de çalışır.",
     "sideFormatsChips": [
       "İnfografik",
       "Slayt Sunusu",
@@ -416,37 +419,42 @@ window.EDITABLE_SLIDES_I18N.tr = {
       "Google Slaytlar"
     ],
     "sideFormatsLink": "Bu stili İnfografikler, Videolar ve daha fazlasında kullan",
-    "sideChecklistTitle": "Düzenlenebilirlik Listesi",
+    "sideChecklistTitle": "Neleri düzenleyebilirsin",
     "checkTextBoxes": "Taşınabilir metin kutuları",
     "checkTextBoxesVal": "{n} metin kutusu",
     "checkTable": "Düzenlenebilir tablo",
     "checkTableVal": "{n} düzenlenebilir tablo",
     "checkNotes": "Yerleşik konuşmacı notları",
     "checkNotesVal": "{total} slayttan {n} tanesi",
-    "sidePaletteTitle": "5 Renkli Palet ve Google Yazı Tipleri",
+    "sidePaletteTitle": "Renkler ve Google Yazı Tipleri",
     "fontTitles": "Başlıklar",
     "fontBody": "Gövde",
     "fontNumbers": "Sayılar",
-    "sidePromptTitle": "Tek Cümlelik İstek",
+    "sidePromptTitle": "Tek Cümle",
     "copyBtn": "Kopyala",
-    "sidePromptHint": "Kendi dosyalarını ve bu stil dosyasını Kaynaklar'a (sol) ekle, her dosyanın yanındaki kutuyu işaretle ve bu cümleyi Gemini Notebook Sohbet'e yapıştır. İşin bitince diğer Gemini Notebook yanıtlarını veya Sesli Özetleri değiştirmemesi için stil dosyasının işaretini kaldır.",
-    "mobileClipboardTip": "Telefonda önce 1. Adımı Gemini Notebook'a (Kaynak ekle -> Kopyalanan metin) yapıştırın, sonra 2. Adım için geri dönün."
+    "sidePromptHint": "Okumana gerek yok. Notlarını ve bu stili Kaynaklar'a ekle, iki kutuyu da işaretle ve cümleyi Gemini Notebook Chat'e yapıştır. Bitince stil dosyasının işaretini kaldır.",
+    "mobileClipboardTip": "Telefonda önce Adım 2'yi Gemini Notebook'a (Kaynak ekle → Kopyalanan metin) yapıştır, sonra Adım 3 için dön. Slaytları düzenlemek dizüstü veya Chromebook'ta daha kolaydır.",
+    "downloadMdMobile": "Dosyayı indir (bilgisayar için)",
+    "downloadShort": "Dosya",
+    "noPptNote": "Okumana veya PowerPoint'e sahip olmana gerek yok. Sadece yapıştır, 1 tıkla Google Slaytlar'da açılır."
   },
   "toasts": {
     "copiedShort": "Kopyalandı!",
     "copiedPersist": "✓ Kopyalandı",
     "copiedClipboard": "Panoya kopyalandı",
     "copiedColor": "{hex} rengi kopyalandı",
-    "copiedCombo": "{style} ({layout} düzeniyle) kopyalandı! Gemini Notebook Kaynaklar'a yapıştır.",
-    "copiedStyle": "Stil kopyalandı! Gemini Notebook'u aç, Kaynak ekle'ye dokun ve yapıştır.",
-    "copyStyleFailed": "Stil metni kopyalanamadı. Bunun yerine .md indir seçeneğini kullan.",
+    "copiedCombo": "{style} ({layout}) kopyalandı! Kaynak ekle → Kopyalanan metin → yapıştır → Ekle. Sonra cümleyi kopyala:",
+    "copiedStyle": "Stil kopyalandı! Gemini Notebook'ta: Kaynak ekle → Kopyalanan metin → yapıştır → Ekle. Sonra cümleyi kopyala:",
+    "copyStyleFailed": "Kopyalanamadı. Dosyayı indir'i kullan.",
     "savedCustomMd": "{file} kaydedildi. Gemini Notebook'ta: Kaynak ekle → Yükle.",
-    "savedMd": ".md dosyası kaydedildi. Gemini Notebook'ta: Kaynak ekle → Yükle (dosyayı açmana gerek yok).",
-    "buildMdFailed": "Özel .md dosyası oluşturulamadı. Bunun yerine Stili Kopyala'yı dene.",
-    "copiedRequest": "İstek kopyalandı! Gemini Notebook Sohbet'e yapıştır.",
-    "copiedRequestSame": "Kopyalandı! Aynı cümle her stilde çalışır.",
+    "savedMd": "Stil dosyası kaydedildi. Gemini Notebook: Kaynak ekle → Yükle.",
+    "buildMdFailed": "Dosya oluşturulamadı. Stili kopyala'yı dene.",
+    "copiedRequest": "Cümle kopyalandı! Gemini Notebook Chat'e yapıştır. Bitince stil dosyasının işaretini kaldır.",
+    "copiedRequestSame": "Cümle kopyalandı! Gemini Notebook Chat'e yapıştır. Bitince stil dosyasının işaretini kaldır.",
     "copiedPromptCard": "Kopyalandı! Kaynaklar'da stilin işaretliyken Gemini Notebook Sohbet'e yapıştır.",
-    "copiedStyleIntlHint": "(Stil metni İngilizcedir, bu normaldir; Gemini Notebook slaytlarınızı Türkçe oluşturur.)"
+    "copiedStyleIntlHint": "(Stil metni İngilizcedir, bu normaldir; Gemini Notebook slaytlarınızı Türkçe oluşturur.)",
+    "barCopySentence": "Cümleyi kopyala",
+    "barSentenceCopied": "Cümle kopyalandı! Gemini Notebook Chat'e yapıştır. Bitince Kaynaklar'dan stil işaretini kaldır."
   },
   "layouts": {
     "L01_PANORAMIC_HORIZON": {

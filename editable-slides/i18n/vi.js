@@ -34,36 +34,37 @@ window.EDITABLE_SLIDES_I18N.vi = {
     "titlePart1": "Hiểu mọi chủ đề.",
     "titleGold": "Theo mọi phong cách.",
     "titleSubline": "Nay là Google Trang trình bày chỉnh sửa được.",
-    "sub": "Studio tạo slide rất đẹp mắt. Giờ đây 39 tệp phong cách này còn tạo được Google Trang trình bày mà bạn tự chỉnh sửa được, với 10 bố cục tùy chọn (390 cách kết hợp). Hãy chọn một phong cách và bố cục, đánh dấu ô vuông bên cạnh tài liệu và tệp phong cách ở mục Nguồn (bên trái), rồi dán một câu vào Trò chuyện Gemini Notebook.",
+    "sub": "Chọn một phong cách bạn thích, thêm vào Gemini Notebook cùng ghi chú của bạn, và nhận ngay trang trình bày Google Slides có thể tự chỉnh sửa.",
     "ctaOpen": "Mở Gemini Notebook",
-    "ctaBrowse": "Xem Cả 39 Phong Cách",
+    "ctaBrowse": "Chọn phong cách",
     "qHow": "Cách hoạt động ↓",
     "qMake": "Tự tạo phong cách riêng ↓",
     "stats": {
-      "styles": "Phong Cách Nghệ Thuật",
+      "styles": "phong cách",
       "layouts": "Bố Cục Slide",
       "combos": "Cách Kết Hợp",
-      "samples": "Mẫu Google Slides"
+      "samples": "bản mẫu",
+      "langs": "ngôn ngữ"
     },
-    "mixerPickLayout": "1. Chọn một bố cục",
-    "mixerSub": "39 phong cách × 10 bố cục = 390 cách trình bày slide",
-    "mixerPickStyle": "2. Chọn phong cách bất kỳ",
+    "mixerPickLayout": "2. Chọn bố cục (không bắt buộc)",
+    "mixerSub": "Chạm vào mẫu bên dưới để xem trực tiếp",
+    "mixerPickStyle": "1. Chọn phong cách",
     "previewBadge": "Xem Trước Trực Tiếp",
-    "outlinesBtn": "Khung Sửa",
-    "copyStyle": "Sao chép mẫu #{num}",
+    "outlinesBtn": "Hiện phần chỉnh sửa được",
+    "copyStyle": "Sao chép phong cách",
     "copyCombo": "Sao chép #{num} + {layout}",
-    "hintRealCombo": "Bản xuất thật từ Gemini Notebook sang Google Trang trình bày ({layout}) · Chạm slide để xem đủ 3 trang",
+    "hintRealCombo": "Bản mẫu Google Slides ({layout}) · Chạm để xem cả 3 trang",
     "hintPreview": "Bản xem trước bố cục dùng tranh mẫu · Khi chạy trong Gemini Notebook, công cụ sẽ tạo hình minh họa mới cho chủ đề của bạn trên mỗi slide",
-    "hintDefault": "Chạm vào slide để xem đủ 3 trang · Chọn bố cục bất kỳ bên trên để xếp lại phong cách này ngay lập tức",
+    "hintDefault": "Chạm vào trang chiếu để xem cả 3 trang.",
     "sampleTopicPrefix": "Chủ đề mẫu: {topic}",
     "sampleTopicTooltip": "Tệp của bạn được đánh dấu ở mục Nguồn (bên trái) quyết định chủ đề và hình minh họa. Tệp phong cách chỉ quyết định màu sắc và bố cục.",
     "builtInSample": "Bố cục mẫu mặc định",
     "note": "Dùng được ngay hôm nay trong Gemini Notebook. Cải tiến trong ứng dụng sắp ra mắt.",
-    "copyRequestBtn": "Sao chép câu yêu cầu"
+    "copyRequestBtn": "Sao chép câu lệnh"
   },
   "gallery": {
     "heading": "Cả 39 phong cách nghệ thuật, 10 bố cục slide",
-    "sub": "Mỗi phong cách đều dùng được với đủ 10 bố cục (390 cách kết hợp). Chạm bất kỳ thẻ nào bên dưới để xem trước đủ 3 trang theo mọi bố cục, sao chép tệp phong cách đã khớp sẵn, bật Khung Chỉnh Sửa hoặc mở mẫu ngay trên Google Trang trình bày.",
+    "sub": "Chạm vào thẻ bất kỳ để xem cả 3 trang, sao chép phong cách hoặc mở bản mẫu trong Google Slides.",
     "guideCta": "Bộ Mẫu Tổng Hợp (39 Phong Cách)",
     "guideHint": "Xem trên điện thoại hay máy tính: Tệp → Tạo bản sao (điện thoại: ⋮ → Chia sẻ và xuất → Tạo bản sao).",
     "filters": {
@@ -76,30 +77,31 @@ window.EDITABLE_SLIDES_I18N.vi = {
     },
     "searchPlaceholder": "Tìm phong cách hoặc chủ đề...",
     "clearSearch": "Xóa tìm kiếm",
-    "sortNumber": "Từ 01 đến 39",
-    "sortHue": "Theo Màu Sắc",
+    "sortNumber": "Theo số",
+    "sortHue": "Theo màu",
     "layoutsTitle": "10 Bố Cục Slide",
     "layoutsSub": "Mọi phong cách đều hợp với mọi bố cục. Lọc mẫu bên dưới hoặc mở bất kỳ phong cách nào để đổi bố cục.",
     "allLayouts": "Cả {count} Bố Cục",
     "showingCount": "Đang hiện {shown} trên {total} phong cách",
-    "tipDefault": "Mẹo: Mở bất kỳ phong cách nào để xem thử đủ 10 bố cục và sao chép đúng cặp kết hợp đó.",
+    "tipDefault": "Mẹo: chạm Sao chép phong cách trên thẻ bất kỳ, hoặc mở thẻ để chọn trong 10 bố cục.",
     "tipFiltered": "Đang hiện các mẫu làm theo bố cục {layout}. Muốn dùng phong cách khác với {layout}? Mở phong cách đó rồi chọn {layout} bên trong.",
     "emptyTitle": "Chưa tìm thấy phong cách nào khớp từ khóa này.",
-    "emptySub": "Thử tìm tranh khắc gỗ, bản vẽ xanh, màu bột, kiến tạo mảng hoặc lưới Thụy Sĩ.",
+    "emptySub": "Thử tìm truyện tranh, màu nước, đất sét, thiếu nhi hoặc khoa học.",
     "emptyReset": "Hiện cả 39 phong cách",
     "card": {
       "cover": "Trang Bìa",
       "table": "Bảng",
       "takeaways": "Ý Chính",
-      "hoverHint": "Xem chi tiết và khung sửa",
+      "hoverHint": "Xem 3 trang & sao chép",
       "liveTag": "5 Slide",
       "shownIn": "Đang hiển thị: {layout}",
       "receipt": "{count} slide · Bảng sửa được · Ghi chú diễn giả",
-      "inspect": "Xem Chi Tiết",
-      "copyStyle": "Chép Phong Cách",
-      "slides": "Slides",
+      "inspect": "Xem & Dùng",
+      "copyStyle": "Sao chép",
+      "slides": "Bản mẫu",
       "copyColor": "Chép màu {hex}"
-    }
+    },
+    "layoutsToggle": "Thêm bộ lọc: 10 bố cục"
   },
   "globalProofs": {
     "kicker": "Đa Ngôn Ngữ · Bản Xuất Thật Từ Gemini Notebook",
@@ -148,24 +150,24 @@ window.EDITABLE_SLIDES_I18N.vi = {
     "pill3": "Mẫu 3 trang"
   },
   "howItWorks": {
-    "eyebrow": "Mẹo Hay Gemini Notebook",
+    "eyebrow": "Cách dùng · 4 bước dễ làm",
     "heading": "Tạo trang trình bày như thế này",
-    "sub": "Bên cạnh Studio Slide Deck, Trò chuyện Gemini Notebook mang đến thêm một cách tiện lợi để làm slide. Sao chép hoặc tải một phong cách ở trên, dán một câu dùng chung vào Trò chuyện Gemini Notebook rồi xuất sang Google Trang trình bày để chỉnh chữ, bảng và ghi chú diễn giả bất cứ lúc nào.",
-    "startNotebook": "Mở Sổ Tay Mới",
+    "sub": "Chọn một phong cách bên dưới rồi tải lên hoặc dán vào Nguồn của bạn, dán một câu vào Gemini Notebook Chat và mở bằng Google Slides để sửa chữ, số hoặc bảng bất cứ lúc nào.",
+    "startNotebook": "Mở Gemini Notebook",
     "makeYourOwn": "Tự Tạo Phong Cách ↓",
-    "copyReqBtn": "Sao Chép Câu Yêu Cầu Một Dòng",
+    "copyReqBtn": "Sao chép câu lệnh",
     "steps": [
       {
         "title": "Thêm tài liệu và một phong cách vào mục Nguồn",
-        "desc": "Trong Gemini Notebook, thêm tài liệu của bạn vào Nguồn và đánh dấu ô vuông bên cạnh mỗi tệp. Nhấn Chép Phong Cách ở thẻ bất kỳ bên trên, chọn Thêm nguồn → Văn bản đã sao chép → dán → Chèn (hoặc tải tệp .md lên) rồi đánh dấu ô vuông của nó luôn."
+        "desc": "Trong Gemini Notebook, thêm ghi chú vào Nguồn và đánh dấu ô bên cạnh mỗi tệp. Chạm Sao chép phong cách bên dưới, chọn Thêm nguồn → Văn bản đã sao chép → dán → Chèn, rồi đánh dấu ô của tệp đó."
       },
       {
         "title": "Dán một câu vào Trò chuyện Gemini Notebook",
-        "desc": "Cùng một câu yêu cầu dùng được cho mọi phong cách. Dán vào Trò chuyện Gemini Notebook và tệp PowerPoint kèm ghi chú diễn giả sẽ xuất hiện ngay trong Studio."
+        "desc": "Cùng một câu dùng được cho mọi phong cách. Dán vào Gemini Notebook Chat, tệp PowerPoint kèm ghi chú diễn giả sẽ hiện ra trong Studio."
       },
       {
         "title": "Xuất sang Google Trang trình bày",
-        "desc": "Trong Studio, bấm vào dấu ba chấm (⋮) bên cạnh tệp của bạn và chọn Xuất sang Google Trang trình bày."
+        "desc": "Trong Studio, bấm dấu ba chấm (⋮) bên cạnh tệp và chọn Xuất sang Google Trang trình bày. Không cần cài PowerPoint."
       },
       {
         "title": "Chỉnh tiêu đề, bảng và ghi chú diễn giả",
@@ -244,12 +246,13 @@ window.EDITABLE_SLIDES_I18N.vi = {
           "note": "Hai nghìn năm trước, thợ xây tạo nên những vòng đá cong giúp truyền sức nặng sang hai trụ đá vững chắc."
         }
       ]
-    }
+    },
+    "browseStyles": "Chọn phong cách ↓"
   },
   "styleMaker": {
     "eyebrow": "Tự Tạo Phong Cách Riêng · 3 Bước Nhanh",
     "heading": "Chưa thấy phong cách bạn cần? Tự tạo ngay trong Gemini Notebook.",
-    "sub": "Mở sổ tay công khai Tạo Phong Cách, mô tả không khí, thời kỳ nghệ thuật hay bảng màu bạn thích (hoặc tải ảnh mẫu lên), Trò chuyện Gemini Notebook sẽ viết một tệp phong cách dùng lại nhiều lần cho cả Google Trang trình bày chỉnh sửa được lẫn Studio Slide Deck.",
+    "sub": "Mở sổ tay Style Maker công khai, mô tả cảm xúc, thời kỳ hoặc màu sắc (hoặc thêm ảnh), và Gemini Notebook Chat sẽ viết một tệp phong cách dùng lại nhiều lần.",
     "openBtn": "Mở Sổ Tay Tạo Phong Cách",
     "steps": [
       {
@@ -319,7 +322,7 @@ window.EDITABLE_SLIDES_I18N.vi = {
     "customMixBadge": "{layout} (Ghép tùy chọn)",
     "deckStandard": "3 Slide",
     "deckLive": "Bộ 5 Slide",
-    "showOutlines": "Hiện Khung Chỉnh Sửa",
+    "showOutlines": "Hiện phần chỉnh sửa được",
     "previewPill": "Xem Trước · {layout}",
     "previewNoteStrong": "Xem Trước Bố Cục:",
     "previewNoteBody": "Ở đây chúng tôi dùng lại tranh mẫu của phong cách này để bạn so sánh ngay đủ 10 bố cục. Khi chạy trong Gemini Notebook, công cụ sẽ tạo hình minh họa mới cho chủ đề của bạn trên từng slide.",
@@ -336,8 +339,8 @@ window.EDITABLE_SLIDES_I18N.vi = {
     "swipeHint": "Vuốt slide sang trái hoặc phải",
     "legendText": "Chữ Di Chuyển Được",
     "legendTable": "Bảng Sửa Được",
-    "legendArt": "Khung Hình Ảnh",
-    "inspectorDefault": "Có {count} phần chỉnh sửa được trên slide này · Bật Hiện Khung Chỉnh Sửa (hoặc nhấn X) để xem từng phần.",
+    "legendArt": "Ảnh nền",
+    "inspectorDefault": "Có {count} phần chỉnh sửa được trên trang này · Bật \"Hiện phần chỉnh sửa được\" để xem.",
     "inspectorActive": "Đang hiện {count} phần di chuyển được · Chạm khung bất kỳ để xem chi tiết.",
     "boxTags": {
       "table": "Bảng Sửa Được",
@@ -361,17 +364,17 @@ window.EDITABLE_SLIDES_I18N.vi = {
       "habits": "Thói Quen",
       "slidePrefix": "Slide {n}"
     },
-    "mobileCopyStyle": "1. Chép Phong Cách",
-    "mobileCopyCombo": "1. Chép ({layout})",
-    "mobileCopyReq": "2. Chép Câu Yêu Cầu",
-    "mobileStartNb": "3. Mở Sổ Tay",
+    "mobileCopyStyle": "2. Sao chép phong cách",
+    "mobileCopyCombo": "2. Sao chép ({layout})",
+    "mobileCopyReq": "3. Sao chép câu lệnh",
+    "mobileStartNb": "1. Mở Gemini Notebook",
     "openSlides": "Mở trên Google Trang trình bày (Tạo Bản Sao)",
     "mobileCopyTip": "Trong ứng dụng Google Trang trình bày: chạm ⋮ → Chia sẻ và xuất → Tạo bản sao.",
-    "downloadMd": "Tải tệp phong cách",
+    "downloadMd": "Tải tệp",
     "guide": {
       "heading": "Cách dùng phong cách này",
       "step1Strong": "Thêm & đánh dấu",
-      "step1Rest": " tệp của bạn + phong cách này ở Nguồn",
+      "step1Rest": " ghi chú và phong cách này vào Nguồn",
       "step2Strong": "Dán yêu cầu",
       "step2Rest": " vào Trò chuyện Gemini Notebook",
       "step3Strong": "Xuất tệp",
@@ -380,7 +383,7 @@ window.EDITABLE_SLIDES_I18N.vi = {
       "step4Rest": " và bỏ đánh dấu phong cách khi xong",
       "sources": "Nguồn",
       "checkedChip": "Đã chọn 2 / 2",
-      "addRow": "+ Thêm nguồn → Dán phong cách đã chép",
+      "addRow": "+ Thêm nguồn → Văn bản đã sao chép",
       "notesFile": "Ghi_Chu_Cua_Ban.pdf",
       "setsTopic": "Quyết định nội dung & hình",
       "setsLook": "Quyết định màu sắc & bố cục",
@@ -399,15 +402,15 @@ window.EDITABLE_SLIDES_I18N.vi = {
     "notesBadge": "Có Sẵn Trong Ghi Chú",
     "notesFallback": "Mỗi slide đều có sẵn ghi chú người thuyết trình trong khung Ghi chú của PowerPoint và Google Trang trình bày.",
     "sideUseTitle": "Dùng phong cách này",
-    "sideCopyStyle": "1. Sao Chép Nội Dung Phong Cách",
-    "sideCopyCombo": "1. Sao Chép Phong Cách ({layout})",
-    "sideCopyReq": "2. Sao Chép Câu Yêu Cầu Một Dòng",
-    "sideStartNb": "3. Mở Sổ Tay Mới",
+    "sideCopyStyle": "2. Sao chép phong cách",
+    "sideCopyCombo": "2. Sao chép ({layout})",
+    "sideCopyReq": "3. Sao chép câu lệnh",
+    "sideStartNb": "1. Mở Gemini Notebook",
     "sideSeeSample": "Xem bản mẫu này",
     "sideCopyTip": "Mở ở chế độ chỉ xem để bản gốc luôn gọn đẹp. Hãy chọn Tệp → Tạo bản sao (điện thoại: ⋮ → Chia sẻ và xuất → Tạo bản sao).",
-    "sideDownloadPptx": "Tải tệp PowerPoint mẫu (.pptx)",
+    "sideDownloadPptx": "Tải tệp PowerPoint mẫu",
     "sideFormatsTitle": "Cũng Dùng Được Cho Mọi Tính Năng Gemini Notebook",
-    "sideFormatsSub": "Cùng một tệp phong cách này còn dùng cho Đồ họa thông tin, Studio Slide Deck, Video ngắn 9:16 và Video điện ảnh 16:9 trong Gemini Notebook.",
+    "sideFormatsSub": "Cùng một tệp phong cách này cũng dùng được cho Đồ họa thông tin, Trang trình bày Studio, Video ngắn dọc và Video rộng trong Gemini Notebook.",
     "sideFormatsChips": [
       "Đồ họa thông tin",
       "Slide Deck",
@@ -416,37 +419,42 @@ window.EDITABLE_SLIDES_I18N.vi = {
       "Google Slides"
     ],
     "sideFormatsLink": "Dùng phong cách này cho Đồ họa thông tin, Video và hơn thế nữa",
-    "sideChecklistTitle": "Danh Sách Thành Phần Sửa Được",
+    "sideChecklistTitle": "Những gì bạn có thể sửa",
     "checkTextBoxes": "Khung chữ di chuyển được",
     "checkTextBoxesVal": "{n} khung chữ",
     "checkTable": "Bảng chỉnh sửa được",
     "checkTableVal": "{n} bảng sửa được",
     "checkNotes": "Ghi chú diễn giả tích hợp",
     "checkNotesVal": "{n} / {total} slide",
-    "sidePaletteTitle": "Bảng 5 Màu & Phông Chữ Google",
+    "sidePaletteTitle": "Màu sắc & Phông chữ Google",
     "fontTitles": "Tiêu đề",
     "fontBody": "Nội dung",
     "fontNumbers": "Con số",
-    "sidePromptTitle": "Câu Yêu Cầu Một Dòng",
+    "sidePromptTitle": "Câu lệnh",
     "copyBtn": "Chép",
-    "sidePromptHint": "Thêm tài liệu của bạn cùng tệp phong cách này vào Nguồn (bên trái), đánh dấu ô vuông bên cạnh mỗi tệp, rồi dán câu này vào Trò chuyện Gemini Notebook. Bỏ đánh dấu tệp phong cách khi làm xong để không ảnh hưởng các câu trả lời hay Tóm tắt bằng âm thanh khác.",
-    "mobileClipboardTip": "Trên điện thoại, hãy dán Bước 1 vào Gemini Notebook (Thêm nguồn -> Văn bản đã sao chép) trước, rồi quay lại lấy Bước 2."
+    "sidePromptHint": "Không cần đọc. Thêm ghi chú và phong cách này vào Nguồn, đánh dấu cả hai ô, rồi dán câu này vào Gemini Notebook Chat. Bỏ chọn tệp phong cách khi làm xong.",
+    "mobileClipboardTip": "Trên điện thoại, hãy dán Bước 2 vào Gemini Notebook (Thêm nguồn → Văn bản đã sao chép) trước, rồi quay lại lấy Bước 3. Chỉnh Google Slides dễ nhất trên laptop hoặc Chromebook.",
+    "downloadMdMobile": "Tải tệp (cho máy tính)",
+    "downloadShort": "Tệp",
+    "noPptNote": "Không cần đọc hay cài PowerPoint. Chỉ cần dán vào, bấm 1 lần là mở trong Google Slides."
   },
   "toasts": {
     "copiedShort": "Đã sao chép!",
     "copiedPersist": "✓ Đã chép",
     "copiedClipboard": "Đã sao chép vào bộ nhớ tạm",
     "copiedColor": "Đã sao chép màu {hex}",
-    "copiedCombo": "Đã chép {style} kèm bố cục {layout}! Dán vào mục Nguồn trong Gemini Notebook.",
-    "copiedStyle": "Đã sao chép phong cách! Mở Gemini Notebook, chọn Thêm nguồn và dán vào.",
-    "copyStyleFailed": "Không thể sao chép. Hãy dùng Tải .md thay thế.",
+    "copiedCombo": "Đã sao chép {style} ({layout})! Thêm nguồn → Văn bản đã sao chép → dán → Chèn. Rồi sao chép câu lệnh:",
+    "copiedStyle": "Đã sao chép phong cách! Trong Gemini Notebook: Thêm nguồn → Văn bản đã sao chép → dán → Chèn. Rồi sao chép câu lệnh:",
+    "copyStyleFailed": "Không sao chép được. Hãy dùng Tải tệp.",
     "savedCustomMd": "Đã lưu {file}. Trong Gemini Notebook: Thêm nguồn → Tải lên.",
-    "savedMd": "Đã lưu tệp .md. Trong Gemini Notebook: Thêm nguồn → Tải lên (không cần mở tệp).",
-    "buildMdFailed": "Không thể tạo tệp .md tùy chỉnh. Hãy thử Chép Phong Cách.",
-    "copiedRequest": "Đã sao chép câu yêu cầu! Dán vào Trò chuyện Gemini Notebook.",
-    "copiedRequestSame": "Đã sao chép! Cùng một câu này dùng cho mọi phong cách.",
+    "savedMd": "Đã lưu tệp phong cách. Trong Gemini Notebook: Thêm nguồn → Tải lên.",
+    "buildMdFailed": "Không tạo được tệp. Hãy thử Sao chép phong cách.",
+    "copiedRequest": "Đã sao chép câu lệnh! Dán vào Gemini Notebook Chat. Bỏ chọn tệp phong cách khi xong.",
+    "copiedRequestSame": "Đã sao chép câu lệnh! Dán vào Gemini Notebook Chat. Bỏ chọn tệp phong cách khi xong.",
     "copiedPromptCard": "Đã sao chép! Dán vào Trò chuyện Gemini Notebook khi đã đánh dấu phong cách ở Nguồn.",
-    "copiedStyleIntlHint": "(Nội dung phong cách bằng tiếng Anh là bình thường; Gemini Notebook vẫn tạo trang trình bày bằng tiếng Việt.)"
+    "copiedStyleIntlHint": "(Nội dung phong cách bằng tiếng Anh là bình thường; Gemini Notebook vẫn tạo trang trình bày bằng tiếng Việt.)",
+    "barCopySentence": "Sao chép câu lệnh",
+    "barSentenceCopied": "Đã sao chép! Dán vào Gemini Notebook Chat. Khi xong, nhớ bỏ chọn tệp phong cách trong Nguồn."
   },
   "layouts": {
     "L01_PANORAMIC_HORIZON": {

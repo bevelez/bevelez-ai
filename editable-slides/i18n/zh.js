@@ -34,36 +34,37 @@ window.EDITABLE_SLIDES_I18N.zh = {
     "titlePart1": "读懂一切，",
     "titleGold": "风格任选。",
     "titleSubline": "现在还能导出可编辑的 Google 幻灯片。",
-    "sub": "Studio 演示文稿能做出很漂亮的幻灯片。现在这 39 个风格文件还能搭配 10 种版式（共 390 种组合），生成你可以自己修改的 Google 幻灯片。选好风格和版式，在左侧“来源”中勾选你的资料和风格文件旁边的复选框，再往 Gemini Notebook 对话里粘贴一句话即可。",
+    "sub": "选一个你喜欢的风格，和你的资料一起放进 Gemini Notebook，就能得到可以自己修改的 Google Slides 幻灯片。",
     "ctaOpen": "打开 Gemini Notebook",
-    "ctaBrowse": "查看全部 39 种风格",
+    "ctaBrowse": "挑选风格",
     "qHow": "查看使用方法 ↓",
     "qMake": "定制自己的风格 ↓",
     "stats": {
-      "styles": "完整艺术风格",
+      "styles": "种风格",
       "layouts": "幻灯片版式",
       "combos": "风格与版式组合",
-      "samples": "Google 幻灯片示例"
+      "samples": "份示例幻灯片",
+      "langs": "种语言"
     },
-    "mixerPickLayout": "1. 选择一种版式",
-    "mixerSub": "39 种风格 × 10 种版式 = 390 种演示效果",
-    "mixerPickStyle": "2. 选择任意艺术风格",
+    "mixerPickLayout": "2. 挑选版式（可选）",
+    "mixerSub": "点击下方任意风格实时预览",
+    "mixerPickStyle": "1. 挑选风格",
     "previewBadge": "实时预览",
-    "outlinesBtn": "编辑框",
-    "copyStyle": "复制 #{num} 风格",
+    "outlinesBtn": "显示可编辑内容",
+    "copyStyle": "复制此风格",
     "copyCombo": "复制 #{num} + {layout}",
-    "hintRealCombo": "Gemini Notebook 导出的真实 Google 幻灯片（{layout}）· 点击幻灯片查看全部 3 页",
+    "hintRealCombo": "真实 Google Slides 示例（{layout}）· 点击查看全部 3 页",
     "hintPreview": "使用示例插画的版式预览 · 在 Gemini Notebook 中运行时，会按你的主题为每一页生成全新画面",
-    "hintDefault": "点击幻灯片查看全部 3 页 · 点击上方任意版式即可实时切换排版",
+    "hintDefault": "点击幻灯片查看全部 3 页。",
     "sampleTopicPrefix": "示例主题: {topic}",
     "sampleTopicTooltip": "你在左侧“来源”中勾选的文件决定内容主题和插画。风格文件只负责画面风格和排版布局。",
     "builtInSample": "默认示例版式",
     "note": "今天就能在 Gemini Notebook 中使用，应用内改进即将推出。",
-    "copyRequestBtn": "复制一句话指令"
+    "copyRequestBtn": "复制这一句话"
   },
   "gallery": {
     "heading": "全部 39 种艺术风格，10 种幻灯片版式",
-    "sub": "每种艺术风格都能搭配全部 10 种版式（共 390 种组合）。点击下方任意卡片，即可预览全部 3 页的不同版式、复制配套风格文件、查看可编辑边框，或直接在 Google 幻灯片中打开示例。",
+    "sub": "点击任意卡片查看全部 3 页、复制风格，或直接在 Google Slides 中打开示例。",
     "guideCta": "总览演示稿（全 39 种风格）",
     "guideHint": "手机和电脑都能浏览: 文件 → 创建副本（手机端: ⋮ → 分享和导出 → 创建副本）。",
     "filters": {
@@ -76,30 +77,31 @@ window.EDITABLE_SLIDES_I18N.zh = {
     },
     "searchPlaceholder": "搜索风格或主题...",
     "clearSearch": "清除搜索",
-    "sortNumber": "按 01 到 39",
-    "sortHue": "按色系排列",
+    "sortNumber": "按编号",
+    "sortHue": "按色系",
     "layoutsTitle": "10 种幻灯片版式",
     "layoutsSub": "每种风格都支持全部版式。你可以在下方筛选示例，或点开任意风格自由切换版式。",
     "allLayouts": "全部 {count} 种版式",
     "showingCount": "共 {total} 种风格，当前显示 {shown} 种",
-    "tipDefault": "提示: 点开任意风格，就能用全部 10 种版式预览并一键复制该组合。",
+    "tipDefault": "提示：点击卡片上的“复制风格”，或点开卡片切换 10 种版式。",
     "tipFiltered": "当前显示使用“{layout}”制作的示例。想把其他风格换成“{layout}”？点开任意风格并在里面选择即可。",
     "emptyTitle": "还没有找到匹配的风格。",
-    "emptySub": "试试搜索浮世绘、蓝晒、水粉、板块或瑞士网格。",
+    "emptySub": "试试搜索 绘本、水彩、黏土、漫画、儿童 或 科学。",
     "emptyReset": "显示全部 39 种风格",
     "card": {
       "cover": "封面",
       "table": "表格",
       "takeaways": "要点",
-      "hoverHint": "查看详情与编辑框",
+      "hoverHint": "查看 3 页并复制",
       "liveTag": "5 页",
       "shownIn": "当前版式: {layout}",
       "receipt": "{count} 页幻灯片 · 可编辑表格 · 演讲者备注",
-      "inspect": "查看详情",
+      "inspect": "查看并使用",
       "copyStyle": "复制风格",
-      "slides": "幻灯片",
+      "slides": "示例",
       "copyColor": "复制 {hex}"
-    }
+    },
+    "layoutsToggle": "更多筛选：10 种版式"
   },
   "globalProofs": {
     "kicker": "多语言实测 · Gemini Notebook 真实导出",
@@ -148,24 +150,24 @@ window.EDITABLE_SLIDES_I18N.zh = {
     "pill3": "3 页完整示例"
   },
   "howItWorks": {
-    "eyebrow": "Gemini Notebook 实用技巧",
+    "eyebrow": "使用方法 · 简单 4 步",
     "heading": "这样制作同款幻灯片",
-    "sub": "除了 Studio 演示文稿，Gemini Notebook 对话也提供了另一种灵活制作幻灯片的方法。复制或下载上面任意风格，在 Gemini Notebook 对话里粘贴一句话，再导出到 Google 幻灯片，文字、表格和演讲者备注都能随时修改。",
-    "startNotebook": "新建笔记本",
+    "sub": "在下方挑一个风格并上传或粘贴到你的来源，把一句话粘贴到 Gemini Notebook Chat，再用 Google Slides 打开，文字、数字和表格都能随时修改。",
+    "startNotebook": "打开 Gemini Notebook",
     "makeYourOwn": "定制自己的风格 ↓",
-    "copyReqBtn": "复制一句话指令",
+    "copyReqBtn": "复制这一句话",
     "steps": [
       {
         "title": "把资料和一个风格文件加入“来源”",
-        "desc": "在 Gemini Notebook 中将你的资料加入“来源”，并勾选每个文件旁边的复选框。点击上方任意卡片的“复制风格”，选择“添加来源 → 复制的文本 → 粘贴 → 插入”（或上传 .md 文件），同样勾选它旁边的复选框。"
+        "desc": "在 Gemini Notebook 中，将你的资料添加到“来源”并勾选每个文件旁的复选框。点击下方任意卡片上的“复制风格”，选择“添加来源 → 复制的文本 → 粘贴 → 插入”，也勾选它旁边的复选框。"
       },
       {
         "title": "在 Gemini Notebook 对话中粘贴一句话",
-        "desc": "同一句指令适用于所有风格。粘贴到 Gemini Notebook 对话后，带演讲者备注的精美 PowerPoint 文件就会出现在右侧 Studio 中。"
+        "desc": "所有风格都用同一句话。把它粘贴到 Gemini Notebook Chat，Studio 中就会生成带演讲者备注的 PowerPoint 文件。"
       },
       {
         "title": "导出到 Google 幻灯片",
-        "desc": "在 Studio 中点击文件旁边的三个点（⋮），选择“导出到 Google 幻灯片”。"
+        "desc": "在 Studio 中点击文件旁边的三个点 (⋮)，选择“导出到 Google Slides”。无需安装 PowerPoint。"
       },
       {
         "title": "自由编辑标题、表格和演讲者备注",
@@ -244,12 +246,13 @@ window.EDITABLE_SLIDES_I18N.zh = {
           "note": "两千年前的工匠把石块砌成弧形拱圈，把沉重压力稳稳分散到两侧坚固的桥墩上。"
         }
       ]
-    }
+    },
+    "browseStyles": "挑选风格 ↓"
   },
   "styleMaker": {
     "eyebrow": "定制专属风格 · 3 步搞定",
     "heading": "没看到想要的画风？直接在 Gemini Notebook 里做一个。",
-    "sub": "打开公开的风格制作器笔记本，描述你想要的氛围、艺术年代或配色（或上传参考图），Gemini Notebook 对话就会写出一个可复用的风格文件，同时适用于可编辑 Google 幻灯片和 Studio 演示文稿。",
+    "sub": "打开公开的 Style Maker 笔记本，描述氛围、艺术年代或配色（或发一张参考图），Gemini Notebook Chat 就能写出可反复使用的风格文件。",
     "openBtn": "打开风格制作器笔记本",
     "steps": [
       {
@@ -319,7 +322,7 @@ window.EDITABLE_SLIDES_I18N.zh = {
     "customMixBadge": "{layout}（自定义搭配）",
     "deckStandard": "3 页示例",
     "deckLive": "5 页实录",
-    "showOutlines": "显示可编辑边框",
+    "showOutlines": "显示可编辑内容",
     "previewPill": "版式预览 · {layout}",
     "previewNoteStrong": "版式预览:",
     "previewNoteBody": "这里复用该风格的示例插画，方便你即时对比全部 10 种版式。在 Gemini Notebook 中实际运行时，系统会按你的主题为每一页生成全新画面。",
@@ -336,8 +339,8 @@ window.EDITABLE_SLIDES_I18N.zh = {
     "swipeHint": "左右滑动切换幻灯片",
     "legendText": "可移动文字",
     "legendTable": "可编辑表格",
-    "legendArt": "插画图层",
-    "inspectorDefault": "这一页有 {count} 个可编辑元素 · 打开“显示可编辑边框”（或按 X 键）即可逐个查看。",
+    "legendArt": "背景插画",
+    "inspectorDefault": "此页共有 {count} 个可编辑元素 · 开启“显示可编辑内容”即可查看。",
     "inspectorActive": "当前显示 {count} 个可移动元素 · 点击任意边框即可查看详情。",
     "boxTags": {
       "table": "可编辑表格",
@@ -361,17 +364,17 @@ window.EDITABLE_SLIDES_I18N.zh = {
       "habits": "日常习惯",
       "slidePrefix": "第 {n} 页"
     },
-    "mobileCopyStyle": "1. 复制风格",
-    "mobileCopyCombo": "1. 复制（{layout}）",
-    "mobileCopyReq": "2. 复制指令",
-    "mobileStartNb": "3. 新建笔记本",
+    "mobileCopyStyle": "2. 复制此风格",
+    "mobileCopyCombo": "2. 复制（{layout}）",
+    "mobileCopyReq": "3. 复制这一句话",
+    "mobileStartNb": "1. 打开 Gemini Notebook",
     "openSlides": "在 Google 幻灯片中打开（创建副本）",
     "mobileCopyTip": "在 Google 幻灯片手机应用中: 点 ⋮ → 分享和导出 → 创建副本。",
-    "downloadMd": "下载风格文件",
+    "downloadMd": "下载文件",
     "guide": {
       "heading": "如何使用这个风格",
       "step1Strong": "添加并勾选",
-      "step1Rest": " 你的资料和风格文件（来源）",
+      "step1Rest": " 你的资料和此风格添加到来源",
       "step2Strong": "粘贴指令",
       "step2Rest": " 到 Gemini Notebook 对话",
       "step3Strong": "一键导出",
@@ -380,7 +383,7 @@ window.EDITABLE_SLIDES_I18N.zh = {
       "step4Rest": " 完成后取消勾选风格文件",
       "sources": "来源",
       "checkedChip": "已勾选 2 / 2",
-      "addRow": "+ 添加来源 → 粘贴复制的风格",
+      "addRow": "+ 添加来源 → 复制的文本",
       "notesFile": "你的笔记.pdf",
       "setsTopic": "决定主题和画面",
       "setsLook": "决定画风和版式",
@@ -399,15 +402,15 @@ window.EDITABLE_SLIDES_I18N.zh = {
     "notesBadge": "已写入演讲者备注",
     "notesFallback": "每一页都自带演讲者备注，可在 PowerPoint 和 Google 幻灯片备注栏直接查看和修改。",
     "sideUseTitle": "使用此风格",
-    "sideCopyStyle": "1. 复制风格文本",
-    "sideCopyCombo": "1. 复制风格（{layout}）",
-    "sideCopyReq": "2. 复制一句话指令",
-    "sideStartNb": "3. 新建笔记本",
+    "sideCopyStyle": "2. 复制此风格",
+    "sideCopyCombo": "2. 复制（{layout}）",
+    "sideCopyReq": "3. 复制这一句话",
+    "sideStartNb": "1. 打开 Gemini Notebook",
     "sideSeeSample": "查看这个示例",
     "sideCopyTip": "默认以只读方式打开，保持原稿整洁。请点击“文件 → 创建副本”（手机端: ⋮ → 分享和导出 → 创建副本）。",
-    "sideDownloadPptx": "下载示例 PowerPoint (.pptx)",
+    "sideDownloadPptx": "下载示例 PowerPoint 文件",
     "sideFormatsTitle": "同样适用于 Gemini Notebook 其他功能",
-    "sideFormatsSub": "同一个风格文件还能在 Gemini Notebook 中驱动信息图、Studio 演示文稿、9:16 竖屏短视频和 16:9 电影感视频。",
+    "sideFormatsSub": "同一个风格文件也能在 Gemini Notebook 中用于信息图、Studio 幻灯片、竖屏短视频和横屏电影视频。",
     "sideFormatsChips": [
       "信息图",
       "演示文稿",
@@ -416,37 +419,42 @@ window.EDITABLE_SLIDES_I18N.zh = {
       "Google 幻灯片"
     ],
     "sideFormatsLink": "把此风格用于信息图、视频等更多格式",
-    "sideChecklistTitle": "可编辑检查清单",
+    "sideChecklistTitle": "可编辑内容",
     "checkTextBoxes": "可移动文本框",
     "checkTextBoxesVal": "{n} 个文本框",
     "checkTable": "可编辑表格",
     "checkTableVal": "{n} 个可编辑表格",
     "checkNotes": "内置演讲者备注",
     "checkNotesVal": "{n} / {total} 页",
-    "sidePaletteTitle": "5 色配色板与 Google 字体",
+    "sidePaletteTitle": "配色与 Google 字体",
     "fontTitles": "标题",
     "fontBody": "正文",
     "fontNumbers": "数字",
-    "sidePromptTitle": "一句话指令",
+    "sidePromptTitle": "这一句话",
     "copyBtn": "复制",
-    "sidePromptHint": "把你的资料和这个风格文件加入左侧“来源”，勾选每个文件旁边的复选框，然后把下面这句话粘贴到 Gemini Notebook 对话中。完成后取消勾选风格文件，以免影响其他回答或音频概览。",
-    "mobileClipboardTip": "在手机上，请先将第 1 步粘贴到 Gemini Notebook（添加来源 → 复制的文本），再回来复制第 2 步。"
+    "sidePromptHint": "不用细看。将你的资料和此风格添加到来源、勾选两个复选框，再把这句话粘贴到 Gemini Notebook Chat。完成后取消勾选风格文件即可。",
+    "mobileClipboardTip": "手机用户请先将第 2 步粘贴到 Gemini Notebook（添加来源 → 复制的文本），再回来复制第 3 步。用电脑或 Chromebook 编辑幻灯片更顺手。",
+    "downloadMdMobile": "下载文件（电脑用）",
+    "downloadShort": "文件",
+    "noPptNote": "不用细看也不用装 PowerPoint，直接粘贴，点一下就能在 Google Slides 打开。"
   },
   "toasts": {
     "copiedShort": "已复制！",
     "copiedPersist": "✓ 已复制",
     "copiedClipboard": "已复制到剪贴板",
     "copiedColor": "已复制颜色 {hex}",
-    "copiedCombo": "已复制 {style}（{layout} 版式）！粘贴到 Gemini Notebook 的“来源”即可使用。",
-    "copiedStyle": "风格已复制！打开 Gemini Notebook，点击“添加来源”并粘贴。",
-    "copyStyleFailed": "无法复制风格文本，请改用“下载 .md”。",
+    "copiedCombo": "已复制 {style}（{layout}）！添加来源 → 复制的文本 → 粘贴 → 插入。接着复制这一句话：",
+    "copiedStyle": "风格已复制！在 Gemini Notebook 中：添加来源 → 复制的文本 → 粘贴 → 插入。接着复制这一句话：",
+    "copyStyleFailed": "复制失败，请改用“下载文件”。",
     "savedCustomMd": "已保存 {file}。在 Gemini Notebook 中选择“添加来源 → 上传”。",
-    "savedMd": "已保存 .md 文件。在 Gemini Notebook 中选择“添加来源 → 上传”（无需手动打开）。",
-    "buildMdFailed": "无法生成自定义 .md 文件，请改用“复制风格”。",
-    "copiedRequest": "指令已复制！直接粘贴到 Gemini Notebook 对话中吧。",
-    "copiedRequestSame": "已复制！所有风格都共用这一句话。",
+    "savedMd": "风格文件已保存。在 Gemini Notebook 中：添加来源 → 上传。",
+    "buildMdFailed": "无法生成风格文件，请改用“复制风格”。",
+    "copiedRequest": "已复制！请粘贴到 Gemini Notebook Chat。完成后请取消勾选风格文件。",
+    "copiedRequestSame": "已复制！请粘贴到 Gemini Notebook Chat。完成后请取消勾选风格文件。",
     "copiedPromptCard": "已复制！勾选风格文件后粘贴到 Gemini Notebook 对话中。",
-    "copiedStyleIntlHint": "（风格说明为英文属正常现象，Gemini Notebook 仍会用中文生成幻灯片）"
+    "copiedStyleIntlHint": "（风格说明为英文属正常现象，Gemini Notebook 仍会用中文生成幻灯片）",
+    "barCopySentence": "复制这一句话",
+    "barSentenceCopied": "已复制！请粘贴到 Gemini Notebook Chat。完成后请在来源中取消勾选风格文件。"
   },
   "layouts": {
     "L01_PANORAMIC_HORIZON": {

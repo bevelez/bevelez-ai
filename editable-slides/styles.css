@@ -8128,6 +8128,14 @@ html[lang="zh-Hant"] .hero__gold {
   .next-step-bar__actions {
     display: grid;
     grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+
+  .next-step-bar__actions .btn {
+    min-width: 0;
+    padding: 8px 10px;
+    font-size: 12.5px;
+    white-space: nowrap;
   }
 }
 

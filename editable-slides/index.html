@@ -248,7 +248,7 @@
                 <span class="mini-badge mini-badge--topic" id="heroStageTopic">Plate Tectonics</span>
               </div>
             </div>
-            <button class="hero-xray-pill" id="heroXrayBtn" type="button" role="switch" aria-checked="false">
+            <button class="hero-xray-pill" id="heroXrayBtn" type="button" role="switch" aria-checked="true">
               <span data-i18n="hero.outlinesBtn">Show what I can edit</span>
               <span class="hero-xray-pill__dot" aria-hidden="true"></span>
             </button>
@@ -257,7 +257,7 @@
           <div class="hero-stage__canvas" id="heroStageCanvas" role="button" tabindex="0" aria-label="Open this style and layout combo">
             <img class="hero-stage__img" id="heroStageImg" src="" alt="Real editable Google Slides preview" />
             <div class="live-preview-host" id="heroLivePreview" hidden></div>
-            <div class="xray-layer xray-layer--hero" id="heroXrayLayer" hidden></div>
+            <div class="xray-layer xray-layer--hero" id="heroXrayLayer"></div>
           </div>
 
           <div class="hero-mixer-label hero-mixer-label--styles">
@@ -296,7 +296,7 @@
             <div>
               <div class="wf-eyebrow mono" data-i18n="howItWorks.eyebrow">How It Works &middot; 4 Easy Steps</div>
               <h2 class="wf-title" id="stepsHeading" data-i18n="howItWorks.heading">Make slides like these</h2>
-              <p class="wf-sub" data-i18n="howItWorks.sub">Pick any style below, paste one sentence into Gemini Notebook Chat, and open your slides in Google Slides to change any word, number, or table.</p>
+              <p class="wf-sub" data-i18n="howItWorks.sub">Pick any style below and upload or paste it into your Sources, paste one sentence into Gemini Notebook Chat, and open your slides in Google Slides to change any word, number, or table.</p>
             </div>
             <div class="wf-head-actions">
               <a class="btn btn--primary" href="https://notebook.google.com/" target="_blank" rel="noopener noreferrer">
@@ -935,7 +935,8 @@
       </button>
       <a class="btn btn--surface btn--sm" id="nextStepOpenNbBtn" href="https://notebook.google.com/" target="_blank" rel="noopener noreferrer">
         <svg class="gn-logo gn-logo--btn" viewBox="0 0 183 132" aria-hidden="true"><use href="#gn-logo" /></svg>
-        <span data-i18n="nav.openNotebookFull">Open Gemini Notebook</span>
+        <span class="show-sm-inline" data-i18n="nav.openNotebookFull">Open Gemini Notebook</span>
+        <span class="show-xs-inline" data-i18n="nav.openNotebookShort">Open Notebook</span>
         <svg class="ico ico--arrow" aria-hidden="true"><use href="#i-arrow-up-right" /></svg>
       </a>
     </div>

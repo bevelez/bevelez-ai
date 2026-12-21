@@ -34,27 +34,28 @@ window.EDITABLE_SLIDES_I18N.fr = {
     "titlePart1": "Comprenez tout.",
     "titleGold": "Dans n'importe quel style.",
     "titleSubline": "Désormais en Google Slides modifiables.",
-    "sub": "Studio crée de superbes présentations. Désormais, ces 39 fichiers de style peuvent aussi créer des Google Slides que vous modifiez vous-même, dans 10 mises en page au choix (390 combinaisons). Choisissez un style et une mise en page, cochez la case à côté de vos fichiers et du fichier de style dans Sources (à gauche), puis collez une phrase dans le Chat Gemini Notebook.",
+    "sub": "Choisissez un style qui vous plaît. Ajoutez-le dans Gemini Notebook avec vos notes. Obtenez des Google Slides que vous pouvez modifier vous-même.",
     "ctaOpen": "Ouvrir Gemini Notebook",
-    "ctaBrowse": "Les 39 Styles",
+    "ctaBrowse": "Choisir un style",
     "qHow": "Comment ça marche ↓",
     "qMake": "Créer votre propre style ↓",
     "stats": {
-      "styles": "Styles Artistiques",
+      "styles": "styles",
       "layouts": "Mises en Page",
       "combos": "Combinaisons Style + Mise en Page",
-      "samples": "Exemples Google Slides"
+      "samples": "exemples",
+      "langs": "langues"
     },
-    "mixerPickLayout": "1. Choisissez une mise en page",
-    "mixerSub": "39 styles × 10 mises en page = 390 façons de créer vos diapositives",
-    "mixerPickStyle": "2. Choisissez un style artistique",
+    "mixerPickLayout": "2. Choisissez une mise en page (facultatif)",
+    "mixerSub": "Touchez un style ci-dessous pour l'aperçu",
+    "mixerPickStyle": "1. Choisissez un style",
     "previewBadge": "Aperçu en Direct",
-    "outlinesBtn": "Cadres",
-    "copyStyle": "Copier le style #{num}",
+    "outlinesBtn": "Voir ce que je peux modifier",
+    "copyStyle": "Copier ce style",
     "copyCombo": "Copier #{num} + {layout}",
-    "hintRealCombo": "Vrai export Google Slides depuis Gemini Notebook ({layout}) · Touchez la diapositive pour voir les 3 pages",
+    "hintRealCombo": "Exemple Google Slides ({layout}) · Touchez pour voir les 3 pages",
     "hintPreview": "Aperçu de mise en page avec visuel d'exemple · Gemini Notebook crée de nouveaux visuels pour votre sujet sur chaque diapositive",
-    "hintDefault": "Touchez la diapositive pour voir les 3 pages · Choisissez une mise en page ci-dessus pour réorganiser ce style en direct",
+    "hintDefault": "Touchez la diapositive pour voir les 3 pages.",
     "sampleTopicPrefix": "Sujet d'exemple : {topic}",
     "sampleTopicTooltip": "Vos propres fichiers cochés dans Sources (à gauche) choisissent le sujet et les visuels. Ce fichier de style règle seulement le look et la mise en page.",
     "builtInSample": "Mise en page d'exemple d'origine",
@@ -63,7 +64,7 @@ window.EDITABLE_SLIDES_I18N.fr = {
   },
   "gallery": {
     "heading": "Les 39 styles artistiques, 10 mises en page",
-    "sub": "Chaque style artistique fonctionne avec les 10 mises en page (390 combinaisons). Touchez une carte ci-dessous pour voir les 3 pages dans n'importe quelle mise en page, copier le fichier de style adapté, afficher les Cadres Modifiables ou ouvrir un exemple directement dans Google Slides.",
+    "sub": "Touchez une carte pour voir les 3 pages, copier le style ou ouvrir un exemple dans Google Slides.",
     "guideCta": "Présentation Guide (Les 39 Styles)",
     "guideHint": "À consulter sur téléphone ou ordinateur : Fichier → Créer une copie (mobile : ⋮ → Partager et exporter → Créer une copie).",
     "filters": {
@@ -76,30 +77,31 @@ window.EDITABLE_SLIDES_I18N.fr = {
     },
     "searchPlaceholder": "Chercher un style...",
     "clearSearch": "Effacer la recherche",
-    "sortNumber": "De 01 à 39",
-    "sortHue": "Par Couleur",
+    "sortNumber": "Par numéro",
+    "sortHue": "Par couleur",
     "layoutsTitle": "10 Mises en Page",
     "layoutsSub": "Chaque style fonctionne avec chaque mise en page. Filtrez les exemples ci-dessous ou ouvrez un style pour changer de mise en page.",
     "allLayouts": "Les {count} Mises en Page",
     "showingCount": "{shown} sur {total} styles affichés",
-    "tipDefault": "Astuce : Ouvrez n'importe quel style pour le tester dans les 10 mises en page et copier cette combinaison exacte.",
+    "tipDefault": "Astuce : cliquez sur Copier le style, ou ouvrez une carte pour choisir parmi 10 mises en page.",
     "tipFiltered": "Exemples créés avec {layout}. Envie d'un autre style avec {layout} ? Ouvrez un style et choisissez {layout} dedans.",
     "emptyTitle": "Aucun style ne correspond à cette recherche.",
-    "emptySub": "Essayez gravure, cyanotype, gouache, tectonique des plaques ou suisse.",
+    "emptySub": "Essayez conte, aquarelle, argile, BD, enfants ou science.",
     "emptyReset": "Afficher les 39 styles",
     "card": {
       "cover": "Couverture",
       "table": "Tableau",
       "takeaways": "Points Clés",
-      "hoverHint": "Explorer et voir les cadres",
+      "hoverHint": "Voir 3 pages et copier",
       "liveTag": "5 Diapos",
       "shownIn": "Présenté en {layout}",
       "receipt": "{count} diapos · Tableau modifiable · Notes du présentateur",
-      "inspect": "Explorer",
-      "copyStyle": "Copier le Style",
-      "slides": "Slides",
+      "inspect": "Voir et utiliser",
+      "copyStyle": "Copier le style",
+      "slides": "Exemple",
       "copyColor": "Copier {hex}"
-    }
+    },
+    "layoutsToggle": "Plus de filtres : 10 mises en page"
   },
   "globalProofs": {
     "kicker": "Langues du Monde · Vrais Exports Gemini Notebook",
@@ -148,24 +150,24 @@ window.EDITABLE_SLIDES_I18N.fr = {
     "pill3": "Exemple 3 diapositives"
   },
   "howItWorks": {
-    "eyebrow": "Astuce Gemini Notebook",
+    "eyebrow": "Comment ça marche · 4 étapes simples",
     "heading": "Créez des diapositives comme celles-ci",
-    "sub": "En plus de Studio Slide Deck, le Chat Gemini Notebook offre une autre façon simple de bâtir vos diapositives. Copiez ou téléchargez un style ci-dessus, collez une phrase universelle dans le Chat Gemini Notebook et exportez vers Google Slides pour modifier textes, tableaux et notes à tout moment.",
-    "startNotebook": "Créer un Carnet",
+    "sub": "Choisissez un style ci-dessous et importez-le ou collez-le dans vos Sources, collez une phrase dans Gemini Notebook Chat et ouvrez vos diapositives dans Google Slides pour modifier textes, chiffres et tableaux.",
+    "startNotebook": "Ouvrir Gemini Notebook",
     "makeYourOwn": "Créer Votre Style ↓",
-    "copyReqBtn": "Copier la Demande en Une Phrase",
+    "copyReqBtn": "Copier la phrase",
     "steps": [
       {
         "title": "Ajoutez vos fichiers et un style dans Sources",
-        "desc": "Dans Gemini Notebook, ajoutez vos fichiers dans Sources et cochez la case à côté de chaque fichier. Touchez Copier le Style sur une carte ci-dessus, choisissez Ajouter des sources → Texte copié → coller → Insérer (ou importez le fichier .md), puis cochez aussi sa case."
+        "desc": "Dans Gemini Notebook, ajoutez vos notes dans Sources et cochez la case à côté de chaque fichier. Cliquez sur Copier le style ci-dessous, choisissez Ajouter des sources → Texte copié → coller → Insérer, et cochez aussi sa case."
       },
       {
         "title": "Collez une phrase dans le Chat Gemini Notebook",
-        "desc": "La même demande en une phrase marche pour tous les styles. Collez-la dans le Chat Gemini Notebook et votre fichier PowerPoint avec notes du présentateur apparaît dans Studio."
+        "desc": "La même phrase fonctionne pour tous les styles. Collez-la dans Gemini Notebook Chat et un fichier PowerPoint avec notes du présentateur apparaît dans Studio."
       },
       {
         "title": "Exportez vers Google Slides",
-        "desc": "Dans Studio, cliquez sur les trois points (⋮) à côté de votre fichier et choisissez Exporter vers Google Slides."
+        "desc": "Dans Studio, cliquez sur les trois points (⋮) à côté du fichier et choisissez Exporter vers Google Slides. Pas besoin de PowerPoint."
       },
       {
         "title": "Modifiez titres, tableaux et notes du présentateur",
@@ -244,12 +246,13 @@ window.EDITABLE_SLIDES_I18N.fr = {
           "note": "Il y a deux mille ans, les bâtisseurs ont créé des arches de pierre courbes qui renvoient le poids vers de solides piliers."
         }
       ]
-    }
+    },
+    "browseStyles": "Choisir un style ↓"
   },
   "styleMaker": {
     "eyebrow": "Créer Votre Propre Style · 3 Étapes Rapides",
     "heading": "Vous ne trouvez pas votre style ? Créez-le dans Gemini Notebook.",
-    "sub": "Ouvrez le carnet public Créateur de Styles, décrivez une ambiance, une époque artistique ou des couleurs (ou ajoutez une image modèle) et le Chat Gemini Notebook rédige un fichier de style réutilisable pour Google Slides modifiables et Studio Slide Deck.",
+    "sub": "Ouvrez le carnet public Style Maker, décrivez une ambiance, une époque ou des couleurs (ou ajoutez une image), et Gemini Notebook Chat crée un fichier de style réutilisable.",
     "openBtn": "Ouvrir le Carnet Créateur de Styles",
     "steps": [
       {
@@ -319,7 +322,7 @@ window.EDITABLE_SLIDES_I18N.fr = {
     "customMixBadge": "{layout} (Mélange perso)",
     "deckStandard": "3 Diapos",
     "deckLive": "Deck 5 Diapos",
-    "showOutlines": "Afficher les Cadres Modifiables",
+    "showOutlines": "Voir ce que je peux modifier",
     "previewPill": "Aperçu · {layout}",
     "previewNoteStrong": "Aperçu de mise en page :",
     "previewNoteBody": "Nous réutilisons ici l'image d'exemple de ce style pour comparer instantanément les 10 mises en page. Dans Gemini Notebook, de nouveaux visuels sont créés pour votre sujet sur chaque diapositive.",
@@ -336,8 +339,8 @@ window.EDITABLE_SLIDES_I18N.fr = {
     "swipeHint": "Glissez la diapositive à gauche ou à droite",
     "legendText": "Texte Déplaçable",
     "legendTable": "Tableau Modifiable",
-    "legendArt": "Zone Visuelle",
-    "inspectorDefault": "{count} éléments modifiables sur cette diapositive · Activez Afficher les Cadres Modifiables (ou appuyez sur X) pour les inspecter.",
+    "legendArt": "Image de fond",
+    "inspectorDefault": "{count} éléments modifiables sur cette diapositive · Activez « Voir ce que je peux modifier » pour les voir.",
     "inspectorActive": "{count} éléments déplaçables affichés · Touchez un cadre pour voir ses détails.",
     "boxTags": {
       "table": "Tableau Modifiable",
@@ -361,17 +364,17 @@ window.EDITABLE_SLIDES_I18N.fr = {
       "habits": "Habitudes",
       "slidePrefix": "Diapo {n}"
     },
-    "mobileCopyStyle": "1. Copier le Style",
-    "mobileCopyCombo": "1. Copier ({layout})",
-    "mobileCopyReq": "2. Copier la Demande",
-    "mobileStartNb": "3. Créer un Carnet",
+    "mobileCopyStyle": "2. Copier ce style",
+    "mobileCopyCombo": "2. Copier ({layout})",
+    "mobileCopyReq": "3. Copier la phrase",
+    "mobileStartNb": "1. Ouvrir Gemini Notebook",
     "openSlides": "Ouvrir dans Google Slides (Créer une Copie)",
     "mobileCopyTip": "Dans l'app Google Slides : touchez ⋮ → Partager et exporter → Créer une copie.",
-    "downloadMd": "Télécharger le fichier de style",
+    "downloadMd": "Télécharger le fichier",
     "guide": {
       "heading": "Comment utiliser ce style",
       "step1Strong": "Ajoutez et cochez",
-      "step1Rest": " vos fichiers + ce style dans Sources",
+      "step1Rest": " vos notes et ce style dans Sources",
       "step2Strong": "Collez la demande",
       "step2Rest": " dans le Chat Gemini Notebook",
       "step3Strong": "Exportez",
@@ -380,7 +383,7 @@ window.EDITABLE_SLIDES_I18N.fr = {
       "step4Rest": " et décochez le style ensuite",
       "sources": "Sources",
       "checkedChip": "2 / 2 cochés",
-      "addRow": "+ Ajouter des sources → Coller le style copié",
+      "addRow": "+ Ajouter des sources → Texte copié",
       "notesFile": "Vos_Notes.pdf",
       "setsTopic": "Définit sujet et visuels",
       "setsLook": "Définit style et mise en page",
@@ -399,15 +402,15 @@ window.EDITABLE_SLIDES_I18N.fr = {
     "notesBadge": "Inclus dans les Notes",
     "notesFallback": "Chaque diapositive contient des notes intégrées dans le panneau Notes de PowerPoint et Google Slides.",
     "sideUseTitle": "Utiliser ce style",
-    "sideCopyStyle": "1. Copier le Texte du Style",
-    "sideCopyCombo": "1. Copier le Style ({layout})",
-    "sideCopyReq": "2. Copier la Demande en Une Phrase",
-    "sideStartNb": "3. Créer un Carnet",
+    "sideCopyStyle": "2. Copier ce style",
+    "sideCopyCombo": "2. Copier ({layout})",
+    "sideCopyReq": "3. Copier la phrase",
+    "sideStartNb": "1. Ouvrir Gemini Notebook",
     "sideSeeSample": "Voir cet exemple",
     "sideCopyTip": "S'ouvre en lecture seule pour garder l'original intact. Cliquez sur Fichier → Créer une copie (sur mobile : ⋮ → Partager et exporter → Créer une copie).",
-    "sideDownloadPptx": "Télécharger l'exemple PowerPoint (.pptx)",
+    "sideDownloadPptx": "Télécharger l'exemple PowerPoint",
     "sideFormatsTitle": "Fonctionne Aussi Dans Tout Gemini Notebook",
-    "sideFormatsSub": "Ce même fichier de style pilote aussi les Infographies, Présentations Studio, Vidéos Courtes 9:16 et Vidéos Cinématiques 16:9 dans Gemini Notebook.",
+    "sideFormatsSub": "Ce même fichier de style fonctionne aussi pour les infographies, présentations Studio, vidéos verticales courtes et vidéos larges dans Gemini Notebook.",
     "sideFormatsChips": [
       "Infographie",
       "Présentation",
@@ -416,37 +419,42 @@ window.EDITABLE_SLIDES_I18N.fr = {
       "Google Slides"
     ],
     "sideFormatsLink": "Utiliser ce style pour Infographies, Vidéos et plus",
-    "sideChecklistTitle": "Liste de Contrôle",
+    "sideChecklistTitle": "Ce que vous pouvez modifier",
     "checkTextBoxes": "Zones de texte déplaçables",
     "checkTextBoxesVal": "{n} zones de texte",
     "checkTable": "Tableau modifiable",
     "checkTableVal": "{n} tableau modifiable",
     "checkNotes": "Notes du présentateur intégrées",
     "checkNotesVal": "{n} sur {total} diapos",
-    "sidePaletteTitle": "Palette 5 Couleurs et Polices Google",
+    "sidePaletteTitle": "Couleurs et polices Google",
     "fontTitles": "Titres",
     "fontBody": "Texte",
     "fontNumbers": "Chiffres",
-    "sidePromptTitle": "Demande en Une Phrase",
+    "sidePromptTitle": "La phrase unique",
     "copyBtn": "Copier",
-    "sidePromptHint": "Ajoutez vos fichiers et ce fichier de style dans Sources (à gauche), cochez la case à côté de chaque fichier, puis collez cette phrase dans le Chat Gemini Notebook. Décochez le fichier de style quand vous avez fini pour ne pas changer vos autres réponses ou Résumés audio.",
-    "mobileClipboardTip": "Sur téléphone, collez d'abord l'étape 1 dans Gemini Notebook (Ajouter des sources -> Texte copié), puis revenez pour l'étape 2."
+    "sidePromptHint": "Pas besoin de la lire. Ajoutez vos notes et ce style dans Sources, cochez les deux cases et collez cette phrase dans Gemini Notebook Chat. Décochez le style ensuite.",
+    "mobileClipboardTip": "Sur téléphone, collez l'étape 2 dans Gemini Notebook (Ajouter des sources → Texte copié) d'abord, puis revenez pour l'étape 3. Plus simple à modifier sur ordinateur ou Chromebook.",
+    "downloadMdMobile": "Télécharger le fichier (pour ordinateur)",
+    "downloadShort": "Fichier",
+    "noPptNote": "Pas besoin de la lire ni d'avoir PowerPoint. Collez-la et 1 clic ouvre Google Slides."
   },
   "toasts": {
     "copiedShort": "Copié !",
     "copiedPersist": "✓ Copié",
     "copiedClipboard": "Copié dans le presse-papiers",
     "copiedColor": "Couleur {hex} copiée",
-    "copiedCombo": "{style} copié avec la mise en page {layout} ! Collez-le dans Sources de Gemini Notebook.",
-    "copiedStyle": "Style copié ! Ouvrez Gemini Notebook, touchez Ajouter des sources et collez-le.",
-    "copyStyleFailed": "Copie impossible. Utilisez Télécharger .md à la place.",
+    "copiedCombo": "Copié {style} ({layout}) ! Ajouter des sources → Texte copié → coller → Insérer. Puis copiez la phrase :",
+    "copiedStyle": "Style copié ! Dans Gemini Notebook : Ajouter des sources → Texte copié → coller → Insérer. Puis copiez la phrase :",
+    "copyStyleFailed": "Copie impossible. Utilisez Télécharger le fichier.",
     "savedCustomMd": "{file} enregistré. Dans Gemini Notebook : Ajouter des sources → Importer.",
-    "savedMd": "Fichier .md enregistré. Dans Gemini Notebook : Ajouter des sources → Importer (inutile de l'ouvrir).",
-    "buildMdFailed": "Impossible de créer le .md personnalisé. Essayez Copier le Style.",
-    "copiedRequest": "Demande copiée ! Collez-la dans le Chat Gemini Notebook.",
-    "copiedRequestSame": "Copié ! La même phrase fonctionne pour tous les styles.",
+    "savedMd": "Fichier enregistré. Dans Gemini Notebook : Ajouter des sources → Importer.",
+    "buildMdFailed": "Impossible de créer le fichier. Essayez Copier le style.",
+    "copiedRequest": "Phrase copiée ! Collez-la dans Gemini Notebook Chat. Décochez le style une fois terminé.",
+    "copiedRequestSame": "Phrase copiée ! Collez-la dans Gemini Notebook Chat. Décochez le style une fois terminé.",
     "copiedPromptCard": "Copié ! Collez dans le Chat Gemini Notebook avec votre style coché dans Sources.",
-    "copiedStyleIntlHint": "(Le fichier de style est en anglais : c'est normal, Gemini Notebook créera vos diapositives en français.)"
+    "copiedStyleIntlHint": "(Le fichier de style est en anglais : c'est normal, Gemini Notebook créera vos diapositives en français.)",
+    "barCopySentence": "Copier la phrase",
+    "barSentenceCopied": "Phrase copiée ! Collez-la dans Gemini Notebook Chat. Pensez à décocher le style dans Sources ensuite."
   },
   "layouts": {
     "L01_PANORAMIC_HORIZON": {

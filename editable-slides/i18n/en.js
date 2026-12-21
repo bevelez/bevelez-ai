@@ -32,36 +32,37 @@ window.EDITABLE_SLIDES_I18N.en = {
     "titlePart1": "Understand anything.",
     "titleGold": "In any style.",
     "titleSubline": "Now as editable Google Slides.",
-    "sub": "Studio Slide Deck makes beautiful decks. Now these 39 style files can also make Google Slides you can change yourself, in any of 10 slide layouts (390 combinations). Pick a style and layout, check the box beside your files and style file in Sources (left), and paste one sentence into Gemini Notebook Chat.",
+    "sub": "Pick an art style you love. Add it to Gemini Notebook with your notes. Get Google Slides you can change yourself.",
     "ctaOpen": "Open Gemini Notebook",
-    "ctaBrowse": "All 39 Styles",
+    "ctaBrowse": "Pick a Style",
     "qHow": "How it works ↓",
     "qMake": "Make your own style ↓",
     "stats": {
-      "styles": "Full Art Styles",
+      "styles": "styles",
       "layouts": "Slide Layouts",
       "combos": "Style + Layout Combos",
-      "samples": "Sample Google Slides"
+      "samples": "sample slides",
+      "langs": "languages"
     },
-    "mixerPickLayout": "1. Pick a layout",
-    "mixerSub": "39 art styles × 10 layouts = 390 ways to make your slides",
-    "mixerPickStyle": "2. Pick any art style",
+    "mixerPickLayout": "2. Pick a layout (optional)",
+    "mixerSub": "Tap any look below to preview it live",
+    "mixerPickStyle": "1. Pick a style",
     "previewBadge": "Live Preview",
-    "outlinesBtn": "Outlines",
-    "copyStyle": "Copy #{num} style",
+    "outlinesBtn": "Show what I can edit",
+    "copyStyle": "Copy this style",
     "copyCombo": "Copy #{num} + {layout}",
-    "hintRealCombo": "Real Gemini Notebook Google Slides export ({layout}) · Tap the slide to inspect all 3 pages",
+    "hintRealCombo": "Real Google Slides sample ({layout}) · Tap the slide to see all 3 pages",
     "hintPreview": "Layout preview using sample art · Gemini Notebook creates fresh art for your topic on every slide",
-    "hintDefault": "Tap the slide to inspect all 3 pages · Pick any layout above to rearrange this style live",
+    "hintDefault": "Tap the slide to see all 3 pages.",
     "sampleTopicPrefix": "Sample topic: {topic}",
     "sampleTopicTooltip": "Your own checked files in Sources (left) set the topic and artwork. This style file only controls the look and layout.",
     "builtInSample": "Built-in sample layout",
     "note": "Works today in Gemini Notebook. In-app improvements are coming soon.",
-    "copyRequestBtn": "Copy 1-sentence request"
+    "copyRequestBtn": "Copy the sentence"
   },
   "gallery": {
     "heading": "All 39 art styles, 10 slide layouts",
-    "sub": "Every art style works with all 10 slide layouts (390 combinations). Tap any card below to preview it in any layout across all 3 pages, copy your custom-matched style file, toggle Editable Outlines, or open a sample straight in Google Slides.",
+    "sub": "Tap any card to see all 3 pages, copy the style, or open a sample straight in Google Slides.",
     "guideCta": "Guide Deck (All 39 Styles)",
     "guideHint": "Browse on phone or computer: File → Make a copy (mobile: ⋮ → Share & export → Make a copy).",
     "filters": {
@@ -74,30 +75,31 @@ window.EDITABLE_SLIDES_I18N.en = {
     },
     "searchPlaceholder": "Search styles or topics...",
     "clearSearch": "Clear search",
-    "sortNumber": "01 to 39",
-    "sortHue": "Color Flow",
+    "sortNumber": "Number order",
+    "sortHue": "By color",
     "layoutsTitle": "10 Slide Layouts",
     "layoutsSub": "Every style works with every layout. Filter samples below, or open any style to switch layouts.",
     "allLayouts": "All {count} Layouts",
     "showingCount": "Showing {shown} of {total} styles",
-    "tipDefault": "Tip: Open any style to preview it in all 10 slide layouts and copy that exact combo.",
+    "tipDefault": "Tip: Tap Copy style on any card, or open a card to pick from 10 layouts.",
     "tipFiltered": "Showing samples built in {layout}. Want another style in {layout}? Open any style and pick {layout} inside.",
     "emptyTitle": "No styles match that search yet.",
-    "emptySub": "Try searching for woodblock, cyanotype, gouache, plate tectonics, or Swiss.",
+    "emptySub": "Try searching for storybook, watercolor, clay, comic, kids, or science.",
     "emptyReset": "Show all 39 styles",
     "card": {
       "cover": "Cover",
       "table": "Table",
       "takeaways": "Takeaways",
-      "hoverHint": "Inspect & toggle outlines",
+      "hoverHint": "See all 3 pages & copy",
       "liveTag": "5-Slide",
       "shownIn": "Shown in {layout}",
       "receipt": "{count} slides · Editable table · Speaker notes",
-      "inspect": "Inspect",
-      "copyStyle": "Copy Style",
-      "slides": "Slides",
+      "inspect": "Preview & Use",
+      "copyStyle": "Copy style",
+      "slides": "Sample",
       "copyColor": "Copy {hex}"
-    }
+    },
+    "layoutsToggle": "More filters: 10 Slide Layouts"
   },
   "globalProofs": {
     "kicker": "Global Languages · Real Gemini Notebook Exports",
@@ -146,24 +148,24 @@ window.EDITABLE_SLIDES_I18N.en = {
     "pill3": "3-Slide Walkthrough"
   },
   "howItWorks": {
-    "eyebrow": "Gemini Notebook Pro Tip",
+    "eyebrow": "How It Works · 4 Easy Steps",
     "heading": "Make slides like these",
-    "sub": "Alongside Studio Slide Deck, Gemini Notebook Chat gives you another handy way to build slides. Copy or download any style above, paste one universal sentence in Gemini Notebook Chat, and export straight to Google Slides to edit text, tables, and speaker notes anytime.",
-    "startNotebook": "Start a Notebook",
+    "sub": "Pick any style below and upload or paste it into your Sources, paste one sentence into Gemini Notebook Chat, and open your slides in Google Slides to change any word, number, or table.",
+    "startNotebook": "Open Gemini Notebook",
     "makeYourOwn": "Make Your Own Style ↓",
-    "copyReqBtn": "Copy One-Sentence Request",
+    "copyReqBtn": "Copy the sentence",
     "steps": [
       {
         "title": "Add your files and one style to Sources",
-        "desc": "In Gemini Notebook, add your files to Sources and check the box beside each file. Tap Copy Style on any card above, pick Add sources → Copied text → paste → Insert (or upload the .md file), and check the box beside it too."
+        "desc": "In Gemini Notebook, add your notes in Sources and check the box beside each file. Tap Copy style on any card below, pick Add sources → Copied text → paste → Insert, and check the box beside it too."
       },
       {
         "title": "Paste one sentence in Gemini Notebook Chat",
-        "desc": "The same one-sentence request works for every style. Paste it into Gemini Notebook Chat, and your styled PowerPoint file with speaker notes appears in Studio."
+        "desc": "The same sentence works for every style. Paste it into Gemini Notebook Chat, and a PowerPoint file with speaker notes shows up in Studio."
       },
       {
         "title": "Export to Google Slides",
-        "desc": "In Studio, click the three dots (⋮) beside your file and pick Export to Google Slides."
+        "desc": "In Studio, click the three dots (⋮) beside your file and pick Export to Google Slides. No need to own PowerPoint."
       },
       {
         "title": "Edit titles, tables, and speaker notes",
@@ -242,12 +244,13 @@ window.EDITABLE_SLIDES_I18N.en = {
           "note": "Builders two thousand years ago shaped curved stone rings that push heavy weight sideways into solid piers."
         }
       ]
-    }
+    },
+    "browseStyles": "Pick a Style ↓"
   },
   "styleMaker": {
     "eyebrow": "Make Your Own Style · 3 Quick Steps",
     "heading": "Don't see your look? Build your own in Gemini Notebook.",
-    "sub": "Open the public Style Maker notebook, describe any mood, art era, or colors (or add a reference picture), and Gemini Notebook Chat writes one reusable style file for both editable Google Slides and Studio Slide Deck.",
+    "sub": "Open the public Style Maker notebook, tell it a mood, art era, or colors (or add a picture), and Gemini Notebook Chat writes a style file you can use again and again.",
     "openBtn": "Open Style Maker Notebook",
     "steps": [
       {
@@ -317,7 +320,7 @@ window.EDITABLE_SLIDES_I18N.en = {
     "customMixBadge": "{layout} (Custom mix)",
     "deckStandard": "3-Slide",
     "deckLive": "5-Slide Deck",
-    "showOutlines": "Show Editable Outlines",
+    "showOutlines": "Show what I can edit",
     "previewPill": "Layout Preview · {layout}",
     "previewNoteStrong": "Layout Preview:",
     "previewNoteBody": "We reuse this style's sample artwork here so you can instantly compare all 10 layouts. When you run it in Gemini Notebook, it creates brand-new artwork for your own topic on every slide.",
@@ -334,8 +337,8 @@ window.EDITABLE_SLIDES_I18N.en = {
     "swipeHint": "Swipe slide left or right",
     "legendText": "Movable Text",
     "legendTable": "Editable Table",
-    "legendArt": "Art Canvas",
-    "inspectorDefault": "{count} editable pieces on this slide · Turn on Show Editable Outlines (or press X) to inspect them.",
+    "legendArt": "Background art",
+    "inspectorDefault": "{count} editable pieces on this slide · Turn on \"Show what I can edit\" to see them.",
     "inspectorActive": "Showing {count} movable pieces on this slide · Tap any outline to inspect it.",
     "boxTags": {
       "table": "Editable Table",
@@ -359,17 +362,17 @@ window.EDITABLE_SLIDES_I18N.en = {
       "habits": "Daily Habits",
       "slidePrefix": "Slide {n}"
     },
-    "mobileCopyStyle": "1. Copy Style",
-    "mobileCopyCombo": "1. Copy ({layout})",
-    "mobileCopyReq": "2. Copy Request",
-    "mobileStartNb": "3. Start a Notebook",
+    "mobileCopyStyle": "2. Copy this style",
+    "mobileCopyCombo": "2. Copy ({layout})",
+    "mobileCopyReq": "3. Copy the sentence",
+    "mobileStartNb": "1. Open Gemini Notebook",
     "openSlides": "Open in Google Slides (Make a Copy)",
     "mobileCopyTip": "In Google Slides app: tap ⋮ → Share & export → Make a copy.",
-    "downloadMd": "Download style file",
+    "downloadMd": "Download file",
     "guide": {
       "heading": "How to use this style",
       "step1Strong": "Add & check",
-      "step1Rest": " your files + this style in Sources",
+      "step1Rest": " your notes and this style in Sources",
       "step2Strong": "Paste request",
       "step2Rest": " in Gemini Notebook Chat",
       "step3Strong": "Export",
@@ -378,7 +381,7 @@ window.EDITABLE_SLIDES_I18N.en = {
       "step4Rest": " & uncheck style when done",
       "sources": "Sources",
       "checkedChip": "2 / 2 checked",
-      "addRow": "+ Add sources → Paste copied style",
+      "addRow": "+ Add sources → Copied text",
       "notesFile": "Your_Notes.pdf",
       "setsTopic": "Sets topic & art",
       "setsLook": "Sets look & layout",
@@ -397,15 +400,15 @@ window.EDITABLE_SLIDES_I18N.en = {
     "notesBadge": "Included in Speaker Notes",
     "notesFallback": "Every slide includes built-in presenter notes inside the PowerPoint and Google Slides Notes pane.",
     "sideUseTitle": "Use this style",
-    "sideCopyStyle": "1. Copy Style Text",
-    "sideCopyCombo": "1. Copy Style ({layout})",
-    "sideCopyReq": "2. Copy One-Sentence Request",
-    "sideStartNb": "3. Start a Notebook",
+    "sideCopyStyle": "2. Copy this style",
+    "sideCopyCombo": "2. Copy ({layout})",
+    "sideCopyReq": "3. Copy the sentence",
+    "sideStartNb": "1. Open Gemini Notebook",
     "sideSeeSample": "See this sample",
     "sideCopyTip": "Opens view-only so the original stays clean. Click File → Make a copy (or ⋮ → Share & export → Make a copy on mobile).",
-    "sideDownloadPptx": "Download sample PowerPoint (.pptx)",
+    "sideDownloadPptx": "Download sample PowerPoint file",
     "sideFormatsTitle": "Also Works Across Gemini Notebook",
-    "sideFormatsSub": "This same style file also powers Infographics, Studio Slide Decks, 9:16 Video Shorts, and 16:9 Cinematic Videos inside Gemini Notebook.",
+    "sideFormatsSub": "This same style file also works for Infographics, Studio Slide Decks, tall Video Shorts, and wide Cinematic Videos inside Gemini Notebook.",
     "sideFormatsChips": [
       "Infographic",
       "Slide Deck",
@@ -414,37 +417,42 @@ window.EDITABLE_SLIDES_I18N.en = {
       "Google Slides"
     ],
     "sideFormatsLink": "Use this style for Infographics, Videos, and more",
-    "sideChecklistTitle": "Editability Checklist",
+    "sideChecklistTitle": "What you can edit",
     "checkTextBoxes": "Movable text boxes",
     "checkTextBoxesVal": "{n} text boxes",
     "checkTable": "Editable table",
     "checkTableVal": "{n} editable table",
     "checkNotes": "Built-in speaker notes",
     "checkNotesVal": "{n} of {total} slides",
-    "sidePaletteTitle": "5-Color Palette & Google Fonts",
+    "sidePaletteTitle": "Colors & Google Fonts",
     "fontTitles": "Titles",
     "fontBody": "Body",
     "fontNumbers": "Numbers",
-    "sidePromptTitle": "One-Sentence Request",
+    "sidePromptTitle": "The One Sentence",
     "copyBtn": "Copy",
-    "sidePromptHint": "Add your files plus this style file to Sources (left), check the box beside each file, and paste this sentence into Gemini Notebook Chat. Uncheck the style file when you finish so it does not change your other Gemini Notebook answers or Audio Overviews.",
-    "mobileClipboardTip": "On a phone, paste Step 1 in Gemini Notebook (Add sources -> Copied text) first, then come back for Step 2."
+    "sidePromptHint": "No need to read it. Add your notes and this style to Sources, check both boxes, and paste this sentence into Gemini Notebook Chat. Uncheck the style file when you finish.",
+    "mobileClipboardTip": "On a phone, paste Step 2 in Gemini Notebook (Add sources → Copied text) first, then come back for Step 3. Easiest to edit Google Slides on a laptop or Chromebook.",
+    "downloadMdMobile": "Download file (for computer)",
+    "downloadShort": "File",
+    "noPptNote": "No need to read it or own PowerPoint. Just paste it, and 1 click opens it in Google Slides."
   },
   "toasts": {
     "copiedShort": "Copied!",
     "copiedPersist": "✓ Copied",
     "copiedClipboard": "Copied to clipboard",
     "copiedColor": "Copied color {hex}",
-    "copiedCombo": "Copied {style} with the {layout} layout! Paste it into Gemini Notebook Sources.",
-    "copiedStyle": "Style copied! Open Gemini Notebook, tap Add sources, and paste it in.",
-    "copyStyleFailed": "Could not copy style text. Use Download .md instead.",
+    "copiedCombo": "Copied {style} ({layout})! In Gemini Notebook: Add sources → Copied text → paste → Insert. Then copy the sentence:",
+    "copiedStyle": "Style copied! In Gemini Notebook: Add sources → Copied text → paste → Insert. Then copy the sentence:",
+    "copyStyleFailed": "Could not copy style text. Use Download file instead.",
     "savedCustomMd": "Saved {file}. In Gemini Notebook: Add sources → Upload.",
-    "savedMd": "Saved .md file. In Gemini Notebook: Add sources → Upload (no need to open it).",
-    "buildMdFailed": "Could not build custom .md file. Try Copy Style instead.",
-    "copiedRequest": "Request copied! Paste it into Gemini Notebook Chat.",
-    "copiedRequestSame": "Copied! Same sentence works with every style.",
+    "savedMd": "Style file saved. In Gemini Notebook: Add sources → Upload.",
+    "buildMdFailed": "Could not build custom style file. Try Copy style instead.",
+    "copiedRequest": "Sentence copied! Paste it in Gemini Notebook Chat. Uncheck the style file when done.",
+    "copiedRequestSame": "Sentence copied! Paste it in Gemini Notebook Chat. Uncheck the style file when done.",
     "copiedPromptCard": "Copied! Paste into Gemini Notebook Chat with your style checked in Sources.",
-    "copiedStyleIntlHint": ""
+    "copiedStyleIntlHint": "",
+    "barCopySentence": "Copy the sentence",
+    "barSentenceCopied": "Sentence copied! Paste it in Gemini Notebook Chat. When done, uncheck the style file in Sources."
   },
   "layouts": {
     "L01_PANORAMIC_HORIZON": {

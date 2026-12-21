@@ -34,36 +34,37 @@ window.EDITABLE_SLIDES_I18N.ja = {
     "titlePart1": "どんな内容も、",
     "titleGold": "好きなスタイルで。",
     "titleSubline": "編集できる Google スライドに。",
-    "sub": "Studio のスライド作成はとてもきれいに仕上がります。さらに、この 39 個のスタイルファイルを使えば、10 種類のレイアウト（全 390 通り）で自分で書き直せる Google スライドも作れます。好きなスタイルとレイアウトを選び、ソース（左）で各ファイルの横のチェックボックスをオンにして、Gemini Notebook のチャットに 1 文貼るだけです。",
+    "sub": "好きなスタイルを選んで、資料と一緒にGemini Notebookに入れるだけ。あとから自由に直せるGoogleスライドができます。",
     "ctaOpen": "Gemini Notebook を開く",
-    "ctaBrowse": "全 39 スタイルを見る",
+    "ctaBrowse": "スタイルを選ぶ",
     "qHow": "使い方を見る ↓",
     "qMake": "自分だけのスタイルを作る ↓",
     "stats": {
-      "styles": "アートスタイル",
+      "styles": "スタイル",
       "layouts": "スライド配置",
       "combos": "組み合わせ数",
-      "samples": "Google スライド見本"
+      "samples": "実例スライド",
+      "langs": "言語"
     },
-    "mixerPickLayout": "1. レイアウトを選ぶ",
-    "mixerSub": "39 スタイル × 10 レイアウト = 390 通りの組み合わせ",
-    "mixerPickStyle": "2. アートスタイルを選ぶ",
+    "mixerPickLayout": "2. レイアウトを選ぶ（任意）",
+    "mixerSub": "下の画像をタップしてプレビュー",
+    "mixerPickStyle": "1. スタイルを選ぶ",
     "previewBadge": "ライブプレビュー",
-    "outlinesBtn": "編集枠",
-    "copyStyle": "#{num} スタイルをコピー",
+    "outlinesBtn": "編集できる部分を表示",
+    "copyStyle": "このスタイルをコピー",
     "copyCombo": "#{num} + {layout} をコピー",
-    "hintRealCombo": "Gemini Notebook から書き出した実際の Google スライド（{layout}）· スライドを押して全 3 ページを見る",
+    "hintRealCombo": "Googleスライド実例（{layout}）· タップして3ページを見る",
     "hintPreview": "見本アートを使った配置プレビュー · Gemini Notebook では自分のテーマに合わせた新しいアートを各スライドに作成します",
-    "hintDefault": "スライドを押して全 3 ページを確認 · 上のレイアウトを押すとリアルタイムで配置が変わります",
+    "hintDefault": "スライドをタップして3ページすべてを見る。",
     "sampleTopicPrefix": "見本テーマ: {topic}",
     "sampleTopicTooltip": "テーマとイラストは、ソース（左）でチェックを入れた自分のファイルから決まります。スタイルファイルは見た目と配置だけを決めます。",
     "builtInSample": "標準の見本レイアウト",
     "note": "今日の Gemini Notebook で使えます。アプリ内の改善もまもなく登場します。",
-    "copyRequestBtn": "1文リクエストをコピー"
+    "copyRequestBtn": "1文をコピー"
   },
   "gallery": {
     "heading": "全 39 アートスタイル、10 種類のレイアウト",
-    "sub": "どのアートスタイルも 10 種類すべてのレイアウトで使えます（全 390 通り）。カードを押すと全 3 ページの配置切り替え、組み合わせ済みスタイルファイルのコピー、編集枠の確認、Google スライド見本の表示ができます。",
+    "sub": "カードをタップして3ページを確認したり、スタイルをコピーしたり、Googleスライドで実例を開けます。",
     "guideCta": "ガイド集（全 39 スタイル）",
     "guideHint": "スマホでもパソコンでも見られます: ファイル → コピーを作成（スマホは ⋮ → 共有とエクスポート → コピーを作成）。",
     "filters": {
@@ -76,30 +77,31 @@ window.EDITABLE_SLIDES_I18N.ja = {
     },
     "searchPlaceholder": "スタイルやテーマを検索...",
     "clearSearch": "検索をクリア",
-    "sortNumber": "01 から 39",
-    "sortHue": "色合い順",
+    "sortNumber": "番号順",
+    "sortHue": "色順",
     "layoutsTitle": "10 種類のスライドレイアウト",
     "layoutsSub": "すべてのスタイルが全レイアウトに対応しています。下の見本を絞り込むか、カードを開いて自由に切り替えてください。",
     "allLayouts": "全 {count} レイアウト",
     "showingCount": "全 {total} スタイル中 {shown} 件を表示",
-    "tipDefault": "ヒント: カードを開くと 10 種類のレイアウトすべてで試して、そのままコピーできます。",
+    "tipDefault": "ヒント：カードでスタイルをコピーするか、開いて10種類のレイアウトから選べます。",
     "tipFiltered": "{layout} で作った見本を表示中。別のスタイルを {layout} にしたいときは、カードを開いて中で選べます。",
     "emptyTitle": "一致するスタイルが見つかりませんでした。",
-    "emptySub": "浮世絵、青写真、ガッシュ、プレート、スイスなどで検索してみてください。",
+    "emptySub": "絵本、水彩、粘土、コミック、子ども、科学などで検索してみてください。",
     "emptyReset": "全 39 スタイルを表示",
     "card": {
       "cover": "表紙",
       "table": "表",
       "takeaways": "まとめ",
-      "hoverHint": "開いて編集枠を見る",
+      "hoverHint": "3ページを見る・コピー",
       "liveTag": "5 枚",
       "shownIn": "表示配置: {layout}",
       "receipt": "スライド {count} 枚 · 編集できる表 · スピーカーノート",
-      "inspect": "くわしく見る",
+      "inspect": "見る・使う",
       "copyStyle": "スタイルをコピー",
-      "slides": "スライド",
+      "slides": "実例",
       "copyColor": "{hex} をコピー"
-    }
+    },
+    "layoutsToggle": "さらに絞り込む：10レイアウト"
   },
   "globalProofs": {
     "kicker": "多言語対応 · Gemini Notebook の実例",
@@ -148,24 +150,24 @@ window.EDITABLE_SLIDES_I18N.ja = {
     "pill3": "3枚スライド実例"
   },
   "howItWorks": {
-    "eyebrow": "Gemini Notebook 活用ヒント",
+    "eyebrow": "使い方 · かんたん4ステップ",
     "heading": "このようなスライドの作り方",
-    "sub": "Studio のスライド作成に加えて、Gemini Notebook のチャットからもスライドを作れます。上の好きなスタイルをコピーまたはダウンロードし、共通の 1 文を Gemini Notebook のチャットに貼って Google スライドへ書き出すだけで、文字・表・スピーカーノートをいつでも書き直せます。",
-    "startNotebook": "ノートブックを開く",
+    "sub": "下から好きなスタイルを選んでソースに追加（アップロードまたは貼り付け）し、Gemini Notebook Chatに1文貼るだけ。Googleスライドで文字・表・メモをいつでも直せます。",
+    "startNotebook": "Gemini Notebookを開く",
     "makeYourOwn": "自分だけのスタイルを作る ↓",
-    "copyReqBtn": "1 文リクエストをコピー",
+    "copyReqBtn": "1文をコピー",
     "steps": [
       {
         "title": "資料ファイルとスタイル 1 つをソースに追加",
-        "desc": "Gemini Notebook のソースに自分の資料を追加し、各ファイルの横のチェックボックスをオンにします。上のカードで「スタイルをコピー」を押し、ソースを追加 → コピーしたテキスト → 貼り付け → 挿入（または .md をアップロード）して、その横のチェックボックスもオンにします。"
+        "desc": "Gemini Notebookの「ソース」に資料を追加し、各項目のチェックボックスをオンにします。下のカードで「スタイルをコピー」を押し、「ソースを追加 → コピーしたテキスト → 貼り付け → 挿入」を選んでチェックを入れます。"
       },
       {
         "title": "Gemini Notebook のチャットに 1 文貼る",
-        "desc": "どのスタイルでも同じ 1 文が使えます。Gemini Notebook のチャットに貼り付けると、スピーカーノート付きの PowerPoint ファイルが Studio に届きます。"
+        "desc": "どのスタイルでも同じ1文が使えます。Gemini Notebook Chatに貼り付けると、発表者ノート付きのPowerPointファイルがStudioに作成されます。"
       },
       {
         "title": "Google スライドへ書き出す",
-        "desc": "Studio にあるファイルの横の 3 点メニュー（⋮）を押して、「Google スライドにエクスポート」を選びます。"
+        "desc": "Studioのファイルの横にある「⋮」から「Googleスライドにエクスポート」を選びます。PowerPointアプリは不要です。"
       },
       {
         "title": "文字・表・スピーカーノートを自由に編集",
@@ -244,12 +246,13 @@ window.EDITABLE_SLIDES_I18N.ja = {
           "note": "二千年前の建築家たちは、カーブした石の輪で重い荷重を左右の頑丈な柱へ逃がす仕組みを生み出しました。"
         }
       ]
-    }
+    },
+    "browseStyles": "スタイルを選ぶ ↓"
   },
   "styleMaker": {
     "eyebrow": "オリジナルスタイル作成 · 3 ステップ",
     "heading": "お探しの見た目がないときは、Gemini Notebook で自作できます。",
-    "sub": "公開中のスタイルメーカー ノートブックを開いて、雰囲気・時代・配色（または参考画像）を伝えるだけ。Gemini Notebook のチャットが、編集できる Google スライドと Studio スライドの両方で使えるスタイルファイルを 1 回で書いてくれます。",
+    "sub": "公開のStyle Makerノートブックを開いて雰囲気や時代、色を伝える（または画像を添付する）と、何度も使えるスタイルファイルを作ってくれます。",
     "openBtn": "スタイルメーカーを開く",
     "steps": [
       {
@@ -319,7 +322,7 @@ window.EDITABLE_SLIDES_I18N.ja = {
     "customMixBadge": "{layout}（カスタム組み合わせ）",
     "deckStandard": "3 枚見本",
     "deckLive": "5 枚実例",
-    "showOutlines": "編集枠を表示",
+    "showOutlines": "編集できる部分を表示",
     "previewPill": "配置プレビュー · {layout}",
     "previewNoteStrong": "配置プレビュー:",
     "previewNoteBody": "10 種類のレイアウトをすぐ比べられるよう、このスタイルの見本アートを再利用しています。実際に Gemini Notebook で作ると、自分のテーマに合わせた新しいアートを各スライドに作成します。",
@@ -336,8 +339,8 @@ window.EDITABLE_SLIDES_I18N.ja = {
     "swipeHint": "左右にスワイプしてスライドを切り替え",
     "legendText": "動かせる文字",
     "legendTable": "編集できる表",
-    "legendArt": "アート枠",
-    "inspectorDefault": "このスライドには編集できるパーツが {count} 個あります · 「編集枠を表示」（または X キー）で確認できます。",
+    "legendArt": "背景アート",
+    "inspectorDefault": "このスライドには編集できるパーツが{count}個あります · 「編集できる部分を表示」をオンにして確認できます。",
     "inspectorActive": "動かせるパーツ {count} 個を表示中 · 枠を押すと詳細が見られます。",
     "boxTags": {
       "table": "編集できる表",
@@ -361,17 +364,17 @@ window.EDITABLE_SLIDES_I18N.ja = {
       "habits": "毎日のコツ",
       "slidePrefix": "スライド {n}"
     },
-    "mobileCopyStyle": "1. スタイルをコピー",
-    "mobileCopyCombo": "1. コピー（{layout}）",
-    "mobileCopyReq": "2. リクエストをコピー",
-    "mobileStartNb": "3. ノートブックを開く",
+    "mobileCopyStyle": "2. このスタイルをコピー",
+    "mobileCopyCombo": "2. コピー（{layout}）",
+    "mobileCopyReq": "3. 1文をコピー",
+    "mobileStartNb": "1. Gemini Notebookを開く",
     "openSlides": "Google スライドで開く（コピーを作成）",
     "mobileCopyTip": "Google スライドアプリでは ⋮ → 共有とエクスポート → コピーを作成 を押します。",
-    "downloadMd": "スタイルファイルを保存",
+    "downloadMd": "ファイルを保存",
     "guide": {
       "heading": "このスタイルの使い方",
       "step1Strong": "追加してチェック",
-      "step1Rest": " 資料とこのスタイルをソースへ",
+      "step1Rest": " 資料とこのスタイルをソースに追加",
       "step2Strong": "1 文を貼る",
       "step2Rest": " Gemini Notebook のチャットへ",
       "step3Strong": "書き出す",
@@ -380,7 +383,7 @@ window.EDITABLE_SLIDES_I18N.ja = {
       "step4Rest": " 終わったらスタイルのチェックを外す",
       "sources": "ソース",
       "checkedChip": "2 / 2 チェック済み",
-      "addRow": "+ ソースを追加 → コピーしたスタイルを貼る",
+      "addRow": "+ ソースを追加 → コピーしたテキスト",
       "notesFile": "あなたのメモ.pdf",
       "setsTopic": "テーマと絵を決める",
       "setsLook": "見た目と配置を決める",
@@ -399,15 +402,15 @@ window.EDITABLE_SLIDES_I18N.ja = {
     "notesBadge": "スピーカーノート付き",
     "notesFallback": "すべてのスライドに、PowerPoint と Google スライドのノート欄で使える発表メモが入っています。",
     "sideUseTitle": "このスタイルを使う",
-    "sideCopyStyle": "1. スタイル本文をコピー",
-    "sideCopyCombo": "1. スタイルをコピー（{layout}）",
-    "sideCopyReq": "2. 1 文リクエストをコピー",
-    "sideStartNb": "3. ノートブックを開く",
+    "sideCopyStyle": "2. このスタイルをコピー",
+    "sideCopyCombo": "2. コピー（{layout}）",
+    "sideCopyReq": "3. 1文をコピー",
+    "sideStartNb": "1. Gemini Notebookを開く",
     "sideSeeSample": "見本を見る",
     "sideCopyTip": "元の見本をきれいに保つため閲覧専用で開きます。「ファイル → コピーを作成」（スマホは ⋮ → 共有とエクスポート → コピーを作成）を使ってください。",
-    "sideDownloadPptx": "見本 PowerPoint (.pptx) を保存",
+    "sideDownloadPptx": "サンプルPowerPointを保存",
     "sideFormatsTitle": "Gemini Notebook の他機能でも使えます",
-    "sideFormatsSub": "同じスタイルファイルで、インフォグラフィック、Studio スライド、縦型ショート動画、横型シネマティック動画も作れます。",
+    "sideFormatsSub": "同じスタイルファイルは、インフォグラフィック、Studioスライド、縦長ショート動画、横長シネマティック動画にもそのまま使えます。",
     "sideFormatsChips": [
       "インフォグラフィック",
       "スライド",
@@ -416,37 +419,42 @@ window.EDITABLE_SLIDES_I18N.ja = {
       "Google スライド"
     ],
     "sideFormatsLink": "インフォグラフィックや動画でもこのスタイルを使う",
-    "sideChecklistTitle": "編集チェックリスト",
+    "sideChecklistTitle": "編集できる項目",
     "checkTextBoxes": "動かせるテキスト枠",
     "checkTextBoxesVal": "テキスト枠 {n} 個",
     "checkTable": "編集できる表",
     "checkTableVal": "編集できる表 {n} 個",
     "checkNotes": "スピーカーノート",
     "checkNotesVal": "{total} 枚中 {n} 枚",
-    "sidePaletteTitle": "5 色パレットと Google フォント",
+    "sidePaletteTitle": "カラーとGoogleフォント",
     "fontTitles": "見出し",
     "fontBody": "本文",
     "fontNumbers": "数字",
-    "sidePromptTitle": "1 文リクエスト",
+    "sidePromptTitle": "貼り付ける1文",
     "copyBtn": "コピー",
-    "sidePromptHint": "資料ファイルとこのスタイルファイルをソース（左）に追加し、各ファイルの横のチェックボックスをオンにしてから、この 1 文を Gemini Notebook のチャットに貼ってください。使い終わったら、ほかの回答や音声概要が変わらないようスタイルファイルのチェックを外してください。",
-    "mobileClipboardTip": "スマホでは、まず手順1を Gemini Notebook（ソースを追加 → コピーしたテキスト）に貼り付けてから、手順2に戻ってください。"
+    "sidePromptHint": "読む必要はありません。資料とこのスタイルをソースに追加して両方のチェックを入れ、Gemini Notebook Chatに貼り付けてください。終わったらスタイルのチェックを外します。",
+    "mobileClipboardTip": "スマホでは手順2をGemini Notebook（ソースを追加 → コピーしたテキスト）に貼り付けてから、手順3に戻ってください。スライド編集はパソコンやChromebookが便利です。",
+    "downloadMdMobile": "ファイルを保存（パソコン用）",
+    "downloadShort": "保存",
+    "noPptNote": "文章を読んだりPowerPointを持っていたりする必要はありません。そのまま貼るだけでGoogleスライドで開けます。"
   },
   "toasts": {
     "copiedShort": "コピーしました！",
     "copiedPersist": "✓ コピー済み",
     "copiedClipboard": "クリップボードにコピーしました",
     "copiedColor": "カラーコード {hex} をコピーしました",
-    "copiedCombo": "{style}（{layout} 配置）をコピーしました！Gemini Notebook のソースに貼り付けてください。",
-    "copiedStyle": "スタイルをコピーしました！Gemini Notebook を開いて「ソースを追加」から貼り付けてください。",
-    "copyStyleFailed": "コピーできませんでした。代わりに .md を保存してください。",
+    "copiedCombo": "{style}（{layout}）をコピーしました！ソースを追加 → コピーしたテキストで貼り付けてから、1文をコピー：",
+    "copiedStyle": "スタイルをコピーしました！Gemini Notebookで「ソースを追加 → コピーしたテキスト → 貼り付け → 挿入」のあと、1文をコピー：",
+    "copyStyleFailed": "コピーできませんでした。「ファイルを保存」をお試しください。",
     "savedCustomMd": "{file} を保存しました。Gemini Notebook の「ソースを追加 → アップロード」で追加できます。",
-    "savedMd": ".md ファイルを保存しました。Gemini Notebook の「ソースを追加 → アップロード」で追加してください（開く必要はありません）。",
-    "buildMdFailed": "カスタム .md を作成できませんでした。スタイルをコピーをお試しください。",
-    "copiedRequest": "1 文リクエストをコピーしました！Gemini Notebook のチャットに貼り付けてください。",
-    "copiedRequestSame": "コピーしました！どのスタイルでもこの 1 文が使えます。",
+    "savedMd": "ファイルを保存しました。Gemini Notebookの「ソースを追加 → アップロード」から追加できます。",
+    "buildMdFailed": "ファイルを作成できませんでした。「スタイルをコピー」をお試しください。",
+    "copiedRequest": "1文をコピーしました！Gemini Notebook Chatに貼り付けてください。終わったらスタイルのチェックを外してください。",
+    "copiedRequestSame": "1文をコピーしました！Gemini Notebook Chatに貼り付けてください。終わったらスタイルのチェックを外してください。",
     "copiedPromptCard": "コピーしました！ソースでスタイルをチェックしてから Gemini Notebook のチャットに貼ってください。",
-    "copiedStyleIntlHint": "（スタイル指示文は英語ですが、スライドは自動で日本語になります）"
+    "copiedStyleIntlHint": "（スタイル指示文は英語ですが、スライドは自動で日本語になります）",
+    "barCopySentence": "1文をコピー",
+    "barSentenceCopied": "1文をコピーしました！Gemini Notebook Chatに貼り付けてください。終わったらソースのチェックを外しましょう。"
   },
   "layouts": {
     "L01_PANORAMIC_HORIZON": {

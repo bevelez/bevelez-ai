@@ -34,36 +34,37 @@ window.EDITABLE_SLIDES_I18N.ar = {
     "titlePart1": "افهم أي موضوع.",
     "titleGold": "بأي أسلوب فني.",
     "titleSubline": "الآن كعروض Google التقديمية القابلة للتعديل.",
-    "sub": "شرائح الاستوديو تنشئ عروضاً جميلة. والآن يمكن لملفات الأساليب الـ 39 هذه أيضاً إنشاء عروض Google التقديمية التي يمكنك تعديلها بنفسك، بأي تخطيط من 10 تخطيطات (390 تركيبة). اختر أسلوباً وتخطيطاً، وحدّد المربع بجانب ملفاتك وملف الأسلوب في المصادر (يمين)، ثم الصق جملة واحدة في دردشة Gemini Notebook.",
+    "sub": "اختر أسلوبًا فنيًا تحبه، وأضفه إلى Gemini Notebook مع ملاحظاتك، لتحصل على شرائح Google Slides يمكنك تعديلها بنفسك.",
     "ctaOpen": "افتح Gemini Notebook",
-    "ctaBrowse": "جميع الأساليب الـ 39",
+    "ctaBrowse": "اختر أسلوبًا",
     "qHow": "كيف يعمل ↓",
     "qMake": "اصنع أسلوبك الخاص ↓",
     "stats": {
-      "styles": "أسلوباً فنياً",
+      "styles": "أسلوبًا",
       "layouts": "تخطيطات للشرائح",
       "combos": "تركيبة أسلوب وتخطيط",
-      "samples": "عروض Google نموذجية"
+      "samples": "نموذج شرائح",
+      "langs": "لغة"
     },
-    "mixerPickLayout": "1. اختر تخطيطاً",
-    "mixerSub": "39 أسلوباً × 10 تخطيطات = 390 طريقة لبناء شرائحك",
-    "mixerPickStyle": "2. اختر أي أسلوب فني",
+    "mixerPickLayout": "2. اختر تخطيطًا (اختياري)",
+    "mixerSub": "اضغط على أي أسلوب للمعاينة فورًا",
+    "mixerPickStyle": "1. اختر أسلوبًا",
     "previewBadge": "معاينة مباشرة",
-    "outlinesBtn": "الإطارات",
-    "copyStyle": "نسخ أسلوب #{num}",
+    "outlinesBtn": "إظهار ما يمكن تعديله",
+    "copyStyle": "نسخ هذا الأسلوب",
     "copyCombo": "نسخ #{num} + {layout}",
-    "hintRealCombo": "عرض حقيقي مصدّر من Gemini Notebook إلى عروض Google التقديمية ({layout}) · اضغط الشريحة لمعاينة الصفحات الثلاث",
+    "hintRealCombo": "نموذج Google Slides حقيقي ({layout}) · اضغط لعرض الصفحات الـ 3",
     "hintPreview": "معاينة تخطيط بصورة نموذجية · عند التشغيل في Gemini Notebook ينشئ رسوماً جديدة تماماً لموضوعك في كل شريحة",
-    "hintDefault": "اضغط الشريحة لمعاينة الصفحات الثلاث · اختر أي تخطيط أعلاه لإعادة ترتيب هذا الأسلوب مباشرة",
+    "hintDefault": "اضغط على الشريحة لعرض الصفحات الـ 3 كلها.",
     "sampleTopicPrefix": "موضوع نموذجي: {topic}",
     "sampleTopicTooltip": "ملفاتك المحددة في المصادر (يمين) هي التي تحدد الموضوع والرسوم. ملف الأسلوب هذا يتحكم بالمظهر والتخطيط فقط.",
     "builtInSample": "تخطيط النموذج الأصلي",
     "note": "يعمل اليوم في Gemini Notebook، وستصل تحسينات داخل التطبيق قريبًا.",
-    "copyRequestBtn": "نسخ جملة الطلب"
+    "copyRequestBtn": "نسخ الجملة"
   },
   "gallery": {
     "heading": "جميع الأساليب الفنية الـ 39، و 10 تخطيطات للشرائح",
-    "sub": "كل أسلوب فني يعمل مع جميع التخطيطات الـ 10 (390 تركيبة). اضغط أي بطاقة أدناه لمعاينتها بأي تخطيط عبر الصفحات الثلاث، أو نسخ ملف الأسلوب المضبوط، أو تشغيل الإطارات القابلة للتعديل، أو فتح نموذج مباشرة في عروض Google التقديمية.",
+    "sub": "اضغط على أي بطاقة لعرض الصفحات الـ 3، أو نسخ الأسلوب، أو فتح نموذج في Google Slides.",
     "guideCta": "عرض الدليل الشامل (39 أسلوباً)",
     "guideHint": "تصفّح على الهاتف أو الحاسوب: ملف ← إنشاء نسخة (الهاتف: ⋮ ← المشاركة والتصدير ← إنشاء نسخة).",
     "filters": {
@@ -76,30 +77,31 @@ window.EDITABLE_SLIDES_I18N.ar = {
     },
     "searchPlaceholder": "ابحث عن أسلوب أو موضوع...",
     "clearSearch": "مسح البحث",
-    "sortNumber": "من 01 إلى 39",
-    "sortHue": "حسب الألوان",
+    "sortNumber": "حسب الرقم",
+    "sortHue": "حسب اللون",
     "layoutsTitle": "10 تخطيطات للشرائح",
     "layoutsSub": "كل أسلوب يناسب كل تخطيط. صفّ النماذج أدناه أو افتح أي أسلوب لتبديل تخطيطه.",
     "allLayouts": "جميع التخطيطات ({count})",
     "showingCount": "عرض {shown} من أصل {total} أسلوباً",
-    "tipDefault": "نصيحة: افتح أي أسلوب لمعاينته بجميع التخطيطات الـ 10 ونسخ تلك التركيبة مباشرة.",
+    "tipDefault": "نصيحة: اضغط نسخ الأسلوب على أي بطاقة، أو افتحها للاختيار من بين 10 تخطيطات.",
     "tipFiltered": "عرض النماذج المبنية بتخطيط {layout}. تريد أسلوباً آخر بتخطيط {layout}؟ افتح أي أسلوب واختر {layout} بالداخل.",
     "emptyTitle": "لا توجد أساليب تطابق هذا البحث بعد.",
-    "emptySub": "جرّب البحث عن طباعة خشبية، مخطط أزرق، غواش، صفائح تكتونية، أو سويسري.",
+    "emptySub": "جرّب البحث عن قصة، ألوان مائية، صلصال، قصص مصورة، أطفال، أو علوم.",
     "emptyReset": "عرض جميع الأساليب الـ 39",
     "card": {
       "cover": "الغلاف",
       "table": "الجدول",
       "takeaways": "الخلاصة",
-      "hoverHint": "افحص واعرض الإطارات",
+      "hoverHint": "عرض الصفحات الـ 3 والنسخ",
       "liveTag": "5 شرائح",
       "shownIn": "معروض بتخطيط: {layout}",
       "receipt": "{count} شرائح · جدول قابل للتعديل · ملاحظات المتحدث",
-      "inspect": "استعراض",
+      "inspect": "معاينة واستخدام",
       "copyStyle": "نسخ الأسلوب",
-      "slides": "الشرائح",
+      "slides": "نموذج",
       "copyColor": "نسخ اللون {hex}"
-    }
+    },
+    "layoutsToggle": "فلاتر إضافية: 10 تخطيطات"
   },
   "globalProofs": {
     "kicker": "لغات العالم · عروض حقيقية من Gemini Notebook",
@@ -148,24 +150,24 @@ window.EDITABLE_SLIDES_I18N.ar = {
     "pill3": "عرض من 3 شرائح"
   },
   "howItWorks": {
-    "eyebrow": "نصيحة عملية في Gemini Notebook",
+    "eyebrow": "كيف يعمل · 4 خطوات سهلة",
     "heading": "اصنع شرائح مثل هذه",
-    "sub": "إلى جانب شرائح الاستوديو، تمنحك دردشة Gemini Notebook طريقة عملية أخرى لبناء الشرائح. انسخ أو نزّل أي أسلوب أعلاه، والصق جملة واحدة في دردشة Gemini Notebook، ثم صدّر مباشرة إلى عروض Google التقديمية لتعديل النصوص والجداول وملاحظات المتحدث في أي وقت.",
-    "startNotebook": "ابدأ دفتراً جديداً",
+    "sub": "اختر أي أسلوب أدناه وارفعه أو الصقه في مصادرك، ثم الصق جملة واحدة في Gemini Notebook Chat، وافتح شرائحك في Google Slides لتعديل أي كلمة أو رقم أو جدول.",
+    "startNotebook": "افتح Gemini Notebook",
     "makeYourOwn": "اصنع أسلوبك الخاص ↓",
-    "copyReqBtn": "نسخ طلب الجملة الواحدة",
+    "copyReqBtn": "نسخ الجملة",
     "steps": [
       {
         "title": "أضف ملفاتك وملف أسلوب واحد إلى المصادر",
-        "desc": "في Gemini Notebook، أضف ملفاتك إلى المصادر وحدّد المربع بجانب كل ملف. اضغط نسخ الأسلوب في أي بطاقة أعلاه، واختر إضافة مصادر ← نص منسوخ ← لصق ← إدراج (أو ارفع ملف .md)، وحدّد المربع بجانبه أيضاً."
+        "desc": "في Gemini Notebook، أضف ملاحظاتك في المصادر وضع علامة في المربع بجانب كل ملف. اضغط نسخ الأسلوب في أي بطاقة أدناه، ثم اختر إضافة مصادر ← نص منسوخ ← لصق ← إدراج، وضع علامة بجانبه أيضًا."
       },
       {
         "title": "الصق جملة واحدة في دردشة Gemini Notebook",
-        "desc": "نفس طلب الجملة الواحدة يعمل مع كل الأساليب. الصقه في دردشة Gemini Notebook وسيظهر ملف PowerPoint المنسّق مع ملاحظات المتحدث في الاستوديو."
+        "desc": "الجملة نفسها تعمل مع كل أسلوب. الصقها في Gemini Notebook Chat، وسيظهر ملف PowerPoint مع ملاحظات المتحدث في Studio."
       },
       {
         "title": "صدّر إلى عروض Google التقديمية",
-        "desc": "في الاستوديو، اضغط النقاط الثلاث (⋮) بجانب ملفك واختر التصدير إلى العروض التقديمية من Google."
+        "desc": "في Studio، اضغط على النقاط الثلاث (⋮) بجانب ملفك واختر التصدير إلى العروض التقديمية من Google. لا تحتاج إلى برنامج PowerPoint."
       },
       {
         "title": "عدّل العناوين والجداول وملاحظات المتحدث",
@@ -244,12 +246,13 @@ window.EDITABLE_SLIDES_I18N.ar = {
           "note": "صمّم البناؤون قبل ألفي عام أقواساً حجرية مقوّسة تنقل الثقل بأمان إلى الأعمدة الجانبية القوية."
         }
       ]
-    }
+    },
+    "browseStyles": "اختر أسلوبًا ↓"
   },
   "styleMaker": {
     "eyebrow": "اصنع أسلوبك الخاص · 3 خطوات سريعة",
     "heading": "لم تجد المظهر الذي تريده؟ اصنعه بنفسك في Gemini Notebook.",
-    "sub": "افتح دفتر صانع الأساليب العام، وصف أي أجواء أو حقبة فنية أو ألوان (أو أضف صورة مرجعية)، وستكتب دردشة Gemini Notebook ملف أسلوب جاهزاً للاستخدام في عروض Google التقديمية القابلة للتعديل وشرائح الاستوديو.",
+    "sub": "افتح دفتر Style Maker العام، واكتب الأجواء أو الحقبة الفنية أو الألوان (أو أضف صورة)، وسيكتب Gemini Notebook Chat ملف أسلوب يمكنك استخدامه مرارًا.",
     "openBtn": "افتح دفتر صانع الأساليب",
     "steps": [
       {
@@ -319,7 +322,7 @@ window.EDITABLE_SLIDES_I18N.ar = {
     "customMixBadge": "{layout} (تركيبة مخصصة)",
     "deckStandard": "3 شرائح",
     "deckLive": "عرض 5 شرائح",
-    "showOutlines": "إظهار الإطارات القابلة للتعديل",
+    "showOutlines": "إظهار ما يمكن تعديله",
     "previewPill": "معاينة التخطيط · {layout}",
     "previewNoteStrong": "معاينة التخطيط:",
     "previewNoteBody": "نعيد هنا استخدام صورة نموذج هذا الأسلوب لتتمكن من مقارنة التخطيطات الـ 10 فوراً. عند التشغيل في Gemini Notebook ينشئ رسوماً جديدة تماماً لموضوعك في كل شريحة.",
@@ -336,8 +339,8 @@ window.EDITABLE_SLIDES_I18N.ar = {
     "swipeHint": "اسحب الشريحة يميناً أو يساراً",
     "legendText": "نص قابل للتحريك",
     "legendTable": "جدول قابل للتعديل",
-    "legendArt": "مساحة الرسم",
-    "inspectorDefault": "توجد {count} عناصر قابلة للتعديل في هذه الشريحة · فعّل إظهار الإطارات القابلة للتعديل (أو اضغط X) لفحصها.",
+    "legendArt": "خلفية فنية",
+    "inspectorDefault": "يوجد {count} عنصرًا قابلًا للتعديل في هذه الشريحة · فعّل «إظهار ما يمكن تعديله» لعرضها.",
     "inspectorActive": "عرض {count} عناصر قابلة للتحريك · اضغط أي إطار لمعرفة تفاصيله.",
     "boxTags": {
       "table": "جدول قابل للتعديل",
@@ -361,17 +364,17 @@ window.EDITABLE_SLIDES_I18N.ar = {
       "habits": "عادات يومية",
       "slidePrefix": "شريحة {n}"
     },
-    "mobileCopyStyle": "1. نسخ الأسلوب",
-    "mobileCopyCombo": "1. نسخ ({layout})",
-    "mobileCopyReq": "2. نسخ الطلب",
-    "mobileStartNb": "3. ابدأ دفتراً",
+    "mobileCopyStyle": "2. نسخ هذا الأسلوب",
+    "mobileCopyCombo": "2. نسخ ({layout})",
+    "mobileCopyReq": "3. نسخ الجملة",
+    "mobileStartNb": "1. افتح Gemini Notebook",
     "openSlides": "افتح في عروض Google التقديمية (إنشاء نسخة)",
     "mobileCopyTip": "في تطبيق عروض Google التقديمية: اضغط ⋮ ← المشاركة والتصدير ← إنشاء نسخة.",
-    "downloadMd": "تنزيل ملف النمط",
+    "downloadMd": "تنزيل الملف",
     "guide": {
       "heading": "كيف تستخدم هذا الأسلوب",
       "step1Strong": "أضف وحدّد",
-      "step1Rest": " ملفاتك + هذا الأسلوب في المصادر",
+      "step1Rest": " ملاحظاتك وهذا الأسلوب في المصادر",
       "step2Strong": "الصق الطلب",
       "step2Rest": " في دردشة Gemini Notebook",
       "step3Strong": "صدّر العرض",
@@ -380,7 +383,7 @@ window.EDITABLE_SLIDES_I18N.ar = {
       "step4Rest": " وأزل تحديد الأسلوب عند الانتهاء",
       "sources": "المصادر",
       "checkedChip": "تم تحديد 2 / 2",
-      "addRow": "+ إضافة مصادر ← لصق الأسلوب المنسوخ",
+      "addRow": "+ إضافة مصادر ← نص منسوخ",
       "notesFile": "ملاحظاتك.pdf",
       "setsTopic": "يحدد الموضوع والرسوم",
       "setsLook": "يحدد المظهر والتخطيط",
@@ -399,15 +402,15 @@ window.EDITABLE_SLIDES_I18N.ar = {
     "notesBadge": "مضمنة في ملاحظات المتحدث",
     "notesFallback": "تتضمن كل شريحة ملاحظات متحدث مدمجة داخل لوحة الملاحظات في PowerPoint وعروض Google التقديمية.",
     "sideUseTitle": "استخدم هذا النمط",
-    "sideCopyStyle": "1. نسخ نص الأسلوب",
-    "sideCopyCombo": "1. نسخ الأسلوب ({layout})",
-    "sideCopyReq": "2. نسخ طلب الجملة الواحدة",
-    "sideStartNb": "3. ابدأ دفتراً جديداً",
+    "sideCopyStyle": "2. نسخ هذا الأسلوب",
+    "sideCopyCombo": "2. نسخ ({layout})",
+    "sideCopyReq": "3. نسخ الجملة",
+    "sideStartNb": "1. افتح Gemini Notebook",
     "sideSeeSample": "معاينة هذا النموذج",
     "sideCopyTip": "يُفتح للعرض فقط ليبقى الأصل نظيفاً. اضغط ملف ← إنشاء نسخة (وعلى الهاتف: ⋮ ← المشاركة والتصدير ← إنشاء نسخة).",
-    "sideDownloadPptx": "تنزيل نموذج PowerPoint (.pptx)",
+    "sideDownloadPptx": "تنزيل نموذج PowerPoint",
     "sideFormatsTitle": "يعمل أيضاً في باقي أدوات Gemini Notebook",
-    "sideFormatsSub": "نفس ملف الأسلوب يعمل أيضاً للإنفوجرافيك وشرائح الاستوديو والفيديوهات القصيرة 9:16 والفيديوهات السينمائية 16:9 داخل Gemini Notebook.",
+    "sideFormatsSub": "يعمل ملف الأسلوب نفسه أيضًا مع الإنفوجرافيك وعروض Studio ومقاطع الفيديو الطولية والعريضة داخل Gemini Notebook.",
     "sideFormatsChips": [
       "إنفوجرافيك",
       "شرائح",
@@ -416,37 +419,42 @@ window.EDITABLE_SLIDES_I18N.ar = {
       "عروض Google"
     ],
     "sideFormatsLink": "استخدم هذا الأسلوب للإنفوجرافيك والفيديو والمزيد",
-    "sideChecklistTitle": "قائمة عناصر التعديل",
+    "sideChecklistTitle": "ما يمكنك تعديله",
     "checkTextBoxes": "مربعات نص قابلة للتحريك",
     "checkTextBoxesVal": "{n} مربع نص",
     "checkTable": "جدول قابل للتعديل",
     "checkTableVal": "{n} جدول قابل للتعديل",
     "checkNotes": "ملاحظات متحدث مدمجة",
     "checkNotesVal": "{n} من {total} شرائح",
-    "sidePaletteTitle": "لوحة الألوان الخمسة وخطوط Google",
+    "sidePaletteTitle": "الألوان وخطوط Google",
     "fontTitles": "العناوين",
     "fontBody": "النص",
     "fontNumbers": "الأرقام",
-    "sidePromptTitle": "طلب الجملة الواحدة",
+    "sidePromptTitle": "الجملة الواحدة",
     "copyBtn": "نسخ",
-    "sidePromptHint": "أضف ملفاتك مع ملف الأسلوب هذا إلى المصادر (يمين)، وحدّد المربع بجانب كل ملف، ثم الصق هذه الجملة في دردشة Gemini Notebook. أزل تحديد ملف الأسلوب عند الانتهاء حتى لا يغيّر بقية إجابات Gemini Notebook أو الملخصات الصوتية.",
-    "mobileClipboardTip": "على الهاتف، الصق الخطوة 1 أولًا في Gemini Notebook (إضافة مصادر ← نص منسوخ)، ثم عُد لنسخ الخطوة 2."
+    "sidePromptHint": "لا داعي لقراءتها. أضف ملاحظاتك وهذا الأسلوب في المصادر، وضع علامة في المربعين، والصق الجملة في Gemini Notebook Chat. ألغِ تحديد ملف الأسلوب عند الانتهاء.",
+    "mobileClipboardTip": "على الهاتف، الصق الخطوة 2 في Gemini Notebook (إضافة مصادر ← نص منسوخ) أولًا، ثم عد للخطوة 3. تعديل Google Slides أسهل على الكمبيوتر المحمول أو Chromebook.",
+    "downloadMdMobile": "تنزيل الملف (للكمبيوتر)",
+    "downloadShort": "ملف",
+    "noPptNote": "لا تحتاج لقراءتها أو امتلاك PowerPoint. فقط الصقها، وبنقرة واحدة تفتح في Google Slides."
   },
   "toasts": {
     "copiedShort": "تم النسخ!",
     "copiedPersist": "✓ تم النسخ",
     "copiedClipboard": "تم النسخ إلى الحافظة",
     "copiedColor": "تم نسخ اللون {hex}",
-    "copiedCombo": "تم نسخ {style} مع تخطيط {layout}! الصقه في المصادر داخل Gemini Notebook.",
-    "copiedStyle": "تم نسخ الأسلوب! افتح Gemini Notebook واضغط إضافة مصادر ثم الصقه.",
-    "copyStyleFailed": "تعذّر نسخ النص. استخدم تنزيل .md بدلاً من ذلك.",
+    "copiedCombo": "تم نسخ {style} ({layout})! في Gemini Notebook: إضافة مصادر ← نص منسوخ ← لصق ← إدراج. ثم انسخ الجملة:",
+    "copiedStyle": "تم نسخ الأسلوب! في Gemini Notebook: إضافة مصادر ← نص منسوخ ← لصق ← إدراج. ثم انسخ الجملة:",
+    "copyStyleFailed": "تعذر نسخ نص الأسلوب. استخدم تنزيل الملف بدلًا من ذلك.",
     "savedCustomMd": "تم حفظ {file}. في Gemini Notebook: إضافة مصادر ← تحميل.",
-    "savedMd": "تم حفظ ملف .md. في Gemini Notebook: إضافة مصادر ← تحميل (لا حاجة لفتحه).",
-    "buildMdFailed": "تعذّر إنشاء ملف .md المخصص. جرّب نسخ الأسلوب.",
-    "copiedRequest": "تم نسخ الطلب! الصقه في دردشة Gemini Notebook.",
-    "copiedRequestSame": "تم النسخ! نفس الجملة تعمل مع كل الأساليب.",
+    "savedMd": "تم حفظ ملف الأسلوب. في Gemini Notebook: إضافة مصادر ← تحميل.",
+    "buildMdFailed": "تعذر إنشاء الملف. جرّب نسخ الأسلوب بدلًا من ذلك.",
+    "copiedRequest": "تم نسخ الجملة! الصقها في Gemini Notebook Chat. ألغِ تحديد ملف الأسلوب عند الانتهاء.",
+    "copiedRequestSame": "تم نسخ الجملة! الصقها في Gemini Notebook Chat. ألغِ تحديد ملف الأسلوب عند الانتهاء.",
     "copiedPromptCard": "تم النسخ! الصقه في دردشة Gemini Notebook مع تحديد الأسلوب في المصادر.",
-    "copiedStyleIntlHint": "(نص النمط بالإنجليزية وهذا طبيعي؛ سيُنشئ Gemini Notebook شرائحك بالعربية.)"
+    "copiedStyleIntlHint": "(نص النمط بالإنجليزية وهذا طبيعي؛ سيُنشئ Gemini Notebook شرائحك بالعربية.)",
+    "barCopySentence": "نسخ الجملة",
+    "barSentenceCopied": "تم نسخ الجملة! الصقها في Gemini Notebook Chat. عند الانتهاء ألغِ تحديد ملف الأسلوب في المصادر."
   },
   "layouts": {
     "L01_PANORAMIC_HORIZON": {
