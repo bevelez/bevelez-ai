@@ -2026,12 +2026,12 @@ window.GN_LEARN_I18N.vi = {
             {
               "pane": "Trò chuyện Gemini Notebook (ở giữa)",
               "title": "Nhờ Trò chuyện Gemini Notebook tạo tệp PowerPoint",
-              "text": "Dán câu yêu cầu một dòng vào Trò chuyện Gemini Notebook để tạo tệp PowerPoint chỉnh sửa được kèm ghi chú diễn giả theo tệp phong cách đã chọn. Tệp tự lưu vào Studio (bên phải)."
+              "text": "Dán câu yêu cầu một dòng vào Trò chuyện Gemini Notebook để tạo tệp PowerPoint chỉnh sửa được kèm ghi chú diễn giả theo tệp phong cách đã chọn. Tệp tự lưu vào Studio (bên phải). Muốn nhiều hoặc ít slide hơn? Đổi 5 slide thành 3, 8 hoặc 10 trước khi gửi."
             },
             {
               "pane": "Studio (bên phải)",
               "title": "Gửi sang Google Trang trình bày",
-              "text": "Bấm dấu ba chấm (⋮) cạnh tệp PowerPoint mới trong Studio (bên phải) và chọn Xuất sang Google Trang trình bày (hoặc Tải xuống)."
+              "text": "Trên máy tính (hoặc trình duyệt điện thoại), bấm ba chấm (⋮) cạnh tệp PowerPoint mới trong Studio (bên phải) và chọn Xuất sang Google Trang trình bày. Dùng ứng dụng Gemini Notebook? Bấm Mở khi đã cài Google Trang trình bày, hoặc mở chính sổ tay đó trên máy tính."
             },
             {
               "pane": "Google Trang trình bày",

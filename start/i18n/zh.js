@@ -2026,12 +2026,12 @@ window.GN_LEARN_I18N.zh = {
             {
               "pane": "Gemini Notebook 对话（中间）",
               "title": "让 Gemini Notebook 对话生成 PowerPoint 文件",
-              "text": "把一句话指令粘贴到 Gemini Notebook 对话中，按你勾选的风格文件生成带演讲者备注的可编辑 PowerPoint 文件。文件会自动出现在右侧 Studio。"
+              "text": "把一句话指令粘贴到 Gemini Notebook 对话中，按你勾选的风格文件生成带演讲者备注的可编辑 PowerPoint 文件。文件会自动出现在右侧 Studio。 想要更多或更少页？发送前把“5页”改成“3页”“8页”或“10页”即可。"
             },
             {
               "pane": "Studio（右侧）",
               "title": "发送到 Google 幻灯片",
-              "text": "点击右侧 Studio 里新建 PowerPoint 文件旁边的三个点（⋮），选择「导出到 Google 幻灯片」（或「下载」）。"
+              "text": "在电脑（或手机浏览器）上，点击 Studio（右侧）中 PowerPoint 文件旁的三点 (⋮)，选择导出到 Google 幻灯片。使用 Gemini Notebook 应用？请安装 Google 幻灯片应用后点击打开，或在电脑上打开同一个笔记本。"
             },
             {
               "pane": "Google 幻灯片",

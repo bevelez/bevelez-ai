@@ -2023,12 +2023,12 @@ window.GN_LEARN_I18N.en = {
             {
               "pane": "Gemini Notebook Chat (center)",
               "title": "Ask Gemini Notebook Chat for a PowerPoint file",
-              "text": "Paste the one-sentence request into Gemini Notebook Chat to build an editable PowerPoint file with speaker notes using your checked style file. It saves straight to Studio (right)."
+              "text": "Paste the one-sentence request into Gemini Notebook Chat to build an editable PowerPoint file with speaker notes using your checked style file. It saves straight to Studio (right). Want more or fewer slides? Just change 5-slide to 3-slide, 8-slide, or 10-slide before sending."
             },
             {
               "pane": "Studio (right)",
               "title": "Send it to Google Slides",
-              "text": "Click the three dots (⋮) beside your new PowerPoint file in Studio (right) and pick Export to Google Slides (or Download)."
+              "text": "On a computer (or mobile web browser), click the three dots (⋮) beside your new PowerPoint file in Studio (right) and pick Export to Google Slides. Using the Gemini Notebook app? Tap Open with the Google Slides app installed, or open the same notebook on your computer."
             },
             {
               "pane": "Google Slides",

@@ -2026,12 +2026,12 @@ window.GN_LEARN_I18N.ja = {
             {
               "pane": "Gemini Notebook のチャット（中央）",
               "title": "Gemini Notebook のチャットに PowerPoint 作成を頼む",
-              "text": "チェックしたスタイルファイルを使ってスピーカーノート付きの編集可能な PowerPoint を作る 1 文リクエストを Gemini Notebook のチャットに貼ります。完成ファイルは右側の Studio に保存されます。"
+              "text": "チェックしたスタイルファイルを使ってスピーカーノート付きの編集可能な PowerPoint を作る 1 文リクエストを Gemini Notebook のチャットに貼ります。完成ファイルは右側の Studio に保存されます。 枚数を変えたいときは、送信前に「5枚」を「3枚」「8枚」「10枚」に変えるだけです。"
             },
             {
               "pane": "Studio（右）",
               "title": "Google スライドへ送る",
-              "text": "Studio（右）にできた PowerPoint ファイルの三点メニュー（⋮）を押し、「Google スライドにエクスポート」（または「ダウンロード」）を選びます。"
+              "text": "パソコン（またはスマホのブラウザ）では Studio（右）の PowerPoint ファイル横の ⋮ → Google スライドにエクスポート をクリックします。Gemini Notebook アプリをお使いの場合は、Google スライドアプリをインストールした状態で「開く」をタップするか、パソコンで同じノートブックを開いてください。"
             },
             {
               "pane": "Google スライド",

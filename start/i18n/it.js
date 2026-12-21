@@ -2026,12 +2026,12 @@ window.GN_LEARN_I18N.it = {
             {
               "pane": "Chat di Gemini Notebook (al centro)",
               "title": "Chiedi un file PowerPoint alla Chat di Gemini Notebook",
-              "text": "Incolla la richiesta di una frase nella Chat di Gemini Notebook per creare un file PowerPoint modificabile con note del relatore usando il file di stile spuntato. Appare subito in Studio (a destra)."
+              "text": "Incolla la richiesta di una frase nella Chat di Gemini Notebook per creare un file PowerPoint modificabile con note del relatore usando il file di stile spuntato. Appare subito in Studio (a destra). Vuoi più o meno diapositive? Cambia 5 diapositive in 3, 8 o 10 prima di inviare."
             },
             {
               "pane": "Studio (a destra)",
               "title": "Invialo a Presentazioni Google",
-              "text": "Clicca i tre puntini (⋮) accanto al nuovo file PowerPoint in Studio (a destra) e scegli Esporta in Presentazioni Google (o Scarica)."
+              "text": "Su computer (o browser mobile), fai clic sui tre puntini (⋮) accanto al tuo file PowerPoint in Studio (a destra) e scegli Esporta in Presentazioni Google. Usi l'app Gemini Notebook? Tocca Apri con l'app Presentazioni Google installata, oppure apri lo stesso taccuino su computer."
             },
             {
               "pane": "Presentazioni Google",

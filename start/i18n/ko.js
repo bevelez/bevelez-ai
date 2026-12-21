@@ -2026,12 +2026,12 @@ window.GN_LEARN_I18N.ko = {
             {
               "pane": "Gemini Notebook 채팅 (가운데)",
               "title": "Gemini Notebook 채팅에 PowerPoint 파일 요청하기",
-              "text": "선택한 스타일 파일로 발표자 노트가 담긴 편집 가능한 PowerPoint를 만들어 달라는 한 문장 요청을 Gemini Notebook 채팅에 붙여 넣으세요. 완성된 파일은 오른쪽 Studio에 저장됩니다."
+              "text": "선택한 스타일 파일로 발표자 노트가 담긴 편집 가능한 PowerPoint를 만들어 달라는 한 문장 요청을 Gemini Notebook 채팅에 붙여 넣으세요. 완성된 파일은 오른쪽 Studio에 저장됩니다. 슬라이드 수를 바꾸고 싶나요? 보내기 전에 '5장'을 '3장', '8장' 또는 '10장'으로 바꾸면 됩니다."
             },
             {
               "pane": "Studio (오른쪽)",
               "title": "Google 슬라이드로 보내기",
-              "text": "오른쪽 Studio에 생긴 PowerPoint 파일의 점 세 개(⋮)를 누르고 Google 슬라이드로 내보내기(또는 다운로드)를 선택하세요."
+              "text": "컴퓨터(또는 모바일 웹 브라우저)에서는 Studio(오른쪽)의 PowerPoint 파일 옆 점 세 개(⋮)를 클릭해 Google 프레젠테이션으로 내보내기를 선택하세요. Gemini Notebook 앱을 사용 중이라면 Google 프레젠테이션 앱을 설치한 상태에서 열기를 누르거나, 컴퓨터에서 같은 노트북을 여세요."
             },
             {
               "pane": "Google 슬라이드",
