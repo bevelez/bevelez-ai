@@ -2251,14 +2251,36 @@
         ink: p.ink || '#f5f7fb',
         frame: p.frame || 'rgba(255,255,255,0.45)'
       };
+      const ff7GloveSvg = `
+        <span class="ff7-hand ff7-hand--layout" aria-hidden="true">
+          <svg viewBox="0 0 36 28" width="26" height="20" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <linearGradient id="ff7GloveShade" x1="6" y1="4" x2="14" y2="25" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#ffffff" />
+                <stop offset="72%" stop-color="#f2f6ff" />
+                <stop offset="100%" stop-color="#cbd9f6" />
+              </linearGradient>
+            </defs>
+            <path d="M2.5 9.5 C2.5 8.1 3.6 7.2 5 7.2 L8.2 7.2 L8.2 21.8 L5 21.8 C3.6 21.8 2.5 20.8 2.5 19.4 Z" fill="#e6eeff" stroke="#101522" stroke-width="1.8" stroke-linejoin="round" />
+            <line x1="5.4" y1="10.2" x2="5.4" y2="18.8" stroke="#8aa3d6" stroke-width="1.2" stroke-linecap="round" />
+            <path d="M8.2 8.2 L12.2 5.2 C13.5 4.2 15.2 3.2 16.9 3.6 C18.2 3.9 18.6 5.2 17.8 6.4 L16.2 8.0 L31.2 8.0 C33.0 8.0 34.3 9.2 34.3 10.7 C34.3 12.2 33.0 13.4 31.2 13.4 L21.4 13.4 C22.5 13.8 23.2 14.7 23.1 15.8 C23.0 16.9 22.1 17.7 20.8 17.8 C21.8 18.3 22.3 19.2 22.1 20.2 C21.9 21.2 20.9 21.9 19.6 22.0 C20.3 22.5 20.6 23.3 20.2 24.1 C19.8 25.0 18.6 25.4 17.0 25.4 L11.4 25.4 C9.6 25.4 8.2 24.0 8.2 22.2 Z" fill="url(#ff7GloveShade)" stroke="#101522" stroke-width="1.85" stroke-linejoin="round" stroke-linecap="round" />
+            <path d="M16.2 13.4 L21.0 13.4 M16.4 17.7 L20.5 17.7 M15.8 21.8 L19.2 21.8" stroke="#6f89be" stroke-width="1.25" stroke-linecap="round" />
+          </svg>
+        </span>
+      `;
+      const showLayoutGlove = !state.heroLayoutLocked && !state.heroLayoutGloveDismissed;
+      const activeIdx = LAYOUTS.findIndex((l) => activeLayout && l.key === activeLayout.key);
+      const gloveTargetIdx = activeIdx >= 0 && activeIdx + 1 < LAYOUTS.length ? activeIdx + 1 : (activeIdx === 0 ? 1 : 0);
       els.heroArchetypeRail.innerHTML = LAYOUTS
-        .map((l) => {
+        .map((l, idx) => {
           const active = activeLayout && l.key === activeLayout.key ? ' is-active' : '';
           const isHome = l.key === activeStyle.archetype;
           const svg = getLayoutSvg(l.key, svgColors);
           const loc = tLayout(l);
+          const gloveHtml = showLayoutGlove && idx === gloveTargetIdx ? ff7GloveSvg : '';
           return `
-            <button class="hero-rail-pill${active}" type="button" role="tab" aria-selected="${active ? 'true' : 'false'}" data-hero-layout="${escapeHtml(l.key)}" title="${escapeHtml(loc.label)}: ${escapeHtml(loc.tagline)}">
+            <button class="hero-rail-pill${active}${gloveHtml ? ' has-ff7-hand' : ''}" type="button" role="tab" aria-selected="${active ? 'true' : 'false'}" data-hero-layout="${escapeHtml(l.key)}" title="${escapeHtml(loc.label)}: ${escapeHtml(loc.tagline)}">
+              ${gloveHtml}
               ${svg}
               <span>${escapeHtml(loc.label)}</span>
               ${isHome ? `<span class="hero-rail-pill__sample" title="${escapeHtml(t('hero.builtInSample'))}"></span>` : ''}
@@ -3013,12 +3035,39 @@
 
     document.querySelectorAll('[data-rail-target]').forEach((arrowBtn) => {
       arrowBtn.addEventListener('click', () => {
-        const targetEl = document.getElementById(arrowBtn.getAttribute('data-rail-target'));
+        const targetId = arrowBtn.getAttribute('data-rail-target');
+        const targetEl = document.getElementById(targetId);
         if (!targetEl) return;
+        if (targetId === 'heroArchetypeRail') {
+          state.heroLayoutGloveDismissed = true;
+          document.getElementById('heroLayoutRailWrap')?.classList.add('is-interacted');
+          const hand = targetEl.querySelector('.ff7-hand');
+          if (hand) hand.classList.add('is-dismissed');
+        }
         const dir = Number(arrowBtn.getAttribute('data-rail-dir')) || 1;
         targetEl.scrollBy({ left: dir * 280, behavior: 'smooth' });
       });
     });
+
+    // Stop the gentle horizontal scroll-peek as soon as the user touches or scrolls either layout rail
+    const markHeroLayoutInteracted = () => {
+      document.getElementById('heroLayoutRailWrap')?.classList.add('is-interacted');
+      if (!state.heroLayoutGloveDismissed) {
+        state.heroLayoutGloveDismissed = true;
+        const hand = els.heroArchetypeRail?.querySelector('.ff7-hand');
+        if (hand) hand.classList.add('is-dismissed');
+      }
+    };
+    els.heroArchetypeRail?.addEventListener('pointerdown', markHeroLayoutInteracted, { passive: true });
+    els.heroArchetypeRail?.addEventListener('touchstart', markHeroLayoutInteracted, { passive: true });
+    els.heroArchetypeRail?.addEventListener('wheel', markHeroLayoutInteracted, { passive: true });
+
+    const markModalLayoutInteracted = () => {
+      els.modalLayoutPicker?.classList.add('is-interacted');
+    };
+    els.modalLayoutRail?.addEventListener('pointerdown', markModalLayoutInteracted, { passive: true });
+    els.modalLayoutRail?.addEventListener('touchstart', markModalLayoutInteracted, { passive: true });
+    els.modalLayoutRail?.addEventListener('wheel', markModalLayoutInteracted, { passive: true });
 
     els.heroStageStrip?.addEventListener('click', (e) => {
       const btn = e.target.closest('[data-hero-style]');
@@ -3038,6 +3087,8 @@
       hideToast();
       state.heroLayoutKey = btn.getAttribute('data-hero-layout');
       state.heroLayoutLocked = true;
+      state.heroLayoutGloveDismissed = true;
+      document.getElementById('heroLayoutRailWrap')?.classList.add('is-interacted');
       renderHeroStage();
     });
 
@@ -3047,6 +3098,7 @@
       const style = getStyleByNum(state.modalStyleNum);
       if (!style) return;
       hideToast();
+      els.modalLayoutPicker?.classList.add('is-interacted');
       state.modalLayoutKey = btn.getAttribute('data-modal-layout');
       state.selectedBoxIdx = null;
       renderModal();

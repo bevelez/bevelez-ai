@@ -6018,6 +6018,7 @@ html[data-theme="light"] .mini-badge--preview {
 
 /* Modal Visual "Pick a layout" Strip (39 x 10 = 390!) */
 .layout-picker {
+  position: relative;
   margin-top: 8px;
   padding: 10px 12px;
   border-radius: 13px;
@@ -6026,6 +6027,230 @@ html[data-theme="light"] .mini-badge--preview {
   display: flex;
   flex-direction: column;
   gap: 8px;
+}
+
+/* ==========================================================================
+   CALM BREATHING BLUE-TO-GOLD PERIMETER TRACE + FF7 RPG GLOVE POINTER
+   ========================================================================== */
+@property --trace-angle {
+  syntax: '<angle>';
+  initial-value: 0deg;
+  inherits: false;
+}
+
+.rail-scroll-wrap--layouts {
+  position: relative;
+  padding: 5px 6px;
+  border-radius: 13px;
+  background: rgba(255, 255, 255, 0.025);
+  border: 1px solid var(--border);
+}
+
+html[data-theme="light"] .rail-scroll-wrap--layouts {
+  background: rgba(20, 20, 24, 0.02);
+}
+
+.hero-rail-pill {
+  position: relative;
+}
+
+.hero-rail-pill.has-ff7-hand {
+  z-index: 2;
+  margin-inline-start: 16px;
+}
+
+/* Gentle horizontal "peek" nudge on hero layout rail (shows there are more layouts to scroll!) */
+.rail-scroll-wrap--layouts:not(.is-interacted) .hero-rail-pill {
+  animation: layoutRailPeek 7.2s ease-in-out infinite;
+  animation-delay: -0.9s;
+}
+
+.rail-scroll-wrap--layouts:hover .hero-rail-pill {
+  animation-play-state: paused;
+}
+
+@keyframes layoutRailPeek {
+  0%, 10%   { transform: translateX(0); }
+  22%       { transform: translateX(-22px); }
+  34%, 100% { transform: translateX(0); }
+}
+
+[dir="rtl"] .rail-scroll-wrap--layouts:not(.is-interacted) .hero-rail-pill {
+  animation-name: layoutRailPeekRtl;
+}
+
+@keyframes layoutRailPeekRtl {
+  0%, 10%   { transform: translateX(0); }
+  22%       { transform: translateX(22px); }
+  34%, 100% { transform: translateX(0); }
+}
+
+/* On mobile where modal's 10-layout picker scrolls horizontally, add the same calm peek until touched */
+@media (max-width: 640px) {
+  .layout-picker:not(.is-interacted) .layout-chip {
+    animation: layoutRailPeek 7.2s ease-in-out infinite;
+  }
+  [dir="rtl"] .layout-picker:not(.is-interacted) .layout-chip {
+    animation-name: layoutRailPeekRtl;
+  }
+}
+
+.glow-trace-box {
+  position: relative;
+  isolation: isolate;
+}
+
+.glow-trace-box::before,
+.glow-trace-box::after {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  padding: 1.75px;
+  pointer-events: none;
+  background: conic-gradient(
+    from var(--trace-angle),
+    transparent 0deg,
+    transparent 235deg,
+    rgba(79, 160, 255, 0.18) 262deg,
+    rgba(79, 160, 255, 0.92) 300deg,
+    rgba(255, 212, 102, 0.96) 338deg,
+    rgba(255, 212, 102, 0.0) 360deg
+  );
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  mask-composite: exclude;
+  opacity: 0;
+  will-change: opacity, --trace-angle;
+  animation: calmBlueGoldTrace 7.2s linear infinite;
+}
+
+.glow-trace-box::after {
+  filter: blur(4px);
+  padding: 2.25px;
+  animation-name: calmBlueGoldHalo;
+}
+
+/* Stagger Hero layout rail slightly so it feels organic */
+.rail-scroll-wrap--layouts.glow-trace-box::before,
+.rail-scroll-wrap--layouts.glow-trace-box::after {
+  animation-delay: -0.9s;
+}
+
+html[data-theme="light"] .glow-trace-box::before,
+html[data-theme="light"] .glow-trace-box::after {
+  background: conic-gradient(
+    from var(--trace-angle),
+    transparent 0deg,
+    transparent 235deg,
+    rgba(37, 99, 235, 0.18) 262deg,
+    rgba(37, 99, 235, 0.88) 300deg,
+    rgba(217, 119, 6, 0.92) 338deg,
+    rgba(217, 119, 6, 0.0) 360deg
+  );
+}
+
+/* Full smooth orbit (0%..60% ~= 4.3s) with gentle breathe-in/out, then calm rest (60%..100% ~= 2.9s) */
+@keyframes calmBlueGoldTrace {
+  0%   { --trace-angle: 0deg;   opacity: 0; }
+  9%   { --trace-angle: 54deg;  opacity: 0.9; }
+  48%  { --trace-angle: 288deg; opacity: 0.9; }
+  60%  { --trace-angle: 360deg; opacity: 0; }
+  100% { --trace-angle: 360deg; opacity: 0; }
+}
+
+@keyframes calmBlueGoldHalo {
+  0%   { --trace-angle: 0deg;   opacity: 0; }
+  9%   { --trace-angle: 54deg;  opacity: 0.34; }
+  48%  { --trace-angle: 288deg; opacity: 0.34; }
+  60%  { --trace-angle: 360deg; opacity: 0; }
+  100% { --trace-angle: 360deg; opacity: 0; }
+}
+
+/* Nostalgic FF7-style white RPG gloved pointer gently bouncing at next clickable hero layout */
+.ff7-hand {
+  position: absolute;
+  left: -24px;
+  top: 50%;
+  z-index: 6;
+  pointer-events: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.62));
+  transform: translateY(-50%);
+  animation: ff7HandBob 2.2s ease-in-out infinite;
+  transition: opacity 0.25s ease, transform 0.25s ease;
+}
+
+.ff7-hand svg {
+  display: block;
+  width: 26px;
+  height: 20px;
+}
+
+.ff7-hand.is-dismissed {
+  opacity: 0;
+  transform: translateY(-50%) scale(0.82);
+}
+
+[dir="rtl"] .ff7-hand {
+  left: auto;
+  right: -24px;
+  animation-name: ff7HandBobRtl;
+}
+
+[dir="rtl"] .ff7-hand svg {
+  transform: scaleX(-1);
+}
+
+@keyframes ff7HandBob {
+  0%, 100% { transform: translate(0px, -50%); }
+  42%      { transform: translate(5px, -50%); }
+  58%      { transform: translate(3px, -50%); }
+  75%      { transform: translate(5px, -50%); }
+}
+
+@keyframes ff7HandBobRtl {
+  0%, 100% { transform: translate(0px, -50%); }
+  42%      { transform: translate(-5px, -50%); }
+  58%      { transform: translate(-3px, -50%); }
+  75%      { transform: translate(-5px, -50%); }
+}
+
+@media (max-width: 640px) {
+  .hero-rail-pill.has-ff7-hand {
+    margin-inline-start: 12px;
+  }
+  .ff7-hand {
+    left: -21px;
+  }
+  .ff7-hand svg {
+    width: 22px;
+    height: 17px;
+  }
+  [dir="rtl"] .ff7-hand {
+    left: auto;
+    right: -21px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .glow-trace-box::before {
+    animation: none;
+    opacity: 0.45;
+    --trace-angle: 315deg;
+  }
+  .glow-trace-box::after {
+    animation: none;
+    opacity: 0;
+  }
+  .ff7-hand,
+  .rail-scroll-wrap--layouts:not(.is-interacted) .hero-rail-pill,
+  .layout-picker:not(.is-interacted) .layout-chip {
+    animation: none;
+  }
 }
 
 .layout-picker__head {

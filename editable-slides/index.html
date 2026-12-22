@@ -263,7 +263,7 @@
             <div class="hero-copy-actions">
               <button class="hero-copy-combo" id="heroCopyComboBtn" type="button">
                 <svg class="ico" aria-hidden="true"><use href="#i-copy" /></svg>
-                <span id="heroCopyComboLbl">Copy this style</span>
+                <span id="heroCopyComboLbl">Copy style + layout</span>
               </button>
               <button class="hero-copy-combo hero-copy-combo--req" id="heroCopyReqBtn" type="button">
                 <svg class="ico" aria-hidden="true"><use href="#i-copy" /></svg>
@@ -272,7 +272,7 @@
             </div>
           </div>
           <!-- Scrollable 10-Layout Mini-Drawing Rail (Optional!) -->
-          <div class="rail-scroll-wrap">
+          <div class="rail-scroll-wrap rail-scroll-wrap--layouts glow-trace-box" id="heroLayoutRailWrap">
             <button class="rail-arrow rail-arrow--prev" type="button" data-rail-target="heroArchetypeRail" data-rail-dir="-1" aria-label="Scroll layouts left">
               <svg class="ico" aria-hidden="true"><use href="#i-arrow-left" /></svg>
             </button>
@@ -687,7 +687,7 @@
           <div class="mobile-quick-ctas" id="mobileQuickCtas">
             <button class="btn btn--primary mobile-quick-ctas__full" id="mobileCopyStyleBtn" type="button">
               <svg class="ico" aria-hidden="true"><use href="#i-copy" /></svg>
-              <span>1. Copy this style</span>
+              <span>1. Copy style + layout</span>
             </button>
             <a class="btn btn--surface" id="mobileNotebookBtn" href="https://notebook.google.com/" target="_blank" rel="noopener noreferrer">
               <svg class="gn-logo gn-logo--btn" viewBox="0 0 183 132" aria-hidden="true"><use href="#gn-logo" /></svg>
@@ -716,10 +716,10 @@
           <div class="sample-topic-callout" id="modalSampleTopicNote" hidden></div>
 
           <!-- VISUAL 10-LAYOUT MIX & MATCH PICKER (SEE THIS STYLE IN ALL 10 LAYOUTS!) -->
-          <section class="layout-picker" id="modalLayoutPicker" aria-labelledby="modalLayoutPickerTitle">
+          <section class="layout-picker glow-trace-box" id="modalLayoutPicker" aria-labelledby="modalLayoutPickerTitle">
             <div class="layout-picker__head">
               <div class="layout-picker__title-group">
-                <h3 class="layout-picker__title" id="modalLayoutPickerTitle" data-i18n="modal.pickLayout">Pick a layout</h3>
+                <h3 class="layout-picker__title" id="modalLayoutPickerTitle" data-i18n="modal.pickLayout">Pick a layout (10)</h3>
                 <span class="layout-picker__badge" id="modalLayoutStatus">Sample layout</span>
               </div>
               <button class="layout-picker__reset" id="modalLayoutResetBtn" type="button" data-i18n="modal.resetLayout" hidden>Reset to sample</button>
@@ -862,7 +862,7 @@
             <div class="cta-style-row">
               <button class="btn btn--primary btn--full" id="modalCopyStyleBtn" type="button">
                 <svg class="ico" aria-hidden="true"><use href="#i-copy" /></svg>
-                <span>1. Copy this style</span>
+                <span>1. Copy style + layout</span>
               </button>
               <a class="btn btn--surface cta-dl-btn" id="modalDownloadStyleBtn" href="#" download title="Download style file">
                 <svg class="ico" aria-hidden="true"><use href="#i-download" /></svg>
