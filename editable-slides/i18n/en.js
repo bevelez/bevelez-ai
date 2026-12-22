@@ -57,7 +57,7 @@ window.EDITABLE_SLIDES_I18N.en = {
     "sampleTopicPrefix": "Sample topic: {topic}",
     "sampleTopicTooltip": "Your own checked files in Sources (left) set the topic and artwork. This style file only controls the look and layout.",
     "builtInSample": "Built-in sample layout",
-    "note": "Works today in Gemini Notebook. In-app improvements are coming soon.",
+    "note": "Works today in Gemini Notebook.",
     "copyRequestBtn": "Copy the sentence"
   },
   "gallery": {

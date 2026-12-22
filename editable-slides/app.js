@@ -335,6 +335,11 @@
     document.head.appendChild(link);
   }
 
+  const LANG_COMBOS_MANIFEST_SRC = {
+    ja: './combos_manifest_ja.js'
+  };
+  const langCombosPromises = new Map();
+
   function loadLocaleScript(code) {
     return new Promise((resolve) => {
       window.EDITABLE_SLIDES_I18N = window.EDITABLE_SLIDES_I18N || {};
@@ -354,6 +359,38 @@
       };
       document.head.appendChild(script);
     });
+  }
+
+  function ensureLangCombosLoaded(lang) {
+    const code = normalizeLangCode(lang) || lang;
+    const src = code && LANG_COMBOS_MANIFEST_SRC[code];
+    if (!src) return Promise.resolve(false);
+    if (window.EDITABLE_SLIDES_COMBOS_BY_LANG && window.EDITABLE_SLIDES_COMBOS_BY_LANG[code]) {
+      return Promise.resolve(true);
+    }
+    if (langCombosPromises.has(code)) {
+      return langCombosPromises.get(code);
+    }
+    const gpStore = getGlobalProofsStore();
+    const ver = encodeURIComponent(String((gpStore && gpStore.generatedAt) || '1'));
+    const promise = new Promise((resolve) => {
+      const script = document.createElement('script');
+      script.src = `${src}?v=${ver}`;
+      script.async = true;
+      script.onload = () => {
+        const ok = Boolean(window.EDITABLE_SLIDES_COMBOS_BY_LANG && window.EDITABLE_SLIDES_COMBOS_BY_LANG[code]);
+        if (!ok) langCombosPromises.delete(code);
+        resolve(ok);
+      };
+      script.onerror = () => {
+        if (script.parentNode) script.parentNode.removeChild(script);
+        langCombosPromises.delete(code);
+        resolve(false);
+      };
+      document.head.appendChild(script);
+    });
+    langCombosPromises.set(code, promise);
+    return promise;
   }
 
   function syncUrlLanguage(code, explicitSwitch) {
@@ -570,7 +607,7 @@
       const style = STYLES.find((s) => s.num === num);
       if (!style) continue;
       const layoutKey = style.archetype || '';
-      const combo = getRealCombo(style, layoutKey);
+      const combo = getRealCombo(style, layoutKey, 'en');
       const slides = (combo && Array.isArray(combo.slides) && combo.slides.length) ? combo.slides : (style.slides || []);
       const coverImg = (slides[0] && slides[0].img) || style.thumb || '';
       const slidesUrl = (combo && combo.slidesUrl) || style.googleSlidesUrl || '';
@@ -726,6 +763,7 @@
   function renderAllForLocale() {
     renderLanguageMenu();
     applyStaticI18n();
+    updateCounts();
     renderArchetypeFilters();
     renderHeroStage();
     renderGlobalProofsSection();
@@ -744,7 +782,10 @@
     const savedAnchor = options.explicit ? captureScrollAnchor() : null;
     userScrolledSinceLangSwitch = false;
 
-    return loadLocaleScript(targetCode).then((result) => {
+    return Promise.all([
+      loadLocaleScript(targetCode),
+      ensureLangCombosLoaded(targetCode)
+    ]).then(([result]) => {
       const effectiveCode = result.loaded ? targetCode : 'en';
       const effectiveMeta = LOCALE_BY_CODE[effectiveCode] || SUPPORTED_LOCALES[0];
       const baseEn = getBaseEnglish();
@@ -942,11 +983,19 @@
     return Boolean(style && layoutKey && layoutKey !== style.archetype);
   }
 
-  function getRealCombo(style, layoutKey) {
+  function getRealCombo(style, layoutKey, lang = state.lang) {
     if (!style || !layoutKey || !isCustomLayout(style, layoutKey)) return null;
+    const key = `${style.num}__${layoutKey}`;
+    if (lang && lang !== 'en') {
+      const langBundle = window.EDITABLE_SLIDES_COMBOS_BY_LANG && window.EDITABLE_SLIDES_COMBOS_BY_LANG[lang];
+      const langHit = langBundle && langBundle.combos && langBundle.combos[key];
+      if (langHit && Array.isArray(langHit.slides) && langHit.slides.length >= 3) {
+        return langHit;
+      }
+    }
     const map = window.EDITABLE_SLIDES_COMBOS && window.EDITABLE_SLIDES_COMBOS.combos;
     if (!map) return null;
-    const hit = map[`${style.num}__${layoutKey}`];
+    const hit = map[key];
     return hit && Array.isArray(hit.slides) && hit.slides.length >= 3 ? hit : null;
   }
 
@@ -1804,7 +1853,25 @@
           if (langObj && typeof langObj === 'object') globalTotal += Object.keys(langObj).length;
         }
       }
-      els.statPptxCount.textContent = String(enTotal + globalTotal);
+      let extraComboTotal = 0;
+      const seenExtraLangs = new Set();
+      const byLangCombos = window.EDITABLE_SLIDES_COMBOS_BY_LANG;
+      if (byLangCombos && typeof byLangCombos === 'object') {
+        for (const [langCode, langBundle] of Object.entries(byLangCombos)) {
+          if (langBundle && langBundle.combos && typeof langBundle.combos === 'object') {
+            extraComboTotal += Object.keys(langBundle.combos).length;
+            seenExtraLangs.add(langCode);
+          }
+        }
+      }
+      if (gpStore && gpStore.extraComboCounts && typeof gpStore.extraComboCounts === 'object') {
+        for (const [langCode, cnt] of Object.entries(gpStore.extraComboCounts)) {
+          if (!seenExtraLangs.has(langCode) && Number.isFinite(Number(cnt))) {
+            extraComboTotal += Number(cnt);
+          }
+        }
+      }
+      els.statPptxCount.textContent = String(enTotal + globalTotal + extraComboTotal);
     }
     if (els.navLiveCount) els.navLiveCount.textContent = String(counts.live);
   }
@@ -2310,7 +2377,7 @@
       els.heroPreviewBadge.hidden = !custom || Boolean(realCombo);
     }
     if (els.heroStageTopic) {
-      const heroTopic = (realCombo && tTopic(realCombo.topic)) || (nativeDeck && nativeDeck.topicNative) || tTopic(activeStyle.topic);
+      const heroTopic = (realCombo && ((realCombo.isNativeCombo && realCombo.topicNative) || tTopic(realCombo.topic))) || (nativeDeck && nativeDeck.topicNative) || tTopic(activeStyle.topic);
       if (heroTopic) {
         els.heroStageTopic.textContent = t('hero.sampleTopicPrefix', { topic: heroTopic });
         els.heroStageTopic.title = t('hero.sampleTopicTooltip');
@@ -2426,7 +2493,8 @@
     const realCombo = state.deckMode === 'standard' ? getRealCombo(style, activeLayout?.key) : null;
     const realSlide = realCombo ? (realCombo.slides[state.slideIndex] || realCombo.slides[0]) : null;
     const effectiveSlide = realSlide ? { ...slide, img: realSlide.img, boxes: realSlide.boxes || slide.boxes, notes: realSlide.notes || slide.notes } : slide;
-    const isShowingNativeDeck = Boolean(!custom && deck.isNativeDeck);
+    const isShowingNativeCombo = Boolean(custom && realCombo && realCombo.isNativeCombo);
+    const isShowingNativeDeck = Boolean((!custom && deck.isNativeDeck) || isShowingNativeCombo);
 
     // Header
     els.modalStyleNum.textContent = `#${style.num}`;
@@ -2443,7 +2511,7 @@
         els.modalArchBadge.hidden = true;
       }
     }
-    const effectiveTopic = (realCombo && tTopic(realCombo.topic)) || (isShowingNativeDeck && deck.nativeTopic) || tTopic(style.topic);
+    const effectiveTopic = (realCombo && ((realCombo.isNativeCombo && realCombo.topicNative) || tTopic(realCombo.topic))) || (isShowingNativeDeck && deck.nativeTopic) || tTopic(style.topic);
     if (els.modalTopicBadge) {
       if (effectiveTopic) {
         els.modalTopicBadge.textContent = t('hero.sampleTopicPrefix', { topic: effectiveTopic });
@@ -2523,7 +2591,7 @@
       if (els.modalPreviewPill) els.modalPreviewPill.hidden = true;
       if (els.modalPreviewNote) els.modalPreviewNote.hidden = true;
       if (els.modalSampleTopicNote) {
-        if ((custom || !isShowingNativeDeck) && state.lang !== 'en') {
+        if (!isShowingNativeDeck && state.lang !== 'en') {
           els.modalSampleTopicNote.innerHTML = `<strong>${escapeHtml(t('modal.sampleTopicStrong'))}</strong> ${escapeHtml(t('modal.otherLayoutLangNote'))}`;
           els.modalSampleTopicNote.hidden = false;
         } else if (effectiveTopic) {
@@ -2614,8 +2682,9 @@
     if (els.modalDownloadPptxBtn) {
       const realPresMatch = realCombo && realCombo.slidesUrl && realCombo.slidesUrl.match(/\/d\/([a-zA-Z0-9_-]+)/);
       if (realPresMatch) {
+        const langSuffix = realCombo.isNativeCombo ? `_${state.lang}` : '';
         els.modalDownloadPptxBtn.href = `https://docs.google.com/presentation/d/${realPresMatch[1]}/export/pptx`;
-        els.modalDownloadPptxBtn.setAttribute('download', `${style.num}_${style.slug}_${(activeLayout?.slug || 'mix').replace(/-/g, '_')}_editable.pptx`);
+        els.modalDownloadPptxBtn.setAttribute('download', `${style.num}_${style.slug}_${(activeLayout?.slug || 'mix').replace(/-/g, '_')}${langSuffix}_editable.pptx`);
         els.modalDownloadPptxBtn.hidden = false;
       } else if (deck.pptxUrl) {
         els.modalDownloadPptxBtn.href = deck.pptxUrl;
@@ -2724,7 +2793,7 @@
     }
 
     // Personalize visual 4-step modal quick guide to THIS exact style & active language!
-    syncModalQuickGuideContent(style, slides);
+    syncModalQuickGuideContent(style, realCombo ? realCombo.slides : slides);
     renderModalGuideStep();
   }
 
@@ -3290,6 +3359,13 @@
       if (!slide) return slide;
       const activeLayout = getLayoutByKey(state.modalLayoutKey);
       const custom = state.deckMode === 'standard' && isCustomLayout(style, activeLayout?.key);
+      const realCombo = state.deckMode === 'standard' ? getRealCombo(style, activeLayout?.key) : null;
+      if (realCombo) {
+        const rs = realCombo.slides[state.slideIndex] || realCombo.slides[0];
+        if (rs) {
+          return { ...slide, img: rs.img || slide.img, boxes: rs.boxes || slide.boxes, notes: rs.notes || slide.notes };
+        }
+      }
       if (custom && activeLayout?.sampleBoxes?.[state.slideIndex]) {
         return { ...slide, boxes: activeLayout.sampleBoxes[state.slideIndex] };
       }

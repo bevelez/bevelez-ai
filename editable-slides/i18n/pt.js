@@ -59,7 +59,7 @@ window.EDITABLE_SLIDES_I18N.pt = {
     "sampleTopicPrefix": "Tema de exemplo: {topic}",
     "sampleTopicTooltip": "Seus próprios arquivos marcados em Fontes (à esquerda) definem o tema e a arte. Este arquivo de estilo controla apenas o visual e o layout.",
     "builtInSample": "Layout de exemplo original",
-    "note": "Funciona hoje no Gemini Notebook. Melhorias no app chegam em breve.",
+    "note": "Funciona hoje no Gemini Notebook.",
     "copyRequestBtn": "Copiar a frase"
   },
   "gallery": {

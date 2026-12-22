@@ -59,7 +59,7 @@ window.EDITABLE_SLIDES_I18N.vi = {
     "sampleTopicPrefix": "Chủ đề mẫu: {topic}",
     "sampleTopicTooltip": "Tệp của bạn được đánh dấu ở mục Nguồn (bên trái) quyết định chủ đề và hình minh họa. Tệp phong cách chỉ quyết định màu sắc và bố cục.",
     "builtInSample": "Bố cục mẫu mặc định",
-    "note": "Dùng được ngay hôm nay trong Gemini Notebook. Cải tiến trong ứng dụng sắp ra mắt.",
+    "note": "Dùng được ngay hôm nay trong Gemini Notebook.",
     "copyRequestBtn": "Sao chép câu lệnh"
   },
   "gallery": {

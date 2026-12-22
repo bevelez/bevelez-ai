@@ -59,7 +59,7 @@ window.EDITABLE_SLIDES_I18N.it = {
     "sampleTopicPrefix": "Tema d'esempio: {topic}",
     "sampleTopicTooltip": "I tuoi file spuntati in Fonti (a sinistra) scelgono tema e illustrazioni. Questo file di stile controlla solo l'aspetto e il layout.",
     "builtInSample": "Layout d'esempio originale",
-    "note": "Funziona oggi in Gemini Notebook. Miglioramenti in-app in arrivo presto.",
+    "note": "Funziona oggi in Gemini Notebook.",
     "copyRequestBtn": "Copia la frase"
   },
   "gallery": {

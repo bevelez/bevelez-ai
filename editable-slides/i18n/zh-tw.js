@@ -59,7 +59,7 @@ window.EDITABLE_SLIDES_I18N['zh-tw'] = {
     "sampleTopicPrefix": "範例主題: {topic}",
     "sampleTopicTooltip": "你在左側「來源」勾選的檔案決定內容主題與插畫。風格檔案只負責畫面風格與版面設計。",
     "builtInSample": "預設範例版面",
-    "note": "今天就能在 Gemini Notebook 中使用，應用程式內改進即將推出。",
+    "note": "今天就能在 Gemini Notebook 中使用。",
     "copyRequestBtn": "複製這一句話"
   },
   "gallery": {

@@ -59,7 +59,7 @@ window.EDITABLE_SLIDES_I18N.ko = {
     "sampleTopicPrefix": "예시 주제: {topic}",
     "sampleTopicTooltip": "주제와 그림은 왼쪽 소스에서 체크한 내 파일이 결정해요. 스타일 파일은 디자인과 레이아웃만 정해 줍니다.",
     "builtInSample": "기본 예시 레이아웃",
-    "note": "지금 Gemini Notebook에서 바로 사용할 수 있으며, 앱 내 개선 사항도 곧 출시됩니다.",
+    "note": "지금 Gemini Notebook에서 바로 사용할 수 있어요.",
     "copyRequestBtn": "한 문장 복사"
   },
   "gallery": {

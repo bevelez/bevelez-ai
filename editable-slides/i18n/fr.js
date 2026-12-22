@@ -59,7 +59,7 @@ window.EDITABLE_SLIDES_I18N.fr = {
     "sampleTopicPrefix": "Sujet d'exemple : {topic}",
     "sampleTopicTooltip": "Vos propres fichiers cochés dans Sources (à gauche) choisissent le sujet et les visuels. Ce fichier de style règle seulement le look et la mise en page.",
     "builtInSample": "Mise en page d'exemple d'origine",
-    "note": "Fonctionne aujourd'hui dans Gemini Notebook. Des améliorations arrivent bientôt dans l'app.",
+    "note": "Fonctionne aujourd'hui dans Gemini Notebook.",
     "copyRequestBtn": "Copier la phrase"
   },
   "gallery": {

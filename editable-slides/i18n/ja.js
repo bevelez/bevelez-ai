@@ -59,7 +59,7 @@ window.EDITABLE_SLIDES_I18N.ja = {
     "sampleTopicPrefix": "見本テーマ: {topic}",
     "sampleTopicTooltip": "テーマとイラストは、ソース（左）でチェックを入れた自分のファイルから決まります。スタイルファイルは見た目と配置だけを決めます。",
     "builtInSample": "標準の見本レイアウト",
-    "note": "今日の Gemini Notebook で使えます。アプリ内の改善もまもなく登場します。",
+    "note": "今日の Gemini Notebook で使えます。",
     "copyRequestBtn": "1文をコピー"
   },
   "gallery": {

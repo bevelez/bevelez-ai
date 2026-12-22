@@ -59,7 +59,7 @@ window.EDITABLE_SLIDES_I18N.tr = {
     "sampleTopicPrefix": "Örnek konu: {topic}",
     "sampleTopicTooltip": "Konuyu ve görselleri Kaynaklar (sol) bölümünde işaretlediğin kendi dosyaların belirler. Bu stil dosyası yalnızca görünümü ve düzeni belirler.",
     "builtInSample": "Varsayılan örnek düzen",
-    "note": "Bugün Gemini Notebook'ta çalışır. Uygulama içi iyileştirmeler yakında geliyor.",
+    "note": "Bugün Gemini Notebook'ta çalışır.",
     "copyRequestBtn": "Cümleyi kopyala"
   },
   "gallery": {

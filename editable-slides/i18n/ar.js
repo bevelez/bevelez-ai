@@ -59,7 +59,7 @@ window.EDITABLE_SLIDES_I18N.ar = {
     "sampleTopicPrefix": "موضوع نموذجي: {topic}",
     "sampleTopicTooltip": "ملفاتك المحددة في المصادر (يمين) هي التي تحدد الموضوع والرسوم. ملف الأسلوب هذا يتحكم بالمظهر والتخطيط فقط.",
     "builtInSample": "تخطيط النموذج الأصلي",
-    "note": "يعمل اليوم في Gemini Notebook، وستصل تحسينات داخل التطبيق قريبًا.",
+    "note": "يعمل اليوم في Gemini Notebook.",
     "copyRequestBtn": "نسخ الجملة"
   },
   "gallery": {
