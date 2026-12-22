@@ -31,7 +31,7 @@ window.GN_LEARN_I18N.ko = {
     "tocAsk": "질문하기",
     "tocClips": "짧은 클립",
     "tocFeatures": "기능 가이드",
-    "askPlaceholder": "Gemini Notebook에 대해 무엇이든 물어보세요...",
+    "askPlaceholder": "무엇이든 물어보세요...",
     "askHint": "보던 자리를 놓치지 않고 답을 찾아요. 언제든 Esc를 누르면 바로 돌아가요.",
     "returnPrefix": "돌아가기:",
     "returnDefault": "보던 자리로 돌아가기",
@@ -320,7 +320,7 @@ window.GN_LEARN_I18N.ko = {
       {
         "badge": "새 기능",
         "visual": "wn-agent-computer",
-        "title": "채팅 속 내장 컴퓨터",
+        "title": "Gemini Notebook Chat 내장 컴퓨터",
         "desc": "코드를 실행하고, 차트를 만들고, 완성된 파일을 내려받아요.",
         "href": "#mod-6",
         "linkLabel": "레슨 06에서 보기"
@@ -336,7 +336,7 @@ window.GN_LEARN_I18N.ko = {
     ]
   },
   "search": {
-    "placeholder": "레슨을 검색하거나 무엇이든 물어보세요...",
+    "placeholder": "레슨 검색 또는 질문하기...",
     "clearLabel": "지우기",
     "emptyHint": "위 빠른 질문을 누르거나 궁금한 주제를 검색해 보세요.",
     "noResults": "딱 맞는 레슨을 아직 못 찾았어요. 라이브 코스 노트북에 바로 물어보세요!",
@@ -348,7 +348,7 @@ window.GN_LEARN_I18N.ko = {
       "요금제와 사용 한도",
       "Sites와 만화",
       "오디오 만들기",
-      "코드 실행과 파일 만들기",
+      "편집 가능한 Google 프레젠테이션",
       "모바일 Live Chat",
       "Google 로그인 없이 공유"
     ],
@@ -366,7 +366,9 @@ window.GN_LEARN_I18N.ko = {
           "사실",
           "소스",
           "출처",
-          "이유"
+          "이유",
+          "작동 방식",
+          "어떻게 작동"
         ]
       },
       {
@@ -380,7 +382,13 @@ window.GN_LEARN_I18N.ko = {
           "비용",
           "요금제",
           "한도",
-          "계정"
+          "계정",
+          "google workspace",
+          "workspace",
+          "회사",
+          "직장",
+          "학교",
+          "관리자"
         ]
       },
       {
@@ -402,7 +410,6 @@ window.GN_LEARN_I18N.ko = {
         "a": "이제 꼭 그렇지 않아요! 연결된 앱 메뉴에서 실시간 웹 또는 Google Drive 검색을 켜면 [Gemini Notebook](https://notebook.google.com/)에서 바로 채팅할 수 있어요. 다만 내 메모에만 집중한 가장 또렷한 답을 원할 땐 내 파일을 먼저 넣는 게 여전히 좋아요.",
         "moduleId": "mod-1",
         "tags": [
-          "시작",
           "빈 노트북",
           "추가",
           "소스",
@@ -435,7 +442,18 @@ window.GN_LEARN_I18N.ko = {
           "play books",
           "교재",
           "책",
-          "전자책"
+          "전자책",
+          "추가",
+          "mp3",
+          "m4a",
+          "wav",
+          "200 mb",
+          "50만 단어",
+          "웹사이트",
+          "url",
+          "링크",
+          "복사 붙여넣기",
+          "엑셀"
         ]
       },
       {
@@ -457,7 +475,10 @@ window.GN_LEARN_I18N.ko = {
           "제한",
           "plus",
           "pro",
-          "ultra"
+          "ultra",
+          "파일 크기",
+          "200 mb",
+          "50만 단어"
         ]
       },
       {
@@ -489,7 +510,9 @@ window.GN_LEARN_I18N.ko = {
           "자막",
           "링크",
           "웹사이트",
-          "강의"
+          "강의",
+          "동영상",
+          "유튜브 동영상"
         ]
       },
       {
@@ -595,7 +618,10 @@ window.GN_LEARN_I18N.ko = {
           "학습 가이드",
           "스타일",
           "쉽게",
-          "옵션 더보기"
+          "옵션 더보기",
+          "맞춤 프롬프트",
+          "사용자 지정",
+          "지침"
         ]
       },
       {
@@ -615,7 +641,8 @@ window.GN_LEARN_I18N.ko = {
           "참여하기",
           "길이",
           "주제 집중",
-          "음악"
+          "음악",
+          "대화형 오디오"
         ]
       },
       {
@@ -656,7 +683,10 @@ window.GN_LEARN_I18N.ko = {
           "편집 슬라이드",
           "발표자 노트",
           "구글 슬라이드",
-          "editable"
+          "editable",
+          "프레젠테이션",
+          "편집 가능한 슬라이드",
+          "슬라이드 편집"
         ]
       },
       {
@@ -676,7 +706,8 @@ window.GN_LEARN_I18N.ko = {
           "sites",
           "만화",
           "학습 가이드",
-          "브리핑 문서"
+          "브리핑 문서",
+          "동영상"
         ]
       },
       {
@@ -707,7 +738,12 @@ window.GN_LEARN_I18N.ko = {
           "회의",
           "1시간",
           "모바일",
-          "meet"
+          "meet",
+          "회의록",
+          "회의 메모",
+          "녹취록",
+          "google meet",
+          "실행 항목"
         ]
       },
       {
@@ -775,13 +811,18 @@ window.GN_LEARN_I18N.ko = {
           "안전",
           "비공개 채팅",
           "신뢰 소스",
-          "막힘"
+          "막힘",
+          "협업",
+          "권한",
+          "팀",
+          "수업",
+          "교실"
         ]
       },
       {
         "id": "qa-26",
-        "q": "계정이나 개인정보 안내는 어디에서 확인하나요?",
-        "a": "직접 공유를 선택하기 전까지 내 노트북은 계속 비공개로 유지돼요. 개인정보, 계정, 지원 지역에 대한 자세한 내용은 공식 [고객센터](https://support.google.com/gemininotebook)에서 확인하세요.",
+        "q": "내 데이터는 비공개인가요? AI 모델 학습에 쓰이나요? Google Workspace는요?",
+        "a": "공유하기 전까지 모든 노트북은 비공개입니다. 개인 계정에서 올린 파일, 질문, 답변은 명시적으로 피드백을 보내지 않는 한 모델 학습에 사용되지 않습니다. 회사나 학교의 Google Workspace 계정에서는 조직의 Workspace 개인정보 보호 약관과 관리자 공유 규칙이 적용됩니다. 자세한 내용은 공식 [고객센터](https://support.google.com/gemininotebook)에서 확인하세요.",
         "moduleId": "mod-5",
         "tags": [
           "개인정보",
@@ -789,7 +830,16 @@ window.GN_LEARN_I18N.ko = {
           "데이터",
           "안전",
           "계정",
-          "도움말"
+          "도움말",
+          "프라이버시",
+          "학습",
+          "데이터 학습",
+          "google workspace",
+          "workspace",
+          "회사",
+          "직장",
+          "학교",
+          "보안"
         ]
       },
       {
@@ -1001,7 +1051,11 @@ window.GN_LEARN_I18N.ko = {
           "통계",
           "워터마크",
           "pro",
-          "ultra"
+          "ultra",
+          "태스크 모드",
+          "작업 모드",
+          "작업",
+          "@gemininotebook"
         ]
       },
       {
@@ -1024,8 +1078,118 @@ window.GN_LEARN_I18N.ko = {
           "직접 링크",
           "공유"
         ]
+      },
+      {
+        "id": "qa-39",
+        "q": "원하는 아트 스타일로 편집 가능한 Google 프레젠테이션을 만들려면?",
+        "a": "[39가지 아트 스타일과 10가지 레이아웃](https://bevelez.ai/editable-slides/) 중 하나를 고르거나 [Style Maker](https://bevelez.ai/gemini-notebook-secret-menu/)로 나만의 스타일을 만든 뒤, 왼쪽 소스에 내 자료와 스타일 파일을 추가해 체크하세요. Gemini Notebook Chat에 5장짜리 편집 가능한 PowerPoint(.pptx) 생성을 요청(장수는 자유롭게 변경)하고, 오른쪽 Studio의 점 세 개(⋮)에서 Google 프레젠테이션으로 내보내면 텍스트·표·발표자 노트를 바로 고칠 수 있습니다. 끝나면 스타일 파일 체크를 해제하세요.",
+        "moduleId": "mod-3",
+        "conceptId": "c-3-2b",
+        "tags": [
+          "편집 가능한 슬라이드",
+          "google 프레젠테이션",
+          "슬라이드 편집",
+          "스타일 파일",
+          "style maker",
+          "pptx",
+          "powerpoint",
+          "프레젠테이션"
+        ]
+      },
+      {
+        "id": "qa-40",
+        "q": "Gemini Notebook에 태스크 모드(Task mode)가 있나요?",
+        "a": "[notebook.google.com](https://notebook.google.com/) 안에는 별도의 태스크 모드 버튼이 없지만, Gemini Notebook Chat에 내장 컴퓨터가 있어 코드 실행·스프레드시트 분석·파일 생성을 바로 처리합니다. 태스크 모드(Task mode)에서 노트북을 쓰려면 [Gemini 앱](https://gemini.google.com/)에서 태스크 모드로 전환한 뒤 @GeminiNotebook을 입력해 다단계 또는 예약 작업에 연결하세요.",
+        "moduleId": "mod-6",
+        "conceptId": "c-6-2",
+        "tags": [
+          "작업",
+          "태스크",
+          "태스크 모드",
+          "작업 모드",
+          "task mode",
+          "@gemininotebook",
+          "에이전트",
+          "gemini 앱"
+        ]
+      },
+      {
+        "id": "qa-41",
+        "q": "학습 가이드, 플래시카드, 퀴즈, 타임라인, FAQ, 데이터 표는 어떻게 만드나요?",
+        "a": "오른쪽 Studio에서 플래시카드나 퀴즈를 바로 만들 수 있습니다. 이전 NotebookLM의 학습 가이드, 브리핑 문서, FAQ, 타임라인은 Studio → 보고서 안에 있습니다. Google 스프레드시트에서 편집할 수 있는 데이터 표는 보고서를 Google Sheets로 내보내거나 Gemini Notebook Chat에 Excel(.xlsx) 또는 CSV 파일 생성을 요청하세요.",
+        "moduleId": "mod-3",
+        "conceptId": "c-3-3",
+        "tags": [
+          "학습 가이드",
+          "플래시카드",
+          "퀴즈",
+          "숙제",
+          "시험",
+          "수업 계획",
+          "교실",
+          "데이터 표",
+          "표",
+          "타임라인",
+          "faq",
+          "notebooklm",
+          "비교"
+        ]
+      },
+      {
+        "id": "qa-42",
+        "q": "Gemini Notebook이 틀리거나 불완전한 답을 주면 어떻게 하나요?",
+        "a": "4가지를 빠르게 확인하세요: (1) [1] 인용 번호를 눌러 원본 문장을 확인하세요. (2) 왼쪽 소스에서 오래되거나 관련 없는 파일의 체크를 해제하세요. (3) 내 파일만 기준으로 답을 받고 싶다면 Gemini Notebook Chat 아래 웹 검색 스위치를 끄세요. (4) 흐릿한 스캔 PDF는 모바일 앱 카메라로 밝게 다시 찍거나 깔끔한 텍스트를 붙여 넣으세요.",
+        "moduleId": "mod-2",
+        "conceptId": "c-2-1",
+        "tags": [
+          "틀린 답변",
+          "환각",
+          "오류",
+          "작동 안 함",
+          "정확도",
+          "확인",
+          "인용"
+        ]
+      },
+      {
+        "id": "qa-43",
+        "q": "회사 브랜드 스타일, 엑셀(Excel) 파일, Slack이나 이메일 내용도 쓸 수 있나요?",
+        "a": "네! 회사 슬라이드 디자인과 브랜드 색상을 쓰려면 [Style Maker](https://bevelez.ai/gemini-notebook-secret-menu/)에 기존 슬라이드 스크린샷을 올려 맞춤 스타일 파일을 만드세요. 스프레드시트는 Google Sheets나 CSV를 바로 추가하고 Gemini Notebook Chat에서 .xlsx로 내보낼 수 있습니다. Slack, Gmail, 유료 기사는 텍스트를 복사해 붙여 넣거나 PDF로 인쇄해 소스에 추가하세요.",
+        "moduleId": "mod-3",
+        "conceptId": "c-3-2b",
+        "tags": [
+          "브랜드",
+          "브랜드 색상",
+          "회사",
+          "템플릿",
+          "style maker",
+          "엑셀",
+          "excel",
+          "xlsx",
+          "slack",
+          "이메일",
+          "복사 붙여넣기"
+        ]
+      },
+      {
+        "id": "qa-44",
+        "q": "Canvas나 AI 에이전트·개발자 도구(API / MCP) 연동은 어떻게 하나요?",
+        "a": "Canvas는 [Gemini 앱](https://gemini.google.com/)의 나란히 보기 편집기입니다. Gemini Notebook에서는 Studio → 사이트(Sites) 또는 대화형 보고서로 인터랙티브 페이지를 만드세요. AI 에이전트나 코드로 개발 중이라면 공개 프리뷰 [Gemini Notebook API 및 MCP 문서](https://developers.google.com/notebook/docs)와 [GitHub 저장소](https://github.com/bevelez/gemini-notebook-editable-slides)를 참고하세요.",
+        "moduleId": "mod-6",
+        "conceptId": "c-6-2",
+        "tags": [
+          "canvas",
+          "api",
+          "mcp",
+          "개발자",
+          "에이전트",
+          "github",
+          "자동화"
+        ]
       }
-    ]
+    ],
+    "readMore": "더 보기",
+    "showLess": "접기"
   },
   "audio": {
     "masterEyebrow": "전체 코스 오디오",
@@ -2446,7 +2610,12 @@ window.GN_LEARN_I18N.ko = {
             "방문자마다 나에게 보이지 않는 비공개 채팅이 생기며, 언제든 공유 → 제한됨으로 공유를 멈출 수 있어요."
           ],
           "animId": "anim-9-golden-share",
-          "tip": "개인 계정은 '링크가 있는 모든 사용자'를 고를 수 있어요. 공개 노트북 전체를 열 때는 로그인이 필요하지만, 공개 오디오 오버뷰, 슬라이드 덱, 보고서, 만화, Sites의 직접 링크는 Google 로그인 없이 열려요."
+          "tip": "개인 계정은 '링크가 있는 모든 사용자'를 고를 수 있어요. 공개 노트북 전체를 열 때는 로그인이 필요하지만, 공개 오디오 오버뷰, 슬라이드 덱, 보고서, 만화, Sites의 직접 링크는 Google 로그인 없이 열려요.",
+          "bullets": [
+            "기본 비공개: 직접 공유하기 전까지 노트북은 나만 볼 수 있습니다.",
+            "개인 계정 및 모델 학습: 직접 피드백을 보내지 않는 한 업로드한 파일, 질문, 답변은 모델 학습에 사용되지 않습니다.",
+            "직장 및 학교(Google Workspace): 소속 기관의 Workspace 정책과 IT 관리자의 공유 설정이 적용됩니다. 자세한 내용은 [고객센터](https://support.google.com/gemininotebook)를 확인하세요."
+          ]
         }
       ],
       "tryIt": {

@@ -31,7 +31,7 @@ window.GN_LEARN_I18N.ja = {
     "tocAsk": "質問する",
     "tocClips": "短い動画",
     "tocFeatures": "機能ガイド",
-    "askPlaceholder": "Gemini Notebook について何でも聞いてください...",
+    "askPlaceholder": "何でも質問してください...",
     "askHint": "今見ている場所を離れずに答えを確認できます。Esc キーでいつでもすぐ戻れます。",
     "returnPrefix": "戻る：",
     "returnDefault": "さっきの場所に戻る",
@@ -320,7 +320,7 @@ window.GN_LEARN_I18N.ja = {
       {
         "badge": "NEW",
         "visual": "wn-agent-computer",
-        "title": "チャット内蔵のコンピューター",
+        "title": "Gemini Notebook Chatの内蔵コンピュータ",
         "desc": "コードを実行し、グラフを作り、完成ファイルをダウンロードできます。",
         "href": "#mod-6",
         "linkLabel": "レッスン06で見る"
@@ -336,7 +336,7 @@ window.GN_LEARN_I18N.ja = {
     ]
   },
   "search": {
-    "placeholder": "レッスンを検索、または何でも質問...",
+    "placeholder": "レッスンを検索・質問...",
     "clearLabel": "クリア",
     "emptyHint": "上のよくある質問を押すか、気になるトピックを検索してみてください。",
     "noResults": "ぴったりのレッスンがまだ見つかりません。公開中のコースノートブックに直接聞いてみましょう！",
@@ -348,7 +348,7 @@ window.GN_LEARN_I18N.ja = {
       "プランと利用上限",
       "サイトとコミック",
       "音声を作る",
-      "コード実行とファイル作成",
+      "編集できるGoogleスライド",
       "モバイル Live Chat",
       "Googleログインなしで共有"
     ],
@@ -380,7 +380,13 @@ window.GN_LEARN_I18N.ja = {
           "価格",
           "プラン",
           "上限",
-          "アカウント"
+          "アカウント",
+          "google workspace",
+          "workspace",
+          "会社",
+          "仕事",
+          "学校",
+          "管理者"
         ]
       },
       {
@@ -435,7 +441,18 @@ window.GN_LEARN_I18N.ja = {
           "play books",
           "教科書",
           "本",
-          "電子書籍"
+          "電子書籍",
+          "mp3",
+          "m4a",
+          "wav",
+          "200 mb",
+          "50万語",
+          "ファイルサイズ",
+          "ウェブサイト",
+          "url",
+          "リンク",
+          "コピペ",
+          "excel"
         ]
       },
       {
@@ -457,7 +474,10 @@ window.GN_LEARN_I18N.ja = {
           "制限",
           "plus",
           "pro",
-          "ultra"
+          "ultra",
+          "ファイルサイズ",
+          "200 mb",
+          "50万語"
         ]
       },
       {
@@ -489,7 +509,8 @@ window.GN_LEARN_I18N.ja = {
           "字幕",
           "リンク",
           "ウェブサイト",
-          "講義"
+          "講義",
+          "ビデオ"
         ]
       },
       {
@@ -595,7 +616,10 @@ window.GN_LEARN_I18N.ja = {
           "学習ガイド",
           "スタイル",
           "やさしく",
-          "その他のオプション"
+          "その他のオプション",
+          "カスタムプロンプト",
+          "カスタマイズ",
+          "指示"
         ]
       },
       {
@@ -615,7 +639,8 @@ window.GN_LEARN_I18N.ja = {
           "参加",
           "長さ",
           "焦点",
-          "音楽"
+          "音楽",
+          "インタラクティブ音声"
         ]
       },
       {
@@ -656,7 +681,10 @@ window.GN_LEARN_I18N.ja = {
           "スライド編集",
           "スピーカーノート",
           "Googleスライド",
-          "editable"
+          "editable",
+          "プレゼン",
+          "プレゼンテーション",
+          "編集可能なスライド"
         ]
       },
       {
@@ -676,7 +704,8 @@ window.GN_LEARN_I18N.ja = {
           "サイト",
           "コミック",
           "学習ガイド",
-          "ブリーフィング"
+          "ブリーフィング",
+          "ビデオ"
         ]
       },
       {
@@ -707,7 +736,11 @@ window.GN_LEARN_I18N.ja = {
           "会議",
           "1時間",
           "モバイル",
-          "google meet"
+          "google meet",
+          "議事録",
+          "会議メモ",
+          "文字起こし",
+          "アクションアイテム"
         ]
       },
       {
@@ -775,13 +808,18 @@ window.GN_LEARN_I18N.ja = {
           "安全",
           "非公開チャット",
           "原本",
-          "制限"
+          "制限",
+          "共同編集",
+          "権限",
+          "チーム",
+          "授業",
+          "教室"
         ]
       },
       {
         "id": "qa-26",
-        "q": "アカウントやプライバシーの詳しい情報はどこで確認できますか？",
-        "a": "あなたが共有を選ばない限り、ノートブックはずっと非公開のままです。プライバシー、アカウント、対応地域の詳しい情報は、公式の[ヘルプセンター](https://support.google.com/gemininotebook)をご覧ください。",
+        "q": "プライバシーやデータ学習はどうなっていますか？Google Workspaceの場合は？",
+        "a": "ノートブックは共有するまで非公開です。個人アカウントでは、明示的にフィードバックを送らない限り、資料や質問・回答がAIモデルの学習に使われることはありません。会社や学校のGoogle Workspaceアカウントでは、組織のWorkspace規約とIT管理者の共有設定が適用されます。詳細は公式[ヘルプセンター](https://support.google.com/gemininotebook)をご覧ください。",
         "moduleId": "mod-5",
         "tags": [
           "プライバシー",
@@ -789,7 +827,16 @@ window.GN_LEARN_I18N.ja = {
           "データ",
           "安全",
           "アカウント",
-          "ヘルプ"
+          "ヘルプ",
+          "学習",
+          "データ学習",
+          "トレーニング",
+          "google workspace",
+          "workspace",
+          "会社",
+          "仕事",
+          "学校",
+          "セキュリティ"
         ]
       },
       {
@@ -1001,7 +1048,10 @@ window.GN_LEARN_I18N.ja = {
           "アナリティクス",
           "透かし",
           "pro",
-          "ultra"
+          "ultra",
+          "タスクモード",
+          "タスク",
+          "@gemininotebook"
         ]
       },
       {
@@ -1024,8 +1074,116 @@ window.GN_LEARN_I18N.ja = {
           "直接リンク",
           "共有"
         ]
+      },
+      {
+        "id": "qa-39",
+        "q": "好きなアートスタイルで編集できるGoogleスライドを作るには？",
+        "a": "[39種類のアートスタイルと10レイアウト](https://bevelez.ai/editable-slides/)から選ぶ（または[Style Maker](https://bevelez.ai/gemini-notebook-secret-menu/)で独自スタイルを作成）し、左のソースに資料とスタイルファイルを追加してチェックを入れます。Gemini Notebook Chatに5枚の編集可能なPowerPoint（.pptx）作成を依頼（枚数は自由に変更可能）し、右のStudioの三点メニュー（⋮）から「Googleスライドにエクスポート」を選ぶと文字・表・スピーカーノートをそのまま編集できます。終わったらスタイルファイルのチェックを外してください。",
+        "moduleId": "mod-3",
+        "conceptId": "c-3-2b",
+        "tags": [
+          "編集できるスライド",
+          "googleスライド",
+          "スライド編集",
+          "スタイルファイル",
+          "style maker",
+          "pptx",
+          "powerpoint",
+          "プレゼン"
+        ]
+      },
+      {
+        "id": "qa-40",
+        "q": "Gemini Notebookにタスクモード（Task mode）はありますか？",
+        "a": "[notebook.google.com](https://notebook.google.com/)内には個別のタスクモード切替はなく、Gemini Notebook Chatの内蔵コンピュータがコード実行・表計算・ファイル出力をそのまま行います。タスクモードでノートブックを使うには、[Geminiアプリ](https://gemini.google.com/)でタスクモードに切り替え、@GeminiNotebook と入力すると複数ステップや定期タスクで参照できます。",
+        "moduleId": "mod-6",
+        "conceptId": "c-6-2",
+        "tags": [
+          "タスク",
+          "タスクモード",
+          "task mode",
+          "@gemininotebook",
+          "エージェント",
+          "geminiアプリ"
+        ]
+      },
+      {
+        "id": "qa-41",
+        "q": "学習ガイド、フラッシュカード、クイズ、タイムライン、FAQ、データテーブルの作り方は？",
+        "a": "右のStudioからフラッシュカードやクイズを直接作れます。以前のNotebookLMにあった学習ガイド・ブリーフィングドキュメント・FAQ・タイムラインは、Studio → レポート内にあります。Googleスプレッドシートで編集できるデータテーブルは、レポートをスプレッドシートへ書き出すか、Gemini Notebook Chatに表やExcel（.xlsx）・CSVの作成を頼んでください。",
+        "moduleId": "mod-3",
+        "conceptId": "c-3-3",
+        "tags": [
+          "学習ガイド",
+          "フラッシュカード",
+          "クイズ",
+          "宿題",
+          "試験",
+          "テスト",
+          "授業案",
+          "教室",
+          "データテーブル",
+          "表",
+          "タイムライン",
+          "faq",
+          "notebooklm",
+          "比較"
+        ]
+      },
+      {
+        "id": "qa-42",
+        "q": "回答が間違っていたり不完全なときはどうすればいいですか？",
+        "a": "次の4点を確認してください：（1）回答内の [1] 引用リンクを押して元の記述を確認する。（2）左のソースで古い資料や関係ない資料のチェックを外す。（3）手元の資料だけから答えさせたいときはGemini Notebook ChatのWeb検索をオフにする。（4）スキャンPDFが不鮮明な場合はスマホのカメラで明るく撮り直すか、テキストを貼り付ける。",
+        "moduleId": "mod-2",
+        "conceptId": "c-2-1",
+        "tags": [
+          "間違い",
+          "ハルシネーション",
+          "エラー",
+          "動かない",
+          "正確さ",
+          "確認",
+          "引用"
+        ]
+      },
+      {
+        "id": "qa-43",
+        "q": "会社のブランドデザイン、Excelファイル、Slackやメールのやり取りは使えますか？",
+        "a": "はい！会社のスライドデザインに合わせるには、[Style Maker](https://bevelez.ai/gemini-notebook-secret-menu/)に自社スライドのスクリーンショットやブランドカラーを入れて専用スタイルファイルを作れます。表計算はGoogleスプレッドシートやCSVを直接追加でき、Gemini Notebook Chatから.xlsxの書き出しも可能です。SlackやGmail、有料記事はコピー＆ペーストかPDF印刷でソースに追加できます。",
+        "moduleId": "mod-3",
+        "conceptId": "c-3-2b",
+        "tags": [
+          "ブランド",
+          "ブランドカラー",
+          "会社",
+          "テンプレート",
+          "style maker",
+          "excel",
+          "xlsx",
+          "slack",
+          "メール",
+          "コピペ"
+        ]
+      },
+      {
+        "id": "qa-44",
+        "q": "Canvasや、AIエージェント・開発者向けツール（API / MCP）について教えてください",
+        "a": "Canvasは[Geminiアプリ](https://gemini.google.com/)の画面分割エディタです。Gemini NotebookではStudio → Sitesやインタラクティブレポートで動くページを作れます。AIエージェントやコード連携には、公開プレビュー中の[Gemini Notebook API・MCPドキュメント](https://developers.google.com/notebook/docs)と、[編集可能スライドのGitHubリポジトリ](https://github.com/bevelez/gemini-notebook-editable-slides)をご利用ください。",
+        "moduleId": "mod-6",
+        "conceptId": "c-6-2",
+        "tags": [
+          "canvas",
+          "api",
+          "mcp",
+          "開発者",
+          "エージェント",
+          "github",
+          "自動化"
+        ]
       }
-    ]
+    ],
+    "readMore": "続きを読む",
+    "showLess": "閉じる"
   },
   "audio": {
     "masterEyebrow": "講座全体の音声",
@@ -2446,7 +2604,12 @@ window.GN_LEARN_I18N.ja = {
             "訪問者のチャットはオーナーにも見えない非公開になり、「共有 → 制限付き」でいつでも共有を止められます。"
           ],
           "animId": "anim-9-golden-share",
-          "tip": "個人アカウントでは「リンクを知っている全員」を選べます。公開ノートブック全体を開くときはログインが必要ですが、公開中の音声解説・スライド資料・レポート・コミック・サイトへの直接リンクは Google ログインなしで開けます。"
+          "tip": "個人アカウントでは「リンクを知っている全員」を選べます。公開ノートブック全体を開くときはログインが必要ですが、公開中の音声解説・スライド資料・レポート・コミック・サイトへの直接リンクは Google ログインなしで開けます。",
+          "bullets": [
+            "初期設定は非公開：共有するまで、ノートブックは自分だけが見られます。",
+            "個人アカウントとモデル学習：明示的にフィードバックを送らない限り、アップロードした資料や質問・回答がモデルの学習に使われることはありません。",
+            "仕事・学校（Google Workspace）：所属組織のWorkspace規約と管理者の共有ルールが適用されます。詳しくは[ヘルプセンター](https://support.google.com/gemininotebook)をご確認ください。"
+          ]
         }
       ],
       "tryIt": {

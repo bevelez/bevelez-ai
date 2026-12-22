@@ -1213,7 +1213,9 @@ main > section {
   position: relative;
   display: flex;
   align-items: center;
+  gap: 10px;
   block-size: 56px;
+  padding-inline: 18px 12px;
   border-radius: var(--radius-pill);
   background: var(--surface-2);
   border: 1px solid var(--rule);
@@ -1232,20 +1234,20 @@ main > section {
 }
 
 .quick-search__ico {
-  position: absolute;
-  inset-inline-start: 20px;
+  flex: none;
   color: var(--ink-mute);
   pointer-events: none;
 }
 
 .quick-search__input {
+  flex: 1 1 auto;
+  min-inline-size: 0;
   inline-size: 100%;
   block-size: 100%;
   background: transparent;
   border: 0;
   outline: none;
-  padding-inline-start: 50px;
-  padding-inline-end: 58px;
+  padding-inline: 0;
   font-size: 16px;
   color: var(--ink);
 }
@@ -1260,8 +1262,7 @@ main > section {
 }
 
 .quick-search__clear {
-  position: absolute;
-  inset-inline-end: 14px;
+  flex: none;
   inline-size: 32px;
   block-size: 32px;
   border-radius: 50%;
@@ -1281,8 +1282,7 @@ main > section {
 }
 
 .quick-search__kbd {
-  position: absolute;
-  inset-inline-end: 18px;
+  flex: none;
   display: inline-grid;
   place-items: center;
   min-inline-size: 24px;
@@ -1303,9 +1303,12 @@ main > section {
   .quick-search__kbd {
     display: none;
   }
+  .quick-search {
+    padding-inline: 16px 10px;
+    gap: 8px;
+  }
   .quick-search__input {
-    padding-inline-end: 46px;
-    font-size: 15px;
+    font-size: 16px;
   }
 }
 
@@ -1361,14 +1364,21 @@ main > section {
 }
 
 .search-result-card {
+  min-inline-size: 0;
   padding-block: 16px;
   padding-inline: 20px;
   border-block-end: 1px solid var(--rule-soft);
   transition: background-color 0.16s var(--ease);
 }
 
-.search-result-card:hover {
+.search-result-card:hover,
+.search-result-card.is-kbd-active {
   background: var(--surface-2);
+}
+
+.search-result-card.is-kbd-active {
+  outline: 1.5px solid rgba(118, 160, 255, 0.45);
+  outline-offset: -1.5px;
 }
 
 .search-result-card__top {
@@ -1382,6 +1392,8 @@ main > section {
 .search-result-card__tag {
   display: inline-flex;
   align-items: center;
+  direction: ltr;
+  unicode-bidi: isolate;
   padding-block: 2px;
   padding-inline: 8px;
   border-radius: var(--radius-pill);
@@ -1395,6 +1407,7 @@ main > section {
   font-weight: 500;
   color: var(--ink);
   line-height: 1.35;
+  overflow-wrap: anywhere;
 }
 
 .search-result-card__answer {
@@ -1402,18 +1415,22 @@ main > section {
   font-size: 14.5px;
   line-height: 1.55;
   color: var(--ink-sec);
+  overflow-wrap: anywhere;
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
 
+.search-result-card.is-top-match .search-result-card__answer,
 .search-result-card.is-expanded .search-result-card__answer {
+  display: block;
   -webkit-line-clamp: unset;
+  overflow: visible;
 }
 
 .search-result-card__actions {
-  margin-block-start: 10px;
+  margin-block-start: 8px;
   display: flex;
   align-items: center;
   flex-wrap: wrap;
@@ -1424,12 +1441,30 @@ main > section {
   display: inline-flex;
   align-items: center;
   gap: 5px;
+  min-block-size: 38px;
+  padding-block: 6px;
   font-size: 13.5px;
   font-weight: 500;
   color: var(--blue-glow);
 }
 
 .search-jump-btn:hover {
+  color: var(--ink);
+}
+
+.search-more-btn {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 36px;
+  padding-block: 4px;
+  padding-inline: 2px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ink-mute);
+  transition: color 0.16s var(--ease);
+}
+
+.search-more-btn:hover {
   color: var(--ink);
 }
 
@@ -1442,20 +1477,41 @@ main > section {
   border-block-end: 1px solid var(--rule-soft);
 }
 
+.search-empty-state__msg {
+  margin: 0;
+}
+
+.search-empty-state__chips {
+  margin-block-start: 14px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
 .search-results__foot {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 14px;
+  gap: 12px;
   flex-wrap: wrap;
   padding-block: 14px;
   padding-inline: 20px;
   background: var(--bg-elev);
 }
 
+.search-results__foot .btn {
+  max-inline-size: 100%;
+  white-space: normal;
+  text-align: center;
+  line-height: 1.3;
+}
+
 .search-results__foot-copy {
   font-size: 13.5px;
   color: var(--ink-sec);
+  min-inline-size: 0;
+  flex: 1 1 200px;
 }
 
 /* --------------------------------------------------------------------------
@@ -6768,14 +6824,17 @@ main > section {
 /* 2. Quick-Ask Overlay Modal (Ask without losing scroll position!) */
 .ask-modal {
   align-items: flex-start;
+  justify-content: center;
   padding-block-start: min(10vh, 84px);
+  padding-inline: 14px;
 }
 
 .ask-modal__panel {
   position: relative;
   z-index: 2;
-  inline-size: min(700px, calc(100vw - 28px));
-  max-block-size: min(78vh, 680px);
+  inline-size: 100%;
+  max-inline-size: 700px;
+  max-block-size: min(82vh, 680px);
   display: flex;
   flex-direction: column;
   border-radius: 24px;
@@ -6786,15 +6845,16 @@ main > section {
 }
 
 .ask-modal__head {
-  padding: 16px 18px 14px;
+  padding: 14px 16px 12px;
   border-block-end: 1px solid var(--rule-soft);
   background: var(--surface);
+  flex: none;
 }
 
 .ask-modal__input-row {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
 }
 
 .ask-modal__ico {
@@ -6810,7 +6870,7 @@ main > section {
   background: transparent;
   border: 0;
   outline: none;
-  font-size: 17px;
+  font-size: 16px;
   color: var(--ink-bright);
   padding-block: 6px;
 }
@@ -6824,13 +6884,38 @@ main > section {
   appearance: none;
 }
 
+.ask-modal__clear {
+  flex: none;
+  min-block-size: 32px;
+  padding-block: 4px;
+  padding-inline: 11px;
+  border-radius: var(--radius-pill);
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--ink-sec);
+  background: var(--surface-3);
+  border: 1px solid var(--rule-soft);
+  transition: color 0.16s var(--ease), background-color 0.16s var(--ease);
+}
+
+.ask-modal__clear:hover {
+  color: var(--ink);
+  background: var(--surface-hi);
+}
+
+.ask-modal__clear[hidden] {
+  display: none;
+}
+
 .ask-modal__close {
   flex: none;
 }
 
-.ask-modal__input-row .quick-search__clear {
-  position: static;
-  flex: none;
+.ask-modal__results .search-result-card {
+  padding-inline: 16px;
+  border-radius: 14px;
+  border: 1px solid var(--rule-soft);
+  background: var(--surface-2);
 }
 
 .ask-modal__results .search-result-card__answer {
@@ -6840,10 +6925,15 @@ main > section {
 }
 
 .ask-modal__chips {
-  margin-block-start: 12px;
+  margin-block-start: 10px;
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
+}
+
+/* Reclaim mobile screen height automatically once the user starts typing! */
+.ask-modal.has-query .ask-modal__chips {
+  display: none;
 }
 
 .ask-modal__chips .quick-chip {
@@ -6853,9 +6943,11 @@ main > section {
 }
 
 .ask-modal__body {
-  padding: 16px 18px 20px;
+  padding: 14px 16px 18px;
   overflow-y: auto;
+  overflow-x: hidden;
   flex: 1 1 auto;
+  min-block-size: 0;
 }
 
 .ask-modal__hint {
@@ -6867,11 +6959,40 @@ main > section {
 
 .ask-modal__results {
   display: grid;
-  gap: 12px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
 }
 
 .ask-modal__results[hidden] {
   display: none;
+}
+
+@media (max-width: 600px) {
+  .ask-modal {
+    padding-block-start: 16px;
+    padding-inline: 10px;
+  }
+  .ask-modal__panel {
+    max-block-size: calc(100dvh - 32px);
+    border-radius: 20px;
+  }
+  .ask-modal__chips {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    padding-block-end: 2px;
+  }
+  .ask-modal__chips::-webkit-scrollbar {
+    display: none;
+  }
+  .ask-modal__chips .quick-chip {
+    flex: none;
+  }
+  .ask-modal__results .search-results__foot {
+    padding-inline: 14px;
+    border-radius: 14px;
+  }
 }
 
 /* 3. Floating Smart Return Pill ("← Back to where you were") */

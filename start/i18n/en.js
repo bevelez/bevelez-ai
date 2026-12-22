@@ -28,7 +28,7 @@ window.GN_LEARN_I18N.en = {
     "tocAsk": "Ask a question",
     "tocClips": "Quick Clips",
     "tocFeatures": "Feature Guide",
-    "askPlaceholder": "Ask anything about Gemini Notebook...",
+    "askPlaceholder": "Ask anything...",
     "askHint": "Get answers without losing your spot. Press Esc anytime to go right back.",
     "returnPrefix": "Back to",
     "returnDefault": "Back to where you were",
@@ -317,7 +317,7 @@ window.GN_LEARN_I18N.en = {
       {
         "badge": "NEW",
         "visual": "wn-agent-computer",
-        "title": "Chat's Built-In Computer",
+        "title": "Gemini Notebook Chat's Built-In Computer",
         "desc": "Run code, build charts, and download finished files.",
         "href": "#mod-6",
         "linkLabel": "See in Lesson 06"
@@ -345,7 +345,7 @@ window.GN_LEARN_I18N.en = {
       "Plans & usage limits",
       "Sites & Comics",
       "Make audio",
-      "Run code & make files",
+      "Editable Google Slides",
       "Mobile Live Chat",
       "Share without Google login"
     ],
@@ -369,7 +369,7 @@ window.GN_LEARN_I18N.en = {
       {
         "id": "qa-02",
         "q": "Is Gemini Notebook free to use?",
-        "a": "Yes! Most personal Google accounts start free at [notebook.google.com](https://notebook.google.com/) and on the [iPhone app](https://apps.apple.com/app/gemini-notebook/id6737527615) or [Android app](https://play.google.com/store/apps/details?id=com.google.android.apps.labs.language.tailwind) with up to 100 notebooks and 50 sources each. Paid [Google AI plans](https://one.google.com/about/google-ai-plans/) add higher limits. On work or school accounts, an IT admin turns it on.",
+        "a": "Yes! Most personal Google accounts start at [notebook.google.com](https://notebook.google.com/) and on the [iPhone app](https://apps.apple.com/app/gemini-notebook/id6737527615) or [Android app](https://play.google.com/store/apps/details?id=com.google.android.apps.labs.language.tailwind) with up to 100 notebooks and 50 sources each. Paid [Google AI plans](https://one.google.com/about/google-ai-plans/) add higher limits. On Google Workspace work or school accounts, an IT admin turns it on and manages org sharing.",
         "moduleId": "mod-0",
         "tags": [
           "free",
@@ -377,7 +377,14 @@ window.GN_LEARN_I18N.en = {
           "cost",
           "plan",
           "limit",
-          "account"
+          "account",
+          "google workspace",
+          "workspace",
+          "work account",
+          "school",
+          "company",
+          "enterprise",
+          "admin"
         ]
       },
       {
@@ -399,7 +406,6 @@ window.GN_LEARN_I18N.en = {
         "a": "Not anymore! You can chat right away in [Gemini Notebook](https://notebook.google.com/) with live Web or Google Drive search turned on in the Connected Apps menu. Adding your own files first still gives the clearest answers focused strictly on your notes.",
         "moduleId": "mod-1",
         "tags": [
-          "start",
           "empty",
           "add",
           "sources",
@@ -411,7 +417,7 @@ window.GN_LEARN_I18N.en = {
       {
         "id": "qa-05",
         "q": "What kinds of files and books can I add as sources?",
-        "a": "Add PDFs, Google Docs, Google Slides (up to 100 slides), Google Sheets (including large spreadsheets), Word (.docx), PowerPoint (.pptx), CSV, ePub, Markdown (.md), and text (.txt). You can also add clear photos, audio up to 200 MB, web links, public YouTube links with captions, pasted text, imported [Gemini app](https://gemini.google.com/) chats, eligible purchased Play Books, and Textbooks.",
+        "a": "Add PDFs, Google Docs, Google Slides (up to 100 slides), Google Sheets (including large spreadsheets), Word (.docx), PowerPoint (.pptx), CSV, ePub, Markdown (.md), and text (.txt), up to 200 MB or 500,000 words per source. You can also add clear photos, audio files (MP3, M4A, WAV up to 200 MB), web links, public YouTube links with captions, pasted text, imported [Gemini app](https://gemini.google.com/) chats, eligible purchased Play Books, and Textbooks.",
         "moduleId": "mod-1",
         "tags": [
           "pdf",
@@ -432,13 +438,26 @@ window.GN_LEARN_I18N.en = {
           "play books",
           "textbooks",
           "book",
-          "ebook"
+          "ebook",
+          "mp3",
+          "m4a",
+          "wav",
+          "audio file",
+          "file size",
+          "200 mb",
+          "500000 words",
+          "website",
+          "url",
+          "link",
+          "copy paste",
+          "excel",
+          "file types"
         ]
       },
       {
         "id": "qa-06",
         "q": "How many notebooks and sources can I have?",
-        "a": "Free accounts include up to 100 notebooks and 50 sources per notebook. On [Google AI plans](https://one.google.com/about/google-ai-plans/), Plus gives 200 notebooks and 100 sources, Pro gives 500 notebooks and 300 sources, and Ultra gives 500 notebooks and 500-600 sources. Even 2 or 3 files is plenty to begin.",
+        "a": "Starter personal accounts include up to 100 notebooks and 50 sources per notebook (up to 200 MB or 500,000 words per source). On [Google AI plans](https://one.google.com/about/google-ai-plans/), Plus gives 200 notebooks and 100 sources, Pro gives 500 notebooks and 300 sources, and Ultra gives 500 notebooks and 500-600 sources. Even 2 or 3 files is plenty to begin.",
         "moduleId": "mod-0",
         "tags": [
           "limit",
@@ -454,7 +473,11 @@ window.GN_LEARN_I18N.en = {
           "cap",
           "plus",
           "pro",
-          "ultra"
+          "ultra",
+          "file size",
+          "200 mb",
+          "500000",
+          "words"
         ]
       },
       {
@@ -486,7 +509,10 @@ window.GN_LEARN_I18N.en = {
           "captions",
           "link",
           "websites",
-          "lecture"
+          "lecture",
+          "upload",
+          "upload youtube",
+          "youtube videos"
         ]
       },
       {
@@ -567,8 +593,8 @@ window.GN_LEARN_I18N.en = {
       },
       {
         "id": "qa-14",
-        "q": "How do I save a great chat answer or reuse a note?",
-        "a": "Tap Save to note right under the reply to save it in Studio (right). Later, open that note and click Convert to source so Chat and Studio can read it too.",
+        "q": "How do I save a great Gemini Notebook Chat answer or reuse a note?",
+        "a": "Tap Save to note right under the reply to save it in Studio (right). Later, open that note and click Convert to source so Gemini Notebook Chat and Studio can read it too.",
         "moduleId": "mod-2",
         "tags": [
           "save",
@@ -576,13 +602,15 @@ window.GN_LEARN_I18N.en = {
           "pin",
           "keep",
           "convert",
-          "source"
+          "source",
+          "notes",
+          "gemini notebook chat"
         ]
       },
       {
         "id": "qa-15",
-        "q": "Can I make answers shorter, simpler, or act like a tutor?",
-        "a": "Yes! Click the three-dot More options (⋮) icon beside Share in the top bar, then pick Configure Chat. Choose Learning Guide for step-by-step help, pick Shorter or Longer replies, or type your own plain style instructions.",
+        "q": "Can I customize Gemini Notebook Chat to be shorter, simpler, or act like a tutor?",
+        "a": "Yes! Click the three-dot More options (⋮) icon beside Share in the top bar, then pick Configure Chat. Choose Learning Guide for step-by-step help, pick Shorter or Longer replies, or type your own custom prompt and style instructions.",
         "moduleId": "mod-2",
         "tags": [
           "configure",
@@ -592,7 +620,12 @@ window.GN_LEARN_I18N.en = {
           "learning guide",
           "style",
           "simpler",
-          "more options"
+          "more options",
+          "custom prompt",
+          "customize",
+          "instructions",
+          "tone",
+          "gemini notebook chat"
         ]
       },
       {
@@ -612,7 +645,11 @@ window.GN_LEARN_I18N.en = {
           "join",
           "length",
           "focus",
-          "music"
+          "music",
+          "podcasts",
+          "interactive",
+          "interactive audio",
+          "interactive mode"
         ]
       },
       {
@@ -653,7 +690,11 @@ window.GN_LEARN_I18N.en = {
           "editable slides",
           "speaker notes",
           "google slides",
-          "text boxes"
+          "text boxes",
+          "presentation",
+          "presentations",
+          "how many slides",
+          "customize slides"
         ]
       },
       {
@@ -704,7 +745,12 @@ window.GN_LEARN_I18N.en = {
           "meeting",
           "1 hour",
           "mobile",
-          "meet"
+          "meet",
+          "meeting notes",
+          "transcript",
+          "google meet",
+          "action items",
+          "audio file"
         ]
       },
       {
@@ -772,13 +818,20 @@ window.GN_LEARN_I18N.en = {
           "safe",
           "private chat",
           "golden source",
-          "blocked"
+          "blocked",
+          "collaborate",
+          "collaboration",
+          "permissions",
+          "team",
+          "share with team",
+          "access",
+          "classroom"
         ]
       },
       {
         "id": "qa-26",
-        "q": "Where can I check account or privacy details?",
-        "a": "Your notebooks stay private until you choose to share them. For full privacy, account, and region details, check the official [Help Center](https://support.google.com/gemininotebook).",
+        "q": "Is my data private, and is it used to train AI models? What about Google Workspace?",
+        "a": "Your notebooks stay private until you choose to share them. On personal accounts, your uploads, questions, and answers are not used to train models unless you explicitly submit feedback. On Google Workspace work or school accounts, your organization's Workspace privacy terms and IT admin sharing controls apply. Check full details in the official [Help Center](https://support.google.com/gemininotebook).",
         "moduleId": "mod-5",
         "tags": [
           "privacy",
@@ -786,7 +839,20 @@ window.GN_LEARN_I18N.en = {
           "data",
           "safe",
           "account",
-          "help"
+          "help",
+          "data privacy",
+          "train",
+          "trained",
+          "training",
+          "trained on my data",
+          "google workspace",
+          "workspace",
+          "work account",
+          "company",
+          "school",
+          "enterprise",
+          "admin",
+          "security"
         ]
       },
       {
@@ -809,13 +875,14 @@ window.GN_LEARN_I18N.en = {
           "quota",
           "cap",
           "reset",
-          "watermarks"
+          "watermarks",
+          "plan"
         ]
       },
       {
         "id": "qa-28",
         "q": "Why won't my YouTube video or web link import?",
-        "a": "YouTube links must be public and have captions. Private, age-limited, brand-new, or caption-free videos can fail, and paywalled sites can block imports too. The quick fix: copy and paste the text, print or save the web page or Gmail email as a PDF, or upload the audio or transcript file.",
+        "a": "YouTube links must be public and have captions. Private, age-limited, newly uploaded, or caption-free videos can fail, and paywalled sites can block imports too. The quick fix: copy and paste the text, print or save the web page or Gmail email as a PDF, or upload the audio or transcript file.",
         "moduleId": "mod-1",
         "tags": [
           "youtube",
@@ -944,8 +1011,8 @@ window.GN_LEARN_I18N.en = {
       },
       {
         "id": "qa-35",
-        "q": "Can Chat run code, build charts, or create downloadable Excel, PowerPoint, and PDF files?",
-        "a": "Yes! Chat in [Gemini Notebook](https://notebook.google.com/) has a built-in computer behind it. Ask it to run code, check CSVs or Sheets, make charts, click Thoughts to see how it worked out the answer, click Stop or Keep generating, ask it to create audio, slides, or sites directly, or export .png, .svg, .pdf, .docx, .csv, .json, .xlsx, and .pptx files.",
+        "q": "Can Gemini Notebook Chat run code, build charts, or export Excel, PowerPoint, and PDF files?",
+        "a": "Yes! Gemini Notebook Chat has a built-in computer behind it. Ask it to run code, check CSVs or Sheets, make charts, click Thoughts to see how it worked out the answer, click Stop or Keep generating, ask it to create audio, slides, or sites directly, or export .png, .svg, .pdf, .docx, .csv, .json, .xlsx, and .pptx files.",
         "moduleId": "mod-6",
         "tags": [
           "agent",
@@ -963,7 +1030,12 @@ window.GN_LEARN_I18N.en = {
           "png",
           "files",
           "thinking",
-          "stop"
+          "stop",
+          "gemini notebook chat",
+          "agent mode",
+          "data table",
+          "table",
+          "spreadsheet"
         ]
       },
       {
@@ -986,7 +1058,7 @@ window.GN_LEARN_I18N.en = {
       {
         "id": "qa-37",
         "q": "What is Generate later, and how do notebooks work inside the Gemini app and Google Search?",
-        "a": "On web, Generate later lets Gemini Notebook build audio, slides, or visuals in the background without using your current 5-hour limit, and alerts you when ready (turn on Notifications under Settings). Your notebooks also open automatically inside the [Gemini app](https://gemini.google.com/) and AI Mode in Google Search. You can check 7-day visitor stats (Analytics under More options ⋮), and Pro or Ultra [Google AI plans](https://one.google.com/about/google-ai-plans/) include Remove watermarks.",
+        "a": "On web, Generate later lets Gemini Notebook build audio, slides, or visuals in the background without using your current 5-hour limit, and alerts you when ready (turn on Notifications under Settings). You can also use your notebooks inside the [Gemini app](https://gemini.google.com/) (type @GeminiNotebook in Chat or Task mode) and AI Mode in Google Search. Check 7-day visitor stats (Analytics under More options ⋮), and Pro or Ultra [Google AI plans](https://one.google.com/about/google-ai-plans/) include Remove watermarks.",
         "moduleId": "mod-6",
         "tags": [
           "generate later",
@@ -998,7 +1070,10 @@ window.GN_LEARN_I18N.en = {
           "analytics",
           "watermarks",
           "pro",
-          "ultra"
+          "ultra",
+          "task mode",
+          "@gemininotebook",
+          "task"
         ]
       },
       {
@@ -1021,8 +1096,149 @@ window.GN_LEARN_I18N.en = {
           "direct link",
           "share"
         ]
+      },
+      {
+        "id": "qa-39",
+        "q": "How do I make editable Google Slides in any art style?",
+        "a": "Pick any of [39 art styles and 10 layouts](https://bevelez.ai/editable-slides/) (or build your own look with [Style Maker](https://bevelez.ai/gemini-notebook-secret-menu/)), add your notes and that style file to Sources (left), and check the box beside each file. Ask Gemini Notebook Chat for a 5-slide editable PowerPoint (.pptx) file (swap 5-slide to 3-slide, 8-slide, or 10-slide anytime). In Studio (right), click the three dots (⋮) and pick Export to Google Slides to edit text boxes, tables, and speaker notes directly. On the mobile app, tap Open with the Google Slides app installed, or open the notebook on your computer. Uncheck the style file when done.",
+        "moduleId": "mod-3",
+        "conceptId": "c-3-2b",
+        "tags": [
+          "editable slides",
+          "editable google slides",
+          "edit slides",
+          "google slides",
+          "style file",
+          "style maker",
+          "39 styles",
+          "art style",
+          "pptx",
+          "powerpoint",
+          "presentation",
+          "speaker notes",
+          "how many slides",
+          "make slides",
+          "slides"
+        ]
+      },
+      {
+        "id": "qa-40",
+        "q": "Does Gemini Notebook have a Task mode?",
+        "a": "Inside [notebook.google.com](https://notebook.google.com/), there is no separate Task mode switch because Gemini Notebook Chat already uses a built-in computer to run code, check spreadsheets, and build finished files. To use your notebooks inside Task mode, open the [Gemini app](https://gemini.google.com/), switch to Task mode, and type @GeminiNotebook so your multi-step or scheduled tasks read straight from your notebooks.",
+        "moduleId": "mod-6",
+        "conceptId": "c-6-2",
+        "tags": [
+          "task",
+          "task mode",
+          "tasks",
+          "@gemininotebook",
+          "agent",
+          "agent mode",
+          "scheduled",
+          "automate",
+          "gemini app"
+        ]
+      },
+      {
+        "id": "qa-41",
+        "q": "How do I make Flashcards, Quizzes, Study Guides, Timelines, FAQs, or Data Tables?",
+        "a": "In Studio (right), tap Flashcards (flip cards with Got it / Missed it practice) or Quiz (practice questions with hints) right away. Looking for Study Guides, Briefing Docs, FAQs, or Timelines from earlier NotebookLM versions? They live under Studio → Reports (pick a Document template or type a custom Report request). Need structured Data Tables you can edit in Google Sheets? Export any Report to Google Sheets, or ask Gemini Notebook Chat to build a table and export an Excel (.xlsx) or CSV file.",
+        "moduleId": "mod-3",
+        "conceptId": "c-3-3",
+        "tags": [
+          "study guide",
+          "flashcards",
+          "quiz",
+          "quizzes",
+          "homework",
+          "exam",
+          "test",
+          "classroom",
+          "lesson plan",
+          "data table",
+          "data tables",
+          "table",
+          "spreadsheet",
+          "briefing doc",
+          "faq",
+          "timeline",
+          "notebooklm",
+          "compare",
+          "action items"
+        ]
+      },
+      {
+        "id": "qa-42",
+        "q": "What if Gemini Notebook gives a wrong or incomplete answer?",
+        "a": "Follow 4 quick checks: (1) Tap [1] quote links to verify the exact source passage. (2) In Sources (left), uncheck outdated or unrelated files so Gemini Notebook focuses only on the right notes. (3) Click the sliders icon under Gemini Notebook Chat and switch Web OFF if you want answers strictly from your files. (4) If a scanned PDF looks blurry, re-scan brightly with the mobile Camera or paste clean text.",
+        "moduleId": "mod-2",
+        "conceptId": "c-2-1",
+        "tags": [
+          "wrong answer",
+          "hallucinate",
+          "hallucination",
+          "make up",
+          "mistake",
+          "not working",
+          "error",
+          "accurate",
+          "accuracy",
+          "verify",
+          "troubleshoot",
+          "fix",
+          "citations"
+        ]
+      },
+      {
+        "id": "qa-43",
+        "q": "Can I use my company brand style, Excel spreadsheets, or Slack and email threads?",
+        "a": "Yes! For your company's slide look and brand colors, open [Style Maker](https://bevelez.ai/gemini-notebook-secret-menu/), upload a screenshot of your existing deck or brand colors, and save your own custom style file. For spreadsheets, add Google Sheets or CSV files directly (and ask Gemini Notebook Chat to build or export .xlsx files). For Slack threads, Gmail emails, or paywalled articles, copy-paste the text or print to PDF and upload it to Sources (left).",
+        "moduleId": "mod-3",
+        "conceptId": "c-3-2b",
+        "tags": [
+          "brand",
+          "brand colors",
+          "company",
+          "template",
+          "style maker",
+          "custom style",
+          "excel",
+          "xlsx",
+          "spreadsheet",
+          "slack",
+          "email",
+          "gmail",
+          "meeting notes",
+          "copy paste",
+          "compare",
+          "summarize"
+        ]
+      },
+      {
+        "id": "qa-44",
+        "q": "What about Canvas, or using Gemini Notebook with AI agents and developer tools?",
+        "a": "Canvas is the side-by-side editing workspace inside the [Gemini app](https://gemini.google.com/). Inside Gemini Notebook, use Studio → Sites or Interactive Reports to build interactive pages from your sources. Building with AI agents or code? Google offers public-preview [Gemini Notebook API and MCP docs](https://developers.google.com/notebook/docs), and you can also point your agent at Brandon's [editable slides GitHub repo](https://github.com/bevelez/gemini-notebook-editable-slides).",
+        "moduleId": "mod-6",
+        "conceptId": "c-6-2",
+        "tags": [
+          "canvas",
+          "api",
+          "mcp",
+          "sdk",
+          "developer",
+          "developers",
+          "agent",
+          "agents",
+          "automation",
+          "github",
+          "integration",
+          "codex",
+          "antigravity"
+        ]
       }
-    ]
+    ],
+    "readMore": "Read more",
+    "showLess": "Show less"
   },
   "audio": {
     "masterEyebrow": "Full Course Audio",
@@ -2443,7 +2659,12 @@ window.GN_LEARN_I18N.en = {
             "Every visitor gets a private chat you cannot see, and Share → Restricted stops sharing anytime."
           ],
           "animId": "anim-9-golden-share",
-          "tip": "Personal accounts can pick Anyone with a link. Full public notebooks ask visitors to sign in, while direct links to public Audio Overviews, Slide Decks, Reports, Comics, or Sites open without signing into Google."
+          "tip": "Personal accounts can pick Anyone with a link. Full public notebooks ask visitors to sign in, while direct links to public Audio Overviews, Slide Decks, Reports, Comics, or Sites open without signing into Google.",
+          "bullets": [
+            "Private by default: Your notebooks stay private until you choose to share them.",
+            "Personal accounts & model training: Your uploads, questions, and answers are not used to train models unless you explicitly choose to send feedback.",
+            "Work & school (Google Workspace): Your organization's Workspace terms apply, and your IT admin controls access and external link sharing. See the [Help Center](https://support.google.com/gemininotebook) for full details."
+          ]
         }
       ],
       "tryIt": {

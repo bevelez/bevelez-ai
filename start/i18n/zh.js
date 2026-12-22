@@ -31,7 +31,7 @@ window.GN_LEARN_I18N.zh = {
     "tocAsk": "提个问题",
     "tocClips": "演示短片",
     "tocFeatures": "功能指南",
-    "askPlaceholder": "关于 Gemini Notebook，随便问点什么...",
+    "askPlaceholder": "随便问点什么...",
     "askHint": "不用离开当前位置就能找到答案，随时按 Esc 立即回到刚才的地方。",
     "returnPrefix": "返回",
     "returnDefault": "回到刚才的位置",
@@ -320,7 +320,7 @@ window.GN_LEARN_I18N.zh = {
       {
         "badge": "新功能",
         "visual": "wn-agent-computer",
-        "title": "对话内置电脑",
+        "title": "Gemini Notebook Chat 内置电脑",
         "desc": "运行代码、生成图表，还能下载成品文件。",
         "href": "#mod-6",
         "linkLabel": "在第 06 课查看"
@@ -336,7 +336,7 @@ window.GN_LEARN_I18N.zh = {
     ]
   },
   "search": {
-    "placeholder": "搜索课程或随便问点什么...",
+    "placeholder": "搜索课程或随便提问...",
     "clearLabel": "清空",
     "emptyHint": "点上面常见问题，或直接搜索任意主题。",
     "noResults": "还没找到完全匹配的课程内容。不如直接去问我们的在线课程笔记本！",
@@ -348,7 +348,7 @@ window.GN_LEARN_I18N.zh = {
       "方案与使用上限",
       "Sites 与插画漫画",
       "制作音频",
-      "运行代码与生成文件",
+      "可编辑 Google 幻灯片",
       "手机 Live Chat",
       "免登录 Google 分享"
     ],
@@ -366,7 +366,10 @@ window.GN_LEARN_I18N.zh = {
           "事实",
           "来源",
           "引用",
-          "为什么"
+          "为什么",
+          "运作",
+          "工作原理",
+          "怎么运作"
         ]
       },
       {
@@ -380,7 +383,14 @@ window.GN_LEARN_I18N.zh = {
           "收费",
           "方案",
           "上限",
-          "账号"
+          "账号",
+          "google workspace",
+          "workspace",
+          "公司",
+          "企业",
+          "学校",
+          "工作账号",
+          "管理员"
         ]
       },
       {
@@ -402,7 +412,6 @@ window.GN_LEARN_I18N.zh = {
         "a": "现在不用了！只要在“已连接的应用”菜单里打开实时网页或 Google Drive 搜索，就能立刻在 [Gemini Notebook](https://notebook.google.com/) 里开始对话。不过，先添加你自己的文件，依然能得到最清晰、完全聚焦你笔记的答案。",
         "moduleId": "mod-1",
         "tags": [
-          "开始",
           "空白",
           "添加",
           "来源",
@@ -435,7 +444,19 @@ window.GN_LEARN_I18N.zh = {
           "play books",
           "电子教材",
           "书",
-          "电子书"
+          "电子书",
+          "mp3",
+          "m4a",
+          "wav",
+          "200 mb",
+          "50万字",
+          "文件大小",
+          "网站",
+          "网址",
+          "链接",
+          "复制粘贴",
+          "excel",
+          "書"
         ]
       },
       {
@@ -457,7 +478,10 @@ window.GN_LEARN_I18N.zh = {
           "额度",
           "plus",
           "pro",
-          "ultra"
+          "ultra",
+          "文件大小",
+          "200 mb",
+          "50万字"
         ]
       },
       {
@@ -595,7 +619,10 @@ window.GN_LEARN_I18N.zh = {
           "学习向导",
           "风格",
           "简单",
-          "更多选项"
+          "更多选项",
+          "自定义提示词",
+          "自定义",
+          "指令"
         ]
       },
       {
@@ -615,7 +642,10 @@ window.GN_LEARN_I18N.zh = {
           "join",
           "时长",
           "重点",
-          "配乐"
+          "配乐",
+          "制作音频",
+          "互動音訊",
+          "音訊"
         ]
       },
       {
@@ -656,7 +686,8 @@ window.GN_LEARN_I18N.zh = {
           "可编辑幻灯片",
           "演讲者备注",
           "Google幻灯片",
-          "editable"
+          "editable",
+          "簡報"
         ]
       },
       {
@@ -707,7 +738,12 @@ window.GN_LEARN_I18N.zh = {
           "会议",
           "1小时",
           "手机",
-          "meet"
+          "meet",
+          "会议纪要",
+          "会议记录",
+          "转录",
+          "google meet",
+          "行动项"
         ]
       },
       {
@@ -760,7 +796,7 @@ window.GN_LEARN_I18N.zh = {
       },
       {
         "id": "qa-25",
-        "q": "怎么安全地共享笔记本？访客能看到什么？",
+        "q": "怎么安全分享（共享）笔记本？访客能看到什么？",
         "a": "点顶部栏的“共享”，选择查看者、编辑者，或（在个人账号中）知道链接的任何人。你还可以开启“允许复制副本”或点“复制对话视图链接”。每位访客都有独立的私密对话，拥有者和老师都看不到。随时可以在“共享 → 受限”里停止共享；如果“共享”按钮无法点击，请先移除导入的 Gemini 对话来源。",
         "moduleId": "mod-5",
         "tags": [
@@ -775,13 +811,19 @@ window.GN_LEARN_I18N.zh = {
           "安全",
           "私密对话",
           "共享库",
-          "受限"
+          "受限",
+          "分享",
+          "协作",
+          "权限",
+          "团队",
+          "课堂",
+          "教室"
         ]
       },
       {
         "id": "qa-26",
-        "q": "在哪里可以查看账号或隐私说明？",
-        "a": "只要你不主动共享，你的笔记本就一直保持私密。完整的隐私、账号和适用地区说明，请查看官方 [帮助中心](https://support.google.com/gemininotebook)。",
+        "q": "我的数据安全吗？会用于训练 AI 模型吗？Google Workspace 账号呢？",
+        "a": "在你主动共享之前，笔记本始终保持私密。个人账号上传的文件、提问和回答不会用于训练模型，除非你主动提交反馈。公司或学校的 Google Workspace 账号遵循所在组织的 Workspace 隐私条款与管理员共享设置。完整说明请查看官方[帮助中心](https://support.google.com/gemininotebook)。",
         "moduleId": "mod-5",
         "tags": [
           "隐私",
@@ -789,7 +831,17 @@ window.GN_LEARN_I18N.zh = {
           "数据",
           "安全",
           "账号",
-          "帮助"
+          "帮助",
+          "隱私",
+          "训练",
+          "训练数据",
+          "数据训练",
+          "google workspace",
+          "workspace",
+          "公司",
+          "企业",
+          "工作账号",
+          "学校"
         ]
       },
       {
@@ -1001,7 +1053,10 @@ window.GN_LEARN_I18N.zh = {
           "访问统计",
           "水印",
           "pro",
-          "ultra"
+          "ultra",
+          "任务模式",
+          "任务",
+          "@gemininotebook"
         ]
       },
       {
@@ -1024,8 +1079,116 @@ window.GN_LEARN_I18N.zh = {
           "直接链接",
           "分享"
         ]
+      },
+      {
+        "id": "qa-39",
+        "q": "如何用任意艺术风格制作可编辑的 Google 幻灯片？",
+        "a": "从 [39 种艺术风格与 10 种版式](https://bevelez.ai/editable-slides/)中任选一款（或用 [Style Maker](https://bevelez.ai/gemini-notebook-secret-menu/) 制作专属风格），将笔记和该风格文件添加到左侧「来源」并勾选。让 Gemini Notebook Chat 生成 5 页可编辑 PowerPoint（.pptx）文件（页数可自由改）。在右侧「工作室」点三点菜单（⋮）选「导出到 Google 幻灯片」，即可直接编辑文字框、表格与演讲者备注。完成后取消勾选风格文件即可。",
+        "moduleId": "mod-3",
+        "conceptId": "c-3-2b",
+        "tags": [
+          "可编辑幻灯片",
+          "google 幻灯片",
+          "编辑幻灯片",
+          "簡報",
+          "风格文件",
+          "style maker",
+          "pptx",
+          "powerpoint",
+          "演示文稿"
+        ]
+      },
+      {
+        "id": "qa-40",
+        "q": "Gemini Notebook 有任务模式（Task mode）吗？",
+        "a": "在 [notebook.google.com](https://notebook.google.com/) 内没有单独的任务模式开关，因为 Gemini Notebook Chat 已内置电脑，可直接运行代码、分析表格并导出成品文件。若要在任务模式中调用笔记本，请打开 [Gemini 应用](https://gemini.google.com/)，切换到任务模式并输入 @GeminiNotebook，即可用于多步骤或定时任务。",
+        "moduleId": "mod-6",
+        "conceptId": "c-6-2",
+        "tags": [
+          "任务",
+          "任务模式",
+          "task mode",
+          "@gemininotebook",
+          "智能体",
+          "gemini 应用"
+        ]
+      },
+      {
+        "id": "qa-41",
+        "q": "如何制作学习指南、抽认卡、测验、时间线、FAQ 或数据表格？",
+        "a": "在右侧「工作室」直接点抽认卡（Flashcards）或测验（Quiz）。想找旧版 NotebookLM 里的学习指南、简报文档、FAQ 或时间线？它们都在工作室 → 报告（Reports）中。需要可导入 Google 表格的数据表？可将报告导出至 Google 表格，或让 Gemini Notebook Chat 生成表格并导出 Excel（.xlsx）/ CSV。",
+        "moduleId": "mod-3",
+        "conceptId": "c-3-3",
+        "tags": [
+          "学习指南",
+          "抽认卡",
+          "测验",
+          "作业",
+          "考试",
+          "教案",
+          "课堂",
+          "数据表",
+          "表格",
+          "时间线",
+          "faq",
+          "notebooklm",
+          "对比"
+        ]
+      },
+      {
+        "id": "qa-42",
+        "q": "如果 Gemini Notebook 回答有误或不完整怎么办？",
+        "a": "4 步快速排查：（1）点击 [1] 引用编号核对原文出处。（2）在左侧「来源」取消勾选过时或无关的文件。（3）若只希望基于自己的文件回答，关闭 Gemini Notebook Chat 下方的网页搜索开关。（4）若扫描版 PDF 模糊，用手机 App 相机在明亮处重拍，或直接粘贴清晰文字。",
+        "moduleId": "mod-2",
+        "conceptId": "c-2-1",
+        "tags": [
+          "回答错误",
+          "幻觉",
+          "出错",
+          "不好用",
+          "准确性",
+          "核对",
+          "引用"
+        ]
+      },
+      {
+        "id": "qa-43",
+        "q": "能用自己公司的品牌风格、Excel 表格，或 Slack 和邮件记录吗？",
+        "a": "可以！想套用公司幻灯片配色与版式，打开 [Style Maker](https://bevelez.ai/gemini-notebook-secret-menu/) 上传现有幻灯片截图即可生成专属风格文件。电子表格可直接添加 Google 表格或 CSV，并让 Gemini Notebook Chat 导出 .xlsx 文件。Slack 对话、Gmail 邮件或付费文章可复制粘贴文本或打印为 PDF 后上传至来源。",
+        "moduleId": "mod-3",
+        "conceptId": "c-3-2b",
+        "tags": [
+          "品牌",
+          "品牌色",
+          "公司",
+          "模板",
+          "style maker",
+          "excel",
+          "xlsx",
+          "slack",
+          "邮件",
+          "复制粘贴"
+        ]
+      },
+      {
+        "id": "qa-44",
+        "q": "关于 Canvas，以及如何结合 AI 智能体与开发者工具（API / MCP）使用？",
+        "a": "Canvas 是 [Gemini 应用](https://gemini.google.com/)中的并排编辑器；在 Gemini Notebook 里请使用工作室 → 网站（Sites）或互动报告生成可交互页面。如果你在用 AI 智能体或代码开发，可查阅公开预览版 [Gemini Notebook API 与 MCP 文档](https://developers.google.com/notebook/docs) 及 [GitHub 幻灯片样式仓库](https://github.com/bevelez/gemini-notebook-editable-slides)。",
+        "moduleId": "mod-6",
+        "conceptId": "c-6-2",
+        "tags": [
+          "canvas",
+          "api",
+          "mcp",
+          "开发者",
+          "智能体",
+          "github",
+          "自动化"
+        ]
       }
-    ]
+    ],
+    "readMore": "展开全文",
+    "showLess": "收起"
   },
   "audio": {
     "masterEyebrow": "完整课程音频",
@@ -2446,7 +2609,12 @@ window.GN_LEARN_I18N.zh = {
             "每位访客都有你看不到的私密对话，随时点“共享 → 受限”就能停止共享。"
           ],
           "animId": "anim-9-golden-share",
-          "tip": "个人账号可以选择“知道链接的任何人”。打开完整公开笔记本需要访客登录账号，而公开音频概览、幻灯片、报告、漫画或 Sites 的直接链接无需登录 Google 账号即可打开。"
+          "tip": "个人账号可以选择“知道链接的任何人”。打开完整公开笔记本需要访客登录账号，而公开音频概览、幻灯片、报告、漫画或 Sites 的直接链接无需登录 Google 账号即可打开。",
+          "bullets": [
+            "默认私密：在你主动共享之前，笔记本仅你可见。",
+            "个人账号与模型训练：除非你明确提交反馈，否则上传的文件、提问和回答不会用于训练模型。",
+            "工作与学校账号（Google Workspace）：遵循所在组织的 Workspace 隐私条款及 IT 管理员的共享规则。详情见[帮助中心](https://support.google.com/gemininotebook)。"
+          ]
         }
       ],
       "tryIt": {

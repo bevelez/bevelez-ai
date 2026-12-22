@@ -31,7 +31,7 @@ window.GN_LEARN_I18N.es = {
     "tocAsk": "Hacer una pregunta",
     "tocClips": "Clips rápidos",
     "tocFeatures": "Guía de funciones",
-    "askPlaceholder": "Pregunta lo que quieras sobre Gemini Notebook...",
+    "askPlaceholder": "Pregunta lo que quieras...",
     "askHint": "Encuentra respuestas sin perder tu lugar. Presiona Esc cuando quieras para volver.",
     "returnPrefix": "Volver a",
     "returnDefault": "Volver a donde estabas",
@@ -320,7 +320,7 @@ window.GN_LEARN_I18N.es = {
       {
         "badge": "NUEVO",
         "visual": "wn-agent-computer",
-        "title": "Computadora integrada en el Chat",
+        "title": "La computadora integrada de Gemini Notebook Chat",
         "desc": "Ejecuta código, crea gráficos y descarga archivos listos.",
         "href": "#mod-6",
         "linkLabel": "Ver en la Lección 06"
@@ -336,7 +336,7 @@ window.GN_LEARN_I18N.es = {
     ]
   },
   "search": {
-    "placeholder": "Busca lecciones o pregunta lo que quieras...",
+    "placeholder": "Busca o pregunta lo que quieras...",
     "clearLabel": "Borrar",
     "emptyHint": "Prueba una pregunta rápida arriba o busca cualquier tema.",
     "noResults": "Aún no hay una coincidencia exacta en las lecciones. ¡Pregunta directo en nuestro Cuaderno del Curso en vivo!",
@@ -348,7 +348,7 @@ window.GN_LEARN_I18N.es = {
       "Planes y límites de uso",
       "Sitios y Cómics",
       "Crear audio",
-      "Ejecutar código y crear archivos",
+      "Google Slides editables",
       "Live Chat en el móvil",
       "Compartir sin cuenta de Google"
     ],
@@ -380,7 +380,13 @@ window.GN_LEARN_I18N.es = {
           "costo",
           "plan",
           "limite",
-          "cuenta"
+          "cuenta",
+          "google workspace",
+          "workspace",
+          "cuenta de trabajo",
+          "empresa",
+          "escuela",
+          "administrador"
         ]
       },
       {
@@ -402,7 +408,6 @@ window.GN_LEARN_I18N.es = {
         "a": "¡Ya no! Puedes chatear de inmediato en [Gemini Notebook](https://notebook.google.com/) con la búsqueda en vivo en la Web o Google Drive activada en el menú de Apps conectadas. Igual, agregar tus propios archivos primero sigue dando las respuestas más claras y centradas solo en tus notas.",
         "moduleId": "mod-1",
         "tags": [
-          "empezar",
           "vacio",
           "agregar",
           "fuentes",
@@ -435,7 +440,18 @@ window.GN_LEARN_I18N.es = {
           "play books",
           "libros de texto",
           "libro",
-          "ebook"
+          "ebook",
+          "mp3",
+          "m4a",
+          "wav",
+          "200 mb",
+          "500000 palabras",
+          "sitio web",
+          "url",
+          "enlace",
+          "copiar pegar",
+          "excel",
+          "tamaño de archivo"
         ]
       },
       {
@@ -457,7 +473,10 @@ window.GN_LEARN_I18N.es = {
           "tope",
           "plus",
           "pro",
-          "ultra"
+          "ultra",
+          "tamaño de archivo",
+          "200 mb",
+          "500000 palabras"
         ]
       },
       {
@@ -595,7 +614,10 @@ window.GN_LEARN_I18N.es = {
           "guia de aprendizaje",
           "estilo",
           "mas simple",
-          "mas opciones"
+          "mas opciones",
+          "prompt personalizado",
+          "instrucciones",
+          "personalizar"
         ]
       },
       {
@@ -615,7 +637,10 @@ window.GN_LEARN_I18N.es = {
           "unirse",
           "duracion",
           "enfoque",
-          "musica"
+          "musica",
+          "podcasts",
+          "audio interactivo",
+          "modo interactivo"
         ]
       },
       {
@@ -656,7 +681,9 @@ window.GN_LEARN_I18N.es = {
           "diapositivas editables",
           "notas del orador",
           "google slides",
-          "cuadros de texto"
+          "cuadros de texto",
+          "presentación",
+          "presentaciones"
         ]
       },
       {
@@ -707,7 +734,11 @@ window.GN_LEARN_I18N.es = {
           "reunion",
           "1 hora",
           "movil",
-          "meet"
+          "meet",
+          "notas de reunión",
+          "transcripción",
+          "google meet",
+          "elementos de acción"
         ]
       },
       {
@@ -754,13 +785,12 @@ window.GN_LEARN_I18N.es = {
           "segundo plano",
           "app",
           "ios",
-          "android",
-          "compartir"
+          "android"
         ]
       },
       {
         "id": "qa-25",
-        "q": "¿Cómo comparto un cuaderno de forma segura y qué pueden ver los visitantes?",
+        "q": "¿Cómo compartir un cuaderno de forma segura y qué pueden ver los visitantes?",
         "a": "Haz clic en Compartir en la barra superior y elige Lector, Editor o Cualquier persona con el enlace (en cuentas personales). También puedes activar Permitir copias o hacer clic en Copiar enlace a la vista de chat. Cada visitante tiene un chat privado que los dueños y docentes no pueden ver. Deja de compartir cuando quieras en Compartir → Restringido, y quita primero los chats importados de Gemini si el botón Compartir está bloqueado.",
         "moduleId": "mod-5",
         "tags": [
@@ -775,13 +805,18 @@ window.GN_LEARN_I18N.es = {
           "seguro",
           "chat privado",
           "confiable",
-          "bloqueado"
+          "bloqueado",
+          "colaborar",
+          "permisos",
+          "equipo",
+          "aula",
+          "clase"
         ]
       },
       {
         "id": "qa-26",
-        "q": "¿Dónde puedo revisar los detalles de mi cuenta o privacidad?",
-        "a": "Tus cuadernos son privados hasta que decides compartirlos. Para ver todos los detalles sobre privacidad, cuentas y regiones, visita el [Centro de ayuda](https://support.google.com/gemininotebook) oficial.",
+        "q": "¿Mis datos son privados y se usan para entrenar modelos de IA? ¿Y con Google Workspace?",
+        "a": "Tus cuadernos son privados hasta que decides compartirlos. En cuentas personales, tus archivos, preguntas y respuestas no se usan para entrenar modelos salvo que envíes comentarios explícitamente. En cuentas de trabajo o escuela de Google Workspace, rigen las políticas de privacidad y uso compartido de tu administrador. Consulta todos los detalles en el [Centro de ayuda](https://support.google.com/gemininotebook).",
         "moduleId": "mod-5",
         "tags": [
           "privacidad",
@@ -789,7 +824,15 @@ window.GN_LEARN_I18N.es = {
           "datos",
           "seguro",
           "cuenta",
-          "ayuda"
+          "ayuda",
+          "entrenar",
+          "entrenamiento",
+          "google workspace",
+          "workspace",
+          "empresa",
+          "cuenta de trabajo",
+          "escuela",
+          "seguridad"
         ]
       },
       {
@@ -1001,7 +1044,10 @@ window.GN_LEARN_I18N.es = {
           "estadisticas",
           "marcas de agua",
           "pro",
-          "ultra"
+          "ultra",
+          "modo tarea",
+          "tareas",
+          "@gemininotebook"
         ]
       },
       {
@@ -1024,8 +1070,118 @@ window.GN_LEARN_I18N.es = {
           "acceso",
           "compartir"
         ]
+      },
+      {
+        "id": "qa-39",
+        "q": "¿Cómo creo diapositivas editables de Google Slides en cualquier estilo?",
+        "a": "Elige cualquiera de los [39 estilos y 10 diseños](https://bevelez.ai/editable-slides/) (o crea el tuyo en [Style Maker](https://bevelez.ai/gemini-notebook-secret-menu/)), añade tus notas y ese archivo de estilo en Fuentes (izquierda) y marca la casilla junto a cada archivo. Pide a Gemini Notebook Chat una presentación editable de PowerPoint (.pptx) de 5 diapositivas (cambia el número cuando quieras). En Studio (derecha), toca los tres puntos (⋮) y elige Exportar a Google Slides para editar textos, tablas y notas del orador. Desmarca el archivo de estilo al terminar.",
+        "moduleId": "mod-3",
+        "conceptId": "c-3-2b",
+        "tags": [
+          "diapositivas editables",
+          "google slides editables",
+          "editar diapositivas",
+          "google slides",
+          "archivo de estilo",
+          "style maker",
+          "pptx",
+          "powerpoint",
+          "presentación",
+          "diapositivas"
+        ]
+      },
+      {
+        "id": "qa-40",
+        "q": "¿Gemini Notebook tiene modo Tarea (Task mode)?",
+        "a": "Dentro de [notebook.google.com](https://notebook.google.com/) no hay un botón separado de modo Tarea porque Gemini Notebook Chat ya tiene una computadora integrada para ejecutar código, revisar hojas de cálculo y crear archivos. Para usar tus cuadernos en modo Tarea (Task mode), abre la [app de Gemini](https://gemini.google.com/), cambia al modo Tarea y escribe @GeminiNotebook para tareas de varios pasos o programadas.",
+        "moduleId": "mod-6",
+        "conceptId": "c-6-2",
+        "tags": [
+          "tarea",
+          "tareas",
+          "modo tarea",
+          "task mode",
+          "@gemininotebook",
+          "agente",
+          "app de gemini"
+        ]
+      },
+      {
+        "id": "qa-41",
+        "q": "¿Cómo creo guías de estudio, tarjetas didácticas, cuestionarios, líneas de tiempo o tablas de datos?",
+        "a": "En Studio (derecha), toca Tarjetas didácticas o Cuestionario directamente. ¿Buscas guías de estudio, documentos informativos, preguntas frecuentes (FAQ) o líneas de tiempo de versiones anteriores de NotebookLM? Están en Studio → Informes. Para tablas de datos editables en Hojas de cálculo de Google, exporta un informe a Google Sheets o pide a Gemini Notebook Chat una tabla y un archivo Excel (.xlsx) o CSV.",
+        "moduleId": "mod-3",
+        "conceptId": "c-3-3",
+        "tags": [
+          "guía de estudio",
+          "tarjetas didácticas",
+          "cuestionario",
+          "examen",
+          "tarea escolar",
+          "plan de clase",
+          "aula",
+          "tabla de datos",
+          "tabla",
+          "línea de tiempo",
+          "faq",
+          "notebooklm",
+          "comparar"
+        ]
+      },
+      {
+        "id": "qa-42",
+        "q": "¿Qué hago si Gemini Notebook da una respuesta incorrecta o incompleta?",
+        "a": "Revisa 4 pasos rápidos: (1) Toca las citas [1] para verificar la frase exacta en tus archivos. (2) En Fuentes (izquierda), desmarca archivos viejos o ajenos al tema. (3) Apaga el interruptor de Web bajo Gemini Notebook Chat si solo quieres respuestas de tus archivos. (4) Si un PDF escaneado está borroso, vuelve a escanearlo con buena luz o pega texto limpio.",
+        "moduleId": "mod-2",
+        "conceptId": "c-2-1",
+        "tags": [
+          "respuesta incorrecta",
+          "alucina",
+          "error",
+          "no funciona",
+          "precisión",
+          "verificar",
+          "citas"
+        ]
+      },
+      {
+        "id": "qa-43",
+        "q": "¿Puedo usar el estilo de marca de mi empresa, archivos de Excel o hilos de Slack y correo?",
+        "a": "¡Sí! Para usar los colores y estilo de tu empresa en presentaciones, abre [Style Maker](https://bevelez.ai/gemini-notebook-secret-menu/) y sube una captura de tu presentación actual. Para hojas de cálculo, añade Google Sheets o CSV (y pide a Gemini Notebook Chat que exporte archivos .xlsx). Para Slack, Gmail o artículos con muro de pago, copia y pega el texto o imprímelo como PDF y súbelo a Fuentes.",
+        "moduleId": "mod-3",
+        "conceptId": "c-3-2b",
+        "tags": [
+          "marca",
+          "colores de marca",
+          "empresa",
+          "plantilla",
+          "style maker",
+          "excel",
+          "xlsx",
+          "slack",
+          "correo",
+          "copiar pegar"
+        ]
+      },
+      {
+        "id": "qa-44",
+        "q": "¿Qué pasa con Canvas, o usar Gemini Notebook con agentes de IA y herramientas de desarrollo?",
+        "a": "Canvas es el editor paralelo dentro de la [app de Gemini](https://gemini.google.com/). En Gemini Notebook, usa Studio → Sitios o Informes interactivos para crear páginas interactivas desde tus fuentes. ¿Trabajas con agentes de IA o código? Consulta la documentación pública de [API y MCP de Gemini Notebook](https://developers.google.com/notebook/docs) y el [repositorio de GitHub](https://github.com/bevelez/gemini-notebook-editable-slides).",
+        "moduleId": "mod-6",
+        "conceptId": "c-6-2",
+        "tags": [
+          "canvas",
+          "api",
+          "mcp",
+          "desarrolladores",
+          "agentes",
+          "github",
+          "automatización"
+        ]
       }
-    ]
+    ],
+    "readMore": "Leer más",
+    "showLess": "Ver menos"
   },
   "audio": {
     "masterEyebrow": "Audio completo del curso",
@@ -2446,7 +2602,12 @@ window.GN_LEARN_I18N.es = {
             "Cada visitante tiene un chat privado que tú no puedes ver, y Compartir → Restringido detiene el acceso cuando quieras."
           ],
           "animId": "anim-9-golden-share",
-          "tip": "Las cuentas personales pueden elegir Cualquier persona con el enlace. Los cuadernos públicos completos piden a los visitantes iniciar sesión, mientras que los enlaces directos a Resúmenes de audio, Presentaciones, Informes, Cómics o Sitios públicos se abren sin iniciar sesión en Google."
+          "tip": "Las cuentas personales pueden elegir Cualquier persona con el enlace. Los cuadernos públicos completos piden a los visitantes iniciar sesión, mientras que los enlaces directos a Resúmenes de audio, Presentaciones, Informes, Cómics o Sitios públicos se abren sin iniciar sesión en Google.",
+          "bullets": [
+            "Privado por defecto: tus cuadernos son privados hasta que decides compartirlos.",
+            "Cuentas personales y entrenamiento: tus archivos, preguntas y respuestas no se usan para entrenar modelos a menos que envíes comentarios explícitamente.",
+            "Trabajo y escuela (Google Workspace): se aplican las políticas de Workspace de tu organización y tu administrador de TI controla el acceso y los enlaces externos. Consulta el [Centro de ayuda](https://support.google.com/gemininotebook)."
+          ]
         }
       ],
       "tryIt": {

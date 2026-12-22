@@ -31,7 +31,7 @@ window.GN_LEARN_I18N.vi = {
     "tocAsk": "Đặt câu hỏi",
     "tocClips": "Clip nhanh",
     "tocFeatures": "Hướng dẫn tính năng",
-    "askPlaceholder": "Hỏi bất cứ điều gì về Gemini Notebook...",
+    "askPlaceholder": "Hỏi bất cứ điều gì...",
     "askHint": "Nhận câu trả lời mà không mất vị trí đang đọc. Bấm Esc bất cứ lúc nào để quay lại ngay.",
     "returnPrefix": "Quay lại",
     "returnDefault": "Quay lại vị trí vừa xem",
@@ -320,7 +320,7 @@ window.GN_LEARN_I18N.vi = {
       {
         "badge": "MỚI",
         "visual": "wn-agent-computer",
-        "title": "Máy tính tích hợp trong Trò chuyện",
+        "title": "Máy tính tích hợp của Gemini Notebook Chat",
         "desc": "Chạy mã, vẽ biểu đồ và tải về các tệp hoàn chỉnh.",
         "href": "#mod-6",
         "linkLabel": "Xem trong Bài 06"
@@ -336,7 +336,7 @@ window.GN_LEARN_I18N.vi = {
     ]
   },
   "search": {
-    "placeholder": "Tìm bài học hoặc hỏi bất cứ điều gì...",
+    "placeholder": "Tìm bài học hoặc hỏi ngay...",
     "clearLabel": "Xóa",
     "emptyHint": "Thử bấm một câu hỏi nhanh bên trên hoặc tìm bất kỳ chủ đề nào.",
     "noResults": "Chưa có bài học trùng khớp hoàn toàn. Hãy hỏi trực tiếp Sổ tay Khóa học của chúng tôi!",
@@ -348,7 +348,7 @@ window.GN_LEARN_I18N.vi = {
       "Các gói và giới hạn",
       "Sites và Truyện tranh",
       "Tạo âm thanh",
-      "Chạy mã và tạo tệp",
+      "Google Slides chỉnh sửa được",
       "Live Chat di động",
       "Chia sẻ không cần đăng nhập Google"
     ],
@@ -380,7 +380,13 @@ window.GN_LEARN_I18N.vi = {
           "chi phi",
           "goi",
           "gioi han",
-          "tai khoan"
+          "tai khoan",
+          "google workspace",
+          "workspace",
+          "tài khoản công việc",
+          "công ty",
+          "trường học",
+          "quản trị viên"
         ]
       },
       {
@@ -435,7 +441,17 @@ window.GN_LEARN_I18N.vi = {
           "play books",
           "sach giao khoa",
           "sach",
-          "ebook"
+          "ebook",
+          "mp3",
+          "m4a",
+          "wav",
+          "200 mb",
+          "500000 từ",
+          "trang web",
+          "url",
+          "liên kết",
+          "sao chép dán",
+          "excel"
         ]
       },
       {
@@ -457,7 +473,10 @@ window.GN_LEARN_I18N.vi = {
           "muc tran",
           "plus",
           "pro",
-          "ultra"
+          "ultra",
+          "dung lượng tệp",
+          "200 mb",
+          "500000 từ"
         ]
       },
       {
@@ -595,7 +614,10 @@ window.GN_LEARN_I18N.vi = {
           "huong dan hoc tap",
           "phong cach",
           "don gian hon",
-          "tuy chon khac"
+          "tuy chon khac",
+          "lời nhắc tùy chỉnh",
+          "tùy chỉnh",
+          "hướng dẫn"
         ]
       },
       {
@@ -615,7 +637,8 @@ window.GN_LEARN_I18N.vi = {
           "tham gia",
           "do dai",
           "trong tam",
-          "nhac"
+          "nhac",
+          "âm thanh tương tác"
         ]
       },
       {
@@ -656,7 +679,9 @@ window.GN_LEARN_I18N.vi = {
           "slide chỉnh sửa",
           "ghi chú diễn giả",
           "google slides",
-          "ô chữ"
+          "ô chữ",
+          "bài thuyết trình",
+          "chỉnh sửa slide"
         ]
       },
       {
@@ -707,7 +732,11 @@ window.GN_LEARN_I18N.vi = {
           "cuoc hop",
           "1 gio",
           "di dong",
-          "meet"
+          "meet",
+          "ghi chú cuộc họp",
+          "bản ghi",
+          "google meet",
+          "việc cần làm"
         ]
       },
       {
@@ -775,13 +804,18 @@ window.GN_LEARN_I18N.vi = {
           "an toan",
           "rieng tu",
           "tin cay",
-          "bi chan"
+          "bi chan",
+          "chia sẻ",
+          "cộng tác",
+          "quyền truy cập",
+          "nhóm",
+          "lớp học"
         ]
       },
       {
         "id": "qa-26",
-        "q": "Tôi có thể xem chi tiết về tài khoản hoặc quyền riêng tư ở đâu?",
-        "a": "Sổ tay của bạn luôn ở chế độ riêng tư cho đến khi bạn chọn chia sẻ. Để xem đầy đủ chi tiết về quyền riêng tư, tài khoản và khu vực, hãy xem [Trung tâm trợ giúp](https://support.google.com/gemininotebook) chính thức.",
+        "q": "Dữ liệu của tôi có riêng tư và có bị dùng để huấn luyện AI không? Còn Google Workspace thì sao?",
+        "a": "Sổ tay của bạn luôn riêng tư cho đến khi bạn chọn chia sẻ. Với tài khoản cá nhân, tệp tải lên, câu hỏi và câu trả lời không được dùng để huấn luyện mô hình trừ khi bạn chủ động gửi phản hồi. Với tài khoản công việc hoặc trường học Google Workspace, áp dụng chính sách quyền riêng tư và quyền chia sẻ của quản trị viên. Xem chi tiết tại [Trung tâm trợ giúp](https://support.google.com/gemininotebook).",
         "moduleId": "mod-5",
         "tags": [
           "rieng tu",
@@ -789,7 +823,16 @@ window.GN_LEARN_I18N.vi = {
           "du lieu",
           "an toan",
           "tai khoan",
-          "tro giup"
+          "tro giup",
+          "quyền riêng tư",
+          "riêng tư",
+          "dữ liệu",
+          "huấn luyện",
+          "google workspace",
+          "workspace",
+          "công ty",
+          "trường học",
+          "bảo mật"
         ]
       },
       {
@@ -1001,7 +1044,10 @@ window.GN_LEARN_I18N.vi = {
           "phan tich",
           "hinh mo",
           "pro",
-          "ultra"
+          "ultra",
+          "chế độ tác vụ",
+          "task mode",
+          "@gemininotebook"
         ]
       },
       {
@@ -1024,8 +1070,116 @@ window.GN_LEARN_I18N.vi = {
           "lien ket truc tiep",
           "chia se"
         ]
+      },
+      {
+        "id": "qa-39",
+        "q": "Làm sao để tạo Google Slides chỉnh sửa được theo mọi phong cách nghệ thuật?",
+        "a": "Chọn một trong [39 phong cách và 10 bố cục](https://bevelez.ai/editable-slides/) (hoặc tự tạo với [Style Maker](https://bevelez.ai/gemini-notebook-secret-menu/)), thêm ghi chú và tệp phong cách vào Nguồn (bên trái) rồi đánh dấu ô chọn cạnh từng tệp. Nhờ Gemini Notebook Chat tạo tệp PowerPoint (.pptx) 5 trang có thể chỉnh sửa (bạn đổi số trang tùy ý). Trong Studio (bên phải), bấm dấu ba chấm (⋮) và chọn Xuất sang Google Slides để sửa chữ, bảng và ghi chú diễn giả. Bỏ chọn tệp phong cách khi xong.",
+        "moduleId": "mod-3",
+        "conceptId": "c-3-2b",
+        "tags": [
+          "slide chỉnh sửa",
+          "google slides chỉnh sửa",
+          "chỉnh sửa slide",
+          "google slides",
+          "tệp phong cách",
+          "style maker",
+          "pptx",
+          "powerpoint",
+          "thuyết trình"
+        ]
+      },
+      {
+        "id": "qa-40",
+        "q": "Gemini Notebook có Chế độ tác vụ (Task mode) không?",
+        "a": "Trong [notebook.google.com](https://notebook.google.com/) không có nút Chế độ tác vụ riêng vì Gemini Notebook Chat đã có máy tính tích hợp để chạy mã, xem bảng tính và xuất tệp. Để dùng sổ tay trong Chế độ tác vụ (Task mode), hãy mở [ứng dụng Gemini](https://gemini.google.com/), chuyển sang Chế độ tác vụ và gõ @GeminiNotebook.",
+        "moduleId": "mod-6",
+        "conceptId": "c-6-2",
+        "tags": [
+          "tác vụ",
+          "chế độ tác vụ",
+          "task mode",
+          "@gemininotebook",
+          "tác nhân",
+          "ứng dụng gemini"
+        ]
+      },
+      {
+        "id": "qa-41",
+        "q": "Làm sao tạo Hướng dẫn học tập, Thẻ ghi nhớ, Câu đố, Dòng thời gian, FAQ hay Bảng dữ liệu?",
+        "a": "Trong Studio (bên phải), bấm ngay Thẻ ghi nhớ (Flashcards) hoặc Câu đố (Quiz). Đang tìm Hướng dẫn học tập, Tài liệu tóm tắt, FAQ hay Dòng thời gian từ NotebookLM cũ? Chúng nằm trong Studio → Báo cáo. Cần Bảng dữ liệu chỉnh sửa trên Google Trang tính? Xuất Báo cáo sang Google Sheets hoặc nhờ Gemini Notebook Chat tạo bảng Excel (.xlsx) / CSV.",
+        "moduleId": "mod-3",
+        "conceptId": "c-3-3",
+        "tags": [
+          "hướng dẫn học tập",
+          "thẻ ghi nhớ",
+          "câu đố",
+          "bài tập về nhà",
+          "ôn thi",
+          "giáo án",
+          "lớp học",
+          "bảng dữ liệu",
+          "bảng",
+          "dòng thời gian",
+          "faq",
+          "notebooklm",
+          "so sánh"
+        ]
+      },
+      {
+        "id": "qa-42",
+        "q": "Nếu Gemini Notebook trả lời sai hoặc thiếu thông tin thì sao?",
+        "a": "Kiểm tra nhanh 4 bước: (1) Bấm trích dẫn [1] để đối chiếu đúng câu gốc trong tệp. (2) Ở Nguồn (bên trái), bỏ chọn tệp cũ hoặc không liên quan. (3) Tắt công tắc Web dưới Gemini Notebook Chat nếu chỉ muốn trả lời từ tệp của bạn. (4) Nếu PDF quét bị mờ, chụp lại rõ nét bằng Camera trên điện thoại hoặc dán văn bản sạch.",
+        "moduleId": "mod-2",
+        "conceptId": "c-2-1",
+        "tags": [
+          "trả lời sai",
+          "ảo giác",
+          "lỗi",
+          "không hoạt động",
+          "chính xác",
+          "kiểm chứng",
+          "trích dẫn"
+        ]
+      },
+      {
+        "id": "qa-43",
+        "q": "Tôi có thể dùng phong cách thương hiệu công ty, tệp Excel hoặc tin nhắn Slack và email không?",
+        "a": "Có! Để giữ đúng màu sắc và phong cách công ty, mở [Style Maker](https://bevelez.ai/gemini-notebook-secret-menu/) và tải ảnh chụp bộ slide hiện có lên để tạo tệp phong cách riêng. Với bảng tính, thêm trực tiếp Google Sheets hoặc CSV (và xuất tệp .xlsx từ Gemini Notebook Chat). Với Slack, Gmail hay bài báo thu phí, sao chép dán văn bản hoặc in sang PDF rồi tải vào Nguồn.",
+        "moduleId": "mod-3",
+        "conceptId": "c-3-2b",
+        "tags": [
+          "thương hiệu",
+          "màu thương hiệu",
+          "công ty",
+          "mẫu slide",
+          "style maker",
+          "excel",
+          "xlsx",
+          "slack",
+          "email",
+          "sao chép dán"
+        ]
+      },
+      {
+        "id": "qa-44",
+        "q": "Còn Canvas hoặc dùng Gemini Notebook với AI agent và công cụ lập trình thì sao?",
+        "a": "Canvas là trình chỉnh sửa song song trong [ứng dụng Gemini](https://gemini.google.com/). Trong Gemini Notebook, hãy dùng Studio → Trang web (Sites) hoặc Báo cáo tương tác. Bạn xây dựng bằng AI agent hoặc mã lệnh? Xem tài liệu công khai [API và MCP của Gemini Notebook](https://developers.google.com/notebook/docs) và [kho GitHub slide chỉnh sửa](https://github.com/bevelez/gemini-notebook-editable-slides).",
+        "moduleId": "mod-6",
+        "conceptId": "c-6-2",
+        "tags": [
+          "canvas",
+          "api",
+          "mcp",
+          "lập trình viên",
+          "agent",
+          "github",
+          "tự động hóa"
+        ]
       }
-    ]
+    ],
+    "readMore": "Xem thêm",
+    "showLess": "Thu gọn"
   },
   "audio": {
     "masterEyebrow": "Âm thanh trọn khóa học",
@@ -2446,7 +2600,12 @@ window.GN_LEARN_I18N.vi = {
             "Mỗi khách có khung trò chuyện riêng bạn không thấy được, và Chia sẻ → Bị hạn chế sẽ dừng chia sẻ bất cứ lúc nào."
           ],
           "animId": "anim-9-golden-share",
-          "tip": "Tài khoản cá nhân có thể chọn Bất kỳ ai có liên kết. Toàn bộ sổ tay công khai yêu cầu khách đăng nhập, còn liên kết trực tiếp đến Tổng quan bằng âm thanh, Bộ trang trình bày, Báo cáo, Truyện tranh hoặc Sites công khai sẽ mở được mà không cần đăng nhập Google."
+          "tip": "Tài khoản cá nhân có thể chọn Bất kỳ ai có liên kết. Toàn bộ sổ tay công khai yêu cầu khách đăng nhập, còn liên kết trực tiếp đến Tổng quan bằng âm thanh, Bộ trang trình bày, Báo cáo, Truyện tranh hoặc Sites công khai sẽ mở được mà không cần đăng nhập Google.",
+          "bullets": [
+            "Riêng tư mặc định: Sổ tay của bạn luôn riêng tư cho đến khi bạn chọn chia sẻ.",
+            "Tài khoản cá nhân & huấn luyện mô hình: Tệp tải lên, câu hỏi và câu trả lời không được dùng để huấn luyện mô hình trừ khi bạn chủ động gửi phản hồi.",
+            "Công việc & trường học (Google Workspace): Áp dụng điều khoản Workspace của tổ chức và quyền chia sẻ do quản trị viên CNTT thiết lập. Xem [Trung tâm trợ giúp](https://support.google.com/gemininotebook)."
+          ]
         }
       ],
       "tryIt": {

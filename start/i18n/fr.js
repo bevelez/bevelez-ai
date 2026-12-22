@@ -31,7 +31,7 @@ window.GN_LEARN_I18N.fr = {
     "tocAsk": "Poser une question",
     "tocClips": "Clips rapides",
     "tocFeatures": "Guide des fonctionnalités",
-    "askPlaceholder": "Posez n'importe quelle question sur Gemini Notebook...",
+    "askPlaceholder": "Posez une question...",
     "askHint": "Obtenez des réponses sans perdre votre place. Appuyez sur Échap à tout moment pour revenir.",
     "returnPrefix": "Retour à",
     "returnDefault": "Revenir où vous étiez",
@@ -320,7 +320,7 @@ window.GN_LEARN_I18N.fr = {
       {
         "badge": "NOUVEAU",
         "visual": "wn-agent-computer",
-        "title": "L'ordinateur intégré au Chat",
+        "title": "L'ordinateur intégré de Gemini Notebook Chat",
         "desc": "Exécutez du code, créez des graphiques et téléchargez des fichiers prêts.",
         "href": "#mod-6",
         "linkLabel": "Voir dans la Leçon 06"
@@ -336,7 +336,7 @@ window.GN_LEARN_I18N.fr = {
     ]
   },
   "search": {
-    "placeholder": "Cherchez une leçon ou posez une question...",
+    "placeholder": "Chercher ou poser une question...",
     "clearLabel": "Effacer",
     "emptyHint": "Essayez une question rapide ci-dessus ou cherchez un sujet.",
     "noResults": "Pas de leçon exacte pour le moment. Demandez directement à notre Carnet du cours en direct !",
@@ -348,7 +348,7 @@ window.GN_LEARN_I18N.fr = {
       "Offres et limites",
       "Sites et BD",
       "Créer un audio",
-      "Exécuter du code et créer des fichiers",
+      "Google Slides modifiables",
       "Live Chat mobile",
       "Partager sans compte Google"
     ],
@@ -380,7 +380,13 @@ window.GN_LEARN_I18N.fr = {
           "cout",
           "offre",
           "limite",
-          "compte"
+          "compte",
+          "google workspace",
+          "workspace",
+          "compte professionnel",
+          "entreprise",
+          "école",
+          "admin"
         ]
       },
       {
@@ -402,7 +408,6 @@ window.GN_LEARN_I18N.fr = {
         "a": "Plus maintenant ! Vous pouvez discuter tout de suite dans [Gemini Notebook](https://notebook.google.com/) en activant la recherche en direct sur le Web ou Google Drive dans le menu Applis connectées. Ajouter d'abord vos propres fichiers reste quand même le meilleur moyen d'obtenir des réponses centrées uniquement sur vos notes.",
         "moduleId": "mod-1",
         "tags": [
-          "commencer",
           "vide",
           "ajouter",
           "sources",
@@ -435,7 +440,17 @@ window.GN_LEARN_I18N.fr = {
           "play books",
           "manuels",
           "livre",
-          "ebook"
+          "ebook",
+          "mp3",
+          "m4a",
+          "wav",
+          "200 mo",
+          "500000 mots",
+          "site web",
+          "url",
+          "lien",
+          "copier coller",
+          "excel"
         ]
       },
       {
@@ -457,7 +472,10 @@ window.GN_LEARN_I18N.fr = {
           "plafond",
           "plus",
           "pro",
-          "ultra"
+          "ultra",
+          "taille de fichier",
+          "200 mo",
+          "500000 mots"
         ]
       },
       {
@@ -595,7 +613,10 @@ window.GN_LEARN_I18N.fr = {
           "guide d apprentissage",
           "style",
           "simple",
-          "plus d options"
+          "plus d options",
+          "prompt personnalisé",
+          "personnaliser",
+          "instructions"
         ]
       },
       {
@@ -615,7 +636,10 @@ window.GN_LEARN_I18N.fr = {
           "rejoindre",
           "duree",
           "sujet",
-          "musique"
+          "musique",
+          "podcasts",
+          "audio interactif",
+          "mode interactif"
         ]
       },
       {
@@ -656,7 +680,11 @@ window.GN_LEARN_I18N.fr = {
           "diapositives modifiables",
           "notes du présentateur",
           "google slides",
-          "zones de texte"
+          "zones de texte",
+          "diapositives",
+          "présentation",
+          "diapos modifiables",
+          "slides modifiables"
         ]
       },
       {
@@ -676,7 +704,9 @@ window.GN_LEARN_I18N.fr = {
           "sites",
           "bd",
           "guide d etude",
-          "note de synthese"
+          "note de synthese",
+          "fiches",
+          "fiches de révision"
         ]
       },
       {
@@ -707,7 +737,11 @@ window.GN_LEARN_I18N.fr = {
           "reunion",
           "1 heure",
           "mobile",
-          "meet"
+          "meet",
+          "notes de réunion",
+          "transcription",
+          "google meet",
+          "actions"
         ]
       },
       {
@@ -775,13 +809,17 @@ window.GN_LEARN_I18N.fr = {
           "sur",
           "chat prive",
           "fiable",
-          "bloque"
+          "bloque",
+          "collaborer",
+          "autorisations",
+          "équipe",
+          "classe"
         ]
       },
       {
         "id": "qa-26",
-        "q": "Où puis-je vérifier les infos sur mon compte ou la confidentialité ?",
-        "a": "Vos carnets restent privés tant que vous ne choisissez pas de les partager. Pour tous les détails sur la confidentialité, les comptes et les pays, consultez le [Centre d'aide](https://support.google.com/gemininotebook) officiel.",
+        "q": "Mes données sont-elles privées ou utilisées pour entraîner l'IA ? Et avec Google Workspace ?",
+        "a": "Vos carnets restent privés jusqu'à ce que vous choisissiez de les partager. Sur un compte personnel, vos fichiers, questions et réponses ne sont pas utilisés pour entraîner les modèles, sauf en cas d'envoi explicite de commentaires. Sur Google Workspace (entreprise ou école), les règles de confidentialité et de partage de votre administrateur s'appliquent. Plus de détails dans le [Centre d'aide](https://support.google.com/gemininotebook).",
         "moduleId": "mod-5",
         "tags": [
           "confidentialite",
@@ -789,7 +827,18 @@ window.GN_LEARN_I18N.fr = {
           "donnees",
           "sur",
           "compte",
-          "aide"
+          "aide",
+          "confidentialité",
+          "privé",
+          "données",
+          "entraîner",
+          "entraînement",
+          "google workspace",
+          "workspace",
+          "entreprise",
+          "travail",
+          "école",
+          "sécurité"
         ]
       },
       {
@@ -1001,7 +1050,10 @@ window.GN_LEARN_I18N.fr = {
           "statistiques",
           "filigranes",
           "pro",
-          "ultra"
+          "ultra",
+          "mode tâche",
+          "task mode",
+          "@gemininotebook"
         ]
       },
       {
@@ -1024,8 +1076,119 @@ window.GN_LEARN_I18N.fr = {
           "lien direct",
           "partager"
         ]
+      },
+      {
+        "id": "qa-39",
+        "q": "Comment créer des Google Slides modifiables dans n'importe quel style graphique ?",
+        "a": "Choisissez l'un des [39 styles et 10 mises en page](https://bevelez.ai/editable-slides/) (ou créez le vôtre avec [Style Maker](https://bevelez.ai/gemini-notebook-secret-menu/)), ajoutez vos notes et ce fichier de style dans Sources (à gauche) puis cochez chaque fichier. Demandez à Gemini Notebook Chat un PowerPoint (.pptx) modifiable de 5 diapositives (changez le nombre librement). Dans Studio (à droite), cliquez sur les trois points (⋮) puis Exporter vers Google Slides pour modifier textes, tableaux et notes du présentateur. Décochez le fichier de style une fois terminé.",
+        "moduleId": "mod-3",
+        "conceptId": "c-3-2b",
+        "tags": [
+          "diapositives modifiables",
+          "google slides modifiables",
+          "modifier diapositives",
+          "google slides",
+          "fichier de style",
+          "style maker",
+          "pptx",
+          "powerpoint",
+          "présentation",
+          "diapositives"
+        ]
+      },
+      {
+        "id": "qa-40",
+        "q": "Gemini Notebook propose-t-il un mode Tâche (Task mode) ?",
+        "a": "Dans [notebook.google.com](https://notebook.google.com/), il n'y a pas de bouton mode Tâche séparé car Gemini Notebook Chat intègre déjà un ordinateur pour exécuter du code, analyser des tableurs et créer des fichiers. Pour utiliser vos carnets en mode Tâche, ouvrez l'[application Gemini](https://gemini.google.com/), passez en mode Tâche et tapez @GeminiNotebook.",
+        "moduleId": "mod-6",
+        "conceptId": "c-6-2",
+        "tags": [
+          "tâche",
+          "tâches",
+          "mode tâche",
+          "task mode",
+          "@gemininotebook",
+          "agent",
+          "application gemini"
+        ]
+      },
+      {
+        "id": "qa-41",
+        "q": "Comment créer des guides d'étude, fiches de révision, quiz, chronologies, FAQ ou tableaux de données ?",
+        "a": "Dans Studio (à droite), ouvrez directement Cartes mémoire (fiches) ou Quiz. Vous cherchez les guides d'étude, notes de synthèse, FAQ ou chronologies de l'ancien NotebookLM ? Ils se trouvent sous Studio → Rapports. Pour des tableaux de données modifiables dans Google Sheets, exportez un Rapport vers Google Sheets ou demandez un tableau Excel (.xlsx) ou CSV à Gemini Notebook Chat.",
+        "moduleId": "mod-3",
+        "conceptId": "c-3-3",
+        "tags": [
+          "guide d'étude",
+          "fiches",
+          "cartes mémoire",
+          "quiz",
+          "devoirs",
+          "examen",
+          "plan de cours",
+          "classe",
+          "tableau de données",
+          "tableau",
+          "chronologie",
+          "faq",
+          "notebooklm",
+          "comparer"
+        ]
+      },
+      {
+        "id": "qa-42",
+        "q": "Que faire si Gemini Notebook donne une réponse fausse ou incomplète ?",
+        "a": "4 vérifications rapides : (1) Cliquez sur les citations [1] pour relire le passage exact. (2) Dans Sources (à gauche), décochez les documents obsolètes ou hors sujet. (3) Désactivez la recherche Web sous Gemini Notebook Chat pour limiter la réponse à vos fichiers. (4) Pour un PDF flou, reprenez une photo bien éclairée avec l'app mobile ou collez le texte proprement.",
+        "moduleId": "mod-2",
+        "conceptId": "c-2-1",
+        "tags": [
+          "mauvaise réponse",
+          "hallucination",
+          "erreur",
+          "ne marche pas",
+          "précision",
+          "vérifier",
+          "citations"
+        ]
+      },
+      {
+        "id": "qa-43",
+        "q": "Puis-je utiliser la charte de mon entreprise, des fichiers Excel ou des fils Slack et e-mails ?",
+        "a": "Oui ! Pour reprendre la charte et les couleurs de votre entreprise, ouvrez [Style Maker](https://bevelez.ai/gemini-notebook-secret-menu/) et importez une capture de votre présentation actuelle. Pour les tableurs, ajoutez Google Sheets ou CSV directement (et exportez en .xlsx via Gemini Notebook Chat). Pour Slack, Gmail ou les articles payants, copiez-collez le texte ou imprimez en PDF avant de l'importer.",
+        "moduleId": "mod-3",
+        "conceptId": "c-3-2b",
+        "tags": [
+          "marque",
+          "charte graphique",
+          "entreprise",
+          "modèle",
+          "style maker",
+          "excel",
+          "xlsx",
+          "slack",
+          "email",
+          "copier coller"
+        ]
+      },
+      {
+        "id": "qa-44",
+        "q": "Qu'en est-il de Canvas, ou d'utiliser Gemini Notebook avec des agents IA et outils développeurs ?",
+        "a": "Canvas est l'éditeur côte à côte de l'[application Gemini](https://gemini.google.com/). Dans Gemini Notebook, utilisez Studio → Sites ou Rapports interactifs pour créer des pages interactives. Vous construisez avec des agents IA ou du code ? Consultez la documentation publique [API et MCP Gemini Notebook](https://developers.google.com/notebook/docs) et le [dépôt GitHub](https://github.com/bevelez/gemini-notebook-editable-slides).",
+        "moduleId": "mod-6",
+        "conceptId": "c-6-2",
+        "tags": [
+          "canvas",
+          "api",
+          "mcp",
+          "développeur",
+          "agents",
+          "github",
+          "automatisation"
+        ]
       }
-    ]
+    ],
+    "readMore": "Lire la suite",
+    "showLess": "Réduire"
   },
   "audio": {
     "masterEyebrow": "Audio complet du cours",
@@ -2446,7 +2609,12 @@ window.GN_LEARN_I18N.fr = {
             "Chaque visiteur a un chat privé que vous ne pouvez pas voir, et Partager → Restreint arrête le partage à tout moment."
           ],
           "animId": "anim-9-golden-share",
-          "tip": "Les comptes personnels peuvent choisir Toute personne disposant du lien. Un carnet public complet demande aux visiteurs de se connecter, tandis que les liens directs vers un Résumé audio, un Diaporama, un Rapport, une BD ou un Site public s'ouvrent sans compte Google."
+          "tip": "Les comptes personnels peuvent choisir Toute personne disposant du lien. Un carnet public complet demande aux visiteurs de se connecter, tandis que les liens directs vers un Résumé audio, un Diaporama, un Rapport, une BD ou un Site public s'ouvrent sans compte Google.",
+          "bullets": [
+            "Privé par défaut : vos carnets restent privés tant que vous ne les partagez pas.",
+            "Comptes personnels et entraînement : vos fichiers, questions et réponses ne servent pas à entraîner les modèles, sauf si vous envoyez explicitement un avis.",
+            "Travail et école (Google Workspace) : les conditions Workspace de votre organisation et les règles de partage de votre administrateur informatique s'appliquent. Voir le [Centre d'aide](https://support.google.com/gemininotebook)."
+          ]
         }
       ],
       "tryIt": {
