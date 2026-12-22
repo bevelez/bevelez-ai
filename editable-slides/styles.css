@@ -6106,15 +6106,15 @@ html[data-theme="light"] .rail-scroll-wrap--layouts {
   position: absolute;
   inset: -1px;
   border-radius: inherit;
-  padding: 1.75px;
+  padding: 1.5px;
   pointer-events: none;
   background: conic-gradient(
     from var(--trace-angle),
     transparent 0deg,
-    transparent 235deg,
-    rgba(79, 160, 255, 0.18) 262deg,
-    rgba(79, 160, 255, 0.92) 300deg,
-    rgba(255, 212, 102, 0.96) 338deg,
+    transparent 238deg,
+    rgba(79, 160, 255, 0.14) 264deg,
+    rgba(79, 160, 255, 0.80) 302deg,
+    rgba(255, 212, 102, 0.84) 338deg,
     rgba(255, 212, 102, 0.0) 360deg
   );
   -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
@@ -6124,12 +6124,19 @@ html[data-theme="light"] .rail-scroll-wrap--layouts {
   opacity: 0;
   will-change: opacity, --trace-angle;
   animation: calmBlueGoldTrace 7.2s linear infinite;
+  transition: opacity 0.45s ease;
 }
 
 .glow-trace-box::after {
   filter: blur(4px);
-  padding: 2.25px;
+  padding: 2px;
   animation-name: calmBlueGoldHalo;
+}
+
+.glow-trace-box.is-trace-stopped::before,
+.glow-trace-box.is-trace-stopped::after {
+  animation: none;
+  opacity: 0;
 }
 
 /* Stagger Hero layout rail slightly so it feels organic */
@@ -6143,10 +6150,10 @@ html[data-theme="light"] .glow-trace-box::after {
   background: conic-gradient(
     from var(--trace-angle),
     transparent 0deg,
-    transparent 235deg,
-    rgba(37, 99, 235, 0.18) 262deg,
-    rgba(37, 99, 235, 0.88) 300deg,
-    rgba(217, 119, 6, 0.92) 338deg,
+    transparent 238deg,
+    rgba(37, 99, 235, 0.14) 264deg,
+    rgba(37, 99, 235, 0.76) 302deg,
+    rgba(217, 119, 6, 0.80) 338deg,
     rgba(217, 119, 6, 0.0) 360deg
   );
 }
@@ -6154,16 +6161,16 @@ html[data-theme="light"] .glow-trace-box::after {
 /* Full smooth orbit (0%..60% ~= 4.3s) with gentle breathe-in/out, then calm rest (60%..100% ~= 2.9s) */
 @keyframes calmBlueGoldTrace {
   0%   { --trace-angle: 0deg;   opacity: 0; }
-  9%   { --trace-angle: 54deg;  opacity: 0.9; }
-  48%  { --trace-angle: 288deg; opacity: 0.9; }
+  9%   { --trace-angle: 54deg;  opacity: 0.62; }
+  48%  { --trace-angle: 288deg; opacity: 0.62; }
   60%  { --trace-angle: 360deg; opacity: 0; }
   100% { --trace-angle: 360deg; opacity: 0; }
 }
 
 @keyframes calmBlueGoldHalo {
   0%   { --trace-angle: 0deg;   opacity: 0; }
-  9%   { --trace-angle: 54deg;  opacity: 0.34; }
-  48%  { --trace-angle: 288deg; opacity: 0.34; }
+  9%   { --trace-angle: 54deg;  opacity: 0.20; }
+  48%  { --trace-angle: 288deg; opacity: 0.20; }
   60%  { --trace-angle: 360deg; opacity: 0; }
   100% { --trace-angle: 360deg; opacity: 0; }
 }

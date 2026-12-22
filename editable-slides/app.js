@@ -38,9 +38,11 @@
     heroStyleNum: null,
     heroLayoutKey: null,
     heroLayoutLocked: false,
+    heroLayoutClickCount: 0,
     heroXrayOn: true,
     modalStyleNum: null,
     modalLayoutKey: null,
+    modalLayoutClickCount: 0,
     deckMode: 'standard', // 'standard' | 'live'
     slideIndex: 0,
     xrayOn: false,
@@ -2814,6 +2816,8 @@
     if (!style || !els.modal) return;
 
     state.modalStyleNum = style.num;
+    state.modalLayoutClickCount = 0;
+    els.modalLayoutPicker?.classList.remove('is-trace-stopped', 'is-interacted');
     state.deckMode = options.preferLive && style.liveDeck && style.liveDeck.slides?.length ? 'live' : 'standard';
     state.slideIndex = Number(options.slideIndex) || 0;
     const requestedLayout = options.layoutKey ? getLayoutByKey(options.layoutKey) : null;
@@ -2847,6 +2851,8 @@
     document.body.classList.remove('modal-open');
     state.modalStyleNum = null;
     state.modalLayoutKey = null;
+    state.modalLayoutClickCount = 0;
+    els.modalLayoutPicker?.classList.remove('is-trace-stopped', 'is-interacted');
     try {
       const url = new URL(window.location.href);
       let changed = false;
@@ -3088,7 +3094,12 @@
       state.heroLayoutKey = btn.getAttribute('data-hero-layout');
       state.heroLayoutLocked = true;
       state.heroLayoutGloveDismissed = true;
-      document.getElementById('heroLayoutRailWrap')?.classList.add('is-interacted');
+      state.heroLayoutClickCount += 1;
+      const heroWrap = document.getElementById('heroLayoutRailWrap');
+      heroWrap?.classList.add('is-interacted');
+      if (state.heroLayoutClickCount >= 3) {
+        heroWrap?.classList.add('is-trace-stopped');
+      }
       renderHeroStage();
     });
 
@@ -3098,7 +3109,11 @@
       const style = getStyleByNum(state.modalStyleNum);
       if (!style) return;
       hideToast();
+      state.modalLayoutClickCount += 1;
       els.modalLayoutPicker?.classList.add('is-interacted');
+      if (state.modalLayoutClickCount >= 2) {
+        els.modalLayoutPicker?.classList.add('is-trace-stopped');
+      }
       state.modalLayoutKey = btn.getAttribute('data-modal-layout');
       state.selectedBoxIdx = null;
       renderModal();
